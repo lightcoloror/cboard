@@ -8,6 +8,15 @@ export function isWeChatWebView(
 }
 
 export function shouldUseBrowserSpeechRecognition(userAgent) {
+  if (
+    typeof window !== 'undefined' &&
+    Boolean(
+      window.SpeechRecognition?.__isSenseVoice ||
+        window.webkitSpeechRecognition?.__isSenseVoice
+    )
+  ) {
+    return true;
+  }
   return !isWeChatWebView(userAgent);
 }
 
@@ -305,7 +314,9 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       if (processLocally) recognition.processLocally = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
-      recognition.continuous = false;
+      recognition.continuous = options.continuous === true;
+      let nextFinalIndex = 0;
+      let recognitionError;
 
       recognition.onstart = () => {
         if (mountedRef.current && isCurrentRecognition()) {
@@ -329,7 +340,16 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         ) {
           const result = event.results[resultIndex];
           if (result.isFinal) {
-            finalText += result[0].transcript;
+            const transcript = result[0].transcript.trim();
+            if (recognition.continuous) {
+              if (resultIndex >= nextFinalIndex) {
+                nextFinalIndex = resultIndex + 1;
+                if (transcript) onResultRef.current?.(transcript);
+                if (!isCurrentRecognition()) return;
+              }
+            } else {
+              finalText += result[0].transcript;
+            }
           } else {
             interim += result[0].transcript;
           }
@@ -350,6 +370,10 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
           return;
         }
 
+        recognitionError = event.error;
+        if (recognitionError === 'no-speech' && options.onRecoverableEnd)
+          return;
+
         setIsListening(false);
         setInterimText('');
         stopAudioLevelMonitor();
@@ -358,6 +382,8 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
           setError('麦克风权限被拒绝，请在浏览器设置中允许访问麦克风');
         } else if (event.error === 'no-speech') {
           setError('未检测到语音，请重试');
+        } else if (event.error === 'uncertain-numbers') {
+          setError('没能听准数字，请对方重说一次。');
         } else if (
           event.error === 'language-not-supported' ||
           event.error === 'language-unavailable'
@@ -374,10 +400,18 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
           return;
         }
 
-        setIsListening(false);
-        setInterimText('');
         stopAudioLevelMonitor();
         recognitionRef.current = null;
+        if (
+          (!recognitionError || recognitionError === 'no-speech') &&
+          options.onRecoverableEnd?.()
+        )
+          return;
+        if (recognitionError === 'no-speech' && options.onRecoverableEnd) {
+          setError('未检测到语音，请重试');
+        }
+        setIsListening(false);
+        setInterimText('');
       };
 
       recognitionRef.current = recognition;

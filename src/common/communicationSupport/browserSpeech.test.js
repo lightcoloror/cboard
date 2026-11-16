@@ -32,6 +32,18 @@ describe('browser speech environment', () => {
     expect(shouldUseBrowserSpeechRecognition(userAgent)).toBe(false);
   });
 
+  test('enables browser recognition inside WeChat when SenseVoice adapter is present', () => {
+    const userAgent = 'Mozilla/5.0 MicroMessenger/8.0.49';
+    const originalImpl = window.SpeechRecognition;
+    try {
+      window.SpeechRecognition = class {};
+      window.SpeechRecognition.__isSenseVoice = true;
+      expect(shouldUseBrowserSpeechRecognition(userAgent)).toBe(true);
+    } finally {
+      window.SpeechRecognition = originalImpl;
+    }
+  });
+
   test('keeps browser recognition available in regular browsers', () => {
     const userAgent = 'Mozilla/5.0 Chrome/126.0.0.0 Safari/537.36';
 
