@@ -12,6 +12,8 @@ import ChangePassword from '../Account/ChangePassword';
 import OAuthLogin from '../Account/OAuthLogin';
 import AuthScreen, { RedirectIfLogged } from '../AuthScreen';
 import BoardContainer from '../Board';
+import { ListenNumbersProvider } from '../ListenNumbers/ListenNumbersContext';
+import ListenNumbersPage from '../ListenNumbers/ListenNumbersPage.component';
 import PremiumRequiredModal from '../PremiumFeature/PremiumRequiredModal';
 import OfflineNotificationModal from '../OfflineNotification';
 import Notifications from '../Notifications';
@@ -100,60 +102,69 @@ export class App extends Component {
           </div>
         )}
         <div className="App__content">
-          <Switch>
-            <RedirectIfLogged
-              component={AuthScreen}
-              isLogged={isLogged}
-              path="/login-signup"
-              to="/"
-            />
-            <Route path="/settings" component={Settings} />
-            <Route path="/care" component={Care} />
-            <Route path="/analytics" component={Analytics} />
-            <Route path="/activate/:url" component={Activate} />
-            <Route path="/reset/:userid/:url" component={ChangePassword} />
-            <Route path="/login/:type/callback" component={OAuthLogin} />
-            <Route
-              exact
-              path="/demo"
-              render={routeProps => <BoardContainer {...routeProps} demoMode />}
-            />
-            <Route
-              path="/board/:id"
-              render={props =>
-                isLogged &&
-                process.env.REACT_APP_CARE_COLLABORATION === 'true' ? (
-                  <CareHome {...props} />
-                ) : (
-                  <BoardContainer {...props} />
-                )
-              }
-            />
-            {isDownloadingLang && (
-              <Route exact path={'/'}>
-                <Redirect to={'/settings/language'} />
-              </Route>
-            )}
-            <Route
-              exact
-              path="/"
-              render={routeProps => {
-                if (demoMode) {
-                  return <BoardContainer {...routeProps} demoMode />;
+          <ListenNumbersProvider>
+            <Switch>
+              <RedirectIfLogged
+                component={AuthScreen}
+                isLogged={isLogged}
+                path="/login-signup"
+                to="/"
+              />
+              <Route path="/settings" component={Settings} />
+              <Route path="/care" component={Care} />
+              <Route
+                exact
+                path="/listen-numbers"
+                component={ListenNumbersPage}
+              />
+              <Route path="/analytics" component={Analytics} />
+              <Route path="/activate/:url" component={Activate} />
+              <Route path="/reset/:userid/:url" component={ChangePassword} />
+              <Route path="/login/:type/callback" component={OAuthLogin} />
+              <Route
+                exact
+                path="/demo"
+                render={routeProps => (
+                  <BoardContainer {...routeProps} demoMode />
+                )}
+              />
+              <Route
+                path="/board/:id"
+                render={props =>
+                  isLogged &&
+                  process.env.REACT_APP_CARE_COLLABORATION === 'true' ? (
+                    <CareHome {...props} />
+                  ) : (
+                    <BoardContainer {...props} />
+                  )
                 }
-                if (
-                  (isLogged ||
-                    localStorage.getItem('care-offline-selection-v1')) &&
-                  process.env.REACT_APP_CARE_COLLABORATION === 'true'
-                )
-                  return <CareHome {...routeProps} />;
-                const RootComponent =
-                  isFirstVisit && !isLogged ? WelcomeScreen : BoardContainer;
-                return <RootComponent {...routeProps} />;
-              }}
-            />
-            <Route component={NotFound} />
-          </Switch>
+              />
+              {isDownloadingLang && (
+                <Route exact path={'/'}>
+                  <Redirect to={'/settings/language'} />
+                </Route>
+              )}
+              <Route
+                exact
+                path="/"
+                render={routeProps => {
+                  if (demoMode) {
+                    return <BoardContainer {...routeProps} demoMode />;
+                  }
+                  if (
+                    (isLogged ||
+                      localStorage.getItem('care-offline-selection-v1')) &&
+                    process.env.REACT_APP_CARE_COLLABORATION === 'true'
+                  )
+                    return <CareHome {...routeProps} />;
+                  const RootComponent =
+                    isFirstVisit && !isLogged ? WelcomeScreen : BoardContainer;
+                  return <RootComponent {...routeProps} />;
+                }}
+              />
+              <Route component={NotFound} />
+            </Switch>
+          </ListenNumbersProvider>
         </div>
         {process.env.REACT_APP_CARE_COLLABORATION === 'true' && !demoMode && (
           <div

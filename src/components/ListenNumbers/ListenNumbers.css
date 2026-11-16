@@ -1,0 +1,177 @@
+.listen-numbers-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: #fafafa;
+  color: #212121;
+}
+.listen-numbers-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #fff;
+  border-bottom: 1px solid #e0e0e0;
+}
+.listen-numbers-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.listen-numbers-lang-switch {
+  display: flex;
+  gap: 8px;
+}
+.listen-numbers-content {
+  flex: 1;
+  padding: 24px 16px;
+  max-width: 600px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+.listen-numbers-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 0.95rem;
+}
+.listen-numbers-alert.warning {
+  background: #fff3e0;
+  color: #e65100;
+}
+.listen-numbers-alert.error {
+  background: #ffebee;
+  color: #c62828;
+}
+.listen-numbers-listening-status {
+  text-align: center;
+  padding: 28px 16px;
+}
+.listen-numbers-page .pulse-icon {
+  font-size: 3.5rem;
+  color: #1976d2;
+}
+.listening-text {
+  display: block;
+  margin-top: 10px;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.interim-text {
+  color: #757575;
+  font-size: 1rem;
+  margin-top: 6px;
+}
+.listen-numbers-cards-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+  margin: 20px 0;
+}
+.listen-numbers-hero-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 28px;
+  border-radius: 16px;
+  min-width: 140px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+.listen-numbers-hero-card.currency-card {
+  background: #fff8e1;
+  border: 3px solid #ffb300;
+}
+.listen-numbers-hero-card.quantity-card {
+  background: #e0f2f1;
+  border: 3px solid #00897b;
+}
+.listen-numbers-page .hero-value {
+  font-size: clamp(2.8rem, 10vw, 6rem);
+  font-weight: 800;
+  line-height: 1;
+  color: #212121;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.listen-numbers-page .hero-unit {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-top: 4px;
+  color: #555;
+}
+.listen-numbers-transcript-box,
+.listen-numbers-notice-box {
+  background: #f5f5f5;
+  padding: 12px;
+  border-radius: 8px;
+  text-align: center;
+  margin-top: 14px;
+}
+.transcript-content {
+  font-weight: 600;
+  color: #424242;
+}
+.listen-numbers-footer {
+  padding: 16px;
+  background: #fff;
+  border-top: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: center;
+}
+.listen-numbers-action-btn {
+  width: 100%;
+  max-width: 400px;
+  height: 54px !important;
+  font-size: 1.2rem !important;
+  border-radius: 27px !important;
+}
+.listen-numbers-privacy {
+  font-size: 0.875rem;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 16px 16px;
+  box-sizing: border-box;
+  text-align: center;
+  color: #535353;
+}
+.CommunicationSupportPanel__primaryActions .ListenNumbersEntryButton {
+  min-height: 44px;
+}
+.listen-numbers-page .listen-numbers-ask-price {
+  display: flex;
+  gap: 12px;
+  margin: 0 auto 12px;
+  padding: 8px 24px;
+  min-height: 68px;
+  background: #fff8df;
+  color: #302404;
+  border: 2px solid #ad7316;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.listen-numbers-price-symbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 1.75rem;
+}
+.listen-numbers-coin {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  border: 2px solid #8a5b10;
+  box-shadow: inset 0 0 0 3px #ffe58e;
+  background: #f7c64a;
+  line-height: 1;
+}
