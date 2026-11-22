@@ -1,0 +1,54 @@
+/* global globalThis */
+import React, { useEffect, useState } from 'react';
+import { classifyImageReference } from '../../../common/communicationSupport/imageAvailability';
+import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
+import { findLocalImageResponse } from '../../../common/communicationSupport/browserImageVerification';
+
+// Render persisted snapshots from local bytes only. A remote URL in an old
+// snapshot is not permission to download it again on restore.
+export default function LocalSnapshotImage({ src, alt = '', allowPackaged = false, caption, fallback, pendingIndicator, ...props }) {
+  const [local, setLocal] = useState(null);
+  useEffect(() => {
+    let alive = true, objectUrl;
+    const epoch = currentImageOperationEpoch();
+    const kind = classifyImageReference(src);
+    setLocal(null);
+    const isCurrent = () => alive && epoch === currentImageOperationEpoch();
+    const finish = source => {
+      if (alive) setLocal({ original: src, allowPackaged, epoch, source: isCurrent() ? source : null });
+    };
+    // Only the explicit allowPackaged boundary may use a bundled path.
+    const finishWithPackagedFallback = () => {
+      const usePackaged = allowPackaged && kind === 'packaged' &&
+        /^\/?(?:symbols|assets|static)\//u.test(src);
+      finish(usePackaged ? (src.startsWith('/') ? src : `/${src}`) : null);
+    };
+    if (kind === 'embedded') finish(src);
+    else if ((kind === 'packaged' || kind === 'remote-only') && globalThis.caches) {
+      // Reuse the strict read-only local lookup (direct CacheStorage match
+      // first, then the project's sw-precache revision key). No fetch, write or
+      // delete happens here, and a present-but-corrupt direct entry is never
+      // replaced by another cached version.
+      findLocalImageResponse(src).then(response => (
+        response && response.ok !== false ? response.blob() : null
+      )).then(blob => {
+        if (!isCurrent()) { finish(null); return; }
+        if (!blob || !blob.size) { finishWithPackagedFallback(); return; }
+        objectUrl = URL.createObjectURL(blob);
+        finish(objectUrl);
+      }).catch(finishWithPackagedFallback);
+    } else finishWithPackagedFallback();
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [src, allowPackaged]);
+  const resolved = local && local.original === src && local.allowPackaged === allowPackaged;
+  const checking = pendingIndicator ?? <span role="status" aria-busy="true">正在检查本机图片…</span>;
+  const unavailable = fallback || <span role="status">{alt} · 本机图片暂不可用，请重新检查或选择图片</span>;
+  if (!resolved) return checking;
+  if (!local.source || local.epoch !== currentImageOperationEpoch()) return unavailable;
+  return <>
+    <img {...props} key={local.source} src={local.source} alt={alt}
+      onLoad={() => setLocal(current => current === local ? { ...local, loaded: true } : current)}
+      onError={() => setLocal(current => current === local ? { ...local, source: null } : current)} />
+    {local.loaded ? caption : checking}
+  </>;
+}

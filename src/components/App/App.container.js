@@ -24,6 +24,8 @@ import {
   cleanUpCvaOnResume
 } from '../../cordova-util';
 import { appInsights } from '../../appInsights';
+import { isDemoMode } from '../../demoMode';
+import { legacyServicesEnabled } from '../../legacyServices';
 
 // Module-scoped so the sync throttle survives AppContainer remounts but still
 // resets on a real app launch.
@@ -34,6 +36,8 @@ export const resetSyncThrottle = () => {
 };
 
 export class AppContainer extends Component {
+  state = { offlineReadiness: { status: 'preparing' } };
+
   static propTypes = {
     /**
      * App language direction
@@ -67,6 +71,7 @@ export class AppContainer extends Component {
   };
 
   componentDidMount() {
+    const demoMode = isDemoMode();
     const localizeUser = () => {
       const {
         isLogged,
@@ -75,6 +80,7 @@ export class AppContainer extends Component {
         updateUnloggedUserLocation
       } = this.props;
 
+      if (demoMode) return;
       if (isLogged) return loggedActions();
       return updateUnloggedUserLocation();
 
@@ -85,13 +91,14 @@ export class AppContainer extends Component {
     };
 
     const initGoogleAnalytics = () => {
+      if (demoMode || !legacyServicesEnabled) return;
       const { isLogged, userId } = this.props;
       if (isCordova() && !isElectron()) {
         try {
           if (isLogged) {
-            window.FirebasePlugin.setUserId(userId);
+            window.FirebasePlugin?.setUserId?.(userId);
           }
-          window.FirebasePlugin.logEvent('page_view');
+          window.FirebasePlugin?.logEvent?.('page_view');
         } catch (err) {
           console.error(err);
         }
@@ -104,6 +111,7 @@ export class AppContainer extends Component {
     };
 
     const initAppInsightsUserContext = () => {
+      if (demoMode || !legacyServicesEnabled) return;
       const { isLogged, userId } = this.props;
       // The App Insights authenticated user context is per-session, so it must
       // be re-applied on each launch for returning users. Use the Mongo user
@@ -117,9 +125,10 @@ export class AppContainer extends Component {
       }
     };
 
-    registerServiceWorker(
+    this.stopServiceWorkerUpdates = registerServiceWorker(
       this.handleNewContentAvailable,
-      this.handleContentCached
+      this.handleContentCached,
+      this.handleOfflineReadinessChange
     );
 
     localizeUser();
@@ -147,6 +156,7 @@ export class AppContainer extends Component {
   }
 
   componentWillUnmount() {
+    if (this.stopServiceWorkerUpdates) this.stopServiceWorkerUpdates();
     cleanUpCvaOnResume(this.handleCvaResume);
     document.removeEventListener(
       'visibilitychange',
@@ -164,7 +174,7 @@ export class AppContainer extends Component {
   handleDataRefresh = (source = 'Unknown') => {
     const { isLogged } = this.props;
 
-    if (!isLogged) {
+    if (isDemoMode() || !isLogged) {
       return;
     }
 
@@ -218,6 +228,10 @@ export class AppContainer extends Component {
     showNotification(intl.formatMessage(messages.contentIsCached));
   };
 
+  handleOfflineReadinessChange = offlineReadiness => {
+    this.setState({ offlineReadiness });
+  };
+
   render() {
     const {
       dir,
@@ -227,6 +241,7 @@ export class AppContainer extends Component {
       displaySettings,
       isDownloadingLang
     } = this.props;
+    const demoMode = isDemoMode();
 
     const uiSize = displaySettings.uiSize || DISPLAY_SIZE_STANDARD;
     const fontSize = displaySettings.fontSize || DISPLAY_SIZE_STANDARD;
@@ -247,6 +262,8 @@ export class AppContainer extends Component {
         lang={lang}
         dark={displaySettings.darkThemeActive}
         isDownloadingLang={isDownloadingLang}
+        demoMode={demoMode}
+        offlineReadiness={this.state.offlineReadiness}
       />
     );
   }

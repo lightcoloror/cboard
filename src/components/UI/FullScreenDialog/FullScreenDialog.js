@@ -19,15 +19,18 @@ FullScreenDialog.propTypes = {
   open: PropTypes.bool,
   fullWidth: PropTypes.bool,
   title: PropTypes.oneOfType([PropTypes.string, PropTypes.node]),
+  titleId: PropTypes.string,
   onClose: PropTypes.func,
   onSubmit: PropTypes.func,
+  closeOnSubmit: PropTypes.bool,
   classes: PropTypes.object.isRequired,
   className: PropTypes.string,
   children: PropTypes.node
 };
 
 FullScreenDialog.defaultProps = {
-  onClose: () => {}
+  onClose: () => {},
+  closeOnSubmit: true
 };
 
 const styles = {
@@ -91,10 +94,12 @@ function FullScreenDialog(props) {
     children,
     open,
     title,
+    titleId,
     buttons,
     disableSubmit,
     onClose,
     onSubmit,
+    closeOnSubmit,
     transition = transitions.UP,
     fullWidth
   } = props;
@@ -106,6 +111,7 @@ function FullScreenDialog(props) {
     <Dialog
       fullScreen
       open={open}
+      aria-labelledby={title ? titleId : undefined}
       TransitionComponent={getTransition(transition)}
       onClose={onClose}
     >
@@ -116,6 +122,7 @@ function FullScreenDialog(props) {
           {title && (
             <div className="FullScreenDialog__title">
               <Typography
+                id={titleId}
                 variant="h6"
                 color="inherit"
                 className={classes.title}
@@ -135,7 +142,7 @@ function FullScreenDialog(props) {
               style={{ color: disableSubmit && 'rgba(255, 255, 255, 0.26)' }}
               onClick={() => {
                 onSubmit();
-                onClose();
+                if (closeOnSubmit) onClose();
               }}
             >
               <FormattedMessage {...messages.save} />

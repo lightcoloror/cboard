@@ -1,4 +1,5 @@
 import API from '../../../api';
+import { API_URL } from '../../../constants';
 import { LOGIN_SUCCESS, LOGOUT } from './Login.constants';
 import {
   changeVoice,
@@ -29,7 +30,7 @@ export function loginSuccess(payload) {
 
     if (isCordova() && !isElectron()) {
       try {
-        window.FirebasePlugin.setUserId(payload.id);
+        window.FirebasePlugin?.setUserId?.(payload.id);
       } catch (err) {
         console.error(err);
       }
@@ -47,7 +48,7 @@ export function loginSuccess(payload) {
 
 async function firstLoginActions(dispatch, payload) {
   try {
-    await API.updateUser({ ...payload, isFirstLogin: false });
+    await API.updateUser({ id: payload.id, isFirstLogin: false });
   } catch (err) {
     console.error(err);
   }
@@ -57,7 +58,7 @@ async function firstLoginActions(dispatch, payload) {
 export function logout() {
   if (isCordova() && !isElectron())
     try {
-      window.FirebasePlugin.setUserId(undefined);
+      window.FirebasePlugin?.setUserId?.(undefined);
     } catch (err) {
       console.error(err);
     }
@@ -72,7 +73,34 @@ export function logout() {
     console.error(err);
   }
 
-  return async dispatch => {
+  return async (dispatch, getState) => {
+    const token = getState?.().app?.userData?.authToken;
+    if (token) {
+      const abort = new AbortController();
+      const timeout = setTimeout(() => abort.abort(), 10000);
+      try {
+        const response = await fetch(
+          API_URL.replace(/\/$/, '') + '/user/logout',
+          {
+            method: 'POST',
+            signal: abort.signal,
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: '{}'
+          }
+        );
+        if (!response.ok && response.status !== 401)
+          throw new Error('Session revocation failed');
+      } catch (_) {
+        window.alert(
+          '本机将退出，但暂时无法确认云端会话已撤销。联网后可在设备管理中撤销该设备。'
+        );
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
     dispatch(updateNavigationSettings({ improvePhraseActive: false }));
     dispatch(setUnloggedUserLocation(null));
     dispatch(updateUnloggedUserLocation());
@@ -86,7 +114,10 @@ function logoutSuccess() {
   };
 }
 
-export function login({ email, password, activatedData }, type = 'local') {
+export function login(
+  { email, password, phone, phoneVerificationToken, activatedData },
+  type = 'local'
+) {
   const setAVoice = async ({ loginData, dispatch, getState }) => {
     const elevenLabsApiKey = loginData?.settings?.speech?.elevenLabsApiKey;
 
@@ -171,13 +202,15 @@ export function login({ email, password, activatedData }, type = 'local') {
       const apiMethod = type === 'local' ? 'login' : 'oAuthLogin';
       const loginData = activatedData
         ? activatedData
+        : type === 'phone'
+        ? await API.loginWithPhone(phone, phoneVerificationToken)
         : await API[apiMethod](email, password);
 
       const hasRemoteCommunicators =
         loginData.communicators && loginData.communicators.length > 0;
       const discardLocalChanges = hasRemoteCommunicators;
 
-      if (type === 'local') {
+      if (type === 'local' || type === 'phone') {
         dispatch(
           disableTour({
             isRootBoardTourEnabled: false,
@@ -201,4 +234,8 @@ export function login({ email, password, activatedData }, type = 'local') {
       return Promise.reject(disonnected);
     }
   };
+}
+
+export function loginWithPhone({ phone, phoneVerificationToken }) {
+  return login({ phone, phoneVerificationToken }, 'phone');
 }

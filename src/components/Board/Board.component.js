@@ -35,7 +35,17 @@ import BoardTour from './BoardTour/BoardTour';
 import ScrollButtons from '../ScrollButtons';
 import { NAVIGATION_BUTTONS_STYLE_SIDES } from '../Settings/Navigation/Navigation.constants';
 import ImprovePhraseOutput from './ImprovePhraseOutput';
+import CommunicationSupportFeature from './CommunicationSupport';
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
+import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
+import { applyPersonalImagePreferencesToItems } from '../../common/communicationSupport/personalImagePreferences';
+import { sortPictogramsForDisplay } from '../../common/communicationSupport/pictogramOrdering';
+import {
+  COMMUNICATION_PREFERENCES_CHANGED_EVENT,
+  loadCommunicationPreferences,
+  loadPictogramOrdering,
+  recordPictogramUsage
+} from '../../common/communicationSupport/localData';
 
 export class Board extends Component {
   static propTypes = {
@@ -56,6 +66,7 @@ export class Board extends Component {
      * Callback fired when board tiles are deleted
      */
     onDeleteClick: PropTypes.func,
+    deleteContextKey: PropTypes.string,
     /**
      * Callback fired when a board tile is focused
      */
@@ -102,7 +113,13 @@ export class Board extends Component {
     copiedTiles: PropTypes.arrayOf(PropTypes.object),
     setIsScroll: PropTypes.func,
     isScroll: PropTypes.bool,
-    totalRows: PropTypes.number
+    totalRows: PropTypes.number,
+    demoMode: PropTypes.bool,
+    personalImagePreferences: PropTypes.arrayOf(PropTypes.object),
+    personalImageIdentity: PropTypes.shape({
+      patientId: PropTypes.string,
+      workspaceId: PropTypes.string
+    })
   };
 
   static defaultProps = {
@@ -116,29 +133,108 @@ export class Board extends Component {
     scannerSettings: { active: false, delay: 2000, strategy: 'automatic' },
     selectedTileIds: [],
     emptyVoiceAlert: false,
-    userData: {}
+    userData: {},
+    demoMode: false,
+    personalImagePreferences: [],
+    personalImageIdentity: { patientId: '', workspaceId: '' }
   };
 
   constructor(props) {
     super(props);
+    const preferences = loadCommunicationPreferences();
 
     this.state = {
       openTitleDialog: false,
-      titleDialogValue: props.board && props.board.name ? props.board.name : ''
+      titleDialogValue: props.board && props.board.name ? props.board.name : '',
+      pictogramSortMode: preferences.pictogramSortMode,
+      pictogramOrdering: loadPictogramOrdering()
     };
 
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
+    this.communicationSupportRef = React.createRef();
   }
 
   componentDidMount() {
     if (this.props.scannerSettings.active) {
       this.props.onScannerActive();
     }
+    window.addEventListener(
+      COMMUNICATION_PREFERENCES_CHANGED_EVENT,
+      this.handleCommunicationPreferencesChanged
+    );
+    this.communicationSupportRef.current?.addEventListener(
+      'wheel',
+      this.handleCommunicationWheel,
+      { passive: false }
+    );
   }
 
+  componentWillUnmount() {
+    window.removeEventListener(
+      COMMUNICATION_PREFERENCES_CHANGED_EVENT,
+      this.handleCommunicationPreferencesChanged
+    );
+    this.communicationSupportRef.current?.removeEventListener(
+      'wheel',
+      this.handleCommunicationWheel
+    );
+  }
+
+  handleCommunicationWheel = event => {
+    const { deltaMode, deltaX, deltaY, target } = event;
+    if (
+      !event.cancelable ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      Math.abs(deltaY) <= Math.abs(deltaX) ||
+      target.closest?.('select, input[type="number"], input[type="range"]')
+    ) {
+      return;
+    }
+
+    const panel = this.communicationSupportRef.current;
+    const canScroll = element =>
+      deltaY < 0
+        ? element.scrollTop > 0
+        : element.scrollTop < element.scrollHeight - element.clientHeight - 1;
+
+    // Let the panel and any nested scroller finish scrolling before the board.
+    for (let element = target; element && element !== panel; element = element.parentElement) {
+      if (
+        canScroll(element) &&
+        ['auto', 'scroll'].includes(window.getComputedStyle(element).overflowY)
+      ) {
+        return;
+      }
+    }
+    if (canScroll(panel)) return;
+
+    const board = this.props.board.isFixed
+      ? this.fixedBoardContainerRef.current
+      : this.boardContainerRef.current;
+    if (!board || !canScroll(board)) return;
+
+    event.preventDefault();
+    const units = deltaMode === 2 ? board.clientHeight : deltaMode === 1 ? 16 : 1;
+    board.scrollTop += deltaY * units;
+  };
+
+  handleCommunicationPreferencesChanged = event => {
+    const preferences =
+      (event && event.detail) || loadCommunicationPreferences();
+    this.setState({ pictogramSortMode: preferences.pictogramSortMode });
+  };
+
+  handlePictogramUsed = (boardId, tileId) => {
+    const pictogramOrdering = recordPictogramUsage(boardId, tileId);
+    this.setState({ pictogramOrdering });
+    return pictogramOrdering;
+  };
+
   handleTileClick = tile => {
-    const { onTileClick, isSelecting } = this.props;
+    const { board, onTileClick, isSelecting } = this.props;
 
     if (tile.loadBoard && !isSelecting) {
       const boardComponentRef = this.props.board.isFixed
@@ -146,8 +242,47 @@ export class Board extends Component {
         : 'boardContainerRef';
       this[boardComponentRef].current.scrollTop = 0;
     }
+    if (!tile.loadBoard && !isSelecting) {
+      this.handlePictogramUsed(board.id, tile.id);
+    }
     onTileClick(tile);
   };
+
+  getManualBoardTiles(board) {
+    const sourceTiles = Array.isArray(board.tiles) ? board.tiles : [];
+    const byId = new Map(sourceTiles.map(tile => [tile.id, tile]));
+    const explicitIds =
+      board.grid && Array.isArray(board.grid.order)
+        ? board.grid.order.reduce(
+            (ids, row) =>
+              ids.concat(
+                (Array.isArray(row) ? row : []).filter(id => byId.has(id))
+              ),
+            []
+          )
+        : [];
+    const seen = new Set(explicitIds);
+    return explicitIds
+      .map(id => byId.get(id))
+      .concat(sourceTiles.filter(tile => !seen.has(tile.id)));
+  }
+
+  getDisplayBoardTiles(board, sortMode) {
+    return sortPictogramsForDisplay(
+      this.getManualBoardTiles(board),
+      sortMode,
+      this.state.pictogramOrdering,
+      board.id
+    );
+  }
+
+  buildFixedGridOrder(tiles, rows, columns) {
+    const firstPageIds = tiles.slice(0, rows * columns).map(tile => tile.id);
+    let tileIndex = 0;
+    return [...Array(rows)].map(() =>
+      [...Array(columns)].map(() => firstPageIds[tileIndex++] || null)
+    );
+  }
 
   handleTileFocus = tileId => {
     const { onFocusTile, board } = this.props;
@@ -206,6 +341,12 @@ export class Board extends Component {
         ...tileToRender,
         label: resolveTileLabel(tileToRender, this.props.intl)
       };
+      const displayTile =
+        applyPersonalImagePreferencesToItems(
+          [tile],
+          this.props.personalImagePreferences,
+          this.props.personalImageIdentity
+        )[0] || tile;
       const isSelected = selectedTileIds.includes(tile.id);
       const variant = Boolean(tile.loadBoard) ? 'folder' : 'button';
 
@@ -224,7 +365,10 @@ export class Board extends Component {
             }}
           >
             <Symbol
-              image={tile.image}
+              image={displayTile.image}
+              mediaType={displayTile.mediaType}
+              video={displayTile.video}
+              videoAutoPlay={displayTile.mediaType === 'video'}
               label={tile.label}
               keyPath={tile.keyPath}
               labelpos={displaySettings.labelPosition}
@@ -248,6 +392,12 @@ export class Board extends Component {
       ...tileToRender,
       label: resolveTileLabel(tileToRender, this.props.intl)
     };
+    const displayTile =
+      applyPersonalImagePreferencesToItems(
+        [tile],
+        this.props.personalImagePreferences,
+        this.props.personalImageIdentity
+      )[0] || tile;
     const {
       isSelecting,
       isSaving,
@@ -273,7 +423,10 @@ export class Board extends Component {
         id={tile.id}
       >
         <Symbol
-          image={tile.image}
+          image={displayTile.image}
+          mediaType={displayTile.mediaType}
+          video={displayTile.video}
+          videoAutoPlay={displayTile.mediaType === 'video'}
           label={tile.label}
           keyPath={tile.keyPath}
           labelpos={displaySettings.labelPosition}
@@ -333,7 +486,14 @@ export class Board extends Component {
       speak
     } = this.props;
 
-    const tiles = this.renderTiles(board.tiles);
+    const activePictogramSortMode = isSelecting
+      ? 'manual'
+      : this.state.pictogramSortMode;
+    const displayBoardTiles = this.getDisplayBoardTiles(
+      board,
+      activePictogramSortMode
+    );
+    const tiles = this.renderTiles(displayBoardTiles);
     const cols = DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const isLoggedIn = !!userData.email;
     const isNavigationButtonsOnTheSide =
@@ -370,6 +530,18 @@ export class Board extends Component {
               <OutputContainer />
             </div>
           </Scannable>
+          <div
+            className="Board__communicationSupport"
+            ref={this.communicationSupportRef}
+          >
+            <CommunicationSupportFeature
+              variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
+              outputBarVisible={!this.props.displaySettings.hideOutputActive}
+              demoMode={this.props.demoMode}
+              pictogramOrdering={this.state.pictogramOrdering}
+              onPictogramUsed={this.handlePictogramUsed}
+            />
+          </div>
 
           <Navbar
             className="Board__navbar"
@@ -385,6 +557,7 @@ export class Board extends Component {
             userData={userData}
             publishBoard={publishBoard}
             showNotification={this.props.showNotification}
+            demoMode={this.props.demoMode}
           />
           {emptyVoiceAlert && (
             <Alert variant="filled" severity="error">
@@ -427,6 +600,7 @@ export class Board extends Component {
             onAddClick={onAddClick}
             isFixedBoard={isFixedBoard}
             onDeleteClick={onDeleteClick}
+            deleteContextKey={this.props.deleteContextKey}
             onEditClick={onEditClick}
             onSaveBoardClick={onSaveBoardClick}
             onSelectAllToggle={onSelectAllToggle}
@@ -437,6 +611,7 @@ export class Board extends Component {
             onPasteTiles={onPasteTiles}
             copiedTiles={this.props.copiedTiles}
           />
+          {this.props.galleryUndoControl}
           <div className="BoardSideButtonsContainer">
             {navigationSettings.caBackButtonActive && (
               <NavigationButtons
@@ -484,8 +659,24 @@ export class Board extends Component {
 
                 {board.isFixed && (
                   <FixedGrid
-                    order={board.grid ? board.grid.order : []}
-                    items={board.tiles}
+                    order={
+                      activePictogramSortMode === 'popularity'
+                        ? this.buildFixedGridOrder(
+                            displayBoardTiles,
+                            board.grid ? board.grid.rows : DEFAULT_ROWS_NUMBER,
+                            board.grid
+                              ? board.grid.columns
+                              : DEFAULT_COLUMNS_NUMBER
+                          )
+                        : board.grid
+                        ? board.grid.order
+                        : []
+                    }
+                    items={
+                      activePictogramSortMode === 'popularity'
+                        ? displayBoardTiles
+                        : board.tiles
+                    }
                     columns={
                       board.grid ? board.grid.columns : DEFAULT_COLUMNS_NUMBER
                     }

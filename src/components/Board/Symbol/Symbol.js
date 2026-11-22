@@ -9,12 +9,18 @@ import { LABEL_POSITION_BELOW } from '../../Settings/Display/Display.constants';
 import './Symbol.css';
 import { Typography } from '@material-ui/core';
 import { getArasaacDB } from '../../../idb/arasaac/arasaacdb';
+import LocalSnapshotImage from '../CommunicationSupport/LocalSnapshotImage.component';
 
 const propTypes = {
   /**
    * Image to display
    */
   image: PropTypes.string,
+  mediaType: PropTypes.oneOf(['image', 'gif', 'video']),
+  video: PropTypes.string,
+  videoAutoPlay: PropTypes.bool,
+  videoControls: PropTypes.bool,
+  videoLoop: PropTypes.bool,
   /**
    * Label to display
    */
@@ -39,10 +45,17 @@ function Symbol(props) {
     onWrite,
     intl,
     image,
+    mediaType,
+    video,
+    videoAutoPlay,
+    videoControls,
+    videoLoop,
+    localOnly = false,
     ...other
   } = props;
 
   const [src, setSrc] = useState(image ? formatSrc(image) : '');
+  const [failedSource, setFailedSource] = useState('');
   const objectUrlRef = useRef(null);
 
   const fetchArasaacImagefromIndexedDB = useCallback(async id => {
@@ -62,9 +75,9 @@ function Symbol(props) {
       let cancelled = false;
 
       async function getSrc() {
-        const imageFromIndexedDb = await fetchArasaacImagefromIndexedDB(
-          keyPath
-        );
+        // A captured private/embedded image wins over a mutable library key.
+        const imageFromIndexedDb = /^data:image\//.test(image || '')
+          ? null : await fetchArasaacImagefromIndexedDB(keyPath);
 
         if (cancelled) return;
 
@@ -103,6 +116,9 @@ function Symbol(props) {
   );
 
   const symbolClassName = classNames('Symbol', className);
+  const videoSrc = video ? formatSrc(video) : '';
+  const shouldRenderVideo =
+    mediaType === 'video' && videoSrc && (videoAutoPlay || videoControls);
 
   const handleKeyPress = event => {
     if (event.key === 'Enter') {
@@ -141,7 +157,27 @@ function Symbol(props) {
         )}
 
       <div className="Symbol__image-container">
-        {src && <img className="Symbol__image" src={src} alt="" />}
+        {shouldRenderVideo ? (
+          <video
+            autoPlay={videoAutoPlay}
+            className="Symbol__image Symbol__video"
+            controls={videoControls}
+            loop={videoLoop}
+            muted
+            playsInline
+            poster={src}
+            src={videoSrc}
+          />
+        ) : localOnly ? (
+          <LocalSnapshotImage className="Symbol__image" src={image} alt="" />
+        ) : (
+          src && <img className="Symbol__image" src={src} alt=""
+            style={failedSource === src ? { display: 'none' } : undefined}
+            onLoad={() => setFailedSource('')}
+            onError={() => setFailedSource(src)} />
+        )}
+        {!shouldRenderVideo && (!src || failedSource === src) &&
+          <span role="status">{label} · 图片暂不可用，可在编辑中重新选择或保留文字</span>}
       </div>
 
       {props.type !== 'live' &&
@@ -154,7 +190,10 @@ function Symbol(props) {
 }
 Symbol.propTypes = propTypes;
 Symbol.defaultProps = {
-  labelpos: LABEL_POSITION_BELOW
+  labelpos: LABEL_POSITION_BELOW,
+  videoAutoPlay: false,
+  videoControls: false,
+  videoLoop: true
 };
 
 export default Symbol;

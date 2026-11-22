@@ -1,4 +1,6 @@
 import React, { PureComponent } from 'react';
+import { legacyServicesEnabled } from '../../legacyServices';
+import { getProductLinks } from '../../productLinks';
 import PropTypes from 'prop-types';
 import { FormattedMessage, intlShape } from 'react-intl';
 import { Link } from 'react-router-dom';
@@ -18,6 +20,7 @@ import HelpIcon from '@material-ui/icons/Help';
 import IconButton from '../UI/IconButton';
 import LiveHelpIcon from '@material-ui/icons/LiveHelp';
 import SymbolsIcon from '@material-ui/icons/EmojiSymbols';
+import ChatIcon from '@material-ui/icons/Chat';
 
 import messages from './Settings.messages';
 import SettingsSection from './SettingsSection.component';
@@ -36,6 +39,7 @@ import {
   ADSENSE_CLIENT,
   ADD_SLOT_SETTINGS_TOP
 } from '../../constants';
+import { COMMUNICATION_SUPPORT_ROUTE_SEGMENTS } from '../../common/communicationSupport/legacy';
 
 const propTypes = {
   isLogged: PropTypes.bool.isRequired,
@@ -51,7 +55,7 @@ export class Settings extends PureComponent {
 
     function handleLogOutClick() {
       if (isAndroid()) {
-        window.FirebasePlugin.unregister();
+        window.FirebasePlugin?.unregister?.();
         window.facebookConnectPlugin.logout(
           function(msg) {
             console.log('disconnect facebook msg' + msg);
@@ -71,7 +75,9 @@ export class Settings extends PureComponent {
             <UserIcon link={false} accountIcon={PersonIcon} />
           </div>
         ),
-        secondary: isLogged ? user.name : null,
+        secondary: isLogged
+          ? [user.name, user.phoneMasked].filter(Boolean).join(' · ')
+          : null,
         text: isLogged ? messages.username : messages.guest,
         url: '/settings/people',
         rightContent: isLogged ? (
@@ -162,6 +168,16 @@ export class Settings extends PureComponent {
         settings: systemSettings
       },
       {
+        subheader: messages.communicationSupport,
+        settings: [
+          {
+            icon: <ChatIcon />,
+            text: messages.communicationSupport,
+            url: `/settings/${COMMUNICATION_SUPPORT_ROUTE_SEGMENTS.default}`
+          }
+        ]
+      },
+      {
         subheader: messages.help,
         settings: [
           {
@@ -182,15 +198,17 @@ export class Settings extends PureComponent {
           {
             icon: <FeedbackIcon />,
             text: messages.feedback,
+            secondary: getProductLinks().support ? null : '反馈入口尚未开放',
             onClick: this.handleFeedbackClick
           }
-        ]
+        ].filter(item => legacyServicesEnabled || item.text !== messages.donate)
       }
     ];
   }
 
   handleFeedbackClick = () => {
-    window.location.href = 'mailto:support@cboard.io?subject=Cboard feedback';
+    const { support } = getProductLinks();
+    if (support) window.location.href = support;
   };
   handleDonateClick = () => {
     window.open('https://opencollective.com/cboard#backer', '_blank');
@@ -254,6 +272,11 @@ export class Settings extends PureComponent {
         }
       >
         {/*<this.AddSense />*/}
+        {process.env.REACT_APP_CARE_COLLABORATION === 'true' && (
+          <Button component={Link} to="/care">
+            患者档案与家庭协作
+          </Button>
+        )}
         {(isDownloadingLang && (
           <div className="Settings__spinner-container">
             <CircularProgress

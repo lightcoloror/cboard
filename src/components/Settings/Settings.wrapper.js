@@ -1,5 +1,6 @@
 import React, { Fragment } from 'react';
-import { Route, Switch } from 'react-router-dom';
+import { Route, Switch, Redirect } from 'react-router-dom';
+import { legacyServicesEnabled } from '../../legacyServices';
 
 import Settings from './Settings.container';
 import People from './People';
@@ -14,13 +15,25 @@ import Scanning from './Scanning';
 import Navigation from './Navigation';
 import Help from './Help';
 import Symbols from './Symbols';
+import CommunicationSupport from './CommunicationSupport';
+import Tuyujia from './Tuyujia';
+import { COMMUNICATION_SUPPORT_ROUTE_SEGMENTS } from '../../common/communicationSupport/legacy';
 
 const SettingsWrapper = ({ match }) => (
   <Fragment>
     <Route exact component={Settings} />
     <Switch>
       <Route path={`${match.url}/people`} component={People} />
-      <Route path={`${match.url}/subscribe`} component={Subscribe} />
+      <Route
+        path={`${match.url}/subscribe`}
+        render={props =>
+          legacyServicesEnabled ? (
+            <Subscribe {...props} />
+          ) : (
+            <Redirect to="/care" />
+          )
+        }
+      />
       <Route path={`${match.url}/language`} component={Language} />
       <Route path={`${match.url}/speech`} component={Speech} />
       <Route path={`${match.url}/export`} component={Export} />
@@ -31,6 +44,26 @@ const SettingsWrapper = ({ match }) => (
       <Route path={`${match.url}/scanning`} component={Scanning} />
       <Route path={`${match.url}/navigation`} component={Navigation} />
       <Route path={`${match.url}/symbols`} component={Symbols} />
+      <Route
+        path={`${match.url}/${COMMUNICATION_SUPPORT_ROUTE_SEGMENTS.default}`}
+        render={props =>
+          legacyServicesEnabled ? (
+            <CommunicationSupport {...props} />
+          ) : (
+            <Redirect to="/care" />
+          )
+        }
+      />
+      <Route
+        path={`${match.url}/${COMMUNICATION_SUPPORT_ROUTE_SEGMENTS.tuyujia}`}
+        render={props =>
+          legacyServicesEnabled ? (
+            <Tuyujia {...props} />
+          ) : (
+            <Redirect to="/care" />
+          )
+        }
+      />
     </Switch>
   </Fragment>
 );

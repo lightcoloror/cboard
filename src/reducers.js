@@ -8,6 +8,7 @@ import {
 import localForage from 'localforage';
 import localStorage from 'redux-persist/lib/storage';
 import { appInsights } from './appInsights';
+import { createAsyncMemoryStorage } from './demoMode';
 
 import appReducer from './components/App/App.reducer';
 import languageProviderReducer from './providers/LanguageProvider/LanguageProvider.reducer';
@@ -18,6 +19,7 @@ import communicatorReducer from './components/Communicator/Communicator.reducer'
 import notificationsReducer from './components/Notifications/Notifications.reducer';
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
+import { migrateReviewedDefaultGallery } from './common/communicationSupport/defaultGalleryMigration';
 
 localForage.config({
   name: 'cboard',
@@ -110,7 +112,29 @@ export const createMigratingStorage = (oldStorage, newStorage) => ({
   }
 });
 
-const migratingStorage = createMigratingStorage(localStorage, localForage);
+// Serialize the existing backend, including removals, so an older root write
+// cannot finish after a newer one. Each caller still observes its own failure.
+const orderedBackends = new WeakMap();
+export function createOrderedStorage(backend) {
+  if (orderedBackends.has(backend)) return orderedBackends.get(backend);
+  let tail = Promise.resolve();
+  const enqueue = operation => {
+    const result = tail.then(operation);
+    tail = result.catch(() => {});
+    return result;
+  };
+  const storage = {
+    getItem: key => enqueue(() => backend.getItem(key)),
+    setItem: (key, value) => enqueue(async () => {
+      const result = await backend.setItem(key, value);
+      if (result === false) throw new Error('Persistence backend rejected the write');
+      return result;
+    }),
+    removeItem: key => enqueue(() => backend.removeItem(key))
+  };
+  orderedBackends.set(backend, storage);
+  return storage;
+}
 
 export const boardMigrations = {
   0: state => {
@@ -128,7 +152,8 @@ export const boardMigrations = {
       ...state.board,
       syncMeta: state.board?.syncMeta ?? {}
     }
-  })
+  }),
+  2: state => migrateReviewedDefaultGallery(state, DEFAULT_BOARDS.advanced)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -139,23 +164,31 @@ export const boardSyncTransform = createTransform(
   { whitelist: ['board'] }
 );
 
-const config = {
-  key: 'root',
-  storage: migratingStorage,
-  blacklist: ['language'],
-  version: 1,
-  migrate: createMigrate(boardMigrations, { debug: false }),
-  transforms: [boardSyncTransform]
-};
+export function createPersistenceContext({ demoMode = false, storage, legacyStorage = localStorage } = {}) {
+  const strictStorage = createOrderedStorage(storage || (demoMode ? createAsyncMemoryStorage() : localForage));
+  const persistenceStorage = demoMode
+    ? strictStorage
+    : createMigratingStorage(legacyStorage, strictStorage);
+  const rootConfig = {
+    key: 'root',
+    storage: persistenceStorage,
+    blacklist: ['language'],
+    version: 2,
+    migrate: createMigrate(boardMigrations, { debug: false }),
+    transforms: [boardSyncTransform]
+  };
+  return { rootConfig, strictStorage };
+}
 
-const languagePersistConfig = {
-  key: 'language',
-  storage: migratingStorage,
-  blacklist: ['langsFetched']
-};
+export default function createReducer(options = {}) {
+  const { rootConfig } = options.persistence || createPersistenceContext(options);
+  const languagePersistConfig = {
+    key: 'language',
+    storage: rootConfig.storage,
+    blacklist: ['langsFetched']
+  };
 
-export default function createReducer() {
-  return persistCombineReducers(config, {
+  return persistCombineReducers(rootConfig, {
     app: appReducer,
     language: persistReducer(languagePersistConfig, languageProviderReducer),
     speech: speechProviderReducer,

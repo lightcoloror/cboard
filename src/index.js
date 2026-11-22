@@ -2,7 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import 'fontsource-roboto';
 import { Provider } from 'react-redux';
-import { BrowserRouter, HashRouter, Route } from 'react-router-dom';
+import { Route } from 'react-router-dom';
+import PlatformRouter from './PlatformRouter';
 import { TouchBackend } from 'react-dnd-touch-backend';
 import { DndProvider } from 'react-dnd';
 import { PersistGate } from 'redux-persist/es/integration/react';
@@ -20,18 +21,21 @@ import configureStore, { getStore } from './store';
 import SubscriptionProvider from './providers/SubscriptionProvider';
 import { PAYPAL_CLIENT_ID } from './constants';
 import { initializeAppInsights } from './appInsights';
+import { isDemoMode, setDemoModeOverride } from './demoMode';
+import { legacyServicesEnabled } from './legacyServices';
 
-initializeAppInsights();
-const { persistor } = configureStore();
+const demoMode = isDemoMode();
+setDemoModeOverride(demoMode ? true : null);
+if (!demoMode) {
+  initializeAppInsights();
+}
+const { persistor } = configureStore({}, { demoMode });
 const store = getStore();
 const dndOptions = {
   enableTouchEvents: true,
   enableMouseEvents: true,
   enableKeyboardEvents: true
 };
-
-// When running in Cordova, must use the HashRouter
-const PlatformRouter = isCordova() ? HashRouter : BrowserRouter;
 
 // PayPal configuration
 const paypalOptions = {
@@ -48,7 +52,10 @@ const renderApp = () => {
   ReactDOM.render(
     <Provider store={store}>
       <PersistGate persistor={persistor}>
-        <PayPalScriptProvider options={paypalOptions}>
+        <PayPalScriptProvider
+          options={paypalOptions}
+          deferLoading={!legacyServicesEnabled}
+        >
           <SpeechProvider>
             <LanguageProvider>
               <ThemeProvider>
