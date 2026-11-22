@@ -1987,3 +1987,12 @@
   line-height: 1.5;
 }
 
+.Symbol.CommunicationSupportPanel__symbol--preview .Symbol__label {
+  flex-shrink: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.Symbol.CommunicationSupportPanel__symbol--preview .Symbol__image-container {
+  min-height: 0;
+}

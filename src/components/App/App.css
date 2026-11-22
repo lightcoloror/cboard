@@ -126,13 +126,13 @@
 }
 
 .Cboard__FontSize__Standard {
-  font-size: 14px;
+  font-size: 87.5%;
 }
 
 .Cboard__FontSize__Large {
-  font-size: 18px;
+  font-size: 112.5%;
 }
 
 .Cboard__FontSize__ExtraLarge {
-  font-size: 22px;
+  font-size: 137.5%;
 }
