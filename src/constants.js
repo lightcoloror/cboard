@@ -1,14 +1,18 @@
 import { isCordova } from './cordova-util';
 
-let host = window.location.host || '';
-host = host.startsWith('www.') ? host.slice(4) : host;
+const { host, hostname, origin, protocol } = window.location;
+const apiHost = host.startsWith('www.') ? host.slice(4) : host;
+const isLoopbackHost = /^(?:localhost|127(?:\.[0-9]+){3}|\[::1\])$/i.test(hostname);
+const defaultApiUrl = isLoopbackHost
+  ? `${origin}/api/`
+  : `${protocol}//api.${apiHost}`;
 const DEV_API_URL = process.env.REACT_APP_DEV_API_URL || null;
 export const ARASAAC_BASE_PATH_API = 'https://api.arasaac.org/api/';
 export const GLOBALSYMBOLS_BASE_PATH_API = 'https://globalsymbols.com/api/v1/';
 
 const RAW_API_URL = isCordova()
   ? 'https://api.app.cboard.io/'
-  : DEV_API_URL || `${window.location.protocol}//api.${host}`;
+  : DEV_API_URL || defaultApiUrl;
 const RAW_API_URL_LAST_CHAR = RAW_API_URL.length - 1;
 export const API_URL =
   RAW_API_URL[RAW_API_URL_LAST_CHAR] === '/' ? RAW_API_URL : `${RAW_API_URL}/`;

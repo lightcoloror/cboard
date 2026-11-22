@@ -417,16 +417,24 @@ test('Receiver guards: protects pictures by sourceSpan on new sentences and enfo
     familyId: 'synthetic-clarify-family',
     relationship: { role: 'patient', defaultMode: 'expression' }
   };
+  const careRequests = new Set();
   await page.route('**/api/care/**', route => {
-    const path = new URL(route.request().url()).pathname;
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    careRequests.add(`${method} ${path}`);
     const body =
-      path === '/api/care/profiles'
+      path === '/api/care/profiles' && method === 'GET'
         ? [profile]
-        : path === '/api/care/context'
+        : path === '/api/care/context' && method === 'GET'
         ? { selectedProfileId: profile.id }
-        : path.endsWith('/favorites')
+        : path === '/api/care/context' && method === 'PUT' &&
+          request.postDataJSON()?.profileId === profile.id
+        ? { selectedProfileId: profile.id }
+        : path === `/api/care/profiles/${profile.id}/favorites` && method === 'GET'
         ? { items: [] }
-        : {
+        : path === `/api/care/profiles/${profile.id}` && method === 'GET'
+        ? {
             ...profile,
             cursor: 1,
             permissions: ['read'],
@@ -457,8 +465,10 @@ test('Receiver guards: protects pictures by sourceSpan on new sentences and enfo
                 }
               }
             ]
-          };
+          }
+        : null;
     return route.fulfill({
+      status: body === null ? 404 : 200,
       contentType: 'application/json',
       body: JSON.stringify(body)
     });
@@ -581,6 +591,15 @@ test('Receiver guards: protects pictures by sourceSpan on new sentences and enfo
     has: page.locator('.CommunicationSupportPanel__token', { hasText: /张三/ })
   });
   await expect(zsfRow.locator('img')).toHaveCount(0);
+
+  if (await page.getByRole('button', { name: '切换患者档案' }).count()) {
+    expect(careRequests).toContain('GET /api/care/profiles');
+    expect(careRequests).toContain('GET /api/care/context');
+    expect(careRequests).toContain('PUT /api/care/context');
+    expect(careRequests).toContain(`GET /api/care/profiles/${profile.id}`);
+    await activate(workspace.getByRole('button', { name: '返回图板' }), touch);
+    await expect(panel.getByRole('button', { name: '核心词', exact: true })).toBeVisible();
+  }
 });
 
 test('Scene 06: rejecting water candidates offers cold-water followup & supplement and persists "我要冷水。"', async ({

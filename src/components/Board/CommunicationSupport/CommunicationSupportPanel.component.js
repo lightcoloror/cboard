@@ -1548,6 +1548,11 @@ function CommunicationSupportWorkspace({
     setShowReceiver(true);
   }
 
+  function returnFromReceiver() {
+    setShowReceiver(false);
+    if (careMode) setIsExpanded(true);
+  }
+
   return (
     <section
       className={`CommunicationSupportPanel CommunicationSupportPanel--grid-${
@@ -1849,7 +1854,7 @@ function CommunicationSupportWorkspace({
         </div>
       <CommunicationReceiverDialog
         open={showReceiver}
-        onClose={() => setShowReceiver(false)}
+        onClose={returnFromReceiver}
         title={copy.receiverDialogTitle}
         subtitle={copy.receiverDialogSubtitle}
         closeLabel={copy.returnToBoard}
