@@ -24,14 +24,14 @@ async function captureNative(context,page,file){
  }finally{await session.detach();}
 }
 async function metrics(page,scope){return page.locator(scope).evaluate(node=>{
- const rows=[...node.querySelectorAll('button,textarea,input,.CommunicationSupportPanel__originalText,.Symbol__label')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0).map(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n);return{tag:n.tagName,text:n.value||n.textContent||n.getAttribute('aria-label'),className:String(n.className),font:s.fontSize,line:s.lineHeight,left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,width:r.width,scrollWidth:n.scrollWidth,clientWidth:n.clientWidth,scrollHeight:n.scrollHeight,clientHeight:n.clientHeight,overflowX:s.overflowX,overflowY:s.overflowY}});
+ const rows=[...node.querySelectorAll('button,textarea,input,.CommunicationSupportPanel__originalText,.Symbol__label')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0).map(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n);const scroller=n.closest('.CommunicationSupportPanel__displayOverlay');const horizontalSequence=Boolean(scroller&&['auto','scroll'].includes(getComputedStyle(scroller).overflowX)&&scroller.scrollWidth>scroller.clientWidth+1);return{horizontalSequence,tag:n.tagName,text:n.value||n.textContent||n.getAttribute('aria-label'),className:String(n.className),font:s.fontSize,line:s.lineHeight,left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,width:r.width,scrollWidth:n.scrollWidth,clientWidth:n.clientWidth,scrollHeight:n.scrollHeight,clientHeight:n.clientHeight,overflowX:s.overflowX,overflowY:s.overflowY}});
  return {viewport:{innerWidth:window.innerWidth,outerWidth:window.outerWidth,innerHeight:window.innerHeight,outerHeight:window.outerHeight,dpr:window.devicePixelRatio,visualScale:window.visualViewport.scale,rootFont:getComputedStyle(document.documentElement).fontSize},documentWidth:document.documentElement.scrollWidth,scopeWidth:node.scrollWidth,scopeClient:node.clientWidth,rows};});}
 function inspect(result,stage,x){
  if(x.documentWidth>x.viewport.innerWidth+1)result.issues.push({stage,type:'document-horizontal-overflow',width:x.documentWidth,viewport:x.viewport.innerWidth});
  for(const n of x.rows){
   if((n.overflowX==='hidden'||n.overflowX==='clip')&&n.scrollWidth>n.clientWidth+2&&n.tag!=='INPUT')result.issues.push({stage,type:'clipped-horizontal',node:n});
   if((n.overflowY==='hidden'||n.overflowY==='clip')&&n.scrollHeight>n.clientHeight+2)result.issues.push({stage,type:'clipped-vertical',node:n});
-  if(n.left< -1||n.right>x.viewport.innerWidth+1)result.issues.push({stage,type:'control-outside-viewport',node:n});
+  if((n.left< -1||n.right>x.viewport.innerWidth+1)&&!(n.tag==='P'&&n.className.includes('Symbol__label')&&n.horizontalSequence))result.issues.push({stage,type:'control-outside-viewport',node:n});
  }
 }
 async function run(){
@@ -45,7 +45,7 @@ async function run(){
   const result={id:cfg.id,config:cfg,issues:[],requests:[],audio:[],stages:{}};
   const c=await chromium.launchPersistentContext(path.join(root,runId+'-profile-'+cfg.id),{channel:'chrome',headless:true,viewport:null,deviceScaleFactor:undefined,screen:undefined,isMobile:false,hasTouch:false,args:[`--window-size=${cfg.windowWidth||1280},1000`],serviceWorkers:'block'});
   try{
-   await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='127.0.0.1'&&!u.pathname.startsWith('/api/'))return r.continue();result.requests.push({path:u.pathname,method:r.request().method()});return r.abort();});
+   await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===new URL(baseURL).origin&&!u.pathname.startsWith('/api/'))return r.continue();result.requests.push({path:u.pathname,method:r.request().method()});return r.abort();});
    const p=c.pages()[0];p.setDefaultTimeout(12000);
    await installTts(p);
    await p.goto('chrome://settings/appearance');
@@ -84,18 +84,18 @@ async function run(){
    result.pictureIds=result.before.flatMap(record=>record.output.filter(item=>!item.textOnly&&item.image).map(item=>item.id));
    assert(result.pictureIds.length>=2,'Keep actual matched pictures; do not turn the entire test into text-only');
    result.stages.display=await metrics(p,'[role="dialog"]:has(.CommunicationSupportPanel__originalText)');inspect(result,'display',result.stages.display);
-   const cards=display.getByRole('listitem');const cardCount=await cards.count();
+   const cards=display.locator('.CommunicationSupportPanel__displayItem');const cardCount=await cards.count();
    assert(cardCount>0);result.reachableCardPositions=[];result.cardGeometry=[];
    for(const index of [...new Set([0,Math.floor(cardCount/2),cardCount-1])]){
     const card=cards.nth(index);
-    await card.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest'}));
+    await card.evaluate(node=>node.scrollIntoView({block:'center',inline:'start'}));
     await expect.poll(async()=>card.evaluate(node=>{
-     const r=node.getBoundingClientRect();return r.top>=-1&&r.bottom<=window.innerHeight+1;
+     const r=node.getBoundingClientRect();return r.top>=-1&&r.bottom<=window.innerHeight+1&&r.left>=-1&&r.right<=window.innerWidth+1;
     }),{timeout:3000,intervals:[50,100,200],message:'Wait for the native scroll animation to put the complete card in view'}).toBe(true);
     const box=await card.evaluate(node=>node.getBoundingClientRect().toJSON());
-    const automationBox=await card.boundingBox();const height=await p.evaluate(()=>window.innerHeight);
+    const automationBox=await card.boundingBox();const height=await p.evaluate(()=>window.innerHeight);const width=await p.evaluate(()=>window.innerWidth);
     result.cardGeometry.push({index,cssBox:box,automationBox,viewportHeight:height});
-    assert(box&&box.top>=-1&&box.bottom<=height+1,'First/middle/last sequence cards must be vertically reachable in native CSS coordinates');
+    assert(box&&box.top>=-1&&box.bottom<=height+1&&box.left>=-1&&box.right<=width+1,'First/middle/last sequence cards must be fully reachable in both axes in native CSS coordinates');
     result.reachableCardPositions.push(index);
    }
    const stop=display.getByRole('button',{name:'停止播报',exact:true});await stop.scrollIntoViewIfNeeded();await stop.click();

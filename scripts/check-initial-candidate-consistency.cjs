@@ -83,7 +83,7 @@ async function run(
   try {
     await c.route('**/*', async route => {
       const u = new URL(route.request().url());
-      if (u.hostname !== '127.0.0.1' || u.pathname.startsWith('/api/')) {
+      if (u.origin !== new URL(base).origin || u.pathname.startsWith('/api/')) {
         r.requests.push({ path: u.pathname, blocked: true });
         return route.abort();
       }
@@ -120,13 +120,13 @@ async function run(
     await installTts(p);
     p.setDefaultTimeout(12000);
     const snapshot = async (label, text = source) => {
-      const first = p.getByRole('button', { name: '开始使用', exact: true });
-      if (await first.isVisible()) await first.click();
       if (!(await p.locator('#receiver-input').isVisible()))
         await p
           .locator('.CommunicationSupportPanel')
           .getByRole('button', { name: '接收理解', exact: true })
           .click();
+      const first = p.getByRole('button', { name: '开始使用', exact: true });
+      if (await first.isVisible()) await first.click();
       const previous = await p.evaluate(() =>
         Math.max(
           0,
