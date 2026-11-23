@@ -13,9 +13,17 @@ function isWhereLocationTile(item) {
   return /(?:^|\/)where(?:_1)?\.svg(?:[?#]|$)/u.test(image);
 }
 
-export function buildCandidatePictureOptions(sentences, boards) {
+function normalizePictureWording(value) {
+  return String(value || '').replace(/\s/gu, '').replace(/[。！.!]+$/u, '');
+}
+
+export function buildCandidatePictureOptions(sentences, boards, originalOutput = [], intl) {
+  const selected = originalOutput.filter(item => item && !isReceiverPunctuation(item.label));
+  const selectedText = selected.map(item => item.label).join('');
+  const canShowSelected = selected.length > 0 &&
+    selected.every(item => item.image && !item.textOnly && item.label);
   const options = sentences.map(sentence => {
-    const { reviewItems } = buildReceiverLoopState(sentence, boards);
+    const { reviewItems } = buildReceiverLoopState(sentence, boards, { intl });
     const rawPictures = [];
     let negationCard;
     let hasLocationQuestionPicture = false;
@@ -59,13 +67,27 @@ export function buildCandidatePictureOptions(sentences, boards) {
         hasOtherError = true;
       }
     }
-    const expanded = expandActionNegationVisuals(rawPictures, boards);
+    const matchesSelection = canShowSelected &&
+      !/[?？]/u.test(sentence) &&
+      !/[「」『』“”‘’]/u.test(sentence) &&
+      normalizePictureWording(sentence) === normalizePictureWording(selectedText);
+    const selectedPictures = matchesSelection ? selected.map(item => ({
+      token: item.label,
+      label: item.label,
+      image: item.image,
+      ...(item.transferRecipient ? { transferRecipient: true } : {})
+    })) : rawPictures;
+    if (matchesSelection && !negationCard) {
+      negationCard = selected.find(item => item.label === '不');
+    }
+    const expanded = expandActionNegationVisuals(selectedPictures, boards, intl);
     const pictures = expanded.map(item => ({
       token: item.label || item.token,
-      image: item.image
+      image: item.image,
+      ...(item.transferRecipient ? { transferRecipient: true } : {})
     }));
     const needsAssistance =
-      hasOtherError ||
+      (!matchesSelection && hasOtherError) ||
       pictures.length === 0 ||
       (/[?？]/u.test(sentence) && !hasLocationQuestionPicture);
     return { sentence, pictures, negationCard, needsAssistance };
@@ -92,11 +114,21 @@ export function buildCandidatePictureOptions(sentences, boards) {
 
 export default function CandidatePictograms({ pictures }) {
   if (!pictures?.length) return null;
+  const giver = pictures[0];
+  const recipient = pictures[pictures.length - 1];
+  const directed = pictures.length === 4 && recipient.transferRecipient &&
+    ((giver.token === '我' && recipient.token === '你') ||
+      (giver.token === '你' && recipient.token === '我'));
+  const towardSelf = directed && recipient.token === '我';
+  // The patient and partner keep their places. Only the direction of the
+  // object changes, so the two options can be contrasted spatially.
+  const displayPictures = towardSelf ? [recipient, pictures[1], pictures[2], giver] : pictures;
+  const layout = directed ? ' CommunicationSupportPanel__candidatePictograms--directed' : '';
   return (
-    <span className="CommunicationSupportPanel__candidatePictograms">
-      {pictures.map(({ image, token, transferRecipient }, index) => (
+    <span className={`CommunicationSupportPanel__candidatePictograms${layout}`}>
+      {displayPictures.map(({ image, token, transferRecipient }, index) => (
         <React.Fragment key={`${token}-${index}`}>
-          {transferRecipient && <span className="CommunicationSupportPanel__candidateTransferArrow" aria-hidden="true">→</span>}
+          {transferRecipient && !directed && <span className="CommunicationSupportPanel__candidateTransferArrow" aria-hidden="true">→</span>}
           <span className="CommunicationSupportPanel__candidatePictogram">
             <LocalSnapshotImage
               src={image}
@@ -108,6 +140,10 @@ export default function CandidatePictograms({ pictures }) {
           </span>
         </React.Fragment>
       ))}
+      {directed && (
+        <span className="CommunicationSupportPanel__candidateTransferDirection"
+          aria-hidden="true" data-toward={towardSelf ? 'patient' : 'partner'} />
+      )}
     </span>
   );
 }

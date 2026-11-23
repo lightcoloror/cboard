@@ -27,6 +27,7 @@ export default function CommunicationPlaybackDialog({
   onReplay,
   onChooseCandidate,
   onNeitherCandidate,
+  onUnclearCandidate,
   onClose
 }) {
   const output = item && Array.isArray(item.output) ? item.output : [];
@@ -108,16 +109,19 @@ export default function CommunicationPlaybackDialog({
             </li>
           ))}
         </ol>
-        {(onNeitherCandidate || (paged && candidates.length > 1)) &&
+        {(onNeitherCandidate || onUnclearCandidate || (paged && candidates.length > 1)) &&
           <footer className="CommunicationSupportPanel__candidatePreviewFooter">
             {paged && candidates.length > 1 && <div className="CommunicationSupportPanel__candidatePreviewNav">
               <Button onClick={() => moveTo(index - 1)} disabled={index === 0}>上一句</Button>
               <span aria-live="polite">{index + 1} / {candidates.length}</span>
               <Button onClick={() => moveTo(index + 1)} disabled={index >= candidates.length - 1}>下一句</Button>
             </div>}
-            {onNeitherCandidate && <PatientActionButton action={PATIENT_ACTION_IDS.notUnderstood}
-              label="都不是／继续澄清" ariaLabel="都不是／继续澄清"
+            {onNeitherCandidate && <PatientActionButton action={PATIENT_ACTION_IDS.clear}
+              label="都不是" ariaLabel="都不是／继续澄清"
               variant="outlined" color="primary" onClick={onNeitherCandidate} />}
+            {onUnclearCandidate && <PatientActionButton action={PATIENT_ACTION_IDS.notUnderstood}
+              label="无法判断" ariaLabel="看图无法判断，继续澄清"
+              variant="outlined" color="primary" onClick={onUnclearCandidate} />}
           </footer>
         }
       </DialogContent>
@@ -200,6 +204,7 @@ CommunicationPlaybackDialog.propTypes = {
   onReplay: PropTypes.func.isRequired,
   onChooseCandidate: PropTypes.func,
   onNeitherCandidate: PropTypes.func,
+  onUnclearCandidate: PropTypes.func,
   onClose: PropTypes.func.isRequired
 };
 

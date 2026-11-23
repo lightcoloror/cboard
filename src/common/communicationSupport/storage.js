@@ -531,6 +531,11 @@ function normalizeMissingTokenRecord(entry) {
       : null,
     suggestedPictogram: suggestedPictograms[0] || null,
     suggestedPictograms,
+    contextualSuggestion:
+      typeof entry.contextualSuggestion?.source === 'string' &&
+      suggestedPictograms.some(picture => picture.id === entry.contextualSuggestion.id)
+        ? { id: entry.contextualSuggestion.id, source: entry.contextualSuggestion.source }
+        : null,
     source: entry.source ? String(entry.source).trim() : null,
     resolvedPictogramId: entry.resolvedPictogramId
       ? String(entry.resolvedPictogramId).trim()

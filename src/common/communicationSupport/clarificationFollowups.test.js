@@ -11,6 +11,9 @@ import {
   buildClarificationFollowupState,
   buildClarificationRecoveryQuestions,
   buildOnlineClarificationQuestionRequest,
+  buildVerifiedClarificationRecoveryQuestions,
+  canAdoptGlassesSearchReply,
+  canAdoptToiletClarificationReply,
   expandActionNegationVisuals,
   extractClarificationReplyChoices,
   getClarificationQuestionExamples,
@@ -20,7 +23,7 @@ import {
   resolveSupplementedExpressionChoices
 } from './clarificationFollowups';
 import { buildCandidatePictureOptions } from '../../components/Board/CommunicationSupport/CandidatePictograms.component';
-import { buildPartnerExpressionLoopState } from './expressionPipeline';
+import { buildExpressionCriticalPictureReview, buildPartnerExpressionLoopState } from './expressionPipeline';
 import { buildPersonalPictogramTileDTO } from './pictogramMetadataSuggestion';
 import {
   applyCommunicationAiResegmentation,
@@ -53,6 +56,150 @@ function makeOutput(labels) {
 }
 
 describe('clarificationFollowups', () => {
+  test('turns the unchanged toilet-roll selection into two distinct pictured meanings on old boards', () => {
+    const oldBoards = runtimeDtoBoards.map(board => ({ ...board,
+      tiles: board.tiles.filter(tile => !tile.id.startsWith('tuyujia-builtin-need-toilet'))
+    }));
+    const original = [{ id: 'rJVrBC96m9Kb', label: '卫生纸', image: '/symbols/mulberry/toilet_roll.svg' }];
+    expect(runtimeDtoBoards.flatMap(board => board.tiles).find(tile => tile.id === original[0].id))
+      .toMatchObject(original[0]);
+    expect(buildPartnerExpressionLoopState(original)).toMatchObject({ candidateSentences: ['卫生纸。'] });
+
+    const config = { originalOutput: original, boards: oldBoards, intl,
+      conversation: { turns: [{ text: '李私密刚问：你想上厕所吗？' }] } };
+    const question = '要上厕所，还是需要卫生纸？';
+    expect(buildVerifiedClarificationRecoveryQuestions(config)[0]).toBe(question);
+    const request = buildOnlineClarificationQuestionRequest(config);
+    expect(request).toMatchObject({
+      pictogramLabels: ['卫生纸'], candidateMode: 'compose-question',
+      meaningOptions: ['要上厕所', '需要卫生纸']
+    });
+    expect(JSON.stringify(request)).not.toContain('李私密');
+
+    const { reviewItems } = buildReceiverLoopState(question, oldBoards, { intl });
+    const localReply = assessClarificationReplyDraft(question, reviewItems, original, { boards: oldBoards, intl });
+    expect(localReply).toMatchObject({ canConfirmByPictures: true, mode: 'choice' });
+    expect(localReply.options.map(option => option.sentence)).toEqual(['要上厕所。', '需要卫生纸。']);
+    expect(localReply.options.map(option => option.reviewedOutput.map(tile => tile.image))).toEqual([
+      ['/symbols/mulberry/toilet_,_go_to_the.svg'], ['/symbols/mulberry/toilet_roll.svg']
+    ]);
+    const reverse = '需要卫生纸，还是要上厕所？';
+    expect(readOnlineClarificationQuestion({
+      isOfflineFallback: false, candidates: [reverse], composedMeaningIndexes: [2, 1]
+    }, request.meaningOptions, original, oldBoards, intl)?.options.map(option => option.sentence))
+      .toEqual(['需要卫生纸。', '要上厕所。']);
+
+    const identicalPictures = runtimeDtoBoards.map(board => ({ ...board, tiles: board.tiles.map(tile =>
+      tile.id === 'tuyujia-builtin-need-toilet' ? { ...tile, image: original[0].image } : tile
+    ) }));
+    expect(buildOnlineClarificationQuestionRequest({ ...config, boards: identicalPictures })).toBeNull();
+    expect(buildVerifiedClarificationRecoveryQuestions({ ...config, boards: identicalPictures })).toEqual([]);
+  });
+
+  test('keeps the other toilet meaning after explicit denial and discards personal or multi-card input', () => {
+    const original = makeOutput(['卫生卷纸']);
+    const config = { originalOutput: original, boards: runtimeDtoBoards, intl };
+    const paperDenied = ['你是要卫生卷纸吗？'];
+    expect(buildVerifiedClarificationRecoveryQuestions({ ...config, rejectedQuestions: paperDenied }))
+      .toEqual(['要上厕所吗？']);
+    expect(buildOnlineClarificationQuestionRequest({ ...config, rejectedQuestions: paperDenied })).toBeNull();
+    expect(canAdoptToiletClarificationReply(original, '需要卫生纸。', paperDenied)).toBe(false);
+    expect(canAdoptToiletClarificationReply(original, '要上厕所。', paperDenied)).toBe(true);
+    expect(buildVerifiedClarificationRecoveryQuestions({ ...config, rejectedQuestions: ['想上厕所吗？'] }))
+      .toEqual(['需要卫生纸吗？']);
+    expect(buildVerifiedClarificationRecoveryQuestions({
+      ...config, rejectedQuestions: ['需要卫生纸，还是要上厕所？']
+    })).toEqual([]);
+    expect(buildOnlineClarificationQuestionRequest({
+      ...config, originalOutput: [{ ...original[0], personId: 'device-private-id' }]
+    })).toBeNull();
+    expect(buildOnlineClarificationQuestionRequest({
+      ...config, originalOutput: makeOutput(['李私密', '卫生纸'])
+    })).toBeNull();
+    expect(buildOnlineClarificationQuestionRequest({
+      ...config, originalOutput: makeOutput(['我想上厕所'])
+    })).toBeNull();
+  });
+
+  test('asks about timing only after an uncertain toilet comparison and retains the paper check', () => {
+    const initial = '需要卫生纸，还是要上厕所？';
+    const timed = '现在要上厕所，还是可以等一下再上厕所？';
+    const original = makeOutput(['卫生纸']);
+    const oldBoards = runtimeDtoBoards.map(board => ({ ...board,
+      tiles: board.tiles.filter(tile => !/^tuyujia-builtin-(?:need-toilet|toilet-)/u.test(tile.id))
+    }));
+    const shown = { originalOutput: original, boards: oldBoards, intl, askedQuestions: [initial] };
+    expect(buildVerifiedClarificationRecoveryQuestions(shown)).not.toContain(timed);
+    expect(buildOnlineClarificationQuestionRequest(shown).pictogramLabels).toEqual(['卫生纸']);
+    const uncertain = { ...shown, uncertainQuestions: [initial] };
+    expect(buildVerifiedClarificationRecoveryQuestions(uncertain).slice(0, 2)).toEqual([timed, '需要卫生纸吗？']);
+
+    const request = buildOnlineClarificationQuestionRequest(uncertain);
+    expect(request).toMatchObject({
+      candidateMode: 'compose-question', pictogramLabels: ['卫生纸', '上厕所'],
+      meaningOptions: ['现在要上厕所', '可以等一下再上厕所']
+    });
+    const response = { isOfflineFallback: false, candidates: [timed], composedMeaningIndexes: [1, 2] };
+    const adopted = readOnlineClarificationQuestion(
+      response, request.meaningOptions, original, oldBoards, intl, [initial]
+    );
+    expect(adopted.options.map(option => option.sentence)).toEqual(['现在要上厕所。', '可以等一下再上厕所。']);
+    expect(adopted.options.map(option => option.reviewedOutput.map(tile => tile.image))).toEqual([
+      ['/symbols/tuyujia/toilet-now.png'], ['/symbols/tuyujia/toilet-can-wait.png']
+    ]);
+
+    const timingShown = { ...uncertain, askedQuestions: [initial, '可以等一下再上厕所，还是现在要上厕所？'] };
+    expect(buildVerifiedClarificationRecoveryQuestions(timingShown)).toEqual(['需要卫生纸吗？']);
+    expect(buildOnlineClarificationQuestionRequest(timingShown)).toBeNull();
+    const actionDenied = ['要上厕所吗？'];
+    expect(buildVerifiedClarificationRecoveryQuestions({ ...uncertain, rejectedQuestions: actionDenied }))
+      .toEqual(['需要卫生纸吗？']);
+    expect(buildVerifiedClarificationRecoveryQuestions({ ...uncertain, rejectedQuestions: [initial] })).toEqual([]);
+    expect(buildOnlineClarificationQuestionRequest({ ...uncertain, rejectedQuestions: [initial] })).toBeNull();
+    expect(canAdoptToiletClarificationReply(original, '现在要上厕所。', actionDenied)).toBe(false);
+    expect(canAdoptToiletClarificationReply(original, '要上厕所。', ['现在要上厕所吗？'])).toBe(true);
+    expect(canAdoptToiletClarificationReply(original, '现在要上厕所。', ['现在要上厕所吗？'])).toBe(false);
+  });
+
+  test('blocks a sparse glasses search and asks with visibly different object pictures', () => {
+    const original = makeOutput(['请', '找', '眼镜']);
+    const safe = buildExpressionCriticalPictureReview(original);
+    expect(safe).toMatchObject({ candidateSentences: [], needsPartnerChoice: true, partnerSelected: false });
+    expect(safe.outputSnapshot).toEqual(original);
+    expect(buildExpressionCriticalPictureReview(makeOutput(['请', '找', '眼镜盒', '眼镜'])).candidateSentences).toEqual([]);
+    expect(buildExpressionCriticalPictureReview(makeOutput(['找', '眼镜', '眼镜盒'])).candidateSentences).toEqual([]);
+    expect(buildExpressionCriticalPictureReview(makeOutput(['请', '找', '眼镜盒']))).toBeNull();
+    expect(buildExpressionCriticalPictureReview(makeOutput(['请', '找', '眼镜盒', '不是', '眼镜']))).toBeNull();
+    expect(buildExpressionCriticalPictureReview(makeOutput(['我', '戴', '眼镜']))).toBeNull();
+
+    const options = { originalOutput: original, boards: runtimeDtoBoards, intl };
+    const request = buildOnlineClarificationQuestionRequest(options);
+    expect(request).toMatchObject({
+      candidateMode: 'compose-question',
+      meaningOptions: ['找眼镜盒', '找眼镜'],
+      context: { recentSentences: ['眼镜与眼镜盒'] }
+    });
+    const question = '找眼镜盒，还是找眼镜？';
+    const reply = readOnlineClarificationQuestion({
+      isOfflineFallback: false, candidates: [question], composedMeaningIndexes: [1, 2]
+    }, request.meaningOptions, original, runtimeDtoBoards, intl);
+    expect(reply.options.map(option => option.sentence)).toEqual(['找眼镜盒。', '找眼镜。']);
+    expect(reply.options[0].reviewedOutput.map(item => item.image)).toContain('/symbols/tuyujia/eyeglasses-case.png');
+    expect(reply.options[1].reviewedOutput.map(item => item.image)).not.toContain('/symbols/tuyujia/eyeglasses-case.png');
+
+    const denied = { turns: [{ direction: 'receive', text: '不是眼镜。' }] };
+    expect(buildClarificationRecoveryQuestions(original, null, [], [], denied)).toEqual(['找眼镜盒吗？']);
+    expect(buildOnlineClarificationQuestionRequest({ ...options, conversation: denied })).toBeNull();
+    expect(canAdoptGlassesSearchReply(original, '找眼镜。', denied)).toBe(false);
+    expect(canAdoptGlassesSearchReply(original, '找眼镜。', null)).toBe(true);
+    expect(canAdoptGlassesSearchReply(original, '找眼镜盒。', denied, [question])).toBe(false);
+
+    const withoutCase = runtimeDtoBoards.map(board => ({ ...board,
+      tiles: board.tiles.filter(tile => tile.id !== 'tuyujia-builtin-eyeglasses-case')
+    }));
+    expect(buildOnlineClarificationQuestionRequest({ ...options, boards: withoutCase })).toBeNull();
+  });
+
   test('composes independently pictured meanings and excludes a rejected meaning without revealing names', () => {
     const recent = '李私密刚问：你想喝水吗？';
     const rejected = '水洒了吗？';
@@ -88,6 +235,27 @@ describe('clarificationFollowups', () => {
     expect(readOnlineClarificationQuestion(
       { ...response, candidates: [rejected] }, meanings, original, runtimeDtoBoards, intl
     )).toBeNull();
+  });
+
+  test('asks for a distinct picture-backed meaning after every option in the first question is denied', () => {
+    const original = makeOutput(['勺子']);
+    const rejected = '勺子掉了，还是找不到勺子，还是你的勺子在哪里？';
+    const request = buildOnlineClarificationQuestionRequest({
+      originalOutput: original, boards: runtimeDtoBoards, intl,
+      askedQuestions: [rejected], rejectedQuestions: [rejected]
+    });
+    expect(request.meaningOptions).toEqual(['你把勺子递给我', '我把勺子递给你']);
+    expect(request.context.candidateFeedback).toEqual([
+      { sentence: '物件掉落', feedback: 'down' },
+      { sentence: '寻找未果', feedback: 'down' },
+      { sentence: '询问位置', feedback: 'down' }
+    ]);
+    const next = '你把勺子递给我，还是我把勺子递给你？';
+    const response = { isOfflineFallback: false, candidates: [next], composedMeaningIndexes: [1, 2] };
+    expect(readOnlineClarificationQuestion(response, request.meaningOptions, original,
+      runtimeDtoBoards, intl, [rejected])?.options).toHaveLength(2);
+    expect(readOnlineClarificationQuestion(response, request.meaningOptions, original,
+      runtimeDtoBoards, intl, [next])).toBeNull();
   });
 
   test('Scene 03: builds picture-verified spill followup from runtime DTO boards without looping', () => {
@@ -641,7 +809,8 @@ describe('clarificationFollowups', () => {
     expect(s09Partial.canConfirmByPictures).toBe(false);
     expect(s09Partial.options).toEqual([]);
     expect(s09Partial.blockedReason).toBe('partial_missing_pictures');
-    expect(s09Partial.missingTokens).toEqual(expect.arrayContaining(['换', '别', '东西']));
+    expect(s09Partial.missingTokens).toEqual(expect.arrayContaining(['换', '东西']));
+    expect(s09Partial.missingTokens).not.toContain('别');
     expect(s09Partial.validHalfOptions).toHaveLength(1);
     expect(buildClarificationRecoveryQuestions(riceOutput, s09Partial, [])[0]).toBe('你不想吃饭吗？');
 

@@ -34,6 +34,7 @@ import {
 } from '../../../common/communicationSupport/communicationEnhancementError';
 import {
   buildExpressionHistoryEntry,
+  buildExpressionCriticalPictureReview,
   buildExpressionNegationReview,
   buildExpressionLoopState,
   buildPartnerExpressionLoopState,
@@ -128,6 +129,8 @@ function buildLocalExpression(output) {
 }
 
 function restoreExpressionCandidateRows(pipeline, feedback) {
+  const criticalPictureReview = buildExpressionCriticalPictureReview(pipeline.outputSnapshot);
+  if (criticalPictureReview) return { pipeline: criticalPictureReview, feedback: [] };
   if (
     pipeline.candidateProvider === EXPRESSION_NEGATION_REVIEW ||
     (pipeline.candidateProvider === EXPRESSION_CLARIFICATION_FOLLOWUP &&
@@ -242,6 +245,7 @@ export default function ExpressionLoopPanel({
   onSavedPhraseRequestHandled,
   output,
   boards,
+  intl,
   activeBoardId,
   activeBoardName,
   pictogramOrdering,
@@ -289,6 +293,7 @@ export default function ExpressionLoopPanel({
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
   const negationReview = useMemo(() => buildExpressionNegationReview(output, conversationContext),
     [output, conversationContext]);
+  const criticalPictureReview = useMemo(() => buildExpressionCriticalPictureReview(output), [output]);
   const negationReviewKey = negationReview?.candidateSentences[1] || '';
   const previousNegationReviewRef = useRef(null);
   const initialDraftRef = useRef(undefined);
@@ -323,7 +328,7 @@ export default function ExpressionLoopPanel({
       ? restoreExpressionCandidateRows(initialDraft.snapshot.pipeline, []).pipeline
       : initialDraft || !allowLegacyOutput
       ? buildLocalExpression([])
-      : negationReview || buildLocalExpression(output);
+      : criticalPictureReview || negationReview || buildLocalExpression(output);
   }
   const initialCandidateFeedbackDraftRef = useRef(undefined);
   if (initialCandidateFeedbackDraftRef.current === undefined) {
@@ -368,6 +373,8 @@ export default function ExpressionLoopPanel({
     loopState.candidateProvider === EXPRESSION_CLARIFICATION_FOLLOWUP;
   const isClarificationReply =
     loopState.candidateProvider === 'clarification-reply';
+  const criticalPicturePending = Boolean(criticalPictureReview) &&
+    !(isClarificationReply && loopState.partnerSelected && loopState.outputSignature === outputSignature);
   const originalWordsPending = useMemo(() => {
     if (
       !loopState.needsPartnerChoice ||
@@ -385,10 +392,9 @@ export default function ExpressionLoopPanel({
     isClarificationReply
   ]);
   const candidatePictures = useMemo(() => {
-    if (!loopState.needsPartnerChoice || loopState.outputSignature !== outputSignature)
-      return new Map();
+    if (loopState.outputSignature !== outputSignature) return new Map();
     const sentences = originalWordsPending ? loopState.candidateSentences.slice(1) : loopState.candidateSentences;
-    const options = buildCandidatePictureOptions(sentences, boards);
+    const options = buildCandidatePictureOptions(sentences, boards, loopState.outputSnapshot, intl);
     if (isFollowupClarification || isClarificationReply) {
       for (const sentence of sentences) {
         const reviewed = loopState.reviewedOutputsBySentence?.[sentence];
@@ -418,7 +424,7 @@ export default function ExpressionLoopPanel({
       }
     }
     return options;
-  }, [boards, loopState.candidateSentences, loopState.needsPartnerChoice, loopState.outputSignature,
+  }, [boards, intl, loopState.candidateSentences, loopState.outputSnapshot, loopState.outputSignature,
     loopState.reviewedOutputsBySentence, originalWordsPending, outputSignature,
     isNegationReview, isFollowupClarification, isClarificationReply]);
   const needsWording = loopState.needsPartnerChoice === true &&
@@ -640,7 +646,7 @@ export default function ExpressionLoopPanel({
           ? clarificationPartnerState
           : buildLocalExpression(output);
       const nextState = candidatesChanged
-        ? negationReview || clarificationLocalState
+        ? criticalPictureReview || negationReview || clarificationLocalState
         : current;
 
       if (candidatesChanged) {
@@ -711,6 +717,7 @@ export default function ExpressionLoopPanel({
       output,
       outputSignature,
       outputSnapshotKey,
+      criticalPictureReview,
       negationReview,
       negationReviewKey,
       resetCandidateFeedback,
@@ -728,6 +735,7 @@ export default function ExpressionLoopPanel({
       draftCompletedRef.current ||
       isConfirmed ||
       isPreparingPicture ||
+      criticalPictureReview ||
       !candidatesRejected ||
       followupRejectedSignatureRef.current === outputSignature
     ) {
@@ -760,6 +768,7 @@ export default function ExpressionLoopPanel({
     candidatesRejected,
     isConfirmed,
     isPreparingPicture,
+    criticalPictureReview,
     output,
     outputSignature,
     boards,
@@ -1093,7 +1102,8 @@ export default function ExpressionLoopPanel({
   }
 
   async function playCandidates(state) {
-    if (candidatesRejectedRef.current || !state.candidateSentences.length) {
+    if (candidatesRejectedRef.current || !state.candidateSentences.length ||
+        buildExpressionCriticalPictureReview(state.outputSnapshot)) {
       return;
     }
 
@@ -1263,8 +1273,8 @@ export default function ExpressionLoopPanel({
     }
   }
 
-  function handleNeitherCandidate() {
-    const rejectedSentences = loopStateRef.current.candidateSentences;
+  function handleNeitherCandidate(uncertain = false) {
+    const rejectedSentences = uncertain ? [] : loopStateRef.current.candidateSentences;
     handleRejectCandidates();
     if (onContinueClarification) onContinueClarification(rejectedSentences);
   }
@@ -1302,6 +1312,7 @@ export default function ExpressionLoopPanel({
   }
 
   function getReviewedExpressionState() {
+    if (criticalPicturePending) return null;
     if (isFollowupClarification || isClarificationReply) {
       if (!loopState.partnerSelected) return null;
       const sentence = loopState.candidateSentences[loopState.selectedIndex];
@@ -1331,7 +1342,7 @@ export default function ExpressionLoopPanel({
   }
 
   async function handlePlayOne(index, playApproved = false, pictureButton) {
-    if (candidatesRejectedRef.current || !loopState.candidateSentences[index] ||
+    if (criticalPicturePending || candidatesRejectedRef.current || !loopState.candidateSentences[index] ||
         (index === 0 && originalWordsPending)) {
       return;
     }
@@ -1340,7 +1351,8 @@ export default function ExpressionLoopPanel({
     const option = candidatePictures.get(loopState.candidateSentences[index]);
     if (
       !playApproved &&
-      (isNegationReview ||
+      (pictureButton?.classList?.contains('CommunicationSupportPanel__candidatePreviewChoice') ||
+        isNegationReview ||
         isFollowupClarification ||
         option?.pictures.some(picture => picture.transferRecipient))
     ) {
@@ -1484,8 +1496,10 @@ export default function ExpressionLoopPanel({
     const original = latestConfirmedExpression;
     if (!expressionDraftService || !original?.output?.length || original.sessionId !== conversationSessionId) return;
     const source = { id: original.id, sessionId: original.sessionId, sentence: original.sentence };
-    const next = { ...buildPartnerExpressionLoopState(original.output), candidateSentences: [source.sentence],
-      needsPartnerChoice: true, partnerSelected: false };
+    const next = buildExpressionCriticalPictureReview(original.output) || {
+      ...buildPartnerExpressionLoopState(original.output), candidateSentences: [source.sentence],
+      needsPartnerChoice: true, partnerSelected: false
+    };
     const entries = normalizeExpressionCandidates([], next.candidateSentences);
     try {
       expressionDraftService.save({ pipeline: next, rejected: false, candidateFeedbackEntries: entries, repairSource: source }, { startNew: true });
@@ -1518,7 +1532,7 @@ export default function ExpressionLoopPanel({
   function applyPartnerWording(event) {
     event.preventDefault();
     const sentence = partnerText.trim();
-    if (!sentence || !output.length || isConfirmed || isNegationReview) return;
+    if (!sentence || !output.length || isConfirmed || isNegationReview || criticalPictureReview) return;
     cancelPendingAi();
     autoplayControllerRef.current.cancel();
     const next = { ...buildPartnerExpressionLoopState(output), candidateSentences: [sentence],
@@ -1538,7 +1552,7 @@ export default function ExpressionLoopPanel({
   async function handleShareExpression() {
     if (
       candidatesRejectedRef.current || sharePendingRef.current ||
-      needsWording ||
+      needsWording || criticalPicturePending ||
       !shareMountedRef.current || loopState.outputSignature !== outputSignature
     ) return;
     const sentence =
@@ -1652,7 +1666,8 @@ export default function ExpressionLoopPanel({
     // Reusing the same rejected sequence first requires an explicit undo.
     if (candidatesRejectedRef.current &&
         buildExpressionOutputSignature(item.output) === outputSignature) return;
-    const nextState = buildExpressionLoopStateFromSavedPhrase(item, undefined, { localOnly: true });
+    const nextState = buildExpressionCriticalPictureReview(item.output) ||
+      buildExpressionLoopStateFromSavedPhrase(item, undefined, { localOnly: true });
     if (startsNewExpression && expressionDraftService) {
       try {
         // An identical reviewed snapshot is a new expression only after the
@@ -1769,12 +1784,12 @@ export default function ExpressionLoopPanel({
   }
 
   function showLocalCandidates(notice) {
-    const nextState = negationReview || buildPartnerExpressionLoopState(output);
+    const nextState = criticalPictureReview || negationReview || buildPartnerExpressionLoopState(output);
     draftCompletedRef.current = false;
     setLoopState(nextState);
     loopStateRef.current = nextState;
     resetCandidateFeedback(nextState);
-    setCandidatePhase('ready');
+    setCandidatePhase(nextState.candidateSentences.length ? 'ready' : 'idle');
     setIsSaved(false);
     setFavoriteSaveError('');
     setIsConfirmed(false);
@@ -1792,6 +1807,10 @@ export default function ExpressionLoopPanel({
     cancelExpressionShare();
     autoplayControllerRef.current.cancel();
     stopPlaybackQueue();
+    if (criticalPictureReview) {
+      setAiNotice('请先通过图卡回问核对要找的物品。');
+      return;
+    }
     if (isNegationReview || negationReview) {
       setAiNotice('请先看图核对是否包含否定。');
       return;
@@ -1813,10 +1832,7 @@ export default function ExpressionLoopPanel({
       output,
       boards,
       candidateMode: 'clarification',
-      context: {
-        ...(conversationContext || {}),
-        recentSentences
-      }
+      context: { scene: conversationContext?.scene }
     });
     if (!pendingAiRecovery) {
       const allowed = buildExpressionClarificationChoices(request.pictogramLabels);
@@ -1824,10 +1840,12 @@ export default function ExpressionLoopPanel({
         setAiNotice(copy.aiNoAlternatives);
         return;
       }
-      if (!evaluateClarificationContextEligibility(allowed, recentSentences, request.pictogramLabels).eligible) {
+      const eligibility = evaluateClarificationContextEligibility(allowed, recentSentences, request.pictogramLabels);
+      if (!eligibility.contextHint) {
         showLocalCandidates('已确认的上文还不能区分两种说法，保留原顺序。');
         return;
       }
+      request.context.clarificationHint = eligibility.contextHint;
     }
     draftCompletedRef.current = false;
     if (expressionDraftService) {
@@ -1894,8 +1912,10 @@ export default function ExpressionLoopPanel({
 
   if (restoreChoice !== 'active') {
     const snapshot = initialDraft?.snapshot;
-    const sentence = snapshot?.pipeline?.candidateSentences?.[snapshot.pipeline.selectedIndex] ||
-      snapshot?.pipeline?.outputSnapshot?.map(item => item.label).join(' / ');
+    const savedPipeline = snapshot?.pipeline;
+    const guarded = buildExpressionCriticalPictureReview(savedPipeline?.outputSnapshot);
+    const sentence = guarded ? '图卡待澄清' : savedPipeline?.candidateSentences?.[savedPipeline.selectedIndex] ||
+      savedPipeline?.outputSnapshot?.map(item => item.label).join(' / ');
     return <div className="CommunicationSupportPanel__section" aria-label="恢复未完成表达">
       <p id="expression-draft-save-status" role={draftSaveFailed ? 'alert' : 'status'}>{draftNotice || '有一份未完成的表达，请选择是否继续。'}</p>
       {restoreChoice !== 'later' && <>
@@ -1932,11 +1952,10 @@ export default function ExpressionLoopPanel({
   const previewOffset = originalWordsPending && !hasOnlyOriginalWords ? 1 : 0;
   const canContinueClarification = Boolean(
     (onContinueClarification || clarificationActive) &&
-      loopState.needsPartnerChoice &&
-      !hasOnlyOriginalWords &&
+      loopState.candidateSentences.length > 0 &&
       !isConfirmed
   );
-  const previewCandidates = candidatePreviewOpen && active && !candidatesRejected &&
+  const previewCandidates = candidatePreviewOpen && active && !candidatesRejected && !criticalPicturePending &&
     loopState.outputSignature === outputSignature
     ? loopState.candidateSentences.slice(previewOffset).map((text, index) => ({
         text,
@@ -2106,6 +2125,13 @@ export default function ExpressionLoopPanel({
         </div>
         </div>
         <div className="CommunicationSupportPanel__expressionCandidates">
+        {criticalPicturePending && <div className="CommunicationSupportPanel__environmentNotice" role="status">
+          <p>当前图卡还不能确定要找的物品。请通过图片回问核对。</p>
+          {onContinueClarification && <div className="CommunicationSupportPanel__actions">
+            <Button onClick={() => onContinueClarification([], { localOnly: true })}>查看图卡回问</Button>
+            {aiAvailable && <Button color="primary" onClick={() => onContinueClarification()}>AI 推荐回问</Button>}
+          </div>}
+        </div>}
         <Button className="CommunicationSupportPanel__expressionDisclosure"
           ref={sentenceDisclosureRef}
           aria-expanded={showSentenceTools} aria-controls="expression-sentence-tools"
@@ -2123,7 +2149,7 @@ export default function ExpressionLoopPanel({
         {expressionDraftService && latestConfirmedExpression?.output?.length > 0 && !repairSource &&
           (isConfirmed || !output.length) && <Button className="CommunicationSupportPanel__expressionMainAction"
             onClick={startExpressionRepair}>更正上一条表达</Button>}
-        {!candidatesRejected && candidatePhase !== 'idle' && (
+        {!candidatesRejected && !criticalPicturePending && candidatePhase !== 'idle' && (
           <div ref={confirmationActionsRef} className="CommunicationSupportPanel__actions">
             <PatientActionButton
               action={PATIENT_ACTION_IDS.confirm}
@@ -2143,12 +2169,12 @@ export default function ExpressionLoopPanel({
             color="primary"
             variant="outlined"
             onClick={() => handleGenerateAiCandidates()}
-            disabled={isPreparingPicture || candidatesRejected || !output.length || isGeneratingAi}
+            disabled={isPreparingPicture || candidatesRejected || !output.length || isGeneratingAi || Boolean(criticalPictureReview)}
             label={isGeneratingAi ? '生成中' : pendingAiRecovery ? '核对上次结果' : partnerClarification || !aiAvailable ? '本地成句' : copy.aiCandidates}
             ariaLabel={isGeneratingAi ? copy.aiGenerating : pendingAiRecovery ? '核对上次结果' : partnerClarification || !aiAvailable ? '本地成句' : copy.aiCandidates}
           />
           {partnerClarification && aiAvailable && !pendingAiRecovery && <Button
-            disabled={isPreparingPicture || candidatesRejected || !output.length || isGeneratingAi}
+            disabled={isPreparingPicture || candidatesRejected || !output.length || isGeneratingAi || Boolean(criticalPictureReview)}
             onClick={() => handleGenerateAiCandidates(true)}>在线补充说法</Button>}
           <PatientActionButton
             action={PATIENT_ACTION_IDS.playAll}
@@ -2160,7 +2186,7 @@ export default function ExpressionLoopPanel({
             ariaLabel={copy.generateAndSpeak}
           />
         </div>
-        {!isNegationReview && (partnerClarification || loopState.needsPartnerChoice) && output.length > 0 && !isConfirmed && <details open={repairSource ? true : undefined}>
+        {!isNegationReview && !criticalPictureReview && (partnerClarification || loopState.needsPartnerChoice) && output.length > 0 && !isConfirmed && <details open={repairSource ? true : undefined}>
           <summary>家属补充说法</summary>
           <form onSubmit={applyPartnerWording}>
             <label htmlFor="expression-partner-wording">共同确认的说法</label>
@@ -2214,7 +2240,7 @@ export default function ExpressionLoopPanel({
           </div>
         )}
         </div>
-        {!candidatesRejected && candidatePhase !== 'idle' && (
+        {!candidatesRejected && !criticalPicturePending && candidatePhase !== 'idle' && (
           <div className="CommunicationSupportPanel__resultMeta" role="status"
             hidden={!showSentenceTools && !playbackInProgress && !hasOnlyOriginalWords && !isNegationReview}>
             {hasOnlyOriginalWords
@@ -2228,7 +2254,7 @@ export default function ExpressionLoopPanel({
               : copy.autoplayDisabled}
           </div>
         )}
-        {!candidatesRejected && candidatePhase !== 'idle' && (
+        {!candidatesRejected && !criticalPicturePending && candidatePhase !== 'idle' && (
           <div className="CommunicationSupportPanel__candidates">
             {loopState.candidateSentences.length > 0 && <Button
               className="CommunicationSupportPanel__candidateFullscreen"
@@ -2238,7 +2264,7 @@ export default function ExpressionLoopPanel({
                 handlePatientInteraction(event);
                 setCandidatePreviewOpen(true);
               }}>全屏查看</Button>}
-            {loopState.needsPartnerChoice && !hasOnlyOriginalWords && <p>请指图选择，家属可对照下方文字核对。</p>}
+            {[...candidatePictures.values()].some(option => !option.needsAssistance) && <p>请指图选择，家属可对照下方文字核对。</p>}
             {isNegationReview && !isConfirmed && <p role="status">
               上一句提到否定，请对照两组图核对。
               {[...candidatePictures.values()].some(option => option.needsAssistance) &&
@@ -2316,7 +2342,7 @@ export default function ExpressionLoopPanel({
               </div>
             ))}
             {canContinueClarification && (
-              <Button variant="outlined" color="primary" onClick={handleNeitherCandidate}>
+              <Button variant="outlined" color="primary" onClick={() => handleNeitherCandidate()}>
                 都不是／继续澄清
               </Button>
             )}
@@ -2429,9 +2455,16 @@ export default function ExpressionLoopPanel({
           setCandidatePreviewOpen(false);
           handlePlayOne(index + previewOffset, false, pictureButton);
         }}
-        onNeitherCandidate={canContinueClarification ? () => {
+        onNeitherCandidate={canContinueClarification &&
+            previewCandidates.some(candidate => candidate.pictureOption && !candidate.pictureOption.needsAssistance)
+          ? () => {
+              setCandidatePreviewOpen(false);
+              handleNeitherCandidate();
+            }
+          : undefined}
+        onUnclearCandidate={canContinueClarification ? () => {
           setCandidatePreviewOpen(false);
-          handleNeitherCandidate();
+          handleNeitherCandidate(true);
         } : undefined}
         isSpeaking={candidatePhase === 'playing'}
         statusLabel={savedPlaybackNotice}
@@ -2449,6 +2482,7 @@ ExpressionLoopPanel.propTypes = {
   onSavedPhraseRequestHandled: PropTypes.func,
   output: PropTypes.arrayOf(PropTypes.object).isRequired,
   boards: PropTypes.arrayOf(PropTypes.object).isRequired,
+  intl: PropTypes.object,
   activeBoardId: PropTypes.string,
   pictogramOrdering: PropTypes.object.isRequired,
   savedPhrases: PropTypes.arrayOf(PropTypes.object),

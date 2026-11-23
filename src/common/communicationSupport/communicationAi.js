@@ -382,13 +382,13 @@ export function applyCommunicationAiResegmentation({
     aligned, currentItems, nextAligned, next.reviewItems
   );
   const nextByStart = new Map(nextAligned.segments.map((span, index) => [
-    span.start, { end: span.end, item: reviewItems[index] }
+    span.start, { end: span.end, item: reviewItems[index], index }
   ]));
   const losesPicture = currentItems.some((item, index) => {
-    if (!hasCorrectReceiverPicture(item)) return false;
+    if (!hasCorrectReceiverPicture(item, currentItems, index)) return false;
     const span = aligned?.segments[index];
     const next = span && nextByStart.get(span.start);
-    return !next || next.end !== span.end || !hasCorrectReceiverPicture(next.item);
+    return !next || next.end !== span.end || !hasCorrectReceiverPicture(next.item, reviewItems, next.index);
   });
   if (losesPicture) {
     return {

@@ -49,11 +49,15 @@ export function normalizeMissingTokenSuggestions(
 }
 
 export function getMissingTokenSuggestions(record, sourceText) {
-  return normalizeMissingTokenSuggestions(
+  const candidates = normalizeMissingTokenSuggestions(
     record && record.suggestedPictograms,
     record && record.suggestedPictogram,
     record && record.normalizedToken
   ).filter(picture => isPictogramAllowedInContext(record.normalizedToken, picture, { sourceText }));
+  const preferred = record?.contextualSuggestion;
+  if (!preferred || !sourceText || preferred.source !== String(sourceText).trim()) return candidates;
+  const first = candidates.find(picture => picture.id === preferred.id);
+  return first ? [first, ...candidates.filter(picture => picture !== first)] : candidates;
 }
 
 export function countPendingMissingTokens(
@@ -255,6 +259,7 @@ export function recordMissingTokenOccurrences(
         : null,
       suggestedPictogram: suggestedPictograms[0] || null,
       suggestedPictograms,
+      contextualSuggestion: existing?.contextualSuggestion || null,
       source: existing && existing.source ? existing.source : null,
       resolvedPictogramId:
         existing && existing.resolvedPictogramId
@@ -354,6 +359,7 @@ export function reviewMissingTokenRecord(
     updated.suggestedPictogramId = null;
     updated.suggestedPictogram = null;
     updated.suggestedPictograms = [];
+    updated.contextualSuggestion = null;
     updated.source = String((review && review.source) || 'caregiver').trim();
     updated.reviewedByCaregiver =
       review && typeof review.reviewedByCaregiver === 'boolean'
@@ -376,6 +382,11 @@ export function reviewMissingTokenRecord(
     updated.suggestedPictogramId = suggestedPictogramId;
     updated.suggestedPictogram = suggestedPictogram;
     updated.suggestedPictograms = suggestedPictograms;
+    const contextual = review?.contextualSuggestion;
+    updated.contextualSuggestion = contextual &&
+      typeof contextual.source === 'string' && contextual.source &&
+      suggestedPictograms.some(picture => picture.id === contextual.id)
+      ? { id: contextual.id, source: contextual.source } : null;
     updated.resolvedPictogramId = null;
     updated.resolvedPictogram = null;
     updated.source = String((review && review.source) || '').trim() || null;
@@ -384,6 +395,7 @@ export function reviewMissingTokenRecord(
     updated.suggestedPictogramId = null;
     updated.suggestedPictogram = null;
     updated.suggestedPictograms = [];
+    updated.contextualSuggestion = null;
     updated.resolvedPictogramId = null;
     updated.resolvedPictogram = null;
     updated.source = null;

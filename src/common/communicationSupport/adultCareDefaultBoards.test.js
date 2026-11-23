@@ -1,5 +1,6 @@
 import boardsFixture from '../../api/boards.json';
 import { getPictogramAttribution } from './pictogramAttribution';
+import { prepareSelectedPackagedImages } from './browserImageVerification';
 
 const boards = boardsFixture.advanced;
 
@@ -49,11 +50,11 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     expect.objectContaining({ loadBoard: REVIEWED_GALLERY_BOARD_ID })
   );
 
-  // 6. 通用补充板 81 条无重复 ID 验证
+  // 6. 通用补充板无重复 ID 验证
   expect(supplement.tiles).toBeDefined();
-  expect(supplement.tiles).toHaveLength(81);
+  expect(supplement.tiles).toHaveLength(91);
   const tileIds = supplement.tiles.map(t => t.id);
-  expect(new Set(tileIds).size).toBe(81);
+  expect(new Set(tileIds).size).toBe(supplement.tiles.length);
 
   // 7. 来源归因与公有性约束断言（防个人数据泄入，禁止网络 URL）
   supplement.tiles.forEach(tile => {
@@ -65,7 +66,15 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     expect(typeof tile.image).toBe('string');
     expect(tile.image).toMatch(/^\/symbols\//);
 
-    // 调用本文件导入的 getPictogramAttribution 断言有效公开归因且非 device-private
+    if ([
+      'tuyujia-builtin-eyeglasses-case', 'tuyujia-builtin-repeat-action',
+      'tuyujia-builtin-toilet-now', 'tuyujia-builtin-toilet-can-wait'
+    ].includes(tile.id)) {
+      expect(tile.image).toMatch(/^\/symbols\/tuyujia\//);
+      expect(getPictogramAttribution(tile)).toBeNull();
+      return;
+    }
+    // 开放图库素材应保留真实的上游归因。
     const attribution = getPictogramAttribution(tile);
     expect(attribution).toBeDefined();
     expect(attribution).not.toBeNull();
@@ -74,11 +83,45 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     expect(['arasaac', 'mulberry', 'opensymbols']).toContain(attribution.provider);
   });
 
-  // 8. 验证 81 条引用非空且有效保留
+  // 8. 验证引用非空且有效保留
   const literalLabels = getLiteralLabels(REVIEWED_GALLERY_BOARD_ID);
   expect(literalLabels.length).toBeGreaterThan(0);
-  expect(literalLabels.length).toBeLessThanOrEqual(81);
+  expect(literalLabels.length).toBeLessThanOrEqual(supplement.tiles.length);
 });
+
+  test('precaches the packaged glasses case and toilet timing pictures and verifies their exact local paths', async () => {
+    const gallery = getBoard('tuyujia-reviewed-common-v1');
+    const pictures = [
+      ['tuyujia-builtin-eyeglasses-case', '眼镜盒', '/symbols/tuyujia/eyeglasses-case.png'],
+      ['tuyujia-builtin-toilet-now', '现在要上厕所', '/symbols/tuyujia/toilet-now.png'],
+      ['tuyujia-builtin-toilet-can-wait', '可以等一下再上厕所', '/symbols/tuyujia/toilet-can-wait.png']
+    ];
+    const tiles = pictures.map(([id, label, image]) => {
+      const tile = gallery.tiles.find(item => item.id === id);
+      expect(tile).toMatchObject({ label, image });
+      expect(getPictogramAttribution(tile)).toBeNull();
+      const bytes = require('fs').readFileSync(require('path').join(process.cwd(), 'public', image));
+      expect(bytes.subarray(0, 8)).toEqual(Buffer.from('89504e470d0a1a0a', 'hex'));
+      return tile;
+    });
+    const originalLog = jest.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const config = require('../../../sw-precache-config');
+      tiles.forEach(tile => expect(config.staticFileGlobs.some(glob => glob.endsWith(tile.image))).toBe(true));
+    } finally {
+      originalLog.mockRestore();
+    }
+    const cacheStorage = { match: jest.fn(async () => ({ ok: true })) };
+    const fetchImage = jest.fn();
+    const other = { image: '/symbols/tuyujia/not-an-approved-card.png' };
+    const match = pictogram => ({ tile: { tile: pictogram } });
+    const options = { cacheStorage, fetchImage, baseUrl: 'http://localhost/' };
+    expect(await prepareSelectedPackagedImages([...tiles, other].map(match), options))
+      .toEqual(tiles.map(tile => ({ source: tile.image, status: 'existing-cache' })));
+    expect(cacheStorage.match).toHaveBeenCalledTimes(tiles.length);
+    tiles.forEach(tile => expect(cacheStorage.match).toHaveBeenCalledWith(tile.image));
+    expect(fetchImage).not.toHaveBeenCalled();
+  });
 
   test('puts the PRD high-frequency adult-care actions directly on home', () => {
     expect(getLiteralLabels('root')).toEqual(

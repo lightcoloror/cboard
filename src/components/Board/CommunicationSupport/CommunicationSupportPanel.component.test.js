@@ -2201,6 +2201,74 @@ describe('CommunicationSupportPanel receiver flow', () => {
     }
   });
 
+  test('C08 saves the box only after a pictured reply and explicit confirmation, without speaking the incomplete sequence', async () => {
+    jest.useFakeTimers();
+    const realSymbolMatching = jest.requireActual('../../../common/communicationSupport/symbolMatching');
+    ['buildCommunicationTileCatalog', 'matchTextToCommunicationTiles', 'createCommunicationOutputFromMatches']
+      .forEach(name => symbolMatching[name].mockImplementation(realSymbolMatching[name]));
+    const boardsData = require('../../../api/boards.json');
+    const messages = require('../../../translations/zh-CN.communication').default;
+    const testIntl = { messages, formatMessage: ({ id }) => messages[id] || id };
+    const history = [];
+    const onSpeak = jest.fn();
+    localData.loadCommunicationPreferences.mockReturnValue({
+      ...localData.loadCommunicationPreferences(), candidateAutoplayDelaySeconds: 1
+    });
+    localData.loadCommunicationHistory.mockImplementation(() => history.slice());
+    localData.appendCommunicationHistory.mockImplementation(entry => {
+      const saved = { ...entry, id: `glasses-${history.length + 1}` };
+      history.push(saved);
+      return saved;
+    });
+    const completeDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete');
+    const widthDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'naturalWidth');
+    Object.defineProperty(HTMLImageElement.prototype, 'complete', { configurable: true, get: () => true });
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', { configurable: true, get: () => 64 });
+    const output = ['请', '找', '眼镜'].map((label, index) => ({ id: `original-${index}`, label, image: `/original-${index}.png` }));
+    const wrapper = mount(<CommunicationSupportPanel {...props} boards={boardsData.advanced}
+      intl={testIntl} initialMode="express" output={output} onSpeak={onSpeak} />);
+    const clickText = label => wrapper.find('button').filterWhere(node => node.text() === label).first().simulate('click');
+    const expressions = () => history.filter(item => item.direction === 'express' && item.recordStatus === 'confirmed');
+    try {
+      await act(async () => { jest.advanceTimersByTime(2500); });
+      wrapper.update();
+      expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+      expect(onSpeak).not.toHaveBeenCalled();
+      act(() => clickText('查看图卡回问'));
+      wrapper.update();
+      await act(async () => {
+        clickText('找眼镜盒，还是找眼镜？');
+        jest.advanceTimersByTime(50);
+      });
+      wrapper.update();
+      expect(wrapper.find('section[aria-label="回问前图文预览与校验"]').text()).toContain('回问前校验通过');
+      act(() => clickText('展示这句回问'));
+      wrapper.update();
+      if (wrapper.find('button').someWhere(node => node.text() === '我会辅助解释，继续展示')) {
+        act(() => clickText('我会辅助解释，继续展示'));
+        wrapper.update();
+      }
+      expect(wrapper.find('button[aria-label="选择回问意思：找眼镜。"]').exists()).toBe(true);
+      const caseButton = wrapper.find('button[aria-label="选择回问意思：找眼镜盒。"]');
+      expect(caseButton.find('img').map(item => item.prop('src'))).toContain('/symbols/tuyujia/eyeglasses-case.png');
+      act(() => caseButton.simulate('click'));
+      wrapper.update();
+      expect(expressions()).toHaveLength(0);
+      act(() => wrapper.find(PatientActionButton).filterWhere(node => node.prop('ariaLabel') === '确认此句').first().prop('onClick')());
+      wrapper.update();
+      expect(expressions()).toHaveLength(1);
+      expect(expressions()[0].sentence).toBe('找眼镜盒。');
+      expect(expressions()[0].output.map(item => item.label)).toEqual(['找', '眼镜盒']);
+      expect(onSpeak).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      if (completeDesc) Object.defineProperty(HTMLImageElement.prototype, 'complete', completeDesc);
+      else delete HTMLImageElement.prototype.complete;
+      if (widthDesc) Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', widthDesc);
+      else delete HTMLImageElement.prototype.naturalWidth;
+    }
+  });
+
   test('Blocker A: rejecting a clarification reply revokes its unconfirmed choice, ignores late old-reply revocations, and preserves confirmed history', async () => {
     jest.useFakeTimers();
     window.localStorage.clear();
@@ -2299,11 +2367,13 @@ describe('CommunicationSupportPanel receiver flow', () => {
       wrapper.update();
       expect(wrapper.find('button.CommunicationSupportPanel__candidate').map(n => n.text())).toEqual(['水洒了。']);
 
-      // Denying reply 1 revokes the staged candidate and disables/removes confirmation while keeping original output.
-      act(() => {
-        reply1().find(PatientActionButton).filterWhere(n => n.prop('label') === '不是／无法判断').first().prop('onClick')();
-      });
+      // Denying reply 1 revokes the staged candidate and removes its response controls.
+      const rejectFirst = reply1().find(PatientActionButton)
+        .filterWhere(n => n.prop('ariaLabel') === '不是这个意思').first().prop('onClick');
+      act(rejectFirst);
       wrapper.update();
+      expect(reply1().find(PatientActionButton).filterWhere(n =>
+        n.prop('ariaLabel') === '不是这个意思')).toHaveLength(0);
       expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
       expect(
         wrapper
@@ -2325,9 +2395,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
       wrapper.update();
       expect(wrapper.find('button.CommunicationSupportPanel__candidate').map(n => n.text())).toEqual(['我要冷水。']);
 
-      act(() => {
-        reply1().find(PatientActionButton).filterWhere(n => n.prop('label') === '不是／无法判断').first().prop('onClick')();
-      });
+      act(rejectFirst);
       wrapper.update();
       expect(wrapper.find('button.CommunicationSupportPanel__candidate').map(n => n.text())).toEqual(['我要冷水。']);
 
@@ -2347,7 +2415,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
 
       // Rejecting reply 2 after confirmation must never revoke confirmed state or history.
       act(() => {
-        reply2().find(PatientActionButton).filterWhere(n => n.prop('label') === '不是／无法判断').first().prop('onClick')();
+        reply2().find(PatientActionButton).filterWhere(n => n.prop('ariaLabel') === '不是这个意思').first().prop('onClick')();
       });
       wrapper.update();
       expect(confirmBtn().prop('disabled')).toBe(true);
@@ -2475,7 +2543,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
       ).toBe('确认回问意思：你把杯子递给我。');
       expect(
         reverseReply.find('.CommunicationSupportPanel__clarificationOptionPreview img').map(img => img.prop('alt'))
-      ).toEqual(['你', '杯子', '递给', '我']);
+      ).toEqual(['我', '杯子', '递给', '你']);
+      expect(reverseReply.find('.CommunicationSupportPanel__clarificationOptionPreview [data-toward="patient"]'))
+        .toHaveLength(1);
 
       await submitReply('你把杯子递给小林吗？');
       expect(
@@ -2761,7 +2831,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
           .find('.CommunicationSupportPanel__clarificationReply')
           .last()
           .find(PatientActionButton)
-          .filterWhere(n => n.prop('action') === PATIENT_ACTION_IDS.notUnderstood)
+          .filterWhere(n => n.prop('ariaLabel') === '不是这个意思')
           .first()
           .prop('onClick')();
       });
@@ -2771,7 +2841,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
         .find('.CommunicationSupportPanel__clarificationReply')
         .last()
         .find('div[aria-label="同会话继续澄清恢复"]');
-      expect(recoveryPanel.text()).toContain('患者否认了「水洒了吗？」');
+      expect(recoveryPanel.text()).toContain('已排除患者否认的意思。');
       const recoveryTexts = recoveryPanel.find('button.CommunicationSupportPanel__example').map(n => n.text());
       expect(recoveryTexts[0]).toBe('改用短问：你要冷水，还是想喝热水？');
       expect(recoveryTexts.some(t => /洒/.test(t))).toBe(false);

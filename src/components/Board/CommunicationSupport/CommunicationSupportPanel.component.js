@@ -111,7 +111,9 @@ import './CommunicationSupportPanel.css';
 import { getCareTextAiAvailability } from '../../../common/communicationSupport/careAiAvailability';
 import CandidatePictograms from './CandidatePictograms.component';
 import {
-  buildClarificationRecoveryQuestions,
+  buildVerifiedClarificationRecoveryQuestions,
+  canAdoptGlassesSearchReply,
+  canAdoptToiletClarificationReply,
   buildOnlineClarificationQuestionRequest,
   expandActionNegationVisuals,
   extractClarificationReplyChoices,
@@ -143,9 +145,12 @@ function ClarificationReply({
   boards = [],
   intl = null,
   rejected = false,
+  rejectionReason = '',
   isLatest = true,
   askedQuestions = [],
   rejectedQuestions = [],
+  uncertainQuestions = [],
+  conversation = null,
   onUseRecoveryQuestion = null,
   onReturnToSupplements = null,
   onSelectOption,
@@ -163,7 +168,11 @@ function ClarificationReply({
   const before = expandActionNegationVisuals(beforeRaw, boards, intl);
   const after = expandActionNegationVisuals(afterRaw, boards, intl);
   const fullOutput = expandActionNegationVisuals(reply.output || [], boards, intl);
-  const choices = extractClarificationReplyChoices(reply, originalOutput, { boards, intl });
+  const checkedChoices = extractClarificationReplyChoices(reply, originalOutput, { boards, intl });
+  const choices = checkedChoices.options.every(option =>
+    canAdoptGlassesSearchReply(originalOutput, option.sentence, conversation, rejectedQuestions) &&
+    canAdoptToiletClarificationReply(originalOutput, option.sentence, rejectedQuestions))
+    ? checkedChoices : { ...checkedChoices, canConfirmByPictures: false, options: [] };
   const yesNoOption = choices.mode === 'yes-no' ? choices.options[0] : null;
   const showOptionPreview = Boolean(
     yesNoOption &&
@@ -177,16 +186,13 @@ function ClarificationReply({
   );
   const recoveryQuestions =
     isLatest && (!choices.canConfirmByPictures || rejected)
-      ? buildClarificationRecoveryQuestions(
-          originalOutput,
-          choices,
-          askedQuestions,
-          rejectedQuestions
-        )
+      ? buildVerifiedClarificationRecoveryQuestions({
+          originalOutput, boards, intl, askedQuestions, rejectedQuestions, uncertainQuestions, conversation, choices
+        })
       : [];
 
   function selectVerifiedOption(option, container, expectedCount) {
-    if (!isLatest) return;
+    if (!isLatest || rejected) return;
     const scope = container || replyRef.current;
     const expectedImages = Number.isInteger(expectedCount)
       ? expectedCount
@@ -216,7 +222,7 @@ function ClarificationReply({
       {!isLatest && (
         <p className="CommunicationSupportPanel__resultMeta">（已换下一问）</p>
       )}
-      {choices.canConfirmByPictures && choices.mode === 'choice' && (
+      {!rejected && choices.canConfirmByPictures && choices.mode === 'choice' && (
         <div
           className="CommunicationSupportPanel__clarificationResponses"
           role="group"
@@ -242,20 +248,27 @@ function ClarificationReply({
             </button>
           ))}
           <PatientActionButton
-            action={PATIENT_ACTION_IDS.notUnderstood}
+            action={PATIENT_ACTION_IDS.clear}
             variant="outlined"
-            label="都不是／无法判断"
-            ariaLabel={choices.options.length === 2
-              ? '回问的两个意思都不对或无法判断'
-              : '回问的所有意思都不对或无法判断'}
+            disabled={!isLatest}
+            label="都不是"
+            ariaLabel="回问的选项都不是这个意思"
             onClick={() => {
               setPictureNotice('');
-              if (onRejectReply) onRejectReply(reply.id);
+              onRejectReply?.(reply.id, 'denied');
             }}
+          />
+          <PatientActionButton
+            action={PATIENT_ACTION_IDS.notUnderstood}
+            variant="outlined"
+            disabled={!isLatest}
+            label="无法判断"
+            ariaLabel="看图无法判断，继续澄清"
+            onClick={() => onRejectReply?.(reply.id, 'uncertain', true)}
           />
         </div>
       )}
-      {choices.canConfirmByPictures && choices.mode === 'yes-no' && (
+      {!rejected && choices.canConfirmByPictures && choices.mode === 'yes-no' && (
         <div
           className="CommunicationSupportPanel__clarificationResponses"
           role="group"
@@ -296,18 +309,27 @@ function ClarificationReply({
             }
           />
           <PatientActionButton
-            action={PATIENT_ACTION_IDS.notUnderstood}
+            action={PATIENT_ACTION_IDS.clear}
             variant="outlined"
-            label="不是／无法判断"
-            ariaLabel="不是这个意思或无法判断"
+            disabled={!isLatest}
+            label="不是"
+            ariaLabel="不是这个意思"
             onClick={() => {
               setPictureNotice('');
-              if (onRejectReply) onRejectReply(reply.id);
+              onRejectReply?.(reply.id, 'denied');
             }}
+          />
+          <PatientActionButton
+            action={PATIENT_ACTION_IDS.notUnderstood}
+            variant="outlined"
+            disabled={!isLatest}
+            label="无法判断"
+            ariaLabel="看图无法判断，继续澄清"
+            onClick={() => onRejectReply?.(reply.id, 'uncertain', true)}
           />
         </div>
       )}
-      {!choices.canConfirmByPictures && (
+      {!rejected && !choices.canConfirmByPictures && (
         <div className="CommunicationSupportPanel__clarificationResponses">
           <p role="status">
             这句回问缺少关键动作或对象图片，患者仅看图可能无法判断，请补充有图说法或通过左侧图卡核对。
@@ -319,7 +341,7 @@ function ClarificationReply({
             ariaLabel="回问图卡不足，无法判断"
             onClick={() => {
               setPictureNotice('');
-              if (onRejectReply) onRejectReply(reply.id);
+              onRejectReply?.(reply.id, 'uncertain');
             }}
           />
         </div>
@@ -352,7 +374,8 @@ function ClarificationReply({
           )}
           {rejected && recoveryQuestions.length > 0 && (
             <p className="CommunicationSupportPanel__resultMeta">
-              患者否认了「{reply.inputText}」，已排除该猜测；可直接点选下方未问过的有图短问，或回到左侧补图：
+              {rejectionReason === 'denied' ? '已排除患者否认的意思。' : '患者请求换一种图问。'}
+              可选下方有图短问，或回到左侧补图。
             </p>
           )}
           <div className="CommunicationSupportPanel__clarificationRecoveryActions">
@@ -393,6 +416,8 @@ ClarificationReply.propTypes = {
   isLatest: PropTypes.bool,
   askedQuestions: PropTypes.arrayOf(PropTypes.string),
   rejectedQuestions: PropTypes.arrayOf(PropTypes.string),
+  uncertainQuestions: PropTypes.arrayOf(PropTypes.string),
+  conversation: PropTypes.object,
   onUseRecoveryQuestion: PropTypes.func,
   onReturnToSupplements: PropTypes.func,
   onSelectOption: PropTypes.func,
@@ -956,24 +981,24 @@ function CommunicationSupportWorkspace({
     setOnlineClarificationQuestion(null);
   }
 
-  async function recommendClarificationQuestion(key, originalOutput, askedQuestions, rejectedQuestions) {
+  async function recommendClarificationQuestion(key, originalOutput, askedQuestions, rejectedQuestions, uncertainQuestions) {
     if (!textAi.available || demoMode || lastOnlineRejection.current === key) return;
     lastOnlineRejection.current = key;
     clearOnlineClarificationQuestion();
     try {
       const request = buildOnlineClarificationQuestionRequest({
-        originalOutput, askedQuestions, rejectedQuestions, boards: communicationBoards,
+        originalOutput, askedQuestions, rejectedQuestions, uncertainQuestions, boards: communicationBoards,
         intl, conversation: getConversationContext()
       });
       if (!request) return;
       const account = getExpressionAiContextKey();
       const attempt = {};
       onlineQuestionRequest.current = attempt;
-      const response = await API.generateCommunicationSentences(request, { timeout: 2500 });
+      const response = await API.generateCommunicationSentences(request, { timeout: 4500 });
       if (!panelMounted.current || onlineQuestionRequest.current !== attempt ||
           account !== getExpressionAiContextKey()) return;
       const suggestion = readOnlineClarificationQuestion(
-        response, request.meaningOptions, originalOutput, communicationBoards, intl
+        response, request.meaningOptions, originalOutput, communicationBoards, intl, askedQuestions
       );
       if (suggestion) setOnlineClarificationQuestion({
         ...suggestion, context: clarificationContext, signature: expressionOutputSignature, account
@@ -983,7 +1008,7 @@ function CommunicationSupportWorkspace({
     }
   }
 
-  function openClarification(rejectedSentences = []) {
+  function openClarification(rejectedSentences = [], { localOnly = false } = {}) {
     if (!output.length || !conversationSession?.id) return;
     onCancelSpeech();
     setClarificationAdoptedChoice(null);
@@ -995,12 +1020,15 @@ function CommunicationSupportWorkspace({
       original: output.slice(),
       replies: [],
       askedHistory: [],
-      rejectedHistory: rejectedSentences
+      rejectedHistory: rejectedSentences,
+      uncertainHistory: [],
+      localOnly
     });
-    recommendClarificationQuestion(
-      `${clarificationContext}:initial:${expressionOutputSignature}`,
-      output, [], rejectedSentences
-    );
+    if (localOnly) clearOnlineClarificationQuestion();
+    else recommendClarificationQuestion(
+        `${clarificationContext}:initial:${expressionOutputSignature}`,
+        output, [], rejectedSentences
+      );
   }
 
   function closeClarification() {
@@ -1132,7 +1160,7 @@ function CommunicationSupportWorkspace({
         .slice(0, 12)
         .map(record => record.id);
       ids.forEach(id => autoSearchAttempts.current.add(id));
-      if (ids.length) return handleSearchMissingTokensOnline(ids, next).catch(error => {
+      if (ids.length) return handleSearchMissingTokensOnline(ids, next, entry.rawText).catch(error => {
         ids.forEach(id => autoSearchAttempts.current.delete(id));
         throw error;
       });
@@ -1151,9 +1179,53 @@ function CommunicationSupportWorkspace({
     return updated;
   }
 
+  async function rankMissingPictureSuggestions(record, suggestions, currentSource) {
+    if (!textAi.available || !suggestions.length) return null;
+    const token = record.normalizedToken;
+    const source = String(currentSource || record.rawTextSamples?.[0] || '').trim();
+    const contexts = [
+      [/安静|轻一点|小声|慢一点/u, 'degree'],
+      [/钟|下午|上午|几点/u, 'clock-time'],
+      [/帮|洗手|开窗/u, 'request-help'],
+      [/回家|回去|返回/u, 'return'],
+      [/聊|交谈|说话/u, 'conversation']
+    ];
+    const pictureContext = token === '开窗'
+      ? 'open-window'
+      : token === '叫' && /(?:帮我|请你|去)叫/u.test(source)
+      ? 'call-person'
+      : contexts.find(([pattern]) => pattern.test(source))?.[1];
+    if (!pictureContext) return null;
+    const byDescription = new Map();
+    suggestions.slice(0, 6).forEach(picture => {
+      const labels = new Set([picture.label, ...(picture.semantics?.sourceLabels || [])].filter(Boolean));
+      const description = [...labels].join('／').slice(0, 48);
+      // Pictures with identical descriptions supply the same evidence to a text model.
+      if (description && !byDescription.has(description)) {
+        byDescription.set(description, picture);
+      }
+    });
+    if (!byDescription.size) return null;
+
+    try {
+      const response = await API.generateCommunicationSentences({
+        candidateMode: 'pictogram-rank',
+        pictogramLabels: [token],
+        meaningOptions: [...byDescription.keys()],
+        context: { pictureContext }
+      }, { timeout: 2500 });
+      const selected = byDescription.get(response?.candidates?.[0]);
+      if (response?.isOfflineFallback !== false || !selected) return null;
+      return { id: selected.id, source };
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function handleSearchMissingTokensOnline(
     recordIds,
-    records = missingTokenRecords
+    records = missingTokenRecords,
+    sourceText = ''
   ) {
     const epoch = searchEpoch.current;
     const selectedRecords = records.filter(
@@ -1193,36 +1265,44 @@ function CommunicationSupportWorkspace({
       );
     });
 
-    selectedRecords.forEach(record => {
+    for (const record of selectedRecords) {
       const current = loadMissingTokens().find(item => item.id === record.id);
       if (
         !current ||
         current.status !== record.status ||
         current.updatedAt !== record.updatedAt
       )
-        return;
-      const suggestions =
+        continue;
+      const candidates =
         suggestionsByToken.get(
           normalizeMissingTokenText(record.normalizedToken)
         ) || [];
-      if (!suggestions.length) {
+      if (!candidates.length) {
         if (current.status === 'suggested')
           reviewMissingToken(record.id, { status: 'new' });
-        return;
+        continue;
       }
+
+      const contextualSuggestion = await rankMissingPictureSuggestions(record, candidates, sourceText);
+      const latest = loadMissingTokens().find(item => item.id === record.id);
+      if (epoch !== searchEpoch.current || scopeKey !== getCommunicationStorageScopeKey()) {
+        return { foundCount, candidateCount };
+      }
+      if (!latest || latest.updatedAt !== current.updatedAt || latest.status !== current.status) continue;
 
       const updated = reviewMissingToken(record.id, {
         status: 'suggested',
-        suggestedPictogramId: suggestions[0].id,
-        suggestedPictogram: suggestions[0],
-        suggestedPictograms: suggestions,
+        suggestedPictogramId: candidates[0].id,
+        suggestedPictogram: candidates[0],
+        suggestedPictograms: candidates,
+        contextualSuggestion,
         source: 'online'
       });
       if (updated) {
         foundCount += 1;
-        candidateCount += suggestions.length;
+        candidateCount += candidates.length;
       }
-    });
+    }
     setMissingTokenRecords(loadMissingTokens());
     return { foundCount, candidateCount };
   }
@@ -1637,7 +1717,7 @@ function CommunicationSupportWorkspace({
           <div className="CommunicationSupportPanel__toolbar">
             <strong>{copy.expressTab}</strong>
             {clarificationOpen ? <Button onClick={closeClarification}>返回普通表达</Button> :
-              output.length > 0 && <Button color="primary" onClick={openClarification}
+              output.length > 0 && <Button color="primary" onClick={() => openClarification()}
                 disabled={!conversationSession?.id}>一起澄清</Button>}
           </div>
           {isExpanded && sessionNotice && (
@@ -1670,6 +1750,7 @@ function CommunicationSupportWorkspace({
               current && current.requestId === requestId ? null : current)}
             key={`express-${scopeKey}-${expressionDraftEpoch}`}
             output={output}
+            intl={intl}
             expressionDraftService={expressionDraftService}
             outputBarVisible={outputBarVisible && !clarificationOpen}
             allowLegacyOutput={false}
@@ -1750,9 +1831,9 @@ function CommunicationSupportWorkspace({
           {clarificationOpen && (() => {
             const askedQuestions =
               clarification.askedHistory || clarification.replies.map(r => r.inputText);
-            const rejectedClarificationQuestions = clarification.replies
-              .filter(r => Boolean(rejectedClarificationReplies[r.id]))
-              .map(r => r.inputText);
+            const rejectedClarificationQuestions = clarification.rejectedHistory || [];
+            const uncertainClarificationQuestions = clarification.uncertainHistory || [];
+            const conversation = getConversationContext();
             return <section key={clarificationContext} aria-label="家属回问"
             className="CommunicationSupportPanel__clarificationPartner">
             {clarification.replies.map((reply, replyIndex) => (
@@ -1763,9 +1844,12 @@ function CommunicationSupportWorkspace({
                 boards={communicationBoards}
                 intl={intl}
                 rejected={Boolean(rejectedClarificationReplies[reply.id])}
+                rejectionReason={rejectedClarificationReplies[reply.id]}
                 isLatest={replyIndex === clarification.replies.length - 1}
                 askedQuestions={askedQuestions}
                 rejectedQuestions={rejectedClarificationQuestions}
+                uncertainQuestions={uncertainClarificationQuestions}
+                conversation={conversation}
                 onUseRecoveryQuestion={handleUseClarificationRecoveryQuestion}
                 onReturnToSupplements={focusClarificationSupplements}
                 onSelectOption={option => {
@@ -1788,14 +1872,20 @@ function CommunicationSupportWorkspace({
                     reviewedOutput: option.reviewedOutput
                   });
                 }}
-                onRejectReply={replyId => {
+                onRejectReply={(replyId, reason, hadVerifiedPictures) => {
+                  if (replyIndex !== clarification.replies.length - 1 || rejectedClarificationReplies[replyId]) return;
                   const rejectedHistory = clarification.rejectedHistory || [];
-                  const denied = [...new Set([...rejectedHistory, reply.inputText])].slice(-6);
+                  const denied = reason === 'denied'
+                    ? [...new Set([...rejectedHistory, reply.inputText])].slice(-6)
+                    : rejectedHistory;
+                  const uncertain = reason === 'uncertain' && hadVerifiedPictures
+                    ? [...new Set([...uncertainClarificationQuestions, reply.inputText])].slice(-6)
+                    : uncertainClarificationQuestions;
                   setClarification(current => current?.context === clarificationContext
-                    ? { ...current, rejectedHistory: denied } : current);
+                    ? { ...current, rejectedHistory: denied, uncertainHistory: uncertain } : current);
                   setRejectedClarificationReplies(current => ({
                     ...current,
-                    [replyId]: true
+                    [replyId]: reason
                   }));
                   setClarificationAdoptedChoice(current =>
                     current && current.replyId === replyId ? null : current
@@ -1806,9 +1896,9 @@ function CommunicationSupportWorkspace({
                     context: clarificationContext,
                     sessionId: conversationSession?.id || ''
                   });
-                  if (replyIndex === clarification.replies.length - 1) {
+                  if (!clarification.localOnly && replyIndex === clarification.replies.length - 1) {
                     recommendClarificationQuestion(
-                      replyId, clarification.original, askedQuestions, denied
+                      replyId, clarification.original, askedQuestions, denied, uncertain
                     );
                   }
                 }}
@@ -1836,12 +1926,11 @@ function CommunicationSupportWorkspace({
                 )
               }
               onReturnToSupplements={focusClarificationSupplements}
-              clarificationExamples={buildClarificationRecoveryQuestions(
-                clarification.original,
-                null,
-                askedQuestions,
-                rejectedClarificationQuestions
-              )}
+              clarificationExamples={buildVerifiedClarificationRecoveryQuestions({
+                originalOutput: clarification.original, boards: communicationBoards, intl,
+                askedQuestions, rejectedQuestions: rejectedClarificationQuestions,
+                uncertainQuestions: uncertainClarificationQuestions, conversation
+              })}
               missingTokenRecords={missingTokenRecords}
               correctionMemory={correctionMemory}
               speech={speech}

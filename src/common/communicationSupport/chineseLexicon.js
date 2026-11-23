@@ -87,6 +87,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   // Related negation forms are not interchangeable utterances. Keep them as
   // independent segmentation terms; relatedTerms never enters the match index.
   { zh: '不', synonyms: [], category: 'daily' },
+  { zh: '别', synonyms: [], exactOnly: true, category: 'core' },
   {
     zh: '没',
     synonyms: [],
@@ -106,7 +107,24 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     synonyms: [],
     relatedTerms: ['不'],
     exactOnly: true,
-    category: 'daily'
+    category: 'core'
+  },
+  { zh: '先', synonyms: [], exactOnly: true, category: 'core' },
+  {
+    zh: '然后',
+    synonyms: ['随后'],
+    automaticLabels: ['然后', '随后'],
+    exactOnly: true,
+    category: 'core'
+  },
+  // The occurrence determines which picture (if any) can stand for 再.
+  { zh: '再', synonyms: [], exactOnly: true, category: 'core' },
+  {
+    zh: '再次',
+    synonyms: ['再一次'],
+    automaticLabels: ['再次', '再一次'],
+    exactOnly: true,
+    category: 'core'
   },
   {
     zh: '否',
@@ -607,6 +625,29 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     category: 'daily'
   },
   { zh: '上厕所', synonyms: [], category: 'actions' },
+  {
+    zh: '要上厕所',
+    synonyms: ['想上厕所', '需要上厕所'],
+    exactOnly: true,
+    automaticLabels: ['要上厕所', '想上厕所', '需要上厕所'],
+    category: 'actions'
+  },
+  {
+    zh: '卫生纸',
+    synonyms: ['卫生卷纸', '厕纸', '卷筒卫生纸'],
+    exactOnly: true,
+    automaticLabels: ['卫生纸', '卫生卷纸', '厕纸', '卷筒卫生纸'],
+    category: 'objects'
+  },
+  {
+    zh: '需要卫生纸',
+    synonyms: ['要卫生纸', '想要卫生纸', '需要卫生卷纸', '要卫生卷纸', '需要厕纸', '要厕纸'],
+    exactOnly: true,
+    automaticLabels: ['需要卫生纸', '要卫生纸', '想要卫生纸', '需要卫生卷纸', '要卫生卷纸', '需要厕纸', '要厕纸'],
+    category: 'daily'
+  },
+  { zh: '现在要上厕所', synonyms: [], exactOnly: true, category: 'actions' },
+  { zh: '可以等一下再上厕所', synonyms: [], exactOnly: true, category: 'actions' },
   { zh: '水', synonyms: ['杯水'], category: 'food' },
   {
     zh: '冷水',

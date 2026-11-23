@@ -1016,6 +1016,46 @@
   border-radius: 6px;
 }
 
+.CommunicationSupportPanel__candidatePictograms--directed {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 240px);
+  justify-items: stretch;
+}
+
+.CommunicationSupportPanel__candidatePictograms--directed .CommunicationSupportPanel__candidatePictogram {
+  width: 100%;
+  min-width: 0;
+}
+
+.CommunicationSupportPanel__candidatePictograms--directed .CommunicationSupportPanel__candidatePictogram img {
+  max-width: 100%;
+}
+
+.CommunicationSupportPanel__candidateTransferDirection {
+  position: relative;
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  height: 4px;
+  margin: 7px 16px 3px;
+  background: #234e75;
+  border-radius: 2px;
+}
+
+.CommunicationSupportPanel__candidateTransferDirection::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -5px;
+  border-left: 12px solid #234e75;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+}
+
+.CommunicationSupportPanel__candidateTransferDirection[data-toward='patient'] {
+  transform: scaleX(-1);
+}
+
 .CommunicationSupportPanel__candidatePictogram img {
   display: block;
   width: 40px;

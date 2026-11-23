@@ -4,6 +4,7 @@ import { findChineseCommunicationEntry } from './chineseLexicon';
 import {
   EXPRESSION_CLARIFICATION_FOLLOWUP,
   buildExpressionOutputSignature,
+  isConfusableGlassesSearch,
   normalizeExpressionOutput,
   resolveSupplementedExpressionChoices
 } from './clarificationFollowups';
@@ -16,6 +17,7 @@ export {
 export const EXPRESSION_PIPELINE_CONTRACT_VERSION = 1;
 export const DEFAULT_EXPRESSION_CANDIDATE_COUNT = 3;
 export const EXPRESSION_NEGATION_REVIEW = 'visual-negation-clarification';
+export const EXPRESSION_CRITICAL_PICTURE_REVIEW = 'critical-picture-clarification';
 
 const NEGATION_REVIEW_LABELS = {
   喝水: ['我', '喝', '水'],
@@ -160,6 +162,18 @@ export function buildExpressionNegationReview(output, conversationContext) {
     needsPartnerChoice: true,
     partnerSelected: false,
     candidateProvider: EXPRESSION_NEGATION_REVIEW
+  };
+}
+
+export function buildExpressionCriticalPictureReview(output) {
+  if (!isConfusableGlassesSearch(output)) return null;
+  const state = buildExpressionLoopState(output, 1);
+  return {
+    ...state,
+    candidateSentences: [],
+    needsPartnerChoice: true,
+    partnerSelected: false,
+    candidateProvider: EXPRESSION_CRITICAL_PICTURE_REVIEW
   };
 }
 

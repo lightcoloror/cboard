@@ -1,3 +1,4 @@
+import defaultBoards from '../../api/boards.json';
 import {
   applyCommunicationContextGuards,
   buildCommunicationTileCatalog,
@@ -27,6 +28,29 @@ import {
 import { isAutomaticCommunicationCandidateAllowed } from './chineseLexicon';
 import { assessPictogramCandidate, normalizePictogramSemantics } from './pictogramSemantics';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
+
+const RECEIVER_MODIFIER_FALLBACK_IDS = new Set([
+  'tuyujia-builtin-prohibitive',
+  'tuyujia-builtin-corrective-no',
+  'tuyujia-builtin-sequence-first',
+  'tuyujia-builtin-sequence-next',
+  'tuyujia-builtin-repeat-action'
+]);
+const bundledModifierBoard = {
+  id: '',
+  name: '内置图卡',
+  tiles: defaultBoards.advanced.flatMap(board =>
+    board.tiles.filter(tile => RECEIVER_MODIFIER_FALLBACK_IDS.has(tile.id)))
+};
+const TOILET_PICTURE_IDS = new Set([
+  'tuyujia-builtin-need-toilet',
+  'tuyujia-builtin-need-toilet-paper',
+  'tuyujia-builtin-toilet-now',
+  'tuyujia-builtin-toilet-can-wait'
+]);
+const bundledToiletPictures = defaultBoards.advanced.flatMap(board =>
+  board.tiles.filter(tile => TOILET_PICTURE_IDS.has(tile.id))
+);
 
 export {
   RECEIVER_LOW_CONFIDENCE_THRESHOLD,
@@ -86,7 +110,16 @@ export function getReceiverMissingTokens(reviewItems) {
 }
 
 export function buildReceiverLoopState(text, boards, options = {}) {
-  const result = matchTextToCommunicationTiles(text, boards, options);
+  // Saved catalogues can pre-date these built-ins. Make the reviewed images
+  // available to receiver matching without mutating or re-creating a board.
+  const fallbackModifierCatalog = buildCommunicationTileCatalog([bundledModifierBoard], options.intl);
+  let receiverBoards = boards;
+  if (/上厕所|卫生纸|卫生卷纸|厕纸/u.test(text || '')) {
+    const installedIds = new Set((boards || []).flatMap(board => (board.tiles || []).map(tile => tile?.id)));
+    const missing = bundledToiletPictures.filter(tile => !installedIds.has(tile.id));
+    if (missing.length) receiverBoards = [...(boards || []), { name: '内置图卡', tiles: missing }];
+  }
+  const result = matchTextToCommunicationTiles(text, receiverBoards, { ...options, fallbackModifierCatalog });
   const initialReviewItems = buildReceiverReviewItems(
     result.matches,
     options.createId
@@ -99,7 +132,7 @@ export function buildReceiverLoopState(text, boards, options = {}) {
     options.correctionMemory
   );
   const catalog = missingTokenRecords.length
-    ? buildCommunicationTileCatalog(boards, options.intl)
+    ? buildCommunicationTileCatalog(receiverBoards, options.intl)
     : [];
   const reviewItems = missingTokenRecords.length
     ? applyCommunicationContextGuards(
@@ -237,12 +270,12 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
       !tile.textOnly &&
       automatic &&
       (matchType === 'partial' ||
-        !isAutomaticCommunicationCandidateAllowed(
+        (token !== '再' && !isAutomaticCommunicationCandidateAllowed(
           token,
           tile.displayLabel,
           tile.tile.vocalization || tile.displayLabel,
           tile.tile
-        ))
+        )))
     ) {
       tile = null;
     }

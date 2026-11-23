@@ -17,6 +17,8 @@ import {
   isReceiverPunctuation
 } from './receiverContract';
 import { buildCommunicationTileCatalog } from './symbolMatching';
+import { findChineseCommunicationEntry } from './chineseLexicon';
+import { isPrivatePerson } from './personalPeople';
 
 export const EXPRESSION_CLARIFICATION_FOLLOWUP = 'clarification-followup';
 
@@ -31,6 +33,9 @@ const COLD_WATER_WORDS = /^(冷水|凉水|冰水)$/u;
 const HOT_WATER_WORDS = /^(热水|开水)$/u;
 const NEGATION_WORDS = /^(不|不要)$/u;
 const DESIRE_WORDS = /^(想|要|想要|需要)$/u;
+const TOILET_MEANINGS = ['要上厕所', '需要卫生纸'];
+const TOILET_TIMING_MEANINGS = ['现在要上厕所', '可以等一下再上厕所'];
+const TOILET_TIMING_QUESTION = `${TOILET_TIMING_MEANINGS.join('，还是')}？`;
 const REPLY_SHELL_PREFIX = /^(?:你是说|你是不是|是不是|你是|是|那)/u;
 const REPLY_TRAILING_PARTICLES = /(?:吗|么|呢|吧|啊|呀)+$/u;
 const REPLY_IGNORED_WORDS = new Set(['吧', '啊', '呀', '吗', '么', '呢']);
@@ -75,6 +80,93 @@ export function buildExpressionOutputSignature(output) {
 
 function getEffectiveLabel(item) {
   return String(item?.label || item?.vocalization || '').trim();
+}
+
+function isSparseToiletPaperExpression(output) {
+  const [tile, ...rest] = normalizeExpressionOutput(output);
+  return Boolean(tile?.image && !tile.textOnly && !tile.personId && !isPrivatePerson(tile) && !rest.length &&
+    findChineseCommunicationEntry(tile.label)?.zh === '卫生纸');
+}
+
+function normalizeToiletQuestionStatement(text) {
+  return normalizeQuestionKey(text)
+    .replace(/^(?:你|您|我)?(?:是不是|是说|是)?/u, '')
+    .replace(REPLY_TRAILING_PARTICLES, '');
+}
+
+function toiletMeaningKey(text) {
+  const core = normalizeToiletQuestionStatement(text);
+  const meaning = findChineseCommunicationEntry(core)?.zh;
+  if (meaning === '上厕所' || meaning === TOILET_MEANINGS[0]) return TOILET_MEANINGS[0];
+  if (meaning === '卫生纸' || meaning === TOILET_MEANINGS[1]) return TOILET_MEANINGS[1];
+  return null;
+}
+
+function deniedToiletMeanings(rejectedQuestions = []) {
+  return new Set((Array.isArray(rejectedQuestions) ? rejectedQuestions : []).flatMap(question =>
+    String(question || '').split('还是').map(toiletMeaningKey).filter(Boolean)));
+}
+
+function isToiletContrastQuestion(question) {
+  const meanings = normalizeQuestionKey(question).split('还是').map(toiletMeaningKey);
+  return meanings.length === 2 && TOILET_MEANINGS.every(meaning => meanings.includes(meaning));
+}
+
+function toiletTimingMeaningKey(text) {
+  const meaning = normalizeToiletQuestionStatement(text);
+  if (meaning === TOILET_TIMING_MEANINGS[1] || meaning === '等一下') return TOILET_TIMING_MEANINGS[1];
+  if (meaning.startsWith('现在') && toiletMeaningKey(meaning.slice(2)) === TOILET_MEANINGS[0]) {
+    return TOILET_TIMING_MEANINGS[0];
+  }
+  return null;
+}
+
+function isToiletTimingQuestion(question) {
+  const meanings = normalizeQuestionKey(question).split('还是').map(toiletTimingMeaningKey);
+  return meanings.length === 2 && TOILET_TIMING_MEANINGS.every(meaning => meanings.includes(meaning));
+}
+
+export function canAdoptToiletClarificationReply(originalOutput, sentence, rejectedQuestions = []) {
+  if (!isSparseToiletPaperExpression(originalOutput)) return true;
+  const denied = deniedToiletMeanings(rejectedQuestions);
+  const timing = toiletTimingMeaningKey(sentence);
+  return !denied.has(toiletMeaningKey(sentence)) &&
+    !(timing === TOILET_TIMING_MEANINGS[0] && denied.has(TOILET_MEANINGS[0])) &&
+    !(timing && rejectedQuestions.some(question =>
+      String(question || '').split('还是').map(toiletTimingMeaningKey).includes(timing)));
+}
+
+export function isConfusableGlassesSearch(output) {
+  const labels = normalizeExpressionOutput(output).map(getEffectiveLabel);
+  const search = labels[0] === '请' ? labels.slice(1) : labels;
+  if (search[0] !== '找') return false;
+  if (search.length === 2) return search[1] === '眼镜';
+  return search.length === 3 && search.includes('眼镜') && search.includes('眼镜盒');
+}
+
+const GLASSES_CONTRAST = '找眼镜盒，还是找眼镜？';
+const GLASSES_CASE_ONLY = '找眼镜盒吗？';
+
+function explicitlyDeniesGlasses(text) {
+  const value = String(text || '').trim();
+  return !/[？?]|(?:吗|么)(?:[。！!]?)$/u.test(value) &&
+    /(?:不是眼镜|不找眼镜|别找眼镜)(?:[。！!]|$)/u.test(value);
+}
+
+function hasDeniedGlassesSearch(conversation, rejectedKeys) {
+  const turns = conversation?.turns;
+  const lastTurn = Array.isArray(turns) ? turns[turns.length - 1] : null;
+  return explicitlyDeniesGlasses(lastTurn?.text) ||
+    rejectedKeys.some(key => /^(?:我|你|请)?找眼镜(?:吗)?$/u.test(key));
+}
+
+export function canAdoptGlassesSearchReply(originalOutput, sentence, conversation, rejectedQuestions = []) {
+  if (!isConfusableGlassesSearch(originalOutput)) return true;
+  const key = normalizeQuestionKey(sentence);
+  const rejected = rejectedQuestions.map(normalizeQuestionKey);
+  if (rejected.some(value => value === normalizeQuestionKey(GLASSES_CONTRAST) || value === key)) return false;
+  if (key === '找眼镜盒') return !rejected.includes(normalizeQuestionKey(GLASSES_CASE_ONLY));
+  return key === '找眼镜' && !hasDeniedGlassesSearch(conversation, rejected);
 }
 
 function buildExpandedVisualTile(catalogItem, label) {
@@ -728,6 +820,7 @@ export function getClarificationSupplementTiles(output, boards, intl) {
  * area based on the originally selected cards.
  */
 export function getClarificationQuestionExamples(output) {
+  if (isSparseToiletPaperExpression(output)) return [`${TOILET_MEANINGS.join('，还是')}？`];
   const labels = normalizeExpressionOutput(output).map(getEffectiveLabel);
   const drink = labels.find(label => DRINKABLE.test(label));
   if (drink) {
@@ -1162,7 +1255,12 @@ function buildOptionFromReplySlice(
   }
 
   let statement = entries.map(entry => entry.token).join('');
-  if (/^(不想|不要|找不到|想喝|想吃|想要|要)/u.test(statement)) {
+  // The reviewed toilet-request pictograms already express the request as a
+  // unit. An extra person picture would obscure the action/object contrast.
+  const wholeToiletRequest = entries.length === 1 && TOILET_MEANINGS.includes(
+    findChineseCommunicationEntry(statement)?.zh
+  );
+  if (!wholeToiletRequest && /^(不想|不要|找不到|想喝|想吃|想要|要)/u.test(statement)) {
     const speakerTile = resolvePerspectiveTile('我', replyOutput, originalOutput, catalog);
     if (!speakerTile || !speakerTile.image) {
       return { valid: false, reason: 'ambiguous_roles', missingTokens: [], rawText };
@@ -1396,7 +1494,8 @@ export function buildClarificationRecoveryQuestions(
   originalOutput,
   choices = null,
   askedQuestions = [],
-  rejectedQuestions = []
+  rejectedQuestions = [],
+  conversation = null
 ) {
   const labels = normalizeExpressionOutput(originalOutput).map(getEffectiveLabel);
   const askedKeys = new Set(
@@ -1407,6 +1506,20 @@ export function buildClarificationRecoveryQuestions(
   const rejectedKeys = (Array.isArray(rejectedQuestions) ? rejectedQuestions : [])
     .map(normalizeQuestionKey)
     .filter(Boolean);
+
+  if (isSparseToiletPaperExpression(originalOutput)) {
+    const denied = deniedToiletMeanings(rejectedQuestions);
+    const remaining = TOILET_MEANINGS.filter(meaning => !denied.has(meaning));
+    if (remaining.length === 2) return getClarificationQuestionExamples(originalOutput);
+    if (remaining.length === 1) return [`${remaining[0]}吗？`];
+    return [];
+  }
+
+  if (isConfusableGlassesSearch(originalOutput)) {
+    const question = hasDeniedGlassesSearch(conversation, rejectedKeys)
+      ? GLASSES_CASE_ONLY : GLASSES_CONTRAST;
+    return rejectedKeys.includes(normalizeQuestionKey(question)) ? [] : [question];
+  }
   const deniedSpill =
     rejectedKeys.some(key => /洒/.test(key)) ||
     (!rejectedKeys.length &&
@@ -1493,7 +1606,10 @@ const PUBLIC_QUESTION_TOPICS = [
   [/递给|拿给/u, '递物'],
   [/掉了|掉下来|掉到|掉落/u, '物件掉落'],
   [/找不到|不见了|丢了/u, '寻找未果'],
-  [/哪里|哪儿|在哪/u, '询问位置']
+  [/哪里|哪儿|在哪/u, '询问位置'],
+  [/眼镜盒|眼镜/u, '眼镜与眼镜盒'],
+  [/上厕所/u, '要上厕所'],
+  [/卫生纸|卫生卷纸|厕纸/u, '需要卫生纸']
 ];
 
 function publicQuestionTopics(text) {
@@ -1507,30 +1623,105 @@ function verifiedQuestionOptions(question, originalOutput, boards, intl) {
   return assessment.canConfirmByPictures ? assessment.options : [];
 }
 
-export function buildOnlineClarificationQuestionRequest({
-  originalOutput, boards, intl, askedQuestions = [], rejectedQuestions = [], conversation
+function buildVerifiedQuestionPool({
+  originalOutput, boards, intl, askedQuestions = [], rejectedQuestions = [], uncertainQuestions = [],
+  conversation, choices
 }) {
-  const pictogramLabels = normalizeExpressionOutput(originalOutput)
+  const labels = normalizeExpressionOutput(originalOutput)
+    .filter(item => !item.personId)
+    .map(getEffectiveLabel);
+  const pair = isConfusableGlassesSearch(originalOutput);
+  const toilet = isSparseToiletPaperExpression(originalOutput);
+  // Uncertainty about both first-round pictures may concern timing. Keep the
+  // paper option available separately, and never treat uncertainty as denial.
+  const asked = new Set(askedQuestions.map(normalizeQuestionKey));
+  const toiletTiming = toilet && !deniedToiletMeanings(rejectedQuestions).size &&
+    uncertainQuestions.some(question =>
+      asked.has(normalizeQuestionKey(question)) && isToiletContrastQuestion(question) &&
+      verifiedQuestionOptions(question, originalOutput, boards, intl).length === TOILET_MEANINGS.length);
+  const earlier = toiletTiming
+    ? [
+      ...(!askedQuestions.some(isToiletTimingQuestion) ? [TOILET_TIMING_QUESTION] : []),
+      `${TOILET_MEANINGS[1]}吗？`
+    ]
+    : pair || toilet
+    ? buildClarificationRecoveryQuestions(originalOutput, null, askedQuestions, rejectedQuestions, conversation)
+    : buildClarificationRecoveryQuestions(originalOutput);
+  const drink = labels.find(label => DRINKABLE.test(label)) ||
+    (labels.some(label => /^(?:冷水|热水)$/u.test(label)) ? '水' : '');
+  const food = labels.find(label => EDIBLE.test(label));
+  const object = labels.find(label => TRANSFERABLE.test(label));
+  const extra = [];
+  if (!pair && drink) extra.push(`你想喝${drink}吗？`);
+  if (!pair && food) extra.push(`你想吃${food}吗？`);
+  if (!pair && object) {
+    extra.push(`你把${object}递给我，还是我把${object}递给你？`);
+  }
+  const usableHalf = !toilet && choices?.validHalfOptions?.length === 1
+    ? choices.validHalfOptions[0].suggestedQuestion : null;
+  const questions = [...new Set([usableHalf, ...earlier, ...extra].filter(Boolean))];
+  const denied = new Set(rejectedQuestions.map(normalizeQuestionKey));
+  const optionKeys = option => [option.rawText, option.sentence].map(normalizeQuestionKey);
+  rejectedQuestions.forEach(question => {
+    verifiedQuestionOptions(question, originalOutput, boards, intl)
+      .forEach(option => optionKeys(option).forEach(key => denied.add(key)));
+  });
+  const available = new Map();
+  const ready = [];
+  for (const question of questions) {
+    const options = verifiedQuestionOptions(question, originalOutput, boards, intl);
+    const remaining = options.filter(option =>
+      option.rawText && !optionKeys(option).some(key => denied.has(key)));
+    for (const option of remaining) {
+      const key = normalizeQuestionKey(option.sentence);
+      if (!available.has(key)) available.set(key, option);
+    }
+    if (remaining.length && remaining.length === options.length && !asked.has(normalizeQuestionKey(question))) {
+      ready.push(question);
+    }
+  }
+  return { ready, asked, options: [...available.values()], toiletTiming };
+}
+
+export function buildVerifiedClarificationRecoveryQuestions(config) {
+  const { ready, asked, options } = buildVerifiedQuestionPool(config);
+  const unique = [...ready];
+  if (!unique.length && options.length > 1) {
+    const question = `${options.slice(0, 3).map(option => option.rawText).join('，还是')}？`;
+    if (!asked.has(normalizeQuestionKey(question)) &&
+        verifiedQuestionOptions(question, config.originalOutput, config.boards, config.intl).length > 1) {
+      unique.push(question);
+    }
+  }
+  options.forEach(option => {
+    const question = option.suggestedQuestion;
+    if (question && !asked.has(normalizeQuestionKey(question)) && !unique.includes(question) &&
+        verifiedQuestionOptions(question, config.originalOutput, config.boards, config.intl)
+          .some(result => normalizeQuestionKey(result.sentence) === normalizeQuestionKey(option.sentence))) {
+      unique.push(question);
+    }
+  });
+  return unique.slice(0, 4);
+}
+
+export function buildOnlineClarificationQuestionRequest({
+  originalOutput, boards, intl, askedQuestions = [], rejectedQuestions = [], uncertainQuestions = [], conversation
+}) {
+  const toilet = isSparseToiletPaperExpression(originalOutput);
+  const pictogramLabels = toilet ? ['卫生纸'] : normalizeExpressionOutput(originalOutput)
     .filter(item => !item.personId && (item.label === '我' || item.label === '你' ||
-      DRINKABLE.test(item.label) || EDIBLE.test(item.label) || TRANSFERABLE.test(item.label)))
+      DRINKABLE.test(item.label) || EDIBLE.test(item.label) || TRANSFERABLE.test(item.label) ||
+      /^(?:冷水|热水)$/u.test(item.label)))
     .map(item => item.label);
   if (!pictogramLabels.length) return null;
 
-  const rejectedMeanings = new Set(rejectedQuestions.map(normalizeQuestionKey));
-  rejectedQuestions.forEach(question => {
-    verifiedQuestionOptions(question, originalOutput, boards, intl)
-      .forEach(option => rejectedMeanings.add(normalizeQuestionKey(option.sentence)));
+  const glassesSearch = isConfusableGlassesSearch(originalOutput);
+  const { options, toiletTiming } = buildVerifiedQuestionPool({
+    originalOutput, boards, intl, askedQuestions, rejectedQuestions, uncertainQuestions, conversation
   });
-  const meanings = new Map();
-  buildClarificationRecoveryQuestions(pictogramLabels.map(label => ({ label })))
-    .flatMap(question => verifiedQuestionOptions(question, originalOutput, boards, intl))
-    .forEach(option => {
-      const key = normalizeQuestionKey(option.sentence);
-      if (option.rawText && !rejectedMeanings.has(key) && !meanings.has(key)) {
-        meanings.set(key, option.rawText);
-      }
-    });
-  const meaningOptions = Array.from(meanings.values()).slice(0, 6);
+  const meaningOptions = (toiletTiming
+    ? options.filter(option => TOILET_TIMING_MEANINGS.includes(option.rawText))
+    : options.slice(0, 6)).map(option => option.rawText);
   if (meaningOptions.length < 2) return null;
 
   // Send public semantic topics rather than the caregiver's raw words or stored history.
@@ -1538,15 +1729,20 @@ export function buildOnlineClarificationQuestionRequest({
     publicQuestionTopics(turn?.sentence || turn?.inputText || turn?.text)
   );
   const recentSentences = Array.from(new Set([
-    ...latestTurns, ...askedQuestions.slice(-2).flatMap(publicQuestionTopics)
+    ...latestTurns, ...askedQuestions.slice(-2).flatMap(publicQuestionTopics),
+    ...(glassesSearch ? ['眼镜与眼镜盒'] : []),
+    ...(toilet ? ['如厕与卫生纸'] : [])
   ])).slice(-6);
   const candidateFeedback = Array.from(new Set(rejectedQuestions.flatMap(publicQuestionTopics)))
     .map(sentence => ({ sentence, feedback: 'down' }));
-  return { pictogramLabels, candidateMode: 'compose-question', meaningOptions,
+  return { pictogramLabels: toiletTiming ? [...pictogramLabels, '上厕所'] : pictogramLabels,
+    candidateMode: 'compose-question', meaningOptions,
     context: { recentSentences, candidateFeedback } };
 }
 
-export function readOnlineClarificationQuestion(response, meaningOptions, originalOutput, boards, intl) {
+export function readOnlineClarificationQuestion(
+  response, meaningOptions, originalOutput, boards, intl, askedQuestions = []
+) {
   const indexes = response?.composedMeaningIndexes;
   if (response?.isOfflineFallback !== false || !Array.isArray(indexes) ||
       indexes.length < 2 || indexes.length > 3 || new Set(indexes).size !== indexes.length ||
@@ -1556,5 +1752,11 @@ export function readOnlineClarificationQuestion(response, meaningOptions, origin
   const question = `${indexes.map(index => meaningOptions[index - 1]).join('，还是')}？`;
   if (response.candidates?.[0] !== question) return null;
   const options = verifiedQuestionOptions(question, originalOutput, boards, intl);
-  return options.length === indexes.length ? { question, options } : null;
+  if (options.length !== indexes.length) return null;
+  const signature = items => JSON.stringify(items.map(option => normalizeQuestionKey(option.sentence)).sort());
+  if (askedQuestions.some(previous =>
+    signature(verifiedQuestionOptions(previous, originalOutput, boards, intl)) === signature(options))) {
+    return null;
+  }
+  return { question, options };
 }

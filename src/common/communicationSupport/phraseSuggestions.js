@@ -161,6 +161,7 @@ export function evaluateClarificationContextEligibility(allowed, recentSentences
   const transferForPatient = clause =>
     ASK_FOR_TRANSFER.test(clause) && !THIRD_PARTY_RECIPIENT.test(clause);
   let hasSignal = false;
+  let contextHint;
 
   if (medicine.test(object) && labels[1] === '不') {
     const ownership = clauses.some(({ clause }) =>
@@ -171,6 +172,7 @@ export function evaluateClarificationContextEligibility(allowed, recentSentences
       ((ownership && ASK_ABOUT_USE.test(history[0])) ||
        (use && ASK_ABOUT_OWNERSHIP.test(history[0])));
     hasSignal = ownership !== use && !conflictingTurns;
+    contextHint = ownership ? 'ownership' : 'use';
   } else if (labels.length <= 3 && labels[0] === '我' &&
       (drinkable.test(object) || edible.test(object))) {
     const isDrink = drinkable.test(object);
@@ -183,6 +185,7 @@ export function evaluateClarificationContextEligibility(allowed, recentSentences
       (hasObject(clause) || GENERIC_TRANSFER_QUESTION.test(clause) ||
        (/^你指的/u.test(topic) && hasObject(topic) && /^要我/u.test(clause))));
     hasSignal = transfer !== use && !/自己(?:倒|拿|取)/u.test(latest);
+    contextHint = transfer ? 'transfer-to-patient' : 'use';
   } else if (labels.length === 2 && transferable.test(object)) {
     const transfer = clauses.some(({ clause }) => hasObject(clause) && transferForPatient(clause));
     // A bare ownership question can refer to the item introduced immediately
@@ -192,6 +195,7 @@ export function evaluateClarificationContextEligibility(allowed, recentSentences
       (hasObject(clause) || (/^(?:谁|邊個|边个)(?:掉的|的|嘅)$/u.test(clause) &&
         topic.endsWith(object) && /(?:有|发现|找到|拿着)/u.test(topic))));
     hasSignal = transfer !== ownership;
+    contextHint = transfer ? 'transfer-to-patient' : 'ownership';
   } else {
     const namedPeople = labels.slice(0, -1).filter(personLabel =>
       isExpressionPersonLabel(personLabel) && personLabel !== '我');
@@ -201,7 +205,7 @@ export function evaluateClarificationContextEligibility(allowed, recentSentences
         /(?:我|你|他|她|那个人|爸爸|妈妈).{0,18}(?:递给|给|交给|送给|畀)/u.test(clause));
   }
   return hasSignal
-    ? { eligible: true, reason: 'context-supported' }
+    ? { eligible: true, reason: 'context-supported', ...(contextHint ? { contextHint } : {}) }
     : { eligible: false, reason: 'insufficient-context' };
 }
 

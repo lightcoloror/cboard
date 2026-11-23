@@ -15,6 +15,12 @@ const SW_PRECACHE_HASH_PARAM = '_sw-precache';
 // i.e. a non-empty 32-character hexadecimal digest. Only that exact single
 // parameter shape is accepted as this project's cache-busting key.
 const SW_PRECACHE_HASH_PATTERN = /^[0-9a-f]{32}$/i;
+const BUNDLED_TUYUJIA_IMAGES = new Set([
+  '/symbols/tuyujia/eyeglasses-case.png',
+  '/symbols/tuyujia/repeat-action.png',
+  '/symbols/tuyujia/toilet-now.png',
+  '/symbols/tuyujia/toilet-can-wait.png'
+]);
 
 function resolveUrl(value, baseUrl) {
   try {
@@ -176,7 +182,8 @@ export async function prepareSelectedPackagedImages(items, {
       (!tile.pictogramAttribution || tile.pictogramAttribution.provider !== 'device-private'))
     .map(tile => tile.image)
     .filter(source => typeof source === 'string' &&
-      /^\/symbols\/(arasaac|mulberry|cboard)\/[A-Za-z0-9_.,()' /-]+\.(png|jpe?g|gif|webp|svg)$/i.test(source) &&
+      (BUNDLED_TUYUJIA_IMAGES.has(source) ||
+        /^\/symbols\/(arasaac|mulberry|cboard)\/[A-Za-z0-9_.,()' /-]+\.(png|jpe?g|gif|webp|svg)$/i.test(source)) &&
       !source.split('/').includes('..')))];
   const results = [];
   for (const source of sources) {

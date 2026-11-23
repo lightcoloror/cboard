@@ -30,7 +30,9 @@ import {
   DROP_ACTION_TOKEN_RE,
   isCupDropPicture,
   isGenericDropPicture,
-  classifyDropSubjectFromItems
+  classifyDropSubjectFromItems,
+  getReceiverAgainPictureId,
+  isReceiverCorrectiveNegation
 } from './receiverContract';
 
 const NEGATION_PREFIXES = ['不', '没', '别', '勿', '莫', '未'];
@@ -498,9 +500,13 @@ function hasNonPersonTemperatureSubject(prefix, personalTerms) {
 export function applyCommunicationContextGuards(
   matches,
   catalog,
-  { preserveExplicitChoices = false } = {}
+  { preserveExplicitChoices = false, fallbackModifierCatalog = [] } = {}
 ) {
   matches = applyPersonalReferenceGuard(matches, catalog);
+  // Runtime-only defaults fill missing cards. An installed ID belongs to the
+  // active catalogue, even if the user has edited the card's label or image.
+  const fallbackModifiers = fallbackModifierCatalog.filter(fallback =>
+    !catalog.some(item => item.id === fallback.id));
   const personalTerms = catalog
     .filter(item => item.semanticDomain === 'people' && item.tile.label)
     .map(item => item.tile.label)
@@ -524,6 +530,25 @@ export function applyCommunicationContextGuards(
   return matches.map((match, index) => {
     const start = cursor;
     cursor += match.token.length;
+    const explicitChoice =
+      preserveExplicitChoices && ['manual', 'corrected'].includes(match.source);
+    if (!explicitChoice && !match.personalReference && !match.tile?.textOnly) {
+      if (match.token === '再') {
+        const expectedId = getReceiverAgainPictureId(matches, index);
+        if (expectedId && match.tile?.id === expectedId) return match;
+        const picture = expectedId && (catalog.find(item => item.id === expectedId && item.tile.image) ||
+          fallbackModifiers.find(item => item.id === expectedId));
+        if (picture) return { ...match, tile: picture, matchType: 'synonym', lookupToken: picture.displayLabel };
+        if (match.tile) return { ...match, tile: null, matchType: 'none', lookupToken: undefined };
+      } else if (!isReceiverCorrectiveNegation(matches, index)) {
+        if (match.tile) return { ...match, tile: null, matchType: 'none', lookupToken: undefined };
+      } else if (!match.tile) {
+        const exact = fallbackModifiers.find(item => item.labels.includes(match.token));
+        if (exact) return { ...match, tile: exact, matchType: 'exact' };
+        const synonym = fallbackModifiers.find(item => item.synonyms.includes(match.token));
+        if (synonym) return { ...match, tile: synonym, matchType: 'synonym' };
+      }
+    }
     if (!match.tile || match.tile.textOnly) return match;
     const helpPossessive = hasHelpPossessiveContinuation(
       match.token,
@@ -533,8 +558,6 @@ export function applyCommunicationContextGuards(
         .join(''),
       personalTerms
     );
-    const explicitChoice =
-      preserveExplicitChoices && ['manual', 'corrected'].includes(match.source);
     const nameFragment = names.some(
       name =>
         start < name.end &&
@@ -848,7 +871,9 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
   );
   // AI-provided boundaries and correction memory must obey the same person
   // context guard as local segmentation: 帮我 / 的 / 女儿 is not help-me.
-  matches = applyCommunicationContextGuards(matches, catalog);
+  matches = applyCommunicationContextGuards(matches, catalog, {
+    fallbackModifierCatalog: options.fallbackModifierCatalog
+  });
   if (matches.map(item => item.token).join('') === text) {
     let cursor = 0;
     matches = matches.map(item => {

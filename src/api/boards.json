@@ -6287,6 +6287,51 @@
       "reviewedCatalogVersion": 1,
       "tiles": [
         {
+          "id": "tuyujia-builtin-prohibitive",
+          "label": "别",
+          "vocalization": "别",
+          "image": "/symbols/arasaac/picinterpreter-care/7196.png",
+          "communicationCategory": "core",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "7196"
+        },
+        {
+          "id": "tuyujia-builtin-corrective-no",
+          "label": "不是",
+          "vocalization": "不是",
+          "image": "/symbols/arasaac/no.png",
+          "communicationCategory": "core",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "no.png"
+        },
+        {
+          "id": "tuyujia-builtin-sequence-first",
+          "label": "先",
+          "vocalization": "先",
+          "image": "/symbols/mulberry/first.svg",
+          "communicationCategory": "core",
+          "pictogramProvider": "mulberry",
+          "pictogramOriginalId": "first.svg"
+        },
+        {
+          "id": "tuyujia-builtin-sequence-next",
+          "label": "然后",
+          "vocalization": "然后",
+          "image": "/symbols/mulberry/next.svg",
+          "communicationSynonyms": "随后",
+          "communicationCategory": "core",
+          "pictogramProvider": "mulberry",
+          "pictogramOriginalId": "next.svg"
+        },
+        {
+          "id": "tuyujia-builtin-repeat-action",
+          "label": "再次",
+          "vocalization": "再次",
+          "image": "/symbols/tuyujia/repeat-action.png",
+          "communicationSynonyms": "再一次",
+          "communicationCategory": "core"
+        },
+        {
           "label": "要",
           "vocalization": "要",
           "image": "/symbols/arasaac/picinterpreter-care/37160.png",
@@ -7068,6 +7113,55 @@
           "pictogramProvider": "arasaac",
           "pictogramOriginalId": "8322",
           "reviewedAt": "2026-10-15"
+        },
+        {
+          "id": "tuyujia-builtin-eyeglasses-case",
+          "label": "眼镜盒",
+          "vocalization": "眼镜盒",
+          "image": "/symbols/tuyujia/eyeglasses-case.png",
+          "backgroundColor": "#ffffff",
+          "communicationCategory": "objects",
+          "reviewedAt": "2026-11-22"
+        },
+        {
+          "id": "tuyujia-builtin-need-toilet",
+          "label": "要上厕所",
+          "vocalization": "要上厕所",
+          "image": "/symbols/mulberry/toilet_,_go_to_the.svg",
+          "backgroundColor": "#ffffff",
+          "communicationCategory": "actions",
+          "pictogramProvider": "mulberry",
+          "pictogramOriginalId": "toilet_,_go_to_the.svg",
+          "reviewedAt": "2026-11-23"
+        },
+        {
+          "id": "tuyujia-builtin-need-toilet-paper",
+          "label": "需要卫生纸",
+          "vocalization": "需要卫生纸",
+          "image": "/symbols/mulberry/toilet_roll.svg",
+          "backgroundColor": "#ffffff",
+          "communicationCategory": "daily",
+          "pictogramProvider": "mulberry",
+          "pictogramOriginalId": "toilet_roll.svg",
+          "reviewedAt": "2026-11-23"
+        },
+        {
+          "id": "tuyujia-builtin-toilet-now",
+          "label": "现在要上厕所",
+          "vocalization": "现在要上厕所",
+          "image": "/symbols/tuyujia/toilet-now.png",
+          "backgroundColor": "#ffffff",
+          "communicationCategory": "actions",
+          "reviewedAt": "2026-11-23"
+        },
+        {
+          "id": "tuyujia-builtin-toilet-can-wait",
+          "label": "可以等一下再上厕所",
+          "vocalization": "可以等一下再上厕所",
+          "image": "/symbols/tuyujia/toilet-can-wait.png",
+          "backgroundColor": "#ffffff",
+          "communicationCategory": "actions",
+          "reviewedAt": "2026-11-23"
         }
       ]
     }

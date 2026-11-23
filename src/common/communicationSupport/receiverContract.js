@@ -28,6 +28,7 @@ function meaningRole(item) {
   if (item.personalReference || (item.tile && item.tile.tile && item.tile.tile.personId)) return '人物';
   if (/要不要|是不是|能不能|有没有|还是|吗|么|[?？]/u.test(word)) return '疑问或选择';
   if (/^(不|不要|不能|没|没有|别|不是)/u.test(word)) return '否定';
+  if (/^(先|然后|随后)$/u.test(word) || item.tile?.id === 'tuyujia-builtin-sequence-next') return '先后顺序';
   if (/^(了|过|再|已经|还|又)$/u.test(word)) return '完成、持续或重复';
   if (/^(太|很|更|最|一点|有点)$/u.test(word)) return '程度';
   if (/今|明|昨|早|晚|点|分钟|时候/u.test(word)) return '时间';
@@ -35,6 +36,47 @@ function meaningRole(item) {
   if (/^(吃饭|回家|喝|吃|炒|加热|热一下|热一热|出门|洗手|刷牙|洒了|洒|倒水|掉了|掉|找不到|不见了)$/.test(word)) return '动作';
   if (/^(水|冷水|热水|饭|米饭|鸡蛋|西红柿|汤|粥|杯子|眼镜|手机|钥匙|毛巾)$/.test(word)) return '对象';
   return '原意';
+}
+
+const SEQUENCE_NEXT_ID = 'tuyujia-builtin-sequence-next';
+const REPEAT_ACTION_ID = 'tuyujia-builtin-repeat-action';
+const MODIFIER_SENTENCE_BREAK_RE = /[。！？；.!?;\r\n]|但是|可是|不过|而是/u;
+const MODIFIER_CLAUSE_BREAK_RE = /[，、,。！？；.!?;\r\n]|但是|可是|不过|而是/u;
+const getModifierToken = item => String(item?.token || '');
+
+export function getReceiverAgainPictureId(items = [], index = -1) {
+  if (items[index]?.token !== '再') return null;
+  const following = items.slice(index + 1).map(getModifierToken).join('')
+    .split(MODIFIER_CLAUSE_BREAK_RE, 1)[0].trim();
+  if (!following || /^(?:也|这么|那么)|^不.+就/u.test(following)) return null;
+  // An explicit count of attempts qualifies repetition. An amount of the
+  // object (e.g. 再喝一口 or 再吃一点) does not say when the action starts.
+  const attemptCountAtEnd = /(?<![第零〇一二三四五六七八九十百千万两几\d])(?:[零〇一二三四五六七八九十百千万两几\d]+[次遍]|一回)(?:了|吧|吗|呢|啊)?$/u;
+  const actionCountBeforeObject = /^(?:喝|吃|看|听|读|写|做|试|查|练|洗|刷|量)[零〇一二三四五六七八九十百千万两几\d]+[次遍][\p{Script=Han}]{1,8}$/u;
+  if (attemptCountAtEnd.test(following) || actionCountBeforeObject.test(following)) {
+    return REPEAT_ACTION_ID;
+  }
+  const prefix = [];
+  let commaCount = 0;
+  for (let previous = index - 1; previous >= 0; previous -= 1) {
+    const token = getModifierToken(items[previous]);
+    if (MODIFIER_SENTENCE_BREAK_RE.test(token)) break;
+    if (/^[，、,]$/u.test(token) && ++commaCount > 1) break;
+    prefix.unshift(token);
+  }
+  if (prefix.includes('先')) return SEQUENCE_NEXT_ID;
+  const preceding = prefix.join('').replace(/[\s，,]+$/u, '');
+  const lastClause = preceding.split(/[，,]/u).pop();
+  return /(?:以后|之后|过后)$/u.test(lastClause) ||
+    /(?:吃|喝|洗|刷|写|读|做|说|看|打|用|穿|收拾|检查|休息|工作)完[\p{Script=Han}]{0,12}$/u.test(lastClause)
+    ? SEQUENCE_NEXT_ID
+    : null;
+}
+
+export function isReceiverCorrectiveNegation(items = [], index = -1) {
+  if (items[index]?.token !== '不是') return true;
+  const preceding = items.slice(0, index).map(getModifierToken).join('');
+  return !/(?:^|[^不])是$/u.test(preceding);
 }
 
 export const DROP_ACTION_TOKEN_RE = /^(?:掉了|掉|掉下来|掉落)$/u;
@@ -185,6 +227,11 @@ export function hasEquivalentReceiverPicture(token, picture, context = null) {
   if (!picture || picture.textOnly || !token) return false;
   const tile = picture.tile || {};
   if (tile.personId || isPrivatePerson(picture)) return tile.label === token;
+  if (token === '再') {
+    const expectedId = getReceiverAgainPictureId(context?.reviewItems, context?.itemIndex);
+    return Boolean(expectedId && getPictureIdValue(picture) === expectedId);
+  }
+  if (token === '不是' && !isReceiverCorrectiveNegation(context?.reviewItems, context?.itemIndex)) return false;
   if (
     DROP_ACTION_TOKEN_RE.test(token) &&
     (isCupDropPicture(picture) || isGenericDropPicture(picture))
