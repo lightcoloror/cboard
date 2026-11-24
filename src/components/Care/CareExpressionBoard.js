@@ -28,7 +28,8 @@ export default function CareExpressionBoard({
     : 3;
   const fontSize =
     { normal: 18, large: 24, 'extra-large': 32 }[preferences.fontSize] || 18;
-  const board = boards.find(item => item.id === activeBoardId) || boards[0];
+  const homeBoard = boards.find(item => item.id === 'root') || boards[0];
+  const board = boards.find(item => item.id === activeBoardId) || homeBoard;
   const order =
     board?.layout?.tileIds || board?.tiles.map(tile => tile.id) || [];
   const manualTiles = order
@@ -55,7 +56,7 @@ export default function CareExpressionBoard({
       if (next) {
         setNotice('');
         onJumpBoard(next.id);
-      } else setNotice('目标图板已不存在，请从上方选择其他图板。');
+      } else setNotice('目标图板已不存在，请从「全部图板」选择其他图板。');
       return;
     }
     setNotice('');
@@ -121,15 +122,45 @@ export default function CareExpressionBoard({
         </div>
       )}
       <nav aria-label="选择沟通图板">
-        {boards.map(item => (
+        {homeBoard && board.id !== homeBoard.id && (
           <Button
-            key={item.id}
-            aria-pressed={item.id === board?.id}
-            onClick={() => onJumpBoard(item.id)}
+            aria-label="返回首页"
+            onClick={() => {
+              setNotice('');
+              onJumpBoard(homeBoard.id);
+            }}
+            style={{ minHeight: 56, fontSize }}
           >
-            {item.name}
+            <img
+              src="/symbols/mulberry/house.svg"
+              alt=""
+              style={{
+                width: 36,
+                height: 36,
+                objectFit: 'contain',
+                marginInlineEnd: 8
+              }}
+            />
+            返回首页
           </Button>
-        ))}
+        )}
+        {boards.length > 0 && (
+          <details key={board.id}>
+            <summary>全部图板</summary>
+            {boards.map(item => (
+              <Button
+                key={item.id}
+                aria-pressed={item.id === board.id}
+                onClick={() => {
+                  setNotice('');
+                  onJumpBoard(item.id);
+                }}
+              >
+                {item.name}
+              </Button>
+            ))}
+          </details>
+        )}
       </nav>
       <div
         role="group"
