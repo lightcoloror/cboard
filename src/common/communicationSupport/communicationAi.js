@@ -23,6 +23,7 @@ import {
   createPrivatePersonMarkers
 } from './privatePersonAi';
 import { normalizeConversationScene } from './conversationSession';
+import { getExpressionPictureChoices } from './expressionPictureChoices';
 import {
   buildExpressionClarificationChoices,
   filterExpressionClarificationCandidates,
@@ -123,7 +124,10 @@ export function buildCommunicationAiSentenceRequest({
     {
       contractVersion: COMMUNICATION_AI_CONTRACT_VERSION,
       pictogramLabels: labels,
-      candidateCount: candidateMode === 'clarification' ? 2 : normalizeCandidateCount(candidateCount),
+      candidateCount:
+        candidateMode === 'clarification'
+          ? 2
+          : normalizeCandidateCount(candidateCount),
       ...(candidateMode === 'clarification' ? { candidateMode } : {}),
       context: {
         recentSentences,
@@ -143,12 +147,37 @@ export function applyOnlineExpressionClarifications(localState, response) {
   const output = localState.outputSnapshot;
   const labels = output.map(item => item.label);
   const allowed = buildExpressionClarificationChoices(labels);
-  if (!allowed.length || response?.isOfflineFallback === true) return localState;
-  const ranked = filterExpressionClarificationCandidates(allowed, response?.candidates);
+  if (!allowed.length || response?.isOfflineFallback === true)
+    return localState;
+  const ranked = filterExpressionClarificationCandidates(
+    allowed,
+    response?.candidates
+  );
+  const pictures = getExpressionPictureChoices(output);
+  if (
+    pictures.length &&
+    ranked.length === 2 &&
+    ranked.every(sentence =>
+      pictures.some(choice => choice.sentence === sentence)
+    )
+  ) {
+    return {
+      ...localState,
+      candidateSentences: ranked,
+      selectedIndex: 0,
+      needsPartnerChoice: true,
+      partnerSelected: false,
+      candidateProvider: response.provider || 'cboard-api-ai',
+      isOfflineFallback: false
+    };
+  }
+  if (pictures.length) return localState;
   if (!ranked.length) return localState;
   return {
     ...localState,
-    candidateSentences: [...new Set([localState.candidateSentences[0], ...ranked, ...allowed])],
+    candidateSentences: [
+      ...new Set([localState.candidateSentences[0], ...ranked, ...allowed])
+    ],
     selectedIndex: 0,
     needsPartnerChoice: true,
     partnerSelected: false,
@@ -281,15 +310,20 @@ export function buildCommunicationAiResegmentRequest({
 function hasCorrectReceiverPicture(item, reviewItems = null, itemIndex = -1) {
   return Boolean(
     item?.tile?.tile?.image &&
-    item.matchType !== 'partial' &&
-    hasEquivalentReceiverPicture(item.token, item.tile, {
-      reviewItems,
-      itemIndex
-    })
+      item.matchType !== 'partial' &&
+      hasEquivalentReceiverPicture(item.token, item.tile, {
+        reviewItems,
+        itemIndex
+      })
   );
 }
 
-function preserveAlignedReviewChoices(aligned, currentItems, nextAligned, nextItems) {
+function preserveAlignedReviewChoices(
+  aligned,
+  currentItems,
+  nextAligned,
+  nextItems
+) {
   // Reuse the source contract instead of matching by token text: repeated
   // words may have different manual pictures, and emoji use code-point offsets.
   if (!aligned) return nextItems;
@@ -379,16 +413,26 @@ export function applyCommunicationAiResegmentation({
     tokens: currentItems.map(item => item && item.token)
   });
   const reviewItems = preserveAlignedReviewChoices(
-    aligned, currentItems, nextAligned, next.reviewItems
+    aligned,
+    currentItems,
+    nextAligned,
+    next.reviewItems
   );
-  const nextByStart = new Map(nextAligned.segments.map((span, index) => [
-    span.start, { end: span.end, item: reviewItems[index], index }
-  ]));
+  const nextByStart = new Map(
+    nextAligned.segments.map((span, index) => [
+      span.start,
+      { end: span.end, item: reviewItems[index], index }
+    ])
+  );
   const losesPicture = currentItems.some((item, index) => {
     if (!hasCorrectReceiverPicture(item, currentItems, index)) return false;
     const span = aligned?.segments[index];
     const next = span && nextByStart.get(span.start);
-    return !next || next.end !== span.end || !hasCorrectReceiverPicture(next.item, reviewItems, next.index);
+    return (
+      !next ||
+      next.end !== span.end ||
+      !hasCorrectReceiverPicture(next.item, reviewItems, next.index)
+    );
   });
   if (losesPicture) {
     return {

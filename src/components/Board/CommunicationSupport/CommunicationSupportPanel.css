@@ -823,7 +823,8 @@
   cursor: pointer;
 }
 
-.CommunicationSupportPanel__receiverTools > .CommunicationSupportPanel__missingQueue {
+.CommunicationSupportPanel__receiverTools
+  > .CommunicationSupportPanel__missingQueue {
   padding-inline: 0;
   border: 0;
   background: transparent;
@@ -843,7 +844,8 @@
   margin-top: 8px;
 }
 
-.CommunicationSupportPanel__content--expression > .CommunicationSupportPanel__draftStatus {
+.CommunicationSupportPanel__content--expression
+  > .CommunicationSupportPanel__draftStatus {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -854,14 +856,16 @@
   margin: 0;
 }
 
-.CommunicationSupportPanel__content--expression > .CommunicationSupportPanel__section,
+.CommunicationSupportPanel__content--expression
+  > .CommunicationSupportPanel__section,
 .CommunicationSupportPanel__expressionEditor,
 .CommunicationSupportPanel__expressionCandidates {
   box-sizing: border-box;
   min-width: 0;
 }
 
-.CommunicationSupportPanel__expressionCandidates > .CommunicationSupportPanel__actions:first-child {
+.CommunicationSupportPanel__expressionCandidates
+  > .CommunicationSupportPanel__actions:first-child {
   margin-top: 8px;
 }
 
@@ -879,7 +883,8 @@
     gap: 16px;
   }
 
-  .CommunicationSupportPanel__expressionCandidates > .CommunicationSupportPanel__actions:first-child {
+  .CommunicationSupportPanel__expressionCandidates
+    > .CommunicationSupportPanel__actions:first-child {
     margin-top: 0;
   }
 }
@@ -1023,12 +1028,15 @@
   justify-items: stretch;
 }
 
-.CommunicationSupportPanel__candidatePictograms--directed .CommunicationSupportPanel__candidatePictogram {
+.CommunicationSupportPanel__candidatePictograms--directed
+  .CommunicationSupportPanel__candidatePictogram {
   width: 100%;
   min-width: 0;
 }
 
-.CommunicationSupportPanel__candidatePictograms--directed .CommunicationSupportPanel__candidatePictogram img {
+.CommunicationSupportPanel__candidatePictograms--directed
+  .CommunicationSupportPanel__candidatePictogram
+  img {
   max-width: 100%;
 }
 
@@ -1070,8 +1078,8 @@
   visibility: hidden;
 }
 
-.CommunicationSupportPanel__candidatePictograms:not(:has(.CommunicationSupportPanel__candidatePictogramPending,
-  .CommunicationSupportPanel__candidatePictogramUnavailable)) .CommunicationSupportPanel__candidateTransferArrow {
+.CommunicationSupportPanel__candidatePictograms:not(:has(.CommunicationSupportPanel__candidatePictogramPending, .CommunicationSupportPanel__candidatePictogramUnavailable))
+  .CommunicationSupportPanel__candidateTransferArrow {
   visibility: visible;
 }
 
@@ -1092,15 +1100,21 @@
   font-size: clamp(1rem, 3vw, 1.5rem);
 }
 
-.CommunicationSupportPanel__candidatePreviewChoice .CommunicationSupportPanel__candidatePictogram,
-.CommunicationSupportPanel__confirmedHistoryPictures .CommunicationSupportPanel__candidatePictogram {
+.CommunicationSupportPanel__candidatePreviewChoice
+  .CommunicationSupportPanel__candidatePictogram,
+.CommunicationSupportPanel__confirmedHistoryPictures
+  .CommunicationSupportPanel__candidatePictogram {
   width: clamp(48px, 10vw, 80px);
   height: clamp(48px, 10vw, 80px);
   flex-basis: clamp(48px, 10vw, 80px);
 }
 
-.CommunicationSupportPanel__candidatePreviewChoice .CommunicationSupportPanel__candidatePictogram img,
-.CommunicationSupportPanel__confirmedHistoryPictures .CommunicationSupportPanel__candidatePictogram img {
+.CommunicationSupportPanel__candidatePreviewChoice
+  .CommunicationSupportPanel__candidatePictogram
+  img,
+.CommunicationSupportPanel__confirmedHistoryPictures
+  .CommunicationSupportPanel__candidatePictogram
+  img {
   width: 85%;
   height: 85%;
 }
@@ -1378,12 +1392,14 @@
   line-height: 1.4;
 }
 
-.CommunicationSupportPanel__reading > p:not(.CommunicationSupportPanel__originalText) {
+.CommunicationSupportPanel__reading
+  > p:not(.CommunicationSupportPanel__originalText) {
   flex-basis: 100%;
   margin: 0;
 }
 
-.CommunicationSupportPanel__reading .CommunicationSupportPanel__segmentToggle.MuiButton-root {
+.CommunicationSupportPanel__reading
+  .CommunicationSupportPanel__segmentToggle.MuiButton-root {
   min-height: 44px;
   padding-block: 4px;
 }
@@ -1421,7 +1437,10 @@
 
 .CommunicationSupportPanel__displayOverlay--all {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(76px, 21vw, 128px)), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, clamp(76px, 21vw, 128px)), 1fr)
+  );
   align-items: stretch;
 }
 
@@ -1451,7 +1470,8 @@
   overflow-wrap: anywhere;
 }
 
-.CommunicationSupportPanel__displayOverlay--scroll .CommunicationSupportPanel__displayItem {
+.CommunicationSupportPanel__displayOverlay--scroll
+  .CommunicationSupportPanel__displayItem {
   flex: 0 0 clamp(104px, 25vw, 172px);
 }
 
@@ -2172,7 +2192,8 @@
   opacity: 0.65;
 }
 
-.CommunicationSupportPanel__sequenceSortCard--dropTarget .CommunicationSupportPanel__sequenceGrip--sortable {
+.CommunicationSupportPanel__sequenceSortCard--dropTarget
+  .CommunicationSupportPanel__sequenceGrip--sortable {
   outline: 3px solid #2563eb;
   outline-offset: -3px;
 }
@@ -2211,11 +2232,15 @@
 
 /* Keep the touch surface large without expanding the folded tools. */
 @media (max-width: 600px), (pointer: coarse) {
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__expressionDisclosure.MuiButton-root,
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__expressionMainAction.MuiButton-root,
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__expressionDisclosure.MuiButton-root,
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__expressionMainAction.MuiButton-root,
   .CommunicationSupportPanel__content--expression [data-patient-action='stop'],
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__candidate,
-  .CommunicationSupportPanel__content--receiver .CommunicationSupportPanel__receiverMainAction.MuiButton-root,
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__candidate,
+  .CommunicationSupportPanel__content--receiver
+    .CommunicationSupportPanel__receiverMainAction.MuiButton-root,
   .CommunicationSupportPanel__receiverStop.MuiButton-root {
     min-width: 56px;
     min-height: 56px;
@@ -2229,7 +2254,8 @@
     touch-action: manipulation;
   }
 
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__expressionDisclosure.MuiButton-root {
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__expressionDisclosure.MuiButton-root {
     width: 100%;
     justify-content: flex-start;
     margin-block: 4px;
@@ -2237,39 +2263,56 @@
     border: 1px solid currentColor;
   }
 
-  .CommunicationSupportPanel__content--expression #expression-sentence-tools > details > summary,
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__savedDisclosure > summary {
+  .CommunicationSupportPanel__content--expression
+    #expression-sentence-tools
+    > details
+    > summary,
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__savedDisclosure
+    > summary {
     min-height: 48px;
     box-sizing: border-box;
     padding-block: 12px;
   }
 
-  .CommunicationSupportPanel__content--expression #expression-sentence-tools form button.MuiButton-root,
-  .CommunicationSupportPanel__content--expression #expression-sentence-tools > button.MuiButton-root {
+  .CommunicationSupportPanel__content--expression
+    #expression-sentence-tools
+    form
+    button.MuiButton-root,
+  .CommunicationSupportPanel__content--expression
+    #expression-sentence-tools
+    > button.MuiButton-root {
     min-height: 48px;
   }
 
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__sequenceActions {
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__sequenceActions {
     gap: 12px;
   }
 
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__sequenceActions > .PatientActionButton-root {
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__sequenceActions
+    > .PatientActionButton-root {
     flex: 1 1 56px;
     min-width: 56px;
     min-height: 56px;
   }
 
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__sequenceActions > [data-patient-action='remove'] {
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__sequenceActions
+    > [data-patient-action='remove'] {
     margin-inline-start: 8px;
   }
 
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__candidateFeedbackActions {
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__candidateFeedbackActions {
     gap: 12px;
     flex: 1 1 100%;
     flex-wrap: wrap;
   }
 
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__candidateFeedback {
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__candidateFeedback {
     flex: 1 1 88px;
     min-height: 48px;
   }
@@ -2303,7 +2346,8 @@
 
 .CommunicationSupportPanel__candidatePreviewHeader,
 .CommunicationSupportPanel__candidatePreviewReference,
-.CommunicationSupportPanel__candidatePreview .CommunicationSupportPanel__displayModes,
+.CommunicationSupportPanel__candidatePreview
+  .CommunicationSupportPanel__displayModes,
 .CommunicationSupportPanel__candidatePreviewFooter {
   flex: none;
 }
@@ -2346,7 +2390,8 @@
   min-height: 44px;
 }
 
-.CommunicationSupportPanel__candidatePreview .CommunicationSupportPanel__displayModes {
+.CommunicationSupportPanel__candidatePreview
+  .CommunicationSupportPanel__displayModes {
   margin-block: 8px;
 }
 
@@ -2396,7 +2441,7 @@
 .CommunicationSupportPanel__candidatePreviewSentence small {
   display: block;
   margin-bottom: 4px;
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 
 @media (max-height: 480px) and (orientation: landscape) {
@@ -2404,7 +2449,8 @@
     padding-block: 6px;
   }
 
-  .CommunicationSupportPanel__candidatePreview .CommunicationSupportPanel__displayModes {
+  .CommunicationSupportPanel__candidatePreview
+    .CommunicationSupportPanel__displayModes {
     margin-block: 4px;
   }
 
@@ -2603,4 +2649,22 @@
   white-space: normal;
   font-size: inherit;
   line-height: 1.5;
+}
+
+.CommunicationSupportPanel__waterOption {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+}
+
+.CommunicationSupportPanel__waterOption img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.CommunicationSupportPanel__waterOptionText {
+  display: block;
+  margin-bottom: 8px;
 }
