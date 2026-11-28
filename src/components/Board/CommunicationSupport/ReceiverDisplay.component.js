@@ -11,6 +11,12 @@ import { formatPictogramAttribution } from '../../../common/communicationSupport
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
+import ClauseBoardRenderer from './ClauseBoardRenderer.component';
+import {
+  parseLocalClauseIr,
+  shouldRenderSpatialGrammar,
+  validateClauseIr
+} from '../../../common/communicationSupport/clauseIr';
 
 export default function ReceiverDisplay({
   open,
@@ -37,13 +43,14 @@ export default function ReceiverDisplay({
 }) {
   const reading = buildReceiverReading(speechText, sequence, items);
   const meaning = buildReceiverMeaningAssessment(speechText, items.map(item => ({ token: item.label, tile: item.textOnly ? { textOnly: true } : { tile: item } })));
+  const clauseIr = parseLocalClauseIr(speechText, items);
+  const clauseValidation = validateClauseIr(speechText, clauseIr);
+  const supportsSpatial =
+    shouldRenderSpatialGrammar(clauseIr) && clauseValidation.ok;
+  const [preferSpatial, setPreferSpatial] = useState(true);
   const [segmentIndex, setSegmentIndex] = useState(null);
   const segment = segmentIndex === null ? null : reading.segments[segmentIndex];
-  const visibleItems = (segment ? segment.itemIndices.map(index => items[index]) : items)
-    .filter(item => item && !isReceiverPunctuation(item.originalToken || item.label));
-  const [displayMode, setDisplayMode] = useState('all');
-  const trackRef = useRef(null);
-  const dragRef = useRef(null);
+  const visibleItems = segment ? segment.itemIndices.map(index => items[index]) : items;
   const [isSharing, setIsSharing] = useState(false);
   const [shareNotice, setShareNotice] = useState('');
   const shareGenerationRef = useRef(0);
@@ -61,7 +68,6 @@ export default function ReceiverDisplay({
       closedRef.current = !open;
       invalidateShare();
       setSegmentIndex(startSegmented && reading.canSegment ? 0 : null);
-      setDisplayMode('all');
       setIsSharing(false);
       setShareNotice('');
       return () => {
@@ -75,7 +81,6 @@ export default function ReceiverDisplay({
     [open, items, speechText, startSegmented, invalidateShare]
   );
   const attributedItems = items
-    .filter(item => !isReceiverPunctuation(item.originalToken || item.label))
     .map((item, index) => ({
       key: `${item.id || item.label}-${index}`,
       label: readOnly ? item.originalToken || item.label : item.label,
@@ -101,26 +106,6 @@ export default function ReceiverDisplay({
     setIsSharing(false);
     setShareNotice('');
     setSegmentIndex(index);
-  }
-
-  function changeDisplayMode(mode) {
-    if (segment) changeReading(null);
-    setDisplayMode(mode);
-    if (trackRef.current) trackRef.current.scrollLeft = 0;
-  }
-
-  function startDrag(event) {
-    if (displayMode !== 'scroll' || event.pointerType !== 'mouse' || event.button !== 0) return;
-    const track = event.currentTarget;
-    if (track.scrollWidth <= track.clientWidth) return;
-    dragRef.current = { pointerId: event.pointerId, x: event.clientX, left: track.scrollLeft };
-    track.setPointerCapture(event.pointerId);
-  }
-
-  function moveDrag(event) {
-    const drag = dragRef.current;
-    if (drag?.pointerId === event.pointerId)
-      event.currentTarget.scrollLeft = drag.left + drag.x - event.clientX;
   }
 
   async function handleShare() {
@@ -201,11 +186,19 @@ export default function ReceiverDisplay({
           {historyActions && <div className="CommunicationSupportPanel__actions">{historyActions}</div>}
           {meaning.requiresAssistance && <p role="status">请伙伴辅助解释：{meaning.unresolvedMeaningItems.map(item => item.token).join('、')}。文字是原话参照，不表示已经理解。</p>}
           <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen}
-            className="CommunicationSupportPanel__segmentToggle"
             label={segment ? '看整句' : '一段一段看'}
             ariaLabel={segment ? '返回完整原句和图片' : '按原文分段阅读'}
             disabled={!segment && !reading.canSegment}
             onClick={() => changeReading(segment ? null : 0)} />
+          {supportsSpatial && !segment && (
+            <button
+              type="button"
+              className="CommunicationSupportPanel__spatialToggle"
+              onClick={() => setPreferSpatial(prev => !prev)}
+            >
+              {preferSpatial ? '切换平铺图序' : '按分步语法查看'}
+            </button>
+          )}
           {!reading.canSegment && <p role="status">{reading.reason}</p>}
           {segment && <div className="CommunicationSupportPanel__actions">
             <p aria-live="polite">第 {segmentIndex + 1} / {reading.segments.length} 段：{segment.text}</p>
@@ -215,20 +208,15 @@ export default function ReceiverDisplay({
               disabled={segmentIndex === reading.segments.length - 1} onClick={() => changeReading(segmentIndex + 1)} />
           </div>}
         </section>
-        <div className="CommunicationSupportPanel__displayModes" role="group" aria-label="图序展示方式">
-          <button type="button" aria-pressed={displayMode === 'all'} onClick={() => changeDisplayMode('all')}>完整图序</button>
-          <button type="button" aria-pressed={displayMode === 'scroll'} onClick={() => changeDisplayMode('scroll')}>拖动查看</button>
-        </div>
+        {supportsSpatial && preferSpatial && !segment && (
+          <ClauseBoardRenderer clauseIr={clauseIr} items={visibleItems} />
+        )}
         <div
-          className={`CommunicationSupportPanel__displayOverlay CommunicationSupportPanel__displayOverlay--${displayMode}`}
+          className="CommunicationSupportPanel__displayOverlay"
           role="list"
           aria-label={sequenceLabel}
-          ref={trackRef}
-          tabIndex={displayMode === 'scroll' ? 0 : undefined}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onLostPointerCapture={() => { dragRef.current = null; }}
-          onDragStart={event => event.preventDefault()}
+          tabIndex={0}
+          hidden={Boolean(supportsSpatial && preferSpatial && !segment)}
         >
           {visibleItems.map((item, index) => (
             <div
@@ -236,7 +224,7 @@ export default function ReceiverDisplay({
               role="listitem"
               key={(item.id || item.label) + '-' + index}
             >
-              {item.textOnly ? <div className="CommunicationSupportPanel__textReference"><strong>{item.label}</strong><p>尚未图示，请伙伴解释</p></div> : readOnly ? (
+              {item.textOnly ? <div className="CommunicationSupportPanel__textReference"><strong>{item.label}</strong>{!isReceiverPunctuation(item.label) && <p>尚未图示，请伙伴解释</p>}</div> : readOnly ? (
                 <div className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display Symbol">
                   <LocalSnapshotImage src={item.image} allowPackaged className="Symbol__image"
                     caption={<span className="Symbol__label">{item.label}</span>}
@@ -258,8 +246,11 @@ export default function ReceiverDisplay({
           ))}
         </div>
         {attributedItems.length > 0 && (
-          <details className="CommunicationSupportPanel__displayAttribution">
-            <summary>{attributionLabel}</summary>
+          <section
+            className="CommunicationSupportPanel__displayAttribution"
+            aria-label={attributionLabel}
+          >
+            <strong>{attributionLabel}</strong>
             <ul>
               {attributedItems.map(item => (
                 <li key={item.key}>
@@ -267,7 +258,7 @@ export default function ReceiverDisplay({
                 </li>
               ))}
             </ul>
-          </details>
+          </section>
         )}
         {onShare && (
           <section className="CommunicationSupportPanel__displayShare">

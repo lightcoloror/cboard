@@ -1,0 +1,146 @@
+.ClauseBoardRenderer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.ClauseBoardRenderer--compact {
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.ClauseBoardRenderer__seqConnector {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0284c7;
+  line-height: 1;
+}
+
+.ClauseBoardRenderer__clause {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.ClauseBoardRenderer__clause--negated {
+  border: 3px solid #e11d48;
+  background: #fff1f2;
+}
+
+.ClauseBoardRenderer__clause--negated .ClauseBoardRenderer__tileImg {
+  opacity: 0.78;
+}
+
+.ClauseBoardRenderer__clause--dimmed {
+  opacity: 0.45;
+}
+
+.ClauseBoardRenderer__clauseHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ClauseBoardRenderer__stepBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #0284c7;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ClauseBoardRenderer__negBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ClauseBoardRenderer__modifierChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ClauseBoardRenderer__tilesRow,
+.ClauseBoardRenderer__transferStage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ClauseBoardRenderer__tile,
+.ClauseBoardRenderer__roleSlot,
+.ClauseBoardRenderer__transferCenter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 72px;
+}
+
+.ClauseBoardRenderer__tileImg {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.ClauseBoardRenderer--compact .ClauseBoardRenderer__tileImg {
+  width: 56px;
+  height: 56px;
+}
+
+.ClauseBoardRenderer__tileImg--photo {
+  border: 2px solid #0284c7;
+  object-fit: cover;
+}
+
+.ClauseBoardRenderer__arrowIcon {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.ClauseBoardRenderer__tileLabel {
+  font-size: 16px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.ClauseBoardRenderer__rolePlaceholder,
+.ClauseBoardRenderer__textFallback {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 600;
+}
