@@ -174,4 +174,63 @@ describe('private people using full names only', () => {
     );
     expect(JSON.stringify([resegment, sentence])).not.toContain('data:image');
   });
+
+  test.each([
+    '小林子',
+    '不是小林子',
+    '叫小林子来',
+    '把水递给小林子',
+    '小林子把水递给我'
+  ])(
+    'when only short name 小林 is registered, longer %s preserves text without binding 小林 photo',
+    text => {
+      const lin = person('lin', '小林');
+      const segmenter = Intl.Segmenter;
+      try {
+        for (const disableIntl of [false, true]) {
+          if (disableIntl) Intl.Segmenter = undefined;
+          else Intl.Segmenter = segmenter;
+          const result = match(text, {}, [lin]);
+          const tokens = result.reviewItems.map(item => item.token);
+          expect(tokens).toContain('小林子');
+          expect(tokens).not.toContain('小林');
+          const unverified = result.reviewItems.find(
+            item => item.token === '小林子'
+          );
+          expect(unverified.tile).toBeNull();
+        }
+      } finally {
+        Intl.Segmenter = segmenter;
+      }
+
+      const preSeg = match('小林子', { preSegmented: ['小林', '子'] }, [lin]);
+      expect(
+        preSeg.reviewItems
+          .filter(item => item.token === '小林' || item.token === '小林子')
+          .every(item => item.tile === null)
+      ).toBe(true);
+    }
+  );
+
+  test.each(['小林把水递给我', '请把水递给小林', '小林递水给我', '找小林'])(
+    'registered short name 小林 still resolves cleanly in valid %s',
+    text => {
+      const lin = person('lin', '小林');
+      const result = match(text, {}, [lin]);
+      const matched = result.reviewItems.find(item => item.token === '小林');
+      expect(matched).toBeTruthy();
+      expect(matched.tile).toBeTruthy();
+      expect(matched.tile.id).toBe('lin');
+    }
+  );
+
+  test('when both 小林 and 小林子 are registered, each resolves its own distinct photo', () => {
+    const lin = person('lin', '小林');
+    const linzi = person('linzi', '小林子');
+    const result = match('不是小林子，是小林', {}, [lin, linzi]);
+    const itemLinzi = result.reviewItems.find(item => item.token === '小林子');
+    const itemLin = result.reviewItems.find(item => item.token === '小林');
+    expect(itemLinzi.tile.id).toBe('linzi');
+    expect(itemLin.tile.id).toBe('lin');
+  });
 });

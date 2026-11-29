@@ -11,10 +11,10 @@ export class ScanningContainer extends PureComponent {
     intl: intlShape.isRequired
   };
 
-  updateScannerSettings = async (scanningSettings) => {
+  updateScannerSettings = async scanningSettings => {
     try {
       await API.updateSettings({ scanning: scanningSettings });
-    } catch (e) { }
+    } catch (e) {}
     this.props.updateScannerSettings(scanningSettings);
   };
 

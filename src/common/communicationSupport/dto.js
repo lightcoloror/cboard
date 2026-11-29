@@ -118,7 +118,10 @@ function buildOrderedTileIds(source, tiles) {
 export function createTileDTO(source, options = {}) {
   const tile = source || {};
   const metadata = getCommunicationTileMetadata(tile);
-  const conceptProfile = getCboardCommunicationConceptProfile(tile.labelKey);
+  const conceptProfile = getCboardCommunicationConceptProfile(
+    tile.labelKey,
+    tile.image
+  );
   const pictogramAttribution = getPictogramAttribution(tile);
   const resolvedLabel = resolveText(tile, options.resolveLabel, [
     'label',

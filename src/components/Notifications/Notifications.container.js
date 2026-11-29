@@ -54,6 +54,7 @@ class NotificationsContainer extends Component {
     if (
       this.props.open &&
       nextProps.open &&
+      this.props.kind === nextProps.kind &&
       this.props.message !== nextProps.message
     ) {
       this.queuedNotifications.push(nextProps.message);

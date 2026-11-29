@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="850" viewBox="0 0 850 850">
+  <path fill="none" d="M0 0h850v850H0z"/>
+  <!-- Bold left-to-right transfer arrow from giver (left) to recipient (right) -->
+  <path d="M135 235h395" fill="none" stroke="#2563eb" stroke-width="82" stroke-linecap="round"/>
+  <path d="M490 105l235 130-235 130z" fill="#2563eb" stroke="#2563eb" stroke-width="18" stroke-linejoin="round"/>
+  <!-- Left offering hand: open palm facing up, reaching right (zero unrelated object) -->
+  <path d="M88 475h70c18-32 50-54 88-54h38c20 0 34 13 34 29 0 16-14 29-34 29h-36c42 4 98 10 132 18 22 5 34 19 30 37-4 17-20 27-44 25l-126-8c-26 30-66 44-112 44H88z" fill="#ffeec8" stroke="#231f20" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26 452h70v162H26z" fill="#64748b" stroke="#231f20" stroke-width="26" stroke-linejoin="round"/>
+  <!-- Right receiving hand: open cupped palm facing up, reaching left from right -->
+  <path d="M762 595h-70c-18-32-50-54-88-54h-38c-20 0-34 13-34 29 0 16 14 29 34 29h36c-42 4-98 10-132 18-22 5-34 19-30 37 4 17 20 27 44 25l126-8c26 30 66 44 112 44h40z" fill="#ffeec8" stroke="#231f20" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M754 572h70v162h-70z" fill="#2563eb" stroke="#231f20" stroke-width="26" stroke-linejoin="round"/>
+</svg>

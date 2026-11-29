@@ -2,6 +2,7 @@ import {
   EXPRESSION_PIPELINE_CONTRACT_VERSION,
   buildExpressionHistoryEntry,
   buildExpressionLoopState,
+  buildPartnerExpressionLoopState,
   buildExpressionLoopStateFromSavedPhrase,
   buildExpressionOutputSignature,
   buildExpressionSavedPhraseEntry,
@@ -22,6 +23,39 @@ function createOutput() {
 }
 
 describe('expressionPipeline', () => {
+  test.each([
+    [['我', '茶'], ['我想喝茶。', '请把茶递给我。']],
+    [['我', '要', '面包'], ['我想吃面包。', '我想要面包。']],
+    [['我', '不', '药片'], ['我不想吃药片。', '那不是我的药片。']],
+    [['爸爸', '奶奶', '书'], ['爸爸把书递给奶奶。', '奶奶把书递给爸爸。']]
+  ])(
+    'presents distinct possible readings of %j for explicit partner selection',
+    (labels, sentences) => {
+      const state = buildPartnerExpressionLoopState(
+        labels.map(label => ({ label }))
+      );
+      expect(state.candidateSentences).toEqual(sentences);
+      expect(state.partnerSelected).toBe(false);
+      expect(selectExpressionCandidate(state, 1)).toMatchObject({
+        selectedIndex: 1,
+        partnerSelected: true
+      });
+    }
+  );
+
+  test('keeps an explicit refusal literal and exposes an incomplete desire for review', () => {
+    const from = labels =>
+      buildPartnerExpressionLoopState(labels.map(label => ({ label })));
+    expect(from(['我', '不', '喝', '茶']).candidateSentences).toEqual([
+      '我不喝茶。'
+    ]);
+    expect(from(['我', '想'])).toMatchObject({
+      candidateSentences: ['我想。'],
+      needsPartnerChoice: true,
+      partnerSelected: false
+    });
+  });
+
   test('builds candidates from an immutable output snapshot', () => {
     const output = createOutput();
     const state = buildExpressionLoopState(output, 3);

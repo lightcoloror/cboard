@@ -412,6 +412,7 @@
   "cboard.components.EditToolbar.Board.deleteTileOk": "删除",
   "cboard.components.Notifications.refreshPage": "刷新页面",
   "cboard.components.Notifications.cloudSpeakErrorAlert": "您的互联网连接不足以复制在线语音。",
+  "cboard.components.Notifications.localSpeechUnavailableAlert": "当前浏览器暂不支持本机语音朗读，不影响图文沟通。",
   "cboard.components.Notifications.changeVoiceOnError": "更改声音",
   "cboard.components.Notifications.cloudVoiceIsSetedAlert": "设置了在线语音。在使用时需要互联网连接。",
   "cboard.components.Settings.navigation": "导航和按钮",

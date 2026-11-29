@@ -167,7 +167,9 @@ const playQueue = async () => {
   activeCloudEntry = null;
   speakQueue.shift();
   entry.request.finish(
-    result.ok ? undefined : { error: true, reason: result.reason }
+    result.ok
+      ? undefined
+      : { error: true, reason: result.reason, voiceSource: 'cloud' }
   );
   playQueue();
 };
@@ -216,14 +218,15 @@ const tts = {
   },
 
   _getPlatformVoices() {
+    synth = window.speechSynthesis;
+    if (typeof synth?.getVoices !== 'function') return [];
     try {
       const voices = synth.getVoices();
       // On Cordova, voice results are under `._list`
-      const voiceList = voices._list || voices;
+      const voiceList = voices?._list || voices;
       return Array.isArray(voiceList) ? voiceList : [];
     } catch (err) {
       console.error('Error getting platform voices:', err.message);
-      synth = window.speechSynthesis;
       return [];
     }
   },
@@ -265,36 +268,41 @@ const tts = {
     }
   },
   async getPlatformVoicesAsync() {
+    const initialVoices = this._getPlatformVoices();
+    const listenerSource = synth;
+    if (
+      initialVoices.length ||
+      typeof listenerSource?.getVoices !== 'function' ||
+      typeof listenerSource.addEventListener !== 'function' ||
+      typeof listenerSource.removeEventListener !== 'function' ||
+      !('onvoiceschanged' in listenerSource)
+    ) {
+      platformVoices = initialVoices;
+      return initialVoices;
+    }
+
     return new Promise(resolve => {
-      const VOICES_TIMEOUT = 7000;
-
-      const resolveWithVoices = () => {
-        const voices = this._getPlatformVoices();
-        platformVoices = voices;
-        resolve(voices);
+      let timeout;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        try {
+          listenerSource.removeEventListener('voiceschanged', finish);
+        } catch (_) {
+          // A broken native listener must not prevent voice discovery from settling.
+        }
+        platformVoices = this._getPlatformVoices();
+        resolve(platformVoices);
       };
 
-      const supportsVoicesChanged = 'onvoiceschanged' in synth;
-      const initialVoices = this._getPlatformVoices();
-
-      if (initialVoices.length > 0 || !supportsVoicesChanged) {
-        platformVoices = initialVoices;
-        resolve(initialVoices);
-        return;
+      try {
+        listenerSource.addEventListener('voiceschanged', finish);
+      } catch (_) {
+        finish();
       }
-
-      const timeoutId = setTimeout(() => {
-        synth.removeEventListener('voiceschanged', handleVoicesChanged);
-        resolveWithVoices();
-      }, VOICES_TIMEOUT);
-
-      const handleVoicesChanged = () => {
-        clearTimeout(timeoutId);
-        synth.removeEventListener('voiceschanged', handleVoicesChanged);
-        resolveWithVoices();
-      };
-
-      synth.addEventListener('voiceschanged', handleVoicesChanged);
+      if (!settled) timeout = setTimeout(finish, 7000);
     });
   },
 
@@ -541,7 +549,8 @@ const tts = {
             msg.rate = rate;
             msg.volume = volume;
             msg.onend = onend;
-            msg.onerror = () => onend({ error: true, reason: 'playback' });
+            msg.onerror = () =>
+              onend({ error: true, reason: 'playback', voiceSource: 'local' });
             if (IS_BROWSING_FROM_SAFARI || IS_BROWSING_FROM_APPLE_TOUCH)
               synth.cancel();
             synth.speak(msg);
@@ -549,11 +558,11 @@ const tts = {
           }
         }
 
-        onend({ error: true });
+        onend({ error: true, reason: 'cloud-synthesis', voiceSource: 'cloud' });
       }
     } else if (voice && voice.voiceSource === 'cloud') {
       if (!azureSynthesizer) {
-        onend({ error: true });
+        onend({ error: true, reason: 'cloud-synthesis', voiceSource: 'cloud' });
         return;
       }
       initAppleUserAgent();
@@ -582,16 +591,39 @@ const tts = {
             enqueueSpeech(result.audioData, request);
           } else {
             resetSynthesizer();
-            onend({ error: true });
+            onend({
+              error: true,
+              reason: 'cloud-synthesis',
+              voiceSource: 'cloud'
+            });
           }
         },
         function() {
           if (!request.isCurrent()) return;
           resetSynthesizer();
-          onend({ error: true });
+          onend({
+            error: true,
+            reason: 'cloud-synthesis',
+            voiceSource: 'cloud'
+          });
         }
       );
     } else {
+      const nativeSynth =
+        typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+      synth = nativeSynth;
+      if (
+        !nativeSynth ||
+        typeof nativeSynth.speak !== 'function' ||
+        typeof window.SpeechSynthesisUtterance !== 'function'
+      ) {
+        onend({
+          error: true,
+          reason: 'local-speech-unsupported',
+          voiceSource: 'local'
+        });
+        return;
+      }
       if (!platformVoices.length) {
         try {
           await this.getPlatformVoicesAsync();
@@ -613,14 +645,15 @@ const tts = {
           msg.rate = rate;
           msg.volume = volume;
           msg.onend = onend;
-          msg.onerror = () => onend({ error: true, reason: 'playback' });
+          msg.onerror = () =>
+            onend({ error: true, reason: 'playback', voiceSource: 'local' });
           if (IS_BROWSING_FROM_SAFARI || IS_BROWSING_FROM_APPLE_TOUCH)
-            synth.cancel();
-          synth.speak(msg);
+            nativeSynth.cancel();
+          nativeSynth.speak(msg);
           return;
         }
       }
-      onend({ error: true, reason: 'voice-unavailable' });
+      onend({ error: true, reason: 'voice-unavailable', voiceSource: 'local' });
     }
   }
 };

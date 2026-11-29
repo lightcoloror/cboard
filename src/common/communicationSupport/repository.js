@@ -1,7 +1,10 @@
 import { createFavoriteStateStore, FAVORITE_STATE_KEY } from './favoriteState';
 import { LEGACY_COMMUNICATION_STORAGE_KEYS } from './legacy';
 import { PREPARATION_STORAGE_KEY } from './savedPhrasePreparation';
-import { EXPRESSION_DRAFT_STORAGE_KEY, normalizeExpressionDraft } from './expressionDraft';
+import {
+  EXPRESSION_DRAFT_STORAGE_KEY,
+  normalizeExpressionDraft
+} from './expressionDraft';
 import { receiverDraftContentSignature } from './receiverDraftPersistence';
 import {
   DEFAULT_PERSONAL_IMAGE_PREFERENCE_LIMIT,
@@ -528,15 +531,20 @@ export function createCommunicationRepository({
     if (storage.setItem(key, value) === false) {
       throw new Error(`Communication repository failed to write ${key}`);
     }
-    if ([COMMUNICATION_STORAGE_KEYS.missingTokens,
-      COMMUNICATION_STORAGE_KEYS.personalImagePreferences,
-      COMMUNICATION_STORAGE_KEYS.receiverRecords,
-      COMMUNICATION_STORAGE_KEYS.receiverResumeRecord,
-      COMMUNICATION_STORAGE_KEYS.receiverCorrections,
-      COMMUNICATION_STORAGE_KEYS.savedPhrasePreparation,
-      COMMUNICATION_STORAGE_KEYS.session,
-      COMMUNICATION_STORAGE_KEYS.history, LEGACY_COMMUNICATION_STORAGE_KEYS.history
-    ].includes(key) && String(storage.getItem(key) || '') !== value) {
+    if (
+      [
+        COMMUNICATION_STORAGE_KEYS.missingTokens,
+        COMMUNICATION_STORAGE_KEYS.personalImagePreferences,
+        COMMUNICATION_STORAGE_KEYS.receiverRecords,
+        COMMUNICATION_STORAGE_KEYS.receiverResumeRecord,
+        COMMUNICATION_STORAGE_KEYS.receiverCorrections,
+        COMMUNICATION_STORAGE_KEYS.savedPhrasePreparation,
+        COMMUNICATION_STORAGE_KEYS.session,
+        COMMUNICATION_STORAGE_KEYS.history,
+        LEGACY_COMMUNICATION_STORAGE_KEYS.history
+      ].includes(key) &&
+      String(storage.getItem(key) || '') !== value
+    ) {
       throw new Error('本机保存后核对失败，请保留当前内容并重试。');
     }
   }
@@ -545,7 +553,8 @@ export function createCommunicationRepository({
     const raw = storage.getItem(key);
     if (raw === null || raw === undefined || raw === '') return empty;
     const value = JSON.parse(raw);
-    if (!accepts(value)) throw new Error('本机草稿格式不可读取，原数据已保留。');
+    if (!accepts(value))
+      throw new Error('本机草稿格式不可读取，原数据已保留。');
     return value;
   }
 
@@ -578,7 +587,11 @@ export function createCommunicationRepository({
 
   function readConversationSession() {
     return normalizeConversationSession(
-      readRequiredShape(COMMUNICATION_STORAGE_KEYS.session, null, value => value === null || isPlainRecord(value))
+      readRequiredShape(
+        COMMUNICATION_STORAGE_KEYS.session,
+        null,
+        value => value === null || isPlainRecord(value)
+      )
     );
   }
 
@@ -638,15 +651,23 @@ export function createCommunicationRepository({
     );
   }
 
-  const favoriteStore = createFavoriteStateStore(storage);
+  const favoriteStore = createFavoriteStateStore(storage, {
+    capacity: itemLimit
+  });
   let observedFavorites = null;
   function readFavoriteState() {
-    if (repositorySchema.status === 'future') throw new Error('Communication repository data uses a newer schema version');
+    if (repositorySchema.status === 'future')
+      throw new Error(
+        'Communication repository data uses a newer schema version'
+      );
     observedFavorites = favoriteStore.read();
     return observedFavorites;
   }
   function commitFavoriteState(expected, changes) {
-    if (repositorySchema.status === 'future') throw new Error('Communication repository data uses a newer schema version');
+    if (repositorySchema.status === 'future')
+      throw new Error(
+        'Communication repository data uses a newer schema version'
+      );
     const saved = favoriteStore.commit(expected, changes);
     observedFavorites = saved;
     return saved;
@@ -661,9 +682,15 @@ export function createCommunicationRepository({
     const expected = observedFavorites || readFavoriteState();
     return commitFavoriteState(expected, { tombstones: entries }).tombstones;
   }
-  function overwriteCommunicationSavedPhrases(entries, { expectedPhrases } = {}) {
+  function overwriteCommunicationSavedPhrases(
+    entries,
+    { expectedPhrases } = {}
+  ) {
     const expected = observedFavorites || readFavoriteState();
-    if (expectedPhrases && JSON.stringify(expected.phrases) !== JSON.stringify(expectedPhrases)) {
+    if (
+      expectedPhrases &&
+      JSON.stringify(expected.phrases) !== JSON.stringify(expectedPhrases)
+    ) {
       throw new Error('常用语已变化，请重新查看，未覆盖当前内容。');
     }
     return commitFavoriteState(expected, { phrases: entries }).phrases;
@@ -790,7 +817,11 @@ export function createCommunicationRepository({
       normalized
     );
     const ids = new Set(normalized.map(item => item.id));
-    const receiver = readRequiredShape(COMMUNICATION_STORAGE_KEYS.receiverRecords, [], Array.isArray);
+    const receiver = readRequiredShape(
+      COMMUNICATION_STORAGE_KEYS.receiverRecords,
+      [],
+      Array.isArray
+    );
     if (Array.isArray(receiver))
       writeStorageValue(
         COMMUNICATION_STORAGE_KEYS.receiverRecords,
@@ -985,12 +1016,22 @@ export function createCommunicationRepository({
   }
 
   function loadAllPersonalImagePreferences() {
-    const raw = storage.getItem(COMMUNICATION_STORAGE_KEYS.personalImagePreferences);
+    const raw = storage.getItem(
+      COMMUNICATION_STORAGE_KEYS.personalImagePreferences
+    );
     const entries = raw === null || raw === undefined ? [] : JSON.parse(raw);
-    if (!Array.isArray(entries) || entries.some(entry => normalizePersonalImagePreferences([entry]).length !== 1)) {
+    if (
+      !Array.isArray(entries) ||
+      entries.some(
+        entry => normalizePersonalImagePreferences([entry]).length !== 1
+      )
+    ) {
       throw new Error('熟悉图片列表格式不可读取，原数据已保留。');
     }
-    return normalizePersonalImagePreferences(entries).slice(0, personalImagePreferenceLimit);
+    return normalizePersonalImagePreferences(entries).slice(
+      0,
+      personalImagePreferenceLimit
+    );
   }
 
   function overwriteAllPersonalImagePreferences(entries) {
@@ -1021,30 +1062,52 @@ export function createCommunicationRepository({
     const scope = storage.getScopeKey ? storage.getScopeKey() : 'local';
     const identity = loadCommunicationIdentity();
     const current = loadAllPersonalImagePreferences();
-    const match = preference => preference.tileId === String(entry.tileId || '').trim() &&
+    const match = preference =>
+      preference.tileId === String(entry.tileId || '').trim() &&
       preference.boardId === String(entry.boardId || '').trim();
-    const snapshot = preferences => JSON.stringify(getPersonalImagePreferencesForIdentity(preferences, identity).find(match) || null);
-    const context = JSON.stringify([scope, identity.patientId, identity.workspaceId]);
+    const snapshot = preferences =>
+      JSON.stringify(
+        getPersonalImagePreferencesForIdentity(preferences, identity).find(
+          match
+        ) || null
+      );
+    const context = JSON.stringify([
+      scope,
+      identity.patientId,
+      identity.workspaceId
+    ]);
     const assertCurrent = () => {
       const nextScope = storage.getScopeKey ? storage.getScopeKey() : 'local';
       const nextIdentity = loadCommunicationIdentity();
-      if (JSON.stringify([nextScope, nextIdentity.patientId, nextIdentity.workspaceId]) !== context) {
+      if (
+        JSON.stringify([
+          nextScope,
+          nextIdentity.patientId,
+          nextIdentity.workspaceId
+        ]) !== context
+      ) {
         throw new Error('熟悉图片保存对象已切换，请在当前对象下重新选择。');
       }
     };
     assertCurrent();
     const attempt = personalImageWriteAttempts.get(entry);
     const expected = snapshot(current);
-    if (attempt && (attempt.context !== context ||
-        (expected !== attempt.expected && expected !== attempt.desired))) {
+    if (
+      attempt &&
+      (attempt.context !== context ||
+        (expected !== attempt.expected && expected !== attempt.desired))
+    ) {
       throw new Error('熟悉图片已有后续修改，未覆盖；请重新选择。');
     }
-    const next = upsertPersonalImagePreference(
-      current,
-      entry,
-      { identity, now }
-    );
-    personalImageWriteAttempts.set(entry, { context, expected, desired: snapshot(next) });
+    const next = upsertPersonalImagePreference(current, entry, {
+      identity,
+      now
+    });
+    personalImageWriteAttempts.set(entry, {
+      context,
+      expected,
+      desired: snapshot(next)
+    });
     assertCurrent();
     writePersonalImagePreferences(next);
     assertCurrent();
@@ -1094,7 +1157,11 @@ export function createCommunicationRepository({
 
   function loadReceiverRecords() {
     return normalizeReceiverRecordsForRepository(
-      readRequiredShape(COMMUNICATION_STORAGE_KEYS.receiverRecords, [], Array.isArray)
+      readRequiredShape(
+        COMMUNICATION_STORAGE_KEYS.receiverRecords,
+        [],
+        Array.isArray
+      )
     ).slice(0, itemLimit);
   }
 
@@ -1115,30 +1182,110 @@ export function createCommunicationRepository({
     return saved;
   }
 
-  function createReceiverDraft(entry) {
-    const identity = loadCommunicationIdentity();
-    const sessionId =
-      String(entry.sessionId || '').trim() || getActiveConversationSession().id;
-    // Only an existing confirmed record in the current scope may start a repair.
-    const records = loadReceiverRecords();
-    const resume = safeParse(storage.getItem(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord), null);
-    const source = entry.repairOfRecordId && records.find(record =>
-      record.id === entry.repairOfRecordId && record.recordStatus === 'confirmed' &&
-      record.patientId === identity.patientId && record.workspaceId === identity.workspaceId &&
-      (record.sessionId === sessionId || (resume && resume.recordId === record.id && resume.sessionId === sessionId)));
-    if (entry.repairOfRecordId && !source) throw new Error('Receiver repair source unavailable');
-    const existing = source && records.find(record => record.recordStatus === 'draft' &&
-      record.repairOfRecordId === source.id && record.patientId === identity.patientId &&
-      record.workspaceId === identity.workspaceId && record.sessionId === sessionId);
-    if (existing) return existing;
-    const draft = createReceiverDraftEntry({ ...entry,
-      ...(source ? { repairSourceSessionId: source.sessionId } : {})
-    }, {
-      sessionId,
-      identity,
-      now,
-      createId: createRepositoryId
+  function findReceiverRepairSource(records, recordId, identity, sessionId) {
+    const resume = safeParse(
+      storage.getItem(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord),
+      null
+    );
+    return (
+      recordId &&
+      records.find(
+        record =>
+          record.id === recordId &&
+          record.direction === 'receive' &&
+          record.recordStatus === 'confirmed' &&
+          record.patientId === identity.patientId &&
+          record.workspaceId === identity.workspaceId &&
+          (record.sessionId === sessionId ||
+            (resume &&
+              resume.recordId === record.id &&
+              resume.sessionId === sessionId))
+      )
+    );
+  }
+
+  function findReceiverSessionDraft(records, identity, sessionId) {
+    return records.find(
+      record =>
+        record.recordStatus === 'draft' &&
+        record.patientId === identity.patientId &&
+        record.workspaceId === identity.workspaceId &&
+        record.sessionId === sessionId
+    );
+  }
+
+  function getReceiverHistoryRepairStatus(recordId) {
+    const session = resolveConversationSession(readConversationSession(), {
+      now
     });
+    if (session.reason !== 'active') return 'unavailable';
+    const identity = loadCommunicationIdentity();
+    const records = loadReceiverRecords();
+    const source = findReceiverRepairSource(
+      records,
+      recordId,
+      identity,
+      session.session.id
+    );
+    if (!source || !source.sessionId) return 'unavailable';
+    const draft = findReceiverSessionDraft(
+      records,
+      identity,
+      session.session.id
+    );
+    return draft && draft.repairOfRecordId !== source.id
+      ? 'draft-conflict'
+      : 'ready';
+  }
+
+  function createReceiverDraft(entry, { fromHistory = false } = {}) {
+    if (fromHistory) {
+      const status = getReceiverHistoryRepairStatus(entry.repairOfRecordId);
+      if (status === 'draft-conflict')
+        throw new Error('已有其他接收草稿，请先处理该草稿。');
+      if (status !== 'ready')
+        throw new Error('这条记录不能在当前会话关联更正。');
+    }
+    const identity = loadCommunicationIdentity();
+    const sessionId = fromHistory
+      ? readConversationSession().id
+      : String(entry.sessionId || '').trim() ||
+        getActiveConversationSession().id;
+    const records = loadReceiverRecords();
+    const source = findReceiverRepairSource(
+      records,
+      entry.repairOfRecordId,
+      identity,
+      sessionId
+    );
+    if (entry.repairOfRecordId && !source)
+      throw new Error('Receiver repair source unavailable');
+    const existing =
+      source &&
+      records.find(
+        record =>
+          record.recordStatus === 'draft' &&
+          record.repairOfRecordId === source.id &&
+          record.patientId === identity.patientId &&
+          record.workspaceId === identity.workspaceId &&
+          record.sessionId === sessionId
+      );
+    if (existing) return existing;
+    if (fromHistory && findReceiverSessionDraft(records, identity, sessionId)) {
+      throw new Error('已有其他接收草稿，请先处理该草稿。');
+    }
+    const draft = createReceiverDraftEntry(
+      {
+        ...entry,
+        ...(source ? { repairSourceSessionId: source.sessionId } : {})
+      },
+      {
+        sessionId,
+        identity,
+        now,
+        createId: createRepositoryId
+      }
+    );
     const current = loadReceiverRecords().filter(
       record =>
         !(
@@ -1178,9 +1325,16 @@ export function createCommunicationRepository({
 
     const carriedResume = safeParse(resumeRecordId, null);
     if (carriedResume && carriedResume.sessionId === sessionId) {
-      return allRecords.find(record => record.id === carriedResume.recordId &&
-        record.patientId === identity.patientId && record.workspaceId === identity.workspaceId &&
-        record.recordStatus === 'confirmed' && record.patientFeedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood) || null;
+      return (
+        allRecords.find(
+          record =>
+            record.id === carriedResume.recordId &&
+            record.patientId === identity.patientId &&
+            record.workspaceId === identity.workspaceId &&
+            record.recordStatus === 'confirmed' &&
+            record.patientFeedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood
+        ) || null
+      );
     }
 
     return (
@@ -1202,18 +1356,26 @@ export function createCommunicationRepository({
       String(options.sessionId || '').trim() ||
       getActiveConversationSession().id;
     const records = loadReceiverRecords();
-    const resume = safeParse(storage.getItem(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord), null);
+    const resume = safeParse(
+      storage.getItem(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord),
+      null
+    );
     const target = records.find(
       record =>
         record.id === normalizedRecordId &&
         record.patientId === identity.patientId &&
         record.workspaceId === identity.workspaceId &&
         (record.sessionId === sessionId ||
-          (resume && resume.recordId === record.id && resume.sessionId === sessionId))
+          (resume &&
+            resume.recordId === record.id &&
+            resume.sessionId === sessionId))
     );
     if (!target) return false;
 
-    if (options.expected && receiverSignature(target) !== receiverSignature(options.expected))
+    if (
+      options.expected &&
+      receiverSignature(target) !== receiverSignature(options.expected)
+    )
       throw new Error('草稿已有新内容，旧页面不能取消，请重新打开。');
 
     let changed = false;
@@ -1222,20 +1384,35 @@ export function createCommunicationRepository({
         records.filter(record => record.id !== normalizedRecordId)
       );
       changed = true;
-      const source = target.repairOfRecordId && records.find(record =>
-        record.id === target.repairOfRecordId && record.recordStatus === 'confirmed' &&
-        record.patientId === target.patientId && record.workspaceId === target.workspaceId &&
-        record.sessionId === (target.repairSourceSessionId || target.sessionId) && record.patientFeedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood);
-      if (source) writeStorageValue(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord,
-        JSON.stringify({ recordId: source.id, sessionId }));
+      const source =
+        target.repairOfRecordId &&
+        records.find(
+          record =>
+            record.id === target.repairOfRecordId &&
+            record.recordStatus === 'confirmed' &&
+            record.patientId === target.patientId &&
+            record.workspaceId === target.workspaceId &&
+            record.sessionId ===
+              (target.repairSourceSessionId || target.sessionId) &&
+            record.patientFeedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood
+        );
+      if (source)
+        writeStorageValue(
+          COMMUNICATION_STORAGE_KEYS.receiverResumeRecord,
+          JSON.stringify({ recordId: source.id, sessionId })
+        );
     }
 
     const resumeRecordId = String(
       storage.getItem(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord) || ''
     ).trim();
     const currentResume = safeParse(resumeRecordId, null);
-    if (resumeRecordId === normalizedRecordId ||
-        (currentResume && currentResume.recordId === normalizedRecordId && currentResume.sessionId === sessionId)) {
+    if (
+      resumeRecordId === normalizedRecordId ||
+      (currentResume &&
+        currentResume.recordId === normalizedRecordId &&
+        currentResume.sessionId === sessionId)
+    ) {
       writeStorageValue(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord, '');
       changed = true;
     }
@@ -1246,7 +1423,11 @@ export function createCommunicationRepository({
   // Compare persisted snapshots, not timestamps alone (rapid input may share a millisecond).
   // Session rollover is allowed; it expires AI context without changing human work.
   function receiverAttemptInput(entry) {
-    return JSON.stringify([receiverDraftContentSignature(entry), entry.repairOfRecordId || '', entry.repairSourceSessionId || '']);
+    return JSON.stringify([
+      receiverDraftContentSignature(entry),
+      entry.repairOfRecordId || '',
+      entry.repairSourceSessionId || ''
+    ]);
   }
   function receiverSignature(record) {
     const normalized = normalizeReceiverRecordsForRepository([record])[0];
@@ -1256,8 +1437,14 @@ export function createCommunicationRepository({
   }
   function requireCurrentReceiver(draft) {
     const identity = loadCommunicationIdentity();
-    const current = loadReceiverRecords().find(record => record.id === draft.id);
-    if (!current || current.patientId !== identity.patientId || current.workspaceId !== identity.workspaceId)
+    const current = loadReceiverRecords().find(
+      record => record.id === draft.id
+    );
+    if (
+      !current ||
+      current.patientId !== identity.patientId ||
+      current.workspaceId !== identity.workspaceId
+    )
       throw new Error('草稿已关闭或档案已切换，请重新打开。');
     return current;
   }
@@ -1266,12 +1453,21 @@ export function createCommunicationRepository({
     const current = requireCurrentReceiver(draft);
     const attempted = receiverWriteAttempts.get(draft);
     if (receiverSignature(current) !== receiverSignature(draft)) {
-      if (attempted && attempted.expected === receiverSignature(draft) &&
-        attempted.input === receiverAttemptInput(entry) && attempted.desired === receiverSignature(current)) return current;
+      if (
+        attempted &&
+        attempted.expected === receiverSignature(draft) &&
+        attempted.input === receiverAttemptInput(entry) &&
+        attempted.desired === receiverSignature(current)
+      )
+        return current;
       throw new Error('草稿已有新内容，请重新打开，旧操作未覆盖。');
     }
     const next = updateReceiverDraftEntry(current, entry, { now });
-    receiverWriteAttempts.set(draft, { expected: receiverSignature(draft), input: receiverAttemptInput(entry), desired: receiverSignature(next) });
+    receiverWriteAttempts.set(draft, {
+      expected: receiverSignature(draft),
+      input: receiverAttemptInput(entry),
+      desired: receiverSignature(next)
+    });
     const updated = upsertReceiverRecord(next);
     touchConversationSessionId(updated.sessionId);
     return updated;
@@ -1282,10 +1478,14 @@ export function createCommunicationRepository({
     const current = requireCurrentReceiver(draft);
     // Replayed confirmation of the same draft must not append another record.
     if (current.recordStatus === 'confirmed') {
-      if (receiverDraftContentSignature(current) !== receiverDraftContentSignature(entry))
+      if (
+        receiverDraftContentSignature(current) !==
+        receiverDraftContentSignature(entry)
+      )
         throw new Error('这条接收记录已确认，修改内容请新建草稿。');
       const history = loadCommunicationHistory();
-      if (!history.some(record => record.id === current.id)) appendCommunicationHistory(current);
+      if (!history.some(record => record.id === current.id))
+        appendCommunicationHistory(current);
       else overwriteCommunicationHistory(history);
       return current;
     }
@@ -1332,11 +1532,14 @@ export function createCommunicationRepository({
     if (feedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood) {
       writeStorageValue(
         COMMUNICATION_STORAGE_KEYS.receiverResumeRecord,
-        carriedResume && carriedResume.recordId === updated.id ? resumeRecordId : updated.id
+        carriedResume && carriedResume.recordId === updated.id
+          ? resumeRecordId
+          : updated.id
       );
     } else if (
       feedback === RECEIVER_PATIENT_FEEDBACK.understood &&
-      (resumeRecordId === updated.id || (carriedResume && carriedResume.recordId === updated.id))
+      (resumeRecordId === updated.id ||
+        (carriedResume && carriedResume.recordId === updated.id))
     ) {
       writeStorageValue(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord, '');
     }
@@ -1349,7 +1552,11 @@ export function createCommunicationRepository({
 
   function loadReceiverCorrections() {
     return normalizeCommunicationReceiverCorrections(
-      readRequiredShape(COMMUNICATION_STORAGE_KEYS.receiverCorrections, [], Array.isArray)
+      readRequiredShape(
+        COMMUNICATION_STORAGE_KEYS.receiverCorrections,
+        [],
+        Array.isArray
+      )
     ).slice(0, itemLimit);
   }
 
@@ -1431,17 +1638,23 @@ export function createCommunicationRepository({
     const raw = storage.getItem(EXPRESSION_DRAFT_STORAGE_KEY);
     if (raw === null || raw === undefined || raw === '') return {};
     const values = JSON.parse(raw);
-    if (!isPlainRecord(values)) throw new Error('Expression draft storage is invalid');
+    if (!isPlainRecord(values))
+      throw new Error('Expression draft storage is invalid');
     return values;
   }
   function loadExpressionDraft() {
-    return normalizeExpressionDraft(readExpressionDraftMap()[preparationScope()] || null);
+    return normalizeExpressionDraft(
+      readExpressionDraftMap()[preparationScope()] || null
+    );
   }
   function writeExpressionDraft(draft, expected) {
     const values = readExpressionDraftMap();
     const key = preparationScope();
     const current = normalizeExpressionDraft(values[key] || null);
-    if (expected !== undefined && JSON.stringify(current) !== JSON.stringify(expected))
+    if (
+      expected !== undefined &&
+      JSON.stringify(current) !== JSON.stringify(expected)
+    )
       throw new Error('Expression draft changed; reload before saving');
     const normalized = normalizeExpressionDraft(draft);
     const serialized = JSON.stringify({ ...values, [key]: normalized });
@@ -1451,11 +1664,22 @@ export function createCommunicationRepository({
     return normalized;
   }
   function loadSavedPhrasePreparation() {
-    const values = readRequiredShape(PREPARATION_STORAGE_KEY, {}, isPlainRecord);
+    const values = readRequiredShape(
+      PREPARATION_STORAGE_KEY,
+      {},
+      isPlainRecord
+    );
     const draft = values && values[preparationScope()];
-    if (draft && (draft.preparationVersion !== 1 || draft.recordStatus !== 'draft'))
+    if (
+      draft &&
+      (draft.preparationVersion !== 1 || draft.recordStatus !== 'draft')
+    )
       throw new Error('准备草稿版本不可读取，原数据已保留。');
-    return draft && draft.preparationVersion === 1 && draft.recordStatus === 'draft' ? draft : null;
+    return draft &&
+      draft.preparationVersion === 1 &&
+      draft.recordStatus === 'draft'
+      ? draft
+      : null;
   }
   function clearExpressionDrafts() {
     writeStorageValue(EXPRESSION_DRAFT_STORAGE_KEY, '{}');
@@ -1463,9 +1687,16 @@ export function createCommunicationRepository({
       throw new Error('Expression draft privacy clear failed');
   }
   function writeSavedPhrasePreparation(draft, expected) {
-    const values = readRequiredShape(PREPARATION_STORAGE_KEY, {}, isPlainRecord);
+    const values = readRequiredShape(
+      PREPARATION_STORAGE_KEY,
+      {},
+      isPlainRecord
+    );
     const current = loadSavedPhrasePreparation();
-    if (expected !== undefined && JSON.stringify(current) !== JSON.stringify(expected))
+    if (
+      expected !== undefined &&
+      JSON.stringify(current) !== JSON.stringify(expected)
+    )
       throw new Error('准备草稿已有新内容，旧操作未覆盖。');
     const next = { ...(isPlainRecord(values) ? values : {}) };
     if (draft) next[preparationScope()] = draft;
@@ -1486,6 +1717,7 @@ export function createCommunicationRepository({
     clearCommunicationSavedPhrases,
     confirmReceiverDraft,
     createReceiverDraft,
+    getReceiverHistoryRepairStatus,
     discardResumableReceiverRecord,
     deferAnonymousUserAccountMerge,
     deleteCommunicationSavedPhrase,

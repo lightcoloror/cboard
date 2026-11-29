@@ -102,7 +102,9 @@ describe('Chinese communication segmentation', () => {
     ['痛是一点点还是很痛', ['痛', '是', '一点点', '还是', '很痛']],
     ['你冷不冷', ['你', '冷', '不', '冷']],
     ['你热不热', ['你', '热', '不', '热']],
-    ['我帮你叫护士', ['我', '帮你', '叫', '护士']],
+    // Keep the original utterance; the reviewed recipient boundary is now
+    // explicit so the existing help and person pictures remain separate.
+    ['我帮你叫护士', ['我', '帮', '你', '叫', '护士']],
     ['现在要换尿片', ['现在', '要', '换', '尿片']],
     ['衣服湿了要换衣服', ['衣服', '湿', '了', '要', '换衣服']],
     ['被子要不要盖上', ['被子', '要不要', '盖上']],

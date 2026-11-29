@@ -2,7 +2,10 @@ import { createCommunicationLocalDataStore } from './localDataStore';
 import { createSavedPhrasePreparationService } from './savedPhrasePreparation';
 import { createExpressionDraftService } from './expressionDraft';
 import { createSavedPhraseImportService } from './savedPhraseManagement';
-import { createSavedPhraseUndoService, clearSavedPhraseUndoSession } from './savedPhraseUse';
+import {
+  createSavedPhraseUndoService,
+  clearSavedPhraseUndoSession
+} from './savedPhraseUse';
 import { createBrowserStoragePort } from './storagePorts';
 import { createCommunicationPreferencesStore } from './communicationPreferencesStore';
 import { createPictogramOrderingStore } from './pictogramOrderingStore';
@@ -68,39 +71,65 @@ export function getCommunicationStorageScopeKey() {
 }
 
 export function createLocalExpressionDraft() {
-  return createExpressionDraftService({ repository: createDefaultStore(), getScopeKey: getCommunicationStorageScopeKey });
+  return createExpressionDraftService({
+    repository: createDefaultStore(),
+    getScopeKey: getCommunicationStorageScopeKey
+  });
 }
 
 export function createLocalSavedPhrasePreparation() {
   return createSavedPhrasePreparationService({
-    repository: createDefaultStore(), getScopeKey: getCommunicationStorageScopeKey
+    repository: createDefaultStore(),
+    getScopeKey: getCommunicationStorageScopeKey
   });
 }
 
 export function createLocalSavedPhraseImport(options = {}) {
-  return createSavedPhraseImportService({ ...options, repository: createDefaultStore(), getScopeKey: getCommunicationStorageScopeKey });
+  return createSavedPhraseImportService({
+    ...options,
+    repository: createDefaultStore(),
+    getScopeKey: getCommunicationStorageScopeKey
+  });
 }
 
 export function createLocalSavedPhraseUndo() {
   return createSavedPhraseUndoService({
-    repository: createDefaultStore(), getScopeKey: getCommunicationStorageScopeKey,
+    repository: createDefaultStore(),
+    getScopeKey: getCommunicationStorageScopeKey,
     canManage: canManageCommunicationLibrary
   });
 }
 
 export function canManageCommunicationLibrary() {
-      if (process.env.REACT_APP_CARE_COLLABORATION !== 'true' || !resolveCareAccount()) return true;
-      const storage = createBrowserStoragePort();
-      try {
-        const selection = JSON.parse(storage.getItem(`care-selection-v1:${resolveCareAccount()}`) || 'null');
-        return Boolean(selection && !selection.locked && Array.isArray(selection.permissions) &&
-          selection.permissions.includes('library.edit'));
-      } catch (_) { return false; }
+  if (
+    process.env.REACT_APP_CARE_COLLABORATION !== 'true' ||
+    !resolveCareAccount()
+  )
+    return true;
+  const storage = createBrowserStoragePort();
+  try {
+    const selection = JSON.parse(
+      storage.getItem(`care-selection-v1:${resolveCareAccount()}`) || 'null'
+    );
+    return Boolean(
+      selection &&
+        !selection.locked &&
+        Array.isArray(selection.permissions) &&
+        selection.permissions.includes('library.edit')
+    );
+  } catch (_) {
+    return false;
+  }
 }
 
 export function getCommunicationGalleryIdentity() {
   const identity = createDefaultStore().loadCommunicationIdentity();
-  return [getCommunicationStorageScopeKey(), identity.workspaceId, identity.patientId, canManageCommunicationLibrary()];
+  return [
+    getCommunicationStorageScopeKey(),
+    identity.workspaceId,
+    identity.patientId,
+    canManageCommunicationLibrary()
+  ];
 }
 
 function createDefaultPreferencesStore() {
@@ -178,7 +207,11 @@ export function loadPersonalImageRuntime() {
   } catch (error) {
     // Rendering may use the original board images; mutations still use the
     // strict repository read and cannot treat unavailable data as an empty list.
-    return { identity, preferences: [], error: '熟悉图片暂时无法读取，原数据已保留；修复存储后可重试保存。' };
+    return {
+      identity,
+      preferences: [],
+      error: '熟悉图片暂时无法读取，原数据已保留；修复存储后可重试保存。'
+    };
   }
 }
 
@@ -214,6 +247,16 @@ export function loadCommunicationSavedPhraseTombstones() {
   return createDefaultStore().loadCommunicationSavedPhraseTombstones();
 }
 
+// Sync uses the same verified aggregate transaction as local favorites, so a
+// failed write cannot acknowledge deletion while leaving an older phrase list.
+export function readCommunicationFavoriteState() {
+  return createDefaultStore().readFavoriteState();
+}
+
+export function commitCommunicationFavoriteState(expected, changes) {
+  return createDefaultStore().commitFavoriteState(expected, changes);
+}
+
 export function getAnonymousAccountMergeState(accountUserId) {
   return createDefaultStore().getAnonymousAccountMergeState(accountUserId);
 }
@@ -223,7 +266,10 @@ export function retireAnonymousUserIdentity(accountUserId) {
 }
 
 export function overwriteCommunicationSavedPhrases(entries, options) {
-  return createDefaultStore().overwriteCommunicationSavedPhrases(entries, options);
+  return createDefaultStore().overwriteCommunicationSavedPhrases(
+    entries,
+    options
+  );
 }
 
 export function saveCommunicationPhrase(entry) {
@@ -290,8 +336,12 @@ export function loadConversationContext(options) {
   return createDefaultStore().loadConversationContext(options);
 }
 
-export function createReceiverDraft(entry) {
-  return createDefaultStore().createReceiverDraft(entry);
+export function createReceiverDraft(entry, options) {
+  return createDefaultStore().createReceiverDraft(entry, options);
+}
+
+export function getReceiverHistoryRepairStatus(recordId) {
+  return createDefaultStore().getReceiverHistoryRepairStatus(recordId);
 }
 
 export function loadResumableReceiverRecord(options) {

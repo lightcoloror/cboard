@@ -121,57 +121,111 @@ const PERSON_REFERENT_TERMS = CHINESE_COMMUNICATION_LEXICON.filter(
   entry => entry.category === 'people'
 ).flatMap(entry => [entry.zh, ...entry.synonyms]);
 
-function normalizePersonalTerms(terms) {
+function normalizePersonalTerms(terms, minLength = 2, literal = false) {
   return Array.from(
     new Set(
       (terms || []).filter(
         term =>
           typeof term === 'string' &&
-          term.length >= 2 &&
+          term.trim().length > 0 &&
+          term.length >= minLength &&
           term.length <= 64 &&
-          /^[\p{L}\p{M}]+(?:[ ·•'’-][\p{L}\p{M}]+)*$/u.test(term)
+          (literal || /^[\p{L}\p{M}]+(?:[ ·•'’-][\p{L}\p{M}]+)*$/u.test(term))
       )
     )
   ).sort((left, right) => right.length - left.length);
 }
 
+const NAME_LEFT_EDGE = /[\p{L}\p{M}\p{N}·•'’\-]$/u;
+const NAME_RIGHT_EDGE = /^[\p{L}\p{M}\p{N}·•'’\-]/u;
+const BEFORE_PERSON = /(?:找|叫|联系|通知|等|让|谢谢|问|带|跟|和|给|对|向|要|请|的|着|是|别|连)(?:一下)?$/u;
+const AFTER_PERSON = /^(?:今天|明天|昨天|早上|晚上|现在|刚才|马上|已经|正在|可以|刚|又|也|还|就|说|叫|陪|来|去|在|给|把|被|和|跟|与|不|没|要|想|会|能|请|找|等|到|回|住|让|帮|比|看|玩|喝|吃|问|递|拿|开|关|放|送|带|买|做|坐|站|走|睡|洗|刷|穿|脱|倒|热|凉|换|打|接|听|写|读|用|有|是|的|了|呢|吗|吧|啊)/u;
+
+function hasLeftPersonBoundary(before) {
+  return (
+    !NAME_LEFT_EDGE.test(before) ||
+    BEFORE_PERSON.test(before) ||
+    SEGMENTATION_TERMS.some(term => term.length > 1 && before.endsWith(term))
+  );
+}
+
+function hasRightPersonBoundary(after, registeredNames = []) {
+  return (
+    !after ||
+    BOUNDARY_CHARS.has(after[0]) ||
+    !NAME_RIGHT_EDGE.test(after) ||
+    AFTER_PERSON.test(after) ||
+    registeredNames.some(name => after.startsWith(name)) ||
+    SEGMENTATION_TERMS.some(term => term.length > 1 && after.startsWith(term))
+  );
+}
+
+function expandUnverifiedPersonSpan(
+  source,
+  start,
+  end,
+  minStart,
+  registeredNames = []
+) {
+  if (start > minStart && !hasLeftPersonBoundary(source.slice(0, start))) {
+    for (const character of Array.from(
+      source.slice(minStart, start)
+    ).reverse()) {
+      if (!NAME_LEFT_EDGE.test(character)) break;
+      start -= character.length;
+      if (hasLeftPersonBoundary(source.slice(0, start))) break;
+    }
+  }
+  if (!hasRightPersonBoundary(source.slice(end), registeredNames)) {
+    for (const character of source.slice(end)) {
+      if (!NAME_RIGHT_EDGE.test(character)) break;
+      end += character.length;
+      if (hasRightPersonBoundary(source.slice(end), registeredNames)) break;
+    }
+  }
+  return { start, end };
+}
+
 // Existing personal-library names are authoritative within this call only.
 // The narrow nickname fallback preserves text, not an inferred identity/photo.
 // Do not turn 小苹果/小杯子/老人/阿司匹林 into names or add guessed names globally.
-export function findCommunicationPersonSpans(text, personalTerms = []) {
-  const source = String(text || ''),
-    names = normalizePersonalTerms(personalTerms);
+export function findCommunicationPersonSpans(
+  text,
+  personalTerms = [],
+  { contextualNames = personalTerms } = {}
+) {
+  const source = String(text || '');
+  const registered = new Set(normalizePersonalTerms(contextualNames, 1, true));
+  const names = Array.from(
+    new Set(
+      normalizePersonalTerms(personalTerms).concat(Array.from(registered))
+    )
+  ).sort((left, right) => right.length - left.length);
   const spans = [];
   for (let index = 0; index < source.length; index += 1) {
     const named = names.find(name => source.startsWith(name, index));
-    let token = named;
-    let extended = false;
-    if (named) {
-      // A registered short name is only a candidate boundary. Preserve an
-      // unfamiliar continuation (张三丰 when only 张三 is registered) as text;
-      // never give that longer mention the shorter person's identity.
-      let end = index + named.length;
-      while (
-        end < source.length &&
-        end < index + named.length + 2 &&
-        /^[\p{L}\p{M}]$/u.test(source[end]) &&
-        !BOUNDARY_CHARS.has(source[end])
-      ) {
-        const remainder = source.slice(end);
-        if (
-          SEGMENTATION_TERMS.some(term => remainder.startsWith(term)) ||
-          /^(?:今天|明天|昨天|刚|又|也|还|就|说|叫|陪|来|去|在|给|把|被|和|跟|与|不|没|要|想|会|能|请|找|等|到|回|住|让|帮|比)/.test(
-            remainder
-          )
-        )
-          break;
-        end += 1;
-      }
-      if (end > index + named.length) {
-        token = source.slice(index, end);
-        extended = true;
+    if (named && registered.has(named)) {
+      const namedEnd = index + named.length;
+      const { start, end } = expandUnverifiedPersonSpan(
+        source,
+        index,
+        namedEnd,
+        spans[spans.length - 1] ? spans[spans.length - 1].end : 0,
+        names
+      );
+      if (start !== index || end !== namedEnd) {
+        spans.push({
+          text: source.slice(start, end),
+          start,
+          end,
+          personal: false,
+          privatePrefix: true
+        });
+        index = end - 1;
+        continue;
       }
     }
+    let token = named;
     if (!token) {
       const nickname = /^[小阿老][\u3400-\u9fff]/.exec(source.slice(index));
       if (!nickname) continue;
@@ -219,8 +273,7 @@ export function findCommunicationPersonSpans(text, personalTerms = []) {
       text: token,
       start: index,
       end: index + token.length,
-      personal: !!named && !extended,
-      ...(extended ? { privatePrefix: true } : {})
+      personal: !!named
     });
     index += token.length - 1;
   }
@@ -230,15 +283,19 @@ export function findCommunicationPersonSpans(text, personalTerms = []) {
 export function hasHelpPossessiveContinuation(
   token,
   followingText,
-  personalTerms = []
+  personalTerms = [],
+  extraTokens = []
 ) {
   // "帮帮我妈妈" asks for help for my mother, not a standalone help-me
   // request followed by mother. Likewise 谢谢你妈妈 thanks your mother.
   // Reuse people vocabulary and scoped names for both expressions.
+  // extraTokens lets the tokenizer apply the same possessor test to the
+  // second/third-person recipient forms (帮你/帮他/...) without changing the
+  // matching-time list above or treating them as bare help requests.
   return (
-    ['帮我', '请帮我', '帮帮我', '请帮帮我', '谢谢你', '谢谢您'].includes(
-      token
-    ) &&
+    ['帮我', '请帮我', '帮帮我', '请帮帮我', '谢谢你', '谢谢您']
+      .concat(extraTokens)
+      .includes(token) &&
     (followingText.startsWith('的') ||
       PERSON_REFERENT_TERMS.concat(personalTerms).some(term =>
         followingText.startsWith(term)
@@ -249,9 +306,21 @@ export function hasHelpPossessiveContinuation(
 // Shared by segmentation and the catalog merge pass so an available phrase
 // picture cannot undo these grammatical boundaries. Reviewed lexical units
 // (一个人, 三点) take precedence over the quantity rule below.
+//
+// Each new pair is exact-token only, so it does not split words that merely
+// contain the same characters (帮派/把手/慢性病 stay untouched). 我+把 keeps
+// the existing 我 picture visible while 把 remains an original function word.
+// 帮+你/他/她/它 keeps the existing general help hands and person pictures
+// visible without turning them into a help-me request (帮我 is absent here).
+// 慢+一点/点 separates the reviewed general-speed picture from the degree
+// word, which stays in the original text. The merge pass uses the same pairs
+// so a catalog phrase cannot rejoin these boundaries.
 export function splitCommunicationGrammarPair(token) {
   const pair =
     /^([我你他她它])([是])$/.exec(token) ||
+    /^([我你他她它])([把])$/.exec(token) ||
+    /^(帮)([你他她它])$/.exec(token) ||
+    /^(慢)(一点|点)$/.exec(token) ||
     /^(再)(来)$/.exec(token) ||
     /^([零〇一二三四五六七八九十百千万两\d]+)([个次杯碗片粒张件本瓶遍])$/.exec(
       token
@@ -274,6 +343,12 @@ const BARE_CLOCK = new RegExp(
   '^' + CLOCK_HOUR + '点(?![半一二三四五六七八九十0-9])'
 );
 
+export function hasCommunicationClockCue(prefix) {
+  return /(?:今早|明早|昨早|今晚|明晚|昨晚|今天|明天|昨天|早上|上午|中午|下午|晚上|凌晨|早晨|早|晚|从|到|在)$/.test(
+    prefix
+  );
+}
+
 function findSegmentationTerm(text, index, personalTerms) {
   const personal = personalTerms.find(term => text.startsWith(term, index));
   if (personal) return personal;
@@ -288,9 +363,7 @@ function findSegmentationTerm(text, index, personalTerms) {
     !/^[0-9零〇一二三四五六七八九十]/.test(tail.slice(clock[0].length))
   )
     return clock[0];
-  const clockCue = /(?:今早|明早|昨早|今晚|明晚|昨晚|今天|明天|昨天|早上|上午|中午|下午|晚上|凌晨|早晨|早|晚|从|到|在)$/.test(
-    text.slice(0, index)
-  );
+  const clockCue = hasCommunicationClockCue(text.slice(0, index));
   const bareClock = clockCue && BARE_CLOCK.exec(tail);
   if (bareClock) return bareClock[0];
   // Numbers are a unit on both engines, including a decimal point. Keep
@@ -442,6 +515,12 @@ function segmentWithCommunicationTerms(text, intlSegmenter, personalTerms) {
   let index = 0;
 
   while (index < text.length) {
+    const personal = personalTerms.find(term => text.startsWith(term, index));
+    if (personal) {
+      raw.push(personal);
+      index += personal.length;
+      continue;
+    }
     if (BOUNDARY_CHARS.has(text[index])) {
       raw.push(text[index]);
       index += 1;
@@ -482,13 +561,30 @@ export function segmentChineseCommunicationText(text, options = {}) {
   }
 
   const intlSegmenter = createIntlSegmenter();
+  // Exact whole catalog units for the reviewed speed/degree pair. A caller
+  // supplies them only when that specific whole-word card is usable; the
+  // default stays the generic 慢 + 一点/点 split.
+  const exactWholeUnits = new Set(
+    options.exactWholeUnits instanceof Set
+      ? options.exactWholeUnits
+      : options.exactWholeUnits || []
+  );
   // Caller-scoped person names, never cached globally across families.
-  const personalTerms = normalizePersonalTerms([
-    ...(options.personalTerms || []),
-    ...findCommunicationPersonSpans(cleaned, options.personalTerms).map(
-      span => span.text
+  const registeredTerms = normalizePersonalTerms(
+    options.contextualNames || options.personalTerms,
+    1,
+    true
+  );
+  const personalTerms = Array.from(
+    new Set(
+      normalizePersonalTerms([
+        ...(options.personalTerms || []),
+        ...findCommunicationPersonSpans(cleaned, options.personalTerms, {
+          contextualNames: options.contextualNames || options.personalTerms
+        }).map(span => span.text)
+      ]).concat(registeredTerms)
     )
-  ]);
+  ).sort((left, right) => right.length - left.length);
   const raw = segmentWithCommunicationTerms(
     cleaned,
     intlSegmenter,
@@ -496,17 +592,37 @@ export function segmentChineseCommunicationText(text, options = {}) {
   );
   const engine = intlSegmenter ? 'intl-segmenter' : 'char-split';
   const split = [];
-  raw.forEach(word => {
+  raw.forEach((word, wordIndex) => {
     if (personalTerms.includes(word)) {
       split.push(word);
       return;
     }
+    // 我帮你妈妈 / 请帮我妈妈 are help + possessor + person, not a bare
+    // help-me request followed by a relative. Keep that recipient phrase whole
+    // (existing priority) even though the standalone 帮你 picture pair exists.
+    const recipientWhole = hasHelpPossessiveContinuation(
+      word,
+      raw.slice(wordIndex + 1).join(''),
+      personalTerms,
+      ['帮你', '帮他', '帮她', '帮它']
+    );
+    const grammarPair = splitCommunicationGrammarPair(word);
+    // A usable exact whole-word card for the reviewed speed/degree pair wins
+    // over the generic split. Only the 慢 head is eligible here; the unit is
+    // not a person name, and the other grammar pairs keep their boundary.
+    const keepExactWholeUnit =
+      exactWholeUnits.has(word) && grammarPair && grammarPair[0] === '慢';
     const rewrite =
       getReviewedSourceSegments(word) ||
       (Object.prototype.hasOwnProperty.call(SPLIT_COMPOUNDS, word) &&
         SPLIT_COMPOUNDS[word]) ||
-      splitCommunicationGrammarPair(word);
-    if (rewrite && rewrite.join('') === word) {
+      grammarPair;
+    if (
+      rewrite &&
+      rewrite.join('') === word &&
+      !recipientWhole &&
+      !keepExactWholeUnit
+    ) {
       split.push.apply(split, rewrite);
       return;
     }
@@ -521,7 +637,12 @@ export function segmentChineseCommunicationText(text, options = {}) {
       const triKey = [split[index], split[index + 1], split[index + 2]].join(
         '+'
       );
-      if (MERGE_PAIRS[triKey]) {
+      if (
+        MERGE_PAIRS[triKey] &&
+        !split
+          .slice(index, index + 3)
+          .some(token => personalTerms.includes(token))
+      ) {
         merged.push(MERGE_PAIRS[triKey]);
         index += 3;
         continue;
@@ -530,7 +651,12 @@ export function segmentChineseCommunicationText(text, options = {}) {
 
     if (index + 1 < split.length) {
       const biKey = [split[index], split[index + 1]].join('+');
-      if (MERGE_PAIRS[biKey]) {
+      if (
+        MERGE_PAIRS[biKey] &&
+        !split
+          .slice(index, index + 2)
+          .some(token => personalTerms.includes(token))
+      ) {
         merged.push(MERGE_PAIRS[biKey]);
         index += 2;
         continue;

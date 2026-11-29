@@ -1,9 +1,115 @@
 import API, { resolveTrustedApiMediaUrl } from './api';
+import {
+  assessPictogramCandidate,
+  isPictogramSemanticMatchAllowed
+} from '../common/communicationSupport/pictogramSemantics';
 jest.mock('../store');
 jest.mock('../constants', () => ({
   ...jest.requireActual('../constants'),
   API_URL: '/api/'
 }));
+
+test('revalidates known previous gateway results without trusting their old meaning or adoption flags', async () => {
+  const source = { provider: 'arasaac', originalId: '4570' };
+  const previous = {
+    schemaVersion: 1,
+    mappingVersion: '2026-10-18.1',
+    queryText: '帮忙',
+    lookupText: 'help',
+    sourceLabels: ['help'],
+    relation: 'reviewed',
+    requiresReview: false
+  };
+  const candidate = {
+    id: 'help',
+    imageUrl: '/pictograms/arasaac/4570/image',
+    source,
+    semantics: previous
+  };
+  const post = jest
+    .spyOn(API.axiosInstance, 'post')
+    .mockResolvedValue({
+      data: {
+        results: [
+          { token: '帮忙', pictogram: candidate },
+          {
+            token: '帮忙',
+            pictogram: {
+              ...candidate,
+              id: 'wrong-image',
+              imageUrl: '/pictograms/arasaac/25620/image'
+            }
+          },
+          {
+            token: '帮忙',
+            pictogram: {
+              ...candidate,
+              id: 'benefits',
+              semantics: { ...previous, sourceLabels: ['help', 'grants'] }
+            }
+          },
+          {
+            token: '帮忙',
+            pictogram: {
+              ...candidate,
+              id: 'future',
+              semantics: { ...previous, mappingVersion: 'future' }
+            }
+          }
+        ]
+      }
+    });
+  try {
+    const items = (await API.searchCommunicationPictograms(['帮忙'])).map(
+      item => item.pictogram
+    );
+    expect(items.map(item => item.id)).toEqual(['help', 'benefits', 'future']);
+    expect(assessPictogramCandidate('帮忙', items[0]).eligible).toBe(true);
+    expect(isPictogramSemanticMatchAllowed('帮忙', items[0].semantics)).toBe(
+      false
+    );
+    expect(assessPictogramCandidate('帮忙', items[1]).reason).toBe(
+      'conflicting-meaning'
+    );
+    expect(assessPictogramCandidate('帮忙', items[2]).reason).toBe(
+      'stale-evidence'
+    );
+  } finally {
+    post.mockRestore();
+  }
+});
+
+test('requires a currently reviewed source ID when the previous gateway omits labels', async () => {
+  const previous = {
+    schemaVersion: 1,
+    mappingVersion: '2026-10-18.1',
+    queryText: '出门',
+    lookupText: '出门'
+  };
+  const item = id => ({
+    token: '出门',
+    pictogram: {
+      id,
+      imageUrl: `/pictograms/arasaac/${id}/image`,
+      source: { provider: 'arasaac', originalId: id },
+      semantics: previous
+    }
+  });
+  const post = jest
+    .spyOn(API.axiosInstance, 'post')
+    .mockResolvedValue({ data: { results: [item('2806'), item('999')] } });
+  try {
+    const [{ pictogram }, ...rest] = await API.searchCommunicationPictograms([
+      '出门'
+    ]);
+    expect(rest).toEqual([]);
+    expect(pictogram.id).toBe('2806');
+    expect(assessPictogramCandidate('出门', pictogram).eligible).toBe(true);
+    expect(pictogram.semantics.requiresReview).toBe(true);
+  } finally {
+    post.mockRestore();
+  }
+});
 
 test.each([
   '/pictograms/arasaac/35949/image',

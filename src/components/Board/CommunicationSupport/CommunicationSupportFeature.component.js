@@ -9,6 +9,7 @@ import {
 export default function CommunicationSupportFeature({
   variant,
   demoMode,
+  outputBarVisible,
   pictogramOrdering,
   onPictogramUsed
 }) {
@@ -19,6 +20,7 @@ export default function CommunicationSupportFeature({
         copyOverrides={TUYUJIA_COMMUNICATION_SUPPORT_COPY}
         initialMode="receive"
         autoExpandOnOutput
+        outputBarVisible={outputBarVisible}
         pictogramOrdering={pictogramOrdering}
         onPictogramUsed={onPictogramUsed}
       />
@@ -37,6 +39,7 @@ export default function CommunicationSupportFeature({
 CommunicationSupportFeature.propTypes = {
   variant: PropTypes.oneOf(Object.values(COMMUNICATION_SUPPORT_VARIANTS)),
   demoMode: PropTypes.bool,
+  outputBarVisible: PropTypes.bool,
   pictogramOrdering: PropTypes.object,
   onPictogramUsed: PropTypes.func
 };
@@ -44,6 +47,7 @@ CommunicationSupportFeature.propTypes = {
 CommunicationSupportFeature.defaultProps = {
   variant: COMMUNICATION_SUPPORT_VARIANTS.default,
   demoMode: false,
+  outputBarVisible: false,
   pictogramOrdering: {},
   onPictogramUsed: () => {}
 };

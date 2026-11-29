@@ -22,7 +22,12 @@ import {
   createPrivatePersonMarkers
 } from './privatePersonAi';
 import { normalizeConversationScene } from './conversationSession';
-import { filterFaithfulExpressionCandidates } from './phraseSuggestions';
+import { getExpressionPictureChoices } from './expressionPictureChoices';
+import {
+  buildExpressionClarificationChoices,
+  filterExpressionClarificationCandidates,
+  filterFaithfulExpressionCandidates
+} from './phraseSuggestions';
 import {
   RESEGMENT_CONTRACT_VERSION,
   normalizeResegmentResponse
@@ -66,10 +71,37 @@ function normalizeCandidateCount(value) {
       );
 }
 
+const RECEIVED_CLARIFICATION_HINTS = new Map([
+  ['你想喝什么', 'use'],
+  ['你想喝水吗', 'use'],
+  ['要喝水吗', 'use'],
+  ['要我把水递给你吗', 'transfer-to-patient'],
+  ['你要我把水递给你吗', 'transfer-to-patient'],
+  ['把水递给你吗', 'transfer-to-patient'],
+  ['这是你的水吗', 'ownership'],
+  ['水是你的吗', 'ownership']
+]);
+
+export function deriveClarificationHint(context, labels) {
+  if (labels.length !== 2 || labels[0] !== '我' || labels[1] !== '水')
+    return null;
+  const last = Array.isArray(context?.turns)
+    ? context.turns[context.turns.length - 1]
+    : null;
+  if (last?.direction !== 'receive' || typeof last.text !== 'string')
+    return null;
+  return (
+    RECEIVED_CLARIFICATION_HINTS.get(
+      last.text.trim().replace(/[。！？.!?]+$/u, '')
+    ) || null
+  );
+}
+
 export function buildCommunicationAiSentenceRequest({
   output,
   context,
   candidateCount,
+  candidateMode,
   boards,
   intl
 } = {}) {
@@ -105,15 +137,24 @@ export function buildCommunicationAiSentenceRequest({
     })
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS);
+  const clarificationHint =
+    candidateMode === 'clarification'
+      ? deriveClarificationHint(context, labels)
+      : null;
   return attachPrivatePersonContext(
     {
       contractVersion: COMMUNICATION_AI_CONTRACT_VERSION,
       pictogramLabels: labels,
-      candidateCount: normalizeCandidateCount(candidateCount),
+      candidateCount:
+        candidateMode === 'clarification'
+          ? 2
+          : normalizeCandidateCount(candidateCount),
+      ...(candidateMode === 'clarification' ? { candidateMode } : {}),
       context: {
         recentSentences: [],
         candidateFeedback: [],
-        ...(scene ? { scene } : {})
+        ...(scene ? { scene } : {}),
+        ...(clarificationHint ? { clarificationHint } : {})
       }
     },
     {
@@ -121,6 +162,51 @@ export function buildCommunicationAiSentenceRequest({
       sequence: labels.filter(label => /^⟦P\d+⟧$/.test(label))
     }
   );
+}
+
+export function applyOnlineExpressionClarifications(localState, response) {
+  if (!localState?.candidateSentences?.[0]) return localState;
+  const output = localState.outputSnapshot;
+  const labels = output.map(item => item.label);
+  const allowed = buildExpressionClarificationChoices(labels);
+  const ranked = filterExpressionClarificationCandidates(
+    allowed,
+    response?.candidates
+  );
+  const pictures = getExpressionPictureChoices(output);
+  if (
+    pictures.length &&
+    ranked.length === 2 &&
+    !response?.isOfflineFallback &&
+    ranked.every(sentence =>
+      pictures.some(choice => choice.sentence === sentence)
+    )
+  ) {
+    return {
+      ...localState,
+      candidateSentences: ranked,
+      selectedIndex: 0,
+      needsPartnerChoice: true,
+      partnerSelected: false,
+      candidateProvider: response.provider || 'cboard-api-ai',
+      isOfflineFallback: false
+    };
+  }
+  if (pictures.length) return localState;
+  const alternatives = ranked.filter(
+    sentence => sentence !== localState.candidateSentences[0]
+  );
+  if (!alternatives.length || response.isOfflineFallback === true)
+    return localState;
+  return {
+    ...localState,
+    candidateSentences: [localState.candidateSentences[0], ...alternatives],
+    selectedIndex: 0,
+    needsPartnerChoice: true,
+    partnerSelected: false,
+    candidateProvider: response.provider || 'cboard-api-ai',
+    isOfflineFallback: false
+  };
 }
 
 export function applyCommunicationAiSentenceResponse(

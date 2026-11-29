@@ -51,21 +51,24 @@ test.each([
   }
 );
 
-test.each(['慢一点，慢一点', '走慢一点', '吃慢一点'])(
+test.each([
+  ['慢一点，慢一点', ['慢', '一点', '，', '慢', '一点']],
+  ['走慢一点', ['走', '慢', '一点']],
+  ['吃慢一点', ['吃', '慢', '一点']]
+])(
   'does not infer speech from an unspecified slower action: %s',
-  text => {
+  (text, tokens) => {
     bothEngines(() => {
+      expect(segmentChineseCommunicationText(text).segments).toEqual(tokens);
       const result = matchTextToCommunicationTiles(text, boards.advanced, {
         intl
       });
+      // Approved boundary: the degree stays an independent original word even
+      // when 慢 keeps its general speed picture; the request tile stays out.
+      expect(result.matches.map(m => m.token)).toEqual(tokens);
       expect(
-        result.matches.filter(m => m.token === '慢一点').length
+        result.matches.filter(m => m.token === '一点').length
       ).toBeGreaterThan(0);
-      expect(
-        result.matches
-          .filter(m => m.token === '慢一点')
-          .every(m => m.tile === null)
-      ).toBe(true);
       expect(
         result.matches.some(m => m.tile && m.tile.id === 'pi-repair-slowly')
       ).toBe(false);

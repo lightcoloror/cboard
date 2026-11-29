@@ -16,7 +16,13 @@ export class BackspaceButton extends Component {
   };
 
   render() {
-    const { theme, hidden, increaseOutputButtons, label = 'Backspace', ...other } = this.props;
+    const {
+      theme,
+      hidden,
+      increaseOutputButtons,
+      label = 'Backspace',
+      ...other
+    } = this.props;
 
     const backspaceIconStyle =
       theme.direction === 'ltr' ? null : { transform: 'scaleX(-1)' };

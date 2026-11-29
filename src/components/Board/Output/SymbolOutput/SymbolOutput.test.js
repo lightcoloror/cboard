@@ -14,9 +14,11 @@ jest.mock('react-intl', () => {
   return {
     ...jest.requireActual('react-intl'),
     defineMessages: messages => messages,
-    injectIntl: Component => props => React.createElement(Component, {
-      ...props, intl: { formatMessage: message => message.defaultMessage }
-    })
+    injectIntl: Component => props =>
+      React.createElement(Component, {
+        ...props,
+        intl: { formatMessage: message => message.defaultMessage }
+      })
   };
 });
 

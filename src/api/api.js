@@ -18,8 +18,10 @@ import {
 import { logout } from '../components/Account/Login/Login.actions.js';
 import { cvaFileToBlob, isAndroid } from '../cordova-util';
 import { buildConfirmedReceiverSyncPayload } from '../common/communicationSupport/receiverSync';
+import { revalidatePublicPictogramSearchResult } from '../common/communicationSupport/pictogramSemantics';
 import { getExpressionDraftRequestContext } from '../common/communicationSupport/expressionDraft';
 import { createCareAiRequestJournal } from '../common/communicationSupport/careAiRequestJournal';
+import { reviewPublicPictograms } from '../common/communicationSupport/pictogramVisualReview';
 import {
   getPrivatePersonRequestIdentity,
   restorePrivatePersonAiResponse
@@ -216,7 +218,9 @@ export const applyCareRequestHeaders = (
 
 function assertNativeMediaCurrent(options) {
   if (options?.guard && !options.guard()) {
-    throw Object.assign(new Error('Board media upload was superseded'), { code: 'BOARD_SAVE_CANCELLED' });
+    throw Object.assign(new Error('Board media upload was superseded'), {
+      code: 'BOARD_SAVE_CANCELLED'
+    });
   }
 }
 
@@ -600,6 +604,8 @@ class API {
   }
 
   async requestCareTextAi(path, operation, request, options = {}) {
+    if (options.isCurrent && !options.isCurrent())
+      throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
     const originalRequest = request;
     const draftContext = getExpressionDraftRequestContext(request);
     const localIdentity = getPrivatePersonRequestIdentity(request);
@@ -628,7 +634,8 @@ class API {
         body: request,
         localIdentity
       });
-      if (draftContext) draftContext.beforeDispatch({ ...ticket, body: request });
+      if (draftContext)
+        draftContext.beforeDispatch({ ...ticket, body: request });
       requestConfig.headers['Idempotency-Key'] = ticket.requestId;
       requestConfig.careAiRequestScope = {
         scope,
@@ -663,6 +670,8 @@ class API {
         }
         if (!unchanged) throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
       }
+      if (options.isCurrent && !options.isCurrent())
+        throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
       return restorePrivatePersonAiResponse(
         originalRequest,
         response.data,
@@ -704,6 +713,21 @@ class API {
       request,
       options
     );
+  }
+
+  async reviewCommunicationPictograms(pictures, scope, isCurrent) {
+    return reviewPublicPictograms(pictures, scope, {
+      pageUrl: window.location.href,
+      apiBase: BASE_URL,
+      isCurrent,
+      requestReview: (request, options) =>
+        this.requestCareTextAi(
+          '/gpt/communication/pictogram-review',
+          'communication-pictogram-review',
+          request,
+          options
+        )
+    });
   }
 
   async generateCommunicationPictogram(request = {}, options = {}) {
@@ -971,14 +995,14 @@ class API {
           pictogram && (pictogram.imageUrl || pictogram.image)
         );
         if (!result || !result.token || !pictogram || !imageUrl) return null;
-        return {
-          token: String(result.token).trim(),
-          pictogram: {
-            ...pictogram,
-            image: imageUrl,
-            imageUrl
-          }
-        };
+        const token = String(result.token).trim();
+        if (!normalizedTokens.includes(token)) return null;
+        const candidate = revalidatePublicPictogramSearchResult(token, {
+          ...pictogram,
+          image: imageUrl,
+          imageUrl
+        });
+        return candidate ? { token, pictogram: candidate } : null;
       })
       .filter(Boolean);
   }
@@ -987,7 +1011,7 @@ class API {
     const url = resolveTrustedApiMediaUrl(pictogram && pictogram.image);
     if (
       !url ||
-      !/\/pictograms\/(arasaac\/[0-9]+|(?:opensymbols|globalsymbols)\/[a-zA-Z0-9_-]+\.[a-f0-9]{32})\/image$/.test(
+      !/\/pictograms\/(arasaac\/[0-9]+|curated\/[a-z0-9_-]{1,64}|(?:opensymbols|globalsymbols)\/[a-zA-Z0-9_-]+\.[a-f0-9]{32})\/image$/.test(
         new URL(url).pathname
       )
     ) {
@@ -1619,8 +1643,10 @@ class API {
     };
 
     const captionPromise = captionIsTarget
-      ? this.uploadBoardCaptionMedia(board, ...(options ? [options] : []))
-          .then(value => ({ value }), error => ({ error }))
+      ? this.uploadBoardCaptionMedia(board, ...(options ? [options] : [])).then(
+          value => ({ value }),
+          error => ({ error })
+        )
       : null;
 
     const uploadTarget = async tile => {

@@ -1,4 +1,5 @@
 import LocalSnapshotImage from './LocalSnapshotImage.component';
+import { getExpressionPictureChoices } from '../../../common/communicationSupport/expressionPictureChoices';
 import React, {
   useCallback,
   useEffect,
@@ -8,6 +9,7 @@ import React, {
 } from 'react';
 import PropTypes from 'prop-types';
 import ImageRepairControls from './ImageRepairControls.component';
+import ExpressionSequenceSort from './ExpressionSequenceSort.component';
 import { careErrorMessage } from '../../../common/communicationSupport/careErrors';
 import { attachExpressionDraftRequest } from '../../../common/communicationSupport/expressionDraft';
 import Button from '@material-ui/core/Button';
@@ -19,9 +21,10 @@ import {
   toggleExpressionCandidateFeedback
 } from '../../../common/communicationSupport/candidateFeedback';
 import {
-  applyCommunicationAiSentenceResponse,
+  applyOnlineExpressionClarifications,
   buildCommunicationAiSentenceRequest
 } from '../../../common/communicationSupport/communicationAi';
+import { buildExpressionClarificationChoices } from '../../../common/communicationSupport/phraseSuggestions';
 import {
   COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES,
   getCommunicationEnhancementLimitScope
@@ -29,6 +32,7 @@ import {
 import {
   buildExpressionHistoryEntry,
   buildExpressionLoopState,
+  buildPartnerExpressionLoopState,
   buildExpressionLoopStateFromSavedPhrase,
   buildExpressionOutputSignature,
   buildExpressionSavedPhraseEntry,
@@ -54,8 +58,10 @@ const DEFAULT_COPY = {
   currentOutput: '当前输出',
   rejectCandidates: '都不对',
   undoRejection: '撤销拒绝',
-  candidatesRejected: '已停止这组候选。图片已保留，请调整图片，或撤销拒绝后手动选择。',
-  rejectionSaveFailed: '本次已停止，但拒绝状态未能保存，重开页面可能丢失；请重试保存。',
+  candidatesRejected:
+    '已停止这组候选。图片已保留，请调整图片，或撤销拒绝后手动选择。',
+  rejectionSaveFailed:
+    '本次已停止，但拒绝状态未能保存，重开页面可能丢失；请重试保存。',
   rejectionUndoFailed: '撤销未能保存，候选仍保持停止，请重试。',
   rejectionUndone: '已恢复候选，请手动选择；不会自动播报或再次调用 AI。',
   adjustOutput: '调整已选图片顺序',
@@ -86,14 +92,15 @@ const DEFAULT_COPY = {
   playbackReplay: '重播',
   playbackDone: '完成',
   noSavedPhrases: '还没有收藏的短句。',
-  aiCandidates: '生成三个候选句',
+  aiCandidates: '在线补充说法',
   aiGenerating: 'AI 生成中...',
   aiLoginRequired: '登录后可使用 AI 增强，当前继续使用本地规则。',
   aiUnavailable: '服务端尚未配置 AI，当前继续使用本地规则。',
   aiFailed: 'AI 服务暂时不可用，当前继续使用本地规则。',
   aiRateLimited: 'AI 增强请求较多，请稍后重试；当前继续使用本地候选句。',
   aiMonthlyQuota: '本月 AI 增强额度已用完，当前继续使用本地候选句。',
-  aiApplied: '已生成 AI 候选句；点击一句播报，再确认或收藏。',
+  aiApplied: '已补充在线说法。请一起核对，再选一句播报。',
+  aiNoAlternatives: '没有找到需要补充的不同说法，当前表达已保留。',
   localApplied: '已生成本地候选句；点击一句播报，再确认或收藏。',
   candidateFeedbackUp: '有帮助',
   candidateFeedbackDown: '不符合',
@@ -107,9 +114,148 @@ const DEFAULT_COPY = {
   pictogramSuggestionsHint: '点一下直接加入当前图片序列'
 };
 
+function buildLocalExpression(output) {
+  const local = buildPartnerExpressionLoopState(output, { localOnly: true });
+  const choices = getExpressionPictureChoices(local.outputSnapshot);
+  return choices.length
+    ? {
+        ...local,
+        candidateSentences: choices.map(choice => choice.sentence),
+        needsPartnerChoice: true,
+        partnerSelected: false
+      }
+    : local;
+}
+
+function ExpressionPictureOptions({ choices, selectedSentence, onSelect }) {
+  const [loaded, setLoaded] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const ready =
+    !failed &&
+    loaded.length ===
+      choices.reduce((count, choice) => count + choice.output.length, 0);
+  return (
+    <>
+      {choices.map((choice, index) => (
+        <div
+          className="CommunicationSupportPanel__candidateRow"
+          key={choice.sentence}
+        >
+          <button
+            type="button"
+            className="CommunicationSupportPanel__candidate"
+            aria-label={'图序 ' + (index + 1)}
+            aria-pressed={selectedSentence === choice.sentence}
+            disabled={!ready}
+            onClick={() => onSelect(index)}
+          >
+            <span
+              className="CommunicationSupportPanel__waterOption"
+              data-contrast-axis={choice.contrastAxis || ''}
+              data-polarity={
+                choice.clauseIr && choice.clauseIr.clauses[0]
+                  ? choice.clauseIr.clauses[0].polarity
+                  : 'affirmed'
+              }
+            >
+              {choice.output.map((card, position) => (
+                <img
+                  key={card.id}
+                  src={card.image}
+                  alt=""
+                  onError={() => setFailed(true)}
+                  onLoad={event => {
+                    const key = index + ':' + position;
+                    if (event.currentTarget.naturalWidth)
+                      setLoaded(previous =>
+                        previous.includes(key) ? previous : [...previous, key]
+                      );
+                  }}
+                />
+              ))}
+            </span>
+          </button>
+          <span className="CommunicationSupportPanel__waterOptionText">
+            {choice.sentence}
+          </span>
+        </div>
+      ))}
+      {failed && (
+        <p role="alert">图序还没加载完整，请从图片板补图或一起澄清。</p>
+      )}
+    </>
+  );
+}
+
+ExpressionPictureOptions.propTypes = {
+  choices: PropTypes.array.isRequired,
+  selectedSentence: PropTypes.string,
+  onSelect: PropTypes.func.isRequired
+};
+ExpressionPictureOptions.defaultProps = { selectedSentence: '' };
+
+function hasCompletePictureChoices(state) {
+  const choices = getExpressionPictureChoices(state.outputSnapshot);
+  return (
+    choices.length > 0 &&
+    state.candidateSentences.length === choices.length &&
+    state.candidateSentences.every(sentence =>
+      choices.some(choice => choice.sentence === sentence)
+    )
+  );
+}
+
+function restoreExpressionCandidateRows(pipeline, feedback) {
+  const selected = pipeline.candidateSentences[pipeline.selectedIndex];
+  const local = buildLocalExpression(pipeline.outputSnapshot);
+  if (
+    !pipeline.needsPartnerChoice &&
+    pipeline.candidateProvider !== 'partner' &&
+    local.needsPartnerChoice &&
+    selected === local.candidateSentences[0]
+  ) {
+    const restored = { ...local, partnerSelected: false };
+    return {
+      pipeline: restored,
+      feedback: normalizeExpressionCandidates([], restored.candidateSentences)
+    };
+  }
+  if (
+    pipeline.candidateSentences.length <= 1 ||
+    (pipeline.isOfflineFallback === false && pipeline.needsPartnerChoice) ||
+    (pipeline.needsPartnerChoice && hasCompletePictureChoices(pipeline))
+  ) {
+    return { pipeline, feedback };
+  }
+  // Restore the selected wording. It may include details only the partners
+  // supplied, including in a text-only draft.
+  const restored = {
+    ...pipeline,
+    candidateSentences: [selected],
+    selectedIndex: 0
+  };
+  return {
+    pipeline: restored,
+    feedback: restored.candidateSentences.map(
+      sentence =>
+        feedback.find(entry => entry.sentence === sentence) || {
+          sentence,
+          feedback: null
+        }
+    )
+  };
+}
+
 const SPEECH_COMPLETION_TIMEOUT_MS = 12000;
 
-function SavedPhraseRow({ item, onApply, onPlay, onView, playLabel, reuseLabel }) {
+function SavedPhraseRow({
+  item,
+  onApply,
+  onPlay,
+  onView,
+  playLabel,
+  reuseLabel
+}) {
   return (
     <div className="CommunicationSupportPanel__savedRow">
       <div className="CommunicationSupportPanel__savedContent">
@@ -135,7 +281,9 @@ function SavedPhraseRow({ item, onApply, onPlay, onView, playLabel, reuseLabel }
         </div>
       </div>
       <div className="CommunicationSupportPanel__savedActions">
-        <Button size="small" onClick={() => onView(item)}>查看整句</Button>
+        <Button size="small" onClick={() => onView(item)}>
+          查看整句
+        </Button>
         <Button
           color="primary"
           size="small"
@@ -153,6 +301,16 @@ function SavedPhraseRow({ item, onApply, onPlay, onView, playLabel, reuseLabel }
 }
 
 function getAiFailureMessage(error, copy) {
+  const code =
+    error?.response?.data?.error?.code ||
+    error?.response?.data?.code ||
+    error?.code;
+  if (
+    code === 'AI_SENTENCE_NO_CLARIFICATIONS' ||
+    code === 'AI_SENTENCE_MEANING_MISMATCH'
+  ) {
+    return copy.aiNoAlternatives;
+  }
   const limitScope = getCommunicationEnhancementLimitScope(error);
   if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month) {
     return copy.aiMonthlyQuota;
@@ -217,28 +375,59 @@ export default function ExpressionLoopPanel({
   allowLegacyOutput = true,
   active = true,
   onDraftConfirmed,
+  onRejectClarification,
+  partnerClarification = false,
+  latestConfirmedExpression,
+  renderPictureSearch,
+  outputBarVisible = false,
   copyOverrides
 }) {
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
   const initialDraftRef = useRef(undefined);
   const draftLoadErrorRef = useRef('');
   if (initialDraftRef.current === undefined) {
-    try { initialDraftRef.current = expressionDraftService ? expressionDraftService.load() : null; }
-    catch (error) { initialDraftRef.current = null; draftLoadErrorRef.current = error.message; }
+    try {
+      initialDraftRef.current = expressionDraftService
+        ? expressionDraftService.load()
+        : null;
+    } catch (error) {
+      initialDraftRef.current = null;
+      draftLoadErrorRef.current = error.message;
+    }
   }
   const initialDraft = initialDraftRef.current;
-  const initialBlocked = Boolean(draftLoadErrorRef.current ||
-    initialDraft?.status === 'draft' ||
-    (expressionDraftService && !initialDraft && !allowLegacyOutput && output.length));
-  const [restoreChoice, setRestoreChoice] = useState(initialBlocked ? 'pending' : 'active');
+  const [repairSource, setRepairSource] = useState(null);
+  const [partnerText, setPartnerText] = useState('');
+  const initialBlocked = Boolean(
+    draftLoadErrorRef.current ||
+      initialDraft?.status === 'draft' ||
+      (expressionDraftService &&
+        !initialDraft &&
+        !allowLegacyOutput &&
+        output.length)
+  );
+  const [restoreChoice, setRestoreChoice] = useState(
+    initialBlocked ? 'pending' : 'active'
+  );
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  const [draftNotice, setDraftNotice] = useState(draftLoadErrorRef.current
-    ? `上次表达暂时无法读取：${draftLoadErrorRef.current}。原存储未被改写。`
-    : expressionDraftService && !initialDraft && !allowLegacyOutput && output.length
-    ? '旧输出无法确认所属档案，请开始新表达后重新复核。' : '');
-  const [draftSaveFailed, setDraftSaveFailed] = useState(Boolean(draftLoadErrorRef.current));
+  const [draftNotice, setDraftNotice] = useState(
+    draftLoadErrorRef.current
+      ? `上次表达暂时无法读取：${draftLoadErrorRef.current}。原存储未被改写。`
+      : expressionDraftService &&
+        !initialDraft &&
+        !allowLegacyOutput &&
+        output.length
+      ? '旧输出无法确认所属档案，请开始新表达后重新复核。'
+      : ''
+  );
+  const [draftSaveFailed, setDraftSaveFailed] = useState(
+    Boolean(draftLoadErrorRef.current)
+  );
   const [pendingAiRecovery, setPendingAiRecovery] = useState(
-    initialDraft?.status === 'draft' ? initialDraft.snapshot.pendingAi || null : null);
+    initialDraft?.status === 'draft'
+      ? initialDraft.snapshot.pendingAi || null
+      : null
+  );
   const draftReadyRef = useRef(!initialBlocked);
   const awaitingInitialClearRef = useRef(Boolean(initialDraft));
   const draftCompletedRef = useRef(initialDraft?.status === 'confirmed');
@@ -246,9 +435,13 @@ export default function ExpressionLoopPanel({
   const confirmPendingRef = useRef(false);
   const initialLoopStateRef = useRef(null);
   if (!initialLoopStateRef.current) {
-    initialLoopStateRef.current = initialDraft?.status === 'draft'
-      ? initialDraft.snapshot.pipeline
-      : buildExpressionLoopState(initialDraft || !allowLegacyOutput ? [] : output);
+    initialLoopStateRef.current =
+      initialDraft?.status === 'draft'
+        ? restoreExpressionCandidateRows(initialDraft.snapshot.pipeline, [])
+            .pipeline
+        : buildLocalExpression(
+            initialDraft || !allowLegacyOutput ? [] : output
+          );
   }
   const initialCandidateFeedbackDraftRef = useRef(undefined);
   if (initialCandidateFeedbackDraftRef.current === undefined) {
@@ -257,7 +450,9 @@ export default function ExpressionLoopPanel({
       {
         sessionId: conversationSessionId,
         outputSignature: initialLoopStateRef.current.outputSignature,
-        candidateSentences: initialLoopStateRef.current.candidateSentences
+        candidateSentences:
+          initialDraft?.snapshot.pipeline.candidateSentences ||
+          initialLoopStateRef.current.candidateSentences
       }
     );
   }
@@ -277,17 +472,53 @@ export default function ExpressionLoopPanel({
     [activeBoardId, boards, output, pictogramOrdering]
   );
   const [loopState, setLoopState] = useState(() => initialLoopStateRef.current);
+  const [showPictureTools, setShowPictureTools] = useState(false);
+  const [showSentenceTools, setShowSentenceTools] = useState(false);
+  const [stopHasFocus, setStopHasFocus] = useState(false);
+  const pictureDisclosureRef = useRef(null);
+  const sentenceDisclosureRef = useRef(null);
+  const sequenceEditorRef = useRef(null);
+  const partnerWordingRef = useRef(null);
+  const confirmationActionsRef = useRef(null);
+  const confirmationStatusRef = useRef(null);
+  const nextFocusRef = useRef(null);
+  const originalWordsPending = useMemo(
+    () => {
+      if (
+        !loopState.needsPartnerChoice ||
+        loopState.candidateProvider === 'partner' ||
+        getExpressionPictureChoices(loopState.outputSnapshot).some(
+          choice => choice.sentence === loopState.candidateSentences[0]
+        )
+      )
+        return false;
+      const local = buildLocalExpression(loopState.outputSnapshot);
+      return (
+        local.needsPartnerChoice &&
+        loopState.candidateSentences[0] === local.candidateSentences[0]
+      );
+    },
+    [loopState]
+  );
+  const needsWording =
+    loopState.needsPartnerChoice === true &&
+    (!loopState.partnerSelected ||
+      (originalWordsPending && loopState.selectedIndex === 0));
+  const hasOnlyOriginalWords =
+    originalWordsPending && loopState.candidateSentences.length === 1;
   const [candidatePhase, setCandidatePhase] = useState(() =>
     initialLoopStateRef.current.candidateSentences.length ? 'ready' : 'idle'
   );
   const [speechAvailable, setSpeechAvailable] = useState(true);
   const [pendingAutoplayDelayMs, setPendingAutoplayDelayMs] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
+  const [favoriteSaveError, setFavoriteSaveError] = useState('');
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [expressionConfirmError, setExpressionConfirmError] = useState('');
   const [isSharingExpression, setIsSharingExpression] = useState(false);
   const [expressionShareNotice, setExpressionShareNotice] = useState('');
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [isPreparingPicture, setIsPreparingPicture] = useState(false);
   const [aiNotice, setAiNotice] = useState('');
   const [candidateFeedbackEntries, setCandidateFeedbackEntries] = useState(() =>
     normalizeExpressionCandidates(
@@ -301,8 +532,11 @@ export default function ExpressionLoopPanel({
   );
   const [candidateFeedbackNotice, setCandidateFeedbackNotice] = useState('');
   const [candidatesRejected, setCandidatesRejected] = useState(
-    Boolean(initialDraft?.status === 'draft'
-      ? initialDraft.snapshot.rejected : initialCandidateFeedbackDraftRef.current?.rejected)
+    Boolean(
+      initialDraft?.status === 'draft'
+        ? initialDraft.snapshot.rejected
+        : initialCandidateFeedbackDraftRef.current?.rejected
+    )
   );
   const candidatesRejectedRef = useRef(candidatesRejected);
   const [playbackPhrase, setPlaybackPhrase] = useState(null);
@@ -313,7 +547,10 @@ export default function ExpressionLoopPanel({
   const appliedSavedRef = useRef(null);
   const applySavedPending = useRef(false);
   const [lifeContext, setLifeContext] = useState(null);
-  const contextPhrases = filterSavedPhrasesByLifeContext(savedPhrases, lifeContext);
+  const contextPhrases = filterSavedPhrasesByLifeContext(
+    savedPhrases,
+    lifeContext
+  );
   const playRunRef = useRef(0);
   const aiRunRef = useRef(0);
   const aiPendingRef = useRef(false);
@@ -337,7 +574,39 @@ export default function ExpressionLoopPanel({
   const sharePendingRef = useRef(false);
   const shareMountedRef = useRef(true);
   const shareContextRef = useRef(null);
-  const restoredAutoplayPausedRef = useRef(Boolean(initialDraft) || initialBlocked);
+  const restoredAutoplayPausedRef = useRef(
+    Boolean(initialDraft) || initialBlocked
+  );
+
+  useEffect(
+    () => {
+      const request = nextFocusRef.current;
+      if (!request) return;
+      nextFocusRef.current = null;
+      if (request.type === 'sequence') {
+        const row = sequenceEditorRef.current?.children[request.index];
+        const action = row?.querySelector(
+          `[data-patient-action="${request.action}"]:not(:disabled)`
+        );
+        const alternate = row?.querySelector(
+          '[data-patient-action="move-left"]:not(:disabled), [data-patient-action="move-right"]:not(:disabled)'
+        );
+        (action || alternate || pictureDisclosureRef.current)?.focus();
+      } else if (request.type === 'confirm') {
+        const confirm = confirmationActionsRef.current?.querySelector(
+          '[data-patient-action="confirm"]:not(:disabled)'
+        );
+        (confirm || sentenceDisclosureRef.current)?.focus();
+      } else if (request.type === 'confirmed') {
+        (
+          confirmationStatusRef.current || sentenceDisclosureRef.current
+        )?.focus();
+      } else if (request.type === 'wording') {
+        (partnerWordingRef.current || sentenceDisclosureRef.current)?.focus();
+      }
+    },
+    [output, loopState, isConfirmed, repairSource]
+  );
 
   loopStateRef.current = loopState;
   shareContextRef.current = {
@@ -352,28 +621,34 @@ export default function ExpressionLoopPanel({
     shareRunRef.current += 1;
     sharePendingRef.current = false;
   }, []);
-  const cancelExpressionShare = useCallback(() => {
-    invalidateExpressionShare();
-    setIsSharingExpression(false);
-    setExpressionShareNotice('');
-  }, [invalidateExpressionShare]);
-
-  useEffect(() => {
-    shareMountedRef.current = true;
-    cancelExpressionShare();
-    return () => {
-      shareMountedRef.current = false;
+  const cancelExpressionShare = useCallback(
+    () => {
       invalidateExpressionShare();
-    };
-  }, [
-    outputSignature,
-    outputSnapshotKey,
-    conversationSessionId,
-    loopState.candidateSentences,
-    loopState.selectedIndex,
-    cancelExpressionShare,
-    invalidateExpressionShare
-  ]);
+      setIsSharingExpression(false);
+      setExpressionShareNotice('');
+    },
+    [invalidateExpressionShare]
+  );
+
+  useEffect(
+    () => {
+      shareMountedRef.current = true;
+      cancelExpressionShare();
+      return () => {
+        shareMountedRef.current = false;
+        invalidateExpressionShare();
+      };
+    },
+    [
+      outputSignature,
+      outputSnapshotKey,
+      conversationSessionId,
+      loopState.candidateSentences,
+      loopState.selectedIndex,
+      cancelExpressionShare,
+      invalidateExpressionShare
+    ]
+  );
 
   const discardCandidateFeedbackDraft = useCallback(
     () => {
@@ -436,7 +711,8 @@ export default function ExpressionLoopPanel({
       }
       const outputChanged =
         previousOutputSnapshotRef.current !== outputSnapshotKey;
-      const sessionChanged = previousConversationSessionRef.current !== conversationSessionId;
+      const sessionChanged =
+        previousConversationSessionRef.current !== conversationSessionId;
       const delayChanged =
         previousAutoplayDelayRef.current !== candidateAutoplayDelaySeconds;
       if (!outputChanged && !delayChanged && !sessionChanged) return;
@@ -447,7 +723,7 @@ export default function ExpressionLoopPanel({
       previousConversationSessionRef.current = conversationSessionId;
       previousAutoplayDelayRef.current = candidateAutoplayDelaySeconds;
       const nextState = outputChanged
-        ? buildExpressionLoopState(output)
+        ? buildLocalExpression(output)
         : loopStateRef.current;
 
       if (outputChanged) {
@@ -467,6 +743,7 @@ export default function ExpressionLoopPanel({
         );
         setSpeechAvailable(true);
         setIsSaved(false);
+        setFavoriteSaveError('');
         setIsConfirmed(false);
         setExpressionConfirmError('');
         setIsSharingExpression(false);
@@ -475,26 +752,38 @@ export default function ExpressionLoopPanel({
         setAiNotice('');
         setPendingAiRecovery(null);
         if (!isInitial) resetCandidateFeedback(nextState);
-        const draft = findExpressionCandidateFeedbackDraft(candidateFeedbackDrafts, {
-          sessionId: conversationSessionId,
-          outputSignature,
-          candidateSentences: nextState.candidateSentences
-        });
+        const draft = findExpressionCandidateFeedbackDraft(
+          candidateFeedbackDrafts,
+          {
+            sessionId: conversationSessionId,
+            outputSignature,
+            candidateSentences: nextState.candidateSentences
+          }
+        );
         candidateFeedbackDraftIdRef.current = draft?.id || null;
         candidatesRejectedRef.current = Boolean(draft?.rejected);
         setCandidatesRejected(candidatesRejectedRef.current);
-        setCandidateFeedbackEntries(normalizeExpressionCandidates(
-          draft?.candidates || [], nextState.candidateSentences
-        ));
+        setCandidateFeedbackEntries(
+          normalizeExpressionCandidates(
+            draft?.candidates || [],
+            nextState.candidateSentences
+          )
+        );
       }
 
       if (sessionChanged) {
+        setRepairSource(null);
         aiRunRef.current += 1;
         aiPendingRef.current = false;
         onCancelSpeech();
       }
-      if (candidatesRejectedRef.current || !active ||
-          restoredAutoplayPausedRef.current || sessionChanged) {
+      if (
+        candidatesRejectedRef.current ||
+        !active ||
+        restoredAutoplayPausedRef.current ||
+        sessionChanged ||
+        nextState.needsPartnerChoice
+      ) {
         autoplayControllerRef.current.cancel();
         return;
       }
@@ -513,28 +802,41 @@ export default function ExpressionLoopPanel({
       outputSnapshotKey,
       resetCandidateFeedback,
       active,
+      partnerClarification,
       restoreChoice
     ]
   );
 
-  useEffect(() => {
-    if (!draftReadyRef.current && savedPhraseRequest?.mode === 'reuse') return;
-    if (!savedPhraseRequest || savedRequestRef.current === savedPhraseRequest.requestId) return;
-    savedRequestRef.current = savedPhraseRequest.requestId;
-    if (savedPhraseRequest.mode === 'reuse') handleApplySavedPhrase(savedPhraseRequest.item);
-    else if (savedPhraseRequest.mode === 'play') handlePlaySavedPhrase(savedPhraseRequest.item);
-    else handleViewSavedPhrase(savedPhraseRequest.item);
-    if (onSavedPhraseRequestHandled) onSavedPhraseRequestHandled(savedPhraseRequest.requestId);
-    // Reconcile this render's output first. An explicit full-sentence command
-    // must not be overwritten by that same render's stale output props.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedPhraseRequest, restoreChoice]);
+  useEffect(
+    () => {
+      if (!draftReadyRef.current && savedPhraseRequest?.mode === 'reuse')
+        return;
+      if (
+        !savedPhraseRequest ||
+        savedRequestRef.current === savedPhraseRequest.requestId
+      )
+        return;
+      savedRequestRef.current = savedPhraseRequest.requestId;
+      if (savedPhraseRequest.mode === 'reuse')
+        handleApplySavedPhrase(savedPhraseRequest.item);
+      else if (savedPhraseRequest.mode === 'play')
+        handlePlaySavedPhrase(savedPhraseRequest.item);
+      else handleViewSavedPhrase(savedPhraseRequest.item);
+      if (onSavedPhraseRequestHandled)
+        onSavedPhraseRequestHandled(savedPhraseRequest.requestId);
+      // Reconcile this render's output first. An explicit full-sentence command
+      // must not be overwritten by that same render's stale output props.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [savedPhraseRequest, restoreChoice]
+  );
 
   function currentDraftSnapshot(extra = {}) {
     return {
       pipeline: loopStateRef.current,
       rejected: candidatesRejectedRef.current,
       candidateFeedbackEntries,
+      ...(repairSource ? { repairSource } : {}),
       ...extra
     };
   }
@@ -550,81 +852,116 @@ export default function ExpressionLoopPanel({
       return true;
     } catch (error) {
       setDraftSaveFailed(true);
-      setDraftNotice(`本次修改尚未保存：${error.message}。当前内容已保留，请重试。`);
+      setDraftNotice(
+        `本次修改尚未保存：${error.message}。当前内容已保留，请重试。`
+      );
       return false;
     }
   }
 
-  const draftSnapshotKey = JSON.stringify({ pipeline: loopState, rejected: candidatesRejected, candidateFeedbackEntries });
-  useEffect(() => {
-    if (!expressionDraftService || !draftReadyRef.current || draftCompletedRef.current ||
+  const draftSnapshotKey = JSON.stringify({
+    pipeline: loopState,
+    rejected: candidatesRejected,
+    candidateFeedbackEntries,
+    ...(repairSource ? { repairSource } : {})
+  });
+  useEffect(
+    () => {
+      if (
+        !expressionDraftService ||
+        !draftReadyRef.current ||
+        draftCompletedRef.current ||
         previousOutputSnapshotRef.current !== outputSnapshotKey ||
-        JSON.stringify(loopState.outputSnapshot) !== outputSnapshotKey) return;
-    if (lastDraftSnapshotRef.current === draftSnapshotKey) return;
-    persistDraft();
-    // Snapshot is the complete local payload; no network or playback here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftSnapshotKey, outputSnapshotKey, restoreChoice, expressionDraftService]);
+        JSON.stringify(loopState.outputSnapshot) !== outputSnapshotKey
+      )
+        return;
+      if (lastDraftSnapshotRef.current === draftSnapshotKey) return;
+      persistDraft();
+      // Snapshot is the complete local payload; no network or playback here.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [draftSnapshotKey, outputSnapshotKey, restoreChoice, expressionDraftService]
+  );
 
-  useEffect(() => {
-    const record = expressionDraftService?.getCurrent();
-    const pending = record?.status === 'draft' ? record.snapshot.pendingAi || null : null;
-    if (active) {
+  useEffect(
+    () => {
+      const record = expressionDraftService?.getCurrent();
+      const pending =
+        record?.status === 'draft' ? record.snapshot.pendingAi || null : null;
+      if (active) {
+        if (expressionDraftService) setPendingAiRecovery(pending);
+        return;
+      }
+      autoplayControllerRef.current.cancel();
+      playRunRef.current += 1;
+      aiRunRef.current += 1;
+      aiPendingRef.current = false;
+      playbackActiveRef.current = false;
+      invalidateExpressionShare();
+      setIsSharingExpression(false);
+      setExpressionShareNotice('');
+      setIsGeneratingAi(false);
+      setCandidatePhase(
+        loopStateRef.current.candidateSentences.length ? 'done' : 'idle'
+      );
+      savedPlaybackPending.current = false;
+      setPlaybackPhrase(null);
       if (expressionDraftService) setPendingAiRecovery(pending);
-      return;
-    }
-    autoplayControllerRef.current.cancel();
-    playRunRef.current += 1;
-    aiRunRef.current += 1;
-    aiPendingRef.current = false;
-    playbackActiveRef.current = false;
-    invalidateExpressionShare();
-    setIsSharingExpression(false);
-    setExpressionShareNotice('');
-    setIsGeneratingAi(false);
-    setCandidatePhase(loopStateRef.current.candidateSentences.length ? 'done' : 'idle');
-    savedPlaybackPending.current = false;
-    setPlaybackPhrase(null);
-    if (expressionDraftService) setPendingAiRecovery(pending);
-    onCancelSpeech();
-  }, [active, onCancelSpeech, invalidateExpressionShare, expressionDraftService]);
+      onCancelSpeech();
+    },
+    [active, onCancelSpeech, invalidateExpressionShare, expressionDraftService]
+  );
 
-  useEffect(() => {
-    if (previousAiContextRef.current === aiContextKey) return;
-    previousAiContextRef.current = aiContextKey;
-    aiRunRef.current += 1;
-    aiPendingRef.current = false;
-    setIsGeneratingAi(false);
-    autoplayControllerRef.current.cancel();
-    playRunRef.current += 1;
-    playbackActiveRef.current = false;
-    invalidateExpressionShare();
-    setIsSharingExpression(false);
-    setExpressionShareNotice('');
-    setCandidatePhase(loopStateRef.current.candidateSentences.length ? 'done' : 'idle');
-    savedPlaybackPending.current = false;
-    setPlaybackPhrase(null);
-    onCancelSpeech();
-  }, [aiContextKey, invalidateExpressionShare, onCancelSpeech]);
+  useEffect(
+    () => {
+      if (previousAiContextRef.current === aiContextKey) return;
+      previousAiContextRef.current = aiContextKey;
+      aiRunRef.current += 1;
+      aiPendingRef.current = false;
+      setIsGeneratingAi(false);
+      autoplayControllerRef.current.cancel();
+      playRunRef.current += 1;
+      playbackActiveRef.current = false;
+      invalidateExpressionShare();
+      setIsSharingExpression(false);
+      setExpressionShareNotice('');
+      setCandidatePhase(
+        loopStateRef.current.candidateSentences.length ? 'done' : 'idle'
+      );
+      savedPlaybackPending.current = false;
+      setPlaybackPhrase(null);
+      onCancelSpeech();
+    },
+    [aiContextKey, invalidateExpressionShare, onCancelSpeech]
+  );
 
   function continueDraft() {
     if (!initialDraft || initialDraft.status !== 'draft') return;
     const snapshot = initialDraft.snapshot;
-    previousOutputSignatureRef.current = snapshot.pipeline.outputSignature;
-    previousOutputSnapshotRef.current = JSON.stringify(snapshot.pipeline.outputSnapshot);
+    const restored = restoreExpressionCandidateRows(
+      snapshot.pipeline,
+      snapshot.candidateFeedbackEntries || []
+    );
+    previousOutputSignatureRef.current = restored.pipeline.outputSignature;
+    previousOutputSnapshotRef.current = JSON.stringify(
+      restored.pipeline.outputSnapshot
+    );
     previousConversationSessionRef.current = conversationSessionId;
     previousAutoplayDelayRef.current = candidateAutoplayDelaySeconds;
-    setLoopState(snapshot.pipeline);
-    loopStateRef.current = snapshot.pipeline;
+    setLoopState(restored.pipeline);
+    setRepairSource(snapshot.repairSource || null);
+    loopStateRef.current = restored.pipeline;
     candidatesRejectedRef.current = Boolean(snapshot.rejected);
     setCandidatesRejected(Boolean(snapshot.rejected));
-    setCandidateFeedbackEntries(snapshot.candidateFeedbackEntries || []);
-    setCandidatePhase(snapshot.pipeline.candidateSentences.length ? 'ready' : 'idle');
+    setCandidateFeedbackEntries(restored.feedback);
+    setCandidatePhase(
+      restored.pipeline.candidateSentences.length ? 'ready' : 'idle'
+    );
     draftReadyRef.current = true;
     awaitingInitialClearRef.current = false;
     restoredAutoplayPausedRef.current = true;
     setRestoreChoice('active');
-    onApplyOutput(snapshot.pipeline.outputSnapshot);
+    onApplyOutput(restored.pipeline.outputSnapshot);
     setDraftNotice('已恢复上次表达；请主动选择、播报或确认，不会自动播放。');
   }
 
@@ -639,6 +976,7 @@ export default function ExpressionLoopPanel({
       restoredAutoplayPausedRef.current = true;
       loopStateRef.current = empty;
       setLoopState(empty);
+      setRepairSource(null);
       candidatesRejectedRef.current = false;
       setCandidatesRejected(false);
       setCandidateFeedbackEntries([]);
@@ -756,7 +1094,17 @@ export default function ExpressionLoopPanel({
     );
   }
 
-  function handlePatientInteraction() {
+  function handlePatientInteraction(event) {
+    // Leave the explicit stop button mounted until its own activation runs.
+    if (event?.target?.closest?.('[data-patient-action="stop"]')) return;
+    // Folding sentence tools during playback must leave the stop control usable.
+    if (
+      playbackActiveRef.current &&
+      event?.target?.closest?.(
+        'button[aria-controls="expression-sentence-tools"]'
+      )
+    )
+      return;
     const cancelled = autoplayControllerRef.current.cancel({
       stopActivePlayback: false
     });
@@ -776,30 +1124,69 @@ export default function ExpressionLoopPanel({
     onApplyOutput(nextOutput);
   }
 
-  function handleMoveOutput(index, offset) {
-    handleEditedOutput(moveExpressionOutputItem(output, index, offset));
+  function handleMoveOutput(index, offset, event) {
+    const nextOutput = moveExpressionOutputItem(output, index, offset);
+    if (nextOutput !== output && event?.detail === 0) {
+      nextFocusRef.current = {
+        type: 'sequence',
+        index: index + offset,
+        action:
+          offset < 0
+            ? PATIENT_ACTION_IDS.moveLeft
+            : PATIENT_ACTION_IDS.moveRight
+      };
+    }
+    handleEditedOutput(nextOutput);
   }
 
   function repairOutputImage(index, tile) {
-    const nextOutput = output.map((item, i) => i === index ? tile : item);
-    const nextState = { ...loopStateRef.current, outputSnapshot: nextOutput,
-      outputSignature: buildExpressionOutputSignature(nextOutput) };
+    const nextOutput = output.map((item, i) => (i === index ? tile : item));
+    const nextState = {
+      ...loopStateRef.current,
+      outputSnapshot: nextOutput,
+      outputSignature: buildExpressionOutputSignature(nextOutput)
+    };
     try {
-      if (expressionDraftService) expressionDraftService.save(currentDraftSnapshot({ pipeline: nextState, pendingAi: null }),
-        { startNew: expressionDraftService.getCurrent()?.status === 'confirmed' });
-    } catch (_) { setDraftSaveFailed(true); setDraftNotice('图片修改尚未保存，请重试确认。'); return false; }
-    cancelExpressionShare(); cancelPendingAi(); autoplayControllerRef.current.cancel(); onCancelSpeech();
-    restoredAutoplayPausedRef.current = true; draftCompletedRef.current = false;
+      if (expressionDraftService)
+        expressionDraftService.save(
+          currentDraftSnapshot({ pipeline: nextState, pendingAi: null }),
+          {
+            startNew:
+              expressionDraftService.getCurrent()?.status === 'confirmed'
+          }
+        );
+    } catch (_) {
+      setDraftSaveFailed(true);
+      setDraftNotice('图片修改尚未保存，请重试确认。');
+      return false;
+    }
+    cancelExpressionShare();
+    cancelPendingAi();
+    autoplayControllerRef.current.cancel();
+    onCancelSpeech();
+    restoredAutoplayPausedRef.current = true;
+    draftCompletedRef.current = false;
     previousOutputSnapshotRef.current = JSON.stringify(nextOutput);
     previousOutputSignatureRef.current = nextState.outputSignature;
-    loopStateRef.current = nextState; setLoopState(nextState);
-    setIsConfirmed(false); setIsSaved(false);
+    loopStateRef.current = nextState;
+    setLoopState(nextState);
+    setIsConfirmed(false);
+    setIsSaved(false);
+    setFavoriteSaveError('');
     onApplyOutput(nextOutput);
     return true;
   }
 
-  function handleRemoveOutput(index) {
-    handleEditedOutput(removeExpressionOutputItem(output, index));
+  function handleRemoveOutput(index, event) {
+    const nextOutput = removeExpressionOutputItem(output, index);
+    if (nextOutput !== output && event?.detail === 0) {
+      nextFocusRef.current = {
+        type: 'sequence',
+        index: Math.min(index, nextOutput.length - 1),
+        action: PATIENT_ACTION_IDS.remove
+      };
+    }
+    handleEditedOutput(nextOutput);
   }
 
   function cancelPendingAi() {
@@ -828,6 +1215,7 @@ export default function ExpressionLoopPanel({
     setIsConfirmed(false);
     draftCompletedRef.current = false;
     setIsSaved(false);
+    setFavoriteSaveError('');
     setAiNotice('');
     setExpressionConfirmError('');
     setExpressionShareNotice('');
@@ -837,7 +1225,8 @@ export default function ExpressionLoopPanel({
     try {
       const draft = onSaveCandidateFeedbackDraft({
         ...(!isConfirmed && candidateFeedbackDraftIdRef.current
-          ? { id: candidateFeedbackDraftIdRef.current } : {}),
+          ? { id: candidateFeedbackDraftIdRef.current }
+          : {}),
         outputSignature: loopStateRef.current.outputSignature,
         candidates: candidateFeedbackEntries,
         rejected: true
@@ -847,7 +1236,10 @@ export default function ExpressionLoopPanel({
       setCandidateFeedbackNotice('');
     } catch (_) {
       setCandidateFeedbackNotice(copy.rejectionSaveFailed);
+      return;
     }
+    if (onRejectClarification)
+      onRejectClarification(loopStateRef.current.candidateSentences.slice());
   }
 
   function handleUndoRejection() {
@@ -864,31 +1256,47 @@ export default function ExpressionLoopPanel({
     candidateFeedbackDraftIdRef.current = null;
     candidatesRejectedRef.current = false;
     setCandidatesRejected(false);
-    setCandidateFeedbackEntries(normalizeExpressionCandidates([], loopStateRef.current.candidateSentences));
+    setCandidateFeedbackEntries(
+      normalizeExpressionCandidates([], loopStateRef.current.candidateSentences)
+    );
     setCandidateFeedbackNotice('');
     setAiNotice(copy.rejectionUndone);
     // No new request or autoplay schedule: undo only restores the choices.
   }
 
   function handleReplayAll() {
-    if (candidatesRejectedRef.current) return;
+    if (
+      candidatesRejectedRef.current ||
+      loopStateRef.current.needsPartnerChoice
+    )
+      return;
     cancelPendingAi();
     autoplayControllerRef.current.cancel();
     setIsSaved(false);
+    setFavoriteSaveError('');
     setExpressionConfirmError('');
     // Playback consumes the current set, including AI and restored favorites.
     // It must never regenerate templates or issue another AI request.
     playCandidates({ ...loopStateRef.current, selectedIndex: 0 });
   }
 
-  async function handlePlayOne(index) {
-    if (candidatesRejectedRef.current || !loopState.candidateSentences[index]) {
+  async function handlePlayOne(index, playApproved = false) {
+    if (
+      candidatesRejectedRef.current ||
+      !loopState.candidateSentences[index] ||
+      (index === 0 && originalWordsPending)
+    ) {
       return;
     }
 
     cancelExpressionShare();
     cancelPendingAi();
     autoplayControllerRef.current.cancel();
+    if (loopState.needsPartnerChoice && !playApproved) {
+      setLoopState(current => selectExpressionCandidate(current, index));
+      setExpressionConfirmError('');
+      return;
+    }
     const runId = playRunRef.current + 1;
     playRunRef.current = runId;
     playbackActiveRef.current = true;
@@ -897,6 +1305,7 @@ export default function ExpressionLoopPanel({
     setCandidatePhase('playing');
     setSpeechAvailable(true);
     setIsSaved(false);
+    setFavoriteSaveError('');
     if (index !== loopState.selectedIndex) {
       setIsConfirmed(false);
       draftCompletedRef.current = false;
@@ -913,7 +1322,7 @@ export default function ExpressionLoopPanel({
   }
 
   function handleSavePhrase() {
-    if (candidatesRejectedRef.current) return;
+    if (candidatesRejectedRef.current || needsWording) return;
     cancelPendingAi();
     handlePatientInteraction();
     const entry = buildExpressionSavedPhraseEntry(loopState);
@@ -922,12 +1331,27 @@ export default function ExpressionLoopPanel({
       return;
     }
 
-    onSavePhrase(entry);
-    setIsSaved(true);
+    try {
+      if (onSavePhrase(entry) === false) throw new Error('本次收藏尚未保存。');
+      setFavoriteSaveError('');
+      setIsSaved(true);
+    } catch (error) {
+      setFavoriteSaveError(
+        `${error.message ||
+          '常用语保存失败。'} 当前表达已保留，请整理后或稍后重试收藏。`
+      );
+    }
   }
 
-  function handleConfirmExpression() {
-    if (candidatesRejectedRef.current || confirmPendingRef.current || draftCompletedRef.current) return;
+  function handleConfirmExpression(event) {
+    if (
+      isPreparingPicture ||
+      candidatesRejectedRef.current ||
+      confirmPendingRef.current ||
+      draftCompletedRef.current
+    )
+      return;
+    if (needsWording) return;
     cancelPendingAi();
     handlePatientInteraction();
     const entry = buildExpressionHistoryEntry(
@@ -955,9 +1379,13 @@ export default function ExpressionLoopPanel({
         ? expressionDraftService.confirm(finalEntry)
         : persistExpressionHistoryEntry(finalEntry, onAppendHistory);
     } catch (error) {
-      setExpressionConfirmError(`${copy.expressionSaveFailed} ${error.message}`);
+      setExpressionConfirmError(
+        `${copy.expressionSaveFailed} ${error.message}`
+      );
       return;
-    } finally { confirmPendingRef.current = false; }
+    } finally {
+      confirmPendingRef.current = false;
+    }
     if (!persisted) {
       setExpressionConfirmError(copy.expressionSaveFailed);
       return;
@@ -967,28 +1395,118 @@ export default function ExpressionLoopPanel({
     }
     setExpressionConfirmError('');
     draftCompletedRef.current = true;
+    if (event?.detail === 0) nextFocusRef.current = { type: 'confirmed' };
     setIsConfirmed(true);
+    setRepairSource(null);
     if (onDraftConfirmed) onDraftConfirmed(persisted);
-    if (expressionDraftService) setDraftNotice('已确认，上次未完成草稿已结束。');
+    if (expressionDraftService)
+      setDraftNotice('已确认，上次未完成草稿已结束。');
+  }
+
+  function startExpressionRepair(event) {
+    const original = latestConfirmedExpression;
+    if (
+      !expressionDraftService ||
+      !original?.output?.length ||
+      original.sessionId !== conversationSessionId
+    )
+      return;
+    const source = {
+      id: original.id,
+      sessionId: original.sessionId,
+      sentence: original.sentence
+    };
+    const next = {
+      ...buildPartnerExpressionLoopState(original.output),
+      candidateSentences: [source.sentence],
+      needsPartnerChoice: true,
+      partnerSelected: false
+    };
+    const entries = normalizeExpressionCandidates([], next.candidateSentences);
+    try {
+      expressionDraftService.save(
+        {
+          pipeline: next,
+          rejected: false,
+          candidateFeedbackEntries: entries,
+          repairSource: source
+        },
+        { startNew: true }
+      );
+    } catch (error) {
+      setExpressionConfirmError(error.message);
+      return;
+    }
+    cancelPendingAi();
+    autoplayControllerRef.current.cancel();
+    previousOutputSignatureRef.current = next.outputSignature;
+    previousOutputSnapshotRef.current = JSON.stringify(next.outputSnapshot);
+    awaitingInitialClearRef.current = false;
+    draftCompletedRef.current = false;
+    restoredAutoplayPausedRef.current = true;
+    if (event?.detail === 0) nextFocusRef.current = { type: 'wording' };
+    loopStateRef.current = next;
+    setLoopState(next);
+    setRepairSource(source);
+    setPartnerText('');
+    setIsConfirmed(false);
+    setCandidatePhase('ready');
+    candidatesRejectedRef.current = false;
+    candidateFeedbackDraftIdRef.current = null;
+    setCandidatesRejected(false);
+    setCandidateFeedbackEntries(entries);
+    setExpressionConfirmError('');
+    onApplyOutput(next.outputSnapshot);
+  }
+
+  function applyPartnerWording(event) {
+    event.preventDefault();
+    const sentence = partnerText.trim();
+    if (!sentence || !output.length || isConfirmed) return;
+    cancelPendingAi();
+    autoplayControllerRef.current.cancel();
+    const next = {
+      ...buildPartnerExpressionLoopState(output),
+      candidateSentences: [sentence],
+      needsPartnerChoice: true,
+      partnerSelected: true,
+      candidateProvider: 'partner'
+    };
+    draftCompletedRef.current = false;
+    candidatesRejectedRef.current = false;
+    nextFocusRef.current = { type: 'confirm' };
+    setCandidatesRejected(false);
+    loopStateRef.current = next;
+    setLoopState(next);
+    resetCandidateFeedback(next);
+    setCandidatePhase('ready');
+    setPartnerText('');
+    setExpressionConfirmError('');
   }
 
   async function handleShareExpression() {
     if (
-      candidatesRejectedRef.current || sharePendingRef.current ||
-      !shareMountedRef.current || loopState.outputSignature !== outputSignature
-    ) return;
+      candidatesRejectedRef.current ||
+      sharePendingRef.current ||
+      needsWording ||
+      !shareMountedRef.current ||
+      loopState.outputSignature !== outputSignature
+    )
+      return;
     const sentence =
       loopState.candidateSentences[loopState.selectedIndex] || '';
     if (!sentence || typeof onShareExpression !== 'function') return;
 
     const runId = ++shareRunRef.current;
     const isCurrent = () =>
-      shareMountedRef.current && !candidatesRejectedRef.current &&
+      shareMountedRef.current &&
+      !candidatesRejectedRef.current &&
       shareRunRef.current === runId &&
       shareContextRef.current.outputSignature === outputSignature &&
       shareContextRef.current.outputSnapshotKey === outputSnapshotKey &&
       shareContextRef.current.conversationSessionId === conversationSessionId &&
-      shareContextRef.current.candidateSentences === loopState.candidateSentences &&
+      shareContextRef.current.candidateSentences ===
+        loopState.candidateSentences &&
       shareContextRef.current.selectedIndex === loopState.selectedIndex;
     if (!isCurrent()) return;
     sharePendingRef.current = true;
@@ -1005,7 +1523,8 @@ export default function ExpressionLoopPanel({
         (result && result.message) || '当前环境无法完成分享，表达内容仍会保留。'
       );
     } catch (error) {
-      if (isCurrent()) setExpressionShareNotice('当前环境无法完成分享，表达内容仍会保留。');
+      if (isCurrent())
+        setExpressionShareNotice('当前环境无法完成分享，表达内容仍会保留。');
     } finally {
       if (isCurrent()) {
         sharePendingRef.current = false;
@@ -1078,29 +1597,50 @@ export default function ExpressionLoopPanel({
   function handleApplySavedPhrase(item) {
     if (applySavedPending.current) return;
     applySavedPending.current = true;
-    Promise.resolve().then(() => { applySavedPending.current = false; });
+    Promise.resolve().then(() => {
+      applySavedPending.current = false;
+    });
     const key = JSON.stringify([item.id, item.sentence, item.output]);
-    const startsNewExpression = draftCompletedRef.current ||
+    const startsNewExpression =
+      draftCompletedRef.current ||
       expressionDraftService?.getCurrent()?.status === 'confirmed';
-    if (!startsNewExpression && appliedSavedRef.current === key && loopStateRef.current.candidateSentences[0] === item.sentence &&
-        outputSignature === buildExpressionOutputSignature(item.output)) return;
+    if (
+      !startsNewExpression &&
+      appliedSavedRef.current === key &&
+      loopStateRef.current.candidateSentences[0] === item.sentence &&
+      outputSignature === buildExpressionOutputSignature(item.output)
+    )
+      return;
     // Reusing the same rejected sequence first requires an explicit undo.
-    if (candidatesRejectedRef.current &&
-        buildExpressionOutputSignature(item.output) === outputSignature) return;
-    const nextState = buildExpressionLoopStateFromSavedPhrase(item);
+    if (
+      candidatesRejectedRef.current &&
+      buildExpressionOutputSignature(item.output) === outputSignature
+    )
+      return;
+    const nextState = buildExpressionLoopStateFromSavedPhrase(item, undefined, {
+      localOnly: true
+    });
     if (startsNewExpression && expressionDraftService) {
       try {
         // An identical reviewed snapshot is a new expression only after the
         // prior confirmation finished. Persist it before changing the UI;
         // snapshot equality must not retain the completed draft or AI ticket.
-        expressionDraftService.save({
-          pipeline: nextState,
-          rejected: false,
-          candidateFeedbackEntries: normalizeExpressionCandidates([], nextState.candidateSentences),
-          pendingAi: null
-        }, { startNew: true });
+        expressionDraftService.save(
+          {
+            pipeline: nextState,
+            rejected: false,
+            candidateFeedbackEntries: normalizeExpressionCandidates(
+              [],
+              nextState.candidateSentences
+            ),
+            pendingAi: null
+          },
+          { startNew: true }
+        );
       } catch (error) {
-        setExpressionConfirmError('新表达暂时未能保存到本机，原内容已保留，请重试载入。');
+        setExpressionConfirmError(
+          '新表达暂时未能保存到本机，原内容已保留，请重试载入。'
+        );
         return;
       }
       setDraftSaveFailed(false);
@@ -1148,7 +1688,10 @@ export default function ExpressionLoopPanel({
     playRunRef.current = runId;
     playbackActiveRef.current = true;
     savedPlaybackPending.current = true;
-    if (options.showDialog) { setPlaybackPhrase(item); savedPlaybackCounted.current = false; }
+    if (options.showDialog) {
+      setPlaybackPhrase(item);
+      savedPlaybackCounted.current = false;
+    }
     setSavedPlaybackNotice('正在播报整句…');
     setCandidatePhase('playing');
     setSpeechAvailable(true);
@@ -1158,7 +1701,9 @@ export default function ExpressionLoopPanel({
       savedPlaybackPending.current = false;
       playbackActiveRef.current = false;
       setSpeechAvailable(success);
-      setSavedPlaybackNotice(success ? '播报完成，可重听或返回。' : '播报未完成，原句和图片仍保留。');
+      setSavedPlaybackNotice(
+        success ? '播报完成，可重听或返回。' : '播报未完成，原句和图片仍保留。'
+      );
       if (success && !savedPlaybackCounted.current) {
         savedPlaybackCounted.current = true;
         onUseSavedPhrase(item);
@@ -1203,46 +1748,83 @@ export default function ExpressionLoopPanel({
     setPlaybackPhrase(null);
   }
 
-  async function handleGenerateAiCandidates() {
-    if (candidatesRejectedRef.current || !output.length || aiPendingRef.current) return;
+  async function handleGenerateAiCandidates(forceOnline = false) {
+    if (
+      isPreparingPicture ||
+      candidatesRejectedRef.current ||
+      !output.length ||
+      aiPendingRef.current
+    )
+      return;
     const startNewDraft = draftCompletedRef.current;
     cancelExpressionShare();
     autoplayControllerRef.current.cancel();
     stopPlaybackQueue();
-    if (!aiAvailable || typeof onGenerateAiSentences !== 'function') {
-      const nextState = buildExpressionLoopState(output);
+    if (
+      (partnerClarification && !forceOnline && !pendingAiRecovery) ||
+      !aiAvailable ||
+      typeof onGenerateAiSentences !== 'function'
+    ) {
+      const nextState = buildLocalExpression(output);
       draftCompletedRef.current = false;
       setLoopState(nextState);
       resetCandidateFeedback(nextState);
       setCandidatePhase('ready');
       setIsSaved(false);
+      setFavoriteSaveError('');
       setIsConfirmed(false);
       setExpressionConfirmError('');
-      setAiNotice(copy.localApplied);
-      autoplayControllerRef.current.schedule(
-        nextState.candidateSentences,
-        candidateAutoplayDelaySeconds
+      setAiNotice(
+        partnerClarification ? '已按当前图卡生成本地说法。' : copy.localApplied
       );
+      if (!nextState.needsPartnerChoice)
+        autoplayControllerRef.current.schedule(
+          nextState.candidateSentences,
+          candidateAutoplayDelaySeconds
+        );
       return;
     }
 
+    const local = buildLocalExpression(output);
     let request = buildCommunicationAiSentenceRequest({
       output,
       boards,
+      candidateMode: 'clarification',
       context: conversationContext
     });
+    if (
+      !pendingAiRecovery &&
+      process.env.REACT_APP_CARE_PICTURE_CANDIDATES === 'true' &&
+      (hasCompletePictureChoices(local) ||
+        request.pictogramLabels.join(' ') === '我 水') &&
+      !request.context.clarificationHint
+    ) {
+      setAiNotice('当前上文不足以在线排序，可以先看已有图序或继续澄清。');
+      return;
+    }
+    if (
+      !pendingAiRecovery &&
+      !buildExpressionClarificationChoices(request.pictogramLabels).length
+    ) {
+      setAiNotice(copy.aiNoAlternatives);
+      return;
+    }
     draftCompletedRef.current = false;
     if (expressionDraftService) {
       if (!persistDraft({}, { startNew: startNewDraft })) return;
-      try { request = attachExpressionDraftRequest(request, expressionDraftService); }
-      catch (error) {
+      try {
+        request = attachExpressionDraftRequest(request, expressionDraftService);
+      } catch (error) {
         setAiNotice(error.message);
         return;
       }
     }
     const runId = aiRunRef.current + 1;
-    const requestContextKey = getAiContextKey ? getAiContextKey() : aiContextKey;
-    const currentAiRun = () => aiRunRef.current === runId &&
+    const requestContextKey = getAiContextKey
+      ? getAiContextKey()
+      : aiContextKey;
+    const currentAiRun = () =>
+      aiRunRef.current === runId &&
       (!getAiContextKey || getAiContextKey() === requestContextKey);
     aiRunRef.current = runId;
     aiPendingRef.current = true;
@@ -1252,13 +1834,12 @@ export default function ExpressionLoopPanel({
     try {
       const response = await onGenerateAiSentences(request);
       if (!currentAiRun()) return;
-      const nextState = applyCommunicationAiSentenceResponse(
-        buildExpressionLoopState(output),
-        response
-      );
-      if (!nextState || nextState.isOfflineFallback !== false) {
-        setAiNotice(copy.aiFailed);
-        setPendingAiRecovery(expressionDraftService?.getCurrent()?.snapshot?.pendingAi || null);
+      const nextState = applyOnlineExpressionClarifications(local, response);
+      if (nextState === local) {
+        setAiNotice(copy.aiNoAlternatives);
+        setPendingAiRecovery(
+          expressionDraftService?.getCurrent()?.snapshot?.pendingAi || null
+        );
         return;
       }
       setLoopState(nextState);
@@ -1266,23 +1847,26 @@ export default function ExpressionLoopPanel({
       resetCandidateFeedback(nextState);
       draftCompletedRef.current = false;
       setPendingAiRecovery(null);
-      if (expressionDraftService) persistDraft({
-        pendingAi: null,
-        candidateFeedbackEntries: normalizeExpressionCandidates([], nextState.candidateSentences)
-      });
+      if (expressionDraftService)
+        persistDraft({
+          pendingAi: null,
+          candidateFeedbackEntries: normalizeExpressionCandidates(
+            [],
+            nextState.candidateSentences
+          )
+        });
       setCandidatePhase('ready');
       setIsSaved(false);
+      setFavoriteSaveError('');
       setIsConfirmed(false);
       setExpressionConfirmError('');
       setAiNotice(copy.aiApplied);
-      autoplayControllerRef.current.schedule(
-        nextState.candidateSentences,
-        candidateAutoplayDelaySeconds
-      );
     } catch (error) {
       if (currentAiRun()) {
         setAiNotice(getAiFailureMessage(error, copy));
-        setPendingAiRecovery(expressionDraftService?.getCurrent()?.snapshot?.pendingAi || null);
+        setPendingAiRecovery(
+          expressionDraftService?.getCurrent()?.snapshot?.pendingAi || null
+        );
         // An unknown request is not a new candidate result. Never restart the
         // previous candidates' countdown while telling the user to recover it.
       }
@@ -1302,381 +1886,757 @@ export default function ExpressionLoopPanel({
 
   if (restoreChoice !== 'active') {
     const snapshot = initialDraft?.snapshot;
-    const sentence = snapshot?.pipeline?.candidateSentences?.[snapshot.pipeline.selectedIndex] ||
+    const sentence =
+      snapshot?.pipeline?.candidateSentences?.[
+        snapshot.pipeline.selectedIndex
+      ] ||
       snapshot?.pipeline?.outputSnapshot?.map(item => item.label).join(' / ');
-    return <div className="CommunicationSupportPanel__section" aria-label="恢复未完成表达">
-      <p id="expression-draft-save-status" role={draftSaveFailed ? 'alert' : 'status'}>{draftNotice || '有一份未完成的表达，请选择是否继续。'}</p>
-      {restoreChoice !== 'later' && <>
-        {sentence && <p>上次表达：{sentence}</p>}
-        {initialDraft?.updatedAt && <p>本机保存时间：{new Date(initialDraft.updatedAt).toLocaleString()}</p>}
-        <Button id="expression-draft-continue-button" variant="contained" color="primary"
-          disabled={!snapshot} onClick={continueDraft}>继续上次表达</Button>
-        <Button id="expression-draft-new-button" onClick={() => setConfirmingDiscard(true)}>开始新表达</Button>
-        <Button id="expression-draft-defer-button" onClick={() => setRestoreChoice('later')}>稍后处理</Button>
-      </>}
-      {restoreChoice === 'later' && <Button onClick={() => setRestoreChoice('pending')}>查看待恢复表达</Button>}
-      {confirmingDiscard && <div role="alert">
-        <p>将丢弃这份未完成表达；图库、收藏和历史保持不变。丢弃不代表取消已提交的 AI 执行或退款。</p>
-        <Button id="expression-draft-confirm-new-button" onClick={discardAndStart}>确认开始新表达</Button>
-        <Button onClick={() => setConfirmingDiscard(false)}>取消</Button>
-      </div>}
-      <CommunicationPlaybackDialog
-        open={Boolean(playbackPhrase)} item={playbackPhrase}
-        isSpeaking={candidatePhase === 'playing'} statusLabel={savedPlaybackNotice}
-        replayLabel="播报整句" doneLabel="返回"
-        onReplay={handleReplaySavedPhrase} onClose={handleCloseSavedPhrasePlayback}
-      />
-    </div>;
+    return (
+      <div
+        className="CommunicationSupportPanel__section"
+        aria-label="恢复未完成表达"
+      >
+        <p
+          id="expression-draft-save-status"
+          role={draftSaveFailed ? 'alert' : 'status'}
+        >
+          {draftNotice || '有一份未完成的表达，请选择是否继续。'}
+        </p>
+        {restoreChoice !== 'later' && (
+          <>
+            {sentence && <p>上次表达：{sentence}</p>}
+            {initialDraft?.updatedAt && (
+              <p>
+                本机保存时间：
+                {new Date(initialDraft.updatedAt).toLocaleString()}
+              </p>
+            )}
+            <Button
+              id="expression-draft-continue-button"
+              variant="contained"
+              color="primary"
+              disabled={!snapshot}
+              onClick={continueDraft}
+            >
+              继续上次表达
+            </Button>
+            <Button
+              id="expression-draft-new-button"
+              onClick={() => setConfirmingDiscard(true)}
+            >
+              开始新表达
+            </Button>
+            <Button
+              id="expression-draft-defer-button"
+              onClick={() => setRestoreChoice('later')}
+            >
+              稍后处理
+            </Button>
+          </>
+        )}
+        {restoreChoice === 'later' && (
+          <Button onClick={() => setRestoreChoice('pending')}>
+            查看待恢复表达
+          </Button>
+        )}
+        {confirmingDiscard && (
+          <div role="alert">
+            <p>
+              将丢弃这份未完成表达；图库、收藏和历史保持不变。丢弃不代表取消已提交的
+              AI 执行或退款。
+            </p>
+            <Button
+              id="expression-draft-confirm-new-button"
+              onClick={discardAndStart}
+            >
+              确认开始新表达
+            </Button>
+            <Button onClick={() => setConfirmingDiscard(false)}>取消</Button>
+          </div>
+        )}
+        <CommunicationPlaybackDialog
+          open={Boolean(playbackPhrase)}
+          item={playbackPhrase}
+          isSpeaking={candidatePhase === 'playing'}
+          statusLabel={savedPlaybackNotice}
+          replayLabel="播报整句"
+          doneLabel="返回"
+          onReplay={handleReplaySavedPhrase}
+          onClose={handleCloseSavedPhrasePlayback}
+        />
+      </div>
+    );
   }
+
+  const pictureChoices = getExpressionPictureChoices(loopState.outputSnapshot);
+  const hasPictureChoices = hasCompletePictureChoices(loopState);
+  const orderedPictures = hasPictureChoices
+    ? loopState.candidateSentences.map(sentence =>
+        pictureChoices.find(choice => choice.sentence === sentence)
+      )
+    : [];
+  const playbackInProgress =
+    pendingAutoplayDelayMs > 0 || candidatePhase === 'playing';
+  const stopPlaybackButton = (
+    <PatientActionButton
+      action={PATIENT_ACTION_IDS.stop}
+      color="primary"
+      variant="outlined"
+      onFocus={() => setStopHasFocus(true)}
+      onBlur={() => setStopHasFocus(false)}
+      onClick={() => {
+        handleStopPlayback();
+        sentenceDisclosureRef.current?.focus();
+      }}
+      disabled={!output.length && !isGeneratingAi && !playbackInProgress}
+      label="停止"
+      ariaLabel={copy.stopSpeech}
+    />
+  );
 
   return (
     <div
-      className="CommunicationSupportPanel__content"
+      className="CommunicationSupportPanel__content CommunicationSupportPanel__content--expression"
       onMouseDownCapture={handlePatientInteraction}
       onTouchStartCapture={handlePatientInteraction}
       onWheelCapture={handlePatientInteraction}
       onScrollCapture={handlePatientInteraction}
     >
-      {expressionDraftService && <div className="CommunicationSupportPanel__draftStatus">
-        <p id="expression-draft-save-status" role={draftSaveFailed ? 'alert' : 'status'}>{draftNotice}</p>
-        {draftSaveFailed && <Button onClick={() => persistDraft()}>重试保存表达</Button>}
-      </div>}
-      <div className="CommunicationSupportPanel__section">
-        <div className="CommunicationSupportPanel__sectionHeader">
-          <h4>{copy.expressSectionTitle}</h4>
-          <span className="CommunicationSupportPanel__hint">
-            {copy.currentBoard}：{activeBoardName || copy.noBoard}
-          </span>
-        </div>
-        <div className="CommunicationSupportPanel__resultMeta">
-          {copy.currentOutput}：
-          {output.map(item => item.label).join(' / ') ||
-            copy.selectSymbolsFirst}
-        </div>
-        {pictogramSuggestions.tiles.length > 0 && (
-          <div
-            className="CommunicationSupportPanel__pictogramSuggestions"
-            aria-label={
-              pictogramSuggestions.mode === PICTOGRAM_SUGGESTION_MODES.recent
-                ? copy.recentPictograms
-                : copy.nextPictograms
-            }
+      {expressionDraftService && (
+        <div
+          className="CommunicationSupportPanel__draftStatus"
+          hidden={!showPictureTools && !showSentenceTools && !draftSaveFailed}
+        >
+          <p
+            id="expression-draft-save-status"
+            role={draftSaveFailed ? 'alert' : 'status'}
           >
-            <div className="CommunicationSupportPanel__suggestionHeader">
-              <strong>
-                {pictogramSuggestions.mode === PICTOGRAM_SUGGESTION_MODES.recent
-                  ? copy.recentPictograms
-                  : copy.nextPictograms}
-              </strong>
-              <span>{copy.pictogramSuggestionsHint}</span>
-            </div>
-            <div className="CommunicationSupportPanel__suggestionList">
-              {pictogramSuggestions.tiles.map(tile => (
-                <button
-                  className="CommunicationSupportPanel__pictogramSuggestion"
-                  key={`${tile.boardId}:${tile.id}`}
-                  onClick={() => handlePictogramSuggestion(tile)}
-                  aria-label={`${copy.nextPictograms}：${tile.label}`}
+            {draftNotice}
+          </p>
+          {draftSaveFailed && (
+            <Button onClick={() => persistDraft()}>重试保存表达</Button>
+          )}
+        </div>
+      )}
+      <div className="CommunicationSupportPanel__section CommunicationSupportPanel__expressionSection">
+        <div className="CommunicationSupportPanel__expressionEditor">
+          <div
+            className="CommunicationSupportPanel__sectionHeader"
+            hidden={outputBarVisible && !showPictureTools}
+          >
+            <h4>已选图卡</h4>
+            <span
+              className="CommunicationSupportPanel__hint"
+              hidden={!showPictureTools}
+            >
+              {copy.currentBoard}：{activeBoardName || copy.noBoard}
+            </span>
+          </div>
+          {!output.length && (
+            <p className="CommunicationSupportPanel__resultMeta">
+              {copy.selectSymbolsFirst}
+            </p>
+          )}
+          <Button
+            className="CommunicationSupportPanel__expressionDisclosure"
+            ref={pictureDisclosureRef}
+            aria-expanded={showPictureTools}
+            aria-controls={[
+              'expression-picture-tools',
+              ...(showPictureTools && output.length > 1
+                ? ['expression-sequence-sort']
+                : []),
+              ...output.map((_, index) => `expression-picture-actions-${index}`)
+            ].join(' ')}
+            onClick={() => setShowPictureTools(value => !value)}
+          >
+            {showPictureTools ? '收起图卡工具' : '调序、删除与补图'}
+          </Button>
+          {showPictureTools && output.length > 1 && (
+            <ExpressionSequenceSort
+              sequence={output}
+              onMove={(from, to) => handleMoveOutput(from, to - from)}
+            />
+          )}
+          {output.length > 0 && (
+            <div
+              ref={sequenceEditorRef}
+              className={`CommunicationSupportPanel__sequenceEditor${
+                showPictureTools
+                  ? ' CommunicationSupportPanel__sequenceEditor--editing'
+                  : ''
+              }`}
+              hidden={outputBarVisible && !showPictureTools}
+              role="list"
+              aria-label="已选图序"
+            >
+              {output.map((item, index) => (
+                <div
+                  className="CommunicationSupportPanel__sequenceItem"
+                  role="listitem"
+                  key={`${item.id || item.label}-${index}`}
                 >
-                  {tile.image && <img src={tile.image} alt="" />}
-                  <span>{tile.label}</span>
-                </button>
+                  {item.image && (
+                    <img
+                      className="CommunicationSupportPanel__sequenceImage"
+                      src={item.image}
+                      alt=""
+                      onLoad={event => {
+                        event.currentTarget.style.display = '';
+                        const notice = event.currentTarget.nextElementSibling;
+                        if (notice) notice.hidden = true;
+                      }}
+                      onError={event => {
+                        event.currentTarget.style.display = 'none';
+                        const notice = event.currentTarget.nextElementSibling;
+                        if (notice) notice.hidden = false;
+                      }}
+                    />
+                  )}
+                  {item.image && (
+                    <span
+                      hidden
+                      className="CommunicationSupportPanel__sequenceMissing"
+                    >
+                      图片不可用，保留文字
+                    </span>
+                  )}
+                  <span className="CommunicationSupportPanel__sequenceLabel">
+                    {item.label}
+                  </span>
+                  <div
+                    id={`expression-picture-actions-${index}`}
+                    className="CommunicationSupportPanel__sequenceActions"
+                    hidden={!showPictureTools}
+                  >
+                    <PatientActionButton
+                      action={PATIENT_ACTION_IDS.moveLeft}
+                      size="small"
+                      variant="outlined"
+                      disabled={index === 0}
+                      onClick={event => handleMoveOutput(index, -1, event)}
+                      label={copy.moveLeft}
+                      ariaLabel={`${copy.moveLeft}第${index + 1}张图：${
+                        item.label
+                      }`}
+                    />
+                    <PatientActionButton
+                      action={PATIENT_ACTION_IDS.moveRight}
+                      size="small"
+                      variant="outlined"
+                      disabled={index === output.length - 1}
+                      onClick={event => handleMoveOutput(index, 1, event)}
+                      label={copy.moveRight}
+                      ariaLabel={`${copy.moveRight}第${index + 1}张图：${
+                        item.label
+                      }`}
+                    />
+                    <PatientActionButton
+                      action={PATIENT_ACTION_IDS.remove}
+                      size="small"
+                      variant="outlined"
+                      onClick={event => handleRemoveOutput(index, event)}
+                      label={copy.removeSelected}
+                      ariaLabel={`${copy.removeSelected}第${index + 1}张图：${
+                        item.label
+                      }`}
+                    />
+                    <details className="CommunicationSupportPanel__sequenceRepair">
+                      <summary>检查或修复图片</summary>
+                      <ImageRepairControls
+                        tile={item}
+                        operationKey={JSON.stringify([
+                          conversationSessionId,
+                          index,
+                          output
+                        ])}
+                        onAdopt={tile => repairOutputImage(index, tile)}
+                        onKeepText={() =>
+                          repairOutputImage(index, { ...item, image: '' })
+                        }
+                      />
+                    </details>
+                  </div>
+                </div>
               ))}
             </div>
-          </div>
-        )}
-        {output.length > 0 && (
-          <div
-            className="CommunicationSupportPanel__sequenceEditor"
-            role="list"
-            aria-label={copy.adjustOutput}
-          >
-            {output.map((item, index) => (
+          )}
+          <div id="expression-picture-tools" hidden={!showPictureTools}>
+            {renderPictureSearch &&
+              renderPictureSearch(
+                tile => onApplyOutput([...output, tile]),
+                setIsPreparingPicture
+              )}
+            {pictogramSuggestions.tiles.length > 0 && (
               <div
-                className="CommunicationSupportPanel__sequenceItem"
-                role="listitem"
-                key={`${item.id || item.label}-${index}`}
+                className="CommunicationSupportPanel__pictogramSuggestions"
+                aria-label={
+                  pictogramSuggestions.mode ===
+                  PICTOGRAM_SUGGESTION_MODES.recent
+                    ? copy.recentPictograms
+                    : copy.nextPictograms
+                }
               >
-                {item.image && (
-                  <img
-                    className="CommunicationSupportPanel__sequenceImage"
-                    src={item.image}
-                    alt=""
-                    onLoad={event => {
-                      event.currentTarget.style.display = '';
-                      const notice = event.currentTarget.nextElementSibling;
-                      if (notice) notice.hidden = true;
-                    }}
-                    onError={event => {
-                      event.currentTarget.style.display = 'none';
-                      const notice = event.currentTarget.nextElementSibling;
-                      if (notice) notice.hidden = false;
-                    }}
-                  />
-                )}
-                {item.image && <span hidden className="CommunicationSupportPanel__sequenceMissing">图片不可用，保留文字</span>}
-                <span className="CommunicationSupportPanel__sequenceLabel">
-                  {item.label}
-                </span>
-                <div className="CommunicationSupportPanel__sequenceActions">
-                  <ImageRepairControls tile={item}
-                    operationKey={JSON.stringify([conversationSessionId, index, output])}
-                    onAdopt={tile => repairOutputImage(index, tile)}
-                    onKeepText={() => repairOutputImage(index, { ...item, image: '' })}
-                  />
-                  <PatientActionButton
-                    action={PATIENT_ACTION_IDS.moveLeft}
-                    size="small"
-                    variant="outlined"
-                    disabled={index === 0}
-                    onClick={() => handleMoveOutput(index, -1)}
-                    label={copy.moveLeft}
-                    aria-label={`${copy.moveLeft}：${item.label}`}
-                  />
-                  <PatientActionButton
-                    action={PATIENT_ACTION_IDS.moveRight}
-                    size="small"
-                    variant="outlined"
-                    disabled={index === output.length - 1}
-                    onClick={() => handleMoveOutput(index, 1)}
-                    label={copy.moveRight}
-                    aria-label={`${copy.moveRight}：${item.label}`}
-                  />
-                  <PatientActionButton
-                    action={PATIENT_ACTION_IDS.remove}
-                    size="small"
-                    variant="outlined"
-                    onClick={() => handleRemoveOutput(index)}
-                    label={copy.removeSelected}
-                    aria-label={`${copy.removeSelected}：${item.label}`}
-                  />
+                <div className="CommunicationSupportPanel__suggestionHeader">
+                  <strong>
+                    {pictogramSuggestions.mode ===
+                    PICTOGRAM_SUGGESTION_MODES.recent
+                      ? copy.recentPictograms
+                      : copy.nextPictograms}
+                  </strong>
+                  <span>{copy.pictogramSuggestionsHint}</span>
+                </div>
+                <div className="CommunicationSupportPanel__suggestionList">
+                  {pictogramSuggestions.tiles.map(tile => (
+                    <button
+                      className="CommunicationSupportPanel__pictogramSuggestion"
+                      key={`${tile.boardId}:${tile.id}`}
+                      onClick={() => handlePictogramSuggestion(tile)}
+                      aria-label={`${copy.nextPictograms}：${tile.label}`}
+                    >
+                      {tile.image && <img src={tile.image} alt="" />}
+                      <span>{tile.label}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-        <div className="CommunicationSupportPanel__actions">
-          <PatientActionButton
-            action={PATIENT_ACTION_IDS.improve}
-            color="primary"
-            variant="outlined"
-            onClick={handleGenerateAiCandidates}
-            disabled={candidatesRejected || !output.length || isGeneratingAi}
-            label={isGeneratingAi ? '生成中' : pendingAiRecovery ? '核对上次结果' : copy.aiCandidates}
-            ariaLabel={isGeneratingAi ? copy.aiGenerating : pendingAiRecovery ? '核对上次结果' : copy.aiCandidates}
-          />
-          <PatientActionButton
-            action={PATIENT_ACTION_IDS.playAll}
-            color="primary"
-            variant="contained"
-            onClick={handleReplayAll}
-            disabled={candidatesRejected || !loopState.candidateSentences.length}
-            label="全播"
-            ariaLabel={copy.generateAndSpeak}
-          />
-          <PatientActionButton
-            action={PATIENT_ACTION_IDS.stop}
-            color="primary"
-            variant="outlined"
-            onClick={handleStopPlayback}
-            disabled={!output.length && !isGeneratingAi}
-            label="停止"
-            ariaLabel={copy.stopSpeech}
-          />
-        </div>
-        {output.length > 0 && (
-          <div className="CommunicationSupportPanel__actions">
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.notUnderstood}
-              variant="outlined"
-              onClick={handleRejectCandidates}
-              label={copy.rejectCandidates}
-              ariaLabel="这组候选都不对，停止并保留图片"
-            />
-            {candidatesRejected && (
-              <PatientActionButton
-                action={PATIENT_ACTION_IDS.undo}
-                variant="outlined"
-                onClick={handleUndoRejection}
-                label={copy.undoRejection}
-                ariaLabel={copy.undoRejection}
-              />
             )}
           </div>
-        )}
-        {candidatesRejected && (
-          <div className="CommunicationSupportPanel__environmentNotice" role="status">
-            {copy.candidatesRejected}
-            {candidateFeedbackNotice && <p role="alert">{candidateFeedbackNotice}</p>}
-          </div>
-        )}
-        {!aiAvailable && aiUnavailableReason && (
-          <p role="status">{aiUnavailableReason}</p>
-        )}
-        {aiNotice && (
-          <div
-            className="CommunicationSupportPanel__environmentNotice"
-            role="status"
+        </div>
+        <div className="CommunicationSupportPanel__expressionCandidates">
+          <Button
+            className="CommunicationSupportPanel__expressionDisclosure"
+            ref={sentenceDisclosureRef}
+            aria-expanded={showSentenceTools}
+            aria-controls="expression-sentence-tools"
+            onClick={() => setShowSentenceTools(value => !value)}
           >
-            {aiNotice}
+            {showSentenceTools ? '收起句子工具' : '确认、补说与更正'}
+          </Button>
+          <div
+            className="CommunicationSupportPanel__actions"
+            hidden={!playbackInProgress && !isGeneratingAi && !stopHasFocus}
+          >
+            {stopPlaybackButton}
           </div>
-        )}
-        {!speechAvailable && (
-          <div className="CommunicationSupportPanel__missing">
-            {copy.speechUnavailable}
-          </div>
-        )}
-        {!candidatesRejected && candidatePhase !== 'idle' && (
-          <div className="CommunicationSupportPanel__resultMeta" role="status">
-            {pendingAutoplayDelayMs
-              ? `${pendingAutoplayDelayMs / 1000} ${copy.autoplayEnabled}`
-              : candidatePhase === 'playing'
-              ? copy.playbackSpeaking
-              : candidateAutoplayDelaySeconds
-              ? copy.autoplayPaused
-              : copy.autoplayDisabled}
-          </div>
-        )}
-        {!candidatesRejected && candidatePhase !== 'idle' && (
-          <div className="CommunicationSupportPanel__candidates">
-            {loopState.candidateSentences.map((sentence, index) => (
-              <div
-                className="CommunicationSupportPanel__candidateRow"
-                key={sentence}
+          <div
+            id="expression-sentence-tools"
+            hidden={!showSentenceTools && !hasPictureChoices}
+          >
+            {isConfirmed && (
+              <p
+                ref={confirmationStatusRef}
+                tabIndex={-1}
+                className="CommunicationSupportPanel__resultMeta"
               >
-                <button
-                  className={
-                    index === loopState.selectedIndex
-                      ? 'CommunicationSupportPanel__candidate CommunicationSupportPanel__candidate--active'
-                      : 'CommunicationSupportPanel__candidate'
-                  }
-                  onClick={() => handlePlayOne(index)}
-                  aria-pressed={index === loopState.selectedIndex}
-                >
-                  {sentence}
-                </button>
-                <div
-                  className="CommunicationSupportPanel__candidateFeedbackActions"
-                  role="group"
-                  aria-label={`评价候选句：${sentence}`}
-                >
-                  <button
-                    type="button"
-                    className="CommunicationSupportPanel__candidateFeedback"
-                    aria-label={`${copy.candidateFeedbackUp}：${sentence}`}
-                    aria-pressed={
-                      candidateFeedbackEntries[index] &&
-                      candidateFeedbackEntries[index].feedback ===
-                        CANDIDATE_FEEDBACK.up
-                    }
-                    onClick={() =>
-                      handleCandidateFeedback(index, CANDIDATE_FEEDBACK.up)
-                    }
-                  >
-                    👍 {copy.candidateFeedbackUp}
-                  </button>
-                  <button
-                    type="button"
-                    className="CommunicationSupportPanel__candidateFeedback"
-                    aria-label={`${copy.candidateFeedbackDown}：${sentence}`}
-                    aria-pressed={
-                      candidateFeedbackEntries[index] &&
-                      candidateFeedbackEntries[index].feedback ===
-                        CANDIDATE_FEEDBACK.down
-                    }
-                    onClick={() =>
-                      handleCandidateFeedback(index, CANDIDATE_FEEDBACK.down)
-                    }
-                  >
-                    👎 {copy.candidateFeedbackDown}
-                  </button>
-                </div>
+                {copy.expressionConfirmed}
+              </p>
+            )}
+            {repairSource && (
+              <div role="status">
+                正在更正原话：{repairSource.sentence}{' '}
+                <Button onClick={discardAndStart}>取消本次更正</Button>
               </div>
-            ))}
+            )}
+            {expressionDraftService &&
+              latestConfirmedExpression?.output?.length > 0 &&
+              !repairSource &&
+              (isConfirmed || !output.length) && (
+                <Button
+                  className="CommunicationSupportPanel__expressionMainAction"
+                  onClick={startExpressionRepair}
+                >
+                  更正上一条表达
+                </Button>
+              )}
+            {!candidatesRejected && candidatePhase !== 'idle' && (
+              <div
+                ref={confirmationActionsRef}
+                className="CommunicationSupportPanel__actions"
+              >
+                <PatientActionButton
+                  action={PATIENT_ACTION_IDS.confirm}
+                  className="CommunicationSupportPanel__expressionMainAction"
+                  color="primary"
+                  variant="contained"
+                  onClick={handleConfirmExpression}
+                  disabled={
+                    isPreparingPicture ||
+                    !loopState.candidateSentences.length ||
+                    isConfirmed ||
+                    needsWording
+                  }
+                  label={isConfirmed ? '已确认' : '确认'}
+                  ariaLabel={
+                    isConfirmed
+                      ? copy.expressionConfirmed
+                      : copy.confirmExpression
+                  }
+                />
+              </div>
+            )}
+            <div className="CommunicationSupportPanel__actions">
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.improve}
+                color="primary"
+                variant="outlined"
+                onClick={() => handleGenerateAiCandidates()}
+                disabled={
+                  isPreparingPicture ||
+                  candidatesRejected ||
+                  !output.length ||
+                  isGeneratingAi
+                }
+                label={
+                  isGeneratingAi
+                    ? '生成中'
+                    : pendingAiRecovery
+                    ? '核对上次结果'
+                    : partnerClarification || !aiAvailable
+                    ? '本地成句'
+                    : copy.aiCandidates
+                }
+                ariaLabel={
+                  isGeneratingAi
+                    ? copy.aiGenerating
+                    : pendingAiRecovery
+                    ? '核对上次结果'
+                    : partnerClarification || !aiAvailable
+                    ? '本地成句'
+                    : copy.aiCandidates
+                }
+              />
+              {partnerClarification && aiAvailable && !pendingAiRecovery && (
+                <Button
+                  disabled={
+                    isPreparingPicture ||
+                    candidatesRejected ||
+                    !output.length ||
+                    isGeneratingAi
+                  }
+                  onClick={() => handleGenerateAiCandidates(true)}
+                >
+                  在线补充说法
+                </Button>
+              )}
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.playAll}
+                color="primary"
+                variant="contained"
+                onClick={handleReplayAll}
+                disabled={
+                  candidatesRejected ||
+                  loopState.needsPartnerChoice ||
+                  !loopState.candidateSentences.length
+                }
+                label="全播"
+                ariaLabel={copy.generateAndSpeak}
+              />
+            </div>
+            {(partnerClarification || loopState.needsPartnerChoice) &&
+              output.length > 0 &&
+              !isConfirmed && (
+                <details open={repairSource ? true : undefined}>
+                  <summary>家属补充说法</summary>
+                  <form onSubmit={applyPartnerWording}>
+                    <label htmlFor="expression-partner-wording">
+                      共同确认的说法
+                    </label>
+                    <input
+                      id="expression-partner-wording"
+                      ref={partnerWordingRef}
+                      value={partnerText}
+                      maxLength={240}
+                      onChange={event => setPartnerText(event.target.value)}
+                    />
+                    <Button type="submit" disabled={!partnerText.trim()}>
+                      使用这句说法
+                    </Button>
+                  </form>
+                </details>
+              )}
+            {loopState.needsPartnerChoice &&
+              !needsWording &&
+              !candidatesRejected &&
+              (!hasPictureChoices || isConfirmed) && (
+                <Button
+                  onClick={() => handlePlayOne(loopState.selectedIndex, true)}
+                >
+                  播报已选句
+                </Button>
+              )}
+            {output.length > 0 && (
+              <div className="CommunicationSupportPanel__actions">
+                <PatientActionButton
+                  action={PATIENT_ACTION_IDS.notUnderstood}
+                  variant="outlined"
+                  onClick={handleRejectCandidates}
+                  label={copy.rejectCandidates}
+                  ariaLabel="这组候选都不对，停止并保留图片"
+                />
+                {candidatesRejected && (
+                  <PatientActionButton
+                    action={PATIENT_ACTION_IDS.undo}
+                    variant="outlined"
+                    onClick={handleUndoRejection}
+                    label={copy.undoRejection}
+                    ariaLabel={copy.undoRejection}
+                  />
+                )}
+              </div>
+            )}
+            {candidatesRejected && (
+              <div
+                className="CommunicationSupportPanel__environmentNotice"
+                role="status"
+              >
+                {copy.candidatesRejected}
+                {candidateFeedbackNotice && (
+                  <p role="alert">{candidateFeedbackNotice}</p>
+                )}
+              </div>
+            )}
+            {!aiAvailable && aiUnavailableReason && (
+              <p role="status">{aiUnavailableReason}</p>
+            )}
+            {aiNotice && (
+              <div
+                className="CommunicationSupportPanel__environmentNotice"
+                role="status"
+              >
+                {aiNotice}
+              </div>
+            )}
+            {!speechAvailable && (
+              <div className="CommunicationSupportPanel__missing">
+                {copy.speechUnavailable}
+              </div>
+            )}
+          </div>
+          {!candidatesRejected && candidatePhase !== 'idle' && (
+            <div
+              className="CommunicationSupportPanel__resultMeta"
+              role="status"
+              hidden={
+                !showSentenceTools &&
+                !playbackInProgress &&
+                !hasOnlyOriginalWords
+              }
+            >
+              {hasOnlyOriginalWords
+                ? '请和患者核对意思，再由家属补充说法。'
+                : pendingAutoplayDelayMs
+                ? `${pendingAutoplayDelayMs / 1000} ${copy.autoplayEnabled}`
+                : candidatePhase === 'playing'
+                ? copy.playbackSpeaking
+                : candidateAutoplayDelaySeconds
+                ? copy.autoplayPaused
+                : copy.autoplayDisabled}
+            </div>
+          )}
+          {!candidatesRejected && candidatePhase !== 'idle' && (
+            <div className="CommunicationSupportPanel__candidates">
+              {loopState.needsPartnerChoice && !hasOnlyOriginalWords && (
+                <p>请双方核对后选择合适的说法。</p>
+              )}
+              {hasPictureChoices ? (
+                <ExpressionPictureOptions
+                  key={JSON.stringify(
+                    orderedPictures.map(choice => [
+                      choice.sentence,
+                      ...choice.output.map(item => item.image)
+                    ])
+                  )}
+                  choices={orderedPictures}
+                  selectedSentence={
+                    loopState.partnerSelected
+                      ? loopState.candidateSentences[loopState.selectedIndex]
+                      : ''
+                  }
+                  onSelect={index => handlePlayOne(index)}
+                />
+              ) : (
+                loopState.candidateSentences.map((sentence, index) =>
+                  index === 0 && originalWordsPending ? (
+                    <div
+                      className="CommunicationSupportPanel__candidateRow"
+                      key={sentence}
+                    >
+                      <span>{sentence}</span>
+                      <small>原图词 · 待澄清</small>
+                    </div>
+                  ) : (
+                    <div
+                      className="CommunicationSupportPanel__candidateRow"
+                      key={sentence}
+                    >
+                      <button
+                        className={
+                          index === loopState.selectedIndex &&
+                          (!loopState.needsPartnerChoice ||
+                            loopState.partnerSelected)
+                            ? 'CommunicationSupportPanel__candidate CommunicationSupportPanel__candidate--active'
+                            : 'CommunicationSupportPanel__candidate'
+                        }
+                        onClick={() => handlePlayOne(index)}
+                        aria-pressed={
+                          index === loopState.selectedIndex &&
+                          (!loopState.needsPartnerChoice ||
+                            loopState.partnerSelected)
+                        }
+                      >
+                        {sentence}
+                      </button>
+                      {loopState.candidateSentences.length > 1 && (
+                        <small>{index === 0 ? '本地成句' : '在线建议'}</small>
+                      )}
+                      <div
+                        className="CommunicationSupportPanel__candidateFeedbackActions"
+                        hidden={!showSentenceTools}
+                        role="group"
+                        aria-label={`评价候选句：${sentence}`}
+                      >
+                        <button
+                          type="button"
+                          className="CommunicationSupportPanel__candidateFeedback"
+                          aria-label={`${
+                            copy.candidateFeedbackUp
+                          }：${sentence}`}
+                          aria-pressed={
+                            candidateFeedbackEntries[index] &&
+                            candidateFeedbackEntries[index].feedback ===
+                              CANDIDATE_FEEDBACK.up
+                          }
+                          onClick={() =>
+                            handleCandidateFeedback(
+                              index,
+                              CANDIDATE_FEEDBACK.up
+                            )
+                          }
+                        >
+                          👍 {copy.candidateFeedbackUp}
+                        </button>
+                        <button
+                          type="button"
+                          className="CommunicationSupportPanel__candidateFeedback"
+                          aria-label={`${
+                            copy.candidateFeedbackDown
+                          }：${sentence}`}
+                          aria-pressed={
+                            candidateFeedbackEntries[index] &&
+                            candidateFeedbackEntries[index].feedback ===
+                              CANDIDATE_FEEDBACK.down
+                          }
+                          onClick={() =>
+                            handleCandidateFeedback(
+                              index,
+                              CANDIDATE_FEEDBACK.down
+                            )
+                          }
+                        >
+                          👎 {copy.candidateFeedbackDown}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )
+              )}
+              <div
+                className="CommunicationSupportPanel__candidateFeedbackStatus"
+                hidden={!showSentenceTools}
+                role="status"
+              >
+                {candidateFeedbackNotice || copy.candidateFeedbackHint}
+              </div>
+            </div>
+          )}
+          {!candidatesRejected && candidatePhase !== 'idle' && (
+            <div
+              className="CommunicationSupportPanel__actions"
+              hidden={!showSentenceTools}
+            >
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.replay}
+                color="primary"
+                variant="outlined"
+                onClick={handleReplayAll}
+                disabled={
+                  !loopState.candidateSentences.length ||
+                  loopState.needsPartnerChoice === true
+                }
+                label="重播"
+                ariaLabel={copy.replayAll}
+              />
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.save}
+                color="primary"
+                variant="outlined"
+                onClick={handleSavePhrase}
+                disabled={
+                  !loopState.candidateSentences.length ||
+                  isSaved ||
+                  needsWording
+                }
+                label={isSaved ? '已收藏' : '收藏'}
+                ariaLabel={isSaved ? copy.phraseSaved : copy.savePhrase}
+              />
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.share}
+                id="communication-expression-share"
+                color="primary"
+                variant="outlined"
+                onClick={handleShareExpression}
+                disabled={
+                  isSharingExpression ||
+                  needsWording ||
+                  !loopState.candidateSentences[loopState.selectedIndex]
+                }
+                label={isSharingExpression ? '准备中' : '分享'}
+                ariaLabel={
+                  isSharingExpression
+                    ? copy.sharingExpression
+                    : copy.shareExpression
+                }
+              />
+            </div>
+          )}
+          {favoriteSaveError && (
+            <div
+              className="CommunicationSupportPanel__candidateFeedbackStatus"
+              role="alert"
+            >
+              {favoriteSaveError}
+            </div>
+          )}
+          {expressionConfirmError && (
+            <div
+              className="CommunicationSupportPanel__candidateFeedbackStatus"
+              role="alert"
+            >
+              {expressionConfirmError}
+            </div>
+          )}
+          {expressionShareNotice && (
             <div
               className="CommunicationSupportPanel__candidateFeedbackStatus"
               role="status"
             >
-              {candidateFeedbackNotice || copy.candidateFeedbackHint}
+              {expressionShareNotice}
             </div>
-          </div>
-        )}
-        {!candidatesRejected && candidatePhase !== 'idle' && (
-          <div className="CommunicationSupportPanel__actions">
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.replay}
-              color="primary"
-              variant="outlined"
-              onClick={handleReplayAll}
-              disabled={!loopState.candidateSentences.length}
-              label="重播"
-              ariaLabel={copy.replayAll}
-            />
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.save}
-              color="primary"
-              variant="outlined"
-              onClick={handleSavePhrase}
-              disabled={!loopState.candidateSentences.length || isSaved}
-              label={isSaved ? '已收藏' : '收藏'}
-              ariaLabel={isSaved ? copy.phraseSaved : copy.savePhrase}
-            />
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.share}
-              id="communication-expression-share"
-              color="primary"
-              variant="outlined"
-              onClick={handleShareExpression}
-              disabled={
-                isSharingExpression ||
-                !loopState.candidateSentences[loopState.selectedIndex]
-              }
-              label={isSharingExpression ? '准备中' : '分享'}
-              ariaLabel={
-                isSharingExpression
-                  ? copy.sharingExpression
-                  : copy.shareExpression
-              }
-            />
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.confirm}
-              color="primary"
-              variant="contained"
-              onClick={handleConfirmExpression}
-              disabled={!loopState.candidateSentences.length || isConfirmed}
-              label={isConfirmed ? '已确认' : '确认'}
-              ariaLabel={
-                isConfirmed ? copy.expressionConfirmed : copy.confirmExpression
-              }
-            />
-          </div>
-        )}
-        {expressionConfirmError && (
-          <div
-            className="CommunicationSupportPanel__candidateFeedbackStatus"
-            role="alert"
-          >
-            {expressionConfirmError}
-          </div>
-        )}
-        {expressionShareNotice && (
-          <div
-            className="CommunicationSupportPanel__candidateFeedbackStatus"
-            role="status"
-          >
-            {expressionShareNotice}
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      <div className="CommunicationSupportPanel__section">
-        <div className="CommunicationSupportPanel__sectionHeader">
-          <h4>{copy.savedPhrasesTitle}</h4>
-          <span className="CommunicationSupportPanel__hint">
-            {copy.savedPhrasesHint}
-          </span>
-        </div>
-        <LifeContextFilter items={savedPhrases} value={lifeContext} onChange={setLifeContext} />
+      <details className="CommunicationSupportPanel__section CommunicationSupportPanel__savedDisclosure">
+        <summary>{copy.savedPhrasesTitle}</summary>
+        <p className="CommunicationSupportPanel__hint">
+          {copy.savedPhrasesHint}
+        </p>
+        <LifeContextFilter
+          items={savedPhrases}
+          value={lifeContext}
+          onChange={setLifeContext}
+        />
         <div className="CommunicationSupportPanel__savedList">
           {contextPhrases.length ? (
             contextPhrases.map(item => (
@@ -1695,11 +2655,13 @@ export default function ExpressionLoopPanel({
             ))
           ) : (
             <div className="CommunicationSupportPanel__empty">
-              {savedPhrases.length ? '这个情境还没有常用语，可在照护工具中整理。' : copy.noSavedPhrases}
+              {savedPhrases.length
+                ? '这个情境还没有常用语，可在照护工具中整理。'
+                : copy.noSavedPhrases}
             </div>
           )}
         </div>
-      </div>
+      </details>
       <CommunicationPlaybackDialog
         open={Boolean(playbackPhrase)}
         item={playbackPhrase}
@@ -1746,6 +2708,11 @@ ExpressionLoopPanel.propTypes = {
   allowLegacyOutput: PropTypes.bool,
   active: PropTypes.bool,
   onDraftConfirmed: PropTypes.func,
+  partnerClarification: PropTypes.bool,
+  onRejectClarification: PropTypes.func,
+  latestConfirmedExpression: PropTypes.object,
+  renderPictureSearch: PropTypes.func,
+  outputBarVisible: PropTypes.bool,
   copyOverrides: PropTypes.object
 };
 

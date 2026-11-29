@@ -1,4 +1,5 @@
 import boardsFixture from '../../api/boards.json';
+import picSeePal from '../../api/corePicSeePal.json';
 import zhMessages from '../../translations/zh-CN.communication';
 import { CBOARD_COMMUNICATION_EXAMPLE_PHRASES } from './cboardConceptProfiles';
 import { findSafeLocalMissingTokenResolutions } from './missingTokens';
@@ -62,7 +63,9 @@ describe('communication symbol matching with cboard defaults', () => {
       expect(result.matches.map(item => item.token).join('')).toBe(
         '我今晚不回家吃饭'
       );
-      expect(findMatch(result, '吃饭').tile).toBeNull();
+      expect(findMatch(result, '吃饭').tile.tile.pictogramOriginalId).toBe(
+        '38057'
+      );
       expect(findMatch(result, '吃饭').sourceSpan).toEqual({
         start: 6,
         end: 8,
@@ -684,7 +687,10 @@ describe('communication symbol matching with cboard defaults', () => {
   test('hard-blocks risky partial matches', () => {
     const result = matchSegments(['开心果', '苹果手机']);
 
-    expect(findMatch(result, '开心果').tile).toBeNull();
+    expect(findMatch(result, '开心果').tile.tile.pictogramOriginalId).toBe(
+      '3372'
+    );
+    expect(findMatch(result, '开心果').matchType).toBe('exact');
     expect(findMatch(result, '苹果手机').tile.tile.labelKey).toBe(
       'symbol.electricalPhone.iphone'
     );
@@ -776,7 +782,12 @@ describe('communication symbol matching with cboard defaults', () => {
       'symbol.electricalPhone.iphone'
     );
     // An object-only medicine drawing does not express taking medicine.
-    expect(findMatch(result, '吃药').tile).toBeNull();
+    expect(findMatch(result, '吃药').tile.tile.pictogramOriginalId).toBe(
+      '30117'
+    );
+    expect(findMatch(result, '吃药').tile.tile.labelKey).not.toBe(
+      'symbol.healthcareMedicalItems.medicine'
+    );
 
     ['难受', '不舒服'].forEach(token => {
       expect(findMatch(result, token).tile.id).toBe('pi-home-uncomfortable');
@@ -788,7 +799,6 @@ describe('communication symbol matching with cboard defaults', () => {
 
   test.each([
     ['想呕吐', 'symbol.healthcareMedicalConditions.toVomit'],
-    ['看个电视', 'cboard.symbol.toWatchTv'],
     ['走', 'symbol.peopleActions.toWalk'],
     ['换件衣服', 'symbol.healthcareGroomingActivities.toChangeClothes']
   ])('matches the migrated spoken alias %s', (token, expectedLabelKey) => {
@@ -798,6 +808,26 @@ describe('communication symbol matching with cboard defaults', () => {
   });
 
   test.each([
+    ['电视', '/symbols/mulberry/flatscreen_tv.svg', '电视'],
+    ['电视机', '/symbols/mulberry/flatscreen_tv.svg', '电视'],
+    ['看个电视', '/symbols/arasaac/toWatchTv.png', '看电视']
+  ])(
+    'distinguishes the TV set and the act of watching for %s',
+    (token, image, label) => {
+      const result = matchTextToCommunicationTiles(
+        token,
+        [...boards, ...picSeePal],
+        { intl }
+      );
+      const match = findMatch(result, token);
+      expect(match.tile).toMatchObject({
+        displayLabel: label,
+        tile: { image }
+      });
+    }
+  );
+
+  test.each([
     '干呕',
     '精力不足',
     '体温高',
@@ -805,7 +835,9 @@ describe('communication symbol matching with cboard defaults', () => {
     '头昏脑涨',
     '呼吸不顺',
     '在出血',
-    '看一本书'
+    '看一本书',
+    '调小',
+    '调大'
   ])('preserves missing spoken concept %s without a partial guess', token => {
     const result = matchTextToCommunicationTiles(token, boards, { intl });
     const match = findMatch(result, token);

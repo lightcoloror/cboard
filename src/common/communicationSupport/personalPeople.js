@@ -82,23 +82,33 @@ export function resolvePersonalReference(token, catalog, context = {}) {
   const people = getPersonalPeople(catalog);
   const source = String(context.source || token);
   const start = Number.isInteger(context.start) ? context.start : 0;
-  const spans = findCommunicationPersonSpans(
-    source,
-    getPersonalPersonTerms(catalog)
-  );
+  const exact = people.filter(item => item.tile.label === token);
+  const exactSource = source.slice(start, start + token.length) === token;
+  const spans =
+    people.length && exactSource
+      ? findCommunicationPersonSpans(source, getPersonalPersonTerms(catalog))
+      : [];
   if (
     spans.some(
       span =>
-        span.privatePrefix &&
+        (span.personal || span.privatePrefix) &&
         start < span.end &&
-        start + token.length > span.start
+        start + token.length > span.start &&
+        (span.privatePrefix || start !== span.start || token !== span.text)
     )
   ) {
     return { candidates: [], resolved: null, reason: 'name-boundary' };
   }
-  const exact = people.filter(item => item.tile.label === token);
   // Legacy relationship-labelled cards are also perspective dependent.
   if (exact.length && !RELATIVE_NAMES.test(token) && !PRONOUNS.test(token)) {
+    if (
+      !exactSource ||
+      !spans.some(
+        span => span.personal && span.start === start && span.text === token
+      )
+    ) {
+      return { candidates: [], resolved: null, reason: 'name-boundary' };
+    }
     const ordinary = (catalog || []).filter(
       item => !isPrivatePerson(item) && item.labels.includes(token)
     );

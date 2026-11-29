@@ -1,4 +1,5 @@
 import {
+  getLocalPictogramCandidates,
   isPictogramSemanticMatchAllowed,
   getPictogramSegmentationTerms
 } from './pictogramSemantics';
@@ -163,11 +164,19 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   {
     zh: '想',
     synonyms: ['希望'],
-    category: 'actions'
+    category: 'actions',
+    reviewBareComplementCategory: 'food'
   },
   { zh: '要', synonyms: ['想要', '需要', '需'], category: 'actions' },
   { zh: '去', synonyms: ['出去'], category: 'actions' },
   { zh: '来', synonyms: ['过来'], category: 'actions' },
+  {
+    zh: '递给',
+    synonyms: [],
+    exactOnly: true,
+    automaticLabels: ['递给', '给'],
+    category: 'actions'
+  },
   { zh: '吃', synonyms: ['进食', '用餐'], category: 'actions' },
   {
     zh: '吃饭',
@@ -225,7 +234,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '跑', synonyms: ['跑步'], category: 'actions' },
   {
     zh: '帮忙',
-    synonyms: ['帮', '帮你', '帮助', '请帮', '求助'],
+    synonyms: ['帮', '帮你', '帮助', '请帮', '求助', '协助'],
     category: 'actions'
   },
   // A conventional request can be one AAC unit; do not force 请 / 帮忙.
@@ -356,7 +365,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     exactOnly: true,
     category: 'actions'
   },
-  { zh: '回家', synonyms: [], category: 'actions' },
+  { zh: '回家', synonyms: ['归家'], category: 'actions' },
   {
     zh: '回去',
     synonyms: [],
@@ -502,9 +511,20 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   },
   {
     zh: '看电视',
-    synonyms: ['电视', '开电视', '看个电视'],
+    synonyms: ['看个电视'],
+    exactOnly: true,
+    automaticLabels: ['看电视', '去看电视', '看个电视'],
     category: 'daily'
   },
+  {
+    zh: '电视',
+    synonyms: ['电视机'],
+    exactOnly: true,
+    automaticLabels: ['电视', '电视机'],
+    category: 'objects'
+  },
+  { zh: '调小', synonyms: [], exactOnly: true, category: 'actions' },
+  { zh: '调大', synonyms: [], exactOnly: true, category: 'actions' },
   {
     zh: '理发',
     synonyms: ['剪头发', '剪发', '理头发', '剪一下头'],
@@ -557,8 +577,30 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '学校', synonyms: [], category: 'places' },
   { zh: '公园', synonyms: ['花园'], category: 'places' },
   { zh: '超市', synonyms: ['商店', '商场', '购物'], category: 'places' },
-  { zh: '厕所', synonyms: ['洗手间', '卫生间', '上厕所'], category: 'daily' },
+  // A place name cannot select a card that adds a speaker, desire or action.
+  {
+    zh: '厕所',
+    synonyms: ['洗手间', '卫生间'],
+    exactOnly: true,
+    automaticLabels: ['厕所', '洗手间', '卫生间'],
+    category: 'daily'
+  },
+  { zh: '上厕所', synonyms: [], category: 'actions' },
   { zh: '水', synonyms: ['杯水'], category: 'food' },
+  {
+    zh: '冷水',
+    synonyms: ['凉水', '冰水'],
+    exactOnly: true,
+    automaticLabels: ['冷水', '凉水', '冰水'],
+    category: 'food'
+  },
+  {
+    zh: '热水',
+    synonyms: ['开水'],
+    exactOnly: true,
+    automaticLabels: ['热水', '开水'],
+    category: 'food'
+  },
   {
     zh: '喝水',
     synonyms: ['饮水'],
@@ -574,7 +616,13 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '面包', synonyms: [], category: 'food' },
   { zh: '苹果', synonyms: [], category: 'food' },
   { zh: '香蕉', synonyms: [], category: 'food' },
-  { zh: '鸡蛋', synonyms: ['蛋'], category: 'food' },
+  // Whole lexical equivalents reviewed against the bundled pictures on
+  // 2026-11-13. The original token stays in the receiver output.
+  { zh: '西红柿', synonyms: ['番茄'], category: 'food' },
+  { zh: '鸡蛋', synonyms: ['蛋', '鸡卵'], category: 'food' },
+  { zh: '公交车', synonyms: ['公共汽车'], category: 'places' },
+  { zh: '冰箱', synonyms: ['电冰箱'], category: 'objects' },
+  { zh: '肚子', synonyms: ['肚腹'], category: 'medical' },
   { zh: '鱼', synonyms: [], category: 'food' },
   { zh: '饼干', synonyms: [], category: 'food' },
   { zh: '糖', synonyms: ['糖果'], category: 'food' },
@@ -582,10 +630,44 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '药', synonyms: ['药物'], category: 'objects' },
   {
     zh: '吃药',
-    synonyms: ['服药'],
+    synonyms: ['服药', '服用药物'],
     exactOnly: true,
-    automaticLabels: ['吃药', '服药'],
+    automaticLabels: ['吃药', '服药', '服用药物'],
     category: 'actions'
+  },
+  {
+    zh: '倒水',
+    synonyms: [],
+    exactOnly: true,
+    automaticLabels: ['倒水'],
+    category: 'actions'
+  },
+  {
+    zh: '聊天',
+    synonyms: ['聊', '交谈', '谈话'],
+    exactOnly: true,
+    automaticLabels: ['聊天', '交谈', '谈话'],
+    category: 'actions'
+  },
+  {
+    zh: '一会儿',
+    synonyms: ['片刻'],
+    exactOnly: true,
+    automaticLabels: ['一会儿', '片刻'],
+    category: 'time'
+  },
+  // The reviewed CBoard snail/arrow tile (board tile aP9FKgU3F,
+  // labelKey symbol.descriptiveQuantity.slow, displayLabel 慢速) is a general
+  // speed symbol. It can be a reviewed alias for bare 慢, but it never claims
+  // the speech-repair request 说慢一点, and the degree 一点 is split off and
+  // kept in the original text by the existing grammar pair. exactOnly and the
+  // automatic label list keep unrelated labels from reusing this drawing.
+  {
+    zh: '慢',
+    synonyms: ['慢速'],
+    exactOnly: true,
+    automaticLabels: ['慢', '慢速'],
+    category: 'description'
   },
   // Unspecified slower movement/eating must not imply slower speech.
   { zh: '慢一点', synonyms: [], exactOnly: true, category: 'actions' },
@@ -638,6 +720,13 @@ export const CHINESE_COMMUNICATION_LEXICON = [
 // vocabulary review. They must survive tokenization even when no picture is
 // available, otherwise partial matching can reverse or dilute the meaning.
 const SEGMENTATION_GUARD_TERMS = [
+  // Do not create the physical handoff alias from the tail of another verb.
+  '传递',
+  '转递',
+  '邮递',
+  '快递',
+  '投递',
+  '呈递',
   '蓝色',
   '洗头',
   '这里',
@@ -647,6 +736,21 @@ const SEGMENTATION_GUARD_TERMS = [
   '理解',
   '危险',
   '打针',
+  // Whole-word control for the narrow 帮/慢 grammar pairs added in
+  // segmentation.js. These words share a character but are different meanings,
+  // so they must not be split into 帮/慢 plus a suffix (including on the
+  // character fallback engine). 把手 is intentionally absent here: 我把手...
+  // is the pronoun 我 + object marker 把 + body-part 手, not the noun 把手, so
+  // an unconditional guard would mis-tokenize a common caregiver sentence.
+  '帮派',
+  '慢性病',
+  // 慢性 is the non-speed adjective in a chronic condition. Guard it as one
+  // word so 慢性 + disease name never reaches the character fallback and lets
+  // 慢 borrow the reviewed snail speed drawing. This covers the lexical
+  // category instead of enumerating disease sentences; the registered 慢性病
+  // still sorts first as the longer whole word.
+  '慢性',
+  '慢慢',
   // Existing CBoard emergency actions remain whole after guarding 叫/找.
   '叫医生',
   '叫家人',
@@ -672,6 +776,8 @@ const SEGMENTATION_GUARD_TERMS = [
   // These are distinct objects, not an ingredient/action plus a loose suffix.
   // Keep their full query on Intl and fallback paths so backfill can find them.
   '葡萄柚',
+  '葡萄柚汁',
+  '西柚汁',
   '葡萄干',
   '葡萄汁',
   '葡萄酒',
@@ -680,11 +786,31 @@ const SEGMENTATION_GUARD_TERMS = [
   '菠萝蜜',
   '胡萝卜汁',
   '西红柿酱',
+  '西红柿汁',
+  '西红柿泥',
+  '番茄汁',
+  '番茄酱',
+  '番茄泥',
+  '番茄沙司',
+  '番茄粉',
+  '番茄罐头',
   '花生油',
   '花生酱',
   '牛肉面',
   '牛肉丸',
   '鸡蛋糕',
+  '鸡蛋壳',
+  '鸡卵壳',
+  '鹌鹑蛋',
+  '鸭蛋',
+  '咸鸭蛋',
+  '鹅蛋',
+  '鸽子蛋',
+  '鸵鸟蛋',
+  '冰箱贴',
+  '电冰箱贴',
+  '冰箱磁贴',
+  '电冰箱磁贴',
   '蛋糕卷',
   '洗手液',
   '自行车道',
@@ -740,7 +866,14 @@ const SEGMENTATION_GUARD_TERMS = [
   '出门',
   '生气',
   '家人',
-  '走走'
+  '走走',
+  // Common semantic units that the character fallback would otherwise split
+  // into characters which can collide with unrelated pictures. They are
+  // protected as whole words for segmentation only: no synonym picture is
+  // added, and words such as 不用 / 吗 / 着 keep their existing handling.
+  '一起',
+  '声音',
+  '办法'
 ];
 
 // CBoard has useful standalone action and object tiles for these expressions.
@@ -767,6 +900,14 @@ export function isAutomaticCommunicationCandidateAllowed(
   spokenLabel = displayLabel,
   tile = {}
 ) {
+  if (
+    word === '递给' &&
+    displayLabel === '给' &&
+    !getLocalPictogramCandidates(word, [{ tile }]).some(
+      candidate => candidate.relation === 'equivalent'
+    )
+  )
+    return false;
   if (
     (tile.pictogramSemantics ||
       tile.boardId === 'runtime-pictograms' ||

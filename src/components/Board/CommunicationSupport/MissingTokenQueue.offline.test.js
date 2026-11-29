@@ -1,7 +1,14 @@
 // jsdom has no image decoder; real decoding is covered by production-browser acceptance.
-jest.mock('../../../common/communicationSupport/browserImageVerification', () => ({
-  verifyBrowserLocalImage: async () => ({ status: 'available', width: 1, height: 1 })
-}));
+jest.mock(
+  '../../../common/communicationSupport/browserImageVerification',
+  () => ({
+    verifyBrowserLocalImage: async () => ({
+      status: 'available',
+      width: 1,
+      height: 1
+    })
+  })
+);
 import React from 'react';
 import { mount } from 'enzyme';
 import { act } from 'react-dom/test-utils';
@@ -143,11 +150,9 @@ describe.each([
         tokens: [token],
         rawText: token
       });
-      apiSearch = jest
-        .spyOn(API.axiosInstance, 'post')
-        .mockResolvedValue({
-          data: { results: [{ token, pictogram: candidate }] }
-        });
+      apiSearch = jest.spyOn(API.axiosInstance, 'post').mockResolvedValue({
+        data: { results: [{ token, pictogram: candidate }] }
+      });
       const [found] = await API.searchCommunicationPictograms([token]);
       repository.reviewMissingToken(record.id, {
         status: 'suggested',

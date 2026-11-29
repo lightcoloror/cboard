@@ -329,6 +329,16 @@ export function speak(text, onend = () => {}, overrides = {}) {
     const { playbackOwner, ...speechOverrides } = overrides;
     interruptSpeechQueues(playbackOwner);
     const options = getState().speech.options;
+    const resolvedOptions = { ...options, ...speechOverrides };
+    const selectedVoice =
+      typeof tts.getVoiceByVoiceURI === 'function'
+        ? tts.getVoiceByVoiceURI(resolvedOptions.voiceURI)
+        : null;
+    const isCloudVoice = Boolean(
+      selectedVoice?.voiceSource === 'cloud' ||
+        selectedVoice?.voiceSource === 'elevenlabs' ||
+        (!selectedVoice && resolvedOptions.isCloud)
+    );
     let finished = false;
     let alertTimer;
     const request = {
@@ -341,7 +351,15 @@ export function speak(text, onend = () => {}, overrides = {}) {
         // End before the callback: it may synchronously start the next frame.
         if (!request.canceled && !pendingSpeech.size) dispatch(endSpeech());
         if (!request.canceled && event?.error && event.reason !== 'stopped') {
-          dispatch(showNotification('', 'cloudSpeakError'));
+          const isCloudFailure =
+            event.voiceSource === 'cloud' ||
+            (!event.voiceSource && isCloudVoice);
+          dispatch(
+            showNotification(
+              '',
+              isCloudFailure ? 'cloudSpeakError' : 'localSpeechUnavailable'
+            )
+          );
         }
         try {
           onend(event);
@@ -366,12 +384,22 @@ export function speak(text, onend = () => {}, overrides = {}) {
       return Promise.resolve(
         tts.speak(
           text,
-          { ...options, ...speechOverrides, onend: request.finish },
+          { ...resolvedOptions, onend: request.finish },
           setCloudSpeakAlertTimeout
         )
-      ).catch(() => request.finish({ error: true, reason: 'synthesis' }));
+      ).catch(() =>
+        request.finish({
+          error: true,
+          reason: 'synthesis',
+          voiceSource: isCloudVoice ? 'cloud' : 'local'
+        })
+      );
     } catch (_) {
-      request.finish({ error: true, reason: 'synthesis' });
+      request.finish({
+        error: true,
+        reason: 'synthesis',
+        voiceSource: isCloudVoice ? 'cloud' : 'local'
+      });
     }
   };
 }

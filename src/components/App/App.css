@@ -1,5 +1,12 @@
 .App {
   height: 100%;
+  box-sizing: border-box;
+  padding-top: var(--cboard-top-banner-offset, 0px);
+}
+
+.MuiDialog-root .MuiDialog-paperFullScreen {
+  padding-top: var(--cboard-top-banner-offset, 0px);
+  box-sizing: border-box;
 }
 
 .App__content {
@@ -72,7 +79,7 @@
 
 .App.is-demo {
   box-sizing: border-box;
-  padding-top: 52px;
+  padding-top: calc(52px + var(--cboard-top-banner-offset, 0px));
 }
 
 .App__demoBanner {
@@ -126,13 +133,13 @@
 }
 
 .Cboard__FontSize__Standard {
-  font-size: 14px;
+  font-size: 87.5%;
 }
 
 .Cboard__FontSize__Large {
-  font-size: 18px;
+  font-size: 112.5%;
 }
 
 .Cboard__FontSize__ExtraLarge {
-  font-size: 22px;
+  font-size: 137.5%;
 }

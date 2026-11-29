@@ -11,7 +11,12 @@ test('folder cards navigate without becoming words; ordinary cards record usage 
     {
       id: 'root',
       tiles: [
-        { id: 'folder', label: '饮食', loadBoardId: 'food' },
+        {
+          id: 'folder',
+          label: '饮食',
+          image: '/symbols/mulberry/food.svg',
+          loadBoardId: 'food'
+        },
         { id: 'rare', label: '少用' },
         { id: 'often', label: '常用' }
       ],
@@ -36,13 +41,25 @@ test('folder cards navigate without becoming words; ordinary cards record usage 
     '常用',
     '少用'
   ]);
-  wrapper.find('button[aria-label="选择图卡：饮食"]').simulate('click');
+  expect(wrapper.find('nav details').prop('open')).toBeFalsy();
+  expect(wrapper.find('nav details summary').text()).toBe('全部图板');
+  expect(wrapper.find('nav > button')).toHaveLength(0);
+  wrapper.find('button[aria-label="选择图卡：饮食"] img').simulate('click');
   expect(jump).toHaveBeenCalledWith('food');
   expect(apply).not.toHaveBeenCalled();
   expect(use).not.toHaveBeenCalled();
   wrapper.find('button[aria-label="选择图卡：常用"]').simulate('click');
   expect(use).toHaveBeenCalledWith('root', 'often');
   expect(apply).toHaveBeenCalledWith([boards[0].tiles[2]]);
+  use.mockClear();
+  apply.mockClear();
+  wrapper.setProps({ activeBoardId: 'food', output: [boards[0].tiles[2]] });
+  const home = wrapper.find('button[aria-label="返回首页"]');
+  expect(home.find('img').prop('src')).toBe('/symbols/mulberry/house.svg');
+  home.find('img').simulate('click');
+  expect(jump).toHaveBeenLastCalledWith('root');
+  expect(apply).not.toHaveBeenCalled();
+  expect(use).not.toHaveBeenCalled();
   wrapper.unmount();
 });
 

@@ -1,8 +1,10 @@
 import {
   getReceiverMatchConfidence,
+  isUnverifiedManualReceiverPicture,
   normalizeReceiverMatchType
 } from './receiverContract';
 import { getPictogramAttribution } from './pictogramAttribution';
+import { normalizePictogramSemantics } from './pictogramSemantics';
 
 export const RECEIVER_RECORD_STATUS = {
   draft: 'draft',
@@ -98,6 +100,10 @@ function buildReceiverRevisionSnapshot(items) {
     const matchType = normalizeReceiverMatchType(item && item.matchType);
     const attribution =
       getPictogramAttribution(candidate) || getPictogramAttribution(tile);
+    const pictogramSemantics =
+      matchType === 'online'
+        ? normalizePictogramSemantics(tile?.pictogramSemantics)
+        : null;
 
     return {
       pictogramId:
@@ -113,7 +119,8 @@ function buildReceiverRevisionSnapshot(items) {
       ...(candidate && candidate.textOnly ? { textOnly: true } : {}),
       ...(item && item.lookupToken ? { lookupToken: item.lookupToken } : {}),
       ...(item && item.sourceSpan ? { sourceSpan: item.sourceSpan } : {}),
-      ...(attribution ? { attribution } : {})
+      ...(attribution ? { attribution } : {}),
+      ...(pictogramSemantics ? { pictogramSemantics } : {})
     };
   });
   const output = list
@@ -204,10 +211,13 @@ export function updateReceiverDraftEntry(
 
   return {
     ...historyEntry,
-    ...(currentDraft.repairOfRecordId ? {
-      repairOfRecordId: currentDraft.repairOfRecordId,
-      repairSourceSessionId: currentDraft.repairSourceSessionId || currentDraft.sessionId
-    } : {}),
+    ...(currentDraft.repairOfRecordId
+      ? {
+          repairOfRecordId: currentDraft.repairOfRecordId,
+          repairSourceSessionId:
+            currentDraft.repairSourceSessionId || currentDraft.sessionId
+        }
+      : {}),
     id: currentDraft.id,
     sessionId: currentDraft.sessionId,
     patientId: currentDraft.patientId,
@@ -286,7 +296,12 @@ function buildReceiverCorrection(
     pictogramIdsAfter: getReviewPictogramIds(afterItems),
     revisionBefore: buildReceiverRevisionSnapshot(beforeItems),
     revisionAfter: buildReceiverRevisionSnapshot(afterItems),
-    isUsedForLearning: Boolean(isUsedForLearning),
+    isUsedForLearning:
+      Boolean(isUsedForLearning) &&
+      !(
+        action === RECEIVER_CORRECTION_ACTIONS.replace &&
+        isUnverifiedManualReceiverPicture(after.item)
+      ),
     createdAt: resolveNow(now)
   };
 }
@@ -343,6 +358,9 @@ export function getEffectiveReceiverHistoryEntry(record, corrections) {
       correction =>
         correction &&
         correction.expressionId === record.id &&
+        (correction.patientId || '') === (record.patientId || '') &&
+        (correction.workspaceId || '') === (record.workspaceId || '') &&
+        (correction.sessionId || '') === (record.sessionId || '') &&
         correction.context ===
           RECEIVER_CORRECTION_CONTEXTS.caregiverHistoryReview &&
         correction.revisionAfter

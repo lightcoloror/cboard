@@ -154,7 +154,8 @@ describe('communication repository schema migration', () => {
     });
     expect(repository.loadAnonymousUserIdentity()).toBe('user-migrated');
     expect(
-      JSON.parse(storage.getItem(COMMUNICATION_STORAGE_KEYS.favoriteState)).phrases
+      JSON.parse(storage.getItem(COMMUNICATION_STORAGE_KEYS.favoriteState))
+        .phrases
     ).toHaveLength(1);
     expect(
       JSON.parse(storage.getItem(COMMUNICATION_STORAGE_KEYS.schema))
@@ -190,7 +191,9 @@ describe('communication repository schema migration', () => {
 
     expect(() => repository.loadCommunicationSavedPhrases()).toThrow();
     expect(() => repository.loadCommunicationSavedPhraseTombstones()).toThrow();
-    expect(storage.getItem(COMMUNICATION_STORAGE_KEYS.savedPhrases)).toBe('{broken-json');
+    expect(storage.getItem(COMMUNICATION_STORAGE_KEYS.savedPhrases)).toBe(
+      '{broken-json'
+    );
     expect(repository.loadReceiverRecords()).toEqual([
       expect.objectContaining({ id: receiverDraft.id })
     ]);
@@ -236,7 +239,9 @@ describe('communication repository schema migration', () => {
     const repository = createCommunicationRepository({ storage });
 
     expect(storage.snapshot()).toEqual(initialSnapshot);
-    expect(() => repository.loadCommunicationSavedPhrases()).toThrow('newer schema version');
+    expect(() => repository.loadCommunicationSavedPhrases()).toThrow(
+      'newer schema version'
+    );
     expect(() =>
       repository.appendCommunicationHistory({
         direction: 'express',

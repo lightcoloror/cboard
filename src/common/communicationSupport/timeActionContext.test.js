@@ -101,11 +101,14 @@ test('meal reuses a personal edited card without imposing breakfast or dinner', 
   expect(state.reviewItems.find(i => i.token === '吃饭').tile.tile.image).toBe(
     meal.image
   );
-  expect(state.reviewItems.find(i => i.token === '回家').tile).toBeNull();
+  expect(
+    state.reviewItems.find(i => i.token === '回家').tile.tile
+      .pictogramOriginalId
+  ).toBe('29714');
   expect(
     buildReceiverLoopState('吃饭', boards.advanced, { intl }).reviewItems[0]
-      .tile
-  ).toBeNull();
+      .tile.tile.pictogramOriginalId
+  ).toBe('38057');
   const reviewed = state.reviewItems.reduce(
     (items, i) =>
       i.tile ? items : retainReceiverReviewItemAsText(items, i.id),

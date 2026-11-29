@@ -26,8 +26,11 @@ export class LanguageProvider extends Component {
   };
 
   state = {
-    messages: null
+    messages: null,
+    messagesLang: null
   };
+
+  translationRequest = 0;
 
   componentDidMount() {
     const { lang } = this.props;
@@ -45,7 +48,16 @@ export class LanguageProvider extends Component {
     }
   }
 
+  componentWillUnmount() {
+    this.translationRequest += 1;
+  }
+
   fetchMessages(lang) {
+    const requestedLang = lang || DEFAULT_LANG;
+    const request = ++this.translationRequest;
+    const isCurrent = () =>
+      request === this.translationRequest &&
+      requestedLang === (this.props.lang || DEFAULT_LANG);
     const {
       platformLangs,
       changeLang,
@@ -54,18 +66,21 @@ export class LanguageProvider extends Component {
     } = this.props;
 
     //reset state. This is necessary due that messages is a file import
-    this.setState({ messages: null });
+    this.setState({ messages: null, messagesLang: null });
 
-    importTranslation(lang)
+    importTranslation(requestedLang)
       .then(messages => {
-        this.setState({ messages });
+        if (isCurrent()) {
+          this.setState({ messages, messagesLang: requestedLang });
+        }
       })
       .catch(() => {
+        if (!isCurrent()) return;
         if (!platformLangs.includes(DEFAULT_LANG)) {
           setLangs([...platformLangs, DEFAULT_LANG]);
         }
         changeLang(DEFAULT_LANG);
-        showNotification(`A ${lang} translation was not found!.
+        showNotification(`A ${requestedLang} translation was not found!.
           Go to Settings if you want to change language.`);
       });
   }
@@ -73,9 +88,10 @@ export class LanguageProvider extends Component {
   render() {
     const { lang, children } = this.props;
 
-    const locale = lang.slice(0, 2);
+    const activeLang = lang || DEFAULT_LANG;
+    const locale = activeLang.slice(0, 2);
 
-    if (!this.state.messages) {
+    if (!this.state.messages || this.state.messagesLang !== activeLang) {
       return null;
     }
 

@@ -1,5 +1,9 @@
-import { generateCommunicationCandidateSentences } from './phraseSuggestions';
+import {
+  buildPartnerExpressionChoices,
+  generateCommunicationCandidateSentences
+} from './phraseSuggestions';
 import { normalizeExpressionCandidates } from './candidateFeedback';
+import { findChineseCommunicationEntry } from './chineseLexicon';
 
 export const EXPRESSION_PIPELINE_CONTRACT_VERSION = 1;
 export const DEFAULT_EXPRESSION_CANDIDATE_COUNT = 3;
@@ -123,9 +127,33 @@ export function buildExpressionLoopState(
   );
 }
 
+export function buildPartnerExpressionLoopState(
+  output,
+  { localOnly = false } = {}
+) {
+  const state = buildExpressionLoopState(output, 1);
+  const {
+    localSentence,
+    candidates,
+    needsPartnerChoice
+  } = buildPartnerExpressionChoices(
+    state.outputSnapshot,
+    findChineseCommunicationEntry
+  );
+  return {
+    ...state,
+    candidateSentences:
+      localOnly && localSentence ? [localSentence] : candidates,
+    ...(needsPartnerChoice
+      ? { needsPartnerChoice, partnerSelected: false }
+      : {})
+  };
+}
+
 export function buildExpressionLoopStateFromSavedPhrase(
   entry,
-  candidateCount = DEFAULT_EXPRESSION_CANDIDATE_COUNT
+  candidateCount = DEFAULT_EXPRESSION_CANDIDATE_COUNT,
+  { localOnly = false } = {}
 ) {
   assertContractVersion(entry && entry.contractVersion);
   const normalizedCandidateCount = normalizeCandidateCount(candidateCount);
@@ -134,6 +162,12 @@ export function buildExpressionLoopStateFromSavedPhrase(
     normalizedCandidateCount
   );
   const sentence = String((entry && entry.sentence) || '').trim();
+  if (localOnly) {
+    if (sentence) return { ...state, candidateSentences: [sentence] };
+    return buildPartnerExpressionLoopState(entry && entry.output, {
+      localOnly: true
+    });
+  }
 
   if (!sentence) {
     return state;
@@ -155,7 +189,8 @@ export function selectExpressionCandidate(state, selectedIndex) {
   return {
     ...state,
     contractVersion: EXPRESSION_PIPELINE_CONTRACT_VERSION,
-    selectedIndex: normalizeSelectedIndex(candidateSentences, selectedIndex)
+    selectedIndex: normalizeSelectedIndex(candidateSentences, selectedIndex),
+    ...(state.needsPartnerChoice ? { partnerSelected: true } : {})
   };
 }
 

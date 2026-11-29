@@ -1,4 +1,8 @@
-import { createLocalSavedPhraseImport, createLocalSavedPhraseUndo, getCommunicationStorageScopeKey } from '../../../common/communicationSupport/localData';
+import {
+  createLocalSavedPhraseImport,
+  createLocalSavedPhraseUndo,
+  getCommunicationStorageScopeKey
+} from '../../../common/communicationSupport/localData';
 import { filterSavedPhrasesByText } from '../../../common/communicationSupport/savedPhraseUse';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import PatientActionButton from './PatientActionButton.component';
@@ -43,11 +47,14 @@ import {
 } from '../../../common/communicationSupport/matchingDiagnostics';
 import { buildCorrectionMemoryManagementRows } from '../../../common/communicationSupport/correctionMemory';
 import {
+  buildReceiverHistoryPlayback,
   createReceiverReviewId,
   deleteReceiverReviewItem,
   insertReceiverReviewItem,
+  isUnverifiedManualReceiverPicture,
   moveReceiverReviewItem,
   replaceReceiverReviewItem,
+  retainReceiverReviewItemAsText,
   restoreReceiverLoopState
 } from '../../../common/communicationSupport/receiverPipeline';
 import {
@@ -95,6 +102,7 @@ export default function CommunicationManagementDialog({
   receiverCorrections,
   candidateFeedbackSyncAvailable,
   onSavedPhrasesChange,
+  onSaveHistoryPhrase,
   onSavedPhrasesCommitted,
   onSavedPhraseContextChange,
   onHistoryChange,
@@ -117,37 +125,76 @@ export default function CommunicationManagementDialog({
   const importEpoch = useRef(0);
   const dialogMounted = useRef(true);
   const [committedRefresh, setCommittedRefresh] = useState(null);
-  React.useEffect(() => () => { dialogMounted.current = false; importEpoch.current += 1; if (importService.current) importService.current.cancel(); }, []);
-  React.useEffect(() => {
-    if (open) return;
-    importEpoch.current += 1;
-    if (importService.current) importService.current.cancel();
-    setImportPreview(null);
-    setCommittedRefresh(null);
-  }, [open]);
+  React.useEffect(
+    () => () => {
+      dialogMounted.current = false;
+      importEpoch.current += 1;
+      if (importService.current) importService.current.cancel();
+    },
+    []
+  );
+  React.useEffect(
+    () => {
+      if (open) return;
+      importEpoch.current += 1;
+      if (importService.current) importService.current.cancel();
+      setImportPreview(null);
+      setCommittedRefresh(null);
+    },
+    [open]
+  );
   const [lifeContext, setLifeContext] = useState(null);
   const [phraseQuery, setPhraseQuery] = useState('');
   const undoScope = getCommunicationStorageScopeKey();
-  const undoService = useMemo(() => createLocalSavedPhraseUndo(), [open, undoScope]);
+  const undoService = useMemo(() => createLocalSavedPhraseUndo(), [
+    open,
+    undoScope
+  ]);
   const [undoState, setUndoState] = useState({ count: 0, operationId: null });
-  React.useEffect(() => { setUndoState(undoService.state()); setPhraseQuery(''); }, [undoService]);
-  React.useEffect(() => {
-    if (!preparedSelection) return;
-    setActiveTab('phrases'); setLifeContext(preparedSelection.lifeContext || '');
-    setNotice(preparedSelection.cleanupPending ? '常用语已保存；准备草稿清理失败，重试保存不会重复收藏。' : '已定位这条常用语；播报或载入由你主动选择。');
-  }, [preparedSelection]);
-  React.useEffect(() => {
-    if (!open || !preparedSelection) return undefined;
-    const timer = setTimeout(() => {
-      const node = document.getElementById(`saved-phrase-${preparedSelection.id}`);
-      if (node) { node.focus(); if (node.scrollIntoView) node.scrollIntoView({ block: 'nearest' }); }
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [open, preparedSelection, lifeContext]);
+  React.useEffect(
+    () => {
+      setUndoState(undoService.state());
+      setPhraseQuery('');
+    },
+    [undoService]
+  );
+  React.useEffect(
+    () => {
+      if (!preparedSelection) return;
+      setActiveTab('phrases');
+      setLifeContext(preparedSelection.lifeContext || '');
+      setNotice(
+        preparedSelection.cleanupPending
+          ? '常用语已保存；准备草稿清理失败，重试保存不会重复收藏。'
+          : '已定位这条常用语；播报或载入由你主动选择。'
+      );
+    },
+    [preparedSelection]
+  );
+  React.useEffect(
+    () => {
+      if (!open || !preparedSelection) return undefined;
+      const timer = setTimeout(() => {
+        const node = document.getElementById(
+          `saved-phrase-${preparedSelection.id}`
+        );
+        if (node) {
+          node.focus();
+          if (node.scrollIntoView) node.scrollIntoView({ block: 'nearest' });
+        }
+      }, 0);
+      return () => clearTimeout(timer);
+    },
+    [open, preparedSelection, lifeContext]
+  );
   const [contextEditingId, setContextEditingId] = useState(null);
   const [contextDraft, setContextDraft] = useState('');
-  const contextPhrases = filterSavedPhrasesByText(filterSavedPhrasesByLifeContext(savedPhrases, lifeContext), phraseQuery);
+  const contextPhrases = filterSavedPhrasesByText(
+    filterSavedPhrasesByLifeContext(savedPhrases, lifeContext),
+    phraseQuery
+  );
   const [historyReview, setHistoryReview] = useState(null);
+  const [pendingHistorySwap, setPendingHistorySwap] = useState(null);
   const [historyPicker, setHistoryPicker] = useState(null);
   const [historyPickerQuery, setHistoryPickerQuery] = useState('');
   const [notice, setNotice] = useState('');
@@ -212,20 +259,32 @@ export default function CommunicationManagementDialog({
   function dispatchPhrase(item, mode) {
     if (phraseActionPending.current) return;
     phraseActionPending.current = true;
-    try { if (onSavedPhraseAction) onSavedPhraseAction(item, mode); }
-    finally { Promise.resolve().then(() => { phraseActionPending.current = false; }); }
+    try {
+      if (onSavedPhraseAction) onSavedPhraseAction(item, mode);
+    } finally {
+      Promise.resolve().then(() => {
+        phraseActionPending.current = false;
+      });
+    }
   }
   function reusePhrase(item) {
     dispatchPhrase(item, 'reuse');
   }
 
   function refreshCommittedPhrases(receipt) {
-    const current = () => dialogMounted.current && receipt.epoch === importEpoch.current &&
-      receipt.scopeKey === getCommunicationStorageScopeKey() && receipt.privacyEpoch === currentImageOperationEpoch();
+    const current = () =>
+      dialogMounted.current &&
+      receipt.epoch === importEpoch.current &&
+      receipt.scopeKey === getCommunicationStorageScopeKey() &&
+      receipt.privacyEpoch === currentImageOperationEpoch();
     if (!current()) return false;
     try {
-      const items = onSavedPhrasesCommitted({ scopeKey: receipt.scopeKey, guard: current });
-      if (!Array.isArray(items)) throw new Error('没有读到已保存的常用语列表。');
+      const items = onSavedPhrasesCommitted({
+        scopeKey: receipt.scopeKey,
+        guard: current
+      });
+      if (!Array.isArray(items))
+        throw new Error('没有读到已保存的常用语列表。');
       if (!current()) return false;
       setCommittedRefresh(null);
       if (receipt.imported) setImportPreview(null);
@@ -241,9 +300,16 @@ export default function CommunicationManagementDialog({
   }
 
   function refreshUndoState() {
-    if (!dialogMounted.current || undoScope !== getCommunicationStorageScopeKey()) return;
-    try { setUndoState(undoService.state()); }
-    catch (_) { setUndoState({ count: 0, operationId: null }); }
+    if (
+      !dialogMounted.current ||
+      undoScope !== getCommunicationStorageScopeKey()
+    )
+      return;
+    try {
+      setUndoState(undoService.state());
+    } catch (_) {
+      setUndoState({ count: 0, operationId: null });
+    }
   }
 
   function removePhrase(id) {
@@ -251,10 +317,17 @@ export default function CommunicationManagementDialog({
     const privacyEpoch = currentImageOperationEpoch();
     try {
       const result = undoService.delete(id);
-      refreshCommittedPhrases({ scopeKey: undoScope, epoch, privacyEpoch,
-        message: result.changed ? '已删除，可以撤销。' : '这条常用语已经删除。' });
-    } catch (error) { setNotice(error.message || '删除失败，恢复快照仍保留。'); }
-    finally { refreshUndoState(); }
+      refreshCommittedPhrases({
+        scopeKey: undoScope,
+        epoch,
+        privacyEpoch,
+        message: result.changed ? '已删除，可以撤销。' : '这条常用语已经删除。'
+      });
+    } catch (error) {
+      setNotice(error.message || '删除失败，恢复快照仍保留。');
+    } finally {
+      refreshUndoState();
+    }
   }
 
   function undoDelete() {
@@ -264,12 +337,19 @@ export default function CommunicationManagementDialog({
     const privacyEpoch = currentImageOperationEpoch();
     try {
       undoService.undo(undoState.operationId);
-      refreshCommittedPhrases({ scopeKey: undoScope, epoch, privacyEpoch,
-        message: '已恢复常用语，原句和图片保持不变。' });
-    } catch (error) { setNotice(error.message || '撤销失败，请重试。'); }
-    finally {
+      refreshCommittedPhrases({
+        scopeKey: undoScope,
+        epoch,
+        privacyEpoch,
+        message: '已恢复常用语，原句和图片保持不变。'
+      });
+    } catch (error) {
+      setNotice(error.message || '撤销失败，请重试。');
+    } finally {
       refreshUndoState();
-      Promise.resolve().then(() => { undoPending.current = false; });
+      Promise.resolve().then(() => {
+        undoPending.current = false;
+      });
     }
   }
 
@@ -295,33 +375,65 @@ export default function CommunicationManagementDialog({
   async function importPhrases(event) {
     const file = event.target && event.target.files && event.target.files[0];
     if (!file) return;
-    const ticket = ++importEpoch.current, scope = getCommunicationStorageScopeKey();
+    const ticket = ++importEpoch.current,
+      scope = getCommunicationStorageScopeKey();
     const privacyEpoch = currentImageOperationEpoch();
     setImportPreview(null);
     setCommittedRefresh(null);
     if (importService.current) importService.current.cancel();
     try {
-        // Capture account and local identity before asynchronous file reading.
-        const operation = createLocalSavedPhraseImport({ availableTileIds: new Set(tileById.keys()), resolveTile: id => tileById.get(id) || null });
-        importService.current = operation;
+      // Capture account and local identity before asynchronous file reading.
+      const operation = createLocalSavedPhraseImport({
+        availableTileIds: new Set(tileById.keys()),
+        resolveTile: id => tileById.get(id) || null
+      });
+      importService.current = operation;
       const input = await file.text();
-      if (ticket !== importEpoch.current || scope !== getCommunicationStorageScopeKey() || privacyEpoch !== currentImageOperationEpoch()) return;
-        const preview = operation.preview(input);
-      setImportPreview(preview); setNotice(preview.error || '请查看导入预览，确认后才会保存。');
+      if (
+        ticket !== importEpoch.current ||
+        scope !== getCommunicationStorageScopeKey() ||
+        privacyEpoch !== currentImageOperationEpoch()
+      )
+        return;
+      const preview = operation.preview(input);
+      setImportPreview(preview);
+      setNotice(preview.error || '请查看导入预览，确认后才会保存。');
     } catch (error) {
-      if (dialogMounted.current && ticket === importEpoch.current && scope === getCommunicationStorageScopeKey() && privacyEpoch === currentImageOperationEpoch()) setNotice(`导入失败：${error.message}`);
+      if (
+        dialogMounted.current &&
+        ticket === importEpoch.current &&
+        scope === getCommunicationStorageScopeKey() &&
+        privacyEpoch === currentImageOperationEpoch()
+      )
+        setNotice(`导入失败：${error.message}`);
+    } finally {
+      if (event.target) event.target.value = '';
     }
-    finally { if (event.target) event.target.value = ''; }
   }
   function confirmImport() {
     const epoch = importEpoch.current;
     const privacyEpoch = currentImageOperationEpoch();
     try {
       const result = importService.current.commit();
-      if (!result.committed) { setImportPreview(result); setNotice(result.message || result.error); return; }
-      refreshCommittedPhrases({ scopeKey: undoScope, epoch, privacyEpoch, imported: true,
-        message: `已导入 ${result.addedCount} 条，重复 ${result.duplicateCount} 条，无效 ${result.invalidCount} 条，缺少图片 ${result.missingPictogramCount} 个。` });
-    } catch (error) { setNotice(`保存失败：${error.message}；请重试，原预览保留。`); }
+      if (!result.committed) {
+        setImportPreview(result);
+        setNotice(result.message || result.error);
+        return;
+      }
+      refreshCommittedPhrases({
+        scopeKey: undoScope,
+        epoch,
+        privacyEpoch,
+        imported: true,
+        message: `已导入 ${result.addedCount} 条，重复 ${
+          result.duplicateCount
+        } 条，无效 ${result.invalidCount} 条，缺少图片 ${
+          result.missingPictogramCount
+        } 个。`
+      });
+    } catch (error) {
+      setNotice(`保存失败：${error.message}；请重试，原预览保留。`);
+    }
   }
 
   function updateHistory(id, action) {
@@ -338,13 +450,30 @@ export default function CommunicationManagementDialog({
             entry,
             receiverCorrections
           );
-          const favorite = addCommunicationSavedPhrase(savedPhrases, {
+          const playback =
+            effective.direction === 'receive'
+              ? buildReceiverHistoryPlayback(effective)
+              : null;
+          if (playback?.needsReview) {
+            setNotice(
+              '这条历史有待核对的图。请先修正图片或主动保留原词，再收藏。'
+            );
+            return;
+          }
+          const draft = {
             sentence: getCommunicationHistoryReplayText(effective),
-            output: JSON.parse(JSON.stringify(effective.output || [])),
+            output: JSON.parse(
+              JSON.stringify(playback ? playback.items : effective.output || [])
+            ),
             sourceHistoryId: id
-          });
-          if (!favorite.item) throw new Error('这条记录没有可收藏的内容');
-          if (favorite.changed) onSavedPhrasesChange(favorite.items);
+          };
+          if (onSaveHistoryPhrase) {
+            onSaveHistoryPhrase(draft);
+          } else {
+            const favorite = addCommunicationSavedPhrase(savedPhrases, draft);
+            if (!favorite.item) throw new Error('这条记录没有可收藏的内容');
+            if (favorite.changed) onSavedPhrasesChange(favorite.items);
+          }
           setNotice('已独立保存到常用语，删除或淘汰这条历史不会删除收藏。');
         } else {
           setNotice('已取消历史标记；独立收藏仍保留，可在常用语管理中删除。');
@@ -383,8 +512,10 @@ export default function CommunicationManagementDialog({
 
     setHistoryReview({
       record: item,
-      reviewItems: restored.reviewItems
+      reviewItems: restored.reviewItems,
+      scope: getCommunicationStorageScopeKey()
     });
+    setPendingHistorySwap(null);
     setHistoryPicker(null);
     setHistoryPickerQuery('');
     setNotice('历史修正只追加审计证据，不覆盖患者当时看到的原记录。');
@@ -392,12 +523,37 @@ export default function CommunicationManagementDialog({
 
   function closeReceiverHistoryReview() {
     setHistoryReview(null);
+    setPendingHistorySwap(null);
     setHistoryPicker(null);
     setHistoryPickerQuery('');
   }
 
   function persistReceiverHistoryEdit(action, itemId, nextItems) {
     if (!historyReview || nextItems === historyReview.reviewItems) return false;
+    if (historyReview.scope !== getCommunicationStorageScopeKey()) {
+      setNotice('当前档案已切换，请重新打开历史。');
+      return false;
+    }
+    if (action === RECEIVER_CORRECTION_ACTIONS.replace) {
+      const before = historyReview.reviewItems.find(item => item.id === itemId)
+        ?.tile;
+      const after = nextItems.find(item => item.id === itemId);
+      if (isUnverifiedManualReceiverPicture(after)) {
+        setPendingHistorySwap({ itemId, row: after });
+        setNotice('所选图卡尚未核对为等义，请换图或保留原词。');
+        return false;
+      }
+      if (
+        before &&
+        after?.tile &&
+        before.id === after.tile.id &&
+        before.tile?.image === after.tile.tile?.image &&
+        before.displayLabel === after.tile.displayLabel
+      ) {
+        setPendingHistorySwap(null);
+        return true;
+      }
+    }
 
     try {
       const correction = buildReceiverCorrectionFromHistoryEdit(
@@ -416,6 +572,7 @@ export default function CommunicationManagementDialog({
           ? { ...current, reviewItems: nextItems }
           : current
       );
+      setPendingHistorySwap(null);
       setNotice('历史图片修正已保存，原记录和修正证据均已保留。');
       return true;
     } catch (error) {
@@ -467,7 +624,7 @@ export default function CommunicationManagementDialog({
         <div className="CommunicationSupportPanel__historyReviewHeader">
           <strong>照护者修正图片序列</strong>
           <span className="CommunicationSupportPanel__meta">
-            每次操作立即保存审计，原记录不会被覆盖。
+            已核对的修正追加到审计记录，原快照保留。
           </span>
         </div>
         <div className="CommunicationSupportPanel__historyReviewSequence">
@@ -477,7 +634,9 @@ export default function CommunicationManagementDialog({
               key={reviewItem.id}
             >
               <div className="CommunicationSupportPanel__historyReviewSymbol">
-                {reviewItem.tile ? (
+                {reviewItem.tile?.textOnly ? (
+                  <strong>{reviewItem.token}</strong>
+                ) : reviewItem.tile ? (
                   <Symbol
                     className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
                     image={reviewItem.tile.tile.image}
@@ -492,6 +651,24 @@ export default function CommunicationManagementDialog({
               <div className="CommunicationSupportPanel__meta">
                 {reviewItem.token}
               </div>
+              {pendingHistorySwap?.itemId === reviewItem.id && (
+                <section aria-label="待核对换图">
+                  <p>所选图卡尚未核对为等义</p>
+                  <Symbol
+                    image={pendingHistorySwap.row.tile.tile.image}
+                    label={pendingHistorySwap.row.tile.displayLabel}
+                    labelpos="Below"
+                  />
+                  <Button
+                    onClick={() => {
+                      setPendingHistorySwap(null);
+                      setNotice('已取消待核对换图。');
+                    }}
+                  >
+                    取消待核对换图
+                  </Button>
+                </section>
+              )}
               <div className="CommunicationSupportPanel__matchActions">
                 <Button
                   size="small"
@@ -536,6 +713,23 @@ export default function CommunicationManagementDialog({
                 >
                   换图
                 </Button>
+                {!reviewItem.tile?.textOnly && (
+                  <Button
+                    size="small"
+                    onClick={() =>
+                      persistReceiverHistoryEdit(
+                        RECEIVER_CORRECTION_ACTIONS.replace,
+                        reviewItem.id,
+                        retainReceiverReviewItemAsText(
+                          historyReview.reviewItems,
+                          reviewItem.id
+                        )
+                      )
+                    }
+                  >
+                    保留原词
+                  </Button>
+                )}
                 <Button
                   color="primary"
                   size="small"
@@ -797,17 +991,48 @@ export default function CommunicationManagementDialog({
             {notice}
           </div>
         )}
-        {committedRefresh && <Button onClick={() => refreshCommittedPhrases(committedRefresh)}>重新读取常用语</Button>}
+        {committedRefresh && (
+          <Button onClick={() => refreshCommittedPhrases(committedRefresh)}>
+            重新读取常用语
+          </Button>
+        )}
 
         {activeTab === 'phrases' ? (
           <div>
-            {onPrepareSavedPhrase && <Button variant="contained" color="primary" onClick={() => onPrepareSavedPhrase()}>准备常用表达</Button>}
-            <LifeContextFilter items={savedPhrases} value={lifeContext} onChange={setLifeContext} />
-            <TextField id="saved-phrase-search" label="搜索常用语原句" value={phraseQuery} onChange={event => setPhraseQuery(event.target.value)} />
-            <PatientActionButton action={PATIENT_ACTION_IDS.undo} label={`撤销删除（${undoState.count}）`}
-              ariaLabel="撤销上次删除的常用语" disabled={!undoState.count} onClick={undoDelete} />
-            <p>本次使用可连续撤销最近 20 次删除；刷新、退出或切换档案后结束。图库图片不会随删除移除。</p>
-            <p>先把确认过的表达收藏，再按自己的生活情境整理；也可保留不分类。</p>
+            {onPrepareSavedPhrase && (
+              <Button
+                variant="contained"
+                color="primary"
+                onClick={() => onPrepareSavedPhrase()}
+              >
+                准备常用表达
+              </Button>
+            )}
+            <LifeContextFilter
+              items={savedPhrases}
+              value={lifeContext}
+              onChange={setLifeContext}
+            />
+            <TextField
+              id="saved-phrase-search"
+              label="搜索常用语原句"
+              value={phraseQuery}
+              onChange={event => setPhraseQuery(event.target.value)}
+            />
+            <PatientActionButton
+              action={PATIENT_ACTION_IDS.undo}
+              label={`撤销删除（${undoState.count}）`}
+              ariaLabel="撤销上次删除的常用语"
+              disabled={!undoState.count}
+              onClick={undoDelete}
+            />
+            <p>
+              本次使用可连续撤销最近 20
+              次删除；刷新、退出或切换档案后结束。图库图片不会随删除移除。
+            </p>
+            <p>
+              先把确认过的表达收藏，再按自己的生活情境整理；也可保留不分类。
+            </p>
             <div className="CommunicationSupportPanel__managementActions">
               <Button
                 color="primary"
@@ -826,51 +1051,163 @@ export default function CommunicationManagementDialog({
                 />
               </Button>
             </div>
-            {importPreview && <div role="group" aria-label="常用语导入预览">
-              <p>预计新增 {importPreview.wouldAddCount || 0} 条；重复 {importPreview.duplicateCount || 0} 条；无效 {importPreview.invalidCount || 0} 条；缺少图片 {importPreview.missingPictogramCount || 0} 个；剩余容量 {importPreview.availableSlots || 0} 条。</p>
-              {importPreview.error && <p>{importPreview.error}</p>}
-              <Button disabled={Boolean(importPreview.capacityExceeded || importPreview.error)} onClick={confirmImport}>确认整批导入</Button>
-              <Button onClick={() => { importEpoch.current += 1; if (importService.current) importService.current.cancel(); setImportPreview(null); }}>取消导入</Button>
-            </div>}
+            {importPreview && (
+              <div role="group" aria-label="常用语导入预览">
+                <p>
+                  预计新增 {importPreview.wouldAddCount || 0} 条；重复{' '}
+                  {importPreview.duplicateCount || 0} 条；无效{' '}
+                  {importPreview.invalidCount || 0} 条；缺少图片{' '}
+                  {importPreview.missingPictogramCount || 0} 个；剩余容量{' '}
+                  {importPreview.availableSlots || 0} 条。
+                </p>
+                {importPreview.error && <p>{importPreview.error}</p>}
+                <Button
+                  disabled={Boolean(
+                    importPreview.capacityExceeded || importPreview.error
+                  )}
+                  onClick={confirmImport}
+                >
+                  确认整批导入
+                </Button>
+                <Button
+                  onClick={() => {
+                    importEpoch.current += 1;
+                    if (importService.current) importService.current.cancel();
+                    setImportPreview(null);
+                  }}
+                >
+                  取消导入
+                </Button>
+              </div>
+            )}
             <div className="CommunicationSupportPanel__managementList">
               {contextPhrases.length ? (
                 contextPhrases.map(item => (
                   <article
                     id={`saved-phrase-${item.id}`}
                     tabIndex={-1}
-                    aria-label={preparedSelection && preparedSelection.id === item.id ? `已定位常用语：${item.sentence}` : undefined}
+                    aria-label={
+                      preparedSelection && preparedSelection.id === item.id
+                        ? `已定位常用语：${item.sentence}`
+                        : undefined
+                    }
                     className="CommunicationSupportPanel__managementRow"
                     key={item.id || item.sentence}
                   >
-                    <div><strong>{item.sentence}</strong><div className="CommunicationSupportPanel__meta">{(item.output || []).map(output => output.label).join(' / ')}</div></div>
+                    <div>
+                      <strong>{item.sentence}</strong>
+                      <div className="CommunicationSupportPanel__meta">
+                        {(item.output || [])
+                          .map(output => output.label)
+                          .join(' / ')}
+                      </div>
+                    </div>
                     <div className="CommunicationSupportPanel__matchActions">
-                      <Button size="small" onClick={() => { setContextEditingId(item.id); setContextDraft(item.lifeContext || ''); }}>
+                      <Button
+                        size="small"
+                        onClick={() => {
+                          setContextEditingId(item.id);
+                          setContextDraft(item.lifeContext || '');
+                        }}
+                      >
                         情境：{item.lifeContext || '未分类'}
                       </Button>
-                      <Button size="small" onClick={() => reusePhrase(item)}>重用</Button>
-                      <Button size="small" onClick={() => dispatchPhrase(item, 'view')}>查看整句</Button>
-                      <Button size="small" onClick={() => dispatchPhrase(item, 'play')}>一键播报</Button>
-                      <Button size="small" disabled={item.careSharedReadOnly || !onPrepareSavedPhrase} onClick={() => onPrepareSavedPhrase({ id: item.id, mode: 'edit' })}>修改这条</Button>
-                      <Button size="small" disabled={item.careSharedReadOnly || !onPrepareSavedPhrase} onClick={() => onPrepareSavedPhrase({ id: item.id, mode: 'copy' })}>以此准备新句</Button>
-                      <Button size="small" disabled={item.careSharedReadOnly} onClick={() => removePhrase(item.id)}>删除</Button>
+                      <Button size="small" onClick={() => reusePhrase(item)}>
+                        重用
+                      </Button>
+                      <Button
+                        size="small"
+                        onClick={() => dispatchPhrase(item, 'view')}
+                      >
+                        查看整句
+                      </Button>
+                      <Button
+                        size="small"
+                        onClick={() => dispatchPhrase(item, 'play')}
+                      >
+                        一键播报
+                      </Button>
+                      <Button
+                        size="small"
+                        disabled={
+                          item.careSharedReadOnly || !onPrepareSavedPhrase
+                        }
+                        onClick={() =>
+                          onPrepareSavedPhrase({ id: item.id, mode: 'edit' })
+                        }
+                      >
+                        修改这条
+                      </Button>
+                      <Button
+                        size="small"
+                        disabled={
+                          item.careSharedReadOnly || !onPrepareSavedPhrase
+                        }
+                        onClick={() =>
+                          onPrepareSavedPhrase({ id: item.id, mode: 'copy' })
+                        }
+                      >
+                        以此准备新句
+                      </Button>
+                      <Button
+                        size="small"
+                        disabled={item.careSharedReadOnly}
+                        onClick={() => removePhrase(item.id)}
+                      >
+                        删除
+                      </Button>
                     </div>
-                    {contextEditingId === item.id && <div role="group" aria-label="编辑生活情境">
-                      <TextField id={`life-context-${item.id}`} label="生活情境" value={contextDraft} inputProps={{ maxLength: 40 }}
-                        helperText="如吃饭、散步或自定义名称；留空为未分类，仅保存在本机。"
-                        onChange={event => setContextDraft(event.target.value)} />
-                      <Button onClick={() => {
-                        try {
-                          const result = assignSavedPhraseLifeContext(savedPhrases, item.id, contextDraft);
-                          if (result.changed) (onSavedPhraseContextChange || onSavedPhrasesChange)(result.items);
-                          setContextEditingId(null); setNotice('生活情境已保存在本机，原句和图片未改变。');
-                        } catch (error) { setNotice(`保存失败：${error.message}；情境修改仍保留，请重试。`); }
-                      }}>保存情境</Button>
-                      <Button onClick={() => setContextEditingId(null)}>取消</Button>
-                    </div>}
+                    {contextEditingId === item.id && (
+                      <div role="group" aria-label="编辑生活情境">
+                        <TextField
+                          id={`life-context-${item.id}`}
+                          label="生活情境"
+                          value={contextDraft}
+                          inputProps={{ maxLength: 40 }}
+                          helperText="如吃饭、散步或自定义名称；留空为未分类，仅保存在本机。"
+                          onChange={event =>
+                            setContextDraft(event.target.value)
+                          }
+                        />
+                        <Button
+                          onClick={() => {
+                            try {
+                              const result = assignSavedPhraseLifeContext(
+                                savedPhrases,
+                                item.id,
+                                contextDraft
+                              );
+                              if (result.changed)
+                                (onSavedPhraseContextChange ||
+                                  onSavedPhrasesChange)(result.items);
+                              setContextEditingId(null);
+                              setNotice(
+                                '生活情境已保存在本机，原句和图片未改变。'
+                              );
+                            } catch (error) {
+                              setNotice(
+                                `保存失败：${
+                                  error.message
+                                }；情境修改仍保留，请重试。`
+                              );
+                            }
+                          }}
+                        >
+                          保存情境
+                        </Button>
+                        <Button onClick={() => setContextEditingId(null)}>
+                          取消
+                        </Button>
+                      </div>
+                    )}
                   </article>
                 ))
               ) : (
-                <p>{savedPhrases.length ? '这个情境还没有常用语，可切回全部进行整理。' : '还没有收藏常用语。'}</p>
+                <p>
+                  {savedPhrases.length
+                    ? '这个情境还没有常用语，可切回全部进行整理。'
+                    : '还没有收藏常用语。'}
+                </p>
               )}
             </div>
           </div>
@@ -934,6 +1271,15 @@ export default function CommunicationManagementDialog({
                   );
                   const isReviewing =
                     historyReview && historyReview.record.id === item.id;
+                  const expressionSource =
+                    item.direction === 'express' &&
+                    item.repairOfRecordId &&
+                    managedHistory.find(
+                      record =>
+                        record.direction === 'express' &&
+                        record.id === item.repairOfRecordId &&
+                        record.sessionId === item.repairSourceSessionId
+                    );
                   return (
                     <article
                       className="CommunicationSupportPanel__managementRow"
@@ -958,10 +1304,9 @@ export default function CommunicationManagementDialog({
                             ? ' · 已有照护者图片修正'
                             : ''}
                         </div>
-                        {item.direction === 'receive' && (
+                        {expressionSource && (
                           <div className="CommunicationSupportPanel__meta">
-                            当前图片：
-                            {effectiveItem.labels.join(' / ') || '无'}
+                            更正原话：{expressionSource.sentence}
                           </div>
                         )}
                         {item.direction === 'express' && (
@@ -1338,6 +1683,7 @@ CommunicationManagementDialog.propTypes = {
   candidateFeedbackSyncAvailable: PropTypes.bool,
   onSavedPhraseAction: PropTypes.func,
   onSavedPhrasesChange: PropTypes.func.isRequired,
+  onSaveHistoryPhrase: PropTypes.func,
   onSavedPhrasesCommitted: PropTypes.func,
   onSavedPhraseContextChange: PropTypes.func,
   onHistoryChange: PropTypes.func.isRequired,

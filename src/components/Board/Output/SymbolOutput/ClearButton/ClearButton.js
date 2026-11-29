@@ -13,7 +13,12 @@ export class ClearButton extends Component {
   };
 
   render() {
-    const { hidden, increaseOutputButtons, label = 'Clear', ...other } = this.props;
+    const {
+      hidden,
+      increaseOutputButtons,
+      label = 'Clear',
+      ...other
+    } = this.props;
 
     return (
       <Scannable disabled={hidden}>

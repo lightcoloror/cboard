@@ -5,6 +5,26 @@ const CBOARD_COMMUNICATION_CONCEPT_PROFILES = {
     excludeTokens: ['打开'],
     category: 'description'
   },
+  // Existing CBoard tile aP9FKgU3F (symbol.descriptiveQuantity.slow): a snail
+  // with an arrow, reviewed as an abstract general-speed drawing. It may carry
+  // the bare speed word 慢, but not a whole speech-repair request and not the
+  // degree 一点. The alternative speech-request tile 4676 belongs to the
+  // repair board and is deliberately not linked here.
+  'symbol.descriptiveQuantity.slow': {
+    label: '慢速',
+    synonyms: ['慢'],
+    excludeTokens: [
+      '慢一点',
+      '慢点',
+      '说慢一点',
+      '请说慢一点',
+      '说慢点',
+      '请说慢点',
+      '慢点说',
+      '请慢点说'
+    ],
+    category: 'description'
+  },
   'symbol.peopleActions.toOpen': {
     label: '拧开盖子',
     synonyms: ['拧开瓶盖'],
@@ -85,7 +105,7 @@ const CBOARD_COMMUNICATION_CONCEPT_PROFILES = {
   },
   'cboard.symbol.toWatchTv': {
     label: '看电视',
-    synonyms: ['电视', '开电视', '看个电视'],
+    synonyms: ['看个电视'],
     excludeTokens: [],
     category: 'actions'
   },
@@ -258,7 +278,35 @@ export const CBOARD_COMMUNICATION_EXAMPLE_PHRASES = [
   '渴'
 ];
 
-export function getCboardCommunicationConceptProfile(labelKey) {
+const FLATSCREEN_TV_PROFILE = {
+  label: '电视',
+  synonyms: ['电视机'],
+  excludeTokens: ['看电视', '去看电视', '看个电视', '开电视'],
+  category: 'objects'
+};
+
+const GRAPEFRUIT_PROFILE = {
+  label: '柚子',
+  synonyms: ['葡萄柚'],
+  excludeTokens: [],
+  category: 'food'
+};
+
+export function getCboardCommunicationConceptProfile(labelKey, image) {
+  // CBoard uses the same translation key for a TV set and a person watching it.
+  if (
+    labelKey === 'cboard.symbol.toWatchTv' &&
+    /\/flatscreen_tv\.svg(?:[?#]|$)/.test(image || '')
+  ) {
+    return FLATSCREEN_TV_PROFILE;
+  }
+  // The translation is broad, while this specific Mulberry asset is grapefruit.
+  if (
+    labelKey === 'symbol.foodFruit.grapefruit' &&
+    image === '/symbols/mulberry/grapefruit.svg'
+  ) {
+    return GRAPEFRUIT_PROFILE;
+  }
   return CBOARD_COMMUNICATION_CONCEPT_PROFILES[labelKey] || null;
 }
 

@@ -19,6 +19,7 @@ import communicatorReducer from './components/Communicator/Communicator.reducer'
 import notificationsReducer from './components/Notifications/Notifications.reducer';
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
+import { migrateReviewedDefaultGallery } from './common/communicationSupport/defaultGalleryMigration';
 
 localForage.config({
   name: 'cboard',
@@ -124,11 +125,13 @@ export function createOrderedStorage(backend) {
   };
   const storage = {
     getItem: key => enqueue(() => backend.getItem(key)),
-    setItem: (key, value) => enqueue(async () => {
-      const result = await backend.setItem(key, value);
-      if (result === false) throw new Error('Persistence backend rejected the write');
-      return result;
-    }),
+    setItem: (key, value) =>
+      enqueue(async () => {
+        const result = await backend.setItem(key, value);
+        if (result === false)
+          throw new Error('Persistence backend rejected the write');
+        return result;
+      }),
     removeItem: key => enqueue(() => backend.removeItem(key))
   };
   orderedBackends.set(backend, storage);
@@ -151,7 +154,8 @@ export const boardMigrations = {
       ...state.board,
       syncMeta: state.board?.syncMeta ?? {}
     }
-  })
+  }),
+  2: state => migrateReviewedDefaultGallery(state, DEFAULT_BOARDS.advanced)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -162,8 +166,14 @@ export const boardSyncTransform = createTransform(
   { whitelist: ['board'] }
 );
 
-export function createPersistenceContext({ demoMode = false, storage, legacyStorage = localStorage } = {}) {
-  const strictStorage = createOrderedStorage(storage || (demoMode ? createAsyncMemoryStorage() : localForage));
+export function createPersistenceContext({
+  demoMode = false,
+  storage,
+  legacyStorage = localStorage
+} = {}) {
+  const strictStorage = createOrderedStorage(
+    storage || (demoMode ? createAsyncMemoryStorage() : localForage)
+  );
   const persistenceStorage = demoMode
     ? strictStorage
     : createMigratingStorage(legacyStorage, strictStorage);
@@ -171,7 +181,7 @@ export function createPersistenceContext({ demoMode = false, storage, legacyStor
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 1,
+    version: 2,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };
@@ -179,7 +189,8 @@ export function createPersistenceContext({ demoMode = false, storage, legacyStor
 }
 
 export default function createReducer(options = {}) {
-  const { rootConfig } = options.persistence || createPersistenceContext(options);
+  const { rootConfig } =
+    options.persistence || createPersistenceContext(options);
   const languagePersistConfig = {
     key: 'language',
     storage: rootConfig.storage,

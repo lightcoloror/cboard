@@ -29,7 +29,9 @@ it('renders without crashing', () => {
 });
 
 it('keeps a language array and preserves props when a translation fails', async () => {
-  importTranslation.mockRejectedValue(new Error('Translation chunk unavailable'));
+  importTranslation.mockRejectedValue(
+    new Error('Translation chunk unavailable')
+  );
   const platformLangs = ['zh-CN'];
   const props = {
     lang: 'zh-CN',
@@ -39,7 +41,9 @@ it('keeps a language array and preserves props when a translation fails', async 
     showNotification: jest.fn()
   };
   const wrapper = shallow(
-    <LanguageProvider {...props}><div /></LanguageProvider>,
+    <LanguageProvider {...props}>
+      <div />
+    </LanguageProvider>,
     { disableLifecycleMethods: true }
   );
 
@@ -50,8 +54,9 @@ it('keeps a language array and preserves props when a translation fails', async 
   expect(props.setLangs).toHaveBeenCalledWith(['zh-CN', DEFAULT_LANG]);
   expect(platformLangs).toEqual(['zh-CN']);
   const fallbackLangs = props.setLangs.mock.calls[0][0];
-  expect(languageProviderReducer(undefined, setLangs(fallbackLangs)).langs)
-    .toEqual([DEFAULT_LANG, 'zh-CN']);
+  expect(
+    languageProviderReducer(undefined, setLangs(fallbackLangs)).langs
+  ).toEqual([DEFAULT_LANG, 'zh-CN']);
   expect(props.changeLang).toHaveBeenCalledWith(DEFAULT_LANG);
   expect(props.showNotification).toHaveBeenCalled();
   wrapper.unmount();

@@ -1,0 +1,301 @@
+import {
+  buildReceiverMeaningAssessment,
+  isReceiverPunctuation
+} from './receiverContract';
+import {
+  buildReceiverLoopState,
+  prepareReceiverAssistedItems,
+  buildReceiverHistoryEntry,
+  buildReceiverHistoryPlayback,
+  restoreReceiverLoopState,
+  replaceReceiverReviewItem
+} from './receiverPipeline';
+import { buildCommunicationTileCatalog } from './symbolMatching';
+import {
+  buildArasaacSemanticFields,
+  getLocalPictogramCandidates
+} from './pictogramSemantics';
+import {
+  buildReceiverCorrectionFromEdit,
+  createReceiverDraftEntry
+} from './receiverLifecycle';
+import { buildRuntimeCommunicationCatalogItem } from './runtimePictogram';
+import { normalizeCommunicationHistory } from './storage';
+import boards from '../../api/boards.json';
+import messages from '../../translations/zh-CN.communication';
+
+test('text retention never resolves a question; punctuation is not an image task', () => {
+  const state = buildReceiverLoopState('你要不要喝水？', []);
+  const assisted = prepareReceiverAssistedItems(state.reviewItems);
+  const result = buildReceiverMeaningAssessment(state.inputText, assisted);
+  expect(result.requiresAssistance).toBe(true);
+  expect(
+    result.unresolvedMeaningItems.find(item => item.token === '要不要').role
+  ).toBe('疑问或选择');
+  expect(result.unresolvedMeaningItems.some(item => item.token === '？')).toBe(
+    false
+  );
+  expect(result.pictureCount).toBe(0);
+  expect(result.meaningfulCount).toBe(4);
+  expect(isReceiverPunctuation('？')).toBe(true);
+});
+
+test('assisted output preserves each occurrence, original text and unconfirmed feedback after restore', () => {
+  const state = buildReceiverLoopState('水，水，不要再热了。', []);
+  const items = prepareReceiverAssistedItems(state.reviewItems);
+  const entry = buildReceiverHistoryEntry(state.inputText, items);
+  expect(entry.output.map(item => item.label).join('')).toBe(state.inputText);
+  expect(entry.patientFeedback).toBeUndefined();
+  const restored = restoreReceiverLoopState(
+    { ...entry, recordStatus: 'draft' },
+    []
+  );
+  expect(restored.outputPreview).toEqual(entry.output);
+  expect(
+    buildReceiverMeaningAssessment(state.inputText, restored.reviewItems)
+      .requiresAssistance
+  ).toBe(true);
+  expect(state.reviewItems.some(item => !item.tile)).toBe(true);
+});
+
+test('question punctuation cannot silently turn a fully pictured statement into a resolved question', () => {
+  const items = [
+    { id: 'water', token: '水', tile: { tile: { image: '/water.svg' } } },
+    { id: 'q', token: '？', tile: { textOnly: true } }
+  ];
+  expect(
+    buildReceiverMeaningAssessment('水？', items).unresolvedMeaningItems[0]
+      .reason
+  ).toBe('question-context');
+  expect(buildReceiverMeaningAssessment('水。', items).requiresAssistance).toBe(
+    false
+  );
+});
+
+test('choosing a partial picture never hides its missing meaning, including after restart', () => {
+  const intl = { messages, formatMessage: ({ id }) => messages[id] || id };
+  const state = buildReceiverLoopState('今晚', boards.advanced, { intl });
+  const candidate = getLocalPictogramCandidates(
+    '今晚',
+    buildCommunicationTileCatalog(boards.advanced, intl)
+  )[0];
+  const items = replaceReceiverReviewItem(
+    state.reviewItems,
+    state.reviewItems[0].id,
+    candidate.item
+  );
+  const entry = buildReceiverHistoryEntry('今晚', items);
+  for (const reviewed of [
+    items,
+    restoreReceiverLoopState({ ...entry, recordStatus: 'draft' }, [], { intl })
+      .reviewItems
+  ]) {
+    expect(
+      buildReceiverMeaningAssessment('今晚', reviewed).unresolvedMeaningItems
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          token: '今晚',
+          reason: 'candidate-partial-meaning',
+          explanation: expect.stringContaining('今天')
+        })
+      ])
+    );
+  }
+});
+
+test('an unverified replacement survives draft review but cannot become the assisted picture or a learned match', () => {
+  const source = buildReceiverLoopState('书', []);
+  const row = source.reviewItems[0];
+  const picture = {
+    id: 'shelf',
+    displayLabel: '书架',
+    labels: ['书架'],
+    tile: { id: 'shelf', label: '书架', image: '/shelf.svg' }
+  };
+  const selected = replaceReceiverReviewItem(
+    source.reviewItems,
+    row.id,
+    picture
+  );
+  const entry = buildReceiverHistoryEntry(source.inputText, selected);
+  const draft = createReceiverDraftEntry(entry);
+  const restored = restoreReceiverLoopState(draft, []).reviewItems;
+  expect(restored[0].tile.id).toBe('shelf');
+  expect(
+    buildReceiverMeaningAssessment(source.inputText, restored)
+      .unresolvedMeaningItems
+  ).toContainEqual(
+    expect.objectContaining({
+      token: '书',
+      reason: 'manual-picture-unverified'
+    })
+  );
+  expect(
+    buildReceiverHistoryEntry(
+      source.inputText,
+      prepareReceiverAssistedItems(restored)
+    ).pictogramSequence[0]
+  ).toMatchObject({ pictogramId: null, originalToken: '书', textOnly: true });
+  expect(
+    buildReceiverCorrectionFromEdit(
+      draft,
+      'replace_pictogram',
+      source.reviewItems,
+      selected,
+      row.id
+    )
+  ).toMatchObject({ pictogramIdAfter: 'shelf', isUsedForLearning: false });
+});
+
+test('an existing reviewed lexicon alias still allows a manually selected picture', () => {
+  const source = buildReceiverLoopState('蛋', []);
+  const tile = { id: 'egg', label: '鸡蛋', image: '/egg.svg' };
+  const selected = replaceReceiverReviewItem(
+    source.reviewItems,
+    source.reviewItems[0].id,
+    { id: tile.id, displayLabel: tile.label, labels: [tile.label], tile }
+  );
+  expect(
+    buildReceiverMeaningAssessment('蛋', selected).requiresAssistance
+  ).toBe(false);
+  expect(prepareReceiverAssistedItems(selected)[0].tile.id).toBe('egg');
+});
+
+test('physical handoff uses the reviewed source and keeps the participants in the original order', () => {
+  const intl = { messages, formatMessage: ({ id }) => messages[id] || id };
+  const text = '爸爸把钥匙递给妈妈';
+  const state = buildReceiverLoopState(text, boards.advanced, { intl });
+  const item = state.reviewItems.find(row => row.token === '递给');
+  expect(state.reviewItems.map(row => row.token).join('')).toBe(text);
+  expect(item.tile.tile.image).toBe('/symbols/mulberry/give_,_to.svg');
+  const wrong = {
+    id: 'not-handoff',
+    displayLabel: '给',
+    labels: ['给'],
+    tile: { id: 'not-handoff', label: '给', image: '/different.svg' }
+  };
+  const edited = replaceReceiverReviewItem(state.reviewItems, item.id, wrong);
+  expect(
+    buildReceiverMeaningAssessment(text, edited).unresolvedMeaningItems
+  ).toContainEqual(
+    expect.objectContaining({
+      token: '递给',
+      reason: 'manual-picture-unverified'
+    })
+  );
+  expect(
+    prepareReceiverAssistedItems(edited).find(row => row.token === '递给').tile
+      .textOnly
+  ).toBe(true);
+});
+
+test('history playback keeps the original word when saved evidence is missing or conflicts', () => {
+  const source = {
+    direction: 'receive',
+    recordStatus: 'confirmed',
+    inputText: '蛋',
+    output: [{ id: 'wrong', label: '书架', image: '/shelf.svg' }],
+    pictogramSequence: [
+      {
+        pictogramId: 'wrong',
+        label: '书架',
+        originalToken: '蛋',
+        matchType: 'manual'
+      }
+    ]
+  };
+  const before = JSON.stringify(source);
+  const playback = buildReceiverHistoryPlayback(source);
+  expect(playback.needsReview).toBe(true);
+  expect(playback.items).toEqual([
+    expect.objectContaining({ textOnly: true, label: '蛋' })
+  ]);
+  expect(playback.snapshotItems).toEqual(source.output);
+  expect(JSON.stringify(source)).toBe(before);
+  const equivalent = {
+    ...source,
+    output: [{ id: 'egg', label: '鸡蛋', image: '/egg.svg' }],
+    pictogramSequence: [
+      {
+        pictogramId: 'egg',
+        label: '鸡蛋',
+        originalToken: '蛋',
+        matchType: 'manual'
+      }
+    ]
+  };
+  const revised = buildReceiverHistoryPlayback(equivalent, source);
+  expect(revised.needsReview).toBe(false);
+  expect(revised.items[0]).toMatchObject({ id: 'egg', originalToken: '蛋' });
+  expect(revised.snapshotItems).toEqual(source.output);
+  expect(
+    buildReceiverHistoryPlayback({ ...source, pictogramSequence: [] }).items[0]
+  ).toMatchObject({ textOnly: true, label: '蛋' });
+  expect(
+    buildReceiverHistoryPlayback({
+      ...source,
+      output: [{ ...source.output[0], label: '蛋' }]
+    }).items[0]
+  ).toMatchObject({ textOnly: true, label: '蛋' });
+  expect(
+    buildReceiverHistoryPlayback({
+      ...equivalent,
+      output: [{ ...equivalent.output[0], label: '蛋' }]
+    }).needsReview
+  ).toBe(false);
+});
+
+test('confirmed public pictures retain source evidence for ordinary history without trusting a relabelled image', () => {
+  const token = '吃饭';
+  const originalId = '38057';
+  const source = {
+    provider: 'arasaac',
+    originalId,
+    name: 'ARASAAC',
+    license: 'CC BY-NC-SA 4.0',
+    sourceUrl: 'https://arasaac.org/pictograms/38057'
+  };
+  const fields = buildArasaacSemanticFields(token, 'dine', 'en', originalId, {
+    keywords: ['lunch', 'dinner', 'dine'].map(keyword => ({ keyword }))
+  });
+  const tile = buildRuntimeCommunicationCatalogItem({
+    ...fields,
+    id: 'runtime_meal',
+    image: '/meal.png',
+    source
+  });
+  const entry = buildReceiverHistoryEntry(token, [
+    { id: 'review', token, tile, matchType: 'online' }
+  ]);
+  const [record] = normalizeCommunicationHistory([
+    { ...entry, recordStatus: 'confirmed' }
+  ]);
+  expect(buildReceiverHistoryPlayback(record).items[0]).toMatchObject({
+    id: 'runtime_meal',
+    originalToken: token
+  });
+
+  const old = {
+    ...record,
+    pictogramSequence: record.pictogramSequence.map(item => ({
+      ...item,
+      pictogramSemantics: undefined
+    }))
+  };
+  expect(buildReceiverHistoryPlayback(old).items[0]).toMatchObject({
+    label: token,
+    textOnly: true
+  });
+  const different = {
+    ...record,
+    output: record.output.map(item => ({
+      ...item,
+      attribution: { ...item.attribution, originalId: '9999' }
+    }))
+  };
+  expect(buildReceiverHistoryPlayback(different).items[0]).toMatchObject({
+    label: token,
+    textOnly: true
+  });
+});

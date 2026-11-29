@@ -10,6 +10,11 @@ export default defineMessages({
     defaultMessage:
       'Your internet connection is insufficient to reproduce an online voice properly.'
   },
+  localSpeechUnavailableAlert: {
+    id: 'cboard.components.Notifications.localSpeechUnavailableAlert',
+    defaultMessage:
+      'Device speech playback is unavailable in this browser. Visual communication still works.'
+  },
   changeVoiceOnError: {
     id: 'cboard.components.Notifications.changeVoiceOnError',
     defaultMessage: 'Change the voice'

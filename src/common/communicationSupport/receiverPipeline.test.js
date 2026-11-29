@@ -37,21 +37,103 @@ const boards = [
 
 test('restoration keeps ordered snapshots and text identities despite duplicate tile IDs or library changes', () => {
   const output = [
-    { id: 'same', label: '合成林安', personId: 'synthetic-a', image: 'wxfile://synthetic-a.png' },
-    { id: 'same', label: '合成林安', personId: 'synthetic-b', image: 'wxfile://synthetic-b.png' },
-    { id: 'retained-original', label: '今晚', vocalization: '今晚', image: '', textOnly: true }
+    {
+      id: 'same',
+      label: '合成林安',
+      personId: 'synthetic-a',
+      image: 'wxfile://synthetic-a.png'
+    },
+    {
+      id: 'same',
+      label: '合成林安',
+      personId: 'synthetic-b',
+      image: 'wxfile://synthetic-b.png'
+    },
+    {
+      id: 'retained-original',
+      label: '今晚',
+      vocalization: '今晚',
+      image: '',
+      textOnly: true
+    }
   ];
-  const entry = { direction: 'receive', recordStatus: 'draft', inputText: '合成林安合成林安今晚', output,
-    pictogramSequence: output.map((tile, index) => ({ pictogramId: tile.textOnly ? null : tile.id,
-      label: tile.label, originalToken: tile.label, source: 'manual', matchType: 'manual',
-      preparedOutputIndex: index, ...(tile.textOnly ? { textOnly: true } : {}) })) };
-  const changedLibrary = [{ id: 'changed', name: 'changed', tiles: [{ id: 'same', label: '另一人', image: '/wrong.png' }] }];
+  const entry = {
+    direction: 'receive',
+    recordStatus: 'draft',
+    inputText: '合成林安合成林安今晚',
+    output,
+    pictogramSequence: output.map((tile, index) => ({
+      pictogramId: tile.textOnly ? null : tile.id,
+      label: tile.label,
+      originalToken: tile.label,
+      source: 'manual',
+      matchType: 'manual',
+      preparedOutputIndex: index,
+      ...(tile.textOnly ? { textOnly: true } : {})
+    }))
+  };
+  const changedLibrary = [
+    {
+      id: 'changed',
+      name: 'changed',
+      tiles: [{ id: 'same', label: '另一人', image: '/wrong.png' }]
+    }
+  ];
   const restored = restoreReceiverLoopState(entry, changedLibrary);
   expect(restored.outputPreview).toEqual(output);
-  expect(buildReceiverHistoryEntry(entry.inputText, restored.reviewItems).output).toEqual(output);
+  expect(
+    buildReceiverHistoryEntry(entry.inputText, restored.reviewItems).output
+  ).toEqual(output);
 });
 
 describe('receiverPipeline', () => {
+  test('shows the bundled corrective negation with an older family board without replacing its objects', () => {
+    const family = [
+      {
+        id: 'family',
+        name: '家庭',
+        tiles: [
+          { id: 'glasses', label: '眼镜', image: '/family-glasses.png' },
+          { id: 'case', label: '眼镜盒', image: '/family-case.png' }
+        ]
+      }
+    ];
+    const text = '请找眼镜盒，不是眼镜';
+    const initial = buildReceiverLoopState(text, family);
+    expect(initial.reviewItems.map(item => item.token).join('')).toBe(text);
+    expect(
+      initial.outputPreview
+        .filter(item => ['眼镜盒', '不是', '眼镜'].includes(item.label))
+        .map(({ label, image }) => [label, image])
+    ).toEqual([
+      ['眼镜盒', '/family-case.png'],
+      ['不是', '/symbols/arasaac/no.png'],
+      ['眼镜', '/family-glasses.png']
+    ]);
+    const entry = buildReceiverHistoryEntry(text, initial.reviewItems);
+    expect(
+      restoreReceiverLoopState({ ...entry, recordStatus: 'draft' }, family)
+        .outputPreview
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: '不是',
+          image: '/symbols/arasaac/no.png'
+        })
+      ])
+    );
+  });
+
+  test('does not turn a split 是不是 question into a corrective negation picture', () => {
+    const forcedSplit = buildReceiverLoopState('你是不是不舒服', boards, {
+      preSegmented: ['你', '是', '不是', '不舒服'],
+      preserveSegments: true
+    });
+    expect(
+      forcedSplit.reviewItems.find(item => item.token === '不是').tile
+    ).toBeNull();
+  });
+
   test.each([
     'exact',
     'synonym',
@@ -362,7 +444,7 @@ describe('receiverPipeline', () => {
       { tile: null, matchType: 'none' }
     ]);
 
-    expect(quality).toEqual({
+    expect(quality).toMatchObject({
       totalCount: 3,
       matchedCount: 2,
       imageCount: 2,

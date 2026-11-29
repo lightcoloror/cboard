@@ -341,10 +341,10 @@ export function extractSpokenNumbers(rawText) {
     add(m.index, m.index + m[0].length, formatCents(cents), '元', 9);
   }
 
-  // 5. 货币口语省略 (十二块五, 三蚊五)
+  // 5. 货币口语省略 (十二块五, 三蚊五, 两个五, 三个八)
   // A counter after the digit can start a separate quantity, as in a price per slice.
   const rCurShort = new RegExp(
-    `(${N})\\s*${U_CUR}\\s*(${D19})${STOP_DIME}(?!\\s*(?:${U_QTY}|片))`,
+    `(${N})\\s*(?:${U_CUR}|[个個](?![人位件只隻碗杯张張包盒斤支瓶份盘盤本体条條双雙对對把粒碟头部辆輛台群点點号號岁歲月日年钟鐘]))\\s*(${D19})${STOP_DIME}(?!\\s*(?:${U_QTY}|片|号|號))`,
     'g'
   );
   while ((m = rCurShort.exec(text)) !== null) {

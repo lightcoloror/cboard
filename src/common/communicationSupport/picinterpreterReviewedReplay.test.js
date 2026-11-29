@@ -111,24 +111,39 @@ describe('PicInterpreter reviewed scenario replay', () => {
       // The verified bundled cards now cover ten occurrences of seven more
       // concepts: 吃, 水果, 尿布, 刷牙, 照片, 走, 走路.
       // daily-24/34: 可以 no longer uses a tin-can picture (2 occurrences).
-      // daily-02/32: 吃药 no longer uses the medicine object (3 occurrences).
-      // These are honest text fallbacks, not a regression to repair with aliases.
+      // daily-02/32: three oral-medication actions now use visually audited
+      // ARASAAC 30117; the medicine object remains forbidden. Replay 2026-11-08:
+      // baseline 154 missing occurrences -> 151. The older 152 snapshot had
+      // already drifted by two; keep the current corpus measurements explicit.
       // daily-06: 洗手 now uses the inspected bundled washing-hands action,
       // so it leaves both the missing set and the online reviewed-candidate set.
       // daily-33: 包扎伤口 no longer partially matches the wound object.
       // Preserve the whole action for the existing reviewed-image workflow.
       // daily-16 already uses the inspected built-in 开门 action (2026-10-16).
       // Source-copy replay confirms this reduction predates temperature/name fixes.
-      unmatchedOccurrences: 152,
-      unmatchedUnique: 101,
+      // 一会儿 now reuses the audited short-duration symbol (2026-11-08).
+      // daily-08: the reviewed 协助 alias reuses the existing 帮忙 picture.
+      unmatchedOccurrences: 149,
+      unmatchedUnique: 99,
       // 呼吸困难 is now one protected symptom, not separate 呼吸 / 困难
       // suggestions. Keep the coverage decrease visible; do not invent an alias.
       reviewedOccurrences: 99,
-      reviewedUnique: 70
+      reviewedUnique: 69
     });
     expect(
       result.reviewedOccurrences / result.unmatchedOccurrences
-    ).toBeCloseTo(99 / 152, 4);
+    ).toBeCloseTo(99 / 149, 4);
+  });
+
+  test('daily-08 covers 协助 with the reviewed help picture and preserves the original wording', () => {
+    const text = REVIEWED_SCENARIOS.find(([id]) => id === 'daily-08')[1];
+    const result = matchTextToCommunicationTiles(text, boardsFixture.advanced, {
+      intl
+    });
+    expect(result.matches.map(item => item.token).join('')).toBe(text);
+    expect(result.matches.find(item => item.token === '协助').tile.id).toBe(
+      'reviewed-common-4570'
+    );
   });
 
   test('daily-33 preserves bandaging as an action rather than a wound picture', () => {
@@ -185,7 +200,6 @@ describe('PicInterpreter reviewed scenario replay', () => {
   test('keeps the remaining unreviewed tokens explicit for safe follow-up', () => {
     expect(replayReviewedScenarios().unreviewedCounts).toEqual({
       呼吸困难: 1,
-      吃药: 3,
       先: 1,
       准确: 1,
       动作: 2,
@@ -234,7 +248,14 @@ describe('PicInterpreter reviewed scenario replay', () => {
       );
       const matches = result.matches.filter(item => item.token === token);
       expect(matches).toHaveLength(count);
-      matches.forEach(item => expect(item.tile).toBeNull());
+      matches.forEach(item => {
+        if (token === '吃药') {
+          expect(item.tile.tile.pictogramOriginalId).toBe('30117');
+          expect(item.tile.tile.labelKey).not.toBe(
+            'symbol.healthcareMedicalItems.medicine'
+          );
+        } else expect(item.tile).toBeNull();
+      });
       expect(result.matches.map(item => item.token).join('')).toBe(text);
       expect(getReviewedArasaacIds(token)).toEqual(ids);
     }

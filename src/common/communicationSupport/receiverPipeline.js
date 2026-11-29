@@ -13,18 +13,45 @@ import {
 import {
   RECEIVER_PIPELINE_CONTRACT_VERSION,
   getReceiverMatchConfidence,
-  normalizeReceiverMatchType
+  hasEquivalentReceiverPicture,
+  isUnverifiedManualReceiverPicture,
+  normalizeReceiverMatchType,
+  receiverReviewMatchesSource
 } from './receiverContract';
 import {
   DEVICE_PRIVATE_PICTOGRAM_PROVIDER,
   getPictogramAttribution
 } from './pictogramAttribution';
 import { isAutomaticCommunicationCandidateAllowed } from './chineseLexicon';
+import {
+  assessPictogramCandidate,
+  normalizePictogramSemantics
+} from './pictogramSemantics';
+import { isPictogramAllowedInContext } from './pictogramSearchContext';
+
+const correctiveNegationBoard = {
+  id: 'tuyujia-receiver-builtins',
+  name: '内置图卡',
+  tiles: [
+    {
+      id: 'tuyujia-builtin-corrective-no',
+      label: '不是',
+      vocalization: '不是',
+      image: '/symbols/arasaac/no.png',
+      communicationCategory: 'core',
+      pictogramProvider: 'arasaac',
+      pictogramOriginalId: 'no.png'
+    }
+  ]
+};
 
 export {
   RECEIVER_LOW_CONFIDENCE_THRESHOLD,
   RECEIVER_PIPELINE_CONTRACT_VERSION,
   buildReceiverMatchQuality,
+  buildReceiverMeaningAssessment,
+  isReceiverPunctuation,
+  isUnverifiedManualReceiverPicture,
   getReceiverMatchConfidence,
   normalizeReceiverMatchType
 } from './receiverContract';
@@ -84,16 +111,31 @@ export function buildReceiverLoopState(text, boards, options = {}) {
   const catalog = missingTokenRecords.length
     ? buildCommunicationTileCatalog(boards, options.intl)
     : [];
-  const reviewItems = missingTokenRecords.length
+  const resolvedReviewItems = missingTokenRecords.length
     ? applyCommunicationContextGuards(
         applyMissingTokenResolutions(
           initialReviewItems,
           applicableMissingTokenRecords,
-          catalog
+          catalog,
+          result.inputText
         ),
         catalog
       )
     : initialReviewItems;
+  let preceding = '';
+  let correctiveNegation;
+  const reviewItems = resolvedReviewItems.map(item => {
+    const isCorrectiveNegation =
+      item.token === '不是' && !/(?:^|[^不])是$/u.test(preceding);
+    preceding += item.token;
+    if (!isCorrectiveNegation || item.tile || item.personalReference)
+      return item;
+    // Saved family boards can pre-date the reviewed bundled negation tile.
+    correctiveNegation =
+      correctiveNegation ||
+      buildCommunicationTileCatalog([correctiveNegationBoard], options.intl)[0];
+    return { ...item, tile: correctiveNegation, matchType: 'exact' };
+  });
   const matchedCount = reviewItems.filter(item => item.tile).length;
 
   return {
@@ -117,6 +159,9 @@ function createPersistedCatalogItem(sequenceItem, outputItem) {
   const pictogramAttribution =
     getPictogramAttribution(sequenceItem) ||
     getPictogramAttribution(outputItem);
+  const pictogramSemantics = normalizePictogramSemantics(
+    sequenceItem.pictogramSemantics
+  );
 
   const displayLabel = String(
     sequenceItem.label ||
@@ -131,9 +176,11 @@ function createPersistedCatalogItem(sequenceItem, outputItem) {
     image: outputItem.image,
     ...(outputItem.mediaType ? { mediaType: outputItem.mediaType } : {}),
     ...(outputItem.video ? { video: outputItem.video } : {}),
-    ...(pictogramAttribution ? { pictogramAttribution } : {})
+    ...(pictogramAttribution ? { pictogramAttribution } : {}),
+    ...(pictogramSemantics ? { pictogramSemantics } : {})
   };
   if (outputItem.personId) tile.semanticDomain = 'people';
+  if (outputItem.personId) tile.personId = outputItem.personId;
   if (outputItem.keyPath) tile.keyPath = outputItem.keyPath;
   if (outputItem.backgroundColor) {
     tile.backgroundColor = outputItem.backgroundColor;
@@ -187,12 +234,16 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
   let reviewItems = sequence.map(item => {
     const pictogramId = String(item.pictogramId || '').trim();
     const token = String(item.originalToken || item.label || '');
-    const outputIndex = Number.isInteger(item.preparedOutputIndex) ? item.preparedOutputIndex : outputCursor;
+    const outputIndex = Number.isInteger(item.preparedOutputIndex)
+      ? item.preparedOutputIndex
+      : outputCursor;
     const saved = savedOutput[outputIndex];
     if (pictogramId || item.textOnly) outputCursor += 1;
-    const aligned = saved && (item.textOnly
-      ? saved.textOnly && saved.label === token
-      : String(saved.id) === pictogramId);
+    const aligned =
+      saved &&
+      (item.textOnly
+        ? saved.textOnly && saved.label === token
+        : String(saved.id) === pictogramId);
     let tile =
       item.textOnly === true
         ? createTextCommunicationCatalogItem(
@@ -200,8 +251,11 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
             aligned ? saved.id : `text-restored-${createId('text')}`
           )
         : pictogramId
-        ? (aligned ? createPersistedCatalogItem(item, saved)
-          : savedOutput.length ? null : catalogById.get(pictogramId))
+        ? aligned
+          ? createPersistedCatalogItem(item, saved)
+          : savedOutput.length
+          ? null
+          : catalogById.get(pictogramId)
         : null;
     if (tile && item.textOnly && aligned) tile.persistedOutput = { ...saved };
 
@@ -236,7 +290,9 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
       ...(item.lookupToken ? { lookupToken: item.lookupToken } : {}),
       ...(item.sourceSpan ? { sourceSpan: item.sourceSpan } : {}),
       ...(item.source ? { source: String(item.source) } : {}),
-      ...(Number.isInteger(item.preparedOutputIndex) ? { preparedOutputIndex: item.preparedOutputIndex } : {})
+      ...(Number.isInteger(item.preparedOutputIndex)
+        ? { preparedOutputIndex: item.preparedOutputIndex }
+        : {})
     };
   });
   if (entry.recordStatus === 'draft') {
@@ -347,10 +403,119 @@ export function retainReceiverReviewItemAsText(reviewItems, itemId) {
   );
 }
 
+// Called only after explicit partner confirmation. No correction learning,
+// picture substitution, or inferred patient feedback is produced here.
+export function prepareReceiverAssistedItems(reviewItems) {
+  return reviewItems.reduce(
+    (items, item) =>
+      !item.tile || isUnverifiedManualReceiverPicture(item)
+        ? retainReceiverReviewItemAsText(items, item.id)
+        : items,
+    reviewItems
+  );
+}
+
+function hasHistoryPictureEvidence(item, saved, inputText) {
+  const picture = item.tile;
+  const output = picture?.persistedOutput;
+  // Automatic output uses the original token as its caption. Verify the
+  // picture's own label separately so a caption cannot vouch for a wrong image.
+  if (
+    !saved?.originalToken ||
+    !output ||
+    item.matchType === 'partial' ||
+    (output.label !== picture.displayLabel && output.label !== item.token)
+  )
+    return false;
+  if (
+    !isPictogramAllowedInContext(item.token, picture.tile, {
+      sourceText: inputText
+    })
+  )
+    return false;
+  if (item.matchType !== 'online')
+    return hasEquivalentReceiverPicture(item.token, picture);
+
+  const source = getPictogramAttribution(saved);
+  const outputSource = getPictogramAttribution(output);
+  if (
+    !source ||
+    source.provider !== outputSource?.provider ||
+    source.originalId !== outputSource?.originalId
+  )
+    return false;
+  const evidence = assessPictogramCandidate(item.token, {
+    id: picture.id,
+    image: output.image,
+    source,
+    semantics: picture.tile.pictogramSemantics
+  });
+  // These are the already-confirmed occurrence's reviewed or individually
+  // audited matches. A merely related public search result still falls back.
+  return (
+    evidence.eligible &&
+    ['reviewed-source', 'audited-action-destination'].includes(evidence.reason)
+  );
+}
+
+// A playback is a projection, never an update of the confirmed snapshot.
+export function buildReceiverHistoryPlayback(
+  record,
+  originalSnapshot = record
+) {
+  const inputText = String(record?.inputText || record?.sentence || '');
+  const restored = restoreReceiverLoopState(record, []);
+  const savedSequence = (Array.isArray(record?.pictogramSequence)
+    ? record.pictogramSequence
+    : []
+  ).filter(item => item && (item.originalToken || item.label));
+  let needsReview = false;
+  let reviewItems;
+  if (
+    !restored ||
+    !receiverReviewMatchesSource(inputText, restored.reviewItems)
+  ) {
+    needsReview = true;
+    reviewItems = inputText
+      ? retainReceiverReviewItemAsText(
+          [{ id: 'original', token: inputText }],
+          'original'
+        )
+      : [];
+  } else {
+    reviewItems = restored.reviewItems.map((item, index) => {
+      if (item.tile?.textOnly) return item;
+      if (hasHistoryPictureEvidence(item, savedSequence[index], inputText))
+        return item;
+      needsReview = true;
+      return retainReceiverReviewItemAsText([item], item.id)[0];
+    });
+  }
+  const entry = buildReceiverHistoryEntry(inputText, reviewItems);
+  return {
+    inputText,
+    reviewItems,
+    needsReview,
+    sequence: entry.pictogramSequence,
+    items: entry.output.map((item, index) => ({
+      ...item,
+      originalToken: reviewItems[index]?.token || inputText
+    })),
+    snapshotItems: (Array.isArray(originalSnapshot?.output)
+      ? originalSnapshot.output
+      : []
+    ).filter(item => item && typeof item.label === 'string')
+  };
+}
+
 export function buildReceiverOutputPreview(reviewItems) {
-  return reviewItems.flatMap(item => item.tile && item.tile.persistedOutput
-    ? [{ ...item.tile.persistedOutput }]
-    : createCommunicationOutputFromMatches([item], { preserveAutomaticSource: true }));
+  return reviewItems.flatMap(item =>
+    item.tile && item.tile.persistedOutput
+      ? [{ ...item.tile.persistedOutput }]
+      : createCommunicationOutputFromMatches([item], {
+          preserveAutomaticSource: true
+        })
+  );
 }
 
 export function buildReceiverHistoryEntry(inputText, reviewItems) {
@@ -364,11 +529,16 @@ export function buildReceiverHistoryEntry(inputText, reviewItems) {
     const tile = item && item.tile;
     // Unresolved cards are not present in output. Index snapshots by the
     // emitted occurrence, not by the review row (or by a repeated tile ID).
-    const emitsOutput = tile && !(tile.textOnly && !String(item.token || '').trim());
+    const emitsOutput =
+      tile && !(tile.textOnly && !String(item.token || '').trim());
     const preparedOutputIndex = emitsOutput ? outputIndex++ : -1;
     const explicitSource = String((item && item.source) || '').trim();
     const attribution = getPictogramAttribution(tile);
     const provider = String((attribution && attribution.provider) || '').trim();
+    const pictogramSemantics =
+      matchType === 'online'
+        ? normalizePictogramSemantics(tile?.tile?.pictogramSemantics)
+        : null;
     const source = !tile
       ? 'unresolved'
       : provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
@@ -390,7 +560,8 @@ export function buildReceiverHistoryEntry(inputText, reviewItems) {
       ...(item.lookupToken ? { lookupToken: item.lookupToken } : {}),
       ...(item.sourceSpan ? { sourceSpan: item.sourceSpan } : {}),
       ...(emitsOutput ? { preparedOutputIndex } : {}),
-      ...(attribution ? { attribution } : {})
+      ...(attribution ? { attribution } : {}),
+      ...(pictogramSemantics ? { pictogramSemantics } : {})
     };
   });
 

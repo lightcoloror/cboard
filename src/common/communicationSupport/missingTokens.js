@@ -8,7 +8,12 @@ import {
   isAutomaticCommunicationCandidateAllowed
 } from './chineseLexicon';
 import { rankPictogramCandidates } from './pictogramSemantics';
+import { isPictogramAllowedInContext } from './pictogramSearchContext';
 import { applyCommunicationContextGuards } from './symbolMatching';
+import {
+  isPublicPictogramReviewIntent,
+  receiverVisualIntent
+} from './pictogramVisualReview';
 
 export const MISSING_TOKEN_STATUSES = {
   new: 'new',
@@ -47,12 +52,65 @@ export function normalizeMissingTokenSuggestions(
     : normalized.slice(0, MAX_MISSING_TOKEN_SUGGESTIONS);
 }
 
-export function getMissingTokenSuggestions(record) {
-  return normalizeMissingTokenSuggestions(
+function findVisualReview(visual, picture) {
+  return (
+    visual?.reviews?.find(
+      review => review.id === picture.id && review.image === picture.image
+    ) || null
+  );
+}
+
+export function getMissingTokenVisualReview(record, picture) {
+  return findVisualReview(record?.contextualVisualReview, picture);
+}
+
+export function getMissingTokenSuggestions(record, sourceText) {
+  const visual = record?.contextualVisualReview;
+  const candidates = normalizeMissingTokenSuggestions(
     record && record.suggestedPictograms,
     record && record.suggestedPictogram,
     record && record.normalizedToken
+  ).filter(
+    picture =>
+      isPictogramAllowedInContext(record.normalizedToken, picture, {
+        sourceText
+      }) && findVisualReview(visual, picture)?.verdict !== 'conflict'
   );
+  const intent = receiverVisualIntent(record?.normalizedToken, sourceText)
+    ?.intent;
+  const preferred =
+    intent &&
+    intent === visual?.intent &&
+    candidates.find(picture => picture.id === visual.preferredId);
+  return preferred
+    ? [preferred, ...candidates.filter(picture => picture !== preferred)]
+    : candidates;
+}
+
+export function normalizeMissingTokenVisualReview(value, candidates) {
+  const intent = value?.intent;
+  if (!isPublicPictogramReviewIntent(intent) || !Array.isArray(value?.reviews))
+    return null;
+  const reviews = value.reviews
+    .filter(
+      item =>
+        item &&
+        /^[a-f0-9]{64}$/.test(item.sha256) &&
+        typeof item.id === 'string' &&
+        typeof item.image === 'string' &&
+        (item.verdict === 'conflict' ||
+          (['match', 'uncertain'].includes(item.verdict) &&
+            candidates.some(
+              picture => picture.id === item.id && picture.image === item.image
+            )))
+    )
+    .slice(0, MAX_MISSING_TOKEN_SUGGESTIONS)
+    .map(({ id, image, sha256, verdict }) => ({ id, image, sha256, verdict }));
+  if (!reviews.length) return null;
+  const preferred = reviews.find(
+    item => item.id === value.preferredId && item.verdict === 'match'
+  );
+  return { intent, reviews, preferredId: preferred?.id || null };
 }
 
 export function countPendingMissingTokens(
@@ -346,6 +404,7 @@ export function reviewMissingTokenRecord(
     status,
     updatedAt: now()
   };
+  delete updated.contextualVisualReview;
 
   if (status === MISSING_TOKEN_STATUSES.resolved) {
     updated.resolvedPictogramId = resolvedPictogramId;
@@ -389,6 +448,16 @@ export function reviewMissingTokenRecord(
     updated.reviewedByCaregiver = status === MISSING_TOKEN_STATUSES.ignored;
   }
 
+  if (
+    status === MISSING_TOKEN_STATUSES.suggested ||
+    status === MISSING_TOKEN_STATUSES.new
+  ) {
+    const visual = normalizeMissingTokenVisualReview(
+      review?.contextualVisualReview,
+      updated.suggestedPictograms
+    );
+    if (visual) updated.contextualVisualReview = visual;
+  }
   return [updated, ...current.filter(record => record.id !== recordId)];
 }
 
@@ -444,7 +513,12 @@ export function filterMissingTokenResolutionsByCorrectionMemory(
   });
 }
 
-export function applyMissingTokenResolutions(reviewItems, records, catalog) {
+export function applyMissingTokenResolutions(
+  reviewItems,
+  records,
+  catalog,
+  sourceText
+) {
   const resolvedByToken = new Map(
     (Array.isArray(records) ? records : [])
       .filter(
@@ -491,6 +565,14 @@ export function applyMissingTokenResolutions(reviewItems, records, catalog) {
     const candidate =
       catalogByPictogramId.get(record.resolvedPictogramId) ||
       buildRuntimeCommunicationCatalogItem(record.resolvedPictogram);
+    if (
+      candidate &&
+      !isPictogramAllowedInContext(item.token, candidate.tile, {
+        sourceText,
+        label: candidate.displayLabel
+      })
+    )
+      return item;
     // Re-check old automatic resolutions as well as newly proposed ones. An
     // explicitly reviewed caregiver choice remains available as a manual choice.
     if (

@@ -10,7 +10,7 @@ export const MAX_RECEIVER_SHARE_ITEMS = 40;
 const CANVAS_PADDING = 64;
 const CARD_GAP = 24;
 const CARD_HEIGHT_SINGLE = 320;
-const CARD_HEIGHT_DOUBLE = 280;
+const PURE_PUNCTUATION_PATTERN = /^[\s.,!?;:'"()[\]{}\-_/\\~`@#$%^&*+=<>|，。！？；：、（）【】《》“”‘’—…·～]+$/;
 
 function normalizeText(value, maxLength) {
   return String(value || '')
@@ -48,6 +48,7 @@ function normalizeReceiverShareItem(item, index) {
   const label = normalizeText(item.label, 48);
   const image = normalizeText(item.image, 2048);
   if (!label && !image) return null;
+  if (!image && PURE_PUNCTUATION_PATTERN.test(label)) return null;
   const attribution = getPictogramAttribution(item);
   const attributionText = formatPictogramAttribution(attribution);
 
@@ -113,11 +114,11 @@ export function buildReceiverShareLayout(document) {
   }
 
   const width = RECEIVER_SHARE_CANVAS_WIDTH;
-  const columns = document.items.length > 4 ? 2 : 1;
-  const cardHeight = columns === 1 ? CARD_HEIGHT_SINGLE : CARD_HEIGHT_DOUBLE;
+  const columns = 1;
+  const cardHeight = CARD_HEIGHT_SINGLE;
   const cardWidth =
     (width - CANVAS_PADDING * 2 - CARD_GAP * (columns - 1)) / columns;
-  const imageSize = columns === 1 ? 220 : 164;
+  const imageSize = 220;
   const textBlocks = [];
   const imageBlocks = [];
   const rectangles = [];

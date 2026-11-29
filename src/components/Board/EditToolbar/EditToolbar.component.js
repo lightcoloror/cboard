@@ -117,19 +117,25 @@ function EditToolbar({
   const context = JSON.stringify([deleteContextKey, board?.id]);
   liveContext.current = { context, isSelecting };
 
-  useLayoutEffect(() => () => {
-    mounted.current = false;
-    dialogOpen.current = false;
-    activeDelete.current = null;
-  }, []);
+  useLayoutEffect(
+    () => () => {
+      mounted.current = false;
+      dialogOpen.current = false;
+      activeDelete.current = null;
+    },
+    []
+  );
 
-  useLayoutEffect(() => {
-    activeDelete.current = null;
-    dialogOpen.current = false;
-    setOpenDeleteTilesDialog(false);
-    setIsDeleting(false);
-    setDeleteFailed(false);
-  }, [context, isSelecting]);
+  useLayoutEffect(
+    () => {
+      activeDelete.current = null;
+      dialogOpen.current = false;
+      setOpenDeleteTilesDialog(false);
+      setIsDeleting(false);
+      setDeleteFailed(false);
+    },
+    [context, isSelecting]
+  );
 
   const handleOpenDeleteTilesDialog = () => {
     if (activeDelete.current) return;
@@ -150,15 +156,23 @@ function EditToolbar({
     if (activeDelete.current || !dialogOpen.current) return false;
     const attempt = {};
     activeDelete.current = attempt;
-    const guard = () => mounted.current && dialogOpen.current &&
-      activeDelete.current === attempt && liveContext.current.context === context &&
+    const guard = () =>
+      mounted.current &&
+      dialogOpen.current &&
+      activeDelete.current === attempt &&
+      liveContext.current.context === context &&
       liveContext.current.isSelecting;
     setIsDeleting(true);
     setDeleteFailed(false);
     try {
-      const result = await (deleteContextKey == null ? onDeleteClick() : onDeleteClick({ guard }));
+      const result = await (deleteContextKey == null
+        ? onDeleteClick()
+        : onDeleteClick({ guard }));
       if (!guard()) return false;
-      if (result !== true && !(deleteContextKey == null && result === undefined)) {
+      if (
+        result !== true &&
+        !(deleteContextKey == null && result === undefined)
+      ) {
         setDeleteFailed(true);
         return false;
       }
@@ -257,8 +271,16 @@ function EditToolbar({
               </DialogTitle>
               <DialogContent>
                 {intl.formatMessage(messages.deleteTileDescription)}
-                {isDeleting && <p role="status">{intl.formatMessage(messages.deleteSaving)}</p>}
-                {deleteFailed && <p role="alert">{intl.formatMessage(messages.deleteFailed)}</p>}
+                {isDeleting && (
+                  <p role="status">
+                    {intl.formatMessage(messages.deleteSaving)}
+                  </p>
+                )}
+                {deleteFailed && (
+                  <p role="alert">
+                    {intl.formatMessage(messages.deleteFailed)}
+                  </p>
+                )}
               </DialogContent>
               <DialogActions>
                 <Button onClick={handleCloseDeleteTilesDialog} color="primary">

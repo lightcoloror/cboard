@@ -40,6 +40,10 @@ const COMPOSITION_BOUNDARY_TERMS = new Set([
   '有',
   '是'
 ]);
+// An exact whole-word card may keep the reviewed speed/degree boundary only
+// for this narrow head/tail set. Everything else stays split as today.
+const WHOLE_UNIT_SPLIT_HEADS = new Set(['慢']);
+const WHOLE_UNIT_SPLIT_TAILS = new Set(['一点', '点']);
 const MATCH_STAGE_GAP = 100;
 const DOMAIN_MATCH_BONUS = 40;
 const TEXT_SEPARATOR_CHARS = new Set(
@@ -53,6 +57,41 @@ function isSeparatorToken(token) {
       char => /\s/.test(char) || TEXT_SEPARATOR_CHARS.has(char)
     )
   );
+}
+
+// A plain UI upload is persisted as a base64 bitmap data URI on the user's own
+// board and declares no provider. A cached public-gallery picture can also be
+// inline, so a declared provider, attribution or source object must keep it out
+// of this shape. SVG is used for system/bundled inline icons and blob: URLs are
+// temporary object URLs, so neither is evidence of a persisted user upload. No
+// tile id, board id or label is hard-coded: only the persisted shape is used.
+const LOCAL_UPLOAD_IMAGE_PATTERN = /^data:image\/(?:png|jpe?g|gif|webp);base64,/i;
+const PICTOGRAM_DECLARATION_KEYS = [
+  'pictogramAttribution',
+  'attribution',
+  'source'
+];
+
+function hasDeclaredPictogramSource(tile) {
+  if (!tile || typeof tile !== 'object') return false;
+  if (
+    String(tile.pictogramProvider || '').trim() ||
+    String(tile.pictogramOriginalId || '').trim()
+  ) {
+    return true;
+  }
+  for (let index = 0; index < PICTOGRAM_DECLARATION_KEYS.length; index += 1) {
+    const value = tile[PICTOGRAM_DECLARATION_KEYS[index]];
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isOrdinaryUploadedPicture(tile) {
+  if (!tile || hasDeclaredPictogramSource(tile)) return false;
+  return LOCAL_UPLOAD_IMAGE_PATTERN.test(String(tile.image || ''));
 }
 
 export function createTextCommunicationCatalogItem(token, id) {
@@ -139,7 +178,7 @@ function normalizeTile(tile, board, intl) {
   const boardMetadata = getCommunicationTileMetadata(board);
   const conceptProfile = tile.label
     ? null
-    : getCboardCommunicationConceptProfile(tile.labelKey);
+    : getCboardCommunicationConceptProfile(tile.labelKey, tile.image);
   const displayLabel = conceptProfile
     ? conceptProfile.label
     : resolvedLabel || tile.label || tile.vocalization;
@@ -236,19 +275,30 @@ function scoreCandidate(token, candidate, lexiconEntry) {
   }
 
   let score = base;
+  const rawTile = candidate.tile.tile;
   // Scoped boards already apply patient/workspace preferences. Within the
   // same match stage prefer their explicit personal photo over a generic
-  // person card, without letting an alias outrank an exact relationship.
-  const attribution =
-    candidate.tile.semanticDomain === 'people'
-      ? getPictogramAttribution(candidate.tile)
-      : null;
+  // card, without letting an alias outrank an exact label. This applies to
+  // objects/actions too: new public defaults must not displace a user's own
+  // explicitly labelled picture of the same concept.
+  const attribution = getPictogramAttribution(candidate.tile);
   if (
     attribution &&
     attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
   ) {
-    if (token !== candidate.tile.tile.label) return Number.NEGATIVE_INFINITY;
+    if (token !== rawTile.label) return Number.NEGATIVE_INFINITY;
     score += 50; // domain bonus + photo bonus stays below the 100 stage gap
+  } else if (
+    candidate.matchType === 'exact' &&
+    token === rawTile.label &&
+    isOrdinaryUploadedPicture(rawTile)
+  ) {
+    // A plain UI upload (inline data URI, random tile id, no provider) is the
+    // user's own picture of exactly that label. Give it the same same-stage
+    // preference so a later generic default cannot displace it. Never apply it
+    // in a synonym/partial stage: a different word, a near-synonym or a
+    // role/action conflict must not climb with the data URI.
+    score += 50; // stays below MATCH_STAGE_GAP
   }
 
   if (candidate.matchType === 'partial') {
@@ -290,11 +340,15 @@ function mapCandidates(items, matchType, matchedKey, matchedLabelLength) {
   }));
 }
 
-function normalizeSegments(segments) {
+function normalizeSegments(segments, protectedNames = []) {
   const normalized = [];
 
   for (let index = 0; index < segments.length; index += 1) {
     const token = segments[index];
+    if (protectedNames.includes(token)) {
+      normalized.push(token);
+      continue;
+    }
     const nextToken = segments[index + 1];
     const tailChar = token ? token[token.length - 1] : '';
     const entry = findChineseCommunicationEntry(token);
@@ -323,8 +377,36 @@ function normalizeSegments(segments) {
   return normalized;
 }
 
+// Reuse the registered-name spans to repair only external token boundaries.
+// Keep every character and all non-name boundaries supplied by the caregiver;
+// this is not another tokenizer or an inference about unfamiliar people.
+function preserveRegisteredNameBoundaries(segments, registeredNames) {
+  const text = segments.join('');
+  const spans = findCommunicationPersonSpans(text, registeredNames).filter(
+    span => span.personal
+  );
+  if (!spans.length) return segments.slice();
+  let cursor = 0;
+  const boundaries = new Set([0, text.length]);
+  segments.forEach(token => {
+    cursor += token.length;
+    boundaries.add(cursor);
+  });
+  spans.forEach(span => {
+    for (const boundary of boundaries) {
+      if (boundary > span.start && boundary < span.end)
+        boundaries.delete(boundary);
+    }
+    boundaries.add(span.start);
+    boundaries.add(span.end);
+  });
+  const ordered = [...boundaries].sort((a, b) => a - b);
+  return ordered.slice(1).map((end, index) => text.slice(ordered[index], end));
+}
+
 function mergeUnmatchedWithNextToken(matches, catalog, personalTerms) {
   const merged = [];
+  const registeredNames = getPersonalPersonTerms(catalog);
 
   for (let index = 0; index < matches.length; index += 1) {
     const current = matches[index];
@@ -336,6 +418,8 @@ function mergeUnmatchedWithNextToken(matches, catalog, personalTerms) {
       !current.tile &&
       !current.personalReference &&
       next &&
+      !next.personalReference &&
+      !registeredNames.includes(next.token) &&
       !hasHelpPossessiveContinuation(
         current.token + next.token,
         matches
@@ -420,11 +504,13 @@ export function applyCommunicationContextGuards(
     .map(item => item.tile.label)
     .concat(getPersonalPersonTerms(catalog));
   const source = matches.map(item => item.token).join('');
-  const names = findCommunicationPersonSpans(source, personalTerms);
+  const names = findCommunicationPersonSpans(source, personalTerms, {
+    contextualNames: getPersonalPersonTerms(catalog)
+  });
   // Occurrence spans also cover AI/manual token boundaries such as 热 / 一下
   // and 加 / 热. A learned 热 picture must not erase the heating action.
   const heatingActions = [],
-    heatingPattern = /加热|热一下|热一热/g;
+    heatingPattern = /加热|热一下|热一热|(?:再|重新|不用|不要|别)热/g;
   let heatingMatch;
   while ((heatingMatch = heatingPattern.exec(source))) {
     heatingActions.push({
@@ -506,22 +592,67 @@ export function applyCommunicationContextGuards(
 // the same occurrence-aware guard rather than a second matching dictionary.
 export const applyCommunicationPersonContextGuard = applyCommunicationContextGuards;
 
+// Exact whole-unit cards win over the generic speed/degree split, but only when
+// the same exact-candidate availability, excludeTokens and alias guards used by
+// normal matching accept the card. A picture string alone is not equivalence,
+// and the unit is never registered as a person name.
+function getExactWholeUnitTokens(catalog) {
+  const labels = new Set();
+  catalog.forEach(item => {
+    if (!item || isPrivatePerson(item)) return;
+    item.labels.forEach(label => {
+      const pair = splitCommunicationGrammarPair(label);
+      if (
+        pair &&
+        WHOLE_UNIT_SPLIT_HEADS.has(pair[0]) &&
+        WHOLE_UNIT_SPLIT_TAILS.has(pair[1])
+      ) {
+        labels.add(label);
+      }
+    });
+  });
+  const tokens = new Set();
+  labels.forEach(label => {
+    const exactCandidates = catalog.filter(
+      item => !isPrivatePerson(item) && item.labels.includes(label)
+    );
+    const best = pickBestCandidate(
+      label,
+      mapCandidates(exactCandidates, 'exact', label),
+      findChineseCommunicationEntry(label)
+    );
+    if (best) tokens.add(label);
+  });
+  return tokens;
+}
+
 export function matchTextToCommunicationTiles(text, boards, options = {}) {
   const catalog = buildCommunicationTileCatalog(boards, options.intl);
+  const registeredNames = getPersonalPersonTerms(catalog);
   // Reuse the existing person/category metadata and labels. User phrases and
   // synonyms are not a second segmentation dictionary; names stay workspace scoped.
   const personalTerms = catalog
     .filter(item => item.semanticDomain === 'people' && item.tile.label)
     .map(item => item.tile.label)
-    .concat(getPersonalPersonTerms(catalog));
+    .concat(registeredNames);
   const rawSegmentation = options.preSegmented
-    ? { segments: options.preSegmented, engine: 'intl-segmenter' }
-    : segmentChineseCommunicationText(text, { personalTerms });
+    ? {
+        segments: preserveRegisteredNameBoundaries(
+          options.preSegmented,
+          registeredNames
+        ),
+        engine: 'intl-segmenter'
+      }
+    : segmentChineseCommunicationText(text, {
+        personalTerms,
+        contextualNames: registeredNames,
+        exactWholeUnits: getExactWholeUnitTokens(catalog)
+      });
   const segmentation = {
     ...rawSegmentation,
     segments: options.preserveSegments
       ? rawSegmentation.segments.slice()
-      : normalizeSegments(rawSegmentation.segments)
+      : normalizeSegments(rawSegmentation.segments, personalTerms)
   };
   let mentionCursor = 0;
   let matches = segmentation.segments.map((token, index) => {

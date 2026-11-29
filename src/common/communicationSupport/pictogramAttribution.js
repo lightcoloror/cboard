@@ -4,7 +4,8 @@ const PUBLIC_PICTOGRAM_PROVIDERS = new Set([
   'opensymbols',
   'mulberry',
   'cboard',
-  'cboard-default'
+  'cboard-default',
+  'tuyujia-curated'
 ]);
 
 export const DEVICE_PRIVATE_PICTOGRAM_PROVIDER = 'device-private';

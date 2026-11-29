@@ -4,7 +4,7 @@
   "annotationAuthority": "Codex engineering review, not independent human gold",
   "version": "2026-10-16.1",
   "note": "All families are exposed regression material. No item is claimed to be blind holdout. Keep a family together in any future split.",
-  "sourceReference": "D:\\used-by-codex\\outputs\\tuyujia-semantic-repair-20261013\\cases.private.json",
+  "sourceReference": "local-artifacts/tuyujia-semantic-repair-20261013/cases.private.json",
   "sourceSha256": "6e3de9d9a4a72682e099c21ec9a1317dcf54d3ce97ff60a5608ce56e7def23a0",
   "changes": [
     {

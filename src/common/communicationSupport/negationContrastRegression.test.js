@@ -11,6 +11,17 @@ import {
 } from './receiverPipeline';
 
 const intl = { messages, formatMessage: ({ id }) => messages[id] || id };
+// Keep the frozen source strings unchanged. Only the reviewed speed/degree
+// boundary changes: degree remains visible; speech-request pictures stay out.
+// Explicit expectations are independent of the implementation's split helper.
+const currentBoundaries = tokens =>
+  tokens.flatMap(token =>
+    token === '慢一点'
+      ? ['慢', '一点']
+      : token === '慢点'
+      ? ['慢', '点']
+      : [token]
+  );
 const distractors = [
   {
     id: 'synthetic-phrases',
@@ -48,6 +59,7 @@ function bothEngines(run) {
 test.each(fixtures.cases)(
   'keeps lexical and grammatical boundaries: $id',
   ({ text, tokens }) => {
+    tokens = currentBoundaries(tokens);
     bothEngines(() => {
       expect(segmentChineseCommunicationText(text).segments).toEqual(tokens);
       for (const library of [boards.advanced, distractors, []]) {
@@ -68,6 +80,7 @@ test.each(fixtures.cases)(
 test.each(fixtures.cases)(
   'retains ordered negation through text retention, save and restore: $id',
   ({ text, tokens }) => {
+    tokens = currentBoundaries(tokens);
     const state = buildReceiverLoopState(text, boards.advanced, { intl });
     let review = state.reviewItems;
     review

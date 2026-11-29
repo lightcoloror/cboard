@@ -3,7 +3,84 @@ import {
   preservesExpressionMeaning,
   filterFaithfulExpressionCandidates
 } from './phraseSuggestions';
-import { buildExpressionLoopState } from './expressionPipeline';
+import {
+  buildExpressionLoopState,
+  buildPartnerExpressionLoopState
+} from './expressionPipeline';
+
+test.each([['您的'], ['我们的'], ['妈妈', '的']])(
+  'keeps an isolated possessive as original words pending clarification: %j',
+  (...labels) => {
+    const output = labels.map(label => ({ label }));
+    expect(
+      buildPartnerExpressionLoopState(output, { localOnly: true })
+    ).toMatchObject({
+      outputSnapshot: output,
+      candidateSentences: [labels.join('') + '。'],
+      needsPartnerChoice: true,
+      partnerSelected: false
+    });
+  }
+);
+
+test.each([['您的', '耳机'], ['这个', '是', '您的']])(
+  'keeps a grounded possessive expression available: %j',
+  (...labels) => {
+    const result = buildPartnerExpressionLoopState(
+      labels.map(label => ({ label })),
+      { localOnly: true }
+    );
+    expect(result.candidateSentences).toEqual([labels.join('') + '。']);
+    expect(result.needsPartnerChoice).toBeUndefined();
+  }
+);
+
+test.each([
+  [['我们', '聊天', '十分钟'], '我们聊十分钟。'],
+  [['我们', '想', '聊天'], '我们想聊天。']
+])(
+  'renders an action followed by a duration without changing the selected cards',
+  (labels, sentence) => {
+    const output = labels.map(label => ({ label }));
+    expect(buildPartnerExpressionLoopState(output)).toMatchObject({
+      candidateSentences: [sentence],
+      outputSnapshot: output
+    });
+  }
+);
+
+test.each([
+  [['请', '帮忙', '他', '打开', '窗户'], '请帮他打开窗户。'],
+  [['请帮忙', '阿宁', '翻身'], '请帮阿宁翻身。'],
+  [['帮忙', '妈妈', '找', '钥匙'], '帮妈妈找钥匙。']
+])(
+  'renders the help verb with its recipient and leaves the selected cards intact',
+  (labels, expected) => {
+    const output = labels.map(label => ({
+      label,
+      ...(label === '阿宁' ? { personId: 'registered-person' } : {})
+    }));
+    const result = buildPartnerExpressionLoopState(output);
+    expect(result.candidateSentences).toEqual([expected]);
+    expect(result.outputSnapshot).toEqual(output);
+  }
+);
+
+test.each([
+  ['请', '帮忙'],
+  ['请', '帮忙', '我', '的', '妈妈'],
+  ['请', '帮忙', '我', '的', '女儿', '打开', '窗户'],
+  ['请', '帮忙', '他', '不', '去'],
+  ['请', '帮忙', '他', '窗户']
+])(
+  'leaves the original wording when the action or recipient boundary is unclear',
+  (...labels) => {
+    const result = buildPartnerExpressionLoopState(
+      labels.map(label => ({ label }))
+    );
+    expect(result.candidateSentences).toEqual([labels.join('') + '。']);
+  }
+);
 
 describe('three local expression choices', () => {
   test.each([

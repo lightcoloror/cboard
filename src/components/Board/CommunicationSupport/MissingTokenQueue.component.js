@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sha256ReviewImage } from '../../../common/communicationSupport/pictogramVisualReview';
 import { getSemanticCandidateHint } from '../../../common/communicationSupport/pictogramSemantics';
 import API, { resolveTrustedApiMediaUrl } from '../../../api';
 import PropTypes from 'prop-types';
@@ -13,17 +14,23 @@ import Symbol from '../Symbol';
 import ImageAvailabilityLabel from './ImageAvailabilityLabel.component';
 import { createImageRepairOperation } from '../../../common/communicationSupport/imageRepair';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
+import { getCommunicationStorageScopeKey } from '../../../common/communicationSupport/localData';
 import {
   countCatalogAutoResolvedMissingTokens,
   countPendingMissingTokens,
   findSafeLocalMissingTokenResolutions,
-  getMissingTokenSuggestions
+  getMissingTokenSuggestions,
+  getMissingTokenVisualReview
 } from '../../../common/communicationSupport/missingTokens';
 import {
   buildAiGeneratedRuntimePictogram,
   buildDevicePrivateRuntimePictogram
 } from '../../../common/communicationSupport/runtimePictogram';
 import { readPersonalImageBlob } from './PersonalImageManager.component';
+import MissingPictogramComposerCard from './MissingPictogramComposerCard.component';
+import { createComposedPictogramClient } from '../../../common/communicationSupport/composedPictogramClient';
+import { API_URL } from '../../../constants';
+import { getStore } from '../../../store';
 
 const DEFAULT_COPY = {
   title: '缺图维护',
@@ -77,7 +84,9 @@ const DEFAULT_COPY = {
   aiConfirm: '确认并保存',
   aiCancel: '放弃',
   aiSaved: '已为“{token}”保存 AI 生成图符，下次生成会直接使用。',
-  localResolved: '本机 CBoard 已自动解决 {count} 个过期缺图词。'
+  localResolved: '本机 CBoard 已自动解决 {count} 个过期缺图词。',
+  composeMissing: '拼图/微动图补齐',
+  composeTitle: '符号拼合与微动图补齐'
 };
 
 const STATUS_LABELS = {
@@ -107,17 +116,20 @@ function getStatusRank(record) {
 export default function MissingTokenQueue({
   records,
   catalog,
+  sourceText,
   onReview,
   onlineSearchAvailable,
   onSearchOnline,
   aiImageGenerationAvailable,
   onGeneratePictogram,
+  compositionClient,
   readPrivateImage,
   downloadOnlineImage,
   copyOverrides
 }) {
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
   const [activeRecordId, setActiveRecordId] = useState(null);
+  const [composeRecordId, setComposeRecordId] = useState(null);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
   const [privateImageRecordId, setPrivateImageRecordId] = useState(null);
@@ -134,6 +146,8 @@ export default function MissingTokenQueue({
   const mountedRef = useRef(true);
   const recordsRef = useRef(records);
   recordsRef.current = records;
+  const sourceTextRef = useRef(sourceText);
+  sourceTextRef.current = sourceText;
   useEffect(
     () => () => {
       mountedRef.current = false;
@@ -144,14 +158,34 @@ export default function MissingTokenQueue({
 
   async function confirmOnlinePictogram(record, pictogram) {
     if (cachingRef.current) return;
+    const source = sourceTextRef.current;
+    const scope = getCommunicationStorageScopeKey();
+    const visualReview = getMissingTokenVisualReview(record, pictogram);
+    if (visualReview?.verdict === 'conflict') return;
     cachingRef.current = true;
     setCachingRecordId(record.id);
     try {
       // Reuse the private-image byte representation and the scoped repository.
       // A remote URL alone is never evidence of offline availability.
       const image = await imagePreparationRef.current.prepare(
-        JSON.stringify([record.id, record.updatedAt, pictogram.id, pictogram.image]),
-        async () => readPrivateImage(await downloadOnlineImage(pictogram))
+        JSON.stringify([
+          record.id,
+          record.updatedAt,
+          pictogram.id,
+          pictogram.image,
+          visualReview?.sha256
+        ]),
+        async () => {
+          const bytes = await downloadOnlineImage(pictogram);
+          if (
+            visualReview &&
+            (await sha256ReviewImage(await bytes.arrayBuffer())) !==
+              visualReview.sha256
+          ) {
+            throw new Error('The reviewed picture changed before confirmation');
+          }
+          return readPrivateImage(bytes);
+        }
       );
       if (!image) return;
       if (!/^data:image\/(png|jpeg|gif|webp);base64,/.test(image))
@@ -159,10 +193,12 @@ export default function MissingTokenQueue({
       const current = recordsRef.current.find(item => item.id === record.id);
       if (
         !mountedRef.current ||
+        source !== sourceTextRef.current ||
+        scope !== getCommunicationStorageScopeKey() ||
         !current ||
         current.status !== 'suggested' ||
         current.updatedAt !== record.updatedAt ||
-        !getMissingTokenSuggestions(current).some(
+        !getMissingTokenSuggestions(current, sourceTextRef.current).some(
           item => item.id === pictogram.id && item.image === pictogram.image
         )
       )
@@ -217,6 +253,58 @@ export default function MissingTokenQueue({
   );
   const privateImageRecord = visibleRecords.find(
     record => record.id === privateImageRecordId
+  );
+  const composeRecord = visibleRecords.find(
+    record => record.id === composeRecordId
+  );
+  const compositionEnabled = Boolean(
+    compositionClient || process.env.REACT_APP_CARE_COMPOSITION_V2 === 'true'
+  );
+  const resolvedCompositionClient = useMemo(
+    () => {
+      if (compositionClient) return compositionClient;
+      if (process.env.REACT_APP_CARE_COMPOSITION_V2 !== 'true') return null;
+      const base = `${String(API_URL || '/api/').replace(
+        /\/+$/,
+        ''
+      )}/gpt/communication`;
+      return createComposedPictogramClient({
+        baseUrl: base,
+        mode: 'care-api',
+        getAuthToken: () => {
+          try {
+            const state = getStore()?.getState?.();
+            return state?.app?.userData?.authToken || '';
+          } catch (_) {
+            return '';
+          }
+        },
+        getCareHeaders: () => {
+          try {
+            const user = getStore()?.getState?.()?.app?.userData;
+            const uid = user && (user.id || user._id);
+            if (!uid) return {};
+            const selected = JSON.parse(
+              localStorage.getItem(`care-selection-v1:${uid}`) || 'null'
+            );
+            const fundingId =
+              selected &&
+              localStorage.getItem(`care-funding-v1:${uid}:${selected.id}`);
+            if (!selected?.id || !fundingId) return {};
+            return {
+              'X-Care-Profile-Id': selected.id,
+              'X-Care-Funding-Id': fundingId,
+              'Idempotency-Key': `comp_${Date.now()}_${Math.random()
+                .toString(16)
+                .slice(2, 10)}`
+            };
+          } catch (_) {
+            return {};
+          }
+        }
+      });
+    },
+    [compositionClient]
   );
   const filteredCatalog = useMemo(
     () => {
@@ -296,8 +384,15 @@ export default function MissingTokenQueue({
     try {
       const image = await readPrivateImage(blob);
       const current = recordsRef.current.find(item => item.id === expected.id);
-        if (!mountedRef.current || privateSelectionRef.current !== expected.id || epoch !== currentImageOperationEpoch() ||
-        !current || current.updatedAt !== expected.updatedAt || current.status !== expected.status) return;
+      if (
+        !mountedRef.current ||
+        privateSelectionRef.current !== expected.id ||
+        epoch !== currentImageOperationEpoch() ||
+        !current ||
+        current.updatedAt !== expected.updatedAt ||
+        current.status !== expected.status
+      )
+        return;
       const pictogram = buildDevicePrivateRuntimePictogram({
         recordId: privateImageRecord.id,
         label: privateImageRecord.normalizedToken,
@@ -347,7 +442,9 @@ export default function MissingTokenQueue({
     setIsSearchingOnline(true);
     setNotice('');
     try {
-      const result = await onSearchOnline(recordIds);
+      const result = sourceText
+        ? await onSearchOnline(recordIds, undefined, sourceText)
+        : await onSearchOnline(recordIds);
       setNotice(
         result && result.foundCount ? copy.onlineFound : copy.onlineEmpty
       );
@@ -475,7 +572,10 @@ export default function MissingTokenQueue({
                 candidate.tile.id === record.resolvedPictogramId
             );
             const resolvedPictogram = record.resolvedPictogram;
-            const onlineSuggestions = getMissingTokenSuggestions(record);
+            const onlineSuggestions = getMissingTokenSuggestions(
+              record,
+              sourceText
+            );
             const isPending =
               record.status === 'new' || record.status === 'suggested';
 
@@ -520,7 +620,9 @@ export default function MissingTokenQueue({
                       className="CommunicationSupportPanel__meta"
                       role="status"
                     >
-                      <ImageAvailabilityLabel source={resolvedPictogram.image} />
+                      <ImageAvailabilityLabel
+                        source={resolvedPictogram.image}
+                      />
                     </span>
                   )}
                   {record.status === 'resolved' &&
@@ -608,6 +710,15 @@ export default function MissingTokenQueue({
                           ? copy.generatingAi
                           : copy.generateAi}
                       </Button>
+                      {compositionEnabled && resolvedCompositionClient && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => setComposeRecordId(record.id)}
+                        >
+                          {copy.composeMissing}
+                        </Button>
+                      )}
                       <Button
                         size="small"
                         onClick={() =>
@@ -771,6 +882,47 @@ export default function MissingTokenQueue({
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Dialog
+        open={Boolean(composeRecord)}
+        onClose={() => setComposeRecordId(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>
+          {composeRecord
+            ? `为“${composeRecord.normalizedToken}”${copy.composeTitle}`
+            : copy.composeTitle}
+        </DialogTitle>
+        <DialogContent dividers>
+          {composeRecord && resolvedCompositionClient && (
+            <MissingPictogramComposerCard
+              label={composeRecord.normalizedToken}
+              recordId={composeRecord.id}
+              client={resolvedCompositionClient}
+              allowTier2Refinement={
+                process.env.REACT_APP_CARE_COMPOSITION_TIER2 === 'true'
+              }
+              onConfirmPictogram={pictogram => {
+                const saved = applyReview(composeRecord.id, {
+                  status: 'resolved',
+                  resolvedPictogramId: pictogram.id,
+                  resolvedPictogram: pictogram,
+                  source: 'online',
+                  reviewedByCaregiver: true
+                });
+                if (saved) setComposeRecordId(null);
+              }}
+              onFallbackTextOnly={() => setComposeRecordId(null)}
+            />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setComposeRecordId(null)} color="primary">
+            {copy.close}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   );
 }
@@ -778,6 +930,7 @@ export default function MissingTokenQueue({
 MissingTokenQueue.propTypes = {
   records: PropTypes.arrayOf(PropTypes.object),
   catalog: PropTypes.arrayOf(PropTypes.object),
+  sourceText: PropTypes.string,
   onReview: PropTypes.func.isRequired,
   onlineSearchAvailable: PropTypes.bool,
   onSearchOnline: PropTypes.func,

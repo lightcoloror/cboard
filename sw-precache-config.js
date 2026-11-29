@@ -39,10 +39,18 @@ module.exports = {
     `${buildPrefix}*.html`,
     `${buildPrefix}manifest.json`,
     `${buildPrefix}police-filing.png`,
+    `${buildPrefix}audio/ask-price.wav`,
+    `${buildPrefix}symbols/curated-v1/manifest.v1.json`,
+    `${buildPrefix}symbols/curated-v1/assets/*`,
+    `${buildPrefix}symbols/cboard/cold_water.svg`,
+    `${buildPrefix}symbols/cboard/hot_water.svg`,
+    `${buildPrefix}symbols/arasaac/no.png`,
+    `${buildPrefix}symbols/mulberry/spill_,_to.svg`,
     `${buildPrefix}static/**/!(*map*)`,
     ...boardImages
   ],
-  maximumFileSizeToCacheInBytes: 8 * 1024 * 1024, // 8 MB
+  // Include the main application bundle in a cold offline navigation.
+  maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
   runtimeCaching: [
     {
       urlPattern: /\/symbols\/mulberry/,
@@ -68,6 +76,15 @@ module.exports = {
       options: {
         cache: {
           name: 'symbols-cboard'
+        }
+      }
+    },
+    {
+      urlPattern: /\/symbols\/curated-v1/,
+      handler: 'cacheFirst',
+      options: {
+        cache: {
+          name: 'symbols-curated-v1'
         }
       }
     }

@@ -1,7 +1,14 @@
 // jsdom has no image decoder; real decoding is covered by production-browser acceptance.
-jest.mock('../../../common/communicationSupport/browserImageVerification', () => ({
-  verifyBrowserLocalImage: async () => ({ status: 'available', width: 1, height: 1 })
-}));
+jest.mock(
+  '../../../common/communicationSupport/browserImageVerification',
+  () => ({
+    verifyBrowserLocalImage: async () => ({
+      status: 'available',
+      width: 1,
+      height: 1
+    })
+  })
+);
 import React from 'react';
 import { act } from 'react-dom/test-utils';
 import { mount } from 'enzyme';
@@ -170,14 +177,20 @@ describe('PersonalImageManager', () => {
       />
     );
 
-    await act(async () => wrapper
-      .find(Button)
-      .filterWhere(node => node.text() === '恢复默认')
-      .first()
-      .prop('onClick')());
+    await act(async () =>
+      wrapper
+        .find(Button)
+        .filterWhere(node => node.text() === '恢复默认')
+        .first()
+        .prop('onClick')()
+    );
     wrapper.update();
 
-    expect(onRemove).toHaveBeenCalledWith('water', 'home', expect.objectContaining({ guard: expect.any(Function) }));
+    expect(onRemove).toHaveBeenCalledWith(
+      'water',
+      'home',
+      expect.objectContaining({ guard: expect.any(Function) })
+    );
     expect(wrapper.text()).toContain('已恢复 CBoard 默认图片');
   });
 
@@ -227,11 +240,13 @@ describe('PersonalImageManager', () => {
       });
     });
     wrapper.update();
-    await act(async () => wrapper
-      .find(Button)
-      .filterWhere(node => node.text() === '保存图片说明')
-      .first()
-      .prop('onClick')());
+    await act(async () =>
+      wrapper
+        .find(Button)
+        .filterWhere(node => node.text() === '保存图片说明')
+        .first()
+        .prop('onClick')()
+    );
     wrapper.update();
 
     expect(onSave).toHaveBeenCalledWith(
@@ -244,7 +259,8 @@ describe('PersonalImageManager', () => {
           author: '家属',
           license: '家属提供，仅用于当前设备沟通'
         })
-      }), expect.objectContaining({ guard: expect.any(Function) })
+      }),
+      expect.objectContaining({ guard: expect.any(Function) })
     );
     expect(wrapper.text()).toContain('已保存“Water”的本机图片说明');
   });
@@ -264,11 +280,13 @@ describe('PersonalImageManager', () => {
       />
     );
 
-    await act(async () => wrapper
-      .find(Button)
-      .filterWhere(node => node.text() === '加入“我的常用”')
-      .first()
-      .prop('onClick')());
+    await act(async () =>
+      wrapper
+        .find(Button)
+        .filterWhere(node => node.text() === '加入“我的常用”')
+        .first()
+        .prop('onClick')()
+    );
     wrapper.update();
 
     expect(onBoardSave).toHaveBeenCalledTimes(1);
@@ -306,14 +324,22 @@ describe('PersonalImageManager', () => {
       />
     );
 
-    await act(async () => wrapper
-      .find(Button)
-      .filterWhere(node => node.text() === '创建个人板')
-      .first()
-      .prop('onClick')());
+    await act(async () =>
+      wrapper
+        .find(Button)
+        .filterWhere(node => node.text() === '创建个人板')
+        .first()
+        .prop('onClick')()
+    );
     wrapper.update();
 
-    expect(onCreatePersonalBoard).toHaveBeenCalledWith('我的常用图卡', expect.objectContaining({ id: expect.any(String), guard: expect.any(Function) }));
+    expect(onCreatePersonalBoard).toHaveBeenCalledWith(
+      '我的常用图卡',
+      expect.objectContaining({
+        id: expect.any(String),
+        guard: expect.any(Function)
+      })
+    );
     expect(wrapper.text()).toContain('已创建个人板“我的常用图卡”');
   });
 
@@ -346,18 +372,24 @@ describe('PersonalImageManager', () => {
       />
     );
 
-    await act(async () => wrapper
-      .find(Button)
-      .filterWhere(node => node.text() === '从个人板移除')
-      .first()
-      .prop('onClick')());
+    await act(async () =>
+      wrapper
+        .find(Button)
+        .filterWhere(node => node.text() === '从个人板移除')
+        .first()
+        .prop('onClick')()
+    );
     wrapper.update();
 
     expect(onBoardSave).toHaveBeenCalledWith(
       expect.objectContaining({
         id: personalBoard.id,
         tiles: []
-      }), expect.objectContaining({ expectedBoard: curatedBoard, guard: expect.any(Function) })
+      }),
+      expect.objectContaining({
+        expectedBoard: curatedBoard,
+        guard: expect.any(Function)
+      })
     );
     expect(wrapper.text()).toContain('已从个人板移除“苹果”');
   });

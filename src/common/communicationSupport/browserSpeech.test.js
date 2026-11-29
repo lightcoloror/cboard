@@ -337,4 +337,270 @@ describe('browser speech environment', () => {
 
     expect(monitor.stop).toHaveBeenCalledTimes(1);
   });
+
+  test('preserves pending single-shot SenseVoice final result when stopListening is triggered', () => {
+    const instances = [];
+    class FakeSenseVoiceRecognition {
+      static __isSenseVoice = true;
+      constructor() {
+        this.continuous = false;
+        this.stopCalls = 0;
+        instances.push(this);
+      }
+      start() {
+        if (this.onstart) this.onstart();
+      }
+      stop() {
+        this.stopCalls += 1;
+      }
+      abort() {}
+    }
+    const originalSpeechRecognition = window.SpeechRecognition;
+    let speech;
+    const onResult = jest.fn();
+    window.SpeechRecognition = FakeSenseVoiceRecognition;
+    const wrapper = mount(
+      <SpeechHarness
+        onChange={nextSpeech => {
+          speech = nextSpeech;
+        }}
+      />
+    );
+
+    try {
+      expect(speech.isSenseVoice).toBe(true);
+      act(() => {
+        speech.startListening(onResult);
+      });
+      wrapper.update();
+      expect(speech.isListening).toBe(true);
+      expect(instances[0].lang).toBe('auto');
+
+      act(() => {
+        speech.stopListening();
+      });
+      wrapper.update();
+      expect(instances[0].stopCalls).toBe(1);
+
+      act(() => {
+        instances[0].onresult({
+          resultIndex: 0,
+          detectedLang: 'yue',
+          results: [
+            {
+              0: { transcript: '我唔舒服想飲水', detectedLang: 'yue' },
+              isFinal: true,
+              detectedLang: 'yue'
+            }
+          ]
+        });
+        instances[0].onend();
+      });
+      wrapper.update();
+
+      expect(onResult).toHaveBeenCalledWith('我唔舒服想飲水', {
+        detectedLang: 'yue'
+      });
+      expect(speech.isListening).toBe(false);
+    } finally {
+      wrapper.unmount();
+      window.SpeechRecognition = originalSpeechRecognition;
+    }
+  });
+
+  test('sensevoice-adapter routes all requests to lang=auto, parses detectedLang, buffers ~200ms tail on stop(), and aborts on second stop()', async () => {
+    const originalSpeechRecognition = window.SpeechRecognition;
+    const originalWebkitSpeechRecognition = window.webkitSpeechRecognition;
+    const hadMediaDevices = Object.prototype.hasOwnProperty.call(
+      navigator,
+      'mediaDevices'
+    );
+    const originalMediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices'
+    );
+    const originalGetUserMedia =
+      navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    const originalAudioContext = window.AudioContext;
+    const originalFetch = global.fetch;
+
+    let audioProcessor = null;
+    const trackStop = jest.fn();
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        text: '我要上廁所',
+        raw: '<|yue|><|NEUTRAL|><|Speech|><|withitn|>我要上廁所'
+      })
+    });
+    const fakeGetUserMedia = jest.fn().mockResolvedValue({
+      active: true,
+      getTracks: () => [{ stop: trackStop }]
+    });
+
+    try {
+      if (navigator.mediaDevices) {
+        navigator.mediaDevices.getUserMedia = fakeGetUserMedia;
+      } else {
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          writable: true,
+          value: { getUserMedia: fakeGetUserMedia }
+        });
+      }
+      window.AudioContext = class FakeAudioContext {
+        constructor() {
+          this.sampleRate = 16000;
+          this.state = 'running';
+          this.destination = {};
+        }
+        resume() {
+          return Promise.resolve();
+        }
+        close() {
+          this.state = 'closed';
+          return Promise.resolve();
+        }
+        createMediaStreamSource() {
+          return { connect: jest.fn(), disconnect: jest.fn() };
+        }
+        createScriptProcessor() {
+          audioProcessor = {
+            connect: jest.fn(),
+            disconnect: jest.fn(),
+            onaudioprocess: null
+          };
+          return audioProcessor;
+        }
+        createGain() {
+          return {
+            gain: { value: 0 },
+            connect: jest.fn(),
+            disconnect: jest.fn()
+          };
+        }
+      };
+      global.fetch = fetchMock;
+
+      const adapter = require('../../../public/sensevoice-adapter.js');
+      expect(adapter.resolveSenseVoiceEndpoint('yue-HK', { port: '' })).toBe(
+        '/api/sensevoice?lang=auto'
+      );
+      expect(
+        adapter.resolveSenseVoiceEndpoint('yue-HK', { port: '19029' })
+      ).toBe('/__sensevoice?lang=auto');
+      expect(adapter.resolveSenseVoiceEndpoint('zh-CN', { port: '' })).toBe(
+        '/api/sensevoice?lang=auto'
+      );
+      expect(adapter.resolveSenseVoiceEndpoint('auto', { port: '' })).toBe(
+        '/api/sensevoice?lang=auto'
+      );
+      expect(
+        adapter.parseSenseVoiceDetectedLang(
+          '<|yue|><|NEUTRAL|><|Speech|><|withitn|>我唔舒服'
+        )
+      ).toBe('yue');
+      expect(
+        adapter.parseSenseVoiceDetectedLang(
+          '<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>我想喝水'
+        )
+      ).toBe('zh');
+
+      const Cls = adapter.createSenseVoiceRecognitionConstructor('raw');
+      const rec = new Cls();
+      rec.continuous = false;
+      rec.lang = 'yue-HK';
+      const results = [];
+      let ended = false;
+      rec.onresult = event => {
+        const last = event.results[event.results.length - 1];
+        if (last && last.isFinal) {
+          results.push({
+            transcript: last[0].transcript,
+            eventLang: event.detectedLang,
+            itemLang: last.detectedLang
+          });
+        }
+      };
+      rec.onend = () => {
+        ended = true;
+      };
+
+      rec.start();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const feedFrame = amplitude => {
+        const input = new Float32Array(4096).fill(amplitude);
+        const output = new Float32Array(4096);
+        audioProcessor.onaudioprocess({
+          inputBuffer: { getChannelData: () => input },
+          outputBuffer: { getChannelData: () => output }
+        });
+      };
+
+      // Feed ~0.51s of speech (2 frames = 8192 samples at 16kHz), then ~0.77s silence (3 frames).
+      // Under old 0.70s limit this would cut prematurely; under 1.35s single-shot limit it must NOT submit yet.
+      feedFrame(0.2);
+      feedFrame(0.2);
+      feedFrame(0.0);
+      feedFrame(0.0);
+      feedFrame(0.0);
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // First stop() enters ~200ms tail collection rather than clipping immediately.
+      rec.stop();
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // Feeding one trailing frame (4096 samples = 256ms >= 200ms at 16kHz) flushes buffered speech + tail.
+      feedFrame(0.15);
+      await new Promise(resolve => setTimeout(resolve, 20));
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/sensevoice?lang=auto');
+      // 6400 preRoll + 4 post-start frames (16384) + 1 trailing frame (4096) = 26880 samples => 44 + 53760 bytes
+      expect(fetchMock.mock.calls[0][1].body.size).toBe(44 + 26880 * 2);
+      expect(results).toEqual([
+        { transcript: '我要上廁所', eventLang: 'yue', itemLang: 'yue' }
+      ]);
+      expect(ended).toBe(true);
+      expect(trackStop).toHaveBeenCalled();
+
+      // Second stop() during the ~200ms tail window must abort immediately without uploading.
+      fetchMock.mockClear();
+      const rec2 = new Cls();
+      rec2.continuous = false;
+      let ended2 = false;
+      rec2.onend = () => {
+        ended2 = true;
+      };
+      rec2.start();
+      await Promise.resolve();
+      await Promise.resolve();
+      feedFrame(0.2);
+      feedFrame(0.2);
+      rec2.stop();
+      expect(fetchMock).not.toHaveBeenCalled();
+      rec2.stop();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(ended2).toBe(true);
+    } finally {
+      window.SpeechRecognition = originalSpeechRecognition;
+      window.webkitSpeechRecognition = originalWebkitSpeechRecognition;
+      if (hadMediaDevices && originalMediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          originalMediaDevicesDescriptor
+        );
+      } else if (navigator.mediaDevices && originalGetUserMedia) {
+        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+      } else {
+        delete navigator.mediaDevices;
+      }
+      window.AudioContext = originalAudioContext;
+      global.fetch = originalFetch;
+    }
+  });
 });

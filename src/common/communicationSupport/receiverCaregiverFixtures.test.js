@@ -40,7 +40,7 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
     expectedLabelKeys: ['symbol.drinkType.water'],
     // Taking medicine is an action; the medicine object is not an equivalent image.
     forbiddenLabelKeys: ['symbol.healthcareMedicalItems.medicine'],
-    unmatchedTokens: ['吃药'],
+    expectedTileIds: ['reviewed-action-30117'],
     preservedTokens: ['先', '再', '吃药']
   },
   {
@@ -167,7 +167,7 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
     id: 27,
     text: '现在该吃药了。',
     forbiddenLabelKeys: ['symbol.healthcareMedicalItems.medicine'],
-    unmatchedTokens: ['吃药'],
+    expectedTileIds: ['reviewed-action-30117'],
     preservedTokens: ['吃药']
   },
   {
@@ -201,7 +201,9 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
     id: 33,
     text: '我帮你叫护士，好吗？',
     expectedLabelKeys: ['symbol.peopleProfession.nurse'],
-    preservedTokens: ['我', '帮你', '叫']
+    // Approved boundary: 帮 + 你 stays split; the original wording and the
+    // role/question checks are unchanged.
+    preservedTokens: ['我', '帮', '你', '叫']
   },
   {
     id: 34,

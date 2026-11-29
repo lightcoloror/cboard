@@ -6,9 +6,11 @@ import {
   MAX_MISSING_TOKEN_SAMPLES,
   MISSING_TOKEN_STATUSES,
   getMissingTokenSuggestions,
+  normalizeMissingTokenVisualReview,
   normalizeMissingTokenText
 } from './missingTokens';
 import { normalizeRuntimePictogram } from './runtimePictogram';
+import { normalizePictogramSemantics } from './pictogramSemantics';
 import {
   normalizeReceiverPatientFeedback,
   normalizeReceiverPatientFeedbackEvents
@@ -19,7 +21,10 @@ import {
   normalizePublicPictogramAttribution
 } from './pictogramAttribution';
 import { normalizeExpressionCandidates } from './candidateFeedback';
-import { normalizeLifeContext, preserveLocalPhraseLifeContext } from './savedPhraseManagement';
+import {
+  normalizeLifeContext,
+  preserveLocalPhraseLifeContext
+} from './savedPhraseManagement';
 const MAX_COMMUNICATION_ITEMS = 100;
 
 function normalizeTimestamp(value, fallback = Date.now()) {
@@ -95,6 +100,10 @@ function normalizeReceiverSequence(value) {
         ? Math.max(0, Math.min(1, rawConfidence))
         : getReceiverMatchConfidence(matchType);
       const attribution = getPictogramAttribution(item);
+      const pictogramSemantics =
+        matchType === 'online'
+          ? normalizePictogramSemantics(item.pictogramSemantics)
+          : null;
 
       return {
         pictogramId: item.pictogramId ? String(item.pictogramId).trim() : null,
@@ -107,7 +116,8 @@ function normalizeReceiverSequence(value) {
         ...(item.textOnly === true ? { textOnly: true } : {}),
         ...(item.lookupToken ? { lookupToken: String(item.lookupToken) } : {}),
         ...(item.sourceSpan ? { sourceSpan: item.sourceSpan } : {}),
-        ...(attribution ? { attribution } : {})
+        ...(attribution ? { attribution } : {}),
+        ...(pictogramSemantics ? { pictogramSemantics } : {})
       };
     })
     .filter(item => item.originalToken || item.label);
@@ -141,7 +151,9 @@ function normalizeSavedPhraseEntry(entry) {
       id,
       sentence,
       output,
-      ...(Object.prototype.hasOwnProperty.call(entry, 'lifeContext') ? { lifeContext: normalizeLifeContext(entry.lifeContext) } : {}),
+      ...(Object.prototype.hasOwnProperty.call(entry, 'lifeContext')
+        ? { lifeContext: normalizeLifeContext(entry.lifeContext) }
+        : {}),
       usageCount: normalizeUsageCount(entry.usageCount),
       createdAt,
       lastUsedAt: normalizeTimestamp(entry.lastUsedAt, createdAt),
@@ -238,10 +250,18 @@ function normalizeHistoryEntry(entry) {
     normalized.recordStatus = entry.recordStatus;
   }
 
-  if (normalized.direction === 'receive' && typeof entry.repairOfRecordId === 'string' &&
-      entry.repairOfRecordId.trim() && entry.repairOfRecordId.trim() !== normalized.id) {
+  if (
+    (normalized.direction === 'receive' ||
+      normalized.direction === 'express') &&
+    typeof entry.repairOfRecordId === 'string' &&
+    entry.repairOfRecordId.trim() &&
+    entry.repairOfRecordId.trim() !== normalized.id
+  ) {
     normalized.repairOfRecordId = entry.repairOfRecordId.trim();
-    if (typeof entry.repairSourceSessionId === 'string' && entry.repairSourceSessionId.trim())
+    if (
+      typeof entry.repairSourceSessionId === 'string' &&
+      entry.repairSourceSessionId.trim()
+    )
       normalized.repairSourceSessionId = entry.repairSourceSessionId.trim();
   }
   normalized.updatedAt = normalizeTimestamp(entry.updatedAt, createdAt);
@@ -481,6 +501,15 @@ function normalizeMissingTokenRecord(entry) {
     return null;
   }
   const suggestedPictograms = getMissingTokenSuggestions(entry);
+  const visual = [
+    MISSING_TOKEN_STATUSES.new,
+    MISSING_TOKEN_STATUSES.suggested
+  ].includes(status)
+    ? normalizeMissingTokenVisualReview(
+        entry.contextualVisualReview,
+        suggestedPictograms
+      )
+    : null;
 
   return {
     id: String(entry.id).trim(),
@@ -504,6 +533,7 @@ function normalizeMissingTokenRecord(entry) {
       : null,
     suggestedPictogram: suggestedPictograms[0] || null,
     suggestedPictograms,
+    ...(visual ? { contextualVisualReview: visual } : {}),
     source: entry.source ? String(entry.source).trim() : null,
     resolvedPictogramId: entry.resolvedPictogramId
       ? String(entry.resolvedPictogramId).trim()
@@ -744,7 +774,12 @@ export function mergeCommunicationSupportSettings(localValue, remoteValue) {
       local.savedPhrases,
       remote.savedPhrases,
       item => item.sentence
-    ).map(item => preserveLocalPhraseLifeContext(item, local.savedPhrases.find(phrase => phrase.id === item.id))),
+    ).map(item =>
+      preserveLocalPhraseLifeContext(
+        item,
+        local.savedPhrases.find(phrase => phrase.id === item.id)
+      )
+    ),
     local.history
   );
 }

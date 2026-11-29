@@ -152,6 +152,7 @@ export class Board extends Component {
 
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
+    this.communicationSupportRef = React.createRef();
   }
 
   componentDidMount() {
@@ -162,6 +163,11 @@ export class Board extends Component {
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
     );
+    this.communicationSupportRef.current?.addEventListener(
+      'wheel',
+      this.handleCommunicationWheel,
+      { passive: false }
+    );
   }
 
   componentWillUnmount() {
@@ -169,7 +175,56 @@ export class Board extends Component {
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
     );
+    this.communicationSupportRef.current?.removeEventListener(
+      'wheel',
+      this.handleCommunicationWheel
+    );
   }
+
+  handleCommunicationWheel = event => {
+    const { deltaMode, deltaX, deltaY, target } = event;
+    if (
+      !event.cancelable ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      Math.abs(deltaY) <= Math.abs(deltaX) ||
+      target.closest?.('select, input[type="number"], input[type="range"]')
+    ) {
+      return;
+    }
+
+    const panel = this.communicationSupportRef.current;
+    const canScroll = element =>
+      deltaY < 0
+        ? element.scrollTop > 0
+        : element.scrollTop < element.scrollHeight - element.clientHeight - 1;
+
+    // Let the panel and any nested scroller finish scrolling before the board.
+    for (
+      let element = target;
+      element && element !== panel;
+      element = element.parentElement
+    ) {
+      if (
+        canScroll(element) &&
+        ['auto', 'scroll'].includes(window.getComputedStyle(element).overflowY)
+      ) {
+        return;
+      }
+    }
+    if (canScroll(panel)) return;
+
+    const board = this.props.board.isFixed
+      ? this.fixedBoardContainerRef.current
+      : this.boardContainerRef.current;
+    if (!board || !canScroll(board)) return;
+
+    event.preventDefault();
+    const units =
+      deltaMode === 2 ? board.clientHeight : deltaMode === 1 ? 16 : 1;
+    board.scrollTop += deltaY * units;
+  };
 
   handleCommunicationPreferencesChanged = event => {
     const preferences =
@@ -480,9 +535,13 @@ export class Board extends Component {
               <OutputContainer />
             </div>
           </Scannable>
-          <div className="Board__communicationSupport">
+          <div
+            className="Board__communicationSupport"
+            ref={this.communicationSupportRef}
+          >
             <CommunicationSupportFeature
               variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
+              outputBarVisible={!this.props.displaySettings.hideOutputActive}
               demoMode={this.props.demoMode}
               pictogramOrdering={this.state.pictogramOrdering}
               onPictogramUsed={this.handlePictogramUsed}

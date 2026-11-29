@@ -36,6 +36,64 @@
   min-height: 44px;
 }
 
+.CommunicationSupportPanel__clarification {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.CommunicationSupportPanel__clarification > * {
+  min-width: 0;
+}
+
+.CommunicationSupportPanel__clarificationPartner {
+  border-inline-start: 2px solid #a4bdd8;
+  padding-inline-start: 16px;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__clarificationPictures {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  margin: 0;
+  list-style: none;
+}
+
+.CommunicationSupportPanel__clarificationPictures li {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 64px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid #a4bdd8;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__clarificationPictures img {
+  width: 64px;
+  max-width: 100%;
+  height: 64px;
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .CommunicationSupportPanel__clarification {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .CommunicationSupportPanel__clarificationPartner {
+    grid-row: 1;
+    border-inline-start: 0;
+    border-block-end: 2px solid #a4bdd8;
+    padding: 0 0 12px;
+  }
+}
+
 .CommunicationSupportPanel__audioLevel {
   display: flex;
   min-height: 48px;
@@ -663,6 +721,60 @@
 .CommunicationSupportPanel__draftStatus {
   grid-column: 1 / -1;
   min-width: 0;
+}
+
+/* A spanning status row keeps auto-fit's empty tracks alive. The expression
+   workspace has exactly two sections, so give those sections explicit tracks. */
+.CommunicationSupportPanel__content--expression {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px 16px;
+  margin-top: 8px;
+}
+
+.CommunicationSupportPanel__content--expression
+  > .CommunicationSupportPanel__draftStatus {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.CommunicationSupportPanel__content--expression #expression-draft-save-status {
+  margin: 0;
+}
+
+.CommunicationSupportPanel__content--expression
+  > .CommunicationSupportPanel__section,
+.CommunicationSupportPanel__expressionEditor,
+.CommunicationSupportPanel__expressionCandidates {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.CommunicationSupportPanel__expressionCandidates
+  > .CommunicationSupportPanel__actions:first-child {
+  margin-top: 8px;
+}
+
+@media (min-width: 900px) {
+  .CommunicationSupportPanel__content--expression {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1440px) {
+  .CommunicationSupportPanel__expressionSection {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+
+  .CommunicationSupportPanel__expressionCandidates
+    > .CommunicationSupportPanel__actions:first-child {
+    margin-top: 0;
+  }
 }
 
 .CommunicationSupportPanel__imageRepair {
@@ -1689,8 +1801,13 @@
 .CommunicationSupportPanel__sequenceEditor {
   display: flex;
   margin-top: 10px;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.CommunicationSupportPanel__sequenceEditor--editing {
+  flex-direction: column;
+  flex-wrap: nowrap;
 }
 
 .CommunicationSupportPanel__sequenceItem {
@@ -1703,6 +1820,50 @@
   border: 1px solid #d8e3f2;
   border-radius: 10px;
   background: #f8fbff;
+}
+
+.CommunicationSupportPanel__sequenceEditor:not(.CommunicationSupportPanel__sequenceEditor--editing)
+  .CommunicationSupportPanel__sequenceItem {
+  width: 84px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.CommunicationSupportPanel__sequenceEditor:not(.CommunicationSupportPanel__sequenceEditor--editing)
+  .CommunicationSupportPanel__sequenceLabel {
+  min-width: 0;
+  width: 100%;
+}
+
+.CommunicationSupportPanel__content--expression [hidden] {
+  display: none;
+}
+
+.CommunicationSupportPanel__content :is(button, summary):focus-visible,
+.CommunicationSupportPanel__content :is(button, summary).Mui-focusVisible,
+.CommunicationSupportPanel__displayScreen button:focus-visible,
+.CommunicationSupportPanel__displayScreen button.Mui-focusVisible,
+.CommunicationSupportPanel__receiverStop.MuiButton-root:focus-visible,
+.CommunicationSupportPanel__receiverStop.Mui-focusVisible,
+.CommunicationSupportPanel__displayOverlay:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px Canvas;
+}
+
+.CommunicationSupportPanel__expressionDisclosure.MuiButton-root,
+.CommunicationSupportPanel__savedDisclosure > summary {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.CommunicationSupportPanel__savedDisclosure > summary {
+  cursor: pointer;
+  padding: 10px 0;
 }
 
 .CommunicationSupportPanel__sequenceImage {
@@ -1729,6 +1890,67 @@
   gap: 6px;
 }
 
+.CommunicationSupportPanel__sequenceSortHelp {
+  margin: 8px 0 4px;
+}
+
+.CommunicationSupportPanel__sequenceSort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+}
+
+.CommunicationSupportPanel__sequenceGrip--sortable {
+  display: grid;
+  width: 72px;
+  min-height: 76px;
+  box-sizing: border-box;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.CommunicationSupportPanel__sequenceGrip--sortable img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.CommunicationSupportPanel__sequenceDragHint {
+  display: inline-flex;
+}
+
+.CommunicationSupportPanel__sequenceSortCard--dragging {
+  opacity: 0.65;
+}
+
+.CommunicationSupportPanel__sequenceSortCard--dropTarget
+  .CommunicationSupportPanel__sequenceGrip--sortable {
+  outline: 3px solid #2563eb;
+  outline-offset: -3px;
+}
+
+.CommunicationSupportPanel__sequenceRepair {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.CommunicationSupportPanel__sequenceRepair > summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 6px;
+  cursor: pointer;
+}
+
 .is-dark .CommunicationSupportPanel__sequenceItem {
   border-color: #4d6072;
   background: #263746;
@@ -1746,6 +1968,123 @@
 
   .CommunicationSupportPanel__sequenceActions {
     width: 100%;
+  }
+}
+
+/* Keep the touch surface large without expanding the folded tools. */
+@media (max-width: 600px), (pointer: coarse) {
+  .CommunicationSupportPanel__content--receiver
+    .CommunicationSupportPanel__actions
+    .MuiButton-root {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__expressionDisclosure.MuiButton-root,
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__expressionMainAction.MuiButton-root,
+  .CommunicationSupportPanel__content--expression [data-patient-action='stop'],
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__candidate,
+  .CommunicationSupportPanel__content--receiver
+    .CommunicationSupportPanel__receiverMainAction.MuiButton-root,
+  .CommunicationSupportPanel__receiverStop.MuiButton-root {
+    min-width: 56px;
+    min-height: 56px;
+    box-sizing: border-box;
+  }
+
+  .CommunicationSupportPanel__content--expression :is(button, summary),
+  .CommunicationSupportPanel__content--receiver button,
+  .CommunicationSupportPanel__displayScreen button,
+  .CommunicationSupportPanel__receiverStop.MuiButton-root {
+    touch-action: manipulation;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__expressionDisclosure.MuiButton-root {
+    width: 100%;
+    justify-content: flex-start;
+    margin-block: 4px;
+    padding-inline: 12px;
+    border: 1px solid currentColor;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    #expression-sentence-tools
+    > details
+    > summary,
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__savedDisclosure
+    > summary {
+    min-height: 48px;
+    box-sizing: border-box;
+    padding-block: 12px;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    #expression-sentence-tools
+    form
+    button.MuiButton-root,
+  .CommunicationSupportPanel__content--expression
+    #expression-sentence-tools
+    > button.MuiButton-root {
+    min-height: 48px;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__sequenceActions {
+    gap: 12px;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__sequenceActions
+    > .PatientActionButton-root {
+    flex: 1 1 56px;
+    min-width: 56px;
+    min-height: 56px;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__sequenceActions
+    > [data-patient-action='remove'] {
+    margin-inline-start: 8px;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__candidateFeedbackActions {
+    gap: 12px;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .CommunicationSupportPanel__content--expression
+    .CommunicationSupportPanel__candidateFeedback {
+    flex: 1 1 88px;
+    min-height: 48px;
+  }
+}
+
+.CommunicationSupportPanel__receiverStop.MuiButton-root {
+  align-self: center;
+  margin: 4px 8px;
+}
+
+[aria-labelledby='receiver-live-display-title'] .FullScreenDialog__buttons {
+  flex: 0 0 auto;
+  height: auto;
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  [aria-labelledby='receiver-live-display-title']
+    .CommunicationSupportPanel__displayOverlay {
+    /* The dialog already scrolls. A nested card scroller traps upward swipes
+       before the patient can reach the feedback beneath it. */
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+    scroll-snap-type: none;
   }
 }
 
@@ -1929,3 +2268,39 @@
   white-space: pre-wrap;
 }
 
+.CommunicationSupportPanel__textReference {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: inherit;
+  line-height: 1.5;
+}
+
+.Symbol.CommunicationSupportPanel__symbol--preview .Symbol__label {
+  flex-shrink: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.Symbol.CommunicationSupportPanel__symbol--preview .Symbol__image-container {
+  min-height: 0;
+}
+.CommunicationSupportPanel__waterOption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 4px;
+}
+
+.CommunicationSupportPanel__waterOption img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.CommunicationSupportPanel__waterOptionText {
+  display: block;
+  margin-bottom: 8px;
+}

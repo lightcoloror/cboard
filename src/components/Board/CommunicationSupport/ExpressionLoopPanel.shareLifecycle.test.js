@@ -16,6 +16,10 @@ const output = [
   { id: 'water', label: '喝水' }
 ];
 const done = { ok: true, message: '合成分享完成' };
+const clarificationOutput = [
+  { id: 'me', label: '我' },
+  { id: 'water', label: '水' }
+];
 function deferred() {
   let resolve, reject;
   const promise = new Promise((yes, no) => {
@@ -134,12 +138,27 @@ test('reject and undo do not resurrect a previous share or overwrite a new attem
   expect(f.wrapper.text()).toContain(done.message);
 });
 
-test('choosing another sentence invalidates pending sharing before speech completes', async () => {
+test('choosing a new online sentence invalidates pending sharing', async () => {
   const pending = deferred(),
     f = fixture({
+      output: clarificationOutput,
+      aiAvailable: true,
+      onGenerateAiSentences: jest
+        .fn()
+        .mockResolvedValue({ candidates: ['请把水递给我。', '我想喝水。'] }),
       onShareExpression: jest.fn(() => pending.promise),
       onSpeak: jest.fn()
     });
+  await act(async () => {
+    await f.action(PATIENT_ACTION_IDS.improve)();
+  });
+  act(() => {
+    f.wrapper
+      .update()
+      .find('button.CommunicationSupportPanel__candidate')
+      .at(0)
+      .simulate('click');
+  });
   let task;
   act(() => {
     task = f.share();
@@ -154,7 +173,6 @@ test('choosing another sentence invalidates pending sharing before speech comple
   await act(async () => {
     pending.resolve(done);
     await task;
-    f.props.onSpeak.mock.calls[0][1]();
   });
   f.wrapper.update();
   expect(f.wrapper.text()).not.toContain(done.message);
@@ -267,6 +285,7 @@ test('sharing cancels pending AI replacement without issuing another AI request'
   const ai = deferred(),
     onGenerateAiSentences = jest.fn(() => ai.promise);
   const f = fixture({
+    output: clarificationOutput,
     aiAvailable: true,
     onGenerateAiSentences,
     candidateAutoplayDelaySeconds: 5
@@ -276,8 +295,22 @@ test('sharing cancels pending AI replacement without issuing another AI request'
     generate = f.action(PATIENT_ACTION_IDS.improve)();
   });
   await act(async () => {
+    f.wrapper
+      .update()
+      .find('#expression-partner-wording')
+      .simulate('change', { target: { value: '我想喝水。' } });
+  });
+  await act(async () => {
+    f.wrapper
+      .update()
+      .find('form')
+      .filterWhere(form => form.find('#expression-partner-wording').length > 0)
+      .simulate('submit', { preventDefault() {} });
+  });
+  await act(async () => {
     await f.share();
   });
+  expect(f.props.onShareExpression).toHaveBeenCalledTimes(1);
   f.wrapper.update();
   expect(f.wrapper.text()).not.toContain('生成中');
   const before = f.wrapper
@@ -285,7 +318,7 @@ test('sharing cancels pending AI replacement without issuing another AI request'
     .map(node => node.text());
   await act(async () => {
     ai.resolve({
-      candidates: ['合成替换句一', '合成替换句二', '合成替换句三']
+      candidates: ['请把水递给我。']
     });
     await generate;
   });

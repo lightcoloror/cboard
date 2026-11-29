@@ -409,6 +409,7 @@
   "cboard.components.EditToolbar.Board.deleteTileOk": "Delete",
   "cboard.components.Notifications.refreshPage": "Refresh page",
   "cboard.components.Notifications.cloudSpeakErrorAlert": "Your internet connection is insufficient to reproduce an online voice properly.",
+  "cboard.components.Notifications.localSpeechUnavailableAlert": "Device speech playback is unavailable in this browser. Visual communication still works.",
   "cboard.components.Notifications.changeVoiceOnError": "Change the voice",
   "cboard.components.Notifications.cloudVoiceIsSetedAlert": "An online voice was set. An Internet connection is required during its use.",
   "cboard.components.Settings.navigation": "Navigation and Buttons",
