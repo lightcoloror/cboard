@@ -33,6 +33,8 @@ function encodeWAV(samples, sampleRate) {
 
 const MANUAL_STOP_TAIL_MS = 200;
 const MANUAL_STOP_TAIL_FALLBACK_MS = 300;
+const FETCH_TIMEOUT_MS = 12000;
+const MAX_NOISE_FLOOR = 0.06;
 
 function resolveSenseVoiceEndpoint(
   _lang,
@@ -102,6 +104,8 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       this._manualStopTailPending = false;
       this._manualStopTailSamplesRemaining = 0;
       this._manualStopTailTimer = null;
+      this._fetchTimeoutMs = FETCH_TIMEOUT_MS;
+      this._noiseFloor = 0.0025;
     }
 
     start() {
@@ -138,6 +142,20 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
         return;
       }
 
+      // Initialize AudioContext synchronously within the user-gesture stack for iOS Safari / WeChat WebView.
+      const SyncAudioCtx =
+        typeof window !== 'undefined'
+          ? window.AudioContext || window.webkitAudioContext
+          : null;
+      if (SyncAudioCtx && !this._audioContext) {
+        try {
+          this._audioContext = new SyncAudioCtx();
+          void this._audioContext.resume?.().catch?.(() => {});
+        } catch (_) {
+          this._audioContext = null;
+        }
+      }
+
       navigator.mediaDevices
         .getUserMedia({
           audio: {
@@ -153,7 +171,9 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           }
           this._stream = stream;
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          this._audioContext = new AudioCtx();
+          if (!this._audioContext || this._audioContext.state === 'closed') {
+            this._audioContext = new AudioCtx();
+          }
           await this._audioContext.resume();
           if (!this._isActive) return;
           const sampleRate = this._audioContext.sampleRate;
@@ -183,6 +203,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           let silenceCount = 0;
           let consecutiveVoicedFrames = 0;
           let noiseFloor = 0.0025;
+          this._noiseFloor = noiseFloor;
           // 接收端使用单句模式：首段最终结果会停止采集，自然句内停顿需要比连续问价更宽容的静音阈值。
           const silenceLimit = Math.floor(
             sampleRate * (this.continuous ? 0.7 : 1.35)
@@ -218,9 +239,10 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
 
             if (!this._inSpeech) {
               noiseFloor = Math.min(
-                0.008,
-                Math.max(0.001, noiseFloor * 0.95 + rms * 0.05)
+                MAX_NOISE_FLOOR,
+                Math.max(0.001, noiseFloor * 0.92 + rms * 0.08)
               );
+              this._noiseFloor = noiseFloor;
             }
             const voicedThreshold = Math.max(0.0045, noiseFloor * 2.0 + 0.002);
             const holdThreshold = Math.max(0.0025, noiseFloor * 1.25);
@@ -258,10 +280,10 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
               }
             }
 
+            const hitMaxDuration = this._speechSamples.length >= maxSamples;
             if (
               this._inSpeech &&
-              (this._speechSamples.length >= maxSamples ||
-                silenceCount >= silenceLimit)
+              (hitMaxDuration || silenceCount >= silenceLimit)
             ) {
               if (this._speechSamples.length >= minSamples) {
                 const durSec = (
@@ -276,6 +298,14 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
                 }
                 this._emitInterim('正在识别...');
                 this._commit(new Float32Array(this._speechSamples), sampleRate);
+              }
+              if (hitMaxDuration) {
+                // Re-anchor ambient noise floor after a full maxSamples segment so loud stalls stop looping on background noise.
+                noiseFloor = Math.min(
+                  MAX_NOISE_FLOOR,
+                  Math.max(noiseFloor * 1.35, rms * 0.85)
+                );
+                this._noiseFloor = noiseFloor;
               }
               this._inSpeech = false;
               this._speechSamples = [];
@@ -333,6 +363,25 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
         return;
       this._isUploading = true;
       const blob = this._uploadQueue.shift();
+      const parentController = this._abortController;
+      const reqController = new AbortController();
+      let timedOut = false;
+      const onParentAbort = () => reqController.abort();
+      if (parentController) {
+        if (parentController.signal.aborted) reqController.abort();
+        else
+          parentController.signal.addEventListener('abort', onParentAbort, {
+            once: true
+          });
+      }
+      const timeoutMs =
+        Number.isFinite(this._fetchTimeoutMs) && this._fetchTimeoutMs > 0
+          ? this._fetchTimeoutMs
+          : FETCH_TIMEOUT_MS;
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        reqController.abort();
+      }, timeoutMs);
       try {
         const endpoint = resolveSenseVoiceEndpoint(this.lang);
         const headers = { 'Content-Type': 'audio/wav' };
@@ -351,10 +400,9 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           method: 'POST',
           headers,
           body: blob,
-          signal: this._abortController
-            ? this._abortController.signal
-            : undefined
+          signal: reqController.signal
         });
+        clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const text = (data?.text || '').trim();
@@ -430,16 +478,24 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           }
         }
       } catch (err) {
+        clearTimeout(timeoutId);
         console.error('[SenseVoice] 识别请求异常:', err);
         if (
           this._isActive &&
-          err.name !== 'AbortError' &&
+          (timedOut || err.name !== 'AbortError') &&
           typeof this.onerror === 'function'
         ) {
-          this.onerror({ error: 'network', message: err.message });
+          this.onerror({
+            error: 'network',
+            message: timedOut ? 'ASR request timeout' : err.message
+          });
           this.abort();
         }
       } finally {
+        clearTimeout(timeoutId);
+        if (parentController) {
+          parentController.signal.removeEventListener('abort', onParentAbort);
+        }
         this._isUploading = false;
         if (this._isActive && this._uploadQueue.length) {
           this._drain();
@@ -604,6 +660,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    FETCH_TIMEOUT_MS,
+    MAX_NOISE_FLOOR,
     createSenseVoiceRecognitionConstructor,
     encodeWAV,
     parseSenseVoiceDetectedLang,

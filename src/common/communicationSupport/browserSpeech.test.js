@@ -603,4 +603,139 @@ describe('browser speech environment', () => {
       global.fetch = originalFetch;
     }
   });
+
+  test('sensevoice-adapter recalibrates loud wet-market noiseFloor above 0.008 and aborts hung fetches on timeout', async () => {
+    const originalSpeechRecognition = window.SpeechRecognition;
+    const originalWebkitSpeechRecognition = window.webkitSpeechRecognition;
+    const hadMediaDevices = Object.prototype.hasOwnProperty.call(
+      navigator,
+      'mediaDevices'
+    );
+    const originalMediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices'
+    );
+    const originalGetUserMedia =
+      navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    const originalAudioContext = window.AudioContext;
+    const originalFetch = global.fetch;
+
+    let audioProcessor = null;
+    const fakeGetUserMedia = jest.fn().mockResolvedValue({
+      active: true,
+      getTracks: () => [{ stop: jest.fn() }]
+    });
+    const fetchMock = jest.fn(
+      (_url, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener(
+            'abort',
+            () => {
+              const err = new Error('The operation was aborted.');
+              err.name = 'AbortError';
+              reject(err);
+            },
+            { once: true }
+          );
+        })
+    );
+
+    try {
+      if (navigator.mediaDevices) {
+        navigator.mediaDevices.getUserMedia = fakeGetUserMedia;
+      } else {
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          writable: true,
+          value: { getUserMedia: fakeGetUserMedia }
+        });
+      }
+      window.AudioContext = class FakeAudioContext {
+        constructor() {
+          this.sampleRate = 16000;
+          this.state = 'running';
+          this.destination = {};
+        }
+        resume() {
+          return Promise.resolve();
+        }
+        close() {
+          this.state = 'closed';
+          return Promise.resolve();
+        }
+        createMediaStreamSource() {
+          return { connect: jest.fn(), disconnect: jest.fn() };
+        }
+        createScriptProcessor() {
+          audioProcessor = {
+            connect: jest.fn(),
+            disconnect: jest.fn(),
+            onaudioprocess: null
+          };
+          return audioProcessor;
+        }
+        createGain() {
+          return {
+            gain: { value: 0 },
+            connect: jest.fn(),
+            disconnect: jest.fn()
+          };
+        }
+      };
+      global.fetch = fetchMock;
+
+      const adapter = require('../../../public/sensevoice-adapter.js');
+      const Cls = adapter.createSenseVoiceRecognitionConstructor('raw');
+      const rec = new Cls();
+      rec.continuous = true;
+      rec._fetchTimeoutMs = 30;
+      const errors = [];
+      let ended = false;
+      rec.onerror = err => errors.push(err);
+      rec.onend = () => {
+        ended = true;
+      };
+
+      rec.start();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const feedFrame = amplitude => {
+        const input = new Float32Array(4096).fill(amplitude);
+        const output = new Float32Array(4096);
+        audioProcessor.onaudioprocess({
+          inputBuffer: { getChannelData: () => input },
+          outputBuffer: { getChannelData: () => output }
+        });
+      };
+
+      for (let i = 0; i < 30; i++) {
+        feedFrame(0.03);
+      }
+      expect(rec._noiseFloor).toBeGreaterThan(0.008);
+
+      await new Promise(resolve => setTimeout(resolve, 60));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(errors).toEqual([
+        { error: 'network', message: 'ASR request timeout' }
+      ]);
+      expect(ended).toBe(true);
+    } finally {
+      window.SpeechRecognition = originalSpeechRecognition;
+      window.webkitSpeechRecognition = originalWebkitSpeechRecognition;
+      if (hadMediaDevices && originalMediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          originalMediaDevicesDescriptor
+        );
+      } else if (navigator.mediaDevices && originalGetUserMedia) {
+        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+      } else {
+        delete navigator.mediaDevices;
+      }
+      window.AudioContext = originalAudioContext;
+      global.fetch = originalFetch;
+    }
+  });
 });

@@ -45,7 +45,10 @@ export function ListenNumbersPage() {
     else history.replace('/board/root');
   };
 
-  const displayedItems = recognizedItems;
+  const displayedItems = [
+    ...recognizedItems.filter(isAmount),
+    ...recognizedItems.filter(item => !isAmount(item))
+  ];
   const active = status === 'playing' || status === 'listening' || isListening;
 
   return (
