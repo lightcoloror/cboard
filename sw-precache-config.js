@@ -40,6 +40,8 @@ module.exports = {
     `${buildPrefix}manifest.json`,
     `${buildPrefix}police-filing.png`,
     `${buildPrefix}audio/ask-price.wav`,
+    `${buildPrefix}audio/ask-item-price.wav`,
+    `${buildPrefix}audio/ask-total-price.wav`,
     `${buildPrefix}symbols/curated-v1/manifest.v1.json`,
     `${buildPrefix}symbols/curated-v1/assets/*`,
     `${buildPrefix}symbols/cboard/cold_water.svg`,

@@ -120,11 +120,25 @@
   color: #424242;
 }
 .listen-numbers-footer {
+  gap: 12px;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   padding: 16px;
   background: #fff;
   border-top: 1px solid #e0e0e0;
   display: flex;
   justify-content: center;
+}
+.listen-numbers-questions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.listen-numbers-questions .listen-numbers-ask-price {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 6px;
 }
 .listen-numbers-action-btn {
   width: 100%;

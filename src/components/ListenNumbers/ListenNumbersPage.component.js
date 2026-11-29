@@ -8,6 +8,8 @@ import ReplayIcon from '@material-ui/icons/Replay';
 import StopIcon from '@material-ui/icons/Stop';
 import WarningIcon from '@material-ui/icons/Warning';
 import InfoIcon from '@material-ui/icons/Info';
+import LocalOfferIcon from '@material-ui/icons/LocalOffer';
+import ShoppingCartIcon from '@material-ui/icons/ShoppingCart';
 import { useListenNumbers } from './ListenNumbersContext';
 import './ListenNumbers.css';
 
@@ -22,8 +24,6 @@ export function ListenNumbersPage() {
   if (!context) return null;
 
   const {
-    language,
-    changeLanguage,
     status,
     errorType,
     recognizedItems,
@@ -33,6 +33,8 @@ export function ListenNumbersPage() {
     isListening,
     isAvailable,
     priceMode,
+    priceScene,
+    lastQuote,
     hasConflict,
     askPrice,
     restartListening,
@@ -65,20 +67,35 @@ export function ListenNumbersPage() {
       </header>
 
       <main className="listen-numbers-content">
-        <Button
-          variant="outlined"
-          className="listen-numbers-ask-price"
-          onClick={askPrice}
-          disabled={status === 'playing'}
+        <div
+          className="listen-numbers-questions"
+          role="group"
+          aria-label="选择问法"
         >
-          <span className="listen-numbers-price-symbol" aria-hidden="true">
-            <span className="listen-numbers-coin">¥</span>
-            <span>?</span>
-          </span>
-          问价
-        </Button>
+          <Button
+            variant="outlined"
+            className="listen-numbers-ask-price"
+            startIcon={<LocalOfferIcon />}
+            onClick={() => askPrice('item')}
+            disabled={status === 'playing'}
+          >
+            问这件
+          </Button>
+          <Button
+            variant="outlined"
+            className="listen-numbers-ask-price"
+            startIcon={<ShoppingCartIcon />}
+            onClick={() => askPrice('total')}
+            disabled={status === 'playing'}
+          >
+            问总价
+          </Button>
+        </div>
         {status === 'playing' && (
-          <p role="status">正在连续问价（粤语 / 普通话）…</p>
+          <p role="status">
+            {priceScene === 'total' ? '正在问总价' : '正在问这件的价格'}（粤语 /
+            普通话）…
+          </p>
         )}
         {!isAvailable && (
           <div className="listen-numbers-alert warning">
@@ -134,8 +151,14 @@ export function ListenNumbersPage() {
                     isAmount(item) ? 'currency-card' : 'quantity-card'
                   }`}
                 >
+                  {item.label && <span>{item.label}</span>}
                   <span className="hero-value">{item.value}</span>
-                  {item.unit && <span className="hero-unit">{item.unit}</span>}
+                  {item.unit && (
+                    <span className="hero-unit">
+                      {item.unit}
+                      {item.per && '／' + item.per}
+                    </span>
+                  )}
                 </div>
               ))}
             </div>
@@ -143,7 +166,7 @@ export function ListenNumbersPage() {
               <div className="listen-numbers-notice-box partial-conflict-notice">
                 <InfoIcon />
                 <p className="notice-title" role="status">
-                  部分内容未听清，仅显示已确认的数字
+                  部分内容未听清，请核对报价
                 </p>
               </div>
             )}
@@ -201,38 +224,51 @@ export function ListenNumbersPage() {
         {status === 'idle' && !isListening && isAvailable && (
           <div className="listen-numbers-idle-tip">
             <InfoIcon />
-            <p>
-              点「问价」或「开始听」，直接收听对方报价（同时支持普通话与粤语）。
-            </p>
+            <p>选问法后会自动收听。对方已经在说时，可点「开始听」。</p>
           </div>
+        )}
+        {lastQuote && (
+          <details className="listen-numbers-transcript-box">
+            <summary>
+              上次听到（{lastQuote.scene === 'total' ? '问总价' : '问这件'}）
+            </summary>
+            <p>
+              {lastQuote.cards
+                .map(
+                  item =>
+                    item.value +
+                    (item.unit || '') +
+                    (item.per ? '／' + item.per : '')
+                )
+                .join('、')}
+            </p>
+          </details>
         )}
       </main>
 
       <footer className="listen-numbers-footer">
-        {active ? (
-          <Button
-            variant="contained"
-            color="secondary"
-            size="large"
-            startIcon={<StopIcon />}
-            onClick={stopListening}
-            className="listen-numbers-action-btn"
-          >
-            停止
-          </Button>
-        ) : (
-          <Button
-            variant="contained"
-            color="primary"
-            size="large"
-            startIcon={<ReplayIcon />}
-            disabled={!isAvailable}
-            onClick={restartListening}
-            className="listen-numbers-action-btn"
-          >
-            {status === 'idle' ? '开始听' : '再听一次'}
-          </Button>
-        )}
+        <Button
+          variant="contained"
+          color="secondary"
+          size="large"
+          startIcon={<StopIcon />}
+          onClick={stopListening}
+          disabled={!active}
+          className="listen-numbers-action-btn"
+        >
+          停止
+        </Button>
+        <Button
+          variant="contained"
+          color="primary"
+          size="large"
+          startIcon={<ReplayIcon />}
+          disabled={!isAvailable || active}
+          onClick={() => restartListening()}
+          className="listen-numbers-action-btn"
+        >
+          {status === 'idle' ? '开始听' : '再听一次'}
+        </Button>
       </footer>
       <p className="listen-numbers-privacy">
         语音由设备或浏览器的语音服务识别。图语家不保存这次录音和转录。

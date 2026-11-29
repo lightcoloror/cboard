@@ -10,6 +10,7 @@ import { useHistory, useLocation } from 'react-router-dom';
 import { useCommunicationSpeechRecognition } from '../../common/communicationSupport/communicationSpeech';
 import { extractSpokenNumbers } from '../../common/communicationSupport/spokenNumbers';
 import { createBrowserExpressionAudio } from '../../common/communicationSupport/browserExpressionAudio';
+import { appendPriceReply } from './priceQuote';
 
 export const ListenNumbersContext = createContext(null);
 
@@ -22,7 +23,9 @@ export function ListenNumbersProvider({ children }) {
   const [errorType, setErrorType] = useState(null);
   const [recognizedItems, setRecognizedItems] = useState([]);
   const [rawTranscript, setRawTranscript] = useState('');
-  const [priceMode, setPriceMode] = useState(false);
+  const [priceScene, setPriceScene] = useState(null);
+  const [lastQuote, setLastQuote] = useState(null);
+  const latestQuote = useRef(null);
   const [hasConflict, setHasConflict] = useState(false);
   const activeSession = useRef(null);
   const audioPlayer = useRef(null);
@@ -51,15 +54,27 @@ export function ListenNumbersProvider({ children }) {
     if (activeSession.current !== session) return;
     const text = (finalText || '').trim();
     if (!text) return;
-    const items = extractSpokenNumbers(text);
-    if (items.hasConflict) setHasConflict(true);
-    session.heardNumbers ||= items.length > 0;
-
     setRawTranscript(previous => (previous ? `${previous}，${text}` : text));
-    if (items.length) setRecognizedItems(previous => [...previous, ...items]);
+    if (session.scene) {
+      const reply = appendPriceReply(session.cards || [], text);
+      session.cards = reply.cards;
+      session.heardNumbers = reply.cards.length > 0;
+      latestQuote.current = session.heardNumbers
+        ? { scene: session.scene, cards: reply.cards }
+        : null;
+      setRecognizedItems(reply.cards);
+      if (reply.hasConflict) setHasConflict(true);
+    } else {
+      const items = extractSpokenNumbers(text);
+      if (items.hasConflict) setHasConflict(true);
+      session.heardNumbers ||= items.length > 0;
+      if (items.length) setRecognizedItems(previous => [...previous, ...items]);
+    }
   }, []);
 
   const clearResults = useCallback(() => {
+    if (latestQuote.current) setLastQuote(latestQuote.current);
+    latestQuote.current = null;
     setErrorType(null);
     setRecognizedItems([]);
     setRawTranscript('');
@@ -101,29 +116,31 @@ export function ListenNumbersProvider({ children }) {
   );
 
   const restartListening = useCallback(
-    () => {
+    (scene = priceScene) => {
       if (!isAvailable) return;
       abortSession();
       clearResults();
-      const session = {};
+      setPriceScene(scene);
+      const session = { scene };
       activeSession.current = session;
       beginListening(session);
     },
-    [abortSession, beginListening, clearResults, isAvailable]
+    [abortSession, beginListening, clearResults, isAvailable, priceScene]
   );
 
   const askPrice = useCallback(
-    () => {
+    scene => {
+      if (!['item', 'total'].includes(scene) || audioPlayer.current) return;
       abortSession();
       clearResults();
-      setPriceMode(true);
-      const session = {};
+      setPriceScene(scene);
+      const session = { scene };
       activeSession.current = session;
       setStatus('playing');
       const player = createBrowserExpressionAudio();
       audioPlayer.current = player;
       void player
-        .play(`${process.env.PUBLIC_URL || ''}/audio/ask-price.wav`)
+        .play(`${process.env.PUBLIC_URL || ''}/audio/ask-${scene}-price.wav`)
         .then(result => {
           if (
             activeSession.current !== session ||
@@ -146,8 +163,7 @@ export function ListenNumbersProvider({ children }) {
 
   const startAndNavigate = useCallback(
     () => {
-      setPriceMode(false);
-      restartListening();
+      restartListening(null);
       history.push('/listen-numbers', { fromBoard: true });
     },
     [history, restartListening]
@@ -227,6 +243,9 @@ export function ListenNumbersProvider({ children }) {
       prevPathRef.current = curr;
       if (prev === '/listen-numbers' && curr !== '/listen-numbers') {
         abortSession();
+        latestQuote.current = null;
+        setLastQuote(null);
+        setPriceScene(null);
         setStatus('idle');
         setRawTranscript('');
         setRecognizedItems([]);
@@ -247,7 +266,9 @@ export function ListenNumbersProvider({ children }) {
     audioLevel,
     isListening,
     isAvailable,
-    priceMode,
+    priceMode: Boolean(priceScene),
+    priceScene,
+    lastQuote,
     hasConflict,
     startAndNavigate,
     restartListening,
