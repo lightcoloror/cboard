@@ -138,3 +138,18 @@ export function getExpressionPictureChoices(output = [], context = {}) {
 
   return [];
 }
+
+// Return the same reviewed choices in the order shown to the user. A partial
+// match can include text-only alternatives and is not a picture choice group.
+export function getOrderedExpressionPictureChoices(state) {
+  const choices = getExpressionPictureChoices(state.outputSnapshot);
+  if (!choices.length || choices.length !== state.candidateSentences.length)
+    return [];
+  const bySentence = new Map(choices.map(choice => [choice.sentence, choice]));
+  const ordered = state.candidateSentences.map(sentence =>
+    bySentence.get(sentence)
+  );
+  return ordered.every(Boolean) && new Set(ordered).size === choices.length
+    ? ordered
+    : [];
+}

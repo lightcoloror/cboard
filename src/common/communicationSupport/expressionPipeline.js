@@ -4,6 +4,7 @@ import {
 } from './phraseSuggestions';
 import { normalizeExpressionCandidates } from './candidateFeedback';
 import { findChineseCommunicationEntry } from './chineseLexicon';
+import { getOrderedExpressionPictureChoices } from './expressionPictureChoices';
 
 export const EXPRESSION_PIPELINE_CONTRACT_VERSION = 1;
 export const DEFAULT_EXPRESSION_CANDIDATE_COUNT = 3;
@@ -209,16 +210,20 @@ export function getSelectedExpressionSentence(state) {
 
 export function buildExpressionSavedPhraseEntry(state) {
   const sentence = getSelectedExpressionSentence(state);
-  const output = normalizeExpressionOutput(state.outputSnapshot);
-
   if (!sentence) {
     return null;
   }
+  const picture =
+    state.needsPartnerChoice && state.partnerSelected
+      ? getOrderedExpressionPictureChoices(state).find(
+          choice => choice.sentence === sentence
+        )
+      : null;
 
   return {
     contractVersion: EXPRESSION_PIPELINE_CONTRACT_VERSION,
     sentence,
-    output
+    output: normalizeExpressionOutput(picture?.output || state.outputSnapshot)
   };
 }
 

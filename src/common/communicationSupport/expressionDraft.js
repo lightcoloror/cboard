@@ -1,4 +1,7 @@
-import { buildExpressionOutputSignature } from './expressionPipeline';
+import {
+  buildExpressionOutputSignature,
+  buildExpressionSavedPhraseEntry
+} from './expressionPipeline';
 import { normalizeExpressionCandidates } from './candidateFeedback';
 import { normalizeCommunicationHistory } from './storage';
 
@@ -315,9 +318,11 @@ export function createExpressionDraftService({
     const pipeline = previous.snapshot.pipeline;
     if (pipeline.needsPartnerChoice && !pipeline.partnerSelected)
       throw failure('请先共同澄清，再选择一句。');
+    const selected = buildExpressionSavedPhraseEntry(pipeline);
     if (
-      entry.sentence !== pipeline.candidateSentences[pipeline.selectedIndex] ||
-      !equal(entry.output || [], pipeline.outputSnapshot)
+      !selected ||
+      entry.sentence !== selected.sentence ||
+      !equal(entry.output || [], selected.output)
     )
       throw failure('表达已变化，请重新复核并保存后再确认。');
     const id = previous.confirmedRecordId || `expression_${previous.id}`;
@@ -351,11 +356,20 @@ export function createExpressionDraftService({
         }
       : entry;
     const existing = history.find(item => item.id === id);
-    if (
-      existing &&
-      !equal(historyContent(existing), historyContent(finalEntry))
-    )
-      throw failure('这次表达已经确认，不能覆盖原记录。');
+    if (existing) {
+      const content = historyContent(existing);
+      // An earlier release may already have written this exact draft with its
+      // raw cards before failing to mark the draft complete. Keep that record.
+      const legacyContent = historyContent({
+        ...finalEntry,
+        output: pipeline.outputSnapshot
+      });
+      if (
+        !equal(content, historyContent(finalEntry)) &&
+        !equal(content, legacyContent)
+      )
+        throw failure('这次表达已经确认，不能覆盖原记录。');
+    }
     if (!existing && previous.status === 'confirmed')
       throw failure('原确认记录已被清理，不会重新创建。');
     if (!existing) {

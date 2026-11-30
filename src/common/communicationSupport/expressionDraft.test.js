@@ -5,6 +5,7 @@ import {
 import {
   buildExpressionLoopState,
   buildExpressionHistoryEntry,
+  buildExpressionSavedPhraseEntry,
   buildExpressionLoopStateFromSavedPhrase,
   buildPartnerExpressionLoopState,
   selectExpressionCandidate
@@ -22,6 +23,59 @@ import {
   getExpressionDraftRequestContext,
   hasResumableExpressionDraft
 } from './expressionDraft';
+
+test.each(['new', 'older partial confirmation'])(
+  'checks the selected visual meaning against the original draft on %s',
+  mode => {
+    const flag = process.env.REACT_APP_CARE_PICTURE_CANDIDATES;
+    process.env.REACT_APP_CARE_PICTURE_CANDIDATES = 'true';
+    try {
+      const f = fixture();
+      const cards = [
+        { id: 'water', label: '水', image: '/water.svg' },
+        { id: 'speaker', label: '我', image: '/speaker.svg' }
+      ];
+      const picked = selectExpressionCandidate(
+        {
+          ...buildPartnerExpressionLoopState(cards),
+          candidateSentences: ['我想喝水。', '请把水递给我。'],
+          needsPartnerChoice: true
+        },
+        1
+      );
+      const draft = f.make();
+      draft.save({ pipeline: picked });
+      const entry = buildExpressionHistoryEntry(picked);
+      const expectedIds = ['water', 'expression-choice-receive', 'speaker'];
+      expect(entry.output.map(item => item.id)).toEqual(expectedIds);
+      expect(
+        buildExpressionSavedPhraseEntry(picked).output.map(item => item.id)
+      ).toEqual(expectedIds);
+      expect(draft.load().snapshot.pipeline.outputSnapshot).toEqual(cards);
+      expect(() => draft.confirm({ ...entry, output: cards })).toThrow('表达已变化');
+      if (mode === 'older partial confirmation') {
+        f.repo.appendCommunicationHistory({
+          ...entry,
+          id: `expression_${draft.getCurrent().id}`,
+          output: cards,
+          recordStatus: 'confirmed'
+        });
+      }
+      const saved = draft.confirm(entry);
+      expect(saved.output.map(item => item.id)).toEqual(
+        mode === 'new' ? expectedIds : ['water', 'speaker']
+      );
+      const reopened = f.make();
+      reopened.load();
+      expect(reopened.confirm(entry).id).toBe(saved.id);
+      expect(f.repo.loadCommunicationHistory()).toHaveLength(1);
+    } finally {
+      if (flag === undefined)
+        delete process.env.REACT_APP_CARE_PICTURE_CANDIDATES;
+      else process.env.REACT_APP_CARE_PICTURE_CANDIDATES = flag;
+    }
+  }
+);
 
 const tile = (name = '林小明', personId = 'synthetic-a') => ({
   id: 'same-tile',

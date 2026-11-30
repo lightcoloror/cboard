@@ -496,6 +496,22 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
     [SpeechRecognitionImpl, stopAudioLevelMonitor]
   );
 
+  const cancelListening = useCallback(() => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    onResultRef.current = null;
+    stopAudioLevelMonitor();
+    try {
+      recognition?.abort();
+    } catch (_) {
+      // A native recognizer can finish just before cancellation.
+    }
+    if (mountedRef.current) {
+      setIsListening(false);
+      setInterimText('');
+    }
+  }, [stopAudioLevelMonitor]);
+
   return {
     isAvailable,
     isSenseVoice: Boolean(SpeechRecognitionImpl?.__isSenseVoice),
@@ -510,6 +526,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
     checkOnDeviceAvailability,
     installOnDeviceLanguage,
     startListening,
-    stopListening
+    stopListening,
+    cancelListening
   };
 }

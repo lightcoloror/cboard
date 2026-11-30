@@ -604,16 +604,12 @@ function CommunicationSupportWorkspace({
   });
 
   const speech = useCommunicationSpeechRecognition();
-  const speechIsListening = speech.isListening;
-  const stopSpeechListening = speech.stopListening;
+  const cancelSpeechListening = speech.cancelListening || speech.stopListening;
+  const speechWorkspaceOpen = showReceiver || clarificationOpen;
 
   useEffect(
-    () => {
-      if (!showReceiver && !clarificationOpen && speechIsListening) {
-        stopSpeechListening();
-      }
-    },
-    [showReceiver, clarificationOpen, speechIsListening, stopSpeechListening]
+    () => (speechWorkspaceOpen ? cancelSpeechListening : undefined),
+    [speechWorkspaceOpen, cancelSpeechListening]
   );
 
   useEffect(
@@ -882,7 +878,7 @@ function CommunicationSupportWorkspace({
   }
 
   function closeClarification() {
-    if (speechIsListening) stopSpeechListening();
+    cancelSpeechListening();
     setClarification(null);
     waterAttempt.current = null;
     waterConfirmationAttempt.current = null;
@@ -1353,9 +1349,7 @@ function CommunicationSupportWorkspace({
 
   function handleNewConversation() {
     const nextSession = resetConversationSession();
-    if (speechIsListening) {
-      stopSpeechListening();
-    }
+    cancelSpeechListening();
     onCancelSpeech();
     setConversationSession(nextSession);
     setConfirmingNewConversation(false);

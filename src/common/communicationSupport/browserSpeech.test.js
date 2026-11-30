@@ -25,6 +25,48 @@ function SpeechHarness({ onChange, options }) {
 }
 
 describe('browser speech environment', () => {
+  test('finishes a manually stopped SenseVoice utterance but discards a closed one', () => {
+    const instances = [];
+    class FakeSenseVoice {
+      static __isSenseVoice = true;
+      constructor() {
+        this.stop = jest.fn();
+        this.abort = jest.fn();
+        instances.push(this);
+      }
+      start() {
+        this.onstart();
+      }
+    }
+    const original = window.SpeechRecognition;
+    window.SpeechRecognition = FakeSenseVoice;
+    let speech;
+    const heard = jest.fn();
+    const wrapper = mount(<SpeechHarness onChange={value => { speech = value; }} />);
+    const finalEvent = {
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: '旧结果' } }]
+    };
+    try {
+      act(() => speech.startListening(heard));
+      act(() => speech.stopListening());
+      expect(instances[0].stop).toHaveBeenCalledTimes(1);
+      act(() => instances[0].onresult(finalEvent));
+      expect(heard).toHaveBeenCalledWith('旧结果');
+
+      heard.mockClear();
+      act(() => speech.startListening(heard));
+      act(() => speech.cancelListening());
+      expect(instances[1].abort).toHaveBeenCalledTimes(1);
+      expect(speech.isListening).toBe(false);
+      act(() => instances[1].onresult(finalEvent));
+      expect(heard).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      window.SpeechRecognition = original;
+    }
+  });
+
   test('disables browser recognition inside WeChat webviews', () => {
     const userAgent = 'Mozilla/5.0 MicroMessenger/8.0.49';
 

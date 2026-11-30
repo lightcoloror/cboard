@@ -1,5 +1,8 @@
 import LocalSnapshotImage from './LocalSnapshotImage.component';
-import { getExpressionPictureChoices } from '../../../common/communicationSupport/expressionPictureChoices';
+import {
+  getExpressionPictureChoices,
+  getOrderedExpressionPictureChoices
+} from '../../../common/communicationSupport/expressionPictureChoices';
 import React, {
   useCallback,
   useEffect,
@@ -194,17 +197,6 @@ ExpressionPictureOptions.propTypes = {
 };
 ExpressionPictureOptions.defaultProps = { selectedSentence: '' };
 
-function hasCompletePictureChoices(state) {
-  const choices = getExpressionPictureChoices(state.outputSnapshot);
-  return (
-    choices.length > 0 &&
-    state.candidateSentences.length === choices.length &&
-    state.candidateSentences.every(sentence =>
-      choices.some(choice => choice.sentence === sentence)
-    )
-  );
-}
-
 function restoreExpressionCandidateRows(pipeline, feedback) {
   const selected = pipeline.candidateSentences[pipeline.selectedIndex];
   const local = buildLocalExpression(pipeline.outputSnapshot);
@@ -223,7 +215,8 @@ function restoreExpressionCandidateRows(pipeline, feedback) {
   if (
     pipeline.candidateSentences.length <= 1 ||
     (pipeline.isOfflineFallback === false && pipeline.needsPartnerChoice) ||
-    (pipeline.needsPartnerChoice && hasCompletePictureChoices(pipeline))
+    (pipeline.needsPartnerChoice &&
+      getOrderedExpressionPictureChoices(pipeline).length > 0)
   ) {
     return { pipeline, feedback };
   }
@@ -1795,7 +1788,7 @@ export default function ExpressionLoopPanel({
     if (
       !pendingAiRecovery &&
       process.env.REACT_APP_CARE_PICTURE_CANDIDATES === 'true' &&
-      (hasCompletePictureChoices(local) ||
+      (getOrderedExpressionPictureChoices(local).length > 0 ||
         request.pictogramLabels.join(' ') === '我 水') &&
       !request.context.clarificationHint
     ) {
@@ -1968,13 +1961,8 @@ export default function ExpressionLoopPanel({
     );
   }
 
-  const pictureChoices = getExpressionPictureChoices(loopState.outputSnapshot);
-  const hasPictureChoices = hasCompletePictureChoices(loopState);
-  const orderedPictures = hasPictureChoices
-    ? loopState.candidateSentences.map(sentence =>
-        pictureChoices.find(choice => choice.sentence === sentence)
-      )
-    : [];
+  const orderedPictures = getOrderedExpressionPictureChoices(loopState);
+  const hasPictureChoices = orderedPictures.length > 0;
   const playbackInProgress =
     pendingAutoplayDelayMs > 0 || candidatePhase === 'playing';
   const stopPlaybackButton = (
