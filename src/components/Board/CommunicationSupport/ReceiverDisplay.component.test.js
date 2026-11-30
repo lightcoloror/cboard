@@ -3,6 +3,7 @@ import { shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import FullScreenDialog from '../../UI/FullScreenDialog';
 import ReceiverDisplay from './ReceiverDisplay.component';
+import Symbol from '../Symbol';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import fs from 'fs';
@@ -106,6 +107,46 @@ describe('ReceiverDisplay', () => {
     expect(keys).toEqual(['water-0', 'water-1']);
   });
 
+  test('shows the retraction on the earlier card without replacing either picture', () => {
+    const originalText = '热水，唔係，要冷水。';
+    let start = 0;
+    const sequence = ['热水', '，', '唔', '係', '，', '要', '冷水', '。'].map(
+      originalToken => {
+        const end = start + originalToken.length;
+        const item = { originalToken, sourceSpan: { start, end, offsetUnit: 'unicode-code-point' } };
+        start = end;
+        return item;
+      }
+    );
+    const items = sequence.map(({ originalToken: label }) =>
+      label === '热水' || label === '冷水'
+        ? { label, image: '/' + (label === '热水' ? 'hot' : 'cold') + '.svg' }
+        : { label, textOnly: true }
+    );
+    const wrapper = shallow(
+      <ReceiverDisplay
+        open
+        title="接收端全屏展示"
+        items={items}
+        sequence={sequence}
+        speechText={originalText}
+        onClose={jest.fn()}
+        onFeedback={jest.fn()}
+        onReplay={jest.fn()}
+      />
+    );
+    const rows = wrapper.find('.CommunicationSupportPanel__displayItem');
+    const badge = '.CommunicationSupportPanel__retractedPicture';
+    expect(rows.find(badge)).toHaveLength(1);
+    expect(rows.first().find(badge).find('img').prop('src')).toBe('/symbols/mulberry/no.svg');
+    expect(rows.at(6).find(badge)).toHaveLength(0);
+    expect(wrapper.find('.CommunicationSupportPanel__originalText').text()).toBe(originalText);
+    expect(wrapper.find(Symbol).map(item => item.prop('image'))).toEqual([
+      '/hot.svg',
+      '/cold.svg'
+    ]);
+  });
+
   test.each([
     [PATIENT_ACTION_IDS.understood, 'understood'],
     [PATIENT_ACTION_IDS.notUnderstood, 'not_understood'],
@@ -135,7 +176,9 @@ describe('ReceiverDisplay', () => {
         .filterWhere(button => button.prop('action') === action)
         .simulate('click');
       expect(onFeedback).toHaveBeenCalledTimes(1);
-      expect(onFeedback).toHaveBeenCalledWith(feedback);
+      if (action === PATIENT_ACTION_IDS.notUnderstood)
+        expect(onFeedback).toHaveBeenCalledWith(feedback, undefined);
+      else expect(onFeedback).toHaveBeenCalledWith(feedback);
       expect(onReplay).toHaveBeenCalledTimes(
         action === PATIENT_ACTION_IDS.repeat ? 1 : 0
       );

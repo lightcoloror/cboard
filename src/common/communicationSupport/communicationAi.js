@@ -7,6 +7,7 @@ import {
   buildReceiverMatchQuality
 } from './receiverPipeline';
 import { buildCommunicationTileCatalog } from './symbolMatching';
+import { isReceiverPunctuation } from './receiverContract';
 import {
   getPersonalPeople,
   getPersonalPersonTerms,
@@ -330,34 +331,48 @@ export function buildCommunicationAiResegmentRequest({
   );
 }
 
+function protectsReviewChoice(item) {
+  if (!item?.tile || isReceiverPunctuation(item.token)) return false;
+  const { tile } = item;
+  // Keep explicit choices even if the device can no longer decode the file.
+  return (
+    tile.textOnly ||
+    ['manual', 'online'].includes(item.matchType) ||
+    ['manual', 'corrected'].includes(item.source) ||
+    (item.matchType !== 'partial' &&
+      Boolean(tile.tile?.image || tile.tile?.video ||
+        tile.persistedOutput?.image || tile.persistedOutput?.video))
+  );
+}
+
 function preserveAlignedReviewChoices(text, currentItems, nextItems) {
+  if (!currentItems.some(protectsReviewChoice)) return nextItems;
   // Reuse the source contract instead of matching by token text: repeated
   // words may have different manual pictures, and emoji use code-point offsets.
   const aligned = normalizeResegmentResponse(text, {
-    tokens: currentItems.map(item => item && item.token)
+    tokens: currentItems.map(item => item?.token)
   });
-  if (!aligned) return nextItems;
+  const nextAligned = normalizeResegmentResponse(text, {
+    tokens: nextItems.map(item => item?.token)
+  });
+  if (!aligned || !nextAligned) return null;
   const choices = new Map();
   aligned.segments.forEach((segment, index) => {
     const item = currentItems[index];
-    if (
-      item.tile &&
-      (item.tile.textOnly ||
-        ['manual', 'online'].includes(item.matchType) ||
-        ['manual', 'corrected'].includes(item.source))
-    ) {
+    if (protectsReviewChoice(item)) {
       choices.set(segment.start, { item, segment });
     }
   });
-  return nextItems.map(item => {
-    const span = item.sourceSpan;
-    const previous = span && choices.get(span.start);
+  const preserved = nextItems.map((item, index) => {
+    const span = nextAligned.segments[index];
+    const previous = choices.get(span.start);
     if (
       !previous ||
       previous.segment.end !== span.end ||
       previous.segment.surface !== item.token
     )
       return item;
+    choices.delete(span.start);
     return {
       ...item,
       tile: previous.item.tile,
@@ -366,6 +381,9 @@ function preserveAlignedReviewChoices(text, currentItems, nextItems) {
       lookupToken: previous.item.lookupToken
     };
   });
+  // A split or merge must not replace a supported occurrence with a guess
+  // or a missing picture. The separate manual edit path remains available.
+  return choices.size ? null : preserved;
 }
 
 export function applyCommunicationAiResegmentation({
@@ -420,6 +438,14 @@ export function applyCommunicationAiResegmentation({
     currentItems,
     next.reviewItems
   );
+  if (!reviewItems) {
+    return {
+      applied: false,
+      reason: 'picture-regression',
+      reviewItems: currentItems,
+      quality: currentQuality
+    };
+  }
   return {
     applied: true,
     requiresConfirmation: true,

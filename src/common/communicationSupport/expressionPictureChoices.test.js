@@ -66,6 +66,26 @@ test('renders two different documented image sequences without changing the sour
   ).toEqual([]);
 });
 
+test('offers the same picture question when water is selected before the speaker', () => {
+  const original = [water[1], water[0]];
+  expect(getExpressionPictureChoices(original)).toEqual(
+    getExpressionPictureChoices(water)
+  );
+  expect(original.map(item => item.label)).toEqual(['水', '我']);
+});
+
+test('offers a pictured reorder for an explicit action and leaves ambiguous roles alone', () => {
+  const drink = { id: 'drink', label: '喝', image: '/drink.svg' };
+  const raw = [water[1], water[0], drink];
+  const [proposal] = getExpressionPictureChoices(raw);
+  expect(proposal.sentence).toBe('我喝水。');
+  expect(proposal.output).toEqual([water[0], drink, water[1]]);
+  expect(raw).toEqual([water[1], water[0], drink]);
+  expect(getExpressionPictureChoices(raw, { rejectedAxes: [proposal.contrastAxis] })).toEqual([]);
+  expect(getExpressionPictureChoices([water[0], drink, water[1]])).toEqual([]);
+  expect(getExpressionPictureChoices([water[0], { ...drink, label: '你' }, water[1]])).toEqual([]);
+});
+
 test('honors online ranking of both reviewed meanings without auto-confirming', () => {
   const sentences = getExpressionPictureChoices(water).map(
     choice => choice.sentence

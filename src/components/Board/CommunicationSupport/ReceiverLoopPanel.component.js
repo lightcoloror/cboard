@@ -225,6 +225,7 @@ const DEFAULT_COPY = {
   aiRateLimited: 'AI 增强请求较多，请稍后重试；当前结果仍可人工修改。',
   aiMonthlyQuota: '本月 AI 增强额度已用完，当前结果仍可人工修改。',
   aiNoImprovement: 'AI 建议未完整保留原文，已保留当前结果。',
+  aiPictureRegression: 'AI 建议会改动已核对的图卡或文字位置，已保留当前结果。',
   aiApplied: 'AI 分词已应用，可以继续人工确认。',
   aiNeedsReview: 'AI 分词已应用，请继续处理未匹配词。',
   feedbackQuestion: '你明白了吗？',
@@ -1955,7 +1956,11 @@ export default function ReceiverLoopPanel({
         correctionMemory
       });
       if (!applied.applied) {
-        setReviewNotice(copy.aiNoImprovement);
+        setReviewNotice(
+          applied.reason === 'picture-regression'
+            ? copy.aiPictureRegression
+            : copy.aiNoImprovement
+        );
         return;
       }
       setPendingAiSuggestion({ applied, generation });

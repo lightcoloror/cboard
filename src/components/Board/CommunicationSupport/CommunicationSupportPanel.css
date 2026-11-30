@@ -1185,6 +1185,27 @@
   scroll-snap-align: start;
 }
 
+.CommunicationSupportPanel__retractedPicture {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.25em 0.6em;
+  border: 2px solid #971d27;
+  border-radius: 8px;
+  background: #fff;
+  color: #971d27;
+  font-weight: bold;
+}
+
+.CommunicationSupportPanel__retractedPicture img {
+  width: 1.5em;
+  height: 1.5em;
+}
+
 @media (orientation: landscape) {
   .CommunicationSupportPanel__displayOverlay {
     max-width: none;

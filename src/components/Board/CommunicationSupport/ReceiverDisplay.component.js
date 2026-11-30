@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { buildReceiverReading } from '../../../common/communicationSupport/receiverReading';
+import {
+  buildReceiverReading,
+  getReceiverRetractedPictureIndices
+} from '../../../common/communicationSupport/receiverReading';
 import {
   buildReceiverMeaningAssessment,
   isReceiverPunctuation
@@ -45,6 +48,7 @@ export default function ReceiverDisplay({
   onShare
 }) {
   const reading = buildReceiverReading(speechText, sequence, items);
+  const retracted = getReceiverRetractedPictureIndices(reading, sequence, items);
   const meaning = buildReceiverMeaningAssessment(
     speechText,
     items.map(item => ({
@@ -55,7 +59,7 @@ export default function ReceiverDisplay({
   const clauseIr = parseLocalClauseIr(speechText, items);
   const clauseValidation = validateClauseIr(speechText, clauseIr);
   const supportsSpatial =
-    shouldRenderSpatialGrammar(clauseIr) && clauseValidation.ok;
+    !retracted.size && shouldRenderSpatialGrammar(clauseIr) && clauseValidation.ok;
   const [preferSpatial, setPreferSpatial] = useState(false);
   const [segmentIndex, setSegmentIndex] = useState(null);
   const segment = segmentIndex === null ? null : reading.segments[segmentIndex];
@@ -288,6 +292,12 @@ export default function ReceiverDisplay({
               role="listitem"
               key={(item.id || item.label) + '-' + index}
             >
+              {retracted.has(segment ? segment.itemIndices[index] : index) && (
+                <span className="CommunicationSupportPanel__retractedPicture">
+                  <img src="/symbols/mulberry/no.svg" alt="" />
+                  已撤回
+                </span>
+              )}
               {item.textOnly ? (
                 <div className="CommunicationSupportPanel__textReference">
                   <strong>{item.label}</strong>

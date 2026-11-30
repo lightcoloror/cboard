@@ -113,7 +113,7 @@ describe('communicationAi contract', () => {
     expect(fresh.reviewItems[0].matchType).toBe('exact');
   });
 
-  test('does not move a manual choice onto a split token or a changed source', () => {
+  test('rejects a split or changed source that would lose a manual choice', () => {
     const boards = createBoards();
     const current = buildReceiverLoopState('喝水', boards, {
       preSegmented: ['喝水'],
@@ -139,16 +139,54 @@ describe('communicationAi contract', () => {
       currentReviewItems: items,
       response: { tokens: ['喝', '水'] }
     });
-    expect(split.reviewItems.every(item => item.tile !== selected)).toBe(true);
+    expect(split).toMatchObject({ applied: false, reason: 'picture-regression' });
+    expect(split.reviewItems).toBe(items);
     const changed = applyCommunicationAiResegmentation({
       text: '喝水水',
       boards,
       currentReviewItems: items,
       response: { tokens: ['喝水', '水'] }
     });
-    expect(changed.reviewItems.every(item => item.tile !== selected)).toBe(
-      true
-    );
+    expect(changed).toMatchObject({ applied: false, reason: 'picture-regression' });
+    expect(changed.reviewItems).toBe(items);
+  });
+
+  test('rejects a suggestion that merges away already matched pictures', () => {
+    const boards = [{
+      id: 'synthetic',
+      name: '用品',
+      tiles: ['找', '手机', '充电器'].map((label, index) => ({
+        id: String(index), label, image: '/synthetic-' + index + '.png'
+      }))
+    }];
+    const text = '找手机充电器';
+    const current = buildReceiverLoopState(text, boards, {
+      preSegmented: ['找', '手机', '充电器'],
+      preserveSegments: true
+    });
+    expect(current.reviewItems.every(item => item.tile)).toBe(true);
+    const result = applyCommunicationAiResegmentation({
+      text, boards, currentReviewItems: current.reviewItems,
+      response: { tokens: [text] }
+    });
+    expect(result).toMatchObject({ applied: false, reason: 'picture-regression' });
+    expect(result.reviewItems).toBe(current.reviewItems);
+  });
+
+  test('accepts changes in unpictured spans and keeps the same picture occurrence', () => {
+    const boards = createBoards();
+    const text = '火星水';
+    const current = buildReceiverLoopState(text, boards, {
+      preSegmented: ['火', '星', '水'],
+      preserveSegments: true
+    });
+    const result = applyCommunicationAiResegmentation({
+      text, boards, currentReviewItems: current.reviewItems,
+      response: { tokens: ['火星', '水'] }
+    });
+    expect(result).toMatchObject({ applied: true, requiresConfirmation: true });
+    expect(result.reviewItems.map(item => item.token)).toEqual(['火星', '水']);
+    expect(result.reviewItems[1].tile).toBe(current.reviewItems[2].tile);
   });
 
   test('builds a bounded current-request payload without previous conversations or feedback', () => {

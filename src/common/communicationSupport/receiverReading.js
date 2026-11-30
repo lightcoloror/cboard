@@ -47,3 +47,33 @@ export function buildReceiverReading(inputText, sequence = [], items = []) {
   });
   return { segments: merged, canSegment: merged.length > 1, reason: merged.length > 1 ? '' : '这句话保持整句展示，可请伙伴手动说短一点。' };
 }
+
+// A standalone correction between comma-separated choices withdraws the
+// immediately preceding pictogram only when its original occurrence is known.
+export function getReceiverRetractedPictureIndices(reading, sequence, items) {
+  const retracted = new Set();
+  const { segments } = reading;
+  for (let index = 1; index < segments.length - 1; index++) {
+    if (!/^\s*(?:唔[係系]|不是)\s*[，,]\s*$/u.test(segments[index].text))
+      continue;
+    const replacement = segments[index + 1].text.trim();
+    const requested = replacement.replace(/^(?:我|你|您|佢)?(?:想要|想|要)\s*/u, '');
+    if (
+      requested === replacement ||
+      !requested ||
+      /^[不唔，,。！？；;]/u.test(requested) ||
+      /[？?]/u.test(replacement)
+    )
+      continue;
+    const previous = segments[index - 1];
+    if (!/[，,]\s*$/u.test(previous.text)) continue;
+    const surface = previous.text.replace(/[，,]\s*$/u, '').trim();
+    const pictureIndex = previous.itemIndices.find(
+      itemIndex => sequence[itemIndex].originalToken.trim() === surface
+    );
+    const pictured = items[pictureIndex];
+    if (pictured && !pictured.textOnly && (pictured.image || pictured.video))
+      retracted.add(pictureIndex);
+  }
+  return retracted;
+}

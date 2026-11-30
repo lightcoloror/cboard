@@ -1,4 +1,4 @@
-import { buildReceiverReading } from './receiverReading';
+import { buildReceiverReading, getReceiverRetractedPictureIndices } from './receiverReading';
 import { buildReceiverLoopState, buildReceiverHistoryEntry, retainReceiverReviewItemAsText } from './receiverPipeline';
 
 function fixture(tokens) {
@@ -27,6 +27,29 @@ test.each([
 test('a compound card spanning punctuation remains whole', () => {
   const f = fixture(['不，不去', '。', '回家']);
   expect(buildReceiverReading(f.text, f.sequence, f.items).segments.map(s => s.text)).toEqual(['不，不去。', '回家']);
+});
+test.each(['唔係', '唔系', '不是'])('marks the earlier pictured choice when %s stands alone', marker => {
+  const f = fixture(['热水', '，', ...Array.from(marker), '，', '要', '冷水', '。']);
+  f.items[0].image = '/hot.svg';
+  f.items[6].image = '/cold.svg';
+  const reading = buildReceiverReading(f.text, f.sequence, f.items);
+  expect([...getReceiverRetractedPictureIndices(reading, f.sequence, f.items)]).toEqual([0]);
+  expect(f.text).toBe('热水，' + marker + '，要冷水。');
+  expect(f.items[0].image).toBe('/hot.svg');
+});
+
+test.each([
+  [['热水', '，', '唔係', '冷水', '。']],
+  [['热水', '。', '唔係', '，', '要冷水', '。']],
+  [['热水', '，', '唔係', '，', '要冷水', '？']],
+  [['热水', '，', '唔係', '，', '要唔要冷水', '。']],
+  [['热水', '，', '唔係', '，', '唔要冷水', '。']]
+])('does not infer retraction without a linked affirmative replacement: %j', tokens => {
+  const f = fixture(tokens);
+  f.items[0].image = '/hot.svg';
+  expect([...getReceiverRetractedPictureIndices(
+    buildReceiverReading(f.text, f.sequence, f.items), f.sequence, f.items
+  )]).toEqual([]);
 });
 test.each(['missing', 'reorder', 'insert', 'wrong-token', 'utf16', 'delete'])('fails closed for %s', failure => {
   const f = fixture(['林小明', '，', '喝水']);

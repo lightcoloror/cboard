@@ -1489,6 +1489,55 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.find('[aria-label="AI 分词建议"]')).toHaveLength(0);
   });
 
+  test('keeps the current pictures when AI merges them into a single unpictured word', async () => {
+    const onAiResegment = jest.fn().mockResolvedValue({ tokens: ['想喝水'] });
+    const fallback = symbolMatching.matchTextToCommunicationTiles.getMockImplementation();
+    symbolMatching.matchTextToCommunicationTiles.mockImplementation((text, boards, options) => (
+      options?.preSegmented?.[0] === text
+        ? {
+            inputText: text,
+            segmentation: { segments: [text] },
+            matches: [{ token: text, matchType: 'none', tile: null }]
+          }
+        : fallback(text, boards, options)
+    ));
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onApplyOutput={onApplyOutput}
+        onJumpBoard={jest.fn()}
+        historyItems={[]}
+        aiAvailable
+        onAiResegment={onAiResegment}
+      />
+    );
+    try {
+      await setInput(wrapper, '想喝水');
+      wrapper.find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '生成图片序列').first().simulate('click');
+      await act(async () => { jest.runAllTimers(); });
+      wrapper.update();
+      const rows = () => wrapper.find('.CommunicationSupportPanel__matchRow').map(row => row.text());
+      const before = rows();
+      expect(before).toHaveLength(3);
+      await act(async () => {
+        wrapper.find('ForwardRef(Button)')
+          .filterWhere(node => node.text() === 'AI 优化分词').first().simulate('click');
+        await Promise.resolve();
+      });
+      wrapper.update();
+      expect(onAiResegment).toHaveBeenCalledTimes(1);
+      expect(wrapper.text()).toContain('AI 建议会改动已核对的图卡或文字位置');
+      expect(wrapper.find('[aria-label="AI 分词建议"]')).toHaveLength(0);
+      expect(rows()).toEqual(before);
+      expect(onApplyOutput).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      symbolMatching.matchTextToCommunicationTiles.mockImplementation(fallback);
+    }
+  });
+
   test.each(['during', 'after', 'changed'])(
     'preserves a restored-draft AI result across an equivalent board refresh: %s',
     async mode => {

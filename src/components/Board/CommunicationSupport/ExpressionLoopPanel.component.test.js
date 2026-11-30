@@ -76,6 +76,53 @@ describe('ExpressionLoopPanel', () => {
     candidateAutoplayDelaySeconds: 0
   };
 
+  test('selects an out-of-order pictured proposal without modifying the picked cards or speaking', () => {
+    const previous = process.env.REACT_APP_CARE_PICTURE_CANDIDATES;
+    process.env.REACT_APP_CARE_PICTURE_CANDIDATES = 'true';
+    const selected = [
+      ambiguousOutput[1],
+      ambiguousOutput[0],
+      { id: 'drink', label: '喝', image: '/drink.png' }
+    ];
+    const speak = jest.fn();
+    const applyOutput = jest.fn();
+    let wrapper;
+    try {
+      wrapper = mount(
+        <ExpressionLoopPanel
+          {...props}
+          output={selected}
+          onApplyOutput={applyOutput}
+          onSpeak={speak}
+        />
+      );
+      const choice = () => wrapper.find('button[aria-label="图序 1"]');
+      expect(choice().prop('disabled')).toBe(true);
+      act(() => {
+        choice().find('img').forEach(image => {
+          image.prop('onLoad')({ currentTarget: { naturalWidth: 64 } });
+        });
+      });
+      wrapper.update();
+      expect(choice().prop('disabled')).toBe(false);
+      expect(choice().find('img').map(image => image.prop('src'))).toEqual([
+        '/me.png',
+        '/drink.png',
+        '/water.png'
+      ]);
+      choice().simulate('click');
+      expect(choice().prop('aria-pressed')).toBe(true);
+      expect(applyOutput).not.toHaveBeenCalled();
+      expect(speak).not.toHaveBeenCalled();
+      expect(selected.map(item => item.label)).toEqual(['水', '我', '喝']);
+    } finally {
+      wrapper?.unmount();
+      if (previous === undefined)
+        delete process.env.REACT_APP_CARE_PICTURE_CANDIDATES;
+      else process.env.REACT_APP_CARE_PICTURE_CANDIDATES = previous;
+    }
+  });
+
   test('waits for an adopted picture before generating or confirming the expression', () => {
     let setPreparing;
     const wrapper = mount(

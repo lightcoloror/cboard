@@ -51,9 +51,9 @@ function annotateChoices(contrastAxis, rawChoices) {
     .filter(Boolean);
 
   if (
-    enriched.length !== 2 ||
-    !enriched[0].fingerprint ||
-    enriched[0].fingerprint === enriched[1].fingerprint
+    enriched.length !== rawChoices.length ||
+    enriched.some(choice => !choice.fingerprint) ||
+    new Set(enriched.map(choice => choice.fingerprint)).size !== enriched.length
   ) {
     return [];
   }
@@ -63,7 +63,7 @@ function annotateChoices(contrastAxis, rawChoices) {
 export function getExpressionPictureChoices(output = [], context = {}) {
   if (
     process.env.REACT_APP_CARE_PICTURE_CANDIDATES !== 'true' ||
-    output.length !== 2 ||
+    (output.length !== 2 && output.length !== 3) ||
     output.some(
       item =>
         !item?.image || item.personId || item.textOnly || isPrivatePerson(item)
@@ -75,7 +75,30 @@ export function getExpressionPictureChoices(output = [], context = {}) {
   const rejectedAxes = new Set(
     Array.isArray(context && context.rejectedAxes) ? context.rejectedAxes : []
   );
-  const [a, b] = output;
+  const [first, second] = output;
+
+  if (output.length === 3) {
+    // Only reorder a reviewed expression with exactly one speaker, action
+    // and object. Keep the original selection for edit, refusal and undo.
+    const reordered = ['我', '喝', '水'].map(label =>
+      output.find(item => item.label === label)
+    );
+    if (
+      reordered.every(Boolean) &&
+      reordered.some((item, index) => item !== output[index]) &&
+      !rejectedAxes.has('drink_order_review')
+    )
+      return annotateChoices('drink_order_review', [
+        { sentence: '我喝水。', output: reordered }
+      ]);
+    return [];
+  }
+
+  const [a, b] =
+    second.label === '我' ||
+    (second.label === '勺子' && ['哪里', '在哪里'].includes(first.label))
+      ? [second, first]
+      : [first, second];
 
   if (a.label === '我' && b.label === '水') {
     if (!rejectedAxes.has('drink_vs_handover')) {
