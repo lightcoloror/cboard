@@ -13,6 +13,10 @@ import Checkbox from '@material-ui/core/Checkbox';
 import FormControlLabel from '@material-ui/core/FormControlLabel';
 import TextField from '@material-ui/core/TextField';
 import Symbol from '../Symbol';
+import API, { resolveTrustedApiMediaUrl } from '../../../api';
+import { readPersonalImageBlob } from './PersonalImageManager.component';
+import { buildRuntimeCommunicationCatalogItem } from '../../../common/communicationSupport/runtimePictogram';
+import { readReviewedPictogramImage } from '../../../common/communicationSupport/pictogramVisualReview';
 import ImageRepairControls from './ImageRepairControls.component';
 import { repairCatalogImage } from '../../../common/communicationSupport/imageRepair';
 import {
@@ -41,11 +45,13 @@ import ReceiverDisplay from './ReceiverDisplay.component';
 import MissingTokenQueue from './MissingTokenQueue.component';
 import { CBOARD_COMMUNICATION_EXAMPLE_PHRASES } from '../../../common/communicationSupport/cboardConceptProfiles';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
+import { getPersonalPersonTerms, isPrivatePerson } from '../../../common/communicationSupport/personalPeople';
 import { getLocalPictogramCandidates } from '../../../common/communicationSupport/pictogramSemantics';
 import defaultBoards from '../../../api/boards.json';
 import {
   applyMissingTokenResolutions,
-  filterMissingTokenResolutionsByCorrectionMemory
+  filterMissingTokenResolutionsByCorrectionMemory,
+  getReceiverOnlineSuggestions
 } from '../../../common/communicationSupport/missingTokens';
 import {
   buildReceiverHistoryEntry,
@@ -381,6 +387,16 @@ HistoryRow.propTypes = {
   record: PropTypes.object
 };
 
+async function prepareReceiverOnlineCandidate({ picture, review }) {
+  const image = await readReviewedPictogramImage(
+    picture, review, item => API.downloadCommunicationPictogram(item), readPersonalImageBlob
+  );
+  if ((await verifyBrowserLocalImage(image)).status !== 'available') {
+    throw new Error('候选图片无法解码');
+  }
+  return buildRuntimeCommunicationCatalogItem({ ...picture, image });
+}
+
 function MatchRow({
   match,
   onJumpBoard,
@@ -394,6 +410,9 @@ function MatchRow({
   operationKey,
   candidates = [],
   onCandidatePick,
+  onlineCandidates,
+  onOnlineCandidatePick,
+  allowOnlinePreview,
   copy
 }) {
   const hasMatch = Boolean(match.tile);
@@ -432,7 +451,9 @@ function MatchRow({
             }
           >
             {hasMatch
-              ? match.tile.textOnly
+              ? match.source === 'visual-review'
+                ? '已暂配，可更换'
+                : match.tile.textOnly
                 ? isReceiverPunctuation(match.token)
                   ? '原文标点'
                   : '文字参照，仍需伙伴解释'
@@ -448,6 +469,21 @@ function MatchRow({
         </div>
       </div>
       <div className="CommunicationSupportPanel__matchActions">
+        {onlineCandidates.length > 0 && (
+          <div role="group" aria-label={`${match.token}的在线补图候选`}>
+            {onlineCandidates.map(candidate => (
+              <Button
+                key={candidate.picture.id}
+                onClick={() => onOnlineCandidatePick(match.id, candidate)}
+              >
+                <Symbol localOnly={!(allowOnlinePreview && resolveTrustedApiMediaUrl(candidate.picture.image))} image={candidate.picture.image}
+                  label={candidate.picture.label} labelpos="Below"
+                  className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview" />
+                {candidate.picture.label} · {candidate.canPrefill ? '图义复核通过' : '请核对'}
+              </Button>
+            ))}
+          </div>
+        )}
         {candidates.length > 0 && (
           <div role="group" aria-label={`${match.token}的已有图卡候选`}>
             {candidates.map(candidate => (
@@ -881,6 +917,9 @@ export default function ReceiverLoopPanel({
   const reviewedSourceTextRef = useRef(
     String(initialRecord?.inputText || '').trim()
   );
+  const onlineReviewGenerationRef = useRef(null);
+  const reviewItemsRef = useRef(reviewItems);
+  reviewItemsRef.current = reviewItems;
   const tileCatalog = useMemo(
     () => buildCommunicationTileCatalog(boards, intl),
     [boards, intl]
@@ -918,6 +957,41 @@ export default function ReceiverLoopPanel({
     },
     [missingTokenRecords, correctionMemory, tileCatalog]
   );
+
+  useEffect(() => {
+    if (receivePhase !== 'review' || preparationMode || clarificationMode ||
+      onlineReviewGenerationRef.current !== matchGenerationRef.current) return;
+    const source = reviewedSourceTextRef.current;
+    if (!source) return;
+    const generation = matchGenerationRef.current;
+    const epoch = currentImageOperationEpoch();
+    let active = true;
+    const isCurrent = () => active &&
+      generation === matchGenerationRef.current &&
+      epoch === currentImageOperationEpoch() &&
+      equals(boards, matchBoardsRef.current);
+    const pending = new Map();
+
+    reviewItemsRef.current.forEach(item => {
+      if (item.tile || item.personalReference) return;
+      const candidate = getReceiverOnlineSuggestions(missingTokenRecords, item.token, source)
+        .find(value => value.canPrefill);
+      if (!candidate) return;
+      const key = JSON.stringify([candidate.picture.id, candidate.picture.image, candidate.review.sha256]);
+      if (!pending.has(key)) {
+        pending.set(key, prepareReceiverOnlineCandidate(candidate).catch(() => null));
+      }
+      pending.get(key).then(tile => {
+        if (!tile || !isCurrent()) return;
+        setReviewItems(current => current.map(row =>
+          row.id === item.id && row.token === item.token && !row.tile && !row.personalReference
+            ? { ...row, tile, matchType: 'synonym', source: 'visual-review' }
+            : row
+        ));
+      });
+    });
+    return () => { active = false; };
+  }, [receivePhase, missingTokenRecords, inputText, boards, preparationMode, clarificationMode]);
 
   const swapResults = useMemo(
     () => {
@@ -1031,6 +1105,7 @@ export default function ReceiverLoopPanel({
     reviewedSourceTextRef.current = String(
       result.inputText || text || ''
     ).trim();
+    onlineReviewGenerationRef.current = generation;
     setReviewItems(result.reviewItems);
     setSegmentationDraft(
       formatCommunicationSegmentation(
@@ -1099,6 +1174,26 @@ export default function ReceiverLoopPanel({
     }, 30);
   }
 
+  function normalizeInputForReview(text) {
+    return buildLocalDialectNormalization(text, 'cantonese', {
+      protectedTerms: getPersonalPersonTerms(tileCatalog),
+      preserveSource: true
+    });
+  }
+
+  function reviewReceiverInput(text, keyboardMatchButton) {
+    const normalized = normalizeInputForReview(text);
+    if (normalized?.changed) {
+      setDialectSourceText(normalized.sourceText);
+      setInputText(normalized.normalizedText);
+      setInputNotice(`已自动将粤语「${normalized.sourceText}」转为图卡词，可核对或恢复原文。`);
+      scheduleReviewForText(normalized.normalizedText, keyboardMatchButton);
+      return;
+    }
+    if (text !== inputText) setInputText(text);
+    scheduleReviewForText(text, keyboardMatchButton);
+  }
+
   function handleInputTextChange(nextText) {
     if (onCancelSpeech) onCancelSpeech();
     dialectGenerationRef.current += 1;
@@ -1108,7 +1203,7 @@ export default function ReceiverLoopPanel({
     reviewedSourceTextRef.current = '';
     setInputText(nextText);
     setAsrSuggestions([]);
-    if (!nextText.trim()) setDialectSourceText('');
+    setDialectSourceText('');
     setInputNotice('');
     setReviewItems([]);
     setSegmentationDraft('');
@@ -1144,7 +1239,11 @@ export default function ReceiverLoopPanel({
       !preparationMode && !clarificationMode && event?.detail === 0
         ? event.currentTarget
         : null;
-    scheduleReviewForText(inputText, keyboardMatchButton);
+    if (preparationMode) {
+      scheduleReviewForText(inputText, keyboardMatchButton);
+    } else {
+      reviewReceiverInput(inputText, keyboardMatchButton);
+    }
   }
 
   function handleApplyReceiveOutput() {
@@ -1680,7 +1779,7 @@ export default function ReceiverLoopPanel({
   }
 
   async function handleNormalizeDialectText() {
-    const localResult = buildLocalDialectNormalization(inputText, 'cantonese');
+    const localResult = normalizeInputForReview(inputText);
     if (!localResult) {
       setInputNotice(copy.dialectNoChange);
       return;
@@ -1689,7 +1788,7 @@ export default function ReceiverLoopPanel({
     const request = buildDialectNormalizationRequest({
       text: localResult.sourceText,
       dialect: 'cantonese',
-      pictogramVocabulary: tileCatalog.flatMap(item => [
+      pictogramVocabulary: tileCatalog.filter(item => !isPrivatePerson(item)).flatMap(item => [
         item.displayLabel,
         ...item.labels,
         ...item.synonyms
@@ -1705,6 +1804,8 @@ export default function ReceiverLoopPanel({
     let serverFailureNotice = '';
     if (
       dialectNormalizationAvailable &&
+      request.text === localResult.sourceText &&
+      !getPersonalPersonTerms(tileCatalog).some(name => inputText.includes(name)) &&
       typeof onNormalizeDialectText === 'function'
     ) {
       try {
@@ -2365,28 +2466,7 @@ export default function ReceiverLoopPanel({
                           )
                         );
 
-                        const normalized = buildLocalDialectNormalization(
-                          finalText,
-                          'cantonese'
-                        );
-                        if (normalized && normalized.changed) {
-                          setDialectSourceText(normalized.sourceText);
-                          setInputText(normalized.normalizedText);
-                          setInputNotice(
-                            `已自动将粤语「${
-                              normalized.sourceText
-                            }」转为图卡词，可核对或点「${
-                              copy.dialectRestoreSource
-                            }」`
-                          );
-                          scheduleReviewForText(normalized.normalizedText);
-                          return;
-                        }
-
-                        setDialectSourceText('');
-                        setInputNotice('');
-                        setInputText(finalText);
-                        scheduleReviewForText(finalText);
+                        reviewReceiverInput(finalText);
                       },
                       {
                         language: isSenseVoiceSpeech ? 'auto' : 'zh-CN',
@@ -2766,6 +2846,33 @@ export default function ReceiverLoopPanel({
                           fallbackCatalog
                         )
                   }
+                  onlineCandidates={
+                    !match.personalReference && (!match.tile || match.source === 'visual-review')
+                      ? getReceiverOnlineSuggestions(missingTokenRecords, match.token, inputText)
+                      : []
+                  }
+                  allowOnlinePreview={
+                    onlineSearchAvailable &&
+                    onlineReviewGenerationRef.current === matchGenerationRef.current
+                  }
+                  onOnlineCandidatePick={async (id, candidate) => {
+                    const key = meaningKeyRef.current;
+                    const generation = matchGenerationRef.current;
+                    const epoch = currentImageOperationEpoch();
+                    try {
+                      const tile = await prepareReceiverOnlineCandidate(candidate);
+                      if (!tile || generation !== matchGenerationRef.current ||
+                        epoch !== currentImageOperationEpoch() ||
+                        meaningKeyRef.current !== key) return;
+                      persistReceiverEdit(
+                        RECEIVER_CORRECTION_ACTIONS.replace, id,
+                        replaceReceiverReviewItem(reviewItems, id, tile), true, false
+                      );
+                    } catch (_) {
+                      if (generation === matchGenerationRef.current && epoch === currentImageOperationEpoch())
+                        setReviewNotice('候选图片下载或核验未完成，可重试。');
+                    }
+                  }}
                   onCandidatePick={async (id, candidate) => {
                     if (candidatePendingRef.current) return;
                     candidatePendingRef.current = true;

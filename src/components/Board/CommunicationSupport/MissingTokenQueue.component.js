@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { sha256ReviewImage } from '../../../common/communicationSupport/pictogramVisualReview';
+import { readReviewedPictogramImage } from '../../../common/communicationSupport/pictogramVisualReview';
 import { getSemanticCandidateHint } from '../../../common/communicationSupport/pictogramSemantics';
 import API, { resolveTrustedApiMediaUrl } from '../../../api';
 import PropTypes from 'prop-types';
@@ -175,21 +175,11 @@ export default function MissingTokenQueue({
           pictogram.image,
           visualReview?.sha256
         ]),
-        async () => {
-          const bytes = await downloadOnlineImage(pictogram);
-          if (
-            visualReview &&
-            (await sha256ReviewImage(await bytes.arrayBuffer())) !==
-              visualReview.sha256
-          ) {
-            throw new Error('The reviewed picture changed before confirmation');
-          }
-          return readPrivateImage(bytes);
-        }
+        () => readReviewedPictogramImage(
+          pictogram, visualReview, downloadOnlineImage, readPrivateImage
+        )
       );
       if (!image) return;
-      if (!/^data:image\/(png|jpeg|gif|webp);base64,/.test(image))
-        throw new Error('Image bytes unavailable');
       const current = recordsRef.current.find(item => item.id === record.id);
       if (
         !mountedRef.current ||

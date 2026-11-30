@@ -346,22 +346,38 @@ function normalizeVocabulary(values) {
     .slice(0, MAX_DIALECT_NORMALIZATION_VOCABULARY);
 }
 
-export function buildLocalDialectNormalization(text, dialect = 'cantonese') {
-  const sourceText = normalizeDialectText(text);
+function normalizeCantoneseChunk(text) {
+  const colloquial = applyReplacementTable(text, CANTONESE_PRE_SIMPLIFY_REPLACEMENTS);
+  return applyReplacementTable(
+    simplifyTraditionalChineseText(colloquial),
+    CANTONESE_LOCAL_REPLACEMENTS
+  );
+}
+
+export function buildLocalDialectNormalization(
+  text,
+  dialect = 'cantonese',
+  { protectedTerms = [], preserveSource = false } = {}
+) {
+  const sourceText = preserveSource
+    ? String(text || '').trim()
+    : normalizeDialectText(text);
   const normalizedDialect = normalizeCommunicationDialect(dialect);
   if (!sourceText || !normalizedDialect) return null;
 
   let normalizedText = sourceText;
   if (normalizedDialect === 'cantonese') {
-    normalizedText = applyReplacementTable(
-      normalizedText,
-      CANTONESE_PRE_SIMPLIFY_REPLACEMENTS
-    );
-    normalizedText = simplifyTraditionalChineseText(normalizedText);
-    normalizedText = applyReplacementTable(
-      normalizedText,
-      CANTONESE_LOCAL_REPLACEMENTS
-    );
+    const terms = protectedTerms.filter(Boolean).sort((a, b) => b.length - a.length);
+    let start = 0;
+    normalizedText = '';
+    for (let index = 0; index < sourceText.length; index += 1) {
+      const term = terms.find(name => sourceText.startsWith(name, index));
+      if (!term) continue;
+      normalizedText += normalizeCantoneseChunk(sourceText.slice(start, index)) + term;
+      start = index + term.length;
+      index = start - 1;
+    }
+    normalizedText += normalizeCantoneseChunk(sourceText.slice(start));
   }
 
   return {

@@ -66,6 +66,9 @@ function isSeparatorToken(token) {
 // temporary object URLs, so neither is evidence of a persisted user upload. No
 // tile id, board id or label is hard-coded: only the persisted shape is used.
 const LOCAL_UPLOAD_IMAGE_PATTERN = /^data:image\/(?:png|jpe?g|gif|webp);base64,/i;
+// Legacy mixed boards have no person/category metadata. Limit inference to
+// three-character private photo labels with common surnames and no lexicon hit.
+const LEGACY_PHOTO_NAME = /^[王李张張刘劉陈陳杨楊黄黃赵趙吴吳周徐孙孫马馬朱胡郭何林高罗羅郑鄭梁谢謝宋唐许許韩韓邓鄧曹彭曾肖萧蕭田钟鐘潘杜苏蘇卢盧蒋蔣蔡贾賈丁魏薛叶葉阮冯馮袁于余姚欧歐戴卢盧孔夏方钱錢白严嚴顾顧沈褚卫衛][\p{Script=Han}]{2}$/u;
 const PICTOGRAM_DECLARATION_KEYS = [
   'pictogramAttribution',
   'attribution',
@@ -150,7 +153,7 @@ function inferSemanticDomain(board, boardName) {
     return 'medical';
   }
 
-  if (/people|family|teacher|friend/.test(normalizedText)) {
+  if (/people|family|teacher|friend|家人|家属|家屬|亲属|親屬|亲友|親友|亲戚|親戚|人物/.test(normalizedText)) {
     return 'people';
   }
 
@@ -196,6 +199,16 @@ function normalizeTile(tile, board, intl) {
     ...((conceptProfile && conceptProfile.excludeTokens) || [])
   ]);
 
+  const declaredDomain =
+    (conceptProfile && conceptProfile.category) ||
+    tileMetadata.category ||
+    boardMetadata.category ||
+    inferSemanticDomain(board, resolvedBoardName);
+  const legacyPhoto = isOrdinaryUploadedPicture(tile);
+  const legacyMixedBoardName =
+    legacyPhoto && !declaredDomain && LEGACY_PHOTO_NAME.test(tile.label || '') &&
+    !findChineseCommunicationEntry(tile.label);
+  const semanticDomain = legacyMixedBoardName ? 'people' : declaredDomain;
   return {
     id: tile.id,
     tile,
@@ -205,11 +218,9 @@ function normalizeTile(tile, board, intl) {
     labels,
     synonyms,
     excludeTokens,
-    semanticDomain:
-      (conceptProfile && conceptProfile.category) ||
-      tileMetadata.category ||
-      boardMetadata.category ||
-      inferSemanticDomain(board, resolvedBoardName)
+    semanticDomain,
+    // Legacy CBoard exports carry inline photos without an attribution object.
+    localPersonPhoto: semanticDomain === 'people' && legacyPhoto
   };
 }
 

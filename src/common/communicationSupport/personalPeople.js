@@ -9,14 +9,7 @@ const RELATIVE_NAMES = /^(?:爸爸|爸|父亲|妈妈|妈|母亲|哥哥|哥|姐�
 const PRONOUNS = /^(?:我|你|您|他|她|它|我们|你们|他们|她们|自己|本人)$/;
 
 export function getPersonalPeople(catalog) {
-  return (catalog || []).filter(item => {
-    const attribution = getPictogramAttribution(item);
-    return (
-      item.semanticDomain === 'people' &&
-      attribution &&
-      attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
-    );
-  });
+  return (catalog || []).filter(isPrivatePerson);
 }
 
 export function getPersonalPersonTerms(catalog) {
@@ -35,8 +28,8 @@ export function isPrivatePerson(item) {
   const attribution = getPictogramAttribution(item);
   return (
     item.semanticDomain === 'people' &&
-    attribution &&
-    attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
+    (item.localPersonPhoto ||
+      attribution?.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER)
   );
 }
 

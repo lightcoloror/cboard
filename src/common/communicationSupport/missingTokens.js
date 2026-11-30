@@ -87,6 +87,25 @@ export function getMissingTokenSuggestions(record, sourceText) {
     : candidates;
 }
 
+export function getReceiverOnlineSuggestions(records, token, sourceText) {
+  const normalized = normalizeMissingTokenText(token);
+  const record = (records || []).find(item =>
+    item.status === 'suggested' && item.normalizedToken === normalized
+  );
+  if (!record) return [];
+  const intent = receiverVisualIntent(normalized, sourceText)?.intent;
+  const sameIntent = Boolean(intent && intent === record.contextualVisualReview?.intent);
+  const suggestions = getMissingTokenSuggestions(record, sourceText);
+  const verifiedMatches = sameIntent
+    ? suggestions.filter(picture => getMissingTokenVisualReview(record, picture)?.verdict === 'match')
+    : [];
+  return suggestions.map(picture => ({
+    picture,
+    review: getMissingTokenVisualReview(record, picture),
+    canPrefill: verifiedMatches.length === 1 && verifiedMatches[0] === picture
+  }));
+}
+
 export function normalizeMissingTokenVisualReview(value, candidates) {
   const intent = value?.intent;
   if (!isPublicPictogramReviewIntent(intent) || !Array.isArray(value?.reviews))

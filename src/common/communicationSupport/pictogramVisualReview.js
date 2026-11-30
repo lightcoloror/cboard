@@ -252,6 +252,18 @@ async function getReviewImageBytes(
   return response.arrayBuffer();
 }
 
+export async function readReviewedPictogramImage(picture, review, download, readImage) {
+  const bytes = await download(picture);
+  if (review && await sha256ReviewImage(await bytes.arrayBuffer()) !== review.sha256) {
+    throw new Error('The reviewed picture changed before confirmation');
+  }
+  const image = await readImage(bytes);
+  if (!/^data:image\/(png|jpeg|gif|webp);base64,/.test(image)) {
+    throw new Error('Image bytes unavailable');
+  }
+  return image;
+}
+
 async function readReviewCandidate(
   reference,
   { fetchImage, findImage, hashImage, isCurrent }

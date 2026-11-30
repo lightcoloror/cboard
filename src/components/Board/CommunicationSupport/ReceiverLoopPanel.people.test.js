@@ -7,11 +7,54 @@ import ReceiverLoopPanel from './ReceiverLoopPanel.component';
 import { buildPersonalPictogramTileDTO } from '../../../common/communicationSupport/pictogramMetadataSuggestion';
 import { createBoardDTO } from '../../../common/communicationSupport/dto';
 import { createCommunicationRepository } from '../../../common/communicationSupport/repository';
+import { cboardImportAdapter } from '../../Settings/Import/Import.helpers';
+import { filterPublicPictureTokens } from '../../../common/communicationSupport/personalPeople';
+import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
 
 jest.mock('../Symbol', () => props => (
   <img alt={props.label} src={props.image} />
 ));
 jest.mock('./ReceiverDisplay.component', () => () => null);
+
+test.each([['paste', '家人和亲友'], ['voice', '家人和亲友'], ['paste', '旧图板'], ['voice', '旧图板']])(
+  'CBoard JSON family photo keeps its full name through Cantonese %s (%s)',
+  async (source, name) => {
+    const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB9kAAAAASUVORK5CYII=';
+    const file = new File([JSON.stringify([{
+      id: 'synthetic-family-board',
+      name,
+      tiles: [{ id: 'synthetic-family-person', label: '陳思靜', image }]
+    }])], 'legacy-boards.json', { type: 'application/json' });
+    const boards = await cboardImportAdapter(file, null, []);
+    expect(filterPublicPictureTokens(['陳思靜', '洗澡'], buildCommunicationTileCatalog(boards))).toEqual(['洗澡']);
+    const findButton = (wrapper, label) => wrapper.find(Button)
+      .filterWhere(node => node.text() === label).first();
+    let finalVoice;
+    const wrapper = mount(
+      <ReceiverLoopPanel boards={boards} onJumpBoard={jest.fn()} onApplyOutput={jest.fn()}
+        speech={{ isAvailable: true, startListening: callback => { finalVoice = callback; } }}
+      />
+    );
+    jest.useFakeTimers();
+    try {
+      if (source === 'voice') {
+        act(() => { findButton(wrapper, '语音输入').simulate('click'); });
+        act(() => finalVoice('搵陳思靜沖涼'));
+      } else {
+        act(() => wrapper.find(TextField).first().prop('onChange')({ target: { value: '搵陳思靜沖涼' } }));
+        wrapper.update();
+        act(() => { findButton(wrapper, '生成图片序列').simulate('click'); });
+      }
+      await act(async () => jest.runOnlyPendingTimers());
+      wrapper.update();
+      expect(wrapper.find('.CommunicationSupportPanel__token').map(node => node.text())).toEqual(['找', '陳思靜', '洗澡']);
+      expect(wrapper.find('img').someWhere(node => node.prop('src') === image)).toBe(true);
+    } finally {
+      wrapper.unmount();
+      jest.useRealTimers();
+    }
+  }
+);
 
 test('real matcher presents same-name photos, confirms one and restores without a request', async () => {
   jest.useFakeTimers();
