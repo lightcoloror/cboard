@@ -144,7 +144,7 @@ export function buildReceiverLoopState(text, boards, options = {}) {
     const tile = builtinCatalog.find(candidate => candidate.displayLabel === item.token);
     return tile ? { ...item, tile, matchType: 'exact' } : item;
   });
-  const reviewItems = addOptionalMedicinePictures(
+  const reviewItems = addReviewedMedicinePictures(
     result.inputText || String(text || ''), matchedItems, options
   );
   const matchedCount = reviewItems.filter(item => item.tile).length;
@@ -419,22 +419,40 @@ export function retainReceiverReviewItemAsText(reviewItems, itemId) {
 
 const MEDICATION_ACTION = '吃药|服用药物|服药|用药|食[药藥]';
 const MEDICATION_PICTURE_ID = 'reviewed-action-30117';
-const OPTIONAL_MEDICINE_ID = 'tuyujia-receiver-no-need-medicine';
-const OPTIONAL_MEDICINE_IMAGE = '/symbols/mulberry/tuyujia-no-need-to-take-medicine.png';
+const MEDICATION_CARDS = {
+  optional: { id: 'tuyujia-receiver-no-need-medicine', asset: 'no-need-to-take-medicine' },
+  repeat: { id: 'tuyujia-receiver-no-need-repeat-medicine', asset: 'no-need-to-retake-medicine' },
+  question: { id: 'tuyujia-receiver-medicine-question', asset: 'whether-to-take-medicine' },
+  repeatQuestion: { id: 'tuyujia-receiver-repeat-medicine-question', asset: 'whether-to-retake-medicine' }
+};
+const REVIEWED_MEDICATION_IDS = new Set(Object.values(MEDICATION_CARDS).map(card => card.id));
 const MEDICATION_NEGATION_PICTURES = new Map([
   ['不要吃药', { token: '不要', picture: 'pi-home-dont-want' }],
   ['不吃药', { token: '不', picture: 'SkBQMRqpX5t-' }]
 ]);
 
-function optionalMedicineSpans(text) {
-  // Match a complete statement, without broadening a condition, question or
-  // time qualifier. A following independent sentence can have its own tone.
-  return new Map([...text.matchAll(
-    /(?:^|[，。！？!?；;、,.]|[啊呀](?=\s*[我你他她佢您]))\s*(?:[我你他她佢](?:们|哋)?|您)?\s*(不用吃药|不需要吃药|不必吃药|无需吃药)(?=\s*[𡃉㗎喇啦啊呀吖]*\s*(?:[。；;.!！](?![.。!?？！])|$))/gu
-  )].map(match => {
+function medicineCardImage(card) {
+  return `/symbols/mulberry/tuyujia-${card.asset}.png`;
+}
+
+function reviewedMedicineSpans(text) {
+  // Match whole, supported clauses. A question must retain its question card,
+  // and a statement with “再” must retain the repeat cue on the same action.
+  const spans = new Map();
+  for (const match of text.matchAll(
+    /(?:^|[，。！？!?；;、,.]|[啊呀](?=\s*[我你他她佢您]))\s*(?:[我你他她佢](?:们|哋)?|您)?\s*((?:不用|不需要|不必|无需|要不要)再?吃药)(?=\s*[𡃉㗎喇啦啊呀吖]*\s*([。；;.!！?？](?![.。!?？！])|$))/gu
+  )) {
+    const token = match[1];
+    const question = token.startsWith('要不要');
+    if (!question && /[?？]/u.test(match[2])) continue;
+    const repeats = token.endsWith('再吃药');
+    const card = question
+      ? MEDICATION_CARDS[repeats ? 'repeatQuestion' : 'question']
+      : MEDICATION_CARDS[repeats ? 'repeat' : 'optional'];
     const end = match.index + match[0].length;
-    return [end - match[1].length, end];
-  }));
+    spans.set(end - token.length, { end, card });
+  }
+  return spans;
 }
 
 function locateReceiverItems(text, items) {
@@ -447,13 +465,13 @@ function locateReceiverItems(text, items) {
   });
 }
 
-function addOptionalMedicinePictures(text, items, { intl, preSegmented }) {
-  const spans = optionalMedicineSpans(text);
+function addReviewedMedicinePictures(text, items, { intl, preSegmented }) {
+  const spans = reviewedMedicineSpans(text);
   if (!spans.size || !receiverReviewMatchesSource(text, items)) return items;
   const locations = locateReceiverItems(text, items);
   if (locations.some(({ start }) => start < 0)) return items;
   const combined = items.slice();
-  for (const [start, end] of [...spans].reverse()) {
+  for (const [start, { end, card }] of [...spans].reverse()) {
     const first = locations.findIndex(location => location.start === start);
     const last = locations.findIndex(location => location.end === end);
     if (first < 0 || last < first || (preSegmented && first !== last)) continue;
@@ -464,14 +482,14 @@ function addOptionalMedicinePictures(text, items, { intl, preSegmented }) {
     const [tile] = buildCommunicationTileCatalog([{
       id: 'tuyujia-receiver-builtins',
       tiles: [{
-        id: OPTIONAL_MEDICINE_ID,
+        id: card.id,
         label: token,
         vocalization: token,
-        image: OPTIONAL_MEDICINE_IMAGE,
+        image: medicineCardImage(card),
         communicationCategory: 'actions',
         pictogramAttribution: {
           provider: 'tuyujia-curated',
-          originalId: 'no-need-to-take-medicine',
+          originalId: card.asset,
           name: '图语家组合图 / Mulberry Symbols',
           license: 'CC BY-SA 4.0',
           licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
@@ -522,7 +540,7 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
         const medication = new RegExp(MEDICATION_ACTION, 'u');
         reviewItems.forEach(item => {
           if (medication.test(item.token) ||
-              item.tile?.id === MEDICATION_PICTURE_ID || item.tile?.id === OPTIONAL_MEDICINE_ID)
+              item.tile?.id === MEDICATION_PICTURE_ID || REVIEWED_MEDICATION_IDS.has(item.tile?.id))
             conflicts.add(item.id);
         });
       }
@@ -533,7 +551,7 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
             item.tile?.id === 'tuyujia-builtin-walk')
           conflicts.add(item.id);
       });
-      const optionalSpans = optionalMedicineSpans(text);
+      const reviewedSpans = reviewedMedicineSpans(text);
       for (const match of restrictions) {
         const group = occurrences
           .filter(({ start, end }) => start < match.index + match[0].length && end > match.index)
@@ -546,13 +564,14 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
             item.token === (index === 0 ? modifier.token : '吃药') &&
             !conflicts.has(item.id)
           );
-        const optional = group[0];
-        const reviewedOptional =
-          group.length === 1 && optional.token === match[0] &&
-          optionalSpans.get(match.index) === match.index + match[0].length &&
-          optional.tile?.id === OPTIONAL_MEDICINE_ID &&
-          optional.tile.tile?.image === OPTIONAL_MEDICINE_IMAGE;
-        if (!reviewedNegation && !reviewedOptional) group.forEach(item => conflicts.add(item.id));
+        const compound = group[0];
+        const span = reviewedSpans.get(match.index);
+        const reviewedCompound =
+          span?.end === match.index + match[0].length &&
+          group.length === 1 && compound.token === match[0] &&
+          compound.tile?.id === span.card.id &&
+          compound.tile.tile?.image === medicineCardImage(span.card);
+        if (!reviewedNegation && !reviewedCompound) group.forEach(item => conflicts.add(item.id));
       }
     }
   }

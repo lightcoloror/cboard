@@ -42,14 +42,26 @@ test.each([
   ['你不需要吃药', ['pi-core-you', 'tuyujia-receiver-no-need-medicine']],
   ['不必吃药', ['tuyujia-receiver-no-need-medicine']],
   ['无需吃药', ['tuyujia-receiver-no-need-medicine']],
-  ['不用再吃药', []],
+  ['不用再吃药', ['tuyujia-receiver-no-need-repeat-medicine']],
+  ['不需要再吃药。', ['tuyujia-receiver-no-need-repeat-medicine']],
+  ['不用再吃药？', []],
+  ['不用再吃药吗', []],
+  ['如果不用再吃药', []],
   ['不用吃药？', []],
   ['不用吃药吗', []],
   ['不用吃药……？', []],
   ['如果不用吃药', []],
   ['不要吃药', ['pi-home-dont-want', 'reviewed-action-30117']],
   ['不能再吃药', []],
-  ['要不要吃药？', []],
+  ['要不要吃药？', ['tuyujia-receiver-medicine-question']],
+  ['要不要吃药', ['tuyujia-receiver-medicine-question']],
+  ['不确定要不要吃药。', ['SkBQMRqpX5t-']],
+  ['要不要再吃药？', ['tuyujia-receiver-repeat-medicine-question']],
+  ['要不要再吃药', ['tuyujia-receiver-repeat-medicine-question']],
+  ['不用再吃药呀？', []],
+  ['你要不要再吃药？不用再吃药。', [
+    'pi-core-you', 'tuyujia-receiver-repeat-medicine-question', 'tuyujia-receiver-no-need-repeat-medicine'
+  ]],
   ['不吃药', ['SkBQMRqpX5t-', 'reviewed-action-30117']],
   ['不得不吃药', ['reviewed-action-30117']],
   ['不用吃药。要吃药。', ['tuyujia-receiver-no-need-medicine', 'B1AEEA5pm5tb', 'reviewed-action-30117']]
@@ -62,6 +74,41 @@ test.each([
   const entry = buildReceiverHistoryEntry(text, afterAssistance);
   expect(entry.inputText).toBe(text);
   expect(entry.output.filter(item => !item.textOnly).map(item => item.id)).toEqual(expected);
+});
+
+test.each([
+  ['不用再吃药', '唔使再食藥', 'tuyujia-receiver-no-need-repeat-medicine', 'tuyujia-no-need-to-retake-medicine.png'],
+  ['要不要吃药？', '要唔要食藥？', 'tuyujia-receiver-medicine-question', 'tuyujia-whether-to-take-medicine.png'],
+  ['要不要再吃药？', '要唔要再食藥？', 'tuyujia-receiver-repeat-medicine-question', 'tuyujia-whether-to-retake-medicine.png']
+])('reopens the exact qualifier card for %s', (text, original, id, image) => {
+  const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
+  const safe = protectReceiverDisplayItems(text, state.reviewItems);
+  const entry = buildReceiverHistoryEntry(text, safe, original);
+  const saved = normalizeCommunicationHistory([{ ...entry, id: 'synthetic-medication-qualifier', createdAt: 1 }])[0];
+  const reopened = buildReceiverHistoryPlayback(saved);
+  expect(saved.originalInputText).toBe(original);
+  expect(reopened.items.filter(item => !item.textOnly)).toEqual([
+    expect.objectContaining({ id, image: '/symbols/mulberry/' + image })
+  ]);
+  expect(reopened.sequence.find(item => item.pictogramId === id)).toMatchObject({
+    originalToken: text.replace('？', '')
+  });
+});
+
+test('an optional card or an affirmative action is withheld if used for the wrong qualifier', () => {
+  const noNeed = buildReceiverLoopState('不用吃药', boards.advanced, { intl: receiverIntl }).reviewItems[0];
+  const question = buildReceiverLoopState('要不要吃药？', boards.advanced, { intl: receiverIntl }).reviewItems;
+  const repeat = buildReceiverLoopState('不用再吃药', boards.advanced, { intl: receiverIntl }).reviewItems;
+  const affirmative = buildReceiverLoopState('要吃药', boards.advanced, { intl: receiverIntl }).reviewItems
+    .find(item => item.token === '吃药');
+  const staleOptionalImage = repeat.map(item => ({
+    ...item, tile: { ...item.tile, tile: { ...item.tile.tile, image: noNeed.tile.tile.image } }
+  }));
+  expect(picturedIds(protectReceiverDisplayItems('不用再吃药', staleOptionalImage))).toEqual([]);
+  const replacedQuestion = question.map(item =>
+    item.token === '要不要吃药' ? { ...item, tile: affirmative.tile } : item
+  );
+  expect(picturedIds(protectReceiverDisplayItems('要不要吃药？', replacedQuestion))).toEqual([]);
 });
 
 test('the full no-need clause keeps its own picture after confirming and reopening', () => {

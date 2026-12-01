@@ -1,0 +1,10 @@
+图语家用药限定组合图 / Tuyujia medication qualifier diagrams
+
+Files: tuyujia-no-need-to-retake-medicine.png, tuyujia-whether-to-take-medicine.png, and tuyujia-whether-to-retake-medicine.png
+Source: Mulberry Symbols by Steve Lee, https://mulberrysymbols.org/
+Original symbols: eat_2_,_to.svg and tablets.svg, reused from the optional-medicine diagram.
+Changes: add a repeat arrow to the optional medicine branch, or show a question marker and two unselected outcomes.
+
+These diagrams are distributed under Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+Upstream licence and attribution: https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence
