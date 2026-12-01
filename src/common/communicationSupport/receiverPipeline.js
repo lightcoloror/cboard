@@ -132,7 +132,7 @@ export function buildReceiverLoopState(text, boards, options = {}) {
     : initialReviewItems;
   let preceding = '';
   let builtinCatalog;
-  const reviewItems = resolvedReviewItems.map(item => {
+  const matchedItems = resolvedReviewItems.map(item => {
     const isCorrectiveNegation =
       item.token === '不是' && !/(?:^|[^不])是$/u.test(preceding);
     preceding += item.token;
@@ -144,11 +144,17 @@ export function buildReceiverLoopState(text, boards, options = {}) {
     const tile = builtinCatalog.find(candidate => candidate.displayLabel === item.token);
     return tile ? { ...item, tile, matchType: 'exact' } : item;
   });
+  const reviewItems = addOptionalMedicinePictures(
+    result.inputText || String(text || ''), matchedItems, options
+  );
   const matchedCount = reviewItems.filter(item => item.tile).length;
 
   return {
     inputText: result.inputText,
-    segmentation: result.segmentation,
+    segmentation: reviewItems === matchedItems ? result.segmentation : {
+      ...result.segmentation,
+      segments: reviewItems.map(item => item.token)
+    },
     matches: result.matches,
     reviewItems,
     missingTokens: reviewItems
@@ -413,10 +419,80 @@ export function retainReceiverReviewItemAsText(reviewItems, itemId) {
 
 const MEDICATION_ACTION = '吃药|服用药物|服药|用药|食[药藥]';
 const MEDICATION_PICTURE_ID = 'reviewed-action-30117';
+const OPTIONAL_MEDICINE_ID = 'tuyujia-receiver-no-need-medicine';
+const OPTIONAL_MEDICINE_IMAGE = '/symbols/mulberry/tuyujia-no-need-to-take-medicine.png';
 const MEDICATION_NEGATION_PICTURES = new Map([
   ['不要吃药', { token: '不要', picture: 'pi-home-dont-want' }],
   ['不吃药', { token: '不', picture: 'SkBQMRqpX5t-' }]
 ]);
+
+function optionalMedicineSpans(text) {
+  // Match a complete statement, without broadening a condition, question or
+  // time qualifier. A following independent sentence can have its own tone.
+  return new Map([...text.matchAll(
+    /(?:^|[，。！？!?；;、,.]|[啊呀](?=\s*[我你他她佢您]))\s*(?:[我你他她佢](?:们|哋)?|您)?\s*(不用吃药|不需要吃药|不必吃药|无需吃药)(?=\s*[𡃉㗎喇啦啊呀吖]*\s*(?:[。；;.!！](?![.。!?？！])|$))/gu
+  )].map(match => {
+    const end = match.index + match[0].length;
+    return [end - match[1].length, end];
+  }));
+}
+
+function locateReceiverItems(text, items) {
+  let offset = 0;
+  return items.map(item => {
+    const start = text.indexOf(item.token, offset);
+    const end = start + item.token.length;
+    if (start >= 0) offset = end;
+    return { item, start, end };
+  });
+}
+
+function addOptionalMedicinePictures(text, items, { intl, preSegmented }) {
+  const spans = optionalMedicineSpans(text);
+  if (!spans.size || !receiverReviewMatchesSource(text, items)) return items;
+  const locations = locateReceiverItems(text, items);
+  if (locations.some(({ start }) => start < 0)) return items;
+  const combined = items.slice();
+  for (const [start, end] of [...spans].reverse()) {
+    const first = locations.findIndex(location => location.start === start);
+    const last = locations.findIndex(location => location.end === end);
+    if (first < 0 || last < first || (preSegmented && first !== last)) continue;
+    const group = items.slice(first, last + 1);
+    if (group.some(item => item.personalReference || item.source === 'manual' || item.source === 'corrected'))
+      continue;
+    const token = text.slice(start, end);
+    const [tile] = buildCommunicationTileCatalog([{
+      id: 'tuyujia-receiver-builtins',
+      tiles: [{
+        id: OPTIONAL_MEDICINE_ID,
+        label: token,
+        vocalization: token,
+        image: OPTIONAL_MEDICINE_IMAGE,
+        communicationCategory: 'actions',
+        pictogramAttribution: {
+          provider: 'tuyujia-curated',
+          originalId: 'no-need-to-take-medicine',
+          name: '图语家组合图 / Mulberry Symbols',
+          license: 'CC BY-SA 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+          author: 'Mulberry Symbols by Steve Lee',
+          authorUrl: 'https://mulberrysymbols.org',
+          sourceUrl: 'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence',
+          repoKey: 'tuyujia-curated'
+        }
+      }]
+    }], intl);
+    const startOffset = Array.from(text.slice(0, start)).length;
+    combined.splice(first, group.length, {
+      id: group[0].id,
+      token,
+      tile,
+      matchType: 'exact',
+      sourceSpan: { start: startOffset, end: startOffset + Array.from(token).length, offsetUnit: 'unicode-code-point' }
+    });
+  }
+  return combined;
+}
 
 export function protectReceiverDisplayItems(inputText, reviewItems) {
   const text = String(inputText || '');
@@ -437,13 +513,7 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
       .map(match => match.index + match[0].length - 1)
   );
   if (restrictions.length || departurePositions.size) {
-    let offset = 0;
-    const occurrences = reviewItems.map(item => {
-      const start = text.indexOf(item.token, offset);
-      const end = start + item.token.length;
-      if (start >= 0) offset = end;
-      return { item, start, end };
-    });
+    const occurrences = locateReceiverItems(text, reviewItems);
     if (!receiverReviewMatchesSource(text, reviewItems) ||
         occurrences.some(({ start }) => start < 0)) {
       // If an edited sequence cannot be aligned, a medication image must not
@@ -452,7 +522,7 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
         const medication = new RegExp(MEDICATION_ACTION, 'u');
         reviewItems.forEach(item => {
           if (medication.test(item.token) ||
-              item.tile?.id === MEDICATION_PICTURE_ID)
+              item.tile?.id === MEDICATION_PICTURE_ID || item.tile?.id === OPTIONAL_MEDICINE_ID)
             conflicts.add(item.id);
         });
       }
@@ -463,6 +533,7 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
             item.tile?.id === 'tuyujia-builtin-walk')
           conflicts.add(item.id);
       });
+      const optionalSpans = optionalMedicineSpans(text);
       for (const match of restrictions) {
         const group = occurrences
           .filter(({ start, end }) => start < match.index + match[0].length && end > match.index)
@@ -475,7 +546,13 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
             item.token === (index === 0 ? modifier.token : '吃药') &&
             !conflicts.has(item.id)
           );
-        if (!reviewedNegation) group.forEach(item => conflicts.add(item.id));
+        const optional = group[0];
+        const reviewedOptional =
+          group.length === 1 && optional.token === match[0] &&
+          optionalSpans.get(match.index) === match.index + match[0].length &&
+          optional.tile?.id === OPTIONAL_MEDICINE_ID &&
+          optional.tile.tile?.image === OPTIONAL_MEDICINE_IMAGE;
+        if (!reviewedNegation && !reviewedOptional) group.forEach(item => conflicts.add(item.id));
       }
     }
   }

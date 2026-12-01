@@ -38,13 +38,21 @@ function picturedIds(items) {
 
 test.each([
   ['要吃药', ['B1AEEA5pm5tb', 'reviewed-action-30117']],
-  ['不用吃药', []],
+  ['不用吃药', ['tuyujia-receiver-no-need-medicine']],
+  ['你不需要吃药', ['pi-core-you', 'tuyujia-receiver-no-need-medicine']],
+  ['不必吃药', ['tuyujia-receiver-no-need-medicine']],
+  ['无需吃药', ['tuyujia-receiver-no-need-medicine']],
+  ['不用再吃药', []],
+  ['不用吃药？', []],
+  ['不用吃药吗', []],
+  ['不用吃药……？', []],
+  ['如果不用吃药', []],
   ['不要吃药', ['pi-home-dont-want', 'reviewed-action-30117']],
   ['不能再吃药', []],
   ['要不要吃药？', []],
   ['不吃药', ['SkBQMRqpX5t-', 'reviewed-action-30117']],
   ['不得不吃药', ['reviewed-action-30117']],
-  ['不用吃药。要吃药。', ['B1AEEA5pm5tb', 'reviewed-action-30117']]
+  ['不用吃药。要吃药。', ['tuyujia-receiver-no-need-medicine', 'B1AEEA5pm5tb', 'reviewed-action-30117']]
 ])('keeps medication intent intact in the displayed and saved sequence for %s', (text, expected) => {
   const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
   const safe = protectReceiverDisplayItems(text, state.reviewItems);
@@ -54,6 +62,37 @@ test.each([
   const entry = buildReceiverHistoryEntry(text, afterAssistance);
   expect(entry.inputText).toBe(text);
   expect(entry.output.filter(item => !item.textOnly).map(item => item.id)).toEqual(expected);
+});
+
+test('the full no-need clause keeps its own picture after confirming and reopening', () => {
+  const text = '我不用吃药。';
+  const entry = buildReceiverHistoryEntry(
+    text, buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl }).reviewItems, '我唔使食藥。'
+  );
+  const saved = normalizeCommunicationHistory([{ ...entry, id: 'synthetic-no-need', createdAt: 1 }])[0];
+  const replay = buildReceiverHistoryPlayback(saved);
+  const card = replay.items.find(item => item.id === 'tuyujia-receiver-no-need-medicine');
+  expect(card.image).toMatch(/no-need-to-take-medicine\.png$/);
+  expect(card.attribution).toMatchObject({
+    originalId: 'no-need-to-take-medicine', sourceUrl: 'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence'
+  });
+  expect(saved.originalInputText).toBe('我唔使食藥。');
+  expect(replay.sequence.find(item => item.pictogramId === card.id)).toMatchObject({
+    originalToken: '不用吃药', sourceSpan: { start: 1, end: 5, offsetUnit: 'unicode-code-point' }
+  });
+});
+
+test('the optional medicine pictogram respects an explicit split in review', () => {
+  const text = '不用吃药';
+  const exact = buildReceiverLoopState(text, boards.advanced, {
+    intl: receiverIntl, preSegmented: [text], preserveSegments: true
+  });
+  const split = buildReceiverLoopState(text, boards.advanced, {
+    intl: receiverIntl, preSegmented: ['不用', '吃药'], preserveSegments: true
+  });
+  expect(picturedIds(protectReceiverDisplayItems(text, exact.reviewItems)))
+    .toEqual(['tuyujia-receiver-no-need-medicine']);
+  expect(picturedIds(protectReceiverDisplayItems(text, split.reviewItems))).toEqual([]);
 });
 
 test('removing the prohibition picture also withholds the scoped medication picture', () => {
