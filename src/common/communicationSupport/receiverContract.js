@@ -27,7 +27,7 @@ function meaningRole(item) {
     (item.tile && item.tile.tile && item.tile.tile.personId)
   )
     return '人物';
-  if (/要不要|是不是|能不能|有没有|还是|吗|么|[?？]/u.test(word))
+  if (/要不要|是不是|能不能|有没有|冷不冷|还是|吗|么|[?？]/u.test(word))
     return '疑问或选择';
   if (/^(不|不要|不能|没|没有|别|不是)/u.test(word)) return '否定';
   if (/^(了|过|再|已经|还|又)$/u.test(word)) return '完成、持续或重复';
@@ -152,7 +152,7 @@ export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
   if (
     /[?？]/u.test(inputText || '') &&
     !items.some(item =>
-      /要不要|是不是|能不能|有没有|还是|吗|么/u.test(item.token)
+      /要不要|是不是|能不能|有没有|冷不冷|还是|吗|么/u.test(item.token)
     )
   ) {
     gaps.push({

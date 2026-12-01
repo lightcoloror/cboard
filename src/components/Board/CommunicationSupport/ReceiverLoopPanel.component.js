@@ -60,6 +60,7 @@ import {
   buildReceiverMatchQuality,
   buildReceiverMeaningAssessment,
   prepareReceiverAssistedItems,
+  protectReceiverDisplayItems,
   isReceiverPunctuation,
   isUnverifiedManualReceiverPicture,
   buildReceiverOutputPreview,
@@ -778,7 +779,9 @@ export default function ReceiverLoopPanel({
   const [isAiResegmenting, setIsAiResegmenting] = useState(false);
   const [pendingAiSuggestion, setPendingAiSuggestion] = useState(null);
   const [preferOnDeviceSpeech, setPreferOnDeviceSpeech] = useState(false);
-  const [dialectSourceText, setDialectSourceText] = useState('');
+  const [dialectSourceText, setDialectSourceText] = useState(
+    () => initialRecord?.originalInputText || ''
+  );
   const [isDialectNormalizing, setIsDialectNormalizing] = useState(false);
   const [showDialectAudioDialog, setShowDialectAudioDialog] = useState(false);
   const [dialectAudioFile, setDialectAudioFile] = useState(null);
@@ -1026,11 +1029,17 @@ export default function ReceiverLoopPanel({
     reviewItems
   ]);
 
+  const safeReviewItems = useMemo(
+    () => protectReceiverDisplayItems(inputText, reviewItems),
+    [inputText, reviewItems]
+  );
   const receiveOutputPreview = useMemo(
-    () => {
-      return buildReceiverOutputPreview(reviewItems);
-    },
+    () => buildReceiverOutputPreview(reviewItems),
     [reviewItems]
+  );
+  const displayOutputPreview = useMemo(
+    () => buildReceiverOutputPreview(safeReviewItems),
+    [safeReviewItems]
   );
 
   const speechState = speech || null;
@@ -1083,7 +1092,7 @@ export default function ReceiverLoopPanel({
     setSwapQuery('');
   }
 
-  async function openReviewForText(text, keyboardMatchButton) {
+  async function openReviewForText(text, keyboardMatchButton, originalInputText) {
     const generation = matchGenerationRef.current;
     const epoch = currentImageOperationEpoch();
     const isCurrent = () =>
@@ -1139,7 +1148,7 @@ export default function ReceiverLoopPanel({
     if (onCreateDraft) {
       try {
         const entry = withReceiverRepair(
-          buildReceiverHistoryEntry(text, result.reviewItems),
+          buildReceiverHistoryEntry(text, result.reviewItems, originalInputText),
           repairSource
         );
         const current = activeDraftRef.current;
@@ -1154,7 +1163,7 @@ export default function ReceiverLoopPanel({
     }
   }
 
-  function scheduleReviewForText(text, keyboardMatchButton) {
+  function scheduleReviewForText(text, keyboardMatchButton, originalInputText = '') {
     const normalizedText = String(text || '');
 
     if (!normalizedText.trim()) {
@@ -1170,7 +1179,7 @@ export default function ReceiverLoopPanel({
       }
 
       pendingMatchTimerRef.current = null;
-      openReviewForText(normalizedText, keyboardMatchButton);
+      openReviewForText(normalizedText, keyboardMatchButton, originalInputText);
     }, 30);
   }
 
@@ -1181,17 +1190,19 @@ export default function ReceiverLoopPanel({
     });
   }
 
-  function reviewReceiverInput(text, keyboardMatchButton) {
+  function reviewReceiverInput(text, keyboardMatchButton, previousOriginal = '') {
     const normalized = normalizeInputForReview(text);
     if (normalized?.changed) {
-      setDialectSourceText(normalized.sourceText);
+      const original = previousOriginal || text;
+      setDialectSourceText(original);
       setInputText(normalized.normalizedText);
       setInputNotice(`已自动将粤语「${normalized.sourceText}」转为图卡词，可核对或恢复原文。`);
-      scheduleReviewForText(normalized.normalizedText, keyboardMatchButton);
+      scheduleReviewForText(normalized.normalizedText, keyboardMatchButton, original);
       return;
     }
-    if (text !== inputText) setInputText(text);
-    scheduleReviewForText(text, keyboardMatchButton);
+    setInputText(text);
+    setDialectSourceText(previousOriginal);
+    scheduleReviewForText(text, keyboardMatchButton, previousOriginal);
   }
 
   function handleInputTextChange(nextText) {
@@ -1242,7 +1253,7 @@ export default function ReceiverLoopPanel({
     if (preparationMode) {
       scheduleReviewForText(inputText, keyboardMatchButton);
     } else {
-      reviewReceiverInput(inputText, keyboardMatchButton);
+      reviewReceiverInput(inputText, keyboardMatchButton, dialectSourceText);
     }
   }
 
@@ -1252,7 +1263,7 @@ export default function ReceiverLoopPanel({
       setReviewNotice('请先处理未匹配词，避免输出时遗漏原意。');
       return;
     }
-    const outputItems = buildReceiverOutputPreview(reviewItems);
+    const outputItems = buildReceiverOutputPreview(safeReviewItems);
 
     if (!outputItems.length) {
       return;
@@ -1292,7 +1303,7 @@ export default function ReceiverLoopPanel({
       displayOpeningRef.current
     )
       return;
-    const nextItems = prepareReceiverAssistedItems(reviewItems);
+    const nextItems = prepareReceiverAssistedItems(reviewItems, inputText);
     if (clarificationMode) {
       const unresolved = new Set(
         meaning.unresolvedMeaningItems.map(item => item.itemId)
@@ -1312,7 +1323,7 @@ export default function ReceiverLoopPanel({
     }
     try {
       const entry = withReceiverRepair(
-        buildReceiverHistoryEntry(inputText, nextItems),
+        buildReceiverHistoryEntry(inputText, nextItems, dialectSourceText),
         repairSource
       );
       const current = activeDraftRef.current;
@@ -1340,8 +1351,9 @@ export default function ReceiverLoopPanel({
     }
   }
 
-  function handleOpenDisplay(displayItems = reviewItems, assisted = false) {
+  function handleOpenDisplay(items = safeReviewItems, assisted = false) {
     if (displayOpeningRef.current) return;
+    const displayItems = protectReceiverDisplayItems(inputText, items);
     if (
       clarificationMode &&
       !receiverReviewMatchesSource(inputText, displayItems)
@@ -1379,7 +1391,7 @@ export default function ReceiverLoopPanel({
 
     displayOpeningRef.current = true;
     const historyEntry = withReceiverRepair(
-      buildReceiverHistoryEntry(inputText, displayItems),
+      buildReceiverHistoryEntry(inputText, displayItems, dialectSourceText),
       repairSource
     );
     if (clarificationMode) {
@@ -1520,6 +1532,7 @@ export default function ReceiverLoopPanel({
     setPendingAiSuggestion(null);
     if (onCancelSpeech) onCancelSpeech();
     setInputText(restored.inputText);
+    setDialectSourceText(record?.originalInputText || '');
     setReviewItems(restored.reviewItems);
     setSegmentationDraft(
       formatCommunicationSegmentation(
@@ -1573,7 +1586,7 @@ export default function ReceiverLoopPanel({
       }
       const saved = onCreateDraft?.(
         withReceiverRepair(
-          buildReceiverHistoryEntry(playback.inputText, playback.reviewItems),
+          buildReceiverHistoryEntry(playback.inputText, playback.reviewItems, record.originalInputText),
           record
         ),
         { fromHistory: true }
@@ -1607,7 +1620,7 @@ export default function ReceiverLoopPanel({
           onCreateDraft &&
           onCreateDraft(
             withReceiverRepair(
-              buildReceiverHistoryEntry(inputText, reviewItems),
+              buildReceiverHistoryEntry(inputText, reviewItems, dialectSourceText),
               repairSource
             )
           );
@@ -1677,7 +1690,7 @@ export default function ReceiverLoopPanel({
       try {
         draft = onCreateDraft(
           withReceiverRepair(
-            buildReceiverHistoryEntry(inputText, reviewItems),
+            buildReceiverHistoryEntry(inputText, reviewItems, dialectSourceText),
             repairSource
           )
         );
@@ -1712,7 +1725,7 @@ export default function ReceiverLoopPanel({
       try {
         const updated = onUpdateDraft(
           draft,
-          buildReceiverHistoryEntry(inputText, nextItems)
+          buildReceiverHistoryEntry(inputText, nextItems, dialectSourceText)
         );
         if (!updated) throw new Error('draft unavailable');
         setActiveDraft(updated);
@@ -1768,7 +1781,7 @@ export default function ReceiverLoopPanel({
   function applyDialectDraft(result, notice) {
     invalidatePendingMatch();
     setInputText(result.normalizedText);
-    setDialectSourceText(result.sourceText);
+    setDialectSourceText(dialectSourceText || result.sourceText);
     setReviewItems([]);
     setSegmentationDraft('');
     setReviewNotice('');
@@ -1839,7 +1852,6 @@ export default function ReceiverLoopPanel({
     result = result || localResult;
 
     if (!result.changed) {
-      setDialectSourceText(result.sourceText);
       setInputNotice(copy.dialectNoChange);
       return;
     }
@@ -1954,6 +1966,7 @@ export default function ReceiverLoopPanel({
 
       invalidatePendingMatch();
       setInputText(result.text);
+      setDialectSourceText('');
       setReviewItems([]);
       setSegmentationDraft('');
       setReviewNotice('');
@@ -2150,7 +2163,7 @@ export default function ReceiverLoopPanel({
   }
 
   const currentDraftEntry = withReceiverRepair(
-    buildReceiverHistoryEntry(inputText, reviewItems),
+    buildReceiverHistoryEntry(inputText, reviewItems, dialectSourceText),
     repairSource
   );
   const draftSaved = Boolean(
@@ -2966,6 +2979,7 @@ export default function ReceiverLoopPanel({
                   disabled={
                     !receiveOutputPreview.length ||
                     missingTokens.length > 0 ||
+                    safeReviewItems !== reviewItems ||
                     meaning.requiresAssistance
                   }
                 >
@@ -3241,7 +3255,7 @@ export default function ReceiverLoopPanel({
       <ReceiverDisplay
         open={showDisplay}
         title={copy.fullscreenTitle}
-        items={receiveOutputPreview}
+        items={displayOutputPreview}
         feedbackQuestion={copy.feedbackQuestion}
         understoodLabel={copy.feedbackUnderstood}
         notUnderstoodLabel={copy.feedbackNotUnderstood}
@@ -3249,8 +3263,9 @@ export default function ReceiverLoopPanel({
         attributionLabel={copy.attributionLabel}
         shareLabel={copy.shareReceiverImage}
         speechText={inputText}
+        originalInputText={dialectSourceText}
         sequence={
-          buildReceiverHistoryEntry(inputText, reviewItems).pictogramSequence
+          buildReceiverHistoryEntry(inputText, safeReviewItems).pictogramSequence
         }
         startSegmented={startSegmented}
         onStop={onCancelSpeech}
@@ -3278,6 +3293,7 @@ export default function ReceiverLoopPanel({
           repeatRequestedLabel={copy.feedbackRepeatRequested}
           attributionLabel={copy.attributionLabel}
           speechText={historyDisplay.playback.inputText}
+          originalInputText={historyDisplay.record.originalInputText}
           sequence={
             historyDisplay.archive
               ? historyDisplay.record.pictogramSequence || []

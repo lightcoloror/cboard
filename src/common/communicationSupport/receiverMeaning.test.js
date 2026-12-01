@@ -5,6 +5,8 @@ import {
 import {
   buildReceiverLoopState,
   prepareReceiverAssistedItems,
+  protectReceiverDisplayItems,
+  retainReceiverReviewItemAsText,
   buildReceiverHistoryEntry,
   buildReceiverHistoryPlayback,
   restoreReceiverLoopState,
@@ -23,6 +25,58 @@ import { buildRuntimeCommunicationCatalogItem } from './runtimePictogram';
 import { normalizeCommunicationHistory } from './storage';
 import boards from '../../api/boards.json';
 import messages from '../../translations/zh-CN.communication';
+import zhMessages from '../../translations/zh-CN.json';
+
+const receiverIntl = {
+  messages: zhMessages,
+  formatMessage: ({ id }) => zhMessages[id] || id
+};
+
+function picturedIds(items) {
+  return items.filter(item => item.tile && !item.tile.textOnly).map(item => item.tile.id);
+}
+
+test.each([
+  ['要吃药', ['B1AEEA5pm5tb', 'reviewed-action-30117']],
+  ['不用吃药', []],
+  ['不要吃药', ['pi-home-dont-want', 'reviewed-action-30117']],
+  ['不能再吃药', []],
+  ['要不要吃药？', []],
+  ['不吃药', ['SkBQMRqpX5t-', 'reviewed-action-30117']],
+  ['不得不吃药', ['reviewed-action-30117']],
+  ['不用吃药。要吃药。', ['B1AEEA5pm5tb', 'reviewed-action-30117']]
+])('keeps medication intent intact in the displayed and saved sequence for %s', (text, expected) => {
+  const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
+  const safe = protectReceiverDisplayItems(text, state.reviewItems);
+  const afterAssistance = prepareReceiverAssistedItems(state.reviewItems, text);
+  expect(picturedIds(safe)).toEqual(expected);
+  expect(picturedIds(afterAssistance)).toEqual(expected);
+  const entry = buildReceiverHistoryEntry(text, afterAssistance);
+  expect(entry.inputText).toBe(text);
+  expect(entry.output.filter(item => !item.textOnly).map(item => item.id)).toEqual(expected);
+});
+
+test('removing the prohibition picture also withholds the scoped medication picture', () => {
+  const text = '不要吃药。要吃药。';
+  const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
+  const modifier = state.reviewItems.find(item => item.token === '不要');
+  const edited = retainReceiverReviewItemAsText(state.reviewItems, modifier.id);
+  expect(picturedIds(prepareReceiverAssistedItems(edited, text)))
+    .toEqual(['B1AEEA5pm5tb', 'reviewed-action-30117']);
+});
+
+test('wait context withholds a walking picture only for the departure occurrence', () => {
+  const text = '别先走，等家属。我要步行。';
+  const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
+  const walk = buildCommunicationTileCatalog(boards.advanced, receiverIntl)
+    .find(item => item.id === 'tuyujia-builtin-walk');
+  const items = state.reviewItems.map(item =>
+    item.token === '走' ? { ...item, tile: walk, matchType: 'synonym' } : item
+  );
+  const assisted = prepareReceiverAssistedItems(items, text);
+  expect(assisted.find(item => item.token === '走').tile.textOnly).toBe(true);
+  expect(assisted.find(item => item.token === '步行').tile.id).toBe(walk.id);
+});
 
 test('text retention never resolves a question; punctuation is not an image task', () => {
   const state = buildReceiverLoopState('你要不要喝水？', []);

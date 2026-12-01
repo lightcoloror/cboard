@@ -44,7 +44,6 @@ const SPLIT_COMPOUNDS = {
   要去: ['要', '去'],
   要看: ['要', '看'],
   要玩: ['要', '玩'],
-  冷不冷: ['冷', '不', '冷'],
   热不热: ['热', '不', '热'],
   家里人: ['家里人'],
   痛不痛: ['痛', '不', '痛'],
@@ -115,7 +114,7 @@ function createIntlSegmenter() {
   }
 }
 
-const QUESTION_TERMS = ['是不是', '要不要', '可不可以', '好不好'];
+const QUESTION_TERMS = ['是不是', '要不要', '可不可以', '好不好', '冷不冷'];
 
 const PERSON_REFERENT_TERMS = CHINESE_COMMUNICATION_LEXICON.filter(
   entry => entry.category === 'people'

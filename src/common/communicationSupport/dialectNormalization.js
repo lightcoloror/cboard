@@ -51,17 +51,15 @@ const CANTONESE_PRE_SIMPLIFY_REPLACEMENTS = Object.freeze([
   ['唔得', '不行'],
   ['唔使', '不用'],
   ['唔駛', '不用'],
-  ['唔好', '不要'],
   ['唔想', '不想'],
   ['唔要', '不要'],
   ['冇事', '没事'],
-  ['冇嘢', '没事'],
   ['冇錢', '没钱'],
   ['喺度', '在这里'],
   ['我哋', '我们'],
   ['你哋', '你们'],
   ['佢哋', '他们'],
-  ['佢話', '他说'],
+  ['佢話', '佢说'],
   ['我話', '我说'],
   ['你話', '你说'],
   ['呢個', '这个'],
@@ -122,8 +120,7 @@ const CANTONESE_PRE_SIMPLIFY_REPLACEMENTS = Object.freeze([
   ['餅乾', '饼干'],
   ['乾淨', '干净'],
   ['乾燥', '干燥'],
-  ['同埋', '和'],
-  ['係', '是']
+  ['同埋', '和']
 ]);
 
 // 2) High-confidence Traditional -> Simplified single-character map covering
@@ -146,6 +143,9 @@ const TRADITIONAL_TO_SIMPLIFIED_MAP = Object.freeze(
 // 3) Simplified Cantonese phrase and unambiguous lexical replacements
 // (longest match first; preserves negations and never rewrites Mandarin idioms).
 const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
+  ['关係', '关系'],
+  ['联繫', '联系'],
+  ['介紹', '介绍'],
   ['冲凉同瞓觉', '洗澡和睡觉'],
   ['冲凉同睡觉', '洗澡和睡觉'],
   ['食药同饮水', '吃药和喝水'],
@@ -189,17 +189,15 @@ const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
   ['唔得', '不行'],
   ['唔使', '不用'],
   ['唔驶', '不用'],
-  ['唔好', '不要'],
   ['唔想', '不想'],
   ['唔要', '不要'],
   ['冇事', '没事'],
-  ['冇嘢', '没事'],
   ['冇钱', '没钱'],
   ['喺度', '在这里'],
   ['我哋', '我们'],
   ['你哋', '你们'],
   ['佢哋', '他们'],
-  ['佢话', '他说'],
+  ['佢话', '佢说'],
   ['我话', '我说'],
   ['你话', '你说'],
   ['呢个', '这个'],
@@ -268,14 +266,10 @@ const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
   ['同埋', '和'],
   ['洗澡同睡觉', '洗澡和睡觉'],
   ['吃药同喝水', '吃药和喝水'],
-  ['唔', '不'],
   ['冇', '没有'],
   ['喺', '在'],
-  ['佢', '他'],
   ['攞', '拿'],
   ['拎', '拿'],
-  ['俾', '给'],
-  ['畀', '给'],
   ['睇', '看'],
   ['搵', '找'],
   ['攰', '累'],
@@ -348,10 +342,50 @@ function normalizeVocabulary(values) {
 
 function normalizeCantoneseChunk(text) {
   const colloquial = applyReplacementTable(text, CANTONESE_PRE_SIMPLIFY_REPLACEMENTS);
+  const simplified = simplifyTraditionalChineseText(colloquial);
+  // Recognize an exact construction before applying the general word table.
+  // In particular, homophones are never a context-free character substitution.
+  const contextual = simplified
+    .replace(/(^|[。！？!?；;])(\s*)唔(?=(?:\.{3,}|…+)\s*(?:其实|不如))/gu, '$1$2')
+    .replace(/(关[系係](?:(?:咁|都|真係|真的|很|这么|那么)){0,2})唔好/gu, '$1不好')
+    .replace(
+      /唔好(?=(?:先|再)?(?:吃药|食药|吃饭|食饭|喝水|饮水|去厕所|上厕所|走(?=$|[\s\p{P}啦喇吖呀啊呢])|咁咧气))/gu,
+      '不要'
+    )
+    .replace(/(手机)(?:係|系|是)行定水(?=$|[\s\p{P}啦喇吖呀啊呢])/gu, '$1行货还是水货')
+    .replace(/(行版有水版[，,]\s*)水(?=就平)/gu, '$1水货')
+    .replace(/行返(?=原本(?:嗰|果|那)条路)/gu, '步行返回')
+    .replace(/原本(?:嗰|果)条路/gu, '原本那条路')
+    .replace(/答得咁行(?=嘅|[\s\p{P}]|$)/gu, '答得这么敷衍')
+    .replace(/冻唔冻/gu, '冷不冷')
+    .replace(/下个礼拜/gu, '下周')
+    .replace(/都重有/gu, '都还有')
+    .replace(/试下(?=$|[\s\p{P}啦喇吖呀啊呢])/gu, '试一下')
+    .replace(/好正常/gu, '很正常')
+    .replace(/[俾畀]蚊(?:子)?咬/gu, '被蚊子咬')
+    .replace(
+      /(?:唔|不)[俾畀]([我你佢他她]?)(食饭|吃饭|食药|吃药|饮水|喝水|去厕所|上厕所|用手机)(?=$|[\s\p{P}啦喇吖呀啊呢咗先])/gu,
+      '不让$1$2'
+    )
+    .replace(/[俾畀比]((?:[一两三半]?杯[冷热冻温]?[水茶][我你佢他她]|[我你佢他她][一两三半]?杯[冷热冻温]?[水茶])(?=$|[\s\p{P}啦喇吖呀啊呢咗先]))/gu, '给$1')
+    .replace(/冇嘢食(?=$|[\s\p{P}啦喇吖呀啊呢咩咗])/gu, '没有东西吃')
+    .replace(/冇嘢饮(?=$|[\s\p{P}啦喇吖呀啊呢咩咗])/gu, '没有东西喝')
+    .replace(/(^|[我你佢他她\s\p{P}])[係系]屋企(?=$|[\s\p{P}啦喇吖呀啊呢])/gu, '$1在家')
+    .replace(/(^|[\s\p{P}我你佢他她就都净真先]|原来)係(?=$|[\s\p{P}\p{Script=Han}])/gu, '$1是');
+
+  const withWrittenAliases = contextual
+    // A word ending keeps 集训觉得 and 培训觉察 apart.
+    .replace(/训觉(?=$|[\s\p{P}同啦喇嘞啊呀呢咯啰吧了先前后中时嘅])/gu, '睡觉')
+    .replace(/翻屋企/gu, '回家')
+    .replace(/宜家(?=想|要|需要|唔想|可以|冇|饮|食)/gu, '现在')
+    .replace(/攞野(?=$|[\s\p{P}啦喇吖呀啊呢先])/gu, '拿东西')
+    .replace(/饮野(?=$|[\s\p{P}啦喇吖呀啊呢先])/gu, '喝东西')
+    .replace(/(?:唔要|不要)果个(?=$|[\s\p{P}啦喇吖呀啊呢])/gu, '不要那个')
+    .replace(/饮([多少])(?:[dD]|啲)水/gu, '喝$1一点水');
   return applyReplacementTable(
-    simplifyTraditionalChineseText(colloquial),
+    withWrittenAliases,
     CANTONESE_LOCAL_REPLACEMENTS
-  );
+  ).replace(/唔(?!好|\.{3}|…)/gu, '不');
 }
 
 export function buildLocalDialectNormalization(

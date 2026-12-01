@@ -12,6 +12,7 @@ import {
 
 import {
   RECEIVER_PIPELINE_CONTRACT_VERSION,
+  buildReceiverMeaningAssessment,
   getReceiverMatchConfidence,
   hasEquivalentReceiverPicture,
   isUnverifiedManualReceiverPicture,
@@ -29,7 +30,7 @@ import {
 } from './pictogramSemantics';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
 
-const correctiveNegationBoard = {
+const receiverBuiltinBoard = {
   id: 'tuyujia-receiver-builtins',
   name: '内置图卡',
   tiles: [
@@ -41,6 +42,13 @@ const correctiveNegationBoard = {
       communicationCategory: 'core',
       pictogramProvider: 'arasaac',
       pictogramOriginalId: 'no.png'
+    },
+    {
+      id: 'tuyujia-builtin-walk',
+      label: '步行',
+      vocalization: '步行',
+      image: '/symbols/mulberry/walk_,_to.svg',
+      communicationCategory: 'actions'
     }
   ]
 };
@@ -123,18 +131,18 @@ export function buildReceiverLoopState(text, boards, options = {}) {
       )
     : initialReviewItems;
   let preceding = '';
-  let correctiveNegation;
+  let builtinCatalog;
   const reviewItems = resolvedReviewItems.map(item => {
     const isCorrectiveNegation =
       item.token === '不是' && !/(?:^|[^不])是$/u.test(preceding);
     preceding += item.token;
-    if (!isCorrectiveNegation || item.tile || item.personalReference)
+    if ((!isCorrectiveNegation && item.token !== '步行') || item.tile || item.personalReference)
       return item;
-    // Saved family boards can pre-date the reviewed bundled negation tile.
-    correctiveNegation =
-      correctiveNegation ||
-      buildCommunicationTileCatalog([correctiveNegationBoard], options.intl)[0];
-    return { ...item, tile: correctiveNegation, matchType: 'exact' };
+    // Saved boards can pre-date these reviewed bundled pictures.
+    builtinCatalog = builtinCatalog ||
+      buildCommunicationTileCatalog([receiverBuiltinBoard], options.intl);
+    const tile = builtinCatalog.find(candidate => candidate.displayLabel === item.token);
+    return tile ? { ...item, tile, matchType: 'exact' } : item;
   });
   const matchedCount = reviewItems.filter(item => item.tile).length;
 
@@ -403,15 +411,95 @@ export function retainReceiverReviewItemAsText(reviewItems, itemId) {
   );
 }
 
+const MEDICATION_ACTION = '吃药|服用药物|服药|用药|食[药藥]';
+const MEDICATION_PICTURE_ID = 'reviewed-action-30117';
+const MEDICATION_NEGATION_PICTURES = new Map([
+  ['不要吃药', { token: '不要', picture: 'pi-home-dont-want' }],
+  ['不吃药', { token: '不', picture: 'SkBQMRqpX5t-' }]
+]);
+
+export function protectReceiverDisplayItems(inputText, reviewItems) {
+  const text = String(inputText || '');
+  const conflicts = new Set(
+    buildReceiverMeaningAssessment(text, reviewItems).unresolvedMeaningItems
+      .filter(item =>
+        ['partial-meaning', 'candidate-partial-meaning', 'manual-picture-unverified']
+          .includes(item.reason)
+      )
+      .map(item => item.itemId)
+  );
+  const restrictions = [...text.matchAll(new RegExp(
+    `(不得不|要不要|用不用|需不需要|可不可以|能不能|不需要|不用|不必|无需|不要|不能|不可|禁止|别|不|唔使|唔好)\\s*(?:(?:先|再|现在|马上)\\s*)?(?:${MEDICATION_ACTION})`,
+    'gu'
+  ))].filter(match => match[1] !== '不得不');
+  const departurePositions = new Set(
+    [...text.matchAll(/(?:别(?:先)?|不要(?:先)?|先别|先不要)走(?=[，、,]\s*等)/gu)]
+      .map(match => match.index + match[0].length - 1)
+  );
+  if (restrictions.length || departurePositions.size) {
+    let offset = 0;
+    const occurrences = reviewItems.map(item => {
+      const start = text.indexOf(item.token, offset);
+      const end = start + item.token.length;
+      if (start >= 0) offset = end;
+      return { item, start, end };
+    });
+    if (!receiverReviewMatchesSource(text, reviewItems) ||
+        occurrences.some(({ start }) => start < 0)) {
+      // If an edited sequence cannot be aligned, a medication image must not
+      // stand in for the original restricted action.
+      if (restrictions.length) {
+        const medication = new RegExp(MEDICATION_ACTION, 'u');
+        reviewItems.forEach(item => {
+          if (medication.test(item.token) ||
+              item.tile?.id === MEDICATION_PICTURE_ID)
+            conflicts.add(item.id);
+        });
+      }
+    } else {
+      occurrences.forEach(({ item, start }) => {
+        // In “别先走，等家属”, 走 means leaving, independently of travel mode.
+        if (departurePositions.has(start) && item.token === '走' &&
+            item.tile?.id === 'tuyujia-builtin-walk')
+          conflicts.add(item.id);
+      });
+      for (const match of restrictions) {
+        const group = occurrences
+          .filter(({ start, end }) => start < match.index + match[0].length && end > match.index)
+          .map(({ item }) => item);
+        const modifier = MEDICATION_NEGATION_PICTURES.get(match[0]);
+        const reviewedNegation =
+          modifier && group.length === 2 &&
+          group.every((item, index) =>
+            item.tile?.id === (index === 0 ? modifier.picture : MEDICATION_PICTURE_ID) &&
+            item.token === (index === 0 ? modifier.token : '吃药') &&
+            !conflicts.has(item.id)
+          );
+        if (!reviewedNegation) group.forEach(item => conflicts.add(item.id));
+      }
+    }
+  }
+  return reviewItems.reduce(
+    (items, item) => conflicts.has(item.id) && item.tile && !item.tile.textOnly
+      ? retainReceiverReviewItemAsText(items, item.id)
+      : items,
+    reviewItems
+  );
+}
+
 // Called only after explicit partner confirmation. No correction learning,
 // picture substitution, or inferred patient feedback is produced here.
-export function prepareReceiverAssistedItems(reviewItems) {
-  return reviewItems.reduce(
+export function prepareReceiverAssistedItems(
+  reviewItems,
+  inputText = reviewItems.map(item => item.token).join('')
+) {
+  const safeItems = protectReceiverDisplayItems(inputText, reviewItems);
+  return safeItems.reduce(
     (items, item) =>
       !item.tile || isUnverifiedManualReceiverPicture(item)
         ? retainReceiverReviewItemAsText(items, item.id)
         : items,
-    reviewItems
+    safeItems
   );
 }
 
@@ -518,7 +606,11 @@ export function buildReceiverOutputPreview(reviewItems) {
   );
 }
 
-export function buildReceiverHistoryEntry(inputText, reviewItems) {
+export function buildReceiverHistoryEntry(
+  inputText,
+  reviewItems,
+  originalInputText = ''
+) {
   const safeReviewItems = Array.isArray(reviewItems)
     ? reviewItems.filter(item => item && typeof item === 'object')
     : [];
@@ -569,6 +661,10 @@ export function buildReceiverHistoryEntry(inputText, reviewItems) {
     contractVersion: RECEIVER_PIPELINE_CONTRACT_VERSION,
     direction: 'receive',
     inputText,
+    ...(typeof originalInputText === 'string' &&
+    originalInputText.trim() && originalInputText !== inputText
+      ? { originalInputText }
+      : {}),
     labels: outputItems.map(item => item.label).filter(Boolean),
     output: outputItems,
     pictogramSequence

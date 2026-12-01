@@ -9,5 +9,10 @@ export function receiverDraftContentSignature(entry) {
     direction: 'receive', recordStatus: 'draft'
   }])[0];
   if (!normalized) return '';
-  return JSON.stringify([normalized.inputText || '', normalized.output || [], normalized.pictogramSequence || []]);
+  return JSON.stringify([
+    normalized.inputText || '',
+    normalized.originalInputText || '',
+    normalized.output || [],
+    normalized.pictogramSequence || []
+  ]);
 }

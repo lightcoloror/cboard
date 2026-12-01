@@ -340,6 +340,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     category: 'actions'
   },
   { zh: '不要', synonyms: [], category: 'actions' },
+  { zh: '不让', synonyms: [], exactOnly: true, category: 'actions' },
   // These are whole lexical meanings, not a generic negative prefix + action.
   { zh: '没关系', synonyms: [], exactOnly: true, category: 'daily' },
   { zh: '不一定', synonyms: [], exactOnly: true, category: 'daily' },
@@ -429,6 +430,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   },
   { zh: '难受', synonyms: [], category: 'medical' },
   { zh: '不舒服', synonyms: [], category: 'medical' },
+  { zh: '被蚊子咬', synonyms: [], exactOnly: true, category: 'medical' },
   { zh: '饿', synonyms: ['肚子饿', '饥饿'], category: 'emotions' },
   { zh: '渴', synonyms: ['口渴'], category: 'emotions' },
   { zh: '冷', synonyms: ['寒冷', '好冷'], category: 'emotions' },
@@ -702,13 +704,15 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '口水', synonyms: [], exactOnly: true, category: 'medical' },
   // Whole objects and question operators must not borrow a picture for an
   // embedded word (e.g. 助行器 -> 行/好, 眼镜盒 -> 眼镜).
-  ...['助行器', '助听器', '洗发水', '指甲油', '眼镜盒', '保温杯'].map(zh => ({
+  ...['助行器', '助听器', '洗发水', '指甲油', '眼镜盒', '保温杯',
+    '行货', '水货', '行版', '水版'].map(zh => ({
     zh,
     synonyms: [],
     exactOnly: true,
     category: 'objects'
   })),
-  ...['是不是', '要不要', '可不可以', '好不好'].map(zh => ({
+  ...['是不是', '要不要', '可不可以', '好不好', '冷不冷',
+    '唔好', '不好', '敷衍', '试一下', '下周'].map(zh => ({
     zh,
     synonyms: [],
     exactOnly: true,
@@ -831,6 +835,7 @@ const SEGMENTATION_GUARD_TERMS = [
   '饮用水',
   '要不要',
   '好不好',
+  '冷不冷',
   '等一下',
   '一点点',
   '吃完饭',

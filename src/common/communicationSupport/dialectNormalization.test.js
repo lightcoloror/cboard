@@ -64,7 +64,7 @@ describe('dialect normalization contract', () => {
       ['我同埋爸爸返屋企', '我和爸爸回家'],
       ['沖涼同埋瞓覺', '洗澡和睡觉'],
       ['我哋聽日去醫院睇醫生', '我们明天去医院看医生'],
-      ['佢話肚餓同頸渴，想食飯飲湯', '他说饿同口渴，想吃饭喝汤'],
+      ['佢話肚餓同頸渴，想食飯飲湯', '佢说饿同口渴，想吃饭喝汤'],
       ['唔好食藥，我冇肚痛', '不要吃药，我没有肚子疼'],
       ['幫幫手熄燈開窗，細聲啲', '帮帮我关灯开窗，小声点'],
       ['我搵唔到輪椅同紙巾', '我找不到轮椅同纸巾'],
@@ -148,6 +148,126 @@ describe('dialect normalization contract', () => {
         expect(matchedTokens).toContain(token);
       });
     });
+  });
+
+  test.each([
+    ['有關係', '有关系'],
+    ['聯繫醫院', '联系医院'],
+    ['我係家人', '我是家人'],
+    ['我系屋企', '我在家'],
+    ['我俾蚊咬', '我被蚊子咬'],
+    ['佢唔畀我食飯', '佢不让我吃饭'],
+    ['畀杯水我', '给杯水我'],
+    ['比杯水我', '给杯水我'],
+    ['冇嘢食', '没有东西吃'],
+    ['冇嘢飲', '没有东西喝'],
+    ['我冇嘢', '我没有嘢'],
+    ['翻屋企', '回家'],
+    ['翻開本書', '翻开本书'],
+    ['宜家想飲水', '现在想喝水'],
+    ['宜家家居', '宜家家居'],
+    ['攞野', '拿东西'],
+    ['攞野菜', '拿野菜'],
+    ['飲野', '喝东西'],
+    ['唔要果個', '不要那个'],
+    ['飲多D水', '喝多一点水'],
+    ['飲多啲水', '喝多一点水'],
+    ['维生素D', '维生素D'],
+    ['呢杯比嗰杯熱', '呢杯比嗰杯热']
+  ])('normalizes written variants with context for %s', (source, expected) => {
+    expect(buildLocalDialectNormalization(source)).toMatchObject({
+      sourceText: source,
+      normalizedText: expected
+    });
+  });
+
+  test.each([
+    ['要食藥', '要吃药'],
+    ['唔使食藥', '不用吃药'],
+    ['唔好食藥', '不要吃药'],
+    ['唔好走', '不要走'],
+    ['你兩個關係咁唔好噉。', '你两个关系咁不好噉。'],
+    ['唔...不如去嗰間餐廳吖！', '...不如去嗰间餐厅吖！'],
+    ['佢係靚女', '佢是靚女'],
+    ['呢部手機係行定水？', '呢部手机行货还是水货？'],
+    ['有行版有水版，水就平三嚿。', '有行版有水版，水货就平三嚿。'],
+    ['繼續行返原本嗰條路囖。', '继续步行返回原本那条路囖。'],
+    ['答得咁行嘅？', '答得这么敷衍嘅？'],
+    ['齣麵凍唔凍？', '齣面冷不冷？']
+  ])('selects the intended Cantonese meaning without broad replacements for %s', (source, expected) => {
+    expect(buildLocalDialectNormalization(source)).toMatchObject({
+      sourceText: source,
+      normalizedText: expected
+    });
+  });
+
+  test.each([
+    ['有關係', '是'],
+    ['我俾蚊咬', '给'],
+    ['佢唔俾我食飯', '给'],
+    ['冇嘢食', '没事']
+  ])('does not insert a conflicting picture for %s', (source, forbidden) => {
+    const { normalizedText } = buildLocalDialectNormalization(source);
+    const state = buildReceiverLoopState(normalizedText, defaultBoards.advanced, { intl: zhIntl });
+    const pictured = state.reviewItems.filter(item => item.tile && !item.tile.textOnly);
+    expect(pictured.map(item => item.token)).not.toContain(forbidden);
+  });
+
+  test.each([
+    ['返屋企', '翻屋企', '回家'],
+    ['而家想飲水', '宜家想飲水', '现在'],
+    ['而家想飲水', '依家想飲水', '现在']
+  ])('connects %s and %s to the same reviewed pictures', (left, right, term) => {
+    const pictures = source => {
+      const { normalizedText } = buildLocalDialectNormalization(source);
+      const state = buildReceiverLoopState(normalizedText, defaultBoards.advanced, { intl: zhIntl });
+      return state.reviewItems.filter(item => item.tile && !item.tile.textOnly)
+        .map(item => [item.token, item.tile.id]);
+    };
+    expect(pictures(left)).toContainEqual([term, expect.any(String)]);
+    expect(pictures(left)).toEqual(pictures(right));
+  });
+
+  test.each([
+    '沖涼同瞓覺',
+    '冲凉同瞓觉',
+    '冲凉同训觉',
+    '沖涼同訓覺',
+    '冲涼同訓觉',
+    '沖凉同训覺'
+  ])('matches the same picture identities for written Cantonese input %s', source => {
+    const normalized = buildLocalDialectNormalization(source, 'cantonese', {
+      preserveSource: true
+    });
+    expect(normalized.sourceText).toBe(source);
+    expect(normalized.normalizedText).toBe('洗澡和睡觉');
+    const options = { intl: zhIntl };
+    const state = buildReceiverLoopState(
+      normalized.normalizedText, defaultBoards.advanced, options
+    );
+    const canonical = buildReceiverLoopState(
+      '洗澡和睡觉', defaultBoards.advanced, options
+    );
+    expect(state.reviewItems.map(item => item.tile?.id)).toEqual(
+      canonical.reviewItems.map(item => item.tile?.id)
+    );
+    expect(state.reviewItems.find(item => item.token === '睡觉').tile?.id).toBeTruthy();
+  });
+
+  test('keeps written negation and names and leaves unrelated words containing 训 alone', () => {
+    expect(buildLocalDialectNormalization('我唔想训觉').normalizedText)
+      .toBe('我不想睡觉');
+    expect(buildLocalDialectNormalization('训练后听教练训话').changed)
+      .toBe(false);
+    expect(buildLocalDialectNormalization('我参加集训觉得很累').changed)
+      .toBe(false);
+    expect(buildLocalDialectNormalization('培训觉察能力').changed).toBe(false);
+    expect(buildLocalDialectNormalization('我训覺啦').normalizedText)
+      .toBe('我睡觉啦');
+    expect(buildLocalDialectNormalization('陳訓覺想训觉', 'cantonese', {
+      protectedTerms: ['陳訓覺'],
+      preserveSource: true
+    }).normalizedText).toBe('陳訓覺想睡觉');
   });
 
   test('rejects responses that lose source identity or privacy guarantees', () => {

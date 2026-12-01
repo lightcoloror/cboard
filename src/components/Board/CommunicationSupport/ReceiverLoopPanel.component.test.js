@@ -861,6 +861,19 @@ describe('ReceiverLoopPanel', () => {
     expect(
       symbolMatching.matchTextToCommunicationTiles
     ).toHaveBeenLastCalledWith('我想喝水', [], expect.any(Object));
+
+    wrapper.find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '语音输入')
+      .first()
+      .simulate('click');
+    await act(async () => {
+      voiceCallback('我想喝水', { detectedLang: 'zh' });
+      jest.runAllTimers();
+    });
+    wrapper.update();
+    expect(wrapper.find('ForwardRef(TextField)').at(0).prop('value'))
+      .toBe('我想喝水');
+    expect(wrapper.text()).not.toContain('恢复原识别文字');
     wrapper.unmount();
   });
 

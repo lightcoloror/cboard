@@ -36,6 +36,7 @@ export default function ReceiverDisplay({
   attributionLabel,
   shareLabel,
   speechText,
+  originalInputText = '',
   sequence = [],
   startSegmented = false,
   readOnly = false,
@@ -221,6 +222,11 @@ export default function ReceiverDisplay({
           <p className="CommunicationSupportPanel__originalText">
             {speechText}
           </p>
+          {originalInputText.trim() && originalInputText !== speechText && (
+            <p className="CommunicationSupportPanel__textReference">
+              伙伴核对原话「{originalInputText}」
+            </p>
+          )}
           {historyNotice && <p role="status">{historyNotice}</p>}
           {historyActions && (
             <div className="CommunicationSupportPanel__actions">
@@ -433,6 +439,7 @@ ReceiverDisplay.propTypes = {
   attributionLabel: PropTypes.string,
   shareLabel: PropTypes.string,
   speechText: PropTypes.string,
+  originalInputText: PropTypes.string,
   sequence: PropTypes.array,
   startSegmented: PropTypes.bool,
   onStop: PropTypes.func,

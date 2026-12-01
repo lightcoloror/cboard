@@ -208,6 +208,14 @@ function normalizeHistoryEntry(entry) {
     createdAt,
     isFavorite: Boolean(entry.isFavorite)
   };
+  if (
+    normalized.direction === 'receive' &&
+    typeof entry.originalInputText === 'string' &&
+    entry.originalInputText.trim() &&
+    entry.originalInputText !== inputText
+  ) {
+    normalized.originalInputText = entry.originalInputText;
+  }
   normalized.id =
     String(entry.id || '').trim() ||
     createStableRecordId('history', [
