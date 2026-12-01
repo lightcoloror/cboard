@@ -60,6 +60,7 @@ import {
   overwriteReceiverCorrections,
   overwriteReceiverRecords,
   recordMissingTokens,
+  recordReceiverChoice,
   recordReceiverPatientFeedback,
   removeExpressionCandidateFeedbackDraft,
   removePersonalImagePreference,
@@ -125,6 +126,12 @@ import './CommunicationSupportPanel.css';
 import { getCareTextAiAvailability } from '../../../common/communicationSupport/careAiAvailability';
 import { receiverVisualIntent } from '../../../common/communicationSupport/pictogramVisualReview';
 
+import ReceiverChoice from './ReceiverChoice.component';
+import {
+  getReceiverChoiceOptions,
+  isReceiverChoiceResponse
+} from '../../../common/communicationSupport/receiverChoice';
+
 function ClarificationPictures({ items, label }) {
   return (
     <ol
@@ -152,7 +159,23 @@ ClarificationPictures.propTypes = {
   label: PropTypes.string.isRequired
 };
 
-function ClarificationReply({ reply }) {
+function ClarificationReply({ reply, onRecordChoice }) {
+  const options = getReceiverChoiceOptions(
+    reply.inputText, reply.output, reply.originalInputText
+  );
+  if (options.length) {
+    return (
+      <div>
+        <p>{reply.originalInputText || reply.inputText}</p>
+        <ReceiverChoice
+          options={options}
+          savedChoiceId={reply.receiverChoiceId}
+          onRecord={onRecordChoice}
+          readOnly={!onRecordChoice}
+        />
+      </div>
+    );
+  }
   const sequence = reply.pictogramSequence;
   const separators = sequence.filter(item => item.originalToken === '还是');
   const separator =
@@ -191,7 +214,8 @@ function ClarificationReply({ reply }) {
 }
 
 ClarificationReply.propTypes = {
-  reply: PropTypes.object.isRequired
+  reply: PropTypes.object.isRequired,
+  onRecordChoice: PropTypes.func
 };
 
 function WaterClarificationOption({ option, index, selected, onSelect }) {
@@ -1064,6 +1088,39 @@ function CommunicationSupportWorkspace({
     refreshHistory();
   }
 
+  function recordClarificationChoice(reply, responseId) {
+    if (!clarificationOpen || scopeKey !== getCommunicationStorageScopeKey() ||
+        reply.id !== clarification.replies[clarification.replies.length - 1]?.id)
+      return false;
+    const history = loadCommunicationHistory();
+    const target = history.find(record =>
+      record.id === reply.id &&
+      record.sessionId === conversationSession?.id &&
+      record.inputText === reply.inputText
+    );
+    if (!target || !isReceiverChoiceResponse(
+      target.inputText, target.output, responseId, target.originalInputText
+    )) return false;
+    try {
+      if (target.receiverChoiceId !== responseId) {
+        overwriteCommunicationHistory(history.map(record => record.id === target.id
+          ? { ...record, receiverChoiceId: responseId }
+          : record));
+      }
+      const saved = loadCommunicationHistory().find(record =>
+        record.id === target.id && record.receiverChoiceId === responseId
+      );
+      if (!saved) return false;
+      setClarification(current => current?.context === clarificationContext
+        ? { ...current, replies: current.replies.map(record => record.id === saved.id ? saved : record) }
+        : current);
+      refreshHistory();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function handleCreateReceiverDraft(entry, options) {
     if (options?.fromHistory && scopeKey !== getCommunicationStorageScopeKey())
       return null;
@@ -1102,6 +1159,12 @@ function CommunicationSupportWorkspace({
 
     refreshHistory();
     syncReceiverCloudData();
+    return saved;
+  }
+
+  function handleReceiverChoice(recordId, optionId) {
+    const saved = recordReceiverChoice(recordId, optionId);
+    if (saved) refreshHistory();
     return saved;
   }
 
@@ -1956,8 +2019,14 @@ function CommunicationSupportWorkspace({
                   </Button>
                 </section>
               )}
-              {clarification.replies.map(reply => (
-                <ClarificationReply key={reply.id} reply={reply} />
+              {clarification.replies.map((reply, index) => (
+                <ClarificationReply
+                  key={reply.id}
+                  reply={reply}
+                  onRecordChoice={index === clarification.replies.length - 1
+                    ? responseId => recordClarificationChoice(reply, responseId)
+                    : undefined}
+                />
               ))}
               <ReceiverLoopPanel
                 boards={communicationBoards}
@@ -2083,6 +2152,7 @@ function CommunicationSupportWorkspace({
               onConfirmDraft={handleConfirmReceiverDraft}
               onDiscardResumableRecord={discardResumableReceiverRecord}
               onRecordPatientFeedback={handleReceiverPatientFeedback}
+              onRecordChoice={handleReceiverChoice}
               onRecordCorrection={handleReceiverCorrection}
               onRecordMissingTokens={(entry, isCurrent) =>
                 handleMissingTokens(

@@ -627,6 +627,7 @@ export default function ReceiverLoopPanel({
   onConfirmDraft,
   onDiscardResumableRecord,
   onRecordPatientFeedback,
+  onRecordChoice,
   onRecordCorrection,
   onRecordMissingTokens,
   onReviewMissingToken,
@@ -722,6 +723,25 @@ export default function ReceiverLoopPanel({
     () => restoringRepairDraft
   );
   const [asrSuggestions, setAsrSuggestions] = useState([]);
+  // Only the draft's voice origin survives a restart. The recognizer's raw
+  // result and the speaker's acknowledgment belong to this open workspace.
+  const [speakerSource, setSpeakerSource] = useState(() =>
+    initialRecord?.recordStatus === 'draft' && initialRecord.speakerReviewRequired
+      ? { heard: '' } : null
+  );
+  const speakerSourceRef = useRef(speakerSource);
+  const [checkedSpeakerKey, setCheckedSpeakerKey] = useState(null);
+
+  function setVoiceSource(source) {
+    speakerSourceRef.current = source;
+    setSpeakerSource(source);
+    setCheckedSpeakerKey(null);
+  }
+
+  function buildLocalReceiverDraft(...args) {
+    const entry = buildReceiverHistoryEntry(...args);
+    return speakerSourceRef.current ? { ...entry, speakerReviewRequired: true } : entry;
+  }
 
   function clearRepair() {
     setRepairSource(null);
@@ -1073,6 +1093,7 @@ export default function ReceiverLoopPanel({
   );
 
   function invalidatePendingMatch() {
+    setCheckedSpeakerKey(null);
     liveContextOperation.cancel();
     matchGenerationRef.current += 1;
     aiGenerationRef.current += 1;
@@ -1148,7 +1169,7 @@ export default function ReceiverLoopPanel({
     if (onCreateDraft) {
       try {
         const entry = withReceiverRepair(
-          buildReceiverHistoryEntry(text, result.reviewItems, originalInputText),
+          buildLocalReceiverDraft(text, result.reviewItems, originalInputText),
           repairSource
         );
         const current = activeDraftRef.current;
@@ -1206,6 +1227,7 @@ export default function ReceiverLoopPanel({
   }
 
   function handleInputTextChange(nextText) {
+    setCheckedSpeakerKey(null);
     if (onCancelSpeech) onCancelSpeech();
     dialectGenerationRef.current += 1;
     dialectAudioGenerationRef.current += 1;
@@ -1229,7 +1251,7 @@ export default function ReceiverLoopPanel({
         setActiveDraft(null);
       } else {
         const entry = withReceiverRepair(
-          buildReceiverHistoryEntry(nextText, []),
+          buildLocalReceiverDraft(nextText, []),
           repairSource
         );
         if (
@@ -1258,7 +1280,7 @@ export default function ReceiverLoopPanel({
   }
 
   function handleApplyReceiveOutput() {
-    if (preparationMode) return;
+    if (preparationMode || needsSpeakerCheck) return;
     if (reviewItems.some(item => !item.tile)) {
       setReviewNotice('请先处理未匹配词，避免输出时遗漏原意。');
       return;
@@ -1282,6 +1304,9 @@ export default function ReceiverLoopPanel({
     reviewItems,
     currentImageOperationEpoch()
   ]);
+  const speakerKey = JSON.stringify([meaningKey, dialectSourceText, segmentationDraft]);
+  const speakerHasWords = /[\p{L}\p{N}]/u.test(inputText);
+  const needsSpeakerCheck = Boolean(speakerSource && (!speakerHasWords || checkedSpeakerKey !== speakerKey));
   const meaningKeyRef = useRef(meaningKey);
   meaningKeyRef.current = meaningKey;
   useEffect(
@@ -1299,7 +1324,7 @@ export default function ReceiverLoopPanel({
 
   function confirmAssistance() {
     if (
-      assistanceRef.current !== meaningKeyRef.current ||
+      needsSpeakerCheck || assistanceRef.current !== meaningKeyRef.current ||
       displayOpeningRef.current
     )
       return;
@@ -1323,7 +1348,7 @@ export default function ReceiverLoopPanel({
     }
     try {
       const entry = withReceiverRepair(
-        buildReceiverHistoryEntry(inputText, nextItems, dialectSourceText),
+        buildLocalReceiverDraft(inputText, nextItems, dialectSourceText),
         repairSource
       );
       const current = activeDraftRef.current;
@@ -1352,7 +1377,7 @@ export default function ReceiverLoopPanel({
   }
 
   function handleOpenDisplay(items = safeReviewItems, assisted = false) {
-    if (displayOpeningRef.current) return;
+    if (needsSpeakerCheck || displayOpeningRef.current) return;
     const displayItems = protectReceiverDisplayItems(inputText, items);
     if (
       clarificationMode &&
@@ -1523,6 +1548,19 @@ export default function ReceiverLoopPanel({
     }
   }
 
+  function handleReceiverChoice(optionId) {
+    if (!displayRecordId || !onRecordChoice ||
+        activeDraftRef.current?.id !== displayRecordId) return false;
+    try {
+      const saved = onRecordChoice(displayRecordId, optionId);
+      if (!saved || saved.receiverChoiceId !== optionId) return false;
+      setActiveDraft(saved);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function applyRestoredReceiver(restored, record) {
     if (!restored) return false;
     invalidatePendingMatch();
@@ -1531,6 +1569,8 @@ export default function ReceiverLoopPanel({
     ocrGenerationRef.current += 1;
     setPendingAiSuggestion(null);
     if (onCancelSpeech) onCancelSpeech();
+    setVoiceSource(record?.recordStatus === 'draft' && record.speakerReviewRequired
+      ? { heard: '' } : null);
     setInputText(restored.inputText);
     setDialectSourceText(record?.originalInputText || '');
     setReviewItems(restored.reviewItems);
@@ -1620,7 +1660,7 @@ export default function ReceiverLoopPanel({
           onCreateDraft &&
           onCreateDraft(
             withReceiverRepair(
-              buildReceiverHistoryEntry(inputText, reviewItems, dialectSourceText),
+              buildLocalReceiverDraft(inputText, reviewItems, dialectSourceText),
               repairSource
             )
           );
@@ -1675,6 +1715,7 @@ export default function ReceiverLoopPanel({
     holdOnFailure = false,
     learn = learnFromCorrections
   ) {
+    setCheckedSpeakerKey(null);
     if (repairRequested) setRepairEditing(true);
     aiGenerationRef.current += 1;
     setIsAiResegmenting(false);
@@ -1690,7 +1731,7 @@ export default function ReceiverLoopPanel({
       try {
         draft = onCreateDraft(
           withReceiverRepair(
-            buildReceiverHistoryEntry(inputText, reviewItems, dialectSourceText),
+            buildLocalReceiverDraft(inputText, reviewItems, dialectSourceText),
             repairSource
           )
         );
@@ -1725,7 +1766,7 @@ export default function ReceiverLoopPanel({
       try {
         const updated = onUpdateDraft(
           draft,
-          buildReceiverHistoryEntry(inputText, nextItems, dialectSourceText)
+          buildLocalReceiverDraft(inputText, nextItems, dialectSourceText)
         );
         if (!updated) throw new Error('draft unavailable');
         setActiveDraft(updated);
@@ -1908,6 +1949,7 @@ export default function ReceiverLoopPanel({
 
       invalidatePendingMatch();
       dialectGenerationRef.current += 1;
+      setVoiceSource({ heard: result.text });
       setInputText(result.text);
       setDialectSourceText(result.text);
       setReviewItems([]);
@@ -1965,6 +2007,7 @@ export default function ReceiverLoopPanel({
       }
 
       invalidatePendingMatch();
+      setVoiceSource(null);
       setInputText(result.text);
       setDialectSourceText('');
       setReviewItems([]);
@@ -2020,6 +2063,7 @@ export default function ReceiverLoopPanel({
       }
     }
     clearRepair();
+    setVoiceSource(null);
     setReceivePhase('idle');
     setReviewItems([]);
     setSegmentationDraft('');
@@ -2163,11 +2207,13 @@ export default function ReceiverLoopPanel({
   }
 
   const currentDraftEntry = withReceiverRepair(
-    buildReceiverHistoryEntry(inputText, reviewItems, dialectSourceText),
+    buildLocalReceiverDraft(inputText, reviewItems, dialectSourceText),
     repairSource
   );
   const draftSaved = Boolean(
     activeDraft &&
+      (activeDraft.recordStatus !== 'draft' ||
+        Boolean(activeDraft.speakerReviewRequired) === Boolean(currentDraftEntry.speakerReviewRequired)) &&
       receiverDraftContentSignature(activeDraft) ===
         receiverDraftContentSignature(currentDraftEntry)
   );
@@ -2374,6 +2420,27 @@ export default function ReceiverLoopPanel({
           }}
           InputProps={{ readOnly: isListening }}
         />
+        {speakerSource && !isListening && (
+          <section
+            className="CommunicationSupportPanel__environmentNotice"
+            aria-label="说话者核对原话"
+          >
+            <strong>请刚才说话的人核对原话</strong>
+            {speakerSource.heard && <p>最初听写：{speakerSource.heard}</p>}
+            {inputText && inputText !== speakerSource.heard && <p>当前要表达：{inputText}</p>}
+            <p>有没有漏听「唔／冇」？有没有用「定」问两个选项？时间、谁做、给谁对吗？</p>
+            {!speakerHasWords && <p role="status">没有可核对的词，请补写原话或重新录音。</p>}
+            <Button onClick={() => receiverInputRef.current?.focus()}>改正原话</Button>
+            {receivePhase === 'review' && (
+              <Button color="primary" variant="outlined"
+                disabled={!needsSpeakerCheck || !speakerHasWords}
+                onClick={() => setCheckedSpeakerKey(speakerKey)}
+              >
+                {needsSpeakerCheck ? '我已核对这句原话' : '这句原话已核对'}
+              </Button>
+            )}
+          </section>
+        )}
         {isListening && (
           <div
             className="CommunicationSupportPanel__audioLevel"
@@ -2447,6 +2514,7 @@ export default function ReceiverLoopPanel({
                       return;
                     }
 
+                    setVoiceSource(null);
                     const speechGeneration = invalidatePendingMatch();
                     dialectGenerationRef.current += 1;
                     const publicCareHotwords = extractPublicCareHotwords();
@@ -2479,6 +2547,7 @@ export default function ReceiverLoopPanel({
                           )
                         );
 
+                        if (finalText?.trim()) setVoiceSource({ heard: finalText.trim() });
                         reviewReceiverInput(finalText);
                       },
                       {
@@ -2691,7 +2760,7 @@ export default function ReceiverLoopPanel({
                 color="primary"
                 variant="outlined"
                 ref={receiverFullscreenRef}
-                disabled={!reviewItems.length}
+                disabled={!reviewItems.length || needsSpeakerCheck}
                 onClick={() => handleOpenDisplay()}
               >
                 {copy.fullscreen}
@@ -2743,7 +2812,7 @@ export default function ReceiverLoopPanel({
                   我换个说法
                 </Button>
                 {!preparationMode && (
-                  <Button onClick={() => handleOpenDisplay()}>
+                  <Button disabled={needsSpeakerCheck} onClick={() => handleOpenDisplay()}>
                     由伙伴辅助展示
                   </Button>
                 )}
@@ -2977,6 +3046,7 @@ export default function ReceiverLoopPanel({
                   variant="contained"
                   onClick={handleApplyReceiveOutput}
                   disabled={
+                    needsSpeakerCheck ||
                     !receiveOutputPreview.length ||
                     missingTokens.length > 0 ||
                     safeReviewItems !== reviewItems ||
@@ -3008,7 +3078,7 @@ export default function ReceiverLoopPanel({
                     color="primary"
                     variant="outlined"
                     onClick={() => handleOpenDisplay()}
-                    disabled={!reviewItems.length}
+                    disabled={!reviewItems.length || needsSpeakerCheck}
                   >
                     展示这句回问
                   </Button>
@@ -3273,6 +3343,8 @@ export default function ReceiverLoopPanel({
         onFeedback={handlePatientFeedback}
         onReplay={handleReplayDisplay}
         onShare={onShareReceiver}
+        savedChoiceId={activeDraft?.id === displayRecordId ? activeDraft.receiverChoiceId : undefined}
+        onRecordChoice={displayRecordId && onRecordChoice ? handleReceiverChoice : undefined}
       />
       {historyDisplay && (
         <ReceiverDisplay
@@ -3282,6 +3354,7 @@ export default function ReceiverLoopPanel({
             historyDisplay.archive ? '当时图卡 · 只读历史快照' : '历史回看'
           }
           readOnly
+          savedChoiceId={historyDisplay.record.receiverChoiceId}
           items={
             historyDisplay.archive
               ? historyDisplay.playback.snapshotItems
@@ -3376,6 +3449,7 @@ ReceiverLoopPanel.propTypes = {
   onConfirmDraft: PropTypes.func,
   onDiscardResumableRecord: PropTypes.func,
   onRecordPatientFeedback: PropTypes.func,
+  onRecordChoice: PropTypes.func,
   onRecordCorrection: PropTypes.func,
   onRecordMissingTokens: PropTypes.func,
   onReviewMissingToken: PropTypes.func,
@@ -3433,6 +3507,7 @@ ReceiverLoopPanel.defaultProps = {
   onConfirmDraft: null,
   onDiscardResumableRecord: null,
   onRecordPatientFeedback: null,
+  onRecordChoice: null,
   onRecordCorrection: null,
   onRecordMissingTokens: null,
   historyItems: [],

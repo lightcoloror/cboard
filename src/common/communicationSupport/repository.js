@@ -6,6 +6,7 @@ import {
   normalizeExpressionDraft
 } from './expressionDraft';
 import { receiverDraftContentSignature } from './receiverDraftPersistence';
+import { isReceiverChoiceResponse } from './receiverChoice';
 import {
   DEFAULT_PERSONAL_IMAGE_PREFERENCE_LIMIT,
   deletePersonalImagePreference,
@@ -1425,6 +1426,7 @@ export function createCommunicationRepository({
   function receiverAttemptInput(entry) {
     return JSON.stringify([
       receiverDraftContentSignature(entry),
+      Boolean(entry.speakerReviewRequired),
       entry.repairOfRecordId || '',
       entry.repairSourceSessionId || ''
     ]);
@@ -1497,6 +1499,34 @@ export function createCommunicationRepository({
     appendCommunicationHistory(confirmed);
     touchConversationSessionId(confirmed.sessionId);
     return confirmed;
+  }
+
+  function recordReceiverChoice(recordId, optionId) {
+    const identity = loadCommunicationIdentity();
+    const target = loadReceiverRecords().find(record =>
+      record.id === recordId && record.recordStatus === 'confirmed' &&
+        record.patientId === identity.patientId && record.workspaceId === identity.workspaceId
+    );
+    if (!target || !isReceiverChoiceResponse(
+      target.inputText, target.output, optionId, target.originalInputText
+    )) return null;
+
+    const history = loadCommunicationHistory();
+    const snapshot = history.find(record => record.id === target.id);
+    if (!snapshot || snapshot.inputText !== target.inputText ||
+        snapshot.patientId !== target.patientId || snapshot.workspaceId !== target.workspaceId)
+      return null;
+
+    const saved = target.receiverChoiceId === optionId ? target :
+      upsertReceiverRecord({ ...target, receiverChoiceId: optionId });
+    if (saved.receiverChoiceId !== optionId) return null;
+    if (snapshot.receiverChoiceId !== optionId)
+      overwriteCommunicationHistory(history.map(record =>
+        record.id === saved.id ? { ...record, receiverChoiceId: optionId } : record
+      ));
+    return loadCommunicationHistory().some(record =>
+      record.id === saved.id && record.receiverChoiceId === optionId
+    ) ? saved : null;
   }
 
   function recordReceiverPatientFeedback(recordId, feedback) {
@@ -1750,6 +1780,7 @@ export function createCommunicationRepository({
     overwriteCommunicationSavedPhrases,
     overwriteCommunicationSettings,
     recordMissingTokens,
+    recordReceiverChoice,
     recordReceiverPatientFeedback,
     retireAnonymousUserIdentity,
     resetConversationSession,

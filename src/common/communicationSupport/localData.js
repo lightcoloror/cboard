@@ -364,6 +364,10 @@ export function recordReceiverPatientFeedback(recordId, feedback) {
   return createDefaultStore().recordReceiverPatientFeedback(recordId, feedback);
 }
 
+export function recordReceiverChoice(recordId, optionId) {
+  return createDefaultStore().recordReceiverChoice(recordId, optionId);
+}
+
 export function appendReceiverCorrection(entry) {
   return createDefaultStore().appendReceiverCorrection(entry);
 }

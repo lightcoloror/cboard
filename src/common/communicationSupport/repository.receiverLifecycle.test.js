@@ -35,6 +35,24 @@ const receiverEntry = {
 };
 
 describe('communication repository receiver lifecycle', () => {
+  test('reopening a voice draft requires a fresh speaker check and confirmation only stores the sentence', () => {
+    const storage = createMemoryStorage();
+    const open = () => createCommunicationRepository({ storage });
+    const entry = { ...receiverEntry, speakerReviewRequired: true };
+    const first = open().createReceiverDraft(entry);
+    const reopened = open();
+    const saved = reopened.loadResumableReceiverRecord();
+    expect(saved.id).toBe(first.id);
+    expect(saved.speakerReviewRequired).toBe(true);
+    expect(reopened.loadCommunicationHistory()).toHaveLength(0);
+    reopened.confirmReceiverDraft(saved, entry);
+    const confirmed = open().loadCommunicationHistory()[0];
+    expect(confirmed.inputText).toBe(entry.inputText);
+    expect(confirmed).not.toHaveProperty('speakerReviewRequired');
+    expect(confirmed).not.toHaveProperty('receiverChoiceId');
+    expect(confirmed).not.toHaveProperty('patientFeedback');
+  });
+
   test('restores unfinished work after idle expiry without restoring old AI context', () => {
     const storage = createMemoryStorage();
     let timestamp = 100;
@@ -331,6 +349,37 @@ describe('communication repository receiver lifecycle', () => {
     expect(
       repository.recordReceiverPatientFeedback('missing-record', 'understood')
     ).toBeNull();
+  });
+
+  test('saves an explicit pictured answer on the same local history without changing feedback', () => {
+    const storage = createMemoryStorage();
+    let stamp = 100;
+    const open = () => createCommunicationRepository({
+      storage, now: () => ++stamp, createId: prefix => `${prefix}-choice`
+    });
+    const repository = open();
+    const options = [
+      { id: 'rkn2EAqpQ5tW', label: '头疼', image: '/symbols/mulberry/headache.svg' },
+      { id: 'Sk024C9aXctb', label: '牙痛', image: '/symbols/mulberry/toothache.svg' }
+    ];
+    const entry = {
+      ...receiverEntry, inputText: '是头痛还是牙痛？', output: options,
+      labels: ['是', '头痛', '还是', '牙痛', '？']
+    };
+    const draft = repository.createReceiverDraft(entry);
+    expect(repository.recordReceiverChoice(draft.id, options[0].id)).toBeNull();
+    const confirmed = repository.confirmReceiverDraft(draft, entry);
+    const originalHistory = repository.loadCommunicationHistory()[0];
+    expect(confirmed.receiverChoiceId).toBeUndefined();
+    expect(repository.recordReceiverChoice(confirmed.id, 'not-an-option')).toBeNull();
+    const saved = repository.recordReceiverChoice(confirmed.id, options[1].id);
+    expect(saved).toEqual({ ...confirmed, receiverChoiceId: options[1].id });
+    expect(repository.recordReceiverChoice(confirmed.id, options[1].id)).toEqual(saved);
+    expect(open().loadCommunicationHistory()).toEqual([
+      { ...originalHistory, receiverChoiceId: options[1].id }
+    ]);
+    expect(open().loadReceiverRecords()).toEqual([saved]);
+    expect(saved.patientFeedback).toBeUndefined();
   });
 
   test('overwrites normalized correction learning flags without deleting audit rows', () => {

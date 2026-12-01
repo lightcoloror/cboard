@@ -17,6 +17,8 @@ import { formatPictogramAttribution } from '../../../common/communicationSupport
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
+import ReceiverChoice from './ReceiverChoice.component';
+import { getReceiverChoiceOptions } from '../../../common/communicationSupport/receiverChoice';
 import ClauseBoardRenderer from './ClauseBoardRenderer.component';
 import {
   parseLocalClauseIr,
@@ -46,7 +48,9 @@ export default function ReceiverDisplay({
   onClose,
   onFeedback,
   onReplay,
-  onShare
+  onShare,
+  savedChoiceId,
+  onRecordChoice
 }) {
   const reading = buildReceiverReading(speechText, sequence, items);
   const retracted = getReceiverRetractedPictureIndices(reading, sequence, items);
@@ -62,11 +66,18 @@ export default function ReceiverDisplay({
   const supportsSpatial =
     !retracted.size && shouldRenderSpatialGrammar(clauseIr) && clauseValidation.ok;
   const [preferSpatial, setPreferSpatial] = useState(false);
+  const [showChoiceSource, setShowChoiceSource] = useState(false);
   const [segmentIndex, setSegmentIndex] = useState(null);
   const segment = segmentIndex === null ? null : reading.segments[segmentIndex];
   const visibleItems = segment
     ? segment.itemIndices.map(index => items[index])
     : items;
+  const choiceOptions = getReceiverChoiceOptions(speechText, items, originalInputText);
+  const supportsChoice = choiceOptions.length > 0 && (readOnly || Boolean(onRecordChoice));
+  const showChoice = supportsChoice && !segment && !showChoiceSource;
+  const visibleMeaningGaps = showChoice
+    ? meaning.unresolvedMeaningItems.filter(item => !/^(还是|還是|定[係系]?)$/u.test(item.token))
+    : meaning.unresolvedMeaningItems;
   const [isSharing, setIsSharing] = useState(false);
   const [shareNotice, setShareNotice] = useState('');
   const shareGenerationRef = useRef(0);
@@ -84,6 +95,7 @@ export default function ReceiverDisplay({
       closedRef.current = !open;
       invalidateShare();
       setPreferSpatial(false);
+      setShowChoiceSource(false);
       setSegmentIndex(startSegmented && reading.canSegment ? 0 : null);
       setIsSharing(false);
       setShareNotice('');
@@ -233,10 +245,10 @@ export default function ReceiverDisplay({
               {historyActions}
             </div>
           )}
-          {meaning.requiresAssistance && (
+          {visibleMeaningGaps.length > 0 && (
             <p role="status">
               请伙伴辅助解释：
-              {meaning.unresolvedMeaningItems
+              {visibleMeaningGaps
                 .map(item => item.token)
                 .join('、')}
               。文字是原话参照，不表示已经理解。
@@ -249,7 +261,16 @@ export default function ReceiverDisplay({
             disabled={!segment && !reading.canSegment}
             onClick={() => changeReading(segment ? null : 0)}
           />
-          {supportsSpatial && !segment && (
+          {supportsChoice && !segment && (
+            <button
+              type="button"
+              className="CommunicationSupportPanel__spatialToggle"
+              onClick={() => setShowChoiceSource(current => !current)}
+            >
+              {showChoiceSource ? '查看图卡选择' : '查看原图序'}
+            </button>
+          )}
+          {supportsSpatial && !supportsChoice && !segment && (
             <button
               type="button"
               className="CommunicationSupportPanel__spatialToggle"
@@ -282,7 +303,16 @@ export default function ReceiverDisplay({
             </div>
           )}
         </section>
-        {supportsSpatial && preferSpatial && !segment && (
+        {showChoice && (
+          <ReceiverChoice
+            key={speechText}
+            options={choiceOptions}
+            savedChoiceId={savedChoiceId}
+            readOnly={readOnly}
+            onRecord={optionId => !closedRef.current && onRecordChoice?.(optionId)}
+          />
+        )}
+        {supportsSpatial && !supportsChoice && preferSpatial && !segment && (
           <ClauseBoardRenderer clauseIr={clauseIr} items={visibleItems} />
         )}
         <div
@@ -290,7 +320,7 @@ export default function ReceiverDisplay({
           role="list"
           aria-label={sequenceLabel}
           tabIndex={0}
-          hidden={Boolean(supportsSpatial && preferSpatial && !segment)}
+          hidden={showChoice || Boolean(supportsSpatial && !supportsChoice && preferSpatial && !segment)}
         >
           {visibleItems.map((item, index) => (
             <div
@@ -418,6 +448,8 @@ export default function ReceiverDisplay({
 }
 
 ReceiverDisplay.propTypes = {
+  savedChoiceId: PropTypes.string,
+  onRecordChoice: PropTypes.func,
   readOnly: PropTypes.bool,
   historyNotice: PropTypes.string,
   historyActions: PropTypes.node,

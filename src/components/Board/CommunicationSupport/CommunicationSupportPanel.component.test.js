@@ -2797,6 +2797,12 @@ describe('CommunicationSupportPanel receiver flow', () => {
           .prop('value')
       ).toBe('想水');
       expect(localData.appendCommunicationHistory).not.toHaveBeenCalled();
+      expect(button('展示这句回问').prop('disabled')).toBe(true);
+      act(() => button('展示这句回问').prop('onClick')());
+      expect(localData.appendCommunicationHistory).not.toHaveBeenCalled();
+      act(() => button('我已核对这句原话').prop('onClick')());
+      wrapper.update();
+      expect(button('展示这句回问').prop('disabled')).toBe(false);
       act(() => button('展示这句回问').prop('onClick')());
       wrapper.update();
       const assisted = button('我会辅助解释，继续展示');

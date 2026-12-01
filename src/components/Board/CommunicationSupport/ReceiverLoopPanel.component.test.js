@@ -821,6 +821,15 @@ describe('ReceiverLoopPanel', () => {
     expect(onRecordMissingTokens).not.toHaveBeenCalled();
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
 
+    const button = label => wrapper.find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === label).first();
+    expect(wrapper.find('[aria-label="说话者核对原话"]').first().text()).toContain('我唔舒服，想去廁所');
+    expect(button('全屏展示').prop('disabled')).toBe(true);
+    act(() => { button('我已核对这句原话').simulate('click'); });
+    wrapper.update();
+    expect(button('全屏展示').prop('disabled')).toBe(false);
+    expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
+
     const restoreBtn = wrapper
       .find('ForwardRef(Button)')
       .filterWhere(node => node.text() === '恢复原识别文字');

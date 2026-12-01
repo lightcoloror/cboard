@@ -11,6 +11,7 @@ import {
 } from './missingTokens';
 import { normalizeRuntimePictogram } from './runtimePictogram';
 import { normalizePictogramSemantics } from './pictogramSemantics';
+import { isReceiverChoiceResponse } from './receiverChoice';
 import {
   normalizeReceiverPatientFeedback,
   normalizeReceiverPatientFeedbackEvents
@@ -256,6 +257,15 @@ function normalizeHistoryEntry(entry) {
 
   if (entry.recordStatus === 'draft' || entry.recordStatus === 'confirmed') {
     normalized.recordStatus = entry.recordStatus;
+  }
+  if (normalized.direction === 'receive' && normalized.recordStatus === 'draft' &&
+      entry.speakerReviewRequired === true) {
+    normalized.speakerReviewRequired = true;
+  }
+  if (normalized.direction === 'receive' && normalized.recordStatus === 'confirmed' &&
+      entry.receiverChoiceId &&
+      isReceiverChoiceResponse(inputText, output, entry.receiverChoiceId, normalized.originalInputText)) {
+    normalized.receiverChoiceId = entry.receiverChoiceId;
   }
 
   if (
