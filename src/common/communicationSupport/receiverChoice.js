@@ -1,3 +1,5 @@
+import { classifyImageReference } from './imageAvailability';
+
 // An explicit pair with two verified packaged pictures. Never infer a choice
 // from the order, punctuation, a single matched picture, or an unrelated card.
 const painWord = /^(?:[头頭][痛疼]|牙[痛疼])$/u;
@@ -44,6 +46,21 @@ const give = mulberryPicture('give_,_to');
 const me = '/symbols/arasaac/picinterpreter-care/6632.png';
 const want = '/symbols/arasaac/picinterpreter-care/37160.png';
 
+// Ask the speaker to point out the recipient. Never turn 佢 into a person's ID.
+export const POINTED_RECIPIENT = {
+  id: 'pass-water-to-pointed-person',
+  label: '递水给指的那个人',
+  pictures: [water, give, mulberryPicture('point_,_to'), mulberryPicture('who')]
+};
+const passToPointedPerson = /^(?:[请請]你?)?(?:把水[递遞][给給]佢|[递遞]水[畀俾给給]佢)$/u;
+
+export function isStandaloneRecipientPrompt(text, originalText) {
+  const matches = value => passToPointedPerson.test(
+    String(value || '').trim().replace(/[呀啊呢]?[?？。.!！]?$/u, '')
+  );
+  return matches(text) && (!originalText || matches(originalText));
+}
+
 // An omitted drink remains unspecified on both sides. The different answer
 // IDs also prevent a stored water-specific response from crossing meanings.
 function timeChoice(withWater) {
@@ -89,6 +106,12 @@ const alternatives = [
         '请把水递给我',
         /^(?:[请請](?:把水[递遞][给給]我|你?[递遞]水[畀俾给給]我))$/u,
         [water, give, me]
+      ],
+      [
+        POINTED_RECIPIENT.id,
+        POINTED_RECIPIENT.label,
+        passToPointedPerson,
+        POINTED_RECIPIENT.pictures
       ]
     ]
   }
@@ -112,7 +135,7 @@ function getReviewedPair(inputText) {
     .trim()
     .replace(/[？?。.！!]$/u, '')
     .replace(/[呀啊呢]$/u, '')
-    .split(/\s*[，,]?\s*(?:还是|還是|定[係系]?)\s*/u)
+    .split(/\s*[，,]?\s*(?:还是|還是|定[係系]?)\s*[，,]?\s*/u)
     .map(part => part.trim());
   if (parts.length !== 2) return [];
   for (const { prefix, options } of alternatives) {
@@ -132,10 +155,79 @@ function getReviewedPair(inputText) {
   return [];
 }
 
+const hurt = '/symbols/arasaac/i_am_pain.png';
+const parents = { 妈妈: mulberryPicture('mum'), 爸爸: mulberryPicture('dad') };
+
+// Only turn a reviewed question into answers when the actual source pictures
+// still support it. A missing, substituted or reordered picture keeps the
+// existing partner-assisted view available.
+function readSnapshotAlternative(text) {
+  const hand = /^(左|右)手(?:痛|疼)$/u.exec(text);
+  if (hand) {
+    const left = hand[1] === '左';
+    const pictures = [mulberryPicture(left ? 'left_hand' : 'right_hand'), hurt];
+    return { family: 'pain', id: left ? 'left-hand-pain' : 'right-hand-pain',
+      label: text, pictures, expected: pictures };
+  }
+  const transfer = /^(妈妈|爸爸)把杯子递给(妈妈|爸爸)$/u.exec(text);
+  if (transfer && transfer[1] !== transfer[2]) {
+    const pictures = [parents[transfer[1]], mulberryPicture('mug_2'), give, parents[transfer[2]]];
+    return { family: 'handover', id: transfer[1] === '妈妈' ? 'cup-mum-to-dad' : 'cup-dad-to-mum',
+      label: text, words: [transfer[1], '杯子', '递给', transfer[2]], pictures, expected: pictures };
+  }
+  return null;
+}
+
+const choiceSeparator = /^(?:还是|還是|定[係系]?)$/u;
+const visibleImages = items => items.filter(item => item && !item.textOnly && item.image)
+  .map(item => item.image);
+const equalImages = (actual, expected) => actual.length === expected.length &&
+  actual.every((image, index) => image === expected[index]);
+
+function getSnapshotPair(input, output) {
+  if (!Array.isArray(output) || output.some(item => !item || item.personId)) return [];
+  const text = String(input || '').trim().replace(/[？?。.]$/u, '').replace(/[呀啊呢]$/u, '');
+  const parts = text.split(/\s*[，,]?\s*(?:还是|還是|定[係系]?)\s*[，,]?\s*/u);
+  const separators = output.map((item, index) => choiceSeparator.test(item.label) ? index : -1)
+    .filter(index => index >= 0);
+  if (parts.length !== 2 || separators.length !== 1) return [];
+  const pair = parts.map(readSnapshotAlternative);
+  if (pair.some(option => !option) || pair[0].id === pair[1].id ||
+      pair[0].family !== pair[1].family) return [];
+  const sides = [output.slice(0, separators[0]), output.slice(separators[0] + 1)];
+  if (pair[0].family === 'handover') {
+    // Keep the exact approved local cards, including repeated custom board
+    // images. Both alternatives must identify each word with the same tile.
+    const identities = new Map();
+    for (const [i, option] of pair.entries()) {
+      const cards = sides[i].filter(item => !item.textOnly && item.image);
+      if (cards.length !== option.words.length) return [];
+      for (const [index, card] of cards.entries()) {
+        const word = option.words[index];
+        if (card.label !== word || !card.id ||
+            (card.image !== option.expected[index] && classifyImageReference(card.image) !== 'embedded')) return [];
+        const previous = identities.get(word);
+        if (previous && (card.image !== previous.image || card.id !== previous.id)) return [];
+        identities.set(word, card);
+      }
+      option.pictures = cards.map(card => card.image);
+    }
+    if (new Set([...identities.values()].map(item => item.image)).size !== identities.size) return [];
+  }
+  if (!pair.every((option, i) => {
+    const images = visibleImages(sides[i]);
+    return equalImages(images, option.expected) || equalImages(images, option.pictures);
+  })) return [];
+  return pair.map(({ id, label, pictures }) => ({ id, label, pictures }));
+}
+
 export function getReceiverChoiceOptions(inputText, output, originalInputText) {
   function readOptions(text) {
     const pair = getReviewedPair(text);
-    return pair.length ? pair : getPainChoiceOptions(text, output);
+    if (pair.length) return pair;
+    const pain = getPainChoiceOptions(text, output);
+    if (pain.length) return pain;
+    return getSnapshotPair(text, output);
   }
   const options = readOptions(inputText);
   if (options.length && originalInputText) {
@@ -146,12 +238,65 @@ export function getReceiverChoiceOptions(inputText, output, originalInputText) {
   return options;
 }
 
+const sideName = { left: '左手', right: '右手' };
+const handQuestion = /^(左|右)手(不?)[痛疼]\s*(?:还是|還是)\s*(左|右)手(不?)[痛疼][？?。.]?$/u;
+const noPainImage = mulberryPicture('no');
+
+// These clauses can both be true. Offer independent answers only after checking
+// each clause's hand, action, polarity and original wording against its snapshot.
+export function getSplitHandQuestions(inputText, output, originalInputText) {
+  const match = handQuestion.exec(String(inputText || '').trim());
+  if (!match || match[1] === match[3] || !(match[2] || match[4]) ||
+      !Array.isArray(output) || output.some(card => !card || card.personId)) return [];
+  if (originalInputText) {
+    const original = handQuestion.exec(String(originalInputText).trim());
+    if (!original || !match.slice(1).every((part, i) => original[i + 1] === part)) return [];
+  }
+  const separator = output.filter(card => choiceSeparator.test(card.label));
+  if (separator.length !== 1) return [];
+  const splitAt = output.indexOf(separator[0]);
+  const halves = [output.slice(0, splitAt), output.slice(splitAt + 1)];
+  const questions = [];
+  for (let i = 0; i < 2; i++) {
+    const side = match[1 + 2 * i] === '左' ? 'left' : 'right';
+    const hand = mulberryPicture(side + '_hand');
+    const pain = [hand, hurt], noPain = [hand, noPainImage, hurt];
+    const negated = Boolean(match[2 + 2 * i]);
+    if (!equalImages(visibleImages(halves[i]), negated ? noPain : pain)) return [];
+    questions.push({
+      side, label: sideName[side],
+      options: [
+        { id: 'pain', label: sideName[side] + '痛', pictures: pain },
+        { id: 'no-pain', label: sideName[side] + '不痛', pictures: noPain }
+      ]
+    });
+  }
+  return questions;
+}
+
+const handAnswerId = /^hands\/(pain|no-pain|unsure|open)\/(pain|no-pain|unsure|open)$/u;
+export function readHandAnswers(id) {
+  const match = handAnswerId.exec(id || '');
+  if (!match || (match[1] === 'open' && match[2] === 'open')) return null;
+  return { left: match[1], right: match[2] };
+}
+
+export function withHandAnswer(savedId, side, answer) {
+  if (!['left', 'right'].includes(side) || !['pain', 'no-pain', 'unsure'].includes(answer)) return null;
+  const previous = readHandAnswers(savedId);
+  if (savedId && !previous) return null;
+  const answers = { left: 'open', right: 'open', ...previous, [side]: answer };
+  return 'hands/' + answers.left + '/' + answers.right;
+}
+
 export function isReceiverChoiceResponse(
   inputText,
   output,
   responseId,
   originalInputText
 ) {
+  if (readHandAnswers(responseId))
+    return getSplitHandQuestions(inputText, output, originalInputText).length === 2;
   const options = getReceiverChoiceOptions(
     inputText,
     output,

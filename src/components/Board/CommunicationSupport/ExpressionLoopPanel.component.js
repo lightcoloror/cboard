@@ -1,5 +1,6 @@
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import {
+  getCupTransferReview,
   getExpressionPictureChoices,
   getOrderedExpressionPictureChoices
 } from '../../../common/communicationSupport/expressionPictureChoices';
@@ -130,7 +131,7 @@ function buildLocalExpression(output) {
     : local;
 }
 
-function ExpressionPictureOptions({ choices, selectedSentence, onSelect }) {
+function ExpressionPictureOptions({ choices, selectedSentence, onSelect, actionPrompt, confirmed }) {
   const [loaded, setLoaded] = useState([]);
   const [failed, setFailed] = useState(false);
   const ready =
@@ -146,10 +147,12 @@ function ExpressionPictureOptions({ choices, selectedSentence, onSelect }) {
         >
           <button
             type="button"
-            className="CommunicationSupportPanel__candidate"
-            aria-label={'图序 ' + (index + 1)}
+            className={`CommunicationSupportPanel__candidate${
+              selectedSentence === choice.sentence ? ' CommunicationSupportPanel__candidate--active' : ''
+            }`}
+            aria-label={actionPrompt || '图序 ' + (index + 1)}
             aria-pressed={selectedSentence === choice.sentence}
-            disabled={!ready}
+            disabled={!ready || confirmed}
             onClick={() => onSelect(index)}
           >
             <span
@@ -176,6 +179,9 @@ function ExpressionPictureOptions({ choices, selectedSentence, onSelect }) {
                   }}
                 />
               ))}
+              {selectedSentence === choice.sentence && (
+                <strong aria-hidden="true" className="CommunicationSupportPanel__pictureChoiceCheck">✓</strong>
+              )}
             </span>
           </button>
           <span className="CommunicationSupportPanel__waterOptionText">
@@ -191,11 +197,13 @@ function ExpressionPictureOptions({ choices, selectedSentence, onSelect }) {
 }
 
 ExpressionPictureOptions.propTypes = {
+  confirmed: PropTypes.bool,
+  actionPrompt: PropTypes.string,
   choices: PropTypes.array.isRequired,
   selectedSentence: PropTypes.string,
   onSelect: PropTypes.func.isRequired
 };
-ExpressionPictureOptions.defaultProps = { selectedSentence: '' };
+ExpressionPictureOptions.defaultProps = { selectedSentence: '', actionPrompt: '', confirmed: false };
 
 function restoreExpressionCandidateRows(pipeline, feedback) {
   const selected = pipeline.candidateSentences[pipeline.selectedIndex];
@@ -1962,7 +1970,27 @@ export default function ExpressionLoopPanel({
   }
 
   const orderedPictures = getOrderedExpressionPictureChoices(loopState);
-  const hasPictureChoices = orderedPictures.length > 0;
+  const actionReview = hasOnlyOriginalWords && !repairSource
+    ? getCupTransferReview(loopState.outputSnapshot)
+    : null;
+  const hasPictureChoices = orderedPictures.length > 0 || Boolean(actionReview);
+  function chooseTransferAction() {
+    if (!actionReview || candidatesRejectedRef.current || isConfirmed) return;
+    cancelExpressionShare();
+    handleStopPlayback();
+    const next = {
+      ...loopState,
+      candidateSentences: actionReview.directions.map(choice => choice.sentence),
+      selectedIndex: 0,
+      needsPartnerChoice: true,
+      partnerSelected: false
+    };
+    loopStateRef.current = next;
+    setLoopState(next);
+    resetCandidateFeedback(next);
+    setCandidatePhase('ready');
+    setExpressionConfirmError('');
+  }
   const playbackInProgress =
     pendingAutoplayDelayMs > 0 || candidatePhase === 'playing';
   const stopPlaybackButton = (
@@ -2411,7 +2439,9 @@ export default function ExpressionLoopPanel({
                 !hasOnlyOriginalWords
               }
             >
-              {hasOnlyOriginalWords
+              {actionReview
+                ? '先看动作图。符合就点图，不符合可点「都不对」保留原图。'
+                : hasOnlyOriginalWords
                 ? '请和患者核对意思，再由家属补充说法。'
                 : pendingAutoplayDelayMs
                 ? `${pendingAutoplayDelayMs / 1000} ${copy.autoplayEnabled}`
@@ -2427,7 +2457,14 @@ export default function ExpressionLoopPanel({
               {loopState.needsPartnerChoice && !hasOnlyOriginalWords && (
                 <p>请双方核对后选择合适的说法。</p>
               )}
-              {hasPictureChoices ? (
+              {actionReview ? (
+                <ExpressionPictureOptions
+                  key={JSON.stringify(actionReview.prompt.output.map(item => item.image))}
+                  choices={[actionReview.prompt]}
+                  actionPrompt="选择动作：递给"
+                  onSelect={chooseTransferAction}
+                />
+              ) : hasPictureChoices ? (
                 <ExpressionPictureOptions
                   key={JSON.stringify(
                     orderedPictures.map(choice => [
@@ -2436,6 +2473,7 @@ export default function ExpressionLoopPanel({
                     ])
                   )}
                   choices={orderedPictures}
+                  confirmed={isConfirmed}
                   selectedSentence={
                     loopState.partnerSelected
                       ? loopState.candidateSentences[loopState.selectedIndex]

@@ -29,6 +29,27 @@ import {
   normalizePictogramSemantics
 } from './pictogramSemantics';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
+import { receiverQualifierTiles, receiverQualifierLabel, qualifierPictureAgrees } from './receiverQualifiers';
+
+const tonightTokens = new Set(['今晚', '今夜', '今天晚上']);
+const tonightPicture = {
+  id: 'tuyujia-receiver-tonight',
+  label: '今晚',
+  vocalization: '今晚',
+  image: '/symbols/mulberry/tuyujia-today-tonight.png',
+  communicationCategory: 'time',
+  pictogramAttribution: {
+    provider: 'tuyujia-curated',
+    originalId: 'today-tonight',
+    name: '图语家组合图 / Mulberry Symbols',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    author: 'Mulberry Symbols by Steve Lee',
+    authorUrl: 'https://mulberrysymbols.org',
+    sourceUrl: 'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence',
+    repoKey: 'tuyujia-curated'
+  }
+};
 
 const receiverBuiltinBoard = {
   id: 'tuyujia-receiver-builtins',
@@ -49,6 +70,15 @@ const receiverBuiltinBoard = {
       vocalization: '步行',
       image: '/symbols/mulberry/walk_,_to.svg',
       communicationCategory: 'actions'
+    },
+    tonightPicture,
+    ...receiverQualifierTiles,
+    {
+      id: 'Hy68mAcpQ9Kb',
+      label: '二',
+      vocalization: '二',
+      image: '/symbols/mulberry/two.svg',
+      communicationCategory: 'numbers'
     }
   ]
 };
@@ -132,17 +162,33 @@ export function buildReceiverLoopState(text, boards, options = {}) {
     : initialReviewItems;
   let preceding = '';
   let builtinCatalog;
+  const source = Array.from(result.inputText || '');
   const matchedItems = resolvedReviewItems.map(item => {
     const isCorrectiveNegation =
       item.token === '不是' && !/(?:^|[^不])是$/u.test(preceding);
+    // Two before the cup measure, only at an attested boundary. Exclude
+    // approximate quantities (一两杯) and unrelated meanings of 两.
+    const span = item.sourceSpan;
+    const twoCups = /^[两兩二]$/u.test(item.token) && span &&
+      source.slice(span.start, span.end).join('') === item.token &&
+      source[span.end] === '杯' &&
+      (!span.start || /[喝饮飲要拿倒给給買买来來，。！？、\s]/u.test(source[span.start - 1]));
+    const qualifier = receiverQualifierLabel(item.token, result.inputText);
+    const builtinLabel = qualifier || (tonightTokens.has(item.token) ? '今晚' : twoCups ? '二' : item.token);
     preceding += item.token;
-    if ((!isCorrectiveNegation && item.token !== '步行') || item.tile || item.personalReference)
+    if ((!isCorrectiveNegation && item.token !== '步行' && builtinLabel !== '今晚' && !twoCups && !qualifier) ||
+        item.tile || item.personalReference)
       return item;
     // Saved boards can pre-date these reviewed bundled pictures.
     builtinCatalog = builtinCatalog ||
       buildCommunicationTileCatalog([receiverBuiltinBoard], options.intl);
-    const tile = builtinCatalog.find(candidate => candidate.displayLabel === item.token);
-    return tile ? { ...item, tile, matchType: 'exact' } : item;
+    const tile = builtinCatalog.find(candidate => candidate.displayLabel === builtinLabel);
+    if (!tile) return item;
+    const picture = builtinLabel === item.token ? tile : {
+      ...tile, displayLabel: item.token, labels: [item.token],
+      tile: { ...tile.tile, label: item.token, vocalization: item.token }
+    };
+    return { ...item, tile: picture, matchType: 'exact' };
   });
   const reviewItems = addReviewedMedicinePictures(
     result.inputText || String(text || ''), matchedItems, options
@@ -514,6 +560,7 @@ function addReviewedMedicinePictures(text, items, { intl, preSegmented }) {
 
 export function protectReceiverDisplayItems(inputText, reviewItems) {
   const text = String(inputText || '');
+  const aligned = receiverReviewMatchesSource(text, reviewItems);
   const conflicts = new Set(
     buildReceiverMeaningAssessment(text, reviewItems).unresolvedMeaningItems
       .filter(item =>
@@ -522,6 +569,9 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
       )
       .map(item => item.itemId)
   );
+  reviewItems.forEach(item => {
+    if (!qualifierPictureAgrees(item, text, aligned)) conflicts.add(item.id);
+  });
   const restrictions = [...text.matchAll(new RegExp(
     `(不得不|要不要|用不用|需不需要|可不可以|能不能|不需要|不用|不必|无需|不要|不能|不可|禁止|别|不|唔使|唔好)\\s*(?:(?:先|再|现在|马上)\\s*)?(?:${MEDICATION_ACTION})`,
     'gu'
@@ -611,6 +661,7 @@ function hasHistoryPictureEvidence(item, saved, inputText) {
     (output.label !== picture.displayLabel && output.label !== item.token)
   )
     return false;
+  if (!qualifierPictureAgrees(item, inputText, true)) return false;
   if (
     !isPictogramAllowedInContext(item.token, picture.tile, {
       sourceText: inputText

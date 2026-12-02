@@ -33,6 +33,12 @@ const hotDrink = picture(
   '/symbols/mulberry/hot_drink_2.svg'
 );
 const refuse = picture('refuse', '不想', '/symbols/mulberry/no.svg');
+const pickUp = picture('pick-up', '拿', '/symbols/mulberry/pick_up_,_to.svg');
+const call = picture(
+  'call',
+  '打电话',
+  '/symbols/mulberry/telephone_mobile_,_to.svg'
+);
 
 function annotateChoices(contrastAxis, rawChoices) {
   const enriched = rawChoices
@@ -58,6 +64,29 @@ function annotateChoices(contrastAxis, rawChoices) {
     return [];
   }
   return enriched;
+}
+
+// The two people and the cup establish possible participants, not an action.
+// Directions become selectable only after the speaker points to the action.
+export function getCupTransferReview(output = []) {
+  if (
+    process.env.REACT_APP_CARE_PICTURE_CANDIDATES !== 'true' ||
+    output.length !== 3 ||
+    output.some(item =>
+      !item?.image || item.textOnly || item.personId || isPrivatePerson(item)
+    )
+  ) return null;
+  const mother = output.find(item => item.label === '妈妈');
+  const father = output.find(item => item.label === '爸爸');
+  const cup = output.find(item => item.label === '杯子');
+  if (!mother || !father || !cup || mother.image === father.image) return null;
+  const directions = annotateChoices('cup_handover_direction', [
+    { sentence: '妈妈把杯子递给爸爸。', output: [mother, cup, receive, father] },
+    { sentence: '爸爸把杯子递给妈妈。', output: [father, cup, receive, mother] }
+  ]);
+  return directions.length === 2
+    ? { prompt: { sentence: '想表示「递给」吗？', output: [cup, receive] }, directions }
+    : null;
 }
 
 export function getExpressionPictureChoices(output = [], context = {}) {
@@ -99,6 +128,17 @@ export function getExpressionPictureChoices(output = [], context = {}) {
     (second.label === '勺子' && ['哪里', '在哪里'].includes(first.label))
       ? [second, first]
       : [first, second];
+
+  if (
+    a.label === '我' &&
+    b.label === '手机' &&
+    !rejectedAxes.has('pick_up_vs_call')
+  ) {
+    return annotateChoices('pick_up_vs_call', [
+      { sentence: '我想拿手机。', output: [a, pickUp, b] },
+      { sentence: '我想打电话。', output: [a, call, b] }
+    ]);
+  }
 
   if (a.label === '我' && b.label === '水') {
     if (!rejectedAxes.has('drink_vs_handover')) {
@@ -142,7 +182,10 @@ export function getExpressionPictureChoices(output = [], context = {}) {
 // Return the same reviewed choices in the order shown to the user. A partial
 // match can include text-only alternatives and is not a picture choice group.
 export function getOrderedExpressionPictureChoices(state) {
-  const choices = getExpressionPictureChoices(state.outputSnapshot);
+  const review = state.candidateSentences.length === 2 && state.needsPartnerChoice
+    ? getCupTransferReview(state.outputSnapshot)
+    : null;
+  const choices = review ? review.directions : getExpressionPictureChoices(state.outputSnapshot);
   if (!choices.length || choices.length !== state.candidateSentences.length)
     return [];
   const bySentence = new Map(choices.map(choice => [choice.sentence, choice]));

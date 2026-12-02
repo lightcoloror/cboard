@@ -382,6 +382,28 @@ describe('communication repository receiver lifecycle', () => {
     expect(saved.patientFeedback).toBeUndefined();
   });
 
+  test('reopens each independently confirmed hand answer without inventing feedback or another history record', () => {
+    const storage = createMemoryStorage();
+    const open = () => createCommunicationRepository({
+      storage, now: () => 110, createId: prefix => prefix + '-split-hands'
+    });
+    const item = (label,file) => ({id:label,label,image:'/symbols/'+file});
+    const hurt = item('痛','arasaac/i_am_pain.png');
+    const entry = {...receiverEntry, inputText:'左手不痛还是右手痛？', output: [
+      item('左手','mulberry/left_hand.svg'), item('不','mulberry/no.svg'), hurt,
+      {id:'or',label:'还是',textOnly:true}, item('右手','mulberry/right_hand.svg'), hurt
+    ]};
+    const repository = open();
+    const record = repository.confirmReceiverDraft(repository.createReceiverDraft(entry),entry);
+    const snapshot = open().loadCommunicationHistory()[0];
+    for (const id of ['hands/no-pain/open', 'hands/no-pain/pain', 'hands/unsure/pain', 'hands/unsure/pain']) {
+      expect(open().recordReceiverChoice(record.id,id)).toMatchObject({receiverChoiceId:id});
+      expect(open().loadCommunicationHistory()).toEqual([{...snapshot,receiverChoiceId:id}]);
+    }
+    expect(open().recordReceiverChoice(record.id,'right-hand-pain')).toBeNull();
+    expect(open().loadCommunicationHistory()[0].patientFeedback).toBeUndefined();
+  });
+
   test('overwrites normalized correction learning flags without deleting audit rows', () => {
     const repository = createCommunicationRepository({
       storage: createMemoryStorage(),

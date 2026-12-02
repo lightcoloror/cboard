@@ -8,6 +8,16 @@ import {
   buildPartnerExpressionLoopState
 } from './expressionPipeline';
 
+test.each(['杯子', '牛奶', '眼镜'])('keeps the action unresolved in either order for %s', object => {
+  for (const words of [['我', object], [object, '我']]) {
+    const cards = words.map(label => ({ label }));
+    expect(buildPartnerExpressionLoopState(cards, { localOnly: true })).toMatchObject({
+      outputSnapshot: cards, candidateSentences: [words.join('') + '。'],
+      needsPartnerChoice: true, partnerSelected: false
+    });
+  }
+});
+
 test.each([['您的'], ['我们的'], ['妈妈', '的']])(
   'keeps an isolated possessive as original words pending clarification: %j',
   (...labels) => {

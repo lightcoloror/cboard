@@ -1178,6 +1178,15 @@
   margin-inline: auto;
 }
 
+.CommunicationSupportPanel__recipientPrompt {
+  margin: 0 auto 1em;
+  text-align: center;
+}
+.CommunicationSupportPanel__recipientPrompt img {
+  width: min(19%, 80px);
+  vertical-align: middle;
+}
+
 .CommunicationSupportPanel__receiverChoiceCards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2407,4 +2416,10 @@ button.CommunicationSupportPanel__receiverChoiceCard:not(:disabled) {
 .CommunicationSupportPanel__waterOptionText {
   display: block;
   margin-bottom: 8px;
+}
+
+.CommunicationSupportPanel__pictureChoiceCheck {
+  margin-inline-start: auto;
+  font-size: 1.5em;
+  line-height: 1;
 }

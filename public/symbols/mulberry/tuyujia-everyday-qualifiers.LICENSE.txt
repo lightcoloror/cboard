@@ -1,0 +1,8 @@
+图语家日常组合图 / Tuyujia everyday pictogram diagrams
+
+tuyujia-today-tonight.png: today.svg and night.svg.
+
+Original pictograms: Mulberry Symbols by Steve Lee, https://mulberrysymbols.org/.
+This diagram is distributed under Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+Upstream attribution and license: https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence

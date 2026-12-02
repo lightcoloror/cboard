@@ -76,6 +76,52 @@ describe('ExpressionLoopPanel', () => {
     candidateAutoplayDelaySeconds: 0
   };
 
+  test('cup transfer checks the action, then the direction, before saving the selected pictures', async () => {
+    const previous = process.env.REACT_APP_CARE_PICTURE_CANDIDATES;
+    process.env.REACT_APP_CARE_PICTURE_CANDIDATES = 'true';
+    const cards = ['爸爸', '妈妈', '杯子'].map((label, i) => ({ id: 'card-' + i, label, image: '/' + i + '.png' }));
+    const history = jest.fn(entry => ({ ...entry, id: 'local-test' }));
+    const speak = jest.fn();
+    let wrapper;
+    try {
+      wrapper = mount(<ExpressionLoopPanel {...props} output={cards} onSpeak={speak} onAppendHistory={history} />);
+      const prompt = () => wrapper.find('button[aria-label="选择动作：递给"]');
+      const choice = index => wrapper.find('button[aria-label="图序 ' + index + '"]');
+      const confirm = () => findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm);
+      const load = buttons => {
+        act(() => { buttons.find('img').forEach(img => img.prop('onLoad')({ currentTarget: { naturalWidth: 40 } })); });
+        wrapper.update();
+      };
+      expect(choice(1).exists()).toBe(false);
+      expect(prompt().prop('disabled')).toBe(true);
+      load(prompt());
+      expect(confirm().prop('disabled')).toBe(true);
+      prompt().simulate('click');
+      expect(prompt().exists()).toBe(false);
+      expect(confirm().prop('disabled')).toBe(true);
+      load(choice(1));
+      load(choice(2));
+      expect(choice(2).prop('disabled')).toBe(false);
+      await act(async () => { await choice(2).prop('onClick')(); });
+      wrapper.update();
+      expect(choice(2).prop('aria-pressed')).toBe(true);
+      expect(confirm().prop('disabled')).toBe(false);
+      expect(history).not.toHaveBeenCalled();
+      expect(speak).not.toHaveBeenCalled();
+      act(() => confirm().prop('onClick')());
+      expect(history.mock.calls[0][0]).toMatchObject({
+        sentence: '爸爸把杯子递给妈妈。', labels: ['爸爸', '杯子', '递给', '妈妈']
+      });
+      wrapper.update();
+      expect(choice(1).prop('disabled')).toBe(true);
+      expect(choice(2).prop('aria-pressed')).toBe(true);
+    } finally {
+      if (wrapper) wrapper.unmount();
+      if (previous === undefined) delete process.env.REACT_APP_CARE_PICTURE_CANDIDATES;
+      else process.env.REACT_APP_CARE_PICTURE_CANDIDATES = previous;
+    }
+  });
+
   test('selects an out-of-order pictured proposal without modifying the picked cards or speaking', () => {
     const previous = process.env.REACT_APP_CARE_PICTURE_CANDIDATES;
     process.env.REACT_APP_CARE_PICTURE_CANDIDATES = 'true';
@@ -110,8 +156,10 @@ describe('ExpressionLoopPanel', () => {
         '/drink.png',
         '/water.png'
       ]);
+      expect(choice().find('.CommunicationSupportPanel__pictureChoiceCheck')).toHaveLength(0);
       choice().simulate('click');
       expect(choice().prop('aria-pressed')).toBe(true);
+      expect(choice().find('.CommunicationSupportPanel__pictureChoiceCheck').text()).toBe('✓');
       expect(applyOutput).not.toHaveBeenCalled();
       expect(speak).not.toHaveBeenCalled();
       expect(selected.map(item => item.label)).toEqual(['水', '我', '喝']);

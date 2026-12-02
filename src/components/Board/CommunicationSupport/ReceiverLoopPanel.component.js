@@ -2240,6 +2240,21 @@ export default function ReceiverLoopPanel({
       setDraftSaveError('本机草稿保存失败，请保留当前页面并重试。');
     }
   };
+  function replaceSelectedSpeechText(word) {
+    const input = receiverInputRef.current;
+    if (!input || input.value !== inputText) return;
+    const { selectionStart, selectionEnd } = input;
+    if (selectionStart === selectionEnd) {
+      setInputNotice('请先在原话中选中要替换的一段。');
+      input.focus();
+      return;
+    }
+    const next = inputText.slice(0, selectionStart) + word + inputText.slice(selectionEnd);
+    input.setSelectionRange(selectionEnd, selectionEnd);
+    handleInputTextChange(next);
+    input.focus();
+  }
+
   return (
     <div
       className={`CommunicationSupportPanel__content${
@@ -2428,9 +2443,17 @@ export default function ReceiverLoopPanel({
             <strong>请刚才说话的人核对原话</strong>
             {speakerSource.heard && <p>最初听写：{speakerSource.heard}</p>}
             {inputText && inputText !== speakerSource.heard && <p>当前要表达：{inputText}</p>}
-            <p>有没有漏听「唔／冇」？有没有用「定」问两个选项？时间、谁做、给谁对吗？</p>
+            <p>原话里有「唔／冇」吗？留意多听或漏听的字。再核对动作、选择词「定」、时间和给谁。</p>
             {!speakerHasWords && <p role="status">没有可核对的词，请补写原话或重新录音。</p>}
             <Button onClick={() => receiverInputRef.current?.focus()}>改正原话</Button>
+            <details>
+              <summary>改正听错的关键词</summary>
+              <p>在原话框选中听错的一段，再点你实际说的词。漏了一段也可以直接在原话框补写。</p>
+              {['定', '而家', '等阵', '先', '唔', '冇', '饮', '递', '畀我', '畀佢'].map(word => (
+                <Button key={word} onClick={() => replaceSelectedSpeechText(word)}>{word}</Button>
+              ))}
+              <Button onClick={() => replaceSelectedSpeechText('')}>删除选中的多听文字</Button>
+            </details>
             {receivePhase === 'review' && (
               <Button color="primary" variant="outlined"
                 disabled={!needsSpeakerCheck || !speakerHasWords}

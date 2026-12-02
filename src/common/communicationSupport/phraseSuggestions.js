@@ -148,6 +148,10 @@ export function buildPartnerExpressionChoices(output, findEntry) {
     (labels.length === 2 && isPerson(0) && last === '的');
   const incomplete =
     (labels.length === 1 && isPerson(0)) ||
+    (labels.length === 2 && last === '我' &&
+      (drinkable.test(subject) || edible.test(subject) || transferable.test(subject))) ||
+    (labels.length === 3 && labels.includes('妈妈') &&
+      labels.includes('爸爸') && labels.includes('杯子')) ||
     unresolvedPossession ||
     desire.test(last) ||
     last === '不';

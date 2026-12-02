@@ -18,7 +18,8 @@ import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patient
 import PatientActionButton from './PatientActionButton.component';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import ReceiverChoice from './ReceiverChoice.component';
-import { getReceiverChoiceOptions } from '../../../common/communicationSupport/receiverChoice';
+import { getReceiverChoiceOptions, getSplitHandQuestions, isStandaloneRecipientPrompt, POINTED_RECIPIENT } from '../../../common/communicationSupport/receiverChoice';
+import SplitHandChoice from './SplitHandChoice.component';
 import ClauseBoardRenderer from './ClauseBoardRenderer.component';
 import {
   parseLocalClauseIr,
@@ -73,8 +74,13 @@ export default function ReceiverDisplay({
     ? segment.itemIndices.map(index => items[index])
     : items;
   const choiceOptions = getReceiverChoiceOptions(speechText, items, originalInputText);
+  const splitHands = getSplitHandQuestions(speechText, items, originalInputText);
   const supportsChoice = choiceOptions.length > 0 && (readOnly || Boolean(onRecordChoice));
   const showChoice = supportsChoice && !segment && !showChoiceSource;
+  const showRecipientPrompt = !showChoice && !segment && (
+    choiceOptions.some(option => option.id === POINTED_RECIPIENT.id) ||
+    isStandaloneRecipientPrompt(speechText, originalInputText)
+  );
   const visibleMeaningGaps = showChoice
     ? meaning.unresolvedMeaningItems.filter(item => !/^(还是|還是|定[係系]?)$/u.test(item.token))
     : meaning.unresolvedMeaningItems;
@@ -303,6 +309,11 @@ export default function ReceiverDisplay({
             </div>
           )}
         </section>
+        {!segment && splitHands.length === 2 && (readOnly || onRecordChoice) && (
+          <SplitHandChoice key={speechText} questions={splitHands}
+            readOnly={readOnly} savedChoiceId={savedChoiceId}
+            onRecord={id => !closedRef.current && onRecordChoice?.(id)} />
+        )}
         {showChoice && (
           <ReceiverChoice
             key={speechText}
@@ -314,6 +325,15 @@ export default function ReceiverDisplay({
         )}
         {supportsSpatial && !supportsChoice && preferSpatial && !segment && (
           <ClauseBoardRenderer clauseIr={clauseIr} items={visibleItems} />
+        )}
+        {showRecipientPrompt && (
+          <figure className="CommunicationSupportPanel__recipientPrompt" aria-label="指认收水的人">
+            {POINTED_RECIPIENT.pictures.map((src, index) => (
+              <LocalSnapshotImage key={src} allowPackaged src={src}
+                alt={['水', '递给', '指一指', '谁'][index]} />
+            ))}
+            <figcaption>请说话者指出水要递给谁，再一起核对。</figcaption>
+          </figure>
         )}
         <div
           className="CommunicationSupportPanel__displayOverlay"

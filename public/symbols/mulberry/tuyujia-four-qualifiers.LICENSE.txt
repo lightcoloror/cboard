@@ -1,0 +1,9 @@
+Tuyujia receiver qualifier diagrams, adapted from Mulberry Symbols by Steve Lee
+https://mulberrysymbols.org/
+
+tuyujia-tomorrow-night.png combines tomorrow.svg and night.svg in a calendar frame.
+tuyujia-water-no-extra.png combines water.svg and add.svg, separating the original drink from a crossed-out additional cup.
+
+These two adaptations are distributed under Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+Source and licence: https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence

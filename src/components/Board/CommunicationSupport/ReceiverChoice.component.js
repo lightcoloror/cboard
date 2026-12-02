@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
-import { PICTURE_CHOICE_OTHER_RESPONSES } from '../../../common/communicationSupport/receiverChoice';
+import { PICTURE_CHOICE_OTHER_RESPONSES, POINTED_RECIPIENT } from '../../../common/communicationSupport/receiverChoice';
 import PatientActionButton from './PatientActionButton.component';
 
 const pictureSources = option => option.pictures || [option.image];
-const pictureKey = (option, index) => option.id + ':' + index;
+const pictureKey = (option, index) => option.id + ':' + index + ':' + pictureSources(option)[index];
 
 export default function ReceiverChoice({
   options,
   savedChoiceId,
   readOnly,
+  otherResponses = PICTURE_CHOICE_OTHER_RESPONSES,
   onRecord
 }) {
   const [selectedId, setSelectedId] = useState(savedChoiceId);
@@ -22,7 +23,9 @@ export default function ReceiverChoice({
     )
   );
   const selected = readOnly ? savedChoiceId : selectedId;
-  const recorded = [...options, ...PICTURE_CHOICE_OTHER_RESPONSES].find(
+  const needsPointing = selected === POINTED_RECIPIENT.id;
+  const confirmLabel = needsPointing ? '已指认，确认选择' : '确认选择';
+  const recorded = [...options, ...otherResponses].find(
     option => option.id === savedChoiceId
   );
 
@@ -105,9 +108,15 @@ export default function ReceiverChoice({
       {Object.values(imageStates).includes('unavailable') && (
         <p role="status">部分图卡无法显示，请伙伴核对。</p>
       )}
+      {options.some(option => option.id === POINTED_RECIPIENT.id) && (
+        <p role="status">
+          {readOnly ? '如需再次使用，请说话者重新指出收水的人。' :
+            '请说话者指出水要递给谁。看不清指的是谁，可以选「我不确定」。'}
+        </p>
+      )}
       {!readOnly && (
         <div className="CommunicationSupportPanel__receiverChoiceActions">
-          {PICTURE_CHOICE_OTHER_RESPONSES.map(response => (
+          {otherResponses.map(response => (
             <PatientActionButton
               key={response.id}
               action={response.action}
@@ -122,8 +131,8 @@ export default function ReceiverChoice({
           ))}
           <PatientActionButton
             action={PATIENT_ACTION_IDS.confirm}
-            label="确认选择"
-            ariaLabel="确认选择"
+            label={confirmLabel}
+            ariaLabel={confirmLabel}
             color="primary"
             variant="contained"
             disabled={!canConfirm}
@@ -148,5 +157,6 @@ ReceiverChoice.propTypes = {
   ).isRequired,
   savedChoiceId: PropTypes.string,
   readOnly: PropTypes.bool,
+  otherResponses: PropTypes.arrayOf(PropTypes.object),
   onRecord: PropTypes.func
 };

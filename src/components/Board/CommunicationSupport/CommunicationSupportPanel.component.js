@@ -127,8 +127,10 @@ import { getCareTextAiAvailability } from '../../../common/communicationSupport/
 import { receiverVisualIntent } from '../../../common/communicationSupport/pictogramVisualReview';
 
 import ReceiverChoice from './ReceiverChoice.component';
+import SplitHandChoice from './SplitHandChoice.component';
 import {
   getReceiverChoiceOptions,
+  getSplitHandQuestions,
   isReceiverChoiceResponse
 } from '../../../common/communicationSupport/receiverChoice';
 
@@ -160,6 +162,7 @@ ClarificationPictures.propTypes = {
 };
 
 function ClarificationReply({ reply, onRecordChoice }) {
+  const splitHands = getSplitHandQuestions(reply.inputText, reply.output, reply.originalInputText);
   const options = getReceiverChoiceOptions(
     reply.inputText, reply.output, reply.originalInputText
   );
@@ -197,6 +200,9 @@ function ClarificationReply({ reply, onRecordChoice }) {
   return (
     <div>
       <p>{reply.inputText}</p>
+      {splitHands.length === 2 && <SplitHandChoice key={reply.id || reply.inputText}
+        questions={splitHands} savedChoiceId={reply.receiverChoiceId} onRecord={onRecordChoice}
+        readOnly={!onRecordChoice} />}
       {separator > 0 && before.length && after.length ? (
         <>
           <ClarificationPictures items={before} label="回问的第一个选项" />
