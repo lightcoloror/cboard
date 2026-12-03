@@ -42,7 +42,13 @@ describe('browser speech environment', () => {
     window.SpeechRecognition = FakeSenseVoice;
     let speech;
     const heard = jest.fn();
-    const wrapper = mount(<SpeechHarness onChange={value => { speech = value; }} />);
+    const wrapper = mount(
+      <SpeechHarness
+        onChange={value => {
+          speech = value;
+        }}
+      />
+    );
     const finalEvent = {
       resultIndex: 0,
       results: [{ isFinal: true, 0: { transcript: '旧结果' } }]
@@ -600,8 +606,8 @@ describe('browser speech environment', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(fetchMock.mock.calls[0][0]).toBe('/api/sensevoice?lang=auto');
-      // 6400 preRoll + 4 post-start frames (16384) + 1 trailing frame (4096) = 26880 samples => 44 + 53760 bytes
-      expect(fetchMock.mock.calls[0][1].body.size).toBe(44 + 26880 * 2);
+      // Triggers on frame 1 (256ms >= 130ms) with empty preRoll: 6 frames (24576 samples) => 44 + 49152 bytes
+      expect(fetchMock.mock.calls[0][1].body.size).toBe(44 + 24576 * 2);
       expect(results).toEqual([
         { transcript: '我要上廁所', eventLang: 'yue', itemLang: 'yue' }
       ]);
@@ -758,6 +764,15 @@ describe('browser speech environment', () => {
 
       await new Promise(resolve => setTimeout(resolve, 60));
       expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(errors).toEqual([]);
+      expect(ended).toBe(false);
+
+      for (let burst = 0; burst < 2; burst++) {
+        for (let i = 0; i < 4; i++) feedFrame(0.2);
+        for (let i = 0; i < 4; i++) feedFrame(0.0);
+        await new Promise(resolve => setTimeout(resolve, 60));
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(errors).toEqual([
         { error: 'network', message: 'ASR request timeout' }
       ]);
@@ -778,6 +793,63 @@ describe('browser speech environment', () => {
       }
       window.AudioContext = originalAudioContext;
       global.fetch = originalFetch;
+    }
+  });
+
+  test('uses SenseVoice onAudioLevel directly without starting a duplicate audio level monitor', () => {
+    const instances = [];
+    class FakeSenseVoiceWithLevel {
+      static __isSenseVoice = true;
+      constructor() {
+        this.onAudioLevel = null;
+        this.stop = jest.fn();
+        this.abort = jest.fn();
+        instances.push(this);
+      }
+      start() {
+        this.onstart();
+      }
+    }
+    const createAudioLevelMonitor = jest.fn();
+    const original = window.SpeechRecognition;
+    window.SpeechRecognition = FakeSenseVoiceWithLevel;
+    let speech;
+    const wrapper = mount(
+      <SpeechHarness
+        options={{ createAudioLevelMonitor }}
+        onChange={value => {
+          speech = value;
+        }}
+      />
+    );
+    try {
+      const onRecoverableEnd = jest.fn(() => true);
+      act(() =>
+        speech.startListening(jest.fn(), {
+          continuous: true,
+          onRecoverableEnd
+        })
+      );
+      wrapper.update();
+      expect(createAudioLevelMonitor).not.toHaveBeenCalled();
+
+      act(() => instances[0].onAudioLevel(0.72));
+      wrapper.update();
+      expect(speech.audioLevelAvailable).toBe(true);
+      expect(speech.audioLevel).toBe(0.72);
+
+      act(() => speech.stopListening());
+      wrapper.update();
+      expect(instances[0].stop).toHaveBeenCalledTimes(1);
+      expect(speech.isListening).toBe(false);
+      expect(speech.audioLevel).toBe(0);
+      expect(speech.audioLevelAvailable).toBe(false);
+
+      act(() => instances[0].onend());
+      expect(onRecoverableEnd).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      window.SpeechRecognition = original;
     }
   });
 });

@@ -36,6 +36,7 @@ export function ListenNumbersPage() {
     priceScene,
     lastQuote,
     hasConflict,
+    promoIgnoredNotice,
     askPrice,
     restartListening,
     stopListening
@@ -179,25 +180,39 @@ export function ListenNumbersPage() {
           </div>
         )}
 
-        {displayedItems.length === 0 && rawTranscript && (
-          <div className="listen-numbers-results" role="status">
-            <div className="listen-numbers-transcript-box">
-              <span className="transcript-label">识别到的话：</span>
-              <span className="transcript-content">"{rawTranscript}"</span>
-            </div>
-            <p
-              className="notice-title"
-              style={{
-                marginTop: 8,
-                fontSize: '0.9rem',
-                color: '#666',
-                textAlign: 'center'
-              }}
+        {promoIgnoredNotice &&
+          (displayedItems.length === 0 || status === 'listening') && (
+            <div
+              className="listen-numbers-notice-box"
+              role="status"
+              data-testid="promo-ignored-notice"
             >
-              （暂未检测到价格数字，继续收听中…）
-            </p>
-          </div>
-        )}
+              <InfoIcon />
+              <p className="notice-title">{promoIgnoredNotice}</p>
+            </div>
+          )}
+
+        {displayedItems.length === 0 &&
+          rawTranscript &&
+          status === 'listening' && (
+            <div className="listen-numbers-results" role="status">
+              <div className="listen-numbers-transcript-box">
+                <span className="transcript-label">识别到的话：</span>
+                <span className="transcript-content">"{rawTranscript}"</span>
+              </div>
+              <p
+                className="notice-title"
+                style={{
+                  marginTop: 8,
+                  fontSize: '0.9rem',
+                  color: '#666',
+                  textAlign: 'center'
+                }}
+              >
+                （暂未检测到价格数字，继续收听中…）
+              </p>
+            </div>
+          )}
 
         {status === 'no-numbers' && (
           <div className="listen-numbers-notice-box">

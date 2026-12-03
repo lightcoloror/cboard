@@ -197,4 +197,56 @@ describe('extractSpokenNumbers wet-market Cantonese and Mandarin parsing', () =>
     ]);
     expect(extractSpokenNumbers('请问几钱')).toEqual([]);
   });
+
+  test('blocks fuzzy consecutive-number classifiers, supports Cantonese wan/wen homophones, and parses two-digit omitted cents', () => {
+    expect(extractSpokenNumbers('十个半。')).toEqual([
+      { value: '10.5', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('啲滴啲走走走呢两三个年嗰度。')).toEqual([]);
+    expect(extractSpokenNumbers('买一两个')).toEqual([]);
+    expect(extractSpokenNumbers('三四个苹果')).toEqual([]);
+    expect(extractSpokenNumbers('七八斤')).toEqual([]);
+
+    expect(extractSpokenNumbers('七弯半。')).toEqual([
+      { value: '7.5', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('十二弯八')).toEqual([
+      { value: '12.8', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('转七弯半')).toEqual([]);
+    expect(extractSpokenNumbers('拐个大弯')).toEqual([]);
+
+    expect(extractSpokenNumbers('十五文')).toEqual([
+      { value: '15', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('五文钱')).toEqual([
+      { value: '5', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('廿文')).toEqual([{ value: '20', unit: '元' }]);
+    expect(extractSpokenNumbers('十二文八')).toEqual([
+      { value: '12.8', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('中文英文语文作文文件文章文明文化')).toEqual(
+      []
+    );
+    expect(extractSpokenNumbers('三文鱼')).toEqual([]);
+
+    expect(extractSpokenNumbers('1块50')).toEqual([
+      { value: '1.5', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('10块50')).toEqual([
+      { value: '10.5', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('12块80')).toEqual([
+      { value: '12.8', unit: '元' }
+    ]);
+    expect(extractSpokenNumbers('10块5个')).toEqual([
+      { value: '10', unit: '元' },
+      { value: '5', unit: '个' }
+    ]);
+    expect(extractSpokenNumbers('10块50个')).toEqual([
+      { value: '10', unit: '元' },
+      { value: '50', unit: '个' }
+    ]);
+  });
 });

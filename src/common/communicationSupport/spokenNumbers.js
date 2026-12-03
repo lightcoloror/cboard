@@ -109,6 +109,8 @@ const NEGATIVE_PATTERNS = [
   /(?:[0-9零〇一壹二两兩三四五六七八九十]+|几|幾)\s*(?:[只隻]\s*)?蚊\s*(?:咬|叮|飞|飛|打|死|虫|蟲|子|香|怕)/g,
   /[0-9零〇一壹二两兩三四五六七八九十]+\s*[块塊]\s*(?:豆腐|肉|肥肉|瘦肉|五花肉|腊肉|臘肉|烧肉|燒肉|叉烧|叉燒|排骨|骨头|骨頭|鸡|雞|鸭|鴨|鹅|鵝|鱼|魚|牛肉|羊肉|猪肉|豬肉|姜|薑|糖|饼|餅|糕|蛋糕|面包|麵包|瓜|西瓜|布|砖|磚|瓷砖|瓷磚|石|石头|石頭|木|木头|木頭|板|纸|紙|铁|鐵|钢|鋼|玉|金|银|銀|表|錶|手表|手錶|肥皂|香皂|电池|電池|地|田|牌|玻璃|冰|炭|煤|毛巾|抹布|橡皮)/g,
   /(?:[0-9零〇一壹二两兩三四五六七八九十拾廿卅卌百佰千仟]+)\s*[几幾]\s*(?:元|块|塊|蚊|个|個|斤|两|兩|扎|紮|兜|只|隻|把|份|捆|棵|袋|串)?/g,
+  /(?:一\s*[两兩]|[两兩]\s*三|三\s*四|三\s*五|四\s*五|五\s*六|六\s*七|七\s*八|八\s*九)\s*[个個只隻斤份件条條袋次天年岁歲张張碗杯瓶盒包扎紮兜捆棵颗顆筐串元块塊蚊]/g,
+  /(?:中|英|语|語|作|天|水|公|报|報|正|译|譯|原|论|論|推|网|網)文|文(?:具|件|字|章|明|化|艺|藝|献|獻|物|盲|凭|憑|书|書|档|檔|库|庫|本|稿)|三文[鱼魚]/g,
   /\d{1,2}:\d{2}(?::\d{2})?/g,
   /(?:一共|一起|一齐|一齊|一会|一会儿|一會|一會兒|两旁|兩旁|两边|兩邊|万一|萬一|统一|統一|一般|一直|一心)/g,
   /(?:慢|快|多|少|有|差|好)一[点點]/g
@@ -307,6 +309,9 @@ export function extractSpokenNumbers(rawText) {
   const N_CHN =
     '[零〇一壹二两兩貳贰三叁參参四肆五伍六陸陆七柒八捌九玖廿卅卌十拾百佰千仟万萬亿億]+';
   const U_CUR = '(?:元|块|塊|蚊)';
+  const U_WEN_SAFE =
+    '文(?!(?:具|件|字|章|明|化|艺|藝|献|獻|物|学|學|库|庫|档|檔|本|盲|案|法|体|體|风|風|凭|憑|书|書|言|词|詞|句|段|集|选|選|摘|稿|表|告|娱|娛|教|雅|静|靜|弱|青|科|史|不值|鱼|魚))';
+  const U_CUR_WITH_WEN = `(?:${U_CUR}|${U_WEN_SAFE})`;
   const U_QTY =
     '(?:个|個|位|件|碗|杯|张|張|包|盒|斤|支|瓶|份|盘|盤|本|条|條|双|雙|对|對|把|粒|碟|人|扎|紮|兜|捆|棵|颗|顆|只|隻|袋|筐|串)';
   const STOP_DIME =
@@ -325,9 +330,9 @@ export function extractSpokenNumbers(rawText) {
     add(m.index, m.index + m[0].length, val, sym, 12);
   }
 
-  // 2. 货币单位 + 半 (三塊半, 两块半, 十五个半; 若后接斤/两/克等物量词则留给半斤等规则)
+  // 2. 货币单位 + 半 (三塊半, 两块半, 十五个半, 七文半; 若后接斤/两/克等物量词则留给半斤等规则)
   const rCurHalf = new RegExp(
-    `(${N})\\s*(?:${U_CUR}|[个個](?![人位件只隻碗杯张張包盒斤支瓶份盘盤本体条條双雙对對把粒碟头部辆輛台群点點号號岁歲月日年钟鐘]))\\s*半(?!\\s*(?:${U_QTY}|两|兩|克|公斤|千克|只|隻|片))`,
+    `(${N})\\s*(?:${U_CUR_WITH_WEN}|[个個](?![人位件只隻碗杯张張包盒斤支瓶份盘盤本体条條双雙对對把粒碟头部辆輛台群点點号號岁歲月日年钟鐘]))\\s*半(?!\\s*(?:${U_QTY}|两|兩|克|公斤|千克|只|隻|片))`,
     'g'
   );
   while ((m = rCurHalf.exec(text)) !== null) {
@@ -349,7 +354,7 @@ export function extractSpokenNumbers(rawText) {
 
   // 3. 货币单位 + 角/毛/毫 (+ 分/仙/鲜/先，含口语省略“分”字如 一块二毛五 / 九块九毛九)
   const rCurDimeCent = new RegExp(
-    `(${N})\\s*${U_CUR}\\s*(?:零\\s*)?(${D})\\s*(?:角|毛|毫|豪(?=子))(?:(?:\\s*(${D})\\s*[分仙鲜先](?![钟鐘]))|(?:\\s*(${D19})(?!\\s*(?:${U_QTY}|两|兩|片|号|號|钟|鐘|点|點|分|秒|\\d))))?`,
+    `(${N})\\s*${U_CUR_WITH_WEN}\\s*(?:零\\s*)?(${D})\\s*(?:角|毛|毫|豪(?=子))(?:(?:\\s*(${D})\\s*[分仙鲜先](?![钟鐘]))|(?:\\s*(${D19})(?!\\s*(?:${U_QTY}|两|兩|片|号|號|钟|鐘|点|點|分|秒|\\d))))?`,
     'g'
   );
   while ((m = rCurDimeCent.exec(text)) !== null) {
@@ -375,7 +380,7 @@ export function extractSpokenNumbers(rawText) {
 
   // 4. 货币单位 + 零几分 / 零几 (三元零五分, 1元5分, 两蚊零五, 15块05)
   const rCurZeroCent = new RegExp(
-    `(${N})\\s*${U_CUR}\\s*(?:(?:零\\s*)?(${D})\\s*[分仙鲜先](?![钟鐘])|(?:零|0)\\s*(${D19})(?!\\s*(?:角|毛|毫|豪|${U_QTY}|两|兩|片|号|號|十|拾|百|佰|千|仟|万|萬|\\d)))`,
+    `(${N})\\s*${U_CUR_WITH_WEN}\\s*(?:(?:零\\s*)?(${D})\\s*[分仙鲜先](?![钟鐘])|(?:零|0)\\s*(${D19})(?!\\s*(?:角|毛|毫|豪|${U_QTY}|两|兩|片|号|號|十|拾|百|佰|千|仟|万|萬|\\d)))`,
     'g'
   );
   while ((m = rCurZeroCent.exec(text)) !== null) {
@@ -385,10 +390,21 @@ export function extractSpokenNumbers(rawText) {
     add(m.index, m.index + m[0].length, formatCents(cents), '元', 9);
   }
 
-  // 5. 货币口语省略 (十二块五, 三蚊五, 两个五, 三个八)
+  // 4b. 货币单位 + 两位数角分省略 (1块50 -> 1.5, 10块50 -> 10.5, 12块80 -> 12.8; 排除后接量词如 10块50个)
+  const rCurTwoDigitCent = new RegExp(
+    `(${N})\\s*${U_CUR_WITH_WEN}\\s*(0[5-9]|[1-9]\\d)(?![\\d.]|\\s*(?:${U_QTY}|两|兩|克|公斤|千克|片|号|號|角|毛|毫|豪|分|仙|鲜|先|元|块|塊|蚊|文|岁|歲|年|月|日|点|點|时|小時|小时|分钟|分鐘|秒|%|折|倍|名|位|届|屆|级|級|层|層|楼|樓|座|排|码|碼|台|架|辆|輛|条|條))`,
+    'g'
+  );
+  while ((m = rCurTwoDigitCent.exec(text)) !== null) {
+    if (!isValidChineseNumber(m[1]) || !isValidThousandsFormat(m[1])) continue;
+    const cents = parseChineseNumber(m[1]) * 100 + parseInt(m[2], 10);
+    add(m.index, m.index + m[0].length, formatCents(cents), '元', 9);
+  }
+
+  // 5. 货币口语省略 (十二块五, 三蚊五, 两个五, 三个八, 十二文八)
   // A counter after the digit can start a separate quantity, as in a price per slice.
   const rCurShort = new RegExp(
-    `(${N})\\s*(?:${U_CUR}|[个個](?![人位件只隻碗杯张張包盒斤支瓶份盘盤本体条條双雙对對把粒碟头部辆輛台群扎紮兜捆棵颗顆袋筐串点點号號岁歲月日年钟鐘]))\\s*(${D19})${STOP_DIME}(?!\\s*(?:${U_QTY}|两|兩|片|号|號))`,
+    `(${N})\\s*(?:${U_CUR_WITH_WEN}|[个個](?![人位件只隻碗杯张張包盒斤支瓶份盘盤本体条條双雙对對把粒碟头部辆輛台群扎紮兜捆棵颗顆袋筐串点點号號岁歲月日年钟鐘]))\\s*(${D19})${STOP_DIME}(?!\\s*(?:${U_QTY}|两|兩|片|号|號))`,
     'g'
   );
   while ((m = rCurShort.exec(text)) !== null) {
@@ -397,28 +413,40 @@ export function extractSpokenNumbers(rawText) {
     add(m.index, m.index + m[0].length, formatCents(cents), '元', 8);
   }
 
-  // 6. 标准货币 (港幣20.5元, 3,500元, 一百二元, 廿三蚊, 三元五元)
+  // 5b. 粤语「蚊」高噪同音误识为「弯」(七弯半 -> 7.5元, 十二弯八 -> 12.8元; 严格排除道路拐弯语境)
+  const rCurWan = new RegExp(
+    `(${N})\\s*[弯彎]\\s*(?:(半)(?!\\s*(?:${U_QTY}|两|兩|克|公斤|千克|只|隻|片|道|路|口))|(${D19})${STOP_DIME}(?!\\s*(?:${U_QTY}|两|兩|片|号|號|道|路|头|頭|腰|弓|曲|角|度|处|處|口)))`,
+    'g'
+  );
+  while ((m = rCurWan.exec(text)) !== null) {
+    if (!isValidChineseNumber(m[1]) || !isValidThousandsFormat(m[1])) continue;
+    const prefix = text.slice(Math.max(0, m.index - 4), m.index);
+    if (
+      /(?:转|轉|拐|绕|繞|过|過|大|小|急|左|右|弯|彎)[了过過个個道]?\s*$/.test(
+        prefix
+      )
+    )
+      continue;
+    const baseCents = parseChineseNumber(m[1]) * 100;
+    const extraCents = m[2] ? 50 : (DIGIT_MAP[m[3]] || 0) * 10;
+    add(
+      m.index,
+      m.index + m[0].length,
+      formatCents(baseCents + extraCents),
+      '元',
+      9
+    );
+  }
+
+  // 6. 标准货币 (港幣20.5元, 3,500元, 一百二元, 廿三蚊, 十五文, 五文钱, 八文鸡)
   const rCurStd = new RegExp(
-    `(${NUM_UNIT_PAT})\\s*${U_CUR}(?!\\s*(?:(?:第\\s*)?[0-9零〇一壹二两兩貳贰三叁參参四肆五伍六陸陆七柒八捌九玖廿卅卌十拾百佰千仟万萬亿億]+\\s*(?:个|個|只|隻|本|张|張|份|位|间|間|条|條|桌|台)?\\s*(?:号|號|台|樓|楼|度|岁|歲|码|碼)|(?:号|號|台|樓|楼|度|岁|歲|码|碼)|(?:号|號|台|蚊)))`,
+    `(${NUM_UNIT_PAT})\\s*(?:${U_CUR}|${U_WEN_SAFE}(?:\\s*(?:钱|錢|鸡|雞))?)(?!\\s*(?:(?:第\\s*)?[0-9零〇一壹二两兩貳贰三叁參参四肆五伍六陸陆七柒八捌九玖廿卅卌十拾百佰千仟万萬亿億]+\\s*(?:个|個|只|隻|本|张|張|份|位|间|間|条|條|桌|台)?\\s*(?:号|號|台|樓|楼|度|岁|歲|码|碼)|(?:号|號|台|樓|楼|度|岁|歲|码|碼)|(?:号|號|台|蚊)))`,
     'g'
   );
   while ((m = rCurStd.exec(text)) !== null) {
     const integer = m[1].split(/[点點.]/)[0].trim();
     if (!isValidChineseNumber(integer) || !isValidThousandsFormat(m[1]))
       continue;
-    add(
-      m.index,
-      m.index + m[0].length,
-      formatNumber(parseChineseNumber(m[1])),
-      '元',
-      7
-    );
-  }
-
-  // 6b. 低歧义粤语 ASR 同音词兜底 (八文鸡 -> 8元)
-  const rCurWenJi = new RegExp(`(${N})\\s*文\\s*[鸡雞]`, 'g');
-  while ((m = rCurWenJi.exec(text)) !== null) {
-    if (!isValidChineseNumber(m[1]) || !isValidThousandsFormat(m[1])) continue;
     add(
       m.index,
       m.index + m[0].length,

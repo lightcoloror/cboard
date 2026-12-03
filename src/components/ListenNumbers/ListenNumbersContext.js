@@ -10,7 +10,11 @@ import { useHistory, useLocation } from 'react-router-dom';
 import { useCommunicationSpeechRecognition } from '../../common/communicationSupport/communicationSpeech';
 import { extractSpokenNumbers } from '../../common/communicationSupport/spokenNumbers';
 import { createBrowserExpressionAudio } from '../../common/communicationSupport/browserExpressionAudio';
-import { appendPriceReply } from './priceQuote';
+import { appendPriceReply, detectPromoBroadcast } from './priceQuote';
+
+const PROMPT_TAIL_COOLDOWN_MS = 200;
+const PROMO_MEMORY_TTL_MS = 25000;
+const INACTIVITY_TIMEOUT_MS = 90000;
 
 export const ListenNumbersContext = createContext(null);
 
@@ -27,8 +31,13 @@ export function ListenNumbersProvider({ children }) {
   const [lastQuote, setLastQuote] = useState(null);
   const latestQuote = useRef(null);
   const [hasConflict, setHasConflict] = useState(false);
+  const [promoIgnoredNotice, setPromoIgnoredNotice] = useState(null);
   const activeSession = useRef(null);
+  const drainingSession = useRef(null);
   const audioPlayer = useRef(null);
+  const promptCooldownTimer = useRef(null);
+  const inactivityTimer = useRef(null);
+  const promoMemoryRef = useRef([]);
 
   const {
     isAvailable,
@@ -37,40 +46,125 @@ export function ListenNumbersProvider({ children }) {
     audioLevel,
     error: speechError,
     startListening,
-    stopListening
+    stopListening,
+    cancelListening
   } = useCommunicationSpeechRecognition(language);
+
+  const clearTimers = useCallback(() => {
+    if (promptCooldownTimer.current) {
+      clearTimeout(promptCooldownTimer.current);
+      promptCooldownTimer.current = null;
+    }
+    if (inactivityTimer.current) {
+      clearTimeout(inactivityTimer.current);
+      inactivityTimer.current = null;
+    }
+  }, []);
 
   const abortSession = useCallback(
     () => {
       activeSession.current = null;
+      drainingSession.current = null;
+      clearTimers();
       audioPlayer.current?.stop();
       audioPlayer.current = null;
-      stopListening();
+      if (typeof cancelListening === 'function') {
+        cancelListening();
+      } else {
+        stopListening();
+      }
     },
-    [stopListening]
+    [cancelListening, clearTimers, stopListening]
   );
 
-  const handleSpeechResult = useCallback((session, finalText) => {
-    if (activeSession.current !== session) return;
-    const text = (finalText || '').trim();
-    if (!text) return;
-    setRawTranscript(previous => (previous ? `${previous}，${text}` : text));
-    if (session.scene) {
-      const reply = appendPriceReply(session.cards || [], text);
-      session.cards = reply.cards;
-      session.heardNumbers = reply.cards.length > 0;
-      latestQuote.current = session.heardNumbers
-        ? { scene: session.scene, cards: reply.cards }
-        : null;
-      setRecognizedItems(reply.cards);
-      if (reply.hasConflict) setHasConflict(true);
-    } else {
-      const items = extractSpokenNumbers(text);
-      if (items.hasConflict) setHasConflict(true);
-      session.heardNumbers ||= items.length > 0;
-      if (items.length) setRecognizedItems(previous => [...previous, ...items]);
+  const scheduleInactivityStop = useCallback(
+    session => {
+      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+      inactivityTimer.current = setTimeout(() => {
+        inactivityTimer.current = null;
+        if (activeSession.current !== session) return;
+        abortSession();
+        setStatus(session.heardNumbers ? 'success' : 'no-numbers');
+      }, INACTIVITY_TIMEOUT_MS);
+    },
+    [abortSession]
+  );
+
+  const recordPromoSignatures = useCallback((signatures, now) => {
+    if (!Array.isArray(signatures) || signatures.length === 0) return;
+    const expiresAt = now + PROMO_MEMORY_TTL_MS;
+    const active = promoMemoryRef.current.filter(
+      entry => entry.expiresAt > now
+    );
+    const bySig = new Map(active.map(entry => [entry.signature, entry]));
+    for (const signature of signatures) {
+      bySig.set(signature, { signature, expiresAt });
     }
+    promoMemoryRef.current = Array.from(bySig.values());
   }, []);
+
+  const handleSpeechResult = useCallback(
+    (session, finalText) => {
+      const isActive = activeSession.current === session;
+      const isDraining = drainingSession.current === session;
+      if (!isActive && !isDraining) return;
+      const text = (finalText || '').trim();
+      if (!text) return;
+      if (isActive) {
+        scheduleInactivityStop(session);
+      }
+      setRawTranscript(previous => (previous ? `${previous}，${text}` : text));
+
+      const now = Date.now();
+      const activePromoMemory = promoMemoryRef.current.filter(
+        entry => entry.expiresAt > now
+      );
+      promoMemoryRef.current = activePromoMemory;
+
+      if (session.scene) {
+        const reply = appendPriceReply(session.cards || [], text, {
+          promoSignatures: activePromoMemory,
+          now
+        });
+        if (reply.ignoredPromo) {
+          recordPromoSignatures(reply.promoSignatures, now);
+          setPromoIgnoredNotice('已忽略疑似促销广播，请靠近摊主听报价');
+          return;
+        }
+        session.cards = reply.cards;
+        session.heardNumbers = reply.cards.length > 0;
+        latestQuote.current = session.heardNumbers
+          ? { scene: session.scene, cards: reply.cards }
+          : null;
+        setRecognizedItems(reply.cards);
+        if (reply.cards.length > 0) {
+          setPromoIgnoredNotice(null);
+          if (isDraining) setStatus('success');
+        }
+        if (reply.hasConflict) setHasConflict(true);
+      } else {
+        const promo = detectPromoBroadcast(text, {
+          promoSignatures: activePromoMemory,
+          now,
+          isPriceQuestion: false
+        });
+        if (promo.isPromo) {
+          recordPromoSignatures(promo.signatures, now);
+          setPromoIgnoredNotice('已忽略疑似促销广播，请靠近摊主听报价');
+          return;
+        }
+        const items = extractSpokenNumbers(text);
+        if (items.hasConflict) setHasConflict(true);
+        session.heardNumbers ||= items.length > 0;
+        if (items.length) {
+          setPromoIgnoredNotice(null);
+          setRecognizedItems(previous => [...previous, ...items]);
+          if (isDraining) setStatus('success');
+        }
+      }
+    },
+    [recordPromoSignatures, scheduleInactivityStop]
+  );
 
   const clearResults = useCallback(() => {
     if (latestQuote.current) setLastQuote(latestQuote.current);
@@ -79,6 +173,7 @@ export function ListenNumbersProvider({ children }) {
     setRecognizedItems([]);
     setRawTranscript('');
     setHasConflict(false);
+    setPromoIgnoredNotice(null);
   }, []);
 
   const beginListening = useCallback(
@@ -110,9 +205,19 @@ export function ListenNumbersProvider({ children }) {
         });
       };
       listen();
-      if (activeSession.current === session) setStatus('listening');
+      if (activeSession.current === session) {
+        setStatus('listening');
+        scheduleInactivityStop(session);
+      }
     },
-    [abortSession, handleSpeechResult, isAvailable, language, startListening]
+    [
+      abortSession,
+      handleSpeechResult,
+      isAvailable,
+      language,
+      scheduleInactivityStop,
+      startListening
+    ]
   );
 
   const restartListening = useCallback(
@@ -131,6 +236,9 @@ export function ListenNumbersProvider({ children }) {
   const askPrice = useCallback(
     scene => {
       if (!['item', 'total'].includes(scene) || audioPlayer.current) return;
+      if (typeof window !== 'undefined') {
+        window.__tuyujiaUnlockSenseVoiceAudioContext?.();
+      }
       abortSession();
       clearResults();
       setPriceScene(scene);
@@ -155,7 +263,16 @@ export function ListenNumbersProvider({ children }) {
             setErrorType('问价声音播放失败，请再点一次。');
             return;
           }
-          beginListening(session);
+          promptCooldownTimer.current = setTimeout(() => {
+            promptCooldownTimer.current = null;
+            if (
+              activeSession.current !== session ||
+              history.location.pathname !== '/listen-numbers' ||
+              document.hidden
+            )
+              return;
+            beginListening(session);
+          }, PROMPT_TAIL_COOLDOWN_MS);
         });
     },
     [abortSession, beginListening, clearResults, history]
@@ -163,8 +280,8 @@ export function ListenNumbersProvider({ children }) {
 
   const startAndNavigate = useCallback(
     () => {
-      restartListening(null);
       history.push('/listen-numbers', { fromBoard: true });
+      restartListening(null);
     },
     [history, restartListening]
   );
@@ -179,6 +296,7 @@ export function ListenNumbersProvider({ children }) {
       setRawTranscript('');
       setErrorType(null);
       setHasConflict(false);
+      setPromoIgnoredNotice(null);
     },
     [abortSession, language]
   );
@@ -186,7 +304,12 @@ export function ListenNumbersProvider({ children }) {
   const stop = useCallback(
     () => {
       const session = activeSession.current;
-      abortSession();
+      activeSession.current = null;
+      drainingSession.current = session;
+      clearTimers();
+      audioPlayer.current?.stop();
+      audioPlayer.current = null;
+      stopListening();
       setStatus(current => {
         if (current === 'listening' || current === 'playing') {
           if (session?.heardNumbers) return 'success';
@@ -195,7 +318,7 @@ export function ListenNumbersProvider({ children }) {
         return current;
       });
     },
-    [abortSession]
+    [clearTimers, stopListening]
   );
 
   useEffect(
@@ -209,11 +332,12 @@ export function ListenNumbersProvider({ children }) {
       } else if (isListening) {
         session.started = true;
       } else if (session.started) {
+        clearTimers();
         activeSession.current = null;
         setStatus(session.heardNumbers ? 'success' : 'no-numbers');
       }
     },
-    [abortSession, isListening, speechError, status]
+    [abortSession, clearTimers, isListening, speechError, status]
   );
 
   useEffect(
@@ -244,16 +368,20 @@ export function ListenNumbersProvider({ children }) {
       if (prev === '/listen-numbers' && curr !== '/listen-numbers') {
         abortSession();
         latestQuote.current = null;
+        promoMemoryRef.current = [];
         setLastQuote(null);
         setPriceScene(null);
         setStatus('idle');
         setRawTranscript('');
         setRecognizedItems([]);
         setErrorType(null);
+        setPromoIgnoredNotice(null);
       }
     },
     [location.pathname, abortSession]
   );
+
+  useEffect(() => () => clearTimers(), [clearTimers]);
 
   const value = {
     language,
@@ -270,6 +398,7 @@ export function ListenNumbersProvider({ children }) {
     priceScene,
     lastQuote,
     hasConflict,
+    promoIgnoredNotice,
     startAndNavigate,
     restartListening,
     askPrice,
