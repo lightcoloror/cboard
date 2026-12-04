@@ -836,6 +836,24 @@ class API {
     return data;
   }
 
+  async understandCommunicationOmniAudio(blob, vocabulary, signal) {
+    const authToken = getAuthToken();
+    if (!authToken) throw new Error('Authentication required');
+    const formData = new FormData();
+    formData.append('audio', blob, 'communication.wav');
+    formData.append('pictogramVocabulary', JSON.stringify(vocabulary));
+    const { data } = await this.axiosInstance.post(
+      '/gpt/communication/omni-audio',
+      formData,
+      {
+        headers: { Authorization: `Bearer ${authToken}` },
+        timeout: 9000,
+        signal
+      }
+    );
+    return data;
+  }
+
   async recognizeCommunicationDialectAudio(file) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {

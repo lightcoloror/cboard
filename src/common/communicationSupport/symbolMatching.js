@@ -854,6 +854,24 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
   };
 }
 
+export function matchCommunicationConceptsToTiles(concepts, boards, options) {
+  return concepts.flatMap(concept => {
+    const direct = matchTextToCommunicationTiles(concept, boards, {
+      ...options,
+      preSegmented: [concept]
+    });
+    const exact =
+      direct.matches.length === 1 &&
+      direct.matches[0].tile &&
+      !direct.matches[0].tile.textOnly;
+    const matches = exact
+      ? direct.matches
+      : matchTextToCommunicationTiles(concept, boards, options).matches;
+    // Offsets into a single model concept are not offsets into the recording's transcript.
+    return matches.map(({ sourceSpan, ...match }) => match);
+  });
+}
+
 export function createCommunicationOutputFromMatches(matches, options = {}) {
   return (matches || [])
     .filter(

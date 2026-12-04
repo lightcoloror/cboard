@@ -634,6 +634,25 @@ function CommunicationSupportWorkspace({
   });
 
   const speech = useCommunicationSpeechRecognition();
+  const [omniAudioAccount, setOmniAudioAccount] = useState(null);
+  useEffect(
+    () => {
+      setOmniAudioAccount(null);
+      if (!showReceiver || !isLogged || !accountId) return undefined;
+      let current = true;
+      API.getCommunicationAiHealth()
+        .then(health => {
+          if (current && health?.omniAudioConfigured === true) {
+            setOmniAudioAccount(accountId);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        current = false;
+      };
+    },
+    [showReceiver, isLogged, accountId]
+  );
   const cancelSpeechListening = speech.cancelListening || speech.stopListening;
   const speechWorkspaceOpen = showReceiver || clarificationOpen;
 
@@ -2194,6 +2213,16 @@ function CommunicationSupportWorkspace({
               dialectAudioRecognitionAvailable={isLogged}
               onRecognizeDialectAudio={file =>
                 API.recognizeCommunicationDialectAudio(file)
+              }
+              onUnderstandOmniAudio={
+                isLogged && accountId && omniAudioAccount === accountId
+                  ? (audio, vocabulary, signal) =>
+                      API.understandCommunicationOmniAudio(
+                        audio,
+                        vocabulary,
+                        signal
+                      )
+                  : undefined
               }
               imageOcrAvailable={isLogged}
               onRecognizeImageText={file =>

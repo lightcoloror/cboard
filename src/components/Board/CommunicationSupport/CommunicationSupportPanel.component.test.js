@@ -111,6 +111,7 @@ const mockStartListening = jest.fn();
 jest.mock('../../../api', () => ({
   deleteConfirmedReceiverRecords: jest.fn(),
   generateCommunicationSentences: jest.fn(),
+  getCommunicationAiHealth: jest.fn(),
   getSettings: jest.fn(),
   normalizeCommunicationDialectText: jest.fn(),
   recognizeCommunicationDialectAudio: jest.fn(),
@@ -924,6 +925,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
       startListening: mockStartListening
     });
     API.getSettings.mockResolvedValue({});
+    API.getCommunicationAiHealth.mockResolvedValue({
+      omniAudioConfigured: false
+    });
     API.deleteConfirmedReceiverRecords.mockResolvedValue({
       deletedCount: 0,
       deletedRecordIds: []

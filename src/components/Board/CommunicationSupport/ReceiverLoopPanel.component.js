@@ -644,6 +644,7 @@ export default function ReceiverLoopPanel({
   dialectNormalizationAvailable,
   onNormalizeDialectText,
   dialectAudioRecognitionAvailable,
+  onUnderstandOmniAudio,
   onRecognizeDialectAudio,
   imageOcrAvailable,
   onRecognizeImageText,
@@ -1113,16 +1114,27 @@ export default function ReceiverLoopPanel({
     setSwapQuery('');
   }
 
-  async function openReviewForText(text, keyboardMatchButton, originalInputText) {
+  async function openReviewForText(
+    text,
+    keyboardMatchButton,
+    originalInputText,
+    concepts
+  ) {
     const generation = matchGenerationRef.current;
     const epoch = currentImageOperationEpoch();
     const isCurrent = () =>
       generation === matchGenerationRef.current &&
       epoch === currentImageOperationEpoch() &&
       equals(boards, matchBoardsRef.current);
-    const options = { intl, missingTokenRecords, correctionMemory, isCurrent };
+    const options = {
+      intl,
+      missingTokenRecords,
+      correctionMemory,
+      isCurrent,
+      concepts
+    };
     const result =
-      !preparationMode && typeof onInferContext === 'function'
+      !concepts && !preparationMode && typeof onInferContext === 'function'
         ? await liveContextOperation.run(text, boards, options)
         : buildReceiverLoopState(text, boards, options);
     if (!result || !isCurrent()) return;
@@ -1184,7 +1196,12 @@ export default function ReceiverLoopPanel({
     }
   }
 
-  function scheduleReviewForText(text, keyboardMatchButton, originalInputText = '') {
+  function scheduleReviewForText(
+    text,
+    keyboardMatchButton,
+    originalInputText = '',
+    concepts
+  ) {
     const normalizedText = String(text || '');
 
     if (!normalizedText.trim()) {
@@ -1200,7 +1217,12 @@ export default function ReceiverLoopPanel({
       }
 
       pendingMatchTimerRef.current = null;
-      openReviewForText(normalizedText, keyboardMatchButton, originalInputText);
+      openReviewForText(
+        normalizedText,
+        keyboardMatchButton,
+        originalInputText,
+        concepts
+      );
     }, 30);
   }
 
@@ -2554,8 +2576,19 @@ export default function ReceiverLoopPanel({
                     setReviewItems([]);
                     setReceivePhase('idle');
                     speechState.startListening(
-                      finalText => {
+                      (finalText, metadata) => {
                         if (matchGenerationRef.current !== speechGeneration) {
+                          return;
+                        }
+                        if (metadata?.concepts?.length) {
+                          setVoiceSource({ heard: finalText });
+                          setInputText(finalText);
+                          scheduleReviewForText(
+                            finalText,
+                            null,
+                            '',
+                            metadata.concepts
+                          );
                           return;
                         }
                         const svMeta =
@@ -2570,19 +2603,57 @@ export default function ReceiverLoopPanel({
                           )
                         );
 
-                        if (finalText?.trim()) setVoiceSource({ heard: finalText.trim() });
+                        if (finalText?.trim())
+                          setVoiceSource({ heard: finalText.trim() });
                         reviewReceiverInput(finalText);
                       },
                       {
                         language: isSenseVoiceSpeech ? 'auto' : 'zh-CN',
                         processLocally:
-                          !isSenseVoiceSpeech && preferOnDeviceSpeech
+                          !isSenseVoiceSpeech && preferOnDeviceSpeech,
+                        recognizeAudio:
+                          onUnderstandOmniAudio &&
+                          (async (audio, signal) => {
+                            const result = await onUnderstandOmniAudio(
+                              audio,
+                              publicCareHotwords,
+                              signal
+                            );
+                            const text =
+                              typeof result?.transcript === 'string'
+                                ? result.transcript.trim()
+                                : '';
+                            const concepts = Array.isArray(result?.concepts)
+                              ? result.concepts.filter(
+                                  concept =>
+                                    typeof concept === 'string' &&
+                                    concept.trim()
+                                )
+                              : [];
+                            if (!text || !concepts.length || result.needClarify)
+                              return null;
+                            const candidate = buildReceiverLoopState(
+                              text,
+                              boards,
+                              { intl, concepts }
+                            );
+                            return candidate.reviewItems.some(
+                              item => item.tile && !item.tile.textOnly
+                            )
+                              ? { text, concepts }
+                              : null;
+                          })
                       }
                     );
                   }}
                 >
                   {isListening ? copy.stopRecording : copy.voiceInput}
                 </Button>
+              )}
+              {onUnderstandOmniAudio && isSenseVoiceSpeech && (
+                <span className="CommunicationSupportPanel__hint">
+                  录音会发送至阿里云百炼生成候选图卡，请在取得说话者同意后录音。
+                </span>
               )}
               {dialectAudioRecognitionAvailable &&
                 typeof onRecognizeDialectAudio === 'function' && (
@@ -3504,6 +3575,7 @@ ReceiverLoopPanel.propTypes = {
   dialectNormalizationAvailable: PropTypes.bool,
   onNormalizeDialectText: PropTypes.func,
   dialectAudioRecognitionAvailable: PropTypes.bool,
+  onUnderstandOmniAudio: PropTypes.func,
   onRecognizeDialectAudio: PropTypes.func,
   imageOcrAvailable: PropTypes.bool,
   onRecognizeImageText: PropTypes.func,
@@ -3545,6 +3617,7 @@ ReceiverLoopPanel.defaultProps = {
   dialectNormalizationAvailable: false,
   onNormalizeDialectText: null,
   dialectAudioRecognitionAvailable: false,
+  onUnderstandOmniAudio: undefined,
   onRecognizeDialectAudio: null,
   imageOcrAvailable: false,
   onRecognizeImageText: null,

@@ -35,6 +35,20 @@ const boards = [
   }
 ];
 
+test('uses audio concepts in order and retains the spoken transcript for review', () => {
+  const transcript = '我想要那个';
+  const result = buildReceiverLoopState(transcript, boards, {
+    concepts: ['想', '水']
+  });
+
+  expect(result.inputText).toBe(transcript);
+  expect(result.reviewItems.map(item => item.tile?.id)).toEqual([
+    'want',
+    'water'
+  ]);
+  expect(result.reviewItems.every(item => !item.sourceSpan)).toBe(true);
+});
+
 test('restoration keeps ordered snapshots and text identities despite duplicate tile IDs or library changes', () => {
   const output = [
     {

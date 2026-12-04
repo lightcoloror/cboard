@@ -3,7 +3,8 @@ import {
   buildCommunicationTileCatalog,
   createCommunicationOutputFromMatches,
   createTextCommunicationCatalogItem,
-  matchTextToCommunicationTiles
+  matchTextToCommunicationTiles,
+  matchCommunicationConceptsToTiles
 } from './symbolMatching';
 import {
   applyMissingTokenResolutions,
@@ -134,7 +135,26 @@ export function buildReceiverReviewItems(
 }
 
 export function buildReceiverLoopState(text, boards, options = {}) {
-  const result = matchTextToCommunicationTiles(text, boards, options);
+  const { concepts, ...matchOptions } = options;
+  let result;
+  if (concepts?.length) {
+    const matches = matchCommunicationConceptsToTiles(
+      concepts,
+      boards,
+      matchOptions
+    );
+    result = {
+      inputText: text,
+      matches,
+      segmentation: {
+        source: 'omni-audio',
+        segments: matches.map(match => match.token)
+      },
+      matchRate: 0
+    };
+  } else {
+    result = matchTextToCommunicationTiles(text, boards, matchOptions);
+  }
   const initialReviewItems = buildReceiverReviewItems(
     result.matches,
     options.createId

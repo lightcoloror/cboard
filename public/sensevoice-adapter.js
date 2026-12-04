@@ -668,34 +668,46 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
         Number.isFinite(this._fetchTimeoutMs) && this._fetchTimeoutMs > 0
           ? this._fetchTimeoutMs
           : FETCH_TIMEOUT_MS;
-      const timeoutId = setTimeout(() => {
-        timedOut = true;
-        reqController.abort();
-      }, timeoutMs);
+      let timeoutId;
       let emittedResult = false;
       try {
-        const endpoint = resolveSenseVoiceEndpoint(this.lang);
-        const headers = { 'Content-Type': 'audio/wav' };
-        if (
-          typeof window !== 'undefined' &&
-          Array.isArray(window.__tuyujiaSenseVoicePublicHotwords) &&
-          window.__tuyujiaSenseVoicePublicHotwords.length > 0
-        ) {
-          headers['X-Tuyujia-Hotwords'] = encodeURIComponent(
-            JSON.stringify(
-              window.__tuyujiaSenseVoicePublicHotwords.slice(0, 48)
-            )
-          );
+        let data;
+        if (!this.continuous && typeof this.recognizeAudio === 'function') {
+          try {
+            data = await this.recognizeAudio(blob, reqController.signal);
+          } catch (_) {
+            // Reuse the same recorded utterance in the standard ASR.
+          }
         }
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers,
-          body: blob,
-          signal: reqController.signal
-        });
-        clearTimeout(timeoutId);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        if (reqController.signal.aborted || !this._isActive) return;
+        if (!data) {
+          timeoutId = setTimeout(() => {
+            timedOut = true;
+            reqController.abort();
+          }, timeoutMs);
+          const endpoint = resolveSenseVoiceEndpoint(this.lang);
+          const headers = { 'Content-Type': 'audio/wav' };
+          if (
+            typeof window !== 'undefined' &&
+            Array.isArray(window.__tuyujiaSenseVoicePublicHotwords) &&
+            window.__tuyujiaSenseVoicePublicHotwords.length > 0
+          ) {
+            headers['X-Tuyujia-Hotwords'] = encodeURIComponent(
+              JSON.stringify(
+                window.__tuyujiaSenseVoicePublicHotwords.slice(0, 48)
+              )
+            );
+          }
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers,
+            body: blob,
+            signal: reqController.signal
+          });
+          clearTimeout(timeoutId);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+        }
         this._consecutiveFailures = 0;
         const text = (data?.text || '').trim();
         const detectedLang =
@@ -722,13 +734,6 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
         if (typeof window !== 'undefined') {
           window.__tuyujiaLastSenseVoiceMeta = senseVoiceMeta;
         }
-        console.log(
-          '[SenseVoice] ASR 识别结果: "' +
-            text +
-            '"' +
-            (detectedLang ? ` (lang: ${detectedLang})` : '')
-        );
-
         if (this._isActive) {
           if (text) {
             const alt = detectedLang
@@ -747,7 +752,8 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
               const resultEvent = {
                 resultIndex: idx,
                 results,
-                senseVoiceMeta
+                senseVoiceMeta,
+                ...(data.concepts ? { concepts: data.concepts } : {})
               };
               if (detectedLang) resultEvent.detectedLang = detectedLang;
               emittedResult = true;

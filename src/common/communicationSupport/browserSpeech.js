@@ -320,6 +320,9 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       let nextFinalIndex = 0;
       let recognitionError;
       const isSenseVoice = Boolean(SpeechRecognitionImpl?.__isSenseVoice);
+      if (isSenseVoice && !recognition.continuous && options.recognizeAudio) {
+        recognition.recognizeAudio = options.recognizeAudio;
+      }
       const usesSenseVoiceAudioLevel =
         isSenseVoice &&
         ('onAudioLevel' in recognition || !options.createAudioLevelMonitor);
@@ -409,7 +412,11 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         if (finalText) {
           setInterimText('');
           if (onResultRef.current) {
-            if (detectedLang) {
+            if (isSenseVoice && Array.isArray(event.concepts)) {
+              onResultRef.current(finalText.trim(), {
+                concepts: event.concepts
+              });
+            } else if (detectedLang) {
               onResultRef.current(finalText.trim(), { detectedLang });
             } else {
               onResultRef.current(finalText.trim());
