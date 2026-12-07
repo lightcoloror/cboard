@@ -88,7 +88,12 @@ const alternatives = [
     options: [
       ['drink-water', '喝水', /^(?:喝|饮|飲)水$/u, [drink, water]],
       ['drink-tea', '喝茶', /^(?:喝|饮|飲)茶$/u, [drink, tea]]
-    ]
+    ],
+    declineBoth: {
+      id: 'drink-water-and-tea-neither',
+      label: '水和茶都不要',
+      declinesBoth: true
+    }
   },
   timeChoice(true),
   timeChoice(false),
@@ -138,7 +143,7 @@ function getReviewedPair(inputText) {
     .split(/\s*[，,]?\s*(?:还是|還是|定[係系]?)\s*[，,]?\s*/u)
     .map(part => part.trim());
   if (parts.length !== 2) return [];
-  for (const { prefix, options } of alternatives) {
+  for (const { prefix, options, declineBoth } of alternatives) {
     const first = parts[0].replace(prefix, '');
     // Share the verb only for the two named beverages, e.g. 飲茶定水.
     // A bare 水定茶 supplies no action, and negation has its own meaning.
@@ -149,7 +154,9 @@ function getReviewedPair(inputText) {
       options.find(([, , pattern]) => pattern.test(part))
     );
     if (pair[0] && pair[1] && pair[0] !== pair[1]) {
-      return pair.map(([id, label, , pictures]) => ({ id, label, pictures }));
+      const answers = pair.map(([id, label, , pictures]) => ({ id, label, pictures }));
+      if (declineBoth) answers.push(declineBoth);
+      return answers;
     }
   }
   return [];

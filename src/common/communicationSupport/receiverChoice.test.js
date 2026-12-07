@@ -113,8 +113,8 @@ test('does not offer a single, duplicate or substituted picture', () => {
 });
 
 test.each([
-  ['你想喝水还是喝茶？', ['drink-water', 'drink-tea']],
-  ['想飲茶定係飲水？', ['drink-tea', 'drink-water']],
+  ['你想喝水还是喝茶？', ['drink-water', 'drink-tea', 'drink-water-and-tea-neither']],
+  ['想飲茶定係飲水？', ['drink-tea', 'drink-water', 'drink-water-and-tea-neither']],
   ['现在喝水还是等一下再喝水？', ['drink-now', 'drink-later']],
   ['等陣再飲水定係而家飲水？', ['drink-later', 'drink-now']],
   ['我想喝水还是请把水递给我？', ['want-water', 'pass-water-to-me']],
@@ -122,7 +122,7 @@ test.each([
 ])('keeps the reviewed options and source order for %s', (question, ids) => {
   const options = getReceiverChoiceOptions(question, []);
   expect(options.map(option => option.id)).toEqual(ids);
-  expect(options.every(option => option.pictures.length >= 2)).toBe(true);
+  expect(options.slice(0, 2).every(option => option.pictures.length >= 2)).toBe(true);
   expect(options[0].pictures).not.toEqual(options[1].pictures);
 });
 
@@ -175,14 +175,16 @@ const colloquialQuestions = [
     "你想飲水定茶呀？",
     [
       "drink-water",
-      "drink-tea"
+      "drink-tea",
+      "drink-water-and-tea-neither"
     ]
   ],
   [
     "飲茶定水？",
     [
       "drink-tea",
-      "drink-water"
+      "drink-water",
+      "drink-water-and-tea-neither"
     ]
   ],
   [
@@ -277,12 +279,25 @@ test('the original pain question must agree with both verified pictures and thei
 });
 
 test.each([
-  ['你想飲水定茶呀。', ['drink-water', 'drink-tea']],
+  ['你想飲水定茶呀。', ['drink-water', 'drink-tea', 'drink-water-and-tea-neither']],
   ['而家饮，定等阵先饮。', ['drink-now-unspecified', 'drink-later-unspecified']],
   ['我想飲水，定請你遞水畀佢。', ['want-water', 'pass-water-to-pointed-person']],
   ['你想飲水。飲茶呀。', []]
 ])('respects explicit alternatives regardless of ASR sentence punctuation: %s', (text, ids) => {
   expect(getReceiverChoiceOptions(text, []).map(option => option.id)).toEqual(ids);
+});
+
+test('shows and records a separate refusal for both offered drinks', () => {
+  const question = '你想飲水定茶呀？';
+  const refusal = getReceiverChoiceOptions(question, [])[2];
+  expect(refusal).toMatchObject({
+    label: '水和茶都不要',
+    declinesBoth: true
+  });
+  expect(refusal.pictures).toBeUndefined();
+  expect(isReceiverChoiceResponse(question, [], refusal.id, '你想喝水还是喝茶？')).toBe(true);
+  expect(isReceiverChoiceResponse(question, [], refusal.id, '你唔想飲水定茶呀？')).toBe(false);
+  expect(isReceiverChoiceResponse('而家飲定等陣先飲？', [], refusal.id)).toBe(false);
 });
 
 test.each([

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import PropTypes from 'prop-types';
+import ClearIcon from '@material-ui/icons/Clear';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import { PICTURE_CHOICE_OTHER_RESPONSES, POINTED_RECIPIENT } from '../../../common/communicationSupport/receiverChoice';
 import PatientActionButton from './PatientActionButton.component';
@@ -17,7 +18,9 @@ export default function ReceiverChoice({
   const [selectedId, setSelectedId] = useState(savedChoiceId);
   const [imageStates, setImageStates] = useState({});
   const [failed, setFailed] = useState(false);
-  const picturesReady = options.every(option =>
+  const pictureOptions = options.filter(option => !option.declinesBoth);
+  const declineBoth = options.find(option => option.declinesBoth);
+  const picturesReady = pictureOptions.every(option =>
     pictureSources(option).every(
       (_, index) => imageStates[pictureKey(option, index)] === 'loaded'
     )
@@ -28,6 +31,8 @@ export default function ReceiverChoice({
   const recorded = [...options, ...otherResponses].find(
     option => option.id === savedChoiceId
   );
+  const declinesBothSelected = declineBoth && selected === declineBoth.id;
+  const DeclineControl = readOnly ? 'div' : 'button';
 
   function select(id) {
     setFailed(false);
@@ -56,9 +61,9 @@ export default function ReceiverChoice({
       <div
         className="CommunicationSupportPanel__receiverChoiceCards"
         role="group"
-        aria-label="两个选项"
+        aria-label="回答选项"
       >
-        {options.map(option => {
+        {pictureOptions.map(option => {
           const active = selected === option.id;
           const Choice = readOnly ? 'div' : 'button';
           return (
@@ -104,6 +109,24 @@ export default function ReceiverChoice({
             </Choice>
           );
         })}
+        {declineBoth && (!readOnly || declinesBothSelected) && (
+          <DeclineControl
+            className="CommunicationSupportPanel__declineBoth"
+            data-selected={declinesBothSelected}
+            {...(readOnly
+              ? {}
+              : {
+                  type: 'button',
+                  disabled: !picturesReady,
+                  'aria-label': declineBoth.label,
+                  'aria-pressed': declinesBothSelected,
+                  onClick: () => select(declineBoth.id)
+                })}
+          >
+            <ClearIcon aria-hidden="true" />
+            <span>都不要</span>
+          </DeclineControl>
+        )}
       </div>
       {Object.values(imageStates).includes('unavailable') && (
         <p role="status">部分图卡无法显示，请伙伴核对。</p>
@@ -116,7 +139,9 @@ export default function ReceiverChoice({
       )}
       {!readOnly && (
         <div className="CommunicationSupportPanel__receiverChoiceActions">
-          {otherResponses.map(response => (
+          {otherResponses.filter(response =>
+            !declineBoth || response.id !== 'picture-choice-neither'
+          ).map(response => (
             <PatientActionButton
               key={response.id}
               action={response.action}
@@ -151,6 +176,7 @@ ReceiverChoice.propTypes = {
     PropTypes.shape({
       id: PropTypes.string.isRequired,
       label: PropTypes.string.isRequired,
+      declinesBoth: PropTypes.bool,
       image: PropTypes.string,
       pictures: PropTypes.arrayOf(PropTypes.string)
     })

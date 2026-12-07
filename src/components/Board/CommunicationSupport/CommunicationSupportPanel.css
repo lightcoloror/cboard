@@ -1231,6 +1231,39 @@ button.CommunicationSupportPanel__receiverChoiceCard:not(:disabled) {
   height: clamp(52px, 13vw, 76px);
 }
 
+.CommunicationSupportPanel__declineBoth {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 4px 16px;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  background: #fff;
+  color: #a42621;
+  font: inherit;
+  font-weight: 700;
+}
+
+.CommunicationSupportPanel__declineBoth svg {
+  font-size: 30px;
+}
+
+button.CommunicationSupportPanel__declineBoth:not(:disabled) {
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__declineBoth[data-selected='true'] {
+  background: #fef1f0;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.CommunicationSupportPanel__declineBoth:disabled {
+  opacity: 0.5;
+}
+
 .CommunicationSupportPanel__receiverChoiceActions {
   display: flex;
   flex-wrap: wrap;
