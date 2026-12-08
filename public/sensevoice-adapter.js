@@ -671,7 +671,9 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       let timeoutId;
       let emittedResult = false;
       try {
+        let asrStarted = false;
         const transcribe = async () => {
+          asrStarted = true;
           if (reqController.signal.aborted || !this._isActive) return null;
           timeoutId = setTimeout(() => {
             timedOut = true;
@@ -698,9 +700,16 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           return res.json();
         };
-        const data = typeof this.recognizeAudio === 'function'
-          ? await this.recognizeAudio(blob, reqController.signal, transcribe)
-          : await transcribe();
+        let data;
+        if (typeof this.recognizeAudio === 'function') {
+          try {
+            data = await this.recognizeAudio(blob, reqController.signal, transcribe);
+          } catch (error) {
+            if (asrStarted) throw error;
+          }
+        }
+        // A cached client may still supply the old, primary-only callback.
+        if (!data && !asrStarted) data = await transcribe();
         if (reqController.signal.aborted || !this._isActive) return;
         this._consecutiveFailures = 0;
         const text = (data?.text || '').trim();

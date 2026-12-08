@@ -109,10 +109,11 @@ describe('sensevoice-adapter v2.1.2 hardening', () => {
   let originalWebkitSpeechRecognition;
 
   test.each([
-    [false, true], [false, false], [true, true], [true, false]
+    [false, true, false], [false, false, false], [true, true, false], [true, false, false],
+    [false, false, true]
   ])(
-    'uses Omni first and falls back on the same audio (continuous %s, success %s)',
-    async (continuous, succeeds) => {
+    'uses Omni first and reuses the audio (continuous %s, success %s, cached client %s)',
+    async (continuous, succeeds, cachedClient) => {
       const { FakeAudioContext } = createHarness();
       const asr = jest.fn().mockResolvedValue({
         ok: true,
@@ -130,8 +131,10 @@ describe('sensevoice-adapter v2.1.2 hardening', () => {
         if (!succeeds) throw new Error('synthetic provider failure');
         return { transcript: '我想喝水', concepts: ['喝水'] };
       });
-      recognition.recognizeAudio = (audio, signal, transcribe) =>
-        recognizeCommunicationAudio(audio, { signal, transcribe, recognizeOmni });
+      recognition.recognizeAudio = cachedClient
+        ? recognizeOmni
+        : (audio, signal, transcribe) =>
+            recognizeCommunicationAudio(audio, { signal, transcribe, recognizeOmni });
 
       await recognition._drain();
 
