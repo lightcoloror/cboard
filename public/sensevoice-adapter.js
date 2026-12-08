@@ -671,16 +671,8 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       let timeoutId;
       let emittedResult = false;
       try {
-        let data;
-        if (!this.continuous && typeof this.recognizeAudio === 'function') {
-          try {
-            data = await this.recognizeAudio(blob, reqController.signal);
-          } catch (_) {
-            // Reuse the same recorded utterance in the standard ASR.
-          }
-        }
-        if (reqController.signal.aborted || !this._isActive) return;
-        if (!data) {
+        const transcribe = async () => {
+          if (reqController.signal.aborted || !this._isActive) return null;
           timeoutId = setTimeout(() => {
             timedOut = true;
             reqController.abort();
@@ -688,13 +680,12 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           const endpoint = resolveSenseVoiceEndpoint(this.lang);
           const headers = { 'Content-Type': 'audio/wav' };
           if (
-            typeof window !== 'undefined' &&
-            Array.isArray(window.__tuyujiaSenseVoicePublicHotwords) &&
-            window.__tuyujiaSenseVoicePublicHotwords.length > 0
+            Array.isArray(this.publicHotwords) &&
+            this.publicHotwords.length > 0
           ) {
             headers['X-Tuyujia-Hotwords'] = encodeURIComponent(
               JSON.stringify(
-                window.__tuyujiaSenseVoicePublicHotwords.slice(0, 48)
+                this.publicHotwords.slice(0, 48)
               )
             );
           }
@@ -704,10 +695,13 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
             body: blob,
             signal: reqController.signal
           });
-          clearTimeout(timeoutId);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          data = await res.json();
-        }
+          return res.json();
+        };
+        const data = typeof this.recognizeAudio === 'function'
+          ? await this.recognizeAudio(blob, reqController.signal, transcribe)
+          : await transcribe();
+        if (reqController.signal.aborted || !this._isActive) return;
         this._consecutiveFailures = 0;
         const text = (data?.text || '').trim();
         const detectedLang =
@@ -904,7 +898,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
             if (this._isActive && this._stoppingForFinal) {
               this.abort();
             }
-          }, CONTINUOUS_STOP_FLUSH_TIMEOUT_MS);
+          }, CONTINUOUS_STOP_FLUSH_TIMEOUT_MS + (this.omniTimeoutMs || 0));
           return;
         }
       }

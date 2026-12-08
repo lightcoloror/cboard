@@ -674,10 +674,10 @@ describe('ReceiverLoopPanel', () => {
       .first()
       .simulate('click');
 
-    expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), {
+    expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({
       language: 'zh-CN',
       processLocally: true
-    });
+    }));
   });
 
   test('keeps manual Cantonese typing unmutated, shows notice + normalize button, waits for manual matching, and restores source', async () => {
@@ -792,10 +792,10 @@ describe('ReceiverLoopPanel', () => {
       .first()
       .simulate('click');
 
-    expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), {
+    expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({
       language: 'auto',
       processLocally: false
-    });
+    }));
 
     await act(async () => {
       voiceCallback('我唔舒服，想去廁所', { detectedLang: 'yue' });
@@ -1085,7 +1085,7 @@ describe('ReceiverLoopPanel', () => {
     });
     wrapper.update();
 
-    expect(onRecognizeDialectAudio).toHaveBeenCalledWith(audio);
+    expect(onRecognizeDialectAudio).toHaveBeenCalledWith(audio, expect.any(AbortSignal));
     expect(document.body.textContent).toContain('本月增强服务额度已用完');
     expect(document.body.textContent).toContain('当前仍可手工输入');
     expect(

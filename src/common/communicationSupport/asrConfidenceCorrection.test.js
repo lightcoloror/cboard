@@ -170,9 +170,8 @@ describe('ASR confidence correction & phonetic suggestion chip', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
     const prevMeta = window.__tuyujiaLastSenseVoiceMeta;
-    const prevPublicHw = window.__tuyujiaSenseVoicePublicHotwords;
-    const prevLegacyHw = window.__tuyujiaSenseVoiceHotwords;
     let triggerSpeech = null;
+    let vocabulary;
     const speech = {
       isAvailable: true,
       isListening: false,
@@ -180,14 +179,14 @@ describe('ASR confidence correction & phonetic suggestion chip', () => {
       audioLevelAvailable: false,
       interimText: '',
       error: '',
-      startListening: cb => {
+      startListening: (cb, options) => {
         triggerSpeech = cb;
+        vocabulary = options.vocabulary;
       },
       stopListening: jest.fn()
     };
 
     try {
-      window.__tuyujiaSenseVoiceHotwords = ['旧隐私词'];
       act(() => {
         ReactDOM.render(
           <ReceiverLoopPanel
@@ -226,10 +225,9 @@ describe('ASR confidence correction & phonetic suggestion chip', () => {
         voiceBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       });
 
-      expect(window.__tuyujiaSenseVoiceHotwords).toBeUndefined();
-      expect(window.__tuyujiaSenseVoicePublicHotwords).toContain('吃药');
-      expect(window.__tuyujiaSenseVoicePublicHotwords).not.toContain('小林');
-      expect(window.__tuyujiaSenseVoicePublicHotwords).not.toContain('小林子');
+      expect(vocabulary).toContain('吃药');
+      expect(vocabulary).not.toContain('小林');
+      expect(vocabulary).not.toContain('小林子');
 
       window.__tuyujiaLastSenseVoiceMeta = {
         text: '小临想喝水',
@@ -249,8 +247,6 @@ describe('ASR confidence correction & phonetic suggestion chip', () => {
       expect(region.textContent).toContain('小林');
     } finally {
       window.__tuyujiaLastSenseVoiceMeta = prevMeta;
-      window.__tuyujiaSenseVoicePublicHotwords = prevPublicHw;
-      window.__tuyujiaSenseVoiceHotwords = prevLegacyHw;
       ReactDOM.unmountComponentAtNode(container);
       document.body.removeChild(container);
     }

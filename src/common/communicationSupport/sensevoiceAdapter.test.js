@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { mount } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import { useBrowserSpeechRecognition } from './browserSpeech';
+import { recognizeCommunicationAudio } from './communicationSpeech';
 
 const adapter = require('../../../public/sensevoice-adapter.js');
 
@@ -107,9 +108,11 @@ describe('sensevoice-adapter v2.1.2 hardening', () => {
   let originalSpeechRecognition;
   let originalWebkitSpeechRecognition;
 
-  test.each([true, false])(
-    'uses Omni first and falls back on the same audio when needed (%s)',
-    async succeeds => {
+  test.each([
+    [false, true], [false, false], [true, true], [true, false]
+  ])(
+    'uses Omni first and falls back on the same audio (continuous %s, success %s)',
+    async (continuous, succeeds) => {
       const { FakeAudioContext } = createHarness();
       const asr = jest.fn().mockResolvedValue({
         ok: true,
@@ -117,20 +120,22 @@ describe('sensevoice-adapter v2.1.2 hardening', () => {
       });
       installBrowserMocks(jest.fn(), FakeAudioContext, asr);
       const recognition = new window.SpeechRecognition();
-      recognition.continuous = false;
+      recognition.continuous = continuous;
       const recorded = new Blob(['synthetic recording'], { type: 'audio/wav' });
       recognition._isActive = true;
       recognition._uploadQueue.push(recorded);
       recognition.onresult = jest.fn();
-      recognition.recognizeAudio = jest.fn(async () => {
+      const recognizeOmni = jest.fn(async () => {
         expect(asr).not.toHaveBeenCalled();
         if (!succeeds) throw new Error('synthetic provider failure');
-        return { text: '我想喝水', concepts: ['喝水'] };
+        return { transcript: '我想喝水', concepts: ['喝水'] };
       });
+      recognition.recognizeAudio = (audio, signal, transcribe) =>
+        recognizeCommunicationAudio(audio, { signal, transcribe, recognizeOmni });
 
       await recognition._drain();
 
-      expect(recognition.recognizeAudio.mock.calls[0][0]).toBe(recorded);
+      expect(recognizeOmni.mock.calls[0][0]).toBe(recorded);
       if (succeeds) {
         expect(asr).not.toHaveBeenCalled();
         expect(recognition.onresult.mock.calls[0][0].concepts).toEqual([

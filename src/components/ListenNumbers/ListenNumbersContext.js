@@ -18,7 +18,7 @@ const INACTIVITY_TIMEOUT_MS = 90000;
 
 export const ListenNumbersContext = createContext(null);
 
-export function ListenNumbersProvider({ children }) {
+export function ListenNumbersProvider({ children, accountId }) {
   const history = useHistory();
   const location = useLocation();
 
@@ -47,8 +47,9 @@ export function ListenNumbersProvider({ children }) {
     error: speechError,
     startListening,
     stopListening,
-    cancelListening
-  } = useCommunicationSpeechRecognition(language);
+    cancelListening,
+    microphoneOmniAvailable
+  } = useCommunicationSpeechRecognition(language, { accountId });
 
   const clearTimers = useCallback(() => {
     if (promptCooldownTimer.current) {
@@ -190,6 +191,9 @@ export function ListenNumbersProvider({ children }) {
         startListening(text => handleSpeechResult(session, text), {
           language,
           continuous: true,
+          purpose: 'price',
+          acceptsOmni: ({ text, purpose }) =>
+            purpose === 'price' && extractSpokenNumbers(text).length > 0,
           onRecoverableEnd: () => {
             if (
               activeSession.current !== session ||
@@ -394,6 +398,7 @@ export function ListenNumbersProvider({ children }) {
     audioLevel,
     isListening,
     isAvailable,
+    microphoneOmniAvailable,
     priceMode: Boolean(priceScene),
     priceScene,
     lastQuote,

@@ -32,6 +32,7 @@ export function ListenNumbersPage() {
     audioLevel,
     isListening,
     isAvailable,
+    microphoneOmniAvailable,
     priceMode,
     priceScene,
     lastQuote,
@@ -286,7 +287,10 @@ export function ListenNumbersPage() {
         </Button>
       </footer>
       <p className="listen-numbers-privacy">
-        语音由设备或浏览器的语音服务识别。图语家不保存这次录音和转录。
+        {microphoneOmniAvailable
+          ? '收听时语音会先发到阿里云百炼识别，失败后使用普通语音识别。请先取得说话者同意。'
+          : '语音由设备或浏览器的语音服务识别。'}
+        图语家不保存这次录音和转录。
       </p>
     </div>
   );

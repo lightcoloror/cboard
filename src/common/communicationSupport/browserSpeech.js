@@ -320,8 +320,10 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       let nextFinalIndex = 0;
       let recognitionError;
       const isSenseVoice = Boolean(SpeechRecognitionImpl?.__isSenseVoice);
-      if (isSenseVoice && !recognition.continuous && options.recognizeAudio) {
+      if (isSenseVoice) {
         recognition.recognizeAudio = options.recognizeAudio;
+        recognition.publicHotwords = options.vocabulary;
+        recognition.omniTimeoutMs = options.omniTimeoutMs;
       }
       const usesSenseVoiceAudioLevel =
         isSenseVoice &&

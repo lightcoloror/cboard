@@ -40,6 +40,7 @@ export class App extends Component {
      * If 'true', user is logged in
      */
     isLogged: PropTypes.bool,
+    userId: PropTypes.string,
     /**
      * If 'true', user is downloading a new lang
      */
@@ -67,6 +68,7 @@ export class App extends Component {
       dir,
       isFirstVisit,
       isLogged,
+      userId,
       dark,
       isDownloadingLang,
       demoMode,
@@ -102,7 +104,7 @@ export class App extends Component {
           </div>
         )}
         <div className="App__content">
-          <ListenNumbersProvider>
+          <ListenNumbersProvider accountId={isLogged && !demoMode ? userId : ''}>
             <Switch>
               <RedirectIfLogged
                 component={AuthScreen}

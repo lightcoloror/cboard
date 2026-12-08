@@ -633,28 +633,11 @@ function CommunicationSupportWorkspace({
     workspaceId: personalImageRuntime.identity.workspaceId
   });
 
-  const speech = useCommunicationSpeechRecognition();
-  const [omniAudioAccount, setOmniAudioAccount] = useState(null);
-  useEffect(
-    () => {
-      setOmniAudioAccount(null);
-      if (!showReceiver || !isLogged || !accountId) return undefined;
-      let current = true;
-      API.getCommunicationAiHealth()
-        .then(health => {
-          if (current && health?.omniAudioConfigured === true) {
-            setOmniAudioAccount(accountId);
-          }
-        })
-        .catch(() => {});
-      return () => {
-        current = false;
-      };
-    },
-    [showReceiver, isLogged, accountId]
-  );
+  const speech = useCommunicationSpeechRecognition('zh-CN', {
+    accountId: isLogged && !demoMode ? accountId : ''
+  });
   const cancelSpeechListening = speech.cancelListening || speech.stopListening;
-  const speechWorkspaceOpen = showReceiver || clarificationOpen;
+  const speechWorkspaceOpen = showReceiver || clarificationOpen || showPreparation;
 
   useEffect(
     () => (speechWorkspaceOpen ? cancelSpeechListening : undefined),
@@ -2211,18 +2194,8 @@ function CommunicationSupportWorkspace({
                 API.normalizeCommunicationDialectText(request)
               }
               dialectAudioRecognitionAvailable={isLogged}
-              onRecognizeDialectAudio={file =>
-                API.recognizeCommunicationDialectAudio(file)
-              }
-              onUnderstandOmniAudio={
-                isLogged && accountId && omniAudioAccount === accountId
-                  ? (audio, vocabulary, signal) =>
-                      API.understandCommunicationOmniAudio(
-                        audio,
-                        vocabulary,
-                        signal
-                      )
-                  : undefined
+              onRecognizeDialectAudio={(file, signal) =>
+                API.recognizeCommunicationDialectAudio(file, signal)
               }
               imageOcrAvailable={isLogged}
               onRecognizeImageText={file =>

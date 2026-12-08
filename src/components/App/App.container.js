@@ -238,6 +238,7 @@ export class AppContainer extends Component {
       isFirstVisit,
       isLogged,
       lang,
+      userId,
       displaySettings,
       isDownloadingLang
     } = this.props;
@@ -259,6 +260,7 @@ export class AppContainer extends Component {
         dir={dir}
         isFirstVisit={isFirstVisit}
         isLogged={isLogged}
+        userId={userId}
         lang={lang}
         dark={displaySettings.darkThemeActive}
         isDownloadingLang={isDownloadingLang}
@@ -276,7 +278,7 @@ const mapStateToProps = state => ({
   lang: state.language.lang,
   displaySettings: state.app.displaySettings,
   isDownloadingLang: state.language.downloadingLang.isdownloading,
-  userId: state.app.userData.id
+  userId: String(state.app.userData.id || state.app.userData._id || '')
 });
 
 const mapDispatchToProps = {

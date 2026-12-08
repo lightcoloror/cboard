@@ -783,14 +783,15 @@ class API {
     };
   }
 
-  async getCommunicationAiHealth() {
+  async getCommunicationAiHealth({ signal } = {}) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
     }
 
     const { data } = await this.axiosInstance.get('/gpt/communication/health', {
-      headers: { Authorization: `Bearer ${authToken}` }
+      headers: { Authorization: `Bearer ${authToken}` },
+      signal
     });
     return data;
   }
@@ -836,25 +837,28 @@ class API {
     return data;
   }
 
-  async understandCommunicationOmniAudio(blob, vocabulary, signal) {
+  async understandCommunicationOmniAudio(
+    blob, vocabulary, signal, { purpose, timeout = 9000 } = {}
+  ) {
     const authToken = getAuthToken();
     if (!authToken) throw new Error('Authentication required');
     const formData = new FormData();
-    formData.append('audio', blob, 'communication.wav');
+    formData.append('audio', blob, blob.name || 'communication.wav');
     formData.append('pictogramVocabulary', JSON.stringify(vocabulary));
+    if (purpose) formData.append('purpose', purpose);
     const { data } = await this.axiosInstance.post(
       '/gpt/communication/omni-audio',
       formData,
       {
         headers: { Authorization: `Bearer ${authToken}` },
-        timeout: 9000,
+        timeout,
         signal
       }
     );
     return data;
   }
 
-  async recognizeCommunicationDialectAudio(file) {
+  async recognizeCommunicationDialectAudio(file, signal) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
@@ -876,7 +880,8 @@ class API {
         headers: {
           Authorization: `Bearer ${authToken}`,
           'Content-Type': 'multipart/form-data'
-        }
+        },
+        signal
       }
     );
     return data;

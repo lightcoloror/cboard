@@ -1529,9 +1529,10 @@ describe('CommunicationSupportPanel receiver flow', () => {
     const audio = new File(['ID3audio'], 'caregiver.mp3', {
       type: 'audio/mpeg'
     });
-    await receiver.prop('onRecognizeDialectAudio')(audio);
+    const { signal } = new AbortController();
+    await receiver.prop('onRecognizeDialectAudio')(audio, signal);
     expect(receiver.prop('dialectAudioRecognitionAvailable')).toBe(true);
-    expect(API.recognizeCommunicationDialectAudio).toHaveBeenCalledWith(audio);
+    expect(API.recognizeCommunicationDialectAudio).toHaveBeenCalledWith(audio, signal);
   });
 
   test('stores online pictograms as suggestions until caregiver confirmation', async () => {
