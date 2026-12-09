@@ -1,0 +1,208 @@
+.SymbolOutput {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.54);
+}
+
+.is-dark .SymbolOutput {
+  background: #7b7b7b;
+  color: #000;
+}
+
+.SymbolOutput__value {
+  height: calc(100% - 10px);
+  min-width: 100px;
+  padding: 0 5px;
+  position: relative;
+}
+
+.LiveSymbolOutput__value {
+  display: flex;
+  height: 100%;
+  min-width: 140px;
+  padding: 3px 5px;
+  align-self: flex-end;
+  position: relative;
+}
+
+.SymbolOutput__symbol {
+  color: #000;
+}
+
+.SymbolOutput__value__IconButton {
+  position: absolute;
+  --close-button-top: -10px;
+  top: -10px;
+  top: var(--close-button-top);
+  right: -10px;
+}
+
+.LiveSymbolOutput__value>.SymbolOutput__value__IconButton {
+  --close-button-top-live-difference: -5px;
+  top: -5px;
+  top: calc(var(--close-button-top) - var(--close-button-top-live-difference));
+}
+
+.SymbolOutput__right__btns {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap-reverse;
+  height: 100%;
+  overflow: visible;
+  justify-content: center;
+}
+
+@media (max-height: 696px) {
+  .SymbolOutput__right__btns {
+    flex-direction: row-reverse;
+    align-items: center;
+  }
+}
+
+.SymbolOutput__right__btns__lg {
+  display: flex;
+  flex-direction: row-reverse;
+  width: auto;
+  height: 100%;
+  justify-content: center;
+  align-items: center;
+}
+
+.SymbolOutput__right__btns .MuiFormControlLabel-label {
+  font-size: 11px;
+}
+
+button.Output__button__sm {
+  align-self: center;
+  height: 64px;
+  width: 64px;
+}
+
+button.Output__button__lg {
+  align-self: center;
+  height: 100px;
+  width: 100px;
+  margin-right: 15px;
+}
+
+svg.Output__icon__sm {
+  height: 32px;
+  width: 32px;
+}
+
+svg.Output__icon__lg {
+  height: 50px;
+  width: 50px;
+}
+
+/* Prevent the big buttons on small screens */
+
+@media (min-width: 480px) {
+  label.Live__switch_lg {
+    height: 95%;
+    width: 100px;
+    justify-content: center;
+    margin-left: 0px;
+    margin-right: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .SymbolOutput__right__btns__lg {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: n;
+    height: 100%;
+    overflow: visible;
+    justify-content: center;
+  }
+
+  button.Output__button__lg {
+    align-self: center;
+    height: 64px;
+    width: 64px;
+    margin-right: unset;
+  }
+
+  svg.Output__icon__lg {
+    height: 32px;
+    width: 32px;
+  }
+}
+
+/* 全屏放大样式 */
+.SymbolOutput__Fullscreen {
+  width: 100vw;
+  height: 100vh;
+  background-color: #f5f5f5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  overflow: hidden;
+  position: relative;
+}
+
+.SymbolOutput__FullscreenContent {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 30px;
+  max-width: 90%;
+  max-height: 80%;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.SymbolOutput__FullscreenValue {
+  background: white;
+  border-radius: 12px;
+  padding: 15px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s;
+}
+
+.SymbolOutput__FullscreenValue:hover {
+  transform: scale(1.05);
+}
+
+.SymbolOutput__FullscreenSymbol {
+  width: 250px !important;
+  /* 超大尺寸 */
+  height: 250px !important;
+  position: relative !important;
+  /* 核心修复：防止绝对定位堆叠 */
+  top: auto !important;
+  left: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* 确保内部图片占满容器 */
+.SymbolOutput__FullscreenSymbol .Symbol__image-container {
+  width: 100% !important;
+  height: 180px !important;
+  flex: none !important;
+}
+
+.SymbolOutput__FullscreenSymbol .Symbol__image {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+
+.SymbolOutput__FullscreenSymbol .Symbol__label {
+  font-size: 2.5rem !important;
+  /* 超大字体 */
+  font-weight: bold !important;
+  margin-top: 15px !important;
+  white-space: normal !important;
+  /* 允许换行 */
+  display: block !important;
+  height: auto !important;
+}
