@@ -162,9 +162,15 @@ ClarificationPictures.propTypes = {
 };
 
 function ClarificationReply({ reply, onRecordChoice }) {
-  const splitHands = getSplitHandQuestions(reply.inputText, reply.output, reply.originalInputText);
+  const splitHands = getSplitHandQuestions(
+    reply.inputText,
+    reply.output,
+    reply.originalInputText
+  );
   const options = getReceiverChoiceOptions(
-    reply.inputText, reply.output, reply.originalInputText
+    reply.inputText,
+    reply.output,
+    reply.originalInputText
   );
   if (options.length) {
     return (
@@ -200,9 +206,15 @@ function ClarificationReply({ reply, onRecordChoice }) {
   return (
     <div>
       <p>{reply.inputText}</p>
-      {splitHands.length === 2 && <SplitHandChoice key={reply.id || reply.inputText}
-        questions={splitHands} savedChoiceId={reply.receiverChoiceId} onRecord={onRecordChoice}
-        readOnly={!onRecordChoice} />}
+      {splitHands.length === 2 && (
+        <SplitHandChoice
+          key={reply.id || reply.inputText}
+          questions={splitHands}
+          savedChoiceId={reply.receiverChoiceId}
+          onRecord={onRecordChoice}
+          readOnly={!onRecordChoice}
+        />
+      )}
       {separator > 0 && before.length && after.length ? (
         <>
           <ClarificationPictures items={before} label="回问的第一个选项" />
@@ -450,6 +462,7 @@ function CommunicationSupportWorkspace({
   initiallyExpanded,
   autoExpandOnOutput,
   outputBarVisible = false,
+  onContinueAddingPictures,
   careMode = false,
   careSharedPhrases = [],
   onCareFavoritesChanged,
@@ -522,6 +535,7 @@ function CommunicationSupportWorkspace({
       (initiallyExpanded && initialMode === 'express') ||
       (autoExpandOnOutput && output.length > 0 && initialMode !== 'receive')
   );
+  const [expressionReviewHost, setExpressionReviewHost] = useState(null);
   const [showReceiver, setShowReceiver] = useState(
     () => initiallyExpanded && initialMode === 'receive'
   );
@@ -547,6 +561,7 @@ function CommunicationSupportWorkspace({
     expressionDraftEpoch
   ]);
   const waterAttempt = useRef(null);
+  const pendingBoardClarification = useRef(null);
   const waterConfirming = useRef(false);
   const waterConfirmationAttempt = useRef(null);
   const waterScope = useRef(null);
@@ -557,6 +572,13 @@ function CommunicationSupportWorkspace({
     getExpressionAiContextKey()
   ]);
   waterScope.current = waterScopeKey;
+  useEffect(
+    () => {
+      if (pendingBoardClarification.current?.scope !== waterScopeKey)
+        pendingBoardClarification.current = null;
+    },
+    [waterScopeKey]
+  );
   const [waterFollowup, setWaterFollowup] = useState(null);
   const activeWater =
     waterFollowup?.scope === waterScopeKey ? waterFollowup : null;
@@ -637,12 +659,13 @@ function CommunicationSupportWorkspace({
     accountId: isLogged && !demoMode ? accountId : ''
   });
   const cancelSpeechListening = speech.cancelListening || speech.stopListening;
-  const speechWorkspaceOpen = showReceiver || clarificationOpen || showPreparation;
+  const speechWorkspaceOpen =
+    showReceiver || clarificationOpen || showPreparation;
 
-  useEffect(
-    () => (speechWorkspaceOpen ? cancelSpeechListening : undefined),
-    [speechWorkspaceOpen, cancelSpeechListening]
-  );
+  useEffect(() => (speechWorkspaceOpen ? cancelSpeechListening : undefined), [
+    speechWorkspaceOpen,
+    cancelSpeechListening
+  ]);
 
   useEffect(
     () => {
@@ -965,6 +988,10 @@ function CommunicationSupportWorkspace({
   }
 
   function continueAfterCandidateRejection(rejectedSentences) {
+    if (!rejectedSentences) {
+      pendingBoardClarification.current = null;
+      return;
+    }
     const rejected = waterClarificationDenials(rejectedSentences);
     if (
       process.env.REACT_APP_CARE_ONLINE_CLARIFICATION !== 'true' ||
@@ -975,8 +1002,20 @@ function CommunicationSupportWorkspace({
       !buildWaterClarificationRequest(output, rejected)
     )
       return;
+    if (onContinueAddingPictures && !clarificationOpen) {
+      pendingBoardClarification.current = { scope: waterScopeKey, rejected };
+      return;
+    }
     openClarification();
     recommendWaterFollowup(output.slice(), rejected);
+  }
+
+  function openRequestedClarification() {
+    const pending = pendingBoardClarification.current;
+    pendingBoardClarification.current = null;
+    openClarification();
+    if (pending?.scope === waterScopeKey)
+      recommendWaterFollowup(output.slice(), pending.rejected);
   }
 
   function respondToWaterFollowup(rejected) {
@@ -1097,31 +1136,54 @@ function CommunicationSupportWorkspace({
   }
 
   function recordClarificationChoice(reply, responseId) {
-    if (!clarificationOpen || scopeKey !== getCommunicationStorageScopeKey() ||
-        reply.id !== clarification.replies[clarification.replies.length - 1]?.id)
+    if (
+      !clarificationOpen ||
+      scopeKey !== getCommunicationStorageScopeKey() ||
+      reply.id !== clarification.replies[clarification.replies.length - 1]?.id
+    )
       return false;
     const history = loadCommunicationHistory();
-    const target = history.find(record =>
-      record.id === reply.id &&
-      record.sessionId === conversationSession?.id &&
-      record.inputText === reply.inputText
+    const target = history.find(
+      record =>
+        record.id === reply.id &&
+        record.sessionId === conversationSession?.id &&
+        record.inputText === reply.inputText
     );
-    if (!target || !isReceiverChoiceResponse(
-      target.inputText, target.output, responseId, target.originalInputText
-    )) return false;
+    if (
+      !target ||
+      !isReceiverChoiceResponse(
+        target.inputText,
+        target.output,
+        responseId,
+        target.originalInputText
+      )
+    )
+      return false;
     try {
       if (target.receiverChoiceId !== responseId) {
-        overwriteCommunicationHistory(history.map(record => record.id === target.id
-          ? { ...record, receiverChoiceId: responseId }
-          : record));
+        overwriteCommunicationHistory(
+          history.map(record =>
+            record.id === target.id
+              ? { ...record, receiverChoiceId: responseId }
+              : record
+          )
+        );
       }
-      const saved = loadCommunicationHistory().find(record =>
-        record.id === target.id && record.receiverChoiceId === responseId
+      const saved = loadCommunicationHistory().find(
+        record =>
+          record.id === target.id && record.receiverChoiceId === responseId
       );
       if (!saved) return false;
-      setClarification(current => current?.context === clarificationContext
-        ? { ...current, replies: current.replies.map(record => record.id === saved.id ? saved : record) }
-        : current);
+      setClarification(current =>
+        current?.context === clarificationContext
+          ? {
+              ...current,
+              replies: current.replies.map(record =>
+                record.id === saved.id ? saved : record
+              )
+            }
+          : current
+      );
       refreshHistory();
       return true;
     } catch (_) {
@@ -1749,6 +1811,12 @@ function CommunicationSupportWorkspace({
         preferences.gridColumns
       }`}
     >
+      {onContinueAddingPictures && (
+        <div
+          className="CommunicationSupportPanel__expressionReviewHost"
+          ref={setExpressionReviewHost}
+        />
+      )}
       <div className="CommunicationSupportPanel__header">
         <div>
           <h3 className="CommunicationSupportPanel__title">{copy.title}</h3>
@@ -1837,7 +1905,7 @@ function CommunicationSupportWorkspace({
             output.length > 0 && (
               <Button
                 color="primary"
-                onClick={openClarification}
+                onClick={openRequestedClarification}
                 disabled={!conversationSession?.id}
               >
                 一起澄清
@@ -1899,6 +1967,12 @@ function CommunicationSupportWorkspace({
               output={output}
               expressionDraftService={expressionDraftService}
               outputBarVisible={outputBarVisible && !clarificationOpen}
+              expressionReviewHost={
+                clarificationOpen ? null : expressionReviewHost
+              }
+              onContinueAddingPictures={
+                clarificationOpen ? undefined : onContinueAddingPictures
+              }
               allowLegacyOutput={false}
               active={
                 isExpanded &&
@@ -2031,9 +2105,12 @@ function CommunicationSupportWorkspace({
                 <ClarificationReply
                   key={reply.id}
                   reply={reply}
-                  onRecordChoice={index === clarification.replies.length - 1
-                    ? responseId => recordClarificationChoice(reply, responseId)
-                    : undefined}
+                  onRecordChoice={
+                    index === clarification.replies.length - 1
+                      ? responseId =>
+                          recordClarificationChoice(reply, responseId)
+                      : undefined
+                  }
                 />
               ))}
               <ReceiverLoopPanel
@@ -2337,6 +2414,7 @@ CommunicationSupportPanel.propTypes = {
   initiallyExpanded: PropTypes.bool,
   autoExpandOnOutput: PropTypes.bool,
   outputBarVisible: PropTypes.bool,
+  onContinueAddingPictures: PropTypes.func,
   careMode: PropTypes.bool,
   careSharedPhrases: PropTypes.arrayOf(PropTypes.object),
   careDataVersion: PropTypes.string,

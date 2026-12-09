@@ -11,7 +11,8 @@ export default function CommunicationSupportFeature({
   demoMode,
   outputBarVisible,
   pictogramOrdering,
-  onPictogramUsed
+  onPictogramUsed,
+  onContinueAddingPictures
 }) {
   if (variant === COMMUNICATION_SUPPORT_VARIANTS.tuyujia) {
     return (
@@ -23,6 +24,7 @@ export default function CommunicationSupportFeature({
         outputBarVisible={outputBarVisible}
         pictogramOrdering={pictogramOrdering}
         onPictogramUsed={onPictogramUsed}
+        onContinueAddingPictures={onContinueAddingPictures}
       />
     );
   }
@@ -41,7 +43,8 @@ CommunicationSupportFeature.propTypes = {
   demoMode: PropTypes.bool,
   outputBarVisible: PropTypes.bool,
   pictogramOrdering: PropTypes.object,
-  onPictogramUsed: PropTypes.func
+  onPictogramUsed: PropTypes.func,
+  onContinueAddingPictures: PropTypes.func
 };
 
 CommunicationSupportFeature.defaultProps = {

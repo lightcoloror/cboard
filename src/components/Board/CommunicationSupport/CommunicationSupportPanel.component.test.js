@@ -1532,7 +1532,10 @@ describe('CommunicationSupportPanel receiver flow', () => {
     const { signal } = new AbortController();
     await receiver.prop('onRecognizeDialectAudio')(audio, signal);
     expect(receiver.prop('dialectAudioRecognitionAvailable')).toBe(true);
-    expect(API.recognizeCommunicationDialectAudio).toHaveBeenCalledWith(audio, signal);
+    expect(API.recognizeCommunicationDialectAudio).toHaveBeenCalledWith(
+      audio,
+      signal
+    );
   });
 
   test('stores online pictograms as suggestions until caregiver confirmation', async () => {
@@ -1605,7 +1608,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     expect(localData.reviewMissingToken).toHaveBeenCalledTimes(1);
   });
 
-  test('routes water denial through the online followup and confirms only the pictured selection', async () => {
+  test('keeps the patient board available after rejection and offers the online followup when requested', async () => {
     const previous = process.env.REACT_APP_CARE_ONLINE_CLARIFICATION;
     process.env.REACT_APP_CARE_ONLINE_CLARIFICATION = 'true';
     const draft = {
@@ -1632,6 +1635,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
         {...props}
         initiallyExpanded
         initialMode="express"
+        onContinueAddingPictures={jest.fn()}
         isLogged
         output={[
           { id: 'me', label: '我', image: '/me.png' },
@@ -1646,6 +1650,18 @@ describe('CommunicationSupportPanel receiver flow', () => {
         ]);
       });
       wrapper.update();
+      expect(API.generateCommunicationSentences).not.toHaveBeenCalled();
+      expect(wrapper.text()).not.toContain('返回普通表达');
+      await act(async () => {
+        wrapper
+          .find('button')
+          .filterWhere(button => button.text() === '一起澄清')
+          .first()
+          .simulate('click');
+      });
+      wrapper.update();
+      expect(API.generateCommunicationSentences).toHaveBeenCalledTimes(1);
+      expect(wrapper.text()).toContain('返回普通表达');
       async function pick(index) {
         const choice = () =>
           wrapper.find(`button[aria-label="图序 ${index}"]`).first();

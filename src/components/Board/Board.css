@@ -88,6 +88,11 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.Board__tiles:focus {
+  outline: 3px solid #2563eb;
+  outline-offset: -3px;
+}
+
 .ScrollButtonsOnTheSides {
   -ms-overflow-style: none; /* IE and Edge */
   scrollbar-width: none; /* Firefox */

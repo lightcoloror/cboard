@@ -238,6 +238,10 @@ export class Board extends Component {
     return pictogramOrdering;
   };
 
+  focusExpressionBoard = () => {
+    this.boardContainerRef.current?.focus({ preventScroll: true });
+  };
+
   handleTileClick = tile => {
     const { board, onTileClick, isSelecting } = this.props;
 
@@ -249,6 +253,8 @@ export class Board extends Component {
     }
     if (!tile.loadBoard && !isSelecting) {
       this.handlePictogramUsed(board.id, tile.id);
+      if (this.communicationSupportRef.current)
+        this.communicationSupportRef.current.scrollTop = 0;
     }
     onTileClick(tile);
   };
@@ -545,6 +551,7 @@ export class Board extends Component {
               demoMode={this.props.demoMode}
               pictogramOrdering={this.state.pictogramOrdering}
               onPictogramUsed={this.handlePictogramUsed}
+              onContinueAddingPictures={this.focusExpressionBoard}
             />
           </div>
 
@@ -636,6 +643,9 @@ export class Board extends Component {
             <Scannable>
               <div
                 id="BoardTilesContainer"
+                tabIndex={-1}
+                role="region"
+                aria-label="图卡棋盘"
                 className={classNames('Board__tiles', {
                   ScrollButtonsOnTheSides:
                     navigationSettings.bigScrollButtonsActive &&
