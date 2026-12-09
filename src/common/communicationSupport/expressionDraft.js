@@ -132,7 +132,7 @@ export function normalizeExpressionDraftSnapshot(value) {
   return snapshot;
 }
 
-export function normalizeExpressionDraft(value) {
+export function normalizeExpressionDraft(value, includeRecovery = true) {
   if (!value) return null;
   if (
     value.version !== 1 ||
@@ -149,7 +149,7 @@ export function normalizeExpressionDraft(value) {
       'EXPRESSION_DRAFT_INVALID'
     );
   }
-  return {
+  const record = {
     version: 1,
     id: String(value.id),
     revision: value.revision,
@@ -162,6 +162,24 @@ export function normalizeExpressionDraft(value) {
       ? { confirmedRecordId: String(value.confirmedRecordId) }
       : {})
   };
+  if (includeRecovery && value.recovery !== undefined) {
+    if (!Array.isArray(value.recovery))
+      throw failure('待恢复表达无法读取，原数据已保留。');
+    const ids = new Set([record.id]);
+    const recovery = value.recovery.map(entry => {
+      const draft = normalizeExpressionDraft(entry?.draft, false);
+      if (
+        !hasResumableExpressionDraft(draft) ||
+        draft.scope !== record.scope ||
+        ids.has(draft.id)
+      )
+        throw failure('待恢复表达无法读取，原数据已保留。');
+      ids.add(draft.id);
+      return { draft, kept: entry.kept === true };
+    });
+    if (recovery.length) record.recovery = recovery;
+  }
+  return record;
 }
 
 export function hasResumableExpressionDraft(record) {
@@ -262,10 +280,21 @@ export function createExpressionDraftService({
     attemptedWrite = undefined;
     return clone(head);
   };
-  const save = (value, { startNew = false } = {}) => {
+  const save = (value, { startNew = false, deferPrevious = false } = {}) => {
+    const loaded = head;
     const previous = current();
     const snapshot = normalizeExpressionDraftSnapshot(value);
+    const isEmpty =
+      !snapshot.pipeline.outputSnapshot.length &&
+      !snapshot.pipeline.candidateSentences.length;
+    // If current() just recovered our own first write, it already moved the old draft.
+    const deferred =
+      deferPrevious &&
+      hasResumableExpressionDraft(previous) &&
+      (!loaded || loaded.id === previous.id);
+    if (isEmpty && deferPrevious) return previous && clone(previous);
     if (
+      !deferred &&
       !Object.prototype.hasOwnProperty.call(value, 'pendingAi') &&
       (previous && previous.snapshot.pendingAi) &&
       equal(
@@ -275,16 +304,15 @@ export function createExpressionDraftService({
     ) {
       snapshot.pendingAi = clone(previous.snapshot.pendingAi);
     }
-    const isEmpty =
-      !snapshot.pipeline.outputSnapshot.length &&
-      !snapshot.pipeline.candidateSentences.length;
     if (
       previous &&
+      !deferred &&
       equal(previous.snapshot, snapshot) &&
       !(startNew && previous.status === 'confirmed')
     )
       return clone(previous);
-    const continuing = previous && previous.status === 'draft';
+    const continuing = previous && previous.status === 'draft' && !deferred;
+    const recovery = previous?.recovery || [];
     return write({
       version: 1,
       id: continuing ? previous.id : createId(),
@@ -292,6 +320,12 @@ export function createExpressionDraftService({
       scope,
       status: isEmpty ? 'cleared' : 'draft',
       snapshot,
+      recovery: deferred
+        ? [
+            { draft: normalizeExpressionDraft(previous, false), kept: false },
+            ...recovery
+          ]
+        : recovery,
       createdAt: continuing ? previous.createdAt : now(),
       updatedAt: now()
     });
@@ -305,8 +339,51 @@ export function createExpressionDraftService({
       scope,
       status: 'cleared',
       snapshot: emptySnapshot(),
+      recovery: previous?.recovery || [],
       createdAt: (previous && previous.createdAt) || now(),
       updatedAt: now()
+    });
+  };
+  const resume = id => {
+    const previous = current();
+    if (previous?.id === id && hasResumableExpressionDraft(previous))
+      return clone(previous);
+    const recovery = previous?.recovery || [];
+    const selected = recovery.find(entry => entry.draft.id === id);
+    if (!selected) throw failure('这份待恢复表达已不可用。');
+    const remaining = recovery.filter(entry => entry !== selected);
+    if (hasResumableExpressionDraft(previous))
+      remaining.unshift({
+        draft: normalizeExpressionDraft(previous, false),
+        kept: false
+      });
+    return write({
+      ...selected.draft,
+      revision: previous.revision + 1,
+      updatedAt: now(),
+      recovery: remaining
+    });
+  };
+  const resolveRecovery = (id, { keep, currentId, output }) => {
+    const previous = current();
+    const recovery = previous?.recovery || [];
+    const selected = recovery.find(entry => entry.draft.id === id);
+    if (!selected || selected.kept) return previous && clone(previous);
+    if (
+      !keep &&
+      (previous.id !== currentId ||
+        !output.length ||
+        !equal(previous.snapshot.pipeline.outputSnapshot, output))
+    )
+      return clone(previous);
+    return write({
+      ...previous,
+      revision: previous.revision + 1,
+      recovery: keep
+        ? recovery.map(entry =>
+            entry === selected ? { ...entry, kept: true } : entry
+          )
+        : recovery.filter(entry => entry !== selected)
     });
   };
   const confirm = entry => {
@@ -402,6 +479,8 @@ export function createExpressionDraftService({
     load,
     save,
     discard,
+    resume,
+    resolveRecovery,
     confirm,
     getCurrent: () => (head ? clone(head) : null),
     prepareAi(ticket) {

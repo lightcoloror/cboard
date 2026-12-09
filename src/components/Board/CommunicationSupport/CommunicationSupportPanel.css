@@ -744,6 +744,42 @@
   margin: 0;
 }
 
+.CommunicationSupportPanel__draftRecovery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-height: 44px;
+}
+
+.CommunicationSupportPanel__draftRecovery .MuiButton-root,
+.CommunicationSupportPanel__draftRecovery summary {
+  min-height: 44px;
+}
+
+.CommunicationSupportPanel__draftRecovery summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.CommunicationSupportPanel__draftRecovery details .MuiButton-root {
+  display: flex;
+  gap: 6px;
+}
+
+.CommunicationSupportPanel__draftRecovery img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.CommunicationSupportPanel__draftCountdown {
+  margin-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
 .CommunicationSupportPanel__content--expression
   > .CommunicationSupportPanel__section,
 .CommunicationSupportPanel__expressionEditor,

@@ -52,7 +52,9 @@ test.each(['new', 'older partial confirmation'])(
         buildExpressionSavedPhraseEntry(picked).output.map(item => item.id)
       ).toEqual(expectedIds);
       expect(draft.load().snapshot.pipeline.outputSnapshot).toEqual(cards);
-      expect(() => draft.confirm({ ...entry, output: cards })).toThrow('表达已变化');
+      expect(() => draft.confirm({ ...entry, output: cards })).toThrow(
+        '表达已变化'
+      );
       if (mode === 'older partial confirmation') {
         f.repo.appendCommunicationHistory({
           ...entry,
@@ -274,6 +276,46 @@ test('older loaded revision cannot overwrite another page update', () => {
   expect(() => b.discard()).toThrow('其他页面');
   expect(f.make().load().snapshot.rejected).toBe(true);
 });
+
+test('an identical new expression gets its own draft and never takes the previous AI ticket', () => {
+  const f = fixture();
+  const service = f.make();
+  service.save(snapshot());
+  const old = service.prepareAi({
+    requestId: 'synthetic-request',
+    fingerprint: 'synthetic-fingerprint',
+    scope: { workspaceId: 'synthetic-workspace' }
+  });
+  const fresh = service.save(snapshot(), { deferPrevious: true });
+  expect(fresh.id).not.toBe(old.id);
+  expect(fresh.snapshot.pendingAi).toBeUndefined();
+  expect(fresh.recovery).toEqual([{ draft: old, kept: false }]);
+  f.repo.clearExpressionDrafts();
+  expect(f.make().load()).toBeNull();
+  expect(() => service.resume(old.id)).toThrow('其他页面');
+});
+
+test('a late expiry leaves changed cards and a draft kept by another page intact', () => {
+  const f = fixture();
+  const a = f.make();
+  const old = a.save(snapshot());
+  const fresh = a.save(snapshot([tile('林小明', 'synthetic-b')]), {
+    deferPrevious: true
+  });
+  const staleExpiry = {
+    keep: false,
+    currentId: fresh.id,
+    output: fresh.snapshot.pipeline.outputSnapshot
+  };
+  const edited = a.save(snapshot([tile()]));
+  expect(a.resolveRecovery(old.id, staleExpiry)).toEqual(edited);
+  const b = f.make();
+  b.load();
+  const kept = b.resolveRecovery(old.id, { keep: true });
+  expect(() => a.resolveRecovery(old.id, staleExpiry)).toThrow('其他页面');
+  expect(f.make().load()).toEqual(kept);
+});
+
 test.each(['throw', 'silent'])(
   'storage %s failure leaves prior valid draft and history untouched',
   kind => {

@@ -15,8 +15,13 @@ import PropTypes from 'prop-types';
 import ImageRepairControls from './ImageRepairControls.component';
 import ExpressionSequenceSort from './ExpressionSequenceSort.component';
 import { careErrorMessage } from '../../../common/communicationSupport/careErrors';
-import { attachExpressionDraftRequest } from '../../../common/communicationSupport/expressionDraft';
+import {
+  attachExpressionDraftRequest,
+  hasResumableExpressionDraft
+} from '../../../common/communicationSupport/expressionDraft';
 import Button from '@material-ui/core/Button';
+import HistoryIcon from '@material-ui/icons/History';
+import BookmarkBorderIcon from '@material-ui/icons/BookmarkBorder';
 import { createCandidateAutoplayController } from '../../../common/communicationSupport/candidateAutoplay';
 import {
   CANDIDATE_FEEDBACK,
@@ -54,6 +59,9 @@ import CommunicationPlaybackDialog from './CommunicationPlaybackDialog.component
 import PatientActionButton from './PatientActionButton.component';
 import LifeContextFilter from './LifeContextFilter.component';
 import { filterSavedPhrasesByLifeContext } from '../../../common/communicationSupport/savedPhraseManagement';
+
+const DRAFT_SELECTION_SETTLE_MS = 2000;
+const DRAFT_KEEP_SECONDS = 15;
 
 const DEFAULT_COPY = {
   expressSectionTitle: '候选句播报',
@@ -131,7 +139,13 @@ function buildLocalExpression(output) {
     : local;
 }
 
-function ExpressionPictureOptions({ choices, selectedSentence, onSelect, actionPrompt, confirmed }) {
+function ExpressionPictureOptions({
+  choices,
+  selectedSentence,
+  onSelect,
+  actionPrompt,
+  confirmed
+}) {
   const [loaded, setLoaded] = useState([]);
   const [failed, setFailed] = useState(false);
   const ready =
@@ -148,7 +162,9 @@ function ExpressionPictureOptions({ choices, selectedSentence, onSelect, actionP
           <button
             type="button"
             className={`CommunicationSupportPanel__candidate${
-              selectedSentence === choice.sentence ? ' CommunicationSupportPanel__candidate--active' : ''
+              selectedSentence === choice.sentence
+                ? ' CommunicationSupportPanel__candidate--active'
+                : ''
             }`}
             aria-label={actionPrompt || '图序 ' + (index + 1)}
             aria-pressed={selectedSentence === choice.sentence}
@@ -180,7 +196,12 @@ function ExpressionPictureOptions({ choices, selectedSentence, onSelect, actionP
                 />
               ))}
               {selectedSentence === choice.sentence && (
-                <strong aria-hidden="true" className="CommunicationSupportPanel__pictureChoiceCheck">✓</strong>
+                <strong
+                  aria-hidden="true"
+                  className="CommunicationSupportPanel__pictureChoiceCheck"
+                >
+                  ✓
+                </strong>
               )}
             </span>
           </button>
@@ -203,7 +224,11 @@ ExpressionPictureOptions.propTypes = {
   selectedSentence: PropTypes.string,
   onSelect: PropTypes.func.isRequired
 };
-ExpressionPictureOptions.defaultProps = { selectedSentence: '', actionPrompt: '', confirmed: false };
+ExpressionPictureOptions.defaultProps = {
+  selectedSentence: '',
+  actionPrompt: '',
+  confirmed: false
+};
 
 function restoreExpressionCandidateRows(pipeline, feedback) {
   const selected = pipeline.candidateSentences[pipeline.selectedIndex];
@@ -399,18 +424,13 @@ export default function ExpressionLoopPanel({
   const initialDraft = initialDraftRef.current;
   const [repairSource, setRepairSource] = useState(null);
   const [partnerText, setPartnerText] = useState('');
-  const initialBlocked = Boolean(
-    draftLoadErrorRef.current ||
-      initialDraft?.status === 'draft' ||
-      (expressionDraftService &&
-        !initialDraft &&
-        !allowLegacyOutput &&
-        output.length)
+  const clearInitialOutputRef = useRef(
+    Boolean(expressionDraftService && (initialDraft || !allowLegacyOutput))
   );
-  const [restoreChoice, setRestoreChoice] = useState(
-    initialBlocked ? 'pending' : 'active'
-  );
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const [storedDraft, setStoredDraft] = useState(initialDraft);
+  const [waitingDraftId, setWaitingDraftId] = useState(null);
+  const [draftCountdown, setDraftCountdown] = useState(null);
+  const draftStartedRef = useRef(false);
   const [draftNotice, setDraftNotice] = useState(
     draftLoadErrorRef.current
       ? `上次表达暂时无法读取：${draftLoadErrorRef.current}。原存储未被改写。`
@@ -418,32 +438,21 @@ export default function ExpressionLoopPanel({
         !initialDraft &&
         !allowLegacyOutput &&
         output.length
-      ? '旧输出无法确认所属档案，请开始新表达后重新复核。'
+      ? '旧输出无法确认所属档案，请重新选图。'
       : ''
   );
   const [draftSaveFailed, setDraftSaveFailed] = useState(
     Boolean(draftLoadErrorRef.current)
   );
-  const [pendingAiRecovery, setPendingAiRecovery] = useState(
-    initialDraft?.status === 'draft'
-      ? initialDraft.snapshot.pendingAi || null
-      : null
-  );
-  const draftReadyRef = useRef(!initialBlocked);
-  const awaitingInitialClearRef = useRef(Boolean(initialDraft));
+  const [pendingAiRecovery, setPendingAiRecovery] = useState(null);
   const draftCompletedRef = useRef(initialDraft?.status === 'confirmed');
   const lastDraftSnapshotRef = useRef(null);
   const confirmPendingRef = useRef(false);
   const initialLoopStateRef = useRef(null);
-  if (!initialLoopStateRef.current) {
-    initialLoopStateRef.current =
-      initialDraft?.status === 'draft'
-        ? restoreExpressionCandidateRows(initialDraft.snapshot.pipeline, [])
-            .pipeline
-        : buildLocalExpression(
-            initialDraft || !allowLegacyOutput ? [] : output
-          );
-  }
+  if (!initialLoopStateRef.current)
+    initialLoopStateRef.current = buildLocalExpression(
+      initialDraft || !allowLegacyOutput ? [] : output
+    );
   const initialCandidateFeedbackDraftRef = useRef(undefined);
   if (initialCandidateFeedbackDraftRef.current === undefined) {
     initialCandidateFeedbackDraftRef.current = findExpressionCandidateFeedbackDraft(
@@ -451,9 +460,7 @@ export default function ExpressionLoopPanel({
       {
         sessionId: conversationSessionId,
         outputSignature: initialLoopStateRef.current.outputSignature,
-        candidateSentences:
-          initialDraft?.snapshot.pipeline.candidateSentences ||
-          initialLoopStateRef.current.candidateSentences
+        candidateSentences: initialLoopStateRef.current.candidateSentences
       }
     );
   }
@@ -523,9 +530,7 @@ export default function ExpressionLoopPanel({
   const [aiNotice, setAiNotice] = useState('');
   const [candidateFeedbackEntries, setCandidateFeedbackEntries] = useState(() =>
     normalizeExpressionCandidates(
-      initialDraft?.status === 'draft'
-        ? initialDraft.snapshot.candidateFeedbackEntries
-        : initialCandidateFeedbackDraftRef.current
+      initialCandidateFeedbackDraftRef.current
         ? initialCandidateFeedbackDraftRef.current.candidates
         : [],
       initialLoopStateRef.current.candidateSentences
@@ -533,11 +538,7 @@ export default function ExpressionLoopPanel({
   );
   const [candidateFeedbackNotice, setCandidateFeedbackNotice] = useState('');
   const [candidatesRejected, setCandidatesRejected] = useState(
-    Boolean(
-      initialDraft?.status === 'draft'
-        ? initialDraft.snapshot.rejected
-        : initialCandidateFeedbackDraftRef.current?.rejected
-    )
+    Boolean(initialCandidateFeedbackDraftRef.current?.rejected)
   );
   const candidatesRejectedRef = useRef(candidatesRejected);
   const [playbackPhrase, setPlaybackPhrase] = useState(null);
@@ -575,9 +576,7 @@ export default function ExpressionLoopPanel({
   const sharePendingRef = useRef(false);
   const shareMountedRef = useRef(true);
   const shareContextRef = useRef(null);
-  const restoredAutoplayPausedRef = useRef(
-    Boolean(initialDraft) || initialBlocked
-  );
+  const restoredAutoplayPausedRef = useRef(clearInitialOutputRef.current);
 
   useEffect(
     () => {
@@ -698,17 +697,16 @@ export default function ExpressionLoopPanel({
     if (!expressionDraftService) return;
     // Redux's legacy output is not a second restore source. Clear its visible
     // copy until the person explicitly resumes this scope's ordered snapshot.
-    if (initialDraft || initialBlocked) onApplyOutput([]);
+    if (clearInitialOutputRef.current && output.length) onApplyOutput([]);
     // This is a once-per-scope startup operation, not an output-change effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(
     () => {
-      if (!draftReadyRef.current) return;
-      if (awaitingInitialClearRef.current) {
+      if (clearInitialOutputRef.current) {
         if (output.length) return;
-        awaitingInitialClearRef.current = false;
+        clearInitialOutputRef.current = false;
       }
       const outputChanged =
         previousOutputSnapshotRef.current !== outputSnapshotKey;
@@ -803,15 +801,12 @@ export default function ExpressionLoopPanel({
       outputSnapshotKey,
       resetCandidateFeedback,
       active,
-      partnerClarification,
-      restoreChoice
+      partnerClarification
     ]
   );
 
   useEffect(
     () => {
-      if (!draftReadyRef.current && savedPhraseRequest?.mode === 'reuse')
-        return;
       if (
         !savedPhraseRequest ||
         savedRequestRef.current === savedPhraseRequest.requestId
@@ -829,7 +824,7 @@ export default function ExpressionLoopPanel({
       // must not be overwritten by that same render's stale output props.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
-    [savedPhraseRequest, restoreChoice]
+    [savedPhraseRequest]
   );
 
   function currentDraftSnapshot(extra = {}) {
@@ -842,11 +837,40 @@ export default function ExpressionLoopPanel({
     };
   }
 
+  function saveLiveDraft(snapshot, options = {}) {
+    if (
+      !draftStartedRef.current &&
+      !snapshot.pipeline.outputSnapshot.length &&
+      !snapshot.pipeline.candidateSentences.length
+    )
+      return false;
+    const saved = expressionDraftService.save(snapshot, {
+      ...options,
+      deferPrevious: !draftStartedRef.current
+    });
+    if (!draftStartedRef.current) {
+      const deferred = saved?.recovery?.find(
+        entry =>
+          !entry.kept &&
+          !storedDraft?.recovery?.some(
+            prior => prior.draft.id === entry.draft.id
+          )
+      );
+      if (deferred) setWaitingDraftId(deferred.draft.id);
+    }
+    draftStartedRef.current = true;
+    setStoredDraft(saved);
+    return true;
+  }
+
   function persistDraft(extra = {}, options = {}) {
     if (!expressionDraftService) return true;
-    if (!draftReadyRef.current || draftCompletedRef.current) return false;
+    if (draftCompletedRef.current) return false;
     try {
-      expressionDraftService.save(currentDraftSnapshot(extra), options);
+      if (!saveLiveDraft(currentDraftSnapshot(extra), options)) {
+        return !draftLoadErrorRef.current;
+      }
+      draftLoadErrorRef.current = '';
       lastDraftSnapshotRef.current = JSON.stringify(currentDraftSnapshot());
       setDraftSaveFailed(false);
       setDraftNotice('已保存到本机');
@@ -870,7 +894,6 @@ export default function ExpressionLoopPanel({
     () => {
       if (
         !expressionDraftService ||
-        !draftReadyRef.current ||
         draftCompletedRef.current ||
         previousOutputSnapshotRef.current !== outputSnapshotKey ||
         JSON.stringify(loopState.outputSnapshot) !== outputSnapshotKey
@@ -881,14 +904,92 @@ export default function ExpressionLoopPanel({
       // Snapshot is the complete local payload; no network or playback here.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
-    [draftSnapshotKey, outputSnapshotKey, restoreChoice, expressionDraftService]
+    [draftSnapshotKey, outputSnapshotKey, expressionDraftService]
+  );
+
+  const recovery = storedDraft?.recovery || [];
+  const waitingDraft = recovery.find(
+    entry => entry.draft.id === waitingDraftId
+  );
+  const lastUnfinishedId =
+    waitingDraft && !waitingDraft.kept ? waitingDraftId : null;
+  const durableCurrentId =
+    output.length &&
+    JSON.stringify(storedDraft?.snapshot.pipeline.outputSnapshot) ===
+      outputSnapshotKey
+      ? storedDraft.id
+      : null;
+  const updateDraftRecovery = useCallback(
+    (id, options) => {
+      try {
+        const saved = expressionDraftService.resolveRecovery(id, options);
+        setStoredDraft(saved);
+      } catch (error) {
+        setDraftSaveFailed(true);
+        setDraftNotice(`上次表达仍保留：${error.message}`);
+      }
+    },
+    [expressionDraftService]
+  );
+
+  useEffect(
+    () => {
+      setDraftCountdown(null);
+      if (!active || !durableCurrentId || !lastUnfinishedId || draftSaveFailed)
+        return undefined;
+
+      let settleTimer;
+      let countdownTimer;
+      function pause() {
+        clearTimeout(settleTimer);
+        clearInterval(countdownTimer);
+        setDraftCountdown(null);
+      }
+      function schedule() {
+        pause();
+        if (document.hidden) return;
+        settleTimer = setTimeout(() => {
+          let remaining = DRAFT_KEEP_SECONDS;
+          setDraftCountdown(remaining);
+          countdownTimer = setInterval(() => {
+            remaining -= 1;
+            setDraftCountdown(remaining || null);
+            if (remaining) return;
+            clearInterval(countdownTimer);
+            updateDraftRecovery(lastUnfinishedId, {
+              keep: false,
+              currentId: durableCurrentId,
+              output: JSON.parse(outputSnapshotKey)
+            });
+          }, 1000);
+        }, DRAFT_SELECTION_SETTLE_MS);
+      }
+      schedule();
+      document.addEventListener('visibilitychange', schedule);
+      return () => {
+        clearTimeout(settleTimer);
+        clearInterval(countdownTimer);
+        document.removeEventListener('visibilitychange', schedule);
+      };
+    },
+    [
+      active,
+      conversationSessionId,
+      draftSaveFailed,
+      durableCurrentId,
+      lastUnfinishedId,
+      outputSnapshotKey,
+      updateDraftRecovery
+    ]
   );
 
   useEffect(
     () => {
       const record = expressionDraftService?.getCurrent();
       const pending =
-        record?.status === 'draft' ? record.snapshot.pendingAi || null : null;
+        draftStartedRef.current && record?.status === 'draft'
+          ? record.snapshot.pendingAi || null
+          : null;
       if (active) {
         if (expressionDraftService) setPendingAiRecovery(pending);
         return;
@@ -936,9 +1037,17 @@ export default function ExpressionLoopPanel({
     [aiContextKey, invalidateExpressionShare, onCancelSpeech]
   );
 
-  function continueDraft() {
-    if (!initialDraft || initialDraft.status !== 'draft') return;
-    const snapshot = initialDraft.snapshot;
+  function continueDraft(id) {
+    if (output.length || loopStateRef.current.candidateSentences.length) return;
+    let record;
+    try {
+      record = expressionDraftService.resume(id);
+    } catch (error) {
+      setDraftSaveFailed(true);
+      setDraftNotice(`无法继续上次表达：${error.message}`);
+      return;
+    }
+    const snapshot = record.snapshot;
     const restored = restoreExpressionCandidateRows(
       snapshot.pipeline,
       snapshot.candidateFeedbackEntries || []
@@ -949,28 +1058,40 @@ export default function ExpressionLoopPanel({
     );
     previousConversationSessionRef.current = conversationSessionId;
     previousAutoplayDelayRef.current = candidateAutoplayDelaySeconds;
+    cancelExpressionShare();
+    handleStopPlayback();
     setLoopState(restored.pipeline);
     setRepairSource(snapshot.repairSource || null);
     loopStateRef.current = restored.pipeline;
     candidatesRejectedRef.current = Boolean(snapshot.rejected);
     setCandidatesRejected(Boolean(snapshot.rejected));
     setCandidateFeedbackEntries(restored.feedback);
+    candidateFeedbackDraftIdRef.current =
+      findExpressionCandidateFeedbackDraft(candidateFeedbackDrafts, {
+        sessionId: conversationSessionId,
+        outputSignature: snapshot.pipeline.outputSignature,
+        candidateSentences: snapshot.pipeline.candidateSentences
+      })?.id || null;
     setCandidatePhase(
       restored.pipeline.candidateSentences.length ? 'ready' : 'idle'
     );
-    draftReadyRef.current = true;
-    awaitingInitialClearRef.current = false;
+    draftStartedRef.current = true;
+    draftCompletedRef.current = false;
+    clearInitialOutputRef.current = false;
     restoredAutoplayPausedRef.current = true;
-    setRestoreChoice('active');
+    setWaitingDraftId(null);
+    setStoredDraft(record);
+    setPendingAiRecovery(snapshot.pendingAi || null);
+    setDraftSaveFailed(false);
     onApplyOutput(restored.pipeline.outputSnapshot);
     setDraftNotice('已恢复上次表达；请主动选择、播报或确认，不会自动播放。');
   }
 
   function discardAndStart() {
     try {
-      if (expressionDraftService) expressionDraftService.discard();
+      if (expressionDraftService)
+        setStoredDraft(expressionDraftService.discard());
       const empty = buildExpressionLoopState([]);
-      draftReadyRef.current = true;
       draftCompletedRef.current = false;
       previousOutputSignatureRef.current = empty.outputSignature;
       previousOutputSnapshotRef.current = '[]';
@@ -985,8 +1106,6 @@ export default function ExpressionLoopPanel({
       setCandidatePhase('idle');
       setIsConfirmed(false);
       setDraftSaveFailed(false);
-      setConfirmingDiscard(false);
-      setRestoreChoice('active');
       onApplyOutput([]);
       setDraftNotice('已开始新表达；原图库、收藏和历史保持不变。');
     } catch (error) {
@@ -1097,7 +1216,12 @@ export default function ExpressionLoopPanel({
 
   function handlePatientInteraction(event) {
     // Leave the explicit stop button mounted until its own activation runs.
-    if (event?.target?.closest?.('[data-patient-action="stop"]')) return;
+    if (
+      event?.target?.closest?.(
+        '[data-patient-action="stop"], [data-keep-expression-draft]'
+      )
+    )
+      return;
     // Folding sentence tools during playback must leave the stop control usable.
     if (
       playbackActiveRef.current &&
@@ -1149,7 +1273,7 @@ export default function ExpressionLoopPanel({
     };
     try {
       if (expressionDraftService)
-        expressionDraftService.save(
+        saveLiveDraft(
           currentDraftSnapshot({ pipeline: nextState, pendingAi: null }),
           {
             startNew:
@@ -1425,7 +1549,7 @@ export default function ExpressionLoopPanel({
     };
     const entries = normalizeExpressionCandidates([], next.candidateSentences);
     try {
-      expressionDraftService.save(
+      saveLiveDraft(
         {
           pipeline: next,
           rejected: false,
@@ -1442,7 +1566,7 @@ export default function ExpressionLoopPanel({
     autoplayControllerRef.current.cancel();
     previousOutputSignatureRef.current = next.outputSignature;
     previousOutputSnapshotRef.current = JSON.stringify(next.outputSnapshot);
-    awaitingInitialClearRef.current = false;
+    clearInitialOutputRef.current = false;
     draftCompletedRef.current = false;
     restoredAutoplayPausedRef.current = true;
     if (event?.detail === 0) nextFocusRef.current = { type: 'wording' };
@@ -1626,7 +1750,7 @@ export default function ExpressionLoopPanel({
         // An identical reviewed snapshot is a new expression only after the
         // prior confirmation finished. Persist it before changing the UI;
         // snapshot equality must not retain the completed draft or AI ticket.
-        expressionDraftService.save(
+        saveLiveDraft(
           {
             pipeline: nextState,
             rejected: false,
@@ -1885,94 +2009,20 @@ export default function ExpressionLoopPanel({
     onApplyOutput([...output, tile]);
   }
 
-  if (restoreChoice !== 'active') {
-    const snapshot = initialDraft?.snapshot;
-    const sentence =
-      snapshot?.pipeline?.candidateSentences?.[
-        snapshot.pipeline.selectedIndex
-      ] ||
-      snapshot?.pipeline?.outputSnapshot?.map(item => item.label).join(' / ');
-    return (
-      <div
-        className="CommunicationSupportPanel__section"
-        aria-label="恢复未完成表达"
-      >
-        <p
-          id="expression-draft-save-status"
-          role={draftSaveFailed ? 'alert' : 'status'}
-        >
-          {draftNotice || '有一份未完成的表达，请选择是否继续。'}
-        </p>
-        {restoreChoice !== 'later' && (
-          <>
-            {sentence && <p>上次表达：{sentence}</p>}
-            {initialDraft?.updatedAt && (
-              <p>
-                本机保存时间：
-                {new Date(initialDraft.updatedAt).toLocaleString()}
-              </p>
-            )}
-            <Button
-              id="expression-draft-continue-button"
-              variant="contained"
-              color="primary"
-              disabled={!snapshot}
-              onClick={continueDraft}
-            >
-              继续上次表达
-            </Button>
-            <Button
-              id="expression-draft-new-button"
-              onClick={() => setConfirmingDiscard(true)}
-            >
-              开始新表达
-            </Button>
-            <Button
-              id="expression-draft-defer-button"
-              onClick={() => setRestoreChoice('later')}
-            >
-              稍后处理
-            </Button>
-          </>
-        )}
-        {restoreChoice === 'later' && (
-          <Button onClick={() => setRestoreChoice('pending')}>
-            查看待恢复表达
-          </Button>
-        )}
-        {confirmingDiscard && (
-          <div role="alert">
-            <p>
-              将丢弃这份未完成表达；图库、收藏和历史保持不变。丢弃不代表取消已提交的
-              AI 执行或退款。
-            </p>
-            <Button
-              id="expression-draft-confirm-new-button"
-              onClick={discardAndStart}
-            >
-              确认开始新表达
-            </Button>
-            <Button onClick={() => setConfirmingDiscard(false)}>取消</Button>
-          </div>
-        )}
-        <CommunicationPlaybackDialog
-          open={Boolean(playbackPhrase)}
-          item={playbackPhrase}
-          isSpeaking={candidatePhase === 'playing'}
-          statusLabel={savedPlaybackNotice}
-          replayLabel="播报整句"
-          doneLabel="返回"
-          onReplay={handleReplaySavedPhrase}
-          onClose={handleCloseSavedPhrasePlayback}
-        />
-      </div>
-    );
-  }
-
+  const canResume = !output.length && !loopState.candidateSentences.length;
+  const resumableDrafts = canResume
+    ? [
+        ...(!draftStartedRef.current && hasResumableExpressionDraft(storedDraft)
+          ? [storedDraft]
+          : []),
+        ...recovery.map(entry => entry.draft)
+      ]
+    : [];
   const orderedPictures = getOrderedExpressionPictureChoices(loopState);
-  const actionReview = hasOnlyOriginalWords && !repairSource
-    ? getCupTransferReview(loopState.outputSnapshot)
-    : null;
+  const actionReview =
+    hasOnlyOriginalWords && !repairSource
+      ? getCupTransferReview(loopState.outputSnapshot)
+      : null;
   const hasPictureChoices = orderedPictures.length > 0 || Boolean(actionReview);
   function chooseTransferAction() {
     if (!actionReview || candidatesRejectedRef.current || isConfirmed) return;
@@ -1980,7 +2030,9 @@ export default function ExpressionLoopPanel({
     handleStopPlayback();
     const next = {
       ...loopState,
-      candidateSentences: actionReview.directions.map(choice => choice.sentence),
+      candidateSentences: actionReview.directions.map(
+        choice => choice.sentence
+      ),
       selectedIndex: 0,
       needsPartnerChoice: true,
       partnerSelected: false
@@ -2052,6 +2104,76 @@ export default function ExpressionLoopPanel({
             <p className="CommunicationSupportPanel__resultMeta">
               {copy.selectSymbolsFirst}
             </p>
+          )}
+          {resumableDrafts.length > 0 && (
+            <div className="CommunicationSupportPanel__draftRecovery">
+              <Button
+                id="expression-draft-continue-button"
+                startIcon={<HistoryIcon />}
+                onClick={() => continueDraft(resumableDrafts[0].id)}
+              >
+                继续上次表达
+              </Button>
+              {resumableDrafts.length > 1 && (
+                <details>
+                  <summary>更早的表达</summary>
+                  {resumableDrafts.slice(1).map(record => {
+                    const pipeline = record.snapshot.pipeline;
+                    return (
+                      <Button
+                        key={record.id}
+                        onClick={() => continueDraft(record.id)}
+                      >
+                        {pipeline.outputSnapshot
+                          .filter(tile => tile.image)
+                          .slice(0, 3)
+                          .map((tile, index) => (
+                            <LocalSnapshotImage
+                              key={index}
+                              src={tile.image}
+                              alt=""
+                            />
+                          ))}
+                        <span>
+                          {pipeline.candidateSentences[
+                            pipeline.selectedIndex
+                          ] ||
+                            pipeline.outputSnapshot
+                              .map(tile => tile.label)
+                              .join('、')}
+                        </span>
+                      </Button>
+                    );
+                  })}
+                </details>
+              )}
+            </div>
+          )}
+          {!canResume && waitingDraftId && (
+            <div className="CommunicationSupportPanel__draftRecovery">
+              {waitingDraft?.kept && <span role="status">已保留上次表达</span>}
+              {lastUnfinishedId && (
+                <Button
+                  id="expression-draft-keep-button"
+                  data-keep-expression-draft
+                  startIcon={<BookmarkBorderIcon />}
+                  aria-label="保留上次表达"
+                  onClick={() =>
+                    updateDraftRecovery(lastUnfinishedId, { keep: true })
+                  }
+                >
+                  保留上次表达
+                  {draftCountdown !== null && (
+                    <span
+                      className="CommunicationSupportPanel__draftCountdown"
+                      aria-hidden="true"
+                    >
+                      {draftCountdown} 秒
+                    </span>
+                  )}
+                </Button>
+              )}
+            </div>
           )}
           <Button
             className="CommunicationSupportPanel__expressionDisclosure"
@@ -2459,7 +2581,9 @@ export default function ExpressionLoopPanel({
               )}
               {actionReview ? (
                 <ExpressionPictureOptions
-                  key={JSON.stringify(actionReview.prompt.output.map(item => item.image))}
+                  key={JSON.stringify(
+                    actionReview.prompt.output.map(item => item.image)
+                  )}
                   choices={[actionReview.prompt]}
                   actionPrompt="选择动作：递给"
                   onSelect={chooseTransferAction}

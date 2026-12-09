@@ -176,7 +176,7 @@ test('management reuse persists the full saved sentence instead of rebuilding it
   reopened.unmount();
 });
 
-test('cold restore asks first, retains repeated identities and selected text, and never autoplays', () => {
+test('an untouched draft stays available without taking over the expression panel', () => {
   jest.useFakeTimers();
   const f = fixture(),
     onSpeak = jest.fn(),
@@ -187,20 +187,11 @@ test('cold restore asks first, retains repeated identities and selected text, an
     onGenerateAiSentences
   });
   expect(wrapper.text()).toContain('继续上次表达');
+  expect(wrapper.text()).toContain('请先选图');
   expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual([]);
   const before = f.data.get(EXPRESSION_DRAFT_STORAGE_KEY);
-  act(() => {
-    wrapper.find('button#expression-draft-defer-button').simulate('click');
-  });
-  wrapper.update();
+  act(() => jest.advanceTimersByTime(60000));
   expect(f.data.get(EXPRESSION_DRAFT_STORAGE_KEY)).toBe(before);
-  act(() => {
-    wrapper
-      .find('button')
-      .filterWhere(node => node.text() === '查看待恢复表达')
-      .simulate('click');
-  });
-  wrapper.update();
   resume(wrapper);
   expect(
     wrapper
@@ -224,26 +215,143 @@ test('cold restore asks first, retains repeated identities and selected text, an
   wrapper.unmount();
 });
 
-test('explicit start-new requires confirmation and leaves old favorites/history unchanged', () => {
-  const f = fixture(),
-    previousHistory = f.repository.loadCommunicationHistory();
-  const wrapper = controlled({ expressionDraftService: f.service() });
-  act(() => {
-    wrapper.find('button#expression-draft-new-button').simulate('click');
-  });
+const coldWater = { id: 'synthetic-cold-water', label: '冷水' };
+
+function selectOutput(wrapper, output) {
+  act(() => wrapper.find('ExpressionLoopPanel').prop('onApplyOutput')(output));
   wrapper.update();
-  expect(f.service().load().status).toBe('draft');
-  expect(wrapper.text()).toContain('丢弃不代表取消已提交的 AI 执行或退款');
-  act(() => {
+}
+
+test('new cards are usable immediately, further edits reset the countdown, and expiry removes only the previous draft', () => {
+  jest.useFakeTimers();
+  const f = fixture();
+  const old = f.service().load();
+  const wrapper = controlled({
+    expressionDraftService: f.service(),
+    candidateAutoplayDelaySeconds: 0
+  });
+  selectOutput(wrapper, [coldWater]);
+  const current = f.service().load();
+  expect(current.id).not.toBe(old.id);
+  expect(current.recovery).toEqual([{ draft: old, kept: false }]);
+  expect(
     wrapper
-      .find('button#expression-draft-confirm-new-button')
+      .find('button.CommunicationSupportPanel__candidate')
+      .first()
+      .text()
+  ).toContain('冷水');
+  expect(
+    wrapper.find('.CommunicationSupportPanel__draftCountdown').exists()
+  ).toBe(false);
+  act(() => jest.advanceTimersByTime(2000));
+  wrapper.update();
+  expect(
+    wrapper.find('.CommunicationSupportPanel__draftCountdown').text()
+  ).toBe('15 秒');
+  act(() => jest.advanceTimersByTime(14000));
+  selectOutput(wrapper, [clarificationOutput[0], coldWater]);
+  expect(
+    wrapper.find('.CommunicationSupportPanel__draftCountdown').exists()
+  ).toBe(false);
+  act(() => jest.advanceTimersByTime(16999));
+  expect(f.service().load().recovery).toEqual([{ draft: old, kept: false }]);
+  act(() => jest.advanceTimersByTime(1));
+  const saved = f.service().load();
+  expect(saved.id).toBe(current.id);
+  expect(saved.recovery).toBeUndefined();
+  expect(
+    saved.snapshot.pipeline.outputSnapshot.map(tile => tile.label)
+  ).toEqual(['我', '冷水']);
+  expect(f.repository.loadCommunicationHistory()).toEqual([]);
+  expect(f.repository.loadCommunicationSavedPhrases()).toEqual([]);
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual([
+    clarificationOutput[0],
+    coldWater
+  ]);
+  wrapper.unmount();
+});
+
+test('keeping the old draft leaves the new cards in place and it can be resumed after a reload', () => {
+  jest.useFakeTimers();
+  const f = fixture();
+  const old = f.service().load();
+  const wrapper = controlled({
+    expressionDraftService: f.service(),
+    candidateAutoplayDelaySeconds: 0
+  });
+  selectOutput(wrapper, [coldWater]);
+  act(() => {
+    wrapper.find('button#expression-draft-keep-button').simulate('click');
+  });
+  act(() => jest.advanceTimersByTime(60000));
+  wrapper.update();
+  expect(wrapper.text()).toContain('已保留上次表达');
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual([
+    coldWater
+  ]);
+  const current = f.service().load();
+  expect(current.recovery).toEqual([{ draft: old, kept: true }]);
+  wrapper.unmount();
+  const reopened = controlled({ expressionDraftService: f.service() });
+  act(() => {
+    reopened
+      .find('.CommunicationSupportPanel__draftRecovery details button')
       .simulate('click');
   });
-  wrapper.update();
-  expect(f.service().load().status).toBe('cleared');
-  expect(f.repository.loadCommunicationHistory()).toEqual(previousHistory);
-  expect(f.repository.loadCommunicationSavedPhrases()).toEqual([]);
-  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual([]);
+  reopened.update();
+  expect(f.service().load().recovery[0].draft.id).toBe(current.id);
+  expect(reopened.find('ExpressionLoopPanel').prop('output')).toEqual(
+    orderedPeople
+  );
+  reopened.unmount();
+});
+
+test('clearing the new cards or failing to save them leaves the old draft available', () => {
+  jest.useFakeTimers();
+  const f = fixture();
+  const old = f.service().load();
+  const wrapper = controlled({ expressionDraftService: f.service() });
+  f.setFailure(true);
+  selectOutput(wrapper, [coldWater]);
+  act(() => jest.advanceTimersByTime(60000));
+  expect(f.service().load()).toEqual(old);
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual([
+    coldWater
+  ]);
+  expect(wrapper.text()).toContain('本次修改尚未保存');
+  f.setFailure(false);
+  act(() =>
+    wrapper
+      .find('button')
+      .filterWhere(node => node.text() === '重试保存表达')
+      .simulate('click')
+  );
+  selectOutput(wrapper, []);
+  act(() => jest.advanceTimersByTime(60000));
+  expect(f.service().load().recovery).toEqual([{ draft: old, kept: false }]);
+  resume(wrapper);
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual(
+    orderedPeople
+  );
+  wrapper.unmount();
+});
+
+test('an unreadable draft stays intact and the issue is visible before the first card', () => {
+  const f = fixture();
+  const invalid = 'unreadable draft storage';
+  f.data.set(EXPRESSION_DRAFT_STORAGE_KEY, invalid);
+  const wrapper = controlled({ expressionDraftService: f.service() });
+  expect(wrapper.find('#expression-draft-save-status').text()).toContain(
+    '上次表达暂时无法读取'
+  );
+  selectOutput(wrapper, [coldWater]);
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual([
+    coldWater
+  ]);
+  expect(wrapper.find('#expression-draft-save-status').text()).toContain(
+    '本次修改尚未保存'
+  );
+  expect(f.data.get(EXPRESSION_DRAFT_STORAGE_KEY)).toBe(invalid);
   wrapper.unmount();
 });
 
