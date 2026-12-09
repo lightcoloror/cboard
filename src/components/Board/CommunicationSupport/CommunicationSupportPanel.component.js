@@ -2295,6 +2295,7 @@ function CommunicationSupportWorkspace({
           key={`management-${scopeKey}`}
           onSavedPhraseAction={(item, mode) => {
             setShowManagement(false);
+            if (mode === 'reuse') setShowCaregiverTools(false);
             setIsExpanded(true);
             setSavedPhraseRequest({
               item,

@@ -18,7 +18,12 @@ import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patient
 import PatientActionButton from './PatientActionButton.component';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import ReceiverChoice from './ReceiverChoice.component';
-import { getReceiverChoiceOptions, getSplitHandQuestions, isStandaloneRecipientPrompt, POINTED_RECIPIENT } from '../../../common/communicationSupport/receiverChoice';
+import {
+  getReceiverChoiceOptions,
+  getSplitHandQuestions,
+  isStandaloneRecipientPrompt,
+  POINTED_RECIPIENT
+} from '../../../common/communicationSupport/receiverChoice';
 import SplitHandChoice from './SplitHandChoice.component';
 import ClauseBoardRenderer from './ClauseBoardRenderer.component';
 import {
@@ -54,7 +59,11 @@ export default function ReceiverDisplay({
   onRecordChoice
 }) {
   const reading = buildReceiverReading(speechText, sequence, items);
-  const retracted = getReceiverRetractedPictureIndices(reading, sequence, items);
+  const retracted = getReceiverRetractedPictureIndices(
+    reading,
+    sequence,
+    items
+  );
   const meaning = buildReceiverMeaningAssessment(
     speechText,
     items.map(item => ({
@@ -65,7 +74,9 @@ export default function ReceiverDisplay({
   const clauseIr = parseLocalClauseIr(speechText, items);
   const clauseValidation = validateClauseIr(speechText, clauseIr);
   const supportsSpatial =
-    !retracted.size && shouldRenderSpatialGrammar(clauseIr) && clauseValidation.ok;
+    !retracted.size &&
+    shouldRenderSpatialGrammar(clauseIr) &&
+    clauseValidation.ok;
   const [preferSpatial, setPreferSpatial] = useState(false);
   const [showChoiceSource, setShowChoiceSource] = useState(false);
   const [segmentIndex, setSegmentIndex] = useState(null);
@@ -73,16 +84,28 @@ export default function ReceiverDisplay({
   const visibleItems = segment
     ? segment.itemIndices.map(index => items[index])
     : items;
-  const choiceOptions = getReceiverChoiceOptions(speechText, items, originalInputText);
-  const splitHands = getSplitHandQuestions(speechText, items, originalInputText);
-  const supportsChoice = choiceOptions.length > 0 && (readOnly || Boolean(onRecordChoice));
-  const showChoice = supportsChoice && !segment && !showChoiceSource;
-  const showRecipientPrompt = !showChoice && !segment && (
-    choiceOptions.some(option => option.id === POINTED_RECIPIENT.id) ||
-    isStandaloneRecipientPrompt(speechText, originalInputText)
+  const choiceOptions = getReceiverChoiceOptions(
+    speechText,
+    items,
+    originalInputText
   );
+  const splitHands = getSplitHandQuestions(
+    speechText,
+    items,
+    originalInputText
+  );
+  const supportsChoice =
+    choiceOptions.length > 0 && (readOnly || Boolean(onRecordChoice));
+  const showChoice = supportsChoice && !segment && !showChoiceSource;
+  const showRecipientPrompt =
+    !showChoice &&
+    !segment &&
+    (choiceOptions.some(option => option.id === POINTED_RECIPIENT.id) ||
+      isStandaloneRecipientPrompt(speechText, originalInputText));
   const visibleMeaningGaps = showChoice
-    ? meaning.unresolvedMeaningItems.filter(item => !/^(还是|還是|定[係系]?)$/u.test(item.token))
+    ? meaning.unresolvedMeaningItems.filter(
+        item => !/^(还是|還是|定[係系]?)$/u.test(item.token)
+      )
     : meaning.unresolvedMeaningItems;
   const [isSharing, setIsSharing] = useState(false);
   const [shareNotice, setShareNotice] = useState('');
@@ -205,6 +228,22 @@ export default function ReceiverDisplay({
     }
   }
 
+  const hasOriginalInputNote = Boolean(
+    originalInputText.trim() && originalInputText !== speechText
+  );
+  const hasDisabledSegmentNote = Boolean(!segment && !reading.canSegment);
+  const hasReadingNotes =
+    hasOriginalInputNote ||
+    visibleMeaningGaps.length > 0 ||
+    hasDisabledSegmentNote;
+  const canShowSegmentToggle = Boolean(segment || reading.canSegment);
+  const hasReadingControls = Boolean(
+    historyActions ||
+      canShowSegmentToggle ||
+      (supportsChoice && !segment) ||
+      (supportsSpatial && !supportsChoice && !segment)
+  );
+
   return (
     <FullScreenDialog
       open={open}
@@ -234,58 +273,50 @@ export default function ReceiverDisplay({
     >
       <FullScreenDialogContent className="CommunicationSupportPanel__displayScreen">
         <section
-          className="CommunicationSupportPanel__reading"
+          className="CommunicationSupportPanel__reading CommunicationSupportPanel__reading--compact"
           aria-label="原句与分段阅读"
         >
           <p className="CommunicationSupportPanel__originalText">
             {speechText}
           </p>
-          {originalInputText.trim() && originalInputText !== speechText && (
-            <p className="CommunicationSupportPanel__textReference">
-              伙伴核对原话「{originalInputText}」
+          {visibleMeaningGaps.length > 0 && (
+            <p className="CommunicationSupportPanel__meaningGapPill">
+              需伙伴解释：
+              {visibleMeaningGaps.map(item => item.token).join('、')}
             </p>
           )}
           {historyNotice && <p role="status">{historyNotice}</p>}
-          {historyActions && (
-            <div className="CommunicationSupportPanel__actions">
+          {hasReadingControls && (
+            <div className="CommunicationSupportPanel__readingControls">
               {historyActions}
+              {canShowSegmentToggle && (
+                <PatientActionButton
+                  action={PATIENT_ACTION_IDS.fullscreen}
+                  label={segment ? '看整句' : '一段一段看'}
+                  ariaLabel={segment ? '返回完整原句和图片' : '按原文分段阅读'}
+                  onClick={() => changeReading(segment ? null : 0)}
+                />
+              )}
+              {supportsChoice && !segment && (
+                <button
+                  type="button"
+                  className="CommunicationSupportPanel__spatialToggle"
+                  onClick={() => setShowChoiceSource(current => !current)}
+                >
+                  {showChoiceSource ? '查看图卡选择' : '查看原图序'}
+                </button>
+              )}
+              {supportsSpatial && !supportsChoice && !segment && (
+                <button
+                  type="button"
+                  className="CommunicationSupportPanel__spatialToggle"
+                  onClick={() => setPreferSpatial(prev => !prev)}
+                >
+                  {preferSpatial ? '切换平铺图序' : '按分步语法查看'}
+                </button>
+              )}
             </div>
           )}
-          {visibleMeaningGaps.length > 0 && (
-            <p role="status">
-              请伙伴辅助解释：
-              {visibleMeaningGaps
-                .map(item => item.token)
-                .join('、')}
-              。文字是原话参照，不表示已经理解。
-            </p>
-          )}
-          <PatientActionButton
-            action={PATIENT_ACTION_IDS.fullscreen}
-            label={segment ? '看整句' : '一段一段看'}
-            ariaLabel={segment ? '返回完整原句和图片' : '按原文分段阅读'}
-            disabled={!segment && !reading.canSegment}
-            onClick={() => changeReading(segment ? null : 0)}
-          />
-          {supportsChoice && !segment && (
-            <button
-              type="button"
-              className="CommunicationSupportPanel__spatialToggle"
-              onClick={() => setShowChoiceSource(current => !current)}
-            >
-              {showChoiceSource ? '查看图卡选择' : '查看原图序'}
-            </button>
-          )}
-          {supportsSpatial && !supportsChoice && !segment && (
-            <button
-              type="button"
-              className="CommunicationSupportPanel__spatialToggle"
-              onClick={() => setPreferSpatial(prev => !prev)}
-            >
-              {preferSpatial ? '切换平铺图序' : '按分步语法查看'}
-            </button>
-          )}
-          {!reading.canSegment && <p role="status">{reading.reason}</p>}
           {segment && (
             <div className="CommunicationSupportPanel__actions">
               <p aria-live="polite">
@@ -309,28 +340,43 @@ export default function ReceiverDisplay({
             </div>
           )}
         </section>
-        {!segment && splitHands.length === 2 && (readOnly || onRecordChoice) && (
-          <SplitHandChoice key={speechText} questions={splitHands}
-            readOnly={readOnly} savedChoiceId={savedChoiceId}
-            onRecord={id => !closedRef.current && onRecordChoice?.(id)} />
-        )}
+        {!segment &&
+          splitHands.length === 2 &&
+          (readOnly || onRecordChoice) && (
+            <SplitHandChoice
+              key={speechText}
+              questions={splitHands}
+              readOnly={readOnly}
+              savedChoiceId={savedChoiceId}
+              onRecord={id => !closedRef.current && onRecordChoice?.(id)}
+            />
+          )}
         {showChoice && (
           <ReceiverChoice
             key={speechText}
             options={choiceOptions}
             savedChoiceId={savedChoiceId}
             readOnly={readOnly}
-            onRecord={optionId => !closedRef.current && onRecordChoice?.(optionId)}
+            onRecord={optionId =>
+              !closedRef.current && onRecordChoice?.(optionId)
+            }
           />
         )}
         {supportsSpatial && !supportsChoice && preferSpatial && !segment && (
           <ClauseBoardRenderer clauseIr={clauseIr} items={visibleItems} />
         )}
         {showRecipientPrompt && (
-          <figure className="CommunicationSupportPanel__recipientPrompt" aria-label="指认收水的人">
+          <figure
+            className="CommunicationSupportPanel__recipientPrompt"
+            aria-label="指认收水的人"
+          >
             {POINTED_RECIPIENT.pictures.map((src, index) => (
-              <LocalSnapshotImage key={src} allowPackaged src={src}
-                alt={['水', '递给', '指一指', '谁'][index]} />
+              <LocalSnapshotImage
+                key={src}
+                allowPackaged
+                src={src}
+                alt={['水', '递给', '指一指', '谁'][index]}
+              />
             ))}
             <figcaption>请说话者指出水要递给谁，再一起核对。</figcaption>
           </figure>
@@ -340,7 +386,12 @@ export default function ReceiverDisplay({
           role="list"
           aria-label={sequenceLabel}
           tabIndex={0}
-          hidden={showChoice || Boolean(supportsSpatial && !supportsChoice && preferSpatial && !segment)}
+          hidden={
+            showChoice ||
+            Boolean(
+              supportsSpatial && !supportsChoice && preferSpatial && !segment
+            )
+          }
         >
           {visibleItems.map((item, index) => (
             <div
@@ -394,35 +445,6 @@ export default function ReceiverDisplay({
             </div>
           ))}
         </div>
-        {attributedItems.length > 0 && (
-          <section
-            className="CommunicationSupportPanel__displayAttribution"
-            aria-label={attributionLabel}
-          >
-            <strong>{attributionLabel}</strong>
-            <ul>
-              {attributedItems.map(item => (
-                <li key={item.key}>
-                  {item.label}：{item.details}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {onShare && (
-          <section className="CommunicationSupportPanel__displayShare">
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.share}
-              color="primary"
-              variant="contained"
-              onClick={handleShare}
-              disabled={isSharing || !items.length}
-              label={isSharing ? '生成中' : '分享整句'}
-              ariaLabel={isSharing ? '正在生成可分享图片' : '分享整句'}
-            />
-            {shareNotice && <p role="status">{shareNotice}</p>}
-          </section>
-        )}
         {!readOnly && (
           <section
             className="CommunicationSupportPanel__displayFeedback"
@@ -460,6 +482,66 @@ export default function ReceiverDisplay({
                 ariaLabel={repeatRequestedLabel}
               />
             </div>
+          </section>
+        )}
+        {hasReadingNotes && (
+          <section
+            className="CommunicationSupportPanel__readingNotes"
+            aria-label="伙伴辅助说明"
+          >
+            {hasOriginalInputNote && (
+              <p className="CommunicationSupportPanel__textReference">
+                伙伴核对原话「{originalInputText}」
+              </p>
+            )}
+            {visibleMeaningGaps.length > 0 && (
+              <p role="status">
+                请伙伴辅助解释：
+                {visibleMeaningGaps.map(item => item.token).join('、')}
+                。文字是原话参照，不表示已经理解。
+              </p>
+            )}
+            {hasDisabledSegmentNote && (
+              <>
+                <PatientActionButton
+                  action={PATIENT_ACTION_IDS.fullscreen}
+                  label="一段一段看"
+                  ariaLabel="按原文分段阅读"
+                  disabled
+                  onClick={() => changeReading(0)}
+                />
+                <p role="status">{reading.reason}</p>
+              </>
+            )}
+          </section>
+        )}
+        {onShare && (
+          <section className="CommunicationSupportPanel__displayShare">
+            <PatientActionButton
+              action={PATIENT_ACTION_IDS.share}
+              color="primary"
+              variant="contained"
+              onClick={handleShare}
+              disabled={isSharing || !items.length}
+              label={isSharing ? '生成中' : '分享整句'}
+              ariaLabel={isSharing ? '正在生成可分享图片' : '分享整句'}
+            />
+            {shareNotice && <p role="status">{shareNotice}</p>}
+          </section>
+        )}
+        {attributedItems.length > 0 && (
+          <section
+            className="CommunicationSupportPanel__displayAttribution"
+            aria-label={attributionLabel}
+          >
+            <strong>{attributionLabel}</strong>
+            <ul>
+              {attributedItems.map(item => (
+                <li key={item.key}>
+                  {item.label}：{item.details}
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </FullScreenDialogContent>

@@ -280,7 +280,10 @@ export function createExpressionDraftService({
     attemptedWrite = undefined;
     return clone(head);
   };
-  const save = (value, { startNew = false, deferPrevious = false } = {}) => {
+  const save = (
+    value,
+    { startNew = false, deferPrevious = false, keepPrevious = false } = {}
+  ) => {
     const loaded = head;
     const previous = current();
     const snapshot = normalizeExpressionDraftSnapshot(value);
@@ -322,7 +325,10 @@ export function createExpressionDraftService({
       snapshot,
       recovery: deferred
         ? [
-            { draft: normalizeExpressionDraft(previous, false), kept: false },
+            {
+              draft: normalizeExpressionDraft(previous, false),
+              kept: keepPrevious === true
+            },
             ...recovery
           ]
         : recovery,
@@ -344,7 +350,7 @@ export function createExpressionDraftService({
       updatedAt: now()
     });
   };
-  const resume = id => {
+  const resume = (id, { dropCurrent = false } = {}) => {
     const previous = current();
     if (previous?.id === id && hasResumableExpressionDraft(previous))
       return clone(previous);
@@ -352,7 +358,7 @@ export function createExpressionDraftService({
     const selected = recovery.find(entry => entry.draft.id === id);
     if (!selected) throw failure('这份待恢复表达已不可用。');
     const remaining = recovery.filter(entry => entry !== selected);
-    if (hasResumableExpressionDraft(previous))
+    if (!dropCurrent && hasResumableExpressionDraft(previous))
       remaining.unshift({
         draft: normalizeExpressionDraft(previous, false),
         kept: false

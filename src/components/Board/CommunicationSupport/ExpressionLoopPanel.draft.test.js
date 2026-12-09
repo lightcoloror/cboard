@@ -976,3 +976,192 @@ test('saved reuse cannot bypass an explicit rejection of the same ordered expres
   expect(f.repository.loadCommunicationHistory()).toEqual([]);
   wrapper.unmount();
 });
+
+test('reusing a saved phrase preserves the unfinished expression, skips surprise autoplay, and restores cleanly on undo', async () => {
+  jest.useFakeTimers();
+  const f = fixture();
+  f.data.clear();
+  const onSpeak = jest.fn();
+  const item = {
+    id: 'synthetic-saved-water',
+    sentence: '我想喝水。',
+    output: orderedPeople
+  };
+  const wrapper = controlled({
+    expressionDraftService: f.service(),
+    savedPhrases: [item],
+    onSpeak,
+    candidateAutoplayDelaySeconds: 15
+  });
+
+  selectOutput(wrapper, [coldWater]);
+  const unfinishedDraft = f.service().load();
+  expect(unfinishedDraft.snapshot.pipeline.outputSnapshot).toEqual([coldWater]);
+
+  await act(async () => {
+    reuseSaved(wrapper, item, 'reuse-over-cold-water', 'management');
+  });
+  wrapper.update();
+
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual(
+    orderedPeople
+  );
+  expect(wrapper.text()).toContain('已替换当前图序，原表达已暂存。');
+  expect(wrapper.text()).toContain('撤销替换');
+  expect(wrapper.text()).not.toContain('秒无操作后自动播报');
+
+  const replacedDraft = f.service().load();
+  expect(replacedDraft.id).not.toBe(unfinishedDraft.id);
+  expect(replacedDraft.recovery).toEqual([
+    { draft: unfinishedDraft, kept: true }
+  ]);
+
+  act(() => jest.advanceTimersByTime(20000));
+  expect(onSpeak).not.toHaveBeenCalled();
+
+  const undoButton = wrapper
+    .find(PatientActionButton)
+    .filterWhere(node => node.prop('label') === '撤销替换')
+    .first();
+  expect(undoButton).toHaveLength(1);
+  act(() => {
+    undoButton.prop('onClick')();
+  });
+  wrapper.update();
+
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual([
+    coldWater
+  ]);
+  expect(wrapper.text()).not.toContain('撤销替换');
+  expect(onSpeak).not.toHaveBeenCalled();
+
+  const restoredDraft = f.service().load();
+  expect(restoredDraft.id).toBe(unfinishedDraft.id);
+  expect(restoredDraft.snapshot.pipeline.outputSnapshot).toEqual([coldWater]);
+  expect(restoredDraft.recovery).toBeUndefined();
+  wrapper.unmount();
+});
+
+test('storage failure during saved reuse or undo keeps current expression untouched', async () => {
+  const f = fixture();
+  f.data.clear();
+  const item = {
+    id: 'synthetic-saved-water',
+    sentence: '我想喝水。',
+    output: orderedPeople
+  };
+  const onUseSavedPhrase = jest.fn();
+  const wrapper = controlled({
+    expressionDraftService: f.service(),
+    savedPhrases: [item],
+    onUseSavedPhrase,
+    candidateAutoplayDelaySeconds: 0
+  });
+
+  selectOutput(wrapper, [coldWater]);
+  const unfinishedDraft = f.service().load();
+
+  f.setFailure(true);
+  await act(async () => {
+    reuseSaved(wrapper, item, 'reuse-fail', 'management');
+  });
+  wrapper.update();
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual([
+    coldWater
+  ]);
+  expect(wrapper.text()).toContain('新表达暂时未能保存到本机');
+  expect(onUseSavedPhrase).not.toHaveBeenCalled();
+  expect(f.service().load()).toEqual(unfinishedDraft);
+
+  f.setFailure(false);
+  await act(async () => {
+    reuseSaved(wrapper, item, 'reuse-succeed', 'management');
+  });
+  wrapper.update();
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual(
+    orderedPeople
+  );
+
+  const activeAfterReuse = f.service().load();
+  f.setFailure(true);
+  act(() => {
+    wrapper
+      .find(PatientActionButton)
+      .filterWhere(node => node.prop('label') === '撤销替换')
+      .first()
+      .prop('onClick')();
+  });
+  wrapper.update();
+  expect(wrapper.find('ExpressionLoopPanel').prop('output')).toEqual(
+    orderedPeople
+  );
+  expect(wrapper.text()).toContain('暂时无法恢复替换前的图序');
+  expect(f.service().load()).toEqual(activeAfterReuse);
+  wrapper.unmount();
+});
+
+test('SavedPhraseRow passes allowPackaged to LocalSnapshotImage', () => {
+  const f = fixture();
+  f.data.clear();
+  const item = {
+    id: 'synthetic-packaged',
+    sentence: '我想喝水。',
+    output: [
+      { id: 'want', label: '我想', image: '/symbols/mulberry/want.svg' },
+      { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
+    ]
+  };
+  const wrapper = controlled({
+    expressionDraftService: f.service(),
+    savedPhrases: [item],
+    candidateAutoplayDelaySeconds: 0
+  });
+
+  const savedImages = wrapper
+    .find('.CommunicationSupportPanel__savedRow')
+    .find('LocalSnapshotImage');
+  expect(savedImages).toHaveLength(2);
+  savedImages.forEach(node => {
+    expect(node.prop('allowPackaged')).toBe(true);
+  });
+  wrapper.unmount();
+});
+
+test('reusing a saved phrase scrolls the expression review host back to the top', async () => {
+  const f = fixture();
+  f.data.clear();
+  const scroller = document.createElement('div');
+  scroller.className = 'Board__communicationSupport';
+  const host = document.createElement('div');
+  scroller.appendChild(host);
+  document.body.appendChild(scroller);
+  scroller.scrollTop = 180;
+
+  const item = {
+    id: 'synthetic-saved-scroll',
+    sentence: '我想喝水。',
+    output: orderedPeople
+  };
+  const wrapper = controlled({
+    expressionDraftService: f.service(),
+    savedPhrases: [item],
+    expressionReviewHost: host,
+    active: true,
+    candidateAutoplayDelaySeconds: 0
+  });
+
+  selectOutput(wrapper, [coldWater]);
+  scroller.scrollTop = 180;
+
+  await act(async () => {
+    reuseSaved(wrapper, item, 'reuse-scroll-reset', 'management');
+  });
+  wrapper.update();
+
+  expect(scroller.scrollTop).toBe(0);
+  expect(host.textContent).toContain('我想喝水。');
+  expect(host.textContent).toContain('撤销替换');
+
+  wrapper.unmount();
+  document.body.removeChild(scroller);
+});

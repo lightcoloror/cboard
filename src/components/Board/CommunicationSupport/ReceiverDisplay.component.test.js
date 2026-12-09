@@ -113,7 +113,10 @@ describe('ReceiverDisplay', () => {
     const sequence = ['热水', '，', '唔', '係', '，', '要', '冷水', '。'].map(
       originalToken => {
         const end = start + originalToken.length;
-        const item = { originalToken, sourceSpan: { start, end, offsetUnit: 'unicode-code-point' } };
+        const item = {
+          originalToken,
+          sourceSpan: { start, end, offsetUnit: 'unicode-code-point' }
+        };
         start = end;
         return item;
       }
@@ -138,9 +141,17 @@ describe('ReceiverDisplay', () => {
     const rows = wrapper.find('.CommunicationSupportPanel__displayItem');
     const badge = '.CommunicationSupportPanel__retractedPicture';
     expect(rows.find(badge)).toHaveLength(1);
-    expect(rows.first().find(badge).find('img').prop('src')).toBe('/symbols/mulberry/no.svg');
+    expect(
+      rows
+        .first()
+        .find(badge)
+        .find('img')
+        .prop('src')
+    ).toBe('/symbols/mulberry/no.svg');
     expect(rows.at(6).find(badge)).toHaveLength(0);
-    expect(wrapper.find('.CommunicationSupportPanel__originalText').text()).toBe(originalText);
+    expect(
+      wrapper.find('.CommunicationSupportPanel__originalText').text()
+    ).toBe(originalText);
     expect(wrapper.find(Symbol).map(item => item.prop('image'))).toEqual([
       '/hot.svg',
       '/cold.svg'
@@ -261,5 +272,114 @@ describe('ReceiverDisplay', () => {
     expect(landscapeRule).toContain('flex-direction: row');
     expect(landscapeRule).toContain('overflow-x: auto');
     expect(landscapeRule).toContain('scroll-snap-type: x proximity');
+  });
+
+  test('places picture stage and feedback before secondary reading notes when segmentation is unavailable', () => {
+    const wrapper = shallow(
+      <ReceiverDisplay
+        open
+        title="接收端全屏展示"
+        items={[
+          { id: 'you', label: '你', image: '/you.svg' },
+          { id: 'water', label: '喝水', image: '/water.svg' }
+        ]}
+        speechText="你想喝水吗？"
+        originalInputText="你想喝水吗？"
+        feedbackQuestion="你明白了吗？"
+        understoodLabel="明白了"
+        notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再说一次"
+        onClose={jest.fn()}
+        onFeedback={jest.fn()}
+        onReplay={jest.fn()}
+        onShare={jest.fn()}
+      />
+    );
+
+    const compact = wrapper.find(
+      '.CommunicationSupportPanel__reading--compact'
+    );
+    const notes = wrapper.find('.CommunicationSupportPanel__readingNotes');
+    expect(compact).toHaveLength(1);
+    expect(notes).toHaveLength(1);
+    expect(compact.find(PatientActionButton)).toHaveLength(0);
+    const disabledSegment = notes
+      .find(PatientActionButton)
+      .filterWhere(
+        button => button.prop('action') === PATIENT_ACTION_IDS.fullscreen
+      );
+    expect(disabledSegment).toHaveLength(1);
+    expect(disabledSegment.prop('disabled')).toBe(true);
+    expect(disabledSegment.prop('ariaLabel')).toBe('按原文分段阅读');
+    expect(notes.text()).toContain('图片与原文暂时无法可靠分段');
+
+    const children = wrapper
+      .find('.CommunicationSupportPanel__displayScreen')
+      .children();
+    const order = selector =>
+      children.map(node => node.is(selector)).indexOf(true);
+    expect(order('.CommunicationSupportPanel__displayOverlay')).toBeGreaterThan(
+      -1
+    );
+    expect(order('.CommunicationSupportPanel__displayOverlay')).toBeLessThan(
+      order('.CommunicationSupportPanel__displayFeedback')
+    );
+    expect(order('.CommunicationSupportPanel__displayFeedback')).toBeLessThan(
+      order('.CommunicationSupportPanel__readingNotes')
+    );
+    expect(order('.CommunicationSupportPanel__readingNotes')).toBeLessThan(
+      order('.CommunicationSupportPanel__displayShare')
+    );
+  });
+
+  test('keeps enabled segment reading toggle inside the compact header when reading can segment', () => {
+    const text = '不想喝热水，要冷水。';
+    let cursor = 0;
+    const sequence = ['不想', '喝', '热水', '，', '要', '冷水', '。'].map(
+      originalToken => {
+        const start = cursor;
+        const end = start + originalToken.length;
+        cursor = end;
+        return {
+          originalToken,
+          sourceSpan: { start, end, offsetUnit: 'unicode-code-point' }
+        };
+      }
+    );
+    const items = sequence.map(({ originalToken }) => ({
+      id: originalToken,
+      label: originalToken,
+      image: `/${originalToken}.svg`
+    }));
+    const wrapper = shallow(
+      <ReceiverDisplay
+        open
+        title="接收端全屏展示"
+        items={items}
+        sequence={sequence}
+        speechText={text}
+        feedbackQuestion="你明白了吗？"
+        understoodLabel="明白了"
+        notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再说一次"
+        onClose={jest.fn()}
+        onFeedback={jest.fn()}
+        onReplay={jest.fn()}
+      />
+    );
+
+    const compact = wrapper.find(
+      '.CommunicationSupportPanel__reading--compact'
+    );
+    const toggle = compact
+      .find(PatientActionButton)
+      .filterWhere(
+        button => button.prop('action') === PATIENT_ACTION_IDS.fullscreen
+      );
+    expect(toggle).toHaveLength(1);
+    expect(toggle.prop('disabled')).toBeFalsy();
+    expect(
+      wrapper.find('.CommunicationSupportPanel__readingNotes')
+    ).toHaveLength(0);
   });
 });

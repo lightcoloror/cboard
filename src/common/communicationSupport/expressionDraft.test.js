@@ -616,3 +616,27 @@ test('confirmed expression stays finished on replay but explicit generation can 
   expect(next.status).toBe('draft');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(1);
 });
+
+test('deferPrevious with keepPrevious marks the deferred draft kept and resume dropCurrent discards the replaced draft', () => {
+  const f = fixture(),
+    s = f.make(),
+    first = s.save(snapshot());
+  const replacementPipeline = buildExpressionLoopState([
+    { id: 'cold-water', label: '冷水' }
+  ]);
+  const replaced = s.save(
+    {
+      pipeline: replacementPipeline,
+      rejected: false,
+      candidateFeedbackEntries: []
+    },
+    { startNew: true, deferPrevious: true, keepPrevious: true }
+  );
+  expect(replaced.id).not.toBe(first.id);
+  expect(replaced.recovery).toEqual([{ draft: first, kept: true }]);
+
+  const restored = s.resume(first.id, { dropCurrent: true });
+  expect(restored.id).toBe(first.id);
+  expect(restored.snapshot).toEqual(first.snapshot);
+  expect(restored.recovery).toBeUndefined();
+});

@@ -1112,8 +1112,13 @@ export default function CommunicationManagementDialog({
                       >
                         情境：{item.lifeContext || '未分类'}
                       </Button>
-                      <Button size="small" onClick={() => reusePhrase(item)}>
-                        重用
+                      <Button
+                        color="primary"
+                        size="small"
+                        variant="contained"
+                        onClick={() => dispatchPhrase(item, 'play')}
+                      >
+                        一键播报
                       </Button>
                       <Button
                         size="small"
@@ -1121,11 +1126,8 @@ export default function CommunicationManagementDialog({
                       >
                         查看整句
                       </Button>
-                      <Button
-                        size="small"
-                        onClick={() => dispatchPhrase(item, 'play')}
-                      >
-                        一键播报
+                      <Button size="small" onClick={() => reusePhrase(item)}>
+                        重用
                       </Button>
                       <Button
                         size="small"

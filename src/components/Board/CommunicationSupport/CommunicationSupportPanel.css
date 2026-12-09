@@ -780,6 +780,33 @@
   font-variant-numeric: tabular-nums;
 }
 
+.CommunicationSupportPanel__reuseUndo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid #edcf91;
+  border-radius: 10px;
+  background: #fff7e6;
+  color: #79520d;
+  font-size: 12px;
+}
+
+.is-dark .CommunicationSupportPanel__reuseUndo {
+  border-color: #80662d;
+  background: #483b20;
+  color: #ffe1a3;
+}
+
+.CommunicationSupportHighContrast .CommunicationSupportPanel__reuseUndo {
+  border-color: #000;
+  background: #fff;
+  color: #000;
+}
+
 .CommunicationSupportPanel__expressionReviewHost:not(:empty) {
   margin-block-end: 8px;
 }
@@ -1471,13 +1498,23 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
 }
 
 .CommunicationSupportPanel__displayFeedback {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   width: min(960px, 100%);
   box-sizing: border-box;
   margin: 0 auto;
   border: 1px solid #c8d8e8;
   border-radius: 18px;
   background: #eef5ff;
+  box-shadow: 0 -4px 16px rgba(19, 49, 82, 0.12);
   padding: clamp(12px, 2vw, 20px);
+}
+
+.CommunicationSupportHighContrast .CommunicationSupportPanel__displayFeedback {
+  border-color: #000;
+  background: #fff;
+  color: #000;
 }
 
 .CommunicationSupportPanel__displayAttribution {
@@ -1734,25 +1771,44 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
     overflow-wrap: anywhere;
   }
 
+  .FullScreenDialogContent.CommunicationSupportPanel__displayScreen {
+    padding: 8px 10px 16px;
+    gap: 8px;
+  }
+
   .CommunicationSupportPanel__displayOverlay {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .CommunicationSupportPanel__displayItem {
-    min-height: 180px;
+    min-height: 152px;
     padding: 8px;
   }
 
+  .CommunicationSupportPanel__displayFeedback {
+    padding: 8px 10px;
+    border-radius: 14px;
+  }
+
+  .CommunicationSupportPanel__displayFeedbackQuestion {
+    margin: 0 0 6px;
+    font-size: 0.95rem;
+  }
+
   .CommunicationSupportPanel__displayFeedbackActions {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .CommunicationSupportPanel__feedbackButton {
-    min-height: 64px;
+    min-height: 56px;
+    min-width: 0;
+    padding: 4px !important;
+    font-size: 0.85rem !important;
   }
 
   .Symbol.CommunicationSupportPanel__symbol--display {
-    height: clamp(160px, 34vh, 260px);
+    height: clamp(144px, 28vh, 220px);
   }
 }
 
@@ -1798,10 +1854,12 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
 
 .CommunicationSupportPanel__onboardingScreen {
   display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
   box-sizing: border-box;
-  min-height: 100%;
+  overflow-y: auto;
   padding: clamp(24px, 6vw, 72px) !important;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   background: radial-gradient(circle at 90% 8%, #f8d88b 0, transparent 34%),
     linear-gradient(145deg, #fffaf0, #dceee8);
@@ -1810,6 +1868,7 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
 .CommunicationSupportPanel__onboardingCard {
   width: 100%;
   max-width: 920px;
+  margin: auto 0;
   box-sizing: border-box;
   border: 3px solid #173f36;
   border-radius: 28px;
@@ -1882,6 +1941,8 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
 }
 
 .CommunicationSupportPanel__onboardingActions {
+  flex: 0 0 auto;
+  border-top: 1px solid #cfe1db;
   padding: 16px 24px !important;
   background: #fff;
 }
@@ -1899,11 +1960,39 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
 
   .CommunicationSupportPanel__onboardingCard {
     border-radius: 20px;
-    padding: 24px 16px;
+    padding: 16px 14px;
+  }
+
+  .CommunicationSupportPanel__onboardingCard > h2 {
+    font-size: clamp(24px, 6vw, 32px);
+  }
+
+  .CommunicationSupportPanel__onboardingSteps {
+    margin-top: 14px;
+    gap: 10px;
   }
 
   .CommunicationSupportPanel__onboardingStep {
-    padding: 14px;
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .CommunicationSupportPanel__onboardingStep h3 {
+    font-size: 18px;
+  }
+
+  .CommunicationSupportPanel__onboardingStep p {
+    font-size: 15px;
+  }
+
+  .CommunicationSupportPanel__onboardingPrivacy {
+    margin-top: 14px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  .CommunicationSupportPanel__onboardingActions {
+    padding: 12px 14px !important;
   }
 
   .CommunicationSupportPanel__onboardingActions > button {
@@ -2523,6 +2612,79 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
   border: 1px solid currentColor;
   border-radius: 8px;
   overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__reading--compact {
+  width: min(960px, 100%);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 8px 12px;
+  border: 1px solid #d8e3f2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.CommunicationSupportPanel__reading--compact
+  .CommunicationSupportPanel__originalText {
+  margin: 0;
+  font-size: clamp(1.05rem, 3.8vw, 1.35rem);
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.CommunicationSupportPanel__meaningGapPill {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #79520d;
+}
+
+.CommunicationSupportPanel__readingControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.CommunicationSupportPanel__readingNotes {
+  width: min(960px, 100%);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 10px 12px;
+  border: 1px solid #d8e3f2;
+  border-radius: 12px;
+  background: #fff;
+  color: #405268;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__readingNotes p {
+  margin: 4px 0;
+}
+
+.is-dark .CommunicationSupportPanel__reading--compact,
+.is-dark .CommunicationSupportPanel__readingNotes {
+  border-color: #4d6072;
+  background: #34404c;
+  color: #f6f9fc;
+}
+
+.is-dark .CommunicationSupportPanel__meaningGapPill {
+  color: #ffe1a3;
+}
+
+.CommunicationSupportHighContrast .CommunicationSupportPanel__reading--compact,
+.CommunicationSupportHighContrast .CommunicationSupportPanel__readingNotes {
+  border-color: #000;
+  background: #fff;
+  color: #000;
+}
+
+.CommunicationSupportHighContrast .CommunicationSupportPanel__meaningGapPill {
+  color: #000;
 }
 
 .CommunicationSupportPanel__originalText {
