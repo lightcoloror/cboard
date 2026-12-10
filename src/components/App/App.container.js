@@ -82,7 +82,7 @@ export class AppContainer extends Component {
 
       if (demoMode) return;
       if (isLogged) return loggedActions();
-      return updateUnloggedUserLocation();
+      if (legacyServicesEnabled) return updateUnloggedUserLocation();
 
       async function loggedActions() {
         await updateUserDataFromAPI();

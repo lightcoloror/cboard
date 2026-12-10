@@ -6,6 +6,7 @@ export const appInsights = new ApplicationInsights({
   config: {
     disableTelemetry: !legacyServicesEnabled || NODE_ENV === 'development',
     instrumentationKey: AZURE_INST_KEY,
+    disablePageUnloadEvents: ['unload'],
     enableAutoRouteTracking: true,
     loggingLevelTelemetry: 2,
     enableCorsCorrelation: true,

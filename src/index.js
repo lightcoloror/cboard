@@ -28,7 +28,7 @@ import { getAuthenticatedCommunicationAccountId } from './common/communicationSu
 
 const demoMode = isDemoMode();
 setDemoModeOverride(demoMode ? true : null);
-if (!demoMode) {
+if (legacyServicesEnabled && !demoMode) {
   initializeAppInsights();
 }
 const { persistor } = configureStore({}, { demoMode });
@@ -59,7 +59,7 @@ const renderApp = () => {
       <PersistGate persistor={persistor}>
         <PayPalScriptProvider
           options={paypalOptions}
-          deferLoading={!legacyServicesEnabled}
+          deferLoading={true}
         >
           <SpeechProvider>
             <LanguageProvider>

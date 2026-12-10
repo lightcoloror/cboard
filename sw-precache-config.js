@@ -23,11 +23,6 @@ function mapImagesToGlobs(boards, globPrefix) {
       }
     });
   });
-  console.log(
-    globs.forEach(glob => {
-      console.log(glob);
-    })
-  );
   return globs;
 }
 
@@ -38,6 +33,7 @@ module.exports = {
   staticFileGlobs: [
     `${buildPrefix}*.html`,
     `${buildPrefix}manifest.json`,
+    `${buildPrefix}sensevoice-adapter.js`,
     `${buildPrefix}police-filing.png`,
     `${buildPrefix}audio/ask-price.wav`,
     `${buildPrefix}audio/ask-item-price.wav`,

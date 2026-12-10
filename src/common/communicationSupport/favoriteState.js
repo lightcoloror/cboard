@@ -115,7 +115,7 @@ export function createFavoriteStateStore(
       throw failure('常用语保存后核对失败，请保留当前内容并重试。');
     return copy(value);
   };
-  function read() {
+  function read({ skipMigrationWrite, onMigrationWriteFailure } = {}) {
     assertScope();
     const raw = storage.getItem(FAVORITE_STATE_KEY);
     if (!missing(raw)) return copy(validate(JSON.parse(raw)));
@@ -124,7 +124,7 @@ export function createFavoriteStateStore(
     const pendingRaw = storage.getItem(PENDING);
     const pending = missing(pendingRaw) ? null : JSON.parse(pendingRaw);
     checkPending(pending);
-    return write({
+    const migrated = {
       version: 1,
       scope: capturedScope,
       revision: 0,
@@ -136,7 +136,18 @@ export function createFavoriteStateStore(
       ).filter(p => !removed.has(p.id)),
       tombstones,
       pending
-    });
+    };
+    if (skipMigrationWrite) {
+      onMigrationWriteFailure?.();
+      return migrated;
+    }
+    try {
+      return write(migrated);
+    } catch (error) {
+      if (!onMigrationWriteFailure) throw error;
+      onMigrationWriteFailure();
+      return migrated;
+    }
   }
   function commit(expected, changes) {
     assertScope();

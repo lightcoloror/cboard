@@ -3,6 +3,8 @@ import { mount } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
 import * as symbolMatching from '../../../common/communicationSupport/symbolMatching';
+import * as visualReview from '../../../common/communicationSupport/pictogramVisualReview';
+import * as imageVerification from '../../../common/communicationSupport/browserImageVerification';
 import { createCommunicationRepository } from '../../../common/communicationSupport/repository';
 
 const mockedMatches = [
@@ -1260,7 +1262,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.unmount();
   });
 
-  test('inserts a selected pictogram and records replayable correction evidence', async () => {
+  test.each(['saved', 'quota', 'stale candidate'])('handles receiver edits when %s', async scenario => {
     const onCreateDraft = jest.fn(entry => ({
       ...entry,
       id: 'receiver-1',
@@ -1301,6 +1303,38 @@ describe('ReceiverLoopPanel', () => {
     });
     wrapper.update();
 
+    let lateResult;
+    let resolveImage;
+    let readImage;
+    let verifyImage;
+    if (scenario === 'stale candidate') {
+      readImage = jest.spyOn(visualReview, 'readReviewedPictogramImage')
+        .mockReturnValueOnce(new Promise(resolve => { resolveImage = resolve; }));
+      verifyImage = jest.spyOn(imageVerification, 'verifyBrowserLocalImage');
+      const row = wrapper.find('MatchRow').first();
+      lateResult = row.prop('onOnlineCandidatePick')(row.prop('match').id, {
+        picture: {
+          id: 'downloaded',
+          label: '迟到图片',
+          image: 'https://example.test/downloaded.png',
+          source: {
+            provider: 'arasaac',
+            originalId: '123',
+            name: 'ARASAAC',
+            license: 'CC BY-NC-SA',
+            sourceUrl: 'https://example.test/source'
+          }
+        },
+        review: {}
+      });
+      expect(readImage).toHaveBeenCalled();
+    }
+    if (scenario === 'quota') {
+      onUpdateDraft.mockImplementation(() => {
+        throw new DOMException('storage full', 'QuotaExceededError');
+      });
+    }
+
     wrapper
       .find('ForwardRef(Button)')
       .filterWhere(node => node.text() === '后加图片')
@@ -1314,7 +1348,32 @@ describe('ReceiverLoopPanel', () => {
       .simulate('click');
     wrapper.update();
 
+    if (scenario === 'quota') {
+      expect(onUpdateDraft).toHaveBeenCalled();
+      expect(onRecordCorrection).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('图片修改尚未保存');
+      wrapper.unmount();
+      return;
+    }
+    if (lateResult) {
+      const updates = onUpdateDraft.mock.calls.length;
+      verifyImage.mockResolvedValue({ status: 'available' });
+      try {
+        await act(async () => {
+          resolveImage('https://example.test/downloaded.png');
+          await lateResult;
+        });
+        wrapper.update();
+        expect(verifyImage).toHaveBeenCalledWith('https://example.test/downloaded.png');
+        expect(onUpdateDraft).toHaveBeenCalledTimes(updates);
+      } finally {
+        readImage.mockRestore();
+        verifyImage.mockRestore();
+      }
+    }
     expect(wrapper.text()).toContain('预览图片：想 / 饮料 / 喝 / 水');
+    expect(onUpdateDraft.mock.invocationCallOrder.slice(-1)[0])
+      .toBeLessThan(onRecordCorrection.mock.invocationCallOrder[0]);
     expect(onRecordCorrection).toHaveBeenCalledWith(
       expect.objectContaining({
         expressionId: 'receiver-1',
@@ -1360,6 +1419,7 @@ describe('ReceiverLoopPanel', () => {
         onApplyOutput={onApplyOutput}
         onJumpBoard={jest.fn()}
         onCreateDraft={onCreateDraft}
+        onUpdateDraft={(draft, entry) => ({ ...draft, ...entry, recordStatus: 'draft' })}
         onRecordCorrection={onRecordCorrection}
         historyItems={[]}
       />

@@ -943,6 +943,8 @@ export default function ReceiverLoopPanel({
     String(initialRecord?.inputText || '').trim()
   );
   const onlineReviewGenerationRef = useRef(null);
+  const reviewEditEpoch = useRef(0);
+  const candidateRequest = useRef(0);
   const reviewItemsRef = useRef(reviewItems);
   reviewItemsRef.current = reviewItems;
   const tileCatalog = useMemo(
@@ -986,12 +988,14 @@ export default function ReceiverLoopPanel({
   useEffect(() => {
     if (receivePhase !== 'review' || preparationMode || clarificationMode ||
       onlineReviewGenerationRef.current !== matchGenerationRef.current) return;
+    const editEpoch = reviewEditEpoch.current;
     const source = reviewedSourceTextRef.current;
     if (!source) return;
     const generation = matchGenerationRef.current;
     const epoch = currentImageOperationEpoch();
     let active = true;
     const isCurrent = () => active &&
+      editEpoch === reviewEditEpoch.current &&
       generation === matchGenerationRef.current &&
       epoch === currentImageOperationEpoch() &&
       equals(boards, matchBoardsRef.current);
@@ -1738,73 +1742,63 @@ export default function ReceiverLoopPanel({
     holdOnFailure = false,
     learn = learnFromCorrections
   ) {
+    const beforeItems = reviewItemsRef.current;
+    reviewEditEpoch.current += 1;
     setCheckedSpeakerKey(null);
     if (repairRequested) setRepairEditing(true);
     aiGenerationRef.current += 1;
     setIsAiResegmenting(false);
-    if (!holdOnFailure || clarificationMode) setReviewItems(nextItems);
-    if (!holdOnFailure || clarificationMode)
+    const showEdit = () => {
+      reviewItemsRef.current = nextItems;
+      setReviewItems(nextItems);
       setSegmentationDraft(
         formatCommunicationSegmentation(nextItems.map(item => item.token))
       );
+    };
+    if (!holdOnFailure || clarificationMode) showEdit();
     if (clarificationMode) return true;
 
-    let draft = activeDraft;
-    if ((!draft || draft.recordStatus !== 'draft') && onCreateDraft) {
-      try {
-        draft = onCreateDraft(
-          withReceiverRepair(
-            buildLocalReceiverDraft(inputText, reviewItems, dialectSourceText),
-            repairSource
-          )
-        );
-        setActiveDraft(draft);
-      } catch (error) {
-        draft = null;
-      }
-    }
-
-    if (!draft) {
+    let saved;
+    try {
+      const draft = activeDraftRef.current;
+      const entry = buildLocalReceiverDraft(inputText, nextItems, dialectSourceText);
+      saved = draft?.recordStatus === 'draft'
+        ? onUpdateDraft?.(draft, entry)
+        : onCreateDraft?.(withReceiverRepair(entry, repairSource));
+      if (!saved) throw new Error('draft unavailable');
+      setActiveDraft(saved);
+      if (holdOnFailure) showEdit();
+    } catch (_) {
+      setDraftSaveError('图片修改尚未保存，请保留当前页面并重试。');
       return false;
     }
 
-    if (onRecordCorrection) {
-      try {
-        onRecordCorrection(
-          buildReceiverCorrectionFromEdit(
-            draft,
-            action,
-            reviewItems,
-            nextItems,
-            itemId,
-            { isUsedForLearning: learn }
-          )
-        );
-      } catch (error) {
-        // Corrections are maintenance data and must not block communication.
-      }
+    try {
+      onRecordCorrection?.(
+        buildReceiverCorrectionFromEdit(saved, action, beforeItems, nextItems, itemId, {
+          isUsedForLearning: learn
+        })
+      );
+    } catch (_) {
+      // Corrections are maintenance data and must not block communication.
     }
+    return true;
+  }
 
-    if (onUpdateDraft) {
-      try {
-        const updated = onUpdateDraft(
-          draft,
-          buildLocalReceiverDraft(inputText, nextItems, dialectSourceText)
-        );
-        if (!updated) throw new Error('draft unavailable');
-        setActiveDraft(updated);
-        if (holdOnFailure) {
-          setReviewItems(nextItems);
-          setSegmentationDraft(
-            formatCommunicationSegmentation(nextItems.map(item => item.token))
-          );
-        }
-        return true;
-      } catch (error) {
-        setDraftSaveError('图片修改尚未保存，请保留当前页面并重试。');
-        return false;
-      }
-    }
+  function beginCandidateSelection(id) {
+    const request = ++candidateRequest.current;
+    const key = meaningKeyRef.current;
+    const generation = matchGenerationRef.current;
+    const imageEpoch = currentImageOperationEpoch();
+    const editEpoch = reviewEditEpoch.current;
+    const target = reviewItemsRef.current.find(item => item.id === id);
+    return () => target &&
+      request === candidateRequest.current &&
+      key === meaningKeyRef.current &&
+      generation === matchGenerationRef.current &&
+      imageEpoch === currentImageOperationEpoch() &&
+      editEpoch === reviewEditEpoch.current &&
+      reviewItemsRef.current.includes(target);
   }
 
   function moveReviewItem(itemId, offset) {
@@ -3025,46 +3019,32 @@ export default function ReceiverLoopPanel({
                     onlineReviewGenerationRef.current === matchGenerationRef.current
                   }
                   onOnlineCandidatePick={async (id, candidate) => {
-                    const key = meaningKeyRef.current;
-                    const generation = matchGenerationRef.current;
-                    const epoch = currentImageOperationEpoch();
+                    const isCurrent = beginCandidateSelection(id);
                     try {
                       const tile = await prepareReceiverOnlineCandidate(candidate);
-                      if (!tile || generation !== matchGenerationRef.current ||
-                        epoch !== currentImageOperationEpoch() ||
-                        meaningKeyRef.current !== key) return;
+                      if (!tile || !isCurrent()) return;
                       persistReceiverEdit(
-                        RECEIVER_CORRECTION_ACTIONS.replace, id,
-                        replaceReceiverReviewItem(reviewItems, id, tile), true, false
+                        RECEIVER_CORRECTION_ACTIONS.replace,
+                        id,
+                        replaceReceiverReviewItem(reviewItemsRef.current, id, tile),
+                        true,
+                        false
                       );
                     } catch (_) {
-                      if (generation === matchGenerationRef.current && epoch === currentImageOperationEpoch())
+                      if (isCurrent())
                         setReviewNotice('候选图片下载或核验未完成，可重试。');
                     }
                   }}
                   onCandidatePick={async (id, candidate) => {
                     if (candidatePendingRef.current) return;
                     candidatePendingRef.current = true;
-                    const key = meaningKeyRef.current;
-                    const generation = matchGenerationRef.current;
-                    const epoch = currentImageOperationEpoch();
-                    const isCurrent = () =>
-                      meaningKeyRef.current === key &&
-                      generation === matchGenerationRef.current &&
-                      epoch === currentImageOperationEpoch();
-                    const next = replaceReceiverReviewItem(
-                      reviewItems,
-                      id,
-                      candidate
-                    );
+                    const isCurrent = beginCandidateSelection(id);
+                    const replacement = replaceReceiverReviewItem(
+                      reviewItemsRef.current, id, candidate
+                    ).filter(item => item.id === id);
                     try {
-                      await prepareSelectedPackagedImages(
-                        next.filter(item => item.id === id),
-                        { isCurrent }
-                      );
-                      const image = await verifyBrowserLocalImage(
-                        candidate.tile.image
-                      );
+                      await prepareSelectedPackagedImages(replacement, { isCurrent });
+                      const image = await verifyBrowserLocalImage(candidate.tile.image);
                       if (!isCurrent()) return;
                       if (image.status !== 'available') {
                         setReviewNotice(
@@ -3075,7 +3055,7 @@ export default function ReceiverLoopPanel({
                       persistReceiverEdit(
                         RECEIVER_CORRECTION_ACTIONS.replace,
                         id,
-                        next,
+                        replaceReceiverReviewItem(reviewItemsRef.current, id, candidate),
                         true,
                         false
                       );

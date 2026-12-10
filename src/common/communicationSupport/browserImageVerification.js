@@ -293,7 +293,7 @@ export async function prepareSelectedPackagedImages(
         .filter(
           source =>
             typeof source === 'string' &&
-            /^\/symbols\/(arasaac|mulberry|cboard)\/[A-Za-z0-9_.,()' /-]+\.(png|jpe?g|gif|webp|svg)$/i.test(
+            /^\/symbols\/(arasaac|mulberry|cboard|curated-v1)\/[A-Za-z0-9_.,()' /-]+\.(png|jpe?g|gif|webp|svg)$/i.test(
               source
             ) &&
             !source.split('/').includes('..')

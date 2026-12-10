@@ -35,6 +35,30 @@ const receiverDraft = {
 };
 
 describe('communication repository schema migration', () => {
+  test.each(['', ':before-history-50'])('preserves raw legacy history when writing %s hits quota', suffix => {
+    const historyKey = 'cboard_tuyujia_history';
+    const raw = JSON.stringify(Array.from({ length: 55 }, (_, index) => ({
+      direction: 'express',
+      sentence: `phrase ${index}`,
+      labels: [`phrase ${index}`],
+      createdAt: index + 1
+    })));
+    const storage = createMemoryStorage({ [historyKey]: raw });
+    const setItem = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === historyKey + suffix)
+        throw new DOMException('storage full', 'QuotaExceededError');
+      return setItem(key, value);
+    };
+    const repository = createCommunicationRepository({ storage, now: () => 100 });
+    const notice = jest.fn();
+    expect(repository.loadCommunicationHistory()).toHaveLength(50);
+    expect(repository.loadCommunicationSavedPhrases()).toEqual([]);
+    expect(repository.getActiveConversationSession(notice)).toBeTruthy();
+    expect(notice).toHaveBeenCalled();
+    expect(storage.snapshot()).toEqual({ [historyKey]: raw });
+  });
+
   test('initializes schema v1 once on a fresh installation', () => {
     const storage = createMemoryStorage();
     const repository = createCommunicationRepository({

@@ -2667,6 +2667,60 @@ describe('CommunicationSupportPanel receiver flow', () => {
     );
   });
 
+  test('keeps the panel readable when local migration is unavailable', async () => {
+    localData.loadCommunicationSavedPhrases.mockImplementationOnce(report => {
+      report();
+      return [];
+    });
+    let wrapper;
+    await act(async () => {
+      wrapper = mount(<CommunicationSupportPanel {...props} />);
+    });
+    expect(wrapper.find('ExpressionLoopPanel').exists()).toBe(true);
+    expect(wrapper.text()).toContain(
+      '本机存储空间不足或暂不可写，原有数据已保留，请先导出或清理后再保存'
+    );
+    wrapper.unmount();
+  });
+
+  test('serializes saved phrase updates and coalesces pending snapshots', async () => {
+    let wrapper;
+    API.getSettings.mockResolvedValue({});
+    await act(async () => {
+      wrapper = mount(
+        <CommunicationSupportPanel {...props} isLogged accountId="queue-account" />
+      );
+    });
+    API.updateSettings.mockClear();
+    let resolveFirst;
+    API.updateSettings.mockReturnValueOnce(new Promise(resolve => {
+      resolveFirst = resolve;
+    }));
+    const save = wrapper.find('ExpressionLoopPanel').prop('onSavePhrase');
+    const snapshot = sentence => [{
+      id: sentence, sentence, output: [{ id: sentence, label: sentence }],
+      createdAt: 1
+    }];
+    let phrases = [];
+    localData.loadCommunicationSavedPhrases.mockImplementation(() => phrases);
+    localData.overwriteCommunicationSavedPhrases.mockImplementation(items => {
+      phrases = items;
+    });
+    act(() => {
+      ['first', 'second', 'third'].forEach(sentence => save(snapshot(sentence)[0]));
+    });
+    expect(API.updateSettings).toHaveBeenCalledTimes(1);
+    expect(API.updateSettings.mock.calls[0][0].communicationSupport.savedPhrases)
+      .toEqual([expect.objectContaining({ sentence: 'first' })]);
+    await act(async () => resolveFirst({}));
+    expect(API.updateSettings).toHaveBeenCalledTimes(2);
+    expect(API.updateSettings.mock.calls[1][0].communicationSupport.savedPhrases)
+      .toEqual(expect.arrayContaining(['first', 'second', 'third'].map(sentence =>
+        expect.objectContaining({ sentence })
+      )));
+    wrapper.unmount();
+  });
+
   test('loads legacy tuyujia remote settings and syncs them back through communicationSupport', async () => {
     localData.loadCommunicationSavedPhrases.mockReturnValue([]);
     localData.loadCommunicationHistory.mockReturnValue([]);

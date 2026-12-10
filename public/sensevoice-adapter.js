@@ -53,6 +53,14 @@ function unlockSharedAudioContext() {
   }
 }
 
+function releaseSharedAudioContext(context) {
+  if (!context || sharedUnlockedAudioContext !== context) return;
+  sharedUnlockedAudioContext = null;
+  if (context.state !== 'closed') {
+    void context.close?.().catch?.(() => {});
+  }
+}
+
 function downsampleTo16k(samples, sourceSampleRate) {
   if (!samples || samples.length === 0) return new Float32Array(0);
   if (
@@ -988,6 +996,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
 
 if (typeof window !== 'undefined') {
   window.__tuyujiaUnlockSenseVoiceAudioContext = unlockSharedAudioContext;
+  window.__tuyujiaReleaseSenseVoiceAudioContext = releaseSharedAudioContext;
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {

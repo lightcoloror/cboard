@@ -467,28 +467,6 @@ export function createCommunicationRepository({
 } = {}) {
   assertKeyValueStore(storage);
 
-  // Preserve the original collection before the new 50-item policy can cause a
-  // migration/write. This recovery copy is local and is never a sync payload.
-  for (const historyKey of [
-    COMMUNICATION_STORAGE_KEYS.history,
-    LEGACY_COMMUNICATION_STORAGE_KEYS.history,
-    COMMUNICATION_STORAGE_KEYS.receiverRecords
-  ]) {
-    const raw = historyKey && storage.getItem(historyKey);
-    if (raw && !storage.getItem(`${historyKey}:before-history-50`)) {
-      const entries = safeParse(raw, []);
-      const retainedHistory =
-        historyKey === COMMUNICATION_STORAGE_KEYS.receiverRecords &&
-        Array.isArray(entries)
-          ? entries.filter(entry => entry.recordStatus !== 'draft')
-          : entries;
-      if (Array.isArray(retainedHistory) && retainedHistory.length > 50) {
-        if (storage.setItem(`${historyKey}:before-history-50`, raw) === false)
-          throw new Error('无法备份旧历史，已停止更新');
-      }
-    }
-  }
-
   if (typeof now !== 'function') {
     throw new TypeError('Communication repository requires a clock function');
   }
@@ -513,16 +491,75 @@ export function createCommunicationRepository({
           `${prefix}_${now().toString(36)}_${Math.random()
             .toString(36)
             .slice(2, 10)}`;
-  const repositorySchema = migrateCommunicationRepositoryStorage({
-    storage,
-    now,
-    createId: createRepositoryId,
-    maxItems: itemLimit,
-    maxMissingTokens: missingTokenLimit,
-    maxPersonalImagePreferences: personalImagePreferenceLimit
-  });
+  // Stage migration before touching storage. Try new keys first so a full store
+  // cannot compact existing data before discovering that it cannot migrate.
+  const staged = new Map();
+  const originals = new Map();
+  const written = [];
+  let repositorySchema;
+  try {
+    // Preserve the original collection before the new 50-item policy can cause a
+    // migration/write. This recovery copy is local and is never a sync payload.
+    for (const historyKey of [
+      COMMUNICATION_STORAGE_KEYS.history,
+      LEGACY_COMMUNICATION_STORAGE_KEYS.history,
+      COMMUNICATION_STORAGE_KEYS.receiverRecords
+    ]) {
+      const raw = historyKey && storage.getItem(historyKey);
+      if (raw && !storage.getItem(`${historyKey}:before-history-50`)) {
+        const entries = safeParse(raw, []);
+        const retainedHistory =
+          historyKey === COMMUNICATION_STORAGE_KEYS.receiverRecords &&
+          Array.isArray(entries)
+            ? entries.filter(entry => entry.recordStatus !== 'draft')
+            : entries;
+        if (Array.isArray(retainedHistory) && retainedHistory.length > 50) {
+          staged.set(`${historyKey}:before-history-50`, raw);
+        }
+      }
+    }
+
+    repositorySchema = migrateCommunicationRepositoryStorage({
+      storage: {
+        getItem: key => staged.has(key) ? staged.get(key) : storage.getItem(key),
+        setItem: (key, value) => staged.set(key, value)
+      },
+      now,
+      createId: createRepositoryId,
+      maxItems: itemLimit,
+      maxMissingTokens: missingTokenLimit,
+      maxPersonalImagePreferences: personalImagePreferenceLimit
+    });
+    staged.forEach((_, key) => originals.set(key, storage.getItem(key)));
+    const keys = [...staged.keys()].sort(
+      (left, right) => Number(originals.get(left) != null) -
+        Number(originals.get(right) != null)
+    );
+    keys.forEach(key => {
+      if (storage.setItem(key, staged.get(key)) === false)
+        throw new Error('Communication repository migration write failed');
+      written.push(key);
+    });
+  } catch (_) {
+    const failedRestores = new Set();
+    written.reverse().forEach(key => {
+      try {
+        const original = originals.get(key);
+        if (original == null) {
+          if (!failedRestores.has(key)) storage.removeItem?.(key);
+        } else if (storage.setItem(key, original) === false) {
+          failedRestores.add(`${key}:before-history-50`);
+        }
+      } catch (_) {
+        failedRestores.add(`${key}:before-history-50`);
+      }
+    });
+    repositorySchema = { status: 'write-unavailable' };
+  }
 
   function writeStorageValue(key, value) {
+    if (repositorySchema.status === 'write-unavailable')
+      throw new Error('Communication repository storage is temporarily read-only');
     if (repositorySchema.status === 'future') {
       throw new Error(
         'Communication repository data uses a newer schema version'
@@ -604,14 +641,16 @@ export function createCommunicationRepository({
     return session;
   }
 
-  function getActiveConversationSession() {
+  function getActiveConversationSession(onStorageUnavailable) {
+    if (repositorySchema.status === 'write-unavailable')
+      onStorageUnavailable?.();
     const previous = readConversationSession();
     const resolved = resolveConversationSession(previous, {
       now,
       createId: createRepositoryId
     });
 
-    if (resolved.reason !== 'active') {
+    if (resolved.reason !== 'active' && repositorySchema.status !== 'write-unavailable') {
       // Idle expiry clears AI context, not unfinished human work. Carry only
       // this patient's draft forward; an explicit new conversation stays empty.
       if (resolved.reason === 'idle' && previous) {
@@ -676,8 +715,13 @@ export function createCommunicationRepository({
   function loadCommunicationSavedPhraseTombstones() {
     return readFavoriteState().tombstones;
   }
-  function loadCommunicationSavedPhrases() {
-    return readFavoriteState().phrases;
+  function loadCommunicationSavedPhrases(onStorageUnavailable = () => {}) {
+    if (repositorySchema.status === 'future') return readFavoriteState().phrases;
+    const allowLegacy = repositorySchema.status === 'write-unavailable';
+    return favoriteStore.read({
+      skipMigrationWrite: allowLegacy,
+      onMigrationWriteFailure: onStorageUnavailable
+    }).phrases;
   }
   function overwriteCommunicationSavedPhraseTombstones(entries) {
     const expected = observedFavorites || readFavoriteState();

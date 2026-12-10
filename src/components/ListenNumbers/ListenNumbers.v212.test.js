@@ -132,6 +132,21 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
     delete window.__tuyujiaUnlockSenseVoiceAudioContext;
   });
 
+  test('unmount stops a pending WAV and closes its prewarmed context', async () => {
+    const close = jest.fn().mockResolvedValue(undefined);
+    window.__tuyujiaUnlockSenseVoiceAudioContext = () => ({ close });
+    let resolvePlayback;
+    mockPlay.mockReturnValue(new Promise(resolve => { resolvePlayback = resolve; }));
+    const { wrapper, getCtx } = mountListenNumbers('/listen-numbers');
+    act(() => getCtx().askPrice('item'));
+    wrapper.unmount();
+    expect(mockPlayerStop).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    await act(async () => resolvePlayback({ ok: true }));
+    jest.runOnlyPendingTimers();
+    expect(mockStartListening).not.toHaveBeenCalled();
+  });
+
   test('unlocks SenseVoice AudioContext synchronously on askPrice and waits 200ms tail cooldown before listening', async () => {
     const unlockSpy = jest.fn();
     window.__tuyujiaUnlockSenseVoiceAudioContext = unlockSpy;

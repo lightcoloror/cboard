@@ -379,6 +379,42 @@ const CBOARD_GRID_TO_COMMUNICATION = {
   [DISPLAY_SIZE_EXTRALARGE]: 2
 };
 
+// Keep writes ordered across remounts of the same account. Only the latest
+// pending snapshot needs to follow an in-flight update.
+const settingsWriteQueues = new Map();
+function queueCommunicationSettings(accountId, isCurrent, payload) {
+  return new Promise(resolve => {
+    let queue = settingsWriteQueues.get(accountId);
+    const snapshot = { isCurrent, payload, resolve };
+    if (queue) {
+      queue.pending?.resolve();
+      queue.pending = snapshot;
+      return;
+    }
+    queue = { pending: snapshot };
+    settingsWriteQueues.set(accountId, queue);
+    async function flush() {
+      while (queue.pending) {
+        const next = queue.pending;
+        queue.pending = null;
+        try {
+          if (next.isCurrent()) {
+            await API.updateSettings(
+              createCommunicationSupportSettingsPatch(next.payload)
+            );
+          }
+        } catch (_) {
+          // The local snapshot remains available for a later sync.
+        } finally {
+          next.resolve();
+        }
+      }
+      settingsWriteQueues.delete(accountId);
+    }
+    void flush();
+  });
+}
+
 async function loadMergedReceiverCloudData() {
   const requestScope = getCommunicationStorageScopeKey();
   const localRecords = loadReceiverRecords();
@@ -762,11 +798,17 @@ function CommunicationSupportWorkspace({
     [scopeKey]
   );
 
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   useEffect(() => {
-    setSavedPhrases(loadCommunicationSavedPhrases());
-    setHistoryItems(loadCommunicationHistory());
-    setMissingTokenRecords(loadMissingTokens());
-    setConversationSession(getActiveConversationSession());
+    const reportStorageUnavailable = () => setStorageUnavailable(true);
+    try {
+      setHistoryItems(loadCommunicationHistory());
+      setSavedPhrases(loadCommunicationSavedPhrases(reportStorageUnavailable));
+      setMissingTokenRecords(loadMissingTokens());
+      setConversationSession(getActiveConversationSession(reportStorageUnavailable));
+    } catch (_) {
+      reportStorageUnavailable();
+    }
   }, []);
 
   useEffect(
@@ -823,9 +865,7 @@ function CommunicationSupportWorkspace({
             mergedSettings.history
           );
           if (!isCurrent()) return;
-          await API.updateSettings(
-            createCommunicationSupportSettingsPatch(cloudSettings)
-          );
+          await queueCommunicationSettings(accountId, isCurrent, cloudSettings);
         } catch (error) {
           // Local fallback is already loaded above.
         }
@@ -879,13 +919,7 @@ function CommunicationSupportWorkspace({
 
     if (!isLogged || !accountId || !isCurrent()) return;
 
-    try {
-      await API.updateSettings(
-        createCommunicationSupportSettingsPatch(payload)
-      );
-    } catch (error) {
-      // Keep local fallback even if remote sync fails.
-    }
+    await queueCommunicationSettings(accountId, isCurrent, payload);
   }
 
   function refreshSavedPhrases() {
@@ -1948,6 +1982,11 @@ function CommunicationSupportWorkspace({
         )}
       </div>
 
+      {storageUnavailable && (
+        <div role="status" className="CommunicationSupportPanel__environmentNotice">
+          本机存储空间不足或暂不可写，原有数据已保留，请先导出或清理后再保存
+        </div>
+      )}
       <div id="communication-expression-panel" hidden={!isExpanded}>
         <div className="CommunicationSupportPanel__toolbar">
           <strong>{copy.expressTab}</strong>

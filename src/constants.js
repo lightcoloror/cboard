@@ -6,9 +6,23 @@ const DEV_API_URL = process.env.REACT_APP_DEV_API_URL || null;
 export const ARASAAC_BASE_PATH_API = 'https://api.arasaac.org/api/';
 export const GLOBALSYMBOLS_BASE_PATH_API = 'https://globalsymbols.com/api/v1/';
 
+const localApiUrl = `${window.location.origin}/api/`;
+const isLocalOrLiteral = /^(?:localhost|(?:\d{1,3}\.){3}\d{1,3}|\[[^\]]+\])(?::\d+)?$/i.test(host);
+function resolveApiUrl(candidate) {
+  try {
+    new URL(candidate);
+    return candidate;
+  } catch (_) {
+    return localApiUrl;
+  }
+}
+
 const RAW_API_URL = isCordova()
   ? 'https://api.app.cboard.io/'
-  : DEV_API_URL || `${window.location.protocol}//api.${host}`;
+  : resolveApiUrl(
+      DEV_API_URL ||
+        (isLocalOrLiteral ? localApiUrl : `${window.location.protocol}//api.${host}`)
+    );
 const RAW_API_URL_LAST_CHAR = RAW_API_URL.length - 1;
 export const API_URL =
   RAW_API_URL[RAW_API_URL_LAST_CHAR] === '/' ? RAW_API_URL : `${RAW_API_URL}/`;

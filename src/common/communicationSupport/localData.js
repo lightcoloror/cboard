@@ -239,8 +239,8 @@ export function removePersonalImagePreference(tileId, options) {
   return createDefaultStore().removePersonalImagePreference(tileId, options);
 }
 
-export function loadCommunicationSavedPhrases() {
-  return createDefaultStore().loadCommunicationSavedPhrases();
+export function loadCommunicationSavedPhrases(onStorageUnavailable) {
+  return createDefaultStore().loadCommunicationSavedPhrases(onStorageUnavailable);
 }
 
 export function loadCommunicationSavedPhraseTombstones() {
@@ -320,8 +320,8 @@ export function overwriteExpressionCandidateFeedbackDrafts(entries) {
   );
 }
 
-export function getActiveConversationSession() {
-  return createDefaultStore().getActiveConversationSession();
+export function getActiveConversationSession(onStorageUnavailable) {
+  return createDefaultStore().getActiveConversationSession(onStorageUnavailable);
 }
 
 export function resetConversationSession() {

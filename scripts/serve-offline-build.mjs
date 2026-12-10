@@ -19,12 +19,15 @@ const CONTENT_TYPES = {
   '.ico': 'image/x-icon',
   '.jpeg': 'image/jpeg',
   '.jpg': 'image/jpeg',
+  '.map': 'application/json; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.ogg': 'audio/ogg',
   '.png': 'image/png',
   '.svg': 'image/svg+xml; charset=utf-8',
   '.ttf': 'font/ttf',
+  '.wav': 'audio/wav',
   '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.woff': 'font/woff',
@@ -43,7 +46,7 @@ function resolveBuildPath(pathname) {
   return candidate;
 }
 
-async function findResponseFile(requestUrl) {
+async function findResponseFile(requestUrl, headers) {
   const pathname = new URL(requestUrl, `http://${host}:${port}`).pathname;
   const candidate = resolveBuildPath(pathname);
 
@@ -59,11 +62,19 @@ async function findResponseFile(requestUrl) {
         return { path: indexPath, size: indexInfo.size };
       }
     } catch (error) {
-      if (error.code !== 'ENOENT') {
+      if (!['ENOENT', 'ENOTDIR'].includes(error.code)) {
         throw error;
       }
     }
   }
+
+  if (
+    !candidate ||
+    Object.prototype.hasOwnProperty.call(CONTENT_TYPES, extname(candidate).toLowerCase()) ||
+    /^\/(?:static|symbols|audio|api)(?:\/|$)/i.test(decodeURIComponent(pathname)) ||
+    (headers['sec-fetch-mode'] && headers['sec-fetch-mode'] !== 'navigate') ||
+    (headers.accept && !headers.accept.includes('text/html') && !headers.accept.includes('*/*'))
+  ) return null;
 
   const fallbackPath = join(buildRoot, 'index.html');
   const fallbackInfo = await stat(fallbackPath);
@@ -78,7 +89,12 @@ const server = createServer(async (request, response) => {
   }
 
   try {
-    const file = await findResponseFile(request.url || '/');
+    const file = await findResponseFile(request.url || '/', request.headers);
+    if (!file) {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
     const extension = extname(file.path).toLowerCase();
 
     response.writeHead(200, {

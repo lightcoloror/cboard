@@ -6,6 +6,7 @@ import { IntlProvider } from 'react-intl';
 import { DEFAULT_LANG } from '../../components/App/App.constants';
 import { changeLang, setLangs } from './LanguageProvider.actions';
 import { showNotification } from '../../components/Notifications/Notifications.actions';
+import fallbackMessages from '../../translations/en-US.json';
 import { importTranslation } from '../../i18n';
 
 export class LanguageProvider extends Component {
@@ -27,7 +28,8 @@ export class LanguageProvider extends Component {
 
   state = {
     messages: null,
-    messagesLang: null
+    messagesLang: null,
+    fallback: false
   };
 
   translationRequest = 0;
@@ -71,15 +73,16 @@ export class LanguageProvider extends Component {
     importTranslation(requestedLang)
       .then(messages => {
         if (isCurrent()) {
-          this.setState({ messages, messagesLang: requestedLang });
+          this.setState({ messages, messagesLang: requestedLang, fallback: false });
         }
       })
       .catch(() => {
         if (!isCurrent()) return;
+        this.setState({ fallback: true });
         if (!platformLangs.includes(DEFAULT_LANG)) {
           setLangs([...platformLangs, DEFAULT_LANG]);
         }
-        changeLang(DEFAULT_LANG);
+        if (requestedLang !== DEFAULT_LANG) changeLang(DEFAULT_LANG);
         showNotification(`A ${requestedLang} translation was not found!.
           Go to Settings if you want to change language.`);
       });
@@ -89,14 +92,13 @@ export class LanguageProvider extends Component {
     const { lang, children } = this.props;
 
     const activeLang = lang || DEFAULT_LANG;
-    const locale = activeLang.slice(0, 2);
-
-    if (!this.state.messages || this.state.messagesLang !== activeLang) {
-      return null;
-    }
+    const loaded = this.state.messagesLang === activeLang;
+    if (!loaded && !this.state.fallback) return null;
+    const locale = (loaded ? activeLang : DEFAULT_LANG).slice(0, 2);
+    const messages = loaded ? this.state.messages : fallbackMessages;
 
     return (
-      <IntlProvider locale={locale} key={locale} messages={this.state.messages}>
+      <IntlProvider locale={locale} key={locale} messages={messages}>
         {React.Children.only(children)}
       </IntlProvider>
     );

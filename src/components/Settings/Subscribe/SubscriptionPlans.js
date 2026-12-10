@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Grid from '@material-ui/core/Grid';
 import Card from '@material-ui/core/Card';
 import Box from '@material-ui/core/Box';
@@ -7,7 +7,13 @@ import Typography from '@material-ui/core/Typography';
 import PropTypes from 'prop-types';
 import { makeStyles } from '@material-ui/core/styles';
 import { FormattedMessage } from 'react-intl';
-import { PayPalButtons } from '@paypal/react-paypal-js';
+import {
+  DISPATCH_ACTION,
+  PayPalButtons,
+  SCRIPT_LOADING_STATE,
+  usePayPalScriptReducer
+} from '@paypal/react-paypal-js';
+import { legacyServicesEnabled } from '../../../legacyServices';
 
 import {
   INCLUDED_FEATURES,
@@ -67,6 +73,19 @@ const useStyles = makeStyles({
     color: 'green'
   }
 });
+
+function SubscriptionPayPalButtons(props) {
+  const [{ isInitial }, dispatch] = usePayPalScriptReducer();
+  useEffect(() => {
+    if (isInitial) {
+      dispatch({
+        type: DISPATCH_ACTION.LOADING_STATUS,
+        value: SCRIPT_LOADING_STATE.PENDING
+      });
+    }
+  }, [dispatch, isInitial]);
+  return <PayPalButtons {...props} />;
+}
 
 const SubscriptionPlans = ({
   subscription,
@@ -282,8 +301,8 @@ const SubscriptionPlans = ({
                       <FormattedMessage {...messages.subscribe} />
                     </Button>
                   )}
-                  {!isCordova() && isLogged && (
-                    <PayPalButtons
+                  {!isCordova() && isLogged && legacyServicesEnabled && (
+                    <SubscriptionPayPalButtons
                       style={paypalButtonsStyle}
                       disabled={!canPurchase}
                       fundingSource={undefined}

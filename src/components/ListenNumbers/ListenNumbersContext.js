@@ -144,6 +144,7 @@ export function ListenNumbersProvider({ children, accountId }) {
   const activeSession = useRef(null);
   const drainingSession = useRef(null);
   const audioPlayer = useRef(null);
+  const prewarmedContext = useRef(null);
   const promptCooldownTimer = useRef(null);
   const inactivityTimer = useRef(null);
   const promoMemoryRef = useRef([]);
@@ -275,20 +276,33 @@ export function ListenNumbersProvider({ children, accountId }) {
     }
   }, []);
 
+  const releasePromptAudio = useCallback(() => {
+    const player = audioPlayer.current;
+    audioPlayer.current = null;
+    player?.stop();
+    const context = prewarmedContext.current;
+    prewarmedContext.current = null;
+    if (!context) return;
+    if (window.__tuyujiaReleaseSenseVoiceAudioContext) {
+      window.__tuyujiaReleaseSenseVoiceAudioContext(context);
+    } else if (context.state !== 'closed') {
+      void context.close?.().catch?.(() => {});
+    }
+  }, []);
+
   const abortSession = useCallback(
     () => {
       activeSession.current = null;
       drainingSession.current = null;
       clearTimers();
-      audioPlayer.current?.stop();
-      audioPlayer.current = null;
+      releasePromptAudio();
       if (typeof cancelListening === 'function') {
         cancelListening();
       } else {
         stopListening();
       }
     },
-    [cancelListening, clearTimers, stopListening]
+    [cancelListening, clearTimers, releasePromptAudio, stopListening]
   );
 
   const scheduleInactivityStop = useCallback(
@@ -453,10 +467,10 @@ export function ListenNumbersProvider({ children, accountId }) {
   const askPrice = useCallback(
     scene => {
       if (!['item', 'total'].includes(scene) || audioPlayer.current) return;
-      if (typeof window !== 'undefined') {
-        window.__tuyujiaUnlockSenseVoiceAudioContext?.();
-      }
       abortSession();
+      if (typeof window !== 'undefined') {
+        prewarmedContext.current = window.__tuyujiaUnlockSenseVoiceAudioContext?.();
+      }
       clearResults();
       setPriceScene(scene);
       const session = { scene };
@@ -545,8 +559,7 @@ export function ListenNumbersProvider({ children, accountId }) {
       activeSession.current = null;
       drainingSession.current = session;
       clearTimers();
-      audioPlayer.current?.stop();
-      audioPlayer.current = null;
+      releasePromptAudio();
       stopListening();
       setStatus(current => {
         if (current === 'listening' || current === 'playing') {
@@ -556,7 +569,7 @@ export function ListenNumbersProvider({ children, accountId }) {
         return current;
       });
     },
-    [clearTimers, stopListening]
+    [clearTimers, releasePromptAudio, stopListening]
   );
 
   useEffect(
@@ -640,7 +653,9 @@ export function ListenNumbersProvider({ children, accountId }) {
     [location.pathname, abortSession]
   );
 
-  useEffect(() => () => clearTimers(), [clearTimers]);
+  const abortOnUnmount = useRef(abortSession);
+  abortOnUnmount.current = abortSession;
+  useEffect(() => () => abortOnUnmount.current(), []);
 
   const value = {
     language,
