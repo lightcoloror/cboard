@@ -312,7 +312,7 @@ const DEFAULT_COPY = {
   reuse: '重用',
   noSavedPhrases: '还没有收藏的短句。',
   receiveSectionTitle: '文字转图片',
-  receiveHint: '使用当前已加载 boards 内的 tiles 做匹配',
+  receiveHint: '自动匹配当前图板中的图片',
   listening: '聆听中...',
   receivePlaceholder: '例如：想喝水、想要苹果、头疼',
   generateSequence: '生成图片序列',
@@ -805,7 +805,9 @@ function CommunicationSupportWorkspace({
       setHistoryItems(loadCommunicationHistory());
       setSavedPhrases(loadCommunicationSavedPhrases(reportStorageUnavailable));
       setMissingTokenRecords(loadMissingTokens());
-      setConversationSession(getActiveConversationSession(reportStorageUnavailable));
+      setConversationSession(
+        getActiveConversationSession(reportStorageUnavailable)
+      );
     } catch (_) {
       reportStorageUnavailable();
     }
@@ -1931,7 +1933,7 @@ function CommunicationSupportWorkspace({
             label={copy.receiveTab}
             ariaLabel={copy.receiverDialogTitle}
           />
-          <ListenNumbersEntryButton />
+          <ListenNumbersEntryButton scopeKey={scopeKey} output={output} />
           <PatientActionButton
             action={PATIENT_ACTION_IDS.emergency}
             color="secondary"
@@ -1983,7 +1985,10 @@ function CommunicationSupportWorkspace({
       </div>
 
       {storageUnavailable && (
-        <div role="status" className="CommunicationSupportPanel__environmentNotice">
+        <div
+          role="status"
+          className="CommunicationSupportPanel__environmentNotice"
+        >
           本机存储空间不足或暂不可写，原有数据已保留，请先导出或清理后再保存
         </div>
       )}
@@ -2055,6 +2060,7 @@ function CommunicationSupportWorkspace({
                 )
               }
               key={`express-${scopeKey}-${expressionDraftEpoch}`}
+              scopeKey={scopeKey}
               output={output}
               expressionDraftService={expressionDraftService}
               outputBarVisible={outputBarVisible && !clarificationOpen}

@@ -484,37 +484,6 @@ export default function ReceiverDisplay({
             </div>
           </section>
         )}
-        {hasReadingNotes && (
-          <section
-            className="CommunicationSupportPanel__readingNotes"
-            aria-label="伙伴辅助说明"
-          >
-            {hasOriginalInputNote && (
-              <p className="CommunicationSupportPanel__textReference">
-                伙伴核对原话「{originalInputText}」
-              </p>
-            )}
-            {visibleMeaningGaps.length > 0 && (
-              <p role="status">
-                请伙伴辅助解释：
-                {visibleMeaningGaps.map(item => item.token).join('、')}
-                。文字是原话参照，不表示已经理解。
-              </p>
-            )}
-            {hasDisabledSegmentNote && (
-              <>
-                <PatientActionButton
-                  action={PATIENT_ACTION_IDS.fullscreen}
-                  label="一段一段看"
-                  ariaLabel="按原文分段阅读"
-                  disabled
-                  onClick={() => changeReading(0)}
-                />
-                <p role="status">{reading.reason}</p>
-              </>
-            )}
-          </section>
-        )}
         {onShare && (
           <section className="CommunicationSupportPanel__displayShare">
             <PatientActionButton
@@ -529,21 +498,55 @@ export default function ReceiverDisplay({
             {shareNotice && <p role="status">{shareNotice}</p>}
           </section>
         )}
-        {attributedItems.length > 0 && (
-          <section
-            className="CommunicationSupportPanel__displayAttribution"
-            aria-label={attributionLabel}
-          >
-            <strong>{attributionLabel}</strong>
-            <ul>
-              {attributedItems.map(item => (
-                <li key={item.key}>
-                  {item.label}：{item.details}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <details>
+          <summary>图片来源与照护说明</summary>
+          {hasReadingNotes && (
+            <section
+              className="CommunicationSupportPanel__readingNotes"
+              aria-label="伙伴辅助说明"
+            >
+              {hasOriginalInputNote && (
+                <p className="CommunicationSupportPanel__textReference">
+                  伙伴核对原话「{originalInputText}」
+                </p>
+              )}
+              {visibleMeaningGaps.length > 0 && (
+                <p role="status">
+                  请伙伴辅助解释：
+                  {visibleMeaningGaps.map(item => item.token).join('、')}
+                  。文字是原话参照，不表示已经理解。
+                </p>
+              )}
+              {hasDisabledSegmentNote && (
+                <>
+                  <PatientActionButton
+                    action={PATIENT_ACTION_IDS.fullscreen}
+                    label="一段一段看"
+                    ariaLabel="按原文分段阅读"
+                    disabled
+                    onClick={() => changeReading(0)}
+                  />
+                  <p role="status">{reading.reason}</p>
+                </>
+              )}
+            </section>
+          )}
+          {attributedItems.length > 0 && (
+            <section
+              className="CommunicationSupportPanel__displayAttribution"
+              aria-label={attributionLabel}
+            >
+              <strong>{attributionLabel}</strong>
+              <ul>
+                {attributedItems.map(item => (
+                  <li key={item.key}>
+                    {item.label}：{item.details}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </details>
       </FullScreenDialogContent>
     </FullScreenDialog>
   );

@@ -2758,3 +2758,32 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
   font-size: 1.5em;
   line-height: 1;
 }
+
+.CommunicationSupportPanel__managementTabs button,
+.CommunicationSupportPanel__content button {
+  min-height: 44px;
+}
+.CommunicationSupportPanel__content,
+.CommunicationSupportPanel__content .Scroll__container {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.CommunicationSupportPanel__candidatePictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.CommunicationSupportPanel__candidatePictures img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+@media (max-width: 480px) {
+  .FullScreenDialogContent.CommunicationSupportPanel__displayScreen {
+    min-height: 0;
+    padding-bottom: 32px;
+  }
+}

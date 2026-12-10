@@ -121,3 +121,14 @@
   overflow-x: hidden;
   flex: 1 1;
 }
+
+@media (max-width: 480px) {
+  .Board__navbar button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .Board__communicationSupport {
+    min-height: 0;
+    overflow-x: hidden;
+  }
+}

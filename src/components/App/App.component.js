@@ -104,7 +104,9 @@ export class App extends Component {
           </div>
         )}
         <div className="App__content">
-          <ListenNumbersProvider accountId={isLogged && !demoMode ? userId : ''}>
+          <ListenNumbersProvider
+            accountId={isLogged && !demoMode ? userId : ''}
+          >
             <Switch>
               <RedirectIfLogged
                 component={AuthScreen}
@@ -153,6 +155,9 @@ export class App extends Component {
                   if (demoMode) {
                     return <BoardContainer {...routeProps} demoMode />;
                   }
+                  if (!legacyServicesEnabled) {
+                    return <BoardContainer {...routeProps} />;
+                  }
                   if (
                     (isLogged ||
                       localStorage.getItem('care-offline-selection-v1')) &&
@@ -160,7 +165,9 @@ export class App extends Component {
                   )
                     return <CareHome {...routeProps} />;
                   const RootComponent =
-                    isFirstVisit && !isLogged ? WelcomeScreen : BoardContainer;
+                    legacyServicesEnabled && isFirstVisit && !isLogged
+                      ? WelcomeScreen
+                      : BoardContainer;
                   return <RootComponent {...routeProps} />;
                 }}
               />

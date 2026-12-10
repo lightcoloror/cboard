@@ -325,11 +325,12 @@ describe('ReceiverDisplay', () => {
       order('.CommunicationSupportPanel__displayFeedback')
     );
     expect(order('.CommunicationSupportPanel__displayFeedback')).toBeLessThan(
-      order('.CommunicationSupportPanel__readingNotes')
+      order('details')
     );
-    expect(order('.CommunicationSupportPanel__readingNotes')).toBeLessThan(
-      order('.CommunicationSupportPanel__displayShare')
-    );
+    expect(children.find('details').prop('open')).not.toBe(true);
+    expect(
+      children.find('details').find('.CommunicationSupportPanel__readingNotes')
+    ).toHaveLength(1);
   });
 
   test('keeps enabled segment reading toggle inside the compact header when reading can segment', () => {

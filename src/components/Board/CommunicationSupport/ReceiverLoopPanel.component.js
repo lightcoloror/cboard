@@ -109,7 +109,7 @@ import {
 
 const DEFAULT_COPY = {
   receiveSectionTitle: '文字转图片',
-  receiveHint: '使用当前已加载 boards 内的 tiles 做匹配',
+  receiveHint: '自动匹配当前图板中的图片',
   listening: '聆听中...',
   liveAudioLevel: '实时麦克风音量',
   liveAudioPrivacy: '音量只在本机计算，不保存',

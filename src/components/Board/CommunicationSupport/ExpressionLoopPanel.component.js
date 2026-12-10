@@ -1,3 +1,4 @@
+import { consumeBoardOutput } from '../../ListenNumbers/boardReturnSnapshot';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import {
   getCupTransferReview,
@@ -379,6 +380,7 @@ SavedPhraseRow.propTypes = {
 };
 
 export default function ExpressionLoopPanel({
+  scopeKey,
   savedPhraseRequest,
   onSavedPhraseRequestHandled,
   output,
@@ -436,8 +438,12 @@ export default function ExpressionLoopPanel({
   const initialDraft = initialDraftRef.current;
   const [repairSource, setRepairSource] = useState(null);
   const [partnerText, setPartnerText] = useState('');
+  const preserveReturnRef = useRef(null);
+  if (preserveReturnRef.current === null)
+    preserveReturnRef.current = consumeBoardOutput(scopeKey, output);
   const clearInitialOutputRef = useRef(
-    Boolean(expressionDraftService && (initialDraft || !allowLegacyOutput))
+    !preserveReturnRef.current &&
+      Boolean(expressionDraftService && (initialDraft || !allowLegacyOutput))
   );
   const [storedDraft, setStoredDraft] = useState(initialDraft);
   const [waitingDraftId, setWaitingDraftId] = useState(null);
@@ -2252,6 +2258,23 @@ export default function ExpressionLoopPanel({
         >
           {!candidatesRejected && candidatePhase !== 'idle' && (
             <div className="CommunicationSupportPanel__candidates">
+              {!hasPictureChoices && output.some(tile => tile.image) && (
+                <div
+                  className="CommunicationSupportPanel__candidatePictures"
+                  aria-label="已选图片"
+                >
+                  {output
+                    .filter(tile => tile.image)
+                    .map((tile, index) => (
+                      <LocalSnapshotImage
+                        key={index}
+                        src={tile.image}
+                        alt={tile.label || ''}
+                        allowPackaged
+                      />
+                    ))}
+                </div>
+              )}
               {loopState.needsPartnerChoice && !hasOnlyOriginalWords && (
                 <p>请双方核对后选择合适的说法。</p>
               )}

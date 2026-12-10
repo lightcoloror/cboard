@@ -136,7 +136,11 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
     const close = jest.fn().mockResolvedValue(undefined);
     window.__tuyujiaUnlockSenseVoiceAudioContext = () => ({ close });
     let resolvePlayback;
-    mockPlay.mockReturnValue(new Promise(resolve => { resolvePlayback = resolve; }));
+    mockPlay.mockReturnValue(
+      new Promise(resolve => {
+        resolvePlayback = resolve;
+      })
+    );
     const { wrapper, getCtx } = mountListenNumbers('/listen-numbers');
     act(() => getCtx().askPrice('item'));
     wrapper.unmount();
@@ -646,4 +650,17 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
 
     wrapper.unmount();
   });
+});
+
+test('offers manual price entry when speech recognition is unavailable', () => {
+  mockSpeechState = { ...mockSpeechState, isAvailable: false };
+  const { wrapper } = mountListenNumbers();
+  wrapper
+    .find('input#manual-price')
+    .simulate('change', { target: { value: '35.5' } });
+  expect(wrapper.find('output.listen-numbers-manual-readout').text()).toBe(
+    '35.5 元'
+  );
+  wrapper.unmount();
+  mockSpeechState = { ...mockSpeechState, isAvailable: true };
 });

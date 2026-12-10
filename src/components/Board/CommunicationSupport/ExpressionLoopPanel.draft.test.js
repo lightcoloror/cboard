@@ -1165,3 +1165,72 @@ test('reusing a saved phrase scrolls the expression review host back to the top'
   wrapper.unmount();
   document.body.removeChild(scroller);
 });
+
+test('same-session listen-numbers round trip preserves active board output', () => {
+  const {
+    rememberBoardOutput,
+    markListenNumbersEntered
+  } = require('../../ListenNumbers/boardReturnSnapshot');
+  const f = fixture();
+  f.data.clear();
+  const output = [{ id: 'water', label: '我要喝水' }];
+  let route = '/board/root';
+  function App() {
+    const [current, setCurrent] = useState(route);
+    const [activeOutput, setOutput] = useState(output);
+    return current === '/listen-numbers' ? (
+      <button onClick={() => setCurrent('/board/root')}>返回</button>
+    ) : (
+      <>
+        <div data-testid="output">
+          {activeOutput.map(item => item.label).join('')}
+        </div>
+        <button
+          onClick={() => {
+            rememberBoardOutput('scope-a', activeOutput);
+            markListenNumbersEntered();
+            setCurrent('/listen-numbers');
+          }}
+        >
+          听数字
+        </button>
+        <ExpressionLoopPanel
+          scopeKey="scope-a"
+          output={activeOutput}
+          boards={[]}
+          savedPhrases={[]}
+          pictogramOrdering={{}}
+          onPictogramUsed={() => {}}
+          onApplyOutput={setOutput}
+          onSavePhrase={() => {}}
+          onAppendHistory={() => {}}
+          onSpeak={() => {}}
+          onCancelSpeech={() => {}}
+          conversationSessionId="session"
+          expressionDraftService={f.service()}
+          allowLegacyOutput={true}
+        />
+      </>
+    );
+  }
+  let wrapper;
+  act(() => {
+    wrapper = mount(<App />);
+  });
+  act(() => {
+    wrapper
+      .find('button')
+      .filterWhere(n => n.text() === '听数字')
+      .simulate('click');
+  });
+  wrapper.update();
+  act(() => {
+    wrapper
+      .find('button')
+      .filterWhere(n => n.text() === '返回')
+      .simulate('click');
+  });
+  wrapper.update();
+  expect(wrapper.find('[data-testid="output"]').text()).toBe('我要喝水');
+  wrapper.unmount();
+});

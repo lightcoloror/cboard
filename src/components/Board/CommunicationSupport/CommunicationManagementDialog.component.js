@@ -934,10 +934,16 @@ export default function CommunicationManagementDialog({
         常用语、历史、个人图片、修正记忆、匹配诊断与本机数据
       </DialogTitle>
       <DialogContent className="CommunicationSupportPanel__managementScreen">
-        <div className="CommunicationSupportPanel__managementTabs">
+        <div
+          className="CommunicationSupportPanel__managementTabs"
+          role="tablist"
+          aria-label="沟通管理"
+        >
           <Button
             color="primary"
             variant={activeTab === 'phrases' ? 'contained' : 'outlined'}
+            role="tab"
+            aria-selected={activeTab === 'phrases'}
             onClick={() => setActiveTab('phrases')}
           >
             常用语（{savedPhrases.length}）
@@ -945,6 +951,8 @@ export default function CommunicationManagementDialog({
           <Button
             color="primary"
             variant={activeTab === 'history' ? 'contained' : 'outlined'}
+            role="tab"
+            aria-selected={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
           >
             沟通历史（{managedHistory.length}）
@@ -952,6 +960,8 @@ export default function CommunicationManagementDialog({
           <Button
             color="primary"
             variant={activeTab === 'personal-images' ? 'contained' : 'outlined'}
+            role="tab"
+            aria-selected={activeTab === 'personal-images'}
             onClick={() => setActiveTab('personal-images')}
           >
             个人图片（{personalImagePreferences.length}）
@@ -961,6 +971,8 @@ export default function CommunicationManagementDialog({
             variant={
               activeTab === 'correction-memory' ? 'contained' : 'outlined'
             }
+            role="tab"
+            aria-selected={activeTab === 'correction-memory'}
             onClick={() => setActiveTab('correction-memory')}
           >
             修正记忆（{correctionRows.length}）
@@ -968,6 +980,8 @@ export default function CommunicationManagementDialog({
           <Button
             color="primary"
             variant={activeTab === 'device-data' ? 'contained' : 'outlined'}
+            role="tab"
+            aria-selected={activeTab === 'device-data'}
             onClick={() => setActiveTab('device-data')}
           >
             本机数据
@@ -977,6 +991,8 @@ export default function CommunicationManagementDialog({
             variant={
               activeTab === 'matching-diagnostics' ? 'contained' : 'outlined'
             }
+            role="tab"
+            aria-selected={activeTab === 'matching-diagnostics'}
             onClick={() => setActiveTab('matching-diagnostics')}
           >
             匹配诊断
@@ -1259,10 +1275,7 @@ export default function CommunicationManagementDialog({
               </Button>
             </div>
             <p className="CommunicationSupportPanel__meta">
-              标准日志采用 OpenAAC .obl
-              0.1，包含沟通原文；导入只合并文字事件并留在本机，不读取姓名、设备或位置字段。匿名
-              .obla
-              会遮蔽全部原文、平移并扰动时间，只用于研究分析，不能恢复原始对话。
+              普通记录（.obl）包含沟通原文；导入的文字留在本机，不读取姓名、设备或位置。匿名记录（.obla）会遮蔽原文并调整时间，仅供研究，不能恢复原始对话。
             </p>
             <div className="CommunicationSupportPanel__managementList">
               {managedHistory.length ? (

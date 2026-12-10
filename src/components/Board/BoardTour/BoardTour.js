@@ -1,3 +1,4 @@
+import { legacyServicesEnabled } from '../../../legacyServices';
 import React from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage } from 'react-intl';
@@ -129,7 +130,7 @@ function BoardTour({
   ];
   return (
     <div>
-      {isLocked && isRootBoardTourEnabled && (
+      {legacyServicesEnabled && isLocked && isRootBoardTourEnabled && (
         <Joyride
           callback={data => {
             const { status } = data;
@@ -154,7 +155,7 @@ function BoardTour({
           }}
         />
       )}
-      {!isLocked && isUnlockedTourEnabled && (
+      {legacyServicesEnabled && !isLocked && isUnlockedTourEnabled && (
         <Joyride
           callback={data => {
             const { status } = data;

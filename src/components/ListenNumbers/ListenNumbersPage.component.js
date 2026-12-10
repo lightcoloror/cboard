@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import Button from '@material-ui/core/Button';
 import IconButton from '@material-ui/core/IconButton';
@@ -12,6 +12,7 @@ import LocalOfferIcon from '@material-ui/icons/LocalOffer';
 import ShoppingCartIcon from '@material-ui/icons/ShoppingCart';
 import { useListenNumbers } from './ListenNumbersContext';
 import './ListenNumbers.css';
+import { markListenNumbersEntered } from './boardReturnSnapshot';
 
 const AMOUNT_UNITS = ['元', '¥', '$', '€', '£', '港元', '美元'];
 const isAmount = item => AMOUNT_UNITS.includes(item.unit);
@@ -20,6 +21,10 @@ export function ListenNumbersPage() {
   const history = useHistory();
   const location = useLocation();
   const context = useListenNumbers();
+  const [manualPrice, setManualPrice] = useState('');
+  useEffect(() => {
+    markListenNumbersEntered();
+  }, []);
 
   if (!context) return null;
 
@@ -106,6 +111,27 @@ export function ListenNumbersPage() {
             <span>
               当前浏览器不支持语音识别功能，请在 Chrome 或 Edge 中使用。
             </span>
+          </div>
+        )}
+
+        {!isAvailable && (
+          <div className="listen-numbers-manual-price">
+            <label htmlFor="manual-price">对方直接输入价格</label>
+            <input
+              id="manual-price"
+              type="text"
+              inputMode="decimal"
+              value={manualPrice}
+              onChange={event => setManualPrice(event.target.value)}
+            />
+            {manualPrice && (
+              <output
+                className="listen-numbers-manual-readout"
+                aria-live="polite"
+              >
+                {manualPrice} 元
+              </output>
+            )}
           </div>
         )}
 
