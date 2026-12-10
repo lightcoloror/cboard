@@ -979,6 +979,16 @@
           "backgroundColor": "rgb(255, 241, 118)"
         },
         {
+          "id": "tuyujia-builtin-drink-water",
+          "label": "喝水",
+          "vocalization": "喝水",
+          "image": "/symbols/arasaac/picinterpreter-care/37207.png",
+          "backgroundColor": "rgb(255, 241, 118)",
+          "communicationCategory": "actions",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "37207"
+        },
+        {
           "id": "tuyujia-builtin-hot-water",
           "label": "热水",
           "vocalization": "热水",

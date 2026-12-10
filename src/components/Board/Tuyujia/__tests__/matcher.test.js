@@ -25,6 +25,11 @@ const boards = [
         image: '/water.png'
       },
       {
+        id: 'drink-water',
+        label: '喝水',
+        image: '/drink-water.png'
+      },
+      {
         id: 'toilet',
         label: '厕所',
         image: '/toilet.png'
@@ -106,7 +111,7 @@ describe('tuyujia matcher', () => {
 
     expect(matchedLabels).toContain('要');
     expect(matchedLabels).not.toContain('想');
-    expect(matchedLabels).toContain('水');
+    expect(matchedLabels).toContain('喝水');
     expect(
       result.matches.some(
         item =>
@@ -115,6 +120,20 @@ describe('tuyujia matcher', () => {
           item.matchType === 'exact'
       )
     ).toBe(true);
+
+    const contrast = matchTextToTiles('喝水还是喝茶', boards, { intl });
+    expect(contrast.segmentation.segments).toEqual([
+      '喝',
+      '水',
+      '还是',
+      '喝',
+      '茶'
+    ]);
+    expect(
+      contrast.matches
+        .filter(item => item.tile)
+        .map(item => item.tile.tile.label)
+    ).toContain('水');
   });
 
   test('still maps a safe want synonym to want', () => {
@@ -161,8 +180,8 @@ describe('tuyujia matcher', () => {
     );
     expect(output[1]).toEqual(
       expect.objectContaining({
-        id: 'water',
-        label: '水'
+        id: 'drink-water',
+        label: '喝水'
       })
     );
   });

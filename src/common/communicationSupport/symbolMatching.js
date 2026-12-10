@@ -9,6 +9,7 @@ import {
 } from './resolvers';
 import {
   segmentChineseCommunicationText,
+  shouldSplitDrinkWaterInContext,
   splitCommunicationGrammarPair,
   hasHelpPossessiveContinuation,
   findCommunicationPersonSpans
@@ -153,7 +154,11 @@ function inferSemanticDomain(board, boardName) {
     return 'medical';
   }
 
-  if (/people|family|teacher|friend|家人|家属|家屬|亲属|親屬|亲友|親友|亲戚|親戚|人物/.test(normalizedText)) {
+  if (
+    /people|family|teacher|friend|家人|家属|家屬|亲属|親屬|亲友|親友|亲戚|親戚|人物/.test(
+      normalizedText
+    )
+  ) {
     return 'people';
   }
 
@@ -206,7 +211,9 @@ function normalizeTile(tile, board, intl) {
     inferSemanticDomain(board, resolvedBoardName);
   const legacyPhoto = isOrdinaryUploadedPicture(tile);
   const legacyMixedBoardName =
-    legacyPhoto && !declaredDomain && LEGACY_PHOTO_NAME.test(tile.label || '') &&
+    legacyPhoto &&
+    !declaredDomain &&
+    LEGACY_PHOTO_NAME.test(tile.label || '') &&
     !findChineseCommunicationEntry(tile.label);
   const semanticDomain = legacyMixedBoardName ? 'people' : declaredDomain;
   return {
@@ -415,7 +422,12 @@ function preserveRegisteredNameBoundaries(segments, registeredNames) {
   return ordered.slice(1).map((end, index) => text.slice(ordered[index], end));
 }
 
-function mergeUnmatchedWithNextToken(matches, catalog, personalTerms) {
+function mergeUnmatchedWithNextToken(
+  matches,
+  catalog,
+  personalTerms,
+  sourceText = ''
+) {
   const merged = [];
   const registeredNames = getPersonalPersonTerms(catalog);
 
@@ -440,6 +452,10 @@ function mergeUnmatchedWithNextToken(matches, catalog, personalTerms) {
         personalTerms
       ) &&
       !splitCommunicationGrammarPair(current.token + next.token) &&
+      !(
+        current.token + next.token === '喝水' &&
+        shouldSplitDrinkWaterInContext(sourceText)
+      ) &&
       !COMPOSITION_BOUNDARY_TERMS.has(current.token) &&
       !COMPOSITION_BOUNDARY_TERMS.has(next.token) &&
       !(currentEntry && currentEntry.exactOnly) &&
@@ -818,7 +834,12 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
   });
 
   if (!options.preSegmented) {
-    matches = mergeUnmatchedWithNextToken(matches, catalog, personalTerms);
+    matches = mergeUnmatchedWithNextToken(
+      matches,
+      catalog,
+      personalTerms,
+      text
+    );
     segmentation.segments = matches.map(match => match.token);
   }
 

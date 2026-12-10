@@ -704,15 +704,35 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '口水', synonyms: [], exactOnly: true, category: 'medical' },
   // Whole objects and question operators must not borrow a picture for an
   // embedded word (e.g. 助行器 -> 行/好, 眼镜盒 -> 眼镜).
-  ...['助行器', '助听器', '洗发水', '指甲油', '眼镜盒', '保温杯',
-    '行货', '水货', '行版', '水版'].map(zh => ({
+  ...[
+    '助行器',
+    '助听器',
+    '洗发水',
+    '指甲油',
+    '眼镜盒',
+    '保温杯',
+    '行货',
+    '水货',
+    '行版',
+    '水版'
+  ].map(zh => ({
     zh,
     synonyms: [],
     exactOnly: true,
     category: 'objects'
   })),
-  ...['是不是', '要不要', '可不可以', '好不好', '冷不冷',
-    '唔好', '不好', '敷衍', '试一下', '下周'].map(zh => ({
+  ...[
+    '是不是',
+    '要不要',
+    '可不可以',
+    '好不好',
+    '冷不冷',
+    '唔好',
+    '不好',
+    '敷衍',
+    '试一下',
+    '下周'
+  ].map(zh => ({
     zh,
     synonyms: [],
     exactOnly: true,
@@ -878,12 +898,18 @@ const SEGMENTATION_GUARD_TERMS = [
   // added, and words such as 不用 / 吗 / 着 keep their existing handling.
   '一起',
   '声音',
-  '办法'
+  '办法',
+  '为什么',
+  '什么时候',
+  '什么',
+  '或者'
 ];
 
 // CBoard has useful standalone action and object tiles for these expressions.
 // Keeping the compound would hide those concepts from the receiver sequence.
-const SEGMENTATION_COMPOSITION_TERMS = new Set(['喝水', '饮水', '喝茶']);
+// "喝水" stays whole in statements/yes-no questions via contextual rules in
+// segmentation.js, and only splits into 喝 + 水 in drink contrast/choice scenes.
+const SEGMENTATION_COMPOSITION_TERMS = new Set(['饮水', '喝茶']);
 
 const zhIndex = new Map();
 const synonymIndex = new Map();

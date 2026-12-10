@@ -30,7 +30,11 @@ import {
   normalizePictogramSemantics
 } from './pictogramSemantics';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
-import { receiverQualifierTiles, receiverQualifierLabel, qualifierPictureAgrees } from './receiverQualifiers';
+import {
+  receiverQualifierTiles,
+  receiverQualifierLabel,
+  qualifierPictureAgrees
+} from './receiverQualifiers';
 
 const tonightTokens = new Set(['今晚', '今夜', '今天晚上']);
 const tonightPicture = {
@@ -47,7 +51,8 @@ const tonightPicture = {
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
     author: 'Mulberry Symbols by Steve Lee',
     authorUrl: 'https://mulberrysymbols.org',
-    sourceUrl: 'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence',
+    sourceUrl:
+      'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence',
     repoKey: 'tuyujia-curated'
   }
 };
@@ -71,6 +76,15 @@ const receiverBuiltinBoard = {
       vocalization: '步行',
       image: '/symbols/mulberry/walk_,_to.svg',
       communicationCategory: 'actions'
+    },
+    {
+      id: 'tuyujia-builtin-drink-water',
+      label: '喝水',
+      vocalization: '喝水',
+      image: '/symbols/arasaac/picinterpreter-care/37207.png',
+      communicationCategory: 'actions',
+      pictogramProvider: 'arasaac',
+      pictogramOriginalId: '37207'
     },
     tonightPicture,
     ...receiverQualifierTiles,
@@ -189,38 +203,66 @@ export function buildReceiverLoopState(text, boards, options = {}) {
     // Two before the cup measure, only at an attested boundary. Exclude
     // approximate quantities (一两杯) and unrelated meanings of 两.
     const span = item.sourceSpan;
-    const twoCups = /^[两兩二]$/u.test(item.token) && span &&
+    const twoCups =
+      /^[两兩二]$/u.test(item.token) &&
+      span &&
       source.slice(span.start, span.end).join('') === item.token &&
       source[span.end] === '杯' &&
-      (!span.start || /[喝饮飲要拿倒给給買买来來，。！？、\s]/u.test(source[span.start - 1]));
+      (!span.start ||
+        /[喝饮飲要拿倒给給買买来來，。！？、\s]/u.test(source[span.start - 1]));
     const qualifier = receiverQualifierLabel(item.token, result.inputText);
-    const builtinLabel = qualifier || (tonightTokens.has(item.token) ? '今晚' : twoCups ? '二' : item.token);
+    const neutralDrinkWaterFallback =
+      item.token === '喝水' && Array.isArray(boards) && boards.length > 0;
+    const builtinLabel =
+      qualifier ||
+      (tonightTokens.has(item.token) ? '今晚' : twoCups ? '二' : item.token);
     preceding += item.token;
-    if ((!isCorrectiveNegation && item.token !== '步行' && builtinLabel !== '今晚' && !twoCups && !qualifier) ||
-        item.tile || item.personalReference)
+    if (
+      (!isCorrectiveNegation &&
+        item.token !== '步行' &&
+        !neutralDrinkWaterFallback &&
+        builtinLabel !== '今晚' &&
+        !twoCups &&
+        !qualifier) ||
+      item.tile ||
+      item.personalReference
+    )
       return item;
     // Saved boards can pre-date these reviewed bundled pictures.
-    builtinCatalog = builtinCatalog ||
+    builtinCatalog =
+      builtinCatalog ||
       buildCommunicationTileCatalog([receiverBuiltinBoard], options.intl);
-    const tile = builtinCatalog.find(candidate => candidate.displayLabel === builtinLabel);
+    const tile = builtinCatalog.find(
+      candidate => candidate.displayLabel === builtinLabel
+    );
     if (!tile) return item;
-    const picture = builtinLabel === item.token ? tile : {
-      ...tile, displayLabel: item.token, labels: [item.token],
-      tile: { ...tile.tile, label: item.token, vocalization: item.token }
-    };
+    const picture =
+      builtinLabel === item.token
+        ? tile
+        : {
+            ...tile,
+            displayLabel: item.token,
+            labels: [item.token],
+            tile: { ...tile.tile, label: item.token, vocalization: item.token }
+          };
     return { ...item, tile: picture, matchType: 'exact' };
   });
   const reviewItems = addReviewedMedicinePictures(
-    result.inputText || String(text || ''), matchedItems, options
+    result.inputText || String(text || ''),
+    matchedItems,
+    options
   );
   const matchedCount = reviewItems.filter(item => item.tile).length;
 
   return {
     inputText: result.inputText,
-    segmentation: reviewItems === matchedItems ? result.segmentation : {
-      ...result.segmentation,
-      segments: reviewItems.map(item => item.token)
-    },
+    segmentation:
+      reviewItems === matchedItems
+        ? result.segmentation
+        : {
+            ...result.segmentation,
+            segments: reviewItems.map(item => item.token)
+          },
     matches: result.matches,
     reviewItems,
     missingTokens: reviewItems
@@ -486,12 +528,26 @@ export function retainReceiverReviewItemAsText(reviewItems, itemId) {
 const MEDICATION_ACTION = '吃药|服用药物|服药|用药|食[药藥]';
 const MEDICATION_PICTURE_ID = 'reviewed-action-30117';
 const MEDICATION_CARDS = {
-  optional: { id: 'tuyujia-receiver-no-need-medicine', asset: 'no-need-to-take-medicine' },
-  repeat: { id: 'tuyujia-receiver-no-need-repeat-medicine', asset: 'no-need-to-retake-medicine' },
-  question: { id: 'tuyujia-receiver-medicine-question', asset: 'whether-to-take-medicine' },
-  repeatQuestion: { id: 'tuyujia-receiver-repeat-medicine-question', asset: 'whether-to-retake-medicine' }
+  optional: {
+    id: 'tuyujia-receiver-no-need-medicine',
+    asset: 'no-need-to-take-medicine'
+  },
+  repeat: {
+    id: 'tuyujia-receiver-no-need-repeat-medicine',
+    asset: 'no-need-to-retake-medicine'
+  },
+  question: {
+    id: 'tuyujia-receiver-medicine-question',
+    asset: 'whether-to-take-medicine'
+  },
+  repeatQuestion: {
+    id: 'tuyujia-receiver-repeat-medicine-question',
+    asset: 'whether-to-retake-medicine'
+  }
 };
-const REVIEWED_MEDICATION_IDS = new Set(Object.values(MEDICATION_CARDS).map(card => card.id));
+const REVIEWED_MEDICATION_IDS = new Set(
+  Object.values(MEDICATION_CARDS).map(card => card.id)
+);
 const MEDICATION_NEGATION_PICTURES = new Map([
   ['不要吃药', { token: '不要', picture: 'pi-home-dont-want' }],
   ['不吃药', { token: '不', picture: 'SkBQMRqpX5t-' }]
@@ -542,37 +598,56 @@ function addReviewedMedicinePictures(text, items, { intl, preSegmented }) {
     const last = locations.findIndex(location => location.end === end);
     if (first < 0 || last < first || (preSegmented && first !== last)) continue;
     const group = items.slice(first, last + 1);
-    if (group.some(item => item.personalReference || item.source === 'manual' || item.source === 'corrected'))
+    if (
+      group.some(
+        item =>
+          item.personalReference ||
+          item.source === 'manual' ||
+          item.source === 'corrected'
+      )
+    )
       continue;
     const token = text.slice(start, end);
-    const [tile] = buildCommunicationTileCatalog([{
-      id: 'tuyujia-receiver-builtins',
-      tiles: [{
-        id: card.id,
-        label: token,
-        vocalization: token,
-        image: medicineCardImage(card),
-        communicationCategory: 'actions',
-        pictogramAttribution: {
-          provider: 'tuyujia-curated',
-          originalId: card.asset,
-          name: '图语家组合图 / Mulberry Symbols',
-          license: 'CC BY-SA 4.0',
-          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
-          author: 'Mulberry Symbols by Steve Lee',
-          authorUrl: 'https://mulberrysymbols.org',
-          sourceUrl: 'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence',
-          repoKey: 'tuyujia-curated'
+    const [tile] = buildCommunicationTileCatalog(
+      [
+        {
+          id: 'tuyujia-receiver-builtins',
+          tiles: [
+            {
+              id: card.id,
+              label: token,
+              vocalization: token,
+              image: medicineCardImage(card),
+              communicationCategory: 'actions',
+              pictogramAttribution: {
+                provider: 'tuyujia-curated',
+                originalId: card.asset,
+                name: '图语家组合图 / Mulberry Symbols',
+                license: 'CC BY-SA 4.0',
+                licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+                author: 'Mulberry Symbols by Steve Lee',
+                authorUrl: 'https://mulberrysymbols.org',
+                sourceUrl:
+                  'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence',
+                repoKey: 'tuyujia-curated'
+              }
+            }
+          ]
         }
-      }]
-    }], intl);
+      ],
+      intl
+    );
     const startOffset = Array.from(text.slice(0, start)).length;
     combined.splice(first, group.length, {
       id: group[0].id,
       token,
       tile,
       matchType: 'exact',
-      sourceSpan: { start: startOffset, end: startOffset + Array.from(token).length, offsetUnit: 'unicode-code-point' }
+      sourceSpan: {
+        start: startOffset,
+        end: startOffset + Array.from(token).length,
+        offsetUnit: 'unicode-code-point'
+      }
     });
   }
   return combined;
@@ -582,73 +657,100 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
   const text = String(inputText || '');
   const aligned = receiverReviewMatchesSource(text, reviewItems);
   const conflicts = new Set(
-    buildReceiverMeaningAssessment(text, reviewItems).unresolvedMeaningItems
-      .filter(item =>
-        ['partial-meaning', 'candidate-partial-meaning', 'manual-picture-unverified']
-          .includes(item.reason)
+    buildReceiverMeaningAssessment(text, reviewItems)
+      .unresolvedMeaningItems.filter(item =>
+        [
+          'partial-meaning',
+          'candidate-partial-meaning',
+          'manual-picture-unverified'
+        ].includes(item.reason)
       )
       .map(item => item.itemId)
   );
   reviewItems.forEach(item => {
     if (!qualifierPictureAgrees(item, text, aligned)) conflicts.add(item.id);
   });
-  const restrictions = [...text.matchAll(new RegExp(
-    `(不得不|要不要|用不用|需不需要|可不可以|能不能|不需要|不用|不必|无需|不要|不能|不可|禁止|别|不|唔使|唔好)\\s*(?:(?:先|再|现在|马上)\\s*)?(?:${MEDICATION_ACTION})`,
-    'gu'
-  ))].filter(match => match[1] !== '不得不');
+  const restrictions = [
+    ...text.matchAll(
+      new RegExp(
+        `(不得不|要不要|用不用|需不需要|可不可以|能不能|不需要|不用|不必|无需|不要|不能|不可|禁止|别|不|唔使|唔好)\\s*(?:(?:先|再|现在|马上)\\s*)?(?:${MEDICATION_ACTION})`,
+        'gu'
+      )
+    )
+  ].filter(match => match[1] !== '不得不');
   const departurePositions = new Set(
-    [...text.matchAll(/(?:别(?:先)?|不要(?:先)?|先别|先不要)走(?=[，、,]\s*等)/gu)]
-      .map(match => match.index + match[0].length - 1)
+    [
+      ...text.matchAll(
+        /(?:别(?:先)?|不要(?:先)?|先别|先不要)走(?=[，、,]\s*等)/gu
+      )
+    ].map(match => match.index + match[0].length - 1)
   );
   if (restrictions.length || departurePositions.size) {
     const occurrences = locateReceiverItems(text, reviewItems);
-    if (!receiverReviewMatchesSource(text, reviewItems) ||
-        occurrences.some(({ start }) => start < 0)) {
+    if (
+      !receiverReviewMatchesSource(text, reviewItems) ||
+      occurrences.some(({ start }) => start < 0)
+    ) {
       // If an edited sequence cannot be aligned, a medication image must not
       // stand in for the original restricted action.
       if (restrictions.length) {
         const medication = new RegExp(MEDICATION_ACTION, 'u');
         reviewItems.forEach(item => {
-          if (medication.test(item.token) ||
-              item.tile?.id === MEDICATION_PICTURE_ID || REVIEWED_MEDICATION_IDS.has(item.tile?.id))
+          if (
+            medication.test(item.token) ||
+            item.tile?.id === MEDICATION_PICTURE_ID ||
+            REVIEWED_MEDICATION_IDS.has(item.tile?.id)
+          )
             conflicts.add(item.id);
         });
       }
     } else {
       occurrences.forEach(({ item, start }) => {
         // In “别先走，等家属”, 走 means leaving, independently of travel mode.
-        if (departurePositions.has(start) && item.token === '走' &&
-            item.tile?.id === 'tuyujia-builtin-walk')
+        if (
+          departurePositions.has(start) &&
+          item.token === '走' &&
+          item.tile?.id === 'tuyujia-builtin-walk'
+        )
           conflicts.add(item.id);
       });
       const reviewedSpans = reviewedMedicineSpans(text);
       for (const match of restrictions) {
         const group = occurrences
-          .filter(({ start, end }) => start < match.index + match[0].length && end > match.index)
+          .filter(
+            ({ start, end }) =>
+              start < match.index + match[0].length && end > match.index
+          )
           .map(({ item }) => item);
         const modifier = MEDICATION_NEGATION_PICTURES.get(match[0]);
         const reviewedNegation =
-          modifier && group.length === 2 &&
-          group.every((item, index) =>
-            item.tile?.id === (index === 0 ? modifier.picture : MEDICATION_PICTURE_ID) &&
-            item.token === (index === 0 ? modifier.token : '吃药') &&
-            !conflicts.has(item.id)
+          modifier &&
+          group.length === 2 &&
+          group.every(
+            (item, index) =>
+              item.tile?.id ===
+                (index === 0 ? modifier.picture : MEDICATION_PICTURE_ID) &&
+              item.token === (index === 0 ? modifier.token : '吃药') &&
+              !conflicts.has(item.id)
           );
         const compound = group[0];
         const span = reviewedSpans.get(match.index);
         const reviewedCompound =
           span?.end === match.index + match[0].length &&
-          group.length === 1 && compound.token === match[0] &&
+          group.length === 1 &&
+          compound.token === match[0] &&
           compound.tile?.id === span.card.id &&
           compound.tile.tile?.image === medicineCardImage(span.card);
-        if (!reviewedNegation && !reviewedCompound) group.forEach(item => conflicts.add(item.id));
+        if (!reviewedNegation && !reviewedCompound)
+          group.forEach(item => conflicts.add(item.id));
       }
     }
   }
   return reviewItems.reduce(
-    (items, item) => conflicts.has(item.id) && item.tile && !item.tile.textOnly
-      ? retainReceiverReviewItemAsText(items, item.id)
-      : items,
+    (items, item) =>
+      conflicts.has(item.id) && item.tile && !item.tile.textOnly
+        ? retainReceiverReviewItemAsText(items, item.id)
+        : items,
     reviewItems
   );
 }
@@ -829,7 +931,8 @@ export function buildReceiverHistoryEntry(
     direction: 'receive',
     inputText,
     ...(typeof originalInputText === 'string' &&
-    originalInputText.trim() && originalInputText !== inputText
+    originalInputText.trim() &&
+    originalInputText !== inputText
       ? { originalInputText }
       : {}),
     labels: outputItems.map(item => item.label).filter(Boolean),

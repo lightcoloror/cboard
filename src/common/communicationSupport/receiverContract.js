@@ -39,7 +39,9 @@ function meaningRole(item) {
     )
   )
     return '数量';
-  if (/^(吃饭|回家|喝|吃|炒|加热|热一下|热一热|出门|洗手|刷牙)$/.test(word))
+  if (
+    /^(吃饭|喝水|回家|喝|吃|炒|加热|热一下|热一热|出门|洗手|刷牙)$/.test(word)
+  )
     return '动作';
   if (/^(水|饭|米饭|鸡蛋|西红柿|汤|粥)$/.test(word)) return '对象';
   return '原意';

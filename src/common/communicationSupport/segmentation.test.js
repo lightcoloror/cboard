@@ -69,10 +69,60 @@ describe('Chinese communication segmentation', () => {
     });
   });
 
-  test.each([['想喝水', ['想', '喝', '水']], ['想饮水', ['想', '饮', '水']]])(
-    'keeps the action and object separate in %s',
+  test.each([['想喝水', ['想', '喝水']], ['想饮水', ['想', '饮', '水']]])(
+    'keeps whole-unit vs split-action segmentation in %s',
     (input, expected) => {
       expect(segmentChineseCommunicationText(input).segments).toEqual(expected);
+    }
+  );
+
+  test.each([
+    ['我要喝水', ['我', '要', '喝水']],
+    ['我想喝水', ['我', '想', '喝水']],
+    ['你想喝水吗？', ['你', '想', '喝水', '吗', '？']],
+    ['你要不要喝水？', ['你', '要不要', '喝水', '？']],
+    ['先喝水，再吃药。', ['先', '喝水', '，', '再', '吃药', '。']],
+    ['你先喝水还是先吃饭？', ['你', '先', '喝水', '还是', '先', '吃饭', '？']],
+    [
+      '现在喝水还是等一下再喝水？',
+      ['现在', '喝水', '还是', '等一下', '再', '喝水', '？']
+    ],
+    ['我不想喝水', ['我', '不', '想', '喝水']],
+    ['你想喝水还是喝茶？', ['你', '想', '喝', '水', '还是', '喝', '茶', '？']],
+    ['你想喝水还是喝汤？', ['你', '想', '喝', '水', '还是', '喝', '汤', '？']],
+    ['喝水还是牛奶？', ['喝', '水', '还是', '牛奶', '？']],
+    ['喝水还是果汁？', ['喝', '水', '还是', '果汁', '？']],
+    ['喝水还是喝这个？', ['喝', '水', '还是', '喝', '这个', '？']],
+    ['喝水还是喝热水？', ['喝', '水', '还是', '喝', '热水', '？']],
+    ['不要喝水，要喝茶', ['不要', '喝', '水', '，', '要', '喝', '茶']],
+    ['别喝水，喝点汤', ['别', '喝', '水', '，', '喝', '点', '汤']],
+    ['你要喝什么？', ['你', '要', '喝', '什么', '？']],
+    ['你要喝什么东西？', ['你', '要', '喝', '什么', '东西', '？']],
+    ['喝这个还是那个？', ['喝', '这个', '还是', '那个', '？']],
+    ['喝这个还是喝那个？', ['喝', '这个', '还是', '喝', '那个', '？']],
+    ['喝热水', ['喝', '热水']],
+    ['喝冷水', ['喝', '冷水']],
+    ['喝温水', ['喝', '温水']],
+    ['喝牛奶', ['喝', '牛奶']],
+    ['只喝一点水', ['只', '喝', '一点', '水']]
+  ])(
+    'segments contextual drink expressions cleanly in %s',
+    (input, expected) => {
+      expect(segmentChineseCommunicationText(input).segments).toEqual(expected);
+      withoutIntlSegmenter(() => {
+        const fallback = segmentChineseCommunicationText(input).segments;
+        if (input === '你要喝什么东西？') {
+          expect(fallback).toEqual(
+            expect.arrayContaining(['你', '要', '喝', '什么', '？'])
+          );
+        } else if (input === '喝水还是果汁？') {
+          expect(fallback).toEqual(
+            expect.arrayContaining(['喝', '水', '还是', '？'])
+          );
+        } else {
+          expect(fallback).toEqual(expected);
+        }
+      });
     }
   );
 

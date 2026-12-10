@@ -33,7 +33,9 @@ const receiverIntl = {
 };
 
 function picturedIds(items) {
-  return items.filter(item => item.tile && !item.tile.textOnly).map(item => item.tile.id);
+  return items
+    .filter(item => item.tile && !item.tile.textOnly)
+    .map(item => item.tile.id);
 }
 
 test.each([
@@ -59,103 +61,188 @@ test.each([
   ['要不要再吃药？', ['tuyujia-receiver-repeat-medicine-question']],
   ['要不要再吃药', ['tuyujia-receiver-repeat-medicine-question']],
   ['不用再吃药呀？', []],
-  ['你要不要再吃药？不用再吃药。', [
-    'pi-core-you', 'tuyujia-receiver-repeat-medicine-question', 'tuyujia-receiver-no-need-repeat-medicine'
-  ]],
+  [
+    '你要不要再吃药？不用再吃药。',
+    [
+      'pi-core-you',
+      'tuyujia-receiver-repeat-medicine-question',
+      'tuyujia-receiver-no-need-repeat-medicine'
+    ]
+  ],
   ['不吃药', ['SkBQMRqpX5t-', 'reviewed-action-30117']],
   ['不得不吃药', ['reviewed-action-30117']],
-  ['不用吃药。要吃药。', ['tuyujia-receiver-no-need-medicine', 'B1AEEA5pm5tb', 'reviewed-action-30117']]
-])('keeps medication intent intact in the displayed and saved sequence for %s', (text, expected) => {
-  const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
-  const safe = protectReceiverDisplayItems(text, state.reviewItems);
-  const afterAssistance = prepareReceiverAssistedItems(state.reviewItems, text);
-  expect(picturedIds(safe)).toEqual(expected);
-  expect(picturedIds(afterAssistance)).toEqual(expected);
-  const entry = buildReceiverHistoryEntry(text, afterAssistance);
-  expect(entry.inputText).toBe(text);
-  expect(entry.output.filter(item => !item.textOnly).map(item => item.id)).toEqual(expected);
-});
+  [
+    '不用吃药。要吃药。',
+    [
+      'tuyujia-receiver-no-need-medicine',
+      'B1AEEA5pm5tb',
+      'reviewed-action-30117'
+    ]
+  ]
+])(
+  'keeps medication intent intact in the displayed and saved sequence for %s',
+  (text, expected) => {
+    const state = buildReceiverLoopState(text, boards.advanced, {
+      intl: receiverIntl
+    });
+    const safe = protectReceiverDisplayItems(text, state.reviewItems);
+    const afterAssistance = prepareReceiverAssistedItems(
+      state.reviewItems,
+      text
+    );
+    expect(picturedIds(safe)).toEqual(expected);
+    expect(picturedIds(afterAssistance)).toEqual(expected);
+    const entry = buildReceiverHistoryEntry(text, afterAssistance);
+    expect(entry.inputText).toBe(text);
+    expect(
+      entry.output.filter(item => !item.textOnly).map(item => item.id)
+    ).toEqual(expected);
+  }
+);
 
 test.each([
-  ['不用再吃药', '唔使再食藥', 'tuyujia-receiver-no-need-repeat-medicine', 'tuyujia-no-need-to-retake-medicine.png'],
-  ['要不要吃药？', '要唔要食藥？', 'tuyujia-receiver-medicine-question', 'tuyujia-whether-to-take-medicine.png'],
-  ['要不要再吃药？', '要唔要再食藥？', 'tuyujia-receiver-repeat-medicine-question', 'tuyujia-whether-to-retake-medicine.png']
+  [
+    '不用再吃药',
+    '唔使再食藥',
+    'tuyujia-receiver-no-need-repeat-medicine',
+    'tuyujia-no-need-to-retake-medicine.png'
+  ],
+  [
+    '要不要吃药？',
+    '要唔要食藥？',
+    'tuyujia-receiver-medicine-question',
+    'tuyujia-whether-to-take-medicine.png'
+  ],
+  [
+    '要不要再吃药？',
+    '要唔要再食藥？',
+    'tuyujia-receiver-repeat-medicine-question',
+    'tuyujia-whether-to-retake-medicine.png'
+  ]
 ])('reopens the exact qualifier card for %s', (text, original, id, image) => {
-  const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
+  const state = buildReceiverLoopState(text, boards.advanced, {
+    intl: receiverIntl
+  });
   const safe = protectReceiverDisplayItems(text, state.reviewItems);
   const entry = buildReceiverHistoryEntry(text, safe, original);
-  const saved = normalizeCommunicationHistory([{ ...entry, id: 'synthetic-medication-qualifier', createdAt: 1 }])[0];
+  const saved = normalizeCommunicationHistory([
+    { ...entry, id: 'synthetic-medication-qualifier', createdAt: 1 }
+  ])[0];
   const reopened = buildReceiverHistoryPlayback(saved);
   expect(saved.originalInputText).toBe(original);
   expect(reopened.items.filter(item => !item.textOnly)).toEqual([
     expect.objectContaining({ id, image: '/symbols/mulberry/' + image })
   ]);
-  expect(reopened.sequence.find(item => item.pictogramId === id)).toMatchObject({
-    originalToken: text.replace('？', '')
-  });
+  expect(reopened.sequence.find(item => item.pictogramId === id)).toMatchObject(
+    {
+      originalToken: text.replace('？', '')
+    }
+  );
 });
 
 test('an optional card or an affirmative action is withheld if used for the wrong qualifier', () => {
-  const noNeed = buildReceiverLoopState('不用吃药', boards.advanced, { intl: receiverIntl }).reviewItems[0];
-  const question = buildReceiverLoopState('要不要吃药？', boards.advanced, { intl: receiverIntl }).reviewItems;
-  const repeat = buildReceiverLoopState('不用再吃药', boards.advanced, { intl: receiverIntl }).reviewItems;
-  const affirmative = buildReceiverLoopState('要吃药', boards.advanced, { intl: receiverIntl }).reviewItems
-    .find(item => item.token === '吃药');
+  const noNeed = buildReceiverLoopState('不用吃药', boards.advanced, {
+    intl: receiverIntl
+  }).reviewItems[0];
+  const question = buildReceiverLoopState('要不要吃药？', boards.advanced, {
+    intl: receiverIntl
+  }).reviewItems;
+  const repeat = buildReceiverLoopState('不用再吃药', boards.advanced, {
+    intl: receiverIntl
+  }).reviewItems;
+  const affirmative = buildReceiverLoopState('要吃药', boards.advanced, {
+    intl: receiverIntl
+  }).reviewItems.find(item => item.token === '吃药');
   const staleOptionalImage = repeat.map(item => ({
-    ...item, tile: { ...item.tile, tile: { ...item.tile.tile, image: noNeed.tile.tile.image } }
+    ...item,
+    tile: {
+      ...item.tile,
+      tile: { ...item.tile.tile, image: noNeed.tile.tile.image }
+    }
   }));
-  expect(picturedIds(protectReceiverDisplayItems('不用再吃药', staleOptionalImage))).toEqual([]);
+  expect(
+    picturedIds(protectReceiverDisplayItems('不用再吃药', staleOptionalImage))
+  ).toEqual([]);
   const replacedQuestion = question.map(item =>
     item.token === '要不要吃药' ? { ...item, tile: affirmative.tile } : item
   );
-  expect(picturedIds(protectReceiverDisplayItems('要不要吃药？', replacedQuestion))).toEqual([]);
+  expect(
+    picturedIds(protectReceiverDisplayItems('要不要吃药？', replacedQuestion))
+  ).toEqual([]);
 });
 
 test('the full no-need clause keeps its own picture after confirming and reopening', () => {
   const text = '我不用吃药。';
   const entry = buildReceiverHistoryEntry(
-    text, buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl }).reviewItems, '我唔使食藥。'
+    text,
+    buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl })
+      .reviewItems,
+    '我唔使食藥。'
   );
-  const saved = normalizeCommunicationHistory([{ ...entry, id: 'synthetic-no-need', createdAt: 1 }])[0];
+  const saved = normalizeCommunicationHistory([
+    { ...entry, id: 'synthetic-no-need', createdAt: 1 }
+  ])[0];
   const replay = buildReceiverHistoryPlayback(saved);
-  const card = replay.items.find(item => item.id === 'tuyujia-receiver-no-need-medicine');
+  const card = replay.items.find(
+    item => item.id === 'tuyujia-receiver-no-need-medicine'
+  );
   expect(card.image).toMatch(/no-need-to-take-medicine\.png$/);
   expect(card.attribution).toMatchObject({
-    originalId: 'no-need-to-take-medicine', sourceUrl: 'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence'
+    originalId: 'no-need-to-take-medicine',
+    sourceUrl:
+      'https://github.com/mulberrysymbols/mulberry-symbols/blob/master/docs/README.md#licence'
   });
   expect(saved.originalInputText).toBe('我唔使食藥。');
-  expect(replay.sequence.find(item => item.pictogramId === card.id)).toMatchObject({
-    originalToken: '不用吃药', sourceSpan: { start: 1, end: 5, offsetUnit: 'unicode-code-point' }
+  expect(
+    replay.sequence.find(item => item.pictogramId === card.id)
+  ).toMatchObject({
+    originalToken: '不用吃药',
+    sourceSpan: { start: 1, end: 5, offsetUnit: 'unicode-code-point' }
   });
 });
 
 test('the optional medicine pictogram respects an explicit split in review', () => {
   const text = '不用吃药';
   const exact = buildReceiverLoopState(text, boards.advanced, {
-    intl: receiverIntl, preSegmented: [text], preserveSegments: true
+    intl: receiverIntl,
+    preSegmented: [text],
+    preserveSegments: true
   });
   const split = buildReceiverLoopState(text, boards.advanced, {
-    intl: receiverIntl, preSegmented: ['不用', '吃药'], preserveSegments: true
+    intl: receiverIntl,
+    preSegmented: ['不用', '吃药'],
+    preserveSegments: true
   });
-  expect(picturedIds(protectReceiverDisplayItems(text, exact.reviewItems)))
-    .toEqual(['tuyujia-receiver-no-need-medicine']);
-  expect(picturedIds(protectReceiverDisplayItems(text, split.reviewItems))).toEqual([]);
+  expect(
+    picturedIds(protectReceiverDisplayItems(text, exact.reviewItems))
+  ).toEqual(['tuyujia-receiver-no-need-medicine']);
+  expect(
+    picturedIds(protectReceiverDisplayItems(text, split.reviewItems))
+  ).toEqual([]);
 });
 
 test('removing the prohibition picture also withholds the scoped medication picture', () => {
   const text = '不要吃药。要吃药。';
-  const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
+  const state = buildReceiverLoopState(text, boards.advanced, {
+    intl: receiverIntl
+  });
   const modifier = state.reviewItems.find(item => item.token === '不要');
   const edited = retainReceiverReviewItemAsText(state.reviewItems, modifier.id);
-  expect(picturedIds(prepareReceiverAssistedItems(edited, text)))
-    .toEqual(['B1AEEA5pm5tb', 'reviewed-action-30117']);
+  expect(picturedIds(prepareReceiverAssistedItems(edited, text))).toEqual([
+    'B1AEEA5pm5tb',
+    'reviewed-action-30117'
+  ]);
 });
 
 test('wait context withholds a walking picture only for the departure occurrence', () => {
   const text = '别先走，等家属。我要步行。';
-  const state = buildReceiverLoopState(text, boards.advanced, { intl: receiverIntl });
-  const walk = buildCommunicationTileCatalog(boards.advanced, receiverIntl)
-    .find(item => item.id === 'tuyujia-builtin-walk');
+  const state = buildReceiverLoopState(text, boards.advanced, {
+    intl: receiverIntl
+  });
+  const walk = buildCommunicationTileCatalog(
+    boards.advanced,
+    receiverIntl
+  ).find(item => item.id === 'tuyujia-builtin-walk');
   const items = state.reviewItems.map(item =>
     item.token === '走' ? { ...item, tile: walk, matchType: 'synonym' } : item
   );
@@ -176,7 +263,7 @@ test('text retention never resolves a question; punctuation is not an image task
     false
   );
   expect(result.pictureCount).toBe(0);
-  expect(result.meaningfulCount).toBe(4);
+  expect(result.meaningfulCount).toBe(3);
   expect(isReceiverPunctuation('？')).toBe(true);
 });
 
@@ -437,5 +524,34 @@ test('confirmed public pictures retain source evidence for ordinary history with
   expect(buildReceiverHistoryPlayback(different).items[0]).toMatchObject({
     label: token,
     textOnly: true
+  });
+});
+
+test('saved boards without the default 喝水 card still receive the neutral 喝水 picture instead of 我要喝水', () => {
+  const legacySavedBoards = [
+    {
+      id: 'root',
+      name: '首页',
+      tiles: [
+        {
+          id: 'pi-home-drink-water',
+          label: '我要喝水',
+          vocalization: '我要喝水',
+          image: '/symbols/arasaac/picinterpreter-care/37207.png',
+          communicationSynonyms: '喝水,想喝水'
+        }
+      ]
+    }
+  ];
+  const state = buildReceiverLoopState('你要不要喝水？', legacySavedBoards);
+  const drinkItem = state.reviewItems.find(item => item.token === '喝水');
+  expect(drinkItem).toBeDefined();
+  expect(drinkItem.tile).toMatchObject({
+    id: 'tuyujia-builtin-drink-water',
+    displayLabel: '喝水',
+    tile: {
+      label: '喝水',
+      image: '/symbols/arasaac/picinterpreter-care/37207.png'
+    }
   });
 });

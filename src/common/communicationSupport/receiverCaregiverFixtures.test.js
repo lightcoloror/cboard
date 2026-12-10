@@ -12,11 +12,9 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
   {
     id: 1,
     text: '你想喝水吗？',
-    expectedLabelKeys: [
-      'cboard.symbol.iWant',
-      'symbol.drinkType.drink',
-      'symbol.drinkType.water'
-    ]
+    expectedLabelKeys: ['cboard.symbol.iWant'],
+    expectedTileIds: ['tuyujia-builtin-drink-water'],
+    preservedTokens: ['你', '想', '喝水', '吗']
   },
   {
     id: 2,
@@ -37,11 +35,10 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
   {
     id: 5,
     text: '先喝水，再吃药。',
-    expectedLabelKeys: ['symbol.drinkType.water'],
     // Taking medicine is an action; the medicine object is not an equivalent image.
     forbiddenLabelKeys: ['symbol.healthcareMedicalItems.medicine'],
-    expectedTileIds: ['reviewed-action-30117'],
-    preservedTokens: ['先', '再', '吃药']
+    expectedTileIds: ['tuyujia-builtin-drink-water', 'reviewed-action-30117'],
+    preservedTokens: ['先', '喝水', '再', '吃药']
   },
   {
     id: 6,
@@ -328,7 +325,9 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
   {
     id: 58,
     text: '你是想喝水吗？',
-    expectedLabelKeys: ['cboard.symbol.iWant', 'symbol.drinkType.water']
+    expectedLabelKeys: ['cboard.symbol.iWant'],
+    expectedTileIds: ['tuyujia-builtin-drink-water'],
+    preservedTokens: ['喝水']
   },
   {
     id: 59,

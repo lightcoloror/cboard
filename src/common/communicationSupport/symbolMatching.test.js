@@ -602,27 +602,79 @@ describe('communication symbol matching with cboard defaults', () => {
       intl
     });
 
-    expect(result.segmentation.segments).toEqual(['我', '想', '喝', '水']);
+    expect(result.segmentation.segments).toEqual(['我', '想', '喝水']);
     expect(result.matches.filter(match => !match.tile)).toEqual([]);
     expect(findMatch(result, '我').tile.id).toBe('pi-core-i');
     expect(findMatch(result, '想').tile.tile.labelKey).toBe(
       'cboard.symbol.iWant'
     );
+    expect(findMatch(result, '喝水').tile).toMatchObject({
+      id: 'tuyujia-builtin-drink-water',
+      displayLabel: '喝水'
+    });
   });
 
-  test('keeps drink action and water object in the real segmentation path', () => {
-    const result = matchTextToCommunicationTiles('想喝水', boards, { intl });
+  test('keeps whole neutral drink card in simple requests and splits drink choices in contrast', () => {
+    const simple = matchTextToCommunicationTiles('想喝水', boards, { intl });
 
-    expect(result.segmentation.segments).toEqual(['想', '喝', '水']);
-    expect(findMatch(result, '想').tile.tile.labelKey).toBe(
+    expect(simple.segmentation.segments).toEqual(['想', '喝水']);
+    expect(findMatch(simple, '想').tile.tile.labelKey).toBe(
       'cboard.symbol.iWant'
     );
-    expect(findMatch(result, '喝').tile.tile.labelKey).toBe(
+    expect(findMatch(simple, '喝水').tile).toMatchObject({
+      id: 'tuyujia-builtin-drink-water',
+      displayLabel: '喝水'
+    });
+
+    const contrast = matchTextToCommunicationTiles('想喝水还是喝茶', boards, {
+      intl
+    });
+    expect(contrast.segmentation.segments).toEqual([
+      '想',
+      '喝',
+      '水',
+      '还是',
+      '喝',
+      '茶'
+    ]);
+    expect(findMatch(contrast, '喝').tile.tile.labelKey).toBe(
       'symbol.drinkType.drink'
     );
-    expect(findMatch(result, '水').tile.tile.labelKey).toBe(
+    expect(findMatch(contrast, '水').tile.tile.labelKey).toBe(
       'symbol.drinkType.water'
     );
+    expect(findMatch(contrast, '茶').tile.tile.labelKey).toBe(
+      'symbol.drinkType.tea'
+    );
+  });
+
+  test('never reuses first-person 我要喝水 card for neutral 喝水 token', () => {
+    const legacyBoards = [
+      {
+        id: 'root',
+        name: '首页',
+        tiles: [
+          {
+            id: 'pi-home-drink-water',
+            label: '我要喝水',
+            vocalization: '我要喝水',
+            image: '/symbols/arasaac/picinterpreter-care/37207.png',
+            communicationSynonyms: '喝水,想喝水'
+          }
+        ]
+      }
+    ];
+    const result = matchTextToCommunicationTiles('你想喝水吗？', legacyBoards, {
+      intl
+    });
+    expect(result.segmentation.segments).toEqual([
+      '你',
+      '想',
+      '喝水',
+      '吗',
+      '？'
+    ]);
+    expect(findMatch(result, '喝水').tile).toBeNull();
   });
 
   test('protects high-risk receiver phrases on the WeChat fallback path', () => {

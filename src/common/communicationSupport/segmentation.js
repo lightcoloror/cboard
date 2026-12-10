@@ -48,10 +48,56 @@ const SPLIT_COMPOUNDS = {
   家里人: ['家里人'],
   痛不痛: ['痛', '不', '痛'],
   不痛: ['不', '痛'],
-  喝水: ['喝', '水'],
   饮水: ['饮', '水'],
   喝茶: ['喝', '茶']
 };
+
+const OTHER_DRINK_WORDS =
+  '茶|汤|湯|牛奶|奶|咖啡|果汁|橙汁|苹果汁|葡萄汁|菠萝汁|饮料|飲料|豆浆|豆漿|粥|可乐|可樂|热水|熱水|冷水|凉水|涼水|冰水|温水|溫水|温开水|溫開水|白开水|开水|開水|这个|這個|那个|那個|哪个|哪個|哪种|哪種|什么|什麼|啥|别的|別的|其他|其它|点别的|點別的';
+
+const DRINK_CONTRAST_OTHER_DRINK_PATTERN = new RegExp(
+  '(?:喝|饮|飲)(?:[一两兩三半]?[杯碗口份瓶罐盒]|一点|一點|点|點|些|个|個)?(?:' +
+    OTHER_DRINK_WORDS +
+    ')',
+  'u'
+);
+
+const DRINK_CHOICE_CONNECTOR = '(?:还是|還是|或者|定[係系]?)';
+
+const DRINK_CHOICE_ALTERNATIVE_PATTERN = new RegExp(
+  '(?:喝水\\s*' +
+    DRINK_CHOICE_CONNECTOR +
+    '\\s*(?:[喝饮飲]\\s*)?(?:一点|一點|点|點)?(?:' +
+    OTHER_DRINK_WORDS +
+    ')|(?:' +
+    OTHER_DRINK_WORDS +
+    ')\\s*' +
+    DRINK_CHOICE_CONNECTOR +
+    '\\s*喝水)',
+  'u'
+);
+
+const DRINK_NEGATION_CONTRAST_PATTERN = new RegExp(
+  '(?:(?:不要|不是|别|別|不)\\s*喝水[，,、\\s]*(?:要|是|改|选|選)?\\s*(?:喝|饮|飲)?\\s*(?:' +
+    OTHER_DRINK_WORDS +
+    ')|(?:不要|不是|别|別|不)\\s*(?:[喝饮飲]\\s*)?(?:' +
+    OTHER_DRINK_WORDS +
+    ')[，,、\\s]*(?:要|是|改|选|選)?\\s*喝水)',
+  'u'
+);
+
+/**
+ * Split "喝水" into 喝 / 水 only when comparing or choosing among drinks.
+ */
+export function shouldSplitDrinkWaterInContext(text) {
+  const value = String(text || '');
+  if (!value.includes('喝水')) return false;
+  return (
+    DRINK_CONTRAST_OTHER_DRINK_PATTERN.test(value) ||
+    DRINK_CHOICE_ALTERNATIVE_PATTERN.test(value) ||
+    DRINK_NEGATION_CONTRAST_PATTERN.test(value)
+  );
+}
 
 const MERGE_PAIRS = {
   '睡+觉': '睡觉',
@@ -590,6 +636,7 @@ export function segmentChineseCommunicationText(text, options = {}) {
     personalTerms
   );
   const engine = intlSegmenter ? 'intl-segmenter' : 'char-split';
+  const splitDrinkWater = shouldSplitDrinkWaterInContext(cleaned);
   const split = [];
   raw.forEach((word, wordIndex) => {
     if (personalTerms.includes(word)) {
@@ -613,6 +660,7 @@ export function segmentChineseCommunicationText(text, options = {}) {
       exactWholeUnits.has(word) && grammarPair && grammarPair[0] === '慢';
     const rewrite =
       getReviewedSourceSegments(word) ||
+      (word === '喝水' && splitDrinkWater ? ['喝', '水'] : null) ||
       (Object.prototype.hasOwnProperty.call(SPLIT_COMPOUNDS, word) &&
         SPLIT_COMPOUNDS[word]) ||
       grammarPair;
