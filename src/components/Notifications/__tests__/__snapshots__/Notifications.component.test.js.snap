@@ -8,15 +8,62 @@ exports[`Notifications tests default renderer 1`] = `
       "variant": "elevation",
     }
   }
+  TransitionProps={
+    Object {
+      "onEnter": [Function],
+      "onEntered": [Function],
+      "onEntering": [Function],
+      "onExited": [Function],
+    }
+  }
+  anchorOrigin={
+    Object {
+      "horizontal": "center",
+      "vertical": "top",
+    }
+  }
   autoHideDuration={5000}
   message={
     <span
       id="message-id"
     >
-      hhh
+      内容已被缓存以供离线使用。
     </span>
   }
   onClose={[Function]}
   open={true}
-/>
+  style={
+    Object {
+      "left": 0,
+      "maxWidth": "none",
+      "padding": 0,
+      "right": 0,
+      "top": 0,
+      "transform": "none",
+      "width": "100%",
+    }
+  }
+>
+  <WithStyles(ForwardRef(Alert))
+    onClose={[Function]}
+    severity="info"
+    style={
+      Object {
+        "alignItems": "center",
+        "borderRadius": 0,
+        "boxSizing": "border-box",
+        "display": "flex",
+        "justifyContent": "center",
+        "width": "100%",
+      }
+    }
+    variant="filled"
+  >
+    <span
+      id="message-id"
+    >
+      内容已被缓存以供离线使用。
+    </span>
+  </WithStyles(ForwardRef(Alert))>
+</WithStyles(ForwardRef(Snackbar))>
 `;

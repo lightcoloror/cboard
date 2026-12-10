@@ -30,7 +30,7 @@ class NotificationsContainer extends Component {
 
   static defaultProps = {
     anchorOrigin: {
-      vertical: 'bottom',
+      vertical: 'top',
       horizontal: 'center'
     },
     autoHideDuration: 5000, // ms

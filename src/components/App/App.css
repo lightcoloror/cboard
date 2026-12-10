@@ -86,7 +86,7 @@
   position: fixed;
   /* Stay above board chrome but below Material UI dialogs (1300). */
   z-index: 1250;
-  top: 0;
+  top: var(--cboard-top-banner-offset, 0px);
   right: 0;
   left: 0;
   display: flex;

@@ -47,14 +47,9 @@ const Notifications = ({
 }) => {
   const bannerRef = useRef(null);
   const snackbarRef = useRef(null);
-  const isSpeechBanner =
-    kind === 'localSpeechUnavailable' ||
-    kind === 'cloudSpeakError' ||
-    kind === 'cloudVoiceIsSeted';
-
   const syncTopBannerOffset = useCallback(
     () => {
-      if (!open || !isSpeechBanner) {
+      if (!open) {
         setTopBannerOffset('0px');
         return;
       }
@@ -79,13 +74,13 @@ const Notifications = ({
       );
       setTopBannerOffset(`${measured > 0 ? measured : 44}px`);
     },
-    [open, isSpeechBanner]
+    [open]
   );
 
   useLayoutEffect(
     () => {
       syncTopBannerOffset();
-      if (!open || !isSpeechBanner || typeof window === 'undefined') {
+      if (!open || typeof window === 'undefined') {
         return () => setTopBannerOffset('0px');
       }
       const rafId =
@@ -113,18 +108,45 @@ const Notifications = ({
         setTopBannerOffset('0px');
       };
     },
-    [open, isSpeechBanner, kind, message, syncTopBannerOffset]
+    [open, kind, message, syncTopBannerOffset]
   );
 
   const childrenDependKind = kind => {
-    if (!kind) return null;
+    if (!kind)
+      return (
+        <Alert
+          ref={bannerRef}
+          variant="filled"
+          severity="info"
+          onClose={handleNotificationDismissal}
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            borderRadius: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}
+        >
+          <span id="message-id">{message}</span>
+        </Alert>
+      );
     if (kind === 'refresh')
       return (
         <Alert
+          ref={bannerRef}
           elevation={6}
           variant="filled"
           onClose={handleNotificationDismissal}
           severity="info"
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            borderRadius: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}
           action={
             <Button variant="outlined" onClick={onRefreshPage}>
               <FormattedMessage {...messages.refreshPage} />
@@ -197,24 +219,6 @@ const Notifications = ({
       );
     }
   };
-
-  if (!isSpeechBanner) {
-    return (
-      <Snackbar
-        {...config}
-        open={open}
-        ContentProps={{
-          variant: 'elevation',
-          'aria-describedby': 'message-id'
-        }}
-        message={<span id="message-id">{message}</span>}
-        autoHideDuration={NOTIFICATION_DELAY}
-        onClose={handleNotificationDismissal}
-      >
-        {childrenDependKind(kind)}
-      </Snackbar>
-    );
-  }
 
   const autoHideDuration =
     kind === 'localSpeechUnavailable'
