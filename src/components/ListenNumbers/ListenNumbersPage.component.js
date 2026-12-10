@@ -117,6 +117,8 @@ export function ListenNumbersPage() {
 
         {status !== 'listening' && (
           <Button
+            className="listen-numbers-manual-toggle"
+            variant="outlined"
             onClick={() => setShowManualPrice(value => !value)}
             aria-expanded={
               showManualPrice ||

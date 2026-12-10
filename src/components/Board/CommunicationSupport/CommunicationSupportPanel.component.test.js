@@ -1172,7 +1172,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
         labels: ['喝', '水']
       })
     );
-    expect(props.onSpeak).toHaveBeenCalledWith('喝水', expect.any(Function));
+    expect(props.onSpeak).toHaveBeenCalledWith('喝水', expect.any(Function), {
+      playbackOwner: expect.any(Object)
+    });
 
     wrapper.find('button.MockReceiverFeedbackUnderstood').simulate('click');
     wrapper.update();

@@ -10,8 +10,8 @@ import DashboardIcon from '@material-ui/icons/Dashboard';
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined';
 import EditIcon from '@material-ui/icons/Edit';
 import AddBoxIcon from '@material-ui/icons/AddBox';
-import { MdContentCopy } from 'react-icons/md';
-import { MdContentPaste } from 'react-icons/md';
+import FileCopyIcon from '@material-ui/icons/FileCopy';
+import AssignmentIcon from '@material-ui/icons/Assignment';
 
 import Dialog from '@material-ui/core/Dialog';
 import DialogActions from '@material-ui/core/DialogActions';
@@ -304,14 +304,14 @@ function EditToolbar({
                 disabled={!isItemsSelected}
                 onClick={onCopyTiles}
               >
-                <MdContentCopy />
+                <FileCopyIcon />
               </IconButton>
               <IconButton
                 label={intl.formatMessage(messages.pasteTiles)}
                 disabled={!copiedTiles.length}
                 onClick={onPasteTiles}
               >
-                <MdContentPaste />
+                <AssignmentIcon />
               </IconButton>
             </PremiumFeature>
             <IconButton

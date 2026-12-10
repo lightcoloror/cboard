@@ -1,4 +1,4 @@
-/* global globalThis, URL, Blob */
+/* global globalThis */
 import React from 'react';
 import { mount } from 'enzyme';
 import LocalSnapshotImage from './LocalSnapshotImage.component';

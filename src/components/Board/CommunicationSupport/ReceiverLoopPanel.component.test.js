@@ -1,6 +1,7 @@
 import React from 'react';
 import { mount } from 'enzyme';
 import { act } from 'react-dom/test-utils';
+import { interruptSpeechQueues } from '../../../providers/SpeechProvider/speechInterruption';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
 import * as symbolMatching from '../../../common/communicationSupport/symbolMatching';
 import * as visualReview from '../../../common/communicationSupport/pictogramVisualReview';
@@ -676,10 +677,13 @@ describe('ReceiverLoopPanel', () => {
       .first()
       .simulate('click');
 
-    expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({
-      language: 'zh-CN',
-      processLocally: true
-    }));
+    expect(speech.startListening).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({
+        language: 'zh-CN',
+        processLocally: true
+      })
+    );
   });
 
   test('keeps manual Cantonese typing unmutated, shows notice + normalize button, waits for manual matching, and restores source', async () => {
@@ -794,10 +798,13 @@ describe('ReceiverLoopPanel', () => {
       .first()
       .simulate('click');
 
-    expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({
-      language: 'auto',
-      processLocally: false
-    }));
+    expect(speech.startListening).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({
+        language: 'auto',
+        processLocally: false
+      })
+    );
 
     await act(async () => {
       voiceCallback('我唔舒服，想去廁所', { detectedLang: 'yue' });
@@ -823,11 +830,21 @@ describe('ReceiverLoopPanel', () => {
     expect(onRecordMissingTokens).not.toHaveBeenCalled();
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
 
-    const button = label => wrapper.find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === label).first();
-    expect(wrapper.find('[aria-label="说话者核对原话"]').first().text()).toContain('我唔舒服，想去廁所');
+    const button = label =>
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === label)
+        .first();
+    expect(
+      wrapper
+        .find('[aria-label="说话者核对原话"]')
+        .first()
+        .text()
+    ).toContain('我唔舒服，想去廁所');
     expect(button('全屏展示').prop('disabled')).toBe(true);
-    act(() => { button('我已核对这句原话').simulate('click'); });
+    act(() => {
+      button('我已核对这句原话').simulate('click');
+    });
     wrapper.update();
     expect(button('全屏展示').prop('disabled')).toBe(false);
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
@@ -873,7 +890,8 @@ describe('ReceiverLoopPanel', () => {
       symbolMatching.matchTextToCommunicationTiles
     ).toHaveBeenLastCalledWith('我想喝水', [], expect.any(Object));
 
-    wrapper.find('ForwardRef(Button)')
+    wrapper
+      .find('ForwardRef(Button)')
       .filterWhere(node => node.text() === '语音输入')
       .first()
       .simulate('click');
@@ -882,8 +900,12 @@ describe('ReceiverLoopPanel', () => {
       jest.runAllTimers();
     });
     wrapper.update();
-    expect(wrapper.find('ForwardRef(TextField)').at(0).prop('value'))
-      .toBe('我想喝水');
+    expect(
+      wrapper
+        .find('ForwardRef(TextField)')
+        .at(0)
+        .prop('value')
+    ).toBe('我想喝水');
     expect(wrapper.text()).not.toContain('恢复原识别文字');
     wrapper.unmount();
   });
@@ -1087,7 +1109,10 @@ describe('ReceiverLoopPanel', () => {
     });
     wrapper.update();
 
-    expect(onRecognizeDialectAudio).toHaveBeenCalledWith(audio, expect.any(AbortSignal));
+    expect(onRecognizeDialectAudio).toHaveBeenCalledWith(
+      audio,
+      expect.any(AbortSignal)
+    );
     expect(document.body.textContent).toContain('本月增强服务额度已用完');
     expect(document.body.textContent).toContain('当前仍可手工输入');
     expect(
@@ -1156,7 +1181,9 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
 
     expect(onConfirmDraft).toHaveBeenCalled();
-    expect(onSpeak).toHaveBeenCalledWith('想喝水', expect.any(Function));
+    expect(onSpeak).toHaveBeenCalledWith('想喝水', expect.any(Function), {
+      playbackOwner: expect.any(Object)
+    });
 
     onSpeak.mockClear();
     wrapper.find('button.MockReceiverFeedbackRepeat').simulate('click');
@@ -1166,9 +1193,13 @@ describe('ReceiverLoopPanel', () => {
       'receiver-1',
       'repeat_requested'
     );
-    expect(onSpeak).toHaveBeenCalledWith('想喝水', expect.any(Function));
+    expect(onSpeak).toHaveBeenCalledWith('想喝水', expect.any(Function), {
+      playbackOwner: expect.any(Object)
+    });
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(1);
 
+    interruptSpeechQueues({});
+    onCancelSpeech.mockClear();
     onRecordPatientFeedback.mockReturnValueOnce(null);
     wrapper.find('button.MockReceiverFeedbackNotUnderstood').simulate('click');
     wrapper.update();
@@ -1177,6 +1208,7 @@ describe('ReceiverLoopPanel', () => {
       'receiver-1',
       'not_understood'
     );
+    expect(onCancelSpeech).not.toHaveBeenCalled();
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
     expect(wrapper.text()).toContain('患者反馈未能保存，仍可继续沟通。');
 
@@ -1262,143 +1294,154 @@ describe('ReceiverLoopPanel', () => {
     wrapper.unmount();
   });
 
-  test.each(['saved', 'quota', 'stale candidate'])('handles receiver edits when %s', async scenario => {
-    const onCreateDraft = jest.fn(entry => ({
-      ...entry,
-      id: 'receiver-1',
-      sessionId: 'session-1',
-      patientId: 'patient-1',
-      workspaceId: 'workspace-1',
-      recordStatus: 'draft',
-      createdAt: 10,
-      updatedAt: 10
-    }));
-    const onUpdateDraft = jest.fn((draft, entry) => ({
-      ...draft,
-      ...entry,
-      recordStatus: 'draft'
-    }));
-    const onRecordCorrection = jest.fn();
-    const wrapper = mount(
-      <ReceiverLoopPanel
-        boards={[]}
-        intl={null}
-        onApplyOutput={onApplyOutput}
-        onJumpBoard={jest.fn()}
-        onCreateDraft={onCreateDraft}
-        onUpdateDraft={onUpdateDraft}
-        onRecordCorrection={onRecordCorrection}
-        historyItems={[]}
-      />
-    );
+  test.each(['saved', 'quota', 'stale candidate'])(
+    'handles receiver edits when %s',
+    async scenario => {
+      const onCreateDraft = jest.fn(entry => ({
+        ...entry,
+        id: 'receiver-1',
+        sessionId: 'session-1',
+        patientId: 'patient-1',
+        workspaceId: 'workspace-1',
+        recordStatus: 'draft',
+        createdAt: 10,
+        updatedAt: 10
+      }));
+      const onUpdateDraft = jest.fn((draft, entry) => ({
+        ...draft,
+        ...entry,
+        recordStatus: 'draft'
+      }));
+      const onRecordCorrection = jest.fn();
+      const wrapper = mount(
+        <ReceiverLoopPanel
+          boards={[]}
+          intl={null}
+          onApplyOutput={onApplyOutput}
+          onJumpBoard={jest.fn()}
+          onCreateDraft={onCreateDraft}
+          onUpdateDraft={onUpdateDraft}
+          onRecordCorrection={onRecordCorrection}
+          historyItems={[]}
+        />
+      );
 
-    await setInput(wrapper, '我想喝水');
-    wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '生成图片序列')
-      .first()
-      .simulate('click');
-    await act(async () => {
-      jest.runAllTimers();
-    });
-    wrapper.update();
-
-    let lateResult;
-    let resolveImage;
-    let readImage;
-    let verifyImage;
-    if (scenario === 'stale candidate') {
-      readImage = jest.spyOn(visualReview, 'readReviewedPictogramImage')
-        .mockReturnValueOnce(new Promise(resolve => { resolveImage = resolve; }));
-      verifyImage = jest.spyOn(imageVerification, 'verifyBrowserLocalImage');
-      const row = wrapper.find('MatchRow').first();
-      lateResult = row.prop('onOnlineCandidatePick')(row.prop('match').id, {
-        picture: {
-          id: 'downloaded',
-          label: '迟到图片',
-          image: 'https://example.test/downloaded.png',
-          source: {
-            provider: 'arasaac',
-            originalId: '123',
-            name: 'ARASAAC',
-            license: 'CC BY-NC-SA',
-            sourceUrl: 'https://example.test/source'
-          }
-        },
-        review: {}
+      await setInput(wrapper, '我想喝水');
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '生成图片序列')
+        .first()
+        .simulate('click');
+      await act(async () => {
+        jest.runAllTimers();
       });
-      expect(readImage).toHaveBeenCalled();
-    }
-    if (scenario === 'quota') {
-      onUpdateDraft.mockImplementation(() => {
-        throw new DOMException('storage full', 'QuotaExceededError');
-      });
-    }
+      wrapper.update();
 
-    wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '后加图片')
-      .first()
-      .simulate('click');
-    wrapper.update();
-    wrapper
-      .find('button')
-      .filterWhere(node => node.text().includes('饮料'))
-      .first()
-      .simulate('click');
-    wrapper.update();
-
-    if (scenario === 'quota') {
-      expect(onUpdateDraft).toHaveBeenCalled();
-      expect(onRecordCorrection).not.toHaveBeenCalled();
-      expect(wrapper.text()).toContain('图片修改尚未保存');
-      wrapper.unmount();
-      return;
-    }
-    if (lateResult) {
-      const updates = onUpdateDraft.mock.calls.length;
-      verifyImage.mockResolvedValue({ status: 'available' });
-      try {
-        await act(async () => {
-          resolveImage('https://example.test/downloaded.png');
-          await lateResult;
+      let lateResult;
+      let resolveImage;
+      let readImage;
+      let verifyImage;
+      if (scenario === 'stale candidate') {
+        readImage = jest
+          .spyOn(visualReview, 'readReviewedPictogramImage')
+          .mockReturnValueOnce(
+            new Promise(resolve => {
+              resolveImage = resolve;
+            })
+          );
+        verifyImage = jest.spyOn(imageVerification, 'verifyBrowserLocalImage');
+        const row = wrapper.find('MatchRow').first();
+        lateResult = row.prop('onOnlineCandidatePick')(row.prop('match').id, {
+          picture: {
+            id: 'downloaded',
+            label: '迟到图片',
+            image: 'https://example.test/downloaded.png',
+            source: {
+              provider: 'arasaac',
+              originalId: '123',
+              name: 'ARASAAC',
+              license: 'CC BY-NC-SA',
+              sourceUrl: 'https://example.test/source'
+            }
+          },
+          review: {}
         });
-        wrapper.update();
-        expect(verifyImage).toHaveBeenCalledWith('https://example.test/downloaded.png');
-        expect(onUpdateDraft).toHaveBeenCalledTimes(updates);
-      } finally {
-        readImage.mockRestore();
-        verifyImage.mockRestore();
+        expect(readImage).toHaveBeenCalled();
       }
+      if (scenario === 'quota') {
+        onUpdateDraft.mockImplementation(() => {
+          throw new DOMException('storage full', 'QuotaExceededError');
+        });
+      }
+
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '后加图片')
+        .first()
+        .simulate('click');
+      wrapper.update();
+      wrapper
+        .find('button')
+        .filterWhere(node => node.text().includes('饮料'))
+        .first()
+        .simulate('click');
+      wrapper.update();
+
+      if (scenario === 'quota') {
+        expect(onUpdateDraft).toHaveBeenCalled();
+        expect(onRecordCorrection).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('图片修改尚未保存');
+        wrapper.unmount();
+        return;
+      }
+      if (lateResult) {
+        const updates = onUpdateDraft.mock.calls.length;
+        verifyImage.mockResolvedValue({ status: 'available' });
+        try {
+          await act(async () => {
+            resolveImage('https://example.test/downloaded.png');
+            await lateResult;
+          });
+          wrapper.update();
+          expect(verifyImage).toHaveBeenCalledWith(
+            'https://example.test/downloaded.png'
+          );
+          expect(onUpdateDraft).toHaveBeenCalledTimes(updates);
+        } finally {
+          readImage.mockRestore();
+          verifyImage.mockRestore();
+        }
+      }
+      expect(wrapper.text()).toContain('预览图片：想 / 饮料 / 喝 / 水');
+      expect(onUpdateDraft.mock.invocationCallOrder.slice(-1)[0]).toBeLessThan(
+        onRecordCorrection.mock.invocationCallOrder[0]
+      );
+      expect(onRecordCorrection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expressionId: 'receiver-1',
+          action: 'insert_pictogram',
+          originalToken: '',
+          normalizedToken: '饮料',
+          sequenceIndexBefore: null,
+          sequenceIndexAfter: 1,
+          pictogramIdBefore: null,
+          pictogramIdAfter: 'drink',
+          pictogramIdsBefore: ['want', 'drink-verb', 'water'],
+          pictogramIdsAfter: ['want', 'drink', 'drink-verb', 'water'],
+          isUsedForLearning: true
+        })
+      );
+      expect(
+        onUpdateDraft.mock.calls[onUpdateDraft.mock.calls.length - 1][1]
+          .pictogramSequence[1]
+      ).toEqual(
+        expect.objectContaining({
+          pictogramId: 'drink',
+          source: 'manual'
+        })
+      );
     }
-    expect(wrapper.text()).toContain('预览图片：想 / 饮料 / 喝 / 水');
-    expect(onUpdateDraft.mock.invocationCallOrder.slice(-1)[0])
-      .toBeLessThan(onRecordCorrection.mock.invocationCallOrder[0]);
-    expect(onRecordCorrection).toHaveBeenCalledWith(
-      expect.objectContaining({
-        expressionId: 'receiver-1',
-        action: 'insert_pictogram',
-        originalToken: '',
-        normalizedToken: '饮料',
-        sequenceIndexBefore: null,
-        sequenceIndexAfter: 1,
-        pictogramIdBefore: null,
-        pictogramIdAfter: 'drink',
-        pictogramIdsBefore: ['want', 'drink-verb', 'water'],
-        pictogramIdsAfter: ['want', 'drink', 'drink-verb', 'water'],
-        isUsedForLearning: true
-      })
-    );
-    expect(
-      onUpdateDraft.mock.calls[onUpdateDraft.mock.calls.length - 1][1]
-        .pictogramSequence[1]
-    ).toEqual(
-      expect.objectContaining({
-        pictogramId: 'drink',
-        source: 'manual'
-      })
-    );
-  });
+  );
 
   test('lets the caregiver disable future learning without blocking correction', async () => {
     const onCreateDraft = jest.fn(entry => ({
@@ -1419,7 +1462,11 @@ describe('ReceiverLoopPanel', () => {
         onApplyOutput={onApplyOutput}
         onJumpBoard={jest.fn()}
         onCreateDraft={onCreateDraft}
-        onUpdateDraft={(draft, entry) => ({ ...draft, ...entry, recordStatus: 'draft' })}
+        onUpdateDraft={(draft, entry) => ({
+          ...draft,
+          ...entry,
+          recordStatus: 'draft'
+        })}
         onRecordCorrection={onRecordCorrection}
         historyItems={[]}
       />
@@ -1574,15 +1621,16 @@ describe('ReceiverLoopPanel', () => {
   test('keeps the current pictures when AI merges them into a single unpictured word', async () => {
     const onAiResegment = jest.fn().mockResolvedValue({ tokens: ['想喝水'] });
     const fallback = symbolMatching.matchTextToCommunicationTiles.getMockImplementation();
-    symbolMatching.matchTextToCommunicationTiles.mockImplementation((text, boards, options) => (
-      options?.preSegmented?.[0] === text
-        ? {
-            inputText: text,
-            segmentation: { segments: [text] },
-            matches: [{ token: text, matchType: 'none', tile: null }]
-          }
-        : fallback(text, boards, options)
-    ));
+    symbolMatching.matchTextToCommunicationTiles.mockImplementation(
+      (text, boards, options) =>
+        options?.preSegmented?.[0] === text
+          ? {
+              inputText: text,
+              segmentation: { segments: [text] },
+              matches: [{ token: text, matchType: 'none', tile: null }]
+            }
+          : fallback(text, boards, options)
+    );
     const wrapper = mount(
       <ReceiverLoopPanel
         boards={[]}
@@ -1596,16 +1644,27 @@ describe('ReceiverLoopPanel', () => {
     );
     try {
       await setInput(wrapper, '想喝水');
-      wrapper.find('ForwardRef(Button)')
-        .filterWhere(node => node.text() === '生成图片序列').first().simulate('click');
-      await act(async () => { jest.runAllTimers(); });
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '生成图片序列')
+        .first()
+        .simulate('click');
+      await act(async () => {
+        jest.runAllTimers();
+      });
       wrapper.update();
-      const rows = () => wrapper.find('.CommunicationSupportPanel__matchRow').map(row => row.text());
+      const rows = () =>
+        wrapper
+          .find('.CommunicationSupportPanel__matchRow')
+          .map(row => row.text());
       const before = rows();
       expect(before).toHaveLength(3);
       await act(async () => {
-        wrapper.find('ForwardRef(Button)')
-          .filterWhere(node => node.text() === 'AI 优化分词').first().simulate('click');
+        wrapper
+          .find('ForwardRef(Button)')
+          .filterWhere(node => node.text() === 'AI 优化分词')
+          .first()
+          .simulate('click');
         await Promise.resolve();
       });
       wrapper.update();

@@ -149,7 +149,7 @@ export default function ReceiverDisplay({
   useEffect(
     () => {
       const stopWhenHidden = () => {
-        if (document.hidden) {
+        if (document.hidden && open && !closedRef.current) {
           if (onStop) onStop();
           invalidateShare();
           setIsSharing(false);
@@ -159,7 +159,7 @@ export default function ReceiverDisplay({
       return () =>
         document.removeEventListener('visibilitychange', stopWhenHidden);
     },
-    [onStop, invalidateShare]
+    [open, onStop, invalidateShare]
   );
 
   function changeReading(index) {
@@ -395,7 +395,11 @@ export default function ReceiverDisplay({
         >
           {visibleItems.map((item, index) => (
             <div
-              className="CommunicationSupportPanel__displayItem"
+              className={`CommunicationSupportPanel__displayItem${
+                item.textOnly && isReceiverPunctuation(item.label)
+                  ? ' CommunicationSupportPanel__displayItem--punctuation'
+                  : ''
+              }`}
               role="listitem"
               key={(item.id || item.label) + '-' + index}
             >

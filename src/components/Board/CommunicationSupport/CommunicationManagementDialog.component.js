@@ -146,6 +146,8 @@ export default function CommunicationManagementDialog({
   const [lifeContext, setLifeContext] = useState(null);
   const [phraseQuery, setPhraseQuery] = useState('');
   const undoScope = getCommunicationStorageScopeKey();
+  // Recreate the undo service on dialog or account scope changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const undoService = useMemo(() => createLocalSavedPhraseUndo(), [
     open,
     undoScope

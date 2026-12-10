@@ -20,7 +20,7 @@ export const mapStateToProps = ({ board, app }, ownProps) => ({
 const mapDispatchToProps = dispatch => ({
   onApplyOutput: nextOutput => dispatch(changeOutput(nextOutput)),
   onJumpBoard: boardId => dispatch(switchBoard(boardId)),
-  onSpeak: (text, onend) => dispatch(speak(text, onend)),
+  onSpeak: (text, onend, options) => dispatch(speak(text, onend, options)),
   onCancelSpeech: () => dispatch(cancelSpeech())
 });
 

@@ -2792,3 +2792,14 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
 .CommunicationSupportPanel__caregiverTools .MuiButton-root {
   min-height: 44px;
 }
+
+/* Keep punctuation as a pause, not a full pictogram card. */
+.CommunicationSupportPanel__displayOverlay
+  .CommunicationSupportPanel__displayItem--punctuation {
+  min-height: 0;
+  height: auto;
+  padding: 6px 14px;
+  width: auto;
+  min-width: 0;
+  align-self: center;
+}

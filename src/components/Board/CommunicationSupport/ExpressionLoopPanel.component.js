@@ -873,10 +873,10 @@ export default function ExpressionLoopPanel({
       else handleViewSavedPhrase(savedPhraseRequest.item);
       if (onSavedPhraseRequestHandled)
         onSavedPhraseRequestHandled(savedPhraseRequest.requestId);
-      // Reconcile this render's output first. An explicit full-sentence command
-      // must not be overwritten by that same render's stale output props.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     },
+    // Reconcile this render's output first. An explicit full-sentence command
+    // must not be overwritten by that same render's stale output props.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [savedPhraseRequest]
   );
 
@@ -958,9 +958,9 @@ export default function ExpressionLoopPanel({
         return;
       if (lastDraftSnapshotRef.current === draftSnapshotKey) return;
       persistDraft();
-      // Snapshot is the complete local payload; no network or playback here.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     },
+    // Snapshot is the complete local payload; no network or playback here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [draftSnapshotKey, outputSnapshotKey, expressionDraftService]
   );
 

@@ -1,6 +1,7 @@
 import { receiverDraftContentSignature } from '../../../common/communicationSupport/receiverDraftPersistence';
 import { createLiveReceiverOperation } from '../../../common/communicationSupport/liveReceiverContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { subscribeSpeechInterruption } from '../../../providers/SpeechProvider/speechInterruption';
 import PropTypes from 'prop-types';
 import { equals } from 'ramda';
 import { careErrorMessage } from '../../../common/communicationSupport/careErrors';
@@ -903,6 +904,7 @@ export default function ReceiverLoopPanel({
       }
     },
     [
+      preparationMode,
       restoredReceiverState,
       initialRecord,
       missingTokenRecords,
@@ -944,10 +946,21 @@ export default function ReceiverLoopPanel({
     [inputText, reviewItems, boards, segmentationDraft, liveContextOperation]
   );
 
+  const receiverSpeechRef = useRef(null);
+  const preparationModeRef = useRef(preparationMode);
+  preparationModeRef.current = preparationMode;
+  useEffect(
+    () =>
+      subscribeSpeechInterruption(owner => {
+        if (receiverSpeechRef.current !== owner)
+          receiverSpeechRef.current = null;
+      }),
+    []
+  );
   useEffect(() => {
     return () => {
       assistanceRef.current = null;
-      if (preparationMode && onCancelSpeech) onCancelSpeech();
+      if (preparationModeRef.current) receiverSpeechRef.current?.cancel?.();
       matchGenerationRef.current += 1;
       aiGenerationRef.current += 1;
       dialectGenerationRef.current += 1;
@@ -1584,14 +1597,19 @@ export default function ReceiverLoopPanel({
 
   function handleCloseDisplay() {
     displayOpeningRef.current = false;
-    if (onCancelSpeech) {
-      onCancelSpeech();
-    }
+    stopDisplaySpeech();
     setShowDisplay(false);
     setDisplayRecordId(null);
   }
 
-  function handleReplayDisplay(segmentText) {
+  function stopDisplaySpeech() {
+    const playback = receiverSpeechRef.current;
+    if (!playback?.ownedByDisplay) return;
+    receiverSpeechRef.current = null;
+    playback.cancel?.();
+  }
+
+  function handleReplayDisplay(segmentText, ownedByDisplay = true) {
     const text = (typeof segmentText === 'string'
       ? segmentText
       : inputText
@@ -1600,7 +1618,13 @@ export default function ReceiverLoopPanel({
     if (onCancelSpeech) {
       onCancelSpeech();
     }
-    onSpeak(text, () => {});
+    const playback = { cancel: onCancelSpeech, ownedByDisplay };
+    receiverSpeechRef.current = playback;
+    const releasePlayback = () => {
+      if (receiverSpeechRef.current === playback)
+        receiverSpeechRef.current = null;
+    };
+    onSpeak(text, releasePlayback, { playbackOwner: playback });
     return true;
   }
 
@@ -2535,7 +2559,9 @@ export default function ReceiverLoopPanel({
                 label="再听原句"
                 ariaLabel="再听原句"
                 disabled={!repairSource}
-                onClick={() => handleReplayDisplay(repairSource.inputText)}
+                onClick={() =>
+                  handleReplayDisplay(repairSource.inputText, false)
+                }
               />
               <PatientActionButton
                 action={PATIENT_ACTION_IDS.fullscreen}
@@ -3572,7 +3598,7 @@ export default function ReceiverLoopPanel({
             .pictogramSequence
         }
         startSegmented={startSegmented}
-        onStop={onCancelSpeech}
+        onStop={stopDisplaySpeech}
         onClose={handleCloseDisplay}
         onFeedback={handlePatientFeedback}
         onReplay={handleReplayDisplay}
@@ -3661,7 +3687,6 @@ export default function ReceiverLoopPanel({
             )
           }
           onClose={() => setHistoryDisplay(null)}
-          onStop={onCancelSpeech}
           onFeedback={() => {}}
           onReplay={() => false}
         />

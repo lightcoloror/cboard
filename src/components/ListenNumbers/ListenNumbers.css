@@ -206,3 +206,21 @@
   font-weight: bold;
   overflow-wrap: anywhere;
 }
+
+.listen-numbers-idle-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.listen-numbers-idle-tip p {
+  margin: 0;
+}
+.listen-numbers-idle-tip svg {
+  flex: 0 0 auto;
+}
+.listen-numbers-page .listen-numbers-manual-toggle {
+  min-height: 44px;
+}
+.listen-numbers-privacy {
+  padding-bottom: 88px;
+}

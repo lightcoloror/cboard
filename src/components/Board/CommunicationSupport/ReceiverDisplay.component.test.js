@@ -1,5 +1,5 @@
 import React from 'react';
-import { shallow } from 'enzyme';
+import { mount, shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import FullScreenDialog from '../../UI/FullScreenDialog';
 import ReceiverDisplay from './ReceiverDisplay.component';
@@ -16,6 +16,36 @@ jest.mock('../Symbol', () => {
 });
 
 describe('ReceiverDisplay', () => {
+  test('leaves speech alone when the mounted display is closed and the page is hidden', () => {
+    const onStop = jest.fn();
+    const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const wrapper = mount(
+      <ReceiverDisplay
+        open={false}
+        title="接收端全屏展示"
+        items={[]}
+        speechText=""
+        feedbackQuestion="你明白了吗？"
+        understoodLabel="明白了"
+        notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再说一次"
+        onStop={onStop}
+        onClose={jest.fn()}
+        onFeedback={jest.fn()}
+        onReplay={jest.fn()}
+      />
+    );
+    try {
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(onStop).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      hidden.mockRestore();
+    }
+  });
+
   test('renders matched symbols inside the dedicated full-screen surface', () => {
     const wrapper = shallow(
       <ReceiverDisplay
