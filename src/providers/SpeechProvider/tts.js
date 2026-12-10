@@ -1,4 +1,3 @@
-import * as azureSdk from 'microsoft-cognitiveservices-speech-sdk';
 import { isAndroid } from '../../cordova-util';
 import API from '../../api';
 import {
@@ -17,7 +16,8 @@ import { createBrowserExpressionAudio } from '../../common/communicationSupport/
 let synth = window.speechSynthesis;
 
 // this is the cloud synthesizer
-var azureSynthesizer;
+let azureSynthesizer;
+let azureSdkLoad;
 
 /**
  * @type {ElevenLabsEngine | null}
@@ -88,20 +88,16 @@ const getConnectionStatus = () => {
   return isConnected;
 };
 
-const initAzureSynthesizer = () => {
-  if (!AZURE_SPEECH_SUBSCR_KEY) {
-    azureSynthesizer = undefined;
-    return;
+const loadAzureSdk = () => {
+  if (!azureSdkLoad) {
+    azureSdkLoad = import('microsoft-cognitiveservices-speech-sdk').catch(
+      error => {
+        azureSdkLoad = undefined;
+        throw error;
+      }
+    );
   }
-  var azureSpeechConfig = azureSdk.SpeechConfig.fromSubscription(
-    AZURE_SPEECH_SUBSCR_KEY,
-    AZURE_SPEECH_SERVICE_REGION
-  );
-  var azureAudioConfig = null;
-  azureSynthesizer = new azureSdk.SpeechSynthesizer(
-    azureSpeechConfig,
-    azureAudioConfig
-  );
+  return azureSdkLoad;
 };
 
 const initElevenLabsSynthesizer = apiKey => {
@@ -179,8 +175,6 @@ const enqueueSpeech = (audioData, request) => {
   speakQueue.push({ audioData, request });
   playQueue();
 };
-
-initAzureSynthesizer();
 
 const tts = {
   isSupported() {
@@ -561,26 +555,34 @@ const tts = {
         onend({ error: true, reason: 'cloud-synthesis', voiceSource: 'cloud' });
       }
     } else if (voice && voice.voiceSource === 'cloud') {
-      if (!azureSynthesizer) {
+      if (!AZURE_SPEECH_SUBSCR_KEY) {
         onend({ error: true, reason: 'cloud-synthesis', voiceSource: 'cloud' });
         return;
       }
       initAppleUserAgent();
       const speakAlertTimeoutId = setCloudSpeakAlertTimeout();
+      const azureSdk = await loadAzureSdk();
+      if (!request.isCurrent()) return;
+      if (!azureSynthesizer) {
+        const config = azureSdk.SpeechConfig.fromSubscription(
+          AZURE_SPEECH_SUBSCR_KEY,
+          AZURE_SPEECH_SERVICE_REGION
+        );
+        azureSynthesizer = new azureSdk.SpeechSynthesizer(config, null);
+      }
       const synthesizer = azureSynthesizer;
       const resetSynthesizer = () => {
         if (azureSynthesizer === synthesizer) {
-          synthesizer.close();
           azureSynthesizer = undefined;
-          initAzureSynthesizer();
+          synthesizer.close();
         }
       };
       // set voice to speak
-      azureSynthesizer.properties.setProperty(
+      synthesizer.properties.setProperty(
         'SpeechServiceConnection_SynthVoice',
         voiceURI
       );
-      azureSynthesizer.speakTextAsync(
+      synthesizer.speakTextAsync(
         text,
         function(result) {
           if (!request.isCurrent()) return;

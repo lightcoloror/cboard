@@ -1,6 +1,6 @@
 import { filterPublicPictureTokens } from '../../../common/communicationSupport/personalPeople';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
-import { clearSavedPhraseUndoSession } from '../../../common/communicationSupport/savedPhraseUse';
+import { syncSavedPhraseUndoPanelScope } from '../../../common/communicationSupport/savedPhraseUse';
 import React, {
   useCallback,
   useEffect,
@@ -787,7 +787,7 @@ function CommunicationSupportWorkspace({
   const searchEpoch = useRef(0);
   useEffect(
     () => {
-      clearSavedPhraseUndoSession({ preserveGallery: true });
+      syncSavedPhraseUndoPanelScope(scopeKey);
       autoSearchAttempts.current.clear();
       searchEpoch.current += 1;
       setMissingTokenRecords(loadMissingTokens());

@@ -579,7 +579,14 @@ export default function ExpressionLoopPanel({
   const aiRunRef = useRef(0);
   const aiPendingRef = useRef(false);
   const previousAiContextRef = useRef(aiContextKey);
-  const speechTimeoutsRef = useRef(new Set());
+  const speechWaitersRef = useRef(new Set());
+  const cancelSpeechPlayback = useCallback(
+    () => {
+      speechWaitersRef.current.forEach(finish => finish(false));
+      onCancelSpeech();
+    },
+    [onCancelSpeech]
+  );
   const previousOutputSignatureRef = useRef(null);
   const previousOutputSnapshotRef = useRef(null);
   const previousConversationSessionRef = useRef(conversationSessionId);
@@ -777,7 +784,7 @@ export default function ExpressionLoopPanel({
         }
         if (!isInitial) {
           if (playbackActiveRef.current) autoplayStopRef.current();
-          else onCancelSpeech();
+          else cancelSpeechPlayback();
         }
         aiRunRef.current += 1;
         aiPendingRef.current = false;
@@ -820,7 +827,7 @@ export default function ExpressionLoopPanel({
         setReplacedByReuse(null);
         aiRunRef.current += 1;
         aiPendingRef.current = false;
-        onCancelSpeech();
+        cancelSpeechPlayback();
       }
       if (
         candidatesRejectedRef.current ||
@@ -841,7 +848,7 @@ export default function ExpressionLoopPanel({
       candidateAutoplayDelaySeconds,
       candidateFeedbackDrafts,
       conversationSessionId,
-      onCancelSpeech,
+      cancelSpeechPlayback,
       output,
       outputSignature,
       outputSnapshotKey,
@@ -1059,9 +1066,14 @@ export default function ExpressionLoopPanel({
       savedPlaybackPending.current = false;
       setPlaybackPhrase(null);
       if (expressionDraftService) setPendingAiRecovery(pending);
-      onCancelSpeech();
+      cancelSpeechPlayback();
     },
-    [active, onCancelSpeech, invalidateExpressionShare, expressionDraftService]
+    [
+      active,
+      cancelSpeechPlayback,
+      invalidateExpressionShare,
+      expressionDraftService
+    ]
   );
 
   useEffect(
@@ -1082,9 +1094,9 @@ export default function ExpressionLoopPanel({
       );
       savedPlaybackPending.current = false;
       setPlaybackPhrase(null);
-      onCancelSpeech();
+      cancelSpeechPlayback();
     },
-    [aiContextKey, invalidateExpressionShare, onCancelSpeech]
+    [aiContextKey, invalidateExpressionShare, cancelSpeechPlayback]
   );
 
   function continueDraft(id) {
@@ -1168,8 +1180,6 @@ export default function ExpressionLoopPanel({
 
   useEffect(
     () => {
-      const speechTimeouts = speechTimeoutsRef.current;
-
       return () => {
         autoplayControllerRef.current.cancel({
           stopActivePlayback: false
@@ -1177,12 +1187,10 @@ export default function ExpressionLoopPanel({
         playRunRef.current += 1;
         aiRunRef.current += 1;
         playbackActiveRef.current = false;
-        speechTimeouts.forEach(timeoutId => window.clearTimeout(timeoutId));
-        speechTimeouts.clear();
-        onCancelSpeech();
+        cancelSpeechPlayback();
       };
     },
-    [onCancelSpeech]
+    [cancelSpeechPlayback]
   );
 
   function speakSentence(sentence, playbackOutput = output) {
@@ -1197,7 +1205,7 @@ export default function ExpressionLoopPanel({
         completed = true;
         if (timeoutId !== null) {
           window.clearTimeout(timeoutId);
-          speechTimeoutsRef.current.delete(timeoutId);
+          speechWaitersRef.current.delete(finish);
         }
         resolve(success);
       };
@@ -1206,7 +1214,7 @@ export default function ExpressionLoopPanel({
         () => finish(false),
         SPEECH_COMPLETION_TIMEOUT_MS
       );
-      speechTimeoutsRef.current.add(timeoutId);
+      speechWaitersRef.current.add(finish);
 
       try {
         const result = onSpeak(sentence, () => finish(true), playbackOutput);
@@ -1228,7 +1236,7 @@ export default function ExpressionLoopPanel({
     const runId = playRunRef.current + 1;
     playRunRef.current = runId;
     playbackActiveRef.current = true;
-    onCancelSpeech();
+    cancelSpeechPlayback();
     setCandidatePhase('playing');
     setSpeechAvailable(true);
 
@@ -1260,7 +1268,7 @@ export default function ExpressionLoopPanel({
     if (!playbackActiveRef.current) return;
     playbackActiveRef.current = false;
     playRunRef.current += 1;
-    onCancelSpeech();
+    cancelSpeechPlayback();
     setCandidatePhase(
       loopStateRef.current.candidateSentences.length ? 'done' : 'idle'
     );
@@ -1297,7 +1305,7 @@ export default function ExpressionLoopPanel({
       stopActivePlayback: false
     });
     if (playbackActiveRef.current) stopPlaybackQueue();
-    else onCancelSpeech();
+    else cancelSpeechPlayback();
     onApplyOutput(nextOutput);
   }
 
@@ -1340,7 +1348,7 @@ export default function ExpressionLoopPanel({
     cancelExpressionShare();
     cancelPendingAi();
     autoplayControllerRef.current.cancel();
-    onCancelSpeech();
+    cancelSpeechPlayback();
     restoredAutoplayPausedRef.current = true;
     draftCompletedRef.current = false;
     previousOutputSnapshotRef.current = JSON.stringify(nextOutput);
@@ -1390,7 +1398,7 @@ export default function ExpressionLoopPanel({
     candidatesRejectedRef.current = true;
     setCandidatesRejected(true);
     handleStopPlayback();
-    onCancelSpeech();
+    cancelSpeechPlayback();
     setIsConfirmed(false);
     draftCompletedRef.current = false;
     setIsSaved(false);
@@ -1469,7 +1477,7 @@ export default function ExpressionLoopPanel({
     setExpressionConfirmError('');
     // Playback consumes the current set, including AI and restored favorites.
     // It must never regenerate templates or issue another AI request.
-    playCandidates({ ...loopStateRef.current, selectedIndex: 0 });
+    return playCandidates({ ...loopStateRef.current, selectedIndex: 0 });
   }
 
   async function handlePlayOne(index, playApproved = false) {
@@ -1492,7 +1500,7 @@ export default function ExpressionLoopPanel({
     const runId = playRunRef.current + 1;
     playRunRef.current = runId;
     playbackActiveRef.current = true;
-    onCancelSpeech();
+    cancelSpeechPlayback();
     setLoopState(current => selectExpressionCandidate(current, index));
     setCandidatePhase('playing');
     setSpeechAvailable(true);
@@ -1879,7 +1887,7 @@ export default function ExpressionLoopPanel({
     handlePatientInteraction();
 
     autoplayControllerRef.current.cancel();
-    onCancelSpeech();
+    cancelSpeechPlayback();
     onApplyOutput(item.output);
     previousOutputSignatureRef.current = nextState.outputSignature;
     previousOutputSnapshotRef.current = JSON.stringify(item.output);
@@ -1984,7 +1992,7 @@ export default function ExpressionLoopPanel({
       stopActivePlayback: false
     });
     if (playbackActiveRef.current) stopPlaybackQueue();
-    else onCancelSpeech();
+    else cancelSpeechPlayback();
 
     const runId = playRunRef.current + 1;
     playRunRef.current = runId;
@@ -2046,7 +2054,7 @@ export default function ExpressionLoopPanel({
       stopActivePlayback: false
     });
     if (playbackActiveRef.current) stopPlaybackQueue();
-    else onCancelSpeech();
+    else cancelSpeechPlayback();
     setPlaybackPhrase(null);
   }
 

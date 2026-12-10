@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import React, { Component, Suspense } from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage, injectIntl, intlShape } from 'react-intl';
 import shortid from 'shortid';
@@ -34,7 +34,6 @@ import VoiceRecorder from '../../VoiceRecorder';
 import './TileEditor.css';
 import EditIcon from '@material-ui/icons/Edit';
 import VideocamIcon from '@material-ui/icons/Videocam';
-import ImageEditor from '../ImageEditor';
 
 import API from '../../../api';
 import {
@@ -61,6 +60,8 @@ import LoadBoardEditor from './LoadBoardEditor/LoadBoardEditor';
 import { Typography } from '@material-ui/core';
 import { LostedFolderForLoadBoardAlert } from './LostedFolderForLoadBoardAlert';
 import { isLocalBoard } from '../Board.utils';
+const ImageEditor = React.lazy(() => import('../ImageEditor'));
+
 const NONE_VALUE = 'none';
 export const MAX_TILE_VIDEO_SIZE_BYTES = 8 * 1024 * 1024;
 export const MAX_TILE_VIDEO_DURATION_SECONDS = 10;
@@ -210,18 +211,29 @@ export class TileEditor extends Component {
   }
 
   UNSAFE_componentWillReceiveProps(props) {
-    const identity = items => (items || []).filter(Boolean).map(item => item.id).join('|');
-    const changed = props.saveContextKey !== this.props.saveContextKey ||
+    const identity = items =>
+      (items || [])
+        .filter(Boolean)
+        .map(item => item.id)
+        .join('|');
+    const changed =
+      props.saveContextKey !== this.props.saveContextKey ||
       identity(props.editingTiles) !== identity(this.props.editingTiles);
     if (changed || (props.open && !this.props.open)) {
       this.invalidateTileSave();
       this.invalidateEditorMedia();
       this.defaultTile = { ...this.defaultTile, id: shortid.generate() };
       this.setState({
-        editingTiles: (props.editingTiles || []).filter(Boolean).map(tile => ({ ...tile })),
-        tile: { ...this.defaultTile }, activeStep: 0,
-        imageUploadedData: [], videoUploadedData: [],
-        selectedBackgroundColor: '', saveStatus: '', isSavingTile: false,
+        editingTiles: (props.editingTiles || [])
+          .filter(Boolean)
+          .map(tile => ({ ...tile })),
+        tile: { ...this.defaultTile },
+        activeStep: 0,
+        imageUploadedData: [],
+        videoUploadedData: [],
+        selectedBackgroundColor: '',
+        saveStatus: '',
+        isSavingTile: false,
         ...this.resetMediaState()
       });
     } else if (!props.open && this.props.open) {
@@ -335,10 +347,16 @@ export class TileEditor extends Component {
   };
 
   resetMediaState = () => ({
-    isEditImageBtnActive: false, openImageEditor: false, isSymbolSearchOpen: false,
-    isLoading: false, videoUploadStatus: '', metadataSuggestionConsent: false,
-    metadataSuggestionStatus: '', isMetadataSuggestionLoading: false,
-    backgroundRemovalStatus: '', isBackgroundRemovalLoading: false,
+    isEditImageBtnActive: false,
+    openImageEditor: false,
+    isSymbolSearchOpen: false,
+    isLoading: false,
+    videoUploadStatus: '',
+    metadataSuggestionConsent: false,
+    metadataSuggestionStatus: '',
+    isMetadataSuggestionLoading: false,
+    backgroundRemovalStatus: '',
+    isBackgroundRemovalLoading: false,
     hasBackgroundRemovalOriginal: false
   });
 
@@ -355,15 +373,23 @@ export class TileEditor extends Component {
     const scope = this.props.saveContextKey;
     const user = this.saveUserKey();
     const target = this.currentTileProp('id');
-    return () => !this.saveUnmounted && this.props.open !== false &&
-      this.mediaEpoch === epoch && this.props.saveContextKey === scope &&
-      this.saveUserKey() === user && this.currentTileProp('id') === target;
+    return () =>
+      !this.saveUnmounted &&
+      this.props.open !== false &&
+      this.mediaEpoch === epoch &&
+      this.props.saveContextKey === scope &&
+      this.saveUserKey() === user &&
+      this.currentTileProp('id') === target;
   };
 
   beginMediaChange = () => {
     this.invalidateEditorMedia();
-    this.setState({ isLoading: false, isMetadataSuggestionLoading: false,
-      isBackgroundRemovalLoading: false, hasBackgroundRemovalOriginal: false });
+    this.setState({
+      isLoading: false,
+      isMetadataSuggestionLoading: false,
+      isBackgroundRemovalLoading: false,
+      hasBackgroundRemovalOriginal: false
+    });
     return this.editorMediaGuard();
   };
 
@@ -373,61 +399,106 @@ export class TileEditor extends Component {
     return this.mediaIds.get(blob);
   };
 
-  saveInputKey = () => JSON.stringify({
-    tiles: this.editingTile() ? this.state.editingTiles : [this.state.tile],
-    color: this.state.selectedBackgroundColor,
-    images: this.state.imageUploadedData.map(item => item && [item.isUploaded, item.fileName, this.mediaIdentity(item.blob)]),
-    videos: this.state.videoUploadedData.map(item => item && [item.isUploaded, item.fileName, this.mediaIdentity(item.blob)])
-  });
+  saveInputKey = () =>
+    JSON.stringify({
+      tiles: this.editingTile() ? this.state.editingTiles : [this.state.tile],
+      color: this.state.selectedBackgroundColor,
+      images: this.state.imageUploadedData.map(
+        item =>
+          item && [
+            item.isUploaded,
+            item.fileName,
+            this.mediaIdentity(item.blob)
+          ]
+      ),
+      videos: this.state.videoUploadedData.map(
+        item =>
+          item && [
+            item.isUploaded,
+            item.fileName,
+            this.mediaIdentity(item.blob)
+          ]
+      )
+    });
 
-  saveUserKey = () => JSON.stringify([
-    this.props.userData && (this.props.userData.id || this.props.userData._id),
-    this.props.userData && this.props.userData.email,
-    this.props.userData && this.props.userData.authToken
-  ]);
+  saveUserKey = () =>
+    JSON.stringify([
+      this.props.userData &&
+        (this.props.userData.id || this.props.userData._id),
+      this.props.userData && this.props.userData.email,
+      this.props.userData && this.props.userData.authToken
+    ]);
 
   prepareTileMedia = async (data, kind, guard) => {
     if (!guard()) throw new Error('当前操作已取消。');
-    const key = JSON.stringify([kind, this.mediaIdentity(data.blob), data.fileName]);
+    const key = JSON.stringify([
+      kind,
+      this.mediaIdentity(data.blob),
+      data.fileName
+    ]);
     let pending = this.preparedMedia.get(key);
     if (!pending) {
-      pending = kind === 'image'
-        ? this.updateTileImgURL(data.blob, data.fileName)
-        : this.updateTileVideoURL(data.blob, data.fileName);
+      pending =
+        kind === 'image'
+          ? this.updateTileImgURL(data.blob, data.fileName)
+          : this.updateTileVideoURL(data.blob, data.fileName);
       this.preparedMedia.set(key, pending);
     }
     try {
       const value = await pending;
       if (!guard()) throw new Error('当前操作已取消。');
-      if (!value || value.startsWith('blob:')) throw new Error('图片或视频尚未保存，请重试。');
+      if (!value || value.startsWith('blob:'))
+        throw new Error('图片或视频尚未保存，请重试。');
       return value;
     } catch (error) {
-      if (this.preparedMedia.get(key) === pending) this.preparedMedia.delete(key);
+      if (this.preparedMedia.get(key) === pending)
+        this.preparedMedia.delete(key);
       throw error;
     }
   };
 
   handleSubmit = async () => {
-    if (this.activeSave || this.saveUnmounted || this.props.open === false) return false;
-    const token = { epoch: this.saveEpoch, scope: this.props.saveContextKey,
-      user: this.saveUserKey(), input: this.saveInputKey() };
+    if (this.activeSave || this.saveUnmounted || this.props.open === false)
+      return false;
+    const token = {
+      epoch: this.saveEpoch,
+      scope: this.props.saveContextKey,
+      user: this.saveUserKey(),
+      input: this.saveInputKey()
+    };
     this.activeSave = token;
-    const current = () => !this.saveUnmounted &&
-      this.saveEpoch === token.epoch && this.props.open !== false &&
+    const current = () =>
+      !this.saveUnmounted &&
+      this.saveEpoch === token.epoch &&
+      this.props.open !== false &&
       this.props.saveContextKey === token.scope &&
-      this.saveUserKey() === token.user && this.saveInputKey() === token.input;
+      this.saveUserKey() === token.user &&
+      this.saveInputKey() === token.input;
     const guard = () => this.activeSave === token && current();
-    this.setState({ isSavingTile: true, saveStatus: '正在保存到本机并核对，请稍候…' });
+    this.setState({
+      isSavingTile: true,
+      saveStatus: '正在保存到本机并核对，请稍候…'
+    });
     try {
       const editing = Boolean(this.editingTile());
-      const tiles = JSON.parse(JSON.stringify(editing ? this.state.editingTiles : [this.state.tile]));
+      const tiles = JSON.parse(
+        JSON.stringify(editing ? this.state.editingTiles : [this.state.tile])
+      );
       const images = this.state.imageUploadedData.slice();
       const videos = this.state.videoUploadedData.slice();
       for (let index = 0; index < tiles.length; index += 1) {
         if (images[index] && images[index].isUploaded)
-          tiles[index].image = await this.prepareTileMedia(images[index], 'image', guard);
+          tiles[index].image = await this.prepareTileMedia(
+            images[index],
+            'image',
+            guard
+          );
         if (videos[index] && videos[index].isUploaded)
-          tiles[index].video = await this.prepareTileMedia(videos[index], 'video', guard);
+          tiles[index].video = await this.prepareTileMedia(
+            videos[index],
+            'video',
+            guard
+          );
       }
       if (!editing && this.state.selectedBackgroundColor)
         tiles[0].backgroundColor = this.state.selectedBackgroundColor;
@@ -436,17 +507,29 @@ export class TileEditor extends Component {
         ? await this.props.onEditSubmit(tiles, { guard })
         : await this.props.onAddSubmit(tiles[0], { guard });
       if (!guard()) return false;
-      if (result !== true) throw new Error('本机保存尚未确认，内容已保留，请重试保存。');
+      if (result !== true)
+        throw new Error('本机保存尚未确认，内容已保留，请重试保存。');
       this.resetSavedEditor();
       this.props.onClose({ saved: true });
       return true;
     } catch (error) {
-      if (guard()) this.setState({ saveStatus: '保存未确认，输入和图片已保留。请重试保存。' }, () => {
-        // The fixed save button remains visible while fields scroll. Reveal the
-        // verified failure without clearing input or moving keyboard focus.
-        if (current() && this.saveStatusNode && this.saveStatusNode.scrollIntoView)
-          this.saveStatusNode.scrollIntoView({ block: 'center', behavior: 'auto' });
-      });
+      if (guard())
+        this.setState(
+          { saveStatus: '保存未确认，输入和图片已保留。请重试保存。' },
+          () => {
+            // The fixed save button remains visible while fields scroll. Reveal the
+            // verified failure without clearing input or moving keyboard focus.
+            if (
+              current() &&
+              this.saveStatusNode &&
+              this.saveStatusNode.scrollIntoView
+            )
+              this.saveStatusNode.scrollIntoView({
+                block: 'center',
+                behavior: 'auto'
+              });
+          }
+        );
       return false;
     } finally {
       if (this.activeSave === token) {
@@ -500,7 +583,8 @@ export class TileEditor extends Component {
       reader.onload = () => {
         resolve(reader.result);
       };
-      reader.onerror = () => reject(reader.error || new Error('Unable to read image'));
+      reader.onerror = () =>
+        reject(reader.error || new Error('Unable to read image'));
       reader.onabort = () => reject(new Error('Image read cancelled'));
       reader.readAsDataURL(blob);
     });
@@ -1202,7 +1286,9 @@ export class TileEditor extends Component {
     return (
       <div className="TileEditor">
         <FullScreenDialog
-          disableSubmit={!currentLabel || this.state.isSavingTile || this.state.isLoading}
+          disableSubmit={
+            !currentLabel || this.state.isSavingTile || this.state.isLoading
+          }
           closeOnSubmit={false}
           buttons={buttons}
           open={open}
@@ -1219,9 +1305,14 @@ export class TileEditor extends Component {
           <Paper>
             <FullScreenDialogContent className="TileEditor__container">
               {this.state.saveStatus && (
-                <Typography ref={node => { this.saveStatusNode = node; }}
+                <Typography
+                  ref={node => {
+                    this.saveStatusNode = node;
+                  }}
                   role={this.state.isSavingTile ? 'status' : 'alert'}
-                  className="TileEditor__save-status" color={this.state.isSavingTile ? 'textPrimary' : 'error'}>
+                  className="TileEditor__save-status"
+                  color={this.state.isSavingTile ? 'textPrimary' : 'error'}
+                >
                   {this.state.saveStatus}
                 </Typography>
               )}
@@ -1254,21 +1345,26 @@ export class TileEditor extends Component {
                       </Tile>
                     </div>
                     {this.state.isEditImageBtnActive &&
-                      uploadedImageData && uploadedImageData.blobHQ &&
+                      uploadedImageData &&
+                      uploadedImageData.blobHQ &&
                       !isAnimatedImage &&
                       !isVideo && (
                         <React.Fragment>
-                          <ImageEditor
-                            intl={intl}
-                            open={this.state.openImageEditor}
-                            onImageEditorClose={this.onImageEditorClose}
-                            onImageEditorDone={blob => mediaGuard() && this.onImageEditorDone(blob)}
-                            image={URL.createObjectURL(
-                              this.state.imageUploadedData[
-                                this.state.activeStep
-                              ].blobHQ
-                            )}
-                          />
+                          {this.state.openImageEditor && (
+                            <Suspense fallback={null}>
+                              <ImageEditor
+                                intl={intl}
+                                open
+                                onImageEditorClose={this.onImageEditorClose}
+                                onImageEditorDone={blob =>
+                                  mediaGuard() && this.onImageEditorDone(blob)
+                                }
+                                image={URL.createObjectURL(
+                                  uploadedImageData.blobHQ
+                                )}
+                              />
+                            </Suspense>
+                          )}
                           <Button
                             variant="contained"
                             color="secondary"
@@ -1629,7 +1725,11 @@ export class TileEditor extends Component {
           <SymbolSearch
             open={this.state.isSymbolSearchOpen}
             autoFill={this.state.autoFill}
-            onChange={value => mediaGuard() ? this.handleSymbolSearchChange(value) : Promise.resolve()}
+            onChange={value =>
+              mediaGuard()
+                ? this.handleSymbolSearchChange(value)
+                : Promise.resolve()
+            }
             onClose={this.handleSymbolSearchClose}
             disableTour={this.props.disableTour}
             intl={intl}

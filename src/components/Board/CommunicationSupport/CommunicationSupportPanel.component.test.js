@@ -270,6 +270,45 @@ describe('CommunicationSupportPanel receiver flow', () => {
     initiallyExpanded: true
   };
 
+  test('keeps saved phrase undo on a same-scope remount and clears it after switching scope', () => {
+    const actual = jest.requireActual(
+      '../../../common/communicationSupport/localData'
+    );
+    window.localStorage.clear();
+    actual.resetDemoCommunicationStorage();
+    localData.getCommunicationStorageScopeKey.mockReturnValue('local');
+
+    let wrapper;
+    try {
+      actual.overwriteCommunicationSavedPhrases([
+        { id: 'synthetic', sentence: '合成句', output: [], createdAt: 1 }
+      ]);
+      wrapper = mount(<CommunicationSupportPanel {...props} />);
+      const undo = actual.createLocalSavedPhraseUndo();
+      const deletion = undo.delete('synthetic');
+      expect(deletion.changed).toBe(true);
+      wrapper.unmount();
+
+      wrapper = mount(<CommunicationSupportPanel {...props} />);
+      expect(undo.state()).toMatchObject({
+        count: 1,
+        operationId: deletion.operationId
+      });
+      wrapper.unmount();
+
+      localData.getCommunicationStorageScopeKey.mockReturnValue(
+        'another-family'
+      );
+      wrapper = mount(<CommunicationSupportPanel {...props} />);
+      expect(undo.state()).toEqual({ count: 0, operationId: null });
+    } finally {
+      wrapper?.unmount();
+      localData.getCommunicationStorageScopeKey.mockReturnValue('local');
+      actual.resetDemoCommunicationStorage();
+      window.localStorage.clear();
+    }
+  });
+
   test('committed import, consecutive deletes and undo refresh the canonical list without another CAS write', async () => {
     const actual = jest.requireActual(
       '../../../common/communicationSupport/localData'
@@ -2688,36 +2727,54 @@ describe('CommunicationSupportPanel receiver flow', () => {
     API.getSettings.mockResolvedValue({});
     await act(async () => {
       wrapper = mount(
-        <CommunicationSupportPanel {...props} isLogged accountId="queue-account" />
+        <CommunicationSupportPanel
+          {...props}
+          isLogged
+          accountId="queue-account"
+        />
       );
     });
     API.updateSettings.mockClear();
     let resolveFirst;
-    API.updateSettings.mockReturnValueOnce(new Promise(resolve => {
-      resolveFirst = resolve;
-    }));
+    API.updateSettings.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveFirst = resolve;
+      })
+    );
     const save = wrapper.find('ExpressionLoopPanel').prop('onSavePhrase');
-    const snapshot = sentence => [{
-      id: sentence, sentence, output: [{ id: sentence, label: sentence }],
-      createdAt: 1
-    }];
+    const snapshot = sentence => [
+      {
+        id: sentence,
+        sentence,
+        output: [{ id: sentence, label: sentence }],
+        createdAt: 1
+      }
+    ];
     let phrases = [];
     localData.loadCommunicationSavedPhrases.mockImplementation(() => phrases);
     localData.overwriteCommunicationSavedPhrases.mockImplementation(items => {
       phrases = items;
     });
     act(() => {
-      ['first', 'second', 'third'].forEach(sentence => save(snapshot(sentence)[0]));
+      ['first', 'second', 'third'].forEach(sentence =>
+        save(snapshot(sentence)[0])
+      );
     });
     expect(API.updateSettings).toHaveBeenCalledTimes(1);
-    expect(API.updateSettings.mock.calls[0][0].communicationSupport.savedPhrases)
-      .toEqual([expect.objectContaining({ sentence: 'first' })]);
+    expect(
+      API.updateSettings.mock.calls[0][0].communicationSupport.savedPhrases
+    ).toEqual([expect.objectContaining({ sentence: 'first' })]);
     await act(async () => resolveFirst({}));
     expect(API.updateSettings).toHaveBeenCalledTimes(2);
-    expect(API.updateSettings.mock.calls[1][0].communicationSupport.savedPhrases)
-      .toEqual(expect.arrayContaining(['first', 'second', 'third'].map(sentence =>
-        expect.objectContaining({ sentence })
-      )));
+    expect(
+      API.updateSettings.mock.calls[1][0].communicationSupport.savedPhrases
+    ).toEqual(
+      expect.arrayContaining(
+        ['first', 'second', 'third'].map(sentence =>
+          expect.objectContaining({ sentence })
+        )
+      )
+    );
     wrapper.unmount();
   });
 

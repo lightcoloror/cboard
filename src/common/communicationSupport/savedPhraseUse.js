@@ -9,6 +9,7 @@ import {
 
 // Device memory only. Management screens may unmount without ending this session.
 let activeScope = null;
+let panelScope = null;
 let operations = [];
 let receipts = new Map();
 let serial = 0;
@@ -32,9 +33,17 @@ export function clearSavedPhraseUndoSession({ preserveGallery = false } = {}) {
   // Only actual identity/privacy resets should clear gallery undo in that case.
   if (preserveGallery) refreshGalleryTileUndoScopes();
   else clearGalleryTileUndoSessions();
+  panelScope = null;
   activeScope = null;
   operations = [];
   receipts = new Map();
+}
+
+export function syncSavedPhraseUndoPanelScope(scopeKey) {
+  if (panelScope !== null && panelScope !== scopeKey) {
+    clearSavedPhraseUndoSession({ preserveGallery: true });
+  }
+  panelScope = scopeKey;
 }
 
 export function createSavedPhraseUndoService({

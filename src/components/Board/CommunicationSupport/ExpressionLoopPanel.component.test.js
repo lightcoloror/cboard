@@ -662,6 +662,34 @@ describe('ExpressionLoopPanel', () => {
     jest.useRealTimers();
   });
 
+  test('stop settles an in-flight playback before the provider reports completion', async () => {
+    const wrapper = mount(<ExpressionLoopPanel {...props} />);
+    const settled = jest.fn();
+    try {
+      act(() => {
+        findPatientAction(wrapper, PATIENT_ACTION_IDS.playAll)
+          .prop('onClick')()
+          .then(settled);
+      });
+      wrapper.update();
+      expect(onSpeak).toHaveBeenCalledTimes(1);
+      expect(settled).not.toHaveBeenCalled();
+
+      await act(async () => {
+        findPatientAction(wrapper, PATIENT_ACTION_IDS.stop).prop('onClick')({
+          detail: 1
+        });
+      });
+
+      expect(settled).toHaveBeenCalledTimes(1);
+      await act(async () => onSpeak.mock.calls[0][1]());
+      expect(settled).toHaveBeenCalledTimes(1);
+      expect(onSpeak).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('reject during all-play stops the remaining queue even after the speech callback arrives', async () => {
     const wrapper = mount(<ExpressionLoopPanel {...props} />);
     act(() => {

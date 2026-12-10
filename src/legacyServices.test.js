@@ -13,6 +13,7 @@ jest.mock('@microsoft/applicationinsights-web', () => ({
   ApplicationInsights: jest.fn().mockImplementation(() => ({
     loadAppInsights: jest.fn(),
     trackPageView: jest.fn(),
+    trackEvent: jest.fn(),
     addDependencyInitializer: jest.fn()
   }))
 }));
@@ -27,7 +28,7 @@ describe('care build external service isolation', () => {
     if (original === undefined) delete process.env.REACT_APP_CARE_COLLABORATION;
     else process.env.REACT_APP_CARE_COLLABORATION = original;
   });
-  test.each(['true', 'false'])('telemetry follows care flag %s', flag => {
+  test.each(['true', 'false'])('telemetry follows care flag %s', async flag => {
     jest.resetModules();
     process.env.REACT_APP_ENABLE_LEGACY_SERVICES = 'true';
     process.env.REACT_APP_CARE_COLLABORATION = flag;
@@ -38,22 +39,31 @@ describe('care build external service isolation', () => {
     const {
       ApplicationInsights
     } = require('@microsoft/applicationinsights-web');
-    initializeAppInsights();
+    appInsights.trackEvent({ name: 'before initialization' });
+    const initialization = initializeAppInsights();
+    expect(initializeAppInsights()).toBe(initialization);
+    expect(ApplicationInsights).not.toHaveBeenCalled();
+    await initialization;
     if (flag === 'true') {
       expect(ga).not.toHaveBeenCalled();
       expect(offline).not.toHaveBeenCalled();
-      expect(appInsights.loadAppInsights).not.toHaveBeenCalled();
-      expect(appInsights.trackPageView).not.toHaveBeenCalled();
-      expect(ApplicationInsights.mock.calls[0][0].config.disableTelemetry).toBe(
-        true
-      );
+      appInsights.trackEvent({ name: 'disabled telemetry' });
+      expect(ApplicationInsights).not.toHaveBeenCalled();
       const next = jest.fn(action => action);
       const action = { type: 'CARE_LOCAL_ACTION' };
       expect(middleware({})(next)(action)).toBe(action);
       expect(next).toHaveBeenCalledTimes(1);
     } else {
       expect(ga).toHaveBeenCalledTimes(1);
-      expect(appInsights.loadAppInsights).toHaveBeenCalledTimes(1);
+      expect(ApplicationInsights).toHaveBeenCalledTimes(1);
+      const client = ApplicationInsights.mock.results[0].value;
+      expect(client.loadAppInsights).toHaveBeenCalledTimes(1);
+      expect(client.trackPageView).toHaveBeenCalledTimes(1);
+      expect(client.trackEvent).not.toHaveBeenCalled();
+      appInsights.trackEvent({ name: 'after initialization' });
+      expect(client.trackEvent).toHaveBeenCalledWith({
+        name: 'after initialization'
+      });
     }
   });
 });

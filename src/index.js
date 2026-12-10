@@ -7,7 +7,6 @@ import PlatformRouter from './PlatformRouter';
 import { TouchBackend } from 'react-dnd-touch-backend';
 import { DndProvider } from 'react-dnd';
 import { PersistGate } from 'redux-persist/es/integration/react';
-import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 
 import App from './components/App';
 import { isCordova, onCordovaReady, initCordovaPlugins } from './cordova-util';
@@ -19,7 +18,6 @@ import SpeechProvider from './providers/SpeechProvider';
 import ThemeProvider from './providers/ThemeProvider';
 import configureStore, { getStore } from './store';
 import SubscriptionProvider from './providers/SubscriptionProvider';
-import { PAYPAL_CLIENT_ID } from './constants';
 import { initializeAppInsights } from './appInsights';
 import { isDemoMode, setDemoModeOverride } from './demoMode';
 import { legacyServicesEnabled } from './legacyServices';
@@ -42,14 +40,6 @@ const dndOptions = {
   enableKeyboardEvents: true
 };
 
-// PayPal configuration
-const paypalOptions = {
-  'client-id': PAYPAL_CLIENT_ID,
-  currency: 'USD',
-  vault: true,
-  intent: 'subscription'
-};
-
 const renderApp = () => {
   if (isCordova()) {
     initCordovaPlugins();
@@ -57,24 +47,19 @@ const renderApp = () => {
   ReactDOM.render(
     <Provider store={store}>
       <PersistGate persistor={persistor}>
-        <PayPalScriptProvider
-          options={paypalOptions}
-          deferLoading={true}
-        >
-          <SpeechProvider>
-            <LanguageProvider>
-              <ThemeProvider>
-                <SubscriptionProvider>
-                  <PlatformRouter>
-                    <DndProvider backend={TouchBackend} options={dndOptions}>
-                      <Route path="/" component={App} />
-                    </DndProvider>
-                  </PlatformRouter>
-                </SubscriptionProvider>
-              </ThemeProvider>
-            </LanguageProvider>
-          </SpeechProvider>
-        </PayPalScriptProvider>
+        <SpeechProvider>
+          <LanguageProvider>
+            <ThemeProvider>
+              <SubscriptionProvider>
+                <PlatformRouter>
+                  <DndProvider backend={TouchBackend} options={dndOptions}>
+                    <Route path="/" component={App} />
+                  </DndProvider>
+                </PlatformRouter>
+              </SubscriptionProvider>
+            </ThemeProvider>
+          </LanguageProvider>
+        </SpeechProvider>
       </PersistGate>
     </Provider>,
     document.getElementById('root')

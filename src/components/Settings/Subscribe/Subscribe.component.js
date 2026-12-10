@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { PayPalScriptProvider } from '@paypal/react-paypal-js';
+import { PAYPAL_CLIENT_ID } from '../../../constants';
 import PropTypes from 'prop-types';
 import { FormattedMessage } from 'react-intl';
 
@@ -10,6 +12,13 @@ import './Subscribe.css';
 import SubscriptionInfo from './SubscriptionInfo';
 import SubscriptionPlans from './SubscriptionPlans';
 import { CircularProgress } from '@material-ui/core';
+
+const paypalOptions = {
+  'client-id': PAYPAL_CLIENT_ID,
+  currency: 'USD',
+  vault: true,
+  intent: 'subscription'
+};
 
 const propTypes = {
   /**
@@ -66,15 +75,17 @@ const Subscribe = ({
             <CircularProgress />
           </div>
         ) : !subscription.isSubscribed ? (
-          <SubscriptionPlans
-            subscription={subscription}
-            onRefreshSubscription={onRefreshSubscription}
-            isLogged={isLogged}
-            onSubscribe={onSubscribe}
-            onSubscribeCancel={onSubscribeCancel}
-            onPaypalApprove={onPaypalApprove}
-            userId={userId}
-          />
+          <PayPalScriptProvider options={paypalOptions} deferLoading>
+            <SubscriptionPlans
+              subscription={subscription}
+              onRefreshSubscription={onRefreshSubscription}
+              isLogged={isLogged}
+              onSubscribe={onSubscribe}
+              onSubscribeCancel={onSubscribeCancel}
+              onPaypalApprove={onPaypalApprove}
+              userId={userId}
+            />
+          </PayPalScriptProvider>
         ) : (
           <SubscriptionInfo
             onRefreshSubscription={onRefreshSubscription}
