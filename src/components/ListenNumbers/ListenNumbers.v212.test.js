@@ -3,6 +3,7 @@ import { mount } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import { MemoryRouter, Route } from 'react-router-dom';
 import {
+  LISTEN_NUMBERS_MIC_AUTHORIZED_KEY,
   ListenNumbersProvider,
   useListenNumbers
 } from './ListenNumbersContext';
@@ -76,8 +77,29 @@ function mountListenNumbers(initialPath = '/listen-numbers') {
 }
 
 describe('ListenNumbers v2.1.2 regression & integration', () => {
+  const originalPermissionsDescriptor = Object.getOwnPropertyDescriptor(
+    navigator,
+    'permissions'
+  );
+
+  const stubPermissionsQuery = state => {
+    const status = {
+      state,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn()
+    };
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: {
+        query: jest.fn().mockResolvedValue(status)
+      }
+    });
+    return status;
+  };
+
   beforeEach(() => {
     jest.useFakeTimers();
+    window.localStorage.removeItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY);
     mockStartListening.mockReset();
     mockStopListening.mockReset();
     mockPlay.mockReset();
@@ -94,6 +116,16 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    window.localStorage.removeItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY);
+    if (originalPermissionsDescriptor) {
+      Object.defineProperty(
+        navigator,
+        'permissions',
+        originalPermissionsDescriptor
+      );
+    } else {
+      delete navigator.permissions;
+    }
     delete window.__tuyujiaUnlockSenseVoiceAudioContext;
   });
 
@@ -158,11 +190,33 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
     wrapper.unmount();
   });
 
-  test('startAndNavigate pushes /listen-numbers before starting speech recognition', () => {
+  test('unauthorized first entry stays idle on /listen-numbers without calling startListening', () => {
+    const mounted = mountListenNumbers('/board/root');
+
+    act(() => {
+      mounted.getCtx().startAndNavigate();
+    });
+    mounted.wrapper.update();
+
+    expect(mounted.getLocation().pathname).toBe('/listen-numbers');
+    expect(mounted.getCtx().status).toBe('idle');
+    expect(mounted.getCtx().hasMicPermission).toBe(false);
+    expect(mockStartListening).not.toHaveBeenCalled();
+    expect(mounted.wrapper.text()).toContain('尚未授权麦克风，暂未开始收听');
+    const startButton = mounted.wrapper
+      .find('button.listen-numbers-action-btn')
+      .filterWhere(node => node.text().includes('开始听'))
+      .first();
+    expect(startButton.prop('disabled')).toBe(false);
+    mounted.wrapper.unmount();
+  });
+
+  test('after manual listening succeeds, subsequent startAndNavigate pushes /listen-numbers before starting speech recognition', () => {
     const events = [];
     let getHist;
     mockStartListening.mockImplementation(() => {
       events.push('startListening:' + getHist().location.pathname);
+      mockSpeechState = { ...mockSpeechState, isListening: true };
     });
 
     const mounted = mountListenNumbers('/board/root');
@@ -171,9 +225,123 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
     act(() => {
       mounted.getCtx().startAndNavigate();
     });
+    mounted.wrapper.update();
+    expect(mockStartListening).not.toHaveBeenCalled();
+
+    act(() => {
+      mounted.wrapper
+        .find('button.listen-numbers-action-btn')
+        .filterWhere(node => node.text().includes('开始听'))
+        .first()
+        .simulate('click');
+    });
+    mounted.wrapper.update();
+
+    expect(window.localStorage.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY)).toBe(
+      '1'
+    );
+    expect(mounted.getCtx().hasMicPermission).toBe(true);
+    expect(events).toEqual(['startListening:/listen-numbers']);
+
+    events.length = 0;
+    mockSpeechState = { ...mockSpeechState, isListening: false };
+    act(() => {
+      getHist().push('/board/root');
+    });
+    act(() => {
+      mounted.getCtx().startAndNavigate();
+    });
 
     expect(mounted.getLocation().pathname).toBe('/listen-numbers');
     expect(events).toEqual(['startListening:/listen-numbers']);
+    mounted.wrapper.unmount();
+  });
+
+  test('browser Permissions API granted auto-starts listening on startAndNavigate even without stored flag', async () => {
+    stubPermissionsQuery('granted');
+    const events = [];
+    let getHist;
+    mockStartListening.mockImplementation(() => {
+      events.push('startListening:' + getHist().location.pathname);
+    });
+
+    const mounted = mountListenNumbers('/board/root');
+    getHist = mounted.getHistory;
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      mounted.getCtx().startAndNavigate();
+    });
+
+    expect(mounted.getLocation().pathname).toBe('/listen-numbers');
+    expect(events).toEqual(['startListening:/listen-numbers']);
+    expect(window.localStorage.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY)).toBe(
+      '1'
+    );
+    mounted.wrapper.unmount();
+  });
+
+  test.each(['prompt', 'denied'])(
+    'browser Permissions API %s overrides stale stored flag and stays idle',
+    async state => {
+      window.localStorage.setItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY, '1');
+      stubPermissionsQuery(state);
+
+      const mounted = mountListenNumbers('/board/root');
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      act(() => {
+        mounted.getCtx().startAndNavigate();
+      });
+
+      expect(mounted.getLocation().pathname).toBe('/listen-numbers');
+      expect(mounted.getCtx().status).toBe('idle');
+      expect(mounted.getCtx().hasMicPermission).toBe(false);
+      expect(mockStartListening).not.toHaveBeenCalled();
+      expect(
+        window.localStorage.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY)
+      ).toBeNull();
+      mounted.wrapper.unmount();
+    }
+  );
+
+  test('mic permission error clears stored authorization so next entry stays idle', () => {
+    window.localStorage.setItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY, '1');
+    mockStartListening.mockImplementation(() => {
+      mockSpeechState = {
+        ...mockSpeechState,
+        isListening: false,
+        error: '麦克风权限被拒绝，请在浏览器设置中允许访问麦克风'
+      };
+    });
+
+    const mounted = mountListenNumbers('/board/root');
+    act(() => {
+      mounted.getCtx().startAndNavigate();
+    });
+    mounted.wrapper.update();
+
+    expect(mounted.getCtx().status).toBe('error');
+    expect(mounted.getCtx().hasMicPermission).toBe(false);
+    expect(
+      window.localStorage.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY)
+    ).toBeNull();
+
+    mockStartListening.mockClear();
+    mockSpeechState = { ...mockSpeechState, error: null };
+    act(() => {
+      mounted.getHistory().push('/board/root');
+    });
+    act(() => {
+      mounted.getCtx().startAndNavigate();
+    });
+
+    expect(mounted.getCtx().status).toBe('idle');
+    expect(mockStartListening).not.toHaveBeenCalled();
     mounted.wrapper.unmount();
   });
 

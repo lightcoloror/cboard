@@ -15,6 +15,38 @@ import { appendPriceReply, detectPromoBroadcast } from './priceQuote';
 const PROMPT_TAIL_COOLDOWN_MS = 200;
 const PROMO_MEMORY_TTL_MS = 25000;
 const INACTIVITY_TIMEOUT_MS = 90000;
+export const LISTEN_NUMBERS_MIC_AUTHORIZED_KEY =
+  'tuyujia_listen_numbers_mic_authorized_v1';
+
+function readStoredMicAuthorization() {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      window.localStorage?.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY) === '1'
+    );
+  } catch (error) {
+    return false;
+  }
+}
+
+function writeStoredMicAuthorization(authorized) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (authorized) {
+      window.localStorage.setItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY, '1');
+    } else {
+      window.localStorage.removeItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY);
+    }
+  } catch (error) {
+    // Ignore storage restrictions.
+  }
+}
+
+function isMicPermissionError(message) {
+  return /权限|permission|denied|not-allowed|not authorized/i.test(
+    String(message || '')
+  );
+}
 
 export const ListenNumbersContext = createContext(null);
 
@@ -38,6 +70,88 @@ export function ListenNumbersProvider({ children, accountId }) {
   const promptCooldownTimer = useRef(null);
   const inactivityTimer = useRef(null);
   const promoMemoryRef = useRef([]);
+  const browserPermissionRef = useRef(null);
+  const storedAuthorizedRef = useRef(readStoredMicAuthorization());
+  const [hasMicPermission, setHasMicPermission] = useState(
+    () => storedAuthorizedRef.current
+  );
+
+  const isMicAuthorized = useCallback(
+    () =>
+      browserPermissionRef.current !== null
+        ? browserPermissionRef.current === 'granted'
+        : storedAuthorizedRef.current,
+    []
+  );
+
+  const syncMicPermission = useCallback(
+    () => {
+      const granted = isMicAuthorized();
+      setHasMicPermission(granted);
+      return granted;
+    },
+    [isMicAuthorized]
+  );
+
+  useEffect(
+    () => {
+      let alive = true;
+      let permissionStatus = null;
+      let handleChange = null;
+      const applyPermissionState = state => {
+        if (!alive) return;
+        if (!['granted', 'prompt', 'denied'].includes(state)) return;
+        browserPermissionRef.current = state;
+        const granted = state === 'granted';
+        storedAuthorizedRef.current = granted;
+        writeStoredMicAuthorization(granted);
+        syncMicPermission();
+      };
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.permissions?.query === 'function'
+      ) {
+        Promise.resolve(navigator.permissions.query({ name: 'microphone' }))
+          .then(result => {
+            if (!alive || !result) return;
+            permissionStatus = result;
+            applyPermissionState(result.state);
+            if (typeof result.addEventListener === 'function') {
+              handleChange = () => applyPermissionState(result.state);
+              result.addEventListener('change', handleChange);
+            }
+          })
+          .catch(() => {});
+      } else if (
+        typeof window !== 'undefined' &&
+        typeof window.plugins?.speechRecognition?.hasPermission === 'function'
+      ) {
+        try {
+          window.plugins.speechRecognition.hasPermission(
+            hasPermission => {
+              applyPermissionState(hasPermission ? 'granted' : 'prompt');
+            },
+            () => {}
+          );
+        } catch (error) {
+          // Ignore Cordova plugin check errors.
+        }
+      }
+
+      return () => {
+        alive = false;
+        if (
+          permissionStatus &&
+          handleChange &&
+          typeof permissionStatus.removeEventListener === 'function'
+        ) {
+          permissionStatus.removeEventListener('change', handleChange);
+        }
+      };
+    },
+    [syncMicPermission]
+  );
 
   const {
     isAvailable,
@@ -284,10 +398,31 @@ export function ListenNumbersProvider({ children, accountId }) {
 
   const startAndNavigate = useCallback(
     () => {
+      const canAutoStart = isAvailable && isMicAuthorized();
       history.push('/listen-numbers', { fromBoard: true });
-      restartListening(null);
+      if (canAutoStart) {
+        restartListening(null);
+      } else {
+        if (
+          activeSession.current ||
+          drainingSession.current ||
+          audioPlayer.current
+        ) {
+          abortSession();
+        }
+        clearResults();
+        setPriceScene(null);
+        setStatus('idle');
+      }
     },
-    [history, restartListening]
+    [
+      abortSession,
+      clearResults,
+      history,
+      isAvailable,
+      isMicAuthorized,
+      restartListening
+    ]
   );
 
   const changeLanguage = useCallback(
@@ -333,15 +468,36 @@ export function ListenNumbersProvider({ children, accountId }) {
         abortSession();
         setStatus('error');
         setErrorType(speechError);
+        if (isMicPermissionError(speechError)) {
+          storedAuthorizedRef.current = false;
+          writeStoredMicAuthorization(false);
+          if (browserPermissionRef.current === 'granted') {
+            browserPermissionRef.current = 'denied';
+          }
+          syncMicPermission();
+        }
       } else if (isListening) {
         session.started = true;
+        storedAuthorizedRef.current = true;
+        writeStoredMicAuthorization(true);
+        if (browserPermissionRef.current !== 'granted') {
+          browserPermissionRef.current = 'granted';
+        }
+        syncMicPermission();
       } else if (session.started) {
         clearTimers();
         activeSession.current = null;
         setStatus(session.heardNumbers ? 'success' : 'no-numbers');
       }
     },
-    [abortSession, clearTimers, isListening, speechError, status]
+    [
+      abortSession,
+      clearTimers,
+      isListening,
+      speechError,
+      status,
+      syncMicPermission
+    ]
   );
 
   useEffect(
@@ -404,6 +560,7 @@ export function ListenNumbersProvider({ children, accountId }) {
     lastQuote,
     hasConflict,
     promoIgnoredNotice,
+    hasMicPermission,
     startAndNavigate,
     restartListening,
     askPrice,

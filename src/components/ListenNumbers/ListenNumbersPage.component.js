@@ -38,6 +38,7 @@ export function ListenNumbersPage() {
     lastQuote,
     hasConflict,
     promoIgnoredNotice,
+    hasMicPermission,
     askPrice,
     restartListening,
     stopListening
@@ -238,9 +239,13 @@ export function ListenNumbersPage() {
           <p role="status">正在打开麦克风，首次使用请允许访问。</p>
         )}
         {status === 'idle' && !isListening && isAvailable && (
-          <div className="listen-numbers-idle-tip">
+          <div className="listen-numbers-idle-tip" role="status">
             <InfoIcon />
-            <p>选问法后会自动收听。对方已经在说时，可点「开始听」。</p>
+            <p>
+              {hasMicPermission
+                ? '选问法后会自动收听。对方已经在说时，可点「开始听」。'
+                : '尚未授权麦克风，暂未开始收听。点「问这件」「问总价」或「开始听」后才会申请麦克风权限；授权后下次点「听数字」将直接开听。'}
+            </p>
           </div>
         )}
         {lastQuote && (
