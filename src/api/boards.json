@@ -1444,6 +1444,20 @@
           "image": "/symbols/mulberry/relax_3_,_to.svg",
           "id": "ByvCMCqaQctW",
           "backgroundColor": "rgb(255, 241, 118)"
+        },
+        {
+          "id": "daily-concept-cold",
+          "label": "冷",
+          "vocalization": "冷",
+          "image": "/symbols/curated-v1/assets/cold.png",
+          "communicationCategory": "emotions"
+        },
+        {
+          "id": "daily-concept-like",
+          "label": "喜欢",
+          "vocalization": "喜欢",
+          "image": "/symbols/mulberry/favourite.svg",
+          "communicationCategory": "emotions"
         }
       ],
       "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763531_9b1b336c1684_emotions.png"
@@ -3377,6 +3391,13 @@
           "labelKey": "symbol.buildingPublic.room",
           "image": "/symbols/mulberry/room.svg",
           "communicationSynonyms": "",
+          "communicationCategory": "places"
+        },
+        {
+          "id": "daily-concept-toilet",
+          "label": "厕所",
+          "vocalization": "厕所",
+          "image": "/symbols/mulberry/toilet.svg",
           "communicationCategory": "places"
         }
       ],

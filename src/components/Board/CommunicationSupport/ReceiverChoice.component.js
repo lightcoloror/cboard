@@ -2,11 +2,15 @@ import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import ClearIcon from '@material-ui/icons/Clear';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
-import { PICTURE_CHOICE_OTHER_RESPONSES, POINTED_RECIPIENT } from '../../../common/communicationSupport/receiverChoice';
+import {
+  PICTURE_CHOICE_OTHER_RESPONSES,
+  POINTED_RECIPIENT
+} from '../../../common/communicationSupport/receiverChoice';
 import PatientActionButton from './PatientActionButton.component';
 
 const pictureSources = option => option.pictures || [option.image];
-const pictureKey = (option, index) => option.id + ':' + index + ':' + pictureSources(option)[index];
+const pictureKey = (option, index) =>
+  option.id + ':' + index + ':' + pictureSources(option)[index];
 
 export default function ReceiverChoice({
   options,
@@ -45,8 +49,11 @@ export default function ReceiverChoice({
 
   // Uncertainty can be reported even when one picture fails to load.
   // Choosing a picture or rejecting both requires seeing both alternatives.
-  const canConfirm = Boolean(selectedId && selectedId !== savedChoiceId &&
-    (picturesReady || selectedId === 'picture-choice-unsure'));
+  const canConfirm = Boolean(
+    selectedId &&
+      selectedId !== savedChoiceId &&
+      (picturesReady || selectedId === 'picture-choice-unsure')
+  );
 
   function confirm() {
     if (!canConfirm || !onRecord) return;
@@ -124,7 +131,7 @@ export default function ReceiverChoice({
                 })}
           >
             <ClearIcon aria-hidden="true" />
-            <span>都不要</span>
+            <span>{declineBoth.shortLabel || '都不要'}</span>
           </DeclineControl>
         )}
       </div>
@@ -133,27 +140,33 @@ export default function ReceiverChoice({
       )}
       {options.some(option => option.id === POINTED_RECIPIENT.id) && (
         <p role="status">
-          {readOnly ? '如需再次使用，请说话者重新指出收水的人。' :
-            '请说话者指出水要递给谁。看不清指的是谁，可以选「我不确定」。'}
+          {readOnly
+            ? '如需再次使用，请说话者重新指出收水的人。'
+            : '请说话者指出水要递给谁。看不清指的是谁，可以选「我不确定」。'}
         </p>
       )}
       {!readOnly && (
         <div className="CommunicationSupportPanel__receiverChoiceActions">
-          {otherResponses.filter(response =>
-            !declineBoth || response.id !== 'picture-choice-neither'
-          ).map(response => (
-            <PatientActionButton
-              key={response.id}
-              action={response.action}
-              label={response.label}
-              ariaLabel={response.label}
-              aria-pressed={selectedId === response.id}
-              variant={selectedId === response.id ? 'contained' : 'outlined'}
-              color="primary"
-              disabled={!picturesReady && response.id !== 'picture-choice-unsure'}
-              onClick={() => select(response.id)}
-            />
-          ))}
+          {otherResponses
+            .filter(
+              response =>
+                !declineBoth || response.id !== 'picture-choice-neither'
+            )
+            .map(response => (
+              <PatientActionButton
+                key={response.id}
+                action={response.action}
+                label={response.label}
+                ariaLabel={response.label}
+                aria-pressed={selectedId === response.id}
+                variant={selectedId === response.id ? 'contained' : 'outlined'}
+                color="primary"
+                disabled={
+                  !picturesReady && response.id !== 'picture-choice-unsure'
+                }
+                onClick={() => select(response.id)}
+              />
+            ))}
           <PatientActionButton
             action={PATIENT_ACTION_IDS.confirm}
             label={confirmLabel}
@@ -176,6 +189,7 @@ ReceiverChoice.propTypes = {
     PropTypes.shape({
       id: PropTypes.string.isRequired,
       label: PropTypes.string.isRequired,
+      shortLabel: PropTypes.string,
       declinesBoth: PropTypes.bool,
       image: PropTypes.string,
       pictures: PropTypes.arrayOf(PropTypes.string)

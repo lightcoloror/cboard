@@ -44,8 +44,12 @@ import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patient
 import ReceiverDisplay from './ReceiverDisplay.component';
 import MissingTokenQueue from './MissingTokenQueue.component';
 import { CBOARD_COMMUNICATION_EXAMPLE_PHRASES } from '../../../common/communicationSupport/cboardConceptProfiles';
+import { receiverConceptTile } from '../../../common/communicationSupport/resolvers';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
-import { getPersonalPersonTerms, isPrivatePerson } from '../../../common/communicationSupport/personalPeople';
+import {
+  getPersonalPersonTerms,
+  isPrivatePerson
+} from '../../../common/communicationSupport/personalPeople';
 import { getLocalPictogramCandidates } from '../../../common/communicationSupport/pictogramSemantics';
 import defaultBoards from '../../../api/boards.json';
 import {
@@ -390,7 +394,10 @@ HistoryRow.propTypes = {
 
 async function prepareReceiverOnlineCandidate({ picture, review }) {
   const image = await readReviewedPictogramImage(
-    picture, review, item => API.downloadCommunicationPictogram(item), readPersonalImageBlob
+    picture,
+    review,
+    item => API.downloadCommunicationPictogram(item),
+    readPersonalImageBlob
   );
   if ((await verifyBrowserLocalImage(image)).status !== 'available') {
     throw new Error('候选图片无法解码');
@@ -477,10 +484,20 @@ function MatchRow({
                 key={candidate.picture.id}
                 onClick={() => onOnlineCandidatePick(match.id, candidate)}
               >
-                <Symbol localOnly={!(allowOnlinePreview && resolveTrustedApiMediaUrl(candidate.picture.image))} image={candidate.picture.image}
-                  label={candidate.picture.label} labelpos="Below"
-                  className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview" />
-                {candidate.picture.label} · {candidate.canPrefill ? '图义复核通过' : '请核对'}
+                <Symbol
+                  localOnly={
+                    !(
+                      allowOnlinePreview &&
+                      resolveTrustedApiMediaUrl(candidate.picture.image)
+                    )
+                  }
+                  image={candidate.picture.image}
+                  label={candidate.picture.label}
+                  labelpos="Below"
+                  className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
+                />
+                {candidate.picture.label} ·{' '}
+                {candidate.canPrefill ? '图义复核通过' : '请核对'}
               </Button>
             ))}
           </div>
@@ -726,8 +743,10 @@ export default function ReceiverLoopPanel({
   // Only the draft's voice origin survives a restart. The recognizer's raw
   // result and the speaker's acknowledgment belong to this open workspace.
   const [speakerSource, setSpeakerSource] = useState(() =>
-    initialRecord?.recordStatus === 'draft' && initialRecord.speakerReviewRequired
-      ? { heard: '' } : null
+    initialRecord?.recordStatus === 'draft' &&
+    initialRecord.speakerReviewRequired
+      ? { heard: '' }
+      : null
   );
   const speakerSourceRef = useRef(speakerSource);
   const [checkedSpeakerKey, setCheckedSpeakerKey] = useState(null);
@@ -740,7 +759,9 @@ export default function ReceiverLoopPanel({
 
   function buildLocalReceiverDraft(...args) {
     const entry = buildReceiverHistoryEntry(...args);
-    return speakerSourceRef.current ? { ...entry, speakerReviewRequired: true } : entry;
+    return speakerSourceRef.current
+      ? { ...entry, speakerReviewRequired: true }
+      : entry;
   }
 
   function clearRepair() {
@@ -985,61 +1006,100 @@ export default function ReceiverLoopPanel({
     [missingTokenRecords, correctionMemory, tileCatalog]
   );
 
-  useEffect(() => {
-    if (receivePhase !== 'review' || preparationMode || clarificationMode ||
-      onlineReviewGenerationRef.current !== matchGenerationRef.current) return;
-    const editEpoch = reviewEditEpoch.current;
-    const source = reviewedSourceTextRef.current;
-    if (!source) return;
-    const generation = matchGenerationRef.current;
-    const epoch = currentImageOperationEpoch();
-    let active = true;
-    const isCurrent = () => active &&
-      editEpoch === reviewEditEpoch.current &&
-      generation === matchGenerationRef.current &&
-      epoch === currentImageOperationEpoch() &&
-      equals(boards, matchBoardsRef.current);
-    const pending = new Map();
+  useEffect(
+    () => {
+      if (
+        receivePhase !== 'review' ||
+        preparationMode ||
+        clarificationMode ||
+        onlineReviewGenerationRef.current !== matchGenerationRef.current
+      )
+        return;
+      const editEpoch = reviewEditEpoch.current;
+      const source = reviewedSourceTextRef.current;
+      if (!source) return;
+      const generation = matchGenerationRef.current;
+      const epoch = currentImageOperationEpoch();
+      let active = true;
+      const isCurrent = () =>
+        active &&
+        editEpoch === reviewEditEpoch.current &&
+        generation === matchGenerationRef.current &&
+        epoch === currentImageOperationEpoch() &&
+        equals(boards, matchBoardsRef.current);
+      const pending = new Map();
 
-    reviewItemsRef.current.forEach(item => {
-      if (item.tile || item.personalReference) return;
-      const candidate = getReceiverOnlineSuggestions(missingTokenRecords, item.token, source)
-        .find(value => value.canPrefill);
-      if (!candidate) return;
-      const key = JSON.stringify([candidate.picture.id, candidate.picture.image, candidate.review.sha256]);
-      if (!pending.has(key)) {
-        pending.set(key, prepareReceiverOnlineCandidate(candidate).catch(() => null));
-      }
-      pending.get(key).then(tile => {
-        if (!tile || !isCurrent()) return;
-        setReviewItems(current => current.map(row =>
-          row.id === item.id && row.token === item.token && !row.tile && !row.personalReference
-            ? { ...row, tile, matchType: 'synonym', source: 'visual-review' }
-            : row
-        ));
+      reviewItemsRef.current.forEach(item => {
+        if (item.tile || item.personalReference) return;
+        const candidate = getReceiverOnlineSuggestions(
+          missingTokenRecords,
+          item.token,
+          source
+        ).find(value => value.canPrefill);
+        if (!candidate) return;
+        const key = JSON.stringify([
+          candidate.picture.id,
+          candidate.picture.image,
+          candidate.review.sha256
+        ]);
+        if (!pending.has(key)) {
+          pending.set(
+            key,
+            prepareReceiverOnlineCandidate(candidate).catch(() => null)
+          );
+        }
+        pending.get(key).then(tile => {
+          if (!tile || !isCurrent()) return;
+          setReviewItems(current =>
+            current.map(row =>
+              row.id === item.id &&
+              row.token === item.token &&
+              !row.tile &&
+              !row.personalReference
+                ? {
+                    ...row,
+                    tile,
+                    matchType: 'synonym',
+                    source: 'visual-review'
+                  }
+                : row
+            )
+          );
+        });
       });
-    });
-    return () => { active = false; };
-  }, [receivePhase, missingTokenRecords, inputText, boards, preparationMode, clarificationMode]);
+      return () => {
+        active = false;
+      };
+    },
+    [
+      receivePhase,
+      missingTokenRecords,
+      inputText,
+      boards,
+      preparationMode,
+      clarificationMode
+    ]
+  );
 
   const swapResults = useMemo(
     () => {
       const query = swapQuery.trim();
 
-      if (!query) {
-        return tileCatalog.slice(0, 16);
-      }
-
-      return tileCatalog
-        .filter(item => {
-          return (
-            item.labels.some(label => label.indexOf(query) >= 0) ||
-            item.synonyms.some(synonym => synonym.indexOf(query) >= 0)
-          );
-        })
-        .slice(0, 24);
+      const sourceToken = reviewItems.find(item => item.id === showSwapId)
+        ?.token;
+      const items = !query
+        ? tileCatalog.slice(0, 16)
+        : tileCatalog
+            .filter(item => {
+              return (
+                item.labels.some(label => label.indexOf(query) >= 0) ||
+                item.synonyms.some(synonym => synonym.indexOf(query) >= 0)
+              );
+            })
+            .slice(0, 24);
+      return items.map(item => receiverConceptTile(sourceToken, item));
     },
-    [swapQuery, tileCatalog]
+    [reviewItems, showSwapId, swapQuery, tileCatalog]
   );
 
   const missingTokens = useMemo(
@@ -1238,14 +1298,24 @@ export default function ReceiverLoopPanel({
     });
   }
 
-  function reviewReceiverInput(text, keyboardMatchButton, previousOriginal = '') {
+  function reviewReceiverInput(
+    text,
+    keyboardMatchButton,
+    previousOriginal = ''
+  ) {
     const normalized = normalizeInputForReview(text);
     if (normalized?.changed) {
       const original = previousOriginal || text;
       setDialectSourceText(original);
       setInputText(normalized.normalizedText);
-      setInputNotice(`已自动将粤语「${normalized.sourceText}」转为图卡词，可核对或恢复原文。`);
-      scheduleReviewForText(normalized.normalizedText, keyboardMatchButton, original);
+      setInputNotice(
+        `已自动将粤语「${normalized.sourceText}」转为图卡词，可核对或恢复原文。`
+      );
+      scheduleReviewForText(
+        normalized.normalizedText,
+        keyboardMatchButton,
+        original
+      );
       return;
     }
     setInputText(text);
@@ -1331,9 +1401,15 @@ export default function ReceiverLoopPanel({
     reviewItems,
     currentImageOperationEpoch()
   ]);
-  const speakerKey = JSON.stringify([meaningKey, dialectSourceText, segmentationDraft]);
+  const speakerKey = JSON.stringify([
+    meaningKey,
+    dialectSourceText,
+    segmentationDraft
+  ]);
   const speakerHasWords = /[\p{L}\p{N}]/u.test(inputText);
-  const needsSpeakerCheck = Boolean(speakerSource && (!speakerHasWords || checkedSpeakerKey !== speakerKey));
+  const needsSpeakerCheck = Boolean(
+    speakerSource && (!speakerHasWords || checkedSpeakerKey !== speakerKey)
+  );
   const meaningKeyRef = useRef(meaningKey);
   meaningKeyRef.current = meaningKey;
   useEffect(
@@ -1351,7 +1427,8 @@ export default function ReceiverLoopPanel({
 
   function confirmAssistance() {
     if (
-      needsSpeakerCheck || assistanceRef.current !== meaningKeyRef.current ||
+      needsSpeakerCheck ||
+      assistanceRef.current !== meaningKeyRef.current ||
       displayOpeningRef.current
     )
       return;
@@ -1576,8 +1653,12 @@ export default function ReceiverLoopPanel({
   }
 
   function handleReceiverChoice(optionId) {
-    if (!displayRecordId || !onRecordChoice ||
-        activeDraftRef.current?.id !== displayRecordId) return false;
+    if (
+      !displayRecordId ||
+      !onRecordChoice ||
+      activeDraftRef.current?.id !== displayRecordId
+    )
+      return false;
     try {
       const saved = onRecordChoice(displayRecordId, optionId);
       if (!saved || saved.receiverChoiceId !== optionId) return false;
@@ -1596,8 +1677,11 @@ export default function ReceiverLoopPanel({
     ocrGenerationRef.current += 1;
     setPendingAiSuggestion(null);
     if (onCancelSpeech) onCancelSpeech();
-    setVoiceSource(record?.recordStatus === 'draft' && record.speakerReviewRequired
-      ? { heard: '' } : null);
+    setVoiceSource(
+      record?.recordStatus === 'draft' && record.speakerReviewRequired
+        ? { heard: '' }
+        : null
+    );
     setInputText(restored.inputText);
     setDialectSourceText(record?.originalInputText || '');
     setReviewItems(restored.reviewItems);
@@ -1653,7 +1737,11 @@ export default function ReceiverLoopPanel({
       }
       const saved = onCreateDraft?.(
         withReceiverRepair(
-          buildReceiverHistoryEntry(playback.inputText, playback.reviewItems, record.originalInputText),
+          buildReceiverHistoryEntry(
+            playback.inputText,
+            playback.reviewItems,
+            record.originalInputText
+          ),
           record
         ),
         { fromHistory: true }
@@ -1687,7 +1775,11 @@ export default function ReceiverLoopPanel({
           onCreateDraft &&
           onCreateDraft(
             withReceiverRepair(
-              buildLocalReceiverDraft(inputText, reviewItems, dialectSourceText),
+              buildLocalReceiverDraft(
+                inputText,
+                reviewItems,
+                dialectSourceText
+              ),
               repairSource
             )
           );
@@ -1761,10 +1853,15 @@ export default function ReceiverLoopPanel({
     let saved;
     try {
       const draft = activeDraftRef.current;
-      const entry = buildLocalReceiverDraft(inputText, nextItems, dialectSourceText);
-      saved = draft?.recordStatus === 'draft'
-        ? onUpdateDraft?.(draft, entry)
-        : onCreateDraft?.(withReceiverRepair(entry, repairSource));
+      const entry = buildLocalReceiverDraft(
+        inputText,
+        nextItems,
+        dialectSourceText
+      );
+      saved =
+        draft?.recordStatus === 'draft'
+          ? onUpdateDraft?.(draft, entry)
+          : onCreateDraft?.(withReceiverRepair(entry, repairSource));
       if (!saved) throw new Error('draft unavailable');
       setActiveDraft(saved);
       if (holdOnFailure) showEdit();
@@ -1775,9 +1872,16 @@ export default function ReceiverLoopPanel({
 
     try {
       onRecordCorrection?.(
-        buildReceiverCorrectionFromEdit(saved, action, beforeItems, nextItems, itemId, {
-          isUsedForLearning: learn
-        })
+        buildReceiverCorrectionFromEdit(
+          saved,
+          action,
+          beforeItems,
+          nextItems,
+          itemId,
+          {
+            isUsedForLearning: learn
+          }
+        )
       );
     } catch (_) {
       // Corrections are maintenance data and must not block communication.
@@ -1792,7 +1896,8 @@ export default function ReceiverLoopPanel({
     const imageEpoch = currentImageOperationEpoch();
     const editEpoch = reviewEditEpoch.current;
     const target = reviewItemsRef.current.find(item => item.id === id);
-    return () => target &&
+    return () =>
+      target &&
       request === candidateRequest.current &&
       key === meaningKeyRef.current &&
       generation === matchGenerationRef.current &&
@@ -1859,11 +1964,9 @@ export default function ReceiverLoopPanel({
     const request = buildDialectNormalizationRequest({
       text: localResult.sourceText,
       dialect: 'cantonese',
-      pictogramVocabulary: tileCatalog.filter(item => !isPrivatePerson(item)).flatMap(item => [
-        item.displayLabel,
-        ...item.labels,
-        ...item.synonyms
-      ])
+      pictogramVocabulary: tileCatalog
+        .filter(item => !isPrivatePerson(item))
+        .flatMap(item => [item.displayLabel, ...item.labels, ...item.synonyms])
     });
     const generation = dialectGenerationRef.current + 1;
     dialectGenerationRef.current = generation;
@@ -1876,7 +1979,9 @@ export default function ReceiverLoopPanel({
     if (
       dialectNormalizationAvailable &&
       request.text === localResult.sourceText &&
-      !getPersonalPersonTerms(tileCatalog).some(name => inputText.includes(name)) &&
+      !getPersonalPersonTerms(tileCatalog).some(name =>
+        inputText.includes(name)
+      ) &&
       typeof onNormalizeDialectText === 'function'
     ) {
       try {
@@ -1935,7 +2040,10 @@ export default function ReceiverLoopPanel({
 
   function acceptsPictogramSpeech({ text, concepts }) {
     if (!concepts.length) return false;
-    const { reviewItems } = buildReceiverLoopState(text, boards, { intl, concepts });
+    const { reviewItems } = buildReceiverLoopState(text, boards, {
+      intl,
+      concepts
+    });
     return reviewItems.some(item => item.tile && !item.tile.textOnly);
   }
 
@@ -1965,9 +2073,10 @@ export default function ReceiverLoopPanel({
     setDialectAudioNotice('');
 
     try {
-      const transcribe = async (file, signal) => normalizeDialectAudioRecognitionResponse(
-        await onRecognizeDialectAudio(file, signal)
-      );
+      const transcribe = async (file, signal) =>
+        normalizeDialectAudioRecognitionResponse(
+          await onRecognizeDialectAudio(file, signal)
+        );
       const result = speechState?.recognizeAudioFile
         ? await speechState.recognizeAudioFile(dialectAudioFile, {
             transcribe,
@@ -2254,7 +2363,8 @@ export default function ReceiverLoopPanel({
   const draftSaved = Boolean(
     activeDraft &&
       (activeDraft.recordStatus !== 'draft' ||
-        Boolean(activeDraft.speakerReviewRequired) === Boolean(currentDraftEntry.speakerReviewRequired)) &&
+        Boolean(activeDraft.speakerReviewRequired) ===
+          Boolean(currentDraftEntry.speakerReviewRequired)) &&
       receiverDraftContentSignature(activeDraft) ===
         receiverDraftContentSignature(currentDraftEntry)
   );
@@ -2290,7 +2400,8 @@ export default function ReceiverLoopPanel({
       input.focus();
       return;
     }
-    const next = inputText.slice(0, selectionStart) + word + inputText.slice(selectionEnd);
+    const next =
+      inputText.slice(0, selectionStart) + word + inputText.slice(selectionEnd);
     input.setSelectionRange(selectionEnd, selectionEnd);
     handleInputTextChange(next);
     input.focus();
@@ -2483,20 +2594,50 @@ export default function ReceiverLoopPanel({
           >
             <strong>请刚才说话的人核对原话</strong>
             {speakerSource.heard && <p>最初听写：{speakerSource.heard}</p>}
-            {inputText && inputText !== speakerSource.heard && <p>当前要表达：{inputText}</p>}
-            <p>原话里有「唔／冇」吗？留意多听或漏听的字。再核对动作、选择词「定」、时间和给谁。</p>
-            {!speakerHasWords && <p role="status">没有可核对的词，请补写原话或重新录音。</p>}
-            <Button onClick={() => receiverInputRef.current?.focus()}>改正原话</Button>
+            {inputText && inputText !== speakerSource.heard && (
+              <p>当前要表达：{inputText}</p>
+            )}
+            <p>
+              原话里有「唔／冇」吗？留意多听或漏听的字。再核对动作、选择词「定」、时间和给谁。
+            </p>
+            {!speakerHasWords && (
+              <p role="status">没有可核对的词，请补写原话或重新录音。</p>
+            )}
+            <Button onClick={() => receiverInputRef.current?.focus()}>
+              改正原话
+            </Button>
             <details>
               <summary>改正听错的关键词</summary>
-              <p>在原话框选中听错的一段，再点你实际说的词。漏了一段也可以直接在原话框补写。</p>
-              {['定', '而家', '等阵', '先', '唔', '冇', '饮', '递', '畀我', '畀佢'].map(word => (
-                <Button key={word} onClick={() => replaceSelectedSpeechText(word)}>{word}</Button>
+              <p>
+                在原话框选中听错的一段，再点你实际说的词。漏了一段也可以直接在原话框补写。
+              </p>
+              {[
+                '定',
+                '而家',
+                '等阵',
+                '先',
+                '唔',
+                '冇',
+                '饮',
+                '递',
+                '畀我',
+                '畀佢'
+              ].map(word => (
+                <Button
+                  key={word}
+                  onClick={() => replaceSelectedSpeechText(word)}
+                >
+                  {word}
+                </Button>
               ))}
-              <Button onClick={() => replaceSelectedSpeechText('')}>删除选中的多听文字</Button>
+              <Button onClick={() => replaceSelectedSpeechText('')}>
+                删除选中的多听文字
+              </Button>
             </details>
             {receivePhase === 'review' && (
-              <Button color="primary" variant="outlined"
+              <Button
+                color="primary"
+                variant="outlined"
                 disabled={!needsSpeakerCheck || !speakerHasWords}
                 onClick={() => setCheckedSpeakerKey(speakerKey)}
               >
@@ -2893,7 +3034,10 @@ export default function ReceiverLoopPanel({
                   我换个说法
                 </Button>
                 {!preparationMode && (
-                  <Button disabled={needsSpeakerCheck} onClick={() => handleOpenDisplay()}>
+                  <Button
+                    disabled={needsSpeakerCheck}
+                    onClick={() => handleOpenDisplay()}
+                  >
                     由伙伴辅助展示
                   </Button>
                 )}
@@ -3010,23 +3154,35 @@ export default function ReceiverLoopPanel({
                         )
                   }
                   onlineCandidates={
-                    !match.personalReference && (!match.tile || match.source === 'visual-review')
-                      ? getReceiverOnlineSuggestions(missingTokenRecords, match.token, inputText)
+                    !match.personalReference &&
+                    (!match.tile || match.source === 'visual-review')
+                      ? getReceiverOnlineSuggestions(
+                          missingTokenRecords,
+                          match.token,
+                          inputText
+                        )
                       : []
                   }
                   allowOnlinePreview={
                     onlineSearchAvailable &&
-                    onlineReviewGenerationRef.current === matchGenerationRef.current
+                    onlineReviewGenerationRef.current ===
+                      matchGenerationRef.current
                   }
                   onOnlineCandidatePick={async (id, candidate) => {
                     const isCurrent = beginCandidateSelection(id);
                     try {
-                      const tile = await prepareReceiverOnlineCandidate(candidate);
+                      const tile = await prepareReceiverOnlineCandidate(
+                        candidate
+                      );
                       if (!tile || !isCurrent()) return;
                       persistReceiverEdit(
                         RECEIVER_CORRECTION_ACTIONS.replace,
                         id,
-                        replaceReceiverReviewItem(reviewItemsRef.current, id, tile),
+                        replaceReceiverReviewItem(
+                          reviewItemsRef.current,
+                          id,
+                          tile
+                        ),
                         true,
                         false
                       );
@@ -3040,11 +3196,17 @@ export default function ReceiverLoopPanel({
                     candidatePendingRef.current = true;
                     const isCurrent = beginCandidateSelection(id);
                     const replacement = replaceReceiverReviewItem(
-                      reviewItemsRef.current, id, candidate
+                      reviewItemsRef.current,
+                      id,
+                      candidate
                     ).filter(item => item.id === id);
                     try {
-                      await prepareSelectedPackagedImages(replacement, { isCurrent });
-                      const image = await verifyBrowserLocalImage(candidate.tile.image);
+                      await prepareSelectedPackagedImages(replacement, {
+                        isCurrent
+                      });
+                      const image = await verifyBrowserLocalImage(
+                        candidate.tile.image
+                      );
                       if (!isCurrent()) return;
                       if (image.status !== 'available') {
                         setReviewNotice(
@@ -3055,7 +3217,11 @@ export default function ReceiverLoopPanel({
                       persistReceiverEdit(
                         RECEIVER_CORRECTION_ACTIONS.replace,
                         id,
-                        replaceReceiverReviewItem(reviewItemsRef.current, id, candidate),
+                        replaceReceiverReviewItem(
+                          reviewItemsRef.current,
+                          id,
+                          candidate
+                        ),
                         true,
                         false
                       );
@@ -3402,7 +3568,8 @@ export default function ReceiverLoopPanel({
         speechText={inputText}
         originalInputText={dialectSourceText}
         sequence={
-          buildReceiverHistoryEntry(inputText, safeReviewItems).pictogramSequence
+          buildReceiverHistoryEntry(inputText, safeReviewItems)
+            .pictogramSequence
         }
         startSegmented={startSegmented}
         onStop={onCancelSpeech}
@@ -3410,8 +3577,14 @@ export default function ReceiverLoopPanel({
         onFeedback={handlePatientFeedback}
         onReplay={handleReplayDisplay}
         onShare={onShareReceiver}
-        savedChoiceId={activeDraft?.id === displayRecordId ? activeDraft.receiverChoiceId : undefined}
-        onRecordChoice={displayRecordId && onRecordChoice ? handleReceiverChoice : undefined}
+        savedChoiceId={
+          activeDraft?.id === displayRecordId
+            ? activeDraft.receiverChoiceId
+            : undefined
+        }
+        onRecordChoice={
+          displayRecordId && onRecordChoice ? handleReceiverChoice : undefined
+        }
       />
       {historyDisplay && (
         <ReceiverDisplay

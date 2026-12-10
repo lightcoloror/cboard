@@ -1,6 +1,9 @@
 import boards from '../../api/boards.json';
 import zh from '../../translations/zh-CN.communication';
-import { matchTextToCommunicationTiles } from './symbolMatching';
+import {
+  createCommunicationOutputFromMatches,
+  matchTextToCommunicationTiles
+} from './symbolMatching';
 import { segmentChineseCommunicationText } from './segmentation';
 import { applyCommunicationAiResegmentation } from './communicationAi';
 import { buildDevicePrivateRuntimePictogram } from './runtimePictogram';
@@ -14,6 +17,38 @@ import {
 const intl = { messages: zh, formatMessage: ({ id }) => zh[id] || id };
 const run = (text, extra = {}) =>
   buildReceiverLoopState(text, boards.advanced, { intl, ...extra });
+test.each([
+  ['你冷不冷？', '冷', '/symbols/curated-v1/assets/cold.png'],
+  ['要不要去厕所？', '厕所', '/symbols/mulberry/toilet.svg'],
+  ['不喜欢', '喜欢', '/symbols/mulberry/favourite.svg']
+])('uses a bundled concept picture for %s', (source, concept, image) => {
+  const state = run(source);
+  expect(state.outputPreview).toContainEqual(
+    expect.objectContaining({ label: concept, image })
+  );
+});
+
+test.each([
+  ['上厕所', '我想上厕所'],
+  ['不舒服', '我不舒服'],
+  ['叫医生', '请叫医生']
+])(
+  'keeps %s neutral when received and preserves the board utterance',
+  (token, utterance) => {
+    const { matches } = matchTextToCommunicationTiles(token, boards.advanced, {
+      intl
+    });
+    expect(matches[0].tile.displayLabel).toBe(token);
+    expect(createCommunicationOutputFromMatches(matches)[0]).toMatchObject({
+      label: token,
+      vocalization: token
+    });
+    expect(boards.advanced.flatMap(board => board.tiles)).toContainEqual(
+      expect.objectContaining({ label: utterance, vocalization: utterance })
+    );
+  }
+);
+
 const hotId = 'SyS0fA96XqtW';
 
 test.each([

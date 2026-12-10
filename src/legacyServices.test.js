@@ -19,12 +19,17 @@ jest.mock('@microsoft/applicationinsights-web', () => ({
 
 describe('care build external service isolation', () => {
   const original = process.env.REACT_APP_CARE_COLLABORATION;
+  const originalLegacy = process.env.REACT_APP_ENABLE_LEGACY_SERVICES;
   afterEach(() => {
+    if (originalLegacy === undefined)
+      delete process.env.REACT_APP_ENABLE_LEGACY_SERVICES;
+    else process.env.REACT_APP_ENABLE_LEGACY_SERVICES = originalLegacy;
     if (original === undefined) delete process.env.REACT_APP_CARE_COLLABORATION;
     else process.env.REACT_APP_CARE_COLLABORATION = original;
   });
   test.each(['true', 'false'])('telemetry follows care flag %s', flag => {
     jest.resetModules();
+    process.env.REACT_APP_ENABLE_LEGACY_SERVICES = 'true';
     process.env.REACT_APP_CARE_COLLABORATION = flag;
     const ga = require('@redux-beacon/google-analytics-gtag').default;
     const offline = require('@redux-beacon/offline-web');

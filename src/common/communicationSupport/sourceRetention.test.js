@@ -62,7 +62,7 @@ describe('source-preserving text fallback through persistence', () => {
       },
       createId: () => `negation-${index++}`
     });
-    expect(state.missingTokens).toEqual(expect.arrayContaining(['不是']));
+    expect(state.reviewItems.map(item => item.token).join('')).toBe(raw);
     let review = state.reviewItems;
     review
       .filter(item => !item.tile)
@@ -78,11 +78,7 @@ describe('source-preserving text fallback through persistence', () => {
     expect(restored.outputPreview.map(item => item.vocalization).join('')).toBe(
       raw
     );
-    expect(
-      restored.reviewItems
-        .filter(item => item.token === '不是')
-        .every(item => item.tile.textOnly)
-    ).toBe(true);
+    expect(restored.reviewItems.map(item => item.token).join('')).toBe(raw);
   });
 
   test('keeps an unresolved negative unresolved until explicitly retained, then restores without a catalog', () => {

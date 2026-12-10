@@ -42,6 +42,12 @@ export function generateCommunicationCandidateSentences(
     return ['（请先选择图片）'];
   }
 
+  if (labels.length === 2 && labels[0] === '我' && drinkable.test(labels[1])) {
+    return [`我想喝${labels[1]}。`, `我要喝${labels[1]}。`].slice(
+      0,
+      candidateCount
+    );
+  }
   const base = labels.join('').trim();
   const sentence = /[。.!！?？]$/.test(base) ? base : base + '。';
   // Never invent a subject, desire, degree, time or question to fill slots.
@@ -51,7 +57,7 @@ export function generateCommunicationCandidateSentences(
   ]).slice(0, candidateCount);
 }
 
-const drinkable = /^(水|温水|开水|温开水|凉水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/;
+const drinkable = /^(水|冷水|热水|温水|开水|温开水|凉水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/;
 const edible = /^(鸡蛋|苹果|香蕉|面包|米饭|面条|饼干|馒头|包子|橙子|葡萄|鱼|肉|蔬菜|水果)$/;
 const medicine = /^(药|药物|药片|药丸|口服药)$/;
 const person = /^(我|你|他|她|爸爸|妈妈|爷爷|奶奶|外公|外婆|哥哥|姐姐|弟弟|妹妹|医生|护士)$/;
@@ -148,10 +154,15 @@ export function buildPartnerExpressionChoices(output, findEntry) {
     (labels.length === 2 && isPerson(0) && last === '的');
   const incomplete =
     (labels.length === 1 && isPerson(0)) ||
-    (labels.length === 2 && last === '我' &&
-      (drinkable.test(subject) || edible.test(subject) || transferable.test(subject))) ||
-    (labels.length === 3 && labels.includes('妈妈') &&
-      labels.includes('爸爸') && labels.includes('杯子')) ||
+    (labels.length === 2 &&
+      last === '我' &&
+      (drinkable.test(subject) ||
+        edible.test(subject) ||
+        transferable.test(subject))) ||
+    (labels.length === 3 &&
+      labels.includes('妈妈') &&
+      labels.includes('爸爸') &&
+      labels.includes('杯子')) ||
     unresolvedPossession ||
     desire.test(last) ||
     last === '不';

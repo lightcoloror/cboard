@@ -1056,8 +1056,8 @@ describe('CommunicationManagementDialog', () => {
 
     expect(wrapper.text()).toContain('只读诊断完成');
     expect(wrapper.text()).toContain('分词引擎');
-    expect(wrapper.find('[data-match-token="喝"]')).toHaveLength(1);
-    expect(wrapper.find('[data-match-token="水"]')).toHaveLength(1);
+    expect(wrapper.find('[data-match-token="喝水"]')).toHaveLength(1);
+    expect(wrapper.find('[data-match-token="水"]')).toHaveLength(0);
     expect(onHistoryChange).not.toHaveBeenCalled();
     expect(onSavedPhrasesChange).not.toHaveBeenCalled();
   });

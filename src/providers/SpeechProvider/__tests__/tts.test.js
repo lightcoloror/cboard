@@ -92,7 +92,11 @@ describe('Azure speech without credentials', () => {
         jest.fn()
       )
     ).resolves.toBeUndefined();
-    expect(onend).toHaveBeenCalledWith({ error: true });
+    expect(onend).toHaveBeenCalledWith({
+      error: true,
+      reason: 'cloud-synthesis',
+      voiceSource: 'cloud'
+    });
 
     await tts.speak(
       'local phrase',

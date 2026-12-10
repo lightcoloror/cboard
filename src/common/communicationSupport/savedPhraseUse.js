@@ -1,5 +1,11 @@
-import { normalizeCommunicationSavedPhrase, savedPhraseContentKey } from './savedPhraseManagement';
-import { clearGalleryTileUndoSessions, refreshGalleryTileUndoScopes } from './galleryTileUndo';
+import {
+  normalizeCommunicationSavedPhrase,
+  savedPhraseContentKey
+} from './savedPhraseManagement';
+import {
+  clearGalleryTileUndoSessions,
+  refreshGalleryTileUndoScopes
+} from './galleryTileUndo';
 
 // Device memory only. Management screens may unmount without ending this session.
 let activeScope = null;
@@ -9,9 +15,15 @@ let serial = 0;
 export const MAX_SAVED_PHRASE_UNDO = 20;
 
 export function filterSavedPhrasesByText(items, query = '') {
-  const text = String(query || '').trim().toLocaleLowerCase();
-  return (Array.isArray(items) ? items : []).filter(item =>
-    !text || String(item.sentence || '').toLocaleLowerCase().includes(text)
+  const text = String(query || '')
+    .trim()
+    .toLocaleLowerCase();
+  return (Array.isArray(items) ? items : []).filter(
+    item =>
+      !text ||
+      String(item.sentence || '')
+        .toLocaleLowerCase()
+        .includes(text)
   );
 }
 
@@ -26,11 +38,18 @@ export function clearSavedPhraseUndoSession({ preserveGallery = false } = {}) {
 }
 
 export function createSavedPhraseUndoService({
-  repository, getScopeKey = () => 'local', now = Date.now, canManage = () => true
+  repository,
+  getScopeKey = () => 'local',
+  now = Date.now,
+  canManage = () => true
 }) {
   const scopeKey = () => {
     const identity = repository.loadCommunicationIdentity();
-    return JSON.stringify([getScopeKey(), identity.workspaceId, identity.patientId]);
+    return JSON.stringify([
+      getScopeKey(),
+      identity.workspaceId,
+      identity.patientId
+    ]);
   };
   const initialScope = scopeKey();
   function checkScope() {
@@ -40,7 +59,8 @@ export function createSavedPhraseUndoService({
       receipts = new Map();
       activeScope = current;
     }
-    if (current !== initialScope) throw new Error('当前档案已切换，撤销记录已清空。');
+    if (current !== initialScope)
+      throw new Error('当前档案已切换，撤销记录已清空。');
   }
   function checkPermission(item) {
     if (!canManage() || (item && item.careSharedReadOnly)) {
@@ -50,7 +70,10 @@ export function createSavedPhraseUndoService({
   const state = () => {
     checkScope();
     const last = operations[operations.length - 1];
-    return { count: operations.length, operationId: last ? last.operationId : null };
+    return {
+      count: operations.length,
+      operationId: last ? last.operationId : null
+    };
   };
   checkScope();
   return {
@@ -66,27 +89,37 @@ export function createSavedPhraseUndoService({
       if (!operation) {
         const operationId = `${now().toString(36)}_${++serial}`;
         operation = {
-          operationId, originalId: id, index: current.indexOf(item),
+          operationId,
+          originalId: id,
+          index: current.indexOf(item),
           snapshot: JSON.parse(JSON.stringify(item)),
           restoredId: `phrase_restored_${operationId}`
         };
         // Retain the snapshot even if a multi-key storage write partially fails.
         operations = [...operations, operation].slice(-MAX_SAVED_PHRASE_UNDO);
       }
-      try { repository.deleteCommunicationSavedPhrase(id); }
-      catch (_) { throw new Error('删除未能完整保存，恢复快照仍保留，请重试或撤销。'); }
+      try {
+        repository.deleteCommunicationSavedPhrase(id);
+      } catch (_) {
+        throw new Error('删除未能完整保存，恢复快照仍保留，请重试或撤销。');
+      }
       const items = repository.loadCommunicationSavedPhrases();
-      if (items.some(entry => entry.id === id)) throw new Error('删除未能保存，请重试。');
+      if (items.some(entry => entry.id === id))
+        throw new Error('删除未能保存，请重试。');
       return { changed: true, items, ...state() };
     },
     undo(operationId) {
       checkScope();
       checkPermission();
-      const current = repository.loadCommunicationSavedPhrases();
+      // Read the committed revision even if deletion wrote before reporting a storage error.
+      const current = repository.readFavoriteState().phrases;
       const receipt = receipts.get(operationId);
       if (receipt) {
         const item = current.find(entry => entry.id === receipt.id);
-        if (!item || savedPhraseContentKey(item) !== savedPhraseContentKey(receipt)) {
+        if (
+          !item ||
+          savedPhraseContentKey(item) !== savedPhraseContentKey(receipt)
+        ) {
           throw new Error('恢复后的常用语已变化，不会覆盖当前内容。');
         }
         return { changed: false, item, items: current, ...state() };
@@ -97,7 +130,10 @@ export function createSavedPhraseUndoService({
       }
       const original = current.find(entry => entry.id === operation.originalId);
       if (original) {
-        if (savedPhraseContentKey(original) !== savedPhraseContentKey(operation.snapshot)) {
+        if (
+          savedPhraseContentKey(original) !==
+          savedPhraseContentKey(operation.snapshot)
+        ) {
           throw new Error('原条目已变化，不会覆盖当前内容。');
         }
         operations.pop();
@@ -105,35 +141,75 @@ export function createSavedPhraseUndoService({
         return { changed: false, item: original, items: current, ...state() };
       }
       // Whitelist user content; never restore old server revisions or permissions.
-      const { sentence, output, lifeContext, createdAt, lastUsedAt, usageCount, contractVersion } = operation.snapshot;
-      const restored = normalizeCommunicationSavedPhrase({
-        id: operation.restoredId, sentence, output, lifeContext,
-        createdAt, lastUsedAt, usageCount, contractVersion, updatedAt: now()
-      }, { now });
+      const {
+        sentence,
+        output,
+        lifeContext,
+        createdAt,
+        lastUsedAt,
+        usageCount,
+        contractVersion
+      } = operation.snapshot;
+      const restored = normalizeCommunicationSavedPhrase(
+        {
+          id: operation.restoredId,
+          sentence,
+          output,
+          lifeContext,
+          createdAt,
+          lastUsedAt,
+          usageCount,
+          contractVersion,
+          updatedAt: now()
+        },
+        { now }
+      );
       const existing = current.find(item => item.id === restored.id);
-      if (existing && savedPhraseContentKey(existing) !== savedPhraseContentKey(restored)) {
+      if (
+        existing &&
+        savedPhraseContentKey(existing) !== savedPhraseContentKey(restored)
+      ) {
         throw new Error('恢复后的常用语已变化，不会覆盖当前内容。');
       }
       if (!existing) {
-        if (current.some(item => item.sentence.trim().toLocaleLowerCase() === sentence.trim().toLocaleLowerCase())) {
-          throw new Error('已有相同文字的常用语，请先查看已有条目；撤销记录仍保留。');
+        if (
+          current.some(
+            item =>
+              item.sentence.trim().toLocaleLowerCase() ===
+              sentence.trim().toLocaleLowerCase()
+          )
+        ) {
+          throw new Error(
+            '已有相同文字的常用语，请先查看已有条目；撤销记录仍保留。'
+          );
         }
         if (current.length >= repository.savedPhraseCapacity) {
-          throw new Error('常用语容量已满，未恢复或删除任何其他收藏；撤销记录仍保留。');
+          throw new Error(
+            '常用语容量已满，未恢复或删除任何其他收藏；撤销记录仍保留。'
+          );
         }
         const next = [...current];
         next.splice(Math.min(operation.index, current.length), 0, restored);
-        try { repository.overwriteCommunicationSavedPhrases(next); }
-        catch (_) { throw new Error('恢复未能完整保存，撤销记录仍保留，请重试。'); }
+        try {
+          repository.overwriteCommunicationSavedPhrases(next, {
+            expectedPhrases: current
+          });
+        } catch (_) {
+          throw new Error('恢复未能完整保存，撤销记录仍保留，请重试。');
+        }
       }
       const items = repository.loadCommunicationSavedPhrases();
       const item = items.find(entry => entry.id === restored.id);
-      if (!item || savedPhraseContentKey(item) !== savedPhraseContentKey(restored)) {
+      if (
+        !item ||
+        savedPhraseContentKey(item) !== savedPhraseContentKey(restored)
+      ) {
         throw new Error('恢复未能保存，请重试。');
       }
       operations.pop();
       receipts.set(operationId, item);
-      if (receipts.size > MAX_SAVED_PHRASE_UNDO) receipts.delete(receipts.keys().next().value);
+      if (receipts.size > MAX_SAVED_PHRASE_UNDO)
+        receipts.delete(receipts.keys().next().value);
       return { changed: !existing, item, items, ...state() };
     }
   };

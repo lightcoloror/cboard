@@ -217,7 +217,10 @@ describe('patient collaboration home', () => {
     wrapper.update();
     const panel = wrapper.find(CommunicationSupportPanel);
     expect(panel).toHaveLength(1);
-    expect(panel.prop('boards')).toHaveLength(46);
+    expect(panel.prop('boards')).toHaveLength(47);
+    expect(panel.prop('boards').map(board => board.id)).toContain(
+      'tuyujia-reviewed-common-v1'
+    );
     expect(panel.prop('boards')[0]).toEqual(
       expect.objectContaining({ id: 'root' })
     );

@@ -237,11 +237,10 @@ describe('MissingTokenQueue', () => {
     expect(readPrivateImage).toHaveBeenCalledWith(expect.any(Blob));
     expect(onReview).not.toHaveBeenCalled();
     expect(
-      wrapper
-        .find('ForwardRef(Dialog)')
-        .last()
-        .prop('open')
-    ).toBe(true);
+      document.querySelector(
+        '[role="dialog"][aria-labelledby="missing-token-ai-preview-title"]'
+      )
+    ).toBeTruthy();
     expect(document.body.textContent).toContain('确认 AI 生成图符');
     expect(document.body.textContent).toContain('生成服务：openai-compatible');
     expect(document.body.textContent).toContain('模型：gpt-image-1');

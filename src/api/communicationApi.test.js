@@ -203,6 +203,13 @@ describe('communication API calls', () => {
             }
           },
           {
+            token: '未请求',
+            pictogram: {
+              id: 'extra',
+              imageUrl: '/pictograms/arasaac/124/image'
+            }
+          },
+          {
             token: '危险',
             pictogram: {
               id: 'runtime-evil',
@@ -216,6 +223,8 @@ describe('communication API calls', () => {
     const result = await API.searchCommunicationPictograms([
       '苹果',
       '苹果',
+      '药瓶',
+      '危险',
       '',
       ...Array.from({ length: 20 }, (_, index) => `词${index}`)
     ]);

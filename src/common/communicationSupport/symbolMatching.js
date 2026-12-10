@@ -4,6 +4,7 @@ import {
   isAutomaticCommunicationCandidateAllowed
 } from './chineseLexicon';
 import {
+  receiverConceptTile,
   resolveCommunicationBoardName,
   resolveCommunicationTileLabel
 } from './resolvers';
@@ -825,7 +826,7 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
     }
     return {
       token,
-      tile: matched ? matched.tile : null,
+      tile: receiverConceptTile(token, matched && matched.tile),
       matchType: matched ? matched.matchType : 'none',
       ...(matched && matched.matchedKey !== token
         ? { lookupToken: matched.matchedKey }

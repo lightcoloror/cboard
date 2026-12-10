@@ -175,9 +175,13 @@ export default function MissingTokenQueue({
           pictogram.image,
           visualReview?.sha256
         ]),
-        () => readReviewedPictogramImage(
-          pictogram, visualReview, downloadOnlineImage, readPrivateImage
-        )
+        () =>
+          readReviewedPictogramImage(
+            pictogram,
+            visualReview,
+            downloadOnlineImage,
+            readPrivateImage
+          )
       );
       if (!image) return;
       const current = recordsRef.current.find(item => item.id === record.id);
@@ -827,12 +831,15 @@ export default function MissingTokenQueue({
       </Dialog>
 
       <Dialog
+        aria-labelledby="missing-token-ai-preview-title"
         open={Boolean(generatedCandidate)}
         onClose={() => setGeneratedCandidate(null)}
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle>{copy.aiPreviewTitle}</DialogTitle>
+        <DialogTitle id="missing-token-ai-preview-title">
+          {copy.aiPreviewTitle}
+        </DialogTitle>
         <DialogContent dividers>
           <p className="CommunicationSupportPanel__hint">
             {copy.aiPreviewHint}
