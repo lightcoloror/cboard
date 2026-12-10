@@ -5,6 +5,7 @@ import { MemoryRouter, Route } from 'react-router-dom';
 import {
   LISTEN_NUMBERS_MIC_AUTHORIZED_KEY,
   ListenNumbersProvider,
+  requestMicrophoneAuthorization,
   useListenNumbers
 } from './ListenNumbersContext';
 import ListenNumbersPage from './ListenNumbersPage.component';
@@ -81,6 +82,7 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
     navigator,
     'permissions'
   );
+  const originalMediaDevices = navigator.mediaDevices;
 
   const stubPermissionsQuery = state => {
     const status = {
@@ -126,6 +128,7 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
     } else {
       delete navigator.permissions;
     }
+    navigator.mediaDevices = originalMediaDevices;
     delete window.__tuyujiaUnlockSenseVoiceAudioContext;
   });
 
@@ -343,6 +346,85 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
     expect(mounted.getCtx().status).toBe('idle');
     expect(mockStartListening).not.toHaveBeenCalled();
     mounted.wrapper.unmount();
+  });
+
+  test('pre-authorizing via requestMicPermission releases tracks, unlocks audio, and enables one-tap listening', async () => {
+    const unlockSpy = jest.fn();
+    window.__tuyujiaUnlockSenseVoiceAudioContext = unlockSpy;
+    const stopSpy = jest.fn();
+    const getUserMediaMock = jest.fn().mockResolvedValue({
+      getTracks: () => [{ stop: stopSpy }]
+    });
+    navigator.mediaDevices = { getUserMedia: getUserMediaMock };
+
+    const events = [];
+    let getHist;
+    mockStartListening.mockImplementation(() => {
+      events.push('startListening:' + getHist().location.pathname);
+      mockSpeechState = { ...mockSpeechState, isListening: true };
+    });
+
+    const mounted = mountListenNumbers('/board/root');
+    getHist = mounted.getHistory;
+
+    let authResult;
+    await act(async () => {
+      authResult = await mounted.getCtx().requestMicPermission();
+    });
+
+    expect(authResult).toEqual({ granted: true, state: 'granted' });
+    expect(unlockSpy).toHaveBeenCalledTimes(1);
+    expect(getUserMediaMock).toHaveBeenCalledWith({ audio: true });
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY)).toBe(
+      '1'
+    );
+    expect(mounted.getCtx().hasMicPermission).toBe(true);
+
+    act(() => {
+      mounted.getCtx().startAndNavigate();
+    });
+
+    expect(mounted.getLocation().pathname).toBe('/listen-numbers');
+    expect(events).toEqual(['startListening:/listen-numbers']);
+    mounted.wrapper.unmount();
+  });
+
+  test('denied or unavailable getUserMedia during pre-authorization leaves /listen-numbers idle without stored flag', async () => {
+    const deniedError = Object.assign(new Error('Permission denied'), {
+      name: 'NotAllowedError'
+    });
+    navigator.mediaDevices = {
+      getUserMedia: jest.fn().mockRejectedValue(deniedError)
+    };
+
+    const mounted = mountListenNumbers('/board/root');
+    let deniedResult;
+    await act(async () => {
+      deniedResult = await mounted.getCtx().requestMicPermission();
+    });
+
+    expect(deniedResult).toEqual({ granted: false, state: 'denied' });
+    expect(mounted.getCtx().hasMicPermission).toBe(false);
+    expect(
+      window.localStorage.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY)
+    ).toBeNull();
+
+    act(() => {
+      mounted.getCtx().startAndNavigate();
+    });
+    expect(mounted.getCtx().status).toBe('idle');
+    expect(mockStartListening).not.toHaveBeenCalled();
+    mounted.wrapper.unmount();
+
+    navigator.mediaDevices = undefined;
+    await expect(requestMicrophoneAuthorization()).resolves.toEqual({
+      granted: false,
+      state: 'unavailable'
+    });
+    expect(
+      window.localStorage.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY)
+    ).toBeNull();
   });
 
   test('filters field-test promo broadcasts, remembers 25s fragments, renders gentle notice, and clears notice on real quote', async () => {

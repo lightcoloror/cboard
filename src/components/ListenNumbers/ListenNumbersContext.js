@@ -8,6 +8,10 @@ import React, {
 } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import { useCommunicationSpeechRecognition } from '../../common/communicationSupport/communicationSpeech';
+import {
+  callCordovaSpeechRecognition,
+  getCordovaSpeechRecognitionPlugin
+} from '../../common/communicationSupport/cordovaSpeech';
 import { extractSpokenNumbers } from '../../common/communicationSupport/spokenNumbers';
 import { createBrowserExpressionAudio } from '../../common/communicationSupport/browserExpressionAudio';
 import { appendPriceReply, detectPromoBroadcast } from './priceQuote';
@@ -46,6 +50,76 @@ function isMicPermissionError(message) {
   return /权限|permission|denied|not-allowed|not authorized/i.test(
     String(message || '')
   );
+}
+
+/**
+ * Request microphone access inside a user gesture and release the stream right away.
+ */
+export async function requestMicrophoneAuthorization() {
+  if (typeof window !== 'undefined') {
+    window.__tuyujiaUnlockSenseVoiceAudioContext?.();
+  }
+
+  const cordovaPlugin = getCordovaSpeechRecognitionPlugin();
+  if (cordovaPlugin) {
+    try {
+      const hasPermission = await callCordovaSpeechRecognition(
+        cordovaPlugin,
+        'hasPermission'
+      );
+      if (!hasPermission) {
+        const requested = await callCordovaSpeechRecognition(
+          cordovaPlugin,
+          'requestPermission'
+        );
+        if (requested === false) {
+          writeStoredMicAuthorization(false);
+          return { granted: false, state: 'denied' };
+        }
+      }
+      writeStoredMicAuthorization(true);
+      return { granted: true, state: 'granted' };
+    } catch (error) {
+      if (isMicPermissionError(error?.message || error)) {
+        writeStoredMicAuthorization(false);
+        return { granted: false, state: 'denied' };
+      }
+      return { granted: false, state: 'unavailable' };
+    }
+  }
+
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.mediaDevices?.getUserMedia === 'function'
+  ) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (stream && typeof stream.getTracks === 'function') {
+        stream.getTracks().forEach(track => {
+          try {
+            track?.stop?.();
+          } catch (stopError) {
+            // Ignore track stop errors after authorization check.
+          }
+        });
+      }
+      writeStoredMicAuthorization(true);
+      return { granted: true, state: 'granted' };
+    } catch (error) {
+      if (
+        ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(
+          error?.name
+        ) ||
+        isMicPermissionError(error?.message || error)
+      ) {
+        writeStoredMicAuthorization(false);
+        return { granted: false, state: 'denied' };
+      }
+      return { granted: false, state: 'unavailable' };
+    }
+  }
+
+  return { granted: false, state: 'unavailable' };
 }
 
 export const ListenNumbersContext = createContext(null);
@@ -91,6 +165,27 @@ export function ListenNumbersProvider({ children, accountId }) {
       return granted;
     },
     [isMicAuthorized]
+  );
+
+  const requestMicPermission = useCallback(
+    async () => {
+      const result = await requestMicrophoneAuthorization();
+      if (result.granted) {
+        browserPermissionRef.current = 'granted';
+        storedAuthorizedRef.current = true;
+        writeStoredMicAuthorization(true);
+        syncMicPermission();
+      } else if (result.state === 'denied') {
+        browserPermissionRef.current = 'denied';
+        storedAuthorizedRef.current = false;
+        writeStoredMicAuthorization(false);
+        syncMicPermission();
+      } else {
+        syncMicPermission();
+      }
+      return result;
+    },
+    [syncMicPermission]
   );
 
   useEffect(
@@ -561,6 +656,7 @@ export function ListenNumbersProvider({ children, accountId }) {
     hasConflict,
     promoIgnoredNotice,
     hasMicPermission,
+    requestMicPermission,
     startAndNavigate,
     restartListening,
     askPrice,

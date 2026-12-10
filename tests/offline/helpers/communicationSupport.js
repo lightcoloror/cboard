@@ -255,7 +255,7 @@ export async function completeCommunicationOnboarding(page, useTouch) {
 
   await expect(onboarding).toBeVisible();
   await activate(
-    onboarding.getByRole('button', { name: '开始使用' }),
+    onboarding.getByRole('button', { name: '先不用语音，直接开始' }),
     useTouch
   );
   await expect(onboarding).toBeHidden();

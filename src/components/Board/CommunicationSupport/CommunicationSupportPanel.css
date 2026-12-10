@@ -1940,14 +1940,26 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
   background: #fff7df;
 }
 
+.CommunicationSupportPanel__onboardingVoiceHint {
+  margin: 10px 0 0;
+  color: #3f5e57;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .CommunicationSupportPanel__onboardingActions {
+  display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
   border-top: 1px solid #cfe1db;
   padding: 16px 24px !important;
   background: #fff;
 }
 
 .CommunicationSupportPanel__onboardingActions > button {
+  margin: 0 !important;
   min-width: 180px;
   min-height: 52px;
   font-size: 18px;
@@ -1991,12 +2003,23 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
     font-size: 14px;
   }
 
+  .CommunicationSupportPanel__onboardingVoiceHint {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
   .CommunicationSupportPanel__onboardingActions {
-    padding: 12px 14px !important;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 14px !important;
   }
 
   .CommunicationSupportPanel__onboardingActions > button {
     width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 15px;
   }
 }
 

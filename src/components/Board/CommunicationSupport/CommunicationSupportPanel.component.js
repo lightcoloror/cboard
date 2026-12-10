@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import CareExpressionBoard from '../../Care/CareExpressionBoard';
 import ListenNumbersEntryButton from '../../ListenNumbers/ListenNumbersEntryButton.component';
+import { useListenNumbers } from '../../ListenNumbers/ListenNumbersContext';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import shortid from 'shortid';
@@ -598,6 +599,7 @@ function CommunicationSupportWorkspace({
   const [preparedSelection, setPreparedSelection] = useState(null);
   const [showAccessibility, setShowAccessibility] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const listenNumbers = useListenNumbers();
   const [preferences, setPreferences] = useState(() =>
     mergeCboardPreferences(
       loadCommunicationPreferences(),
@@ -2385,6 +2387,9 @@ function CommunicationSupportWorkspace({
       <CommunicationOnboardingDialog
         open={showOnboarding}
         onComplete={handleCompleteOnboarding}
+        onRequestVoicePermission={
+          listenNumbers ? listenNumbers.requestMicPermission : undefined
+        }
       />
     </section>
   );

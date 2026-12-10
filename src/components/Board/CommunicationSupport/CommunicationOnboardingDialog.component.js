@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
@@ -6,9 +6,45 @@ import DialogActions from '@material-ui/core/DialogActions';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import { COMMUNICATION_ONBOARDING_CONTENT } from '../../../common/communicationSupport/communicationOnboarding';
+import { requestMicrophoneAuthorization } from '../../ListenNumbers/ListenNumbersContext';
 
-export default function CommunicationOnboardingDialog({ open, onComplete }) {
+export default function CommunicationOnboardingDialog({
+  open,
+  onComplete,
+  onRequestVoicePermission
+}) {
   const content = COMMUNICATION_ONBOARDING_CONTENT;
+  const [isRequestingMic, setIsRequestingMic] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    []
+  );
+
+  function handleCompleteWithoutVoice() {
+    if (isRequestingMic) return;
+    onComplete();
+  }
+
+  async function handleEnableVoiceAndComplete() {
+    if (isRequestingMic) return;
+    const requester =
+      onRequestVoicePermission || requestMicrophoneAuthorization;
+    setIsRequestingMic(true);
+    try {
+      await requester();
+    } catch (error) {
+      // Do not block onboarding if microphone access fails or is denied.
+    } finally {
+      if (mountedRef.current) {
+        setIsRequestingMic(false);
+      }
+    }
+    onComplete();
+  }
 
   return (
     <Dialog
@@ -43,11 +79,30 @@ export default function CommunicationOnboardingDialog({ open, onComplete }) {
             核心沟通不依赖网络。语音、AI
             和在线补图不可用时，仍可继续点图、分词、人工修正和展示。
           </p>
+          <p className="CommunicationSupportPanel__onboardingVoiceHint">
+            点「开启语音并开始使用」会提前申请麦克风权限，方便后续一键使用「听数字」和语音接收；也可以先不用语音，随时再开启。
+          </p>
         </div>
       </DialogContent>
-      <DialogActions className="CommunicationSupportPanel__onboardingActions">
-        <Button color="primary" variant="contained" onClick={onComplete}>
-          开始使用
+      <DialogActions
+        disableSpacing
+        className="CommunicationSupportPanel__onboardingActions"
+      >
+        <Button
+          variant="outlined"
+          color="primary"
+          disabled={isRequestingMic}
+          onClick={handleCompleteWithoutVoice}
+        >
+          先不用语音，直接开始
+        </Button>
+        <Button
+          color="primary"
+          variant="contained"
+          disabled={isRequestingMic}
+          onClick={handleEnableVoiceAndComplete}
+        >
+          {isRequestingMic ? '正在开启语音...' : '开启语音并开始使用'}
         </Button>
       </DialogActions>
     </Dialog>
@@ -56,9 +111,11 @@ export default function CommunicationOnboardingDialog({ open, onComplete }) {
 
 CommunicationOnboardingDialog.propTypes = {
   open: PropTypes.bool,
-  onComplete: PropTypes.func.isRequired
+  onComplete: PropTypes.func.isRequired,
+  onRequestVoicePermission: PropTypes.func
 };
 
 CommunicationOnboardingDialog.defaultProps = {
-  open: false
+  open: false,
+  onRequestVoicePermission: null
 };
