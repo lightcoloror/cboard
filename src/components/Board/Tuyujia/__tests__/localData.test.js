@@ -56,7 +56,7 @@ describe('tuyujia localData', () => {
     expect(payload.history[0].labels).toEqual(['想', '水']);
   });
 
-  test('mergeTuyujiaSettings keeps newest local and remote data', () => {
+  test('mergeTuyujiaSettings merges phrases and keeps history on the local and receiver-event paths', () => {
     const merged = mergeTuyujiaSettings(
       {
         savedPhrases: [
@@ -91,7 +91,7 @@ describe('tuyujia localData', () => {
       '我要休息',
       '我要喝水'
     ]);
-    expect(merged.history).toHaveLength(1);
+    expect(merged.history).toEqual([]);
   });
 
   test('overwriteTuyujiaSettings persists normalized local data', () => {

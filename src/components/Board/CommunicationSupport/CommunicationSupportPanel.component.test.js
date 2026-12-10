@@ -2693,7 +2693,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
     });
 
     await act(async () => {
-      mount(<CommunicationSupportPanel {...props} isLogged />);
+      mount(
+        <CommunicationSupportPanel {...props} isLogged accountId="account-a" />
+      );
     });
 
     expect(localData.overwriteCommunicationSettings).toHaveBeenCalledWith({
@@ -2724,6 +2726,110 @@ describe('CommunicationSupportPanel receiver flow', () => {
     );
   });
 
+  test.each(['false', undefined])(
+    'isolates accounts and discards stale cloud responses with Care flag %s',
+    async flag => {
+      const actual = jest.requireActual(
+        '../../../common/communicationSupport/localData'
+      );
+      const methods = [
+        'getCommunicationStorageScopeKey',
+        'loadCommunicationSavedPhrases',
+        'loadCommunicationHistory',
+        'mergeCommunicationSettings',
+        'buildCommunicationCloudSettingsPayload',
+        'overwriteCommunicationSettings'
+      ];
+      const previous = methods.map(name =>
+        localData[name].getMockImplementation()
+      );
+      const previousFlag = process.env.REACT_APP_CARE_COLLABORATION;
+      let accountId = '';
+      let wrapper;
+      if (flag === undefined) delete process.env.REACT_APP_CARE_COLLABORATION;
+      else process.env.REACT_APP_CARE_COLLABORATION = flag;
+      localStorage.clear();
+      actual.configureCareLocalAccount(() => accountId);
+      methods.forEach(name => localData[name].mockImplementation(actual[name]));
+      API.updateSettings.mockClear();
+      localData.overwriteCommunicationSettings.mockClear();
+      const save = sentence =>
+        actual.overwriteCommunicationSettings({
+          savedPhrases: [
+            {
+              sentence,
+              output: [{ id: sentence, label: sentence }],
+              createdAt: 1
+            }
+          ],
+          history: [
+            { sentence, direction: 'express', labels: [sentence], createdAt: 1 }
+          ]
+        });
+      let resolveSettings;
+      API.getSettings.mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveSettings = resolve;
+        })
+      );
+      try {
+        save('guest phrase');
+        accountId = 'account-a';
+        localStorage.setItem('care-selection-v1:account-a', 'null');
+        save('account-a phrase');
+        wrapper = mount(
+          <CommunicationSupportPanel
+            {...props}
+            isLogged
+            accountId={accountId}
+          />
+        );
+        expect(
+          wrapper
+            .find('[role="alert"]')
+            .map(node => node.text())
+            .join(' ')
+        ).not.toContain('本机接收草稿');
+        accountId = 'account-b';
+        expect(actual.loadCommunicationSavedPhrases()).toEqual([]);
+        expect(actual.loadCommunicationHistory()).toEqual([]);
+        await act(async () => resolveSettings({}));
+        expect(localData.overwriteCommunicationSettings).not.toHaveBeenCalled();
+        expect(API.updateSettings).not.toHaveBeenCalled();
+
+        await act(async () => wrapper.setProps({ accountId }));
+        expect(actual.loadCommunicationSavedPhrases()).toEqual([]);
+        expect(actual.loadCommunicationHistory()).toEqual([]);
+        expect(API.updateSettings).toHaveBeenCalledTimes(1);
+        expect(
+          API.updateSettings.mock.calls[0][0].communicationSupport.savedPhrases
+        ).toEqual([]);
+
+        accountId = 'account-a';
+        expect(
+          actual.loadCommunicationSavedPhrases().map(row => row.sentence)
+        ).toEqual(['account-a phrase']);
+        expect(
+          actual.loadCommunicationHistory().map(row => row.labels)
+        ).toEqual([['account-a phrase']]);
+        accountId = '';
+        expect(
+          actual.loadCommunicationSavedPhrases().map(row => row.sentence)
+        ).toEqual(['guest phrase']);
+      } finally {
+        if (wrapper) wrapper.unmount();
+        methods.forEach((name, index) =>
+          localData[name].mockImplementation(previous[index])
+        );
+        actual.configureCareLocalAccount(() => null);
+        localStorage.clear();
+        if (previousFlag === undefined)
+          delete process.env.REACT_APP_CARE_COLLABORATION;
+        else process.env.REACT_APP_CARE_COLLABORATION = previousFlag;
+      }
+    }
+  );
+
   test('syncs confirmed receiver records through the dedicated event endpoint', async () => {
     const remoteRecord = {
       id: 'receiver-remote',
@@ -2753,7 +2859,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
     });
 
     await act(async () => {
-      mount(<CommunicationSupportPanel {...props} isLogged />);
+      mount(
+        <CommunicationSupportPanel {...props} isLogged accountId="account-a" />
+      );
     });
 
     expect(API.syncConfirmedReceiverRecords).toHaveBeenCalledWith([]);

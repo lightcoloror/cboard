@@ -55,7 +55,14 @@ function isMicPermissionError(message) {
 /**
  * Request microphone access inside a user gesture and release the stream right away.
  */
-export async function requestMicrophoneAuthorization() {
+export async function requestMicrophoneAuthorization({ isAbandoned } = {}) {
+  const finish = state => {
+    if (isAbandoned?.()) return { granted: false, state: 'abandoned' };
+    const granted = state === 'granted';
+    if (granted || state === 'denied') writeStoredMicAuthorization(granted);
+    return { granted, state };
+  };
+
   if (typeof window !== 'undefined') {
     window.__tuyujiaUnlockSenseVoiceAudioContext?.();
   }
@@ -67,24 +74,22 @@ export async function requestMicrophoneAuthorization() {
         cordovaPlugin,
         'hasPermission'
       );
+      if (isAbandoned?.()) return finish('abandoned');
       if (!hasPermission) {
         const requested = await callCordovaSpeechRecognition(
           cordovaPlugin,
           'requestPermission'
         );
         if (requested === false) {
-          writeStoredMicAuthorization(false);
-          return { granted: false, state: 'denied' };
+          return finish('denied');
         }
       }
-      writeStoredMicAuthorization(true);
-      return { granted: true, state: 'granted' };
+      return finish('granted');
     } catch (error) {
       if (isMicPermissionError(error?.message || error)) {
-        writeStoredMicAuthorization(false);
-        return { granted: false, state: 'denied' };
+        return finish('denied');
       }
-      return { granted: false, state: 'unavailable' };
+      return finish('unavailable');
     }
   }
 
@@ -103,8 +108,7 @@ export async function requestMicrophoneAuthorization() {
           }
         });
       }
-      writeStoredMicAuthorization(true);
-      return { granted: true, state: 'granted' };
+      return finish('granted');
     } catch (error) {
       if (
         ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(
@@ -112,14 +116,13 @@ export async function requestMicrophoneAuthorization() {
         ) ||
         isMicPermissionError(error?.message || error)
       ) {
-        writeStoredMicAuthorization(false);
-        return { granted: false, state: 'denied' };
+        return finish('denied');
       }
-      return { granted: false, state: 'unavailable' };
+      return finish('unavailable');
     }
   }
 
-  return { granted: false, state: 'unavailable' };
+  return finish('unavailable');
 }
 
 export const ListenNumbersContext = createContext(null);
@@ -168,8 +171,9 @@ export function ListenNumbersProvider({ children, accountId }) {
   );
 
   const requestMicPermission = useCallback(
-    async () => {
-      const result = await requestMicrophoneAuthorization();
+    async options => {
+      const result = await requestMicrophoneAuthorization(options);
+      if (options?.isAbandoned?.()) return result;
       if (result.granted) {
         browserPermissionRef.current = 'granted';
         storedAuthorizedRef.current = true;

@@ -34,21 +34,21 @@ export function resetDemoCommunicationStorage() {
 function createDefaultStoragePort() {
   if (isDemoMode()) return demoCommunicationStorage;
   const storage = createBrowserStoragePort();
-  if (process.env.REACT_APP_CARE_COLLABORATION !== 'true') return storage;
   return createScopedCommunicationStorage(storage, () => {
+    const authenticatedAccount = resolveCareAccount();
+    const offlineSelection =
+      !authenticatedAccount && storage.getItem('care-offline-selection-v1');
     const accountId =
-      resolveCareAccount() ||
-      (storage.getItem('care-offline-selection-v1') ? 'offline' : null);
+      authenticatedAccount || (offlineSelection ? 'offline' : null);
     if (!accountId) return null;
     let selection = {};
     try {
-      selection = JSON.parse(
-        storage.getItem(
-          accountId === 'offline'
-            ? 'care-offline-selection-v1'
-            : `care-selection-v1:${accountId}`
-        ) || '{}'
+      const parsed = JSON.parse(
+        (authenticatedAccount
+          ? storage.getItem(`care-selection-v1:${accountId}`)
+          : offlineSelection) || '{}'
       );
+      selection = parsed && typeof parsed === 'object' ? parsed : {};
     } catch (_) {}
     return {
       accountId: String(accountId),

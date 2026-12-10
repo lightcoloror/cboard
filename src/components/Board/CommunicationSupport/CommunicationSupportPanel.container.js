@@ -1,9 +1,7 @@
+import { getAuthenticatedCommunicationAccountId } from '../../../common/communicationSupport/scopedCommunicationStorage';
 import { connect } from 'react-redux';
 import { injectIntl } from 'react-intl';
-import {
-  changeOutput,
-  switchBoard
-} from '../Board.actions';
+import { changeOutput, switchBoard } from '../Board.actions';
 import { saveVerifiedBoard } from '../../../common/communicationSupport/verifiedBoardPersistence';
 import { getGalleryTileUndo } from '../../../common/communicationSupport/webGalleryTileUndo';
 import { getVisibleBoards } from '../Board.selectors';
@@ -23,10 +21,9 @@ export const mapStateToProps = ({ board, app, speech = {} }, ownProps) => ({
   isLogged: Boolean(
     !ownProps.demoMode && app && app.userData && app.userData.authToken
   ),
-  accountId:
-    !ownProps.demoMode && app && app.userData
-      ? String(app.userData.id || app.userData._id || '')
-      : '',
+  accountId: ownProps.demoMode
+    ? ''
+    : getAuthenticatedCommunicationAccountId(app?.userData),
   displaySettings: (app && app.displaySettings) || {},
   speechSettings: {
     voiceURI: speech.options && speech.options.voiceURI,
@@ -47,7 +44,13 @@ export const mapStateToProps = ({ board, app, speech = {} }, ownProps) => ({
 export const mapDispatchToProps = dispatch => ({
   getGalleryTileUndo: () => dispatch(getGalleryTileUndo()),
   onCreateCommunicationBoard: (board, options = {}) =>
-    dispatch(saveVerifiedBoard(board, { ...options, expectedBoard: null, create: true })),
+    dispatch(
+      saveVerifiedBoard(board, {
+        ...options,
+        expectedBoard: null,
+        create: true
+      })
+    ),
   onUpdateCommunicationBoard: (board, options) =>
     dispatch(saveVerifiedBoard(board, options)),
   onApplyOutput: nextOutput => dispatch(changeOutput(nextOutput)),

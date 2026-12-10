@@ -1,3 +1,4 @@
+import { getAuthenticatedCommunicationAccountId } from '../../../common/communicationSupport/scopedCommunicationStorage';
 import { connect } from 'react-redux';
 import { injectIntl } from 'react-intl';
 import { changeOutput, switchBoard } from '../Board.actions';
@@ -7,12 +8,13 @@ import {
 } from '../../../providers/SpeechProvider/SpeechProvider.actions';
 import TuyujiaPanel from './TuyujiaPanel.component';
 
-const mapStateToProps = ({ board, app }, ownProps) => ({
+export const mapStateToProps = ({ board, app }, ownProps) => ({
   boards: board.boards || [],
   output: board.output || [],
   activeBoardId: board.activeBoardId,
   intl: ownProps.intl,
-  isLogged: Boolean(app && app.userData && app.userData.authToken)
+  isLogged: Boolean(app?.userData?.authToken),
+  accountId: getAuthenticatedCommunicationAccountId(app?.userData)
 });
 
 const mapDispatchToProps = dispatch => ({

@@ -23,6 +23,8 @@ import { PAYPAL_CLIENT_ID } from './constants';
 import { initializeAppInsights } from './appInsights';
 import { isDemoMode, setDemoModeOverride } from './demoMode';
 import { legacyServicesEnabled } from './legacyServices';
+import { configureCareLocalAccount } from './common/communicationSupport/localData';
+import { getAuthenticatedCommunicationAccountId } from './common/communicationSupport/scopedCommunicationStorage';
 
 const demoMode = isDemoMode();
 setDemoModeOverride(demoMode ? true : null);
@@ -31,6 +33,9 @@ if (!demoMode) {
 }
 const { persistor } = configureStore({}, { demoMode });
 const store = getStore();
+configureCareLocalAccount(() =>
+  getAuthenticatedCommunicationAccountId(store.getState().app?.userData)
+);
 const dndOptions = {
   enableTouchEvents: true,
   enableMouseEvents: true,

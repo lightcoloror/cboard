@@ -1,7 +1,14 @@
 import { filterPublicPictureTokens } from '../../../common/communicationSupport/personalPeople';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
 import { clearSavedPhraseUndoSession } from '../../../common/communicationSupport/savedPhraseUse';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import CareExpressionBoard from '../../Care/CareExpressionBoard';
 import ListenNumbersEntryButton from '../../ListenNumbers/ListenNumbersEntryButton.component';
@@ -417,6 +424,17 @@ function mergeCboardPreferences(
 }
 
 export default function CommunicationSupportPanel(props) {
+  const scopeKey = getCommunicationStorageScopeKey();
+  return (
+    <CommunicationSupportStorageBoundary
+      key={`${scopeKey}:${props.accountId || ''}`}
+      {...props}
+      scopeKey={scopeKey}
+    />
+  );
+}
+
+function CommunicationSupportStorageBoundary(props) {
   const readError = () => {
     try {
       loadReceiverRecords();
@@ -468,16 +486,35 @@ function CommunicationSupportWorkspace({
   careSharedPhrases = [],
   onCareFavoritesChanged,
   onCarePersonalImagesChanged,
-  careDataVersion
+  careDataVersion,
+  scopeKey
 }) {
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
-  const scopeKey = getCommunicationStorageScopeKey();
-  const panelMounted = useRef(true);
-  useEffect(
-    () => () => {
-      panelMounted.current = false;
+  const panelMounted = useRef(false);
+  const activeAccountId = useRef(null);
+  useLayoutEffect(
+    () => {
+      panelMounted.current = true;
+      activeAccountId.current = accountId;
+      return () => {
+        panelMounted.current = false;
+        activeAccountId.current = null;
+      };
     },
-    []
+    [accountId]
+  );
+
+  const captureCloudScope = useCallback(
+    () => {
+      const expectedScope = getCommunicationStorageScopeKey();
+      const expectedAccountId = accountId;
+      return () =>
+        panelMounted.current &&
+        expectedAccountId === activeAccountId.current &&
+        expectedScope === scopeKey &&
+        expectedScope === getCommunicationStorageScopeKey();
+    },
+    [accountId, scopeKey]
   );
   const [expressionDraftEpoch, setExpressionDraftEpoch] = useState(0);
   const expressionDraftService = useMemo(
@@ -760,15 +797,14 @@ function CommunicationSupportWorkspace({
       let cancelled = false;
 
       async function loadRemoteSettings() {
-        if (!isLogged || careMode) {
-          return;
-        }
+        if (!isLogged || !accountId || careMode) return;
+        const scopeIsCurrent = captureCloudScope();
+        const isCurrent = () => !cancelled && scopeIsCurrent();
+        if (!isCurrent()) return;
 
         try {
           const settings = await API.getSettings();
-          if (cancelled) {
-            return;
-          }
+          if (!isCurrent()) return;
 
           const mergedSettings = mergeCommunicationSettings(
             {
@@ -778,6 +814,7 @@ function CommunicationSupportWorkspace({
             getCommunicationSupportSettings(settings)
           );
 
+          if (!isCurrent()) return;
           overwriteCommunicationSettings(mergedSettings);
           setSavedPhrases(mergedSettings.savedPhrases);
           setHistoryItems(mergedSettings.history);
@@ -785,6 +822,7 @@ function CommunicationSupportWorkspace({
             mergedSettings.savedPhrases,
             mergedSettings.history
           );
+          if (!isCurrent()) return;
           await API.updateSettings(
             createCommunicationSupportSettingsPatch(cloudSettings)
           );
@@ -793,11 +831,11 @@ function CommunicationSupportWorkspace({
         }
 
         try {
+          if (!isCurrent()) return;
           const receiverData = await loadMergedReceiverCloudData();
-          if (cancelled) {
-            return;
-          }
+          if (!isCurrent()) return;
           overwriteReceiverRecords(receiverData.receiverRecords);
+          if (!isCurrent()) return;
           overwriteCommunicationHistory(receiverData.history);
           setHistoryItems(receiverData.history);
         } catch (error) {
@@ -811,7 +849,7 @@ function CommunicationSupportWorkspace({
         cancelled = true;
       };
     },
-    [isLogged, careMode]
+    [isLogged, careMode, accountId, scopeKey, captureCloudScope]
   );
 
   useEffect(
@@ -827,6 +865,8 @@ function CommunicationSupportWorkspace({
     nextSavedPhrases,
     nextHistory
   ) {
+    const isCurrent = captureCloudScope();
+    if (!isCurrent()) return;
     if (careMode) {
       if (onCareFavoritesChanged)
         await onCareFavoritesChanged(nextSavedPhrases);
@@ -837,9 +877,7 @@ function CommunicationSupportWorkspace({
       nextHistory
     );
 
-    if (!isLogged) {
-      return;
-    }
+    if (!isLogged || !accountId || !isCurrent()) return;
 
     try {
       await API.updateSettings(
@@ -1206,10 +1244,14 @@ function CommunicationSupportWorkspace({
   }
 
   function syncReceiverCloudData() {
-    if (!isLogged || careMode) return;
+    if (!isLogged || !accountId || careMode) return;
+    const isCurrent = captureCloudScope();
+    if (!isCurrent()) return;
     loadMergedReceiverCloudData()
       .then(receiverData => {
+        if (!isCurrent()) return;
         overwriteReceiverRecords(receiverData.receiverRecords);
+        if (!isCurrent()) return;
         overwriteCommunicationHistory(receiverData.history);
         setHistoryItems(receiverData.history);
       })
@@ -1738,6 +1780,8 @@ function CommunicationSupportWorkspace({
   }
 
   async function handlePreferencesChange(nextPreferences) {
+    const isCurrent = captureCloudScope();
+    if (!isCurrent()) return;
     const savedPreferences = saveCommunicationPreferences(nextPreferences);
     const nextDisplaySettings = {
       ...displaySettings,
@@ -1754,7 +1798,13 @@ function CommunicationSupportWorkspace({
     if (speechChanged) onChangeSpeechRate(savedPreferences.speechRate);
     if (displayChanged) onChangeDisplaySettings(nextDisplaySettings);
 
-    if (isLogged && !careMode && (speechChanged || displayChanged)) {
+    if (
+      isLogged &&
+      accountId &&
+      !careMode &&
+      (speechChanged || displayChanged) &&
+      isCurrent()
+    ) {
       try {
         await API.updateSettings({
           display: nextDisplaySettings,
@@ -2290,7 +2340,6 @@ function CommunicationSupportWorkspace({
         onClose={() => setShowEmergency(false)}
         onSpeak={onSpeak}
         onConfirm={handleEmergencyConfirm}
-        boards={communicationBoards}
       />
       {!demoMode && (
         <CommunicationManagementDialog

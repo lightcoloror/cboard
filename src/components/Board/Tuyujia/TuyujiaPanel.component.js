@@ -20,6 +20,7 @@ TuyujiaPanel.propTypes = {
   activeBoardId: PropTypes.string,
   intl: PropTypes.object,
   isLogged: PropTypes.bool,
+  accountId: PropTypes.string,
   onApplyOutput: PropTypes.func.isRequired,
   onJumpBoard: PropTypes.func.isRequired,
   onSpeak: PropTypes.func.isRequired,

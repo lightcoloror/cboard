@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import DialogActions from '@material-ui/core/DialogActions';
@@ -8,55 +8,16 @@ import {
   EMERGENCY_COMMUNICATION_PHRASES,
   buildEmergencyCommunicationFallback
 } from '../../../common/communicationSupport/emergencyCommunication';
-import { matchTextToCommunicationTiles } from '../../../common/communicationSupport/symbolMatching';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
-
-function findEmergencyPictogram(phrase, boards) {
-  const phraseTexts = [phrase.label, phrase.text].map(text =>
-    String(text || '').trim()
-  );
-  const directMatch = (boards || [])
-    .flatMap(board => board.tiles || [])
-    .find(tile => {
-      if (!tile || !tile.image) return false;
-      return [tile.label, tile.vocalization]
-        .map(text => String(text || '').trim())
-        .filter(Boolean)
-        .some(label =>
-          phraseTexts.some(
-            text =>
-              text === label || (label.length >= 2 && text.includes(label))
-          )
-        );
-    });
-  if (directMatch) return directMatch;
-
-  const result = matchTextToCommunicationTiles(phrase.text, boards);
-  const matches = result && Array.isArray(result.matches) ? result.matches : [];
-  const match = [...matches]
-    .reverse()
-    .find(item => item.tile && item.tile.tile && item.tile.tile.image);
-
-  return match ? match.tile.tile : null;
-}
 
 export default function EmergencyCommunicationDialog({
   open,
   onClose,
   onSpeak,
-  onConfirm,
-  boards
+  onConfirm
 }) {
   const [selected, setSelected] = useState(null);
-  const phraseOptions = useMemo(
-    () =>
-      EMERGENCY_COMMUNICATION_PHRASES.map(phrase => ({
-        phrase,
-        pictogram: findEmergencyPictogram(phrase, boards)
-      })),
-    [boards]
-  );
 
   useEffect(
     () => {
@@ -101,7 +62,7 @@ export default function EmergencyCommunicationDialog({
           </div>
         )}
         <div className="CommunicationSupportPanel__emergencyGrid">
-          {phraseOptions.map(({ phrase, pictogram }) => {
+          {EMERGENCY_COMMUNICATION_PHRASES.map(phrase => {
             return (
               <button
                 className={`CommunicationSupportPanel__emergencyPhrase CommunicationSupportPanel__emergencyPhrase--${
@@ -112,20 +73,11 @@ export default function EmergencyCommunicationDialog({
                 aria-label={`朗读紧急短句：${phrase.text}`}
                 onClick={() => selectPhrase(phrase)}
               >
-                {pictogram ? (
-                  <img
-                    className="CommunicationSupportPanel__emergencyPictogram"
-                    src={pictogram.image}
-                    alt=""
-                  />
-                ) : (
-                  <span
-                    className="CommunicationSupportPanel__emergencyPictogramFallback"
-                    aria-hidden="true"
-                  >
-                    !
-                  </span>
-                )}
+                <img
+                  className="CommunicationSupportPanel__emergencyPictogram"
+                  src={phrase.image}
+                  alt=""
+                />
                 <span className="CommunicationSupportPanel__emergencyPhraseLabel">
                   {phrase.label}
                 </span>
@@ -158,11 +110,9 @@ EmergencyCommunicationDialog.propTypes = {
   open: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSpeak: PropTypes.func.isRequired,
-  onConfirm: PropTypes.func.isRequired,
-  boards: PropTypes.arrayOf(PropTypes.object)
+  onConfirm: PropTypes.func.isRequired
 };
 
 EmergencyCommunicationDialog.defaultProps = {
-  open: false,
-  boards: []
+  open: false
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
@@ -15,35 +15,43 @@ export default function CommunicationOnboardingDialog({
 }) {
   const content = COMMUNICATION_ONBOARDING_CONTENT;
   const [isRequestingMic, setIsRequestingMic] = useState(false);
-  const mountedRef = useRef(true);
+  const sessionRef = useRef(null);
 
-  useEffect(
-    () => () => {
-      mountedRef.current = false;
+  useLayoutEffect(
+    () => {
+      if (!open) return undefined;
+      sessionRef.current = { completed: false, requesting: false };
+      setIsRequestingMic(false);
+      return () => {
+        sessionRef.current = null;
+      };
     },
-    []
+    [open]
   );
 
   function handleCompleteWithoutVoice() {
-    if (isRequestingMic) return;
+    const session = sessionRef.current;
+    if (!session || session.completed) return;
+    session.completed = true;
+    setIsRequestingMic(false);
     onComplete();
   }
 
   async function handleEnableVoiceAndComplete() {
-    if (isRequestingMic) return;
+    const session = sessionRef.current;
+    if (!session || session.completed || session.requesting) return;
+    const isAbandoned = () =>
+      sessionRef.current !== session || session.completed;
     const requester =
       onRequestVoicePermission || requestMicrophoneAuthorization;
+    session.requesting = true;
     setIsRequestingMic(true);
     try {
-      await requester();
+      await requester({ isAbandoned });
     } catch (error) {
       // Do not block onboarding if microphone access fails or is denied.
-    } finally {
-      if (mountedRef.current) {
-        setIsRequestingMic(false);
-      }
     }
-    onComplete();
+    if (!isAbandoned()) handleCompleteWithoutVoice();
   }
 
   return (
@@ -91,7 +99,6 @@ export default function CommunicationOnboardingDialog({
         <Button
           variant="outlined"
           color="primary"
-          disabled={isRequestingMic}
           onClick={handleCompleteWithoutVoice}
         >
           先不用语音，直接开始

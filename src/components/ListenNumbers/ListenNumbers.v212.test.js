@@ -390,6 +390,32 @@ describe('ListenNumbers v2.1.2 regression & integration', () => {
     mounted.wrapper.unmount();
   });
 
+  test('abandoned microphone authorization releases the stream without updating the provider', async () => {
+    let resolveStream;
+    const pendingStream = new Promise(resolve => {
+      resolveStream = resolve;
+    });
+    navigator.mediaDevices = { getUserMedia: jest.fn(() => pendingStream) };
+    const stop = jest.fn();
+    const { wrapper, getCtx } = mountListenNumbers('/board/root');
+    let abandoned = false;
+    const result = getCtx().requestMicPermission({
+      isAbandoned: () => abandoned
+    });
+    abandoned = true;
+    await act(async () => {
+      resolveStream({ getTracks: () => [{ stop }] });
+      await expect(result).resolves.toEqual({
+        granted: false,
+        state: 'abandoned'
+      });
+    });
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(getCtx().hasMicPermission).toBe(false);
+    expect(localStorage.getItem(LISTEN_NUMBERS_MIC_AUTHORIZED_KEY)).toBeNull();
+    wrapper.unmount();
+  });
+
   test('denied or unavailable getUserMedia during pre-authorization leaves /listen-numbers idle without stored flag', async () => {
     const deniedError = Object.assign(new Error('Permission denied'), {
       name: 'NotAllowedError'
