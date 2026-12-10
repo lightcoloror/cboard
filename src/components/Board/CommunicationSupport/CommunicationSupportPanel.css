@@ -2787,3 +2787,8 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
     padding-bottom: 32px;
   }
 }
+
+.CommunicationSupportPanel__caregiverTools > button,
+.CommunicationSupportPanel__caregiverTools .MuiButton-root {
+  min-height: 44px;
+}

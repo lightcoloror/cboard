@@ -664,3 +664,21 @@ test('offers manual price entry when speech recognition is unavailable', () => {
   wrapper.unmount();
   mockSpeechState = { ...mockSpeechState, isAvailable: true };
 });
+
+test('allows manual price entry when recognition is available', () => {
+  mockSpeechState = { ...mockSpeechState, isAvailable: true, error: null };
+  const { wrapper } = mountListenNumbers();
+  expect(wrapper.find('input#manual-price')).toHaveLength(0);
+  wrapper
+    .find('button')
+    .filterWhere(button => button.text() === '手动输入价格')
+    .first()
+    .simulate('click');
+  wrapper
+    .find('input#manual-price')
+    .simulate('change', { target: { value: '28.5' } });
+  expect(wrapper.find('output.listen-numbers-manual-readout').text()).toBe(
+    '28.5 元'
+  );
+  wrapper.unmount();
+});

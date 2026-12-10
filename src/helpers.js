@@ -49,7 +49,10 @@ export const convertMediaUrlToCDN = imageUrl => {
 };
 
 export const resolveBoardName = ({ name, nameKey }, intl) => {
-  if (name === 'Cboard Classic Home' && intl?.locale === 'zh-CN')
+  if (
+    name === 'Cboard Classic Home' &&
+    /^zh\b/i.test(String(intl?.locale || ''))
+  )
     return '首页图板';
   if (name) return name;
   if (nameKey && intl?.messages?.[nameKey]) {

@@ -43,3 +43,18 @@ describe('isLocalFileURL', () => {
     expect(isLocalFileURL(123)).toBe(false);
   });
 });
+
+test('localizes the classic home board for Chinese locales', () => {
+  expect(
+    require('./helpers').resolveBoardName(
+      { name: 'Cboard Classic Home' },
+      { locale: 'zh' }
+    )
+  ).toBe('首页图板');
+  expect(
+    require('./helpers').resolveBoardName(
+      { name: 'Cboard Classic Home' },
+      { locale: 'en' }
+    )
+  ).toBe('Cboard Classic Home');
+});

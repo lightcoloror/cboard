@@ -22,6 +22,7 @@ export function ListenNumbersPage() {
   const location = useLocation();
   const context = useListenNumbers();
   const [manualPrice, setManualPrice] = useState('');
+  const [showManualPrice, setShowManualPrice] = useState(false);
   useEffect(() => {
     markListenNumbersEntered();
   }, []);
@@ -114,7 +115,23 @@ export function ListenNumbersPage() {
           </div>
         )}
 
-        {!isAvailable && (
+        {status !== 'listening' && (
+          <Button
+            onClick={() => setShowManualPrice(value => !value)}
+            aria-expanded={
+              showManualPrice ||
+              !isAvailable ||
+              errorType === 'permission-denied' ||
+              errorType === 'not-supported'
+            }
+          >
+            手动输入价格
+          </Button>
+        )}
+        {(showManualPrice ||
+          !isAvailable ||
+          errorType === 'permission-denied' ||
+          errorType === 'not-supported') && (
           <div className="listen-numbers-manual-price">
             <label htmlFor="manual-price">对方直接输入价格</label>
             <input
