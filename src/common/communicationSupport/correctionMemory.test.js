@@ -1,6 +1,7 @@
 import boardsFixture from '../../api/boards.json';
 import zhMessages from '../../translations/zh-CN.communication';
 import {
+  resolveCorrectionContextScope,
   RECEIVER_CORRECTION_RECENCY_HALF_LIFE_MS,
   RECEIVER_CORRECTION_TOMBSTONE_RETENTION_MS,
   buildCorrectionMemoryManagementRows,
@@ -386,4 +387,99 @@ describe('workspace receiver correction memory', () => {
       })
     ]);
   });
+});
+
+test('isolates aggregation, tombstones and targeted disable by context', () => {
+  const person = 'temperature:person-sensation';
+  const object = 'temperature:drink-object';
+  const learned = [
+    createCorrection({ normalizedToken: '冷', contextScope: person }),
+    createCorrection({ normalizedToken: '冷', senseKey: object }),
+    createCorrection({
+      action: 'delete_pictogram',
+      originalToken: '冷',
+      contextScope: object,
+      pictogramIdBefore: 'water-preferred',
+      pictogramIdAfter: null,
+      createdAt: 110
+    })
+  ];
+  const options = { workspaceId: 'workspace-a', now: 120 };
+  const rules = buildWorkspaceCorrectionMemory(learned, options).rules;
+  expect(rules).toHaveLength(2);
+  expect(rules).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        contextKey: person,
+        preferredPictogramId: 'water-preferred',
+        frequencyCount: 1,
+        blockedPictogramIds: []
+      }),
+      expect.objectContaining({
+        contextKey: object,
+        preferredPictogramId: null,
+        blockedPictogramIds: ['water-preferred']
+      })
+    ])
+  );
+  const disabled = disableWorkspaceCorrectionMemoryToken(learned, {
+    workspaceId: options.workspaceId,
+    token: '冷',
+    contextScope: object
+  });
+  expect(disabled.disabledCount).toBe(2);
+  expect(
+    buildWorkspaceCorrectionMemory(disabled.items, options).rules.map(
+      rule => rule.contextKey
+    )
+  ).toEqual([person]);
+});
+
+test('leaves a same-timestamp replacement conflict visible without a preferred card', () => {
+  const memory = buildWorkspaceCorrectionMemory(
+    [
+      createCorrection(),
+      createCorrection({ pictogramIdAfter: 'water-default' })
+    ],
+    { workspaceId: 'workspace-a', now: 100 }
+  );
+  expect(memory.rules).toEqual([
+    expect.objectContaining({
+      token: '水',
+      hasConflict: true,
+      preferredPictogramId: null,
+      conflictPictogramIds: ['water-default', 'water-preferred']
+    })
+  ]);
+});
+
+test.each([
+  ['热', '这碗汤很热', 'temperature:drink-object'],
+  ['热', '水太冷，但我觉得热', 'temperature:person-sensation'],
+  ['热', '请帮我重新热一下', 'action:heating'],
+  ['一点', '慢一点', 'modifier:degree'],
+  ['一点点', '倒一点点牛奶', 'modifier:amount'],
+  ['一点', '下午一点', 'time:clock'],
+  ['一点', '一点', null],
+  ['冷', '小明很冷', 'temperature:person-sensation']
+])('resolves %s in %s', (token, sourceText, expected) => {
+  expect(
+    resolveCorrectionContextScope(token, {
+      sourceText,
+      catalog: [{ semanticDomain: 'people', displayLabel: '小明' }]
+    })
+  ).toBe(expected);
+});
+
+test('keeps ambiguous legacy revisions unscoped', () => {
+  const revisionBefore = {
+    pictogramSequence: ['水', '冷', '，', '我', '冷'].map(originalToken => ({
+      originalToken
+    }))
+  };
+  const [rule] = buildWorkspaceCorrectionMemory(
+    [createCorrection({ normalizedToken: '冷', revisionBefore })],
+    { workspaceId: 'workspace-a', now: 100 }
+  ).rules;
+  expect(rule).toMatchObject({ contextKey: null, scopeType: 'token-unscoped' });
 });

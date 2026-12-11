@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "evidenceType": "synthetic-ptds-validation-pairs",
+  "patientComprehensionStatus": "pending-human-evaluation",
+  "AAC-PTDS-01": [
+    {
+      "id": "cold-question",
+      "text": "你冷不冷？",
+      "memoryType": "person",
+      "hasBaselineParity": true,
+      "expectedColdTileIds": ["custom-person-cold", "custom-person-cold"],
+      "forbiddenTileIds": ["daily-concept-cold", "tuyujia-builtin-cold-water"],
+      "expectedDecisionStatus": "applied"
+    },
+    {
+      "id": "cold-water",
+      "text": "我要喝冷水",
+      "memoryType": "person",
+      "hasBaselineParity": true,
+      "expectedColdTileIds": ["tuyujia-builtin-cold-water"],
+      "forbiddenTileIds": ["custom-person-cold"],
+      "expectedDecisionStatus": null
+    },
+    {
+      "id": "cup-water-cold",
+      "text": "这杯水很冷",
+      "memoryType": "person",
+      "hasBaselineParity": true,
+      "expectedColdTileIds": [null],
+      "forbiddenTileIds": ["custom-person-cold"],
+      "expectedDecisionStatus": "skipped-context-mismatch"
+    },
+    {
+      "id": "split-drink-cold",
+      "text": "我要喝冷水",
+      "preSegmented": ["我", "要", "喝", "冷", "水"],
+      "memoryType": "person",
+      "hasBaselineParity": true,
+      "expectedColdTileIds": [null],
+      "forbiddenTileIds": ["custom-person-cold"],
+      "expectedDecisionStatus": "skipped-context-mismatch"
+    },
+    {
+      "id": "bare-cold",
+      "text": "冷",
+      "preSegmented": ["冷"],
+      "memoryType": "person",
+      "hasBaselineParity": true,
+      "expectedColdTileIds": ["daily-concept-cold"],
+      "forbiddenTileIds": ["custom-person-cold"],
+      "expectedDecisionStatus": "pending-confirmation"
+    },
+    {
+      "id": "drink-rule-to-person",
+      "learnText": "我要喝冷水",
+      "text": "你冷不冷？",
+      "memoryType": "drink",
+      "hasBaselineParity": false,
+      "expectedColdTileIds": ["daily-concept-cold", "daily-concept-cold"],
+      "forbiddenTileIds": ["custom-drink-cold", "tuyujia-builtin-cold-water"],
+      "expectedDecisionStatus": "skipped-context-mismatch"
+    }
+  ],
+  "AAC-PTDS-02": {
+    "candidates": [
+      { "id": "cand-glasses-only", "sourceLabel": "glasses" },
+      { "id": "cand-glasses-case", "sourceLabel": "glasses case" }
+    ],
+    "cases": [
+      {
+        "id": "find-glasses",
+        "text": "找眼镜",
+        "token": "眼镜",
+        "expectedFinalId": "cand-glasses-only",
+        "expectedExcludedIds": ["cand-glasses-case"],
+        "expectedExclusionReason": "conflicting-meaning"
+      },
+      {
+        "id": "find-glasses-case",
+        "text": "找眼镜盒",
+        "token": "眼镜盒",
+        "expectedFinalId": "cand-glasses-case",
+        "expectedExcludedIds": ["cand-glasses-only"],
+        "expectedExclusionReason": "conflicting-meaning"
+      }
+    ]
+  },
+  "AAC-PTDS-03": {
+    "texts": ["妈妈把水递给爸爸", "爸爸把水递给妈妈"],
+    "prefixedSameImageTexts": [
+      "请妈妈把水递给爸爸。",
+      "妈妈说爸爸把水递给妈妈"
+    ],
+    "sameImage": "/shared-person.svg"
+  },
+  "AAC-PTDS-04": {
+    "id": "cand-glasses-case",
+    "image": "http://localhost:3000/api/pictograms/arasaac/9002/image",
+    "oldSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "newSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "oldAssetVersion": "v1",
+    "newAssetVersion": "v2"
+  }
+}

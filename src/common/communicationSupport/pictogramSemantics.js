@@ -331,6 +331,24 @@ const SENSES = [
     ['吃药', '服药'],
     ['take medicines', 'take medicine'],
     '口服药物的动作，不是药品物件或注射'
+  ],
+  [
+    'glasses',
+    ['眼镜'],
+    ['glasses', 'eyeglasses', 'spectacles'],
+    '佩戴的眼镜本体，不是装眼镜的盒子'
+  ],
+  [
+    'glasses-case',
+    ['眼镜盒'],
+    ['glasses case', 'eyeglass case', 'eyeglasses case', 'spectacle case'],
+    '用于装眼镜的盒子；只有眼镜的图片不能代表眼镜盒'
+  ],
+  [
+    'cold-water',
+    ['冷水', '凉水', '冰水'],
+    ['cold water', 'cold drink'],
+    '低温饮用水，不是人物感觉冷'
   ]
 ];
 const clean = value =>
@@ -846,18 +864,40 @@ export function assessPictogramCandidate(token, pictogram) {
 }
 
 export function rankPictogramCandidates(token, candidates, { limit = 4 } = {}) {
+  return assessPictogramCandidateList(token, candidates, { limit }).accepted;
+}
+
+export function assessPictogramCandidateList(
+  token,
+  candidates,
+  { limit = 4 } = {}
+) {
+  const accepted = [];
+  const excluded = [];
+  const exclude = (pictogram, reason, stage) =>
+    excluded.push({
+      id: pictogram?.id || null,
+      image: pictogram?.image || pictogram?.imageUrl || '',
+      label: pictogram?.label || '',
+      reason,
+      stage
+    });
   const seenIds = new Set();
   const seenSources = new Set();
   const count = Number.isInteger(limit) && limit >= 0 ? limit : 4;
-  return (Array.isArray(candidates) ? candidates : [])
+  (Array.isArray(candidates) ? candidates : [])
     .map((pictogram, index) => ({
       pictogram,
       index,
       assessment: assessPictogramCandidate(token, pictogram)
     }))
-    .filter(item => item.assessment.eligible)
+    .filter(({ pictogram, assessment }) => {
+      if (!assessment.eligible)
+        exclude(pictogram, assessment.reason, 'semantic-assessment');
+      return assessment.eligible;
+    })
     .sort((a, b) => a.assessment.tier - b.assessment.tier || a.index - b.index)
-    .filter(({ pictogram }) => {
+    .forEach(({ pictogram, assessment }) => {
       const source = pictogram.source || {};
       const identity =
         source.provider && source.originalId
@@ -867,16 +907,25 @@ export function rankPictogramCandidates(token, candidates, { limit = 4 } = {}) {
               source.repoKey || ''
             ])
           : null;
-      if (seenIds.has(pictogram.id) || (identity && seenSources.has(identity)))
-        return false;
+      if (seenIds.has(pictogram.id)) {
+        exclude(pictogram, 'duplicate-id', 'duplicate-identity');
+        return;
+      }
+      if (identity && seenSources.has(identity)) {
+        exclude(pictogram, 'duplicate-source', 'duplicate-identity');
+        return;
+      }
       seenIds.add(pictogram.id);
       if (identity) seenSources.add(identity);
-      return true;
-    })
-    .slice(0, count)
-    .map(item =>
-      item.assessment.semantics
-        ? { ...item.pictogram, semantics: item.assessment.semantics }
-        : item.pictogram
-    );
+      if (accepted.length >= count) {
+        exclude(pictogram, 'candidate-limit', 'candidate-limit');
+        return;
+      }
+      accepted.push(
+        assessment.semantics
+          ? { ...pictogram, semantics: assessment.semantics }
+          : pictogram
+      );
+    });
+  return { accepted, excluded };
 }

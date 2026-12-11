@@ -1,3 +1,4 @@
+import { normalizeCorrectionContextScope } from './correctionMemory';
 import {
   getReceiverMatchConfidence,
   normalizeReceiverMatchType
@@ -258,13 +259,24 @@ function normalizeHistoryEntry(entry) {
   if (entry.recordStatus === 'draft' || entry.recordStatus === 'confirmed') {
     normalized.recordStatus = entry.recordStatus;
   }
-  if (normalized.direction === 'receive' && normalized.recordStatus === 'draft' &&
-      entry.speakerReviewRequired === true) {
+  if (
+    normalized.direction === 'receive' &&
+    normalized.recordStatus === 'draft' &&
+    entry.speakerReviewRequired === true
+  ) {
     normalized.speakerReviewRequired = true;
   }
-  if (normalized.direction === 'receive' && normalized.recordStatus === 'confirmed' &&
-      entry.receiverChoiceId &&
-      isReceiverChoiceResponse(inputText, output, entry.receiverChoiceId, normalized.originalInputText)) {
+  if (
+    normalized.direction === 'receive' &&
+    normalized.recordStatus === 'confirmed' &&
+    entry.receiverChoiceId &&
+    isReceiverChoiceResponse(
+      inputText,
+      output,
+      entry.receiverChoiceId,
+      normalized.originalInputText
+    )
+  ) {
     normalized.receiverChoiceId = entry.receiverChoiceId;
   }
 
@@ -459,6 +471,8 @@ function normalizeReceiverCorrection(entry) {
   }
 
   const context = String(entry.context || '').trim();
+  const contextScope = normalizeCorrectionContextScope(entry.contextScope);
+  const senseKey = normalizeCorrectionContextScope(entry.senseKey);
   const normalized = {
     id: String(entry.id).trim(),
     expressionId: String(entry.expressionId).trim(),
@@ -470,6 +484,9 @@ function normalizeReceiverCorrection(entry) {
     ...(context === 'live_review' || context === 'caregiver_history_review'
       ? { context }
       : {}),
+    ...(contextScope ? { contextScope } : {}),
+    ...(senseKey ? { senseKey } : {}),
+    ...(entry.conflict === true ? { conflict: true } : {}),
     originalToken: String(entry.originalToken || '').trim(),
     normalizedToken: String(entry.normalizedToken || '').trim(),
     sequenceIndexBefore: Number.isInteger(entry.sequenceIndexBefore)
@@ -519,6 +536,8 @@ function normalizeMissingTokenRecord(entry) {
     return null;
   }
   const suggestedPictograms = getMissingTokenSuggestions(entry);
+  const contextScope = normalizeCorrectionContextScope(entry.contextScope);
+  const senseKey = normalizeCorrectionContextScope(entry.senseKey);
   const visual = [
     MISSING_TOKEN_STATUSES.new,
     MISSING_TOKEN_STATUSES.suggested
@@ -552,6 +571,8 @@ function normalizeMissingTokenRecord(entry) {
     suggestedPictogram: suggestedPictograms[0] || null,
     suggestedPictograms,
     ...(visual ? { contextualVisualReview: visual } : {}),
+    ...(contextScope ? { contextScope } : {}),
+    ...(senseKey ? { senseKey } : {}),
     source: entry.source ? String(entry.source).trim() : null,
     resolvedPictogramId: entry.resolvedPictogramId
       ? String(entry.resolvedPictogramId).trim()
@@ -649,7 +670,12 @@ export function normalizeCommunicationMissingTokens(value) {
         .map(normalizeMissingTokenRecord)
         .filter(Boolean)
     ),
-    item => item.normalizedToken
+    item => {
+      const scope = item.contextScope || item.senseKey;
+      return scope
+        ? `${item.normalizedToken}\u0000${scope}`
+        : item.normalizedToken;
+    }
   );
 }
 

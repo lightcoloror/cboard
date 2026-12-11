@@ -3,6 +3,10 @@ import {
   isUnverifiedManualReceiverPicture,
   normalizeReceiverMatchType
 } from './receiverContract';
+import {
+  normalizeCorrectionContextScope,
+  resolveCorrectionEntryContext
+} from './correctionMemory';
 import { getPictogramAttribution } from './pictogramAttribution';
 import { normalizePictogramSemantics } from './pictogramSemantics';
 
@@ -252,6 +256,10 @@ function buildReceiverCorrection(
     now = Date.now,
     createId,
     isUsedForLearning = true,
+    sourceText,
+    contextScope,
+    senseKey,
+    catalog,
     context = RECEIVER_CORRECTION_CONTEXTS.liveReview
   } = {}
 ) {
@@ -269,7 +277,7 @@ function buildReceiverCorrection(
     .map(item => String((item && item.token) || '').trim())
     .filter(Boolean);
 
-  return {
+  const correction = {
     id: resolveId(createId, 'correction'),
     expressionId: record.id,
     sessionId: record.sessionId,
@@ -304,6 +312,25 @@ function buildReceiverCorrection(
       ),
     createdAt: resolveNow(now)
   };
+  if (
+    action === RECEIVER_CORRECTION_ACTIONS.replace ||
+    action === RECEIVER_CORRECTION_ACTIONS.delete
+  ) {
+    const token =
+      action === RECEIVER_CORRECTION_ACTIONS.delete
+        ? correction.originalToken
+        : correction.normalizedToken || correction.originalToken;
+    const scope = resolveCorrectionEntryContext(
+      { ...correction, sourceText, contextScope, senseKey },
+      token,
+      catalog
+    );
+    if (scope) {
+      correction.contextScope = scope;
+      correction.senseKey = normalizeCorrectionContextScope(senseKey) || scope;
+    }
+  }
+  return correction;
 }
 
 export function buildReceiverCorrectionFromEdit(

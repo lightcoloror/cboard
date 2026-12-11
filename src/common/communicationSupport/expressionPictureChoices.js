@@ -72,21 +72,138 @@ export function getCupTransferReview(output = []) {
   if (
     process.env.REACT_APP_CARE_PICTURE_CANDIDATES !== 'true' ||
     output.length !== 3 ||
-    output.some(item =>
-      !item?.image || item.textOnly || item.personId || isPrivatePerson(item)
+    output.some(
+      item =>
+        !item?.image || item.textOnly || item.personId || isPrivatePerson(item)
     )
-  ) return null;
+  )
+    return null;
   const mother = output.find(item => item.label === '妈妈');
   const father = output.find(item => item.label === '爸爸');
   const cup = output.find(item => item.label === '杯子');
   if (!mother || !father || !cup || mother.image === father.image) return null;
   const directions = annotateChoices('cup_handover_direction', [
-    { sentence: '妈妈把杯子递给爸爸。', output: [mother, cup, receive, father] },
+    {
+      sentence: '妈妈把杯子递给爸爸。',
+      output: [mother, cup, receive, father]
+    },
     { sentence: '爸爸把杯子递给妈妈。', output: [father, cup, receive, mother] }
   ]);
   return directions.length === 2
-    ? { prompt: { sentence: '想表示「递给」吗？', output: [cup, receive] }, directions }
+    ? {
+        prompt: { sentence: '想表示「递给」吗？', output: [cup, receive] },
+        directions
+      }
     : null;
+}
+
+export function getWaterTransferReview(output = []) {
+  if (
+    process.env.REACT_APP_CARE_PICTURE_CANDIDATES !== 'true' ||
+    !Array.isArray(output) ||
+    output.length !== 3 ||
+    output.some(
+      item =>
+        !item?.image || item.textOnly || item.personId || isPrivatePerson(item)
+    )
+  )
+    return null;
+  const mother = output.find(item => item.label === '妈妈');
+  const father = output.find(item => item.label === '爸爸');
+  const water = output.find(item => item.label === '水');
+  if (!mother || !father || !water || mother.image === father.image)
+    return null;
+  const directions = annotateChoices('water_handover_direction', [
+    {
+      sentence: '妈妈把水递给爸爸。',
+      output: [mother, water, receive, father]
+    },
+    { sentence: '爸爸把水递给妈妈。', output: [father, water, receive, mother] }
+  ]);
+  return directions.length === 2
+    ? {
+        prompt: { sentence: '想表示「递给」吗？', output: [water, receive] },
+        directions
+      }
+    : null;
+}
+
+export function assessTransferVisualDistinction(choices = []) {
+  const fail = reason => ({
+    distinguishable: false,
+    requiresConfirmation: true,
+    reason
+  });
+  if (!Array.isArray(choices) || choices.length !== 2) {
+    return fail('two-choices-required');
+  }
+  const evaluated = [];
+  for (const choice of choices) {
+    const output = choice && choice.output;
+    if (
+      !choice ||
+      !choice.sentence ||
+      !Array.isArray(output) ||
+      output.some(
+        item => !item || item.textOnly || !String(item.image || '').trim()
+      )
+    ) {
+      return fail('missing-picture');
+    }
+    if (output.length < 4) {
+      return fail('incomplete-transfer-sequence');
+    }
+    const ir = parseLocalClauseIr(choice.sentence, output);
+    const valid = validateClauseIr(choice.sentence, ir);
+    const clause = ir && ir.clauses && ir.clauses[0];
+    const fingerprint = valid.ok ? getClauseVisualFingerprint(ir) : '';
+    if (
+      !valid.ok ||
+      ir.clauses.length !== 1 ||
+      !clause ||
+      !clause.agent ||
+      !clause.recipient ||
+      !clause.action?.lemma ||
+      !clause.object?.lemma ||
+      !fingerprint
+    ) {
+      return fail('invalid-transfer-clause');
+    }
+    if (
+      output[0].label !== clause.agent.label ||
+      output[output.length - 1].label !== clause.recipient.label
+    ) {
+      return fail('unrecognized-roles');
+    }
+    const middle = output.slice(1, -1);
+    const objectCard = middle.find(item => item.label === clause.object.lemma);
+    const actionCard = middle.find(
+      item =>
+        item.label === clause.action.lemma ||
+        (clause.action.lemma === '递给' && ['递给', '给'].includes(item.label))
+    );
+    if (!objectCard || !actionCard || objectCard === actionCard) {
+      return fail('missing-transfer-object-or-action');
+    }
+    const sender = String(output[0].image).trim();
+    const recipient = String(output[output.length - 1].image).trim();
+    if (sender === recipient) return fail('same-role-image');
+    evaluated.push({ sender, recipient, fingerprint });
+  }
+  if (evaluated[0].fingerprint === evaluated[1].fingerprint) {
+    return fail('same-or-missing-fingerprint');
+  }
+  if (
+    evaluated[0].sender !== evaluated[1].recipient ||
+    evaluated[0].recipient !== evaluated[1].sender
+  ) {
+    return fail('roles-not-reversed');
+  }
+  return {
+    distinguishable: true,
+    requiresConfirmation: false,
+    reason: 'distinct-role-direction'
+  };
 }
 
 export function getExpressionPictureChoices(output = [], context = {}) {
@@ -182,10 +299,14 @@ export function getExpressionPictureChoices(output = [], context = {}) {
 // Return the same reviewed choices in the order shown to the user. A partial
 // match can include text-only alternatives and is not a picture choice group.
 export function getOrderedExpressionPictureChoices(state) {
-  const review = state.candidateSentences.length === 2 && state.needsPartnerChoice
-    ? getCupTransferReview(state.outputSnapshot)
-    : null;
-  const choices = review ? review.directions : getExpressionPictureChoices(state.outputSnapshot);
+  const review =
+    state.candidateSentences.length === 2 && state.needsPartnerChoice
+      ? getCupTransferReview(state.outputSnapshot) ||
+        getWaterTransferReview(state.outputSnapshot)
+      : null;
+  const choices = review
+    ? review.directions
+    : getExpressionPictureChoices(state.outputSnapshot);
   if (!choices.length || choices.length !== state.candidateSentences.length)
     return [];
   const bySentence = new Map(choices.map(choice => [choice.sentence, choice]));

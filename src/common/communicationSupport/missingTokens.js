@@ -7,12 +7,22 @@ import {
   findChineseCommunicationEntry,
   isAutomaticCommunicationCandidateAllowed
 } from './chineseLexicon';
-import { rankPictogramCandidates } from './pictogramSemantics';
+import {
+  assessPictogramCandidateList,
+  rankPictogramCandidates
+} from './pictogramSemantics';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
 import { applyCommunicationContextGuards } from './symbolMatching';
 import {
+  isContextSensitiveCorrectionToken,
+  normalizeCorrectionContextScope,
+  resolveCorrectionContextScope
+} from './correctionMemory';
+import {
+  expressionVisualIntent,
   isPublicPictogramReviewIntent,
-  receiverVisualIntent
+  receiverVisualIntent,
+  validatePictogramVisualReview
 } from './pictogramVisualReview';
 
 export const MISSING_TOKEN_STATUSES = {
@@ -40,11 +50,13 @@ export function normalizeMissingTokenSuggestions(
   const seen = new Set();
   const values = [...(Array.isArray(value) ? value : []), legacyValue];
 
-  const normalized = values.map(normalizeRuntimePictogram).filter(pictogram => {
-    if (!pictogram || (!token && seen.has(pictogram.id))) return false;
-    seen.add(pictogram.id);
-    return true;
-  });
+  const normalized = values
+    .map(normalizeMissingTokenPicture)
+    .filter(pictogram => {
+      if (!pictogram || (!token && seen.has(pictogram.id))) return false;
+      seen.add(pictogram.id);
+      return true;
+    });
   return token
     ? rankPictogramCandidates(token, normalized, {
         limit: MAX_MISSING_TOKEN_SUGGESTIONS
@@ -52,19 +64,81 @@ export function normalizeMissingTokenSuggestions(
     : normalized.slice(0, MAX_MISSING_TOKEN_SUGGESTIONS);
 }
 
-function findVisualReview(visual, picture) {
-  return (
-    visual?.reviews?.find(
-      review => review.id === picture.id && review.image === picture.image
-    ) || null
+function normalizeMissingTokenPicture(value) {
+  const picture = normalizeRuntimePictogram(value);
+  if (!picture) return null;
+  const sha256 = value.sha256 || value.imageSha256 || value.contentSha256;
+  const assetVersion = value.assetVersion ?? value.revision;
+  return {
+    ...picture,
+    ...(typeof sha256 === 'string' && sha256.trim() ? { sha256 } : {}),
+    ...(typeof assetVersion === 'string' && assetVersion.trim()
+      ? { assetVersion }
+      : {})
+  };
+}
+
+function findVisualReview(visual, picture, options = {}) {
+  const matched = visual?.reviews?.find(review => review?.id === picture?.id);
+  return validatePictogramVisualReview(
+    matched,
+    picture,
+    currentReviewOptions(options, picture?.id)
+  ).review;
+}
+
+export function getMissingTokenVisualReview(record, picture, options = {}) {
+  return findVisualReview(record?.contextualVisualReview, picture, options);
+}
+
+export function getMissingTokenVisualReviewStatus(
+  record,
+  picture,
+  options = {}
+) {
+  const item = record?.contextualVisualReview?.reviews?.find(
+    review => review?.id === picture?.id
   );
+  const {
+    valid,
+    reason,
+    requiresReReview,
+    review
+  } = validatePictogramVisualReview(
+    item,
+    picture,
+    currentReviewOptions(options, picture?.id)
+  );
+  return {
+    status: valid ? 'valid' : item ? 'invalidated' : 'missing',
+    valid,
+    reason,
+    requiresReReview,
+    review
+  };
 }
 
-export function getMissingTokenVisualReview(record, picture) {
-  return findVisualReview(record?.contextualVisualReview, picture);
+function currentReviewOptions(
+  { currentDigestsById, currentAssetVersionsById, ...options },
+  id
+) {
+  const lookup = values =>
+    values instanceof Map
+      ? values.get(id)
+      : values && Object.prototype.hasOwnProperty.call(values, id)
+      ? values[id]
+      : undefined;
+  const byIdDigest = lookup(currentDigestsById);
+  const byIdVersion = lookup(currentAssetVersionsById);
+  return {
+    currentSha256:
+      byIdDigest !== undefined ? byIdDigest : options.currentSha256,
+    currentAssetVersion:
+      byIdVersion !== undefined ? byIdVersion : options.currentAssetVersion
+  };
 }
 
-export function getMissingTokenSuggestions(record, sourceText) {
+export function getMissingTokenSuggestions(record, sourceText, options = {}) {
   const visual = record?.contextualVisualReview;
   const candidates = normalizeMissingTokenSuggestions(
     record && record.suggestedPictograms,
@@ -74,62 +148,174 @@ export function getMissingTokenSuggestions(record, sourceText) {
     picture =>
       isPictogramAllowedInContext(record.normalizedToken, picture, {
         sourceText
-      }) && findVisualReview(visual, picture)?.verdict !== 'conflict'
+      }) &&
+      findVisualReview(
+        visual,
+        picture,
+        currentReviewOptions(options, picture.id)
+      )?.verdict !== 'conflict'
   );
   const intent = receiverVisualIntent(record?.normalizedToken, sourceText)
     ?.intent;
   const preferred =
     intent &&
     intent === visual?.intent &&
-    candidates.find(picture => picture.id === visual.preferredId);
+    candidates.find(
+      picture =>
+        picture.id === visual.preferredId &&
+        findVisualReview(
+          visual,
+          picture,
+          currentReviewOptions(options, picture.id)
+        )?.verdict === 'match'
+    );
   return preferred
     ? [preferred, ...candidates.filter(picture => picture !== preferred)]
     : candidates;
 }
 
-export function getReceiverOnlineSuggestions(records, token, sourceText) {
+export function getReceiverOnlineSuggestions(
+  records,
+  token,
+  sourceText,
+  options = {}
+) {
   const normalized = normalizeMissingTokenText(token);
-  const record = (records || []).find(item =>
-    item.status === 'suggested' && item.normalizedToken === normalized
+  const record = (records || []).find(
+    item => item.status === 'suggested' && item.normalizedToken === normalized
   );
   if (!record) return [];
   const intent = receiverVisualIntent(normalized, sourceText)?.intent;
-  const sameIntent = Boolean(intent && intent === record.contextualVisualReview?.intent);
-  const suggestions = getMissingTokenSuggestions(record, sourceText);
-  const verifiedMatches = sameIntent
-    ? suggestions.filter(picture => getMissingTokenVisualReview(record, picture)?.verdict === 'match')
-    : [];
-  return suggestions.map(picture => ({
+  const sameIntent = Boolean(
+    intent && intent === record.contextualVisualReview?.intent
+  );
+  const suggestions = getMissingTokenSuggestions(
+    record,
+    sourceText,
+    options
+  ).map(picture => ({
     picture,
-    review: getMissingTokenVisualReview(record, picture),
-    canPrefill: verifiedMatches.length === 1 && verifiedMatches[0] === picture
+    review: getMissingTokenVisualReview(
+      record,
+      picture,
+      currentReviewOptions(options, picture.id)
+    )
+  }));
+  const verifiedMatches = sameIntent
+    ? suggestions.filter(item => item.review?.verdict === 'match')
+    : [];
+  return suggestions.map(item => ({
+    ...item,
+    canPrefill: verifiedMatches.length === 1 && verifiedMatches[0] === item
   }));
 }
 
-export function normalizeMissingTokenVisualReview(value, candidates) {
+export function normalizeMissingTokenVisualReview(value, candidates = []) {
   const intent = value?.intent;
   if (!isPublicPictogramReviewIntent(intent) || !Array.isArray(value?.reviews))
     return null;
   const reviews = value.reviews
-    .filter(
-      item =>
-        item &&
-        /^[a-f0-9]{64}$/.test(item.sha256) &&
-        typeof item.id === 'string' &&
-        typeof item.image === 'string' &&
-        (item.verdict === 'conflict' ||
-          (['match', 'uncertain'].includes(item.verdict) &&
-            candidates.some(
-              picture => picture.id === item.id && picture.image === item.image
-            )))
-    )
+    .filter(item => {
+      if (
+        !item ||
+        !/^[a-f0-9]{64}$/.test(item.sha256) ||
+        typeof item.id !== 'string' ||
+        typeof item.image !== 'string' ||
+        !['match', 'uncertain', 'conflict'].includes(item.verdict)
+      )
+        return false;
+      const picture = candidates.find(candidate => candidate.id === item.id);
+      return picture
+        ? validatePictogramVisualReview(item, picture).valid
+        : item.verdict === 'conflict';
+    })
     .slice(0, MAX_MISSING_TOKEN_SUGGESTIONS)
-    .map(({ id, image, sha256, verdict }) => ({ id, image, sha256, verdict }));
+    .map(({ id, image, sha256, verdict, assetVersion }) => ({
+      id,
+      image,
+      sha256,
+      verdict,
+      ...(typeof assetVersion === 'string' && assetVersion.trim()
+        ? { assetVersion: assetVersion.trim() }
+        : {})
+    }));
   if (!reviews.length) return null;
   const preferred = reviews.find(
     item => item.id === value.preferredId && item.verdict === 'match'
   );
   return { intent, reviews, preferredId: preferred?.id || null };
+}
+
+export function evaluateMissingTokenCandidates(
+  record,
+  sourceText,
+  options = {}
+) {
+  const token = normalizeMissingTokenText(record?.normalizedToken);
+  const scope =
+    receiverVisualIntent(token, sourceText) ||
+    (token === '眼镜' ? expressionVisualIntent(sourceText) : null);
+  const intent =
+    token === '眼镜' && scope?.intent !== token ? null : scope?.intent || null;
+  const candidates = [...(record?.suggestedPictograms || [])];
+  if (
+    record?.suggestedPictogram &&
+    !candidates.includes(record.suggestedPictogram)
+  )
+    candidates.push(record.suggestedPictogram);
+  const assessed = assessPictogramCandidateList(token, candidates, options);
+  const excluded = assessed.excluded;
+  const accepted = [];
+  const verified = [];
+  const pendingReviewReasons = [];
+  const sameIntent =
+    intent && intent === record?.contextualVisualReview?.intent;
+  for (const picture of assessed.accepted) {
+    const { id, label } = picture;
+    const image = picture.image || picture.imageUrl || '';
+    const exclude = (reason, stage) =>
+      excluded.push({ id, image, label, reason, stage });
+    if (!isPictogramAllowedInContext(token, picture, { sourceText })) {
+      exclude('context-conflict', 'context-assessment');
+      continue;
+    }
+    const status = getMissingTokenVisualReviewStatus(
+      record,
+      picture,
+      currentReviewOptions(options, id)
+    );
+    if (status.status === 'invalidated') {
+      pendingReviewReasons.push({ id, reason: status.reason });
+      exclude(status.reason, 'visual-review');
+      continue;
+    }
+    if (status.review?.verdict === 'conflict') {
+      exclude('visual-conflict', 'visual-review');
+      continue;
+    }
+    accepted.push(picture);
+    if (sameIntent && status.review?.verdict === 'match')
+      verified.push(picture);
+    else if (intent)
+      pendingReviewReasons.push({
+        id,
+        reason:
+          status.valid && !sameIntent
+            ? 'visual-intent-changed'
+            : status.valid
+            ? 'visual-review-uncertain'
+            : status.reason
+      });
+  }
+  return {
+    token,
+    intent,
+    accepted,
+    excluded,
+    finalPictogram: verified.length === 1 ? verified[0] : null,
+    requiresReReview: pendingReviewReasons.length > 0,
+    pendingReviewReasons
+  };
 }
 
 export function countPendingMissingTokens(
@@ -492,43 +678,50 @@ export function filterMissingTokenResolutionsByCorrectionMemory(
 
   if (!rules.length) return list.slice();
 
-  const rulesByToken = new Map(
-    rules.map(rule => [normalizeMissingTokenText(rule && rule.token), rule])
-  );
+  const rulesByToken = new Map();
+  for (const rule of rules) {
+    if (!rule) continue;
+    const token = normalizeMissingTokenText(rule.token);
+    if (!rulesByToken.has(token)) rulesByToken.set(token, []);
+    rulesByToken.get(token).push(rule);
+  }
 
   return list.filter(record => {
     if (!record || record.status !== MISSING_TOKEN_STATUSES.resolved) {
       return true;
     }
 
-    const rule = rulesByToken.get(
-      normalizeMissingTokenText(record.normalizedToken)
-    );
+    const matchingRules =
+      rulesByToken.get(normalizeMissingTokenText(record.normalizedToken)) || [];
     const pictogramId = String(
       record.resolvedPictogramId ||
         (record.resolvedPictogram && record.resolvedPictogram.id) ||
         ''
     ).trim();
 
-    if (!rule || !pictogramId) return true;
+    if (!pictogramId) return true;
 
-    const tombstone = (rule.tombstones || []).find(
-      item => item && item.pictogramId === pictogramId
-    );
-    const isBlocked =
-      Boolean(tombstone) ||
-      (rule.blockedPictogramIds || []).includes(pictogramId);
-
-    if (!isBlocked) return true;
-    if (record.reviewedByCaregiver !== true) return false;
-
-    const resolutionAt = Number(record.updatedAt);
-    const tombstoneAt = Number(tombstone && tombstone.createdAt);
-    return (
-      Number.isFinite(resolutionAt) &&
-      Number.isFinite(tombstoneAt) &&
-      resolutionAt > tombstoneAt
-    );
+    return matchingRules.every(rule => {
+      if (
+        record.contextScope &&
+        rule.contextKey &&
+        record.contextScope !== rule.contextKey
+      )
+        return true;
+      const tombstone = (rule.tombstones || []).find(
+        item => item && item.pictogramId === pictogramId
+      );
+      if (!tombstone && !(rule.blockedPictogramIds || []).includes(pictogramId))
+        return true;
+      if (record.reviewedByCaregiver !== true) return false;
+      const resolutionAt = Number(record.updatedAt);
+      const tombstoneAt = Number(tombstone && tombstone.createdAt);
+      return (
+        Number.isFinite(resolutionAt) &&
+        Number.isFinite(tombstoneAt) &&
+        resolutionAt > tombstoneAt
+      );
+    });
   });
 }
 
@@ -538,16 +731,21 @@ export function applyMissingTokenResolutions(
   catalog,
   sourceText
 ) {
-  const resolvedByToken = new Map(
-    (Array.isArray(records) ? records : [])
-      .filter(
-        record =>
-          record &&
-          record.status === MISSING_TOKEN_STATUSES.resolved &&
-          (record.resolvedPictogramId || record.resolvedPictogram)
-      )
-      .map(record => [record.normalizedToken, record])
-  );
+  const resolvedByToken = new Map();
+  (Array.isArray(records) ? records : []).forEach(record => {
+    if (
+      !record ||
+      record.status !== MISSING_TOKEN_STATUSES.resolved ||
+      (!record.resolvedPictogramId && !record.resolvedPictogram)
+    ) {
+      return;
+    }
+    const tokenKey = normalizeMissingTokenText(record.normalizedToken);
+    if (!tokenKey) return;
+    const bucket = resolvedByToken.get(tokenKey) || [];
+    bucket.push(record);
+    resolvedByToken.set(tokenKey, bucket);
+  });
   const catalogByPictogramId = new Map();
 
   (Array.isArray(catalog) ? catalog : []).forEach(candidate => {
@@ -560,7 +758,11 @@ export function applyMissingTokenResolutions(
   });
 
   const original = Array.isArray(reviewItems) ? reviewItems : [];
-  const resolved = original.map(item => {
+  const effectiveSourceText =
+    sourceText !== undefined && sourceText !== null
+      ? String(sourceText)
+      : original.map(entry => (entry && entry.token) || '').join('');
+  const resolved = original.map((item, index) => {
     // Personal identities are resolved in the current conversation, never by
     // a public or previous speaker's cached token-to-picture resolution.
     if (item && item.personalReference) return item;
@@ -576,10 +778,55 @@ export function applyMissingTokenResolutions(
       return item;
     }
 
-    const record = resolvedByToken.get(normalizeMissingTokenText(item.token));
-    if (!record) {
+    const tokenKey = normalizeMissingTokenText(item.token);
+    const candidateRecords = resolvedByToken.get(tokenKey);
+    if (!candidateRecords || !candidateRecords.length) {
       return item;
     }
+
+    const occurrenceContext = resolveCorrectionContextScope(item.token, {
+      sourceText: effectiveSourceText,
+      matches: original,
+      matchIndex: index,
+      catalog
+    });
+    const contextSensitive = isContextSensitiveCorrectionToken(item.token);
+    const matchingRecords = candidateRecords.filter(candidateRecord => {
+      const recordScope = normalizeCorrectionContextScope(
+        candidateRecord.contextScope || candidateRecord.senseKey
+      );
+      if (recordScope) {
+        return Boolean(occurrenceContext && recordScope === occurrenceContext);
+      }
+      return !contextSensitive;
+    });
+    if (!matchingRecords.length) {
+      return item;
+    }
+    const distinctTargetIds = new Set(
+      matchingRecords
+        .map(candidateRecord =>
+          String(
+            candidateRecord.resolvedPictogramId ||
+              (candidateRecord.resolvedPictogram &&
+                candidateRecord.resolvedPictogram.id) ||
+              ''
+          ).trim()
+        )
+        .filter(Boolean)
+    );
+    if (distinctTargetIds.size > 1) {
+      return item;
+    }
+    const record = matchingRecords
+      .slice()
+      .sort(
+        (left, right) =>
+          (Number(right.updatedAt) || 0) - (Number(left.updatedAt) || 0) ||
+          Number(Boolean(right.reviewedByCaregiver)) -
+            Number(Boolean(left.reviewedByCaregiver)) ||
+          String(left.id || '').localeCompare(String(right.id || ''))
+      )[0];
 
     const candidate =
       catalogByPictogramId.get(record.resolvedPictogramId) ||
@@ -587,7 +834,7 @@ export function applyMissingTokenResolutions(
     if (
       candidate &&
       !isPictogramAllowedInContext(item.token, candidate.tile, {
-        sourceText,
+        sourceText: effectiveSourceText,
         label: candidate.displayLabel
       })
     )

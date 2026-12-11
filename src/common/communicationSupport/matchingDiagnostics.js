@@ -1,6 +1,9 @@
 import { matchTextToCommunicationTiles } from './symbolMatching';
 import { buildCommunicationTileCatalog } from './symbolMatching';
-import { getLocalPictogramCandidates } from './pictogramSemantics';
+import {
+  assessPictogramCandidateList,
+  getLocalPictogramCandidates
+} from './pictogramSemantics';
 import {
   isReceiverPunctuation,
   buildReceiverMeaningAssessment
@@ -47,6 +50,7 @@ function createDiagnosticItem(match) {
     token: String((match && match.token) || ''),
     sourceSpan: (match && match.sourceSpan) || null,
     personalReference: Boolean(match && match.personalReference),
+    correctionDecision: match.correctionDecision || null,
     matched: Boolean(catalogItem),
     matchType: (match && match.matchType) || 'none',
     pictogramId: catalogItem ? catalogItem.id : null,
@@ -103,6 +107,38 @@ export function analyzeCommunicationMatching(text, boards, options = {}) {
     };
   });
   const matchedCount = items.filter(item => item.matched).length;
+  const meaning = buildReceiverMeaningAssessment(inputText, result.matches);
+  const pendingReviewReasons = [...meaning.unresolvedMeaningItems];
+  for (const match of result.matches) {
+    const decision = match.correctionDecision;
+    if (decision?.status !== 'pending-confirmation') continue;
+    const reason = decision.reason || 'correction-needs-confirmation';
+    if (
+      !pendingReviewReasons.some(
+        item =>
+          item.token === match.token &&
+          item.reason === reason &&
+          item.sourceSpan === (match.sourceSpan || null)
+      )
+    ) {
+      pendingReviewReasons.push({
+        token: match.token,
+        reason,
+        sourceSpan: match.sourceSpan || null
+      });
+    }
+  }
+  const pool = options.candidatePoolByToken;
+  const candidateExclusions =
+    pool &&
+    Object.fromEntries(
+      (pool instanceof Map ? [...pool.entries()] : Object.entries(pool)).map(
+        ([token, candidates]) => [
+          token,
+          assessPictogramCandidateList(token, candidates).excluded
+        ]
+      )
+    );
 
   return {
     inputText,
@@ -116,7 +152,9 @@ export function analyzeCommunicationMatching(text, boards, options = {}) {
       .map(item => item.token),
     elapsedMs,
     sourcePreserved: result.segmentation.segments.join('') === inputText,
-    meaning: buildReceiverMeaningAssessment(inputText, result.matches),
+    meaning,
+    pendingReviewReasons,
+    ...(pool ? { candidateExclusions } : {}),
     correctionCount: Array.isArray(options.corrections)
       ? options.corrections.length
       : null

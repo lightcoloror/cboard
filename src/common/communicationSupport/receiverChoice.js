@@ -221,19 +221,21 @@ function readSnapshotAlternative(text) {
       expected: pictures
     };
   }
-  const transfer = /^(妈妈|爸爸)把杯子递给(妈妈|爸爸)$/u.exec(text);
-  if (transfer && transfer[1] !== transfer[2]) {
+  const transfer = /^(妈妈|爸爸)把(杯子|水)递给(妈妈|爸爸)$/u.exec(text);
+  if (transfer && transfer[1] !== transfer[3]) {
     const pictures = [
       parents[transfer[1]],
-      mulberryPicture('mug_2'),
+      transfer[2] === '杯子' ? mulberryPicture('mug_2') : water,
       give,
-      parents[transfer[2]]
+      parents[transfer[3]]
     ];
     return {
       family: 'handover',
-      id: transfer[1] === '妈妈' ? 'cup-mum-to-dad' : 'cup-dad-to-mum',
+      id:
+        (transfer[2] === '杯子' ? 'cup' : 'water') +
+        (transfer[1] === '妈妈' ? '-mum-to-dad' : '-dad-to-mum'),
       label: text,
-      words: [transfer[1], '杯子', '递给', transfer[2]],
+      words: [transfer[1], transfer[2], '递给', transfer[3]],
       pictures,
       expected: pictures
     };

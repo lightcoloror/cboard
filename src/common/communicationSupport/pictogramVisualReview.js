@@ -252,9 +252,114 @@ async function getReviewImageBytes(
   return response.arrayBuffer();
 }
 
-export async function readReviewedPictogramImage(picture, review, download, readImage) {
+const cleanHash = value => {
+  const hash = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return HASH.test(hash) ? hash : '';
+};
+const cleanVersion = value => (typeof value === 'string' ? value.trim() : '');
+const invalidReview = (reason, details = {}) => ({
+  valid: false,
+  reason,
+  requiresReReview: true,
+  review: null,
+  ...details
+});
+
+export function validatePictogramVisualReview(
+  review,
+  picture,
+  { currentSha256, currentAssetVersion } = {}
+) {
+  if (!review || !picture || review.id !== picture.id)
+    return invalidReview(!review ? 'missing-review' : 'picture-id-mismatch');
+  if (review.image && picture.image && review.image !== picture.image)
+    return invalidReview('image-url-changed');
+  const rawDigest =
+    currentSha256 !== undefined
+      ? currentSha256
+      : picture.sha256 !== undefined
+      ? picture.sha256
+      : picture.imageSha256 !== undefined
+      ? picture.imageSha256
+      : picture.contentSha256;
+  let actualSha256 = '';
+  if (rawDigest !== undefined && rawDigest !== null) {
+    actualSha256 = cleanHash(rawDigest);
+    if (!actualSha256) {
+      return invalidReview('invalid-image-digest');
+    }
+  }
+  if (
+    typeof review.sha256 !== 'string' ||
+    !HASH.test(review.sha256) ||
+    (actualSha256 && actualSha256 !== review.sha256)
+  )
+    return invalidReview('image-digest-changed', {
+      expectedSha256: review.sha256,
+      actualSha256
+    });
+  const rawAssetVersion =
+    currentAssetVersion !== undefined
+      ? currentAssetVersion
+      : picture.assetVersion !== undefined
+      ? picture.assetVersion
+      : picture.revision;
+  let actualAssetVersion = '';
+  if (rawAssetVersion !== undefined && rawAssetVersion !== null) {
+    if (typeof rawAssetVersion !== 'string' || !rawAssetVersion.trim()) {
+      return invalidReview('invalid-asset-version');
+    }
+    actualAssetVersion = rawAssetVersion.trim();
+  }
+  const expectedAssetVersion = cleanVersion(review.assetVersion);
+  if (actualAssetVersion !== expectedAssetVersion)
+    return invalidReview('asset-version-changed', {
+      expectedAssetVersion,
+      actualAssetVersion
+    });
+  return { valid: true, reason: 'verified', requiresReReview: false, review };
+}
+
+export async function verifyStoredVisualReviewAgainstBytes(
+  picture,
+  review,
+  bytes,
+  { hashImage = sha256ReviewImage, currentAssetVersion } = {}
+) {
+  try {
+    const type = Object.prototype.toString.call(bytes);
+    if (
+      !['[object ArrayBuffer]', '[object Uint8Array]'].includes(type) ||
+      !bytes.byteLength
+    )
+      return invalidReview('image-digest-unavailable');
+    const currentSha256 = cleanHash(await hashImage(bytes));
+    if (currentSha256)
+      return validatePictogramVisualReview(review, picture, {
+        currentSha256,
+        currentAssetVersion
+      });
+  } catch (_) {
+    return invalidReview('image-digest-unavailable');
+  }
+  return invalidReview('image-digest-unavailable');
+}
+
+export async function readReviewedPictogramImage(
+  picture,
+  review,
+  download,
+  readImage
+) {
   const bytes = await download(picture);
-  if (review && await sha256ReviewImage(await bytes.arrayBuffer()) !== review.sha256) {
+  if (
+    review &&
+    !(await verifyStoredVisualReviewAgainstBytes(
+      picture,
+      review,
+      await bytes.arrayBuffer()
+    )).valid
+  ) {
     throw new Error('The reviewed picture changed before confirmation');
   }
   const image = await readImage(bytes);
@@ -285,7 +390,12 @@ async function readReviewCandidate(
     signal: controller.signal
   }).then(async bytes => {
     if (controller.signal.aborted || !isCurrent()) return null;
-    return { id: reference.id, sha256: await hashImage(bytes) };
+    const assetVersion = cleanVersion(reference.picture.assetVersion);
+    return {
+      id: reference.id,
+      sha256: await hashImage(bytes),
+      ...(assetVersion ? { assetVersion } : {})
+    };
   });
   try {
     return await Promise.race([checked, deadline]);
@@ -301,23 +411,26 @@ export function reconcilePublicPictogramReviews(submitted, payload) {
   )
     return [];
   const expected = new Map(
-    submitted.map(candidate => [candidate.id, candidate.sha256])
+    submitted.map(candidate => [candidate.id, candidate])
   );
   const accepted = [];
   for (const review of payload.reviews) {
+    const candidate = expected.get(review?.id);
     if (
       !review ||
       !HASH.test(review.sha256) ||
-      expected.get(review.id) !== review.sha256 ||
+      candidate?.sha256 !== review.sha256 ||
       !VERDICTS.has(review.verdict) ||
       typeof review.observed !== 'string'
     )
       return [];
     expected.delete(review.id);
+    const assetVersion = cleanVersion(candidate.assetVersion);
     accepted.push({
       id: review.id,
       sha256: review.sha256,
-      verdict: review.verdict
+      verdict: review.verdict,
+      ...(assetVersion ? { assetVersion } : {})
     });
   }
   return accepted;
@@ -371,7 +484,10 @@ export async function reviewPublicPictograms(
       ? PROXY_REVIEW_TIMEOUT_MS
       : PACKAGED_REVIEW_TIMEOUT_MS;
     const response = await requestReview(
-      { ...scope, candidates: available },
+      {
+        ...scope,
+        candidates: available.map(({ id, sha256 }) => ({ id, sha256 }))
+      },
       { timeout, isCurrent }
     );
     if (!isCurrent()) return [];
@@ -381,7 +497,8 @@ export async function reviewPublicPictograms(
         id: picture.id,
         image: picture.image,
         sha256: review.sha256,
-        verdict: review.verdict
+        verdict: review.verdict,
+        ...(review.assetVersion ? { assetVersion: review.assetVersion } : {})
       };
     });
   } catch (_) {

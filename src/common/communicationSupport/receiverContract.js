@@ -139,6 +139,21 @@ export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
       });
     }
   }
+  for (const item of meaningful) {
+    if (item.correctionDecision?.status === 'pending-confirmation') {
+      gaps.push({
+        itemId: item.id,
+        token: item.token,
+        role: meaningRole(item),
+        reason:
+          item.correctionDecision.reason || 'correction-needs-confirmation',
+        explanation:
+          item.correctionDecision.explanation ||
+          '换图规则缺少语境条件或存在冲突，已保留原词待确认',
+        sourceSpan: item.sourceSpan || null
+      });
+    }
+  }
   // Deleted/resegmented rows must not silently remove meaning from the original.
   const sequenceMatchesOriginal = receiverReviewMatchesSource(inputText, items);
   if (!sequenceMatchesOriginal) {
@@ -149,6 +164,72 @@ export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
       reason: 'original-sequence-needs-review',
       sourceSpan: null
     });
+  }
+  const transferPattern = /(妈妈|爸爸|我|你|他|她)把([^，。！？；,.!?;]{1,8}?)递给(妈妈|爸爸|我|你|他|她)/gu;
+  if (sequenceMatchesOriginal) {
+    const rawText = String(inputText || '');
+    let cursor = 0;
+    const itemSpans = items.map(item => {
+      const tok = String(item.token || '');
+      const idx = tok ? rawText.indexOf(tok, cursor) : -1;
+      const start = idx >= 0 ? idx : cursor;
+      const end = idx >= 0 ? idx + tok.length : cursor + tok.length;
+      cursor = end;
+      return { item, start, end, meaningful: !isReceiverPunctuation(tok) };
+    });
+    const tileImage = item =>
+      item &&
+      item.tile &&
+      !item.tile.textOnly &&
+      item.tile.tile &&
+      String(item.tile.tile.image || '').trim();
+    for (const match of rawText.matchAll(transferPattern)) {
+      const sender = match[1];
+      const recipient = match[3];
+      if (sender === recipient) continue;
+      const mStart = match.index;
+      const mEnd = mStart + match[0].length;
+      const inClause = entry =>
+        entry.meaningful && entry.start >= mStart && entry.end <= mEnd;
+      const senderIndex = itemSpans.findIndex(
+        entry => inClause(entry) && entry.item.token === sender
+      );
+      const transferIndex = itemSpans.findIndex(
+        (entry, index) =>
+          index > senderIndex && inClause(entry) && entry.item.token === '递给'
+      );
+      const recipientIndex = itemSpans.findIndex(
+        (entry, index) =>
+          index > (transferIndex >= 0 ? transferIndex : senderIndex) &&
+          inClause(entry) &&
+          entry.item.token === recipient
+      );
+      const transferItem =
+        transferIndex >= 0 ? itemSpans[transferIndex].item : null;
+      const senderImage =
+        senderIndex >= 0 ? tileImage(itemSpans[senderIndex].item) : '';
+      const recipientImage =
+        recipientIndex >= 0 ? tileImage(itemSpans[recipientIndex].item) : '';
+      if (
+        senderIndex < 0 ||
+        transferIndex < 0 ||
+        recipientIndex < 0 ||
+        !senderImage ||
+        !recipientImage ||
+        senderImage === recipientImage ||
+        senderIndex >= recipientIndex ||
+        !tileImage(transferItem)
+      ) {
+        gaps.push({
+          itemId: transferItem ? transferItem.id : null,
+          token: '递给方向',
+          role: '动作角色',
+          reason: 'transfer-direction-needs-confirmation',
+          explanation: '画面无法区分递出者和接收者，保留原词待确认',
+          sourceSpan: transferItem ? transferItem.sourceSpan || null : null
+        });
+      }
+    }
   }
   // A question mark is not an image, but the question must not become a statement.
   if (

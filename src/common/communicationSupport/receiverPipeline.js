@@ -144,7 +144,10 @@ export function buildReceiverReviewItems(
       : {}),
     ...(match.lookupToken ? { lookupToken: match.lookupToken } : {}),
     ...(match.sourceSpan ? { sourceSpan: match.sourceSpan } : {}),
-    ...(match.source ? { source: match.source } : {})
+    ...(match.source ? { source: match.source } : {}),
+    ...(match.correctionDecision
+      ? { correctionDecision: match.correctionDecision }
+      : {})
   }));
 }
 

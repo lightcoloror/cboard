@@ -16,7 +16,10 @@ import {
   findCommunicationPersonSpans
 } from './segmentation';
 import { getCommunicationTileMetadata } from './tileMetadata';
-import { applyWorkspaceCorrectionMemory } from './correctionMemory';
+import {
+  applyWorkspaceCorrectionMemory,
+  resolveCorrectionContextScope
+} from './correctionMemory';
 import {
   getPictogramAttribution,
   DEVICE_PRIVATE_PICTOGRAM_PROVIDER
@@ -583,6 +586,23 @@ export function applyCommunicationContextGuards(
       source.slice(0, start),
       personalTerms
     );
+    const personColdPicture =
+      match.tile.id === 'daily-concept-cold' ||
+      /(?:^|\/)cold\.png$/.test(image);
+    const drinkColdPicture =
+      match.tile.id === 'tuyujia-builtin-cold-water' ||
+      /(?:^|\/)cold_water\.svg$/.test(image);
+    const coldScope =
+      (personColdPicture || drinkColdPicture) &&
+      resolveCorrectionContextScope(match.token, {
+        sourceText: source,
+        matches,
+        matchIndex: index,
+        catalog
+      });
+    const wrongColdTemperature =
+      (personColdPicture && coldScope === 'temperature:drink-object') ||
+      (drinkColdPicture && coldScope === 'temperature:person-sensation');
     const wrongObjectHeat =
       match.tile.id === 'tuyujia-builtin-object-heat' &&
       /^(?:热|很热|好热)$/.test(match.token) &&
@@ -609,6 +629,7 @@ export function applyCommunicationContextGuards(
       (helpPossessive ||
         nameFragment ||
         wrongTemperature ||
+        wrongColdTemperature ||
         wrongObjectHeat ||
         wrongHeatingAction)
       ? { ...match, tile: null, matchType: 'none' }
@@ -848,7 +869,8 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
   matches = applyWorkspaceCorrectionMemory(
     matches,
     catalog,
-    options.correctionMemory
+    options.correctionMemory,
+    { sourceText: text }
   ).map((item, index) =>
     beforeMemory[index].personalReference ? beforeMemory[index] : item
   );
