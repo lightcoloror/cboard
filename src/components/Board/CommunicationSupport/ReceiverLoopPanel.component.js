@@ -47,6 +47,7 @@ import MissingTokenQueue from './MissingTokenQueue.component';
 import { CBOARD_COMMUNICATION_EXAMPLE_PHRASES } from '../../../common/communicationSupport/cboardConceptProfiles';
 import { receiverConceptTile } from '../../../common/communicationSupport/resolvers';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
+import { filterReceiverSwapCatalog } from '../../../common/communicationSupport/expressionPictogramSearch';
 import {
   getPersonalPersonTerms,
   isPrivatePerson
@@ -1096,21 +1097,11 @@ export default function ReceiverLoopPanel({
 
   const swapResults = useMemo(
     () => {
-      const query = swapQuery.trim();
-
       const sourceToken = reviewItems.find(item => item.id === showSwapId)
         ?.token;
-      const items = !query
-        ? tileCatalog.slice(0, 16)
-        : tileCatalog
-            .filter(item => {
-              return (
-                item.labels.some(label => label.indexOf(query) >= 0) ||
-                item.synonyms.some(synonym => synonym.indexOf(query) >= 0)
-              );
-            })
-            .slice(0, 24);
-      return items.map(item => receiverConceptTile(sourceToken, item));
+      return filterReceiverSwapCatalog(tileCatalog, swapQuery, 24).map(item =>
+        receiverConceptTile(sourceToken, item)
+      );
     },
     [reviewItems, showSwapId, swapQuery, tileCatalog]
   );

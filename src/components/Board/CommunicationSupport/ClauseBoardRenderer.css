@@ -67,12 +67,18 @@
 .ClauseBoardRenderer__negBadge {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   padding: 3px 10px;
   border-radius: 999px;
   background: #e11d48;
   color: #ffffff;
   font-weight: 700;
   font-size: 14px;
+}
+
+.ClauseBoardRenderer__negSvg {
+  display: inline-block;
+  flex-shrink: 0;
 }
 
 .ClauseBoardRenderer__modifierChip {
@@ -99,11 +105,90 @@
 .ClauseBoardRenderer__tile,
 .ClauseBoardRenderer__roleSlot,
 .ClauseBoardRenderer__transferCenter {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 72px;
+}
+
+.ClauseBoardRenderer__roleSlot {
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.ClauseBoardRenderer__roleSlot--agent {
+  border: 3px solid #ca8a04;
+  background: #fefce8;
+}
+
+.ClauseBoardRenderer__roleSlot--recipient {
+  border: 3px solid #0284c7;
+  background: #f0f9ff;
+}
+
+.ClauseBoardRenderer__roleBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ClauseBoardRenderer__roleBadge--agent {
+  background: #fef08a;
+  color: #713f12;
+  border: 1px solid #ca8a04;
+}
+
+.ClauseBoardRenderer__roleBadge--recipient {
+  background: #bae6fd;
+  color: #0c4a6e;
+  border: 1px solid #0284c7;
+}
+
+.ClauseBoardRenderer__transferArrowSvg {
+  width: 96px;
+  height: 24px;
+  color: #16a34a;
+  display: block;
+}
+
+.ClauseBoardRenderer--compact .ClauseBoardRenderer__transferArrowSvg {
+  width: 64px;
+  height: 18px;
+}
+
+.ClauseBoardRenderer__transferObjectBox {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  min-width: 72px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid #ea580c;
+  background: #fff7ed;
+}
+
+.ClauseBoardRenderer__tileImgWrap {
+  position: relative;
+  line-height: 0;
+}
+
+.ClauseBoardRenderer__tileNegOverlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #dc2626;
+  opacity: 0.92;
+  pointer-events: none;
 }
 
 .ClauseBoardRenderer__tileImg {
@@ -143,4 +228,27 @@
   background: #f1f5f9;
   color: #0f172a;
   font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .ClauseBoardRenderer__transferStage {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .ClauseBoardRenderer__roleSlot,
+  .ClauseBoardRenderer__transferCenter {
+    min-width: 56px;
+    padding: 6px;
+  }
+
+  .ClauseBoardRenderer__transferStage .ClauseBoardRenderer__tileImg {
+    width: 60px;
+    height: 60px;
+  }
+
+  .ClauseBoardRenderer__transferArrowSvg {
+    width: 64px;
+    height: 20px;
+  }
 }

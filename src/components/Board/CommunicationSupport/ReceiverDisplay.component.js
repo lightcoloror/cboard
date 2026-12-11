@@ -25,7 +25,9 @@ import {
   POINTED_RECIPIENT
 } from '../../../common/communicationSupport/receiverChoice';
 import SplitHandChoice from './SplitHandChoice.component';
-import ClauseBoardRenderer from './ClauseBoardRenderer.component';
+import ClauseBoardRenderer, {
+  hasResolvedDistinctTransferStage
+} from './ClauseBoardRenderer.component';
 import {
   parseLocalClauseIr,
   shouldRenderSpatialGrammar,
@@ -77,13 +79,6 @@ export default function ReceiverDisplay({
     !retracted.size &&
     shouldRenderSpatialGrammar(clauseIr) &&
     clauseValidation.ok;
-  const [preferSpatial, setPreferSpatial] = useState(false);
-  const [showChoiceSource, setShowChoiceSource] = useState(false);
-  const [segmentIndex, setSegmentIndex] = useState(null);
-  const segment = segmentIndex === null ? null : reading.segments[segmentIndex];
-  const visibleItems = segment
-    ? segment.itemIndices.map(index => items[index])
-    : items;
   const choiceOptions = getReceiverChoiceOptions(
     speechText,
     items,
@@ -96,6 +91,25 @@ export default function ReceiverDisplay({
   );
   const supportsChoice =
     choiceOptions.length > 0 && (readOnly || Boolean(onRecordChoice));
+  const hasTransferConfirmationGap = meaning.unresolvedMeaningItems.some(
+    item => item && item.reason === 'transfer-direction-needs-confirmation'
+  );
+  const hasConfirmedTransfers = hasResolvedDistinctTransferStage(
+    clauseIr,
+    items
+  );
+  const defaultPreferSpatial =
+    supportsSpatial &&
+    !supportsChoice &&
+    !hasTransferConfirmationGap &&
+    hasConfirmedTransfers;
+  const [preferSpatial, setPreferSpatial] = useState(defaultPreferSpatial);
+  const [showChoiceSource, setShowChoiceSource] = useState(false);
+  const [segmentIndex, setSegmentIndex] = useState(null);
+  const segment = segmentIndex === null ? null : reading.segments[segmentIndex];
+  const visibleItems = segment
+    ? segment.itemIndices.map(index => items[index])
+    : items;
   const showChoice = supportsChoice && !segment && !showChoiceSource;
   const showRecipientPrompt =
     !showChoice &&
@@ -123,7 +137,7 @@ export default function ReceiverDisplay({
     () => {
       closedRef.current = !open;
       invalidateShare();
-      setPreferSpatial(false);
+      setPreferSpatial(defaultPreferSpatial);
       setShowChoiceSource(false);
       setSegmentIndex(startSegmented && reading.canSegment ? 0 : null);
       setIsSharing(false);

@@ -57,6 +57,7 @@
     "mathjs": "7.6.0",
     "microsoft-cognitiveservices-speech-sdk": "^1.48.0",
     "mime-types": "^2.1.35",
+    "minisearch": "^7.2.0",
     "moment": "2.29.4",
     "mongoose": "^8.19.2",
     "ogv": "^1.8.9",

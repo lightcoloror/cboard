@@ -34,11 +34,24 @@ const TEMPORAL_TERMS = Object.freeze([
 ]);
 
 const NEGATION_RE = /(不要再|不想|不要|不能|别|没|勿|暂停|停止|禁止)/gu;
+const LEADING_NEGATION_RE = /^(?:不要再|不要|不能|不想|别|没|勿|禁止|暂停|停止)+/u;
+const NON_PARTICIPANT_RE = /^(?:不要再|不要|不能|不想|别|没|勿|禁止|暂停|停止|现在|明天|今天|饭前|饭后|早上|中午|下午|晚上|睡前|可以|应该|必须|一起|先|再|然后|之后|请|麻烦|劳驾)$/u;
 const BENIGN_NEG_RE = /^(?:没关系|没事|没问题)$/u;
 const SEQ_MARKER_RE = /(?:先.{1,12}(?:再|然后|后)|饭前.{0,8}饭后|饭后.{1,6}再|然后|之后)/u;
 const PUNCT_STRIP_RE = /^[，。；、,.;！!？?\s]+|[，。；、,.;！!？?\s]+$/gu;
 const LEADING_CONJ_RE = /^(?:但是|不过|可是|而是|但|然后|之后|接着|最后|并且|而且|再)/u;
 const CONTRAST_MARKERS = Object.freeze(['但是', '不过', '可是', '而是', '但']);
+
+function isQuotativeLeadClause(clauseText) {
+  const trimmed = String(clauseText || '').trim();
+  if (!trimmed) return false;
+  if (/^(?:可以|能不能|能否)?请问$/u.test(trimmed)) return false;
+  if (/(递给|拿给|交给|递来|给我|给你)/u.test(trimmed)) return false;
+  const stripped = trimmed.replace(/(?:说话|讲话|问题|学问|问号|问候)/gu, '');
+  return /(?:(?:说|讲)(?:[我你他她]?|给[^，。；！？!?]+)?$|(?:问|告诉|转告|嘱咐|叮嘱|交代|提醒|吩咐)[^，。；！？!?]*$)/u.test(
+    stripped
+  );
+}
 
 function cleanText(value) {
   return String(value || '')
@@ -142,7 +155,7 @@ function resolveParticipantRef(tokenText, roleHint, matchedLocalPeople = []) {
     return { role: roleHint, localRef: 'CAREGIVER', label: clean };
   }
   const matched = (matchedLocalPeople || []).find(
-    p => p && p.name && clean.includes(p.name)
+    p => p && p.name && clean === String(p.name).trim()
   );
   if (matched) {
     return {
@@ -154,10 +167,163 @@ function resolveParticipantRef(tokenText, roleHint, matchedLocalPeople = []) {
   return { role: roleHint, localRef: clean, label: clean };
 }
 
-function extractParticipants(segment, items = [], matchedLocalPeople = []) {
-  const normalizedSeg = String(segment || '')
-    .replace(/^[请让叫]+/u, '')
+function getKnownParticipantNames(items = [], matchedLocalPeople = []) {
+  const names = new Set([
+    '照护者',
+    '家人',
+    '妈妈',
+    '爸爸',
+    '爷爷',
+    '奶奶',
+    '外公',
+    '外婆',
+    '哥哥',
+    '姐姐',
+    '弟弟',
+    '妹妹',
+    '医生',
+    '护士',
+    '阿姨',
+    '叔叔',
+    '你',
+    '我'
+  ]);
+  for (const person of matchedLocalPeople || []) {
+    if (person && person.name) names.add(String(person.name).trim());
+  }
+  for (const item of items || []) {
+    if (!item || item.textOnly) continue;
+    const tok = String(item.originalToken || item.label || '').trim();
+    if (
+      tok &&
+      (item.personId || item.isSelf || item.devicePrivate || names.has(tok))
+    ) {
+      names.add(tok);
+    }
+  }
+  return Array.from(names)
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+}
+
+function snapKnownParticipant(tokenText, knownNames = []) {
+  const token = String(tokenText || '').trim();
+  if (!token || NON_PARTICIPANT_RE.test(token)) return '';
+  const withoutPunctuation = token.replace(/[。！？!?，,、\s]+$/u, '') || token;
+  const withoutNegation = withoutPunctuation
+    .replace(LEADING_NEGATION_RE, '')
     .trim();
+  if (NON_PARTICIPANT_RE.test(withoutNegation)) return '';
+  if (knownNames.includes(withoutNegation)) return withoutNegation;
+  const cleaned =
+    withoutNegation.replace(/[吧吗呀啊呢啦哦嘛了。！？!?，,、\s]+$/u, '') ||
+    withoutNegation;
+  return NON_PARTICIPANT_RE.test(cleaned) ? '' : cleaned;
+}
+
+function stripTellPrefix(cur, knownNames = []) {
+  const verbMatch = cur.match(
+    /^[\u4e00-\u9fff]{1,4}?(?:告诉|转告|嘱咐|叮嘱|交代|提醒|吩咐|问)(?![：:，,\s])(.+)$/u
+  );
+  if (!verbMatch) return null;
+  const rest = verbMatch[1].trim();
+  if (!/(递给|拿给|交给|递来|给我|给你)/u.test(rest)) return null;
+  const addressees = Array.from(new Set([...knownNames, '他', '她'])).sort(
+    (a, b) => b.length - a.length
+  );
+  for (const name of addressees) {
+    if (rest.startsWith(name) && !rest.slice(name.length).startsWith('的')) {
+      const afterName = rest
+        .slice(name.length)
+        .replace(/^[：:，,\s]+/u, '')
+        .trim();
+      if (/(递给|拿给|交给|递来|给我|给你)/u.test(afterName)) {
+        return afterName;
+      }
+    }
+  }
+  if (/^(?:把|将|递给|拿给|交给|递来|给我|给你)/u.test(rest)) {
+    return rest;
+  }
+  const punctSplit = rest.match(/^[^：:，,\s]+[：:，,\s]+(.+)$/u);
+  if (punctSplit && /(递给|拿给|交给|递来|给我|给你)/u.test(punctSplit[1])) {
+    return punctSplit[1].trim();
+  }
+  const nonPunctTransfer = rest.match(
+    /^([\u4e00-\u9fff]+?)(把|将|递给|拿给|交给|递来|给我|给你)(.*)$/u
+  );
+  if (nonPunctTransfer) {
+    const prefix = nonPunctTransfer[1];
+    const tail = `${nonPunctTransfer[2]}${nonPunctTransfer[3]}`;
+    if (prefix.length >= 2 && /[我你]$/u.test(prefix)) {
+      return `${prefix.slice(-1)}${tail}`;
+    }
+    return tail;
+  }
+  return null;
+}
+
+function normalizeTransferSegment(segment, knownNames = []) {
+  let cur = String(segment || '').trim();
+  let prev = '';
+  while (cur !== prev) {
+    prev = cur;
+    cur = cur
+      .replace(
+        /^(?:可以请问?|能不能请问?|能否请问?|请问|麻烦|劳驾|请|让|叫)+/u,
+        ''
+      )
+      .trim();
+  }
+  // Strip quotative frame ("妈妈说爸爸把水递给妈妈" -> "爸爸把水递给妈妈")
+  const quoteMatch = cur.match(
+    /^[\u4e00-\u9fff]{1,4}?(?:(?:说|讲)[：:，,\s]*|问[：:，,\s]+)(.+)$/u
+  );
+  const quotedClause = quoteMatch
+    ? quoteMatch[1].trim()
+    : stripTellPrefix(cur, knownNames);
+  let hadQuotePrefix = false;
+  if (quotedClause && /(递给|拿给|交给|递来|给我|给你)/u.test(quotedClause)) {
+    cur = quotedClause;
+    hadQuotePrefix = true;
+  } else {
+    // Strip permissive outer causative ("妈妈让爸爸把水递给妈妈") only if an explicit inner agent precedes 把/将
+    const outerCausative = cur.match(
+      /^(?:我|你|他|她|照护者|家人|[\u4e00-\u9fff]{1,3})(?:让|叫|托|请)[：:，,\s]*(.+)$/u
+    );
+    if (
+      outerCausative &&
+      /^(?:我|你|照护者|家人|[\u4e00-\u9fff]{1,4})(?:把|将).*(?:递给|拿给|交给|递来|给)/u.test(
+        outerCausative[1].trim()
+      )
+    ) {
+      cur = outerCausative[1].trim();
+    }
+  }
+  // Remove polite marker between explicit agent and 把/将 ("爸爸请把水递给妈妈")
+  cur = cur.replace(
+    /^((?:我|你|照护者|家人|[\u4e00-\u9fff]{1,4}))(?:请|麻烦|劳驾)+(把|将)/u,
+    '$1$2'
+  );
+  const hadLeadingNegation = LEADING_NEGATION_RE.test(cur);
+  const normalizedSeg = cur.replace(LEADING_NEGATION_RE, '').trim();
+  return { normalizedSeg, hadQuotePrefix, hadLeadingNegation };
+}
+
+function extractParticipants(
+  segment,
+  items = [],
+  matchedLocalPeople = [],
+  options = {}
+) {
+  const knownNames = getKnownParticipantNames(items, matchedLocalPeople);
+  const {
+    normalizedSeg,
+    hadQuotePrefix,
+    hadLeadingNegation
+  } = normalizeTransferSegment(segment, knownNames);
+  const hasQuoteContext =
+    hadQuotePrefix || Boolean(options.precededByQuoteClause);
   const hasExplicitTransferVerb = /(递给|拿给|交给|递来|给我|给你)/u.test(
     normalizedSeg
   );
@@ -165,45 +331,52 @@ function extractParticipants(segment, items = [], matchedLocalPeople = []) {
   let nonBaMatch = null;
   if (hasExplicitTransferVerb) {
     baMatch = normalizedSeg.match(
-      /^(我|你|照护者|家人|[\u4e00-\u9fff]{1,4})?(?:把|将)(.{1,12}?)(?:递给|拿给|交给|递来|给)(我|你|照护者|家人|[\u4e00-\u9fff]{1,4})?/u
+      /^([\u4e00-\u9fff]{0,4}?)(?:把|将)(.{1,12}?)(?:递给|拿给|交给|递来|给)(.*)$/u
     );
     if (!baMatch) {
       nonBaMatch = normalizedSeg.match(
-        /^(我|你|照护者|家人|[\u4e00-\u9fff]{1,4})?(?:递给|拿给|交给|递来|给)(我|你|照护者|家人|[\u4e00-\u9fff]{1,4})?(.{1,12})?/u
+        /^([\u4e00-\u9fff]{0,4}?)(?:递给|拿给|交给|递来|给)(.*)$/u
       );
     }
   }
   const transferMatch = baMatch || nonBaMatch;
   if (transferMatch) {
     const isBaForm = Boolean(baMatch);
-    const rawAgent = transferMatch[1] || (isBaForm ? '照护者' : '');
-    const rawObj = isBaForm ? transferMatch[2] : transferMatch[3];
-    let rawRecipient = isBaForm
-      ? transferMatch[3] || ''
-      : transferMatch[2] || '';
-    if (!rawRecipient && normalizedSeg.includes('给我')) rawRecipient = '我';
-    if (!rawRecipient && normalizedSeg.includes('给你')) rawRecipient = '你';
-    if (!rawRecipient && rawAgent === '我') rawRecipient = '你';
-    if (!rawAgent && rawRecipient === '我') {
-      return {
-        agent: resolveParticipantRef('照护者', 'agent', matchedLocalPeople),
-        recipient: resolveParticipantRef('我', 'recipient', matchedLocalPeople),
-        transferredObject: cleanText(rawObj),
-        transferAction: '递给'
-      };
-    }
-    if (rawAgent && rawRecipient) {
-      return {
-        agent: resolveParticipantRef(rawAgent, 'agent', matchedLocalPeople),
-        recipient: resolveParticipantRef(
-          rawRecipient,
-          'recipient',
-          matchedLocalPeople
-        ),
-        transferredObject: cleanText(rawObj),
-        transferAction: '递给'
-      };
-    }
+    const recipientText = isBaForm ? transferMatch[3] : transferMatch[2];
+    const recipientWithObject =
+      !isBaForm &&
+      recipientText.match(
+        /^(.+?)(药片|药|水|勺子|眼镜盒|眼镜|窗|门|衣服|电视|脸)[吧吗呀啊呢啦哦嘛了]*$/u
+      );
+    const hasSeparateObject =
+      recipientWithObject && knownNames.includes(recipientWithObject[1]);
+    const rawRecipient = snapKnownParticipant(
+      hasSeparateObject ? recipientWithObject[1] : recipientText,
+      knownNames
+    );
+    const implicitAgent =
+      !hasQuoteContext &&
+      !hadLeadingNegation &&
+      (isBaForm || rawRecipient === '我')
+        ? '照护者'
+        : '';
+    const rawAgent = snapKnownParticipant(
+      transferMatch[1] || implicitAgent,
+      knownNames
+    );
+    const rawObj = isBaForm
+      ? transferMatch[2]
+      : hasSeparateObject && recipientWithObject[2];
+    return {
+      agent: resolveParticipantRef(rawAgent, 'agent', matchedLocalPeople),
+      recipient: resolveParticipantRef(
+        rawRecipient,
+        'recipient',
+        matchedLocalPeople
+      ),
+      transferredObject: cleanText(rawObj),
+      transferAction: '递给'
+    };
   }
 
   for (const person of matchedLocalPeople || []) {
@@ -306,12 +479,17 @@ export function parseLocalClauseIr(sourceText, items = [], options = {}) {
     }
 
     const modifiers = CRITICAL_MODIFIERS.filter(mod => segment.includes(mod));
+    const precededByQuoteClause =
+      i > 0 &&
+      clauses.some(prevClause => isQuotativeLeadClause(prevClause.text));
     const {
       agent,
       recipient,
       transferredObject,
       transferAction
-    } = extractParticipants(segment, items, matchedLocalPeople);
+    } = extractParticipants(segment, items, matchedLocalPeople, {
+      precededByQuoteClause
+    });
 
     let actionLemma = transferAction || stripPrefixesForCoreAction(segment);
     let objectLemma = transferredObject || null;
@@ -478,8 +656,13 @@ export function validateClauseIr(sourceText, ir, options = {}) {
   }
 
   for (const c of ir.clauses) {
+    if (!c) continue;
+    for (const participant of [c.agent, c.recipient]) {
+      if (participant && NON_PARTICIPANT_RE.test(participant.label)) {
+        errors.push(`INVALID_PARTICIPANT:${participant.label}`);
+      }
+    }
     if (
-      c &&
       c.agent &&
       c.recipient &&
       c.agent.localRef &&

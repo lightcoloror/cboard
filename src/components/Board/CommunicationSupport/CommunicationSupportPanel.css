@@ -2803,3 +2803,32 @@ button.CommunicationSupportPanel__declineBoth:not(:disabled) {
   min-width: 0;
   align-self: center;
 }
+
+@media (max-width: 520px) {
+  .CommunicationSupportPanel__swapGrid,
+  .CommunicationSupportGrid--2 .CommunicationSupportPanel__swapGrid,
+  .CommunicationSupportGrid--3 .CommunicationSupportPanel__swapGrid,
+  .CommunicationSupportGrid--4 .CommunicationSupportPanel__swapGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .Symbol.CommunicationSupportPanel__symbol--swap {
+    height: auto;
+    min-height: 132px;
+  }
+
+  .CommunicationSupportPanel__symbol--swap .Symbol__image-container {
+    min-height: 100px;
+  }
+
+  .CommunicationSupportPanel__swapOption .Symbol .Symbol__label {
+    flex-shrink: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: break-word;
+    text-align: center;
+    line-height: 1.25;
+  }
+}
