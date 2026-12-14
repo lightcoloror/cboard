@@ -88,6 +88,7 @@ test('family transfer blockers disable confirmation even after typing consent', 
   await act(async () => {
     await findButton(tree, '查看注销影响范围').props.onClick();
   });
+  expect(JSON.stringify(tree.toJSON())).toContain('先移除其他协作者');
   act(() => {
     tree.root
       .findByType('Checkbox')

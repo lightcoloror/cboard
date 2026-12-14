@@ -54,6 +54,9 @@ export function careErrorMessage(error) {
     TRIAL_ACCOUNT_ALREADY_CLAIMED: '此账号已经领取过家庭体验。',
     TRIAL_FAMILY_ALREADY_CLAIMED: '此家庭已经领取过家庭体验。',
     FAMILY_OWNER_REQUIRED: '只有家庭管理员可以开通家庭体验。',
+    TRIAL_APPROVAL_REQUIRED: '当前账号和家庭没有可用的试用资格，请联系审核人员核对。',
+    TRIAL_ADMIN_TRANSFER_RESTRICTED:
+      '此家庭已申请开通试用，暂不能自助交接管理员。如需注销，可先移除其他协作者，再重新查看注销条件。',
     CARE_TRIAL_RATE_LIMITED: '体验开通请求过于频繁，请稍后再试。',
     CARE_TRIAL_RATE_LIMIT_UNAVAILABLE: '体验服务暂时不可用，请稍后再试。',
     CARE_TRIAL_UNAVAILABLE: '体验开通未完成，请稍后重试。',

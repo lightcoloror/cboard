@@ -1,5 +1,10 @@
 import { careErrorMessage } from './careErrors';
 
+test('trial approval and restricted transfer offer the corresponding next action', () => {
+  expect(careErrorMessage({ code: 'TRIAL_APPROVAL_REQUIRED' })).toContain('联系审核人员');
+  expect(careErrorMessage({ code: 'TRIAL_ADMIN_TRANSFER_RESTRICTED' })).toContain('先移除其他协作者');
+});
+
 test('invitation throttles do not imply loss of existing access or successful joining', () => {
   expect(
     careErrorMessage({ data: { code: 'CARE_INVITATION_ACCEPT_RATE_LIMITED' } })

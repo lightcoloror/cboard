@@ -234,6 +234,16 @@ test.each([false, true])(
           preserveSegments: true
         }).reviewItems.every(item => !item.tile)
       ).toBe(true);
+      const longerFromLeft = run('李张三今天不来', {
+        preSegmented: ['李', '张三', '今天', '不', '来'],
+        preserveSegments: true
+      });
+      expect(longerFromLeft.reviewItems.map(item => item.token).join(''))
+        .toBe('李张三今天不来');
+      expect(longerFromLeft.reviewItems.some(item => item.tile?.id === 'short'))
+        .toBe(false);
+      expect(run('请联系Mary JaneSmith').reviewItems.some(item => item.tile?.id === 'english'))
+        .toBe(false);
       expect(run('张三今天不来').reviewItems[0].tile.id).toBe('short');
       for (const text of ['童话里的王子住在城堡', '山上覆盖着白雪', '夏天很热'])
         expect(run(text).reviewItems.every(item => !item.tile)).toBe(true);
