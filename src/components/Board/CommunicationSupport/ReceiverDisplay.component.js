@@ -8,6 +8,9 @@ import {
   isReceiverPunctuation
 } from '../../../common/communicationSupport/receiverContract';
 import PropTypes from 'prop-types';
+import UndoIcon from '@material-ui/icons/Undo';
+import ViewModuleIcon from '@material-ui/icons/ViewModule';
+import FormatListNumberedIcon from '@material-ui/icons/FormatListNumbered';
 import FullScreenDialog, {
   FullScreenDialogContent
 } from '../../UI/FullScreenDialog';
@@ -66,6 +69,21 @@ export default function ReceiverDisplay({
     sequence,
     items
   );
+  // Remove withdrawn media before any view or share action sees it. Keep
+  // the original occurrence and wording available for source alignment.
+  const displayItems = retracted.size
+    ? items.map((item, index) =>
+        retracted.has(index)
+          ? {
+              id: item.id,
+              label: item.label,
+              originalToken: item.originalToken,
+              textOnly: true,
+              retracted: true
+            }
+          : item
+      )
+    : items;
   const meaning = buildReceiverMeaningAssessment(
     speechText,
     items.map(item => ({
@@ -73,22 +91,17 @@ export default function ReceiverDisplay({
       tile: item.textOnly ? { textOnly: true } : { tile: item }
     }))
   );
-  const clauseIr = parseLocalClauseIr(speechText, items);
+  const clauseIr = parseLocalClauseIr(speechText, items, { sequence });
   const clauseValidation = validateClauseIr(speechText, clauseIr);
   const supportsSpatial =
-    !retracted.size &&
     shouldRenderSpatialGrammar(clauseIr) &&
     clauseValidation.ok;
-  const choiceOptions = getReceiverChoiceOptions(
-    speechText,
-    items,
-    originalInputText
-  );
-  const splitHands = getSplitHandQuestions(
-    speechText,
-    items,
-    originalInputText
-  );
+  const choiceOptions = retracted.size
+    ? []
+    : getReceiverChoiceOptions(speechText, items, originalInputText);
+  const splitHands = retracted.size
+    ? []
+    : getSplitHandQuestions(speechText, items, originalInputText);
   const supportsChoice =
     choiceOptions.length > 0 && (readOnly || Boolean(onRecordChoice));
   const hasTransferConfirmationGap = meaning.unresolvedMeaningItems.some(
@@ -96,7 +109,7 @@ export default function ReceiverDisplay({
   );
   const hasConfirmedTransfers = hasResolvedDistinctTransferStage(
     clauseIr,
-    items
+    displayItems
   );
   const defaultPreferSpatial =
     supportsSpatial &&
@@ -108,8 +121,8 @@ export default function ReceiverDisplay({
   const [segmentIndex, setSegmentIndex] = useState(null);
   const segment = segmentIndex === null ? null : reading.segments[segmentIndex];
   const visibleItems = segment
-    ? segment.itemIndices.map(index => items[index])
-    : items;
+    ? segment.itemIndices.map(index => displayItems[index])
+    : displayItems;
   const showChoice = supportsChoice && !segment && !showChoiceSource;
   const showRecipientPrompt =
     !showChoice &&
@@ -203,7 +216,27 @@ export default function ReceiverDisplay({
     setIsSharing(true);
     setShareNotice('正在生成可分享图片…');
     try {
-      const result = await onShare(items, { speechText, isCurrent });
+      // Use the same occurrence positions as the view, not a global word replacement.
+      const spans = reading.retractedSourceSpans || [];
+      const marked = new Set();
+      const shareItems = spans.length
+        ? displayItems.flatMap((item, index) => {
+            const { start, end } = sequence[index].sourceSpan;
+            const span = spans.find(range => range.start < end && range.end > start);
+            if (!span) return [item];
+            if (marked.has(span)) return [];
+            marked.add(span);
+            return [{ label: '已撤回', textOnly: true, retracted: true }];
+          })
+        : displayItems;
+      const shareText = Array.from(speechText || '');
+      for (const { start, end } of [...spans].reverse()) {
+        shareText.splice(start, end - start, '〔已撤回〕');
+      }
+      const result = await onShare(shareItems, {
+        speechText: shareText.join(''),
+        isCurrent
+      });
       if (!isCurrent()) return;
       setShareNotice(
         (result && result.message) || '图片分享失败，当前沟通内容仍会保留。'
@@ -237,7 +270,7 @@ export default function ReceiverDisplay({
       onFeedback(feedback, event);
     else onFeedback(feedback);
     if (feedback === RECEIVER_PATIENT_FEEDBACK.repeatRequested) {
-      if (segment) onReplay(segment.text);
+      if (segment && !retracted.size) onReplay(segment.text);
       else onReplay();
     }
   }
@@ -324,8 +357,12 @@ export default function ReceiverDisplay({
                 <button
                   type="button"
                   className="CommunicationSupportPanel__spatialToggle"
-                  onClick={() => setPreferSpatial(prev => !prev)}
+                  onClick={() => {
+                    changeReading(null);
+                    setPreferSpatial(prev => !prev);
+                  }}
                 >
+                  {preferSpatial ? <ViewModuleIcon /> : <FormatListNumberedIcon />}
                   {preferSpatial ? '切换平铺图序' : '按分步语法查看'}
                 </button>
               )}
@@ -336,6 +373,11 @@ export default function ReceiverDisplay({
               <p aria-live="polite">
                 第 {segmentIndex + 1} / {reading.segments.length} 段：
                 {segment.text}
+                {visibleItems.some(item => item.retracted) && (
+                  <span className="CommunicationSupportPanel__retractedPicture">
+                    <UndoIcon /> 含撤回图卡
+                  </span>
+                )}
               </p>
               <PatientActionButton
                 action={PATIENT_ACTION_IDS.moveLeft}
@@ -417,13 +459,12 @@ export default function ReceiverDisplay({
               role="listitem"
               key={(item.id || item.label) + '-' + index}
             >
-              {retracted.has(segment ? segment.itemIndices[index] : index) && (
+              {item.retracted ? (
                 <span className="CommunicationSupportPanel__retractedPicture">
-                  <img src="/symbols/mulberry/no.svg" alt="" />
+                  <UndoIcon />
                   已撤回
                 </span>
-              )}
-              {item.textOnly ? (
+              ) : item.textOnly ? (
                 <div className="CommunicationSupportPanel__textReference">
                   <strong>{item.label}</strong>
                   {!isReceiverPunctuation(item.label) && (

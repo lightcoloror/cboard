@@ -235,6 +235,7 @@ async function getReviewImageBytes(
   const response =
     cached ||
     (await fetchImage(reference.href, {
+      cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',
       signal
@@ -272,7 +273,7 @@ export function validatePictogramVisualReview(
 ) {
   if (!review || !picture || review.id !== picture.id)
     return invalidReview(!review ? 'missing-review' : 'picture-id-mismatch');
-  if (review.image && picture.image && review.image !== picture.image)
+  if (!review.image || !picture.image || review.image !== picture.image)
     return invalidReview('image-url-changed');
   const rawDigest =
     currentSha256 !== undefined
@@ -317,6 +318,10 @@ export function validatePictogramVisualReview(
       expectedAssetVersion,
       actualAssetVersion
     });
+  // Catalog metadata may survive a replacement at the same URL. Only an
+  // explicit digest of the bytes being used can make a stored verdict current.
+  if (!cleanHash(currentSha256))
+    return invalidReview('image-digest-unavailable');
   return { valid: true, reason: 'verified', requiresReReview: false, review };
 }
 
@@ -351,7 +356,9 @@ export async function readReviewedPictogramImage(
   download,
   readImage
 ) {
-  const bytes = await download(picture);
+  const bytes = review
+    ? await download(picture, { fresh: true })
+    : await download(picture);
   if (
     review &&
     !(await verifyStoredVisualReviewAgainstBytes(

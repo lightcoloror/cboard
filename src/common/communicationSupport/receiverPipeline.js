@@ -30,6 +30,11 @@ import {
   normalizePictogramSemantics
 } from './pictogramSemantics';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
+import { isQuestionNegationAt } from './receiverReading';
+import {
+  prepareReceiverSequence,
+  readReceiverSnapshot
+} from './receiverOutputEvidence';
 import {
   receiverQualifierTiles,
   receiverQualifierLabel,
@@ -151,6 +156,17 @@ export function buildReceiverReviewItems(
   }));
 }
 
+// In A-not-A questions a split 不 / 没 / 唔 is not a separate refusal.
+// Use the original occurrence, so a later “不喝” keeps its own negation.
+function isQuestionFragment(item, points) {
+  const span = item.sourceSpan;
+  return (
+    span?.offsetUnit === 'unicode-code-point' &&
+    isQuestionNegationAt(points, span.start) &&
+    points.slice(span.start, span.end).join('') === item.token
+  );
+}
+
 export function buildReceiverLoopState(text, boards, options = {}) {
   const { concepts, ...matchOptions } = options;
   let result;
@@ -201,6 +217,10 @@ export function buildReceiverLoopState(text, boards, options = {}) {
   let builtinCatalog;
   const source = Array.from(result.inputText || '');
   const matchedItems = resolvedReviewItems.map(item => {
+    if (isQuestionFragment(item, source)) {
+      preceding += item.token;
+      return { ...item, tile: null, matchType: 'none' };
+    }
     const isCorrectiveNegation =
       item.token === '不是' && !/(?:^|[^不])是$/u.test(preceding);
     // Two before the cup measure, only at an attested boundary. Exclude
@@ -327,6 +347,15 @@ function createPersistedCatalogItem(sequenceItem, outputItem) {
 }
 
 export function restoreReceiverLoopState(entry, boards, options = {}) {
+  return restoreReceiverSnapshot(
+    entry,
+    readReceiverSnapshot(entry),
+    boards,
+    options
+  );
+}
+
+function restoreReceiverSnapshot(entry, snapshot, boards, options) {
   if (
     !entry ||
     entry.direction !== 'receive' ||
@@ -337,10 +366,7 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
 
   const inputText = String(entry.inputText || '');
   // Storage omits empty sequences: an unfinished text-only draft is still resumable.
-  const sequence = (Array.isArray(entry.pictogramSequence)
-    ? entry.pictogramSequence
-    : []
-  ).filter(item => item && (item.originalToken || item.label));
+  const { sequence } = snapshot;
   if (!inputText || (!sequence.length && entry.recordStatus !== 'draft'))
     return null;
 
@@ -350,39 +376,28 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
       item
     ])
   );
-  const savedOutput = Array.isArray(entry.output) ? entry.output : [];
-  let outputCursor = 0;
   const createId =
     typeof options.createId === 'function'
       ? options.createId
       : createReceiverReviewId;
-  let reviewItems = sequence.map(item => {
+  let reviewItems = sequence.map((item, index) => {
     const pictogramId = String(item.pictogramId || '').trim();
     const token = String(item.originalToken || item.label || '');
-    const outputIndex = Number.isInteger(item.preparedOutputIndex)
-      ? item.preparedOutputIndex
-      : outputCursor;
-    const saved = savedOutput[outputIndex];
-    if (pictogramId || item.textOnly) outputCursor += 1;
-    const aligned =
-      saved &&
-      (item.textOnly
-        ? saved.textOnly && saved.label === token
-        : String(saved.id) === pictogramId);
+    const saved = snapshot.aligned[index];
     let tile =
       item.textOnly === true
         ? createTextCommunicationCatalogItem(
             token,
-            aligned ? saved.id : `text-restored-${createId('text')}`
+            saved ? saved.id : `text-restored-${createId('text')}`
           )
         : pictogramId
-        ? aligned
+        ? saved
           ? createPersistedCatalogItem(item, saved)
-          : savedOutput.length
-          ? null
-          : catalogById.get(pictogramId)
+          : snapshot.allowCatalog
+          ? catalogById.get(pictogramId)
+          : null
         : null;
-    if (tile && item.textOnly && aligned) tile.persistedOutput = { ...saved };
+    if (tile && item.textOnly && saved) tile.persistedOutput = { ...saved };
 
     // Drafts may outlive a dictionary repair. Recheck automatic choices while
     // preserving manual order, explicit choices, text and completed history.
@@ -658,6 +673,7 @@ function addReviewedMedicinePictures(text, items, { intl, preSegmented }) {
 
 export function protectReceiverDisplayItems(inputText, reviewItems) {
   const text = String(inputText || '');
+  const points = Array.from(text);
   const aligned = receiverReviewMatchesSource(text, reviewItems);
   const conflicts = new Set(
     buildReceiverMeaningAssessment(text, reviewItems)
@@ -671,7 +687,8 @@ export function protectReceiverDisplayItems(inputText, reviewItems) {
       .map(item => item.itemId)
   );
   reviewItems.forEach(item => {
-    if (!qualifierPictureAgrees(item, text, aligned)) conflicts.add(item.id);
+    if (isQuestionFragment(item, points) || !qualifierPictureAgrees(item, text, aligned))
+      conflicts.add(item.id);
   });
   const restrictions = [
     ...text.matchAll(
@@ -824,12 +841,14 @@ export function buildReceiverHistoryPlayback(
   originalSnapshot = record
 ) {
   const inputText = String(record?.inputText || record?.sentence || '');
-  const restored = restoreReceiverLoopState(record, []);
-  const savedSequence = (Array.isArray(record?.pictogramSequence)
-    ? record.pictogramSequence
-    : []
-  ).filter(item => item && (item.originalToken || item.label));
-  let needsReview = false;
+  const snapshot = readReceiverSnapshot(record);
+  const archive =
+    originalSnapshot === record
+      ? snapshot
+      : readReceiverSnapshot(originalSnapshot);
+  const restored = restoreReceiverSnapshot(record, snapshot, [], {});
+  const savedSequence = snapshot.sequence;
+  let needsReview = snapshot.needsReview || archive.needsReview;
   let reviewItems;
   if (
     !restored ||
@@ -843,15 +862,26 @@ export function buildReceiverHistoryPlayback(
         )
       : [];
   } else {
+    const points = Array.from(inputText);
     reviewItems = restored.reviewItems.map((item, index) => {
       if (item.tile?.textOnly) return item;
-      if (hasHistoryPictureEvidence(item, savedSequence[index], inputText))
+      if (!isQuestionFragment(item, points) &&
+          hasHistoryPictureEvidence(item, savedSequence[index], inputText))
         return item;
       needsReview = true;
       return retainReceiverReviewItemAsText([item], item.id)[0];
     });
   }
   const entry = buildReceiverHistoryEntry(inputText, reviewItems);
+  // Rebuilding a display projection is not a new confirmation. A legacy row
+  // must not gain a path or an index that was absent from the saved record.
+  entry.pictogramSequence.forEach((row, index) => {
+    const saved = savedSequence[index];
+    if (saved?.preparedOutputIndex !== row.preparedOutputIndex)
+      delete row.preparedOutputIndex;
+    if (saved?.preparedImage !== row.preparedImage)
+      delete row.preparedImage;
+  });
   return {
     inputText,
     reviewItems,
@@ -861,10 +891,7 @@ export function buildReceiverHistoryPlayback(
       ...item,
       originalToken: reviewItems[index]?.token || inputText
     })),
-    snapshotItems: (Array.isArray(originalSnapshot?.output)
-      ? originalSnapshot.output
-      : []
-    ).filter(item => item && typeof item.label === 'string')
+    snapshotItems: archive.snapshotItems
   };
 }
 
@@ -887,15 +914,9 @@ export function buildReceiverHistoryEntry(
     ? reviewItems.filter(item => item && typeof item === 'object')
     : [];
   const outputItems = buildReceiverOutputPreview(safeReviewItems);
-  let outputIndex = 0;
   const pictogramSequence = safeReviewItems.map(item => {
     const matchType = normalizeReceiverMatchType(item && item.matchType);
     const tile = item && item.tile;
-    // Unresolved cards are not present in output. Index snapshots by the
-    // emitted occurrence, not by the review row (or by a repeated tile ID).
-    const emitsOutput =
-      tile && !(tile.textOnly && !String(item.token || '').trim());
-    const preparedOutputIndex = emitsOutput ? outputIndex++ : -1;
     const explicitSource = String((item && item.source) || '').trim();
     const attribution = getPictogramAttribution(tile);
     const provider = String((attribution && attribution.provider) || '').trim();
@@ -923,7 +944,6 @@ export function buildReceiverHistoryEntry(
       ...(tile && tile.textOnly ? { textOnly: true } : {}),
       ...(item.lookupToken ? { lookupToken: item.lookupToken } : {}),
       ...(item.sourceSpan ? { sourceSpan: item.sourceSpan } : {}),
-      ...(emitsOutput ? { preparedOutputIndex } : {}),
       ...(attribution ? { attribution } : {}),
       ...(pictogramSemantics ? { pictogramSemantics } : {})
     };
@@ -940,6 +960,6 @@ export function buildReceiverHistoryEntry(
       : {}),
     labels: outputItems.map(item => item.label).filter(Boolean),
     output: outputItems,
-    pictogramSequence
+    pictogramSequence: prepareReceiverSequence(pictogramSequence, outputItems)
   };
 }

@@ -121,7 +121,8 @@ test('AAC-PTDS-02 contrasts the object and container in both directions', async 
     expect(list.accepted.map(picture => picture.id)).toEqual([good.id]);
     const result = evaluateMissingTokenCandidates(
       recordFor(token, candidates, [reviewed(good)]),
-      '找' + token
+      '找' + token,
+      { currentSha256: digest(oldBytes) }
     );
     expect(result.finalPictogram.id).toBe(good.id);
     expect(result.excluded).toEqual([
@@ -140,7 +141,8 @@ test('AAC-PTDS-02 contrasts the object and container in both directions', async 
       [unclassified, glassesCase],
       [reviewed(unclassified, 'conflict'), reviewed(glassesCase)]
     ),
-    '找眼镜盒'
+    '找眼镜盒',
+    { currentSha256: digest(oldBytes) }
   );
   expect(visualResult.finalPictogram.id).toBe(glassesCase.id);
   expect(visualResult.excluded).toEqual([
@@ -164,7 +166,7 @@ test.each([
   ['image-digest-changed', { sha256: digest(newBytes) }],
   ['asset-version-changed', { assetVersion: 'v2' }]
 ])(
-  'AAC-PTDS-04 invalidates %s and drops the stale review on repository reload',
+  'AAC-PTDS-04 invalidates %s and retains the receipt as a verification constraint on reload',
   (reason, change) => {
     const before = {
       ...glassesCase,
@@ -178,10 +180,10 @@ test.each([
     open().overwriteMissingTokens([initial]);
     const [saved] = open().loadMissingTokens();
     const savedPicture = saved.suggestedPictograms[0];
-    expect(getMissingTokenVisualReview(saved, savedPicture)).toEqual(oldReview);
+    expect(getMissingTokenVisualReview(saved, savedPicture)).toBeNull();
     expect(
-      getReceiverOnlineSuggestions([saved], '眼镜盒', '找眼镜盒')[0].canPrefill
-    ).toBe(true);
+      getReceiverOnlineSuggestions([saved], '眼镜盒', '找眼镜盒')[0]
+    ).toMatchObject({ canPrefill: false, verifyBeforePrefill: true });
 
     const replacement = { ...savedPicture, ...change };
     const reopened = {
@@ -226,7 +228,7 @@ test.each([
         reloaded,
         reloaded.suggestedPictograms[0]
       ).status
-    ).toBe('missing');
+    ).toBe('invalidated');
     expect(
       getReceiverOnlineSuggestions([reloaded], '眼镜盒', '找眼镜盒')[0]
         .canPrefill
@@ -240,8 +242,8 @@ test.each([
         open().loadMissingTokens(),
         '眼镜盒',
         '找眼镜盒'
-      )[0].canPrefill
-    ).toBe(true);
+      )[0]
+    ).toMatchObject({ canPrefill: false, verifyBeforePrefill: true });
   }
 );
 
@@ -323,6 +325,46 @@ test('local asset version is carried through review reconciliation', () => {
   expect(result).toEqual([
     { id: 'image', sha256, verdict: 'match', assetVersion: 'v1' }
   ]);
+});
+
+test('a same-URL receipt is pending until fresh bytes match, even with surviving catalog metadata', async () => {
+  const picture = { ...glassesCase, sha256: digest(oldBytes) };
+  const oldReview = reviewed(picture);
+  const record = recordFor('眼镜盒', [picture], [oldReview]);
+  expect(getMissingTokenVisualReviewStatus(record, picture)).toMatchObject({
+    valid: false,
+    reason: 'image-digest-unavailable',
+    requiresReReview: true
+  });
+  const [candidate] = getReceiverOnlineSuggestions([record], '眼镜盒', '找眼镜盒');
+  expect(candidate).toMatchObject({
+    review: null, canPrefill: false, verifyBeforePrefill: true, storedReview: oldReview
+  });
+  expect(getReceiverOnlineSuggestions([record], '眼镜盒', '找眼镜盒', {
+    currentSha256: digest(newBytes)
+  })[0]).toMatchObject({ canPrefill: false, verifyBeforePrefill: false });
+
+  const originalCrypto = window.crypto;
+  Object.defineProperty(window, 'crypto', { configurable: true, value: webcrypto });
+  try {
+    const download = jest.fn()
+      .mockResolvedValueOnce({ arrayBuffer: async () => oldBytes.buffer })
+      .mockResolvedValueOnce({ arrayBuffer: async () => newBytes.buffer })
+      .mockResolvedValueOnce({ arrayBuffer: async () => new ArrayBuffer(0) })
+      .mockRejectedValueOnce(new Error('offline'));
+    const readImage = jest.fn(async () => 'data:image/png;base64,AA==');
+    const prepare = () => readReviewedPictogramImage(
+      candidate.picture, candidate.storedReview, download, readImage
+    );
+    await expect(prepare()).resolves.toBe('data:image/png;base64,AA==');
+    await expect(prepare()).rejects.toThrow('changed before confirmation');
+    await expect(prepare()).rejects.toThrow('changed before confirmation');
+    await expect(prepare()).rejects.toThrow('offline');
+    expect(readImage).toHaveBeenCalledTimes(1);
+    expect(download.mock.calls).toEqual(Array(4).fill([candidate.picture, { fresh: true }]));
+  } finally {
+    Object.defineProperty(window, 'crypto', { configurable: true, value: originalCrypto });
+  }
 });
 
 test('all matching correction contexts can veto a resolution', () => {

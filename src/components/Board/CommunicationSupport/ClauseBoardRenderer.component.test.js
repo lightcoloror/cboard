@@ -2,6 +2,12 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 
+import ClauseBoardRenderer from './ClauseBoardRenderer.component';
+import ReceiverDisplay from './ReceiverDisplay.component';
+import { parseLocalClauseIr } from '../../../common/communicationSupport/clauseIr';
+
+import { receiverDisplayFixture } from './receiverDisplay.fixture';
+
 jest.mock('../../UI/FullScreenDialog', () => ({
   __esModule: true,
   default: ({ open, children }) =>
@@ -10,10 +16,6 @@ jest.mock('../../UI/FullScreenDialog', () => ({
     <div className={className}>{children}</div>
   )
 }));
-
-import ClauseBoardRenderer from './ClauseBoardRenderer.component';
-import ReceiverDisplay from './ReceiverDisplay.component';
-import { parseLocalClauseIr } from '../../../common/communicationSupport/clauseIr';
 
 let container = null;
 beforeEach(() => {
@@ -58,18 +60,18 @@ describe('ClauseBoardRenderer', () => {
     const people = [{ id: 'p1', name: '小林', placeholder: 'PERSON_1' }];
     const items = [
       {
-        id: 'self',
-        label: '我',
-        isSelf: true,
-        image: '/symbols/mulberry/i_,_me.svg'
-      },
-      {
         id: 'lin',
         label: '小林',
         personId: 'PERSON_1',
         image: 'data:image/png;base64,AAAA'
       },
-      { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
+      { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' },
+      {
+        id: 'self',
+        label: '我',
+        isSelf: true,
+        image: '/symbols/mulberry/i_,_me.svg'
+      }
     ];
     const ir = parseLocalClauseIr('小林把水递给我', items, {
       matchedLocalPeople: people
@@ -101,7 +103,13 @@ describe('ClauseBoardRenderer', () => {
           open
           title="全屏展示"
           speechText="现在别吃药但饭后可以吃"
-          items={items}
+          {...receiverDisplayFixture([
+            ...items.slice(0, 3),
+            '但',
+            items[3],
+            '可以',
+            '吃'
+          ])}
           feedbackQuestion="你明白了吗？"
           understoodLabel="明白了"
           notUnderstoodLabel="没明白"

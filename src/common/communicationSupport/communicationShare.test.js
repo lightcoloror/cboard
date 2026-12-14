@@ -19,6 +19,27 @@ const arasaacAttribution = {
 };
 
 describe('communication sharing core', () => {
+  test('draws cup artwork and a withdrawal marker without loading withdrawn media', async () => {
+    const layout = buildReceiverShareLayout(buildReceiverShareDocument([
+      { label: '杯', textOnly: true },
+      { label: '热水', retracted: true, image: '/hot.svg', attribution: arasaacAttribution },
+      { label: '杯', textOnly: true },
+      { label: '冷水', image: '/cold.svg' }
+    ], { speechText: '我要一杯〔已撤回〕，不是，要一杯冷水。' }));
+    const context = {
+      fillRect: jest.fn(), strokeRect: jest.fn(), drawImage: jest.fn(), fillText: jest.fn()
+    };
+    const loadImage = jest.fn(async source => ({ source, width: 10, height: 10 }));
+    const result = await renderReceiverShareLayout(context, layout, loadImage);
+    expect(result).toEqual({ loadedImageCount: 3, failedImageCount: 0 });
+    expect(loadImage.mock.calls.map(([source]) => source)).toEqual([
+      '/symbols/mulberry/mug_2.svg', '/symbols/mulberry/mug_2.svg', '/cold.svg'
+    ]);
+    const text = context.fillText.mock.calls.map(([value]) => value).join('');
+    expect(text).toContain('不是');
+    expect(text).toMatch(/Mulberry Symbols/);
+    expect(text).not.toMatch(/热水|\?|ARASAAC/);
+  });
   test('normalizes a selected expression into a bounded text payload', () => {
     expect(buildExpressionSharePayload('  我想喝水。  ')).toEqual({
       contractVersion: 1,

@@ -1,9 +1,11 @@
 import { getCboardCommunicationConceptProfile } from './cboardConceptProfiles';
+import { parseLocalClauseIr } from './clauseIr';
 import {
   findChineseCommunicationEntry,
   isAutomaticCommunicationCandidateAllowed
 } from './chineseLexicon';
 import {
+  HANDOVER_IMAGE,
   receiverConceptTile,
   resolveCommunicationBoardName,
   resolveCommunicationTileLabel
@@ -571,6 +573,48 @@ export function applyCommunicationContextGuards(
         (start !== name.start || cursor !== name.end)
     );
     const image = String(match.tile.tile.image || '').split(/[?#]/)[0];
+    if (
+      !explicitChoice &&
+      !nameFragment &&
+      !helpPossessive &&
+      image === '/symbols/mulberry/give_,_to.svg' &&
+      /^(递给|给)$/u.test(match.token)
+    ) {
+      // The older give artwork carries an apple. Use an object-neutral
+      // bundled action only for a physical handover. A bare 给 can mean
+      // "for" (给我打电话), so leave that occurrence for confirmation.
+      if (
+        match.token === '给' &&
+        !parseLocalClauseIr(source).clauses.some(
+          clause =>
+            clause.sourceSpan[0] <= start &&
+            start < clause.sourceSpan[1] &&
+            clause.action?.lemma === '递给' &&
+            clause.object &&
+            clause.recipient &&
+            clause.text.indexOf('给') === clause.text.lastIndexOf('给')
+        )
+      ) {
+        return { ...match, tile: null, matchType: 'none' };
+      }
+      const id = 'tuyujia-receiver-handover';
+      const label = match.token;
+      const tile = {
+        id,
+        label,
+        vocalization: label,
+        image: HANDOVER_IMAGE,
+        communicationCategory: 'actions'
+      };
+      return {
+        ...match,
+        tile: normalizeTile(tile, {
+          id: 'tuyujia-receiver-builtins',
+          name: '内置图卡'
+        }),
+        matchType: 'exact'
+      };
+    }
     const personHeatPicture =
       match.tile.id === 'SyS0fA96XqtW' ||
       /(?:^|\/)(?:hot_person\.svg|38329bea3476fac5\.png)$/.test(image);

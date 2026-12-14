@@ -9,6 +9,11 @@ import {
 import { isPrivatePerson } from './personalPeople';
 import { getReviewedLookupToken } from './reviewedArasaac';
 import { getPredicateGapEvidence } from './linguisticSupport';
+import {
+  hasClauseCondition,
+  locateClauseItems,
+  parseLocalClauseIr
+} from './clauseIr';
 
 export const RECEIVER_PIPELINE_CONTRACT_VERSION = 2;
 export const RECEIVER_LOW_CONFIDENCE_THRESHOLD = 0.6;
@@ -97,6 +102,18 @@ export function receiverReviewMatchesSource(inputText, items) {
   return compact(items.map(item => item.token).join('')) === compact(inputText);
 }
 
+function pictureOf(item) {
+  if (
+    !item?.tile ||
+    item.tile.textOnly ||
+    item.matchType === 'partial' ||
+    item.correctionDecision?.status === 'pending-confirmation' ||
+    !hasEquivalentReceiverPicture(item.token, item.tile)
+  )
+    return '';
+  return String(item.tile.tile?.image || '').trim();
+}
+
 export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
   const items = Array.isArray(reviewItems) ? reviewItems : [];
   const meaningful = items.filter(item => !isReceiverPunctuation(item.token));
@@ -165,68 +182,88 @@ export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
       sourceSpan: null
     });
   }
-  const transferPattern = /(妈妈|爸爸|我|你|他|她)把([^，。！？；,.!?;]{1,8}?)递给(妈妈|爸爸|我|你|他|她)/gu;
-  if (sequenceMatchesOriginal) {
-    const rawText = String(inputText || '');
-    let cursor = 0;
-    const itemSpans = items.map(item => {
-      const tok = String(item.token || '');
-      const idx = tok ? rawText.indexOf(tok, cursor) : -1;
-      const start = idx >= 0 ? idx : cursor;
-      const end = idx >= 0 ? idx + tok.length : cursor + tok.length;
-      cursor = end;
-      return { item, start, end, meaningful: !isReceiverPunctuation(tok) };
+  const rawText = String(inputText || '');
+  if (hasClauseCondition(rawText)) {
+    gaps.push({
+      itemId: null,
+      token: rawText,
+      role: '条件',
+      reason: 'condition-needs-confirmation',
+      explanation: '请核对动作成立的条件，保留原句',
+      sourceSpan: null
     });
-    const tileImage = item =>
-      item &&
-      item.tile &&
-      !item.tile.textOnly &&
-      item.tile.tile &&
-      String(item.tile.tile.image || '').trim();
-    for (const match of rawText.matchAll(transferPattern)) {
-      const sender = match[1];
-      const recipient = match[3];
-      if (sender === recipient) continue;
-      const mStart = match.index;
-      const mEnd = mStart + match[0].length;
-      const inClause = entry =>
-        entry.meaningful && entry.start >= mStart && entry.end <= mEnd;
-      const senderIndex = itemSpans.findIndex(
-        entry => inClause(entry) && entry.item.token === sender
+  }
+  if (
+    sequenceMatchesOriginal &&
+    /[给給畀俾]|递来|饭前|饭后|睡前|药.*再[吃服食]/u.test(rawText)
+  ) {
+    const locations = locateClauseItems(rawText, items);
+    const { clauses } = parseLocalClauseIr(
+      rawText,
+      items.map(i => i.tile?.tile)
+    );
+    for (const clause of clauses) {
+      const [start, end] = clause.sourceSpan;
+      const local = locations.filter(
+        row => row.start >= start && row.end <= end
       );
-      const transferIndex = itemSpans.findIndex(
-        (entry, index) =>
-          index > senderIndex && inClause(entry) && entry.item.token === '递给'
-      );
-      const recipientIndex = itemSpans.findIndex(
-        (entry, index) =>
-          index > (transferIndex >= 0 ? transferIndex : senderIndex) &&
-          inClause(entry) &&
-          entry.item.token === recipient
-      );
-      const transferItem =
-        transferIndex >= 0 ? itemSpans[transferIndex].item : null;
-      const senderImage =
-        senderIndex >= 0 ? tileImage(itemSpans[senderIndex].item) : '';
-      const recipientImage =
-        recipientIndex >= 0 ? tileImage(itemSpans[recipientIndex].item) : '';
+      const time = clause.temporal?.text;
       if (
-        senderIndex < 0 ||
-        transferIndex < 0 ||
-        recipientIndex < 0 ||
-        !senderImage ||
-        !recipientImage ||
-        senderImage === recipientImage ||
-        senderIndex >= recipientIndex ||
-        !tileImage(transferItem)
+        time &&
+        /^(饭前|饭后|睡前)$/u.test(time) &&
+        !local.some(row => row.token === time && pictureOf(row.item))
       ) {
         gaps.push({
-          itemId: transferItem ? transferItem.id : null,
+          itemId: null,
+          token: time,
+          role: '时间',
+          reason: 'time-condition-needs-confirmation',
+          explanation: '请核对完整的时间条件，保留原词',
+          sourceSpan: null
+        });
+      }
+      if (clause.action?.inheritedFrom && clause.object?.lemma === '药') {
+        // A generic food picture for the second 吃 would hide its object.
+        const bare = local.find(row => /^(吃|食|服)$/u.test(row.token));
+        if (bare && pictureOf(bare.item)) {
+          gaps.push({
+            itemId: bare.item.id,
+            token: bare.token,
+            role: '动作',
+            reason: 'partial-meaning',
+            explanation: '原句省略了对象，请核对后半句的动作和时间',
+            sourceSpan: bare.item.sourceSpan || null
+          });
+        }
+      }
+      if (clause.action?.lemma !== '递给') continue;
+      const action = local.find(row =>
+        /^(递给|拿给|交给|递来|给|給|畀|俾)$/u.test(row.token)
+      );
+      const sender = local
+        .filter(
+          row => row.token === clause.agent?.label && row.end <= action?.start
+        )
+        .pop();
+      const recipient = local.find(
+        row => row.token === clause.recipient?.label && row.start >= action?.end
+      );
+      const object = local.find(row => row.token === clause.object?.lemma);
+      const pictures = [sender, object, action, recipient].map(row =>
+        pictureOf(row?.item)
+      );
+      if (
+        !pictures.every(Boolean) ||
+        new Set(pictures).size !== pictures.length ||
+        clause.agent?.localRef === clause.recipient?.localRef
+      ) {
+        gaps.push({
+          itemId: action?.item.id || null,
           token: '递给方向',
           role: '动作角色',
           reason: 'transfer-direction-needs-confirmation',
-          explanation: '画面无法区分递出者和接收者，保留原词待确认',
-          sourceSpan: transferItem ? transferItem.sourceSpan || null : null
+          explanation: '请核对谁把什么递给谁，保留原词待确认',
+          sourceSpan: action?.item.sourceSpan || null
         });
       }
     }

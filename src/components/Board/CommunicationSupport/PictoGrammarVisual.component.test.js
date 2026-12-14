@@ -2,15 +2,6 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 
-jest.mock('../../UI/FullScreenDialog', () => ({
-  __esModule: true,
-  default: ({ open, children }) =>
-    open ? <div className="mock-fullscreen-dialog">{children}</div> : null,
-  FullScreenDialogContent: ({ className, children }) => (
-    <div className={className}>{children}</div>
-  )
-}));
-
 import ReceiverDisplay from './ReceiverDisplay.component';
 import ClauseBoardRenderer, {
   hasResolvedDistinctTransferStage,
@@ -21,6 +12,17 @@ import {
   parseLocalClauseIr,
   validateClauseIr
 } from '../../../common/communicationSupport/clauseIr';
+
+import { receiverDisplayFixture } from './receiverDisplay.fixture';
+
+jest.mock('../../UI/FullScreenDialog', () => ({
+  __esModule: true,
+  default: ({ open, children }) =>
+    open ? <div className="mock-fullscreen-dialog">{children}</div> : null,
+  FullScreenDialogContent: ({ className, children }) => (
+    <div className={className}>{children}</div>
+  )
+}));
 
 let container = null;
 
@@ -98,22 +100,19 @@ describe('PictoGrammar visual direction and cues', () => {
   });
 
   test('requires every transfer confirmed and disallows automatic spatial mode for negation', () => {
-    const items = [mother, father, water];
+    const items = [mother, water, give, father, father, water, give, mother];
+    const both = parseLocalClauseIr('妈妈把水递给爸爸，爸爸把水递给妈妈', items);
+    expect(hasResolvedDistinctTransferStage(both, items)).toBe(true);
+    expect(hasResolvedDistinctTransferStage(both, items.slice(0, -1))).toBe(false);
     expect(
       hasResolvedDistinctTransferStage(
-        parseLocalClauseIr('妈妈把水递给爸爸，爸爸把水递给妈妈'),
-        items
-      )
-    ).toBe(true);
-    expect(
-      hasResolvedDistinctTransferStage(
-        parseLocalClauseIr('妈妈把水递给爸爸，爸爸把水递给我'),
+        parseLocalClauseIr('妈妈把水递给爸爸，爸爸把水递给我', items),
         items
       )
     ).toBe(false);
     expect(
       hasResolvedDistinctTransferStage(
-        parseLocalClauseIr('妈妈把水递给爸爸，别吃药'),
+        parseLocalClauseIr('妈妈把水递给爸爸，别吃药', items),
         items
       )
     ).toBe(false);
@@ -193,7 +192,7 @@ describe('PictoGrammar visual direction and cues', () => {
   });
 
   test('renders only confirmed transfer stages and shows a missing object as text', () => {
-    const items = [mother, father, give, { ...water, textOnly: true }];
+    const items = [mother, { ...water, textOnly: true }, give, father];
     const ir = parseLocalClauseIr('妈妈把水递给爸爸，爸爸把水递给我', items);
     act(() => {
       ReactDOM.render(
@@ -273,14 +272,13 @@ describe('PictoGrammar visual direction and cues', () => {
   );
 
   test('ReceiverDisplay auto-opens directional transfer stage for distinct-photo transfers and allows toggle to flat sequence', () => {
-    const items = [mother, water, give, father];
     act(() => {
       ReactDOM.render(
         <ReceiverDisplay
           open
           title="全屏展示"
           speechText="请妈妈把水递给爸爸。"
-          items={items}
+          {...receiverDisplayFixture(['请', mother, '把', water, give, father, '。'])}
           feedbackQuestion="你明白了吗？"
           understoodLabel="明白了"
           notUnderstoodLabel="没明白"
@@ -333,7 +331,7 @@ describe('PictoGrammar visual direction and cues', () => {
           open
           title="全屏展示"
           speechText="妈妈把水递给爸爸"
-          items={[mother, water, give, sameFather]}
+          {...receiverDisplayFixture([mother, '把', water, give, sameFather])}
           feedbackQuestion="你明白了吗？"
           understoodLabel="明白了"
           notUnderstoodLabel="没明白"
@@ -366,7 +364,13 @@ describe('PictoGrammar visual direction and cues', () => {
           open
           title="全屏展示"
           speechText="现在别吃药，饭后再吃"
-          items={medItems}
+          {...receiverDisplayFixture([
+            ...medItems.slice(0, 3),
+            '，',
+            medItems[3],
+            '再',
+            '吃'
+          ])}
           feedbackQuestion="你明白了吗？"
           understoodLabel="明白了"
           notUnderstoodLabel="没明白"

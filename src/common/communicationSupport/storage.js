@@ -13,6 +13,7 @@ import {
 import { normalizeRuntimePictogram } from './runtimePictogram';
 import { normalizePictogramSemantics } from './pictogramSemantics';
 import { isReceiverChoiceResponse } from './receiverChoice';
+import { canBindReceiverImage } from './receiverOutputEvidence';
 import {
   normalizeReceiverPatientFeedback,
   normalizeReceiverPatientFeedbackEvents
@@ -85,7 +86,29 @@ function normalizeOutputList(value) {
     : [];
 }
 
-function normalizeReceiverSequence(value) {
+function normalizePreparedOutput(item, output, sequenceLength, attribution) {
+  const index = item.preparedOutputIndex;
+  const hasIndex =
+    Number.isSafeInteger(index) && index >= 0 && index < sequenceLength;
+  const saved = hasIndex ? output[index] : null;
+  const hasImage =
+    canBindReceiverImage(item.preparedImage, item, saved) &&
+    !isDevicePrivatePictogram(item, attribution) &&
+    !(saved && isDevicePrivatePictogram(saved, getPictogramAttribution(saved)));
+  // Never infer evidence from today's output. Invalid evidence must not turn
+  // into an apparently unindexed legacy record after the next JSON round trip.
+  const mismatch =
+    item.preparedOutputMismatch === true ||
+    (index !== undefined && !hasIndex) ||
+    (item.preparedImage !== undefined && !hasImage);
+  return {
+    ...(hasIndex ? { preparedOutputIndex: index } : {}),
+    ...(hasImage ? { preparedImage: item.preparedImage } : {}),
+    ...(mismatch ? { preparedOutputMismatch: true } : {})
+  };
+}
+
+function normalizeReceiverSequence(value, output = []) {
   if (!Array.isArray(value)) {
     return [];
   }
@@ -118,6 +141,7 @@ function normalizeReceiverSequence(value) {
         ...(item.textOnly === true ? { textOnly: true } : {}),
         ...(item.lookupToken ? { lookupToken: String(item.lookupToken) } : {}),
         ...(item.sourceSpan ? { sourceSpan: item.sourceSpan } : {}),
+        ...normalizePreparedOutput(item, output, value.length, attribution),
         ...(attribution ? { attribution } : {}),
         ...(pictogramSemantics ? { pictogramSemantics } : {})
       };
@@ -188,7 +212,10 @@ function normalizeHistoryEntry(entry) {
 
   const labels = normalizeLabelList(entry.labels);
   const output = normalizeOutputList(entry.output);
-  const pictogramSequence = normalizeReceiverSequence(entry.pictogramSequence);
+  const pictogramSequence = normalizeReceiverSequence(
+    entry.pictogramSequence,
+    output
+  );
   const candidateSentences = normalizeLabelList(entry.candidateSentences);
   const candidates = normalizeExpressionCandidates(
     entry.candidates,
@@ -458,10 +485,11 @@ function sanitizeCommunicationCloudEntry(entry) {
 function normalizeReceiverCorrectionRevision(value) {
   if (!value || typeof value !== 'object') return null;
 
+  const output = normalizeOutputList(value.output);
   return {
     labels: normalizeLabelList(value.labels),
-    output: normalizeOutputList(value.output),
-    pictogramSequence: normalizeReceiverSequence(value.pictogramSequence)
+    output,
+    pictogramSequence: normalizeReceiverSequence(value.pictogramSequence, output)
   };
 }
 

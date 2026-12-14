@@ -252,3 +252,19 @@
     height: 20px;
   }
 }
+
+@media (max-width: 540px) {
+  .ClauseBoardRenderer {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ClauseBoardRenderer__clause {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ClauseBoardRenderer__seqConnector {
+    transform: rotate(90deg);
+  }
+}

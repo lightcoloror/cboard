@@ -1030,7 +1030,7 @@ class API {
       .filter(Boolean);
   }
 
-  async downloadCommunicationPictogram(pictogram) {
+  async downloadCommunicationPictogram(pictogram, { fresh = false } = {}) {
     const url = resolveTrustedApiMediaUrl(pictogram && pictogram.image);
     if (
       !url ||
@@ -1040,10 +1040,29 @@ class API {
     ) {
       throw new Error('Invalid public pictogram media URL');
     }
-    const { data } = await this.axiosInstance.get(url, {
-      responseType: 'blob',
-      timeout: 15000
-    });
+    let data;
+    if (fresh) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch(url, {
+          cache: 'no-store',
+          credentials: 'omit',
+          redirect: 'error',
+          signal: controller.signal
+        });
+        if (!response.ok || Number(response.headers.get('content-length')) > 1024 * 1024)
+          throw new Error('Invalid pictogram response');
+        data = await response.blob();
+      } finally {
+        clearTimeout(timer);
+      }
+    } else {
+      ({ data } = await this.axiosInstance.get(url, {
+        responseType: 'blob',
+        timeout: 15000
+      }));
+    }
     if (
       !data ||
       !data.size ||

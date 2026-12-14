@@ -2079,6 +2079,7 @@ function CommunicationSupportWorkspace({
               }
               onDraftConfirmed={refreshHistory}
               onRejectClarification={continueAfterCandidateRejection}
+              originalCardsFirst={Boolean(autoExpandOnOutput || careMode || onContinueAddingPictures)}
               partnerClarification={Boolean(expressionDraftService)}
               latestConfirmedExpression={historyItems.find(
                 item =>

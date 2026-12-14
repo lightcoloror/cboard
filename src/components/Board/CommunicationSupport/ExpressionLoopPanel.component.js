@@ -1,5 +1,6 @@
 import { consumeBoardOutput } from '../../ListenNumbers/boardReturnSnapshot';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
+import OriginalCardReview from './OriginalCardReview.component';
 import {
   getCupTransferReview,
   getExpressionPictureChoices,
@@ -234,7 +235,19 @@ ExpressionPictureOptions.defaultProps = {
   confirmed: false
 };
 
-function restoreExpressionCandidateRows(pipeline, feedback) {
+function clearRejectedSelection(pipeline) {
+  // The draft contract requires a valid index. It is not consent to row 0.
+  return {
+    ...pipeline,
+    selectedIndex: 0,
+    needsPartnerChoice: true,
+    partnerSelected: false
+  };
+}
+
+function restoreExpressionCandidateRows(pipeline, feedback, rejected) {
+  // A refused group has no accepted row. Preserve every option for undo.
+  if (rejected) return { pipeline: clearRejectedSelection(pipeline), feedback };
   const selected = pipeline.candidateSentences[pipeline.selectedIndex];
   const local = buildLocalExpression(pipeline.outputSnapshot);
   if (
@@ -415,6 +428,7 @@ export default function ExpressionLoopPanel({
   onDraftConfirmed,
   onRejectClarification,
   partnerClarification = false,
+  originalCardsFirst = false,
   latestConfirmedExpression,
   renderPictureSearch,
   outputBarVisible = false,
@@ -500,6 +514,8 @@ export default function ExpressionLoopPanel({
   const [loopState, setLoopState] = useState(() => initialLoopStateRef.current);
   const [showPictureTools, setShowPictureTools] = useState(false);
   const [showSentenceTools, setShowSentenceTools] = useState(false);
+  const [cardStage, setCardStage] = useState('cards');
+  const hasOriginalCards = originalCardsFirst && output.some(tile => tile.image);
   const [stopHasFocus, setStopHasFocus] = useState(false);
   const pictureDisclosureRef = useRef(null);
   const sentenceDisclosureRef = useRef(null);
@@ -776,6 +792,7 @@ export default function ExpressionLoopPanel({
         ? buildLocalExpression(output)
         : loopStateRef.current;
 
+      if (outputChanged || sessionChanged) setCardStage('cards');
       if (outputChanged) {
         if (!isInitial) {
           draftCompletedRef.current = false;
@@ -833,6 +850,7 @@ export default function ExpressionLoopPanel({
         candidatesRejectedRef.current ||
         !active ||
         restoredAutoplayPausedRef.current ||
+        hasOriginalCards ||
         sessionChanged ||
         nextState.needsPartnerChoice
       ) {
@@ -853,6 +871,7 @@ export default function ExpressionLoopPanel({
       outputSignature,
       outputSnapshotKey,
       resetCandidateFeedback,
+      hasOriginalCards,
       active,
       partnerClarification
     ]
@@ -1051,6 +1070,7 @@ export default function ExpressionLoopPanel({
         if (expressionDraftService) setPendingAiRecovery(pending);
         return;
       }
+      setCardStage('cards');
       autoplayControllerRef.current.cancel();
       playRunRef.current += 1;
       aiRunRef.current += 1;
@@ -1112,7 +1132,8 @@ export default function ExpressionLoopPanel({
     const snapshot = record.snapshot;
     const restored = restoreExpressionCandidateRows(
       snapshot.pipeline,
-      snapshot.candidateFeedbackEntries || []
+      snapshot.candidateFeedbackEntries || [],
+      snapshot.rejected
     );
     previousOutputSignatureRef.current = restored.pipeline.outputSignature;
     previousOutputSnapshotRef.current = JSON.stringify(
@@ -1389,7 +1410,25 @@ export default function ExpressionLoopPanel({
     stopPlaybackQueue();
   }
 
+  function changeCardStage(next) {
+    cancelExpressionShare();
+    handleStopPlayback();
+    cancelSpeechPlayback();
+    if (next !== 'check') {
+      setShowSentenceTools(false);
+      // A tentative click must not survive skipping or refusing the group.
+      const current = loopStateRef.current;
+      if (current.needsPartnerChoice && current.partnerSelected && !isConfirmed) {
+        const cleared = { ...current, partnerSelected: false, selectedIndex: 0 };
+        loopStateRef.current = cleared;
+        setLoopState(cleared);
+      }
+    }
+    setCardStage(next);
+  }
+
   function handleRejectCandidates(event) {
+    if (hasOriginalCards) changeCardStage('cards');
     if (!loopStateRef.current.candidateSentences.length) return;
     if (event?.detail === 0)
       nextFocusRef.current = { type: 'continue-pictures' };
@@ -1397,6 +1436,9 @@ export default function ExpressionLoopPanel({
     // Change the guard synchronously, before storage or a provider callback.
     candidatesRejectedRef.current = true;
     setCandidatesRejected(true);
+    const cleared = clearRejectedSelection(loopStateRef.current);
+    loopStateRef.current = cleared;
+    setLoopState(cleared);
     handleStopPlayback();
     cancelSpeechPlayback();
     setIsConfirmed(false);
@@ -1426,7 +1468,9 @@ export default function ExpressionLoopPanel({
       return;
     }
     if (onRejectClarification)
-      onRejectClarification(loopStateRef.current.candidateSentences.slice());
+      onRejectClarification(
+        hasOriginalCards ? null : loopStateRef.current.candidateSentences.slice()
+      );
   }
 
   function continueAddingPictures() {
@@ -1452,6 +1496,10 @@ export default function ExpressionLoopPanel({
       return;
     }
     candidateFeedbackDraftIdRef.current = null;
+    // Legacy feedback-only drafts can have no saved choice guard.
+    const unselected = clearRejectedSelection(loopStateRef.current);
+    loopStateRef.current = unselected;
+    setLoopState(unselected);
     candidatesRejectedRef.current = false;
     setCandidatesRejected(false);
     if (onContinueAddingPictures && onRejectClarification)
@@ -1676,6 +1724,7 @@ export default function ExpressionLoopPanel({
     draftCompletedRef.current = false;
     candidatesRejectedRef.current = false;
     nextFocusRef.current = { type: 'confirm' };
+    setCardStage('check');
     setCandidatesRejected(false);
     loopStateRef.current = next;
     setLoopState(next);
@@ -1930,7 +1979,8 @@ export default function ExpressionLoopPanel({
     }
     const restored = restoreExpressionCandidateRows(
       snapshot.pipeline,
-      snapshot.candidateFeedbackEntries || []
+      snapshot.candidateFeedbackEntries || [],
+      snapshot.rejected
     );
     previousOutputSignatureRef.current = restored.pipeline.outputSignature;
     previousOutputSnapshotRef.current = JSON.stringify(
@@ -2209,6 +2259,8 @@ export default function ExpressionLoopPanel({
       ? getCupTransferReview(loopState.outputSnapshot)
       : null;
   const hasPictureChoices = orderedPictures.length > 0 || Boolean(actionReview);
+  const useOriginalCards = hasOriginalCards && !repairSource && !isConfirmed;
+  const showCandidates = !useOriginalCards || cardStage === 'check';
   function chooseTransferAction() {
     if (!actionReview || candidatesRejectedRef.current || isConfirmed) return;
     cancelExpressionShare();
@@ -2256,7 +2308,23 @@ export default function ExpressionLoopPanel({
 
   const expressionReview = (
     <div className="CommunicationSupportPanel__expressionReview">
-      {(candidatesRejected || candidatePhase !== 'idle' || isGeneratingAi) && (
+      {useOriginalCards && active && (
+        <OriginalCardReview
+          output={output}
+          stage={cardStage}
+          offerCheck={hasPictureChoices}
+          rejected={candidatesRejected}
+          onStage={changeCardStage}
+          onReject={handleRejectCandidates}
+          onAdd={() => {
+            changeCardStage('cards');
+            continueAddingPictures();
+          }}
+        />
+      )}
+      {(candidatesRejected ||
+        (showCandidates && candidatePhase !== 'idle') ||
+        isGeneratingAi) && (
         <div
           className={
             hasPictureChoices
@@ -2283,7 +2351,7 @@ export default function ExpressionLoopPanel({
                     ))}
                 </div>
               )}
-              {loopState.needsPartnerChoice && !hasOnlyOriginalWords && (
+              {loopState.needsPartnerChoice && !hasOnlyOriginalWords && !useOriginalCards && (
                 <p>请双方核对后选择合适的说法。</p>
               )}
               {actionReview ? (
@@ -2544,7 +2612,9 @@ export default function ExpressionLoopPanel({
                         />
                       ))}
                     <span>
-                      {pipeline.candidateSentences[pipeline.selectedIndex] ||
+                      {(!record.snapshot.rejected &&
+                        (!pipeline.needsPartnerChoice || pipeline.partnerSelected) &&
+                        pipeline.candidateSentences[pipeline.selectedIndex]) ||
                         pipeline.outputSnapshot
                           .map(tile => tile.label)
                           .join('、')}
@@ -2809,13 +2879,17 @@ export default function ExpressionLoopPanel({
             ref={sentenceDisclosureRef}
             aria-expanded={showSentenceTools}
             aria-controls="expression-sentence-tools"
-            onClick={() => setShowSentenceTools(value => !value)}
+            onClick={() => {
+              if (useOriginalCards && !showSentenceTools && !candidatesRejected)
+                setCardStage('check');
+              setShowSentenceTools(value => !value);
+            }}
           >
             {showSentenceTools ? '收起句子工具' : '确认、补说与更正'}
           </Button>
           <div
             id="expression-sentence-tools"
-            hidden={!showSentenceTools && !hasPictureChoices}
+            hidden={!showSentenceTools && !(showCandidates && hasPictureChoices)}
           >
             {repairSource && (
               <div role="status">
@@ -3114,6 +3188,7 @@ ExpressionLoopPanel.propTypes = {
   allowLegacyOutput: PropTypes.bool,
   active: PropTypes.bool,
   onDraftConfirmed: PropTypes.func,
+  originalCardsFirst: PropTypes.bool,
   partnerClarification: PropTypes.bool,
   onRejectClarification: PropTypes.func,
   latestConfirmedExpression: PropTypes.object,

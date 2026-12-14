@@ -395,7 +395,7 @@ test('physical handoff uses the reviewed source and keeps the participants in th
   const state = buildReceiverLoopState(text, boards.advanced, { intl });
   const item = state.reviewItems.find(row => row.token === '递给');
   expect(state.reviewItems.map(row => row.token).join('')).toBe(text);
-  expect(item.tile.tile.image).toBe('/symbols/mulberry/give_,_to.svg');
+  expect(item.tile.tile.image).toBe('/symbols/cboard/hand_over_right.svg');
   const wrong = {
     id: 'not-handoff',
     displayLabel: '给',

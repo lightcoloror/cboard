@@ -9,6 +9,7 @@ import {
 } from './correctionMemory';
 import { getPictogramAttribution } from './pictogramAttribution';
 import { normalizePictogramSemantics } from './pictogramSemantics';
+import { prepareReceiverSequence } from './receiverOutputEvidence';
 
 export const RECEIVER_RECORD_STATUS = {
   draft: 'draft',
@@ -96,7 +97,7 @@ function getReviewItemLabel(item) {
   ).trim();
 }
 
-function buildReceiverRevisionSnapshot(items) {
+function buildReceiverRevisionSnapshot(items, captureOutput = false) {
   const list = Array.isArray(items) ? items : [];
   const pictogramSequence = list.map(item => {
     const candidate = item && item.tile;
@@ -168,7 +169,9 @@ function buildReceiverRevisionSnapshot(items) {
       .map(item => item.label)
       .filter(Boolean),
     output,
-    pictogramSequence
+    pictogramSequence: captureOutput
+      ? prepareReceiverSequence(pictogramSequence, output)
+      : pictogramSequence
   };
 }
 
@@ -303,7 +306,10 @@ function buildReceiverCorrection(
     pictogramIdsBefore: getReviewPictogramIds(beforeItems),
     pictogramIdsAfter: getReviewPictogramIds(afterItems),
     revisionBefore: buildReceiverRevisionSnapshot(beforeItems),
-    revisionAfter: buildReceiverRevisionSnapshot(afterItems),
+    revisionAfter: buildReceiverRevisionSnapshot(
+      afterItems,
+      context === RECEIVER_CORRECTION_CONTEXTS.caregiverHistoryReview
+    ),
     isUsedForLearning:
       Boolean(isUsedForLearning) &&
       !(

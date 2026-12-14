@@ -82,6 +82,31 @@ describe('communication API calls', () => {
       })
     ).rejects.toThrow('exceeds');
   });
+  test('requests fresh public pictogram bytes without credentials for a stored review', async () => {
+    const original = window.fetch;
+    const media = { image: '/pictograms/arasaac/2392/image' };
+    const image = new Blob(['synthetic bytes'], { type: 'image/png' });
+    const fetchImage = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true, headers: { get: () => String(image.size) }, blob: async () => image
+      })
+      .mockResolvedValueOnce({ ok: false });
+    window.fetch = fetchImage;
+    try {
+      await expect(API.downloadCommunicationPictogram(media, { fresh: true })).resolves.toBe(image);
+      expect(fetchImage).toHaveBeenCalledWith(
+        expect.stringMatching(/\/pictograms\/arasaac\/2392\/image$/),
+        expect.objectContaining({ cache: 'no-store', credentials: 'omit', redirect: 'error' })
+      );
+      await expect(API.downloadCommunicationPictogram(media, { fresh: true })).rejects.toThrow('Invalid pictogram response');
+      await expect(API.downloadCommunicationPictogram(
+        { image: 'https://untrusted.invalid/pictograms/arasaac/2392/image' }, { fresh: true }
+      )).rejects.toThrow('Invalid public');
+      expect(fetchImage).toHaveBeenCalledTimes(2);
+    } finally {
+      window.fetch = original;
+    }
+  });
   test('sends current expression without stored history at the API boundary', async () => {
     const post = jest.spyOn(API.axiosInstance, 'post').mockResolvedValue({
       data: { candidates: ['我要喝水。'] }

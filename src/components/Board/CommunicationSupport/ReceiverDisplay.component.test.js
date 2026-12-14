@@ -4,6 +4,7 @@ import { act } from 'react-dom/test-utils';
 import FullScreenDialog from '../../UI/FullScreenDialog';
 import ReceiverDisplay from './ReceiverDisplay.component';
 import Symbol from '../Symbol';
+import { receiverDisplayFixture } from './receiverDisplay.fixture';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import fs from 'fs';
@@ -137,7 +138,7 @@ describe('ReceiverDisplay', () => {
     expect(keys).toEqual(['water-0', 'water-1']);
   });
 
-  test('shows the retraction on the earlier card without replacing either picture', () => {
+  test('hides the withdrawn picture while retaining source text and correction', () => {
     const originalText = '热水，唔係，要冷水。';
     let start = 0;
     const sequence = ['热水', '，', '唔', '係', '，', '要', '冷水', '。'].map(
@@ -163,6 +164,10 @@ describe('ReceiverDisplay', () => {
         items={items}
         sequence={sequence}
         speechText={originalText}
+        feedbackQuestion="你明白了吗？"
+        understoodLabel="明白了"
+        notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再说一次"
         onClose={jest.fn()}
         onFeedback={jest.fn()}
         onReplay={jest.fn()}
@@ -171,19 +176,13 @@ describe('ReceiverDisplay', () => {
     const rows = wrapper.find('.CommunicationSupportPanel__displayItem');
     const badge = '.CommunicationSupportPanel__retractedPicture';
     expect(rows.find(badge)).toHaveLength(1);
-    expect(
-      rows
-        .first()
-        .find(badge)
-        .find('img')
-        .prop('src')
-    ).toBe('/symbols/mulberry/no.svg');
+    expect(rows.first().find(badge).text()).toContain('已撤回');
+    expect(rows.first().find(Symbol)).toHaveLength(0);
     expect(rows.at(6).find(badge)).toHaveLength(0);
     expect(
       wrapper.find('.CommunicationSupportPanel__originalText').text()
     ).toBe(originalText);
     expect(wrapper.find(Symbol).map(item => item.prop('image'))).toEqual([
-      '/hot.svg',
       '/cold.svg'
     ]);
   });
@@ -225,6 +224,99 @@ describe('ReceiverDisplay', () => {
       );
     }
   );
+
+  test('keeps a withdrawn segment out of isolated replay and shared pictures', async () => {
+    const onReplay = jest.fn();
+    const onShare = jest.fn(() => Promise.resolve({ message: '本机测试' }));
+    const speechText = '我要热水，不是，要冷水';
+    const payload = receiverDisplayFixture([
+      '我', '要', { label: '热水', image: '/hot.svg' },
+      '，', '不是', '，', '要', { label: '冷水', image: '/cold.svg' }
+    ]);
+    const wrapper = shallow(
+      <ReceiverDisplay
+        open
+        title="接收端全屏展示"
+        {...payload}
+        speechText={speechText}
+        feedbackQuestion="你明白了吗？"
+        understoodLabel="明白了"
+        notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再说一次"
+        onClose={jest.fn()}
+        onFeedback={jest.fn()}
+        onShare={onShare}
+        onReplay={onReplay}
+      />
+    );
+    const tap = action =>
+      wrapper
+        .find(PatientActionButton)
+        .filterWhere(button => button.prop('action') === action)
+        .prop('onClick')();
+    tap(PATIENT_ACTION_IDS.fullscreen);
+    expect(wrapper.find('p[aria-live="polite"]').text()).toContain('含撤回图卡');
+    tap(PATIENT_ACTION_IDS.repeat);
+    expect(onReplay.mock.calls).toEqual([[]]);
+    await act(async () => { await tap(PATIENT_ACTION_IDS.share); });
+    const [visible, options] = onShare.mock.calls[0];
+    expect(visible.filter(item => item.image).map(item => item.image)).toEqual(['/cold.svg']);
+    expect(options.speechText).toBe('我要〔已撤回〕，不是，要冷水');
+    expect(visible[2]).toEqual({
+      label: '已撤回', retracted: true, textOnly: true
+    });
+    expect(wrapper.find('.CommunicationSupportPanel__originalText').text()).toBe(speechText);
+    expect(payload.items[2].image).toBe('/hot.svg');
+  });
+
+  test('masks only the withdrawn occurrence on share, preserving negation and the same word later', async () => {
+    const speechText = '我要热水，不是，要冷水。爸爸不要热水。';
+    const hot = { label: '热水', image: '/hot.svg' };
+    const payload = receiverDisplayFixture([
+      '我', '要', hot, '，', '不', '是', '，', '要',
+      { label: '冷水', image: '/cold.svg' }, '。', '爸爸', '不', '要', hot, '。'
+    ]);
+    const onShare = jest.fn(async () => ({ ok: true }));
+    const onFeedback = jest.fn();
+    const onReplay = jest.fn();
+    const display = open => shallow(
+      <ReceiverDisplay
+        open={open}
+        title="接收端全屏展示"
+        {...payload}
+        speechText={speechText}
+        feedbackQuestion="你明白了吗？"
+        understoodLabel="明白了"
+        notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再说一次"
+        onClose={jest.fn()}
+        onFeedback={onFeedback}
+        onShare={onShare}
+        onReplay={onReplay}
+      />
+    );
+    const closed = display(false);
+    const closedShare = closed.find(PatientActionButton).filterWhere(
+      button => button.prop('action') === PATIENT_ACTION_IDS.share
+    );
+    if (closedShare.length) await act(async () => { await closedShare.prop('onClick')(); });
+    expect(onShare).not.toHaveBeenCalled();
+    closed.unmount();
+    const wrapper = display(true);
+    const share = wrapper.find(PatientActionButton).filterWhere(
+      button => button.prop('action') === PATIENT_ACTION_IDS.share
+    );
+    await act(async () => { await share.prop('onClick')(); });
+    const [cards, options] = onShare.mock.calls[0];
+    expect(options.speechText).toBe('我要〔已撤回〕，不是，要冷水。爸爸不要热水。');
+    expect(cards.filter(card => card.image).map(card => card.image)).toEqual([
+      '/cold.svg', '/hot.svg'
+    ]);
+    expect(wrapper.prop('open')).toBe(true);
+    expect(wrapper.find('.CommunicationSupportPanel__originalText').text()).toBe(speechText);
+    expect(onReplay).not.toHaveBeenCalled();
+    expect(onFeedback).not.toHaveBeenCalled();
+  });
 
   test('shares the confirmed sequence without closing the display', async () => {
     const onClose = jest.fn();

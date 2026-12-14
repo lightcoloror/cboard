@@ -20,7 +20,7 @@ import {
   countPendingMissingTokens,
   findSafeLocalMissingTokenResolutions,
   getMissingTokenSuggestions,
-  getMissingTokenVisualReview
+  getStoredMissingTokenReview
 } from '../../../common/communicationSupport/missingTokens';
 import {
   buildAiGeneratedRuntimePictogram,
@@ -160,10 +160,11 @@ export default function MissingTokenQueue({
     if (cachingRef.current) return;
     const source = sourceTextRef.current;
     const scope = getCommunicationStorageScopeKey();
-    const visualReview = getMissingTokenVisualReview(record, pictogram);
+    const visualReview = getStoredMissingTokenReview(record, pictogram);
     if (visualReview?.verdict === 'conflict') return;
     cachingRef.current = true;
     setCachingRecordId(record.id);
+    if (visualReview) imagePreparationRef.current.cancel();
     try {
       // Reuse the private-image byte representation and the scoped repository.
       // A remote URL alone is never evidence of offline availability.
@@ -946,7 +947,7 @@ MissingTokenQueue.defaultProps = {
   aiImageGenerationAvailable: false,
   onGeneratePictogram: null,
   readPrivateImage: readPersonalImageBlob,
-  downloadOnlineImage: pictogram =>
-    API.downloadCommunicationPictogram(pictogram),
+  downloadOnlineImage: (pictogram, options) =>
+    API.downloadCommunicationPictogram(pictogram, options),
   copyOverrides: null
 };

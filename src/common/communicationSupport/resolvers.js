@@ -1,3 +1,5 @@
+export const HANDOVER_IMAGE = '/symbols/cboard/hand_over_right.svg';
+
 const boardUtterancesByReceivedConcept = new Map([
   ['上厕所', '我想上厕所'],
   ['不舒服', '我不舒服'],

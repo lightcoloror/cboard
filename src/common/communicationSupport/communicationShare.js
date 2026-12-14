@@ -10,6 +10,7 @@ export const MAX_RECEIVER_SHARE_ITEMS = 40;
 const CANVAS_PADDING = 64;
 const CARD_GAP = 24;
 const CARD_HEIGHT_SINGLE = 320;
+const SHARE_CUP_IMAGE = '/symbols/mulberry/mug_2.svg';
 const PURE_PUNCTUATION_PATTERN = /^[\s.,!?;:'"()[\]{}\-_/\\~`@#$%^&*+=<>|，。！？；：、（）【】《》“”‘’—…·～]+$/;
 
 function normalizeText(value, maxLength) {
@@ -45,11 +46,23 @@ export function buildExpressionSharePayload(sentence) {
 
 function normalizeReceiverShareItem(item, index) {
   if (!item || typeof item !== 'object') return null;
+  if (item.retracted === true) {
+    return {
+      id: `share-item-${index + 1}`,
+      label: '已撤回',
+      image: '',
+      retracted: true
+    };
+  }
   const label = normalizeText(item.label, 48);
-  const image = normalizeText(item.image, 2048);
+  const image =
+    normalizeText(item.image, 2048) ||
+    (item.textOnly === true && label === '杯' ? SHARE_CUP_IMAGE : '');
   if (!label && !image) return null;
   if (!image && PURE_PUNCTUATION_PATTERN.test(label)) return null;
-  const attribution = getPictogramAttribution(item);
+  const attribution = getPictogramAttribution(
+    image === SHARE_CUP_IMAGE && !item.image ? { image } : item
+  );
   const attributionText = formatPictogramAttribution(attribution);
 
   return {
@@ -137,8 +150,11 @@ export function buildReceiverShareLayout(document) {
     20;
 
   if (document.speechText) {
+    const heading = document.items.some(item => item.retracted)
+      ? '照护者原文（隐藏已撤回词）：'
+      : '照护者原文：';
     const speechLines = wrapCommunicationShareText(
-      `照护者原文：${document.speechText}`,
+      heading + document.speechText,
       30
     );
     appendTextLines(textBlocks, speechLines, {
@@ -182,7 +198,8 @@ export function buildReceiverShareLayout(document) {
       y: imageY,
       width: imageSize,
       height: imageSize,
-      label: item.label
+      label: item.label,
+      retracted: item.retracted === true
     });
     textBlocks.push({
       text: String(index + 1).padStart(2, '0'),
@@ -270,6 +287,18 @@ function drawPlaceholder(context, block) {
   );
 }
 
+function drawWithdrawal(context, block) {
+  context.fillStyle = '#e4e9e6';
+  context.fillRect(block.x, block.y, block.width, block.height);
+  context.fillStyle = '#40534b';
+  context.fillRect(
+    block.x + block.width / 4,
+    block.y + block.height / 2 - 8,
+    block.width / 2,
+    16
+  );
+}
+
 function getContainedImageRect(image, block) {
   const sourceWidth = Number(image && (image.naturalWidth || image.width));
   const sourceHeight = Number(image && (image.naturalHeight || image.height));
@@ -329,6 +358,10 @@ export async function renderReceiverShareLayout(context, layout, loadImage) {
   let loadedImageCount = 0;
   let failedImageCount = 0;
   for (const block of layout.imageBlocks) {
+    if (block.retracted) {
+      drawWithdrawal(context, block);
+      continue;
+    }
     if (!block.source) {
       failedImageCount += 1;
       drawPlaceholder(context, block);

@@ -427,7 +427,8 @@ test('keeps reviewed bytes and hides a conflict after changing context and reloa
     expect(
       getMissingTokenSuggestions(record, source).map(item => item.id)
     ).toEqual([second.id]);
-    expect(getMissingTokenVisualReview(record, second, source).verdict).toBe(
+    expect(getMissingTokenVisualReview(record, second)).toBeNull();
+    expect(getMissingTokenVisualReview(record, second, { currentSha256: secondHash }).verdict).toBe(
       'uncertain'
     );
     expect(
@@ -454,7 +455,7 @@ test('keeps reviewed bytes and hides a conflict after changing context and reloa
     expect(
       getMissingTokenSuggestions(restored, '另一句').map(item => item.id)
     ).toEqual([second.id]);
-    expect(getMissingTokenVisualReview(restored, second).sha256).toBe(
+    expect(getMissingTokenVisualReview(restored, second, { currentSha256: secondHash }).sha256).toBe(
       secondHash
     );
   } finally {

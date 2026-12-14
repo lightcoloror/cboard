@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import UndoIcon from '@material-ui/icons/Undo';
 import { isCordova } from '../../../cordova-util';
 import './ClauseBoardRenderer.css';
 
@@ -141,12 +142,13 @@ export function hasResolvedDistinctTransferStage(clauseIr, items = []) {
   );
   return (
     transfers.length > 0 &&
-    transfers.every(clause =>
-      hasDistinctParticipantCards(
-        resolveConfirmedParticipantCard(clause.agent, items),
-        resolveConfirmedParticipantCard(clause.recipient, items)
-      )
-    )
+    transfers.every(clause => {
+      const cards = pickClauseVisualItems(clause, items);
+      return hasDistinctParticipantCards(
+        resolveConfirmedParticipantCard(clause.agent, cards),
+        resolveConfirmedParticipantCard(clause.recipient, cards)
+      );
+    })
   );
 }
 
@@ -192,27 +194,15 @@ ClauseTileImage.propTypes = {
 };
 
 function pickClauseVisualItems(clause, items = []) {
-  if (!Array.isArray(items) || items.length === 0) return [];
-  const clauseTokens = Array.isArray(clause.tokens) ? clause.tokens : [];
-  if (clauseTokens.length > 0) {
-    const picked = [];
-    for (const tok of clauseTokens) {
-      const hit = items.find(
-        it =>
-          it &&
-          !picked.includes(it) &&
-          normalizeLabel(it.originalToken || it.label) === normalizeLabel(tok)
-      );
-      if (hit) picked.push(hit);
-    }
-    if (picked.length > 0) return picked;
+  // Labels can recur with different pictures, or inside a longer word.
+  const indices = clause.itemIndices;
+  if (!Array.isArray(indices) || !Array.isArray(items)) return [];
+  const picked = [];
+  for (const index of indices) {
+    if (!Number.isInteger(index) || !items[index]) return [];
+    picked.push(items[index]);
   }
-  const segText = String(clause.text || '');
-  const matched = items.filter(it => {
-    const lbl = normalizeLabel((it && (it.originalToken || it.label)) || '');
-    return lbl && segText.includes(lbl);
-  });
-  return matched;
+  return picked;
 }
 
 export default function ClauseBoardRenderer({
@@ -239,18 +229,21 @@ export default function ClauseBoardRenderer({
       data-clause-ir-version={clauseIr.version || 'clause-ir.v1'}
     >
       {clauseIr.clauses.map((clause, index) => {
-        const isNegated = clause.polarity === 'negated';
+        const showProhibition = clause.showProhibition === true;
+        const visualItems = pickClauseVisualItems(clause, items);
         const isActive = activeStepIndex === null || activeStepIndex === index;
-        const agentCard = resolveConfirmedParticipantCard(clause.agent, items);
+        const agentCard = resolveConfirmedParticipantCard(
+          clause.agent,
+          visualItems
+        );
         const recipientCard = resolveConfirmedParticipantCard(
           clause.recipient,
-          items
+          visualItems
         );
         const hasTransferStage = hasDistinctParticipantCards(
           agentCard,
           recipientCard
         );
-        const visualItems = pickClauseVisualItems(clause, items);
         const temporalLabel = normalizeLabel(
           clause.temporal && clause.temporal.text
         );
@@ -263,20 +256,22 @@ export default function ClauseBoardRenderer({
         const coreObjectLabel = objectLabel || actionLabel || clause.text;
         const centerItem =
           hasTransferStage &&
-          items.find(
+          visualItems.find(
             item =>
               hasPicture(item) &&
               itemLabel(item) === (objectLabel || actionLabel)
           );
 
-        const badgeLabels = Array.from(
-          new Set([
-            ...(clause.temporal && clause.temporal.text
-              ? [clause.temporal.text]
-              : []),
-            ...(Array.isArray(clause.modifiers) ? clause.modifiers : [])
-          ])
-        );
+        const badgeLabels = visualItems.some(item => item.retracted)
+          ? []
+          : Array.from(
+              new Set([
+                ...(clause.temporal && clause.temporal.text
+                  ? [clause.temporal.text]
+                  : []),
+                ...(Array.isArray(clause.modifiers) ? clause.modifiers : [])
+              ])
+            );
 
         return (
           <React.Fragment key={clause.id || `clause-${index}`}>
@@ -290,10 +285,10 @@ export default function ClauseBoardRenderer({
             )}
             <section
               className={`ClauseBoardRenderer__clause${
-                isNegated ? ' ClauseBoardRenderer__clause--negated' : ''
+                showProhibition ? ' ClauseBoardRenderer__clause--negated' : ''
               }${!isActive ? ' ClauseBoardRenderer__clause--dimmed' : ''}`}
               aria-label={`第 ${clause.order || index + 1} 步：${
-                isNegated ? '不要 ' : ''
+                showProhibition ? '禁止，' : ''
               }${clause.text}`}
               data-polarity={clause.polarity}
             >
@@ -303,7 +298,7 @@ export default function ClauseBoardRenderer({
                     {clause.order || index + 1}
                   </span>
                 )}
-                {isNegated && (
+                {showProhibition && (
                   <span className="ClauseBoardRenderer__negBadge" role="status">
                     <svg
                       className="ClauseBoardRenderer__negSvg"
@@ -416,7 +411,8 @@ export default function ClauseBoardRenderer({
                         <ClauseTileImage
                           item={centerItem}
                           showNegation={
-                            isNegated && itemLabel(centerItem) !== temporalLabel
+                            showProhibition &&
+                            itemLabel(centerItem) !== temporalLabel
                           }
                         />
                       )}
@@ -474,23 +470,31 @@ export default function ClauseBoardRenderer({
                           <ClauseTileImage
                             item={item}
                             showNegation={
-                              isNegated && itemLabel(item) !== temporalLabel
+                              showProhibition && itemLabel(item) !== temporalLabel
                             }
                           />
                         ) : (
                           <div className="ClauseBoardRenderer__textFallback">
-                            <strong>{item.label}</strong>
+                            {item.retracted ? (
+                              <strong className="CommunicationSupportPanel__retractedPicture">
+                                <UndoIcon /> 已撤回
+                              </strong>
+                            ) : (
+                              <strong>{item.label}</strong>
+                            )}
                           </div>
                         )}
-                        <span className="ClauseBoardRenderer__tileLabel">
-                          {item.label}
-                        </span>
+                        {(hasPicture(item) || item.retracted) && (
+                          <span className="ClauseBoardRenderer__tileLabel">
+                            {item.retracted ? <s>{item.label}</s> : item.label}
+                          </span>
+                        )}
                       </div>
                     ))
                   ) : (
                     <div className="ClauseBoardRenderer__tile">
                       <span className="ClauseBoardRenderer__tileLabel">
-                        {clause.action ? clause.action.lemma : clause.text}
+                        {clause.text}
                       </span>
                     </div>
                   )}

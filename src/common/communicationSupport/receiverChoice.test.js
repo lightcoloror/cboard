@@ -370,11 +370,12 @@ test('pointing is specific to the third-person recipient in both versions', () =
   const text = '我想飲水，定請你遞水畀佢？';
   const me = text.replace('佢', '我');
   const [want, recipient] = getReceiverChoiceOptions(text, []);
-  expect(recipient.pictures).toEqual(
-    ['water', 'give_,_to', 'point_,_to', 'who'].map(
-      file => '/symbols/mulberry/' + file + '.svg'
-    )
-  );
+  expect(recipient.pictures).toEqual([
+    '/symbols/mulberry/water.svg',
+    '/symbols/cboard/hand_over_right.svg',
+    '/symbols/mulberry/point_,_to.svg',
+    '/symbols/mulberry/who.svg'
+  ]);
   expect(isReceiverChoiceResponse(text, [], recipient.id, me)).toBe(false);
   expect(isReceiverChoiceResponse(me, [], recipient.id)).toBe(false);
   expect(isReceiverChoiceResponse(text, [], 'pass-water-to-me')).toBe(false);

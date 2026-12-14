@@ -91,6 +91,13 @@ export function getMissingTokenVisualReview(record, picture, options = {}) {
   return findVisualReview(record?.contextualVisualReview, picture, options);
 }
 
+// A receipt is a constraint for the download, not approval of the URL.
+export function getStoredMissingTokenReview(record, picture) {
+  return record?.contextualVisualReview?.reviews?.find(
+    review => review?.id === picture?.id
+  ) || null;
+}
+
 export function getMissingTokenVisualReviewStatus(
   record,
   picture,
@@ -149,11 +156,10 @@ export function getMissingTokenSuggestions(record, sourceText, options = {}) {
       isPictogramAllowedInContext(record.normalizedToken, picture, {
         sourceText
       }) &&
-      findVisualReview(
-        visual,
-        picture,
-        currentReviewOptions(options, picture.id)
-      )?.verdict !== 'conflict'
+      !visual?.reviews?.some(
+        review => review.id === picture.id &&
+          review.image === picture.image && review.verdict === 'conflict'
+      )
   );
   const intent = receiverVisualIntent(record?.normalizedToken, sourceText)
     ?.intent;
@@ -199,14 +205,30 @@ export function getReceiverOnlineSuggestions(
       record,
       picture,
       currentReviewOptions(options, picture.id)
-    )
+    ),
+    storedReview: getStoredMissingTokenReview(record, picture)
   }));
   const verifiedMatches = sameIntent
     ? suggestions.filter(item => item.review?.verdict === 'match')
     : [];
+  const pendingMatches = sameIntent
+    ? suggestions.filter(({ picture, storedReview }) =>
+        storedReview?.verdict === 'match' &&
+        getMissingTokenVisualReviewStatus(
+          record, picture, currentReviewOptions(options, picture.id)
+        ).reason === 'image-digest-unavailable'
+      )
+    : [];
   return suggestions.map(item => ({
     ...item,
-    canPrefill: verifiedMatches.length === 1 && verifiedMatches[0] === item
+    canPrefill:
+      pendingMatches.length === 0 &&
+      verifiedMatches.length === 1 &&
+      verifiedMatches[0] === item,
+    verifyBeforePrefill:
+      verifiedMatches.length === 0 &&
+      pendingMatches.length === 1 &&
+      pendingMatches[0] === item
   }));
 }
 
@@ -225,9 +247,10 @@ export function normalizeMissingTokenVisualReview(value, candidates = []) {
       )
         return false;
       const picture = candidates.find(candidate => candidate.id === item.id);
-      return picture
-        ? validatePictogramVisualReview(item, picture).valid
-        : item.verdict === 'conflict';
+      if (!picture) return item.verdict === 'conflict';
+      // Keep the receipt even when pending or stale so a later download
+      // cannot accidentally fall back to an unreviewed confirmation.
+      return true;
     })
     .slice(0, MAX_MISSING_TOKEN_SUGGESTIONS)
     .map(({ id, image, sha256, verdict, assetVersion }) => ({

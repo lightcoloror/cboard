@@ -1,3 +1,9 @@
+import {
+  hasReceiverQuestion,
+  isQuestionNegationAt,
+  receiverSourceSpans
+} from './receiverReading';
+
 export const CLAUSE_IR_VERSION = 'clause-ir.v1';
 
 export const CRITICAL_MODIFIERS = Object.freeze([
@@ -33,14 +39,35 @@ const TEMPORAL_TERMS = Object.freeze([
   '下午'
 ]);
 
-const NEGATION_RE = /(不要再|不想|不要|不能|别|没|勿|暂停|停止|禁止)/gu;
-const LEADING_NEGATION_RE = /^(?:不要再|不要|不能|不想|别|没|勿|禁止|暂停|停止)+/u;
+// Consume lexical exceptions and A-not-A questions before looking for a
+// prohibition. Only the capturing branch is a negative operator.
+const NEGATION_RE = /不得不|没关系|没事|没问题|特别|分别|区别|别人|要不要|能不能|可不可以|是不是|有没有|想不想|吃不吃|喝不喝|係唔係|要唔要|(不要再|不想|不要|不能|不是|不许|不可|不准|不让|不讓|不允许|不(?=叫|托|请|喝|吃|去|递|拿|给|把|用|需要|回|想)|唔[係系好想要使]|唔(?=飲|饮|食|畀|俾)|别|没|勿|暂停|停止|禁止)/gu;
+const LEADING_NEGATION_RE = /^(?:不要再|不要|不能|不想|不许|不准|唔好|别|没|勿|禁止|暂停|停止)+/u;
 const NON_PARTICIPANT_RE = /^(?:不要再|不要|不能|不想|别|没|勿|禁止|暂停|停止|现在|明天|今天|饭前|饭后|早上|中午|下午|晚上|睡前|可以|应该|必须|一起|先|再|然后|之后|请|麻烦|劳驾)$/u;
-const BENIGN_NEG_RE = /^(?:没关系|没事|没问题)$/u;
-const SEQ_MARKER_RE = /(?:先.{1,12}(?:再|然后|后)|饭前.{0,8}饭后|饭后.{1,6}再|然后|之后)/u;
+const AMBIGUOUS_REFERENCE = /^(?:[他她它佢](?:们|哋)?|自己|本人|这[个些]|那[个些]|[呢嗰]個|谁|哪[个位])$/u;
+const CONDITION_RE = /如果|假如|除非|只要.+就|只有.+才|要是.+就|等(?!一下|一会儿|一阵)[^。！？!?；;]+再/u;
 const PUNCT_STRIP_RE = /^[，。；、,.;！!？?\s]+|[，。；、,.;！!？?\s]+$/gu;
-const LEADING_CONJ_RE = /^(?:但是|不过|可是|而是|但|然后|之后|接着|最后|并且|而且|再)/u;
+const LEADING_CONJ_RE = /^(?:但是|不过|可是|而是|但|然后|之后|接着|最后|并且|而且|再(?!见))/u;
 const CONTRAST_MARKERS = Object.freeze(['但是', '不过', '可是', '而是', '但']);
+
+function negations(text) {
+  return Array.from(text.matchAll(NEGATION_RE)).filter(
+    match => match[1] && !isQuestionNegationAt(text, match.index)
+  );
+}
+
+// A negative statement, a correction or a reported instruction is not a
+// command to the listener. Reserve the badge for direct, explicit prohibitions.
+const DIRECT_PROHIBITION = /^(?:请|麻烦)?(?:你|您)?(?:现在|先|暂时|再|饭前|饭后|睡前)*(?:别|不要|禁止|勿|不许|不准|唔好)(?:再|先|马上)?(?:喝|飲|饮|吃|食|服|去|拿|给|递|把|将|走|动|碰|开|关|用|吸|跑|站|坐|下|上|过|离|出|进|做|停|打|推|拉)/u;
+const NON_DIRECT_CONTEXT = /[“”「」『』"]|说|說|讲|講|问|問|告诉|转告|提醒|嘱咐|叮嘱|吩咐|[，,]\s*(?:而是|不是|唔[係系]|(?:我|你)?(?:要|想要)|换成|改成)/u;
+
+function hasIndirectContext(text) {
+  return NON_DIRECT_CONTEXT.test(text) || hasReceiverQuestion(text);
+}
+
+export function hasClauseCondition(text) {
+  return CONDITION_RE.test(text);
+}
 
 function isQuotativeLeadClause(clauseText) {
   const trimmed = String(clauseText || '').trim();
@@ -101,7 +128,7 @@ function splitClauseSpans(sourceText) {
   const rough = [];
   let start = 0;
   for (let i = 0; i < text.length; i += 1) {
-    if ('，。；,;\n'.includes(text[i])) {
+    if ('，。；！？,;!?\n'.includes(text[i])) {
       if (i > start) rough.push([start, i]);
       start = i + 1;
     }
@@ -117,28 +144,32 @@ function splitClauseSpans(sourceText) {
     const chunkBase = s + leadOffset;
 
     for (const [base, subTrimmed] of splitChunkOnContrast(chunkBase, trimmed)) {
-      const seqMatch = subTrimmed.match(
-        /^(先.{1,14}?)(再|然后|之后)(.{1,16})$/u
+      // 再 can mean repetition under a prohibition. Never split 不要再吃药
+      // into a prohibition with no action and an affirmative medication step.
+      const ordered = /^(?:请|麻烦)?(?:你|我|我们|妈妈|爸爸|护士|医生)?先(?!生)/u.test(
+        subTrimmed
       );
-      if (seqMatch) {
-        const len1 = seqMatch[1].length;
-        const connLen = seqMatch[2].length;
-        finalSpans.push([base, base + len1]);
-        finalSpans.push([
-          base + len1,
-          base + len1 + connLen + seqMatch[3].length
-        ]);
-        continue;
+      let step = 0;
+      for (const marker of subTrimmed.matchAll(
+        /然后|之后|(?:饭后|饭前|睡前)(?=再|才)|再(?!见)/gu
+      )) {
+        const at = marker.index;
+        if (at <= step || at + marker[0].length === subTrimmed.length) continue;
+        const head = subTrimmed.slice(step, at);
+        if (
+          marker[0] === '再' &&
+          (!ordered ||
+            /(?:先|不|不要|不能|不用|不必|不准|不许|别|勿|唔好|禁止|饭后|饭前|睡前|然后|之后)$/u.test(
+              head
+            ))
+        )
+          continue;
+        if (/^(?:请|先|再|等|现在|别|不要|不能|之后|然后)+$/u.test(head))
+          continue;
+        finalSpans.push([base + step, base + at]);
+        step = at;
       }
-      const seqThen = subTrimmed.match(/^(.{1,16}?)(然后|之后)(.{1,16})$/u);
-      if (seqThen) {
-        const len1 = seqThen[1].length;
-        finalSpans.push([base, base + len1]);
-        finalSpans.push([base + len1, base + subTrimmed.length]);
-        continue;
-      }
-
-      finalSpans.push([base, base + subTrimmed.length]);
+      finalSpans.push([base + step, base + subTrimmed.length]);
     }
   }
 
@@ -147,16 +178,18 @@ function splitClauseSpans(sourceText) {
 
 function resolveParticipantRef(tokenText, roleHint, matchedLocalPeople = []) {
   const clean = String(tokenText || '').trim();
-  if (!clean) return null;
-  if (clean === '我' || clean === '自己') {
+  if (!clean || AMBIGUOUS_REFERENCE.test(clean)) return null;
+  if (clean === '我') {
     return { role: roleHint, localRef: 'SELF', label: '我' };
   }
   if (clean === '你' || clean === '照护者' || clean === '家人') {
     return { role: roleHint, localRef: 'CAREGIVER', label: clean };
   }
-  const matched = (matchedLocalPeople || []).find(
+  const matches = (matchedLocalPeople || []).filter(
     p => p && p.name && clean === String(p.name).trim()
   );
+  if (matches.length > 1) return null;
+  const [matched] = matches;
   if (matched) {
     return {
       role: roleHint,
@@ -185,6 +218,10 @@ function getKnownParticipantNames(items = [], matchedLocalPeople = []) {
     '护士',
     '阿姨',
     '叔叔',
+    '他',
+    '她',
+    '佢',
+    '自己',
     '你',
     '我'
   ]);
@@ -263,18 +300,17 @@ function stripTellPrefix(cur, knownNames = []) {
   return null;
 }
 
+function stripRequestPrefix(segment) {
+  return String(segment || '')
+    .trim()
+    .replace(
+      /^(?:(?:可以请问?|能不能请问?|能否请问?|请问|能不能|能否|麻烦|劳驾|请|让|叫)\s*)+/u,
+      ''
+    );
+}
+
 function normalizeTransferSegment(segment, knownNames = []) {
-  let cur = String(segment || '').trim();
-  let prev = '';
-  while (cur !== prev) {
-    prev = cur;
-    cur = cur
-      .replace(
-        /^(?:可以请问?|能不能请问?|能否请问?|请问|麻烦|劳驾|请|让|叫)+/u,
-        ''
-      )
-      .trim();
-  }
+  let cur = stripRequestPrefix(segment);
   // Strip quotative frame ("妈妈说爸爸把水递给妈妈" -> "爸爸把水递给妈妈")
   const quoteMatch = cur.match(
     /^[\u4e00-\u9fff]{1,4}?(?:(?:说|讲)[：:，,\s]*|问[：:，,\s]+)(.+)$/u
@@ -284,7 +320,7 @@ function normalizeTransferSegment(segment, knownNames = []) {
     : stripTellPrefix(cur, knownNames);
   let hadQuotePrefix = false;
   if (quotedClause && /(递给|拿给|交给|递来|给我|给你)/u.test(quotedClause)) {
-    cur = quotedClause;
+    cur = stripRequestPrefix(quotedClause);
     hadQuotePrefix = true;
   } else {
     // Strip permissive outer causative ("妈妈让爸爸把水递给妈妈") only if an explicit inner agent precedes 把/将
@@ -305,10 +341,20 @@ function normalizeTransferSegment(segment, knownNames = []) {
     /^((?:我|你|照护者|家人|[\u4e00-\u9fff]{1,4}))(?:请|麻烦|劳驾)+(把|将)/u,
     '$1$2'
   );
-  const hadLeadingNegation = LEADING_NEGATION_RE.test(cur);
-  const normalizedSeg = cur.replace(LEADING_NEGATION_RE, '').trim();
-  return { normalizedSeg, hadQuotePrefix, hadLeadingNegation };
+  const unmarked = cur.replace(/^(?:先|再|然后|之后)/u, '');
+  const hadLeadingNegation = LEADING_NEGATION_RE.test(unmarked);
+  const normalizedSeg = unmarked.replace(LEADING_NEGATION_RE, '').trim();
+  return {
+    normalizedSeg,
+    hadQuotePrefix,
+    hadLeadingNegation,
+    sequenced: cur !== unmarked
+  };
 }
+
+// In 递给爸爸一杯水 the recipient ends before the quantity. Do not cut
+// possessives such as 妈妈的医生 or guess an object after a bare 给.
+const HANDOVER_OBJECT = /^(?:[一二两三四五六七八九十半\d]+[杯瓶碗片本件个把支条])?(?:药片|药|水|冷水|热水|温水|茶|杯子|勺子|眼镜盒|眼镜|衣服|钥匙|毛巾|手机|书|纸巾|苹果|它|这个|那个|门|窗|电视|脸)[吧吗呀啊呢啦哦嘛了]*$/u;
 
 function extractParticipants(
   segment,
@@ -320,53 +366,68 @@ function extractParticipants(
   const {
     normalizedSeg,
     hadQuotePrefix,
-    hadLeadingNegation
+    hadLeadingNegation,
+    sequenced
   } = normalizeTransferSegment(segment, knownNames);
   const hasQuoteContext =
     hadQuotePrefix || Boolean(options.precededByQuoteClause);
-  const hasExplicitTransferVerb = /(递给|拿给|交给|递来|给我|给你)/u.test(
-    normalizedSeg
-  );
-  let baMatch = null;
-  let nonBaMatch = null;
-  if (hasExplicitTransferVerb) {
-    baMatch = normalizedSeg.match(
-      /^([\u4e00-\u9fff]{0,4}?)(?:把|将)(.{1,12}?)(?:递给|拿给|交给|递来|给)(.*)$/u
+  const beforeRecipient =
+    normalizedSeg.match(
+      /^([\u4e00-\u9fff]{0,6}?)(?:把|将)(.{1,12}?)(?:递给|拿给|交给|递来|给)(.*)$/u
+    ) ||
+    normalizedSeg.match(
+      /^([\u4e00-\u9fff]{0,6}?)[递遞]([^给給畀俾]{1,12}?)[给給畀俾](.+)$/u
     );
-    if (!baMatch) {
-      nonBaMatch = normalizedSeg.match(
-        /^([\u4e00-\u9fff]{0,4}?)(?:递给|拿给|交给|递来|给)(.*)$/u
-      );
-    }
-  }
-  const transferMatch = baMatch || nonBaMatch;
+  const afterRecipient =
+    !beforeRecipient &&
+    normalizedSeg.match(
+      /^([\u4e00-\u9fff]{0,6}?)(递给|拿给|交给|递来|给)(.*)$/u
+    );
+  const transferMatch = beforeRecipient || afterRecipient;
   if (transferMatch) {
-    const isBaForm = Boolean(baMatch);
-    const recipientText = isBaForm ? transferMatch[3] : transferMatch[2];
-    const recipientWithObject =
-      !isBaForm &&
-      recipientText.match(
-        /^(.+?)(药片|药|水|勺子|眼镜盒|眼镜|窗|门|衣服|电视|脸)[吧吗呀啊呢啦哦嘛了]*$/u
+    const recipientText = transferMatch[3];
+    const recipientPrefix =
+      afterRecipient &&
+      knownNames.find(
+        name =>
+          recipientText.startsWith(name) &&
+          HANDOVER_OBJECT.test(recipientText.slice(name.length))
       );
-    const hasSeparateObject =
-      recipientWithObject && knownNames.includes(recipientWithObject[1]);
+    // 给我打电话 / 给你倒水 describe a beneficiary, not an exchange.
+    if (afterRecipient && transferMatch[2] === '给' && !recipientPrefix) {
+      return {
+        agent: null,
+        recipient: null,
+        transferredObject: null,
+        transferAction: null
+      };
+    }
     const rawRecipient = snapKnownParticipant(
-      hasSeparateObject ? recipientWithObject[1] : recipientText,
+      recipientPrefix || recipientText,
       knownNames
     );
     const implicitAgent =
       !hasQuoteContext &&
       !hadLeadingNegation &&
-      (isBaForm || rawRecipient === '我')
+      !sequenced &&
+      (beforeRecipient || rawRecipient === '我')
         ? '照护者'
         : '';
     const rawAgent = snapKnownParticipant(
-      transferMatch[1] || implicitAgent,
+      transferMatch[1]
+        ? transferMatch[1].replace(
+            /(?:[没沒]有?|别|不要|不能|不许|不准|唔好|不|先|再)$/u,
+            ''
+          )
+        : implicitAgent,
       knownNames
     );
-    const rawObj = isBaForm
+    const rawObj = beforeRecipient
       ? transferMatch[2]
-      : hasSeparateObject && recipientWithObject[2];
+      : recipientPrefix &&
+        recipientText
+          .slice(recipientPrefix.length)
+          .replace(/[吧吗呀啊呢啦哦嘛了]+$/u, '');
     return {
       agent: resolveParticipantRef(rawAgent, 'agent', matchedLocalPeople),
       recipient: resolveParticipantRef(
@@ -374,7 +435,9 @@ function extractParticipants(
         'recipient',
         matchedLocalPeople
       ),
-      transferredObject: cleanText(rawObj),
+      transferredObject: AMBIGUOUS_REFERENCE.test(rawObj)
+        ? null
+        : cleanText(rawObj),
       transferAction: '递给'
     };
   }
@@ -390,14 +453,10 @@ function extractParticipants(
     }
   }
 
-  const hasSelfItem = (items || []).some(
-    it => (it && (it.label || it.originalToken)) === '我'
-  );
   return {
-    agent:
-      segment.includes('我') || hasSelfItem
-        ? { role: 'patient', localRef: 'SELF', label: '我' }
-        : null,
+    agent: /^(?:但是|但|然后|再)?我(?!们|的)/u.test(segment)
+      ? { role: 'patient', localRef: 'SELF', label: '我' }
+      : null,
     recipient: null,
     transferredObject: null,
     transferAction: null
@@ -408,7 +467,7 @@ function stripPrefixesForCoreAction(segment) {
   let core = segment
     .replace(LEADING_CONJ_RE, '')
     .replace(/^请/, '')
-    .replace(NEGATION_RE, '');
+    .replace(NEGATION_RE, (token, negative) => (negative ? '' : token));
   for (const temp of TEMPORAL_TERMS) {
     if (core.includes(temp) && !CRITICAL_MODIFIERS.includes(temp)) {
       core = core.replace(temp, '');
@@ -424,27 +483,47 @@ function stripPrefixesForCoreAction(segment) {
     '明天',
     '早上'
   ]) {
-    core = core.replace(mod, '');
+    core = mod === '再' ? core.replace(/再(?!见)/u, '') : core.replace(mod, '');
   }
   return cleanText(core).replace(PUNCT_STRIP_RE, '');
 }
 
-function sliceTokensForSpan(sourceText, spanStart, spanEnd, items = []) {
-  if (!Array.isArray(items) || items.length === 0) return [];
-  const sub = sourceText.slice(spanStart, spanEnd);
-  return items
-    .filter(item => {
-      const label = cleanText(
-        (item && (item.originalToken || item.label)) || ''
-      );
-      return label && sub.includes(label);
-    })
-    .map(item => cleanText(item.originalToken || item.label));
+// Consume source occurrences once. A later 吃 must not be pulled into 吃药.
+export function locateClauseItems(text, items) {
+  let cursor = 0;
+  const spans = [];
+  for (const [index, item] of (items || []).entries()) {
+    const token = cleanText(
+      item && (item.originalToken || item.token || item.label)
+    );
+    const start = token ? text.indexOf(token, cursor) : -1;
+    if (start < 0) continue;
+    cursor = start + token.length;
+    spans.push({ item, token, index, start, end: cursor });
+  }
+  return spans;
+}
+
+// Receiver spans count Unicode code points, while JS slicing and the clause
+// parser use UTF-16 offsets. Convert only at this boundary, without a re-match.
+function confirmedLocations(text, items, sequence) {
+  const points = Array.from(text);
+  const spans = receiverSourceSpans(points, sequence, items);
+  if (!spans) return null;
+  const offsets = [0];
+  for (const point of points) offsets.push(offsets[offsets.length - 1] + point.length);
+  return spans.map(({ start, end }, index) => ({
+    index,
+    item: items[index],
+    token: sequence[index].originalToken,
+    start: offsets[start],
+    end: offsets[end]
+  }));
 }
 
 export function parseLocalClauseIr(sourceText, items = [], options = {}) {
-  const text = cleanText(sourceText);
-  if (!text) {
+  const text = String(sourceText || '');
+  if (!text.trim()) {
     return {
       version: CLAUSE_IR_VERSION,
       sourceText: '',
@@ -456,14 +535,24 @@ export function parseLocalClauseIr(sourceText, items = [], options = {}) {
     ? options.matchedLocalPeople
     : [];
   const spans = splitClauseSpans(text);
+  // Text-only analysis callers do not have a confirmed output. A receiver
+  // which supplies an invalid sequence must never fall back to text search.
+  const confirmed = options.sequence !== undefined;
+  const locations = confirmed
+    ? confirmedLocations(text, items, options.sequence)
+    : locateClauseItems(text, items);
+  const directContext = !hasIndirectContext(text) && !hasClauseCondition(text);
+  const boundIndices = new Set();
   const clauses = [];
 
   for (let i = 0; i < spans.length; i += 1) {
     const [spanStart, spanEnd] = spans[i];
     const segment = text.slice(spanStart, spanEnd);
-    const negMatches = Array.from(segment.matchAll(NEGATION_RE))
-      .map(m => m[0])
-      .filter(() => !BENIGN_NEG_RE.test(segment));
+    const local = (locations || []).filter(
+      l => l.start >= spanStart && l.end <= spanEnd
+    );
+    for (const row of local) boundIndices.add(row.index);
+    const negMatches = negations(segment).map(m => m[0]);
     const isNegated = negMatches.length > 0;
 
     let temporal = null;
@@ -487,7 +576,7 @@ export function parseLocalClauseIr(sourceText, items = [], options = {}) {
       recipient,
       transferredObject,
       transferAction
-    } = extractParticipants(segment, items, matchedLocalPeople, {
+    } = extractParticipants(segment, confirmed ? local.map(l => l.item) : items, matchedLocalPeople, {
       precededByQuoteClause
     });
 
@@ -498,21 +587,28 @@ export function parseLocalClauseIr(sourceText, items = [], options = {}) {
     if (temporal && actionLemma && actionLemma.startsWith(temporal.text)) {
       const stripped = actionLemma
         .slice(temporal.text.length)
-        .replace(/^[的再就]/, '');
+        .replace(/^(?:的|再|就|才)/, '');
       if (stripped) actionLemma = stripped;
     }
     const bareEllipsis = actionLemma
       ? actionLemma.replace(/^(?:可以|能|能够|要|应该|就|再)/u, '')
       : '';
-    if ((!actionLemma || bareEllipsis.length === 1) && clauses.length > 0) {
+    if (
+      bareEllipsis.length === 1 &&
+      clauses.length > 0 &&
+      /(?:再|可以|才能|才)/u.test(segment)
+    ) {
       const prev = clauses[clauses.length - 1];
       if (
         prev &&
         prev.action &&
         prev.action.lemma &&
-        (!bareEllipsis || prev.action.lemma.startsWith(bareEllipsis))
+        prev.action.lemma
+          .replace(/^(?:我|你|妈妈|爸爸)/u, '')
+          .startsWith(bareEllipsis) &&
+        !/[。！？!?；;\n]/u.test(text.slice(prev.sourceSpan[1], spanStart))
       ) {
-        actionLemma = prev.action.lemma;
+        actionLemma = prev.action.lemma.replace(/^(?:我|你|妈妈|爸爸)/u, '');
         inheritedFrom = `${prev.id}.action`;
         if (!objectLemma && prev.object) {
           objectLemma = prev.object.lemma;
@@ -545,13 +641,13 @@ export function parseLocalClauseIr(sourceText, items = [], options = {}) {
       }
     }
 
-    const clauseTokens = sliceTokensForSpan(text, spanStart, spanEnd, items);
-
     clauses.push({
       id: `c${i + 1}`,
       order: i + 1,
       text: segment,
       polarity: isNegated ? 'negated' : 'affirmed',
+      showProhibition:
+        directContext && negMatches.length === 1 && DIRECT_PROHIBITION.test(segment),
       negationScope: isNegated ? 'clause' : null,
       negationMarkers: negMatches,
       temporal,
@@ -569,29 +665,37 @@ export function parseLocalClauseIr(sourceText, items = [], options = {}) {
         : null,
       recipient,
       modifiers,
-      tokens: clauseTokens,
+      tokens: local.map(l => l.token),
+      itemIndices: local.map(l => l.index),
       sourceSpan: [spanStart, spanEnd]
     });
   }
 
+  // A card crossing a grammar boundary cannot be split. Punctuation may
+  // fall between clauses, but no pictured occurrence may silently disappear.
+  const aligned = confirmed && locations && locations.every(
+    l => boundIndices.has(l.index) ||
+      (l.item?.textOnly && /^[，。；、,.;！!？?\s]+$/u.test(l.token))
+  );
   return {
     version: CLAUSE_IR_VERSION,
     sourceText: text,
+    ...(confirmed ? { positionsValid: Boolean(aligned) } : {}),
     clauses
   };
 }
 
 export function validateClauseIr(sourceText, ir, options = {}) {
-  const text = cleanText(sourceText);
+  const text = String(sourceText || '');
   const errors = [];
-  if (!text) {
+  if (!text.trim()) {
     return { ok: false, errors: ['EMPTY_SOURCE_TEXT'] };
   }
   if (!ir || !Array.isArray(ir.clauses) || ir.clauses.length === 0) {
     return { ok: false, errors: ['EMPTY_CLAUSES'] };
   }
 
-  for (const m of text.matchAll(NEGATION_RE)) {
+  for (const m of negations(text)) {
     const pos = m.index;
     const hit = ir.clauses.find(
       c =>
@@ -606,12 +710,16 @@ export function validateClauseIr(sourceText, ir, options = {}) {
     }
   }
 
-  if (SEQ_MARKER_RE.test(text) && ir.clauses.length < 2) {
+  if (hasClauseCondition(text)) errors.push('CONDITION_REQUIRES_CONFIRMATION');
+  if (
+    /(?:再|然后|之后)/u.test(text) &&
+    ir.clauses.length < splitClauseSpans(text).length
+  ) {
     errors.push('SEQUENCE_COLLAPSED');
   }
   if (
     findContrastSplitIndex(text) !== -1 &&
-    Array.from(text.matchAll(NEGATION_RE)).length > 0 &&
+    negations(text).length > 0 &&
     ir.clauses.length < 2
   ) {
     errors.push('CONTRAST_NEGATION_COLLAPSED');
@@ -657,6 +765,9 @@ export function validateClauseIr(sourceText, ir, options = {}) {
 
   for (const c of ir.clauses) {
     if (!c) continue;
+    if (c.action?.lemma === '递给' && (!c.agent || !c.recipient || !c.object)) {
+      errors.push('UNRESOLVED_TRANSFER:' + c.id);
+    }
     for (const participant of [c.agent, c.recipient]) {
       if (participant && NON_PARTICIPANT_RE.test(participant.label)) {
         errors.push(`INVALID_PARTICIPANT:${participant.label}`);
@@ -678,11 +789,21 @@ export function validateClauseIr(sourceText, ir, options = {}) {
 export function shouldRenderSpatialGrammar(ir) {
   if (!ir || !Array.isArray(ir.clauses) || ir.clauses.length === 0)
     return false;
+  if (ir.positionsValid === false) return false;
+  // A transfer stage displays roles alone. Keep a question, a quotation or
+  // a denial in the original picture sequence instead of asserting an action.
+  // The renderer can also form a stage from the two roles alone. Test the
+  // outer utterance before relying on any normalised inner handover.
+  if (ir.clauses.some(c => c.action?.lemma === '递给' || (c.agent && c.recipient)) &&
+      (hasClauseCondition(ir.sourceText || '') ||
+       hasIndirectContext(ir.sourceText || '') ||
+       ir.clauses.some(c => c.polarity === 'negated' && !c.showProhibition)))
+    return false;
   if (ir.clauses.length >= 2) return true;
   return ir.clauses.some(
     c =>
       c &&
-      (c.polarity === 'negated' ||
+      (c.showProhibition ||
         Boolean(c.agent && c.recipient) ||
         (Array.isArray(c.modifiers) && c.modifiers.length > 0))
   );
@@ -698,6 +819,7 @@ export function getClauseVisualFingerprint(ir) {
         (c.action && c.action.lemma) || '',
         (c.object && c.object.lemma) || '',
         (c.recipient && c.recipient.localRef) || '',
+        (c.temporal && c.temporal.text) || '',
         (c.modifiers || []).join('+')
       ].join('|')
     )

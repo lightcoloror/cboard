@@ -28,6 +28,22 @@ test('a compound card spanning punctuation remains whole', () => {
   const f = fixture(['不，不去', '。', '回家']);
   expect(buildReceiverReading(f.text, f.sequence, f.items).segments.map(s => s.text)).toEqual(['不，不去。', '回家']);
 });
+test('exposes an exact share withdrawal range including text-only quantity but not a question', () => {
+  const tokens = ['我', '要', '一', '杯', '热水', '，', '不', '是', '，', '要', '一', '杯', '热水'];
+  for (const punctuation of ['。', '？']) {
+    const f = fixture([...tokens, punctuation]);
+    f.items[3].textOnly = true;
+    f.items[4].image = '/hot.svg';
+    f.items[12].image = '/hot.svg';
+    const reading = buildReceiverReading(f.text, f.sequence, f.items);
+    expect(reading.retractedSourceSpans).toEqual(
+      punctuation === '。' ? [{ start: 2, end: 6 }] : []
+    );
+    expect([...getReceiverRetractedPictureIndices(reading)]).toEqual(
+      punctuation === '。' ? [4] : []
+    );
+  }
+});
 test.each(['唔係', '唔系', '不是'])('marks the earlier pictured choice when %s stands alone', marker => {
   const f = fixture(['热水', '，', ...Array.from(marker), '，', '要', '冷水', '。']);
   f.items[0].image = '/hot.svg';
@@ -51,6 +67,22 @@ test.each([
     buildReceiverReading(f.text, f.sequence, f.items), f.sequence, f.items
   )]).toEqual([]);
 });
+test.each([
+  ['我要热水，不是，要冷水。', [2]],
+  ['我要热水，唔係，我要冷水。', [2]],
+  ['我要热水，不是，你要冷水。', []],
+  ['不要热水，不是，要冷水。', []],
+  ['热水，不是，要冷水吗', []],
+  ['热水，不是，要不要冷水', []],
+  ['热水，不是，要冷水还是温水', []]
+])('withdraws only the previous speaker’s exact choice in %s', (text, expected) => {
+  const tokens = text.match(/热水|冷水|温水|不是|唔係|不要|./gu);
+  const { sequence, items } = fixture(tokens);
+  items.forEach(item => { item.image = '/' + item.id + '.svg'; });
+  const reading = buildReceiverReading(text, sequence, items);
+  expect([...getReceiverRetractedPictureIndices(reading, sequence, items)]).toEqual(expected);
+});
+
 test.each(['missing', 'reorder', 'insert', 'wrong-token', 'utf16', 'delete'])('fails closed for %s', failure => {
   const f = fixture(['林小明', '，', '喝水']);
   if (failure === 'missing') delete f.sequence[0].sourceSpan;

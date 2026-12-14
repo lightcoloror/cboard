@@ -1,4 +1,5 @@
 import { classifyImageReference } from './imageAvailability';
+import { HANDOVER_IMAGE } from './resolvers';
 
 // An explicit pair with two verified packaged pictures. Never infer a choice
 // from the order, punctuation, a single matched picture, or an unrelated card.
@@ -42,7 +43,7 @@ const water = mulberryPicture('water');
 const justWait = mulberryPicture('wait_,_to');
 const now = mulberryPicture('now');
 const tea = mulberryPicture('tea');
-const give = mulberryPicture('give_,_to');
+const give = HANDOVER_IMAGE;
 const me = '/symbols/arasaac/picinterpreter-care/6632.png';
 const want = '/symbols/arasaac/picinterpreter-care/37160.png';
 
@@ -288,6 +289,8 @@ function getSnapshotPair(input, output) {
           card.label !== word ||
           !card.id ||
           (card.image !== option.expected[index] &&
+            // Confirmed older snapshots retain their original action.
+            !(word === '递给' && card.image === mulberryPicture('give_,_to')) &&
             classifyImageReference(card.image) !== 'embedded')
         )
           return [];

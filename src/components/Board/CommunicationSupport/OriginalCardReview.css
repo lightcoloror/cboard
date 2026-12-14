@@ -1,0 +1,79 @@
+.OriginalCardReview {
+  min-width: 0;
+  margin-block-end: 6px;
+}
+.OriginalCardReview__cards {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+}
+.OriginalCardReview__cards li {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  overflow-wrap: anywhere;
+  max-width: 9em;
+}
+.OriginalCardReview__cards img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+.OriginalCardReview__actions {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.OriginalCardReview__actions > .MuiButton-root {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 6px 10px;
+  flex: 1 0 auto;
+}
+.OriginalCardReview__actions > [data-patient-action='stop'] {
+  color: #962920;
+  border-color: currentColor;
+}
+.OriginalCardReview__display.MuiDialog-paper {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.OriginalCardReview__display .OriginalCardReview__cards {
+  flex: 1;
+  min-height: 0;
+  flex-wrap: wrap;
+  align-content: safe center;
+  justify-content: center;
+  overflow: auto;
+}
+.OriginalCardReview__display .OriginalCardReview__cards li {
+  width: min(38vw, 40vh, 280px);
+  font-size: clamp(19px, 5vmin, 36px);
+}
+.OriginalCardReview__display .OriginalCardReview__cards img {
+  width: 100%;
+  height: min(38vw, 34vh, 280px);
+}
+.OriginalCardReview__display .OriginalCardReview__actions {
+  flex: none;
+}
+.OriginalCardReview__display .OriginalCardReview__actions > .MuiButton-root {
+  font-size: 18px;
+  min-height: 58px;
+  flex: 1 0 21%;
+}
+@media (max-width: 470px) {
+  .OriginalCardReview__display .OriginalCardReview__actions > .MuiButton-root {
+    flex-basis: 45%;
+  }
+}

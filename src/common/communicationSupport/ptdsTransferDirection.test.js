@@ -99,6 +99,12 @@ test('receiver choices retain both original picture sequences', () => {
 
 test('missing or identical images require confirmation', () => {
   expect(
+    getWaterTransferReview([mother, father, { ...water, image: mother.image }])
+  ).toBeNull();
+  expect(
+    getWaterTransferReview([mother, father, { ...water, image: ' ' }])
+  ).toBeNull();
+  expect(
     getWaterTransferReview([mother, { ...father, image: mother.image }, water])
   ).toBeNull();
   expect(

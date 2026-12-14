@@ -394,11 +394,13 @@ HistoryRow.propTypes = {
   record: PropTypes.object
 };
 
-async function prepareReceiverOnlineCandidate({ picture, review }) {
+async function prepareReceiverOnlineCandidate({ picture, review, storedReview }) {
+  const receipt = storedReview || review;
+  if (receipt?.verdict === 'conflict') throw new Error('候选图片需复核');
   const image = await readReviewedPictogramImage(
     picture,
-    review,
-    item => API.downloadCommunicationPictogram(item),
+    receipt,
+    (item, options) => API.downloadCommunicationPictogram(item, options),
     readPersonalImageBlob
   );
   if ((await verifyBrowserLocalImage(image)).status !== 'available') {
@@ -1049,12 +1051,12 @@ export default function ReceiverLoopPanel({
           missingTokenRecords,
           item.token,
           source
-        ).find(value => value.canPrefill);
+        ).find(value => value.canPrefill || value.verifyBeforePrefill);
         if (!candidate) return;
         const key = JSON.stringify([
           candidate.picture.id,
           candidate.picture.image,
-          candidate.review.sha256
+          (candidate.storedReview || candidate.review).sha256
         ]);
         if (!pending.has(key)) {
           pending.set(

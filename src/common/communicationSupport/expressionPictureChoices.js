@@ -1,4 +1,5 @@
 import { isPrivatePerson } from './personalPeople';
+import { HANDOVER_IMAGE } from './resolvers';
 import {
   getClauseVisualFingerprint,
   parseLocalClauseIr,
@@ -11,11 +12,7 @@ const picture = (id, label, image) => ({
   image
 });
 const drink = picture('drink', '喝', '/symbols/mulberry/drink_,_to.svg');
-const receive = picture(
-  'receive',
-  '递给',
-  '/symbols/cboard/hand_over_right.svg'
-);
+const receive = picture('receive', '递给', HANDOVER_IMAGE);
 const nowhere = picture(
   'not-found',
   '找不到',
@@ -89,7 +86,7 @@ export function getCupTransferReview(output = []) {
     },
     { sentence: '爸爸把杯子递给妈妈。', output: [father, cup, receive, mother] }
   ]);
-  return directions.length === 2
+  return assessTransferVisualDistinction(directions).distinguishable
     ? {
         prompt: { sentence: '想表示「递给」吗？', output: [cup, receive] },
         directions
@@ -120,7 +117,7 @@ export function getWaterTransferReview(output = []) {
     },
     { sentence: '爸爸把水递给妈妈。', output: [father, water, receive, mother] }
   ]);
-  return directions.length === 2
+  return assessTransferVisualDistinction(directions).distinguishable
     ? {
         prompt: { sentence: '想表示「递给」吗？', output: [water, receive] },
         directions
@@ -150,7 +147,7 @@ export function assessTransferVisualDistinction(choices = []) {
     ) {
       return fail('missing-picture');
     }
-    if (output.length < 4) {
+    if (output.length !== 4) {
       return fail('incomplete-transfer-sequence');
     }
     const ir = parseLocalClauseIr(choice.sentence, output);
@@ -163,7 +160,8 @@ export function assessTransferVisualDistinction(choices = []) {
       !clause ||
       !clause.agent ||
       !clause.recipient ||
-      !clause.action?.lemma ||
+      clause.action?.lemma !== '递给' ||
+      clause.polarity !== 'affirmed' ||
       !clause.object?.lemma ||
       !fingerprint
     ) {
@@ -175,25 +173,37 @@ export function assessTransferVisualDistinction(choices = []) {
     ) {
       return fail('unrecognized-roles');
     }
-    const middle = output.slice(1, -1);
-    const objectCard = middle.find(item => item.label === clause.object.lemma);
-    const actionCard = middle.find(
-      item =>
-        item.label === clause.action.lemma ||
-        (clause.action.lemma === '递给' && ['递给', '给'].includes(item.label))
-    );
-    if (!objectCard || !actionCard || objectCard === actionCard) {
-      return fail('missing-transfer-object-or-action');
-    }
+    const [, objectCard, actionCard] = output;
     const sender = String(output[0].image).trim();
     const recipient = String(output[output.length - 1].image).trim();
     if (sender === recipient) return fail('same-role-image');
-    evaluated.push({ sender, recipient, fingerprint });
+    if (
+      objectCard.label !== clause.object.lemma ||
+      !['递给', '给'].includes(actionCard.label) ||
+      new Set(output.map(item => String(item.image).trim())).size !==
+        output.length
+    ) {
+      return fail('missing-transfer-object-or-action');
+    }
+    evaluated.push({
+      sender,
+      recipient,
+      fingerprint,
+      object: objectCard,
+      action: actionCard,
+      from: clause.agent.localRef,
+      to: clause.recipient.localRef
+    });
   }
   if (evaluated[0].fingerprint === evaluated[1].fingerprint) {
     return fail('same-or-missing-fingerprint');
   }
   if (
+    evaluated[0].from !== evaluated[1].to ||
+    evaluated[0].to !== evaluated[1].from ||
+    evaluated[0].object.label !== evaluated[1].object.label ||
+    evaluated[0].object.image !== evaluated[1].object.image ||
+    evaluated[0].action.image !== evaluated[1].action.image ||
     evaluated[0].sender !== evaluated[1].recipient ||
     evaluated[0].recipient !== evaluated[1].sender
   ) {
