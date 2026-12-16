@@ -12,6 +12,7 @@ import { getStore } from '../../store';
 import { ElevenLabsEngine, validateApiKeyFormat } from './engine/elevenlabs';
 import { ELEVEN_LABS } from './SpeechProvider.constants';
 import { createBrowserExpressionAudio } from '../../common/communicationSupport/browserExpressionAudio';
+import { browserTurnInterruptCoordinator as turns } from '../../common/communicationSupport/turnInterruptCoordinator';
 
 // this is the local synthesizer
 let synth = window.speechSynthesis;
@@ -38,11 +39,16 @@ const cloudAudio = createBrowserExpressionAudio(() => audioElement);
 // across voice discovery, provider retries and delayed synthesis responses.
 const createSpeechRequest = onend => {
   const generation = speechGeneration;
+  const turn = turns.playbackToken();
+  const unregister = turns.registerPlayback(() => {
+    if (pendingSpeechRequests.size) tts.cancel();
+  });
   let active = true;
   let alertTimer;
   let timer;
   const request = {
-    isCurrent: () => active && generation === speechGeneration,
+    isCurrent: () =>
+      active && generation === speechGeneration && turns.accepts(turn),
     startAlert(start) {
       clearTimeout(alertTimer);
       alertTimer = start();
@@ -51,11 +57,15 @@ const createSpeechRequest = onend => {
     finish(event) {
       if (!active || request.canceling) return;
       active = false;
+      unregister?.();
       clearTimeout(timer);
       clearTimeout(alertTimer);
       pendingSpeechRequests.delete(request);
       try {
-        if (onend) onend(event);
+        if (onend)
+          onend(
+            turns.accepts(turn) ? event : { error: true, reason: 'stopped' }
+          );
       } catch (_) {
         // A caller failure must not leave other canceled speech requests alive.
         console.error('Speech completion callback failed');
@@ -418,6 +428,10 @@ const tts = {
   },
 
   async speak(text, options, setCloudSpeakAlertTimeout = () => undefined) {
+    if (!turns.canPlay()) {
+      options.onend?.({ error: true, reason: 'stopped' });
+      return;
+    }
     const request = createSpeechRequest(options.onend);
     try {
       await this._speak(

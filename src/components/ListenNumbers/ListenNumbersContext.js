@@ -33,6 +33,10 @@ export function ListenNumbersProvider({ children }) {
     interimText,
     audioLevel,
     error: speechError,
+    recognitionStatus,
+    audioRecoveryAvailable,
+    pressToRecord,
+    retryAudioOutbox,
     startListening,
     abortListening,
     finalizesOnStop,
@@ -170,24 +174,30 @@ export function ListenNumbersProvider({ children }) {
     [abortSession, language]
   );
 
-  const cancelAndFinish = useCallback(() => {
-    const session = activeSession.current;
-    abortSession();
-    setStatus(current => {
-      if (current !== 'listening' && current !== 'playing') return current;
-      return session?.heardNumbers ? 'success' : 'no-numbers';
-    });
-  }, [abortSession]);
+  const cancelAndFinish = useCallback(
+    () => {
+      const session = activeSession.current;
+      abortSession();
+      setStatus(current => {
+        if (current !== 'listening' && current !== 'playing') return current;
+        return session?.heardNumbers ? 'success' : 'no-numbers';
+      });
+    },
+    [abortSession]
+  );
 
-  const stop = useCallback(() => {
-    const session = activeSession.current;
-    if (finalizesOnStop && session && status === 'listening') {
-      session.stopping = true;
-      stopListening();
-      return;
-    }
-    cancelAndFinish();
-  }, [cancelAndFinish, finalizesOnStop, status, stopListening]);
+  const stop = useCallback(
+    () => {
+      const session = activeSession.current;
+      if (finalizesOnStop && session && status === 'listening') {
+        session.stopping = true;
+        stopListening();
+        return;
+      }
+      cancelAndFinish();
+    },
+    [cancelAndFinish, finalizesOnStop, status, stopListening]
+  );
 
   useEffect(
     () => {
@@ -255,6 +265,10 @@ export function ListenNumbersProvider({ children }) {
     audioLevel,
     isListening,
     isAvailable,
+    recognitionStatus,
+    audioRecoveryAvailable,
+    pressToRecord,
+    retryAudioOutbox,
     priceMode,
     hasConflict,
     startAndNavigate,

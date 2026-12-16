@@ -22,8 +22,6 @@ export function ListenNumbersPage() {
   if (!context) return null;
 
   const {
-    language,
-    changeLanguage,
     status,
     errorType,
     recognizedItems,
@@ -32,6 +30,10 @@ export function ListenNumbersPage() {
     audioLevel,
     isListening,
     isAvailable,
+    recognitionStatus,
+    audioRecoveryAvailable,
+    pressToRecord,
+    retryAudioOutbox,
     priceMode,
     hasConflict,
     askPrice,
@@ -211,6 +213,17 @@ export function ListenNumbersPage() {
       </main>
 
       <footer className="listen-numbers-footer">
+        {(audioRecoveryAvailable ||
+          ['audio_queued', 'audio_queue_paused'].includes(recognitionStatus)) &&
+          retryAudioOutbox && (
+            <Button
+              onClick={() => {
+                void retryAudioOutbox();
+              }}
+            >
+              重试同步录音
+            </Button>
+          )}
         {active ? (
           <Button
             variant="contained"
@@ -229,6 +242,7 @@ export function ListenNumbersPage() {
             size="large"
             startIcon={<ReplayIcon />}
             disabled={!isAvailable}
+            onPointerDown={pressToRecord}
             onClick={restartListening}
             className="listen-numbers-action-btn"
           >
@@ -237,7 +251,7 @@ export function ListenNumbersPage() {
         )}
       </footer>
       <p className="listen-numbers-privacy">
-        语音由设备或浏览器的语音服务识别。图语家不保存这次录音和转录。
+        使用图语家语音识别时，录音会暂存在当前浏览器，识别结果保存后清理原录音。
       </p>
     </div>
   );

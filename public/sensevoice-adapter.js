@@ -35,6 +35,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
   const shareCapture = comparison === 'shared' || comparison === 'raw';
   const media = navigator.mediaDevices;
   let meterStream = null;
+  let runtime;
   if (shareCapture && typeof media?.getUserMedia === 'function') {
     const getCapture = media.getUserMedia.bind(media);
     media.getUserMedia = constraints => {
@@ -58,9 +59,12 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
         noiseSuppression: options.weakVoiceSafeMode !== true,
         autoGainControl: true
       };
-      this._captureOptions = Object.fromEntries(Object.entries(defaults).map(
-        ([key, fallback]) => [key, typeof options[key] === 'boolean' ? options[key] : fallback]
-      ));
+      this._captureOptions = Object.fromEntries(
+        Object.entries(defaults).map(([key, fallback]) => [
+          key,
+          typeof options[key] === 'boolean' ? options[key] : fallback
+        ])
+      );
       this._shadowOnly = options.vadMode === 'shadow-only';
       this.captureSettings = null;
       this.vadDiagnostics = null;
@@ -78,9 +82,8 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       this._source = null;
       this._gainNode = null;
       this._isActive = false;
-      this._uploadQueue = [];
+      this._pendingAudio = new Map();
       this._allResults = [];
-      this._isUploading = false;
       this._abortController = null;
     }
 
@@ -88,44 +91,82 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       if (this._isActive) return;
       this._isActive = true;
       this._stopping = false;
+      this._manualStop = false;
       this._emptyStatus = null;
-      this._uploadQueue = [];
+      this._pendingAudio.clear();
       this._allResults = [];
-      this._isUploading = false;
       this.captureSettings = null;
-      this.vadDiagnostics = Object.freeze({ speechTriggered: false, endpointTriggered: false, limitReached: false });
+      this.vadDiagnostics = Object.freeze({
+        speechTriggered: false,
+        endpointTriggered: false,
+        limitReached: false
+      });
       const controller = new AbortController();
       this._abortController = controller;
+      window.__activeSenseVoiceRecognition?.abort();
       window.__activeSenseVoiceRecognition = this;
+      const scope = runtime?.getScope();
+      if (!scope || !runtime.outbox.canRecord()) {
+        this._fail('storage-full', 'audio_queue_paused');
+        return;
+      }
+      const turn = runtime.coordinator.beginCapture(scope);
+      this._turn = turn;
+      this._unsubscribe = runtime.outbox.subscribe(event =>
+        this._receive(event, turn)
+      );
 
       if (!navigator.mediaDevices?.getUserMedia) {
         this._fail('not-allowed');
         return;
       }
 
-      navigator.mediaDevices.getUserMedia({ audio: this._captureOptions })
+      turn
+        .ready()
+        .then(ready => {
+          if (!ready || !this._accepts(turn) || this._stopping) return null;
+          return navigator.mediaDevices.getUserMedia({
+            audio: this._captureOptions
+          });
+        })
         .then(async stream => {
-          if (controller !== this._abortController || this._stopping) {
+          if (!stream) return;
+          if (
+            controller !== this._abortController ||
+            this._stopping ||
+            !this._accepts(turn)
+          ) {
             stream.getTracks().forEach(track => track.stop());
             return;
           }
           this._stream = stream;
           const settings = stream.getAudioTracks()[0]?.getSettings?.() || {};
-          this.captureSettings = Object.freeze(Object.fromEntries(
-            Object.keys(this._captureOptions).map(key => [
-              key, typeof settings[key] === 'boolean' ? settings[key] : 'unknown'
-            ])
-          ));
+          this.captureSettings = Object.freeze(
+            Object.fromEntries(
+              Object.keys(this._captureOptions).map(key => [
+                key,
+                typeof settings[key] === 'boolean' ? settings[key] : 'unknown'
+              ])
+            )
+          );
 
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           const context = new AudioCtx();
           this._audioContext = context;
           await context.resume();
-          if (controller !== this._abortController || this._stopping) return;
+          if (
+            controller !== this._abortController ||
+            this._stopping ||
+            !this._accepts(turn)
+          )
+            return;
 
           const sampleRate = context.sampleRate;
           // Each pending segment is capped at 30 seconds, including pre-VAD audio.
-          const pcm = new Float32Array(Math.floor(sampleRate * 30));
+          const maxUploadSamples = (3 * 1024 * 1024 - 44) / 2;
+          const pcm = new Float32Array(
+            Math.min(Math.floor(sampleRate * 30), maxUploadSamples)
+          );
           let length = 0;
           let hasSignal = false;
           let speechDetected = false;
@@ -137,7 +178,11 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           this._flushCapture = () => {
             if (length && hasSignal) {
               this._commit(pcm.subarray(0, length), sampleRate, speechDetected);
-            } else if (this._stopping && !this._allResults.length && !this._uploadQueue.length && !this._isUploading) {
+            } else if (
+              this._stopping &&
+              !this._allResults.length &&
+              !this._pendingAudio.size
+            ) {
               this._reportEmpty('no_speech_detected');
             }
             length = 0;
@@ -155,7 +200,12 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
 
           this._scriptProcessor.onaudioprocess = event => {
             event.outputBuffer.getChannelData(0).fill(0);
-            if (controller !== this._abortController || this._stopping) return;
+            if (
+              controller !== this._abortController ||
+              this._stopping ||
+              !this._accepts(turn)
+            )
+              return;
             const chunk = event.inputBuffer.getChannelData(0);
             let sum = 0;
             const remaining = Math.min(chunk.length, pcm.length - length);
@@ -168,29 +218,42 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
             if (!remaining) return;
             const rms = Math.sqrt(sum / remaining);
             if (!inSpeech) {
-              noiseFloor = Math.min(0.008, Math.max(0.001, noiseFloor * 0.95 + rms * 0.05));
+              noiseFloor = Math.min(
+                0.008,
+                Math.max(0.001, noiseFloor * 0.95 + rms * 0.05)
+              );
             }
             const voicedThreshold = Math.max(0.0045, noiseFloor * 2 + 0.002);
             const holdThreshold = Math.max(0.0025, noiseFloor * 1.25);
 
-            consecutiveVoicedFrames = rms > voicedThreshold ? consecutiveVoicedFrames + 1 : 0;
+            consecutiveVoicedFrames =
+              rms > voicedThreshold ? consecutiveVoicedFrames + 1 : 0;
             if (!inSpeech && consecutiveVoicedFrames >= 2) {
               inSpeech = true;
               speechDetected = true;
               speechSamples = 0;
               this._recordVad({ speechTriggered: true });
               this._emitInterim('正在收听...');
-              if (controller !== this._abortController || this._stopping) return;
+              if (
+                controller !== this._abortController ||
+                this._stopping ||
+                !this._accepts(turn)
+              )
+                return;
             }
             if (inSpeech) {
               speechSamples += remaining;
-              silenceSamples = rms > holdThreshold ? 0 : silenceSamples + remaining;
+              silenceSamples =
+                rms > holdThreshold ? 0 : silenceSamples + remaining;
             }
             if (length === pcm.length) {
               this._recordVad({ limitReached: true });
               this.stop();
-            } else if (inSpeech && (silenceSamples >= sampleRate * 0.7 ||
-                (!this._shadowOnly && speechSamples >= sampleRate * 7))) {
+            } else if (
+              inSpeech &&
+              (silenceSamples >= sampleRate * 0.7 ||
+                (!this._shadowOnly && speechSamples >= sampleRate * 7))
+            ) {
               inSpeech = false;
               silenceSamples = 0;
               consecutiveVoicedFrames = 0;
@@ -202,22 +265,29 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
             }
           };
 
-          if (shareCapture && window.location.pathname === '/listen-numbers') meterStream = stream;
+          if (shareCapture && window.location.pathname === '/listen-numbers')
+            meterStream = stream;
           this.onstart?.(new Event('start'));
         })
         .catch(error => {
-          if (controller === this._abortController) {
-            this._fail(error.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture');
+          if (controller === this._abortController && this._accepts(turn)) {
+            this._fail(
+              error.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture'
+            );
           }
         });
     }
 
     _recordVad(update) {
-      this.vadDiagnostics = Object.freeze({ ...this.vadDiagnostics, ...update });
+      this.vadDiagnostics = Object.freeze({
+        ...this.vadDiagnostics,
+        ...update
+      });
     }
 
     _reportEmpty(status) {
-      if (this._emptyStatus !== 'speech_detected_empty_text') this._emptyStatus = status;
+      if (this._emptyStatus !== 'speech_detected_empty_text')
+        this._emptyStatus = status;
       this._reportStatus(status);
     }
 
@@ -225,14 +295,15 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       this.onrecognitionstatus?.({ status });
     }
 
-    _fail(error) {
-      this._reportStatus('engine_error');
-      this.onerror?.({ error, status: 'engine_error' });
+    _fail(error, status = 'engine_error') {
+      this._reportStatus(status);
+      this.onerror?.({ error, status });
       this.abort();
     }
 
     _emitInterim(text) {
-      if (!this._isActive || typeof this.onresult !== 'function') return;
+      if (!this._accepts(this._turn) || typeof this.onresult !== 'function')
+        return;
       const interimItem = [{ transcript: text }];
       interimItem.isFinal = false;
       const interimList = [...this._allResults, interimItem];
@@ -242,67 +313,119 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       });
     }
 
-    _commit(samples, sampleRate, speechDetected) {
-      if (this._uploadQueue.length >= 12) {
-        this._fail('network');
-        return;
-      }
-      this._uploadQueue.push({ blob: encodeWAV(samples, sampleRate), speechDetected });
-      this._drain();
+    _accepts(turn) {
+      return (
+        this._isActive &&
+        turn &&
+        turn === this._turn &&
+        runtime.getScope() === turn.accountScope &&
+        runtime.coordinator.accepts(turn)
+      );
     }
 
-    async _drain() {
-      if (this._isUploading || !this._uploadQueue.length || !this._isActive) return;
-      this._isUploading = true;
-      const controller = this._abortController;
-      const { blob, speechDetected } = this._uploadQueue.shift();
-      const timeout = setTimeout(() => controller.abort(), 30000);
-      try {
-        const endpoint = window.location.port === '19029'
-          ? '/__sensevoice?lang=auto'
-          : '/api/sensevoice?lang=auto';
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'audio/wav' },
-          body: blob,
-          signal: controller.signal
+    _commit(samples, sampleRate, speechDetected) {
+      const turn = this._turn;
+      if (!this._accepts(turn)) return;
+      const audioId = runtime.makeId();
+      const directRecognition = runtime.directRecognition(turn.accountScope);
+      this._pendingAudio.set(audioId, null);
+      runtime.outbox
+        .enqueue(encodeWAV(samples, sampleRate), {
+          audioId,
+          accountScope: turn.accountScope,
+          draftId: turn.turnId,
+          draftGeneration: turn.generation,
+          directRecognition,
+          commitHeaders: directRecognition
+            ? undefined
+            : runtime.commitHeaders?.(audioId),
+          speechDetected
+        })
+        .catch(error => {
+          if (!this._accepts(turn)) return;
+          if (error.name === 'QuotaExceededError') {
+            this._stopping = true;
+            this._closeCapture();
+            runtime.coordinator.endCapture(turn);
+            return;
+          }
+          this._fail('audio-capture');
         });
-        if (!response.ok) throw new Error('Recognition request failed');
-        const data = await response.json();
-        if (typeof data?.text !== 'string') throw new Error('Invalid recognition response');
-        if (controller !== this._abortController) return;
+    }
 
-        const text = data.text.trim();
-        if (text) {
-          const item = [{ transcript: text }];
-          item.isFinal = true;
-          this._allResults.push(item);
-          this._reportStatus('candidate_needs_confirmation');
-          if (controller !== this._abortController) return;
-          this.onresult?.({
-            resultIndex: this._allResults.length - 1,
-            results: [...this._allResults],
-            status: 'candidate_needs_confirmation'
-          });
-        } else {
-          this._reportEmpty(speechDetected ? 'speech_detected_empty_text' : 'no_speech_detected');
-        }
-        if (!this.continuous && controller === this._abortController) {
-          this._stopping = true;
-          this._closeCapture();
-          // A completed automatic segment ends a single-shot session; a
-          // manual stop keeps every pending segment through the final result.
-          if (!this._manualStop) this._uploadQueue = [];
-        }
-      } catch (error) {
-        if (controller === this._abortController) this._fail('network');
-      } finally {
-        clearTimeout(timeout);
-        if (controller === this._abortController) {
-          this._isUploading = false;
-          if (this._uploadQueue.length) this._drain();
-          else if (this._stopping) this._finish(true);
-        }
+    _receive(event, turn) {
+      if (
+        !this._accepts(turn) ||
+        event.accountScope !== turn.accountScope ||
+        event.draftId !== turn.turnId ||
+        event.draftGeneration !== turn.generation ||
+        !this._pendingAudio.has(event.audioId)
+      )
+        return;
+      if (event.status === 'STAGING' && navigator.onLine === false) {
+        this._reportStatus('audio_queued');
+        this._emitInterim('录音已保存，等待联网识别');
+      }
+      if (event.status === 'RETRY_WAIT' || event.status === 'QUOTA_PAUSED') {
+        const paused = event.status === 'QUOTA_PAUSED';
+        this._reportStatus(paused ? 'audio_queue_paused' : 'audio_queued');
+        this._emitInterim(
+          paused ? '存储空间不足，请释放空间后重试' : '录音已保存，等待重新识别'
+        );
+        return;
+      }
+      if (event.status === 'BLOCKED') {
+        this._pendingAudio.delete(event.audioId);
+        this._closeCapture();
+        runtime.coordinator.endCapture(turn);
+        this._reportStatus('engine_error');
+        this.onerror?.({ error: 'network', status: 'engine_error' });
+        this._finish();
+        return;
+      }
+      if (event.status !== 'RESULT_READY') return;
+      this._pendingAudio.set(event.audioId, event);
+      // A later clip can finish while the first clip is waiting on a retry.
+      // Keep the Web Speech result order equal to capture order.
+      for (const [audioId, result] of this._pendingAudio) {
+        if (!result || !this._accepts(turn)) return;
+        this._pendingAudio.delete(audioId);
+        this._publishResult(result, turn);
+      }
+    }
+
+    _publishResult(event, turn) {
+      if (event.resultPayload.revoked) {
+        if (this._stopping && !this._pendingAudio.size) this._finish();
+        return;
+      }
+      const text = event.resultPayload.text.trim();
+      if (text) {
+        const item = [{ transcript: text }];
+        item.isFinal = true;
+        this._allResults.push(item);
+        this._reportStatus('candidate_needs_confirmation');
+        if (!this._accepts(turn)) return;
+        this.onresult?.({
+          resultIndex: this._allResults.length - 1,
+          results: [...this._allResults],
+          status: 'candidate_needs_confirmation'
+        });
+      } else {
+        this._reportEmpty(
+          event.speechDetected
+            ? 'speech_detected_empty_text'
+            : 'no_speech_detected'
+        );
+      }
+      if (!this._accepts(turn)) return;
+      if (!this.continuous && !this._manualStop) {
+        this._stopping = true;
+        this._closeCapture();
+        runtime.coordinator.endCapture(turn);
+        this._finish(true);
+      } else if (this._stopping && !this._pendingAudio.size) {
+        this._finish(true);
       }
     }
 
@@ -313,28 +436,38 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       if (this._flushCapture) this._flushCapture();
       else this._reportEmpty('no_speech_detected');
       this._closeCapture();
-      if (!this._isUploading && !this._uploadQueue.length) this._finish(true);
+      runtime.coordinator.endCapture(this._turn);
+      if (!this._pendingAudio.size) this._finish(true);
     }
 
     abort() {
       if (!this._isActive) return;
       this._abortController.abort();
+      if (this._turn) runtime.coordinator.abort(this._turn);
       this._finish();
     }
 
     _finish(reportEmpty = false) {
       if (!this._isActive) return;
-      const status = reportEmpty && !this._allResults.length ? this._emptyStatus : null;
+      const status =
+        reportEmpty && !this._allResults.length ? this._emptyStatus : null;
       this._isActive = false;
       this._abortController = null;
-      this._uploadQueue = [];
+      this._pendingAudio.clear();
+      this._unsubscribe?.();
+      this._unsubscribe = null;
+      this._turn = null;
       this._allResults = [];
       this._manualStop = false;
-      if (window.__activeSenseVoiceRecognition === this) window.__activeSenseVoiceRecognition = null;
+      if (window.__activeSenseVoiceRecognition === this)
+        window.__activeSenseVoiceRecognition = null;
       this._closeCapture();
       if (status) {
         this.onerror?.({
-          error: status === 'no_speech_detected' ? 'no-speech' : 'speech-detected-empty-text',
+          error:
+            status === 'no_speech_detected'
+              ? 'no-speech'
+              : 'speech-detected-empty-text',
           status
         });
       }
@@ -369,6 +502,13 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
   }
 
   SenseVoiceRecognition.__isSenseVoice = true;
+  SenseVoiceRecognition.configureOutbox = dependencies => {
+    runtime = dependencies;
+  };
+  SenseVoiceRecognition.retryOutbox = () => runtime?.outbox.retry();
+  SenseVoiceRecognition.onOutboxRecovery = listener =>
+    runtime?.outbox.subscribeRecovery(listener);
+  SenseVoiceRecognition.pressToRecord = () => runtime?.coordinator.press();
   return SenseVoiceRecognition;
 }
 

@@ -32,7 +32,11 @@ import {
   COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES,
   getCommunicationEnhancementLimitScope
 } from '../../../common/communicationSupport/communicationEnhancementError';
-import { getReceiverRepairSource, withReceiverRepair, RECEIVER_PARTNER_GUIDANCE } from '../../../common/communicationSupport/receiverRepair';
+import {
+  getReceiverRepairSource,
+  withReceiverRepair,
+  RECEIVER_PARTNER_GUIDANCE
+} from '../../../common/communicationSupport/receiverRepair';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ReceiverDisplay from './ReceiverDisplay.component';
@@ -364,7 +368,8 @@ function MatchRow({
       <div className="CommunicationSupportPanel__matchMain">
         <div className="CommunicationSupportPanel__matchPreview">
           {hasMatch ? (
-            <Symbol localOnly
+            <Symbol
+              localOnly
               className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
               image={match.tile.tile.image}
               keyPath={match.tile.tile.keyPath}
@@ -401,11 +406,17 @@ function MatchRow({
         </div>
       </div>
       <div className="CommunicationSupportPanel__matchActions">
-        {hasMatch && !match.tile.textOnly && <ImageRepairControls
-          tile={match.tile.tile} operationKey={operationKey}
-          onChoose={() => onSwap(match.id)} onKeepText={() => onKeepText(match.id)}
-          onAdopt={tile => onPersonPick(match.id, repairCatalogImage(match.tile, tile))}
-        />}
+        {hasMatch && !match.tile.textOnly && (
+          <ImageRepairControls
+            tile={match.tile.tile}
+            operationKey={operationKey}
+            onChoose={() => onSwap(match.id)}
+            onKeepText={() => onKeepText(match.id)}
+            onAdopt={tile =>
+              onPersonPick(match.id, repairCatalogImage(match.tile, tile))
+            }
+          />
+        )}
         {!hasMatch &&
           match.personCandidates &&
           match.personCandidates.length > 0 && (
@@ -566,13 +577,26 @@ export default function ReceiverLoopPanel({
     activeDraftRef.current = record;
     setActiveDraftState(record);
   }
-  const [repairSource, setRepairSource] = useState(() =>
-    getReceiverRepairSource(initialRecord, receiverRecords) ||
-    (initialRecord && initialRecord.recordStatus === 'confirmed' &&
-      initialRecord.patientFeedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood ? initialRecord : null));
-  const [repairRequested, setRepairRequested] = useState(() => Boolean(
-    initialRecord && (initialRecord.repairOfRecordId || initialRecord.patientFeedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood)));
-  const [repairEditing, setRepairEditing] = useState(() => Boolean(initialRecord && initialRecord.repairOfRecordId));
+  const [repairSource, setRepairSource] = useState(
+    () =>
+      getReceiverRepairSource(initialRecord, receiverRecords) ||
+      (initialRecord &&
+      initialRecord.recordStatus === 'confirmed' &&
+      initialRecord.patientFeedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood
+        ? initialRecord
+        : null)
+  );
+  const [repairRequested, setRepairRequested] = useState(() =>
+    Boolean(
+      initialRecord &&
+        (initialRecord.repairOfRecordId ||
+          initialRecord.patientFeedback ===
+            RECEIVER_PATIENT_FEEDBACK.notUnderstood)
+    )
+  );
+  const [repairEditing, setRepairEditing] = useState(() =>
+    Boolean(initialRecord && initialRecord.repairOfRecordId)
+  );
   const [showPartnerGuidance, setShowPartnerGuidance] = useState(true);
   const [startSegmented, setStartSegmented] = useState(false);
   const displayOpeningRef = useRef(false);
@@ -620,16 +644,36 @@ export default function ReceiverLoopPanel({
   const preparationUpdateRef = useRef(onUpdateDraft);
   preparationUpdateRef.current = onUpdateDraft;
 
-  useEffect(() => {
-    if (!preparationMode || !preparationUpdateRef.current || !activeDraftRef.current) return;
-    try {
-      setActiveDraft(preparationUpdateRef.current(activeDraftRef.current, buildReceiverHistoryEntry(inputText, reviewItems)));
-    } catch (_) { setDraftSaveError('准备草稿保存失败，请保留当前页面并重试。'); }
-  }, [preparationMode, inputText, reviewItems]);
+  useEffect(
+    () => {
+      if (
+        !preparationMode ||
+        !preparationUpdateRef.current ||
+        !activeDraftRef.current
+      )
+        return;
+      try {
+        setActiveDraft(
+          preparationUpdateRef.current(
+            activeDraftRef.current,
+            buildReceiverHistoryEntry(inputText, reviewItems)
+          )
+        );
+      } catch (_) {
+        setDraftSaveError('准备草稿保存失败，请保留当前页面并重试。');
+      }
+    },
+    [preparationMode, inputText, reviewItems]
+  );
 
   useEffect(
     () => {
-      if (preparationMode || restoredGapsRecordedRef.current || !onRecordMissingTokens) return;
+      if (
+        preparationMode ||
+        restoredGapsRecordedRef.current ||
+        !onRecordMissingTokens
+      )
+        return;
       restoredGapsRecordedRef.current = true;
       if (
         !restoredReceiverState ||
@@ -666,7 +710,7 @@ export default function ReceiverLoopPanel({
       const previous = aiContextRef.current;
       if (previous && !equals(previous.boards, boards)) {
         matchGenerationRef.current += 1;
-        setReceivePhase(phase => phase === 'matching' ? 'idle' : phase);
+        setReceivePhase(phase => (phase === 'matching' ? 'idle' : phase));
       }
       aiContextRef.current = {
         inputText,
@@ -816,7 +860,10 @@ export default function ReceiverLoopPanel({
   async function openReviewForText(text) {
     const generation = matchGenerationRef.current;
     const epoch = currentImageOperationEpoch();
-    const isCurrent = () => generation === matchGenerationRef.current && epoch === currentImageOperationEpoch() && equals(boards, matchBoardsRef.current);
+    const isCurrent = () =>
+      generation === matchGenerationRef.current &&
+      epoch === currentImageOperationEpoch() &&
+      equals(boards, matchBoardsRef.current);
     const result = buildReceiverLoopState(text, boards, {
       intl,
       missingTokenRecords,
@@ -854,10 +901,16 @@ export default function ReceiverLoopPanel({
 
     if (onCreateDraft) {
       try {
-        const entry = withReceiverRepair(buildReceiverHistoryEntry(text, result.reviewItems), repairSource);
+        const entry = withReceiverRepair(
+          buildReceiverHistoryEntry(text, result.reviewItems),
+          repairSource
+        );
         const current = activeDraftRef.current;
-        setActiveDraft(current && current.recordStatus === 'draft' && onUpdateDraft
-          ? onUpdateDraft(current, entry) : onCreateDraft(entry));
+        setActiveDraft(
+          current && current.recordStatus === 'draft' && onUpdateDraft
+            ? onUpdateDraft(current, entry)
+            : onCreateDraft(entry)
+        );
       } catch (error) {
         setDraftSaveError('本机草稿保存失败，请保留当前页面并重试。');
       }
@@ -908,7 +961,10 @@ export default function ReceiverLoopPanel({
           onDiscardResumableRecord(activeDraft.id, { expected: activeDraft });
         setActiveDraft(null);
       } else {
-        const entry = withReceiverRepair(buildReceiverHistoryEntry(nextText, []), repairSource);
+        const entry = withReceiverRepair(
+          buildReceiverHistoryEntry(nextText, []),
+          repairSource
+        );
         if (
           activeDraft &&
           activeDraft.recordStatus === 'draft' &&
@@ -955,10 +1011,16 @@ export default function ReceiverLoopPanel({
     }
 
     displayOpeningRef.current = true;
-    const historyEntry = withReceiverRepair(buildReceiverHistoryEntry(inputText, reviewItems), repairSource);
+    const historyEntry = withReceiverRepair(
+      buildReceiverHistoryEntry(inputText, reviewItems),
+      repairSource
+    );
     if (preparationMode) {
-      try { if (onConfirmPreparedPhrase) onConfirmPreparedPhrase(historyEntry); }
-      finally { displayOpeningRef.current = false; }
+      try {
+        if (onConfirmPreparedPhrase) onConfirmPreparedPhrase(historyEntry);
+      } finally {
+        displayOpeningRef.current = false;
+      }
       return;
     }
     const request = confirmDisplayOriginal();
@@ -994,17 +1056,28 @@ export default function ReceiverLoopPanel({
     let expected = displayConfirmation.state;
     if (expected !== displayConfirmation.current()) return null;
     if (expected.status === CONFIRMATION_STATUS.rejected) {
-      expected = displayConfirmation.send('UPDATE_INPUT_OR_CANDIDATES', {
-        snapshot: buildReceiverConfirmationSnapshot(inputText, reviewItems)
-      }, expected);
+      expected = displayConfirmation.send(
+        'UPDATE_INPUT_OR_CANDIDATES',
+        {
+          snapshot: buildReceiverConfirmationSnapshot(inputText, reviewItems)
+        },
+        expected
+      );
     }
     const candidateId = 'receiver-original';
     displayConfirmation.send('FOCUS_CANDIDATE', { candidateId }, expected);
-    const confirmed = displayConfirmation.send('EXPLICIT_CONFIRM', {
-      candidateId, confirmedAt: Date.now()
-    }, expected);
+    const confirmed = displayConfirmation.send(
+      'EXPLICIT_CONFIRM',
+      {
+        candidateId,
+        confirmedAt: Date.now()
+      },
+      expected
+    );
     const request = { ...confirmed.confirmation, trigger: 'explicit' };
-    return assertCanExecuteConfirmedOutput(confirmed, request).allowed ? request : null;
+    return assertCanExecuteConfirmedOutput(confirmed, request).allowed
+      ? request
+      : null;
   }
 
   function handleConfirmDisplayPlayback() {
@@ -1022,12 +1095,20 @@ export default function ReceiverLoopPanel({
     setDisplayRecordId(null);
   }
 
-  function handleReplayDisplay(request = {
-    ...displayConfirmation.state.confirmation, trigger: 'explicit'
-  }) {
+  function handleReplayDisplay(
+    request = {
+      ...displayConfirmation.state.confirmation,
+      trigger: 'explicit'
+    }
+  ) {
     const text = inputText.trim();
-    if (!text || !onSpeak ||
-        !assertCanExecuteConfirmedOutput(displayConfirmation.current(), request).allowed) return false;
+    if (
+      !text ||
+      !onSpeak ||
+      !assertCanExecuteConfirmedOutput(displayConfirmation.current(), request)
+        .allowed
+    )
+      return false;
     onCancelSpeech?.();
     onSpeak(text, () => {});
     return true;
@@ -1040,15 +1121,26 @@ export default function ReceiverLoopPanel({
       inputText: text,
       candidates: [{ id: 'repair-original', text }]
     });
-    if (!assertCanExecuteConfirmedOutput(state, { ...state.confirmation, trigger: 'explicit' }).allowed) return;
+    if (
+      !assertCanExecuteConfirmedOutput(state, {
+        ...state.confirmation,
+        trigger: 'explicit'
+      }).allowed
+    )
+      return;
     onCancelSpeech?.();
     onSpeak(text, () => {});
   }
 
   function handleShareConfirmedReceiver(items, options) {
-    const request = { ...displayConfirmation.state.confirmation, trigger: 'explicit' };
-    const isCurrent = () => options.isCurrent() &&
-      assertCanExecuteConfirmedOutput(displayConfirmation.current(), request).allowed;
+    const request = {
+      ...displayConfirmation.state.confirmation,
+      trigger: 'explicit'
+    };
+    const isCurrent = () =>
+      options.isCurrent() &&
+      assertCanExecuteConfirmedOutput(displayConfirmation.current(), request)
+        .allowed;
     if (!isCurrent() || !canShareExpression(options.speechText)) {
       return { ok: false, message: '请确认完整原句后再分享。' };
     }
@@ -1066,7 +1158,12 @@ export default function ReceiverLoopPanel({
   function handlePatientFeedback(feedback) {
     if (feedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood) {
       displayConfirmation.send('REJECT_ALL');
-      setRepairSource(activeDraftRef.current && activeDraftRef.current.recordStatus === 'confirmed' ? activeDraftRef.current : null);
+      setRepairSource(
+        activeDraftRef.current &&
+          activeDraftRef.current.recordStatus === 'confirmed'
+          ? activeDraftRef.current
+          : null
+      );
       setRepairRequested(true);
       setRepairEditing(false);
     } else if (feedback === RECEIVER_PATIENT_FEEDBACK.understood) {
@@ -1112,7 +1209,11 @@ export default function ReceiverLoopPanel({
     if (onCancelSpeech) onCancelSpeech();
     setInputText(restored.inputText);
     setReviewItems(restored.reviewItems);
-    setSegmentationDraft(formatCommunicationSegmentation(restored.reviewItems.map(item => item.token)));
+    setSegmentationDraft(
+      formatCommunicationSegmentation(
+        restored.reviewItems.map(item => item.token)
+      )
+    );
     setReceivePhase(restored.reviewItems.length ? 'review' : 'idle');
     setActiveDraft(repairSource);
     closeSymbolPicker();
@@ -1123,10 +1224,20 @@ export default function ReceiverLoopPanel({
     if (!repairSource) return;
     if (onCancelSpeech) onCancelSpeech();
     const current = activeDraftRef.current;
-    if (!current || current.recordStatus !== 'draft' || current.repairOfRecordId !== repairSource.id) {
+    if (
+      !current ||
+      current.recordStatus !== 'draft' ||
+      current.repairOfRecordId !== repairSource.id
+    ) {
       try {
-        const draft = onCreateDraft && onCreateDraft(withReceiverRepair(
-          buildReceiverHistoryEntry(inputText, reviewItems), repairSource));
+        const draft =
+          onCreateDraft &&
+          onCreateDraft(
+            withReceiverRepair(
+              buildReceiverHistoryEntry(inputText, reviewItems),
+              repairSource
+            )
+          );
         if (!draft) throw new Error('draft unavailable');
         setActiveDraft(draft);
       } catch (_) {
@@ -1137,15 +1248,27 @@ export default function ReceiverLoopPanel({
     invalidatePendingMatch();
     setPendingAiSuggestion(null);
     setRepairEditing(true);
-    setReviewNotice(kind === 'text' ? '请在下方手动改说，一次说一个意思；修改后重新确认。' : '请使用下方已有换图、补图和排序功能，修改后重新确认。');
+    setReviewNotice(
+      kind === 'text'
+        ? '请在下方手动改说，一次说一个意思；修改后重新确认。'
+        : '请使用下方已有换图、补图和排序功能，修改后重新确认。'
+    );
   }
 
   function cancelRepair() {
     const current = activeDraftRef.current;
     try {
-      if (current && current.recordStatus === 'draft' && onDiscardResumableRecord &&
-          !onDiscardResumableRecord(current.id, { expected: current })) throw new Error('discard failed');
-    } catch (_) { setReviewNotice('取消未保存，请重试；原记录仍保留。'); return; }
+      if (
+        current &&
+        current.recordStatus === 'draft' &&
+        onDiscardResumableRecord &&
+        !onDiscardResumableRecord(current.id, { expected: current })
+      )
+        throw new Error('discard failed');
+    } catch (_) {
+      setReviewNotice('取消未保存，请重试；原记录仍保留。');
+      return;
+    }
     if (restoreRepairOriginal()) {
       setRepairEditing(false);
       setReviewNotice('已取消本次修改，原句和原图片仍保留。');
@@ -1156,7 +1279,8 @@ export default function ReceiverLoopPanel({
     if (!repairSource || repairEditing) return;
     if (!restoreRepairOriginal()) return;
     displayConfirmation.send('UPDATE_INPUT_OR_CANDIDATES', {
-      snapshot: buildReceiverConfirmationSnapshot(inputText, reviewItems), refresh: true
+      snapshot: buildReceiverConfirmationSnapshot(inputText, reviewItems),
+      refresh: true
     });
     setStartSegmented(true);
     displayOpeningRef.current = true;
@@ -1164,20 +1288,29 @@ export default function ReceiverLoopPanel({
     setShowDisplay(true);
   }
 
-  function persistReceiverEdit(action, itemId, nextItems, holdOnFailure = false) {
+  function persistReceiverEdit(
+    action,
+    itemId,
+    nextItems,
+    holdOnFailure = false
+  ) {
     if (repairRequested) setRepairEditing(true);
     aiGenerationRef.current += 1;
     setIsAiResegmenting(false);
     if (!holdOnFailure) setReviewItems(nextItems);
-    if (!holdOnFailure) setSegmentationDraft(
-      formatCommunicationSegmentation(nextItems.map(item => item.token))
-    );
+    if (!holdOnFailure)
+      setSegmentationDraft(
+        formatCommunicationSegmentation(nextItems.map(item => item.token))
+      );
 
     let draft = activeDraft;
     if ((!draft || draft.recordStatus !== 'draft') && onCreateDraft) {
       try {
         draft = onCreateDraft(
-          withReceiverRepair(buildReceiverHistoryEntry(inputText, reviewItems), repairSource)
+          withReceiverRepair(
+            buildReceiverHistoryEntry(inputText, reviewItems),
+            repairSource
+          )
         );
         setActiveDraft(draft);
       } catch (error) {
@@ -1208,12 +1341,17 @@ export default function ReceiverLoopPanel({
 
     if (onUpdateDraft) {
       try {
-        const updated = onUpdateDraft(draft, buildReceiverHistoryEntry(inputText, nextItems));
-        if (!updated) throw new Error("draft unavailable");
+        const updated = onUpdateDraft(
+          draft,
+          buildReceiverHistoryEntry(inputText, nextItems)
+        );
+        if (!updated) throw new Error('draft unavailable');
         setActiveDraft(updated);
         if (holdOnFailure) {
           setReviewItems(nextItems);
-          setSegmentationDraft(formatCommunicationSegmentation(nextItems.map(item => item.token)));
+          setSegmentationDraft(
+            formatCommunicationSegmentation(nextItems.map(item => item.token))
+          );
         }
         return true;
       } catch (error) {
@@ -1480,7 +1618,10 @@ export default function ReceiverLoopPanel({
   }
 
   function handleResetReceive() {
-    if (preparationMode) { handleInputTextChange(''); return; }
+    if (preparationMode) {
+      handleInputTextChange('');
+      return;
+    }
     dialectGenerationRef.current += 1;
     closeDialectAudioDialog();
     invalidatePendingMatch();
@@ -1634,20 +1775,37 @@ export default function ReceiverLoopPanel({
     );
   }
 
-  const currentDraftEntry = withReceiverRepair(buildReceiverHistoryEntry(inputText, reviewItems), repairSource);
-  const draftSaved = Boolean(activeDraft && receiverDraftContentSignature(activeDraft) === receiverDraftContentSignature(currentDraftEntry));
+  const currentDraftEntry = withReceiverRepair(
+    buildReceiverHistoryEntry(inputText, reviewItems),
+    repairSource
+  );
+  const draftSaved = Boolean(
+    activeDraft &&
+      receiverDraftContentSignature(activeDraft) ===
+        receiverDraftContentSignature(currentDraftEntry)
+  );
   const retryDraftSave = () => {
     try {
       const current = activeDraftRef.current;
       if (!inputText.trim() && !preparationMode) {
-        if (current && onDiscardResumableRecord && !onDiscardResumableRecord(current.id, { expected: current })) throw new Error('discard failed');
-        setActiveDraft(null); return;
+        if (
+          current &&
+          onDiscardResumableRecord &&
+          !onDiscardResumableRecord(current.id, { expected: current })
+        )
+          throw new Error('discard failed');
+        setActiveDraft(null);
+        return;
       }
-      const saved = current && current.recordStatus === 'draft' && onUpdateDraft
-        ? onUpdateDraft(current, currentDraftEntry) : onCreateDraft && onCreateDraft(currentDraftEntry);
+      const saved =
+        current && current.recordStatus === 'draft' && onUpdateDraft
+          ? onUpdateDraft(current, currentDraftEntry)
+          : onCreateDraft && onCreateDraft(currentDraftEntry);
       if (!saved) throw new Error('draft unavailable');
       setActiveDraft(saved);
-    } catch (_) { setDraftSaveError('本机草稿保存失败，请保留当前页面并重试。'); }
+    } catch (_) {
+      setDraftSaveError('本机草稿保存失败，请保留当前页面并重试。');
+    }
   };
   return (
     <div className="CommunicationSupportPanel__content">
@@ -1661,107 +1819,156 @@ export default function ReceiverLoopPanel({
         {!aiAvailable && aiUnavailableReason && (
           <p role="status">{aiUnavailableReason}</p>
         )}
-        {!preparationMode && <><FormControlLabel
-          control={
-            <Checkbox
-              color="primary"
-              checked={isCantoneseMode}
-              disabled={
-                isListening || isDialectNormalizing || isDialectAudioRecognizing
-              }
-              onChange={event => {
-                if (isListening && speechState) {
-                  (speechState.abortListening || speechState.stopListening)();
-                }
-                dialectGenerationRef.current += 1;
-                closeDialectAudioDialog();
-                setIsCantoneseMode(event.target.checked);
-                setPreferOnDeviceSpeech(false);
-                setDialectSourceText('');
-                setInputNotice('');
-              }}
-            />
-          }
-          label={copy.cantoneseMode}
-        />
-        {isCantoneseMode && (
-          <div className="CommunicationSupportPanel__environmentNotice">
-            {copy.cantoneseHint}
-          </div>
-        )}
-        {speechState && speechState.onDeviceSupported && !isCantoneseMode && (
-          <div className="CommunicationSupportPanel__environmentNotice CommunicationSupportPanel__onDeviceSpeech">
-            <strong>{copy.onDeviceSpeechTitle}</strong>
-            <span>{copy.onDeviceSpeechHint}</span>
-            <span>
-              {getOnDeviceSpeechStatusText(onDeviceSpeechStatus, copy)}
-            </span>
+        {!preparationMode && (
+          <>
             <FormControlLabel
               control={
                 <Checkbox
                   color="primary"
-                  checked={preferOnDeviceSpeech}
-                  disabled={!onDeviceSpeechReady}
-                  inputProps={{
-                    'aria-label': copy.onDeviceSpeechUse
-                  }}
-                  onChange={event =>
-                    setPreferOnDeviceSpeech(event.target.checked)
+                  checked={isCantoneseMode}
+                  disabled={
+                    isListening ||
+                    isDialectNormalizing ||
+                    isDialectAudioRecognizing
                   }
+                  onChange={event => {
+                    if (isListening && speechState) {
+                      (speechState.abortListening ||
+                        speechState.stopListening)();
+                    }
+                    dialectGenerationRef.current += 1;
+                    closeDialectAudioDialog();
+                    setIsCantoneseMode(event.target.checked);
+                    setPreferOnDeviceSpeech(false);
+                    setDialectSourceText('');
+                    setInputNotice('');
+                  }}
                 />
               }
-              label={copy.onDeviceSpeechUse}
+              label={copy.cantoneseMode}
             />
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={
-                onDeviceSpeechStatus === 'checking' ||
-                onDeviceSpeechStatus === 'installing' ||
-                onDeviceSpeechStatus === 'downloading'
-              }
-              onClick={() => {
-                if (
-                  onDeviceSpeechStatus === 'downloadable' &&
-                  speechState.installOnDeviceLanguage
-                ) {
-                  void speechState.installOnDeviceLanguage('zh-CN');
-                  return;
-                }
-                if (speechState.checkOnDeviceAvailability) {
-                  void speechState.checkOnDeviceAvailability('zh-CN');
-                }
-              }}
-            >
-              {getOnDeviceSpeechActionLabel(onDeviceSpeechStatus, copy)}
-            </Button>
-          </div>
+            {isCantoneseMode && (
+              <div className="CommunicationSupportPanel__environmentNotice">
+                {copy.cantoneseHint}
+              </div>
+            )}
+            {speechState && speechState.onDeviceSupported && !isCantoneseMode && (
+              <div className="CommunicationSupportPanel__environmentNotice CommunicationSupportPanel__onDeviceSpeech">
+                <strong>{copy.onDeviceSpeechTitle}</strong>
+                <span>{copy.onDeviceSpeechHint}</span>
+                <span>
+                  {getOnDeviceSpeechStatusText(onDeviceSpeechStatus, copy)}
+                </span>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      color="primary"
+                      checked={preferOnDeviceSpeech}
+                      disabled={!onDeviceSpeechReady}
+                      inputProps={{
+                        'aria-label': copy.onDeviceSpeechUse
+                      }}
+                      onChange={event =>
+                        setPreferOnDeviceSpeech(event.target.checked)
+                      }
+                    />
+                  }
+                  label={copy.onDeviceSpeechUse}
+                />
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  disabled={
+                    onDeviceSpeechStatus === 'checking' ||
+                    onDeviceSpeechStatus === 'installing' ||
+                    onDeviceSpeechStatus === 'downloading'
+                  }
+                  onClick={() => {
+                    if (
+                      onDeviceSpeechStatus === 'downloadable' &&
+                      speechState.installOnDeviceLanguage
+                    ) {
+                      void speechState.installOnDeviceLanguage('zh-CN');
+                      return;
+                    }
+                    if (speechState.checkOnDeviceAvailability) {
+                      void speechState.checkOnDeviceAvailability('zh-CN');
+                    }
+                  }}
+                >
+                  {getOnDeviceSpeechActionLabel(onDeviceSpeechStatus, copy)}
+                </Button>
+              </div>
+            )}
+          </>
         )}
-        </>}
-        {preparationMode && <section aria-label="伙伴提示">
-          <Button onClick={() => setShowPartnerGuidance(value => !value)} aria-expanded={showPartnerGuidance}>
-            {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
-          </Button>
-          {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
-        </section>}
-        {repairRequested && <section className="CommunicationSupportPanel__repair" aria-label="误解修复">
-          <h4>换一种方式说明</h4>
-          <p>{repairSource ? `原句：${repairSource.inputText}` : '原记录不可用；当前草稿仍可继续编辑和确认。'}</p>
-          <Button onClick={() => setShowPartnerGuidance(value => !value)} aria-expanded={showPartnerGuidance}>
-            {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
-          </Button>
-          {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
-          <div className="CommunicationSupportPanel__actions">
-            <PatientActionButton action={PATIENT_ACTION_IDS.replay} label="再听原句" ariaLabel="再听原句"
-              disabled={!repairSource} onClick={handleReplayRepairOriginal} />
-            <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen} label="一段一段看" ariaLabel="重新展示原记录，不新增历史"
-              disabled={!repairSource || repairEditing} onClick={reopenRepairOriginal} />
-            <Button onClick={() => startRepair('text')} disabled={!repairSource}>我换个说法</Button>
-            <Button onClick={() => startRepair('pictures')} disabled={!repairSource}>调整图片</Button>
-            {repairEditing && repairSource && <PatientActionButton action={PATIENT_ACTION_IDS.undo}
-              label="取消修改" ariaLabel="取消修改并返回原记录" onClick={cancelRepair} />}
-          </div>
-        </section>}
+        {preparationMode && (
+          <section aria-label="伙伴提示">
+            <Button
+              onClick={() => setShowPartnerGuidance(value => !value)}
+              aria-expanded={showPartnerGuidance}
+            >
+              {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
+            </Button>
+            {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
+          </section>
+        )}
+        {repairRequested && (
+          <section
+            className="CommunicationSupportPanel__repair"
+            aria-label="误解修复"
+          >
+            <h4>换一种方式说明</h4>
+            <p>
+              {repairSource
+                ? `原句：${repairSource.inputText}`
+                : '原记录不可用；当前草稿仍可继续编辑和确认。'}
+            </p>
+            <Button
+              onClick={() => setShowPartnerGuidance(value => !value)}
+              aria-expanded={showPartnerGuidance}
+            >
+              {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
+            </Button>
+            {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
+            <div className="CommunicationSupportPanel__actions">
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.replay}
+                label="再听原句"
+                ariaLabel="再听原句"
+                disabled={!repairSource}
+                onClick={handleReplayRepairOriginal}
+              />
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.fullscreen}
+                label="一段一段看"
+                ariaLabel="重新展示原记录，不新增历史"
+                disabled={!repairSource || repairEditing}
+                onClick={reopenRepairOriginal}
+              />
+              <Button
+                onClick={() => startRepair('text')}
+                disabled={!repairSource}
+              >
+                我换个说法
+              </Button>
+              <Button
+                onClick={() => startRepair('pictures')}
+                disabled={!repairSource}
+              >
+                调整图片
+              </Button>
+              {repairEditing && repairSource && (
+                <PatientActionButton
+                  action={PATIENT_ACTION_IDS.undo}
+                  label="取消修改"
+                  ariaLabel="取消修改并返回原记录"
+                  onClick={cancelRepair}
+                />
+              )}
+            </div>
+          </section>
+        )}
         <TextField
           id="receiver-input"
           fullWidth
@@ -1838,134 +2045,164 @@ export default function ReceiverLoopPanel({
               ? copy.matching
               : copy.generateSequence}
           </Button>
-          {!preparationMode && <>
-          {speechState && speechState.isAvailable && (
-            <Button
-              color="primary"
-              variant="outlined"
-              onClick={() => {
-                if (isListening) {
-                  speechState.stopListening();
-                  return;
-                }
-
-                const speechGeneration = invalidatePendingMatch();
-                dialectGenerationRef.current += 1;
-                setInputText('');
-                setDialectSourceText('');
-                setReviewItems([]);
-                setReceivePhase('idle');
-                speechState.startListening(
-                  finalText => {
-                    if (matchGenerationRef.current !== speechGeneration) {
+          {!preparationMode && (
+            <>
+              {speechState && speechState.isAvailable && (
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  onPointerDown={() => {
+                    if (!isListening) speechState.pressToRecord?.();
+                  }}
+                  onClick={() => {
+                    if (isListening) {
+                      speechState.stopListening();
                       return;
                     }
 
-                    setInputText(finalText);
-                    if (isCantoneseMode) {
-                      setDialectSourceText(finalText);
-                      setReviewItems([]);
-                      setSegmentationDraft('');
-                      setReceivePhase('idle');
-                      setInputNotice(copy.cantoneseRecognized);
-                      return;
-                    }
-                    scheduleReviewForText(finalText);
-                  },
-                  {
-                    language: isCantoneseMode ? 'yue-HK' : 'zh-CN',
-                    processLocally: !isCantoneseMode && preferOnDeviceSpeech
+                    const speechGeneration = invalidatePendingMatch();
+                    dialectGenerationRef.current += 1;
+                    setInputText('');
+                    setDialectSourceText('');
+                    setReviewItems([]);
+                    setReceivePhase('idle');
+                    speechState.startListening(
+                      finalText => {
+                        if (matchGenerationRef.current !== speechGeneration) {
+                          return;
+                        }
+
+                        setInputText(finalText);
+                        if (isCantoneseMode) {
+                          setDialectSourceText(finalText);
+                          setReviewItems([]);
+                          setSegmentationDraft('');
+                          setReceivePhase('idle');
+                          setInputNotice(copy.cantoneseRecognized);
+                          return;
+                        }
+                        scheduleReviewForText(finalText);
+                      },
+                      {
+                        language: isCantoneseMode ? 'yue-HK' : 'zh-CN',
+                        processLocally: !isCantoneseMode && preferOnDeviceSpeech
+                      }
+                    );
+                  }}
+                >
+                  {isListening ? copy.stopRecording : copy.voiceInput}
+                </Button>
+              )}
+              {(speechState?.audioRecoveryAvailable ||
+                ['audio_queued', 'audio_queue_paused'].includes(
+                  speechState?.recognitionStatus
+                )) &&
+                speechState.retryAudioOutbox && (
+                  <Button
+                    onClick={() => {
+                      void speechState.retryAudioOutbox();
+                    }}
+                  >
+                    重试同步录音
+                  </Button>
+                )}
+              {isCantoneseMode && (
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  disabled={
+                    isListening ||
+                    isDialectNormalizing ||
+                    isDialectAudioRecognizing
                   }
-                );
-              }}
-            >
-              {isListening ? copy.stopRecording : copy.voiceInput}
-            </Button>
+                  onClick={() => {
+                    if (
+                      !dialectAudioRecognitionAvailable ||
+                      typeof onRecognizeDialectAudio !== 'function'
+                    ) {
+                      setInputNotice(copy.dialectAudioLoginRequired);
+                      return;
+                    }
+                    setInputNotice('');
+                    setDialectAudioFile(null);
+                    setDialectAudioConsent(false);
+                    setDialectAudioNotice('');
+                    setShowDialectAudioDialog(true);
+                  }}
+                >
+                  {copy.dialectAudioUpload}
+                </Button>
+              )}
+              {isCantoneseMode && (
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  disabled={
+                    !inputText.trim() || isListening || isDialectNormalizing
+                  }
+                  onClick={handleNormalizeDialectText}
+                >
+                  {isDialectNormalizing
+                    ? copy.dialectNormalizing
+                    : copy.dialectNormalize}
+                </Button>
+              )}
+              {dialectSourceText && dialectSourceText !== inputText && (
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  disabled={isListening || isDialectNormalizing}
+                  onClick={() => {
+                    const sourceText = dialectSourceText;
+                    handleInputTextChange(sourceText);
+                    setDialectSourceText(sourceText);
+                    setInputNotice(copy.cantoneseRecognized);
+                  }}
+                >
+                  {copy.dialectRestoreSource}
+                </Button>
+              )}
+              <Button
+                color="primary"
+                variant="outlined"
+                onClick={() => {
+                  if (
+                    !imageOcrAvailable ||
+                    typeof onRecognizeImageText !== 'function'
+                  ) {
+                    setInputNotice(copy.imageOcrLoginRequired);
+                    return;
+                  }
+                  setInputNotice('');
+                  setOcrImage(null);
+                  setShowOcrDialog(true);
+                }}
+              >
+                {copy.imageOcr}
+              </Button>
+              <Button
+                color="primary"
+                variant="outlined"
+                onClick={handleResetReceive}
+              >
+                {copy.resetInput}
+              </Button>
+            </>
           )}
-          {isCantoneseMode && (
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={
-                isListening || isDialectNormalizing || isDialectAudioRecognizing
-              }
-              onClick={() => {
-                if (
-                  !dialectAudioRecognitionAvailable ||
-                  typeof onRecognizeDialectAudio !== 'function'
-                ) {
-                  setInputNotice(copy.dialectAudioLoginRequired);
-                  return;
-                }
-                setInputNotice('');
-                setDialectAudioFile(null);
-                setDialectAudioConsent(false);
-                setDialectAudioNotice('');
-                setShowDialectAudioDialog(true);
-              }}
-            >
-              {copy.dialectAudioUpload}
-            </Button>
-          )}
-          {isCantoneseMode && (
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={
-                !inputText.trim() || isListening || isDialectNormalizing
-              }
-              onClick={handleNormalizeDialectText}
-            >
-              {isDialectNormalizing
-                ? copy.dialectNormalizing
-                : copy.dialectNormalize}
-            </Button>
-          )}
-          {dialectSourceText && dialectSourceText !== inputText && (
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={isListening || isDialectNormalizing}
-              onClick={() => {
-                const sourceText = dialectSourceText;
-                handleInputTextChange(sourceText);
-                setDialectSourceText(sourceText);
-                setInputNotice(copy.cantoneseRecognized);
-              }}
-            >
-              {copy.dialectRestoreSource}
-            </Button>
-          )}
-          <Button
-            color="primary"
-            variant="outlined"
-            onClick={() => {
-              if (
-                !imageOcrAvailable ||
-                typeof onRecognizeImageText !== 'function'
-              ) {
-                setInputNotice(copy.imageOcrLoginRequired);
-                return;
-              }
-              setInputNotice('');
-              setOcrImage(null);
-              setShowOcrDialog(true);
-            }}
-          >
-            {copy.imageOcr}
-          </Button>
-          <Button
-            color="primary"
-            variant="outlined"
-            onClick={handleResetReceive}
-          >
-            {copy.resetInput}
-          </Button>
-          </>}
         </div>
         <div role="status" data-testid="receiver-draft-save-status">
-          {externalSaveError || draftSaveError || (draftSaved ? '已保存到本机' : inputText ? '当前修改尚未保存到本机' : '')}
-          {(externalSaveError || draftSaveError || (inputText && !draftSaved)) && <Button onClick={retryDraftSave}>重试保存</Button>}
+          {externalSaveError ||
+            draftSaveError ||
+            (draftSaved
+              ? '已保存到本机'
+              : inputText
+              ? '当前修改尚未保存到本机'
+              : '')}
+          {(externalSaveError ||
+            draftSaveError ||
+            (inputText && !draftSaved)) && (
+            <Button onClick={retryDraftSave}>重试保存</Button>
+          )}
         </div>
         {inputNotice && (
           <div
@@ -1988,17 +2225,19 @@ export default function ReceiverLoopPanel({
             {speechError}
           </div>
         )}
-        {!preparationMode && <div className="CommunicationSupportPanel__examples">
-          {CBOARD_COMMUNICATION_EXAMPLE_PHRASES.map(phrase => (
-            <button
-              key={phrase}
-              className="CommunicationSupportPanel__example"
-              onClick={() => handleInputTextChange(phrase)}
-            >
-              {phrase}
-            </button>
-          ))}
-        </div>}
+        {!preparationMode && (
+          <div className="CommunicationSupportPanel__examples">
+            {CBOARD_COMMUNICATION_EXAMPLE_PHRASES.map(phrase => (
+              <button
+                key={phrase}
+                className="CommunicationSupportPanel__example"
+                onClick={() => handleInputTextChange(phrase)}
+              >
+                {phrase}
+              </button>
+            ))}
+          </div>
+        )}
         {receivePhase === 'review' && (
           <div className="CommunicationSupportPanel__results">
             {preparationMode && <p aria-label="待收藏完整句子">{inputText}</p>}
@@ -2047,16 +2286,18 @@ export default function ReceiverLoopPanel({
                 >
                   {copy.applySegmentation}
                 </Button>
-                {!preparationMode && <Button
-                  color="primary"
-                  variant="outlined"
-                  onClick={handleAiResegmentation}
-                  disabled={
-                    !reviewItems.length || isAiResegmenting || !aiAvailable
-                  }
-                >
-                  {isAiResegmenting ? copy.aiResegmenting : copy.aiResegment}
-                </Button>}
+                {!preparationMode && (
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    onClick={handleAiResegmentation}
+                    disabled={
+                      !reviewItems.length || isAiResegmenting || !aiAvailable
+                    }
+                  >
+                    {isAiResegmenting ? copy.aiResegmenting : copy.aiResegment}
+                  </Button>
+                )}
               </div>
               {pendingAiSuggestion && (
                 <section aria-label="AI 分词建议">
@@ -2081,7 +2322,10 @@ export default function ReceiverLoopPanel({
                   </Button>
                 </section>
               )}
-              <div hidden={preparationMode} className="CommunicationSupportPanel__learningControl">
+              <div
+                hidden={preparationMode}
+                className="CommunicationSupportPanel__learningControl"
+              >
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -2115,12 +2359,17 @@ export default function ReceiverLoopPanel({
                 <MatchRow
                   key={match.id}
                   match={match}
-                  operationKey={JSON.stringify([activeDraft && activeDraft.id, inputText, reviewItems])}
+                  operationKey={JSON.stringify([
+                    activeDraft && activeDraft.id,
+                    inputText,
+                    reviewItems
+                  ])}
                   onPersonPick={(id, candidate) =>
                     persistReceiverEdit(
                       RECEIVER_CORRECTION_ACTIONS.replace,
                       id,
-                      replaceReceiverReviewItem(reviewItems, id, candidate), true
+                      replaceReceiverReviewItem(reviewItems, id, candidate),
+                      true
                     )
                   }
                   onJumpBoard={onJumpBoard}
@@ -2154,56 +2403,76 @@ export default function ReceiverLoopPanel({
               </div>
             )}
             <div className="CommunicationSupportPanel__actions">
-              {!preparationMode && <Button
-                color="primary"
-                variant="contained"
-                onClick={handleApplyReceiveOutput}
-                disabled={
-                  !receiveOutputPreview.length || missingTokens.length > 0
-                }
-              >
-                {copy.sendToOutput}
-              </Button>}
-              {preparationMode ? <PatientActionButton action={PATIENT_ACTION_IDS.save}
-                label={(copyOverrides && copyOverrides.fullscreen) || '确认存为常用语'} ariaLabel={(copyOverrides && copyOverrides.fullscreen) || '确认存为常用语'} onClick={handleOpenDisplay}
-                disabled={!receiveOutputPreview.length || missingTokens.length > 0} /> : <Button
-                color="primary"
-                variant="outlined"
-                onClick={handleOpenDisplay}
-                disabled={
-                  !receiveOutputPreview.length || missingTokens.length > 0
-                }
-              >
-                {copy.fullscreen}
-              </Button>}
+              {!preparationMode && (
+                <Button
+                  color="primary"
+                  variant="contained"
+                  onClick={handleApplyReceiveOutput}
+                  disabled={
+                    !receiveOutputPreview.length || missingTokens.length > 0
+                  }
+                >
+                  {copy.sendToOutput}
+                </Button>
+              )}
+              {preparationMode ? (
+                <PatientActionButton
+                  action={PATIENT_ACTION_IDS.save}
+                  label={
+                    (copyOverrides && copyOverrides.fullscreen) ||
+                    '确认存为常用语'
+                  }
+                  ariaLabel={
+                    (copyOverrides && copyOverrides.fullscreen) ||
+                    '确认存为常用语'
+                  }
+                  onClick={handleOpenDisplay}
+                  disabled={
+                    !receiveOutputPreview.length || missingTokens.length > 0
+                  }
+                />
+              ) : (
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  onClick={handleOpenDisplay}
+                  disabled={
+                    !receiveOutputPreview.length || missingTokens.length > 0
+                  }
+                >
+                  {copy.fullscreen}
+                </Button>
+              )}
             </div>
           </div>
         )}
       </div>
 
-      {!preparationMode && <div className="CommunicationSupportPanel__section">
-        <div className="CommunicationSupportPanel__sectionHeader">
-          <h4>{copy.recentHistoryTitle}</h4>
-          <span className="CommunicationSupportPanel__hint">
-            {copy.historyHint}
-          </span>
+      {!preparationMode && (
+        <div className="CommunicationSupportPanel__section">
+          <div className="CommunicationSupportPanel__sectionHeader">
+            <h4>{copy.recentHistoryTitle}</h4>
+            <span className="CommunicationSupportPanel__hint">
+              {copy.historyHint}
+            </span>
+          </div>
+          <div className="CommunicationSupportPanel__savedList">
+            {historyItems.length ? (
+              historyItems.map((item, index) => (
+                <HistoryRow
+                  key={item.createdAt || index}
+                  item={item}
+                  copy={copy}
+                />
+              ))
+            ) : (
+              <div className="CommunicationSupportPanel__empty">
+                {copy.noHistory}
+              </div>
+            )}
+          </div>
         </div>
-        <div className="CommunicationSupportPanel__savedList">
-          {historyItems.length ? (
-            historyItems.map((item, index) => (
-              <HistoryRow
-                key={item.createdAt || index}
-                item={item}
-                copy={copy}
-              />
-            ))
-          ) : (
-            <div className="CommunicationSupportPanel__empty">
-              {copy.noHistory}
-            </div>
-          )}
-        </div>
-      </div>}
+      )}
 
       {onReviewMissingToken && (
         <MissingTokenQueue
@@ -2393,13 +2662,19 @@ export default function ReceiverLoopPanel({
         attributionLabel={copy.attributionLabel}
         shareLabel={copy.shareReceiverImage}
         speechText={inputText}
-        sequence={buildReceiverHistoryEntry(inputText, reviewItems).pictogramSequence}
+        sequence={
+          buildReceiverHistoryEntry(inputText, reviewItems).pictogramSequence
+        }
         startSegmented={startSegmented}
         onStop={onCancelSpeech}
         onClose={handleCloseDisplay}
         onFeedback={handlePatientFeedback}
         onReplay={() => handleReplayDisplay()}
-        onConfirmPlayback={displayConfirmation.state.confirmation ? null : handleConfirmDisplayPlayback}
+        onConfirmPlayback={
+          displayConfirmation.state.confirmation
+            ? null
+            : handleConfirmDisplayPlayback
+        }
         onShare={onShareReceiver ? handleShareConfirmedReceiver : null}
       />
     </div>
@@ -2436,6 +2711,10 @@ ReceiverLoopPanel.propTypes = {
     error: PropTypes.string,
     audioLevel: PropTypes.number,
     audioLevelAvailable: PropTypes.bool,
+    recognitionStatus: PropTypes.string,
+    audioRecoveryAvailable: PropTypes.bool,
+    pressToRecord: PropTypes.func,
+    retryAudioOutbox: PropTypes.func,
     onDeviceSupported: PropTypes.bool,
     onDeviceStatus: PropTypes.string,
     onDeviceLanguage: PropTypes.string,
