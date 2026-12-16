@@ -81,7 +81,7 @@ test('manual rewrite persists across unmount, cancel restores original, reconfir
   await click(w, '取消修改');
   expect(f.repo.loadResumableReceiverRecord().id).toBe(f.original.id);
   await click(w, '调整图片');
-  await click(w, '全屏展示');
+  await click(w, '确认并全屏播报');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(2);
   expect(f.repo.loadCommunicationHistory().find(record => record.id !== f.original.id).repairOfRecordId).toBe(f.original.id);
   const before = f.repo.loadReceiverRecords().find(record => record.id === f.original.id);

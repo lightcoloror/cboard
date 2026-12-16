@@ -9,9 +9,16 @@ import React, {
 import PropTypes from 'prop-types';
 import ImageRepairControls from './ImageRepairControls.component';
 import { careErrorMessage } from '../../../common/communicationSupport/careErrors';
+import { canShareExpression } from '../../../common/communicationSupport/communicationShare';
 import { attachExpressionDraftRequest } from '../../../common/communicationSupport/expressionDraft';
+import {
+  assertCanExecuteConfirmedOutput,
+  CONFIRMATION_STATUS,
+  confirmDirectOutput,
+  migrateLegacyConfirmationDraft
+} from '../../../common/communicationSupport/explicitConfirmationStateMachine';
+import { useExplicitConfirmation } from '../../../common/communicationSupport/useExplicitConfirmation';
 import Button from '@material-ui/core/Button';
-import { createCandidateAutoplayController } from '../../../common/communicationSupport/candidateAutoplay';
 import {
   CANDIDATE_FEEDBACK,
   findExpressionCandidateFeedbackDraft,
@@ -35,6 +42,7 @@ import {
   moveExpressionOutputItem,
   persistExpressionHistoryEntry,
   removeExpressionOutputItem,
+  buildExpressionConfirmationSnapshot,
   selectExpressionCandidate
 } from '../../../common/communicationSupport/expressionPipeline';
 import {
@@ -63,13 +71,8 @@ const DEFAULT_COPY = {
   moveRight: '右移',
   removeSelected: '删除',
   selectSymbolsFirst: '请先选图',
-  generateAndSpeak: '立即全部播报',
   stopSpeech: '停止播报',
   speechUnavailable: '当前语音引擎无法完成播报，候选句仍可继续使用。',
-  replayAll: '全部重播',
-  autoplayEnabled: '秒无操作后自动播报；触摸或滚动可取消。',
-  autoplayDisabled: '自动播报已关闭，可手动选择一句或全部播报。',
-  autoplayPaused: '当前不会自动播报，请手动选择一句或全部播报。',
   savePhrase: '收藏此句',
   phraseSaved: '已收藏',
   confirmExpression: '确认此句',
@@ -93,8 +96,8 @@ const DEFAULT_COPY = {
   aiFailed: 'AI 服务暂时不可用，当前继续使用本地规则。',
   aiRateLimited: 'AI 增强请求较多，请稍后重试；当前继续使用本地候选句。',
   aiMonthlyQuota: '本月 AI 增强额度已用完，当前继续使用本地候选句。',
-  aiApplied: '已生成 AI 候选句；点击一句播报，再确认或收藏。',
-  localApplied: '已生成本地候选句；点击一句播报，再确认或收藏。',
+  aiApplied: '已生成 AI 候选句；选择一句并确认后可播报或收藏。',
+  localApplied: '已生成本地候选句；选择一句并确认后可播报或收藏。',
   candidateFeedbackUp: '有帮助',
   candidateFeedbackDown: '不符合',
   candidateFeedbackHint: '评价不会打断朗读；反馈会和这次表达一起保存。',
@@ -211,7 +214,6 @@ export default function ExpressionLoopPanel({
   aiContextKey,
   getAiContextKey,
   onGenerateAiSentences,
-  candidateAutoplayDelaySeconds,
   candidateFeedbackSyncAvailable,
   expressionDraftService,
   allowLegacyOutput = true,
@@ -247,7 +249,7 @@ export default function ExpressionLoopPanel({
   const initialLoopStateRef = useRef(null);
   if (!initialLoopStateRef.current) {
     initialLoopStateRef.current = initialDraft?.status === 'draft'
-      ? initialDraft.snapshot.pipeline
+      ? { ...initialDraft.snapshot.pipeline, selectedIndex: null }
       : buildExpressionLoopState(initialDraft || !allowLegacyOutput ? [] : output);
   }
   const initialCandidateFeedbackDraftRef = useRef(undefined);
@@ -281,9 +283,17 @@ export default function ExpressionLoopPanel({
     initialLoopStateRef.current.candidateSentences.length ? 'ready' : 'idle'
   );
   const [speechAvailable, setSpeechAvailable] = useState(true);
-  const [pendingAutoplayDelayMs, setPendingAutoplayDelayMs] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
-  const [isConfirmed, setIsConfirmed] = useState(false);
+  const confirmation = useExplicitConfirmation(
+    conversationSessionId, buildExpressionConfirmationSnapshot(loopState),
+    JSON.stringify([outputSnapshotKey, active, aiContextKey, restoreChoice])
+  );
+  const { focusedCandidateId } = confirmation.state;
+  const isConfirmed = confirmation.state.status === CONFIRMATION_STATUS.explicitlyConfirmed;
+  const hasAbstained = confirmation.state.status === CONFIRMATION_STATUS.abstain;
+  const outputAvailability = assertCanExecuteConfirmedOutput(confirmation.state, {
+    ...confirmation.state.confirmation, trigger: 'explicit'
+  });
   const [expressionConfirmError, setExpressionConfirmError] = useState('');
   const [isSharingExpression, setIsSharingExpression] = useState(false);
   const [expressionShareNotice, setExpressionShareNotice] = useState('');
@@ -322,7 +332,6 @@ export default function ExpressionLoopPanel({
   const previousOutputSignatureRef = useRef(null);
   const previousOutputSnapshotRef = useRef(null);
   const previousConversationSessionRef = useRef(conversationSessionId);
-  const previousAutoplayDelayRef = useRef(null);
   const candidateFeedbackDraftIdRef = useRef(
     initialCandidateFeedbackDraftRef.current
       ? initialCandidateFeedbackDraftRef.current.id
@@ -330,14 +339,11 @@ export default function ExpressionLoopPanel({
   );
   const playbackActiveRef = useRef(false);
   const loopStateRef = useRef(loopState);
-  const autoplayPlayRef = useRef(null);
-  const autoplayStopRef = useRef(null);
-  const autoplayControllerRef = useRef(null);
+  const stopPlaybackRef = useRef(null);
   const shareRunRef = useRef(0);
   const sharePendingRef = useRef(false);
   const shareMountedRef = useRef(true);
   const shareContextRef = useRef(null);
-  const restoredAutoplayPausedRef = useRef(Boolean(initialDraft) || initialBlocked);
 
   loopStateRef.current = loopState;
   shareContextRef.current = {
@@ -399,24 +405,7 @@ export default function ExpressionLoopPanel({
     [discardCandidateFeedbackDraft]
   );
 
-  if (!autoplayControllerRef.current) {
-    autoplayControllerRef.current = createCandidateAutoplayController({
-      setTimer: (callback, delay) => window.setTimeout(callback, delay),
-      clearTimer: timeoutId => window.clearTimeout(timeoutId),
-      playCandidates: candidateSentences =>
-        autoplayPlayRef.current(candidateSentences),
-      stopPlayback: () => autoplayStopRef.current(),
-      onPendingChange: setPendingAutoplayDelayMs
-    });
-  }
-
-  autoplayPlayRef.current = candidateSentences =>
-    playCandidates({
-      ...loopStateRef.current,
-      candidateSentences,
-      selectedIndex: 0
-    });
-  autoplayStopRef.current = stopPlaybackQueue;
+  stopPlaybackRef.current = stopPlaybackQueue;
 
   useEffect(() => {
     if (!expressionDraftService) return;
@@ -437,15 +426,12 @@ export default function ExpressionLoopPanel({
       const outputChanged =
         previousOutputSnapshotRef.current !== outputSnapshotKey;
       const sessionChanged = previousConversationSessionRef.current !== conversationSessionId;
-      const delayChanged =
-        previousAutoplayDelayRef.current !== candidateAutoplayDelaySeconds;
-      if (!outputChanged && !delayChanged && !sessionChanged) return;
+      if (!outputChanged && !sessionChanged) return;
 
       const isInitial = previousOutputSignatureRef.current === null;
       previousOutputSignatureRef.current = outputSignature;
       previousOutputSnapshotRef.current = outputSnapshotKey;
       previousConversationSessionRef.current = conversationSessionId;
-      previousAutoplayDelayRef.current = candidateAutoplayDelaySeconds;
       const nextState = outputChanged
         ? buildExpressionLoopState(output)
         : loopStateRef.current;
@@ -453,10 +439,10 @@ export default function ExpressionLoopPanel({
       if (outputChanged) {
         if (!isInitial) {
           draftCompletedRef.current = false;
-          restoredAutoplayPausedRef.current = false;
+
         }
         if (!isInitial) {
-          if (playbackActiveRef.current) autoplayStopRef.current();
+          if (playbackActiveRef.current) stopPlaybackRef.current();
           else onCancelSpeech();
         }
         aiRunRef.current += 1;
@@ -467,7 +453,7 @@ export default function ExpressionLoopPanel({
         );
         setSpeechAvailable(true);
         setIsSaved(false);
-        setIsConfirmed(false);
+
         setExpressionConfirmError('');
         setIsSharingExpression(false);
         setExpressionShareNotice('');
@@ -489,23 +475,15 @@ export default function ExpressionLoopPanel({
       }
 
       if (sessionChanged) {
+        draftCompletedRef.current = false;
+        setIsSaved(false);
         aiRunRef.current += 1;
         aiPendingRef.current = false;
         onCancelSpeech();
       }
-      if (candidatesRejectedRef.current || !active ||
-          restoredAutoplayPausedRef.current || sessionChanged) {
-        autoplayControllerRef.current.cancel();
-        return;
-      }
-      autoplayControllerRef.current.schedule(
-        nextState.candidateSentences,
-        candidateAutoplayDelaySeconds
-      );
     },
     [
-      candidateAutoplayDelaySeconds,
-      candidateFeedbackDrafts,
+        candidateFeedbackDrafts,
       conversationSessionId,
       onCancelSpeech,
       output,
@@ -573,7 +551,6 @@ export default function ExpressionLoopPanel({
       if (expressionDraftService) setPendingAiRecovery(pending);
       return;
     }
-    autoplayControllerRef.current.cancel();
     playRunRef.current += 1;
     aiRunRef.current += 1;
     aiPendingRef.current = false;
@@ -595,7 +572,6 @@ export default function ExpressionLoopPanel({
     aiRunRef.current += 1;
     aiPendingRef.current = false;
     setIsGeneratingAi(false);
-    autoplayControllerRef.current.cancel();
     playRunRef.current += 1;
     playbackActiveRef.current = false;
     invalidateExpressionShare();
@@ -609,11 +585,14 @@ export default function ExpressionLoopPanel({
 
   function continueDraft() {
     if (!initialDraft || initialDraft.status !== 'draft') return;
-    const snapshot = initialDraft.snapshot;
+    const snapshot = {
+      ...initialDraft.snapshot,
+      pipeline: { ...initialDraft.snapshot.pipeline,
+        selectedIndex: migrateLegacyConfirmationDraft(initialDraft.snapshot.pipeline).selectedIndex }
+    };
     previousOutputSignatureRef.current = snapshot.pipeline.outputSignature;
     previousOutputSnapshotRef.current = JSON.stringify(snapshot.pipeline.outputSnapshot);
     previousConversationSessionRef.current = conversationSessionId;
-    previousAutoplayDelayRef.current = candidateAutoplayDelaySeconds;
     setLoopState(snapshot.pipeline);
     loopStateRef.current = snapshot.pipeline;
     candidatesRejectedRef.current = Boolean(snapshot.rejected);
@@ -622,10 +601,10 @@ export default function ExpressionLoopPanel({
     setCandidatePhase(snapshot.pipeline.candidateSentences.length ? 'ready' : 'idle');
     draftReadyRef.current = true;
     awaitingInitialClearRef.current = false;
-    restoredAutoplayPausedRef.current = true;
+
     setRestoreChoice('active');
     onApplyOutput(snapshot.pipeline.outputSnapshot);
-    setDraftNotice('已恢复上次表达；请主动选择、播报或确认，不会自动播放。');
+    setDraftNotice('已恢复上次表达；请先选择并确认要播报的句子。');
   }
 
   function discardAndStart() {
@@ -636,7 +615,7 @@ export default function ExpressionLoopPanel({
       draftCompletedRef.current = false;
       previousOutputSignatureRef.current = empty.outputSignature;
       previousOutputSnapshotRef.current = '[]';
-      restoredAutoplayPausedRef.current = true;
+
       loopStateRef.current = empty;
       setLoopState(empty);
       candidatesRejectedRef.current = false;
@@ -644,7 +623,7 @@ export default function ExpressionLoopPanel({
       setCandidateFeedbackEntries([]);
       setPendingAiRecovery(null);
       setCandidatePhase('idle');
-      setIsConfirmed(false);
+
       setDraftSaveFailed(false);
       setConfirmingDiscard(false);
       setRestoreChoice('active');
@@ -661,9 +640,6 @@ export default function ExpressionLoopPanel({
       const speechTimeouts = speechTimeoutsRef.current;
 
       return () => {
-        autoplayControllerRef.current.cancel({
-          stopActivePlayback: false
-        });
         playRunRef.current += 1;
         aiRunRef.current += 1;
         playbackActiveRef.current = false;
@@ -709,42 +685,6 @@ export default function ExpressionLoopPanel({
     });
   }
 
-  async function playCandidates(state) {
-    if (candidatesRejectedRef.current || !state.candidateSentences.length) {
-      return;
-    }
-
-    cancelExpressionShare();
-    const runId = playRunRef.current + 1;
-    playRunRef.current = runId;
-    playbackActiveRef.current = true;
-    onCancelSpeech();
-    setCandidatePhase('playing');
-    setSpeechAvailable(true);
-
-    for (let index = 0; index < state.candidateSentences.length; index += 1) {
-      if (playRunRef.current !== runId) {
-        return;
-      }
-
-      setLoopState(current => selectExpressionCandidate(current, index));
-      const success = await speakSentence(state.candidateSentences[index]);
-
-      if (playRunRef.current !== runId) {
-        return;
-      }
-
-      if (!success) {
-        setSpeechAvailable(false);
-      }
-    }
-
-    if (playRunRef.current === runId) {
-      playbackActiveRef.current = false;
-      setCandidatePhase('done');
-    }
-  }
-
   function stopPlaybackQueue() {
     savedPlaybackPending.current = false;
     if (!playbackActiveRef.current) return;
@@ -757,22 +697,23 @@ export default function ExpressionLoopPanel({
   }
 
   function handlePatientInteraction() {
-    const cancelled = autoplayControllerRef.current.cancel({
-      stopActivePlayback: false
-    });
-    if (cancelled.hadActive || playbackActiveRef.current) {
-      stopPlaybackQueue();
-    }
+    if (playbackActiveRef.current) stopPlaybackQueue();
+  }
+
+  function cancelConfirmedOutput(type) {
+    confirmation.send(type);
+    cancelExpressionShare();
+    handleStopPlayback();
+    onCancelSpeech();
+    draftCompletedRef.current = false;
   }
 
   function handleEditedOutput(nextOutput) {
     if (nextOutput === output) return;
     cancelExpressionShare();
-    autoplayControllerRef.current.cancel({
-      stopActivePlayback: false
-    });
     if (playbackActiveRef.current) stopPlaybackQueue();
     else onCancelSpeech();
+    if (confirmation.current().confirmation) confirmation.send('WITHDRAW_CONFIRMATION');
     onApplyOutput(nextOutput);
   }
 
@@ -788,12 +729,13 @@ export default function ExpressionLoopPanel({
       if (expressionDraftService) expressionDraftService.save(currentDraftSnapshot({ pipeline: nextState, pendingAi: null }),
         { startNew: expressionDraftService.getCurrent()?.status === 'confirmed' });
     } catch (_) { setDraftSaveFailed(true); setDraftNotice('图片修改尚未保存，请重试确认。'); return false; }
-    cancelExpressionShare(); cancelPendingAi(); autoplayControllerRef.current.cancel(); onCancelSpeech();
-    restoredAutoplayPausedRef.current = true; draftCompletedRef.current = false;
+    cancelExpressionShare(); cancelPendingAi(); onCancelSpeech();
+    if (confirmation.current().confirmation) confirmation.send('WITHDRAW_CONFIRMATION');
+ draftCompletedRef.current = false;
     previousOutputSnapshotRef.current = JSON.stringify(nextOutput);
     previousOutputSignatureRef.current = nextState.outputSignature;
     loopStateRef.current = nextState; setLoopState(nextState);
-    setIsConfirmed(false); setIsSaved(false);
+ setIsSaved(false);
     onApplyOutput(nextOutput);
     return true;
   }
@@ -811,9 +753,6 @@ export default function ExpressionLoopPanel({
 
   function handleStopPlayback() {
     cancelPendingAi();
-    autoplayControllerRef.current.cancel({
-      stopActivePlayback: false
-    });
     stopPlaybackQueue();
   }
 
@@ -821,11 +760,12 @@ export default function ExpressionLoopPanel({
     if (!loopStateRef.current.candidateSentences.length) return;
     cancelExpressionShare();
     // Change the guard synchronously, before storage or a provider callback.
+    confirmation.send('REJECT_ALL');
     candidatesRejectedRef.current = true;
     setCandidatesRejected(true);
     handleStopPlayback();
     onCancelSpeech();
-    setIsConfirmed(false);
+
     draftCompletedRef.current = false;
     setIsSaved(false);
     setAiNotice('');
@@ -862,6 +802,9 @@ export default function ExpressionLoopPanel({
       return;
     }
     candidateFeedbackDraftIdRef.current = null;
+    confirmation.send('UPDATE_INPUT_OR_CANDIDATES', {
+      snapshot: buildExpressionConfirmationSnapshot(loopStateRef.current), refresh: true
+    });
     candidatesRejectedRef.current = false;
     setCandidatesRejected(false);
     setCandidateFeedbackEntries(normalizeExpressionCandidates([], loopStateRef.current.candidateSentences));
@@ -870,53 +813,54 @@ export default function ExpressionLoopPanel({
     // No new request or autoplay schedule: undo only restores the choices.
   }
 
-  function handleReplayAll() {
-    if (candidatesRejectedRef.current) return;
-    cancelPendingAi();
-    autoplayControllerRef.current.cancel();
-    setIsSaved(false);
-    setExpressionConfirmError('');
-    // Playback consumes the current set, including AI and restored favorites.
-    // It must never regenerate templates or issue another AI request.
-    playCandidates({ ...loopStateRef.current, selectedIndex: 0 });
+  function outputRequest(state = confirmation.state) {
+    return { ...state.confirmation, trigger: 'explicit' };
   }
 
-  async function handlePlayOne(index) {
-    if (candidatesRejectedRef.current || !loopState.candidateSentences[index]) {
-      return;
-    }
+  function canExecute(request) {
+    return active &&
+      !candidatesRejectedRef.current &&
+      assertCanExecuteConfirmedOutput(confirmation.current(), request).allowed;
+  }
 
-    cancelExpressionShare();
+  async function handleReplayConfirmed() {
+    const request = outputRequest();
+    if (!canExecute(request)) return;
+    const sentence = loopStateRef.current.candidateSentences[request.candidateId];
+    if (!sentence) return;
     cancelPendingAi();
-    autoplayControllerRef.current.cancel();
-    const runId = playRunRef.current + 1;
-    playRunRef.current = runId;
+    const runId = ++playRunRef.current;
     playbackActiveRef.current = true;
     onCancelSpeech();
-    setLoopState(current => selectExpressionCandidate(current, index));
     setCandidatePhase('playing');
     setSpeechAvailable(true);
-    setIsSaved(false);
-    if (index !== loopState.selectedIndex) {
-      setIsConfirmed(false);
-      draftCompletedRef.current = false;
-    }
-    setExpressionConfirmError('');
-
-    const success = await speakSentence(loopState.candidateSentences[index]);
-
-    if (playRunRef.current === runId) {
+    const success = await speakSentence(sentence);
+    if (playRunRef.current === runId && canExecute(request)) {
       playbackActiveRef.current = false;
       setSpeechAvailable(success);
       setCandidatePhase('done');
     }
   }
 
+  function handleFocusCandidate(index) {
+    if (candidatesRejectedRef.current || !loopState.candidateSentences[index]) return;
+    const current = confirmation.current();
+    if (current.status === CONFIRMATION_STATUS.abstain) return;
+    if (current.confirmation && current.selectedCandidateId !== index) {
+      cancelConfirmedOutput('WITHDRAW_CONFIRMATION');
+    }
+    confirmation.send('FOCUS_CANDIDATE', { candidateId: index });
+    cancelPendingAi();
+    setIsSaved(false);
+    setExpressionConfirmError('');
+  }
+
   function handleSavePhrase() {
     if (candidatesRejectedRef.current) return;
     cancelPendingAi();
     handlePatientInteraction();
-    const entry = buildExpressionSavedPhraseEntry(loopState);
+    const selected = confirmation.current().selectedCandidateId;
+    const entry = buildExpressionSavedPhraseEntry(selectExpressionCandidate(loopState, selected));
 
     if (!entry || isSaved) {
       return;
@@ -927,11 +871,17 @@ export default function ExpressionLoopPanel({
   }
 
   function handleConfirmExpression() {
-    if (candidatesRejectedRef.current || confirmPendingRef.current || draftCompletedRef.current) return;
+    if (!active || candidatesRejectedRef.current || confirmPendingRef.current ||
+        draftCompletedRef.current || JSON.stringify(loopState.outputSnapshot) !== outputSnapshotKey) return;
     cancelPendingAi();
     handlePatientInteraction();
+    const expected = confirmation.state;
+    if (expected !== confirmation.current()) return;
+    const candidateId = expected.focusedCandidateId;
+    if (candidateId === null || expected.status !== CONFIRMATION_STATUS.unconfirmed) return;
+    const chosen = selectExpressionCandidate(loopState, candidateId);
     const entry = buildExpressionHistoryEntry(
-      loopState,
+      chosen,
       candidateFeedbackEntries
     );
 
@@ -942,7 +892,9 @@ export default function ExpressionLoopPanel({
     confirmPendingRef.current = true;
     let persisted;
     try {
-      if (expressionDraftService && !persistDraft()) return;
+      if (expressionDraftService && !persistDraft({}, {
+        startNew: expressionDraftService.getCurrent()?.status === 'confirmed'
+      })) return;
       const finalEntry = {
         ...entry,
         ...(!expressionDraftService && candidateFeedbackDraftIdRef.current
@@ -952,7 +904,7 @@ export default function ExpressionLoopPanel({
         recordStatus: 'confirmed'
       };
       persisted = expressionDraftService
-        ? expressionDraftService.confirm(finalEntry)
+        ? expressionDraftService.confirm(finalEntry, candidateId)
         : persistExpressionHistoryEntry(finalEntry, onAppendHistory);
     } catch (error) {
       setExpressionConfirmError(`${copy.expressionSaveFailed} ${error.message}`);
@@ -967,7 +919,7 @@ export default function ExpressionLoopPanel({
     }
     setExpressionConfirmError('');
     draftCompletedRef.current = true;
-    setIsConfirmed(true);
+    confirmation.send('EXPLICIT_CONFIRM', { candidateId, confirmedAt: Date.now() }, expected);
     if (onDraftConfirmed) onDraftConfirmed(persisted);
     if (expressionDraftService) setDraftNotice('已确认，上次未完成草稿已结束。');
   }
@@ -977,13 +929,14 @@ export default function ExpressionLoopPanel({
       candidatesRejectedRef.current || sharePendingRef.current ||
       !shareMountedRef.current || loopState.outputSignature !== outputSignature
     ) return;
-    const sentence =
-      loopState.candidateSentences[loopState.selectedIndex] || '';
-    if (!sentence || typeof onShareExpression !== 'function') return;
+    const request = outputRequest();
+    if (!canExecute(request)) return;
+    const sentence = loopState.candidateSentences[request.candidateId] || '';
+    if (!sentence || !canShareExpression(sentence) || typeof onShareExpression !== 'function') return;
 
     const runId = ++shareRunRef.current;
     const isCurrent = () =>
-      shareMountedRef.current && !candidatesRejectedRef.current &&
+      shareMountedRef.current && canExecute(request) &&
       shareRunRef.current === runId &&
       shareContextRef.current.outputSignature === outputSignature &&
       shareContextRef.current.outputSnapshotKey === outputSnapshotKey &&
@@ -1023,7 +976,8 @@ export default function ExpressionLoopPanel({
     );
     setCandidateFeedbackEntries(next);
 
-    const entry = buildExpressionHistoryEntry(loopState, next);
+    const chosenIndex = isConfirmed ? confirmation.current().selectedCandidateId : candidateIndex;
+    const entry = buildExpressionHistoryEntry(selectExpressionCandidate(loopState, chosenIndex), next);
     if (!entry) return;
 
     if (isConfirmed) {
@@ -1112,35 +1066,38 @@ export default function ExpressionLoopPanel({
     handlePatientInteraction();
 
     onCancelSpeech();
+    if (confirmation.current().confirmation) confirmation.send('WITHDRAW_CONFIRMATION');
     onApplyOutput(item.output);
     previousOutputSignatureRef.current = nextState.outputSignature;
     previousOutputSnapshotRef.current = JSON.stringify(item.output);
     draftCompletedRef.current = false;
-    restoredAutoplayPausedRef.current = false;
+
     loopStateRef.current = nextState;
     setLoopState(nextState);
     resetCandidateFeedback(nextState);
     setCandidatePhase('ready');
     setSpeechAvailable(true);
     setIsSaved(true);
-    setIsConfirmed(false);
+
     setExpressionConfirmError('');
     appliedSavedRef.current = key;
     onUseSavedPhrase(item);
-    autoplayControllerRef.current.schedule(
-      nextState.candidateSentences,
-      candidateAutoplayDelaySeconds
-    );
   }
 
   async function playSavedPhrase(item, options = {}) {
     if (savedPlaybackPending.current) return;
     const sentence = String((item && item.sentence) || '').trim();
     if (!sentence) return;
-
-    autoplayControllerRef.current.cancel({
-      stopActivePlayback: false
+    const state = confirmDirectOutput({
+      output: item.output || [],
+      inputText: sentence,
+      candidates: [{ id: 'saved-original', text: sentence }]
     });
+    if (!assertCanExecuteConfirmedOutput(state, { ...state.confirmation, trigger: 'explicit' }).allowed) {
+      setSavedPlaybackNotice('图片与原句未完整对应，请载入并核对后再播报。');
+      if (options.showDialog) setPlaybackPhrase(item);
+      return;
+    }
     if (playbackActiveRef.current) stopPlaybackQueue();
     else onCancelSpeech();
 
@@ -1184,7 +1141,6 @@ export default function ExpressionLoopPanel({
     cancelExpressionShare();
     cancelPendingAi();
     handlePatientInteraction();
-    autoplayControllerRef.current.cancel();
     stopPlaybackQueue();
     savedPlaybackPending.current = false;
     savedPlaybackCounted.current = false;
@@ -1195,9 +1151,6 @@ export default function ExpressionLoopPanel({
   function handleCloseSavedPhrasePlayback() {
     savedPlaybackPending.current = false;
     savedPlaybackCounted.current = false;
-    autoplayControllerRef.current.cancel({
-      stopActivePlayback: false
-    });
     if (playbackActiveRef.current) stopPlaybackQueue();
     else onCancelSpeech();
     setPlaybackPhrase(null);
@@ -1205,24 +1158,25 @@ export default function ExpressionLoopPanel({
 
   async function handleGenerateAiCandidates() {
     if (candidatesRejectedRef.current || !output.length || aiPendingRef.current) return;
+    if (hasAbstained) return;
     const startNewDraft = draftCompletedRef.current;
+    if (confirmation.current().confirmation) cancelConfirmedOutput('WITHDRAW_CONFIRMATION');
+    const expected = confirmation.current();
     cancelExpressionShare();
-    autoplayControllerRef.current.cancel();
     stopPlaybackQueue();
     if (!aiAvailable || typeof onGenerateAiSentences !== 'function') {
       const nextState = buildExpressionLoopState(output);
       draftCompletedRef.current = false;
+      confirmation.send('UPDATE_INPUT_OR_CANDIDATES', {
+        snapshot: buildExpressionConfirmationSnapshot(nextState), clarification: true
+      }, expected);
       setLoopState(nextState);
       resetCandidateFeedback(nextState);
       setCandidatePhase('ready');
       setIsSaved(false);
-      setIsConfirmed(false);
+
       setExpressionConfirmError('');
       setAiNotice(copy.localApplied);
-      autoplayControllerRef.current.schedule(
-        nextState.candidateSentences,
-        candidateAutoplayDelaySeconds
-      );
       return;
     }
 
@@ -1251,7 +1205,8 @@ export default function ExpressionLoopPanel({
 
     try {
       const response = await onGenerateAiSentences(request);
-      if (!currentAiRun()) return;
+      if (!currentAiRun() || confirmation.current().revision !== expected.revision ||
+          confirmation.current().turnId !== expected.turnId) return;
       const nextState = applyCommunicationAiSentenceResponse(
         buildExpressionLoopState(output),
         response
@@ -1261,8 +1216,11 @@ export default function ExpressionLoopPanel({
         setPendingAiRecovery(expressionDraftService?.getCurrent()?.snapshot?.pendingAi || null);
         return;
       }
-      setLoopState(nextState);
+      confirmation.send('UPDATE_INPUT_OR_CANDIDATES', {
+        snapshot: buildExpressionConfirmationSnapshot(nextState), clarification: true
+      }, expected);
       loopStateRef.current = nextState;
+      setLoopState(nextState);
       resetCandidateFeedback(nextState);
       draftCompletedRef.current = false;
       setPendingAiRecovery(null);
@@ -1272,13 +1230,9 @@ export default function ExpressionLoopPanel({
       });
       setCandidatePhase('ready');
       setIsSaved(false);
-      setIsConfirmed(false);
+
       setExpressionConfirmError('');
       setAiNotice(copy.aiApplied);
-      autoplayControllerRef.current.schedule(
-        nextState.candidateSentences,
-        candidateAutoplayDelaySeconds
-      );
     } catch (error) {
       if (currentAiRun()) {
         setAiNotice(getAiFailureMessage(error, copy));
@@ -1461,18 +1415,9 @@ export default function ExpressionLoopPanel({
             color="primary"
             variant="outlined"
             onClick={handleGenerateAiCandidates}
-            disabled={candidatesRejected || !output.length || isGeneratingAi}
+            disabled={candidatesRejected || hasAbstained || !output.length || isGeneratingAi}
             label={isGeneratingAi ? '生成中' : pendingAiRecovery ? '核对上次结果' : copy.aiCandidates}
             ariaLabel={isGeneratingAi ? copy.aiGenerating : pendingAiRecovery ? '核对上次结果' : copy.aiCandidates}
-          />
-          <PatientActionButton
-            action={PATIENT_ACTION_IDS.playAll}
-            color="primary"
-            variant="contained"
-            onClick={handleReplayAll}
-            disabled={candidatesRejected || !loopState.candidateSentences.length}
-            label="全播"
-            ariaLabel={copy.generateAndSpeak}
           />
           <PatientActionButton
             action={PATIENT_ACTION_IDS.stop}
@@ -1528,13 +1473,11 @@ export default function ExpressionLoopPanel({
         )}
         {!candidatesRejected && candidatePhase !== 'idle' && (
           <div className="CommunicationSupportPanel__resultMeta" role="status">
-            {pendingAutoplayDelayMs
-              ? `${pendingAutoplayDelayMs / 1000} ${copy.autoplayEnabled}`
-              : candidatePhase === 'playing'
-              ? copy.playbackSpeaking
-              : candidateAutoplayDelaySeconds
-              ? copy.autoplayPaused
-              : copy.autoplayDisabled}
+            {candidatePhase === 'playing' ? copy.playbackSpeaking :
+              hasAbstained ? '已结束澄清，请修改图片后继续。' :
+              isConfirmed ? (outputAvailability.allowed ? '已确认，可播报此句。' :
+                '当前候选未完整保留原意，请调整图片或选择另一句。') :
+              '请选择并确认一句，再播报或分享。'}
           </div>
         )}
         {!candidatesRejected && candidatePhase !== 'idle' && (
@@ -1546,12 +1489,13 @@ export default function ExpressionLoopPanel({
               >
                 <button
                   className={
-                    index === loopState.selectedIndex
+                    index === focusedCandidateId
                       ? 'CommunicationSupportPanel__candidate CommunicationSupportPanel__candidate--active'
                       : 'CommunicationSupportPanel__candidate'
                   }
-                  onClick={() => handlePlayOne(index)}
-                  aria-pressed={index === loopState.selectedIndex}
+                  onClick={() => handleFocusCandidate(index)}
+                  disabled={hasAbstained}
+                  aria-pressed={index === confirmation.state.selectedCandidateId}
                 >
                   {sentence}
                 </button>
@@ -1607,17 +1551,17 @@ export default function ExpressionLoopPanel({
               action={PATIENT_ACTION_IDS.replay}
               color="primary"
               variant="outlined"
-              onClick={handleReplayAll}
-              disabled={!loopState.candidateSentences.length}
-              label="重播"
-              ariaLabel={copy.replayAll}
+              onClick={handleReplayConfirmed}
+              disabled={!canExecute(outputRequest(confirmation.state))}
+              label="播报"
+              ariaLabel="播报已确认句"
             />
             <PatientActionButton
               action={PATIENT_ACTION_IDS.save}
               color="primary"
               variant="outlined"
               onClick={handleSavePhrase}
-              disabled={!loopState.candidateSentences.length || isSaved}
+              disabled={!isConfirmed || isSaved}
               label={isSaved ? '已收藏' : '收藏'}
               ariaLabel={isSaved ? copy.phraseSaved : copy.savePhrase}
             />
@@ -1629,7 +1573,8 @@ export default function ExpressionLoopPanel({
               onClick={handleShareExpression}
               disabled={
                 isSharingExpression ||
-                !loopState.candidateSentences[loopState.selectedIndex]
+                !canExecute(outputRequest(confirmation.state)) ||
+                !canShareExpression(loopState.candidateSentences[confirmation.state.selectedCandidateId])
               }
               label={isSharingExpression ? '准备中' : '分享'}
               ariaLabel={
@@ -1643,12 +1588,21 @@ export default function ExpressionLoopPanel({
               color="primary"
               variant="contained"
               onClick={handleConfirmExpression}
-              disabled={!loopState.candidateSentences.length || isConfirmed}
+              disabled={focusedCandidateId === null || isConfirmed || hasAbstained}
               label={isConfirmed ? '已确认' : '确认'}
               ariaLabel={
                 isConfirmed ? copy.expressionConfirmed : copy.confirmExpression
               }
             />
+          </div>
+        )}
+        {!candidatesRejected && candidatePhase !== 'idle' && (
+          <div className="CommunicationSupportPanel__actions">
+            {isConfirmed ? (
+              <Button onClick={() => cancelConfirmedOutput('WITHDRAW_CONFIRMATION')}>撤回确认</Button>
+            ) : !hasAbstained && (
+              <Button onClick={() => cancelConfirmedOutput('ABSTAIN_OR_SKIP')}>跳过澄清</Button>
+            )}
           </div>
         )}
         {expressionConfirmError && (
@@ -1740,7 +1694,6 @@ ExpressionLoopPanel.propTypes = {
   aiContextKey: PropTypes.string,
   getAiContextKey: PropTypes.func,
   onGenerateAiSentences: PropTypes.func,
-  candidateAutoplayDelaySeconds: PropTypes.number,
   candidateFeedbackSyncAvailable: PropTypes.bool,
   expressionDraftService: PropTypes.object,
   allowLegacyOutput: PropTypes.bool,
@@ -1762,7 +1715,6 @@ ExpressionLoopPanel.defaultProps = {
   onDiscardCandidateFeedbackDraft: () => false,
   candidateFeedbackDrafts: [],
   conversationSessionId: '',
-  candidateAutoplayDelaySeconds: 15,
   candidateFeedbackSyncAvailable: false,
   copyOverrides: null
 };

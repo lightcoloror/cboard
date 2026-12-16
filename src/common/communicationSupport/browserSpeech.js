@@ -115,6 +115,8 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
 
   const [isListening, setIsListening] = useState(false);
   const [interimText, setInterimText] = useState('');
+  const [recognitionStatus, setRecognitionStatus] = useState(null);
+  const manualStopRef = useRef(null);
   const [error, setError] = useState(null);
   const [audioLevel, setAudioLevel] = useState(0);
   const [audioLevelAvailable, setAudioLevelAvailable] = useState(false);
@@ -276,12 +278,15 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       }
 
       if (recognitionRef.current) {
-        recognitionRef.current.abort();
+        const previous = recognitionRef.current;
         recognitionRef.current = null;
+        previous.abort();
       }
       stopAudioLevelMonitor();
 
       setError(null);
+      setRecognitionStatus(null);
+      manualStopRef.current = null;
       setInterimText('');
       onResultRef.current = onResult;
 
@@ -300,7 +305,9 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         return;
       }
 
-      const recognition = new SpeechRecognitionImpl();
+      const recognition = SpeechRecognitionImpl.__isSenseVoice
+        ? new SpeechRecognitionImpl(options.captureOptions)
+        : new SpeechRecognitionImpl();
       const isCurrentRecognition = () => recognitionRef.current === recognition;
       if (
         processLocally &&
@@ -316,7 +323,14 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       recognition.maxAlternatives = 1;
       recognition.continuous = options.continuous === true;
       let nextFinalIndex = 0;
+      let completedSenseVoiceText = '';
       let recognitionError;
+
+      if (SpeechRecognitionImpl.__isSenseVoice) {
+        recognition.onrecognitionstatus = ({ status }) => {
+          if (mountedRef.current && isCurrentRecognition()) setRecognitionStatus(status);
+        };
+      }
 
       recognition.onstart = () => {
         if (mountedRef.current && isCurrentRecognition()) {
@@ -359,8 +373,12 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
 
         if (finalText) {
           setInterimText('');
-          if (onResultRef.current) {
-            onResultRef.current(finalText.trim());
+          if (SpeechRecognitionImpl.__isSenseVoice) {
+            // Manual stop can drain more than one WAV. Single-shot consumers
+            // should receive the whole utterance only once, when draining ends.
+            completedSenseVoiceText += finalText;
+          } else {
+            onResultRef.current?.(finalText.trim());
           }
         }
       };
@@ -382,6 +400,8 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
           setError('麦克风权限被拒绝，请在浏览器设置中允许访问麦克风');
         } else if (event.error === 'no-speech') {
           setError('未检测到语音，请重试');
+        } else if (event.error === 'speech-detected-empty-text') {
+          setError('检测到语音，但未能识别出文字，请重试');
         } else if (event.error === 'uncertain-numbers') {
           setError('没能听准数字，请对方重说一次。');
         } else if (
@@ -402,7 +422,12 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
 
         stopAudioLevelMonitor();
         recognitionRef.current = null;
+        if (completedSenseVoiceText.trim()) {
+          onResultRef.current?.(completedSenseVoiceText.trim());
+          if (recognitionRef.current) return;
+        }
         if (
+          manualStopRef.current !== recognition &&
           (!recognitionError || recognitionError === 'no-speech') &&
           options.onRecoverableEnd?.()
         )
@@ -437,29 +462,37 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
     ]
   );
 
-  const stopListening = useCallback(
-    () => {
-      const recognition = recognitionRef.current;
-      recognitionRef.current = null;
+  const abortListening = useCallback(() => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    recognition?.abort();
+    stopAudioLevelMonitor();
+    if (mountedRef.current) {
+      setIsListening(false);
+      setInterimText('');
+    }
+  }, [stopAudioLevelMonitor]);
 
-      if (recognition) {
-        recognition.stop();
-      }
-      stopAudioLevelMonitor();
-
-      if (mountedRef.current) {
-        setIsListening(false);
-        setInterimText('');
-      }
-    },
-    [stopAudioLevelMonitor]
-  );
+  const stopListening = useCallback(() => {
+    const recognition = recognitionRef.current;
+    if (!recognition || manualStopRef.current === recognition) return;
+    manualStopRef.current = recognition;
+    if (!SpeechRecognitionImpl?.__isSenseVoice) recognitionRef.current = null;
+    recognition.stop();
+    stopAudioLevelMonitor();
+    if (mountedRef.current && !SpeechRecognitionImpl?.__isSenseVoice) {
+      setIsListening(false);
+      setInterimText('');
+    }
+  }, [SpeechRecognitionImpl, stopAudioLevelMonitor]);
 
   return {
     isAvailable,
     isListening,
     interimText,
     error,
+    recognitionStatus,
+    finalizesOnStop: Boolean(SpeechRecognitionImpl?.__isSenseVoice),
     audioLevel,
     audioLevelAvailable,
     onDeviceSupported,
@@ -468,6 +501,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
     checkOnDeviceAvailability,
     installOnDeviceLanguage,
     startListening,
-    stopListening
+    stopListening,
+    abortListening
   };
 }

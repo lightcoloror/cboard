@@ -159,7 +159,7 @@ const DEFAULT_COPY = {
   emptyPreview: '无',
   missingLabel: '缺词提示',
   sendToOutput: '发送到输出栏',
-  fullscreen: '全屏展示',
+  fullscreen: '确认并全屏播报',
   recentHistoryTitle: '最近历史',
   historyHint: '表达与接收都会记录',
   noHistory: '还没有本地历史。',
@@ -405,7 +405,7 @@ function CommunicationSupportWorkspace({
 
   const speech = useCommunicationSpeechRecognition();
   const speechIsListening = speech.isListening;
-  const stopSpeechListening = speech.stopListening;
+  const stopSpeechListening = speech.abortListening || speech.stopListening;
 
   useEffect(
     () => {
@@ -1249,9 +1249,6 @@ function CommunicationSupportWorkspace({
             onUseSavedPhrase={handleSavedPhraseUsed}
             onShareExpression={(sentence, options) =>
               browserCommunicationSharePort.shareExpressionText(sentence, options)
-            }
-            candidateAutoplayDelaySeconds={
-              preferences.candidateAutoplayDelaySeconds
             }
             candidateFeedbackSyncAvailable={isLogged}
             copyOverrides={copy}

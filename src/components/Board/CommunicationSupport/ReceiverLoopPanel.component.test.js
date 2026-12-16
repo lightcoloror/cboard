@@ -206,7 +206,7 @@ describe('ReceiverLoopPanel', () => {
     expect(
       wrapper
         .find('ForwardRef(Button)')
-        .filterWhere(node => node.text() === '全屏展示')
+        .filterWhere(node => node.text() === '确认并全屏播报')
         .first()
         .prop('disabled')
     ).toBe(true);
@@ -224,13 +224,13 @@ describe('ReceiverLoopPanel', () => {
     expect(
       wrapper
         .find('ForwardRef(Button)')
-        .filterWhere(node => node.text() === '全屏展示')
+        .filterWhere(node => node.text() === '确认并全屏播报')
         .first()
         .prop('disabled')
     ).toBe(false);
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
     expect(onApplyOutput.mock.calls[0][0][0].label).toBe('不要');
@@ -377,7 +377,7 @@ describe('ReceiverLoopPanel', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
     expect(onAppendHistory).toHaveBeenCalledWith(
@@ -977,7 +977,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1009,7 +1009,7 @@ describe('ReceiverLoopPanel', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1541,7 +1541,7 @@ describe('ReceiverLoopPanel', () => {
       jest.runAllTimers();
     });
     wrapper.update();
-    for (const label of ['发送到输出栏', '全屏展示']) {
+    for (const label of ['发送到输出栏', '确认并全屏播报']) {
       const button = wrapper
         .find('ForwardRef(Button)')
         .filterWhere(node => node.text() === label)

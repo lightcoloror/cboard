@@ -28,6 +28,7 @@ export default function ReceiverDisplay({
   onClose,
   onFeedback,
   onReplay,
+  onConfirmPlayback,
   onShare
 }) {
   const reading = buildReceiverReading(speechText, sequence, items);
@@ -152,6 +153,8 @@ export default function ReceiverDisplay({
       <FullScreenDialogContent className="CommunicationSupportPanel__displayScreen">
         <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">
           <p className="CommunicationSupportPanel__originalText">{speechText}</p>
+          {onConfirmPlayback && <PatientActionButton action={PATIENT_ACTION_IDS.confirm}
+            label="确认并播报原句" ariaLabel="确认并播报原句" onClick={onConfirmPlayback} />}
           <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen}
             label={segment ? '看整句' : '一段一段看'}
             ariaLabel={segment ? '返回完整原句和图片' : '按原文分段阅读'}
@@ -287,6 +290,7 @@ ReceiverDisplay.propTypes = {
   onClose: PropTypes.func.isRequired,
   onFeedback: PropTypes.func.isRequired,
   onReplay: PropTypes.func.isRequired,
+  onConfirmPlayback: PropTypes.func,
   onShare: PropTypes.func
 };
 

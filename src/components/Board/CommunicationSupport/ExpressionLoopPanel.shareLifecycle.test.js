@@ -70,10 +70,18 @@ function fixture(overrides = {}) {
       .first()
       .prop('onClick');
   };
+  function confirmFirst() {
+    wrapper.update();
+    act(() => wrapper.find('button.CommunicationSupportPanel__candidate').first().simulate('click'));
+    act(() => action(PATIENT_ACTION_IDS.confirm)());
+    wrapper.update();
+  }
+  confirmFirst();
   return {
     props,
     wrapper,
     action,
+    confirmFirst,
     share: () => action(PATIENT_ACTION_IDS.share)()
   };
 }
@@ -111,6 +119,7 @@ test('reject and undo do not resurrect a previous share or overwrite a new attem
   act(() => {
     f.action(PATIENT_ACTION_IDS.undo)();
   });
+  f.confirmFirst();
   act(() => {
     second = f.share();
   });
@@ -134,7 +143,7 @@ test('reject and undo do not resurrect a previous share or overwrite a new attem
   expect(f.wrapper.text()).toContain(done.message);
 });
 
-test('choosing another sentence invalidates pending sharing before speech completes', async () => {
+test('focusing a different sentence withdraws the old share without speaking', async () => {
   const pending = deferred(),
     f = fixture({
       onShareExpression: jest.fn(() => pending.promise),
@@ -154,7 +163,7 @@ test('choosing another sentence invalidates pending sharing before speech comple
   await act(async () => {
     pending.resolve(done);
     await task;
-    f.props.onSpeak.mock.calls[0][1]();
+    expect(f.props.onSpeak).not.toHaveBeenCalled();
   });
   f.wrapper.update();
   expect(f.wrapper.text()).not.toContain(done.message);
@@ -203,6 +212,7 @@ test.each(['person', 'session', 'clear'])(
       act(() => {
         f.wrapper.setProps({ output });
       });
+    f.confirmFirst();
     await act(async () => {
       await f.share();
     });
@@ -250,7 +260,7 @@ test('a current failure keeps the original expression and permits explicit retry
   expect(f.props.onSpeak).not.toHaveBeenCalled();
 });
 
-test('sharing by keyboard/direct callback cancels scheduled autoplay', async () => {
+test('confirmed keyboard sharing remains silent after the old timer interval', async () => {
   jest.useFakeTimers();
   const f = fixture({ candidateAutoplayDelaySeconds: 5 });
   await act(async () => {
@@ -262,7 +272,7 @@ test('sharing by keyboard/direct callback cancels scheduled autoplay', async () 
   expect(f.props.onSpeak).not.toHaveBeenCalled();
 });
 
-test('sharing cancels pending AI replacement without issuing another AI request', async () => {
+test('a fresh confirmation cancels pending AI replacement before sharing', async () => {
   jest.useFakeTimers();
   const ai = deferred(),
     onGenerateAiSentences = jest.fn(() => ai.promise);
@@ -275,6 +285,11 @@ test('sharing cancels pending AI replacement without issuing another AI request'
   act(() => {
     generate = f.action(PATIENT_ACTION_IDS.improve)();
   });
+  await act(async () => {
+    await f.share();
+  });
+  expect(f.props.onShareExpression).not.toHaveBeenCalled();
+  f.confirmFirst();
   await act(async () => {
     await f.share();
   });
@@ -328,6 +343,7 @@ test('real text adapter never downloads after rejection, then undo permits a fre
   act(() => {
     f.action(PATIENT_ACTION_IDS.undo)();
   });
+  f.confirmFirst();
   await act(async () => {
     await f.share();
   });

@@ -35,27 +35,36 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
   const shareCapture = comparison === 'shared' || comparison === 'raw';
   const media = navigator.mediaDevices;
   let meterStream = null;
-  if (shareCapture && media) {
+  if (shareCapture && typeof media?.getUserMedia === 'function') {
     const getCapture = media.getUserMedia.bind(media);
     media.getUserMedia = constraints => {
       if (
-        location.pathname === '/listen-numbers' &&
+        window.location.pathname === '/listen-numbers' &&
         constraints?.audio === true &&
         constraints.video === false &&
         meterStream?.active
       ) {
-        const clone = meterStream.clone();
-        clone.getTracks().forEach(t => {
-          t.stop = () => {}; // 避免前端电平检测组件 stop 误关物理采集音轨
-        });
-        return Promise.resolve(clone);
+        // The monitor owns the clone; stopping it releases only its tracks.
+        return Promise.resolve(meterStream.clone());
       }
       return getCapture(constraints);
     };
   }
 
   class SenseVoiceRecognition {
-    constructor() {
+    constructor(options = {}) {
+      const defaults = {
+        echoCancellation: true,
+        noiseSuppression: options.weakVoiceSafeMode !== true,
+        autoGainControl: true
+      };
+      this._captureOptions = Object.fromEntries(Object.entries(defaults).map(
+        ([key, fallback]) => [key, typeof options[key] === 'boolean' ? options[key] : fallback]
+      ));
+      this._shadowOnly = options.vadMode === 'shadow-only';
+      this.captureSettings = null;
+      this.vadDiagnostics = null;
+      this.onrecognitionstatus = null;
       this.lang = 'auto';
       this.continuous = true;
       this.interimResults = true;
@@ -78,162 +87,148 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
     start() {
       if (this._isActive) return;
       this._isActive = true;
+      this._stopping = false;
+      this._emptyStatus = null;
       this._uploadQueue = [];
       this._allResults = [];
-      this._abortController = new AbortController();
-      window.__activeSenseVoiceRecognition = this; // 保证 GC 不会回收正在运行的实例
-      console.log(
-        '[SenseVoice] 启动多语言统一收听 (普通话 / 粤语 自动识别)...'
-      );
+      this._isUploading = false;
+      this.captureSettings = null;
+      this.vadDiagnostics = Object.freeze({ speechTriggered: false, endpointTriggered: false, limitReached: false });
+      const controller = new AbortController();
+      this._abortController = controller;
+      window.__activeSenseVoiceRecognition = this;
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        console.error('[SenseVoice] 浏览器不支持 getUserMedia 录音接口');
-        this._teardown();
-        this.onerror?.({
-          error: 'not-allowed',
-          message: 'getUserMedia not supported'
-        });
-        this.onend?.(new Event('end'));
+      if (!navigator.mediaDevices?.getUserMedia) {
+        this._fail('not-allowed');
         return;
       }
 
-      navigator.mediaDevices
-        .getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
-        })
+      navigator.mediaDevices.getUserMedia({ audio: this._captureOptions })
         .then(async stream => {
-          if (!this._isActive) {
-            stream.getTracks().forEach(t => t.stop());
+          if (controller !== this._abortController || this._stopping) {
+            stream.getTracks().forEach(track => track.stop());
             return;
           }
           this._stream = stream;
+          const settings = stream.getAudioTracks()[0]?.getSettings?.() || {};
+          this.captureSettings = Object.freeze(Object.fromEntries(
+            Object.keys(this._captureOptions).map(key => [
+              key, typeof settings[key] === 'boolean' ? settings[key] : 'unknown'
+            ])
+          ));
+
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          this._audioContext = new AudioCtx();
-          await this._audioContext.resume();
-          if (!this._isActive) return;
-          const sampleRate = this._audioContext.sampleRate;
-          console.log(
-            '[SenseVoice] 麦克风已就绪，采样率: ' + sampleRate + 'Hz'
-          );
-          this._source = this._audioContext.createMediaStreamSource(stream);
+          const context = new AudioCtx();
+          this._audioContext = context;
+          await context.resume();
+          if (controller !== this._abortController || this._stopping) return;
 
-          // 4096 帧缓冲区（约 85ms 粒度）
-          this._scriptProcessor = this._audioContext.createScriptProcessor(
-            4096,
-            1,
-            1
-          );
-          this._gainNode = this._audioContext.createGain();
-          // 设置微小增益以防止 Chrome 音频图静音修剪 (silent subgraph pruning)，同时输出缓冲清零杜绝啸叫
+          const sampleRate = context.sampleRate;
+          // Each pending segment is capped at 30 seconds, including pre-VAD audio.
+          const pcm = new Float32Array(Math.floor(sampleRate * 30));
+          let length = 0;
+          let hasSignal = false;
+          let speechDetected = false;
+          let inSpeech = false;
+          let consecutiveVoicedFrames = 0;
+          let speechSamples = 0;
+          let silenceSamples = 0;
+          let noiseFloor = 0.0025;
+          this._flushCapture = () => {
+            if (length && hasSignal) {
+              this._commit(pcm.subarray(0, length), sampleRate, speechDetected);
+            } else if (this._stopping && !this._allResults.length && !this._uploadQueue.length && !this._isUploading) {
+              this._reportEmpty('no_speech_detected');
+            }
+            length = 0;
+            hasSignal = false;
+            speechDetected = false;
+          };
+
+          this._source = context.createMediaStreamSource(stream);
+          this._scriptProcessor = context.createScriptProcessor(4096, 1, 1);
+          this._gainNode = context.createGain();
           this._gainNode.gain.value = 0.00001;
-
           this._source.connect(this._scriptProcessor);
           this._scriptProcessor.connect(this._gainNode);
-          this._gainNode.connect(this._audioContext.destination);
+          this._gainNode.connect(context.destination);
 
-          const preCap = Math.floor(sampleRate * 0.4); // 400ms 预滚前置缓冲区
-          const preRoll = new Float32Array(preCap);
-          let preOff = 0,
-            inSpeech = false,
-            speechSamples = [],
-            silenceCount = 0;
-          let consecutiveVoicedFrames = 0;
-          let noiseFloor = 0.0025;
-          const silenceLimit = Math.floor(sampleRate * 0.7); // 700ms 平衡截断
-          const minSamples = Math.floor(sampleRate * 0.35); // 最短 350ms 有效人声
-          const maxSamples = Math.floor(sampleRate * 7.0); // 最长 7.0s 分段
-
-          this._scriptProcessor.onaudioprocess = e => {
-            if (!this._isActive) return;
-            const chunk = e.inputBuffer.getChannelData(0);
-            e.outputBuffer.getChannelData(0).fill(0); // 绝对输出静音防啸叫
-
+          this._scriptProcessor.onaudioprocess = event => {
+            event.outputBuffer.getChannelData(0).fill(0);
+            if (controller !== this._abortController || this._stopping) return;
+            const chunk = event.inputBuffer.getChannelData(0);
             let sum = 0;
-            for (let i = 0; i < chunk.length; i++) sum += chunk[i] * chunk[i];
-            const rms = Math.sqrt(sum / chunk.length);
-
-            if (!inSpeech) {
-              noiseFloor = Math.min(
-                0.008,
-                Math.max(0.001, noiseFloor * 0.95 + rms * 0.05)
-              );
+            const remaining = Math.min(chunk.length, pcm.length - length);
+            for (let i = 0; i < remaining; i++) {
+              const sample = Number.isFinite(chunk[i]) ? chunk[i] : 0;
+              pcm[length++] = sample;
+              sum += sample * sample;
+              hasSignal ||= sample !== 0;
             }
-            const voicedThreshold = Math.max(0.0045, noiseFloor * 2.0 + 0.002);
+            if (!remaining) return;
+            const rms = Math.sqrt(sum / remaining);
+            if (!inSpeech) {
+              noiseFloor = Math.min(0.008, Math.max(0.001, noiseFloor * 0.95 + rms * 0.05));
+            }
+            const voicedThreshold = Math.max(0.0045, noiseFloor * 2 + 0.002);
             const holdThreshold = Math.max(0.0025, noiseFloor * 1.25);
 
-            if (rms > voicedThreshold) {
-              consecutiveVoicedFrames++;
-              if (!inSpeech && consecutiveVoicedFrames >= 2) {
-                console.log(
-                  `[SenseVoice] 检测到人声输入开始 (RMS: ${rms.toFixed(
-                    4
-                  )}, 基底: ${noiseFloor.toFixed(4)})`
-                );
-                inSpeech = true;
-                speechSamples = [];
-                for (let i = 0; i < preCap; i++)
-                  speechSamples.push(preRoll[(preOff + i) % preCap]);
-                this._emitInterim('正在收听...');
-              }
-            } else {
-              consecutiveVoicedFrames = 0;
+            consecutiveVoicedFrames = rms > voicedThreshold ? consecutiveVoicedFrames + 1 : 0;
+            if (!inSpeech && consecutiveVoicedFrames >= 2) {
+              inSpeech = true;
+              speechDetected = true;
+              speechSamples = 0;
+              this._recordVad({ speechTriggered: true });
+              this._emitInterim('正在收听...');
+              if (controller !== this._abortController || this._stopping) return;
             }
-
             if (inSpeech) {
-              for (let i = 0; i < chunk.length; i++)
-                speechSamples.push(chunk[i]);
-              if (rms > holdThreshold) {
-                silenceCount = 0;
-              } else {
-                silenceCount += chunk.length;
-              }
-            } else {
-              for (let i = 0; i < chunk.length; i++) {
-                preRoll[preOff] = chunk[i];
-                preOff = (preOff + 1) % preCap;
-              }
+              speechSamples += remaining;
+              silenceSamples = rms > holdThreshold ? 0 : silenceSamples + remaining;
             }
-
-            if (
-              inSpeech &&
-              (speechSamples.length >= maxSamples ||
-                silenceCount >= silenceLimit)
-            ) {
-              if (speechSamples.length >= minSamples) {
-                const durSec = (speechSamples.length / sampleRate).toFixed(2);
-                console.log(
-                  `[SenseVoice] 人声片段结束 (时长: ${durSec}s)，提交识别...`
-                );
-                this._emitInterim('正在识别...');
-                this._commit(new Float32Array(speechSamples), sampleRate);
-              }
+            if (length === pcm.length) {
+              this._recordVad({ limitReached: true });
+              this.stop();
+            } else if (inSpeech && (silenceSamples >= sampleRate * 0.7 ||
+                (!this._shadowOnly && speechSamples >= sampleRate * 7))) {
               inSpeech = false;
-              speechSamples = [];
-              silenceCount = 0;
+              silenceSamples = 0;
               consecutiveVoicedFrames = 0;
+              this._recordVad({ endpointTriggered: true });
+              if (!this._shadowOnly) {
+                this._emitInterim('正在识别...');
+                this._flushCapture?.();
+              }
             }
           };
 
-          if (shareCapture && location.pathname === '/listen-numbers')
-            meterStream = stream;
-          if (typeof this.onstart === 'function')
-            this.onstart(new Event('start'));
+          if (shareCapture && window.location.pathname === '/listen-numbers') meterStream = stream;
+          this.onstart?.(new Event('start'));
         })
-        .catch(err => {
-          console.error('[SenseVoice] 麦克风无法访问:', err.name, err.message);
-          if (!this._isActive) return;
-          this._teardown();
-          if (typeof this.onerror === 'function')
-            this.onerror({
-              error:
-                err.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture'
-            });
-          if (typeof this.onend === 'function') this.onend(new Event('end'));
+        .catch(error => {
+          if (controller === this._abortController) {
+            this._fail(error.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture');
+          }
         });
+    }
+
+    _recordVad(update) {
+      this.vadDiagnostics = Object.freeze({ ...this.vadDiagnostics, ...update });
+    }
+
+    _reportEmpty(status) {
+      if (this._emptyStatus !== 'speech_detected_empty_text') this._emptyStatus = status;
+      this._reportStatus(status);
+    }
+
+    _reportStatus(status) {
+      this.onrecognitionstatus?.({ status });
+    }
+
+    _fail(error) {
+      this._reportStatus('engine_error');
+      this.onerror?.({ error, status: 'engine_error' });
+      this.abort();
     }
 
     _emitInterim(text) {
@@ -247,97 +242,114 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       });
     }
 
-    _commit(samples, sampleRate) {
+    _commit(samples, sampleRate, speechDetected) {
       if (this._uploadQueue.length >= 12) {
-        this.onerror?.({ error: 'network' });
-        this.abort();
+        this._fail('network');
         return;
       }
-      this._uploadQueue.push(encodeWAV(samples, sampleRate));
+      this._uploadQueue.push({ blob: encodeWAV(samples, sampleRate), speechDetected });
       this._drain();
     }
 
     async _drain() {
-      if (this._isUploading || !this._uploadQueue.length || !this._isActive)
-        return;
+      if (this._isUploading || !this._uploadQueue.length || !this._isActive) return;
       this._isUploading = true;
-      const blob = this._uploadQueue.shift();
+      const controller = this._abortController;
+      const { blob, speechDetected } = this._uploadQueue.shift();
+      const timeout = setTimeout(() => controller.abort(), 30000);
       try {
-        const endpoint =
-          window.location.port === '19029'
-            ? '/__sensevoice?lang=auto'
-            : '/api/sensevoice?lang=auto';
-        const res = await fetch(endpoint, {
+        const endpoint = window.location.port === '19029'
+          ? '/__sensevoice?lang=auto'
+          : '/api/sensevoice?lang=auto';
+        const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'audio/wav' },
           body: blob,
-          signal: this._abortController
-            ? this._abortController.signal
-            : undefined
+          signal: controller.signal
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const text = (data?.text || '').trim();
-        console.log('[SenseVoice] ASR 识别结果: "' + text + '"');
+        if (!response.ok) throw new Error('Recognition request failed');
+        const data = await response.json();
+        if (typeof data?.text !== 'string') throw new Error('Invalid recognition response');
+        if (controller !== this._abortController) return;
 
-        if (this._isActive) {
-          if (text) {
-            const item = [{ transcript: text }];
-            item.isFinal = true;
-            this._allResults.push(item);
-            const idx = this._allResults.length - 1;
-            if (typeof this.onresult === 'function') {
-              this.onresult({ resultIndex: idx, results: this._allResults });
-            }
-            if (!this.continuous) {
-              this.stop();
-              return;
-            }
-          } else {
-            if (typeof this.onresult === 'function') {
-              this.onresult({
-                resultIndex: this._allResults.length,
-                results: this._allResults
-              });
-            }
-          }
+        const text = data.text.trim();
+        if (text) {
+          const item = [{ transcript: text }];
+          item.isFinal = true;
+          this._allResults.push(item);
+          this._reportStatus('candidate_needs_confirmation');
+          if (controller !== this._abortController) return;
+          this.onresult?.({
+            resultIndex: this._allResults.length - 1,
+            results: [...this._allResults],
+            status: 'candidate_needs_confirmation'
+          });
+        } else {
+          this._reportEmpty(speechDetected ? 'speech_detected_empty_text' : 'no_speech_detected');
         }
-      } catch (err) {
-        console.error('[SenseVoice] 识别请求异常:', err);
-        if (
-          this._isActive &&
-          err.name !== 'AbortError' &&
-          typeof this.onerror === 'function'
-        ) {
-          this.onerror({ error: 'network', message: err.message });
-          this.abort();
+        if (!this.continuous && controller === this._abortController) {
+          this._stopping = true;
+          this._closeCapture();
+          // A completed automatic segment ends a single-shot session; a
+          // manual stop keeps every pending segment through the final result.
+          if (!this._manualStop) this._uploadQueue = [];
         }
+      } catch (error) {
+        if (controller === this._abortController) this._fail('network');
       } finally {
-        this._isUploading = false;
-        if (this._isActive && this._uploadQueue.length) this._drain();
+        clearTimeout(timeout);
+        if (controller === this._abortController) {
+          this._isUploading = false;
+          if (this._uploadQueue.length) this._drain();
+          else if (this._stopping) this._finish(true);
+        }
       }
     }
 
     stop() {
-      this.abort();
-    }
-    abort() {
-      if (this._abortController) this._abortController.abort();
-      this._uploadQueue = [];
-      this._teardown();
-      if (typeof this.onend === 'function') this.onend(new Event('end'));
+      if (!this._isActive || this._stopping) return;
+      this._stopping = true;
+      this._manualStop = true;
+      if (this._flushCapture) this._flushCapture();
+      else this._reportEmpty('no_speech_detected');
+      this._closeCapture();
+      if (!this._isUploading && !this._uploadQueue.length) this._finish(true);
     }
 
-    _teardown() {
+    abort() {
+      if (!this._isActive) return;
+      this._abortController.abort();
+      this._finish();
+    }
+
+    _finish(reportEmpty = false) {
+      if (!this._isActive) return;
+      const status = reportEmpty && !this._allResults.length ? this._emptyStatus : null;
       this._isActive = false;
+      this._abortController = null;
+      this._uploadQueue = [];
       this._allResults = [];
-      window.__activeSenseVoiceRecognition = null;
+      this._manualStop = false;
+      if (window.__activeSenseVoiceRecognition === this) window.__activeSenseVoiceRecognition = null;
+      this._closeCapture();
+      if (status) {
+        this.onerror?.({
+          error: status === 'no_speech_detected' ? 'no-speech' : 'speech-detected-empty-text',
+          status
+        });
+      }
+      this.onend?.(new Event('end'));
+    }
+
+    _closeCapture() {
+      this._flushCapture = null;
       if (meterStream === this._stream) meterStream = null;
       if (this._stream) {
         this._stream.getTracks().forEach(t => t.stop());
         this._stream = null;
       }
       if (this._scriptProcessor) {
+        this._scriptProcessor.onaudioprocess = null;
         this._scriptProcessor.disconnect();
         this._scriptProcessor = null;
       }

@@ -1,3 +1,10 @@
+import {
+  assertCanExecuteConfirmedOutput,
+  CONFIRMATION_STATUS,
+  confirmDirectOutput
+} from '../../../common/communicationSupport/explicitConfirmationStateMachine';
+import { canShareExpression } from '../../../common/communicationSupport/communicationShare';
+import { useExplicitConfirmation } from '../../../common/communicationSupport/useExplicitConfirmation';
 import { receiverDraftContentSignature } from '../../../common/communicationSupport/receiverDraftPersistence';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
@@ -48,7 +55,8 @@ import {
   normalizeReceiverMatchType,
   replaceReceiverReviewItem,
   retainReceiverReviewItemAsText,
-  restoreReceiverLoopState
+  restoreReceiverLoopState,
+  buildReceiverConfirmationSnapshot
 } from '../../../common/communicationSupport/receiverPipeline';
 import {
   RECEIVER_CORRECTION_ACTIONS,
@@ -153,7 +161,7 @@ const DEFAULT_COPY = {
   emptyPreview: '无',
   missingLabel: '缺词提示',
   sendToOutput: '发送到输出栏',
-  fullscreen: '全屏展示',
+  fullscreen: '确认并全屏播报',
   shareReceiverImage: '分享图片序列',
   recentHistoryTitle: '最近历史',
   historyHint: '表达与接收都会记录',
@@ -542,6 +550,11 @@ export default function ReceiverLoopPanel({
   const [showInsertAfterId, setShowInsertAfterId] = useState(null);
   const [swapQuery, setSwapQuery] = useState('');
   const [showDisplay, setShowDisplay] = useState(false);
+  const displayConfirmation = useExplicitConfirmation(
+    initialRecord?.id,
+    buildReceiverConfirmationSnapshot(inputText, reviewItems),
+    inputText
+  );
   const [displayRecordId, setDisplayRecordId] = useState(null);
   const [activeDraft, setActiveDraftState] = useState(() =>
     restoredReceiverState ? initialRecord : null
@@ -872,6 +885,10 @@ export default function ReceiverLoopPanel({
   }
 
   function handleInputTextChange(nextText) {
+    if (nextText !== inputText && displayConfirmation.current().confirmation) {
+      displayConfirmation.send('WITHDRAW_CONFIRMATION');
+      onCancelSpeech?.();
+    }
     if (onCancelSpeech) onCancelSpeech();
     dialectGenerationRef.current += 1;
     dialectAudioGenerationRef.current += 1;
@@ -944,6 +961,12 @@ export default function ReceiverLoopPanel({
       finally { displayOpeningRef.current = false; }
       return;
     }
+    const request = confirmDisplayOriginal();
+    if (!request) {
+      displayOpeningRef.current = false;
+      return;
+    }
+
     onApplyOutput(outputItems);
     let confirmedRecord = null;
 
@@ -964,11 +987,34 @@ export default function ReceiverLoopPanel({
       confirmedRecord && confirmedRecord.id ? confirmedRecord.id : null
     );
     setShowDisplay(true);
-    handleReplayDisplay();
+    handleReplayDisplay(request);
+  }
+
+  function confirmDisplayOriginal() {
+    let expected = displayConfirmation.state;
+    if (expected !== displayConfirmation.current()) return null;
+    if (expected.status === CONFIRMATION_STATUS.rejected) {
+      expected = displayConfirmation.send('UPDATE_INPUT_OR_CANDIDATES', {
+        snapshot: buildReceiverConfirmationSnapshot(inputText, reviewItems)
+      }, expected);
+    }
+    const candidateId = 'receiver-original';
+    displayConfirmation.send('FOCUS_CANDIDATE', { candidateId }, expected);
+    const confirmed = displayConfirmation.send('EXPLICIT_CONFIRM', {
+      candidateId, confirmedAt: Date.now()
+    }, expected);
+    const request = { ...confirmed.confirmation, trigger: 'explicit' };
+    return assertCanExecuteConfirmedOutput(confirmed, request).allowed ? request : null;
+  }
+
+  function handleConfirmDisplayPlayback() {
+    const request = confirmDisplayOriginal();
+    if (request) handleReplayDisplay(request);
   }
 
   function handleCloseDisplay() {
     displayOpeningRef.current = false;
+    displayConfirmation.send('WITHDRAW_CONFIRMATION');
     if (onCancelSpeech) {
       onCancelSpeech();
     }
@@ -976,14 +1022,37 @@ export default function ReceiverLoopPanel({
     setDisplayRecordId(null);
   }
 
-  function handleReplayDisplay(segmentText) {
-    const text = (typeof segmentText === 'string' ? segmentText : inputText).trim();
-    if (!text || !onSpeak) return false;
-    if (onCancelSpeech) {
-      onCancelSpeech();
-    }
+  function handleReplayDisplay(request = {
+    ...displayConfirmation.state.confirmation, trigger: 'explicit'
+  }) {
+    const text = inputText.trim();
+    if (!text || !onSpeak ||
+        !assertCanExecuteConfirmedOutput(displayConfirmation.current(), request).allowed) return false;
+    onCancelSpeech?.();
     onSpeak(text, () => {});
     return true;
+  }
+
+  function handleReplayRepairOriginal() {
+    const text = repairSource?.inputText?.trim();
+    if (!text || !onSpeak) return;
+    const state = confirmDirectOutput({
+      inputText: text,
+      candidates: [{ id: 'repair-original', text }]
+    });
+    if (!assertCanExecuteConfirmedOutput(state, { ...state.confirmation, trigger: 'explicit' }).allowed) return;
+    onCancelSpeech?.();
+    onSpeak(text, () => {});
+  }
+
+  function handleShareConfirmedReceiver(items, options) {
+    const request = { ...displayConfirmation.state.confirmation, trigger: 'explicit' };
+    const isCurrent = () => options.isCurrent() &&
+      assertCanExecuteConfirmedOutput(displayConfirmation.current(), request).allowed;
+    if (!isCurrent() || !canShareExpression(options.speechText)) {
+      return { ok: false, message: '请确认完整原句后再分享。' };
+    }
+    return onShareReceiver(items, { ...options, isCurrent });
   }
 
   function handleFeedbackPersistenceFailure(feedback) {
@@ -996,6 +1065,7 @@ export default function ReceiverLoopPanel({
 
   function handlePatientFeedback(feedback) {
     if (feedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood) {
+      displayConfirmation.send('REJECT_ALL');
       setRepairSource(activeDraftRef.current && activeDraftRef.current.recordStatus === 'confirmed' ? activeDraftRef.current : null);
       setRepairRequested(true);
       setRepairEditing(false);
@@ -1085,6 +1155,9 @@ export default function ReceiverLoopPanel({
   function reopenRepairOriginal() {
     if (!repairSource || repairEditing) return;
     if (!restoreRepairOriginal()) return;
+    displayConfirmation.send('UPDATE_INPUT_OR_CANDIDATES', {
+      snapshot: buildReceiverConfirmationSnapshot(inputText, reviewItems), refresh: true
+    });
     setStartSegmented(true);
     displayOpeningRef.current = true;
     setDisplayRecordId(repairSource.id);
@@ -1412,7 +1485,7 @@ export default function ReceiverLoopPanel({
     closeDialectAudioDialog();
     invalidatePendingMatch();
     if (isListening && speechState) {
-      speechState.stopListening();
+      (speechState.abortListening || speechState.stopListening)();
     }
     if (activeDraft && onDiscardResumableRecord) {
       try {
@@ -1598,7 +1671,7 @@ export default function ReceiverLoopPanel({
               }
               onChange={event => {
                 if (isListening && speechState) {
-                  speechState.stopListening();
+                  (speechState.abortListening || speechState.stopListening)();
                 }
                 dialectGenerationRef.current += 1;
                 closeDialectAudioDialog();
@@ -1680,7 +1753,7 @@ export default function ReceiverLoopPanel({
           {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
           <div className="CommunicationSupportPanel__actions">
             <PatientActionButton action={PATIENT_ACTION_IDS.replay} label="再听原句" ariaLabel="再听原句"
-              disabled={!repairSource} onClick={() => handleReplayDisplay(repairSource.inputText)} />
+              disabled={!repairSource} onClick={handleReplayRepairOriginal} />
             <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen} label="一段一段看" ariaLabel="重新展示原记录，不新增历史"
               disabled={!repairSource || repairEditing} onClick={reopenRepairOriginal} />
             <Button onClick={() => startRepair('text')} disabled={!repairSource}>我换个说法</Button>
@@ -2325,8 +2398,9 @@ export default function ReceiverLoopPanel({
         onStop={onCancelSpeech}
         onClose={handleCloseDisplay}
         onFeedback={handlePatientFeedback}
-        onReplay={handleReplayDisplay}
-        onShare={onShareReceiver}
+        onReplay={() => handleReplayDisplay()}
+        onConfirmPlayback={displayConfirmation.state.confirmation ? null : handleConfirmDisplayPlayback}
+        onShare={onShareReceiver ? handleShareConfirmedReceiver : null}
       />
     </div>
   );
@@ -2368,6 +2442,7 @@ ReceiverLoopPanel.propTypes = {
     checkOnDeviceAvailability: PropTypes.func,
     installOnDeviceLanguage: PropTypes.func,
     stopListening: PropTypes.func,
+    abortListening: PropTypes.func,
     startListening: PropTypes.func
   }),
   aiAvailable: PropTypes.bool,

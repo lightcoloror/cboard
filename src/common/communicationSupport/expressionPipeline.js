@@ -1,5 +1,6 @@
-import { generateCommunicationCandidateSentences } from './phraseSuggestions';
+import { generateCommunicationCandidateSentences, preservesExpressionMeaning } from './phraseSuggestions';
 import { normalizeExpressionCandidates } from './candidateFeedback';
+import { HIGH_RISK_FIELDS } from './explicitConfirmationStateMachine';
 
 export const EXPRESSION_PIPELINE_CONTRACT_VERSION = 1;
 export const DEFAULT_EXPRESSION_CANDIDATE_COUNT = 3;
@@ -22,7 +23,7 @@ function normalizeSelectedIndex(candidateSentences, selectedIndex) {
     return selectedIndex;
   }
 
-  return 0;
+  return null;
 }
 
 function normalizeCandidateCount(value) {
@@ -110,7 +111,7 @@ export function runExpressionPipeline(input = {}) {
     candidateSentences: labels.length
       ? generateCommunicationCandidateSentences(labels, candidateCount)
       : [],
-    selectedIndex: 0
+    selectedIndex: null
   };
 }
 
@@ -141,6 +142,7 @@ export function buildExpressionLoopStateFromSavedPhrase(
 
   return {
     ...state,
+    originalSentence: sentence,
     candidateSentences: [
       sentence,
       ...state.candidateSentences.filter(candidate => candidate !== sentence)
@@ -169,7 +171,7 @@ export function getSelectedExpressionSentence(state) {
 
   return candidateSentences[
     normalizeSelectedIndex(candidateSentences, state.selectedIndex)
-  ];
+  ] || '';
 }
 
 export function buildExpressionSavedPhraseEntry(state) {
@@ -222,4 +224,22 @@ export function persistExpressionHistoryEntry(entry, persist) {
   } catch (error) {
     return null;
   }
+}
+
+
+export function buildExpressionConfirmationSnapshot(state) {
+  const output = state.outputSnapshot;
+  const originalSentence = state.originalSentence ||
+    (!output.length && state.candidateSentences.length === 1 ? state.candidateSentences[0] : null);
+  const labels = originalSentence ? [originalSentence] : output.map(item => item.label);
+  return {
+    output,
+    originalSentence,
+    requiredFields: HIGH_RISK_FIELDS,
+    candidates: state.candidateSentences.map((text, index) => ({
+      id: index,
+      text,
+      presentedFields: preservesExpressionMeaning(labels, text) ? HIGH_RISK_FIELDS : []
+    }))
+  };
 }

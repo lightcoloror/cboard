@@ -61,7 +61,7 @@ test('cold restore retains ordered same-name identities, exact candidates, selec
 });
 test('pure text expression preserves exact full sentence and can confirm', () => {
   const f = fixture(), s = f.make();
-  const pipeline = buildExpressionLoopStateFromSavedPhrase({ sentence: '我今晚不回家吃饭', output: [] });
+  const pipeline = { ...buildExpressionLoopStateFromSavedPhrase({ sentence: '我今晚不回家吃饭', output: [] }), selectedIndex: 0 };
   s.save({ pipeline });
   expect(s.confirm(buildExpressionHistoryEntry(pipeline)).sentence).toBe('我今晚不回家吃饭');
   expect(f.make().load().status).toBe('confirmed');

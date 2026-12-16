@@ -148,7 +148,7 @@ export function applyCommunicationAiSentenceResponse(
       ...candidates,
       ...localState.candidateSentences
     ]).slice(0, normalizeCandidateCount(candidateCount)),
-    selectedIndex: 0,
+    selectedIndex: null,
     candidateProvider: String(
       (response && response.provider) || 'cboard-api-ai'
     ),

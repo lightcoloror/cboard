@@ -10,7 +10,7 @@ const failure = (message, code = 'EXPRESSION_DRAFT_CONFLICT') =>
   Object.assign(new Error(message), { code });
 const emptySnapshot = () => ({
   pipeline: { contractVersion: 1, outputSnapshot: [], outputSignature: '[]',
-    candidateSentences: [], selectedIndex: 0 },
+    candidateSentences: [], selectedIndex: null },
   rejected: false, candidateFeedbackEntries: []
 });
 
@@ -26,8 +26,8 @@ export function normalizeExpressionDraftSnapshot(value) {
   if (p.outputSnapshot.some(item => !item || typeof item !== 'object' ||
       typeof item.label !== 'string') ||
       p.candidateSentences.some(text => typeof text !== 'string') ||
-      !Number.isInteger(p.selectedIndex) || p.selectedIndex < 0 ||
-      (p.candidateSentences.length ? p.selectedIndex >= p.candidateSentences.length : p.selectedIndex !== 0)) {
+      (p.selectedIndex != null && (!Number.isInteger(p.selectedIndex) || p.selectedIndex < 0 ||
+      (p.candidateSentences.length ? p.selectedIndex >= p.candidateSentences.length : p.selectedIndex !== 0)))) {
     throw failure('表达草稿内容不完整，请重新复核。', 'EXPRESSION_DRAFT_INVALID');
   }
   const output = clone(p.outputSnapshot);
@@ -35,7 +35,8 @@ export function normalizeExpressionDraftSnapshot(value) {
     contractVersion: 1, outputSnapshot: output,
     outputSignature: buildExpressionOutputSignature(output),
     candidateSentences: p.candidateSentences.slice(),
-    selectedIndex: p.selectedIndex,
+    selectedIndex: p.selectedIndex ?? null,
+    ...(typeof p.originalSentence === 'string' ? { originalSentence: p.originalSentence } : {}),
     ...(typeof p.candidateProvider === 'string' ? { candidateProvider: p.candidateProvider } : {}),
     ...(typeof p.isOfflineFallback === 'boolean' ? { isOfflineFallback: p.isOfflineFallback } : {})
   };
@@ -153,13 +154,14 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
       revision: previous ? previous.revision + 1 : 1, scope, status: 'cleared',
       snapshot: emptySnapshot(), createdAt: (previous && previous.createdAt) || now(), updatedAt: now() });
   };
-  const confirm = entry => {
+  const confirm = (entry, selectedIndex) => {
     const previous = current();
     if (!previous || previous.status === 'cleared') throw failure('请先保存当前表达再确认。');
     if (!(entry && entry.sentence) || previous.snapshot.rejected)
       throw failure('请先选择要确认的表达，拒绝的候选不能直接确认。');
     const pipeline = previous.snapshot.pipeline;
-    if (entry.sentence !== pipeline.candidateSentences[pipeline.selectedIndex] ||
+    const index = selectedIndex ?? pipeline.selectedIndex;
+    if (!Number.isInteger(index) || entry.sentence !== pipeline.candidateSentences[index] ||
         !equal(entry.output || [], pipeline.outputSnapshot))
       throw failure('表达已变化，请重新复核并保存后再确认。');
     const id = previous.confirmedRecordId || `expression_${previous.id}`;
@@ -178,6 +180,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     // history rather than appending, changing timestamps or resurrecting data.
     if (previous.status !== 'confirmed')
       write({ ...previous, status: 'confirmed', confirmedRecordId: id,
+        snapshot: { ...previous.snapshot, pipeline: { ...pipeline, selectedIndex: index } },
         revision: previous.revision + 1, updatedAt: now() });
     return repository.loadCommunicationHistory().find(item => item.id === id);
   };

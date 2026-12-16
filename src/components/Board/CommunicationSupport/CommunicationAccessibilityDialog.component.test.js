@@ -29,7 +29,7 @@ describe('CommunicationAccessibilityDialog', () => {
     );
   });
 
-  test('lets the caregiver disable candidate autoplay', () => {
+  test('does not offer timed playback for expression candidates', () => {
     const onChange = jest.fn();
     const wrapper = mount(
       <CommunicationAccessibilityDialog
@@ -41,17 +41,8 @@ describe('CommunicationAccessibilityDialog', () => {
       />
     );
 
-    wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '关闭')
-      .first()
-      .simulate('click');
-
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        candidateAutoplayDelaySeconds: 0
-      })
-    );
+    expect(wrapper.text()).not.toContain('候选句自动播报');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   test('lets the caregiver switch to actual-use popularity ordering', () => {

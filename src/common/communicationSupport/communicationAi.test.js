@@ -209,7 +209,7 @@ describe('communicationAi contract', () => {
         candidateSentences: ['水。', '我的意思是：水。', '我想表达的是：水。'],
         candidateProvider: 'test-ai',
         isOfflineFallback: false,
-        selectedIndex: 0
+        selectedIndex: null
       })
     );
   });

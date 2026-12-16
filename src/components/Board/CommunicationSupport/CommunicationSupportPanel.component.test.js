@@ -380,7 +380,10 @@ describe('CommunicationSupportPanel receiver flow', () => {
     const shareSpy = jest.spyOn(browserCommunicationSharePort, 'shareExpressionText').mockImplementation(port.shareExpressionText);
     const wrapper = mount(<CommunicationSupportPanel {...props} output={mockedOutput} />);
     try {
+      localData.appendCommunicationHistory.mockImplementationOnce(entry => ({ ...entry, id: 'expression-share-test' }));
       let task;
+      wrapper.find('button.CommunicationSupportPanel__candidate').first().simulate('click');
+      wrapper.find(PatientActionButton).filterWhere(button => button.prop('action') === PATIENT_ACTION_IDS.confirm).first().simulate('click');
       act(() => {
         task = wrapper.find(PatientActionButton).filterWhere(button => button.prop('action') === PATIENT_ACTION_IDS.share).first().prop('onClick')();
       });
@@ -715,7 +718,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
 
@@ -849,7 +852,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
 
@@ -1698,9 +1701,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
       .first()
       .simulate('click');
     wrapper.update();
-    expect(
-      wrapper.find('ExpressionLoopPanel').prop('candidateAutoplayDelaySeconds')
-    ).toBe(30);
+    expect(wrapper.find('ExpressionLoopPanel').exists()).toBe(true);
     expect(
       wrapper.find('CommunicationManagementDialog').prop('boards')
     ).toEqual(expectedBoards);

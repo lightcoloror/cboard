@@ -338,3 +338,49 @@ describe('browser speech environment', () => {
     expect(monitor.stop).toHaveBeenCalledTimes(1);
   });
 });
+
+
+test('SenseVoice keeps the manual-stop result handler alive and never auto-restarts after stop', () => {
+  let recognition;
+  class SenseVoice {
+    static __isSenseVoice = true;
+    constructor(options) {
+      this.options = options;
+      recognition = this;
+    }
+    start() { this.onstart(); }
+    stop() {}
+    abort() {}
+  }
+  const original = window.SpeechRecognition;
+  window.SpeechRecognition = SenseVoice;
+  const onResult = jest.fn();
+  const onRecoverableEnd = jest.fn();
+  const captureOptions = { noiseSuppression: false, vadMode: 'shadow-only' };
+  const createAudioLevelMonitor = () => ({ start() {}, stop() {} });
+  let speech;
+  const wrapper = mount(<SpeechHarness options={{ createAudioLevelMonitor }} onChange={value => {
+    speech = value;
+  }} />);
+  try {
+    act(() => speech.startListening(onResult, { captureOptions, onRecoverableEnd }));
+    expect(recognition.options).toEqual(captureOptions);
+    act(() => speech.stopListening());
+    const first = Object.assign([{ transcript: '弱声' }], { isFinal: true });
+    const second = Object.assign([{ transcript: '确认候选' }], { isFinal: true });
+    act(() => {
+      recognition.onrecognitionstatus({ status: 'candidate_needs_confirmation' });
+      recognition.onresult({ resultIndex: 0, results: [first] });
+      recognition.onresult({ resultIndex: 1, results: [first, second] });
+    });
+    expect(onResult).not.toHaveBeenCalled();
+    act(() => recognition.onend());
+    expect(onResult).toHaveBeenCalledWith('弱声确认候选');
+    expect(speech.recognitionStatus).toBe('candidate_needs_confirmation');
+    expect(speech.isListening).toBe(false);
+    expect(onRecoverableEnd).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
+    window.SpeechRecognition = original;
+  }
+});
