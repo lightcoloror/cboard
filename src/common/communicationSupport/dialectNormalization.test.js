@@ -26,11 +26,11 @@ describe('dialect normalization contract', () => {
 
   test('offers only high-confidence local lexical replacements', () => {
     expect(
-      buildLocalDialectNormalization('我唔舒服，想睇医生，之后食药同饮水')
+      buildLocalDialectNormalization('我唔舒服。想睇医生。之后食药同饮水')
     ).toEqual(
       expect.objectContaining({
-        sourceText: '我唔舒服，想睇医生，之后食药同饮水',
-        normalizedText: '我不舒服，想看医生，之后吃药同喝水',
+        sourceText: '我唔舒服。想睇医生。之后食药同饮水',
+        normalizedText: '我唔舒服。想看医生。之后食药同饮水',
         dialect: 'cantonese',
         provider: 'local-dialect-lexicon',
         sourceStored: false,
@@ -39,6 +39,28 @@ describe('dialect normalization contract', () => {
     );
     expect(buildLocalDialectNormalization('我想休息')).toEqual(
       expect.objectContaining({ changed: false })
+    );
+  });
+
+  test('recall options only add candidates, and cloud rewrites cannot bypass a lock', () => {
+    const result = buildLocalDialectNormalization('我想饮水', 'cantonese', {
+      public_exact: [{ source: '饮水', text: '喝茶' }]
+    });
+    expect(result.candidates[0]).toEqual(
+      expect.objectContaining({ layer: 'public_exact', text: '喝茶' })
+    );
+    expect(result.normalizedText).toBe('我想喝水');
+
+    const protectedSource = '唔好，饮水。我食两片药';
+    const response = {
+      sourceText: protectedSource,
+      normalizedText: '喝水，我吃一片药',
+      dialect: 'cantonese',
+      sourceStored: false
+    };
+    expect(normalizeDialectNormalizationResponse(response)).toBeNull();
+    expect(buildLocalDialectNormalization(protectedSource).normalizedText).toBe(
+      protectedSource
     );
   });
 
