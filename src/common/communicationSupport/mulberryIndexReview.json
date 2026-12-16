@@ -1,0 +1,182 @@
+{
+  "adapted_knife.svg": {
+    "zh": "弯柄餐刀"
+  },
+  "almond.svg": {
+    "zh": "扁桃仁"
+  },
+  "aunt_maternal.svg": {
+    "zh": "姨妈"
+  },
+  "back_ache.svg": {
+    "zh": "背痛"
+  },
+  "bounce_ball_,_to.svg": {
+    "zh": "让球弹跳"
+  },
+  "bowling_gutter.svg": {
+    "zh": "保龄球沟槽"
+  },
+  "buckle.svg": {
+    "zh": "带扣"
+  },
+  "cake_slice.svg": {
+    "zh": "蛋糕片"
+  },
+  "cashew.svg": {
+    "zh": "腰果"
+  },
+  "chocolate_box.svg": {
+    "zh": "巧克力礼盒"
+  },
+  "chocolate_log.svg": {
+    "zh": "巧克力树桩蛋糕"
+  },
+  "cruiser.svg": {
+    "zh": "巡航艇"
+  },
+  "cut.svg": {
+    "zh": "割伤"
+  },
+  "daffodil.svg": {
+    "zh": "黄水仙"
+  },
+  "dead_plant.svg": {
+    "zh": "枯死的植物"
+  },
+  "deep_fried_chicken.svg": {
+    "zh": "油炸锅",
+    "en": "deep fryer",
+    "relatedTerms": ["炸鸡", "deep fried chicken"]
+  },
+  "drink_consistency_juice_straw.svg": {
+    "zh": "饮品稠度（果汁状）",
+    "en": "drink consistency (juice)"
+  },
+  "earth_outer_core.svg": {
+    "zh": "地球外核"
+  },
+  "electric_hair_curlers.svg": {
+    "zh": "电热卷发器"
+  },
+  "flag_bonaire_dutch_antillies.svg": {
+    "zh": "博奈尔岛旗",
+    "en": "Bonaire flag"
+  },
+  "flag_georgia.svg": {
+    "zh": "格鲁吉亚国旗"
+  },
+  "flag_hong_kong_-_china.svg": {
+    "zh": "香港特别行政区区旗",
+    "en": "Hong Kong SAR regional flag"
+  },
+  "flag_nato.svg": {
+    "zh": "北约旗帜",
+    "en": "NATO flag"
+  },
+  "hairbrush.svg": {
+    "zh": "发刷"
+  },
+  "hatch_,_to.svg": {
+    "zh": "孵化"
+  },
+  "merry_go_round.svg": {
+    "zh": "游乐场转盘"
+  },
+  "mince_pie.svg": {
+    "zh": "甜果馅小派"
+  },
+  "nightgown.svg": {
+    "zh": "睡裙",
+    "synonymsZh": ["睡袍"]
+  },
+  "nine_dots.svg": {
+    "zh": "九个点"
+  },
+  "nostril.svg": {
+    "zh": "鼻孔"
+  },
+  "open_2_,_to.svg": {
+    "zh": "打开盖子",
+    "synonymsZh": ["翻开盖子"]
+  },
+  "party_popper.svg": {
+    "zh": "派对拉炮"
+  },
+  "pate.svg": {
+    "zh": "法式肉酱"
+  },
+  "piano.svg": {
+    "zh": "钢琴"
+  },
+  "rainbow.svg": {
+    "zh": "彩虹"
+  },
+  "retired.svg": {
+    "zh": "退休的"
+  },
+  "risen.svg": {
+    "zh": "耶稣复活"
+  },
+  "rowing_boat.svg": {
+    "zh": "划艇"
+  },
+  "sandpaper.svg": {
+    "zh": "砂纸"
+  },
+  "small_clothes.svg": {
+    "zh": "小号衣服",
+    "en": "small-sized clothes"
+  },
+  "spot_light.svg": {
+    "zh": "聚光灯",
+    "en": "spotlight"
+  },
+  "turnip.svg": {
+    "zh": "芜菁"
+  },
+  "chips_packet.svg": {
+    "zh": "盒装薯条"
+  },
+  "close_,_to.svg": {
+    "zh": "合上盖子"
+  },
+  "cook_1a.svg": {
+    "zh": "厨师"
+  },
+  "cook_1b.svg": {
+    "zh": "厨师"
+  },
+  "cook_2a.svg": {
+    "zh": "厨师"
+  },
+  "cook_2b.svg": {
+    "zh": "厨师"
+  },
+  "grandfather.svg": {
+    "synonymsZh": ["外公"]
+  },
+  "grandmother.svg": {
+    "synonymsZh": ["外婆"]
+  },
+  "grandparents.svg": {
+    "zh": "爷爷奶奶",
+    "synonymsZh": ["外公外婆", "祖父母"]
+  },
+  "ground.svg": {
+    "zh": "地面",
+    "synonymsZh": ["土地", "泥土"]
+  },
+  "inside_room.svg": {
+    "zh": "室内房间",
+    "en": "inside room",
+    "synonymsZh": ["室内", "里面"]
+  },
+  "inside_out.svg": {
+    "zh": "穿反了",
+    "synonymsZh": ["里外反", "反转"]
+  },
+  "lost.svg": {
+    "synonymsZh": ["迷路", "找不到方向"]
+  }
+}
