@@ -330,6 +330,18 @@ export function loadReceiverCorrections() {
   return createDefaultStore().loadReceiverCorrections();
 }
 
+export function loadReceiverCorrectionRevocations(workspaceId) {
+  return createDefaultStore().loadReceiverCorrectionRevocations(workspaceId);
+}
+
+export function mergeReceiverCorrectionRevocations(payload) {
+  return createDefaultStore().mergeReceiverCorrectionRevocations(payload);
+}
+
+export function approveReceiverCorrection(workspaceId, id) {
+  return createDefaultStore().approveReceiverCorrection(workspaceId, id);
+}
+
 export function overwriteReceiverCorrections(entries) {
   return createDefaultStore().overwriteReceiverCorrections(entries);
 }

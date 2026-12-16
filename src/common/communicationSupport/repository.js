@@ -1,3 +1,8 @@
+import {
+  buildWorkspaceCorrectionMemory,
+  mergeRemoteCorrectionRevocations,
+  versionWorkspaceCorrectionProposal
+} from './correctionMemory';
 import { createFavoriteStateStore, FAVORITE_STATE_KEY } from './favoriteState';
 import { LEGACY_COMMUNICATION_STORAGE_KEYS } from './legacy';
 import { PREPARATION_STORAGE_KEY } from './savedPhrasePreparation';
@@ -64,6 +69,7 @@ export const COMMUNICATION_STORAGE_KEYS = {
   receiverRecords: 'cboard_communication_receiver_records',
   receiverResumeRecord: 'cboard_communication_receiver_resume_record',
   receiverCorrections: 'cboard_communication_receiver_corrections',
+  correctionRevocations: 'cboard_communication_correction_revocations',
   missingTokens: 'cboard_communication_missing_tokens',
   personalImagePreferences: 'cboard_communication_personal_image_preferences',
   expressionCandidateFeedbackDrafts:
@@ -533,6 +539,7 @@ export function createCommunicationRepository({
       COMMUNICATION_STORAGE_KEYS.receiverRecords,
       COMMUNICATION_STORAGE_KEYS.receiverResumeRecord,
       COMMUNICATION_STORAGE_KEYS.receiverCorrections,
+      COMMUNICATION_STORAGE_KEYS.correctionRevocations,
       COMMUNICATION_STORAGE_KEYS.savedPhrasePreparation,
       COMMUNICATION_STORAGE_KEYS.session,
       COMMUNICATION_STORAGE_KEYS.history, LEGACY_COMMUNICATION_STORAGE_KEYS.history
@@ -1365,8 +1372,61 @@ export function createCommunicationRepository({
     return normalized;
   }
 
+  function loadReceiverCorrectionRevocations(workspaceId) {
+    return readRequiredShape(
+      COMMUNICATION_STORAGE_KEYS.correctionRevocations, [], Array.isArray
+    ).find(item => item.workspaceId === workspaceId);
+  }
+
+  function mergeReceiverCorrectionRevocations(payload) {
+    const { workspaceId } = payload;
+    const current = buildWorkspaceCorrectionMemory(loadReceiverCorrections(), {
+      workspaceId,
+      now,
+      revocations: loadReceiverCorrectionRevocations(workspaceId)
+    });
+    const next = mergeRemoteCorrectionRevocations(current, payload);
+    const records = readRequiredShape(
+      COMMUNICATION_STORAGE_KEYS.correctionRevocations, [], Array.isArray
+    ).filter(item => item.workspaceId !== workspaceId);
+    records.push({
+      workspaceId,
+      scopeVersion: next.scopeVersion,
+      tombstones: next.tombstones
+    });
+    writeStorageValue(
+      COMMUNICATION_STORAGE_KEYS.correctionRevocations,
+      JSON.stringify(records)
+    );
+    return next;
+  }
+
+  function approveReceiverCorrection(workspaceId, id) {
+    const corrections = loadReceiverCorrections();
+    const memory = buildWorkspaceCorrectionMemory(corrections, {
+      workspaceId,
+      now,
+      revocations: loadReceiverCorrectionRevocations(workspaceId)
+    });
+    if (![...memory.pendingProposals, ...memory.legacyMigration].some(row => row.id === id)) {
+      return false;
+    }
+    overwriteReceiverCorrections(corrections.map(entry =>
+      entry.id === id && entry.workspaceId === workspaceId
+        ? { ...entry, learningStatus: 'approved', scopeVersion: memory.scopeVersion }
+        : entry
+    ));
+    return true;
+  }
+
   function appendReceiverCorrection(entry) {
-    const current = loadReceiverCorrections().filter(
+    const existing = loadReceiverCorrections();
+    if (entry.learningStatus === 'pending_review' && entry.scopeVersion === undefined &&
+        !existing.some(item => item.id === entry.id)) {
+      const ledger = loadReceiverCorrectionRevocations(entry.workspaceId);
+      entry = versionWorkspaceCorrectionProposal(entry, ledger);
+    }
+    const current = existing.filter(
       item => item.id !== entry.id
     );
     const next = overwriteReceiverCorrections([entry, ...current]);
@@ -1483,6 +1543,7 @@ export function createCommunicationRepository({
     savedPhraseCapacity: itemLimit,
     appendCommunicationHistory,
     appendReceiverCorrection,
+    approveReceiverCorrection,
     clearCommunicationSavedPhrases,
     confirmReceiverDraft,
     createReceiverDraft,
@@ -1505,6 +1566,8 @@ export function createCommunicationRepository({
     loadMissingTokens,
     loadPersonalImagePreferences,
     loadReceiverCorrections,
+    loadReceiverCorrectionRevocations,
+    mergeReceiverCorrectionRevocations,
     loadReceiverRecords,
     loadResumableReceiverRecord,
     overwriteCommunicationHistory,

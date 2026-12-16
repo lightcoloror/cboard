@@ -222,9 +222,9 @@ const DEFAULT_COPY = {
   feedbackSavedRepeat: '患者请求再说一次。',
   feedbackSaveFailed: '患者反馈未能保存，仍可继续沟通。',
   receiverDraftRestored: '已恢复上次未完成的图片复核。',
-  learnFromCorrections: '记住本次人工换图和删除',
+  learnFromCorrections: '提交本次人工换图和删除供审核',
   learnFromCorrectionsHint:
-    '仅在当前工作区本机生效，可随时关闭；不会修改 CBoard 默认词典。',
+    '由照护者在修正记忆中批准后生效。',
   expressHistoryLabel: '表达',
   receiveHistoryLabel: '接收'
 };

@@ -25,10 +25,13 @@ jobs:
           paths:
             - ~/.cache/yarn
           key: yarn-packages-v1-{{ .Branch }}-{{ checksum "yarn.lock" }}
+      - run:
+          name: Enforce frozen communication holdout redlines
+          command: node scripts/runHoldoutRedlineGate.cjs
       # run tests
       - run:
           name: Run Unit Tests
-          command: yarn test --silent --updateSnapshot --runInBand --no-watchman --testPathPattern="/Board|Communicator|App|Settings|Account|UI/"
+          command: yarn test --silent --updateSnapshot --runInBand --no-watchman --testPathPattern="/Board|Communicator|App|Settings|Account|UI/|correctionMemory.test.js|holdoutRedlineGate.test.js"
   image:
     docker:
       # specify the version you desire here

@@ -127,6 +127,9 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   createLocalSavedPhraseUndo: () => jest.requireActual('../../../common/communicationSupport/localData').createLocalSavedPhraseUndo(),
   appendCommunicationHistory: jest.fn(),
   appendReceiverCorrection: jest.fn(),
+  loadReceiverCorrectionRevocations: jest.fn(),
+  mergeReceiverCorrectionRevocations: jest.fn(),
+  approveReceiverCorrection: jest.fn(),
   buildCommunicationCloudSettingsPayload: jest.fn(),
   confirmReceiverDraft: jest.fn(),
   createReceiverDraft: jest.fn(),
@@ -1573,7 +1576,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     ).toHaveBeenCalledWith([renamedPhrase], []);
   });
 
-  test('forgets one correction memory rule while preserving the audit row', () => {
+  test('forgets a correction token through a versioned tombstone', () => {
     const learnedCorrection = {
       id: 'correction-water',
       expressionId: 'receiver-water',
@@ -1605,12 +1608,12 @@ describe('CommunicationSupportPanel receiver flow', () => {
         .prop('onForgetCorrectionMemory')('水');
     });
 
-    expect(localData.overwriteReceiverCorrections).toHaveBeenCalledWith([
-      expect.objectContaining({
-        id: 'correction-water',
-        isUsedForLearning: false
-      })
-    ]);
+    expect(localData.mergeReceiverCorrectionRevocations).toHaveBeenCalledWith({
+      workspaceId: 'workspace-test',
+      scopeVersion: 1,
+      tombstones: [{ kind: 'token', target: '水', scopeVersion: 1 }]
+    });
+    expect(localData.overwriteReceiverCorrections).not.toHaveBeenCalled();
   });
 
   test('clears confirmed receiver history locally and creates an account tombstone', async () => {

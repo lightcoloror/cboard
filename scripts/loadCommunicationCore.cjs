@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-function loadCore() {
+function loadCore({ includeReceiver = false } = {}) {
   const root = path.resolve(__dirname, '..');
   const core = path.join(root, 'src/common/communicationSupport');
   const translation = path.join(root, 'src/translations/zh-CN.communication.js');
@@ -30,6 +30,11 @@ function loadCore() {
     return {
       ...matching,
       ...segmentation,
+      ...(includeReceiver && {
+        ...require(path.join(core, 'correctionMemory.js')),
+        ...require(path.join(core, 'receiverPipeline.js')),
+        ...require(path.join(core, 'spokenNumbers.js'))
+      }),
       intl: { messages, formatMessage: ({ id }) => messages[id] || id }
     };
   } finally {

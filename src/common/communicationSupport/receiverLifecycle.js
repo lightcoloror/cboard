@@ -287,6 +287,10 @@ function buildReceiverCorrection(
     revisionBefore: buildReceiverRevisionSnapshot(beforeItems),
     revisionAfter: buildReceiverRevisionSnapshot(afterItems),
     isUsedForLearning: Boolean(isUsedForLearning),
+    learningStatus:
+      isUsedForLearning && [RECEIVER_CORRECTION_ACTIONS.replace, RECEIVER_CORRECTION_ACTIONS.delete].includes(action)
+        ? 'pending_review'
+        : null,
     createdAt: resolveNow(now)
   };
 }

@@ -5,7 +5,11 @@ import {
   RECEIVER_CORRECTION_TOMBSTONE_RETENTION_MS,
   buildCorrectionMemoryManagementRows,
   buildWorkspaceCorrectionMemory,
-  disableWorkspaceCorrectionMemoryToken
+  disableWorkspaceCorrectionMemoryToken,
+  forgetWorkspaceCorrectionToken,
+  mergeRemoteCorrectionRevocations,
+  revokeWorkspaceCorrectionRule,
+  versionWorkspaceCorrectionProposal
 } from './correctionMemory';
 import { createCommunicationRepository } from './repository';
 import {
@@ -66,13 +70,15 @@ function createCorrection(overrides = {}) {
     pictogramIdBefore: 'water-default',
     pictogramIdAfter: 'water-preferred',
     isUsedForLearning: true,
+    learningStatus: 'approved',
+    scopeVersion: 0,
     createdAt: 100,
     ...overrides
   };
 }
 
 describe('workspace receiver correction memory', () => {
-  test('immediately reuses the latest learned replacement in the same workspace', () => {
+  test('reuses the latest approved replacement in the same workspace', () => {
     const memory = buildWorkspaceCorrectionMemory(
       [
         createCorrection({ id: 'first', createdAt: 90 }),
@@ -87,6 +93,7 @@ describe('workspace receiver correction memory', () => {
           id: 'learning-disabled',
           pictogramIdAfter: 'water-default',
           isUsedForLearning: false,
+          learningStatus: null,
           createdAt: 120
         })
       ],
@@ -162,7 +169,7 @@ describe('workspace receiver correction memory', () => {
     expect(expiredResult.reviewItems[0].tile.id).toBe('water-default');
   });
 
-  test('suppresses a deleted real CBoard pictogram after repository reload', () => {
+  test('persists a proposed deletion and applies it after explicit approval', () => {
     let timestamp = 1700000000000;
     let id = 0;
     const repository = createCommunicationRepository({
@@ -196,6 +203,17 @@ describe('workspace receiver correction memory', () => {
     );
 
     const identity = repository.loadCommunicationIdentity();
+    expect(repository.loadReceiverCorrections()[0]).toMatchObject({
+      learningStatus: 'pending_review',
+      scopeVersion: 0
+    });
+    expect(buildWorkspaceCorrectionMemory(repository.loadReceiverCorrections(), {
+      workspaceId: identity.workspaceId
+    }).rules).toEqual([]);
+    expect(repository.approveReceiverCorrection(
+      identity.workspaceId,
+      repository.loadReceiverCorrections()[0].id
+    )).toBe(true);
     const storedCorrections = repository.loadReceiverCorrections();
     const memory = buildWorkspaceCorrectionMemory(storedCorrections, {
       workspaceId: identity.workspaceId,
@@ -385,5 +403,111 @@ describe('workspace receiver correction memory', () => {
         lastCorrectedAt: 100
       })
     ]);
+  });
+});
+
+describe('versioned workspace correction projection', () => {
+  const options = { workspaceId: 'workspace-a', now: 150 };
+
+  test('keeps pending proposals and legacy migration outside active learning', () => {
+    const state = buildWorkspaceCorrectionMemory([
+      createCorrection({ id: 'pending', learningStatus: 'pending_review' }),
+      createCorrection({ id: 'legacy', learningStatus: undefined, scopeVersion: undefined }),
+      createCorrection({ id: 'outside', workspaceId: 'workspace-b' }),
+      createCorrection({ id: 'audit', learningStatus: null, isUsedForLearning: false })
+    ], options);
+
+    expect(state.rules).toEqual([]);
+    expect(state.pendingProposals.map(row => row.id)).toEqual(['pending']);
+    expect(state.legacyMigration).toEqual([
+      expect.objectContaining({ id: 'legacy', status: 'legacy_pending_confirmation' })
+    ]);
+    expect(state.corrections.map(row => row.id)).not.toContain('outside');
+  });
+
+  test('revokes a single rule and clears the derived preference after stale replay', () => {
+    const before = buildWorkspaceCorrectionMemory([
+      createCorrection({ id: 'water' }),
+      createCorrection({ id: 'other', normalizedToken: '喝' })
+    ], options);
+    const revoked = revokeWorkspaceCorrectionRule(before, 'water');
+    const offline = mergeRemoteCorrectionRevocations(before, revoked);
+    const replayed = mergeRemoteCorrectionRevocations(offline, before);
+
+    expect(replayed.scopeVersion).toBe(1);
+    expect(replayed.tombstones).toEqual([{ kind: 'rule', target: 'water', scopeVersion: 1 }]);
+    expect(replayed.approvedRules.map(row => row.id)).toEqual(['other']);
+    expect(replayed.rules.map(row => row.token)).toEqual(['喝']);
+    expect(replayed.corrections).toEqual(before.corrections);
+    expect(revokeWorkspaceCorrectionRule(replayed, 'water')).toBe(replayed);
+
+    const afterRetention = buildWorkspaceCorrectionMemory(before.corrections, {
+      ...options,
+      now: 150 + RECEIVER_CORRECTION_TOMBSTONE_RETENTION_MS,
+      revocations: replayed
+    });
+    expect(afterRetention.rules.map(rule => rule.token)).toEqual(['喝']);
+  });
+
+  test('forgets all previous rules for a token and accepts a new proposal that observed it', () => {
+    const before = buildWorkspaceCorrectionMemory([
+      createCorrection({ id: 'older' }),
+      createCorrection({ id: 'newer', createdAt: 110 }),
+      createCorrection({ id: 'pending', learningStatus: 'pending_review' })
+    ], options);
+    const forgotten = forgetWorkspaceCorrectionToken(before, ' 水 ');
+    const next = versionWorkspaceCorrectionProposal(
+      createCorrection({ id: 'fresh', learningStatus: 'pending_review' }), forgotten
+    );
+    const merged = buildWorkspaceCorrectionMemory([
+      ...before.corrections,
+      createCorrection({ id: 'concurrent', scopeVersion: 1 }),
+      { ...next, learningStatus: 'approved' }
+    ], { ...options, revocations: forgotten });
+
+    expect(forgotten.rules).toEqual([]);
+    expect(forgotten.pendingProposals).toEqual([]);
+    expect(merged.approvedRules.map(row => row.id)).toEqual(['fresh']);
+    expect(merged.rules[0].frequencyCount).toBe(1);
+  });
+
+  test('validates the entire payload and keeps concurrent scoped revocations', () => {
+    const before = buildWorkspaceCorrectionMemory([
+      createCorrection({ id: 'one' }),
+      createCorrection({ id: 'two', normalizedToken: '喝' })
+    ], options);
+    const left = revokeWorkspaceCorrectionRule(before, 'one');
+    const right = revokeWorkspaceCorrectionRule(before, 'two');
+    expect(mergeRemoteCorrectionRevocations(left, right)).toEqual(
+      mergeRemoteCorrectionRevocations(right, left)
+    );
+    expect(mergeRemoteCorrectionRevocations(left, right).rules).toEqual([]);
+    expect(() => mergeRemoteCorrectionRevocations(left, {
+      ...right, workspaceId: 'workspace-b'
+    })).toThrow('Invalid correction revocation scope');
+    expect(() => mergeRemoteCorrectionRevocations(left, {
+      ...right, scopeVersion: 0
+    })).toThrow('Invalid correction tombstone');
+    expect(() => mergeRemoteCorrectionRevocations(left, {
+      ...right, tombstones: [...right.tombstones, ...right.tombstones]
+    })).toThrow('Duplicate correction tombstone');
+  });
+
+  test('persists the ledger through repository reload and replay of old correction records', () => {
+    const storage = createMemoryStorage();
+    const repository = createCommunicationRepository({ storage, now: () => 150 });
+    const before = repository.overwriteReceiverCorrections([createCorrection()]);
+    const state = buildWorkspaceCorrectionMemory(before, options);
+    const { workspaceId, scopeVersion, tombstones } = revokeWorkspaceCorrectionRule(state, before[0].id);
+    repository.mergeReceiverCorrectionRevocations({ workspaceId, scopeVersion, tombstones });
+
+    const restarted = createCommunicationRepository({ storage, now: () => 200 });
+    restarted.overwriteReceiverCorrections(before);
+    const replayed = buildWorkspaceCorrectionMemory(restarted.loadReceiverCorrections(), {
+      ...options, revocations: restarted.loadReceiverCorrectionRevocations(workspaceId)
+    });
+    expect(replayed.rules).toEqual([]);
+    expect(replayed.tombstones).toEqual(tombstones);
+    expect(replayed.corrections).toHaveLength(1);
   });
 });

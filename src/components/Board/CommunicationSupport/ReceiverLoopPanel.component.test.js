@@ -1203,7 +1203,7 @@ describe('ReceiverLoopPanel', () => {
     await act(async () => {
       wrapper
         .find('ForwardRef(FormControlLabel)')
-        .filterWhere(node => node.prop('label') === '记住本次人工换图和删除')
+        .filterWhere(node => node.prop('label') === '提交本次人工换图和删除供审核')
         .first()
         .prop('control')
         .props.onChange({ target: { checked: false } });

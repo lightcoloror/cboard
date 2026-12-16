@@ -104,6 +104,8 @@ export default function CommunicationManagementDialog({
   galleryUndo,
   onCreatePersonalBoard,
   onForgetCorrectionMemory,
+  onApproveCorrection,
+  onRevokeCorrection,
   onReceiverCorrection,
   onExportDeviceData,
   onClearPrivatePictograms,
@@ -694,11 +696,35 @@ export default function CommunicationManagementDialog({
   }
 
   function forgetCorrectionMemory(token) {
-    if (onForgetCorrectionMemory(token)) {
-      setNotice(`已停止记住“${token}”，纠错审计仍会保留。`);
-      return;
+    updateCorrectionMemory(onForgetCorrectionMemory, token, `已忘记“${token}”的学习规则，纠错审计仍会保留。`);
+  }
+
+  function updateCorrectionMemory(update, target, successMessage) {
+    try {
+      setNotice(update(target) ? successMessage : '这条修正记忆已经失效。');
+    } catch (error) {
+      setNotice(error.message || '本机保存失败，请重试。');
     }
-    setNotice('这条修正记忆已经失效。');
+  }
+
+  function renderCorrectionRules(title, rows, actionLabel, update, message) {
+    if (!rows?.length) return null;
+    return (
+      <section>
+        <h3>{title}</h3>
+        {rows.map(row => {
+          const label = catalog.find(item => item.id === row.pictogramId)?.displayLabel;
+          return (
+            <article className="CommunicationSupportPanel__managementRow" key={row.id}>
+              <span>{row.token} · {row.action === 'replace_pictogram' ? '换图' : '删除'} · {label || row.pictogramId}</span>
+              <Button size="small" onClick={() => updateCorrectionMemory(update, row.id, message)}>
+                {actionLabel}
+              </Button>
+            </article>
+          );
+        })}
+      </section>
+    );
   }
 
   async function runDeviceAction(callback, successMessage) {
@@ -1088,8 +1114,7 @@ export default function CommunicationManagementDialog({
         ) : activeTab === 'correction-memory' ? (
           <div>
             <p className="CommunicationSupportPanel__managementHint">
-              这里只显示当前工作区本机正在生效的换图和删除规则。停止记住不会删除纠错审计，也不会修改
-              CBoard 默认词典。
+              批准后，换图和删除规则才会用于当前工作区的后续匹配。撤销单条或忘记整词会保留纠错记录。
             </p>
             <div className="CommunicationSupportPanel__managementList">
               {correctionRows.length ? (
@@ -1128,6 +1153,9 @@ export default function CommunicationManagementDialog({
                 <p>当前工作区还没有正在生效的修正记忆。</p>
               )}
             </div>
+            {renderCorrectionRules('已批准规则', correctionMemory?.approvedRules, '撤销此规则', onRevokeCorrection, '已撤销规则。')}
+            {renderCorrectionRules('待审核提案', correctionMemory?.pendingProposals, '批准', onApproveCorrection, '已批准规则。')}
+            {renderCorrectionRules('历史记忆待确认', correctionMemory?.legacyMigration, '确认并批准', onApproveCorrection, '已批准历史规则。')}
           </div>
         ) : activeTab === 'matching-diagnostics' ? (
           <div className="CommunicationSupportPanel__diagnostics">
@@ -1346,6 +1374,8 @@ CommunicationManagementDialog.propTypes = {
   onCuratedBoardSave: PropTypes.func,
   onCreatePersonalBoard: PropTypes.func,
   onForgetCorrectionMemory: PropTypes.func.isRequired,
+  onApproveCorrection: PropTypes.func,
+  onRevokeCorrection: PropTypes.func,
   onReceiverCorrection: PropTypes.func.isRequired,
   onExportDeviceData: PropTypes.func,
   onClearPrivatePictograms: PropTypes.func,
@@ -1372,6 +1402,8 @@ CommunicationManagementDialog.defaultProps = {
   onCuratedBoardSave: () => false,
   onCreatePersonalBoard: () => false,
   onForgetCorrectionMemory: () => false,
+  onApproveCorrection: () => false,
+  onRevokeCorrection: () => false,
   onReceiverCorrection: () => false,
   onExportDeviceData: () => null,
   onClearPrivatePictograms: () => null,
