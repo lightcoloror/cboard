@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { browserTurnInterruptCoordinator } from '../common/communicationSupport/turnInterruptCoordinator';
 import history from '../history';
 import { alpha2ToAlpha3T } from '@cospired/i18n-iso-languages';
 import {
@@ -18,7 +19,7 @@ import {
 import { logout } from '../components/Account/Login/Login.actions.js';
 import { cvaFileToBlob, isAndroid } from '../cordova-util';
 import { buildConfirmedReceiverSyncPayload } from '../common/communicationSupport/receiverSync';
-import { revalidatePublicPictogramSearchResult } from '../common/communicationSupport/pictogramSemantics';
+import { isUnreleasedPictogramSearchResult, revalidatePublicPictogramSearchResult } from '../common/communicationSupport/pictogramSemantics';
 import { getExpressionDraftRequestContext } from '../common/communicationSupport/expressionDraft';
 import { createCareAiRequestJournal } from '../common/communicationSupport/careAiRequestJournal';
 import {
@@ -142,6 +143,21 @@ const getQueryParameters = (obj = {}) => {
     .join('&');
 };
 
+export function applyCommunicationTurnHeaders(request, configuredBaseUrl = BASE_URL) {
+  const { turnId, generation } = browserTurnInterruptCoordinator.playbackToken();
+  if (!turnId || !Number.isSafeInteger(generation)) return request;
+  const trustedBase = new URL(configuredBaseUrl, window.location.href);
+  const requestBase = new URL(request.baseURL || configuredBaseUrl, window.location.href);
+  const target = new URL(request.url, requestBase);
+  if (target.origin !== trustedBase.origin || !/\/gpt\/communication(?:\/|$)/.test(target.pathname)) return request;
+  request.headers = {
+    ...request.headers,
+    'X-Turn-Id': turnId,
+    'X-Turn-Generation': String(generation)
+  };
+  return request;
+}
+
 export const applyCareRequestHeaders = (
   request,
   configuredBaseUrl = BASE_URL
@@ -228,6 +244,7 @@ class API {
       ...config
     });
     this.axiosInstance.interceptors.request.use(applyCareRequestHeaders);
+    this.axiosInstance.interceptors.request.use(applyCommunicationTurnHeaders);
     this.axiosInstance.interceptors.response.use(
       response => response,
       error => {
@@ -967,9 +984,14 @@ class API {
     });
     const results = data && Array.isArray(data.results) ? data.results : [];
 
+    const composition = data?.composition;
+    if (composition?.decision === 'abstain') {
+      return compareLibraries ? { results: [], completedTokens: [], composition } : [];
+    }
     const valid = results
       .map(result => {
         const pictogram = result && result.pictogram;
+        if (isUnreleasedPictogramSearchResult(result)) return null;
         const imageUrl = resolveTrustedApiMediaUrl(
           pictogram && (pictogram.imageUrl || pictogram.image)
         );
@@ -989,7 +1011,8 @@ class API {
     );
     const moreTokens = normalizedTokens.filter(token => Array.isArray(data?.moreTokens) &&
       data.moreTokens.includes(token) && !completedTokens.includes(token));
-    return { results: valid, completedTokens, ...(moreTokens.length ? { moreTokens } : {}) };
+    return { results: valid, completedTokens, ...(moreTokens.length ? { moreTokens } : {}),
+      ...(composition ? { composition } : {}) };
   }
 
   async downloadCommunicationPictogram(pictogram) {

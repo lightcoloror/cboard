@@ -151,3 +151,10 @@ test('locks all arguments of negation, medication and quantity clauses', () => {
     recallLayeredDialectCandidates(source, options).map(row => row.text)
   ).toEqual(['吃饭', '唔好飲凍水', '食藥之後休息', '飲兩杯水']);
 });
+
+test.each([
+  ['忌口', 'negation'], ['停服二甲雙胍', 'medication'], ['阿莫西林', 'medication'],
+  ['布洛芬', 'medication'], ['hold metformin', 'negation'], ['penicillin', 'medication']
+])('locks the full clause for %s', (text, kind) => {
+  expect(findProtectedDialectSpans(text)).toEqual([{ start: 0, end: text.length, kinds: expect.arrayContaining([kind]) }]);
+});

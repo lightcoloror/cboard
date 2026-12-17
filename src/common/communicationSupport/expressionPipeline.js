@@ -306,9 +306,9 @@ export function buildExpressionConfirmationSnapshot(state) {
   const reviewedChoices = buildExpressionClarificationChoices(
     output.map(item => item.label)
   );
-  const labels = originalSentence
-    ? [originalSentence]
-    : output.map(item => item.label);
+  const labels = output.length
+    ? output.map(item => item.label)
+    : originalSentence ? [originalSentence] : [];
   return {
     output,
     originalSentence,

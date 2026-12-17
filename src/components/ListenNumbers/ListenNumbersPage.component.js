@@ -9,6 +9,7 @@ import StopIcon from '@material-ui/icons/Stop';
 import WarningIcon from '@material-ui/icons/Warning';
 import InfoIcon from '@material-ui/icons/Info';
 import { useListenNumbers } from './ListenNumbersContext';
+import PendingAudioResults from '../../common/communicationSupport/PendingAudioResults';
 import './ListenNumbers.css';
 
 const AMOUNT_UNITS = ['元', '¥', '$', '€', '£', '港元', '美元'];
@@ -208,6 +209,7 @@ export function ListenNumbersPage() {
             </p>
           </div>
         )}
+        {!active && <PendingAudioResults speech={context} onUse={context.useRecoveredAudio} />}
       </main>
 
       <footer className="listen-numbers-footer">

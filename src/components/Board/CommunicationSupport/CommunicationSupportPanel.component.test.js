@@ -1266,6 +1266,27 @@ describe('CommunicationSupportPanel receiver flow', () => {
     wrapper.unmount();
   });
 
+  test.each([
+    { decision: 'abstain' }, { reviewStatus: 'drift_pending_review' }, { reviewStatus: 'conflict' }
+  ])('does not save or mark a blocked online result complete (%j)', async ({ decision, reviewStatus }) => {
+    const record = { id: 'missing-blocked', normalizedToken: '头晕', status: 'new', updatedAt: 20, occurrenceCount: 1, rawTextSamples: [] };
+    localData.loadMissingTokens.mockReturnValue([record]);
+    localData.reviewMissingToken.mockClear();
+    API.searchCommunicationPictograms.mockResolvedValue({
+      results: [{ token: '头晕', pictogram: {
+        id: 'candidate', label: '头晕', image: 'https://api.example.test/pictograms/arasaac/123/image',
+        source: { provider: 'arasaac', originalId: '123' }, assetIdentity: { reviewStatus }
+      } }],
+      completedTokens: ['头晕'],
+      composition: { decision }
+    });
+    const wrapper = mount(<CommunicationSupportPanel {...props} initialMode="receive" />);
+    const result = await wrapper.find('MissingTokenQueue').first().prop('onSearchOnline')([record.id]);
+    expect(result).toMatchObject({ foundCount: 0, candidateCount: 0, incomplete: true });
+    expect(localData.reviewMissingToken).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   test('stores online pictograms as suggestions until caregiver confirmation', async () => {
     const missingRecord = {
       id: 'missing-online',

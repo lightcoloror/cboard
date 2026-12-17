@@ -74,12 +74,14 @@ export function installBrowserAudioOutbox({
     const active = window.__activeSenseVoiceRecognition;
     if (active) active.abort();
     else if (previous) coordinator.press();
-    void outbox.wake();
+    outbox.scopeChanged();
   };
   store.subscribe(scopedWake);
   persistor.subscribe(scopedWake);
   Recognition.configureOutbox({
     outbox,
+    acknowledgeResult: ({ audioId, accountScope }) =>
+      outbox.acknowledge(audioId, accountScope).catch(() => false),
     coordinator,
     getScope,
     directRecognition: accountScope => accountScope === GUEST,

@@ -1,6 +1,7 @@
 import {
   EXPRESSION_PIPELINE_CONTRACT_VERSION,
   buildExpressionHistoryEntry,
+  buildExpressionConfirmationSnapshot,
   buildExpressionNegationReview,
   buildExpressionLoopState,
   buildPartnerExpressionLoopState,
@@ -214,4 +215,13 @@ describe('expressionPipeline', () => {
     ).toBeNull();
     expect(entry).not.toHaveProperty('id');
   });
+});
+
+test('the stored sentence cannot override the source picture labels for confirmation', () => {
+  const state = buildExpressionLoopStateFromSavedPhrase({
+    sentence: '不要喝水', output: [{ id: 'water', label: '喝水' }]
+  });
+  expect(buildExpressionConfirmationSnapshot(state).candidates[0].presentedFields).toEqual([]);
+  expect(buildExpressionConfirmationSnapshot({ ...state, outputSnapshot: [] }).candidates[0].presentedFields)
+    .toEqual(['negation', 'medication', 'quantity']);
 });

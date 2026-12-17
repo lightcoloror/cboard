@@ -177,7 +177,7 @@ describe('ExpressionLoopPanel', () => {
   );
 
   test('silent view preserves identities; replay counts once; late completion after close does not count', async () => {
-    const item = { id:'synthetic-view', sentence:'我今晚不回家吃饭', output:[
+    const item = { id:'synthetic-view', sentence:'合成林安合成林安', output:[
       {id:'same',label:'合成林安',personId:'a',image:'/synthetic-a.png'},
       {id:'same',label:'合成林安',personId:'b',image:'/synthetic-b.png'}] };
     const wrapper=mount(<ExpressionLoopPanel {...props} savedPhrases={[item]} />);
@@ -1119,7 +1119,7 @@ describe('ExpressionLoopPanel', () => {
     }
   });
 
-  test('reuses a saved sentence even when it is not a local template candidate', () => {
+  test('loads a saved sentence with a picture mismatch and blocks confirmation', () => {
     const savedPhrase = {
       sentence: '请帮我喝一点水。',
       output
@@ -1140,15 +1140,14 @@ describe('ExpressionLoopPanel', () => {
 
     confirmCandidate(wrapper);
 
-    expect(onAppendHistory).toHaveBeenCalledWith(
-      expect.objectContaining({ sentence: '请帮我喝一点水。' })
-    );
+    expect(onAppendHistory).not.toHaveBeenCalled();
+    expect(onSpeak).not.toHaveBeenCalled();
   });
 
   test('plays a saved phrase in one tap without replacing the current output', async () => {
     const savedPhrase = {
       id: 'phrase-water',
-      sentence: '请给我一点水。',
+      sentence: '想水。',
       output
     };
     const wrapper = mount(
@@ -1172,7 +1171,7 @@ describe('ExpressionLoopPanel', () => {
     expect(onUseSavedPhrase).toHaveBeenCalledWith(savedPhrase);
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(onSpeak).toHaveBeenCalledWith(
-      '请给我一点水。',
+      '想水。',
       expect.any(Function),
       savedPhrase.output
     );
@@ -1327,4 +1326,18 @@ describe('ExpressionLoopPanel', () => {
       else delete HTMLImageElement.prototype.naturalWidth;
     }
   });
+});
+
+test('saved play and replay with an omitted negation never reach speech', async () => {
+  const speak = jest.fn();
+  const item = { id: 'mismatched', sentence: '不要喝水', output: [{ id: 'drink', label: '喝水' }] };
+  const wrapper = mount(<ExpressionLoopPanel boards={[]} output={[]} savedPhrases={[item]}
+    onApplyOutput={jest.fn()} onSpeak={speak} onCancelSpeech={jest.fn()} onPictogramUsed={jest.fn()}
+    onSavePhrase={jest.fn()} onAppendHistory={jest.fn()} onUseSavedPhrase={jest.fn()} />);
+  await act(async () => wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '一键播报').first().prop('onClick')());
+  wrapper.update();
+  expect(wrapper.find('CommunicationPlaybackDialog').first().prop('statusLabel')).toContain('图片与原句未完整对应');
+  await act(async () => wrapper.find('CommunicationPlaybackDialog').first().prop('onReplay')());
+  expect(speak).not.toHaveBeenCalled();
+  wrapper.unmount();
 });

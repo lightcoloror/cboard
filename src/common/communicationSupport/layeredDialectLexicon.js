@@ -7,8 +7,8 @@ export const DIALECT_LEXICON_LAYERS = Object.freeze([
   'protected_spans'
 ]);
 
-const NEGATION = /不|没|沒|无|無|勿|别|別|莫|未|唔|冇|咪|毋|禁止|避免|拒绝|拒絕/;
-const MEDICATION = /药|藥|用劑|用剂|剂量|劑量|服用|處方|处方|胰岛素|胰島素|注射|打针|打針|吸入剂|吸入劑|阿司匹林|布洛芬/;
+const NEGATION = /不|没|沒|无|無|勿|别|別|莫|未|唔|冇|咪|毋|忌|禁止|避免|拒绝|拒絕|\b(?:no|not|never|avoid|stop|hold|don['’]t|can['’]t|cannot|without|withhold|discontinue)\b/i;
+const MEDICATION = /[药藥]|[剂劑]量|用[剂劑]|服用|[处處]方|胰[岛島]素|注射|打[针針]|吸入[剂劑]|阿司匹林|布洛芬|对乙酰氨基酚|對乙醯氨基酚|二甲[双雙]胍|阿莫西林|青霉素|抗生素|[维維]生素|停服|加量|[减減]量|\b(?:medicines?|medications?|doses?|dosages?|prescriptions?|insulin|aspirin|ibuprofen|acetaminophen|paracetamol|metformin|amoxicillin|penicillin|antibiotics?|vitamins?)\b/i;
 const QUANTITY = /[0-9０-９零〇一二三四五六七八九十百千万萬亿億两兩半壹贰貳叁參肆伍陆陸柒捌玖拾廿卅]+\s*(?:[.．点點]\s*[0-9０-９零〇一二三四五六七八九]+)?\s*(?:毫升|公升|升|毫克|微克|公斤|千克|克|毫摩尔|毫摩爾|国际单位|國際單位|片|粒|颗|顆|支|滴|勺|匙|杯|瓶|樽|罐|碗|袋|包|份|毫克每毫升|个|個|口|次|倍|%|％|ml|mg|mcg|μg|µg|kg|iu|g|l)/i;
 const DIGIT = /[0-9０-９]/;
 const FAMILY_BOOST_LIMIT = 0.25;

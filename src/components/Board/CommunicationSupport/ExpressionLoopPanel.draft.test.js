@@ -18,7 +18,7 @@ const person = id => ({
   attribution: { provider: 'device-private', useScope: 'device-private' }
 });
 const orderedPeople = [person('person-a'), person('person-b'), person('person-a')];
-const defaultSentence = '合成林安和合成林安今晚不回家吃饭';
+const defaultSentence = orderedPeople.map(item => item.label).join('');
 const clarificationOutput = [{ id: 'me', label: '我' }, { id: 'water', label: '水' }];
 function fixture({ sentence = defaultSentence, output = orderedPeople, rejected = false } = {}) {
   const data = new Map();
@@ -568,5 +568,21 @@ test('saved reuse cannot bypass an explicit rejection of the same ordered expres
   expect(onUseSavedPhrase).not.toHaveBeenCalled();
   expect(onSpeak).not.toHaveBeenCalled();
   expect(f.repository.loadCommunicationHistory()).toEqual([]);
+  wrapper.unmount();
+});
+
+test('management playback waits for the restored draft decision', async () => {
+  const f = fixture();
+  const onSpeak = jest.fn((_sentence, done) => done());
+  const handled = jest.fn();
+  const item = { id: 'saved', sentence: '想水', output: [{ id: 'water', label: '想水' }] };
+  const wrapper = controlled({ expressionDraftService: f.service(), onSpeak,
+    onSavedPhraseRequestHandled: handled });
+  await act(async () => wrapper.setProps({ savedPhraseRequest: { requestId: 'play', item, mode: 'play' } }));
+  expect(onSpeak).not.toHaveBeenCalled();
+  expect(handled).not.toHaveBeenCalled();
+  await act(async () => resume(wrapper));
+  expect(onSpeak).toHaveBeenCalledWith('想水', expect.any(Function), item.output);
+  expect(handled).toHaveBeenCalledWith('play');
   wrapper.unmount();
 });

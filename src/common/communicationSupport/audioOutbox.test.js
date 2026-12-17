@@ -89,6 +89,8 @@ test('persists a WAV atomically, walks all eight states and clears the Blob afte
   const outbox = f.make();
   await outbox.enqueue(audio, meta);
   await outbox.wake();
+  expect(await f.row()).toMatchObject({ status: S.RESULT_READY, blob: audio });
+  await expect(outbox.acknowledge(meta.audioId)).resolves.toBe(true);
   expect(
     f.events.filter((value, index) => f.events.indexOf(value) === index)
   ).toEqual([
@@ -138,7 +140,16 @@ test('a new IndexedDB connection recovers an offline recording', async () => {
     f.online();
     const recovered = f.make(createIndexedDbAudioOutboxStore(indexedDB, name));
     await recovered.wake();
-    expect(await f.row()).toMatchObject({ status: S.DONE, uploadOffset: 8 });
+    expect(await f.row()).toMatchObject({ status: S.RESULT_READY, uploadOffset: 8, blob: expect.anything() });
+    const pending = jest.fn();
+    const nextPage = f.make(createIndexedDbAudioOutboxStore(indexedDB, name));
+    nextPage.subscribePendingResults(pending);
+    await nextPage.wake();
+    expect(pending).toHaveBeenLastCalledWith([{ audioId: meta.audioId, accountScope: scope, text: '识别文本' }]);
+    await nextPage.acknowledge(meta.audioId);
+    expect(pending).toHaveBeenLastCalledWith([]);
+    expect(await f.row()).toMatchObject({ status: S.DONE });
+    expect((await f.row()).blob).toBeUndefined();
   } finally {
     global.structuredClone = originalClone;
   }
@@ -172,7 +183,7 @@ test('expired leases are reclaimed and a delayed owner cannot overwrite a newer 
   release({ uploadOffset: 0 });
   await first.wake();
   expect(await f.row()).toEqual(done);
-  expect(done.status).toBe(S.DONE);
+  expect(done.status).toBe(S.RESULT_READY);
   expect(done.leaseGeneration).toBeGreaterThan(claimed.leaseGeneration);
 });
 
@@ -211,7 +222,7 @@ test('retries the same chunk and commit after their ACKs are lost', async () => 
     'audio-1',
     'audio-1'
   ]);
-  expect(await f.row()).toMatchObject({ status: S.DONE, ...f.receipt });
+  expect(await f.row()).toMatchObject({ status: S.RESULT_READY, ...f.receipt });
 });
 
 test('queries the authoritative offset after a PUT conflict and resumes at that byte', async () => {
@@ -230,7 +241,7 @@ test('queries the authoritative offset after a PUT conflict and resumes at that 
       chunk.size
     ])
   ).toEqual([[0, 4], [6, 2]]);
-  expect(await f.row()).toMatchObject({ status: S.DONE });
+  expect(await f.row()).toMatchObject({ status: S.RESULT_READY });
 });
 
 test('quota exhaustion pauses new recording and preserves older rows and the current WAV for manual retry', async () => {
@@ -254,6 +265,11 @@ test('quota exhaustion pauses new recording and preserves older rows and the cur
   expect(outbox.canRecord()).toBe(false);
   expect(await f.row()).toMatchObject({ blob: audio, status: S.READY });
   expect(f.events).toContain('QUOTA_PAUSED');
+  f.setScope('account-b');
+  expect(outbox.canRecord()).toBe(true);
+  await outbox.retry();
+  f.setScope(scope);
+  expect(outbox.canRecord()).toBe(false);
   store.update = update;
   await outbox.retry();
   expect(outbox.canRecord()).toBe(true);
@@ -293,6 +309,7 @@ test('GC can recover after a failed deletion and a restart between deletion and 
   const outbox = f.make();
   await outbox.enqueue(audio, meta);
   await outbox.wake();
+  await outbox.acknowledge(meta.audioId);
   expect(await f.row()).toMatchObject({
     status: S.RETRY_WAIT,
     resumeStatus: S.GC_PENDING,
@@ -329,7 +346,7 @@ test('keeps a failed recording in its original account and scopes retry to the c
   expect(f.transport.init).toHaveBeenCalledTimes(1);
   f.setScope(scope);
   await outbox.retry();
-  expect(await f.row()).toMatchObject({ status: S.DONE });
+  expect(await f.row()).toMatchObject({ status: S.RESULT_READY });
 });
 
 test('Wave 2 API uses resource-specific POST, binary PUT and GET status to resume recognition', async () => {
@@ -452,7 +469,7 @@ test('the attached worker recovers on startup, online, and visible transitions',
     f.online();
     windowEvents.dispatchEvent(new Event('online'));
     await outbox.wake();
-    expect(await f.row()).toMatchObject({ status: S.DONE });
+    expect(await f.row()).toMatchObject({ status: S.RESULT_READY });
 
     f.offline();
     await outbox.enqueue(audio, { ...meta, audioId: 'audio-2' });
@@ -462,9 +479,69 @@ test('the attached worker recovers on startup, online, and visible transitions',
     documentEvents.dispatchEvent(new Event('visibilitychange'));
     await outbox.wake();
     expect(
-      (await f.store.list(scope)).every(row => row.status === S.DONE)
+      (await f.store.list(scope)).every(row => row.status === S.RESULT_READY)
     ).toBe(true);
   } finally {
     detach();
   }
+});
+
+test.each(['init', 'put', 'commit', 'result'])('cleans a revoked upload during %s without recovering a transcript', async step => {
+  const f = fixture();
+  const outbox = f.make();
+  const pending = jest.fn();
+  outbox.subscribePendingResults(pending);
+  f.transport[step].mockRejectedValueOnce({ status: 409, code: 'TURN_REVOKED' });
+  await outbox.enqueue(audio, meta);
+  await outbox.wake();
+  expect(await f.row()).toMatchObject({ status: S.DONE, resultPayload: { revoked: true }, blob: undefined });
+  expect(pending.mock.calls.every(([results]) => results.length === 0)).toBe(true);
+});
+
+test.each(['put', 'commit', 'result'])('rebuilds the upload from byte zero after %s loses its session', async step => {
+  const f = fixture();
+  const outbox = f.make();
+  f.transport[step].mockImplementationOnce(async () => {
+    f.setOffset(0);
+    throw { status: 404, code: 'UPLOAD_NOT_FOUND' };
+  });
+  await outbox.enqueue(audio, meta);
+  await outbox.wake();
+  expect(f.transport.init.mock.calls.map(([row]) => row.uploadOffset)).toEqual([0, 0]);
+  expect(await f.row()).toMatchObject({ status: S.RESULT_READY, blob: audio, ...f.receipt });
+});
+
+test('persistent missing sessions back off and explicit abandon releases the WAV offline', async () => {
+  const f = fixture();
+  const outbox = f.make();
+  f.transport.put.mockRejectedValue({ status: 404, code: 'UPLOAD_NOT_FOUND' });
+  await outbox.enqueue(audio, meta);
+  await outbox.wake();
+  expect(f.transport.init).toHaveBeenCalledTimes(2);
+  expect(await f.row()).toMatchObject({ status: S.RETRY_WAIT, resumeStatus: S.READY, blob: audio });
+  f.setScope('account-b');
+  await expect(outbox.abandon(meta.audioId, scope)).resolves.toBe(false);
+  f.setScope(scope);
+  f.offline();
+  await expect(outbox.abandon(meta.audioId)).resolves.toBe(true);
+  expect(await f.row()).toMatchObject({ status: S.DONE, blob: undefined, resultPayload: null });
+});
+
+test.each([true, false])('legacy GC without acknowledgement returns its result (WAV present: %s)', async hasBlob => {
+  const f = fixture();
+  const outbox = f.make();
+  await outbox.enqueue(audio, meta);
+  await outbox.wake();
+  const row = await f.row();
+  await f.store.update(row.key, current => ({
+    ...current, status: S.GC_PENDING, blob: hasBlob ? audio : undefined
+  }));
+  const restarted = f.make();
+  const pending = jest.fn();
+  restarted.subscribePendingResults(pending);
+  await restarted.wake();
+  expect(await f.row()).toMatchObject({ status: S.RESULT_READY, blob: hasBlob ? audio : undefined });
+  expect(pending).toHaveBeenLastCalledWith([{ audioId: meta.audioId, accountScope: scope, text: '识别文本' }]);
+  await restarted.acknowledge(meta.audioId);
+  expect(await f.row()).toMatchObject({ status: S.DONE, blob: undefined });
 });

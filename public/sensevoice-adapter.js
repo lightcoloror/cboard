@@ -341,7 +341,12 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
     _fail(error, status = 'engine_error') {
       this._reportStatus(status);
       this.onerror?.({ error, status });
-      this.abort();
+      if (error === 'storage-full') {
+        if (this._turn) runtime.coordinator.endCapture(this._turn);
+        this._finish();
+      } else {
+        this.abort();
+      }
     }
 
     _emitInterim(text) {
@@ -387,9 +392,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
         .catch(error => {
           if (!this._accepts(turn)) return;
           if (error.name === 'QuotaExceededError') {
-            this._stopping = true;
-            this._closeCapture();
-            runtime.coordinator.endCapture(turn);
+            this._fail('storage-full', 'audio_queue_paused');
             return;
           }
           this._fail('audio-capture');
@@ -442,6 +445,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
         if (this._stopping && !this._pendingAudio.size) this._finish();
         return;
       }
+      const acknowledge = () => runtime.acknowledgeResult(event);
       const text = event.resultPayload.text.trim();
       if (text) {
         const { raw, detectedLang, detected_lang, language, lang } = event.resultPayload;
@@ -457,6 +461,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           resultIndex: this._allResults.length - 1,
           ...(detected ? { detectedLang: detected } : {}),
           results: [...this._allResults],
+          acknowledge,
           status: 'candidate_needs_confirmation'
         });
       } else {
@@ -465,6 +470,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
             ? 'speech_detected_empty_text'
             : 'no_speech_detected'
         );
+        if (this.onrecognitionstatus) acknowledge();
       }
       if (!this._accepts(turn)) return;
       if (!this.continuous && !this._manualStop) {
@@ -566,6 +572,10 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
   SenseVoiceRecognition.configureOutbox = dependencies => {
     runtime = dependencies;
   };
+  SenseVoiceRecognition.onPendingAudioResults = listener =>
+    runtime?.outbox.subscribePendingResults(listener);
+  SenseVoiceRecognition.acknowledgeAudioResult = result => runtime?.acknowledgeResult(result);
+  SenseVoiceRecognition.abandonAudioResult = result => runtime?.outbox.abandon(result.audioId, result.accountScope);
   SenseVoiceRecognition.retryOutbox = () => runtime?.outbox.retry();
   SenseVoiceRecognition.onOutboxRecovery = listener =>
     runtime?.outbox.subscribeRecovery(listener);

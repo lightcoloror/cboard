@@ -35,6 +35,9 @@ export function ListenNumbersProvider({ children }) {
     error: speechError,
     recognitionStatus,
     audioRecoveryAvailable,
+    pendingAudioResults,
+    acknowledgeAudioResult,
+    abandonAudioResult,
     pressToRecord,
     retryAudioOutbox,
     startListening,
@@ -54,7 +57,7 @@ export function ListenNumbersProvider({ children }) {
   );
 
   const handleSpeechResult = useCallback((session, finalText) => {
-    if (activeSession.current !== session) return;
+    if (activeSession.current !== session) return false;
     const text = (finalText || '').trim();
     if (!text) return;
     const items = extractSpokenNumbers(text);
@@ -267,6 +270,17 @@ export function ListenNumbersProvider({ children }) {
     isAvailable,
     recognitionStatus,
     audioRecoveryAvailable,
+    pendingAudioResults,
+    acknowledgeAudioResult,
+    abandonAudioResult,
+    useRecoveredAudio(text) {
+      const items = extractSpokenNumbers(text);
+      setRawTranscript(text);
+      setRecognizedItems(items);
+      setHasConflict(Boolean(items.hasConflict));
+      setErrorType(null);
+      setStatus(items.length ? 'success' : 'no-numbers');
+    },
     pressToRecord,
     retryAudioOutbox,
     priceMode,

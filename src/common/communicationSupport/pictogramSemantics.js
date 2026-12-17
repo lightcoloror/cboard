@@ -434,6 +434,13 @@ export function normalizePictogramSemantics(value) {
 // Only for a fresh search result from the configured public gateway. Rebuild
 // the one supported previous format from source evidence, never from its
 // derived concept IDs, ranking flags, or review decision.
+export function isUnreleasedPictogramSearchResult(result) {
+  const blocked = ['drift_pending_review', 'conflict'];
+  return blocked.includes(result?.pictogram?.assetIdentity?.reviewStatus) ||
+    blocked.includes(result?.assetIdentity?.reviewStatus) ||
+    result?.pictogram?.semantics?.relation === 'conflict';
+}
+
 export function revalidatePublicPictogramSearchResult(token, pictogram) {
   const semantics = pictogram?.semantics;
   if (semantics?.mappingVersion !== '2026-10-18.1') return pictogram;

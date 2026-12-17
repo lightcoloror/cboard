@@ -32,6 +32,7 @@ const phrase = {
 const history = {
   id: 'history-1',
   direction: 'express',
+  recordStatus: 'confirmed',
   sentence: '我要喝水',
   labels: ['水'],
   output: [{ id: 'water', label: '水', image: '/synthetic-water.png' }],
@@ -181,6 +182,19 @@ describe('CommunicationManagementDialog', () => {
     expect(onSavedPhrasesChange).not.toHaveBeenCalled();
     click('重用'); expect(onSavedPhraseAction).toHaveBeenCalledWith(phrase, 'reuse');
     expect(onApplyOutput).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  test.each([undefined, 'draft', 'rejected'])('history status %s cannot be read aloud', recordStatus => {
+    const onSpeak = jest.fn();
+    const wrapper = mount(<CommunicationManagementDialog open onClose={jest.fn()}
+      savedPhrases={[]} historyItems={[{ ...history, recordStatus }]}
+      onSavedPhrasesChange={jest.fn()} onHistoryChange={jest.fn()}
+      onApplyOutput={jest.fn()} onSpeak={onSpeak} />);
+    wrapper.find('ForwardRef(Button)').filterWhere(node => node.text().startsWith('沟通历史')).first().simulate('click');
+    wrapper.update();
+    expect(wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '朗读')).toHaveLength(0);
+    expect(onSpeak).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 

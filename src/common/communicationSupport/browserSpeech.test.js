@@ -435,19 +435,24 @@ test('SenseVoice keeps the manual-stop result handler alive and never auto-resta
     speech = value;
   }} />);
   try {
-    act(() => speech.startListening(onResult, { captureOptions, onRecoverableEnd }));
-    expect(recognition.options).toEqual(captureOptions);
+    act(() => speech.startListening(onResult, { captureOptions, onRecoverableEnd, weakVoiceSafeMode: true }));
+    expect(recognition.options).toEqual({ ...captureOptions, weakVoiceSafeMode: true });
     act(() => speech.stopListening());
+    const acknowledgeFirst = jest.fn();
+    const acknowledgeSecond = jest.fn();
     const first = Object.assign([{ transcript: '弱声' }], { isFinal: true });
     const second = Object.assign([{ transcript: '确认候选' }], { isFinal: true });
     act(() => {
       recognition.onrecognitionstatus({ status: 'candidate_needs_confirmation' });
-      recognition.onresult({ resultIndex: 0, results: [first] });
-      recognition.onresult({ resultIndex: 1, results: [first, second] });
+      recognition.onresult({ resultIndex: 0, results: [first], acknowledge: acknowledgeFirst });
+      recognition.onresult({ resultIndex: 1, results: [first, second], acknowledge: acknowledgeSecond });
     });
     expect(onResult).not.toHaveBeenCalled();
     act(() => recognition.onend());
     expect(onResult).toHaveBeenCalledWith('弱声确认候选');
+    expect(acknowledgeFirst).toHaveBeenCalledTimes(1);
+    expect(acknowledgeSecond).toHaveBeenCalledTimes(1);
+    expect(onResult.mock.invocationCallOrder[0]).toBeLessThan(acknowledgeFirst.mock.invocationCallOrder[0]);
     expect(speech.recognitionStatus).toBe('candidate_needs_confirmation');
     expect(speech.isListening).toBe(false);
     expect(onRecoverableEnd).not.toHaveBeenCalled();

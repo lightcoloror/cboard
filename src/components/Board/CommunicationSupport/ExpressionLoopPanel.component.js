@@ -1,5 +1,6 @@
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import { WeChatSpeechHint } from './WeChatGuidance';
+import { preservesExpressionMeaning } from '../../../common/communicationSupport/phraseSuggestions';
 import React, {
   useCallback,
   useEffect,
@@ -17,7 +18,8 @@ import { normalizeConfirmedExpressionPictures } from '../../../common/communicat
 import {
   assertCanExecuteConfirmedOutput,
   CONFIRMATION_STATUS,
-  confirmDirectOutput
+  confirmDirectOutput,
+  HIGH_RISK_FIELDS
 } from '../../../common/communicationSupport/explicitConfirmationStateMachine';
 import { useExplicitConfirmation } from '../../../common/communicationSupport/useExplicitConfirmation';
 import Button from '@material-ui/core/Button';
@@ -805,7 +807,7 @@ export default function ExpressionLoopPanel({
   );
 
   useEffect(() => {
-    if (!draftReadyRef.current && savedPhraseRequest?.mode === 'reuse') return;
+    if (!draftReadyRef.current && ['reuse', 'play'].includes(savedPhraseRequest?.mode)) return;
     if (!savedPhraseRequest || savedRequestRef.current === savedPhraseRequest.requestId) return;
     savedRequestRef.current = savedPhraseRequest.requestId;
     if (savedPhraseRequest.mode === 'reuse') handleApplySavedPhrase(savedPhraseRequest.item);
@@ -1647,14 +1649,21 @@ export default function ExpressionLoopPanel({
   }
 
   async function playSavedPhrase(item, options = {}) {
-    if (!active || !shareMountedRef.current || savedPlaybackPending.current ||
+    if (!active || !draftReadyRef.current || !shareMountedRef.current || savedPlaybackPending.current ||
         shareContextRef.current.conversationSessionId !== conversationSessionId) return;
     const sentence = String((item && item.sentence) || '').trim();
     if (!sentence) return;
+    const savedOutput = item.output || [];
     const state = confirmDirectOutput({
-      output: item.output || [],
+      output: savedOutput,
       inputText: sentence,
-      candidates: [{ id: 'saved-original', text: sentence }]
+      candidates: [{
+        id: 'saved-original',
+        text: sentence,
+        presentedFields: preservesExpressionMeaning(savedOutput.map(item => item.label), sentence)
+          ? HIGH_RISK_FIELDS
+          : []
+      }]
     });
     if (
       !assertCanExecuteConfirmedOutput(state, {

@@ -1,12 +1,14 @@
 import {
   assertCanExecuteConfirmedOutput,
   CONFIRMATION_STATUS,
-  confirmDirectOutput
+  confirmDirectOutput,
+  HIGH_RISK_FIELDS
 } from '../../../common/communicationSupport/explicitConfirmationStateMachine';
 import { canShareExpression } from '../../../common/communicationSupport/communicationShare';
 import { useExplicitConfirmation } from '../../../common/communicationSupport/useExplicitConfirmation';
 import { receiverDraftContentSignature } from '../../../common/communicationSupport/receiverDraftPersistence';
 import { createLiveReceiverOperation } from '../../../common/communicationSupport/liveReceiverContext';
+import PendingAudioResults from '../../../common/communicationSupport/PendingAudioResults';
 import TransferCue from './TransferCue.component';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { WeChatSpeechHint } from './WeChatGuidance';
@@ -702,6 +704,7 @@ export default function ReceiverLoopPanel({
   const [isAiResegmenting, setIsAiResegmenting] = useState(false);
   const [pendingAiSuggestion, setPendingAiSuggestion] = useState(null);
   const [preferOnDeviceSpeech, setPreferOnDeviceSpeech] = useState(false);
+  const [weakVoiceSafeMode, setWeakVoiceSafeMode] = useState(false);
   const [dialectSourceText, setDialectSourceText] = useState('');
   const [isDialectNormalizing, setIsDialectNormalizing] = useState(false);
   const [showDialectAudioDialog, setShowDialectAudioDialog] = useState(false);
@@ -1176,7 +1179,7 @@ export default function ReceiverLoopPanel({
       finally { displayOpeningRef.current = false; }
       return;
     }
-    const request = confirmDisplayOriginal();
+    const request = confirmDisplayOriginal(displayItems);
     if (!request) {
       displayOpeningRef.current = false;
       return;
@@ -1217,14 +1220,15 @@ export default function ReceiverLoopPanel({
     if (!assisted) handleReplayDisplay(request);
   }
 
-  function confirmDisplayOriginal() {
+  function confirmDisplayOriginal(items = reviewItems) {
+    const snapshot = buildReceiverConfirmationSnapshot(inputText, items);
     let expected = displayConfirmation.state;
     if (expected !== displayConfirmation.current()) return null;
-    if (expected.status === CONFIRMATION_STATUS.rejected) {
+    if (!displayConfirmation.matches(snapshot) || expected.status === CONFIRMATION_STATUS.rejected) {
       expected = displayConfirmation.send(
         'UPDATE_INPUT_OR_CANDIDATES',
         {
-          snapshot: buildReceiverConfirmationSnapshot(inputText, reviewItems)
+          snapshot
         },
         expected
       );
@@ -1284,7 +1288,7 @@ export default function ReceiverLoopPanel({
     if (!text || !onSpeak) return;
     const state = confirmDirectOutput({
       inputText: text,
-      candidates: [{ id: 'repair-original', text }]
+      candidates: [{ id: 'repair-original', text, presentedFields: HIGH_RISK_FIELDS }]
     });
     if (
       !assertCanExecuteConfirmedOutput(state, {
@@ -1412,7 +1416,7 @@ export default function ReceiverLoopPanel({
         record.updatedAt
       ],
       sequence: archive ? record.pictogramSequence : playback.sequence,
-      candidates: [{ id: 'history-original', text }]
+      candidates: [{ id: 'history-original', text, presentedFields: HIGH_RISK_FIELDS }]
     });
     if (
       !assertCanExecuteConfirmedOutput(state, {
@@ -2025,6 +2029,13 @@ export default function ReceiverLoopPanel({
         {!simplified && !aiAvailable && aiUnavailableReason && (
           <p role="status">{aiUnavailableReason}</p>
         )}
+        {!preparationMode && speechState?.isAvailable && isSenseVoiceSpeech && (
+          <FormControlLabel
+            label="弱声模式（关闭麦克风降噪）"
+            control={<Checkbox checked={weakVoiceSafeMode} disabled={isListening}
+              onChange={event => setWeakVoiceSafeMode(event.target.checked)} />}
+          />
+        )}
         {!preparationMode &&
           speechState &&
           speechState.onDeviceSupported && (
@@ -2216,7 +2227,7 @@ export default function ReceiverLoopPanel({
                 speechState.startListening(
                   finalText => {
                     if (matchGenerationRef.current !== speechGeneration) {
-                      return;
+                      return false;
                     }
 
                     const normalized = buildLocalDialectNormalization(
@@ -2240,7 +2251,8 @@ export default function ReceiverLoopPanel({
                   },
                   {
                     language: isSenseVoiceSpeech ? 'auto' : 'zh-CN',
-                    processLocally: !isSenseVoiceSpeech && preferOnDeviceSpeech
+                    processLocally: !isSenseVoiceSpeech && preferOnDeviceSpeech,
+                    ...(weakVoiceSafeMode && { weakVoiceSafeMode: true })
                   }
                 );
               }}
@@ -2340,6 +2352,15 @@ export default function ReceiverLoopPanel({
           )}
           {simplified && <Button className="CommunicationSupportPanel__extraButton" startIcon={<ActionPictogramIcon kind="tools" size={24} />} onClick={() => setShowExtraInput(value => !value)}>{showExtraInput ? '收起输入工具' : '更多输入工具'}</Button>}
         </div>
+        {!preparationMode && !isListening && (
+          <PendingAudioResults
+            speech={speechState}
+            onUse={text => {
+              setDialectSourceText('');
+              handleInputTextChange(text);
+            }}
+          />
+        )}
         {!preparationMode && speechState && speechState.isAvailable && (
           <div
             className="CommunicationSupportPanel__hint"

@@ -2,6 +2,7 @@ import {
   assertCanExecuteConfirmedOutput as gate,
   createExplicitConfirmationState as initialize,
   HIGH_RISK_FIELDS,
+  confirmDirectOutput,
   migrateLegacyConfirmationDraft,
   reduceExplicitConfirmation as reduce
 } from './explicitConfirmationStateMachine';
@@ -90,4 +91,13 @@ test('two clarification rounds abstain, and duplicate ids have no effect', () =>
   const b = send(a, 'UPDATE_INPUT_OR_CANDIDATES', { eventId: 'round-2', snapshot, clarification: true });
   expect(b.status).toBe('abstain');
   expect(confirm(focus(b)).status).toBe('abstain');
+});
+
+test('direct confirmation always requires all high-risk fields', () => {
+  const state = confirmDirectOutput({
+    requiredFields: [],
+    candidates: [{ id: 'direct', text: '不要服两片药', presentedFields: ['negation', 'medication'] }]
+  });
+  expect(gate(state, { ...state.confirmation, trigger: 'explicit' }))
+    .toEqual({ allowed: false, reason: 'high_risk_fields_incomplete' });
 });

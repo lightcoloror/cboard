@@ -39,6 +39,7 @@ export function useExplicitConfirmation(scope, snapshot, invalidateKey = '') {
   return {
     state: context.current.state,
     current: () => context.current.state,
+    matches: snapshot => context.current.key === JSON.stringify(snapshot),
     send(type, details, expected) {
       const next = apply(type, details, expected);
       if (type !== 'UPDATE_INPUT_OR_CANDIDATES' || details.refresh) render();

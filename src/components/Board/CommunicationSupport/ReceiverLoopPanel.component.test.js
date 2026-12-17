@@ -238,6 +238,59 @@ describe('ReceiverLoopPanel', () => {
     expect(speak).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+  test('recovered recognition stays in the list until the caregiver uses or abandons it', async () => {
+    const result = { audioId: 'sealed', accountScope: 'synthetic', text: '我要喝水' };
+    const acknowledgeAudioResult = jest.fn().mockResolvedValue(true);
+    const abandonAudioResult = jest.fn().mockResolvedValue(true);
+    const wrapper = mount(<ReceiverLoopPanel boards={[]} onApplyOutput={onApplyOutput}
+      onJumpBoard={jest.fn()} speech={{ pendingAudioResults: [result], acknowledgeAudioResult, abandonAudioResult }} />);
+    const click = async text => {
+      await act(async () => wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === text).first().prop('onClick')());
+      wrapper.update();
+    };
+    expect(wrapper.find('ForwardRef(TextField)').first().prop('value')).toBe('');
+    expect(acknowledgeAudioResult).not.toHaveBeenCalled();
+    expect(abandonAudioResult).not.toHaveBeenCalled();
+    await click('使用这段文字');
+    expect(wrapper.find('ForwardRef(TextField)').first().prop('value')).toBe(result.text);
+    expect(acknowledgeAudioResult).toHaveBeenCalledWith(result);
+    expect(onApplyOutput).not.toHaveBeenCalled();
+    await click('放弃这段录音');
+    expect(abandonAudioResult).toHaveBeenCalledWith(result);
+    wrapper.unmount();
+  });
+
+  test('assisted fullscreen snapshots converted text-only items before sharing', async () => {
+    symbolMatching.matchTextToCommunicationTiles.mockReturnValue({
+      matches: [{ token: '不要', tile: null, matchType: 'none' }], matchRate: 0
+    });
+    const share = jest.fn(() => ({ ok: true }));
+    const values = new Map();
+    const repo = createCommunicationRepository({ storage: {
+      getItem: key => values.get(key) || null,
+      setItem: (key, value) => values.set(key, value)
+    } });
+    const wrapper = mount(<ReceiverLoopPanel boards={[]} onApplyOutput={onApplyOutput}
+      onJumpBoard={jest.fn()} onShareReceiver={share} onCreateDraft={repo.createReceiverDraft}
+      onUpdateDraft={repo.updateReceiverDraft} onConfirmDraft={repo.confirmReceiverDraft} />);
+    await setInput(wrapper, '不要');
+    const click = async text => {
+      await act(async () => wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === text).first().prop('onClick')());
+      wrapper.update();
+    };
+    await click('生成图片序列');
+    await act(async () => jest.runAllTimers());
+    wrapper.update();
+    await click('确认并全屏播报');
+    await click('我会辅助解释，继续展示');
+    const fullscreen = wrapper.find('MockReceiverDisplay').filterWhere(node => node.prop('open')).first();
+    const items = fullscreen.prop('items');
+    expect(items).toEqual([expect.objectContaining({ label: '不要', textOnly: true })]);
+    expect(fullscreen.prop('onShare')(items, { speechText: '不要', isCurrent: () => true })).toEqual({ ok: true });
+    expect(share).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
   const onApplyOutput = jest.fn();
   const onAppendHistory = jest.fn();
 
@@ -695,6 +748,9 @@ describe('ReceiverLoopPanel', () => {
 
     expect(wrapper.text()).not.toContain('粤语输入与转图卡词');
     expect(wrapper.text()).toContain('支持普通话 / 粤语自动识别，直接说即可');
+    act(() => wrapper.find('ForwardRef(FormControlLabel)')
+      .filterWhere(node => node.prop('label') === '弱声模式（关闭麦克风降噪）').prop('control').props.onChange({ target: { checked: true } }));
+    wrapper.update();
 
     wrapper
       .find('ForwardRef(Button)')
@@ -704,7 +760,8 @@ describe('ReceiverLoopPanel', () => {
 
     expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), {
       language: 'auto',
-      processLocally: false
+      processLocally: false,
+      weakVoiceSafeMode: true
     });
 
     await act(async () => {

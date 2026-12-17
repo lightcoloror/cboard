@@ -1,6 +1,7 @@
 import { filterPublicPictureTokens } from '../../../common/communicationSupport/personalPeople';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
 import { clearSavedPhraseUndoSession } from '../../../common/communicationSupport/savedPhraseUse';
+import { isUnreleasedPictogramSearchResult } from '../../../common/communicationSupport/pictogramSemantics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import CareExpressionBoard from '../../Care/CareExpressionBoard';
@@ -1018,9 +1019,14 @@ function CommunicationSupportWorkspace({
       selectedRecords.map(record => record.normalizedToken),
       { compareLibraries: true, ...(pages.some(Boolean) ? { pages } : {}) }
     );
-    const results = Array.isArray(response) ? response : response.results;
-    const completed = new Set(response.completedTokens || []);
-    const more = new Set(response.moreTokens || []);
+    if (response?.composition?.decision === 'abstain') {
+      return { foundCount: 0, candidateCount: 0, incomplete: true };
+    }
+    const results = Array.isArray(response) ? response : response?.results || [];
+    const blockedTokens = new Set(results.filter(isUnreleasedPictogramSearchResult)
+      .map(result => normalizeMissingTokenText(result.token)));
+    const completed = new Set((response?.completedTokens || []).filter(token => !blockedTokens.has(token)));
+    const more = new Set(response?.moreTokens || []);
     if (
       epoch !== searchEpoch.current ||
       scopeKey !== getCommunicationStorageScopeKey()
@@ -1031,6 +1037,7 @@ function CommunicationSupportWorkspace({
     let candidateCount = 0;
 
     results.forEach(result => {
+      if (isUnreleasedPictogramSearchResult(result)) return;
       const pictogram = normalizeRuntimePictogram(result.pictogram);
       const normalizedToken = normalizeMissingTokenText(result.token);
       if (!normalizedToken || !pictogram) return;

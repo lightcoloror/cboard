@@ -4,6 +4,11 @@ import { currentImageOperationEpoch } from '../../../common/communicationSupport
 import PatientActionButton from './PatientActionButton.component';
 import CandidatePictograms from './CandidatePictograms.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
+import {
+  assertCanExecuteConfirmedOutput,
+  confirmDirectOutput,
+  HIGH_RISK_FIELDS
+} from '../../../common/communicationSupport/explicitConfirmationStateMachine';
 import React, { useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
@@ -1129,17 +1134,28 @@ export default function CommunicationManagementDialog({
                               查看已确认图序
                             </Button>
                           )}
-                        <Button
-                          color="primary"
-                          size="small"
-                          onClick={() =>
-                            onSpeak(
-                              getCommunicationHistoryReplayText(effectiveItem)
-                            )
-                          }
-                        >
-                          朗读
-                        </Button>
+                        {item.recordStatus === 'confirmed' && (
+                          <Button
+                            color="primary"
+                            size="small"
+                            onClick={() => {
+                              if (item.recordStatus !== 'confirmed') return;
+                              const text = String(effectiveItem.direction === 'receive'
+                                ? effectiveItem.inputText || effectiveItem.sentence || ''
+                                : effectiveItem.sentence || '').trim();
+                              if (!text) return;
+                              const state = confirmDirectOutput({
+                                recordId: item.id,
+                                candidates: [{ id: 'history-original', text, presentedFields: HIGH_RISK_FIELDS }]
+                              });
+                              if (assertCanExecuteConfirmedOutput(state, {
+                                ...state.confirmation, trigger: 'explicit'
+                              }).allowed) onSpeak(text);
+                            }}
+                          >
+                            朗读
+                          </Button>
+                        )}
                         {item.direction === 'receive' &&
                           item.recordStatus === 'confirmed' &&
                           Array.isArray(item.pictogramSequence) && (

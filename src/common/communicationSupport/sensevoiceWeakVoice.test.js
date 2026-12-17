@@ -10,7 +10,7 @@ const source = fs.readFileSync(
   'utf8'
 );
 
-function fixture(options = {}, response = { text: '候选句' }, recognize) {
+function fixture(options = {}, response = { text: '候选句' }, recognize, store = createMemoryAudioOutboxStore()) {
   const track = {
     stop: jest.fn(),
     getSettings: () => ({
@@ -60,7 +60,6 @@ function fixture(options = {}, response = { text: '候选句' }, recognize) {
   let id = 0;
   const makeId = () => `fixture-${++id}`;
   const getScope = () => 'fixture';
-  const store = createMemoryAudioOutboxStore();
   const outbox = createAudioOutbox({
     store,
     getScope,
@@ -84,6 +83,7 @@ function fixture(options = {}, response = { text: '候选句' }, recognize) {
   });
   window.SpeechRecognition.configureOutbox({
     outbox,
+    acknowledgeResult: ({ audioId, accountScope }) => outbox.acknowledge(audioId, accountScope),
     coordinator,
     getScope,
     makeId,
@@ -135,7 +135,10 @@ async function readWav(f) {
 test('manual stop submits the complete weak segment below the VAD threshold', async () => {
   const f = fixture({ vadMode: 'shadow-only' });
   const results = jest.fn();
-  f.recognition.onresult = results;
+  f.recognition.onresult = event => {
+    results(event);
+    event.acknowledge();
+  };
   await f.started;
   f.frame(0, 50);
   f.frame(0.001, 128);
@@ -152,6 +155,8 @@ test('manual stop submits the complete weak segment below the VAD threshold', as
   expect(data.getInt16(data.byteLength - 2, true)).toBe(-32);
   expect(f.statuses).toEqual(['candidate_needs_confirmation']);
   expect(results.mock.calls[0][0].results[0][0].transcript).toBe('候选句');
+  await f.outbox.wake();
+  expect((await f.store.list('fixture'))[0]).toMatchObject({ status: 'DONE', blob: undefined });
 });
 
 test('capture options are forwarded and actual settings contain only approved enum/boolean values', async () => {
@@ -270,7 +275,7 @@ test('interrupting an already sealed recording keeps its outbox job and discards
   const rows = await f.store.list('fixture');
   expect(rows.find(row => row.kind === 'audio')).toMatchObject({
     status: 'DONE',
-    resultPayload: { text: '旧回合迟到文字' }
+    resultPayload: { revoked: true }
   });
   expect(rows.find(row => row.kind === 'control')).toMatchObject({
     status: 'DONE'
@@ -325,4 +330,23 @@ test('loud sustained noise recalibrates capture and hung HTTP requests time out'
   const request = createOutboxHttpRequest({ getIdentity: () => ({ scope: 'fixture' }), fetch, timeoutMs: 30 });
   await expect(request('/api/sensevoice?lang=auto', {}, 'fixture')).rejects.toMatchObject({ name: 'AbortError' });
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test('quota failure ends recording without revoking the queued WAV', async () => {
+  const store = createMemoryAudioOutboxStore();
+  const update = store.update;
+  store.update = async () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); };
+  const f = fixture({}, { text: '待认领' }, undefined, store);
+  const onError = jest.fn();
+  f.recognition.onerror = onError;
+  await f.started;
+  f.frame(0.001);
+  f.recognition.stop();
+  await f.ended;
+  expect(onError).toHaveBeenCalledWith({ error: 'storage-full', status: 'audio_queue_paused' });
+  expect(f.track.stop).toHaveBeenCalledTimes(1);
+  expect(f.recognition._isActive).toBe(false);
+  store.update = update;
+  await f.outbox.retry();
+  expect((await store.list('fixture'))[0]).toMatchObject({ status: 'RESULT_READY', resultPayload: { text: '待认领' } });
 });

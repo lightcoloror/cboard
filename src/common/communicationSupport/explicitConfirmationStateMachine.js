@@ -140,7 +140,7 @@ export function assertCanExecuteConfirmedOutput(state, request = {}) {
 // short-lived confirmation. It cannot authorize a different turn or output.
 export function confirmDirectOutput(snapshot) {
   const candidateId = snapshot.candidates[0]?.id;
-  const initial = createExplicitConfirmationState({ turnId: Symbol('direct-output'), snapshot });
+  const initial = createExplicitConfirmationState({ turnId: Symbol('direct-output'), snapshot: { ...snapshot, requiredFields: HIGH_RISK_FIELDS } });
   const base = { turnId: initial.turnId, revision: initial.revision, candidateId };
   const focused = reduceExplicitConfirmation(initial, { ...base, type: 'FOCUS_CANDIDATE', eventId: 1 });
   return reduceExplicitConfirmation(focused, {

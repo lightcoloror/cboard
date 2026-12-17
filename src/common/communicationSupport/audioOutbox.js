@@ -15,6 +15,7 @@ export const AUDIO_OUTBOX_STATES = STATES;
 const MAX_CHUNK_BYTES = 256 * 1024;
 const LEASE_MS = 60_000;
 const quotaExceeded = error => error?.name === 'QuotaExceededError';
+const retryDelay = attempts => Math.min(60_000, 1000 * 2 ** Math.min(attempts - 1, 6));
 
 export function createMemoryAudioOutboxStore() {
   const records = new Map();
@@ -155,11 +156,14 @@ export function createAudioOutbox({
 }) {
   const subscribers = new Set();
   const recoveryListeners = new Set();
+  const resultListeners = new Set();
+  const quotaPausedScopes = new Set();
+  let pendingResults = [];
+  let pendingResultsKey = '';
   const waitingForStorage = new Map();
   const recentlyStaged = new Set();
   const seenTerminal = new Set();
   let channel;
-  let quotaPaused = false;
   let running;
   let requested = false;
   let timer;
@@ -170,6 +174,20 @@ export function createAudioOutbox({
     if (available === recoveryAvailable) return;
     recoveryAvailable = available;
     recoveryListeners.forEach(listener => listener(available));
+  };
+
+  const reportResults = (scope, rows) => {
+    const results = rows.filter(row =>
+      row.kind === 'audio' && row.status === STATES.RESULT_READY &&
+      typeof row.resultPayload?.text === 'string' && !row.resultPayload.revoked
+    ).map(({ audioId, accountScope, resultPayload }) => ({
+      audioId, accountScope, text: resultPayload.text
+    }));
+    const key = JSON.stringify([scope, results]);
+    if (key === pendingResultsKey) return;
+    pendingResultsKey = key;
+    pendingResults = results;
+    resultListeners.forEach(listener => listener(results));
   };
 
   const emit = (row, status = row.status) => {
@@ -200,7 +218,7 @@ export function createAudioOutbox({
       if (saved) emit(saved);
     } catch (error) {
       if (quotaExceeded(error)) {
-        quotaPaused = true;
+        quotaPausedScopes.add(row.accountScope);
         emit(row, 'QUOTA_PAUSED');
       }
       if (quotaExceeded(error) || row.kind === 'control')
@@ -221,7 +239,7 @@ export function createAudioOutbox({
         throw error;
       }
     }
-    quotaPaused = waitingForStorage.size > 0;
+    quotaPausedScopes.delete(scope);
   };
   const deadline = row => Math.max(row.leaseUntil || 0, row.nextAttemptAt || 0);
   const isPendingControl = row =>
@@ -274,10 +292,8 @@ export function createAudioOutbox({
   const defer = async (row, error) => {
     const retry = isRetryable(error) && !quotaExceeded(error);
     const attempts = row.attempts + 1;
-    const delay =
-      error.retryAfter ??
-      Math.min(60_000, 1000 * 2 ** Math.min(attempts - 1, 6));
-    if (quotaExceeded(error)) quotaPaused = true;
+    const delay = error.retryAfter ?? retryDelay(attempts);
+    if (quotaExceeded(error)) quotaPausedScopes.add(row.accountScope);
     await save(row, {
       status: retry ? STATES.RETRY_WAIT : STATES.BLOCKED,
       resumeStatus: row.status,
@@ -290,6 +306,28 @@ export function createAudioOutbox({
     const ack = await transport.revoke(row);
     if (ack?.opId !== row.opId || ack.revoked !== true) {
       throw new OutboxError('Invalid turn revocation receipt', 422);
+    }
+    const matchesTurn = audio => audio.kind === 'audio' &&
+      audio.accountScope === row.accountScope && audio.draftId === row.turnId &&
+      audio.draftGeneration === row.generation;
+    for (const [key, pending] of waitingForStorage) {
+      if (matchesTurn(pending)) waitingForStorage.delete(key);
+    }
+    for (const audio of await store.list(row.accountScope)) {
+      if (!matchesTurn(audio)) continue;
+      await store.update(audio.key, current => {
+        if (!current || [STATES.GC_PENDING, STATES.DONE].includes(current.status) ||
+            (!current.directRecognition && current.status !== STATES.RESULT_READY)) return undefined;
+        return {
+          ...current,
+          resultPayload: { revoked: true },
+          status: STATES.RESULT_READY,
+          resumeStatus: null,
+          leaseGeneration: current.leaseGeneration + 1,
+          leaseUntil: 0,
+          nextAttemptAt: 0
+        };
+      });
     }
     await save(row, { status: STATES.DONE });
   }
@@ -363,17 +401,14 @@ export function createAudioOutbox({
             );
           }
         }
-        await save(row, { uploadOffset: offset, attempts: 0 });
+        await save(row, { uploadOffset: offset, attempts: row.rebuiltUploadSession ? row.attempts : 0 });
         break;
       }
       case STATES.UPLOADED:
         await save(row, { status: STATES.RECOGNIZING });
         break;
       case STATES.RECOGNIZING: {
-        const result = await transport.result(row).catch(error => {
-          if (error.code === 'TURN_REVOKED') return { revoked: true };
-          throw error;
-        });
+        const result = await transport.result(row);
         if (result?.pending === true) {
           await save(row, { nextAttemptAt: now() + 1500 });
           break;
@@ -385,9 +420,16 @@ export function createAudioOutbox({
         break;
       }
       case STATES.RESULT_READY:
-        await save(row, { status: STATES.GC_PENDING });
+        if (row.resultPayload?.revoked) await save(row, { status: STATES.GC_PENDING });
         break;
       case STATES.GC_PENDING: {
+        if (!row.cleanupAuthorized && !row.resultPayload?.revoked) {
+          // Older workers entered GC_PENDING as soon as transcription finished.
+          // Keep any remaining WAV and offer the unacknowledged text for recovery.
+          const status = typeof row.resultPayload?.text === 'string' ? STATES.RESULT_READY : STATES.BLOCKED;
+          await save(row, { status });
+          break;
+        }
         // A crash after removal re-enters GC_PENDING with no Blob and can finish.
         if (row.blob) {
           await save(row, { blob: undefined });
@@ -407,10 +449,12 @@ export function createAudioOutbox({
       const scope = getScope();
       if (!scope) {
         reportRecovery(false);
+        reportResults(null, []);
         return;
       }
       const rows = await store.list(scope);
       if (scope !== getScope()) continue;
+      reportResults(scope, rows);
       reportRecovery(
         [...waitingForStorage.values()].some(
           row => row.accountScope === scope
@@ -422,12 +466,13 @@ export function createAudioOutbox({
       );
       for (const row of rows) {
         if (row.kind !== 'audio' || seenTerminal.has(row.key)) continue;
-        if (row.resultPayload) emit(row, STATES.RESULT_READY);
+        if (row.status === STATES.RESULT_READY) emit(row);
         else if (row.status === STATES.BLOCKED) emit(row);
       }
       const control = rows.filter(isPendingControl);
       const audio = rows.filter(
-        row => row.kind === 'audio' && row.status !== STATES.DONE
+        row => row.kind === 'audio' && row.status !== STATES.DONE &&
+          (row.status !== STATES.RESULT_READY || row.resultPayload?.revoked)
       );
       const localOnly = row =>
         [
@@ -469,7 +514,24 @@ export function createAudioOutbox({
           await advance(row);
         }
       } catch (error) {
-        await defer(row, error);
+        if (row.kind === 'audio' && error.code === 'TURN_REVOKED') {
+          await save(row, { resultPayload: { revoked: true }, status: STATES.RESULT_READY });
+        } else if (row.blob && error.status === 404 && error.code === 'UPLOAD_NOT_FOUND' &&
+            [STATES.UPLOADING, STATES.RECOGNIZING].includes(row.status)) {
+          const attempts = row.rebuiltUploadSession ? row.attempts + 1 : 0;
+          await save(row, {
+            uploadOffset: 0,
+            audioReceipt: null,
+            recognitionId: null,
+            rebuiltUploadSession: true,
+            attempts,
+            status: attempts ? STATES.RETRY_WAIT : STATES.READY,
+            resumeStatus: attempts ? STATES.READY : null,
+            nextAttemptAt: attempts ? now() + retryDelay(attempts) : 0
+          });
+        } else {
+          await defer(row, error);
+        }
       }
     }
   }
@@ -508,8 +570,39 @@ export function createAudioOutbox({
     leaseUntil: 0,
     nextAttemptAt: 0
   });
+  async function releaseAudio(audioId, discard, scope = getScope()) {
+    if (!scope || scope !== getScope()) return false;
+    const updated = await store.update(makeRow('audio', scope, audioId).key, row => {
+      if (getScope() !== scope || !row ||
+          (!discard && row.status !== STATES.RESULT_READY) ||
+          [STATES.GC_PENDING, STATES.DONE].includes(row.status)) return undefined;
+      return {
+        ...row,
+        status: STATES.GC_PENDING,
+        cleanupAuthorized: true,
+        ...(discard && { resultPayload: null }),
+        resumeStatus: null,
+        leaseGeneration: row.leaseGeneration + 1,
+        leaseUntil: 0,
+        nextAttemptAt: 0
+      };
+    });
+    if (!updated) return false;
+    emit(updated);
+    channel?.postMessage('changed');
+    await wake();
+    return true;
+  }
   return {
-    canRecord: () => !quotaPaused && Boolean(getScope()),
+    canRecord: () => Boolean(getScope()) && !quotaPausedScopes.has(getScope()),
+    acknowledge: (audioId, scope) => releaseAudio(audioId, false, scope),
+    abandon: (audioId, scope) => releaseAudio(audioId, true, scope),
+    subscribePendingResults(listener) {
+      resultListeners.add(listener);
+      listener(pendingResults.filter(result => result.accountScope === getScope()));
+      void wake();
+      return () => resultListeners.delete(listener);
+    },
     subscribe(listener) {
       subscribers.add(listener);
       return () => subscribers.delete(listener);
@@ -548,6 +641,11 @@ export function createAudioOutbox({
       });
     },
     wake,
+    scopeChanged() {
+      reportResults(getScope(), []);
+      reportRecovery(false);
+      void wake();
+    },
     async retry() {
       const scope = getScope();
       if (!scope) return;

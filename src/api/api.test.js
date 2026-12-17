@@ -1,8 +1,10 @@
 import API, {
   applyCareRequestHeaders,
+  applyCommunicationTurnHeaders,
   isPrivatePictureLibraryReencryptionRequiredError,
   isPrivatePictureLibraryUnavailableError
 } from './api';
+import { browserTurnInterruptCoordinator } from '../common/communicationSupport/turnInterruptCoordinator';
 import { API_URL } from '../constants';
 import { getStore } from '../store';
 import { isAndroid } from '../cordova-util';
@@ -1428,4 +1430,24 @@ describe('Cboard API calls', () => {
       store.getState().app.userData = userData;
     }
   });
+});
+
+test('communication AI and speech get the current turn only on the configured API', () => {
+  const playback = jest.spyOn(browserTurnInterruptCoordinator, 'playbackToken');
+  const apiOrigin = 'https://api.example.test';
+  playback.mockReturnValue({ turnId: 'synthetic-turn', generation: 7 });
+  try {
+    expect(applyCommunicationTurnHeaders({ url: '/gpt/communication/sentences' }, apiOrigin).headers)
+      .toEqual({ 'X-Turn-Id': 'synthetic-turn', 'X-Turn-Generation': '7' });
+    playback.mockReturnValue({ turnId: 'next-turn', generation: 8 });
+    expect(applyCommunicationTurnHeaders({ url: '/gpt/communication/speech', headers: { Existing: 'yes' } }, apiOrigin).headers)
+      .toEqual({ Existing: 'yes', 'X-Turn-Id': 'next-turn', 'X-Turn-Generation': '8' });
+    expect(applyCommunicationTurnHeaders({ url: 'https://other.test/gpt/communication/speech' }, apiOrigin).headers)
+      .toBeUndefined();
+    playback.mockReturnValue({ turnId: null, generation: 9 });
+    expect(applyCommunicationTurnHeaders({ url: '/gpt/communication/sentences' }, apiOrigin).headers)
+      .toBeUndefined();
+  } finally {
+    playback.mockRestore();
+  }
 });

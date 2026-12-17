@@ -117,6 +117,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
   const [interimText, setInterimText] = useState('');
   const [recognitionStatus, setRecognitionStatus] = useState(null);
   const [audioRecoveryAvailable, setAudioRecoveryAvailable] = useState(false);
+  const [pendingAudioResults, setPendingAudioResults] = useState([]);
   const manualStopRef = useRef(null);
   const [error, setError] = useState(null);
   const [audioLevel, setAudioLevel] = useState(0);
@@ -138,9 +139,12 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
   useEffect(
     () => {
       if (!enabled) return undefined;
-      return SpeechRecognitionImpl?.onOutboxRecovery?.(
-        setAudioRecoveryAvailable
-      );
+      const stopRecovery = SpeechRecognitionImpl?.onOutboxRecovery?.(setAudioRecoveryAvailable);
+      const stopResults = SpeechRecognitionImpl?.onPendingAudioResults?.(setPendingAudioResults);
+      return () => {
+        stopRecovery?.();
+        stopResults?.();
+      };
     },
     [enabled, SpeechRecognitionImpl]
   );
@@ -317,7 +321,10 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       }
 
       const recognition = SpeechRecognitionImpl.__isSenseVoice
-        ? new SpeechRecognitionImpl(options.captureOptions)
+        ? new SpeechRecognitionImpl({
+            ...options.captureOptions,
+            ...(options.weakVoiceSafeMode !== undefined && { weakVoiceSafeMode: options.weakVoiceSafeMode })
+          })
         : new SpeechRecognitionImpl();
       const isCurrentRecognition = () => recognitionRef.current === recognition;
       if (
@@ -336,6 +343,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       recognition.maxAlternatives = 1;
       recognition.continuous = options.continuous === true;
       let nextFinalIndex = 0;
+      const completedAudioAcknowledgements = [];
       let completedSenseVoiceText = '';
       let completedSenseVoiceLang;
       let recognitionError;
@@ -389,14 +397,12 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
             if (recognition.continuous) {
               if (resultIndex >= nextFinalIndex) {
                 nextFinalIndex = resultIndex + 1;
-                if (transcript) {
-                  if (resultDetectedLang) {
-                    onResultRef.current?.(transcript, {
-                      detectedLang: resultDetectedLang.toLowerCase()
-                    });
-                  } else {
-                    onResultRef.current?.(transcript);
-                  }
+                const consume = onResultRef.current;
+                if (transcript && consume) {
+                  const accepted = resultDetectedLang
+                    ? consume(transcript, { detectedLang: resultDetectedLang.toLowerCase() })
+                    : consume(transcript);
+                  if (accepted !== false) event.acknowledge?.();
                 }
                 if (!isCurrentRecognition()) return;
               }
@@ -415,6 +421,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
           if (SpeechRecognitionImpl.__isSenseVoice) {
             // Manual stop can drain more than one WAV. Single-shot consumers
             // should receive the whole utterance only once, when draining ends.
+            if (event.acknowledge) completedAudioAcknowledgements.push(event.acknowledge);
             completedSenseVoiceText += finalText;
             completedSenseVoiceLang ||= detectedLang;
           } else {
@@ -464,10 +471,13 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
 
         stopAudioLevelMonitor();
         recognitionRef.current = null;
-        if (completedSenseVoiceText.trim()) {
-          const text = completedSenseVoiceText.trim();
-          if (completedSenseVoiceLang) onResultRef.current?.(text, { detectedLang: completedSenseVoiceLang });
-          else onResultRef.current?.(text);
+        const text = completedSenseVoiceText.trim();
+        const consume = onResultRef.current;
+        if (text && consume) {
+          const accepted = completedSenseVoiceLang
+            ? consume(text, { detectedLang: completedSenseVoiceLang })
+            : consume(text);
+          if (accepted !== false) completedAudioAcknowledgements.forEach(acknowledge => acknowledge());
           if (recognitionRef.current) return;
         }
         if (
@@ -553,6 +563,9 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
     checkOnDeviceAvailability,
     installOnDeviceLanguage,
     pressToRecord: SpeechRecognitionImpl?.pressToRecord,
+    pendingAudioResults: enabled ? pendingAudioResults : [],
+    acknowledgeAudioResult: SpeechRecognitionImpl?.acknowledgeAudioResult,
+    abandonAudioResult: SpeechRecognitionImpl?.abandonAudioResult,
     retryAudioOutbox: SpeechRecognitionImpl?.retryOutbox,
     startListening,
     stopListening,
