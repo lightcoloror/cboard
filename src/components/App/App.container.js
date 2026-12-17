@@ -216,6 +216,7 @@ export class AppContainer extends Component {
   handleCvaResume = () => this.handleDataRefresh('App resumed');
 
   handleNewContentAvailable = () => {
+    if (process.env.REACT_APP_RELEASE_COMMIT) return;
     const { intl, showNotification } = this.props;
     showNotification(
       intl.formatMessage(messages.newContentAvailable),

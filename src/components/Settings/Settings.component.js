@@ -40,6 +40,8 @@ import {
   ADD_SLOT_SETTINGS_TOP
 } from '../../constants';
 import { COMMUNICATION_SUPPORT_ROUTE_SEGMENTS } from '../../common/communicationSupport/legacy';
+import tuyujiaMessages from './Tuyujia/Tuyujia.messages';
+import { getReleaseChannel, RELEASE_SETTINGS_PATH } from './Tuyujia/releaseChannel';
 
 const propTypes = {
   isLogged: PropTypes.bool.isRequired,
@@ -142,6 +144,22 @@ export class Settings extends PureComponent {
         url: '/settings/navigation'
       }
     ];
+
+    const { channel, alternateUrl, commit } = getReleaseChannel();
+    if (!isCordova() && (commit || alternateUrl || channel === 'beta')) {
+      systemSettings.push({
+        icon: <InfoOutlinedIcon />,
+        text: tuyujiaMessages.releaseTitle,
+        secondary: (
+          <FormattedMessage
+            {...(channel === 'beta'
+              ? tuyujiaMessages.betaChannel
+              : tuyujiaMessages.stableChannel)}
+          />
+        ),
+        url: RELEASE_SETTINGS_PATH
+      });
+    }
 
     return [
       {

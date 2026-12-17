@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import keycode from 'keycode';
 import classNames from 'classnames';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
+import VolumeUpIcon from '@material-ui/icons/VolumeUp';
 import { Scanner, Scannable } from 'react-scannable';
 import TextField from '@material-ui/core/TextField';
 import Button from '@material-ui/core/Button';
@@ -36,6 +37,8 @@ import ScrollButtons from '../ScrollButtons';
 import { NAVIGATION_BUTTONS_STYLE_SIDES } from '../Settings/Navigation/Navigation.constants';
 import ImprovePhraseOutput from './ImprovePhraseOutput';
 import CommunicationSupportFeature from './CommunicationSupport';
+import ActionPictogramIcon from './CommunicationSupport/ActionPictogramIcon';
+import { WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
 import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
 import { applyPersonalImagePreferencesToItems } from '../../common/communicationSupport/personalImagePreferences';
@@ -48,6 +51,9 @@ import {
 } from '../../common/communicationSupport/localData';
 
 export class Board extends Component {
+  handleCommunicationModeChange = mode => {
+    if (this.state.communicationMode !== mode) this.setState({ communicationMode: mode });
+  };
   static propTypes = {
     board: PropTypes.shape({
       id: PropTypes.string,
@@ -145,6 +151,9 @@ export class Board extends Component {
 
     this.state = {
       openTitleDialog: false,
+      welcomeReopen: false,
+      communicationMode: 'receive',
+      speechFailed: false,
       titleDialogValue: props.board && props.board.name ? props.board.name : '',
       pictogramSortMode: preferences.pictogramSortMode,
       pictogramOrdering: loadPictogramOrdering()
@@ -152,9 +161,11 @@ export class Board extends Component {
 
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
+    this.communicationSupportRef = React.createRef();
   }
 
   componentDidMount() {
+    window.addEventListener('tuyujia-speech-failed', this.handleSpeechFailure);
     if (this.props.scannerSettings.active) {
       this.props.onScannerActive();
     }
@@ -165,11 +176,54 @@ export class Board extends Component {
   }
 
   componentWillUnmount() {
+    window.removeEventListener('tuyujia-speech-failed', this.handleSpeechFailure);
     window.removeEventListener(
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
     );
   }
+
+  handleSpeechFailure = () => this.setState({ speechFailed: true });
+
+  handleCommunicationWheel = event => {
+    const { deltaMode, deltaX, deltaY, target } = event;
+    if (
+      !event.cancelable ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      Math.abs(deltaY) <= Math.abs(deltaX) ||
+      target.closest?.('select, input[type="number"], input[type="range"]')
+    ) {
+      return;
+    }
+
+    const panel = this.communicationSupportRef.current;
+    const canScroll = element =>
+      deltaY < 0
+        ? element.scrollTop > 0
+        : element.scrollTop < element.scrollHeight - element.clientHeight - 1;
+
+    // Let the panel and any nested scroller finish scrolling before the board.
+    for (let element = target; element && element !== panel; element = element.parentElement) {
+      if (
+        canScroll(element) &&
+        ['auto', 'scroll'].includes(window.getComputedStyle(element).overflowY)
+      ) {
+        return;
+      }
+    }
+    if (canScroll(panel)) return;
+
+    const board = this.props.board.isFixed
+      ? this.fixedBoardContainerRef.current
+      : this.boardContainerRef.current;
+    if (!board || !canScroll(board)) return;
+
+    event.preventDefault();
+    const units = deltaMode === 2 ? board.clientHeight : deltaMode === 1 ? 16 : 1;
+    board.scrollTop += deltaY * units;
+  };
 
   handleCommunicationPreferencesChanged = event => {
     const preferences =
@@ -417,7 +471,6 @@ export class Board extends Component {
       navigationSettings,
       deactivateScanner,
       publishBoard,
-      emptyVoiceAlert,
       offlineVoiceAlert,
       onAddRemoveRow,
       onAddRemoveColumn,
@@ -431,7 +484,6 @@ export class Board extends Component {
       setIsScroll,
       isScroll,
       totalRows,
-      changeDefaultBoard,
       improvedPhrase,
       speak
     } = this.props;
@@ -460,7 +512,8 @@ export class Board extends Component {
       >
         <div
           className={classNames('Board', {
-            'is-locked': this.props.isLocked
+            'is-locked': this.props.isLocked,
+            'Board--receive': this.state.communicationMode === 'receive'
           })}
         >
           <BoardTour
@@ -469,47 +522,51 @@ export class Board extends Component {
             isUnlockedTourEnabled={isUnlockedTourEnabled}
             disableTour={disableTour}
             intl={intl}
-            onDefaultBoardOptionClick={changeDefaultBoard}
+            reopen={this.state.welcomeReopen}
+            onClose={() => this.setState({ welcomeReopen: false })}
           />
-          <Scannable>
-            <div
-              className={classNames('Board__output', {
-                hidden: this.props.displaySettings.hideOutputActive
-              })}
-            >
-              <OutputContainer />
-            </div>
-          </Scannable>
-          <div className="Board__communicationSupport">
+          <div
+            className="Board__communicationSupport"
+            ref={this.communicationSupportRef}
+          >
             <CommunicationSupportFeature
               variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
+              outputBarVisible={!this.props.displaySettings.hideOutputActive}
               demoMode={this.props.demoMode}
               pictogramOrdering={this.state.pictogramOrdering}
               onPictogramUsed={this.handlePictogramUsed}
+              onModeChange={this.handleCommunicationModeChange}
+              onOpenGuide={() => this.setState({ welcomeReopen: true })}
+              navigationMenu={<Navbar
+                compact
+                className="Board__navbar"
+                disabled={disableBackButton || isSelecting || isSaving}
+                isLocked={isLocked}
+                isScannerActive={this.props.scannerSettings.active}
+                onBackClick={onRequestPreviousBoard}
+                onLockClick={onLockClick}
+                onDeactivateScannerClick={deactivateScanner}
+                onLockNotify={onLockNotify}
+                title={resolveBoardName(board, intl)} board={board} userData={userData}
+                publishBoard={publishBoard} showNotification={this.props.showNotification}
+                demoMode={this.props.demoMode}
+              />}
             />
           </div>
 
-          <Navbar
-            className="Board__navbar"
-            disabled={disableBackButton || isSelecting || isSaving}
-            isLocked={isLocked}
-            isScannerActive={this.props.scannerSettings.active}
-            onBackClick={onRequestPreviousBoard}
-            onLockClick={onLockClick}
-            onDeactivateScannerClick={deactivateScanner}
-            onLockNotify={onLockNotify}
-            title={resolveBoardName(board, intl)}
-            board={board}
-            userData={userData}
-            publishBoard={publishBoard}
-            showNotification={this.props.showNotification}
-            demoMode={this.props.demoMode}
-          />
-          {emptyVoiceAlert && (
-            <Alert variant="filled" severity="error">
-              {intl.formatMessage(messages.emptyVoiceAlert)}
-            </Alert>
-          )}
+          {this.state.speechFailed && <div className="Board__speechNotice" role="status">
+            暂时无法播放声音，可让身边的人看图 <Link className="CommunicationSupportPanel__soundLink" to="/settings/speech"><ActionPictogramIcon kind="sound" size={24} />声音设置</Link>
+            <WeChatSpeechHint />
+          </div>}
+
+          <Scannable>
+            <div className={classNames('Board__output', {
+              hidden: this.props.displaySettings.hideOutputActive
+            })}>
+              <OutputContainer />
+            </div>
+          </Scannable>
+
           {offlineVoiceAlert && (
             <Alert
               variant="filled"
@@ -558,6 +615,14 @@ export class Board extends Component {
             copiedTiles={this.props.copiedTiles}
           />
           {this.props.galleryUndoControl}
+          {!disableBackButton && (
+            <div className="Board__subboardNavigation">
+              <button type="button" className="Board__subboardBack"
+                disabled={isSelecting || isSaving} onClick={onRequestPreviousBoard}>
+                ← 返回
+              </button>
+            </div>
+          )}
           <div className="BoardSideButtonsContainer">
             {navigationSettings.caBackButtonActive && (
               <NavigationButtons

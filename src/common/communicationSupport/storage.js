@@ -6,9 +6,11 @@ import {
   MAX_MISSING_TOKEN_SAMPLES,
   MISSING_TOKEN_STATUSES,
   getMissingTokenSuggestions,
+  rejectedPictureIds,
   normalizeMissingTokenText
 } from './missingTokens';
 import { normalizeRuntimePictogram } from './runtimePictogram';
+import { normalizePictogramSemantics } from './pictogramSemantics';
 import {
   normalizeReceiverPatientFeedback,
   normalizeReceiverPatientFeedbackEvents
@@ -95,6 +97,8 @@ function normalizeReceiverSequence(value) {
         ? Math.max(0, Math.min(1, rawConfidence))
         : getReceiverMatchConfidence(matchType);
       const attribution = getPictogramAttribution(item);
+      const pictogramSemantics = matchType === 'online'
+        ? normalizePictogramSemantics(item.pictogramSemantics) : null;
 
       return {
         pictogramId: item.pictogramId ? String(item.pictogramId).trim() : null,
@@ -107,7 +111,8 @@ function normalizeReceiverSequence(value) {
         ...(item.textOnly === true ? { textOnly: true } : {}),
         ...(item.lookupToken ? { lookupToken: String(item.lookupToken) } : {}),
         ...(item.sourceSpan ? { sourceSpan: item.sourceSpan } : {}),
-        ...(attribution ? { attribution } : {})
+        ...(attribution ? { attribution } : {}),
+        ...(pictogramSemantics ? { pictogramSemantics } : {})
       };
     })
     .filter(item => item.originalToken || item.label);
@@ -167,6 +172,24 @@ function normalizeSavedPhraseEntry(entry) {
   return normalized;
 }
 
+export function normalizeConfirmedExpressionPictures(pictures, sentence) {
+  if (!Array.isArray(pictures) || ![4, 5].includes(pictures.length)) return null;
+  const isPackagedPicture = image => typeof image === 'string' && image.length <= 240 &&
+    /^\/?symbols\/(?:arasaac|mulberry|cboard|jellow|picom|tuyujia)\/[A-Za-z0-9_.,()' /-]+\.(?:png|jpe?g|gif|webp|svg)$/iu.test(image) &&
+    image.replace(/^\//u, '').split('/').every(part => part && part !== '.' && part !== '..');
+  if (pictures.some((picture, index) => !picture || typeof picture.token !== 'string' ||
+    !picture.token || !isPackagedPicture(picture.image) ||
+    (picture.transferRecipient === true) !== (index === pictures.length - 1))) return null;
+  if (pictures.length === 5 && pictures[1].token !== '把') return null;
+  const [giver, object, transfer, recipient] = pictures.filter((_, index) => pictures.length !== 5 || index !== 1);
+  if (giver.token === recipient.token || giver.image === recipient.image || transfer.token !== '递给' ||
+    (typeof sentence !== 'string' || sentence.trim() !== `${giver.token}把${object.token}递给${recipient.token}。`)) return null;
+  return pictures.map(({ token, image, transferRecipient }) => ({
+    token, image: image.startsWith('/') ? image : `/${image}`,
+    ...(transferRecipient === true ? { transferRecipient: true } : {})
+  }));
+}
+
 function normalizeHistoryEntry(entry) {
   if (!entry || !entry.direction) {
     return null;
@@ -211,6 +234,11 @@ function normalizeHistoryEntry(entry) {
     normalized.output = output;
   }
 
+  if (entry.direction === 'express' && entry.recordStatus === 'confirmed') {
+    const pictures = normalizeConfirmedExpressionPictures(entry.confirmedPictures, sentence);
+    if (pictures) normalized.confirmedPictures = pictures;
+  }
+
   if (pictogramSequence.length) {
     normalized.pictogramSequence = pictogramSequence;
   }
@@ -238,7 +266,7 @@ function normalizeHistoryEntry(entry) {
     normalized.recordStatus = entry.recordStatus;
   }
 
-  if (normalized.direction === 'receive' && typeof entry.repairOfRecordId === 'string' &&
+  if ((normalized.direction === 'receive' || normalized.direction === 'express') && typeof entry.repairOfRecordId === 'string' &&
       entry.repairOfRecordId.trim() && entry.repairOfRecordId.trim() !== normalized.id) {
     normalized.repairOfRecordId = entry.repairOfRecordId.trim();
     if (typeof entry.repairSourceSessionId === 'string' && entry.repairSourceSessionId.trim())
@@ -484,6 +512,9 @@ function normalizeMissingTokenRecord(entry) {
 
   return {
     id: String(entry.id).trim(),
+    ...([1, 2].includes(entry.nextLibraryPage) ? { nextLibraryPage: entry.nextLibraryPage } : {}),
+    ...(entry.libraryChecked === true ? { libraryChecked: true } : {}),
+    ...(rejectedPictureIds(entry).length ? { rejectedPictureIds: rejectedPictureIds(entry) } : {}),
     normalizedToken,
     status: Object.values(MISSING_TOKEN_STATUSES).includes(status)
       ? status

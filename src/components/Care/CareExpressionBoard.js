@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Button from '@material-ui/core/Button';
 import { sortPictogramsForDisplay } from '../../common/communicationSupport/pictogramOrdering';
+import { getClarificationSupplementTiles } from '../../common/communicationSupport/clarificationFollowups';
 
 export default function CareExpressionBoard({
   boards,
@@ -10,9 +11,18 @@ export default function CareExpressionBoard({
   onJumpBoard,
   preferences = {},
   pictogramOrdering = {},
-  onPictogramUsed = () => {}
+  onPictogramUsed = () => {},
+  clarificationMode = false,
+  intl = null
 }) {
   const [notice, setNotice] = useState('');
+  const supplements = useMemo(
+    () =>
+      clarificationMode && output.length
+        ? getClarificationSupplementTiles(output, boards, intl)
+        : [],
+    [clarificationMode, output, boards, intl]
+  );
   const columns = [2, 3, 4].includes(preferences.gridColumns)
     ? preferences.gridColumns
     : 3;
@@ -52,8 +62,64 @@ export default function CareExpressionBoard({
     onPictogramUsed(board.id, tile.id);
     onApplyOutput([...output, tile]);
   };
+  const selectSupplement = item => {
+    const tailLabels = output
+      .slice(-item.appendTiles.length)
+      .map(tile => tile.label);
+    const alreadyTrailing =
+      tailLabels.length === item.appendTiles.length &&
+      item.appendTiles.every((tile, index) => tailLabels[index] === tile.label);
+    if (alreadyTrailing) return;
+    setNotice('');
+    item.appendTiles.forEach(tile =>
+      onPictogramUsed(tile.boardId || board?.id, tile.id)
+    );
+    onApplyOutput([...output, ...item.appendTiles]);
+  };
   return (
     <section aria-label="患者选图表达">
+      {clarificationMode && supplements.length > 0 && (
+        <div
+          className="CommunicationSupportPanel__clarificationSupplements"
+          role="group"
+          aria-label="当前表达补充动作与否定"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 10,
+            marginBottom: 12
+          }}
+        >
+          {supplements.map(item => (
+            <Button
+              key={item.id}
+              variant="outlined"
+              color="primary"
+              aria-label={`补充图卡：${item.label}`}
+              onClick={() => selectSupplement(item)}
+              style={{
+                minHeight: 100,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                fontSize
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {item.pictures.map((picture, idx) => (
+                  <img
+                    key={`${item.id}-${idx}`}
+                    src={picture.image}
+                    alt=""
+                    style={{ width: 56, height: 56, objectFit: 'contain' }}
+                  />
+                ))}
+              </span>
+              <span>{item.label}</span>
+            </Button>
+          ))}
+        </div>
+      )}
       <nav aria-label="选择沟通图板">
         {boards.map(item => (
           <Button

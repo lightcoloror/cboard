@@ -62,7 +62,7 @@ describe('communication sharing core', () => {
     );
   });
 
-  test('uses two columns for longer sequences without changing order', () => {
+  test('keeps a single continuous vertical column for longer sequences without changing order', () => {
     const items = Array.from({ length: 6 }, (_, index) => ({
       id: `tile-${index}`,
       label: `图片${index + 1}`,
@@ -73,8 +73,35 @@ describe('communication sharing core', () => {
     expect(layout.imageBlocks.map(block => block.source)).toEqual(
       items.map(item => item.image)
     );
-    expect(layout.imageBlocks[0].x).toBe(layout.imageBlocks[2].x);
-    expect(layout.imageBlocks[0].x).not.toBe(layout.imageBlocks[1].x);
+    layout.imageBlocks.forEach((block, index) => {
+      expect(block.x).toBe(layout.imageBlocks[0].x);
+      if (index > 0) {
+        expect(block.y).toBeGreaterThan(layout.imageBlocks[index - 1].y);
+      }
+    });
+  });
+
+  test('skips pure punctuation items without images so shared strips have no question-mark cards', () => {
+    const doc = buildReceiverShareDocument(
+      [
+        { id: 'hot', label: '热水', image: '/hot.svg' },
+        { id: 'comma', label: '，', image: '' },
+        { id: 'cold', label: '冷水', image: '/cold.svg' },
+        { id: 'period', label: '。', image: '' }
+      ],
+      { speechText: '热水，冷水。' }
+    );
+    const layout = buildReceiverShareLayout(doc);
+
+    expect(doc.items.map(item => item.label)).toEqual(['热水', '冷水']);
+    expect(layout.imageBlocks.map(block => block.source)).toEqual([
+      '/hot.svg',
+      '/cold.svg'
+    ]);
+    expect(layout.textBlocks.map(block => block.text)).toEqual(
+      expect.arrayContaining(['01', '02'])
+    );
+    expect(layout.textBlocks.map(block => block.text)).not.toContain('03');
   });
 
   test('rejects oversized sequences instead of silently dropping pictures', () => {

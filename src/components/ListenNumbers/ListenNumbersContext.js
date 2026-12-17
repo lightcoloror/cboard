@@ -75,7 +75,7 @@ export function ListenNumbersProvider({ children }) {
         return;
       }
       const startedAt = performance.now();
-      let resumed = false;
+      let resumeCount = 0;
       const listen = () => {
         startListening(text => handleSpeechResult(session, text), {
           language,
@@ -84,11 +84,11 @@ export function ListenNumbersProvider({ children }) {
             if (
               activeSession.current !== session ||
               document.hidden ||
-              resumed ||
-              performance.now() - startedAt >= 20000
+              resumeCount >= 3 ||
+              performance.now() - startedAt >= 60000
             )
               return false;
-            resumed = true;
+            resumeCount += 1;
             listen();
             return true;
           }

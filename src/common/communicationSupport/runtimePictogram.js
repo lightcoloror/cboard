@@ -1,3 +1,4 @@
+import { runtimeSemanticRecord } from './semanticRecord';
 import { normalizePictogramSemantics } from './pictogramSemantics';
 import {
   DEVICE_PRIVATE_PICTOGRAM_PROVIDER,
@@ -35,6 +36,7 @@ export function buildDevicePrivateRuntimePictogram(value = {}) {
   return normalizeRuntimePictogram({
     id: `device_private_missing_${pictogramIdPart}`,
     label,
+    labels: value.labels,
     vocalization: label,
     image,
     backgroundColor: '#ffffff',
@@ -73,6 +75,7 @@ export function buildAiGeneratedRuntimePictogram(value = {}) {
   return normalizeRuntimePictogram({
     id: `device_private_ai_${idPart}`,
     label,
+    labels: value.labels,
     vocalization: label,
     image,
     backgroundColor: '#ffffff',
@@ -114,11 +117,13 @@ export function normalizeRuntimePictogram(value) {
     return null;
   }
 
+  const semantics = normalizePictogramSemantics(value.semantics);
   return {
     id,
-    ...(normalizePictogramSemantics(value.semantics)
-      ? { semantics: normalizePictogramSemantics(value.semantics) }
-      : {}),
+    semanticRecord: runtimeSemanticRecord(value, attribution, label, semantics),
+    ...(['clear', 'ambiguous', 'uncertain', 'unchecked'].includes(value.visualReview)
+      ? { visualReview: value.visualReview } : {}),
+    ...(semantics ? { semantics } : {}),
     label,
     vocalization: normalizeString(value.vocalization) || label,
     image,
@@ -144,6 +149,8 @@ export function buildRuntimeCommunicationCatalogItem(value) {
     id: pictogram.id,
     pictogramAttribution: pictogram.source,
     tile: {
+      ...(pictogram.visualReview ? { visualReview: pictogram.visualReview } : {}),
+      semanticRecord: pictogram.semanticRecord,
       dtoType: 'TileDTO',
       version: 1,
       id: pictogram.id,

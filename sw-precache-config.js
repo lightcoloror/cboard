@@ -1,5 +1,6 @@
 const path = require('path');
 const boards = require('./src/api/boards.json');
+const emergencyPictograms = require('./src/common/communicationSupport/emergencyPictograms.json');
 
 const buildPath = process.env.BUILD_PATH
   ? path
@@ -31,7 +32,11 @@ function mapImagesToGlobs(boards, globPrefix) {
   return globs;
 }
 
-const boardImages = mapImagesToGlobs(boards.advanced, buildPrefix);
+const updates = require('./src/common/communicationSupport/reviewedPictureUpdates.json');
+const reviewedCore = require('./src/api/corePicSeePal.json').map(board => ({
+  tiles: board.tiles.filter(tile => updates[tile.id])
+}));
+const boardImages = mapImagesToGlobs([...boards.advanced, ...reviewedCore], buildPrefix);
 
 module.exports = {
   stripPrefix: buildPrefix,
@@ -39,10 +44,14 @@ module.exports = {
     `${buildPrefix}*.html`,
     `${buildPrefix}manifest.json`,
     `${buildPrefix}police-filing.png`,
+    `${buildPrefix}audio/ask-price.wav`,
     `${buildPrefix}static/**/!(*map*)`,
+    ...['me', 'you', 'no', 'water'].map(name => buildPath + '/symbols/arasaac/' + name + '.png'),
+    ...Object.values(emergencyPictograms).map(image => `${buildPath}${image}`),
     ...boardImages
   ],
-  maximumFileSizeToCacheInBytes: 8 * 1024 * 1024, // 8 MB
+  // Include the main application bundle in a cold offline navigation.
+  maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
   runtimeCaching: [
     {
       urlPattern: /\/symbols\/mulberry/,
@@ -73,6 +82,8 @@ module.exports = {
     }
   ],
   navigateFallback: '/index.html',
+  // A direct navigation to release metadata must also reach the host.
+  navigateFallbackWhitelist: [/^\/(?!version\.json$|service-worker\.js$)/],
   dontCacheBustUrlsMatching: /\.\w{8}\./,
   dynamicUrlToDependencies: {
     '/': [`${buildPrefix}index.html`]

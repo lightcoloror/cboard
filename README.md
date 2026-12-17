@@ -138,6 +138,26 @@ Support this project by becoming a sponsor. Your logo will show up here with a l
 <a href="https://opencollective.com/cboard/sponsor/8/website" target="_blank"><img src="https://opencollective.com/cboard/sponsor/8/avatar.svg"></a>
 <a href="https://opencollective.com/cboard/sponsor/9/website" target="_blank"><img src="https://opencollective.com/cboard/sponsor/9/avatar.svg"></a>
 
+## 图语家图卡选图
+
+新增或替换图卡时，先查本地图板与已收录的图库，再用同义词跨辅助沟通图库检索。按手机上的实际尺寸检查动作、对象和方向是否清楚，并核对作品在目标使用场景下的许可。优先复用通过这两项检查的现成图。跨库找不到合适资源时，再考虑原创或生成。
+
+2026-12-15 图语家使用 OpenAI ImageGen 生成帮帮我、害怕、喊叫、肚子饿、你、打开盒子六张本地图卡，并用原创矢量图表示装满（public/symbols/tuyujia）。这些图未单独声明开放许可，原有第三方图库署名仅适用于原素材。
+
+2026-12-15 图卡复核采用以下图库资源。新下载的图片保留原色，等比缩放至 288 像素并加白底。
+
+- ARASAAC（Sergio Palao，Gobierno de Aragón，[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)）提供[肚子疼](https://arasaac.org/pictograms/zh/28766)、[开灯](https://arasaac.org/pictograms/zh/8103)、[关灯](https://arasaac.org/pictograms/zh/8027)和[看电视](https://arasaac.org/pictograms/zh/2782)。伤心使用包内 ARASAAC 的 sad.png 等比缩放白底副本。
+- [等待](https://d18vdu4p71yql0.cloudfront.net/libraries/arasaac/wait_3.png)来自 OpenSymbols 的 ARASAAC 旧版（Sergio Palao，[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)）。
+- [洗脸](https://globalsymbols.com/uploads/production/image/imagefile/59358/129_59359_eb7b2097-b0a1-442f-b809-0c21b58814e3.png)及[拉](https://globalsymbols.com/uploads/production/image/imagefile/58852/129_58853_99ca948b-8e54-498d-89f8-2e950deaf04c.png)来自 PiCom AI Realistic Symbols（Sensory App House with Global Symbols，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）。
+
+默认图板新增两张白底缩放图。[下楼 ARASAAC 6053](https://arasaac.org/pictograms/zh/6053) 由 Sergio Palao 绘制，权利方 Gobierno de Aragón，许可为 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。[冷饮 PiCom AI Cartoon Symbols 63000](https://globalsymbols.com/uploads/production/image/imagefile/62998/193_63000_c0e2565d-f9f3-4306-926d-643fc8eee421.png) 由 Sensory App House with Global Symbols 发布，许可为 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
+
+默认职业图板「护士」使用 [Jellow 6308 彩色护士图](https://globalsymbols.com/uploads/production/image/imagefile/6308/14_6308_beed403e-4c4d-4dea-a13d-015200d7f9d3.svg)，由 IDC School of Design 发布，经 Global Symbols 获取，原 SVG 转为白底 PNG，许可为 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
+
+紧急求助「我害怕」使用 [ARASAAC 39668](https://arasaac.org/pictograms/es/39668)、「不舒服」使用 [ARASAAC 38481](https://arasaac.org/pictograms/es/38481)、「请安静」使用 [ARASAAC 6071](https://arasaac.org/pictograms/es/6071) 原图。作者 Sergio Palao，权利人 Gobierno de Aragón，来源 ARASAAC，许可为 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
+
+「叫医生」使用 [Mulberry Symbols](https://mulberrysymbols.org/) 的 `doctor_1a.svg`（CC BY-SA 4.0）。「要喝水」和「上厕所」复用本地 ARASAAC 的 `drink.png` 和 `bathroom.png`。
+
 ## :memo: Legal & licenses
 
 Copyright © 2017-2024, Assistive Technology LLC & Cboard contributors.

@@ -1,5 +1,6 @@
 import { createCommunicationRepository, COMMUNICATION_STORAGE_KEYS } from './repository';
-import { buildExpressionLoopState, buildExpressionHistoryEntry, buildExpressionLoopStateFromSavedPhrase } from './expressionPipeline';
+import { buildExpressionLoopState, buildExpressionHistoryEntry, buildExpressionLoopStateFromSavedPhrase,
+  buildPartnerExpressionLoopState, selectExpressionCandidate } from './expressionPipeline';
 import { buildCommunicationAiSentenceRequest } from './communicationAi';
 import { getPrivatePersonRequestIdentity, restorePrivatePersonAiResponse } from './privatePersonAi';
 import { createCareAiRequestJournal } from './careAiRequestJournal';
@@ -24,6 +25,59 @@ function fixture() {
     getScopeKey: () => scope, createId: () => `draft_${++sequence}` });
   return { data, storage, repo, make, tick: () => { time += 31 * 60 * 1000; }, switchScope: () => { scope = 'account-b'; } };
 }
+
+test('keeps the selected direction pictures and original cards across draft and history reopen', () => {
+  const f = fixture();
+  const original = ['妈妈', '爸爸', '杯子'].map((label, index) => ({ id: String(index), label }));
+  const [motherToFather, fatherToMother] = buildPartnerExpressionLoopState(original).candidateSentences;
+  const pictures = [
+    { token: '爸爸', image: '/symbols/mulberry/dad.svg' },
+    { token: '杯子', image: '/symbols/mulberry/mug_2.svg' },
+    { token: '递给', image: '/symbols/mulberry/give_,_to.svg' },
+    { token: '妈妈', image: '/symbols/mulberry/mum.svg', transferRecipient: true }
+  ];
+  const draft = f.make();
+  const picked = pictures.map(item => ({ ...item, image: item.image.slice(1) }));
+  draft.save({ pipeline: selectExpressionCandidate(buildPartnerExpressionLoopState(original), 1, picked) });
+  const resumed = f.make();
+  const { pipeline } = resumed.load().snapshot;
+  expect(pipeline.candidateSentences).toEqual([motherToFather, fatherToMother]);
+  expect(buildExpressionHistoryEntry(selectExpressionCandidate(pipeline, 0)).confirmedPictures).toBeUndefined();
+  const entry = { ...buildExpressionHistoryEntry(pipeline), recordStatus: 'confirmed' };
+  const committed = resumed.confirm(entry);
+  expect(f.repo.loadCommunicationHistory()).toEqual([expect.objectContaining({
+    sentence: fatherToMother, output: original, confirmedPictures: pictures
+  })]);
+  expect(resumed.confirm(entry).id).toBe(committed.id);
+  expect(() => resumed.confirm({ ...entry, confirmedPictures: pictures.slice().reverse() })).toThrow('重新复核');
+  expect(f.repo.loadCommunicationHistory()).toHaveLength(1);
+});
+
+test('links a reviewed correction to the original express record across reopen', () => {
+  const f = fixture();
+  const first = f.make();
+  const sessionId = f.repo.getActiveConversationSession().id;
+  const original = buildExpressionLoopState([{ id: 'my-tea', label: '我的茶' }], 1);
+  first.save({ pipeline: original });
+  const old = first.confirm({ ...buildExpressionHistoryEntry(original), sessionId, recordStatus: 'confirmed' });
+  const next = buildPartnerExpressionLoopState([{ label: '我' }, { label: '茶' }]);
+  const repairSource = { id: old.id, sessionId, sentence: old.sentence };
+  first.save({ pipeline: next, repairSource }, { startNew: true });
+
+  const reopened = f.make();
+  const restored = reopened.load();
+  expect(restored.snapshot.repairSource).toEqual(repairSource);
+  expect(() => reopened.confirm({ ...buildExpressionHistoryEntry(next), sessionId })).toThrow('共同澄清');
+  const selected = selectExpressionCandidate(next, 1);
+  reopened.save({ pipeline: selected, repairSource });
+  const entry = { ...buildExpressionHistoryEntry(selected), sessionId, recordStatus: 'confirmed' };
+  expect(() => reopened.confirm({ ...entry, sessionId: 'wrong-session' })).toThrow('原话已不在本次会话');
+  const corrected = reopened.confirm(entry);
+  expect(corrected).toMatchObject({ sentence: '请把茶递给我。', repairOfRecordId: old.id, repairSourceSessionId: sessionId });
+  expect(reopened.confirm(entry)).toEqual(corrected);
+  expect(f.repo.loadCommunicationHistory()).toHaveLength(2);
+  expect(f.repo.loadCommunicationHistory().find(item => item.id === old.id)).toEqual(old);
+});
 function saveWithLostReadbacks(f, service, value) {
   const realSet = f.storage.setItem, realGet = f.storage.getItem;
   let unreadable = 0;

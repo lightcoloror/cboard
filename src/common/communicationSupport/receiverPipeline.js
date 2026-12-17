@@ -13,18 +13,28 @@ import {
 import {
   RECEIVER_PIPELINE_CONTRACT_VERSION,
   getReceiverMatchConfidence,
-  normalizeReceiverMatchType
+  hasEquivalentReceiverPicture,
+  isUnverifiedManualReceiverPicture,
+  isReceiverPunctuation,
+  isGrammaticalFunctionWord,
+  normalizeReceiverMatchType,
+  receiverReviewMatchesSource
 } from './receiverContract';
 import {
   DEVICE_PRIVATE_PICTOGRAM_PROVIDER,
   getPictogramAttribution
 } from './pictogramAttribution';
 import { isAutomaticCommunicationCandidateAllowed } from './chineseLexicon';
+import { assessPictogramCandidate, normalizePictogramSemantics } from './pictogramSemantics';
+import { isPictogramAllowedInContext } from './pictogramSearchContext';
 
 export {
   RECEIVER_LOW_CONFIDENCE_THRESHOLD,
   RECEIVER_PIPELINE_CONTRACT_VERSION,
   buildReceiverMatchQuality,
+  buildReceiverMeaningAssessment,
+  isReceiverPunctuation,
+  isUnverifiedManualReceiverPicture,
   getReceiverMatchConfidence,
   normalizeReceiverMatchType
 } from './receiverContract';
@@ -68,6 +78,13 @@ export function buildReceiverReviewItems(
   }));
 }
 
+export function getReceiverMissingTokens(reviewItems) {
+  return reviewItems
+    .filter(item => !item.tile && !item.personalReference &&
+      !isReceiverPunctuation(item.token) && !isGrammaticalFunctionWord(item.token))
+    .map(item => item.token);
+}
+
 export function buildReceiverLoopState(text, boards, options = {}) {
   const result = matchTextToCommunicationTiles(text, boards, options);
   const initialReviewItems = buildReceiverReviewItems(
@@ -89,7 +106,8 @@ export function buildReceiverLoopState(text, boards, options = {}) {
         applyMissingTokenResolutions(
           initialReviewItems,
           applicableMissingTokenRecords,
-          catalog
+          catalog,
+          result.inputText
         ),
         catalog
       )
@@ -101,9 +119,7 @@ export function buildReceiverLoopState(text, boards, options = {}) {
     segmentation: result.segmentation,
     matches: result.matches,
     reviewItems,
-    missingTokens: reviewItems
-      .filter(item => !item.tile && !item.personalReference)
-      .map(item => item.token),
+    missingTokens: getReceiverMissingTokens(reviewItems),
     outputPreview: buildReceiverOutputPreview(reviewItems),
     matchRate: reviewItems.length
       ? matchedCount / reviewItems.length
@@ -117,6 +133,7 @@ function createPersistedCatalogItem(sequenceItem, outputItem) {
   const pictogramAttribution =
     getPictogramAttribution(sequenceItem) ||
     getPictogramAttribution(outputItem);
+  const pictogramSemantics = normalizePictogramSemantics(sequenceItem.pictogramSemantics);
 
   const displayLabel = String(
     sequenceItem.label ||
@@ -131,9 +148,11 @@ function createPersistedCatalogItem(sequenceItem, outputItem) {
     image: outputItem.image,
     ...(outputItem.mediaType ? { mediaType: outputItem.mediaType } : {}),
     ...(outputItem.video ? { video: outputItem.video } : {}),
-    ...(pictogramAttribution ? { pictogramAttribution } : {})
+    ...(pictogramAttribution ? { pictogramAttribution } : {}),
+    ...(pictogramSemantics ? { pictogramSemantics } : {})
   };
   if (outputItem.personId) tile.semanticDomain = 'people';
+  if (outputItem.personId) tile.personId = outputItem.personId;
   if (outputItem.keyPath) tile.keyPath = outputItem.keyPath;
   if (outputItem.backgroundColor) {
     tile.backgroundColor = outputItem.backgroundColor;
@@ -257,9 +276,7 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
     },
     matches: reviewItems,
     reviewItems,
-    missingTokens: reviewItems
-      .filter(item => !item.tile && !item.personalReference)
-      .map(item => item.token),
+    missingTokens: getReceiverMissingTokens(reviewItems),
     outputPreview,
     matchRate: reviewItems.length ? matchedCount / reviewItems.length : 0
   };
@@ -282,6 +299,28 @@ export function moveReceiverReviewItem(reviewItems, itemId, offset) {
   nextItems.splice(currentIndex, 1);
   nextItems.splice(targetIndex, 0, currentItem);
   return nextItems;
+}
+
+export function restoreReceiverReviewOrder(inputText, reviewItems) {
+  if (reviewItems.length < 2 || reviewItems.some(item => {
+    const span = item?.sourceSpan;
+    return span?.offsetUnit !== 'unicode-code-point' ||
+      !Number.isInteger(span.start) || !Number.isInteger(span.end) ||
+      typeof item.token !== 'string' || !item.token.length;
+  })) return null;
+
+  const sorted = [...reviewItems].sort((a, b) => a.sourceSpan.start - b.sourceSpan.start);
+  if (sorted.every((item, index) => item === reviewItems[index])) return null;
+
+  const source = Array.from(inputText.trim());
+  let cursor = 0;
+  for (const { token, sourceSpan } of sorted) {
+    const end = cursor + Array.from(token).length;
+    if (sourceSpan.start !== cursor || sourceSpan.end !== end ||
+        source.slice(cursor, end).join('') !== token) return null;
+    cursor = end;
+  }
+  return cursor === source.length ? sorted : null;
 }
 
 export function deleteReceiverReviewItem(reviewItems, itemId) {
@@ -347,6 +386,67 @@ export function retainReceiverReviewItemAsText(reviewItems, itemId) {
   );
 }
 
+// Called only after explicit partner confirmation. No correction learning,
+// picture substitution, or inferred patient feedback is produced here.
+export function prepareReceiverAssistedItems(reviewItems) {
+  return reviewItems.reduce((items, item) => !item.tile || isUnverifiedManualReceiverPicture(item)
+    ? retainReceiverReviewItemAsText(items, item.id) : items, reviewItems);
+}
+
+function hasHistoryPictureEvidence(item, saved, inputText) {
+  const picture = item.tile;
+  const output = picture?.persistedOutput;
+  // Automatic output uses the original token as its caption. Verify the
+  // picture's own label separately so a caption cannot vouch for a wrong image.
+  if (!saved?.originalToken || !output || item.matchType === 'partial' ||
+      (output.label !== picture.displayLabel && output.label !== item.token)) return false;
+  if (!isPictogramAllowedInContext(item.token, picture.tile, { sourceText: inputText })) return false;
+  if (item.matchType !== 'online') return hasEquivalentReceiverPicture(item.token, picture);
+
+  const source = getPictogramAttribution(saved);
+  const outputSource = getPictogramAttribution(output);
+  if (!source || source.provider !== outputSource?.provider ||
+      source.originalId !== outputSource?.originalId) return false;
+  const evidence = assessPictogramCandidate(item.token, {
+    id: picture.id, image: output.image, source, semantics: picture.tile.pictogramSemantics
+  });
+  // These are the already-confirmed occurrence's reviewed or individually
+  // audited matches. A merely related public search result still falls back.
+  return evidence.eligible &&
+    ['reviewed-source', 'audited-action-destination'].includes(evidence.reason);
+}
+
+// A playback is a projection, never an update of the confirmed snapshot.
+export function buildReceiverHistoryPlayback(record, originalSnapshot = record) {
+  const inputText = String(record?.inputText || record?.sentence || '');
+  const restored = restoreReceiverLoopState(record, []);
+  const savedSequence = (Array.isArray(record?.pictogramSequence) ? record.pictogramSequence : [])
+    .filter(item => item && (item.originalToken || item.label));
+  let needsReview = false;
+  let reviewItems;
+  if (!restored || !receiverReviewMatchesSource(inputText, restored.reviewItems)) {
+    needsReview = true;
+    reviewItems = inputText ? retainReceiverReviewItemAsText([{ id: 'original', token: inputText }], 'original') : [];
+  } else {
+    reviewItems = restored.reviewItems.map((item, index) => {
+      if (item.tile?.textOnly) return item;
+      if (hasHistoryPictureEvidence(item, savedSequence[index], inputText)) return item;
+      needsReview = true;
+      return retainReceiverReviewItemAsText([item], item.id)[0];
+    });
+  }
+  const entry = buildReceiverHistoryEntry(inputText, reviewItems);
+  return {
+    inputText,
+    reviewItems,
+    needsReview,
+    sequence: entry.pictogramSequence,
+    items: entry.output.map((item, index) => ({ ...item, originalToken: reviewItems[index]?.token || inputText })),
+    snapshotItems: (Array.isArray(originalSnapshot?.output) ? originalSnapshot.output : [])
+      .filter(item => item && typeof item.label === 'string')
+  };
+}
+
 export function buildReceiverOutputPreview(reviewItems) {
   return reviewItems.flatMap(item => item.tile && item.tile.persistedOutput
     ? [{ ...item.tile.persistedOutput }]
@@ -369,6 +469,8 @@ export function buildReceiverHistoryEntry(inputText, reviewItems) {
     const explicitSource = String((item && item.source) || '').trim();
     const attribution = getPictogramAttribution(tile);
     const provider = String((attribution && attribution.provider) || '').trim();
+    const pictogramSemantics = matchType === 'online'
+      ? normalizePictogramSemantics(tile?.tile?.pictogramSemantics) : null;
     const source = !tile
       ? 'unresolved'
       : provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
@@ -390,7 +492,8 @@ export function buildReceiverHistoryEntry(inputText, reviewItems) {
       ...(item.lookupToken ? { lookupToken: item.lookupToken } : {}),
       ...(item.sourceSpan ? { sourceSpan: item.sourceSpan } : {}),
       ...(emitsOutput ? { preparedOutputIndex } : {}),
-      ...(attribution ? { attribution } : {})
+      ...(attribution ? { attribution } : {}),
+      ...(pictogramSemantics ? { pictogramSemantics } : {})
     };
   });
 

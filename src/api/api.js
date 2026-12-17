@@ -18,6 +18,7 @@ import {
 import { logout } from '../components/Account/Login/Login.actions.js';
 import { cvaFileToBlob, isAndroid } from '../cordova-util';
 import { buildConfirmedReceiverSyncPayload } from '../common/communicationSupport/receiverSync';
+import { revalidatePublicPictogramSearchResult } from '../common/communicationSupport/pictogramSemantics';
 import { getExpressionDraftRequestContext } from '../common/communicationSupport/expressionDraft';
 import { createCareAiRequestJournal } from '../common/communicationSupport/careAiRequestJournal';
 import {
@@ -948,7 +949,7 @@ class API {
     };
   }
 
-  async searchCommunicationPictograms(tokens = []) {
+  async searchCommunicationPictograms(tokens = [], { compareLibraries = false, pages = [] } = {}) {
     const normalizedTokens = Array.from(
       new Set(
         (Array.isArray(tokens) ? tokens : [])
@@ -957,30 +958,38 @@ class API {
       )
     ).slice(0, 12);
 
-    if (!normalizedTokens.length) return [];
+    if (!normalizedTokens.length) return compareLibraries ? { results: [], completedTokens: [] } : [];
 
     const { data } = await this.axiosInstance.post('/pictograms/search', {
+      ...(compareLibraries ? { compareLibraries: true } : {}),
+      ...(compareLibraries && pages.length ? { pages: pages.slice(0, normalizedTokens.length) } : {}),
       tokens: normalizedTokens
     });
     const results = data && Array.isArray(data.results) ? data.results : [];
 
-    return results
+    const valid = results
       .map(result => {
         const pictogram = result && result.pictogram;
         const imageUrl = resolveTrustedApiMediaUrl(
           pictogram && (pictogram.imageUrl || pictogram.image)
         );
         if (!result || !result.token || !pictogram || !imageUrl) return null;
-        return {
-          token: String(result.token).trim(),
-          pictogram: {
-            ...pictogram,
-            image: imageUrl,
-            imageUrl
-          }
-        };
+        const token = String(result.token).trim();
+        if (!normalizedTokens.includes(token)) return null;
+        const candidate = revalidatePublicPictogramSearchResult(token, {
+          ...pictogram, image: imageUrl, imageUrl
+        });
+        return candidate ? { token, pictogram: candidate } : null;
       })
       .filter(Boolean);
+    if (!compareLibraries) return valid;
+    const completedTokens = normalizedTokens.filter(token =>
+      Array.isArray(data?.completedTokens) && data.completedTokens.includes(token) &&
+      results.filter(row => row?.token === token).length === valid.filter(row => row.token === token).length
+    );
+    const moreTokens = normalizedTokens.filter(token => Array.isArray(data?.moreTokens) &&
+      data.moreTokens.includes(token) && !completedTokens.includes(token));
+    return { results: valid, completedTokens, ...(moreTokens.length ? { moreTokens } : {}) };
   }
 
   async downloadCommunicationPictogram(pictogram) {

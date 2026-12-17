@@ -134,6 +134,19 @@ describe('AppContainer service worker notifications', () => {
     );
   });
 
+  it('leaves refresh decisions to the version page in a channel build', () => {
+    const original = process.env.REACT_APP_RELEASE_COMMIT;
+    process.env.REACT_APP_RELEASE_COMMIT = 'a'.repeat(40);
+    try {
+      const instance = buildInstance();
+      instance.handleNewContentAvailable();
+      expect(instance.props.showNotification).not.toHaveBeenCalled();
+    } finally {
+      if (original === undefined) delete process.env.REACT_APP_RELEASE_COMMIT;
+      else process.env.REACT_APP_RELEASE_COMMIT = original;
+    }
+  });
+
   it('announces when the application is cached for offline use', () => {
     const instance = buildInstance();
 

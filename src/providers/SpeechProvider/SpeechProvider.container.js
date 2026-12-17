@@ -59,7 +59,7 @@ export class SpeechProvider extends Component {
       }
       try {
         const voices = await getVoices();
-        await updateLangSpeechStatus(voices);
+        if (voices && voices.length) await updateLangSpeechStatus(voices);
       } catch (err) {
         console.error('Error getting voices:', err.message);
       }

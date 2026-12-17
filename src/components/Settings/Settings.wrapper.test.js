@@ -21,6 +21,7 @@ jest.mock('./Help', () => 'Help');
 jest.mock('./Symbols', () => 'Symbols');
 jest.mock('./CommunicationSupport', () => 'CommunicationSupport');
 jest.mock('./Tuyujia', () => 'Tuyujia');
+jest.mock('./Tuyujia/ReleaseChannel.component', () => () => <div>Version channels</div>);
 jest.mock('../../legacyServices', () => ({
   __esModule: true,
   legacyServicesEnabled: true
@@ -29,6 +30,16 @@ jest.mock('../../legacyServices', () => ({
 describe('Settings wrapper', () => {
   afterEach(() => {
     servicePolicy.legacyServicesEnabled = true;
+  });
+  test('opens the TuYuJia version page in Care mode', () => {
+    servicePolicy.legacyServicesEnabled = false;
+    const wrapper = mount(
+      <MemoryRouter initialEntries={['/settings/tuyujia/version']}>
+        <Route path="/settings" component={SettingsWrapper} />
+      </MemoryRouter>
+    );
+    expect(wrapper.text()).toContain('Version channels');
+    wrapper.unmount();
   });
   test.each(['communication-support', 'tuyujia', 'subscribe'])(
     'care mode redirects the legacy %s route before mounting its controls',

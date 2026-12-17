@@ -182,7 +182,7 @@ initAzureSynthesizer();
 
 const tts = {
   isSupported() {
-    return 'speechSynthesis' in window;
+    return Boolean(window.speechSynthesis);
   },
 
   initElevenLabsInstance(apiKey) {
@@ -216,6 +216,7 @@ const tts = {
   },
 
   _getPlatformVoices() {
+    if (!synth || typeof synth.getVoices !== 'function') return [];
     try {
       const voices = synth.getVoices();
       // On Cordova, voice results are under `._list`
@@ -274,7 +275,8 @@ const tts = {
         resolve(voices);
       };
 
-      const supportsVoicesChanged = 'onvoiceschanged' in synth;
+      const supportsVoicesChanged = Boolean(synth) && 'onvoiceschanged' in synth &&
+        typeof synth.addEventListener === 'function' && typeof synth.removeEventListener === 'function';
       const initialVoices = this._getPlatformVoices();
 
       if (initialVoices.length > 0 || !supportsVoicesChanged) {
@@ -336,6 +338,8 @@ const tts = {
       synth = window.speechSynthesis;
     }
 
+    if (!synth || typeof synth.setEngine !== 'function') return Promise.resolve([]);
+
     console.log('[TTS] Setting engine to:', ttsEngineName);
     return new Promise((resolve, reject) => {
       let callbackExecuted = false;
@@ -375,7 +379,7 @@ const tts = {
       if (synth === undefined) {
         synth = window.speechSynthesis;
       }
-      const ttsEngs = synth.getEngines() || {};
+      const ttsEngs = (synth && typeof synth.getEngines === 'function' && synth.getEngines()) || {};
       return ttsEngs._list || [];
     }
   },
@@ -384,7 +388,7 @@ const tts = {
     if (!isAndroid()) {
       return;
     } else {
-      const ttsDefaultEng = synth.getDefaultEngine() || {};
+      const ttsDefaultEng = (synth && typeof synth.getDefaultEngine === 'function' && synth.getDefaultEngine()) || {};
       return ttsDefaultEng;
     }
   },

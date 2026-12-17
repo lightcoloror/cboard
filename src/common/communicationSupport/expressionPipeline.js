@@ -1,17 +1,28 @@
-import { generateCommunicationCandidateSentences } from './phraseSuggestions';
+import { buildPartnerExpressionChoices, generateCommunicationCandidateSentences } from './phraseSuggestions';
 import { normalizeExpressionCandidates } from './candidateFeedback';
+import { findChineseCommunicationEntry } from './chineseLexicon';
+import {
+  EXPRESSION_CLARIFICATION_FOLLOWUP,
+  buildExpressionOutputSignature,
+  normalizeExpressionOutput,
+  resolveSupplementedExpressionChoices
+} from './clarificationFollowups';
+
+export {
+  EXPRESSION_CLARIFICATION_FOLLOWUP,
+  buildExpressionOutputSignature
+};
 
 export const EXPRESSION_PIPELINE_CONTRACT_VERSION = 1;
 export const DEFAULT_EXPRESSION_CANDIDATE_COUNT = 3;
+export const EXPRESSION_NEGATION_REVIEW = 'visual-negation-clarification';
 
-function normalizeExpressionOutput(output) {
-  return (Array.isArray(output) ? output : [])
-    .filter(item => item && String(item.label || '').trim())
-    .map(item => ({
-      ...item,
-      label: String(item.label).trim()
-    }));
-}
+const NEGATION_REVIEW_LABELS = {
+  喝水: ['我', '喝', '水'],
+  喝牛奶: ['我', '喝', '牛奶'],
+  想吃饭: ['我', '想', '吃饭'],
+  吃饭: ['我', '吃饭']
+};
 
 function normalizeSelectedIndex(candidateSentences, selectedIndex) {
   if (
@@ -42,15 +53,6 @@ function assertContractVersion(value) {
   }
 
   return version;
-}
-
-export function buildExpressionOutputSignature(output) {
-  return JSON.stringify(
-    normalizeExpressionOutput(output).map(item => [
-      String(item.id || item.keyPath || ''),
-      item.label
-    ])
-  );
 }
 
 export function removeExpressionOutputItem(output, index) {
@@ -123,9 +125,48 @@ export function buildExpressionLoopState(
   );
 }
 
+export function buildPartnerExpressionLoopState(output, { localOnly = false } = {}) {
+  const state = buildExpressionLoopState(output, 1);
+  const supplemented = resolveSupplementedExpressionChoices(state.outputSnapshot);
+  const { localSentence, candidates, needsPartnerChoice } =
+    supplemented ||
+    buildPartnerExpressionChoices(
+      state.outputSnapshot,
+      findChineseCommunicationEntry
+    );
+  return {
+    ...state,
+    candidateSentences: localOnly && localSentence ? [localSentence] : candidates,
+    ...(needsPartnerChoice ? { needsPartnerChoice, partnerSelected: false } : {})
+  };
+}
+
+export function buildExpressionNegationReview(output, conversationContext) {
+  const turns = conversationContext?.turns;
+  const latest = Array.isArray(turns) ? turns[turns.length - 1] : null;
+  if (latest?.direction !== 'receive' || typeof latest.text !== 'string') return null;
+
+  const question = /^你刚(?:才)?(?:摇头)?说不(喝水|喝牛奶|想吃饭|吃饭)[，,]\s*(?:是|对)吗[？?]?$/u.exec(latest.text.trim());
+  if (!question) return null;
+  const action = question[1];
+  const state = buildExpressionLoopState(output, 1);
+  const labels = NEGATION_REVIEW_LABELS[action];
+  if (state.outputSnapshot.length !== labels.length ||
+      labels.some((label, index) => state.outputSnapshot[index].label !== label)) return null;
+
+  return {
+    ...state,
+    candidateSentences: [`我${action}。`, `我不${action}。`],
+    needsPartnerChoice: true,
+    partnerSelected: false,
+    candidateProvider: EXPRESSION_NEGATION_REVIEW
+  };
+}
+
 export function buildExpressionLoopStateFromSavedPhrase(
   entry,
-  candidateCount = DEFAULT_EXPRESSION_CANDIDATE_COUNT
+  candidateCount = DEFAULT_EXPRESSION_CANDIDATE_COUNT,
+  { localOnly = false } = {}
 ) {
   assertContractVersion(entry && entry.contractVersion);
   const normalizedCandidateCount = normalizeCandidateCount(candidateCount);
@@ -134,6 +175,10 @@ export function buildExpressionLoopStateFromSavedPhrase(
     normalizedCandidateCount
   );
   const sentence = String((entry && entry.sentence) || '').trim();
+  if (localOnly) {
+    if (sentence) return { ...state, candidateSentences: [sentence] };
+    return buildPartnerExpressionLoopState(entry && entry.output, { localOnly: true });
+  }
 
   if (!sentence) {
     return state;
@@ -148,14 +193,20 @@ export function buildExpressionLoopStateFromSavedPhrase(
   };
 }
 
-export function selectExpressionCandidate(state, selectedIndex) {
+export function selectExpressionCandidate(state, selectedIndex, reviewedPictures) {
   assertContractVersion(state && state.contractVersion);
   const candidateSentences = state.candidateSentences || [];
+  const index = normalizeSelectedIndex(candidateSentences, selectedIndex);
+  const { confirmedPictures, ...previous } = state;
+  const pictures = reviewedPictures === undefined && index === state.selectedIndex
+    ? confirmedPictures : reviewedPictures;
 
   return {
-    ...state,
+    ...previous,
     contractVersion: EXPRESSION_PIPELINE_CONTRACT_VERSION,
-    selectedIndex: normalizeSelectedIndex(candidateSentences, selectedIndex)
+    selectedIndex: index,
+    ...(pictures ? { confirmedPictures: pictures } : {}),
+    ...(state.needsPartnerChoice ? { partnerSelected: true } : {})
   };
 }
 
@@ -205,6 +256,7 @@ export function buildExpressionHistoryEntry(state, candidates) {
     sentence: savedPhrase.sentence,
     labels: savedPhrase.output.map(item => item.label),
     output: savedPhrase.output,
+    ...(state.partnerSelected && state.confirmedPictures ? { confirmedPictures: state.confirmedPictures } : {}),
     candidateSentences: normalizedCandidates.map(
       candidate => candidate.sentence
     ),

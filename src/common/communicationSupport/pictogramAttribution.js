@@ -3,8 +3,10 @@ const PUBLIC_PICTOGRAM_PROVIDERS = new Set([
   'globalsymbols',
   'opensymbols',
   'mulberry',
+  'wikimedia-commons',
   'cboard',
-  'cboard-default'
+  'cboard-default',
+  'tuyujia'
 ]);
 
 export const DEVICE_PRIVATE_PICTOGRAM_PROVIDER = 'device-private';
@@ -48,7 +50,9 @@ export function normalizePictogramAttribution(value) {
   const isDevicePrivate = provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER;
   const hasSafeSourceUrl = isDevicePrivate
     ? sourceUrl.startsWith('device-private://')
-    : Boolean(normalizeHttpsUrl(sourceUrl));
+    : Boolean(normalizeHttpsUrl(sourceUrl)) ||
+      (provider === 'tuyujia' && originalId === 'fill-up' &&
+        sourceUrl === '/symbols/tuyujia/fill-up.svg');
 
   if (
     !provider ||
@@ -70,7 +74,13 @@ export function normalizePictogramAttribution(value) {
     author: normalizeOptionalString(value.author),
     authorUrl: normalizeHttpsUrl(value.authorUrl),
     sourceUrl,
-    repoKey: normalizeOptionalString(value.repoKey)
+    repoKey: normalizeOptionalString(value.repoKey),
+    ...(normalizeOptionalString(value.copyrightHolder) && {
+      copyrightHolder: normalizeOptionalString(value.copyrightHolder)
+    }),
+    ...(normalizeOptionalString(value.modifications) && {
+      modifications: normalizeOptionalString(value.modifications)
+    })
   };
 }
 
@@ -144,6 +154,81 @@ function buildBundledAttribution(value) {
 
   if (!originalId || !image) return null;
 
+  // These shipped project assets are distinct from device-private AI cards.
+  if (lowerImage === '/symbols/tuyujia/takeaway-box-commons-70059284.png') {
+    return normalizePictogramAttribution({
+      provider: 'wikimedia-commons',
+      originalId: '70059284',
+      name: 'Wikimedia Commons',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      author: 'SIUkcjdkhvi',
+      authorUrl: 'https://commons.wikimedia.org/wiki/User:SIUkcjdkhvi',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:HK_white_lunch_box_empty_container_LGM_H28PL_June_2018_01.jpg',
+      repoKey: 'wikimedia-commons',
+      modifications: '离线移除背景，导出透明 PNG'
+    });
+  }
+
+  const bundled = /^\/symbols\/tuyujia\/(help-me|afraid|hungry|shout|you|open-box|fill-up)\.png$/.exec(lowerImage);
+  if (bundled && bundled[1] === 'fill-up') {
+    return normalizePictogramAttribution({
+      provider: 'tuyujia', originalId: bundled[1], name: '图语家 · 矢量图卡',
+      sourceUrl: '/symbols/tuyujia/fill-up.svg',
+      author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
+    });
+  }
+  if (bundled) {
+    return normalizePictogramAttribution({
+      provider: 'tuyujia', originalId: bundled[1], name: '图语家 · AI 生成图卡',
+      author: '图语家 / OpenAI ImageGen', license: 'AI 生成，未单独声明开放许可',
+      sourceUrl: 'https://openai.com/',
+      repoKey: 'tuyujia'
+    });
+  }
+
+  if (['/symbols/picom/59359.png', '/symbols/picom/58853.png'].includes(lowerImage)) {
+    const wash = lowerImage.endsWith('/59359.png');
+    return normalizePictogramAttribution({
+      provider: 'globalsymbols',
+      originalId: wash ? '59359' : '58853',
+      name: 'PiCom AI Realistic Symbols / Global Symbols',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      author: 'Sensory App House with Global Symbols',
+      sourceUrl: wash
+        ? 'https://globalsymbols.com/uploads/production/image/imagefile/59358/129_59359_eb7b2097-b0a1-442f-b809-0c21b58814e3.png'
+        : 'https://globalsymbols.com/uploads/production/image/imagefile/58852/129_58853_99ca948b-8e54-498d-89f8-2e950deaf04c.png',
+      repoKey: 'ai-realistic-symbols-a-picom-collection'
+    });
+  }
+
+  if (lowerImage === '/symbols/picom/63000.png') {
+    return normalizePictogramAttribution({
+      provider: 'globalsymbols',
+      originalId: '63000',
+      name: 'PiCom AI Cartoon Symbols / Global Symbols',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      author: 'Sensory App House with Global Symbols',
+      sourceUrl: 'https://globalsymbols.com/uploads/production/image/imagefile/62998/193_63000_c0e2565d-f9f3-4306-926d-643fc8eee421.png',
+      repoKey: 'ai-cartoon-symbols-picom-core-fringe-set'
+    });
+  }
+
+  if (lowerImage === '/symbols/jellow/6308.png') {
+    return normalizePictogramAttribution({
+      provider: 'globalsymbols',
+      originalId: '6308',
+      name: 'Jellow / Global Symbols',
+      license: 'CC BY-NC-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+      author: 'IDC School of Design',
+      sourceUrl: 'https://globalsymbols.com/uploads/production/image/imagefile/6308/14_6308_beed403e-4c4d-4dea-a13d-015200d7f9d3.svg',
+      repoKey: 'jellow'
+    });
+  }
+
   if (lowerImage.includes('/symbols/mulberry/')) {
     return normalizePictogramAttribution({
       provider: 'mulberry',
@@ -155,6 +240,20 @@ function buildBundledAttribution(value) {
       authorUrl: 'https://mulberrysymbols.org/',
       sourceUrl: 'https://mulberrysymbols.org/',
       repoKey: 'mulberry'
+    });
+  }
+
+  // OpenSymbols' legacy ARASAAC edition carries a different licence.
+  if (lowerImage === '/symbols/arasaac/opensymbols/wait-12085.png') {
+    return normalizePictogramAttribution({
+      provider: 'opensymbols',
+      originalId: '12085',
+      name: 'ARASAAC / OpenSymbols',
+      license: 'CC BY-NC-SA 3.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+      author: 'Sergio Palao',
+      sourceUrl: 'https://d18vdu4p71yql0.cloudfront.net/libraries/arasaac/wait_3.png',
+      repoKey: 'arasaac'
     });
   }
 
@@ -236,6 +335,7 @@ function buildDeclaredPublicAttribution(value) {
     author: 'Sergio Palao',
     authorUrl: 'https://arasaac.org/',
     sourceUrl: `https://arasaac.org/pictograms/zh/${originalId}`,
+    ...(['27363', '36306'].includes(originalId) && { copyrightHolder: 'Gobierno de Aragón' }),
     repoKey: 'arasaac'
   });
 }
@@ -271,7 +371,9 @@ export function formatPictogramAttribution(value) {
   return [
     attribution.name,
     attribution.author ? `作者：${attribution.author}` : '',
-    attribution.license
+    attribution.copyrightHolder,
+    attribution.license,
+    attribution.modifications
   ]
     .filter(Boolean)
     .join(' · ');

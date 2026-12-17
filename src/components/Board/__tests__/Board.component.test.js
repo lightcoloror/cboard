@@ -84,7 +84,9 @@ it('forwards isolated demo mode to the communication flow and navbar', () => {
   expect(wrapper.find('CommunicationSupportFeature').prop('demoMode')).toBe(
     true
   );
-  expect(wrapper.find(Navbar).prop('demoMode')).toBe(true);
+  const navbar = wrapper.find('CommunicationSupportFeature').prop('navigationMenu');
+  expect(navbar.type).toBe(Navbar);
+  expect(navbar.props.demoMode).toBe(true);
 });
 
 it('forwards the native delete scope to its confirmation toolbar', () => {
@@ -238,4 +240,18 @@ it('counts only actual expression tile clicks and reacts to ordering changes', (
   );
   expect(wrapper.state('pictogramSortMode')).toBe('popularity');
   expect(onTileClick).toHaveBeenCalledTimes(2);
+});
+
+it('shows direct back navigation only on a subboard and invokes the previous board action', () => {
+  const onRequestPreviousBoard = jest.fn();
+  const wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', name: 'home', tiles: [] }}
+    disableBackButton onRequestPreviousBoard={onRequestPreviousBoard}
+    onAddRemoveColumn={() => {}} onAddRemoveRow={() => {}} disableTour={() => {}} />);
+  expect(wrapper.find('.Board__subboardBack').exists()).toBe(false);
+  wrapper.setProps({ disableBackButton: false, board: { id: 'child', name: '分类', tiles: [] } });
+  expect(wrapper.find('.Board__subboardBack').text()).toContain('返回');
+  wrapper.find('.Board__subboardBack').simulate('click');
+  expect(onRequestPreviousBoard).toHaveBeenCalledTimes(1);
+  wrapper.setProps({ disableBackButton: true });
+  expect(wrapper.find('.Board__subboardBack').exists()).toBe(false);
 });

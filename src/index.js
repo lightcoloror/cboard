@@ -23,6 +23,9 @@ import { PAYPAL_CLIENT_ID } from './constants';
 import { initializeAppInsights } from './appInsights';
 import { isDemoMode, setDemoModeOverride } from './demoMode';
 import { legacyServicesEnabled } from './legacyServices';
+import { clearReleaseRefreshParam } from './components/Settings/Tuyujia/releaseChannel';
+
+clearReleaseRefreshParam();
 
 const demoMode = isDemoMode();
 setDemoModeOverride(demoMode ? true : null);

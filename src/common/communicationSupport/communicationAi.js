@@ -7,6 +7,7 @@ import {
   buildReceiverMatchQuality
 } from './receiverPipeline';
 import { buildCommunicationTileCatalog } from './symbolMatching';
+import { hasEquivalentReceiverPicture } from './receiverContract';
 import {
   getPersonalPeople,
   getPersonalPersonTerms,
@@ -22,7 +23,11 @@ import {
   createPrivatePersonMarkers
 } from './privatePersonAi';
 import { normalizeConversationScene } from './conversationSession';
-import { filterFaithfulExpressionCandidates } from './phraseSuggestions';
+import {
+  buildExpressionClarificationChoices,
+  filterExpressionClarificationCandidates,
+  filterFaithfulExpressionCandidates
+} from './phraseSuggestions';
 import {
   RESEGMENT_CONTRACT_VERSION,
   normalizeResegmentResponse
@@ -70,6 +75,7 @@ export function buildCommunicationAiSentenceRequest({
   output,
   context,
   candidateCount,
+  candidateMode,
   boards,
   intl
 } = {}) {
@@ -105,14 +111,22 @@ export function buildCommunicationAiSentenceRequest({
     })
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS);
+  const recentSentences = normalizeStringList(
+    candidateMode === 'clarification' && context && context.recentSentences,
+    MAX_COMMUNICATION_AI_CONTEXT_TURNS,
+    120
+  );
+  // Prior feedback stays local even when the current question is used to clarify.
+  const candidateFeedback = [];
   return attachPrivatePersonContext(
     {
       contractVersion: COMMUNICATION_AI_CONTRACT_VERSION,
       pictogramLabels: labels,
-      candidateCount: normalizeCandidateCount(candidateCount),
+      candidateCount: candidateMode === 'clarification' ? 2 : normalizeCandidateCount(candidateCount),
+      ...(candidateMode === 'clarification' ? { candidateMode } : {}),
       context: {
-        recentSentences: [],
-        candidateFeedback: [],
+        recentSentences,
+        candidateFeedback,
         ...(scene ? { scene } : {})
       }
     },
@@ -121,6 +135,25 @@ export function buildCommunicationAiSentenceRequest({
       sequence: labels.filter(label => /^⟦P\d+⟧$/.test(label))
     }
   );
+}
+
+export function applyOnlineExpressionClarifications(localState, response) {
+  if (!localState?.candidateSentences?.[0]) return localState;
+  const output = localState.outputSnapshot;
+  const labels = output.map(item => item.label);
+  const allowed = buildExpressionClarificationChoices(labels);
+  if (!allowed.length || response?.isOfflineFallback === true) return localState;
+  const ranked = filterExpressionClarificationCandidates(allowed, response?.candidates);
+  if (!ranked.length) return localState;
+  return {
+    ...localState,
+    candidateSentences: [...new Set([localState.candidateSentences[0], ...ranked, ...allowed])],
+    selectedIndex: 0,
+    needsPartnerChoice: true,
+    partnerSelected: false,
+    candidateProvider: response.provider || 'cboard-api-ai',
+    isOfflineFallback: false
+  };
 }
 
 export function applyCommunicationAiSentenceResponse(
@@ -244,12 +277,17 @@ export function buildCommunicationAiResegmentRequest({
   );
 }
 
-function preserveAlignedReviewChoices(text, currentItems, nextItems) {
+function hasCorrectReceiverPicture(item) {
+  return Boolean(
+    item?.tile?.tile?.image &&
+    item.matchType !== 'partial' &&
+    hasEquivalentReceiverPicture(item.token, item.tile)
+  );
+}
+
+function preserveAlignedReviewChoices(aligned, currentItems, nextAligned, nextItems) {
   // Reuse the source contract instead of matching by token text: repeated
   // words may have different manual pictures, and emoji use code-point offsets.
-  const aligned = normalizeResegmentResponse(text, {
-    tokens: currentItems.map(item => item && item.token)
-  });
   if (!aligned) return nextItems;
   const choices = new Map();
   aligned.segments.forEach((segment, index) => {
@@ -258,13 +296,14 @@ function preserveAlignedReviewChoices(text, currentItems, nextItems) {
       item.tile &&
       (item.tile.textOnly ||
         ['manual', 'online'].includes(item.matchType) ||
-        ['manual', 'corrected'].includes(item.source))
+        ['manual', 'corrected'].includes(item.source) ||
+        hasCorrectReceiverPicture(item))
     ) {
       choices.set(segment.start, { item, segment });
     }
   });
-  return nextItems.map(item => {
-    const span = item.sourceSpan;
+  return nextItems.map((item, index) => {
+    const span = nextAligned.segments[index];
     const previous = span && choices.get(span.start);
     if (
       !previous ||
@@ -320,7 +359,10 @@ export function applyCommunicationAiResegmentation({
 
   // No image-count optimization may erase original text. Check the mapped
   // sequence too, including existing correction-memory/missing-token hooks.
-  if (next.reviewItems.map(item => item.token).join('') !== text) {
+  const nextAligned = normalizeResegmentResponse(text, {
+    tokens: next.reviewItems.map(item => item.token)
+  });
+  if (!nextAligned) {
     return {
       applied: false,
       reason: 'source-mismatch',
@@ -329,11 +371,29 @@ export function applyCommunicationAiResegmentation({
     };
   }
 
+  const aligned = normalizeResegmentResponse(text, {
+    tokens: currentItems.map(item => item && item.token)
+  });
   const reviewItems = preserveAlignedReviewChoices(
-    text,
-    currentItems,
-    next.reviewItems
+    aligned, currentItems, nextAligned, next.reviewItems
   );
+  const nextByStart = new Map(nextAligned.segments.map((span, index) => [
+    span.start, { end: span.end, item: reviewItems[index] }
+  ]));
+  const losesPicture = currentItems.some((item, index) => {
+    if (!hasCorrectReceiverPicture(item)) return false;
+    const span = aligned?.segments[index];
+    const next = span && nextByStart.get(span.start);
+    return !next || next.end !== span.end || !hasCorrectReceiverPicture(next.item);
+  });
+  if (losesPicture) {
+    return {
+      applied: false,
+      reason: 'picture-regression',
+      reviewItems: currentItems,
+      quality: currentQuality
+    };
+  }
   return {
     applied: true,
     requiresConfirmation: true,

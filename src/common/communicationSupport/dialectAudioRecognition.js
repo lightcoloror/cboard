@@ -8,7 +8,8 @@ export const MAX_DIALECT_AUDIO_DURATION_MS = 60000;
 export const DIALECT_AUDIO_ENGINE = '16k_yue';
 export const DIALECT_AUDIO_ENGINES = Object.freeze([
   DIALECT_AUDIO_ENGINE,
-  'bigmodel'
+  'bigmodel',
+  'sensevoice-small'
 ]);
 export const DIALECT_AUDIO_TYPES = Object.freeze({
   'audio/aac': 'aac',

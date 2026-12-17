@@ -1,3 +1,4 @@
+import { reviewCue, visualHint } from '../../../common/communicationSupport/pictureReviewPolicy';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getSemanticCandidateHint } from '../../../common/communicationSupport/pictogramSemantics';
 import API, { resolveTrustedApiMediaUrl } from '../../../api';
@@ -17,7 +18,8 @@ import {
   countCatalogAutoResolvedMissingTokens,
   countPendingMissingTokens,
   findSafeLocalMissingTokenResolutions,
-  getMissingTokenSuggestions
+  getMissingTokenSuggestions,
+  rejectSuggestion
 } from '../../../common/communicationSupport/missingTokens';
 import {
   buildAiGeneratedRuntimePictogram,
@@ -107,6 +109,7 @@ function getStatusRank(record) {
 export default function MissingTokenQueue({
   records,
   catalog,
+  sourceText,
   onReview,
   onlineSearchAvailable,
   onSearchOnline,
@@ -134,6 +137,8 @@ export default function MissingTokenQueue({
   const mountedRef = useRef(true);
   const recordsRef = useRef(records);
   recordsRef.current = records;
+  const sourceTextRef = useRef(sourceText);
+  sourceTextRef.current = sourceText;
   useEffect(
     () => () => {
       mountedRef.current = false;
@@ -162,7 +167,7 @@ export default function MissingTokenQueue({
         !current ||
         current.status !== 'suggested' ||
         current.updatedAt !== record.updatedAt ||
-        !getMissingTokenSuggestions(current).some(
+        !getMissingTokenSuggestions(current, sourceTextRef.current).some(
           item => item.id === pictogram.id && item.image === pictogram.image
         )
       )
@@ -330,7 +335,7 @@ export default function MissingTokenQueue({
     }
   }
 
-  async function searchOnline() {
+  async function searchOnline(onlyId) {
     if (!onlineSearchAvailable || typeof onSearchOnline !== 'function') {
       setNotice(copy.onlineUnavailable);
       return;
@@ -338,6 +343,7 @@ export default function MissingTokenQueue({
     const recordIds = visibleRecords
       .filter(
         record =>
+          (typeof onlyId !== 'string' || record.id === onlyId) &&
           (record.status === 'new' || record.status === 'suggested') &&
           !localResolutionRecordIds.has(record.id)
       )
@@ -349,7 +355,7 @@ export default function MissingTokenQueue({
     try {
       const result = await onSearchOnline(recordIds);
       setNotice(
-        result && result.foundCount ? copy.onlineFound : copy.onlineEmpty
+        result && result.foundCount ? copy.onlineFound : result?.incomplete ? copy.onlineFailed : result?.hasMore ? '还有候选，可继续查找。' : copy.onlineEmpty
       );
     } catch (error) {
       setNotice(copy.onlineFailed);
@@ -359,6 +365,8 @@ export default function MissingTokenQueue({
   }
 
   async function generateAiPictogram(record) {
+    if (!record.libraryChecked || getMissingTokenSuggestions(record).length || isSearchingOnline) return;
+    const epoch = currentImageOperationEpoch();
     if (
       !aiImageGenerationAvailable ||
       typeof onGeneratePictogram !== 'function'
@@ -374,6 +382,13 @@ export default function MissingTokenQueue({
       const result = await onGeneratePictogram({
         label: record.normalizedToken
       });
+      const current = recordsRef.current.find(item => item.id === record.id);
+      if (!mountedRef.current || !current || current.updatedAt !== record.updatedAt ||
+          current.status !== 'new' || epoch !== currentImageOperationEpoch()) return;
+      if (result.visualReview === 'blocked') {
+        setNotice('生成图可能表达相反或错误的意思，已拦截。可选择本机图片。');
+        return;
+      }
       const image = await readPrivateImage(result.blob);
       const pictogram = buildAiGeneratedRuntimePictogram({
         recordId: record.id,
@@ -389,6 +404,9 @@ export default function MissingTokenQueue({
       setGeneratedCandidate({
         recordId: record.id,
         token: record.normalizedToken,
+        visualReview: result.visualReview,
+        updatedAt: record.updatedAt,
+        epoch,
         pictogram,
         provider: result.provider,
         model: result.model
@@ -411,6 +429,12 @@ export default function MissingTokenQueue({
 
   function confirmGeneratedPictogram() {
     if (!generatedCandidate) return;
+    const current = recordsRef.current.find(item => item.id === generatedCandidate.recordId);
+    if (!current || current.updatedAt !== generatedCandidate.updatedAt || current.status !== 'new' ||
+        generatedCandidate.epoch !== currentImageOperationEpoch()) {
+      setGeneratedCandidate(null);
+      return;
+    }
     const saved = applyReview(generatedCandidate.recordId, {
       status: 'resolved',
       resolvedPictogramId: generatedCandidate.pictogram.id,
@@ -475,7 +499,7 @@ export default function MissingTokenQueue({
                 candidate.tile.id === record.resolvedPictogramId
             );
             const resolvedPictogram = record.resolvedPictogram;
-            const onlineSuggestions = getMissingTokenSuggestions(record);
+            const onlineSuggestions = getMissingTokenSuggestions(record, sourceText);
             const isPending =
               record.status === 'new' || record.status === 'suggested';
 
@@ -529,10 +553,13 @@ export default function MissingTokenQueue({
                         {copy.privateImageScope}
                       </span>
                     )}
+                  {isPending && reviewCue(record.normalizedToken) && (
+                    <strong>{reviewCue(record.normalizedToken)}</strong>
+                  )}
                   {record.status === 'suggested' &&
                     onlineSuggestions.length > 0 && (
                       <div className="CommunicationSupportPanel__onlineSuggestions">
-                        {onlineSuggestions.map(pictogram => (
+                        {onlineSuggestions.slice(0, 3).map((pictogram, index) => (
                           <div
                             className="CommunicationSupportPanel__onlineSuggestion"
                             key={pictogram.id}
@@ -545,7 +572,10 @@ export default function MissingTokenQueue({
                             />
                             <div className="CommunicationSupportPanel__onlineSuggestionCopy">
                               <span className="CommunicationSupportPanel__meta">
-                                {copy.onlineSuggestion}：{pictogram.label}
+                                {index === 0 ? '首选' : '备选'} · {copy.onlineSuggestion}：{pictogram.label}
+                              </span>
+                              <span className="CommunicationSupportPanel__meta">
+                                {visualHint(pictogram.visualReview)}
                               </span>
                               {pictogram.semantics &&
                                 pictogram.semantics.requiresReview && (
@@ -574,6 +604,10 @@ export default function MissingTokenQueue({
                                   ? copy.cachingOnline
                                   : copy.confirmOnline}
                               </Button>
+                              <Button size="small" disabled={Boolean(cachingRecordId) || isSearchingOnline}
+                                onClick={() => applyReview(record.id, rejectSuggestion(record, pictogram))}>
+                                这张不合适
+                              </Button>
                             </div>
                           </div>
                         ))}
@@ -598,16 +632,21 @@ export default function MissingTokenQueue({
                       >
                         {copy.choosePrivateImage}
                       </Button>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => generateAiPictogram(record)}
-                        disabled={Boolean(generatingRecordId)}
-                      >
-                        {generatingRecordId === record.id
-                          ? copy.generatingAi
-                          : copy.generateAi}
-                      </Button>
+                      {record.libraryChecked && record.status === 'new' &&
+                        !getMissingTokenSuggestions(record).length ? (
+                          <Button size="small" variant="outlined"
+                            onClick={() => generateAiPictogram(record)}
+                            disabled={Boolean(generatingRecordId) || isSearchingOnline}>
+                            {generatingRecordId === record.id ? copy.generatingAi : copy.generateAi}
+                          </Button>
+                        ) : record.nextLibraryPage && !onlineSuggestions.length ? (
+                          <Button disabled={isSearchingOnline || !onlineSearchAvailable}
+                            onClick={() => searchOnline(record.id)}>继续查下一批</Button>
+                        ) : !onlineSuggestions.length && (
+                          <span className="CommunicationSupportPanel__meta">
+                            先查图库，没有合适的图再生成。
+                          </span>
+                        )}
                       <Button
                         size="small"
                         onClick={() =>
@@ -746,6 +785,9 @@ export default function MissingTokenQueue({
               />
               <div className="CommunicationSupportPanel__onlineSuggestionCopy">
                 <span className="CommunicationSupportPanel__meta">
+                  {visualHint(generatedCandidate.visualReview)}
+                </span>
+                <span className="CommunicationSupportPanel__meta">
                   {copy.aiProvider}：{generatedCandidate.provider}
                 </span>
                 <span className="CommunicationSupportPanel__meta">
@@ -778,6 +820,7 @@ export default function MissingTokenQueue({
 MissingTokenQueue.propTypes = {
   records: PropTypes.arrayOf(PropTypes.object),
   catalog: PropTypes.arrayOf(PropTypes.object),
+  sourceText: PropTypes.string,
   onReview: PropTypes.func.isRequired,
   onlineSearchAvailable: PropTypes.bool,
   onSearchOnline: PropTypes.func,

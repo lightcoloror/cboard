@@ -638,7 +638,7 @@ export function createCommunicationRepository({
     );
   }
 
-  const favoriteStore = createFavoriteStateStore(storage);
+  const favoriteStore = createFavoriteStateStore(storage, { capacity: itemLimit });
   let observedFavorites = null;
   function readFavoriteState() {
     if (repositorySchema.status === 'future') throw new Error('Communication repository data uses a newer schema version');
@@ -1115,22 +1115,49 @@ export function createCommunicationRepository({
     return saved;
   }
 
-  function createReceiverDraft(entry) {
-    const identity = loadCommunicationIdentity();
-    const sessionId =
-      String(entry.sessionId || '').trim() || getActiveConversationSession().id;
-    // Only an existing confirmed record in the current scope may start a repair.
-    const records = loadReceiverRecords();
+  function findReceiverRepairSource(records, recordId, identity, sessionId) {
     const resume = safeParse(storage.getItem(COMMUNICATION_STORAGE_KEYS.receiverResumeRecord), null);
-    const source = entry.repairOfRecordId && records.find(record =>
-      record.id === entry.repairOfRecordId && record.recordStatus === 'confirmed' &&
+    return recordId && records.find(record =>
+      record.id === recordId && record.direction === 'receive' && record.recordStatus === 'confirmed' &&
       record.patientId === identity.patientId && record.workspaceId === identity.workspaceId &&
       (record.sessionId === sessionId || (resume && resume.recordId === record.id && resume.sessionId === sessionId)));
+  }
+
+  function findReceiverSessionDraft(records, identity, sessionId) {
+    return records.find(record => record.recordStatus === 'draft' && record.patientId === identity.patientId &&
+      record.workspaceId === identity.workspaceId && record.sessionId === sessionId);
+  }
+
+  function getReceiverHistoryRepairStatus(recordId) {
+    const session = resolveConversationSession(readConversationSession(), { now });
+    if (session.reason !== 'active') return 'unavailable';
+    const identity = loadCommunicationIdentity();
+    const records = loadReceiverRecords();
+    const source = findReceiverRepairSource(records, recordId, identity, session.session.id);
+    if (!source || !source.sessionId) return 'unavailable';
+    const draft = findReceiverSessionDraft(records, identity, session.session.id);
+    return draft && draft.repairOfRecordId !== source.id ? 'draft-conflict' : 'ready';
+  }
+
+  function createReceiverDraft(entry, { fromHistory = false } = {}) {
+    if (fromHistory) {
+      const status = getReceiverHistoryRepairStatus(entry.repairOfRecordId);
+      if (status === 'draft-conflict') throw new Error('已有其他接收草稿，请先处理该草稿。');
+      if (status !== 'ready') throw new Error('这条记录不能在当前会话关联更正。');
+    }
+    const identity = loadCommunicationIdentity();
+    const sessionId = fromHistory ? readConversationSession().id
+      : String(entry.sessionId || '').trim() || getActiveConversationSession().id;
+    const records = loadReceiverRecords();
+    const source = findReceiverRepairSource(records, entry.repairOfRecordId, identity, sessionId);
     if (entry.repairOfRecordId && !source) throw new Error('Receiver repair source unavailable');
     const existing = source && records.find(record => record.recordStatus === 'draft' &&
       record.repairOfRecordId === source.id && record.patientId === identity.patientId &&
       record.workspaceId === identity.workspaceId && record.sessionId === sessionId);
     if (existing) return existing;
+    if (fromHistory && findReceiverSessionDraft(records, identity, sessionId)) {
+      throw new Error('已有其他接收草稿，请先处理该草稿。');
+    }
     const draft = createReceiverDraftEntry({ ...entry,
       ...(source ? { repairSourceSessionId: source.sessionId } : {})
     }, {
@@ -1486,6 +1513,7 @@ export function createCommunicationRepository({
     clearCommunicationSavedPhrases,
     confirmReceiverDraft,
     createReceiverDraft,
+    getReceiverHistoryRepairStatus,
     discardResumableReceiverRecord,
     deferAnonymousUserAccountMerge,
     deleteCommunicationSavedPhrase,

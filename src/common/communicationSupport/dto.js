@@ -5,6 +5,8 @@ import {
   normalizePictogramAttribution
 } from './pictogramAttribution';
 
+import { runtimeSemanticRecord } from './semanticRecord';
+
 export const COMMUNICATION_DTO_VERSION = 1;
 export const BOARD_DTO_TYPE = 'BoardDTO';
 export const TILE_DTO_TYPE = 'TileDTO';
@@ -118,7 +120,7 @@ function buildOrderedTileIds(source, tiles) {
 export function createTileDTO(source, options = {}) {
   const tile = source || {};
   const metadata = getCommunicationTileMetadata(tile);
-  const conceptProfile = getCboardCommunicationConceptProfile(tile.labelKey);
+  const conceptProfile = getCboardCommunicationConceptProfile(tile.labelKey, tile.image);
   const pictogramAttribution = getPictogramAttribution(tile);
   const resolvedLabel = resolveText(tile, options.resolveLabel, [
     'label',
@@ -155,6 +157,9 @@ export function createTileDTO(source, options = {}) {
     keyPath: normalizeText(tile.keyPath || tile.labelKey),
     loadBoardId: normalizeText(tile.loadBoardId || tile.loadBoard),
     ...(pictogramAttribution ? { pictogramAttribution } : {}),
+    ...(tile.semanticRecord && pictogramAttribution
+      ? { semanticRecord: runtimeSemanticRecord(tile, pictogramAttribution, label, tile.pictogramSemantics) }
+      : {}),
     communication: {
       synonyms: normalizeHintList([
         ...normalizeHintList(metadata.synonyms),

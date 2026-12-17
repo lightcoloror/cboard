@@ -116,6 +116,7 @@ class SymbolOutput extends PureComponent {
       visibility: navigationSettings.removeOutputActive ? 'hidden' : 'visible'
     };
 
+    if (!symbols.length && !canUndoDelete) return null;
     return (
       <div className="SymbolOutput">
         <Scroll scrollContainerReference={this.scrollContainerRef} {...other}>
@@ -208,7 +209,7 @@ class SymbolOutput extends PureComponent {
             />
           )}
 
-          {!navigationSettings.removeOutputActive && (
+          {symbols.length > 0 && !navigationSettings.removeOutputActive && (
             <BackspaceButton
               label={intl.formatMessage(messages.outputBackspace)}
               color="inherit"

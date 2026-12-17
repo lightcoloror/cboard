@@ -1,3 +1,9 @@
+import zhMessages from '../../translations/zh-CN.communication';
+import englishMessages from '../../translations/en-US.json';
+import vocabulary from './mulberryVocabulary.json';
+import directEnglish from './directCardEnglish.json';
+import evidence from './reviewedCardEvidence.json';
+import { createSemanticRecord } from './semanticRecord';
 import { createBoardDTO, getBoardDTOTilesInDisplayOrder } from './dto';
 import { normalizePictogramAttribution } from './pictogramAttribution';
 
@@ -86,7 +92,8 @@ function createConcept(tile, locale, resolveEnglishName) {
   const communication = tile.communication || {};
   const canonicalLabelEn = normalizeText(
     typeof resolveEnglishName === 'function' ? resolveEnglishName(tile) : ''
-  );
+  ) || tile.semanticRecord?.labels?.en || englishMessages[tile.keyPath] ||
+    (Object.prototype.hasOwnProperty.call(directEnglish, tile.label) ? directEnglish[tile.label] : '');
   const synonyms = uniqueStrings(communication.synonyms);
   const relatedTerms = uniqueStrings(communication.relatedTerms);
   const category = normalizeText(communication.category);
@@ -193,7 +200,29 @@ export function createPictogramLibraryDTO(boards, options = {}) {
         }
       }
 
+      const checked = evidence[tile.image];
+      const rule = tile.image.startsWith('/symbols/mulberry/')
+        ? vocabulary.entries[tile.image.split('/').pop()] : null;
+      const semanticRecord = createSemanticRecord({
+        visualDescription: tile.semanticRecord?.visualDescription,
+        ...checked,
+        source: attribution,
+        zh: checked?.zh || tile.semanticRecord?.labels?.zh ||
+          (/[\u3400-\u9fff]/.test(tile.label) ? tile.label : rule?.zh || zhMessages[tile.keyPath] || ''),
+        en: checked?.en || concept.canonicalLabelEn ||
+          (/^en(-|$)/i.test(locale) ? tile.label : ''),
+        category: checked?.category || concept.category || tile.semanticRecord?.category ||
+          tile.keyPath.split('.')[1],
+        zhSynonyms: [...(tile.semanticRecord?.synonyms?.zh || []),
+          ...(rule?.synonymsZh || []), ...(checked?.zhSynonyms || []), ...concept.synonyms.filter(x => /[\u3400-\u9fff]/.test(x))],
+        enSynonyms: [...(tile.semanticRecord?.synonyms?.en || []),
+          ...(checked?.enSynonyms || []), ...concept.synonyms.filter(x => /^[a-z]/i.test(x))],
+        relatedTerms: [...(tile.semanticRecord?.relatedTerms || []), ...concept.relatedTerms],
+        excludeTokens: [...(tile.semanticRecord?.excludeTokens || []), ...concept.excludeTokens, ...(rule?.excludeQueries || []), ...(checked?.excludeTokens || [])],
+        visualReview: tile.semanticRecord?.review?.visual
+      });
       boardItems.push({
+        ...(symbolAsset ? { semanticRecord } : {}),
         id: createBoardItemId(board.id, tile.id),
         boardId: board.id,
         tileId: tile.id,
@@ -408,6 +437,7 @@ export function pictogramLibraryDTOToBoards(value) {
 
       return {
         id: item.tileId,
+        ...(item.semanticRecord ? { semanticRecord: item.semanticRecord } : {}),
         label: concept.canonicalLabel,
         vocalization: item.vocalization || concept.canonicalLabel,
         image: asset ? asset.image : '',

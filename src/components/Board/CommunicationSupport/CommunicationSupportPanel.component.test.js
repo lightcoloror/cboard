@@ -117,6 +117,7 @@ jest.mock('../../../api', () => ({
 }));
 
 jest.mock('../../../common/communicationSupport/symbolMatching', () => ({
+  createTextCommunicationCatalogItem: jest.requireActual('../../../common/communicationSupport/symbolMatching').createTextCommunicationCatalogItem,
   buildCommunicationTileCatalog: jest.fn(),
   createCommunicationOutputFromMatches: jest.fn(),
   matchTextToCommunicationTiles: jest.fn()
@@ -292,6 +293,88 @@ describe('CommunicationSupportPanel receiver flow', () => {
       localData.loadCommunicationSavedPhrases.mockReturnValue([]);
       localData.overwriteCommunicationSavedPhrases.mockReset();
     }
+  });
+
+  test.each([100, 101])('direct duplicate favorite at %i keeps the original person, images and normalized sentence', count => {
+    const { createCommunicationRepository, COMMUNICATION_STORAGE_KEYS: K } = jest.requireActual('../../../common/communicationSupport/repository');
+    const entries = Array.from({ length: count }, (_, index) => ({
+      id: `duplicate-old-${index}`, sentence: index ? `合成原句${index}` : '合成林安不回家', createdAt: index + 1,
+      lifeContext: '聊天', output: [{ id: 'same', label: '合成林安', personId: 'synthetic-a', image: '/synthetic-a.png' }]
+    }));
+    const values = new Map([[K.savedPhrases, JSON.stringify(entries)]]);
+    const repository = createCommunicationRepository({ storage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) } });
+    localData.loadCommunicationSavedPhrases.mockImplementation(repository.loadCommunicationSavedPhrases);
+    localData.saveCommunicationPhrase.mockImplementation(repository.saveCommunicationPhrase);
+    localData.overwriteCommunicationSavedPhrases.mockImplementation(repository.overwriteCommunicationSavedPhrases);
+    const before = repository.loadCommunicationSavedPhrases();
+    const wrapper = mount(<CommunicationSupportPanel {...props} />);
+    try {
+      for (const sentence of ['合成林安不回家', '  合成林安不回家  ']) {
+        expect(() => act(() => { wrapper.find('ExpressionLoopPanel').prop('onSavePhrase')({
+          sentence, output: [{ id: 'same', label: '合成林安', personId: 'synthetic-b', image: '/synthetic-b.png' }]
+        }); })).not.toThrow();
+        wrapper.update();
+        expect(repository.loadCommunicationSavedPhrases()).toEqual(before);
+      }
+      expect(localData.overwriteCommunicationSavedPhrases).not.toHaveBeenCalled();
+      expect(props.onSpeak).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); localData.saveCommunicationPhrase.mockReset(); }
+  });
+
+  test.each([99, 100, 101])('history favorite preserves %i old items and retries against the authoritative store', count => {
+    const { createCommunicationRepository, COMMUNICATION_STORAGE_KEYS: K } = jest.requireActual('../../../common/communicationSupport/repository');
+    const values = new Map([[K.savedPhrases, JSON.stringify(Array.from({ length: count }, (_, index) => ({
+      id: `synthetic-old-${index}`, sentence: `合成原句${index}`, createdAt: index + 1, lifeContext: '吃饭',
+      output: [{ id: 'same', label: '合成林安', personId: `synthetic-${index}`, image: '/synthetic.png' }]
+    })))]]);
+    const repository = createCommunicationRepository({ storage: {
+      getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)
+    } });
+    repository.overwriteCommunicationHistory([{
+      id: 'synthetic-history', direction: 'express', sentence: '我今晚不回家吃饭', createdAt: 10,
+      output: [{ id: 'same', label: '合成林安', personId: 'synthetic-a' }, { id: 'same', label: '合成林安', personId: 'synthetic-b' }]
+    }]);
+    const before = repository.loadCommunicationSavedPhrases(), historyBefore = repository.loadCommunicationHistory();
+    localData.loadCommunicationSavedPhrases.mockImplementation(repository.loadCommunicationSavedPhrases);
+    localData.loadCommunicationHistory.mockImplementation(repository.loadCommunicationHistory);
+    localData.overwriteCommunicationHistory.mockImplementation(repository.overwriteCommunicationHistory);
+    let loseReceipt = count === 99;
+    localData.overwriteCommunicationSavedPhrases.mockImplementation((items, options) => {
+      const result = repository.overwriteCommunicationSavedPhrases(items, options);
+      if (loseReceipt) { loseReceipt = false; throw new Error('合成收藏已写入但回执丢失'); }
+      return result;
+    });
+    const wrapper = mount(<CommunicationSupportPanel {...props} />);
+    const click = label => {
+      act(() => wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === label).first().prop('onClick')());
+      wrapper.update();
+    };
+    try {
+      click('常用语与历史');
+      act(() => wrapper.find('ForwardRef(Button)').filterWhere(node => node.text().startsWith('沟通历史')).first().prop('onClick')()); wrapper.update();
+      click('收藏');
+      expect(repository.loadCommunicationHistory()).toEqual(historyBefore);
+      expect(wrapper.find('CommunicationManagementDialog').find('div[role="status"]').map(node => node.text()).join(' ')).toContain(count >= 100 ? '容量上限' : '合成收藏已写入但回执丢失');
+      if (count >= 100) {
+        expect(repository.loadCommunicationSavedPhrases()).toEqual(before);
+        while (repository.loadCommunicationSavedPhrases().length >= 100)
+          repository.deleteCommunicationSavedPhrase(repository.loadCommunicationSavedPhrases().slice(-1)[0].id);
+      }
+      click('收藏');
+      const after = repository.loadCommunicationSavedPhrases();
+      expect(after).toHaveLength(100);
+      expect(after.filter(item => item.sentence === historyBefore[0].sentence)).toHaveLength(1);
+      expect(after.find(item => item.sentence === historyBefore[0].sentence).output).toEqual(historyBefore[0].output);
+      expect(repository.loadCommunicationHistory()[0].isFavorite).toBe(true);
+      expect(repository.loadCommunicationHistory()[0].output).toEqual(historyBefore[0].output);
+      after.filter(item => item.id.startsWith('synthetic-old-')).forEach(item => {
+        expect(item).toEqual(before.find(old => old.id === item.id));
+      });
+      // An acknowledged-loss retry reads the already committed favorite. It does
+      // not issue a new write with the previous React list or a fresh identity.
+      if (count === 99) expect(localData.overwriteCommunicationSavedPhrases).toHaveBeenCalledTimes(1);
+      expect(props.onSpeak).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); }
   });
 
   test('committed refresh reads canonical data and preserves the current UI on read failure', () => {
@@ -681,15 +764,22 @@ describe('CommunicationSupportPanel receiver flow', () => {
   });
 
   test('supports a closed receiver loop from text input to output apply', async () => {
+    const [want, water] = mockedMatches;
+    const action = { id: 'drink-action', label: '喝', image: '/drink-action.png' };
+    const drink = { ...want, token: '喝', tile: { ...want.tile, id: action.id, tile: action } };
+    symbolMatching.matchTextToCommunicationTiles.mockReturnValue({
+      matches: [drink, water],
+      matchRate: 1
+    });
     const wrapper = mount(<CommunicationSupportPanel {...props} />);
-    await openReceiveReview(wrapper, '我想喝水');
+    await openReceiveReview(wrapper, '喝水');
 
     expect(
       wrapper
         .find('ReceiverLoopPanel')
         .first()
         .text()
-    ).toContain('预览图片：想 / 水');
+    ).toContain('预览图片：喝 / 水');
     expect(
       wrapper
         .find('ReceiverLoopPanel')
@@ -710,7 +800,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
 
     sendButton.simulate('click');
 
-    expect(onApplyOutput).toHaveBeenCalledWith(mockedOutput);
+    expect(onApplyOutput).toHaveBeenCalledWith([action, mockedOutput[1]]);
     expect(localData.confirmReceiverDraft).not.toHaveBeenCalled();
 
     wrapper
@@ -723,12 +813,12 @@ describe('CommunicationSupportPanel receiver flow', () => {
       expect.objectContaining({ id: 'receiver-draft', recordStatus: 'draft' }),
       expect.objectContaining({
         direction: 'receive',
-        inputText: '我想喝水',
-        labels: ['想', '水']
+        inputText: '喝水',
+        labels: ['喝', '水']
       })
     );
     expect(props.onSpeak).toHaveBeenCalledWith(
-      '我想喝水',
+      '喝水',
       expect.any(Function)
     );
 
@@ -742,7 +832,23 @@ describe('CommunicationSupportPanel receiver flow', () => {
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
   });
 
-  test('shows the first-use guide only after entering communication and persists completion', () => {
+  test('a bare intent and food object stay in review even when both pictures match', async () => {
+    const wrapper = mount(<CommunicationSupportPanel {...props} />);
+    await openReceiveReview(wrapper, '想水');
+
+    const review = wrapper.find('ReceiverLoopPanel').first();
+    expect(review.text()).toContain('预览图片：想 / 水');
+    expect(review.text()).toContain('想做什么还不清楚');
+    const sendButton = review
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '发送到输出栏')
+      .first();
+    expect(sendButton.prop('disabled')).toBe(true);
+    expect(onApplyOutput).not.toHaveBeenCalled();
+    expect(localData.confirmReceiverDraft).not.toHaveBeenCalled();
+  });
+
+  test('opens communication directly and preserves the optional replay guide', () => {
     const wrapper = mount(
       <CommunicationSupportPanel {...props} initiallyExpanded={false} />
     );
@@ -753,14 +859,25 @@ describe('CommunicationSupportPanel receiver flow', () => {
     act(() => {
       wrapper
         .find('ForwardRef(Button)')
-        .filterWhere(node => node.text() === '患者表达')
+        .filterWhere(node => node.text() === '展开')
         .first()
         .simulate('click');
     });
     wrapper.update();
 
     const onboarding = wrapper.find('CommunicationOnboardingDialog').first();
-    expect(onboarding.prop('open')).toBe(true);
+    expect(onboarding.prop('open')).toBe(false);
+    act(() => {
+      wrapper.find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '接收理解')
+        .first().simulate('click');
+    });
+    wrapper.update();
+    expect(wrapper.find('ReceiverLoopPanel')).toHaveLength(1);
+    expect(wrapper.find('CommunicationOnboardingDialog').prop('open')).toBe(false);
+    act(() => wrapper.find('CommunicationAccessibilityDialog').prop('onReplayOnboarding')());
+    wrapper.update();
+    expect(wrapper.find('CommunicationOnboardingDialog').prop('open')).toBe(true);
     act(() => {
       onboarding.prop('onComplete')();
     });
@@ -781,7 +898,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     });
 
     const wrapper = mount(<CommunicationSupportPanel {...props} />);
-    await openReceiveReview(wrapper, '我想喝水');
+    await openReceiveReview(wrapper, '想喝水');
 
     expect(
       wrapper
@@ -829,7 +946,19 @@ describe('CommunicationSupportPanel receiver flow', () => {
       .first();
     sendButton.simulate('click');
 
-    expect(onApplyOutput).toHaveBeenCalledWith([
+    expect(sendButton.prop('disabled')).toBe(true);
+    expect(onApplyOutput).not.toHaveBeenCalled();
+    wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '全屏展示')
+      .first()
+      .simulate('click');
+
+    wrapper.update();
+    wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === '我会辅助解释，继续展示').first().simulate('click');
+    wrapper.update();
+    expect(onApplyOutput).not.toHaveBeenCalled();
+    expect(wrapper.find('MockReceiverDisplay').filterWhere(node => node.prop('open') === true).first().prop('items')).toEqual([
       {
         id: 'drink',
         label: '喝',
@@ -840,25 +969,15 @@ describe('CommunicationSupportPanel receiver flow', () => {
         label: '想',
         image: '/want.png'
       },
-      {
-        id: 'drink',
-        label: '饮料',
-        image: '/drink.png'
-      }
+      expect.objectContaining({ label: '水', image: '' })
     ]);
-
-    wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
-      .first()
-      .simulate('click');
 
     expect(localData.confirmReceiverDraft).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'receiver-draft', recordStatus: 'draft' }),
       expect.objectContaining({
         direction: 'receive',
-        inputText: '我想喝水',
-        labels: ['喝', '想', '饮料']
+        inputText: '想喝水',
+        labels: ['喝', '想', '水']
       })
     );
   });
@@ -882,7 +1001,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     });
     const receiver = wrapper.find('ReceiverLoopPanel').first();
     expect(receiver.text()).toContain('缺词提示：头晕');
-    expect(receiver.text()).toContain('请重点复核未匹配或部分匹配项');
+    expect(receiver.text()).toContain('尚有意思未图示，需要伙伴解释');
   });
 
   test('exposes the local missing-token queue only in caregiver receive mode', () => {
@@ -979,7 +1098,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '患者表达')
+      .filterWhere(node => node.text() === '展开')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1008,7 +1127,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     );
   });
 
-  test('reveals three choices after board selection and respects deliberate collapse', () => {
+  test('reveals the local sentence after board selection and respects deliberate collapse', () => {
     const wrapper = mount(
       <CommunicationSupportPanel
         {...props}
@@ -1024,7 +1143,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     expect(wrapper.find('#communication-expression-panel').prop('hidden')).toBe(false);
     expect(
       wrapper.find('button.CommunicationSupportPanel__candidate')
-    ).toHaveLength(3);
+    ).toHaveLength(1);
     wrapper
       .find(PatientActionButton)
       .filterWhere(
@@ -1085,6 +1204,48 @@ describe('CommunicationSupportPanel receiver flow', () => {
     await receiver.prop('onRecognizeDialectAudio')(audio);
     expect(receiver.prop('dialectAudioRecognitionAvailable')).toBe(true);
     expect(API.recognizeCommunicationDialectAudio).toHaveBeenCalledWith(audio);
+
+    wrapper.unmount();
+  });
+
+  test('wires dialect normalization to the clarification partner ReceiverLoopPanel', async () => {
+    let wrapper;
+    await act(async () => {
+      wrapper = mount(
+        <CommunicationSupportPanel
+          {...props}
+          isLogged
+          initiallyExpanded
+          initialMode="express"
+          output={[{ id: 'water', label: '水', image: '/symbols/water.svg' }]}
+        />
+      );
+    });
+    wrapper.update();
+
+    const clarifyBtn = wrapper
+      .find('button')
+      .filterWhere(node => node.text() === '一起澄清')
+      .first();
+    expect(clarifyBtn.length).toBe(1);
+    act(() => {
+      clarifyBtn.simulate('click');
+    });
+    wrapper.update();
+
+    const clarificationReceiver = wrapper.find('ReceiverLoopPanel').first();
+    expect(clarificationReceiver.prop('dialectNormalizationAvailable')).toBe(
+      true
+    );
+    await clarificationReceiver.prop('onNormalizeDialectText')({
+      text: '飲水',
+      dialect: 'cantonese'
+    });
+    expect(API.normalizeCommunicationDialectText).toHaveBeenCalledWith({
+      text: '飲水',
+      dialect: 'cantonese'
+    });
+    wrapper.unmount();
   });
 
   test('stores online pictograms as suggestions until caregiver confirmation', async () => {
@@ -1141,7 +1302,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
 
     await queue.prop('onSearchOnline')(['missing-online']);
 
-    expect(API.searchCommunicationPictograms).toHaveBeenCalledWith(['头晕']);
+    expect(API.searchCommunicationPictograms).toHaveBeenCalledWith(['头晕'], { compareLibraries: true });
     expect(localData.reviewMissingToken).toHaveBeenCalledWith(
       'missing-online',
       expect.objectContaining({
@@ -1215,7 +1376,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     wrapper.unmount();
   });
 
-  test('automatically searches newly recorded gaps once without adopting candidates', async () => {
+  test('keeps receiver gaps local until the partner explicitly searches', async () => {
     const missing = {
       id: 'auto-gap',
       normalizedToken: '家里人',
@@ -1241,8 +1402,36 @@ describe('CommunicationSupportPanel receiver flow', () => {
       record({ tokens: ['家里人'] });
       record({ tokens: ['家里人'] });
     });
+    expect(API.searchCommunicationPictograms).not.toHaveBeenCalled();
+    await act(async () => {
+      await wrapper.find('ReceiverLoopPanel').first()
+        .prop('onSearchMissingTokensOnline')([missing.id]);
+    });
     expect(API.searchCommunicationPictograms).toHaveBeenCalledTimes(1);
-    expect(API.searchCommunicationPictograms).toHaveBeenCalledWith(['家里人']);
+    expect(API.searchCommunicationPictograms).toHaveBeenCalledWith(['家里人'], { compareLibraries: true });
+    expect(localData.reviewMissingToken).not.toHaveBeenCalled();
+    wrapper.unmount();
+    localData.loadCommunicationPreferences.mockReturnValue({});
+  });
+
+  test('opted-in automatic lookup sends only the current gap and does not adopt results', async () => {
+    const records = [
+      { id: 'old', normalizedToken: '发夹', status: 'new', updatedAt: 1, rawTextSamples: [] },
+      { id: 'current', normalizedToken: '头晕', status: 'new', updatedAt: 1, rawTextSamples: [] }
+    ];
+    localData.loadCommunicationPreferences.mockReturnValue({ onlinePictogramSearchEnabled: true });
+    localData.recordMissingTokens.mockReturnValue(records);
+    localData.loadMissingTokens.mockReturnValue(records);
+    API.searchCommunicationPictograms.mockReset();
+    API.searchCommunicationPictograms.mockResolvedValue([]);
+    const wrapper = mount(<CommunicationSupportPanel {...props} initialMode="receive" />);
+    const receiver = wrapper.find('ReceiverLoopPanel').first();
+    expect(receiver.prop('allowAutomaticOnlineSearch')).toBe(true);
+    await act(async () => {
+      await receiver.prop('onRecordMissingTokens')({ tokens: ['头晕'] }, true);
+      await receiver.prop('onRecordMissingTokens')({ tokens: ['头晕'] }, true);
+    });
+    expect(API.searchCommunicationPictograms.mock.calls).toEqual([[['头晕'], { compareLibraries: true }]]);
     expect(localData.reviewMissingToken).not.toHaveBeenCalled();
     wrapper.unmount();
     localData.loadCommunicationPreferences.mockReturnValue({});
@@ -1694,7 +1883,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     );
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '患者表达')
+      .filterWhere(node => node.text() === '展开')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1837,6 +2026,54 @@ describe('CommunicationSupportPanel receiver flow', () => {
       remoteRecord
     ]);
   });
+  test('shows a spoken clarification beside the original patient cards without replacing them', async () => {
+    jest.useFakeTimers();
+    const history = [];
+    localData.loadCommunicationHistory.mockImplementation(() => history.slice());
+    localData.appendCommunicationHistory.mockImplementation(entry => {
+      const saved = { ...entry, id: 'clarification-reply' };
+      history.push(saved);
+      return saved;
+    });
+    const wrapper = mount(<CommunicationSupportPanel {...props} initialMode="express" output={mockedOutput} />);
+    const button = label => wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === label).first();
+    try {
+      act(() => button('一起澄清').prop('onClick')());
+      wrapper.update();
+      expect(wrapper.find('ol[aria-label="患者最初选择的图卡"] li').map(item => item.text()))
+        .toEqual(expect.arrayContaining([expect.stringContaining('想'), expect.stringContaining('水')]));
+      onApplyOutput.mockClear();
+      act(() => button('语音输入').prop('onClick')());
+      const finishSpeech = mockStartListening.mock.calls.at(-1)[0];
+      await act(async () => {
+        finishSpeech('想水');
+        jest.advanceTimersByTime(50);
+      });
+      wrapper.update();
+      expect(wrapper.find('#receiver-input').first().prop('value')).toBe('想水');
+      expect(localData.appendCommunicationHistory).not.toHaveBeenCalled();
+      act(() => button('展示这句回问').prop('onClick')());
+      wrapper.update();
+      const assisted = button('我会辅助解释，继续展示');
+      if (assisted.exists()) {
+        act(() => assisted.prop('onClick')());
+        wrapper.update();
+      }
+      expect(wrapper.find('ol[aria-label="给患者看的回问图序"] li')).toHaveLength(2);
+      expect(localData.appendCommunicationHistory).toHaveBeenCalledWith(expect.objectContaining({
+        direction: 'receive', inputText: '想水', sessionId: 'session-current'
+      }));
+      expect(onApplyOutput).not.toHaveBeenCalled();
+      expect(wrapper.find('ol[aria-label="患者最初选择的图卡"] li')).toHaveLength(2);
+      act(() => button('返回普通表达').prop('onClick')());
+      wrapper.update();
+      expect(wrapper.find('section[aria-label="家属回问"]')).toHaveLength(0);
+    } finally {
+      wrapper.unmount();
+      jest.useRealTimers();
+    }
+  });
+
   test('stops active speech input when closing the receiver dialog', () => {
     communicationSpeech.useCommunicationSpeechRecognition.mockReturnValue({
       isAvailable: true,
@@ -1860,5 +2097,149 @@ describe('CommunicationSupportPanel receiver flow', () => {
       false
     );
     wrapper.unmount();
+  });
+
+  test('post-rejection clarification shows Scene 03/09 supplements, keeps caregiver replies as receive-only, and logs express only after picture confirmation', async () => {
+    jest.useFakeTimers();
+    const realSymbolMatching = jest.requireActual('../../../common/communicationSupport/symbolMatching');
+    symbolMatching.buildCommunicationTileCatalog.mockImplementation(
+      realSymbolMatching.buildCommunicationTileCatalog
+    );
+    symbolMatching.matchTextToCommunicationTiles.mockImplementation(
+      realSymbolMatching.matchTextToCommunicationTiles
+    );
+    symbolMatching.createCommunicationOutputFromMatches.mockImplementation(
+      realSymbolMatching.createCommunicationOutputFromMatches
+    );
+    const boardsData = require('../../../api/boards.json');
+    const messages = require('../../../translations/zh-CN.communication').default;
+    const testIntl = { messages, formatMessage: ({ id }) => messages[id] || id };
+    const history = [];
+    localData.loadCommunicationHistory.mockImplementation(() => history.slice());
+    localData.appendCommunicationHistory.mockImplementation(entry => {
+      const saved = { ...entry, id: `hist-${history.length + 1}` };
+      history.push(saved);
+      return saved;
+    });
+
+    const completeDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete');
+    const widthDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'naturalWidth');
+    Object.defineProperty(HTMLImageElement.prototype, 'complete', { configurable: true, get: () => true });
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', { configurable: true, get: () => 64 });
+
+    const waterOutput = [
+      { id: 'me', label: '我', image: '/symbols/mulberry/I.svg' },
+      { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
+    ];
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        {...props}
+        boards={boardsData.advanced}
+        intl={testIntl}
+        initialMode="express"
+        output={waterOutput}
+      />
+    );
+    try {
+      await act(async () => {
+        wrapper
+          .find(PatientActionButton)
+          .filterWhere(n => n.prop('action') === PATIENT_ACTION_IDS.improve)
+          .first()
+          .prop('onClick')();
+      });
+      wrapper.update();
+      expect(
+        wrapper.find('button.CommunicationSupportPanel__candidate').map(n => n.text())
+      ).toEqual(['我想喝水。', '请把水递给我。']);
+
+      act(() => {
+        wrapper.find('button').filterWhere(n => n.text() === '都不是／继续澄清').first().simulate('click');
+      });
+      wrapper.update();
+
+      // Clarification mode shows Scene 03 spill supplement & followup choices, with 0 express records yet.
+      expect(wrapper.find('div[aria-label="当前表达补充动作与否定"]').exists()).toBe(true);
+      expect(wrapper.find('button[aria-label="补充图卡：洒了"]').exists()).toBe(true);
+      expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
+
+      // Caregiver submits a pictured question "水洒了吗？"; this only records direction:'receive'.
+      const partnerSection = () => wrapper.find('section[aria-label="家属回问"]');
+      const partnerBtn = label =>
+        partnerSection()
+          .find('ForwardRef(Button)')
+          .filterWhere(n => n.text() === label)
+          .first();
+      await act(async () => {
+        partnerSection()
+          .find('ForwardRef(TextField)')
+          .filterWhere(n => n.prop('id') === 'receiver-input')
+          .first()
+          .prop('onChange')({
+            target: { value: '水洒了吗？' }
+          });
+      });
+      wrapper.update();
+      await act(async () => {
+        partnerBtn('生成图片序列').prop('onClick')();
+        jest.advanceTimersByTime(50);
+      });
+      wrapper.update();
+      act(() => {
+        partnerBtn('展示这句回问').prop('onClick')();
+      });
+      wrapper.update();
+      const assistedBtn = wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(n => n.text() === '我会辅助解释，继续展示')
+        .first();
+      if (assistedBtn.exists()) {
+        act(() => assistedBtn.prop('onClick')());
+        wrapper.update();
+      }
+      expect(history.filter(item => item.direction === 'receive')).toHaveLength(1);
+      expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
+
+      // Patient clicking "是这个意思" stages the choice without auto-confirming until "确认".
+      const replyBox = partnerSection().find('.CommunicationSupportPanel__clarificationReply');
+      expect(replyBox.text()).toContain('水洒了吗？');
+      const yesBtn = replyBox
+        .find(PatientActionButton)
+        .filterWhere(n => n.prop('label') === '是这个意思')
+        .first();
+      expect(yesBtn.exists()).toBe(true);
+      act(() => {
+        yesBtn.prop('onClick')();
+      });
+      wrapper.update();
+      expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
+
+      act(() => {
+        wrapper.find(PatientActionButton).filterWhere(n => n.prop('action') === PATIENT_ACTION_IDS.confirm).first().prop('onClick')();
+      });
+      wrapper.update();
+      const expressRecords = history.filter(item => item.direction === 'express' && item.recordStatus === 'confirmed');
+      expect(expressRecords).toHaveLength(1);
+      expect(expressRecords[0].sentence).toBe('水洒了。');
+
+      // Scene 09 dual-picture "不想吃饭" supplement tile appears for 我/米饭.
+      wrapper.setProps({
+        output: [
+          { id: 'me', label: '我', image: '/symbols/mulberry/I.svg' },
+          { id: 'rice', label: '米饭', image: '/symbols/arasaac/cooked_rice.png' }
+        ]
+      });
+      wrapper.update();
+      const noEatBtn = wrapper.find('button[aria-label="补充图卡：不想吃饭"]');
+      expect(noEatBtn.exists()).toBe(true);
+      expect(noEatBtn.find('img')).toHaveLength(2);
+    } finally {
+      wrapper.unmount();
+      if (completeDesc) Object.defineProperty(HTMLImageElement.prototype, 'complete', completeDesc);
+      else delete HTMLImageElement.prototype.complete;
+      if (widthDesc) Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', widthDesc);
+      else delete HTMLImageElement.prototype.naturalWidth;
+      jest.useRealTimers();
+    }
   });
 });

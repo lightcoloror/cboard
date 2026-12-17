@@ -310,7 +310,9 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         setError('当前浏览器不能启动设备内语音识别');
         return;
       }
-      recognition.lang = recognitionLanguage;
+      recognition.lang = Boolean(SpeechRecognitionImpl?.__isSenseVoice)
+        ? 'auto'
+        : recognitionLanguage;
       if (processLocally) recognition.processLocally = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -332,6 +334,10 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
 
         let interim = '';
         let finalText = '';
+        let detectedLang =
+          typeof event.detectedLang === 'string' && event.detectedLang.trim()
+            ? event.detectedLang.trim().toLowerCase()
+            : '';
 
         for (
           let resultIndex = event.resultIndex;
@@ -339,12 +345,32 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
           resultIndex += 1
         ) {
           const result = event.results[resultIndex];
+          const resultDetectedLang =
+            (result &&
+              typeof result.detectedLang === 'string' &&
+              result.detectedLang.trim()) ||
+            (result &&
+              result[0] &&
+              typeof result[0].detectedLang === 'string' &&
+              result[0].detectedLang.trim()) ||
+            detectedLang;
+          if (resultDetectedLang && !detectedLang) {
+            detectedLang = resultDetectedLang.toLowerCase();
+          }
           if (result.isFinal) {
             const transcript = result[0].transcript.trim();
             if (recognition.continuous) {
               if (resultIndex >= nextFinalIndex) {
                 nextFinalIndex = resultIndex + 1;
-                if (transcript) onResultRef.current?.(transcript);
+                if (transcript) {
+                  if (resultDetectedLang) {
+                    onResultRef.current?.(transcript, {
+                      detectedLang: resultDetectedLang.toLowerCase()
+                    });
+                  } else {
+                    onResultRef.current?.(transcript);
+                  }
+                }
                 if (!isCurrentRecognition()) return;
               }
             } else {
@@ -360,7 +386,11 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         if (finalText) {
           setInterimText('');
           if (onResultRef.current) {
-            onResultRef.current(finalText.trim());
+            if (detectedLang) {
+              onResultRef.current(finalText.trim(), { detectedLang });
+            } else {
+              onResultRef.current(finalText.trim());
+            }
           }
         }
       };
@@ -440,23 +470,35 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
   const stopListening = useCallback(
     () => {
       const recognition = recognitionRef.current;
-      recognitionRef.current = null;
+      stopAudioLevelMonitor();
 
+      if (
+        recognition &&
+        Boolean(SpeechRecognitionImpl?.__isSenseVoice) &&
+        !recognition.continuous
+      ) {
+        // 单句 SenseVoice 适配器在停止时会提交已录人声并异步返回最终文本；
+        // 保留当前句柄以接收结果，直至 onend/onerror 自然收尾。
+        recognition.stop();
+        return;
+      }
+
+      recognitionRef.current = null;
       if (recognition) {
         recognition.stop();
       }
-      stopAudioLevelMonitor();
 
       if (mountedRef.current) {
         setIsListening(false);
         setInterimText('');
       }
     },
-    [stopAudioLevelMonitor]
+    [SpeechRecognitionImpl, stopAudioLevelMonitor]
   );
 
   return {
     isAvailable,
+    isSenseVoice: Boolean(SpeechRecognitionImpl?.__isSenseVoice),
     isListening,
     interimText,
     error,

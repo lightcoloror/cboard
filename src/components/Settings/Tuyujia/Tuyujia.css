@@ -15,3 +15,12 @@
   flex-wrap: wrap;
   margin-top: 16px;
 }
+
+.TuyujiaSettings__channel {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.TuyujiaSettings__releaseUpdate:not(:empty) {
+  margin-top: 12px;
+}

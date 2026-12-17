@@ -7,6 +7,7 @@ import {
   insertReceiverReviewItem,
   moveReceiverReviewItem,
   replaceReceiverReviewItem,
+  restoreReceiverReviewOrder,
   restoreReceiverLoopState
 } from './receiverPipeline';
 
@@ -52,6 +53,22 @@ test('restoration keeps ordered snapshots and text identities despite duplicate 
 });
 
 describe('receiverPipeline', () => {
+  test('restores a complete permutation by source span and keeps the manually chosen picture', () => {
+    const row = (token, start, end) => ({ token, sourceSpan: { start, end, offsetUnit: 'unicode-code-point' } });
+    const prefix = row('喝', 0, 1);
+    const pictogram = { ...row('喝', 1, 2), tile: { id: 'manual-drink' } };
+    const water = row('水', 2, 3);
+    const emoji = row('💧', 3, 4);
+    const dot = row('。', 4, 5);
+    const originalOrder = [prefix, pictogram, water, emoji, dot];
+    const scrambled = [pictogram, prefix, water, emoji, dot];
+    expect(restoreReceiverReviewOrder('喝喝水💧。', scrambled)).toEqual(originalOrder);
+    expect(restoreReceiverReviewOrder('喝喝水💧。', scrambled)[1]).toBe(pictogram);
+    expect(restoreReceiverReviewOrder('喝喝水💧。', originalOrder)).toBeNull();
+    expect(restoreReceiverReviewOrder('喝喝水💧。', scrambled.filter(item => item !== water))).toBeNull();
+    expect(restoreReceiverReviewOrder('喝喝水💧。', [pictogram, { ...prefix, sourceSpan: null }, water, emoji, dot])).toBeNull();
+  });
+
   test.each([
     'exact',
     'synonym',
@@ -362,7 +379,7 @@ describe('receiverPipeline', () => {
       { tile: null, matchType: 'none' }
     ]);
 
-    expect(quality).toEqual({
+    expect(quality).toMatchObject({
       totalCount: 3,
       matchedCount: 2,
       imageCount: 2,
@@ -524,5 +541,14 @@ describe('receiverPipeline', () => {
         video: '/saved/drink.mp4'
       })
     );
+  });
+
+  test('excludes grammatical function words from missingTokens queue', () => {
+    const words = ['把', '水', '递给', '星纹盒', '了', '一点', '吗'];
+    const state = buildReceiverLoopState(words.join(''), boards, { preSegmented: words });
+    expect(state.reviewItems.map(item => item.token)).toEqual(words);
+    expect(state.reviewItems.find(item => item.token === '水').tile.tile.id).toBe('water');
+    expect(state.missingTokens).toContain('星纹盒');
+    for (const word of ['把', '了', '一点', '吗']) expect(state.missingTokens).not.toContain(word);
   });
 });

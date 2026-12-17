@@ -2,12 +2,13 @@ import { createLocalSavedPhraseImport, createLocalSavedPhraseUndo, getCommunicat
 import { filterSavedPhrasesByText } from '../../../common/communicationSupport/savedPhraseUse';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import PatientActionButton from './PatientActionButton.component';
+import CandidatePictograms from './CandidatePictograms.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import React, { useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
-import DialogActions from '@material-ui/core/DialogActions';
+import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import TextField from '@material-ui/core/TextField';
@@ -43,11 +44,14 @@ import {
 } from '../../../common/communicationSupport/matchingDiagnostics';
 import { buildCorrectionMemoryManagementRows } from '../../../common/communicationSupport/correctionMemory';
 import {
+  buildReceiverHistoryPlayback,
   createReceiverReviewId,
   deleteReceiverReviewItem,
   insertReceiverReviewItem,
+  isUnverifiedManualReceiverPicture,
   moveReceiverReviewItem,
   replaceReceiverReviewItem,
+  retainReceiverReviewItemAsText,
   restoreReceiverLoopState
 } from '../../../common/communicationSupport/receiverPipeline';
 import {
@@ -95,6 +99,7 @@ export default function CommunicationManagementDialog({
   receiverCorrections,
   candidateFeedbackSyncAvailable,
   onSavedPhrasesChange,
+  onSaveHistoryPhrase,
   onSavedPhrasesCommitted,
   onSavedPhraseContextChange,
   onHistoryChange,
@@ -148,6 +153,11 @@ export default function CommunicationManagementDialog({
   const [contextDraft, setContextDraft] = useState('');
   const contextPhrases = filterSavedPhrasesByText(filterSavedPhrasesByLifeContext(savedPhrases, lifeContext), phraseQuery);
   const [historyReview, setHistoryReview] = useState(null);
+  const [pictureReview, setPictureReview] = useState(null);
+  React.useEffect(() => {
+    if (!open || activeTab !== 'history') setPictureReview(null);
+  }, [open, activeTab]);
+  const [pendingHistorySwap, setPendingHistorySwap] = useState(null);
   const [historyPicker, setHistoryPicker] = useState(null);
   const [historyPickerQuery, setHistoryPickerQuery] = useState('');
   const [notice, setNotice] = useState('');
@@ -168,6 +178,11 @@ export default function CommunicationManagementDialog({
     () => normalizeManagedCommunicationHistory(historyItems),
     [historyItems]
   );
+  const pictureRecord = open && activeTab === 'history' && pictureReview &&
+    pictureReview.scope === getCommunicationStorageScopeKey()
+    ? managedHistory.find(item => item.id === pictureReview.id && item.direction === 'express' &&
+      item.recordStatus === 'confirmed' && item.confirmedPictures?.length)
+    : null;
   const correctionRows = useMemo(
     () => buildCorrectionMemoryManagementRows(correctionMemory, catalog),
     [catalog, correctionMemory]
@@ -338,13 +353,23 @@ export default function CommunicationManagementDialog({
             entry,
             receiverCorrections
           );
-          const favorite = addCommunicationSavedPhrase(savedPhrases, {
+          const playback = effective.direction === 'receive' ? buildReceiverHistoryPlayback(effective) : null;
+          if (playback?.needsReview) {
+            setNotice('这条历史有待核对的图。请先修正图片或主动保留原词，再收藏。');
+            return;
+          }
+          const draft = {
             sentence: getCommunicationHistoryReplayText(effective),
-            output: JSON.parse(JSON.stringify(effective.output || [])),
+            output: JSON.parse(JSON.stringify(playback ? playback.items : effective.output || [])),
             sourceHistoryId: id
-          });
-          if (!favorite.item) throw new Error('这条记录没有可收藏的内容');
-          if (favorite.changed) onSavedPhrasesChange(favorite.items);
+          };
+          if (onSaveHistoryPhrase) {
+            onSaveHistoryPhrase(draft);
+          } else {
+            const favorite = addCommunicationSavedPhrase(savedPhrases, draft);
+            if (!favorite.item) throw new Error('这条记录没有可收藏的内容');
+            if (favorite.changed) onSavedPhrasesChange(favorite.items);
+          }
           setNotice('已独立保存到常用语，删除或淘汰这条历史不会删除收藏。');
         } else {
           setNotice('已取消历史标记；独立收藏仍保留，可在常用语管理中删除。');
@@ -383,8 +408,10 @@ export default function CommunicationManagementDialog({
 
     setHistoryReview({
       record: item,
-      reviewItems: restored.reviewItems
+      reviewItems: restored.reviewItems,
+      scope: getCommunicationStorageScopeKey()
     });
+    setPendingHistorySwap(null);
     setHistoryPicker(null);
     setHistoryPickerQuery('');
     setNotice('历史修正只追加审计证据，不覆盖患者当时看到的原记录。');
@@ -392,12 +419,31 @@ export default function CommunicationManagementDialog({
 
   function closeReceiverHistoryReview() {
     setHistoryReview(null);
+    setPendingHistorySwap(null);
     setHistoryPicker(null);
     setHistoryPickerQuery('');
   }
 
   function persistReceiverHistoryEdit(action, itemId, nextItems) {
     if (!historyReview || nextItems === historyReview.reviewItems) return false;
+    if (historyReview.scope !== getCommunicationStorageScopeKey()) {
+      setNotice('当前档案已切换，请重新打开历史。');
+      return false;
+    }
+    if (action === RECEIVER_CORRECTION_ACTIONS.replace) {
+      const before = historyReview.reviewItems.find(item => item.id === itemId)?.tile;
+      const after = nextItems.find(item => item.id === itemId);
+      if (isUnverifiedManualReceiverPicture(after)) {
+        setPendingHistorySwap({ itemId, row: after });
+        setNotice('所选图卡尚未核对为等义，请换图或保留原词。');
+        return false;
+      }
+      if (before && after?.tile && before.id === after.tile.id && before.tile?.image === after.tile.tile?.image &&
+          before.displayLabel === after.tile.displayLabel) {
+        setPendingHistorySwap(null);
+        return true;
+      }
+    }
 
     try {
       const correction = buildReceiverCorrectionFromHistoryEdit(
@@ -416,6 +462,7 @@ export default function CommunicationManagementDialog({
           ? { ...current, reviewItems: nextItems }
           : current
       );
+      setPendingHistorySwap(null);
       setNotice('历史图片修正已保存，原记录和修正证据均已保留。');
       return true;
     } catch (error) {
@@ -467,7 +514,7 @@ export default function CommunicationManagementDialog({
         <div className="CommunicationSupportPanel__historyReviewHeader">
           <strong>照护者修正图片序列</strong>
           <span className="CommunicationSupportPanel__meta">
-            每次操作立即保存审计，原记录不会被覆盖。
+            已核对的修正追加到审计记录，原快照保留。
           </span>
         </div>
         <div className="CommunicationSupportPanel__historyReviewSequence">
@@ -477,7 +524,7 @@ export default function CommunicationManagementDialog({
               key={reviewItem.id}
             >
               <div className="CommunicationSupportPanel__historyReviewSymbol">
-                {reviewItem.tile ? (
+                {reviewItem.tile?.textOnly ? <strong>{reviewItem.token}</strong> : reviewItem.tile ? (
                   <Symbol
                     className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
                     image={reviewItem.tile.tile.image}
@@ -492,6 +539,11 @@ export default function CommunicationManagementDialog({
               <div className="CommunicationSupportPanel__meta">
                 {reviewItem.token}
               </div>
+              {pendingHistorySwap?.itemId === reviewItem.id && <section aria-label="待核对换图">
+                <p>所选图卡尚未核对为等义</p>
+                <Symbol image={pendingHistorySwap.row.tile.tile.image} label={pendingHistorySwap.row.tile.displayLabel} labelpos="Below" />
+                <Button onClick={() => { setPendingHistorySwap(null); setNotice('已取消待核对换图。'); }}>取消待核对换图</Button>
+              </section>}
               <div className="CommunicationSupportPanel__matchActions">
                 <Button
                   size="small"
@@ -536,6 +588,9 @@ export default function CommunicationManagementDialog({
                 >
                   换图
                 </Button>
+                {!reviewItem.tile?.textOnly && <Button size="small" onClick={() =>
+                  persistReceiverHistoryEdit(RECEIVER_CORRECTION_ACTIONS.replace, reviewItem.id,
+                    retainReceiverReviewItemAsText(historyReview.reviewItems, reviewItem.id))}>保留原词</Button>}
                 <Button
                   color="primary"
                   size="small"
@@ -736,9 +791,10 @@ export default function CommunicationManagementDialog({
       onClose={onClose}
       aria-labelledby="communication-management-title"
     >
-      <DialogTitle id="communication-management-title">
+      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={onClose} style={{ minHeight: 44 }}>返回沟通</Button>
+      <DialogTitle id="communication-management-title" style={{ padding: 0 }}>
         常用语、历史、个人图片、修正记忆、匹配诊断与本机数据
-      </DialogTitle>
+      </DialogTitle></div>
       <DialogContent className="CommunicationSupportPanel__managementScreen">
         <div className="CommunicationSupportPanel__managementTabs">
           <Button
@@ -934,6 +990,9 @@ export default function CommunicationManagementDialog({
                   );
                   const isReviewing =
                     historyReview && historyReview.record.id === item.id;
+                  const expressionSource = item.direction === 'express' && item.repairOfRecordId &&
+                    managedHistory.find(record => record.direction === 'express' && record.id === item.repairOfRecordId &&
+                      record.sessionId === item.repairSourceSessionId);
                   return (
                     <article
                       className="CommunicationSupportPanel__managementRow"
@@ -958,12 +1017,9 @@ export default function CommunicationManagementDialog({
                             ? ' · 已有照护者图片修正'
                             : ''}
                         </div>
-                        {item.direction === 'receive' && (
-                          <div className="CommunicationSupportPanel__meta">
-                            当前图片：
-                            {effectiveItem.labels.join(' / ') || '无'}
-                          </div>
-                        )}
+                        {expressionSource && <div className="CommunicationSupportPanel__meta">
+                          更正原话：{expressionSource.sentence}
+                        </div>}
                         {item.direction === 'express' && (
                           <div className="CommunicationSupportPanel__historyCandidateList">
                             {normalizeExpressionCandidates(
@@ -1025,6 +1081,13 @@ export default function CommunicationManagementDialog({
                         )}
                       </div>
                       <div className="CommunicationSupportPanel__matchActions">
+                        {item.direction === 'express' && item.recordStatus === 'confirmed' &&
+                          Boolean(item.confirmedPictures?.length) && (
+                            <Button color="primary" variant="outlined" size="small"
+                              onClick={() => setPictureReview({ id: item.id, scope: getCommunicationStorageScopeKey() })}>
+                              查看已确认图序
+                            </Button>
+                          )}
                         <Button
                           color="primary"
                           size="small"
@@ -1312,11 +1375,20 @@ export default function CommunicationManagementDialog({
           </div>
         )}
       </DialogContent>
-      <DialogActions>
-        <Button color="primary" variant="contained" onClick={onClose}>
-          返回沟通
-        </Button>
-      </DialogActions>
+      {pictureRecord && (
+        <Dialog fullScreen open onClose={() => setPictureReview(null)}
+          aria-labelledby="communication-confirmed-history-title">
+          <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={() => setPictureReview(null)} style={{ minHeight: 44 }}>返回历史</Button><DialogTitle id="communication-confirmed-history-title" style={{ padding: 0 }}>已确认图序回看</DialogTitle></div>
+          <DialogContent className="CommunicationSupportPanel__playbackScreen">
+            <div className="CommunicationSupportPanel__playbackCard">
+              <div className="CommunicationSupportPanel__confirmedHistoryPictures">
+                <CandidatePictograms pictures={pictureRecord.confirmedPictures} />
+              </div>
+              <p className="CommunicationSupportPanel__playbackSentence">{pictureRecord.sentence}</p>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </Dialog>
   );
 }
@@ -1338,6 +1410,7 @@ CommunicationManagementDialog.propTypes = {
   candidateFeedbackSyncAvailable: PropTypes.bool,
   onSavedPhraseAction: PropTypes.func,
   onSavedPhrasesChange: PropTypes.func.isRequired,
+  onSaveHistoryPhrase: PropTypes.func,
   onSavedPhrasesCommitted: PropTypes.func,
   onSavedPhraseContextChange: PropTypes.func,
   onHistoryChange: PropTypes.func.isRequired,

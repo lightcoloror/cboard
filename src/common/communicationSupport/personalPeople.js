@@ -82,23 +82,27 @@ export function resolvePersonalReference(token, catalog, context = {}) {
   const people = getPersonalPeople(catalog);
   const source = String(context.source || token);
   const start = Number.isInteger(context.start) ? context.start : 0;
-  const spans = findCommunicationPersonSpans(
-    source,
-    getPersonalPersonTerms(catalog)
-  );
+  const exact = people.filter(item => item.tile.label === token);
+  const spans = context.personSpans || (people.length
+    ? findCommunicationPersonSpans(source, getPersonalPersonTerms(catalog))
+    : []);
+  const end = start + token.length;
+  const exactSource = source.slice(start, end) === token;
   if (
     spans.some(
       span =>
-        span.privatePrefix &&
+        (span.personal || span.privatePrefix) &&
         start < span.end &&
-        start + token.length > span.start
+        end > span.start &&
+        (span.privatePrefix || start !== span.start || token !== span.text)
     )
   ) {
     return { candidates: [], resolved: null, reason: 'name-boundary' };
   }
-  const exact = people.filter(item => item.tile.label === token);
   // Legacy relationship-labelled cards are also perspective dependent.
   if (exact.length && !RELATIVE_NAMES.test(token) && !PRONOUNS.test(token)) {
+    if (!exactSource || !spans.some(span => span.personal && span.start === start && span.text === token))
+      return { candidates: [], resolved: null, reason: 'name-boundary' };
     const ordinary = (catalog || []).filter(
       item => !isPrivatePerson(item) && item.labels.includes(token)
     );
@@ -129,6 +133,7 @@ export function resolvePersonalReference(token, catalog, context = {}) {
 
 export function applyPersonalReferenceGuard(matches, catalog) {
   const source = (matches || []).map(item => item.token).join('');
+  const personSpans = findCommunicationPersonSpans(source, getPersonalPersonTerms(catalog));
   let cursor = 0;
   return (matches || []).map(item => {
     const start = cursor;
@@ -142,7 +147,8 @@ export function applyPersonalReferenceGuard(matches, catalog) {
       return item;
     const result = resolvePersonalReference(item.token, catalog, {
       source,
-      start
+      start,
+      personSpans
     });
     if (!result) return item;
     if (result.ordinary)

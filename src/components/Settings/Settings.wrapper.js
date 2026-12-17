@@ -17,6 +17,8 @@ import Help from './Help';
 import Symbols from './Symbols';
 import CommunicationSupport from './CommunicationSupport';
 import Tuyujia from './Tuyujia';
+import ReleaseChannelSettings from './Tuyujia/ReleaseChannel.component';
+import { RELEASE_SETTINGS_PATH } from './Tuyujia/releaseChannel';
 import { COMMUNICATION_SUPPORT_ROUTE_SEGMENTS } from '../../common/communicationSupport/legacy';
 
 const SettingsWrapper = ({ match }) => (
@@ -44,6 +46,7 @@ const SettingsWrapper = ({ match }) => (
       <Route path={`${match.url}/scanning`} component={Scanning} />
       <Route path={`${match.url}/navigation`} component={Navigation} />
       <Route path={`${match.url}/symbols`} component={Symbols} />
+      <Route exact path={RELEASE_SETTINGS_PATH} component={ReleaseChannelSettings} />
       <Route
         path={`${match.url}/${COMMUNICATION_SUPPORT_ROUTE_SEGMENTS.default}`}
         render={props =>

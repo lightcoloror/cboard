@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
-import DialogActions from '@material-ui/core/DialogActions';
+import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import {
@@ -62,9 +62,10 @@ export default function CommunicationAccessibilityDialog({
       onClose={onClose}
       aria-labelledby="communication-accessibility-dialog-title"
     >
-      <DialogTitle id="communication-accessibility-dialog-title">
+      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={onClose} style={{ minHeight: 44 }}>返回沟通</Button>
+      <DialogTitle id="communication-accessibility-dialog-title" style={{ padding: 0 }}>
         显示与易用性
-      </DialogTitle>
+      </DialogTitle></div>
       <DialogContent className="CommunicationSupportPanel__accessibilityScreen">
         <section className="CommunicationSupportPanel__preferenceSection">
           <h4>视觉显示</h4>
@@ -241,11 +242,6 @@ export default function CommunicationAccessibilityDialog({
           </Button>
         </section>
       </DialogContent>
-      <DialogActions>
-        <Button color="primary" variant="contained" onClick={onClose}>
-          返回沟通
-        </Button>
-      </DialogActions>
     </Dialog>
   );
 }

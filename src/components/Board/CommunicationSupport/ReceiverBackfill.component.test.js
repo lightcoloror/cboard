@@ -56,7 +56,8 @@ test('real matching queues grapefruit and a confirmed image updates the current 
     });
     wrapper.update();
     expect(record).toHaveBeenCalledWith(
-      expect.objectContaining({ tokens: ['葡萄柚'] })
+      expect.objectContaining({ tokens: ['葡萄柚'] }),
+      false
     );
     expect(wrapper.text()).toContain('图片匹配：0/1');
     const gap = repo.loadMissingTokens()[0];

@@ -1,6 +1,10 @@
+import TransferCue from './TransferCue.component';
+import { WeChatSpeechHint } from './WeChatGuidance';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { buildReceiverReading } from '../../../common/communicationSupport/receiverReading';
+import { buildReceiverMeaningAssessment, isReceiverPunctuation } from '../../../common/communicationSupport/receiverContract';
 import PropTypes from 'prop-types';
+import VolumeUpIcon from '@material-ui/icons/VolumeUp';
 import FullScreenDialog, {
   FullScreenDialogContent
 } from '../../UI/FullScreenDialog';
@@ -9,6 +13,7 @@ import { RECEIVER_PATIENT_FEEDBACK } from '../../../common/communicationSupport/
 import { formatPictogramAttribution } from '../../../common/communicationSupport/pictogramAttribution';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
+import LocalSnapshotImage from './LocalSnapshotImage.component';
 
 export default function ReceiverDisplay({
   open,
@@ -24,6 +29,9 @@ export default function ReceiverDisplay({
   speechText,
   sequence = [],
   startSegmented = false,
+  readOnly = false,
+  historyNotice,
+  historyActions,
   onStop,
   onClose,
   onFeedback,
@@ -31,11 +39,23 @@ export default function ReceiverDisplay({
   onShare
 }) {
   const reading = buildReceiverReading(speechText, sequence, items);
+  const meaning = buildReceiverMeaningAssessment(speechText, items.map(item => ({ token: item.label, tile: item.textOnly ? { textOnly: true } : { tile: item } })));
   const [segmentIndex, setSegmentIndex] = useState(null);
   const segment = segmentIndex === null ? null : reading.segments[segmentIndex];
-  const visibleItems = segment ? segment.itemIndices.map(index => items[index]) : items;
+  const visibleItems = (segment ? segment.itemIndices.map(index => items[index]) : items)
+    .filter(item => item && !isReceiverPunctuation(item.originalToken || item.label));
+  const [displayMode, setDisplayMode] = useState('all');
+  const trackRef = useRef(null);
+  const dragRef = useRef(null);
   const [isSharing, setIsSharing] = useState(false);
   const [shareNotice, setShareNotice] = useState('');
+  const [speechFailed, setSpeechFailed] = useState(false);
+  useEffect(() => {
+    if (!open) { setSpeechFailed(false); return undefined; }
+    const handleFailure = () => setSpeechFailed(true);
+    window.addEventListener('tuyujia-speech-failed', handleFailure);
+    return () => window.removeEventListener('tuyujia-speech-failed', handleFailure);
+  }, [open]);
   const shareGenerationRef = useRef(0);
   const sharePendingRef = useRef(false);
   const closedRef = useRef(!open);
@@ -51,6 +71,7 @@ export default function ReceiverDisplay({
       closedRef.current = !open;
       invalidateShare();
       setSegmentIndex(startSegmented && reading.canSegment ? 0 : null);
+      setDisplayMode('all');
       setIsSharing(false);
       setShareNotice('');
       return () => {
@@ -64,9 +85,10 @@ export default function ReceiverDisplay({
     [open, items, speechText, startSegmented, invalidateShare]
   );
   const attributedItems = items
+    .filter(item => !isReceiverPunctuation(item.originalToken || item.label))
     .map((item, index) => ({
       key: `${item.id || item.label}-${index}`,
-      label: item.label,
+      label: readOnly ? item.originalToken || item.label : item.label,
       details: formatPictogramAttribution(item.attribution)
     }))
     .filter(item => item.details);
@@ -89,6 +111,26 @@ export default function ReceiverDisplay({
     setIsSharing(false);
     setShareNotice('');
     setSegmentIndex(index);
+  }
+
+  function changeDisplayMode(mode) {
+    if (segment) changeReading(null);
+    setDisplayMode(mode);
+    if (trackRef.current) trackRef.current.scrollLeft = 0;
+  }
+
+  function startDrag(event) {
+    if (displayMode !== 'scroll' || event.pointerType !== 'mouse' || event.button !== 0) return;
+    const track = event.currentTarget;
+    if (track.scrollWidth <= track.clientWidth) return;
+    dragRef.current = { pointerId: event.pointerId, x: event.clientX, left: track.scrollLeft };
+    track.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event) {
+    const drag = dragRef.current;
+    if (drag?.pointerId === event.pointerId)
+      event.currentTarget.scrollLeft = drag.left + drag.x - event.clientX;
   }
 
   async function handleShare() {
@@ -133,26 +175,44 @@ export default function ReceiverDisplay({
     onClose();
   }
 
-  function handleFeedback(feedback) {
+  function handleFeedback(feedback, event) {
     if (closedRef.current) return;
     if (feedback !== RECEIVER_PATIENT_FEEDBACK.repeatRequested) {
       closedRef.current = true;
       invalidateShare();
       if (onStop) onStop();
     }
-    onFeedback(feedback);
+    if (feedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood) onFeedback(feedback, event);
+    else onFeedback(feedback);
     if (feedback === RECEIVER_PATIENT_FEEDBACK.repeatRequested) {
+      setSpeechFailed(false);
       if (segment) onReplay(segment.text);
       else onReplay();
     }
   }
 
   return (
-    <FullScreenDialog open={open} onClose={handleClose} title={title} fullWidth>
+    <FullScreenDialog open={open} onClose={handleClose} title={title}
+      titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
+      buttons={!readOnly && onStop ? (
+        <PatientActionButton
+          action={PATIENT_ACTION_IDS.stop}
+          className="CommunicationSupportPanel__receiverStop"
+          color="inherit"
+          variant="outlined"
+          label="停止"
+          ariaLabel="停止播报"
+          onClick={onStop}
+        />
+      ) : undefined}>
       <FullScreenDialogContent className="CommunicationSupportPanel__displayScreen">
         <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">
           <p className="CommunicationSupportPanel__originalText">{speechText}</p>
+          {historyNotice && <p role="status">{historyNotice}</p>}
+          {historyActions && <div className="CommunicationSupportPanel__actions">{historyActions}</div>}
+          {meaning.requiresAssistance && <p role="status">请伙伴辅助解释：{meaning.unresolvedMeaningItems.map(item => item.token).join('、')}。文字是原话参照，不表示已经理解。</p>}
           <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen}
+            className="CommunicationSupportPanel__segmentToggle"
             label={segment ? '看整句' : '一段一段看'}
             ariaLabel={segment ? '返回完整原句和图片' : '按原文分段阅读'}
             disabled={!segment && !reading.canSegment}
@@ -166,11 +226,21 @@ export default function ReceiverDisplay({
               disabled={segmentIndex === reading.segments.length - 1} onClick={() => changeReading(segmentIndex + 1)} />
           </div>}
         </section>
+        {!readOnly && !segment && <TransferCue text={speechText} />}
+        <div className="CommunicationSupportPanel__displayModes" role="group" aria-label="图序展示方式">
+          <button type="button" aria-pressed={displayMode === 'all'} onClick={() => changeDisplayMode('all')}>完整图序</button>
+          <button type="button" aria-pressed={displayMode === 'scroll'} onClick={() => changeDisplayMode('scroll')}>拖动查看</button>
+        </div>
         <div
-          className="CommunicationSupportPanel__displayOverlay"
+          className={`CommunicationSupportPanel__displayOverlay CommunicationSupportPanel__displayOverlay--${displayMode}`}
           role="list"
           aria-label={sequenceLabel}
-          tabIndex={0}
+          ref={trackRef}
+          tabIndex={displayMode === 'scroll' ? 0 : undefined}
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onLostPointerCapture={() => { dragRef.current = null; }}
+          onDragStart={event => event.preventDefault()}
         >
           {visibleItems.map((item, index) => (
             <div
@@ -178,7 +248,15 @@ export default function ReceiverDisplay({
               role="listitem"
               key={(item.id || item.label) + '-' + index}
             >
-              <Symbol localOnly
+              {item.textOnly ? <div className="CommunicationSupportPanel__textReference"><strong>{item.label}</strong><p>尚未图示，请伙伴解释</p></div> : readOnly ? (
+                <div className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display Symbol">
+                  <LocalSnapshotImage src={item.image} allowPackaged className="Symbol__image"
+                    caption={<span className="Symbol__label">{item.label}</span>}
+                    fallback={<div className="CommunicationSupportPanel__textReference">
+                      <strong>{item.originalToken || item.label}</strong><p>本机图片暂不可读，请核对原词</p>
+                    </div>} />
+                </div>
+              ) : <Symbol localOnly
                 className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display"
                 image={item.image}
                 mediaType={item.mediaType}
@@ -187,16 +265,13 @@ export default function ReceiverDisplay({
                 keyPath={item.keyPath}
                 label={item.label}
                 labelpos="Below"
-              />
+              />}
             </div>
           ))}
         </div>
         {attributedItems.length > 0 && (
-          <section
-            className="CommunicationSupportPanel__displayAttribution"
-            aria-label={attributionLabel}
-          >
-            <strong>{attributionLabel}</strong>
+          <details className="CommunicationSupportPanel__displayAttribution">
+            <summary>{attributionLabel}</summary>
             <ul>
               {attributedItems.map(item => (
                 <li key={item.key}>
@@ -204,7 +279,7 @@ export default function ReceiverDisplay({
                 </li>
               ))}
             </ul>
-          </section>
+          </details>
         )}
         {onShare && (
           <section className="CommunicationSupportPanel__displayShare">
@@ -220,7 +295,7 @@ export default function ReceiverDisplay({
             {shareNotice && <p role="status">{shareNotice}</p>}
           </section>
         )}
-        <section
+        {!readOnly && <section
           className="CommunicationSupportPanel__displayFeedback"
           aria-label={feedbackQuestion}
         >
@@ -240,8 +315,8 @@ export default function ReceiverDisplay({
             <PatientActionButton
               action={PATIENT_ACTION_IDS.notUnderstood}
               className="CommunicationSupportPanel__feedbackButton CommunicationSupportPanel__feedbackButton--notUnderstood"
-              onClick={() =>
-                handleFeedback(RECEIVER_PATIENT_FEEDBACK.notUnderstood)
+              onClick={event =>
+                handleFeedback(RECEIVER_PATIENT_FEEDBACK.notUnderstood, event)
               }
               label={notUnderstoodLabel}
               ariaLabel={notUnderstoodLabel}
@@ -256,13 +331,17 @@ export default function ReceiverDisplay({
               ariaLabel={repeatRequestedLabel}
             />
           </div>
-        </section>
+        </section>}
+        {speechFailed && <p role="status">暂时无法播放声音，可让身边的人看图 <a className="CommunicationSupportPanel__soundLink" href="/settings/speech"><VolumeUpIcon aria-hidden="true" />声音设置</a><WeChatSpeechHint /></p>}
       </FullScreenDialogContent>
     </FullScreenDialog>
   );
 }
 
 ReceiverDisplay.propTypes = {
+  readOnly: PropTypes.bool,
+  historyNotice: PropTypes.string,
+  historyActions: PropTypes.node,
   open: PropTypes.bool.isRequired,
   title: PropTypes.node.isRequired,
   items: PropTypes.arrayOf(

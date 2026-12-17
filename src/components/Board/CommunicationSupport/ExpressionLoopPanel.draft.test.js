@@ -19,6 +19,7 @@ const person = id => ({
 });
 const orderedPeople = [person('person-a'), person('person-b'), person('person-a')];
 const defaultSentence = '合成林安和合成林安今晚不回家吃饭';
+const clarificationOutput = [{ id: 'me', label: '我' }, { id: 'water', label: '水' }];
 function fixture({ sentence = defaultSentence, output = orderedPeople, rejected = false } = {}) {
   const data = new Map();
   let fail = false;
@@ -119,6 +120,7 @@ test('cold restore asks first, retains repeated identities and selected text, an
   expect(wrapper.find('ExpressionLoopPanel').prop('output').map(item => item.personId))
     .toEqual(['person-a', 'person-b', 'person-a']);
   expect(wrapper.find('button.CommunicationSupportPanel__candidate').first().text()).toBe(defaultSentence);
+  expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(1);
   act(() => jest.advanceTimersByTime(60000));
   expect(onSpeak).not.toHaveBeenCalled();
   expect(onGenerateAiSentences).not.toHaveBeenCalled();
@@ -234,7 +236,7 @@ test('AI cannot dispatch when the input snapshot cannot be durably saved', async
 });
 
 test('unknown AI result remains explicitly recoverable after remount, without implicit requests', async () => {
-  const f = fixture();
+  const f = fixture({ sentence: '我水。', output: clarificationOutput });
   const onGenerateAiSentences = jest.fn(request => {
     getExpressionDraftRequestContext(request).beforeDispatch({
       requestId: 'synthetic-request', fingerprint: 'synthetic-fingerprint',
@@ -243,7 +245,7 @@ test('unknown AI result remains explicitly recoverable after remount, without im
     });
     return Promise.reject(Object.assign(new Error('synthetic response lost'), { code: 'AI_REQUEST_RESULT_UNKNOWN' }));
   });
-  const first = controlled({ expressionDraftService: f.service(), aiAvailable: true, onGenerateAiSentences });
+  const first = controlled({ expressionDraftService: f.service(), conversationContext: { turns: [{ direction: 'receive', text: '你想喝什么？' }] }, aiAvailable: true, onGenerateAiSentences });
   resume(first);
   await act(async () => { await action(first, PATIENT_ACTION_IDS.improve).prop('onClick')(); });
   first.update();
@@ -325,7 +327,7 @@ test('silent storage failure is reported by readback and blocks implicit success
 });
 
 test('late response after panel exit stays in the journal and cannot replace restored candidates', async () => {
-  const f = fixture();
+  const f = fixture({ sentence: '我水。', output: clarificationOutput });
   let complete;
   const onGenerateAiSentences = jest.fn(request => new Promise(resolve => {
     const ticket = {
@@ -337,10 +339,10 @@ test('late response after panel exit stays in the journal and cannot replace res
     context.beforeDispatch(ticket);
     complete = () => {
       context.afterResponse(ticket, true);
-      resolve({ candidates: ['合成林安和合成林安回家'] });
+      resolve({ candidates: ['请把水递给我。'] });
     };
   }));
-  const wrapper = controlled({ expressionDraftService: f.service(), aiAvailable: true, onGenerateAiSentences });
+  const wrapper = controlled({ expressionDraftService: f.service(), conversationContext: { turns: [{ direction: 'receive', text: '你想喝什么？' }] }, aiAvailable: true, onGenerateAiSentences });
   resume(wrapper);
   let task;
   await act(async () => { task = action(wrapper, PATIENT_ACTION_IDS.improve).prop('onClick')(); });
@@ -348,7 +350,8 @@ test('late response after panel exit stays in the journal and cannot replace res
   await act(async () => { complete(); await task; });
   act(() => { wrapper.setProps({ active: true }); });
   wrapper.update();
-  expect(wrapper.find('button.CommunicationSupportPanel__candidate').first().text()).toBe(defaultSentence);
+  expect(wrapper.find('button.CommunicationSupportPanel__candidate').length).toBe(0);
+  expect(wrapper.text()).toContain('我水。原图词 · 待澄清');
   expect(wrapper.text()).toContain('核对上次结果');
   expect(onGenerateAiSentences).toHaveBeenCalledTimes(1);
   expect(f.service().load().snapshot.pendingAi.requestId).toBe('synthetic-late-request');

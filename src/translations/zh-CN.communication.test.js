@@ -1,6 +1,10 @@
 import boardsFixture from '../api/boards.json';
+import coreBoards from '../api/corePicSeePal.json';
+import settingsMessages from '../components/Settings/Tuyujia/Tuyujia.messages';
 import zhMessages from './zh-CN.communication';
 import reviewedAacMessages from './zh-CN.aac-review.json';
+
+jest.unmock('react-intl');
 
 const REVIEWED_MIXED_SCRIPT_LABEL_KEYS = new Set([
   'symbol.clothesGeneral.t-Shirt',
@@ -27,16 +31,18 @@ function resolveDefaultTileLabel(tile) {
 }
 
 describe('CBoard Chinese communication vocabulary', () => {
-  test('applies every reviewed AAC label to a real default tile', () => {
+  test('applies reviewed messages to real advanced/core tiles or settings', () => {
+    const settingIds = new Set(Object.values(settingsMessages).map(message => message.id));
     const defaultLabelKeys = new Set(
-      boardsFixture.advanced.flatMap(board =>
+      [...boardsFixture.advanced, ...coreBoards].flatMap(board =>
         board.tiles.map(tile => tile.labelKey)
       )
     );
     const unusedOrMismatched = Object.entries(reviewedAacMessages)
       .filter(
         ([labelKey, label]) =>
-          !defaultLabelKeys.has(labelKey) || zhMessages[labelKey] !== label
+          (!defaultLabelKeys.has(labelKey) && !settingIds.has(labelKey)) ||
+          zhMessages[labelKey] !== label
       )
       .map(([labelKey, label]) => ({
         labelKey,

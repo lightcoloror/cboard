@@ -83,6 +83,28 @@ test('rejects new links across conversations and prevents link injection on upda
   const draft = f.repo.createReceiverDraft(f.entry);
   expect(f.repo.updateReceiverDraft(draft, withReceiverRepair(f.entry, f.source)).repairOfRecordId).toBeUndefined();
 });
+
+test('history repair reuses its own draft and leaves an unrelated draft alone', () => {
+  const f = fixture();
+  const entry = withReceiverRepair(f.entry, f.source);
+  const other = f.repo.createReceiverDraft({ ...f.entry, inputText: '别的草稿' });
+  expect(f.repo.getReceiverHistoryRepairStatus(f.source.id)).toBe('draft-conflict');
+  expect(() => f.repo.createReceiverDraft(entry, { fromHistory: true })).toThrow('已有其他接收草稿');
+  expect(f.repo.loadResumableReceiverRecord()).toEqual(other);
+  f.repo.discardResumableReceiverRecord(other.id);
+  expect(f.repo.getReceiverHistoryRepairStatus(f.source.id)).toBe('ready');
+  const repair = f.repo.createReceiverDraft(entry, { fromHistory: true });
+  expect(repair).toMatchObject({ repairOfRecordId: f.source.id, repairSourceSessionId: f.source.sessionId });
+  expect(f.repo.createReceiverDraft(entry, { fromHistory: true }).id).toBe(repair.id);
+});
+
+test.each(['patientId', 'workspaceId', 'sessionId', 'missing'])('history repair rejects invalid source %s', field => {
+  const f = fixture();
+  f.repo.overwriteReceiverRecords(field === 'missing' ? [] : [{ ...f.source, [field]: 'other' }]);
+  expect(f.repo.getReceiverHistoryRepairStatus(f.source.id)).toBe('unavailable');
+  const entry = { ...withReceiverRepair(f.entry, f.source), sessionId: 'other' };
+  expect(() => f.repo.createReceiverDraft(entry, { fromHistory: true })).toThrow('不能在当前会话关联更正');
+});
 test('remote history refresh preserves only this local scope linkage', () => {
   const f = fixture(), draft = f.repo.createReceiverDraft(withReceiverRepair(f.entry, f.source));
   const local = f.repo.confirmReceiverDraft(draft, f.entry);

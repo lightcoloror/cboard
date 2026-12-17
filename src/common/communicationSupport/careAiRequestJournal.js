@@ -45,9 +45,11 @@ export function createCareAiRequestJournal({ storage }) {
           if (field !== 'familyId' && !scope[field]) throw storageError();
         }
         if (
-          !['communication-sentences', 'communication-resegment'].includes(
-            input.operation
-          )
+          ![
+            'communication-sentences',
+            'communication-resegment',
+            'communication-pictogram-review'
+          ].includes(input.operation)
         )
           throw storageError();
         const body = JSON.parse(JSON.stringify(input.body));

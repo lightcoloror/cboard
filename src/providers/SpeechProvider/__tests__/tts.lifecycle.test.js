@@ -121,6 +121,19 @@ describe('existing CBoard speech engine lifecycle', () => {
     audioData: new Uint8Array([1])
   });
 
+  test('undefined speechSynthesis returns no local voices and reports playback failure', async () => {
+    window.speechSynthesis = undefined;
+    let isolated;
+    jest.isolateModules(() => { isolated = require('../tts').default; });
+    try {
+      expect(isolated.isSupported()).toBe(false);
+      await expect(isolated.getPlatformVoicesAsync()).resolves.toEqual([]);
+      const onend = jest.fn();
+      await isolated.speak('测试', { voiceURI: 'missing', onend });
+      expect(onend).toHaveBeenCalledWith(expect.objectContaining({ error: true }));
+    } finally { window.speechSynthesis = platform; }
+  });
+
   test('cancel invalidates delayed Azure synthesis, settles once, and clears its alert', async () => {
     const done = jest.fn();
     await tts.speak(

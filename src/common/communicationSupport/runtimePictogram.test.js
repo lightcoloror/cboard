@@ -73,6 +73,11 @@ describe('runtime pictogram contract', () => {
     });
 
     expect(pictogram).toEqual({
+      semanticRecord: expect.objectContaining({
+        labels: { zh: '家里的药盒', en: '' },
+        source: pictogram.source,
+        review: expect.objectContaining({ missing: expect.arrayContaining(['en']) })
+      }),
       id: 'device_private_missing_missing-1',
       label: '家里的药盒',
       vocalization: '家里的药盒',

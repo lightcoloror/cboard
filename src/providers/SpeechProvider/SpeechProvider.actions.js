@@ -341,7 +341,7 @@ export function speak(text, onend = () => {}, overrides = {}) {
         // End before the callback: it may synchronously start the next frame.
         if (!request.canceled && !pendingSpeech.size) dispatch(endSpeech());
         if (!request.canceled && event?.error && event.reason !== 'stopped') {
-          dispatch(showNotification('', 'cloudSpeakError'));
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event('tuyujia-speech-failed'));
         }
         try {
           onend(event);
@@ -356,7 +356,7 @@ export function speak(text, onend = () => {}, overrides = {}) {
       clearTimeout(alertTimer);
       alertTimer = setTimeout(() => {
         if (!finished && !request.canceled)
-          dispatch(showNotification('', 'cloudSpeakError'));
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event('tuyujia-speech-failed'));
       }, REASONABLE_TIME_TO_AWAIT);
       return alertTimer;
     };

@@ -216,6 +216,7 @@ describe('communication API calls', () => {
     const result = await API.searchCommunicationPictograms([
       '苹果',
       '苹果',
+      '药瓶',
       '',
       ...Array.from({ length: 20 }, (_, index) => `词${index}`)
     ]);
@@ -241,6 +242,18 @@ describe('communication API calls', () => {
         license: 'CC BY-SA 2.0 UK'
       })
     );
+  });
+
+  test('comparison keeps only requested tokens and does not claim success on an invalid image', async () => {
+    const post = jest.spyOn(API.axiosInstance, 'post').mockResolvedValue({
+      data: { completedTokens: ['水', '药瓶', '无关'], results: [
+        { token: '药瓶', pictogram: { id: 'bad', imageUrl: 'https://evil.example/image.png' } },
+        { token: '无关', pictogram: { id: 'extra', imageUrl: '/pictograms/arasaac/42/image' } }
+      ] }
+    });
+    expect(await API.searchCommunicationPictograms(['水', '药瓶'], { compareLibraries: true }))
+      .toEqual({ results: [], completedTokens: ['水'] });
+    expect(post).toHaveBeenCalledWith('/pictograms/search', { tokens: ['水', '药瓶'], compareLibraries: true });
   });
 
   test('keeps confirmed and draft receiver history local', async () => {

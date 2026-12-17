@@ -1,7 +1,9 @@
 import {
   EXPRESSION_PIPELINE_CONTRACT_VERSION,
   buildExpressionHistoryEntry,
+  buildExpressionNegationReview,
   buildExpressionLoopState,
+  buildPartnerExpressionLoopState,
   buildExpressionLoopStateFromSavedPhrase,
   buildExpressionOutputSignature,
   buildExpressionSavedPhraseEntry,
@@ -22,6 +24,49 @@ function createOutput() {
 }
 
 describe('expressionPipeline', () => {
+  test('offers both readings for a matching latest received negation question', () => {
+    const output = ['我', '喝', '水'].map((label, id) => ({ label, id }));
+    const receive = { direction: 'receive', text: '你刚摇头说不喝水，是吗？' };
+    const result = buildExpressionNegationReview(output, { turns: [receive] });
+    expect(result).toMatchObject({
+      outputSnapshot: output,
+      candidateSentences: ['我喝水。', '我不喝水。'],
+      needsPartnerChoice: true,
+      partnerSelected: false
+    });
+    expect(selectExpressionCandidate(result, 1)).toMatchObject({ selectedIndex: 1, partnerSelected: true });
+    expect(buildExpressionNegationReview(output, { turns: [receive, { direction: 'express', text: '我喝水。' }] })).toBeNull();
+    expect(buildExpressionNegationReview([...output, { label: '牛奶' }], { turns: [receive] })).toBeNull();
+  });
+
+  test.each([
+    '你刚说不想吃饭，对吗？',
+    '家属觉得你刚说不喝水，是吗？',
+    '你想喝水吗？',
+    '你刚说不要不要喝水，是吗？'
+  ])('leaves the existing words alone for %s', text => {
+    const output = ['我', '喝', '水'].map(label => ({ label }));
+    expect(buildExpressionNegationReview(output, { turns: [{ direction: 'receive', text }] })).toBeNull();
+  });
+
+  test.each([
+    [['我', '茶'], ['我想喝茶。', '请把茶递给我。']],
+    [['我', '要', '面包'], ['我想吃面包。', '我想要面包。']],
+    [['我', '不', '药片'], ['我不想吃药片。', '那不是我的药片。']],
+    [['爸爸', '奶奶', '书'], ['爸爸把书递给奶奶。', '奶奶把书递给爸爸。']]
+  ])('presents distinct possible readings of %j for explicit partner selection', (labels, sentences) => {
+    const state = buildPartnerExpressionLoopState(labels.map(label => ({ label })));
+    expect(state.candidateSentences).toEqual(sentences);
+    expect(state.partnerSelected).toBe(false);
+    expect(selectExpressionCandidate(state, 1)).toMatchObject({ selectedIndex: 1, partnerSelected: true });
+  });
+
+  test('keeps an explicit refusal literal and exposes an incomplete desire for review', () => {
+    const from = labels => buildPartnerExpressionLoopState(labels.map(label => ({ label })));
+    expect(from(['我', '不', '喝', '茶']).candidateSentences).toEqual(['我不喝茶。']);
+    expect(from(['我', '想'])).toMatchObject({ candidateSentences: ['我想。'], needsPartnerChoice: true, partnerSelected: false });
+  });
+
   test('builds candidates from an immutable output snapshot', () => {
     const output = createOutput();
     const state = buildExpressionLoopState(output, 3);

@@ -334,6 +334,37 @@ describe('communicationAi contract', () => {
     }
   );
 
+  test.each([
+    ['请把药喝了一点', ['请', '把', '药', '喝', '了', '一点'], ['请', '把', '药', '喝了', '一点'], ['喝']],
+    ['喝水喝水', ['喝', '水', '喝', '水'], ['喝水', '喝水'], ['喝', '水', '喝', '水']]
+  ])('keeps the current pictures when AI merges a pictured word in %s', (text, localTokens, tokens, pictured) => {
+    const boards = createBoards();
+    const local = buildReceiverLoopState(text, boards, {
+      preSegmented: localTokens, preserveSegments: true, allowPartial: false
+    });
+    expect(local.reviewItems.filter(item => item.tile).map(item => item.token)).toEqual(pictured);
+    const result = applyCommunicationAiResegmentation({
+      text, boards, currentReviewItems: local.reviewItems, response: { tokens }
+    });
+    expect(result).toMatchObject({ applied: false, reason: 'picture-regression' });
+    expect(result.reviewItems).toBe(local.reviewItems);
+  });
+
+  test('allows recovering a missing picture while preserving an existing picture', () => {
+    const text = '请喝水';
+    const boards = createBoards();
+    const local = buildReceiverLoopState(text, boards, {
+      preSegmented: ['请喝', '水'], preserveSegments: true, allowPartial: false
+    });
+    expect(local.reviewItems[0].tile).toBeNull();
+    const result = applyCommunicationAiResegmentation({
+      text, boards, currentReviewItems: local.reviewItems, response: { tokens: ['请', '喝', '水'] }
+    });
+    expect(result.applied).toBe(true);
+    expect(result.reviewItems[1].tile.tile.id).toBe('drink');
+    expect(result.reviewItems[2].tile).toBe(local.reviewItems[1].tile);
+  });
+
   test('retains repeated occurrences and disables unsafe substring image matches', () => {
     const text = '喝水喝水开心果';
     const boards = [

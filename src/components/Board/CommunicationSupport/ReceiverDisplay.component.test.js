@@ -1,13 +1,12 @@
 import React from 'react';
-import { shallow } from 'enzyme';
+import { mount, shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import FullScreenDialog from '../../UI/FullScreenDialog';
 import ReceiverDisplay from './ReceiverDisplay.component';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
-import fs from 'fs';
-import path from 'path';
 
+jest.mock('../../UI/BackButton', () => () => null);
 jest.mock('../Symbol', () => {
   return function MockSymbol(props) {
     return <div className="MockSymbol">{props.label}</div>;
@@ -15,6 +14,23 @@ jest.mock('../Symbol', () => {
 });
 
 describe('ReceiverDisplay', () => {
+  test('shows a quiet voice failure hint while keeping the pictures visible', () => {
+    const oldUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Android MicroMessenger' });
+    const wrapper = mount(<ReceiverDisplay open title="展示" items={[{ id: 'water', label: '水' }]}
+      feedbackQuestion="明白了吗" understoodLabel="明白" notUnderstoodLabel="不明白"
+      repeatRequestedLabel="再说一次" onClose={jest.fn()} onFeedback={jest.fn()} onReplay={jest.fn()} />);
+    act(() => window.dispatchEvent(new Event('tuyujia-speech-failed')));
+    wrapper.update();
+    expect(wrapper.text()).toContain('暂时无法播放声音，可让身边的人看图');
+    expect(wrapper.text()).toContain('用 Chrome / Edge 打开后可重试播报');
+    expect(wrapper.text()).toContain('复制链接');
+    expect(wrapper.find('a[href="/settings/speech"]').exists()).toBe(true);
+    expect(wrapper.find('.CommunicationSupportPanel__displayItem')).toHaveLength(1);
+    wrapper.unmount();
+    if (oldUserAgent) Object.defineProperty(navigator, 'userAgent', oldUserAgent);
+    else delete navigator.userAgent;
+  });
   test('renders matched symbols inside the dedicated full-screen surface', () => {
     const wrapper = shallow(
       <ReceiverDisplay
@@ -62,8 +78,7 @@ describe('ReceiverDisplay', () => {
     ).toEqual(
       expect.objectContaining({
         role: 'list',
-        'aria-label': '按顺序排列的图片序列',
-        tabIndex: 0
+        'aria-label': '按顺序排列的图片序列'
       })
     );
     wrapper
@@ -133,9 +148,10 @@ describe('ReceiverDisplay', () => {
       wrapper
         .find(PatientActionButton)
         .filterWhere(button => button.prop('action') === action)
-        .simulate('click');
+        .simulate('click', { type: 'click' });
       expect(onFeedback).toHaveBeenCalledTimes(1);
-      expect(onFeedback).toHaveBeenCalledWith(feedback);
+      if (feedback === 'not_understood') expect(onFeedback).toHaveBeenCalledWith(feedback, { type: 'click' });
+      else expect(onFeedback).toHaveBeenCalledWith(feedback);
       expect(onReplay).toHaveBeenCalledTimes(
         action === PATIENT_ACTION_IDS.repeat ? 1 : 0
       );
@@ -192,31 +208,24 @@ describe('ReceiverDisplay', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  test('uses a vertical strip in portrait and a horizontal strip in landscape', () => {
-    const css = fs.readFileSync(
-      path.join(__dirname, 'CommunicationSupportPanel.css'),
-      'utf8'
+  test('keeps punctuation in the source while switching between compact and scroll views', () => {
+    const wrapper = shallow(
+      <ReceiverDisplay open title="接收端全屏展示" speechText="我，喝水。"
+        items={[
+          { id: 'me', label: '我', image: '/me.svg' },
+          { id: 'comma', label: '，', textOnly: true },
+          { id: 'water', label: '喝水', image: '/water.svg' },
+          { id: 'period', label: '。', textOnly: true }
+        ]}
+        feedbackQuestion="你明白了吗？" understoodLabel="明白了" notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再说一次" onClose={jest.fn()} onFeedback={jest.fn()} onReplay={jest.fn()} />
     );
-    const baseStart = css.indexOf(
-      '.CommunicationSupportPanel__displayOverlay {'
-    );
-    const baseEnd = css.indexOf(
-      '.CommunicationSupportPanel__displayItem {',
-      baseStart
-    );
-    const landscapeStart = css.indexOf('@media (orientation: landscape)');
-    const landscapeEnd = css.indexOf(
-      '.CommunicationSupportPanel__displayFeedback {',
-      landscapeStart
-    );
-    const baseRule = css.slice(baseStart, baseEnd);
-    const landscapeRule = css.slice(landscapeStart, landscapeEnd);
-
-    expect(baseRule).toContain('flex-direction: column');
-    expect(baseRule).toContain('overflow-y: auto');
-    expect(baseRule).toContain('scroll-snap-type: y proximity');
-    expect(landscapeRule).toContain('flex-direction: row');
-    expect(landscapeRule).toContain('overflow-x: auto');
-    expect(landscapeRule).toContain('scroll-snap-type: x proximity');
+    const cards = () => wrapper.find('.CommunicationSupportPanel__displayItem');
+    expect(wrapper.find('.CommunicationSupportPanel__originalText').text()).toBe('我，喝水。');
+    expect(cards().map(item => item.key())).toEqual(['me-0', 'water-1']);
+    expect(wrapper.find('.CommunicationSupportPanel__displayOverlay--all')).toHaveLength(1);
+    wrapper.find('button').filterWhere(button => button.text() === '拖动查看').simulate('click');
+    expect(wrapper.find('.CommunicationSupportPanel__displayOverlay--scroll').prop('tabIndex')).toBe(0);
+    expect(cards().map(item => item.key())).toEqual(['me-0', 'water-1']);
   });
 });

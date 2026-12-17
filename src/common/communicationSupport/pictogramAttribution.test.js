@@ -177,3 +177,15 @@ describe('pictogram attribution contract', () => {
     });
   });
 });
+
+test('keeps the bundled Jellow nurse source when only its local path is available', () => {
+  expect(getPictogramAttribution({image: '/symbols/jellow/6308.png'})).toMatchObject({
+    provider: 'globalsymbols', originalId: '6308', repoKey: 'jellow',
+    author: 'IDC School of Design', license: 'CC BY-NC-SA 4.0'
+  });
+});
+
+test.each(['help-me', 'afraid', 'hungry', 'shout', 'you', 'open-box'])('credits only shipped AI artwork %s', name => {
+  expect(getPictogramAttribution({ image: '/symbols/tuyujia/' + name + '.png' }))
+    .toMatchObject({ provider: 'tuyujia', originalId: name, name: '图语家 · AI 生成图卡' });
+});

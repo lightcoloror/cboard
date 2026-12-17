@@ -56,13 +56,15 @@
       },
       {
         "labelKey": "symbol.pronouns.you",
-        "image": "/symbols/arasaac/you.png",
+        "image": "/symbols/tuyujia/you.png",
         "loadBoard": "",
         "sound": "",
         "type": "button",
         "backgroundColor": "#fff176",
         "linkedBoard": false,
-        "id": "3nOTlKxFY"
+        "id": "3nOTlKxFY",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "you"
       },
       {
         "labelKey": "symbol.pronouns.we",
@@ -206,13 +208,15 @@
       },
       {
         "labelKey": "symbol.peopleActions.toShout",
-        "image": "/symbols/arasaac/toShout.png",
+        "image": "/symbols/tuyujia/shout.png",
         "loadBoard": "",
         "sound": "",
         "type": "button",
         "backgroundColor": "#4CAF50",
         "linkedBoard": false,
-        "id": "xCLiX2AeP"
+        "id": "xCLiX2AeP",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "shout"
       },
       {
         "labelKey": "symbol.descriptiveDirection.up",
@@ -306,13 +310,15 @@
       },
       {
         "labelKey": "symbol.peopleActions.toWait",
-        "image": "/symbols/arasaac/toWait.png",
+        "image": "/symbols/arasaac/opensymbols/wait-12085.png",
         "loadBoard": "",
         "sound": "",
         "type": "button",
         "backgroundColor": "#4CAF50",
         "linkedBoard": false,
-        "id": "iiMiBtxhX"
+        "id": "iiMiBtxhX",
+        "pictogramProvider": "opensymbols",
+        "pictogramOriginalId": "12085"
       },
       {
         "labelKey": "symbol.descriptiveDirection.out",
@@ -525,14 +531,16 @@
         "id": "LkBBKE3Nh"
       },
       {
-        "labelKey": "symbol.peopleActions.toOpen",
-        "image": "/symbols/arasaac/toOpen.png",
+        "labelKey": "symbol.peopleActions.toOpenBox",
+        "image": "/symbols/tuyujia/open-box.png",
         "loadBoard": "",
         "sound": "",
         "type": "button",
         "backgroundColor": "#4CAF50",
         "linkedBoard": false,
-        "id": "7Mzj-msC4"
+        "id": "7Mzj-msC4",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "open-box"
       },
       {
         "labelKey": "symbol.descriptiveQuantity.different",
@@ -546,13 +554,15 @@
       },
       {
         "labelKey": "cboard.symbol.toWatchTv",
-        "image": "/symbols/arasaac/toWatchTv.png",
+        "image": "/symbols/arasaac/reviewed-actions/2782.png",
         "loadBoard": "",
         "sound": "",
         "type": "button",
         "backgroundColor": "#4CAF50",
         "linkedBoard": false,
-        "id": "ygm4POQVl7"
+        "id": "ygm4POQVl7",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "2782"
       },
       {
         "labelKey": "symbol.peopleActions.toPut",
@@ -1289,6 +1299,18 @@
         "id": "WdEIQoLbb"
       },
       {
+        "labelKey": "symbol.communicationConversation.phoneSomeone",
+        "image": "/symbols/arasaac/toCallOut.png",
+        "loadBoard": "",
+        "sound": "",
+        "type": "button",
+        "backgroundColor": "#4CAF50",
+        "linkedBoard": false,
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "36306",
+        "id": "tuyujia-action-phone-someone"
+      },
+      {
         "labelKey": "cboard.board.home",
         "image": "/symbols/arasaac/home.png",
         "loadBoard": "jjmlUcQs19",
@@ -1340,12 +1362,14 @@
       },
       {
         "labelKey": "symbol.communicationConversation.toCallOut",
-        "image": "/symbols/arasaac/toCallOut.png",
+        "image": "/symbols/mulberry/call_out_,_to.svg",
         "loadBoard": "",
         "sound": "",
         "type": "button",
         "backgroundColor": "#4CAF50",
         "linkedBoard": false,
+        "pictogramProvider": "mulberry",
+        "pictogramOriginalId": "call_out_,_to.svg",
         "id": "b9aD6gqYg"
       },
       {
@@ -1450,13 +1474,15 @@
       },
       {
         "labelKey": "symbol.peopleActions.toPull",
-        "image": "/symbols/mulberry/pull_,_to.svg",
+        "image": "/symbols/picom/58853.png",
         "loadBoard": "",
         "sound": "",
         "type": "button",
         "backgroundColor": "#4CAF50",
         "linkedBoard": false,
-        "id": "xS4k4XveL"
+        "id": "xS4k4XveL",
+        "pictogramProvider": "globalsymbols",
+        "pictogramOriginalId": "58853"
       },
       {
         "labelKey": "symbol.peopleActions.toPush",
@@ -1510,7 +1536,7 @@
           "9ePsznUmc",
           "SBorq37jf",
           "WdEIQoLbb",
-          null,
+          "tuyujia-action-phone-someone",
           null,
           null,
           null,
@@ -1726,8 +1752,9 @@
         "id": "1-h9mSN0A"
       },
       {
-        "labelKey": "symbol.descriptiveState.insideOut",
+        "labelKey": "symbol.descriptivePosition.insideRoom",
         "image": "/symbols/mulberry/inside_room.svg",
+        "communicationSynonyms": "里面",
         "loadBoard": "",
         "sound": "",
         "type": "button",
@@ -1916,7 +1943,7 @@
       },
       {
         "labelKey": "symbol.foodMealsAndSnacks.takeawayContainer",
-        "image": "/symbols/arasaac/takeawayContainer.png",
+        "image": "/symbols/tuyujia/takeaway-box-commons-70059284.png",
         "loadBoard": "",
         "sound": "",
         "type": "button",

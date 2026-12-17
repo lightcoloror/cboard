@@ -105,6 +105,7 @@ export class Navbar extends React.Component {
       onDeactivateScannerClick,
       onLockClick,
       onLockNotify,
+      compact,
       demoMode
     } = this.props;
 
@@ -123,6 +124,7 @@ export class Navbar extends React.Component {
               onBlur={this.onScannableBlur('backButton')}
             >
               <BackButton disabled={disabled} onClick={onBackClick} />
+              {compact && <span>返回上级图板</span>}
             </Scannable>
           </div>
           {isScannerActive && (
@@ -150,7 +152,8 @@ export class Navbar extends React.Component {
               {!isCordova() && <FullScreenButton />}
               {!demoMode && (
                 <React.Fragment>
-                  <SettingsButton component={Link} to="/settings" />
+                  {compact ? <div><SettingsButton component={Link} to="/settings" /><span>设置</span></div> :
+                    <SettingsButton component={Link} to="/settings" />}
                   <BoardShare
                     label={intl.formatMessage(messages.share)}
                     intl={this.props.intl}
@@ -172,6 +175,7 @@ export class Navbar extends React.Component {
           {!demoMode && (
             <div className={'personal__account'}>
               <UserIcon onClick={this.onUserIconClick} />
+              {compact && <span>账户</span>}
             </div>
           )}
           <div className={'open__lock'}>
@@ -180,6 +184,7 @@ export class Navbar extends React.Component {
               onLockTick={onLockNotify}
               onClick={onLockClick}
             />
+            {compact && <span>{isLocked ? '解锁' : '锁定'}</span>}
           </div>
         </div>
       </div>
@@ -215,6 +220,7 @@ Navbar.propTypes = {
   isScannerActive: PropTypes.bool,
   onDeactivateScannerClick: PropTypes.func,
   demoMode: PropTypes.bool,
+  compact: PropTypes.bool,
   history: PropTypes.object.isRequired
 };
 

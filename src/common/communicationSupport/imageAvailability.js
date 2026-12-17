@@ -13,6 +13,7 @@ export function classifyImageReference(value, userDataPath = '') {
 }
 
 export const IMAGE_AVAILABILITY_LABELS = {
+  checking: '正在检查本机图片…',
   available: '图片已核验可离线使用',
   unverified: '图片尚未核验',
   'not-cached': '尚未核验到离线缓存；图片可能仍可在线显示',

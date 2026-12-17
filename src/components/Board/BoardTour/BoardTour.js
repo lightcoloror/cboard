@@ -1,188 +1,29 @@
 import React from 'react';
-import PropTypes from 'prop-types';
-import { FormattedMessage } from 'react-intl';
-import Joyride, { STATUS } from 'react-joyride';
+import { createPortal } from 'react-dom';
+import ActionPictogramIcon from '../CommunicationSupport/ActionPictogramIcon';
+import './BoardTour.css';
 
-import messages from './../Board.messages';
-import './../Board.css';
-
-import DefaultBoardsGallery from '../../Communicator/CommunicatorToolbar/DefaultBoardSelector/DefaultBoardsGallery';
-
-const propTypes = {
-  isRootBoardTourEnabled: PropTypes.bool,
-  isUnlockedTourEnabled: PropTypes.bool,
-  isLocked: PropTypes.bool,
-  disableTour: PropTypes.func.isRequired
-};
-
-const joyRideStyles = {
-  options: {
-    arrowColor: '#eee',
-    backgroundColor: '#eee',
-    primaryColor: '#aa00ff',
-    textColor: '#333',
-    width: 500,
-    zIndex: 1000
-  }
-};
-
-const mobileLockedHelpStepStyles = {
-  tooltip: {
-    width: '90vw',
-    maxWidth: 700,
-    maxHeight: '95vh',
-    display: 'flex',
-    flexDirection: 'column'
-  },
-  tooltipContainer: {
-    overflowY: 'auto'
-  },
-  tooltipContent: {
-    padding: 0
-  }
-};
-
-function BoardTour({
-  isRootBoardTourEnabled,
-  isUnlockedTourEnabled,
-  isLocked,
-  disableTour,
-  intl,
-  onDefaultBoardOptionClick
-}) {
-  const unlockedHelpSteps = [
-    {
-      target: 'body',
-      placement: 'center',
-      hideCloseButton: true,
-      content: (
-        <h2>
-          <FormattedMessage {...messages.walkthroughStart} />
-        </h2>
-      )
-    },
-    {
-      hideCloseButton: true,
-      target: '.personal__account',
-      content: <FormattedMessage {...messages.walkthroughSignInUp} />
-    },
-    {
-      hideCloseButton: true,
-      target: '.edit__board__ride',
-      content: <FormattedMessage {...messages.walkthroughEditBoard} />
-    },
-    {
-      hideCloseButton: true,
-      target: '.EditToolbar__BoardTitle',
-      content: <FormattedMessage {...messages.walkthroughBoardName} />
-    },
-    {
-      hideCloseButton: true,
-      target: '.add__board__tile',
-      content: <FormattedMessage {...messages.walkthroughAddTile} />
-    },
-    {
-      hideCloseButton: true,
-      target: '.Communicator__title',
-      content: <FormattedMessage {...messages.walkthroughChangeBoard} />
-    },
-    {
-      hideCloseButton: true,
-      target: '.edit__communicator',
-      content: <FormattedMessage {...messages.walkthroughBuildCommunicator} />
-    },
-    {
-      hideCloseButton: true,
-      target: '.default__boards__selector',
-      content: (
-        <FormattedMessage {...messages.walkthroughDefaultBoardsSelector} />
-      )
-    }
-  ];
-
-  const lockedHelpSteps = [
-    {
-      target: 'body',
-      placement: 'center',
-      hideCloseButton: true,
-      styles: mobileLockedHelpStepStyles,
-      content: (
-        <>
-          <h2>
-            <FormattedMessage {...messages.walkthroughWelcome} />
-          </h2>
-          <p>
-            <FormattedMessage {...messages.walkthroughChooseABoard} />
-          </p>
-          <DefaultBoardsGallery
-            intl={intl}
-            onOptionClick={onDefaultBoardOptionClick}
-          />
-        </>
-      )
-    },
-    {
-      hideCloseButton: true,
-      target: '.open__lock',
-      content: <FormattedMessage {...messages.walkthroughUnlock} />
-    }
-  ];
-  return (
-    <div>
-      {isLocked && isRootBoardTourEnabled && (
-        <Joyride
-          callback={data => {
-            const { status } = data;
-            if ([STATUS.FINISHED, STATUS.SKIPPED].includes(status)) {
-              if (isRootBoardTourEnabled) {
-                disableTour({ isRootBoardTourEnabled: false });
-              }
-            }
-          }}
-          steps={lockedHelpSteps}
-          continuous={true}
-          showSkipButton={true}
-          showProgress={true}
-          disableOverlayClose={true}
-          run={isRootBoardTourEnabled}
-          styles={joyRideStyles}
-          locale={{
-            last: <FormattedMessage {...messages.walkthroughEndTour} />,
-            skip: <FormattedMessage {...messages.walkthroughCloseTour} />,
-            next: <FormattedMessage {...messages.walkthroughNext} />,
-            back: <FormattedMessage {...messages.walkthroughBack} />
-          }}
-        />
-      )}
-      {!isLocked && isUnlockedTourEnabled && (
-        <Joyride
-          callback={data => {
-            const { status } = data;
-            if ([STATUS.FINISHED, STATUS.SKIPPED].includes(status)) {
-              if (isUnlockedTourEnabled) {
-                disableTour({ isUnlockedTourEnabled: false });
-              }
-            }
-          }}
-          steps={unlockedHelpSteps}
-          continuous={true}
-          showSkipButton={true}
-          showProgress={true}
-          disableOverlayClose={true}
-          run={isUnlockedTourEnabled}
-          styles={joyRideStyles}
-          locale={{
-            last: <FormattedMessage {...messages.walkthroughEndTour} />,
-            skip: <FormattedMessage {...messages.walkthroughCloseTour} />,
-            next: <FormattedMessage {...messages.walkthroughNext} />,
-            back: <FormattedMessage {...messages.walkthroughBack} />
-          }}
-        />
-      )}
-    </div>
+export default function BoardTour({ isRootBoardTourEnabled, disableTour, reopen, onClose }) {
+  if (!isRootBoardTourEnabled && !reopen) return null;
+  const close = () => {
+    disableTour({ isRootBoardTourEnabled: false, isUnlockedTourEnabled: false });
+    if (onClose) onClose();
+  };
+  return createPortal(
+    <div className="TuyujiaWelcomeOverlay">
+      <section className="TuyujiaWelcome" role="dialog" aria-modal="true" aria-labelledby="tuyujia-welcome-title">
+        <h1 id="tuyujia-welcome-title">欢迎使用图语家</h1>
+        <p className="TuyujiaWelcome__intro">3 秒上手，轻松沟通</p>
+        <div className="TuyujiaWelcome__card">
+          <ActionPictogramIcon kind="receive" size={40} />
+          <div><h2>我说，出图给 TA 看</h2><p>家属点一下说话或打字，自动转成清晰大图给老人看。</p></div>
+        </div>
+        <div className="TuyujiaWelcome__card">
+          <ActionPictogramIcon kind="express" size={40} />
+          <div><h2>TA 点图，帮 TA 说</h2><p>老人点常用图卡（喝水、哪里疼、上厕所等），直接表达需求。</p></div>
+        </div>
+        <button className="TuyujiaWelcome__start" type="button" onClick={close}>开始使用</button>
+      </section>
+    </div>, document.body
   );
 }
-
-BoardTour.propTypes = propTypes;
-
-export default BoardTour;

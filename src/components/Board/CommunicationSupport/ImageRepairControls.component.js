@@ -16,20 +16,24 @@ export default function ImageRepairControls({ tile, operationKey, onAdopt, onCho
   if (!operation.current) operation.current = createImageRepairOperation();
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState({ status: 'unverified' });
+  const [checked, setChecked] = useState(null);
   const [candidate, setCandidate] = useState(null);
   const [notice, setNotice] = useState('');
   const [retry, setRetry] = useState(0);
+  const result = checked?.key === key && checked.retry === retry ? checked.value : { status: 'checking' };
   const [choosing, setChoosing] = useState(false);
   const choiceVersion = useRef(0);
   const choice = choiceVersion.current;
   useEffect(() => {
     let alive = true; const epoch = currentImageOperationEpoch();
     choiceVersion.current += 1;
-    setCandidate(null); setChoosing(false); setResult({ status: 'unverified' }); setNotice('');
+    setCandidate(null); setChoosing(false); setNotice('');
     operation.current.cancel(); busyRef.current = false; setBusy(false);
-    verifyBrowserLocalImage(tile.image).then(value => {
-      if (alive && active.current === key && epoch === currentImageOperationEpoch()) setResult(value);
+    const finish = value => {
+      if (alive && active.current === key && epoch === currentImageOperationEpoch()) setChecked({ key, retry, value });
+    };
+    verifyBrowserLocalImage(tile.image).then(finish, () => {
+      finish({ status: 'check-failed' });
     });
     return () => { alive = false; choiceVersion.current += 1; operation.current.cancel(); };
   }, [key, retry]); // A new editing snapshot invalidates every late result.
@@ -55,8 +59,8 @@ export default function ImageRepairControls({ tile, operationKey, onAdopt, onCho
   }
   const path = originalPublicImagePath(tile);
   return <div className="CommunicationSupportPanel__imageRepair">
-    <span role="status">{imageAvailabilityMessage(result)}</span>
-    {result.status !== 'available' && <div>
+    <span role="status" aria-busy={result.status === 'checking'}>{imageAvailabilityMessage(result)}</span>
+    {result.status !== 'available' && result.status !== 'checking' && <div>
       <Button size="small" disabled={busy} onClick={() => setRetry(value => value + 1)}>重新检查</Button>
       {path && <Button size="small" disabled={busy} onClick={() => prepare(async () => {
         const image = await readPersonalImageBlob(await API.downloadCommunicationPictogram({ image: path }));

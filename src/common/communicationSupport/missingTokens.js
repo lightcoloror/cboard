@@ -8,6 +8,7 @@ import {
   isAutomaticCommunicationCandidateAllowed
 } from './chineseLexicon';
 import { rankPictogramCandidates } from './pictogramSemantics';
+import { isPictogramAllowedInContext } from './pictogramSearchContext';
 import { applyCommunicationContextGuards } from './symbolMatching';
 
 export const MISSING_TOKEN_STATUSES = {
@@ -47,12 +48,34 @@ export function normalizeMissingTokenSuggestions(
     : normalized.slice(0, MAX_MISSING_TOKEN_SUGGESTIONS);
 }
 
-export function getMissingTokenSuggestions(record) {
+export function rejectedPictureIds(record) {
+  return Array.isArray(record?.rejectedPictureIds)
+    ? record.rejectedPictureIds.filter(id => typeof id === 'string' && id.length <= 200).slice(-32)
+    : [];
+}
+
+export function rejectSuggestion(record, picture) {
+  const remaining = getMissingTokenSuggestions(record).filter(item => item.id !== picture.id);
+  return {
+    status: remaining.length ? 'suggested' : 'new',
+    rejectedPictureId: picture.id,
+    suggestedPictograms: remaining
+  };
+}
+
+export function getMissingTokenSuggestions(record, sourceText) {
+  const rejected = rejectedPictureIds(record);
+  const score = picture => {
+    if (picture.semantics?.relation === 'reviewed') return 0;
+    return ({ clear: 1, ambiguous: 3, uncertain: 4 })[picture.visualReview] || 2;
+  };
   return normalizeMissingTokenSuggestions(
     record && record.suggestedPictograms,
     record && record.suggestedPictogram,
     record && record.normalizedToken
-  );
+  ).filter(picture => !rejected.includes(picture.id) &&
+    isPictogramAllowedInContext(record.normalizedToken, picture, { sourceText }))
+    .sort((a, b) => score(a) - score(b));
 }
 
 export function countPendingMissingTokens(
@@ -98,7 +121,9 @@ export function findSafeLocalMissingTokenResolutions(records, catalog) {
     }
 
     const normalizedToken = normalizeMissingTokenText(record.normalizedToken);
-    if (!normalizedToken) return [];
+    // A verified standalone negative remains useful. Do not infer a whole
+    // negative or a transfer from an isolated action/object synonym.
+    if (!normalizedToken || /^(?:不要|不能|不想|不是|没有|禁止).+|递给|给我|给你|我给|你给/.test(normalizedToken)) return [];
 
     const matchingCandidates = candidates.filter(candidate => {
       const tile = candidate && candidate.tile;
@@ -343,10 +368,17 @@ export function reviewMissingTokenRecord(
 
   const updated = {
     ...target,
+    ...(Number.isInteger(review.nextLibraryPage) ? { nextLibraryPage: review.nextLibraryPage } : {}),
+    ...(typeof review.libraryChecked === 'boolean' ? { libraryChecked: review.libraryChecked } : {}),
     status,
     updatedAt: now()
   };
 
+  if (review.rejectedPictureId) {
+    if (!getMissingTokenSuggestions(target).some(p => p.id === review.rejectedPictureId))
+      throw new TypeError('Only a current suggestion can be rejected');
+    updated.rejectedPictureIds = [...rejectedPictureIds(target), review.rejectedPictureId].slice(-32);
+  }
   if (status === MISSING_TOKEN_STATUSES.resolved) {
     updated.resolvedPictogramId = resolvedPictogramId;
     updated.resolvedPictogram = resolvedPictogram;
@@ -444,7 +476,7 @@ export function filterMissingTokenResolutionsByCorrectionMemory(
   });
 }
 
-export function applyMissingTokenResolutions(reviewItems, records, catalog) {
+export function applyMissingTokenResolutions(reviewItems, records, catalog, sourceText) {
   const resolvedByToken = new Map(
     (Array.isArray(records) ? records : [])
       .filter(
@@ -491,6 +523,9 @@ export function applyMissingTokenResolutions(reviewItems, records, catalog) {
     const candidate =
       catalogByPictogramId.get(record.resolvedPictogramId) ||
       buildRuntimeCommunicationCatalogItem(record.resolvedPictogram);
+    if (candidate && !isPictogramAllowedInContext(item.token, candidate.tile, {
+      sourceText, label: candidate.displayLabel
+    })) return item;
     // Re-check old automatic resolutions as well as newly proposed ones. An
     // explicitly reviewed caregiver choice remains available as a manual choice.
     if (

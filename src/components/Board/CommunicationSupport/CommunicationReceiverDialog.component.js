@@ -11,8 +11,10 @@ export default function CommunicationReceiverDialog({
   title,
   subtitle,
   closeLabel,
+  inline,
   children
 }) {
+  if (inline) return <div hidden={!open}>{children}</div>;
   return (
     <Dialog
       fullScreen
@@ -22,15 +24,15 @@ export default function CommunicationReceiverDialog({
     >
       <DialogTitle id="communication-receiver-title">
         <div className="CommunicationSupportPanel__receiverHeader">
+          <Button color="primary" variant="contained" onClick={onClose} style={{ minWidth: 44, minHeight: 44 }}>
+            ← {closeLabel}
+          </Button>
           <div>
             <strong>{title}</strong>
             <p className="CommunicationSupportPanel__receiverSubtitle">
               {subtitle}
             </p>
           </div>
-          <Button color="primary" variant="contained" onClick={onClose}>
-            {closeLabel}
-          </Button>
         </div>
       </DialogTitle>
       <DialogContent className="CommunicationSupportPanel__receiverScreen">
@@ -46,10 +48,12 @@ CommunicationReceiverDialog.propTypes = {
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string.isRequired,
   closeLabel: PropTypes.string.isRequired,
-  children: PropTypes.node
+  children: PropTypes.node,
+  inline: PropTypes.bool
 };
 
 CommunicationReceiverDialog.defaultProps = {
   open: false,
+  inline: false,
   children: null
 };

@@ -3,6 +3,7 @@ import { mount } from 'enzyme';
 import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.component';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
+import { EMERGENCY_COMMUNICATION_PHRASES } from '../../../common/communicationSupport/emergencyCommunication';
 
 describe('EmergencyCommunicationDialog', () => {
   test('speaks and records an emergency phrase from an independent screen', () => {
@@ -15,19 +16,6 @@ describe('EmergencyCommunicationDialog', () => {
         onClose={onClose}
         onSpeak={onSpeak}
         onConfirm={onConfirm}
-        boards={[
-          {
-            id: 'emergency',
-            name: '紧急沟通',
-            tiles: [
-              {
-                id: 'help',
-                label: '帮帮我',
-                image: '/help.png'
-              }
-            ]
-          }
-        ]}
       />
     );
 
@@ -49,14 +37,34 @@ describe('EmergencyCommunicationDialog', () => {
       wrapper.find('.CommunicationSupportPanel__displayOverlay')
     ).toHaveLength(0);
     expect(
-      wrapper.find('.CommunicationSupportPanel__emergencyPictogram').prop('src')
-    ).toBe('/help.png');
-    expect(
       wrapper
         .find(PatientActionButton)
         .filterWhere(
           button => button.prop('action') === PATIENT_ACTION_IDS.back
         )
     ).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  test('renders the fixed pictogram for every card without a board or punctuation fallback', () => {
+    const wrapper = mount(
+      <EmergencyCommunicationDialog open onClose={jest.fn()} onSpeak={jest.fn()} onConfirm={jest.fn()} />
+    );
+    const cards = wrapper.find('button[data-emergency-phrase]');
+    expect(cards.map(card => card.prop('data-emergency-phrase'))).toEqual(
+      EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.id)
+    );
+    expect(cards.map(card => card.find('img').prop('src'))).toEqual(
+      EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.image)
+    );
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyPictogramFallback')).toHaveLength(0);
+    expect(cards.map(card => card.text()).join('')).not.toContain('!');
+
+    const quiet = cards.findWhere(card => card.prop('data-emergency-phrase') === 'quiet');
+    const quietImage = quiet.find('img');
+    quietImage.simulate('error', { currentTarget: quietImage.getDOMNode() });
+    expect(quietImage.getDOMNode().hidden).toBe(true);
+    expect(quiet.text()).toContain('请安静');
+    wrapper.unmount();
   });
 });

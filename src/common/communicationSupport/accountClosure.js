@@ -250,7 +250,8 @@ export function accountClosureMessage(error) {
       '本机恢复副本未能完整保存，尚未提交注销。请先检查存储空间或导出资料。',
     ACCOUNT_CHANGED: '账号已切换，请重新打开注销页面。',
     LOGIN_REQUIRED: '请重新登录后确认；已提交的注销仍可查询进度。',
-    FAMILY_TRANSFER_REQUIRED: '家庭还有其他成员，请先交接管理员权限。',
+    FAMILY_TRANSFER_REQUIRED:
+      '家庭还有其他成员。请先移除其他协作者，或在支持交接的家庭中移交管理员，再查看注销条件。',
     INSTITUTION_TRANSFER_REQUIRED: '请先交接机构管理员权限。',
     FUNDING_TRANSFER_REQUIRED: '请先处理额度账户的管理关系。',
     CLOSURE_FAMILY_SET_CHANGED: '家庭范围已变化，请重新查看并确认。',

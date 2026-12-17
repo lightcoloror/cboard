@@ -19,6 +19,7 @@ import communicatorReducer from './components/Communicator/Communicator.reducer'
 import notificationsReducer from './components/Notifications/Notifications.reducer';
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
+import { migrateConfirmedPictureChoices, migrateReviewedPictures, migrateDownstairsAndColdDrink, migrateDefaultNurse, migrateReviewedDefaultGallery } from './common/communicationSupport/defaultGalleryMigration';
 
 localForage.config({
   name: 'cboard',
@@ -151,7 +152,15 @@ export const boardMigrations = {
       ...state.board,
       syncMeta: state.board?.syncMeta ?? {}
     }
-  })
+  }),
+  2: state => migrateReviewedDefaultGallery(state, DEFAULT_BOARDS.advanced),
+  3: state => migrateDefaultNurse(state, DEFAULT_BOARDS.advanced),
+  4: state => migrateDefaultNurse(state, DEFAULT_BOARDS.advanced),
+  5: state => migrateDownstairsAndColdDrink(state, DEFAULT_BOARDS.advanced),
+  6: state => migrateReviewedPictures(state, [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal]),
+  7: state => migrateReviewedPictures(state, [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal], 7),
+  8: state => migrateReviewedPictures(state, [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal], 8),
+  9: state => migrateConfirmedPictureChoices(state, [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal])
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -171,7 +180,7 @@ export function createPersistenceContext({ demoMode = false, storage, legacyStor
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 1,
+    version: 9,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };

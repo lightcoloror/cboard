@@ -10,6 +10,34 @@ export default defineMessages({
     defaultMessage:
       'Manage saved phrases, receiver history, and account sync for the TuYuJia communication tools.'
   },
+  releaseTitle: {
+    id: 'cboard.components.Settings.Tuyujia.releaseTitle',
+    defaultMessage: 'TuYuJia version'
+  },
+  stableChannel: {
+    id: 'cboard.components.Settings.Tuyujia.stableChannel',
+    defaultMessage: 'Stable (recommended for everyday use)'
+  },
+  betaChannel: {
+    id: 'cboard.components.Settings.Tuyujia.betaChannel',
+    defaultMessage: 'Beta (latest changes from the developers)'
+  },
+  switchToStable: {
+    id: 'cboard.components.Settings.Tuyujia.switchToStable',
+    defaultMessage: 'Switch to Stable'
+  },
+  switchToBeta: {
+    id: 'cboard.components.Settings.Tuyujia.switchToBeta',
+    defaultMessage: 'Switch to Beta'
+  },
+  releaseLocalData: {
+    id: 'cboard.components.Settings.Tuyujia.releaseLocalData',
+    defaultMessage: 'Local boards are stored separately for each channel. Use Export to back them up before switching.'
+  },
+  releaseRefresh: {
+    id: 'cboard.components.Settings.Tuyujia.releaseRefresh',
+    defaultMessage: 'New version available. Refresh to update'
+  },
   savedPhrases: {
     id: 'cboard.components.Settings.Tuyujia.savedPhrases',
     defaultMessage: 'Saved phrases'

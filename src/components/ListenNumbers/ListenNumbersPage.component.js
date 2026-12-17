@@ -45,12 +45,10 @@ export function ListenNumbersPage() {
     else history.replace('/board/root');
   };
 
-  const displayedItems = priceMode
-    ? recognizedItems
-    : [
-        ...recognizedItems.filter(isAmount),
-        ...recognizedItems.filter(item => !isAmount(item))
-      ];
+  const displayedItems = [
+    ...recognizedItems.filter(isAmount),
+    ...recognizedItems.filter(item => !isAmount(item))
+  ];
   const active = status === 'playing' || status === 'listening' || isListening;
 
   return (

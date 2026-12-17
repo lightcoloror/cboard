@@ -19,6 +19,7 @@ FullScreenDialog.propTypes = {
   open: PropTypes.bool,
   fullWidth: PropTypes.bool,
   title: PropTypes.oneOfType([PropTypes.string, PropTypes.node]),
+  titleId: PropTypes.string,
   onClose: PropTypes.func,
   onSubmit: PropTypes.func,
   closeOnSubmit: PropTypes.bool,
@@ -93,6 +94,7 @@ function FullScreenDialog(props) {
     children,
     open,
     title,
+    titleId,
     buttons,
     disableSubmit,
     onClose,
@@ -109,6 +111,7 @@ function FullScreenDialog(props) {
     <Dialog
       fullScreen
       open={open}
+      aria-labelledby={title ? titleId : undefined}
       TransitionComponent={getTransition(transition)}
       onClose={onClose}
     >
@@ -119,6 +122,7 @@ function FullScreenDialog(props) {
           {title && (
             <div className="FullScreenDialog__title">
               <Typography
+                id={titleId}
                 variant="h6"
                 color="inherit"
                 className={classes.title}

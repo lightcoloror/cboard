@@ -200,6 +200,23 @@ describe('MissingTokenQueue', () => {
     );
   });
 
+  test('withholds generation before lookup, after failure and while suggestions remain', async () => {
+    const generate = jest.fn();
+    const wrapper = mount(<MissingTokenQueue records={[record]} catalog={[]} onReview={jest.fn()}
+      onlineSearchAvailable onSearchOnline={async () => ({ incomplete: true })}
+      aiImageGenerationAvailable onGeneratePictogram={generate} />);
+    expect(wrapper.text()).not.toContain('AI 生成图符');
+    await act(async () => {
+      await wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '在线搜索缺图').first().prop('onClick')();
+    });
+    wrapper.update();
+    expect(wrapper.text()).not.toContain('AI 生成图符');
+    wrapper.setProps({ records: [{ ...record, status: 'suggested', libraryChecked: true }] });
+    expect(wrapper.text()).not.toContain('AI 生成图符');
+    expect(generate).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   test('previews an AI pictogram before caregiver confirmation', async () => {
     const onReview = jest.fn(() => ({ ...record, status: 'resolved' }));
     const onGeneratePictogram = jest.fn().mockResolvedValue({
@@ -214,7 +231,7 @@ describe('MissingTokenQueue', () => {
       .mockResolvedValue('data:image/png;base64,aW1hZ2U=');
     const wrapper = mount(
       <MissingTokenQueue
-        records={[record]}
+        records={[{ ...record, libraryChecked: true }]}
         catalog={[]}
         onReview={onReview}
         aiImageGenerationAvailable

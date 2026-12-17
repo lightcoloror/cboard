@@ -485,7 +485,7 @@ describe('CommunicationManagementDialog', () => {
     expect(wrapper.text()).toContain('患者反馈：没明白');
   });
 
-  test('lets a caregiver correct a confirmed receiver sequence without replacing history', () => {
+  test('keeps a non-equivalent history replacement pending until the caregiver explicitly retains the source word', () => {
     const onHistoryChange = jest.fn();
     const onReceiverCorrection = jest.fn(() => true);
     const receiverHistory = {
@@ -559,17 +559,37 @@ describe('CommunicationManagementDialog', () => {
       .first()
       .simulate('click');
 
+    expect(onReceiverCorrection).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('所选图卡尚未核对为等义');
+    wrapper.find('button').filterWhere(node => node.text() === '取消待核对换图').first().simulate('click');
+    expect(onReceiverCorrection).not.toHaveBeenCalled();
+    wrapper.find('button').filterWhere(node => node.text() === '保留原词').first().simulate('click');
     expect(onReceiverCorrection).toHaveBeenCalledWith(
       expect.objectContaining({
         expressionId: 'receiver-1',
         context: 'caregiver_history_review',
         pictogramIdBefore: 'water',
-        pictogramIdAfter: 'drink',
-        revisionAfter: expect.objectContaining({ labels: ['喝'] })
+        pictogramIdAfter: null,
+        revisionAfter: expect.objectContaining({ labels: ['水'] })
       })
     );
     expect(onHistoryChange).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('原记录和修正证据均已保留');
+  });
+
+  test('does not copy an unverified receiver snapshot into saved phrases', () => {
+    const save = jest.fn(), changeHistory = jest.fn();
+    const record = { id: 'old-receive', direction: 'receive', recordStatus: 'confirmed', inputText: '水',
+      createdAt: 1, labels: ['喝'], output: [{ id: 'drink', label: '喝', image: '/drink.png' }],
+      pictogramSequence: [{ pictogramId: 'drink', label: '喝', originalToken: '水', matchType: 'manual' }] };
+    const w = mount(<CommunicationManagementDialog open onClose={jest.fn()} savedPhrases={[]}
+      historyItems={[record]} onSavedPhrasesChange={jest.fn()} onHistoryChange={changeHistory}
+      onSaveHistoryPhrase={save} onApplyOutput={jest.fn()} onSpeak={jest.fn()} />);
+    w.find('button').filterWhere(node => node.text().startsWith('沟通历史')).first().simulate('click');
+    w.find('button').filterWhere(node => node.text() === '收藏').first().simulate('click');
+    expect(save).not.toHaveBeenCalled();
+    expect(changeHistory).not.toHaveBeenCalled();
+    expect(w.text()).toContain('请先修正图片或主动保留原词，再收藏');
   });
 
   test('lets a caregiver rate a historical expression candidate', () => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { shallow } from 'enzyme';
 import API from '../../../api';
+import zhMessages from '../../../translations/zh-CN.communication';
 import SymbolSearch, {
   SymbolSearch as SymbolSearchComponent
 } from './SymbolSearch.component';
@@ -49,6 +50,134 @@ describe('SymbolSearch tests', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  test.each([
+    ['装满', 'tuyujia', 'fill-up', '3'],
+    ['打开盒子', 'tuyujia', 'open-box', '3'],
+    ['你', 'tuyujia', 'you', '3'],
+    ['帮帮我', 'tuyujia', 'help-me', '3'],
+    ['害怕', 'tuyujia', 'afraid', '3'],
+    ['肚子饿', 'tuyujia', 'hungry', '3'],
+    ['喊叫', 'tuyujia', 'shout', '3'],
+    ['下楼', 'arasaac', '6053', '2'],
+    ['冷饮', 'globalsymbols', '63000', '1'],
+    ['开灯', 'arasaac', '8103', '2'],
+    ['关灯', 'arasaac', '8027', '2'],
+    ['洗脸', 'globalsymbols', '59359', '1'],
+    ['拉', 'globalsymbols', '58853', '1']
+  ])('prefers the bundled %s picture only when its library is enabled', async (label, provider, originalId, index) => {
+    const wrapper = shallow(<SymbolSearchComponent {...props} />);
+    const search = wrapper.instance();
+    search.fetchArasaacSuggestions = jest.fn();
+    search.fetchGlobalsymbolsSuggestions = jest.fn();
+    search.fetchCboardSymbolsSuggestions = jest.fn();
+    props.onChange.mockResolvedValue();
+    search.getSuggestions(label);
+    const suggestion = wrapper.state('suggestions')[0];
+    await search.handleSuggestionSelected(null, { suggestion });
+    expect(props.onChange).toHaveBeenCalledWith(expect.objectContaining({
+      label, image: expect.stringContaining('/' + originalId + '.png'),
+      pictogramAttribution: expect.objectContaining({ provider, originalId })
+    }));
+    wrapper.setState({ symbolSets: wrapper.state('symbolSets').map(set =>
+      set.id === index ? { ...set, enabled: false } : set) });
+    search.getSuggestions(label);
+    expect(wrapper.state('suggestions')).not.toContainEqual(suggestion);
+  });
+
+  test('keeps boxing separate from containers in the Mulberry index', () => {
+    const search = new SymbolSearchComponent({ ...props,
+      intl: { locale: 'zh-CN', formatMessage: () => '盒子' }
+    });
+    search.symbols = search.translateSymbols([{ id: 'symbol.sport.toBox', src: '/symbols/mulberry/box_,_to.svg' }]);
+    expect(search.getMulberrySuggestions('盒子')).toEqual([]);
+    expect(search.getMulberrySuggestions('打拳')[0].translatedId).toBe('拳击');
+  });
+
+  test.each([
+    ['再说一遍', '再说一次', '/symbols/arasaac/picinterpreter-care/27363.png', 'arasaac', '27363'],
+    ['外卖饭盒', '外卖饭盒', '/symbols/tuyujia/takeaway-box-commons-70059284.png', 'wikimedia-commons', '70059284'],
+    ['打电话', '打电话', '/symbols/arasaac/toCallOut.png', 'arasaac', '36306']
+  ])('offers the confirmed local picture for %s with its attribution', (query, label, src, provider, originalId) => {
+    const wrapper = shallow(<SymbolSearchComponent {...props} />);
+    const search = wrapper.instance();
+    search.fetchArasaacSuggestions = jest.fn();
+    search.fetchGlobalsymbolsSuggestions = jest.fn();
+    search.fetchCboardSymbolsSuggestions = jest.fn();
+    search.getSuggestions(query);
+    expect(wrapper.state('suggestions')[0]).toMatchObject({
+      translatedId: label, src, pictogramAttribution: { provider, originalId }
+    });
+  });
+
+  test.each([
+    ['close_,_to.svg', '合上盖子', '合上盖子'],
+    ['chips_packet.svg', '盒装薯条', '盒装薯条'],
+    ['ground.svg', '泥土', '地面'],
+    ['ground.svg', '土地', '地面'],
+    ['lost.svg', '迷路', '不知所措', 'symbol.peopleDescriptive.lost'],
+    ['lost.svg', '找不到方向', '不知所措', 'symbol.peopleDescriptive.lost'],
+    ['inside_room.svg', '里面', '室内房间', 'symbol.descriptivePosition.insideRoom'],
+    ['inside_room.svg', '室内', '室内房间', 'symbol.descriptivePosition.insideRoom'],
+    ['inside_out.svg', '反转', '穿反了'],
+    ['inside_out.svg', '里外反', '穿反了'],
+    ['grandfather.svg', '外公', '爷爷', 'symbol.peopleRelationship.grandfather'],
+    ['grandmother.svg', '外婆', '奶奶', 'symbol.peopleRelationship.grandmother'],
+    ['grandparents.svg', '外公外婆', '爷爷奶奶'],
+    ['grandparents.svg', '祖父母', '爷爷奶奶'],
+    ['cook_1a.svg', '厨师', '厨师']
+  ])('looks up %s by %s and displays %s', (file, query, label, id = 'fixture') => {
+    const search = new SymbolSearchComponent({ ...props,
+      intl: { locale: 'zh-CN', formatMessage: message => zhMessages[message.id] || '未校订' }
+    });
+    const src = '/symbols/mulberry/' + file;
+    search.symbols = search.translateSymbols([{ id, src }]);
+    expect(search.getMulberrySuggestions(query)).toEqual([
+      expect.objectContaining({ src, translatedId: label })
+    ]);
+  });
+
+  test.each([
+    ['zh-CN', '油炸锅', '油炸锅'],
+    ['zh-CN', '炸鸡', '油炸锅'],
+    ['en-US', 'deep fryer', 'deep fryer'],
+    ['en-US', 'deep fried chicken', 'deep fryer']
+  ])('finds the reviewed fryer by %s query %s', (locale, query, label) => {
+    const search = new SymbolSearchComponent({ ...props,
+      intl: { locale, formatMessage: () => 'legacy label' }
+    });
+    search.symbols = search.translateSymbols([{
+      id: 'symbol.foodMealsAndSnacks.deepFriedChicken',
+      src: '/symbols/mulberry/deep_fried_chicken.svg'
+    }]);
+    expect(search.getMulberrySuggestions(query)).toEqual([
+      expect.objectContaining({ translatedId: label })
+    ]);
+  });
+
+  test('keeps reviewed earrings searchable by their existing synonym', () => {
+    const search = new SymbolSearchComponent({ ...props,
+      intl: { locale: 'zh-CN', formatMessage: () => '耳环' }
+    });
+    search.symbols = search.translateSymbols([{
+      id: 'symbol.clothesJewellery.earrings', src: '/symbols/mulberry/earrings.svg'
+    }]);
+    expect(search.getMulberrySuggestions('耳饰')[0].translatedId).toBe('耳环');
+    expect(search.getMulberrySuggestions('耳机')).toEqual([]);
+  });
+
+  test('shows the reviewed juice consistency label without the old straw term', () => {
+    const search = new SymbolSearchComponent({ ...props,
+      intl: { locale: 'en-US', formatMessage: () => 'drink consistency juice straw' }
+    });
+    search.symbols = search.translateSymbols([{
+      id: 'symbol.foodFeedingAndEating.drinkConsistencyJuiceStraw',
+      src: '/symbols/mulberry/drink_consistency_juice_straw.svg'
+    }]);
+    expect(search.getMulberrySuggestions('drink consistency')[0].translatedId)
+      .toBe('drink consistency (juice)');
+    expect(search.getMulberrySuggestions('straw')).toEqual([]);
   });
 
   test('default renderer', () => {

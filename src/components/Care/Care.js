@@ -1,5 +1,8 @@
 import React from 'react';
 import CarePanel from '../../common/communicationSupport/CarePanel';
+import CareTrialApprovals from './CareTrialApprovals';
+import CareTrialRequest from './CareTrialRequest';
+import CareCommerce from './CareCommerce';
 import { API_URL } from '../../constants';
 import { getStore } from '../../store';
 import history from '../../history';
@@ -379,7 +382,18 @@ export default function Care() {
   return (
     <main style={{ maxWidth: 900, margin: 'auto', padding: 16 }}>
       <a href="/settings">返回设置</a>
-      <CarePanel runtime={runtime} ui={ui} />
+      {runtime.enabled && runtime.trialEnabled && (
+        <>
+          <CareTrialRequest runtime={runtime} ui={ui} />
+          <CareTrialApprovals runtime={runtime} ui={ui} />
+        </>
+      )}
+      {runtime.enabled && process.env.REACT_APP_CARE_COMMERCE_SIMULATED === 'true' && (
+        <CareCommerce runtime={runtime} ui={ui} />
+      )}
+      <div id="care-family-workspace">
+        <CarePanel runtime={runtime} ui={ui} />
+      </div>
     </main>
   );
 }

@@ -14,7 +14,11 @@ import {
   searchCboardSymbols,
   mapArasaacToCboardSkinTone
 } from '../../../api/cboard-symbols';
-import { formatPictogramAttribution } from '../../../common/communicationSupport/pictogramAttribution';
+import { DEFAULT_BOARDS } from '../../../helpers';
+import vocabulary from '../../../common/communicationSupport/mulberryVocabulary.json';
+import indexReview from '../../../common/communicationSupport/mulberryIndexReview.json';
+import pictureUpdates from '../../../common/communicationSupport/reviewedPictureUpdates.json';
+import { formatPictogramAttribution, getPictogramAttribution } from '../../../common/communicationSupport/pictogramAttribution';
 import { ARASAAC_BASE_PATH_API } from '../../../constants';
 import { getArasaacDB } from '../../../idb/arasaac/arasaacdb';
 import FullScreenDialog from '../../UI/FullScreenDialog';
@@ -34,6 +38,18 @@ const SymbolSets = {
   arasaac: '2',
   cboard: '3'
 };
+
+const bundledSuggestions = new Map();
+for (const board of [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal]) {
+  for (const tile of board.tiles) {
+    const terms = pictureUpdates[tile.id]?.terms;
+    if (terms || ['tuyujia-builtin-downstairs', 'tuyujia-builtin-cold-drink'].includes(tile.id)) {
+      bundledSuggestions.set(tile.image, {
+        tile, terms: terms || [tile.label, ...tile.communicationSynonyms.split(',')]
+      });
+    }
+  }
+}
 
 const symbolSetsOptions = [
   {
@@ -131,8 +147,11 @@ export class SymbolSearch extends PureComponent {
 
   translateSymbols(symbols = []) {
     return symbols.map(symbol => {
-      const translatedId = this.props.intl
-        .formatMessage({ id: symbol.id })
+      const file = symbol.src?.split('/').pop();
+      const { zh, en } = { ...vocabulary.entries[file], ...indexReview[file] };
+      const { locale, formatMessage } = this.props.intl;
+      const reviewedLabel = locale === 'zh-CN' ? zh : /^en(-|$)/i.test(locale) ? en : undefined;
+      const translatedId = reviewedLabel || formatMessage({ id: symbol.id })
         .replace(/[\u0591-\u05C7]/g, '') // todo: not on every locale - strip hebrew niqqud
         .toLowerCase();
 
@@ -154,8 +173,15 @@ export class SymbolSearch extends PureComponent {
       if (count >= maxSuggestions) {
         return false;
       }
-      const translatedId = symbol.translatedId;
-      let keep = translatedId.slice(0, inputLength) === inputValue;
+      const translatedId = symbol.translatedId.toLowerCase();
+      const file = symbol.src?.split('/').pop();
+      const rule = { ...vocabulary.entries[file], ...indexReview[file] };
+      if (inputLength && rule.excludeQueries?.some(x => x.toLowerCase() === inputValue)) {
+        return false;
+      }
+      let keep = translatedId.slice(0, inputLength) === inputValue ||
+        [rule.zh, ...(rule.synonymsZh || []), ...(rule.relatedTerms || [])]
+          .some(term => term?.toLowerCase() === inputValue);
 
       if (!keep) {
         const words = translatedId.split(' ');
@@ -395,9 +421,19 @@ export class SymbolSearch extends PureComponent {
   };
 
   getSuggestions(value) {
-    this.setState({
-      suggestions: []
-    });
+    // Keep local matches first even offline. Respect explicit library filters.
+    const sets = this.state.symbolSets;
+    const suggestions = Array.from(bundledSuggestions.values()).filter(({ tile, terms }) => {
+      const library = tile.image.split('/')[2];
+      const source = library === 'tuyujia' ? SymbolSets.cboard :
+        tile.pictogramProvider === 'globalsymbols' ? SymbolSets.global : SymbolSets[library];
+      return sets[source]?.enabled && terms.includes(value.trim());
+    }).map(({ tile, terms }) => ({
+      id: tile.id, src: tile.image, translatedId: terms[0],
+      pictogramAttribution: getPictogramAttribution(tile)
+    }));
+    if (sets[SymbolSets.mulberry].enabled) suggestions.push(...this.getMulberrySuggestions(value));
+    this.setState({ suggestions });
     if (this.state.symbolSets[SymbolSets.global].enabled) {
       this.fetchGlobalsymbolsSuggestions(value);
     }
@@ -406,11 +442,6 @@ export class SymbolSearch extends PureComponent {
     }
     if (this.state.symbolSets[SymbolSets.cboard].enabled) {
       this.fetchCboardSymbolsSuggestions(value);
-    }
-    if (this.state.symbolSets[SymbolSets.mulberry].enabled) {
-      this.setState({
-        suggestions: this.getMulberrySuggestions(value)
-      });
     }
   }
 

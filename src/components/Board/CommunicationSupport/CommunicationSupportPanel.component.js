@@ -4,8 +4,15 @@ import { clearSavedPhraseUndoSession } from '../../../common/communicationSuppor
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import CareExpressionBoard from '../../Care/CareExpressionBoard';
+import ListenNumbersEntryButton from '../../ListenNumbers/ListenNumbersEntryButton.component';
+import { WeChatBanner } from './WeChatGuidance';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
+import ActionPictogramIcon from './ActionPictogramIcon';
+import ProgressiveActionIcon from './ProgressiveActionIcon';
+import MicIcon from '@material-ui/icons/Mic';
+import TouchAppIcon from '@material-ui/icons/TouchApp';
+import LocalHospitalIcon from '@material-ui/icons/LocalHospital';
 import shortid from 'shortid';
 import API from '../../../api';
 import {
@@ -30,6 +37,7 @@ import {
   createLocalExpressionDraft,
   discardResumableReceiverRecord,
   getActiveConversationSession,
+  getReceiverHistoryRepairStatus,
   getCommunicationStorageScopeKey,
   loadCommunicationHistory,
   loadPersonalImagePreferences,
@@ -55,7 +63,6 @@ import {
   resetConversationSession,
   setConversationScene,
   reviewMissingToken,
-  saveCommunicationPhrase,
   saveExpressionCandidateFeedbackDraft,
   savePersonalImagePreference,
   saveCommunicationPreferences,
@@ -76,10 +83,13 @@ import {
 } from '../../../common/communicationSupport/receiverSync';
 import { useCommunicationSpeechRecognition } from '../../../common/communicationSupport/communicationSpeech';
 import {
+  getMissingTokenSuggestions,
+  filterMissingTokenResolutionsByCorrectionMemory,
+  rejectSuggestion,
   normalizeMissingTokenSuggestions,
   normalizeMissingTokenText
 } from '../../../common/communicationSupport/missingTokens';
-import { normalizeRuntimePictogram } from '../../../common/communicationSupport/runtimePictogram';
+import { buildRuntimeCommunicationCatalogItem, normalizeRuntimePictogram } from '../../../common/communicationSupport/runtimePictogram';
 import { createBoardDTO } from '../../../common/communicationSupport/dto';
 import {
   PERSONAL_COMMUNICATION_BOARD_ID_PREFIX,
@@ -90,10 +100,11 @@ import {
   resolveCommunicationBoardName,
   resolveCommunicationTileLabel
 } from '../../../common/communicationSupport/resolvers';
-import { markCommunicationSavedPhraseUsed } from '../../../common/communicationSupport/savedPhraseManagement';
+import { addCommunicationSavedPhrase, markCommunicationSavedPhraseUsed } from '../../../common/communicationSupport/savedPhraseManagement';
 import { isCareSharedPhrase } from '../../../common/communicationSupport/careSharedPhrases';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ExpressionLoopPanel from './ExpressionLoopPanel.component';
+import ExpressionPictureSearch from './ExpressionPictureSearch.component';
 import { resolveBoardName } from '../../../helpers';
 import CommunicationAccessibilityDialog from './CommunicationAccessibilityDialog.component';
 import CommunicationManagementDialog from './CommunicationManagementDialog.component';
@@ -103,14 +114,189 @@ import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.compone
 import CommunicationNetworkStatusNotice from './CommunicationNetworkStatusNotice.component';
 import PatientActionButton from './PatientActionButton.component';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
+import LocalSnapshotImage from './LocalSnapshotImage.component';
 import SavedPhrasePreparation from './SavedPhrasePreparation.component';
 import './CommunicationSupportPanel.css';
 import { getCareTextAiAvailability } from '../../../common/communicationSupport/careAiAvailability';
+import CandidatePictograms from './CandidatePictograms.component';
+import {
+  extractClarificationReplyChoices,
+  getClarificationQuestionExamples
+} from '../../../common/communicationSupport/clarificationFollowups';
+
+
+function ClarificationPictures({ items, label }) {
+  return (
+    <ol className="CommunicationSupportPanel__clarificationPictures" aria-label={label}>
+      {items.map((item, index) => (
+        <li key={`${item.id || item.label}-${index}`}>
+          {item.image && <LocalSnapshotImage src={item.image} allowPackaged fallback={<span>图片暂不可用</span>} />}
+          <span>{item.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+ClarificationPictures.propTypes = {
+  items: PropTypes.arrayOf(PropTypes.object).isRequired,
+  label: PropTypes.string.isRequired
+};
+
+function ClarificationReply({
+  reply,
+  originalOutput,
+  rejected = false,
+  onSelectOption,
+  onRejectReply
+}) {
+  const [pictureNotice, setPictureNotice] = useState('');
+  const replyRef = useRef(null);
+  const sequence = reply.pictogramSequence;
+  const separators = sequence.filter(item => item.originalToken === '还是');
+  const separator = separators.length === 1 ? sequence.indexOf(separators[0]) : -1;
+  const before = separator > 0
+    ? sequence.slice(0, separator).map(item => reply.output[item.preparedOutputIndex]).filter(Boolean) : [];
+  const after = separator > 0
+    ? sequence.slice(separator + 1).map(item => reply.output[item.preparedOutputIndex]).filter(Boolean) : [];
+  const choices = extractClarificationReplyChoices(reply, originalOutput);
+
+  function selectVerifiedOption(option, container) {
+    const scope = container || replyRef.current;
+    const expectedImages = container
+      ? option.reviewedOutput.filter(item => item && item.image).length
+      : (reply.output || []).filter(item => item && item.image).length;
+    const imgs = scope ? Array.from(scope.querySelectorAll('img')) : [];
+    if (
+      expectedImages > 0 &&
+      (imgs.length < expectedImages || imgs.some(img => !img.complete || !img.naturalWidth))
+    ) {
+      setPictureNotice('回问图卡还未完整显示，请稍后重试或通过左侧图卡核对。');
+      return;
+    }
+    setPictureNotice('');
+    if (onSelectOption) onSelectOption(option);
+  }
+
+  return (
+    <div ref={replyRef} className="CommunicationSupportPanel__clarificationReply">
+      <p>{reply.inputText}</p>
+      {separator > 0 && before.length && after.length ? <>
+        <ClarificationPictures items={before} label="回问的第一个选项" />
+        <p>还是</p>
+        <ClarificationPictures items={after} label="回问的第二个选项" />
+      </> : <ClarificationPictures items={reply.output} label="给患者看的回问图序" />}
+      {choices.canConfirmByPictures && choices.mode === 'choice' && (
+        <div
+          className="CommunicationSupportPanel__clarificationResponses"
+          role="group"
+          aria-label="回问图卡回应"
+        >
+          {choices.options.map((option, index) => (
+            <button
+              key={option.sentence}
+              type="button"
+              className="CommunicationSupportPanel__clarificationChoice"
+              aria-label={`选择回问意思：${option.sentence}`}
+              onClick={event => selectVerifiedOption(option, event.currentTarget)}
+            >
+              <CandidatePictograms
+                pictures={option.reviewedOutput.map(item => ({
+                  token: item.label,
+                  image: item.image
+                }))}
+              />
+              <span>{`选项 ${index + 1}：${option.sentence}`}</span>
+            </button>
+          ))}
+          <PatientActionButton
+            action={PATIENT_ACTION_IDS.notUnderstood}
+            variant="outlined"
+            label="都不是／无法判断"
+            ariaLabel="回问的两个意思都不对或无法判断"
+            onClick={() => {
+              setPictureNotice('');
+              if (onRejectReply) onRejectReply(reply.id);
+            }}
+          />
+        </div>
+      )}
+      {choices.canConfirmByPictures && choices.mode === 'yes-no' && (
+        <div
+          className="CommunicationSupportPanel__clarificationResponses"
+          role="group"
+          aria-label="回问是或否"
+        >
+          <PatientActionButton
+            action={PATIENT_ACTION_IDS.confirm}
+            color="primary"
+            variant="outlined"
+            label="是这个意思"
+            ariaLabel={`确认回问意思：${choices.options[0].sentence}`}
+            onClick={() =>
+              selectVerifiedOption(
+                choices.options[0],
+                replyRef.current?.querySelector('.CommunicationSupportPanel__clarificationPictures')
+              )
+            }
+          />
+          <PatientActionButton
+            action={PATIENT_ACTION_IDS.notUnderstood}
+            variant="outlined"
+            label="不是／无法判断"
+            ariaLabel="不是这个意思或无法判断"
+            onClick={() => {
+              setPictureNotice('');
+              if (onRejectReply) onRejectReply(reply.id);
+            }}
+          />
+        </div>
+      )}
+      {!choices.canConfirmByPictures && (
+        <div className="CommunicationSupportPanel__clarificationResponses">
+          <p role="status">
+            这句回问缺少关键动作或对象图片，患者仅看图可能无法判断，请补充有图说法或通过左侧图卡核对。
+          </p>
+          <PatientActionButton
+            action={PATIENT_ACTION_IDS.notUnderstood}
+            variant="outlined"
+            label="无法判断"
+            ariaLabel="回问图卡不足，无法判断"
+            onClick={() => {
+              setPictureNotice('');
+              if (onRejectReply) onRejectReply(reply.id);
+            }}
+          />
+        </div>
+      )}
+      {pictureNotice && (
+        <p className="CommunicationSupportPanel__resultMeta" role="status">
+          {pictureNotice}
+        </p>
+      )}
+      {rejected && (
+        <p className="CommunicationSupportPanel__resultMeta" role="status">
+          患者表示不是这个意思或无法判断，原图已保留；请继续补图或换个说法。
+        </p>
+      )}
+    </div>
+  );
+}
+
+ClarificationReply.propTypes = {
+  reply: PropTypes.object.isRequired,
+  originalOutput: PropTypes.arrayOf(PropTypes.object),
+  rejected: PropTypes.bool,
+  onSelectOption: PropTypes.func,
+  onRejectReply: PropTypes.func
+};
 
 const DEFAULT_COPY = {
   title: '双向沟通支持',
   subtitle: '支持患者表达与照护者文字转图片沟通。',
   collapse: '收起',
+  expand: '展开',
+  expandExpress: '展开患者表达',
   expand: '展开',
   expressTab: '患者表达',
   receiveTab: '接收理解',
@@ -121,7 +307,7 @@ const DEFAULT_COPY = {
   selectSymbolsFirst: '请先选图',
   generateAndSpeak: '立即全部播报',
   stopSpeech: '停止播报',
-  speechUnavailable: '当前语音引擎无法完成播报，候选句仍可继续使用。',
+  speechUnavailable: '暂时无法播放声音，可让身边的人看图',
   replayAll: '全部重播',
   savePhrase: '收藏此句',
   shareExpression: '分享此句',
@@ -275,8 +461,13 @@ function CommunicationSupportWorkspace({
   onChangeDisplaySettings,
   copyOverrides,
   initialMode,
+  simplified = false,
+  navigationMenu,
+  onOpenGuide,
+  onModeChange,
   initiallyExpanded,
   autoExpandOnOutput,
+  outputBarVisible = false,
   careMode = false,
   careSharedPhrases = [],
   onCareFavoritesChanged,
@@ -314,13 +505,19 @@ function CommunicationSupportWorkspace({
   const cboardSpeechRate = speechSettings && speechSettings.rate;
   const cboardFontSize = displaySettings && displaySettings.fontSize;
   const cboardUiSize = displaySettings && displaySettings.uiSize;
+  const [savedMode] = useState(() => {
+    if (!simplified) return initialMode;
+    try { return window.localStorage.getItem('tuyujia-last-tab') === 'express' ? 'express' : 'receive'; }
+    catch (_) { return 'receive'; }
+  });
   const [isExpanded, setIsExpanded] = useState(
     () =>
+      (simplified && savedMode === 'express') ||
       (initiallyExpanded && initialMode === 'express') ||
       (autoExpandOnOutput && output.length > 0 && initialMode !== 'receive')
   );
   const [showReceiver, setShowReceiver] = useState(
-    () => initiallyExpanded && initialMode === 'receive'
+    () => simplified ? savedMode === 'receive' : initiallyExpanded && initialMode === 'receive'
   );
   const [showCaregiverTools, setShowCaregiverTools] = useState(false);
   const [savedPhrases, setSavedPhrases] = useState([]);
@@ -335,6 +532,12 @@ function CommunicationSupportWorkspace({
     personalImageRuntime.preferences
   );
   const [conversationSession, setConversationSession] = useState(null);
+  const [clarification, setClarification] = useState(null);
+  const [clarificationAdoptedChoice, setClarificationAdoptedChoice] = useState(null);
+  const [rejectedClarificationReplies, setRejectedClarificationReplies] = useState({});
+  const clarificationContext = JSON.stringify([scopeKey, conversationSession?.id, expressionDraftEpoch]);
+  const clarificationOpen = Boolean(isExpanded && !showReceiver &&
+    clarification?.context === clarificationContext);
   const [sessionNotice, setSessionNotice] = useState('');
   const [confirmingNewConversation, setConfirmingNewConversation] = useState(
     false
@@ -407,13 +610,25 @@ function CommunicationSupportWorkspace({
   const speechIsListening = speech.isListening;
   const stopSpeechListening = speech.stopListening;
 
+  useEffect(() => {
+    if (simplified && onModeChange) onModeChange(showReceiver ? 'receive' : 'express');
+  }, [simplified, showReceiver, onModeChange]);
+
+  function selectSimpleMode(mode) {
+    if (speech.isListening) speech.stopListening();
+    if (clarificationOpen) closeClarification();
+    setIsExpanded(mode === 'express');
+    setShowReceiver(mode === 'receive');
+    try { window.localStorage.setItem('tuyujia-last-tab', mode); } catch (_) {}
+  }
+
   useEffect(
     () => {
-      if (!showReceiver && speechIsListening) {
+      if (!showReceiver && !clarificationOpen && speechIsListening) {
         stopSpeechListening();
       }
     },
-    [showReceiver, speechIsListening, stopSpeechListening]
+    [showReceiver, clarificationOpen, speechIsListening, stopSpeechListening]
   );
 
   useEffect(
@@ -446,14 +661,6 @@ function CommunicationSupportWorkspace({
     [preferences.gridColumns, preferences.highContrast]
   );
 
-  useEffect(
-    () => {
-      if ((isExpanded || showReceiver) && !preferences.onboardingComplete) {
-        setShowOnboarding(true);
-      }
-    },
-    [isExpanded, preferences.onboardingComplete, showReceiver]
-  );
   const latestSavedRef = useRef([]);
   const [savedPhraseRequest, setSavedPhraseRequest] = useState(null);
   const latestHistoryRef = useRef([]);
@@ -495,11 +702,11 @@ function CommunicationSupportWorkspace({
 
   useEffect(
     () => {
-      if (!initiallyExpanded) return;
+      if (simplified || !initiallyExpanded) return;
       setIsExpanded(initialMode === 'express');
       setShowReceiver(initialMode === 'receive');
     },
-    [initialMode, initiallyExpanded]
+    [initialMode, initiallyExpanded, simplified]
   );
 
   useEffect(
@@ -616,12 +823,22 @@ function CommunicationSupportWorkspace({
   }
 
   function handleSavePhrase(entry) {
-    saveCommunicationPhrase(entry);
+    // Read the authoritative collection on each attempt. The prior write may
+    // have succeeded even if its receipt or UI refresh failed. A duplicate
+    // sentence keeps the already reviewed image/person snapshot unchanged.
+    const current = loadCommunicationSavedPhrases();
+    const result = addCommunicationSavedPhrase(current, entry);
+    if (!result.item) throw new Error('这条记录没有可收藏的内容');
+    if (result.changed) overwriteCommunicationSavedPhrases(result.items, { expectedPhrases: current });
     refreshSavedPhrases();
+    return result.item;
   }
 
   function handleAppendExpressionHistory(entry) {
-    const persisted = appendCommunicationHistory(entry);
+    const original = entry?.id && loadCommunicationHistory().find(item => item.id === entry.id &&
+      item.direction === 'express' && item.recordStatus === 'confirmed');
+    const persisted = appendCommunicationHistory(original ? { ...original,
+      candidates: entry.candidates, candidateSentences: entry.candidateSentences } : entry);
     if (entry && entry.id) {
       removeExpressionCandidateFeedbackDraft(entry.id);
     }
@@ -642,8 +859,36 @@ function CommunicationSupportWorkspace({
     refreshHistory();
   }
 
-  function handleCreateReceiverDraft(entry) {
-    return createReceiverDraft(entry);
+  function openClarification() {
+    if (!output.length || !conversationSession?.id) return;
+    onCancelSpeech();
+    setClarificationAdoptedChoice(null);
+    setRejectedClarificationReplies({});
+    setClarification({ context: clarificationContext, original: output.slice(), replies: [] });
+  }
+
+  function closeClarification() {
+    if (speechIsListening) stopSpeechListening();
+    setClarificationAdoptedChoice(null);
+    setRejectedClarificationReplies({});
+    setClarification(null);
+  }
+
+  function showClarificationReply(entry) {
+    if (!clarificationOpen || scopeKey !== getCommunicationStorageScopeKey()) throw new Error('会话已切换');
+    const same = clarification.replies.find(reply =>
+      reply.inputText === entry.inputText && JSON.stringify(reply.pictogramSequence) === JSON.stringify(entry.pictogramSequence));
+    if (same) return;
+    const saved = appendCommunicationHistory({ ...entry, sessionId: conversationSession.id, recordStatus: 'confirmed' });
+    if (!loadCommunicationHistory().some(item => item.id === saved?.id)) throw new Error('未能读回这句回问');
+    setClarification(current => current?.context === clarificationContext
+      ? { ...current, replies: [...current.replies, saved].slice(-2) } : current);
+    refreshHistory();
+  }
+
+  function handleCreateReceiverDraft(entry, options) {
+    if (options?.fromHistory && scopeKey !== getCommunicationStorageScopeKey()) return null;
+    return options ? createReceiverDraft(entry, options) : createReceiverDraft(entry);
   }
 
   function handleUpdateReceiverDraft(draft, entry) {
@@ -699,23 +944,21 @@ function CommunicationSupportWorkspace({
     return true;
   }
 
-  function handleMissingTokens(entry, automatic = true) {
+  function handleMissingTokens(entry, automatic = false) {
     const next = recordMissingTokens(entry);
     setMissingTokenRecords(next);
     if (automatic && preferences.onlinePictogramSearchEnabled && !demoMode) {
+      const currentTokens = new Set((entry.tokens || []).map(normalizeMissingTokenText));
       const ids = next
-        .filter(
-          record =>
-            record.status === 'new' &&
-            !autoSearchAttempts.current.has(record.id)
-        )
+        .filter(record => currentTokens.has(record.normalizedToken) &&
+          record.status === 'new' && !autoSearchAttempts.current.has(record.id))
         .slice(0, 12)
         .map(record => record.id);
       ids.forEach(id => autoSearchAttempts.current.add(id));
-      if (ids.length)
-        handleSearchMissingTokensOnline(ids, next).catch(() => {
-          // Keep missing text and the manual retry entry available when offline.
-        });
+      if (ids.length) return handleSearchMissingTokensOnline(ids, next).catch(error => {
+        ids.forEach(id => autoSearchAttempts.current.delete(id));
+        throw error;
+      });
     }
     return next;
   }
@@ -746,9 +989,14 @@ function CommunicationSupportWorkspace({
         ).length > 0
     );
     if (!selectedRecords.length) return { foundCount: 0, candidateCount: 0 };
-    const results = await API.searchCommunicationPictograms(
-      selectedRecords.map(record => record.normalizedToken)
+    const pages = selectedRecords.map(record => record.status === 'new' ? record.nextLibraryPage || 0 : 0);
+    const response = await API.searchCommunicationPictograms(
+      selectedRecords.map(record => record.normalizedToken),
+      { compareLibraries: true, ...(pages.some(Boolean) ? { pages } : {}) }
     );
+    const results = Array.isArray(response) ? response : response.results;
+    const completed = new Set(response.completedTokens || []);
+    const more = new Set(response.moreTokens || []);
     if (
       epoch !== searchEpoch.current ||
       scopeKey !== getCommunicationStorageScopeKey()
@@ -773,7 +1021,7 @@ function CommunicationSupportWorkspace({
       );
     });
 
-    selectedRecords.forEach(record => {
+    selectedRecords.forEach((record, index) => {
       const current = loadMissingTokens().find(item => item.id === record.id);
       if (
         !current ||
@@ -781,18 +1029,21 @@ function CommunicationSupportWorkspace({
         current.updatedAt !== record.updatedAt
       )
         return;
-      const suggestions =
-        suggestionsByToken.get(
-          normalizeMissingTokenText(record.normalizedToken)
-        ) || [];
+      const libraryChecked = completed.has(record.normalizedToken);
+      const nextLibraryPage = more.has(record.normalizedToken) ? pages[index] + 1 : 0;
+      const suggestions = getMissingTokenSuggestions({
+        ...current, suggestedPictogram: null,
+        suggestedPictograms: suggestionsByToken.get(record.normalizedToken) || []
+      });
       if (!suggestions.length) {
-        if (current.status === 'suggested')
-          reviewMissingToken(record.id, { status: 'new' });
+        // A failed lookup must not erase earlier suggestions or unlock generation.
+        if ((libraryChecked || nextLibraryPage || current.libraryChecked) && current.status === 'new')
+          reviewMissingToken(record.id, { status: 'new', libraryChecked, nextLibraryPage });
         return;
       }
 
       const updated = reviewMissingToken(record.id, {
-        status: 'suggested',
+        status: 'suggested', libraryChecked, nextLibraryPage,
         suggestedPictogramId: suggestions[0].id,
         suggestedPictogram: suggestions[0],
         suggestedPictograms: suggestions,
@@ -804,7 +1055,41 @@ function CommunicationSupportWorkspace({
       }
     });
     setMissingTokenRecords(loadMissingTokens());
-    return { foundCount, candidateCount };
+    return { foundCount, candidateCount,
+      hasMore: more.size > 0,
+      incomplete: selectedRecords.some(record => !completed.has(record.normalizedToken) && !more.has(record.normalizedToken)) };
+  }
+
+  function confirmedExpressionPicture(term) {
+    const record = filterMissingTokenResolutionsByCorrectionMemory(missingTokenRecords, correctionMemory)
+      .find(item => item.normalizedToken === normalizeMissingTokenText(term) &&
+        item.status === 'resolved' && item.reviewedByCaregiver);
+    const tile = buildRuntimeCommunicationCatalogItem(record?.resolvedPictogram)?.tile;
+    return tile?.image?.startsWith('data:image/') ? tile : null;
+  }
+
+  function rejectExpressionPicture(term, tile) {
+    if (scopeKey !== getCommunicationStorageScopeKey()) return false;
+    const record = loadMissingTokens().find(item => item.normalizedToken === normalizeMissingTokenText(term));
+    if (record?.status !== 'suggested' ||
+        !getMissingTokenSuggestions(record).some(p => p.id === tile.id)) return false;
+    return handleReviewMissingToken(record.id, rejectSuggestion(record, tile));
+  }
+
+  async function searchMissingExpressionPicture(term) {
+    const normalized = normalizeMissingTokenText(term);
+    const catalog = buildCommunicationTileCatalog(communicationBoards, intl);
+    if (!filterPublicPictureTokens([normalized], catalog).length) return [];
+    const records = handleMissingTokens({ tokens: [normalized], scene: 'expression' }, false);
+    const record = records.find(item => item.normalizedToken === normalized);
+    if (!record) return [];
+    if (!getMissingTokenSuggestions(record).length) {
+      const result = await handleSearchMissingTokensOnline([record.id], records);
+      if (result.incomplete && !result.foundCount) throw Error('Incomplete library search');
+    }
+    if (scopeKey !== getCommunicationStorageScopeKey()) return [];
+    return getMissingTokenSuggestions(loadMissingTokens().find(item => item.id === record.id))
+      .map(picture => buildRuntimeCommunicationCatalogItem(picture)?.tile).filter(Boolean);
   }
 
   function handleNewConversation() {
@@ -1092,6 +1377,7 @@ function CommunicationSupportWorkspace({
 
   function toggleExpressionPanel() {
     if (isExpanded) {
+      if (clarificationOpen) closeClarification();
       setIsExpanded(false);
       return;
     }
@@ -1101,6 +1387,7 @@ function CommunicationSupportWorkspace({
   }
 
   function openReceiverDialog() {
+    if (clarificationOpen) closeClarification();
     setIsExpanded(false);
     setShowReceiver(true);
   }
@@ -1111,10 +1398,30 @@ function CommunicationSupportWorkspace({
         preferences.gridColumns
       }`}
     >
-      <div className="CommunicationSupportPanel__header">
+      {simplified ? <>
+        <WeChatBanner />
+        <div className="CommunicationSupportPanel__simpleHeader">
+          <strong>图语家</strong>
+          <PatientActionButton action={PATIENT_ACTION_IDS.emergency} color="secondary" variant="contained"
+            onClick={() => setShowEmergency(true)} label="紧急求助" ariaLabel="紧急求助" />
+          <details className="CommunicationSupportPanel__simpleMenu">
+            <summary aria-label="更多菜单">⋮</summary>
+            <div className="CommunicationSupportPanel__simpleMenuContent">
+              <Button startIcon={<ActionPictogramIcon kind="receive" size={24} />} onClick={onOpenGuide}>使用引导</Button>
+              <ListenNumbersEntryButton />
+              <Button startIcon={<ActionPictogramIcon kind="care" size={24} />} onClick={() => setShowCaregiverTools(value => !value)}>照护工具</Button>
+              {navigationMenu}
+            </div>
+          </details>
+        </div>
+        <nav className="CommunicationSupportPanel__tabs" aria-label="沟通方式">
+          <Button startIcon={<ProgressiveActionIcon kind="receive" size={28} animatedSrc="/action-motion/receive.svg" />} aria-pressed={showReceiver} onClick={() => selectSimpleMode('receive')}>我说，出图给 TA 看</Button>
+          <Button startIcon={<ProgressiveActionIcon kind="express" size={28} animatedSrc="/action-motion/express.svg" />} aria-pressed={isExpanded} onClick={() => selectSimpleMode('express')}>TA 点图，帮 TA 说</Button>
+        </nav>
+      </> : <div className="CommunicationSupportPanel__header">
         <div>
           <h3 className="CommunicationSupportPanel__title">{copy.title}</h3>
-          <p className="CommunicationSupportPanel__subtitle">{copy.subtitle}</p>
+          {(!isExpanded || !output.length) && <p className="CommunicationSupportPanel__subtitle">{copy.subtitle}</p>}
         </div>
         <div className="CommunicationSupportPanel__primaryActions">
           <PatientActionButton
@@ -1124,8 +1431,8 @@ function CommunicationSupportWorkspace({
             onClick={toggleExpressionPanel}
             aria-expanded={isExpanded}
             aria-controls="communication-expression-panel"
-            label={isExpanded ? copy.collapse : copy.expressTab}
-            ariaLabel={isExpanded ? copy.collapseExpress : copy.expressTab}
+            label={isExpanded ? copy.collapse : copy.expand}
+            ariaLabel={isExpanded ? copy.collapseExpress : copy.expandExpress}
           />
           <PatientActionButton
             action={PATIENT_ACTION_IDS.receive}
@@ -1135,6 +1442,7 @@ function CommunicationSupportWorkspace({
             label={copy.receiveTab}
             ariaLabel={copy.receiverDialogTitle}
           />
+          <ListenNumbersEntryButton />
           <PatientActionButton
             action={PATIENT_ACTION_IDS.emergency}
             color="secondary"
@@ -1154,7 +1462,7 @@ function CommunicationSupportWorkspace({
             {copy.caregiverTools}
           </Button>
         </div>
-      </div>
+      </div>}
 
       <div
         id="communication-caregiver-tools"
@@ -1185,9 +1493,12 @@ function CommunicationSupportWorkspace({
         )}
       </div>
 
-        <div id="communication-expression-panel" hidden={!isExpanded}>
-          <div className="CommunicationSupportPanel__toolbar">
+        <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length)}>
+          <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
+            {clarificationOpen ? <Button onClick={closeClarification}>返回普通表达</Button> :
+              output.length > 0 && <Button color="primary" onClick={openClarification}
+                disabled={!conversationSession?.id}>一起澄清</Button>}
           </div>
           {isExpanded && sessionNotice && (
             <p className="CommunicationSupportPanel__sessionNotice">
@@ -1195,7 +1506,10 @@ function CommunicationSupportWorkspace({
             </p>
           )}
 
-          {careMode && isExpanded && (
+          {clarificationOpen && <ClarificationPictures items={clarification.original} label="患者最初选择的图卡" />}
+          <div className={clarificationOpen ? 'CommunicationSupportPanel__clarification' : undefined}>
+          <div role={clarificationOpen ? 'region' : undefined} aria-label={clarificationOpen ? '患者补充图卡' : undefined}>
+          {(careMode || clarificationOpen) && isExpanded && (
             <CareExpressionBoard
               preferences={preferences}
               pictogramOrdering={pictogramOrdering}
@@ -1205,6 +1519,8 @@ function CommunicationSupportWorkspace({
               output={output}
               onApplyOutput={onApplyOutput}
               onJumpBoard={onJumpBoard}
+              clarificationMode={clarificationOpen}
+              intl={intl}
             />
           )}
           <ExpressionLoopPanel
@@ -1215,9 +1531,27 @@ function CommunicationSupportWorkspace({
             key={`express-${scopeKey}-${expressionDraftEpoch}`}
             output={output}
             expressionDraftService={expressionDraftService}
+            outputBarVisible={outputBarVisible && !clarificationOpen}
             allowLegacyOutput={false}
             active={isExpanded && !showReceiver && !showManagement && !showPreparation}
+            clarificationActive={clarificationOpen}
+            clarificationAdoptedChoice={clarificationAdoptedChoice}
+            onClarificationAdoptedHandled={requestId =>
+              setClarificationAdoptedChoice(current =>
+                current && current.requestId === requestId ? null : current
+              )
+            }
             onDraftConfirmed={refreshHistory}
+            partnerClarification={Boolean(expressionDraftService)}
+            latestConfirmedExpression={historyItems.find(item => item.direction === 'express' &&
+              item.recordStatus === 'confirmed' && item.sessionId === conversationSession?.id)}
+            renderPictureSearch={expressionDraftService ? (onAdd, onPreparingChange) => <ExpressionPictureSearch
+              boards={communicationBoards} intl={intl} output={output} onAdd={onAdd}
+              onPreparingChange={onPreparingChange}
+              confirmedPicture={confirmedExpressionPicture}
+              onRejectPicture={rejectExpressionPicture}
+              onOnlineSearch={preferences.onlinePictogramSearchEnabled && !demoMode ? searchMissingExpressionPicture : undefined}
+            /> : null}
             boards={expressionBoardDtos}
             activeBoardId={activeBoardId}
             pictogramOrdering={pictogramOrdering}
@@ -1231,6 +1565,7 @@ function CommunicationSupportWorkspace({
               API.generateCommunicationSentences(request)
             }
             onApplyOutput={onApplyOutput}
+            onContinueClarification={clarificationOpen || !conversationSession?.id ? undefined : openClarification}
             onPictogramUsed={onPictogramUsed}
             onSpeak={onSpeak}
             onCancelSpeech={onCancelSpeech}
@@ -1251,23 +1586,73 @@ function CommunicationSupportWorkspace({
               browserCommunicationSharePort.shareExpressionText(sentence, options)
             }
             candidateAutoplayDelaySeconds={
-              preferences.candidateAutoplayDelaySeconds
+              clarificationOpen ? 0 : preferences.candidateAutoplayDelaySeconds
             }
             candidateFeedbackSyncAvailable={isLogged}
             copyOverrides={copy}
           />
+          </div>
+          {clarificationOpen && <section key={clarificationContext} aria-label="家属回问"
+            className="CommunicationSupportPanel__clarificationPartner">
+            {clarification.replies.map(reply => (
+              <ClarificationReply
+                key={reply.id}
+                reply={reply}
+                originalOutput={clarification.original}
+                rejected={Boolean(rejectedClarificationReplies[reply.id])}
+                onSelectOption={option => {
+                  setRejectedClarificationReplies(current => {
+                    const next = { ...current };
+                    delete next[reply.id];
+                    return next;
+                  });
+                  setClarificationAdoptedChoice({
+                    requestId: shortid.generate(),
+                    sentence: option.sentence,
+                    reviewedOutput: option.reviewedOutput
+                  });
+                }}
+                onRejectReply={replyId =>
+                  setRejectedClarificationReplies(current => ({
+                    ...current,
+                    [replyId]: true
+                  }))
+                }
+              />
+            ))}
+            <ReceiverLoopPanel
+              boards={communicationBoards}
+              intl={intl}
+              onJumpBoard={onJumpBoard}
+              onClarificationReply={showClarificationReply}
+              clarificationExamples={getClarificationQuestionExamples(
+                clarification.original
+              )}
+              missingTokenRecords={missingTokenRecords}
+              correctionMemory={correctionMemory}
+              speech={speech}
+              onCancelSpeech={onCancelSpeech}
+              dialectNormalizationAvailable={isLogged}
+              onNormalizeDialectText={request =>
+                API.normalizeCommunicationDialectText(request)
+              }
+              copyOverrides={{ receiveSectionTitle: '家属回问', receiveHint: '说一句或输入文字，核对图序后展示给患者。' }}
+            />
+          </section>}
+          </div>
         </div>
       <CommunicationReceiverDialog
+        inline={simplified}
         open={showReceiver}
         onClose={() => setShowReceiver(false)}
         title={copy.receiverDialogTitle}
         subtitle={copy.receiverDialogSubtitle}
         closeLabel={copy.returnToBoard}
       >
-        {showReceiver && (
+        {(showReceiver || simplified) && (
           <div>
-            <CommunicationNetworkStatusNotice />
-            <div className="CommunicationSupportPanel__receiverToolbar">
+            {!simplified && <CommunicationNetworkStatusNotice />}
+            <div className="CommunicationSupportPanel__receiverToolbar" hidden={simplified}>
               <div
                 className="CommunicationSupportPanel__sceneControl"
                 role="group"
@@ -1343,15 +1728,18 @@ function CommunicationSupportWorkspace({
               </p>
             )}
             <ReceiverLoopPanel
-              key={`receive-${
+              key={`receive-${scopeKey}-${
                 conversationSession ? conversationSession.id : 'loading'
               }`}
+              simplified={simplified}
               boards={communicationBoards}
               intl={intl}
               onApplyOutput={onApplyOutput}
               onJumpBoard={onJumpBoard}
               initialRecord={loadResumableReceiverRecord()}
               receiverRecords={loadReceiverRecords()}
+              receiverHistoryCorrections={receiverCorrections}
+              getHistoryRepairStatus={getReceiverHistoryRepairStatus}
               onCreateDraft={handleCreateReceiverDraft}
               onUpdateDraft={handleUpdateReceiverDraft}
               onConfirmDraft={handleConfirmReceiverDraft}
@@ -1359,6 +1747,7 @@ function CommunicationSupportWorkspace({
               onRecordPatientFeedback={handleReceiverPatientFeedback}
               onRecordCorrection={handleReceiverCorrection}
               onRecordMissingTokens={handleMissingTokens}
+              allowAutomaticOnlineSearch={preferences.onlinePictogramSearchEnabled && !demoMode}
               onAppendHistory={handleAppendReceiveHistory}
               onReviewMissingToken={handleReviewMissingToken}
               onlineSearchAvailable
@@ -1401,7 +1790,6 @@ function CommunicationSupportWorkspace({
         onClose={() => setShowEmergency(false)}
         onSpeak={onSpeak}
         onConfirm={handleEmergencyConfirm}
-        boards={communicationBoards}
       />
       {!demoMode && (
         <CommunicationManagementDialog
@@ -1426,6 +1814,7 @@ function CommunicationSupportWorkspace({
           receiverCorrections={receiverCorrections}
           candidateFeedbackSyncAvailable={isLogged}
           onSavedPhrasesChange={handleManagedSavedPhrasesChange}
+          onSaveHistoryPhrase={handleSavePhrase}
           onSavedPhrasesCommitted={handleCommittedSavedPhrases}
         onSavedPhraseContextChange={handleSavedPhraseContextChange}
           onHistoryChange={handleManagedHistoryChange}
@@ -1499,6 +1888,7 @@ CommunicationSupportPanel.propTypes = {
   initialMode: PropTypes.oneOf(['express', 'receive']),
   initiallyExpanded: PropTypes.bool,
   autoExpandOnOutput: PropTypes.bool,
+  outputBarVisible: PropTypes.bool,
   careMode: PropTypes.bool,
   careSharedPhrases: PropTypes.arrayOf(PropTypes.object),
   careDataVersion: PropTypes.string,

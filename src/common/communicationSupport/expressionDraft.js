@@ -1,6 +1,6 @@
 import { buildExpressionOutputSignature } from './expressionPipeline';
 import { normalizeExpressionCandidates } from './candidateFeedback';
-import { normalizeCommunicationHistory } from './storage';
+import { normalizeCommunicationHistory, normalizeConfirmedExpressionPictures } from './storage';
 
 export const EXPRESSION_DRAFT_STORAGE_KEY = 'cboard_communication_expression_draft_v1';
 const REQUEST_CONTEXT = Symbol('expression-draft-request');
@@ -31,18 +31,30 @@ export function normalizeExpressionDraftSnapshot(value) {
     throw failure('表达草稿内容不完整，请重新复核。', 'EXPRESSION_DRAFT_INVALID');
   }
   const output = clone(p.outputSnapshot);
+  const pictures = p.partnerSelected === true
+    ? normalizeConfirmedExpressionPictures(p.confirmedPictures, p.candidateSentences[p.selectedIndex])
+    : null;
   const pipeline = {
     contractVersion: 1, outputSnapshot: output,
     outputSignature: buildExpressionOutputSignature(output),
     candidateSentences: p.candidateSentences.slice(),
     selectedIndex: p.selectedIndex,
+    ...(pictures ? { confirmedPictures: pictures } : {}),
     ...(typeof p.candidateProvider === 'string' ? { candidateProvider: p.candidateProvider } : {}),
+    ...(p.needsPartnerChoice === true ? { needsPartnerChoice: true, partnerSelected: p.partnerSelected === true } : {}),
     ...(typeof p.isOfflineFallback === 'boolean' ? { isOfflineFallback: p.isOfflineFallback } : {})
   };
   const snapshot = {
     pipeline, rejected: value.rejected === true,
     candidateFeedbackEntries: normalizeExpressionCandidates(value.candidateFeedbackEntries || [], pipeline.candidateSentences)
   };
+  if (value.repairSource) {
+    const { id, sessionId, sentence } = value.repairSource;
+    if (![id, sessionId, sentence].every(field => typeof field === 'string' && field.trim())) {
+      throw failure('更正来源不完整，请重新选择原话。', 'EXPRESSION_DRAFT_INVALID');
+    }
+    snapshot.repairSource = { id, sessionId, sentence };
+  }
   if (value.pendingAi) {
     const pending = value.pendingAi;
     if (typeof pending.requestId !== 'string' || typeof pending.fingerprint !== 'string' ||
@@ -80,7 +92,9 @@ export function hasResumableExpressionDraft(record) {
 
 function historyContent(entry) {
   const normalized = normalizeCommunicationHistory([{ ...entry, id: 'comparison', createdAt: 1 }])[0];
-  return { sentence: (normalized && normalized.sentence) || '', output: (normalized && normalized.output) || [] };
+  return { sentence: normalized?.sentence || '', output: normalized?.output || [],
+    confirmedPictures: normalized?.confirmedPictures || [],
+    repairOfRecordId: normalized?.repairOfRecordId || '', repairSourceSessionId: normalized?.repairSourceSessionId || '' };
 }
 
 export function createExpressionDraftService({ repository, getScopeKey = () => 'local', now = Date.now,
@@ -159,19 +173,31 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     if (!(entry && entry.sentence) || previous.snapshot.rejected)
       throw failure('请先选择要确认的表达，拒绝的候选不能直接确认。');
     const pipeline = previous.snapshot.pipeline;
+    if (pipeline.needsPartnerChoice && !pipeline.partnerSelected)
+      throw failure('请先共同澄清，再选择一句。');
     if (entry.sentence !== pipeline.candidateSentences[pipeline.selectedIndex] ||
-        !equal(entry.output || [], pipeline.outputSnapshot))
+        !equal(entry.output || [], pipeline.outputSnapshot) ||
+        !equal(entry.confirmedPictures || [], pipeline.confirmedPictures || []))
       throw failure('表达已变化，请重新复核并保存后再确认。');
     const id = previous.confirmedRecordId || `expression_${previous.id}`;
-    const existing = repository.loadCommunicationHistory().find(item => item.id === id);
-    if (existing && !equal(historyContent(existing), historyContent(entry)))
+    const history = repository.loadCommunicationHistory();
+    const source = previous.snapshot.repairSource;
+    const original = source && history.find(item => item.id === source.id && item.id !== id &&
+      item.direction === 'express' && item.recordStatus === 'confirmed' &&
+      item.sessionId === source.sessionId && item.sessionId === entry.sessionId && item.sentence === source.sentence);
+    if (source && !original) throw failure('原话已不在本次会话，无法关联这次更正。');
+    if (original && entry.sentence === original.sentence && equal(historyContent(entry).output, historyContent(original).output))
+      throw failure('请先调整图卡或说法，再确认更正。');
+    const finalEntry = original ? { ...entry, repairOfRecordId: original.id, repairSourceSessionId: original.sessionId } : entry;
+    const existing = history.find(item => item.id === id);
+    if (existing && !equal(historyContent(existing), historyContent(finalEntry)))
       throw failure('这次表达已经确认，不能覆盖原记录。');
     if (!existing && previous.status === 'confirmed')
       throw failure('原确认记录已被清理，不会重新创建。');
     if (!existing) {
-      repository.appendCommunicationHistory({ ...entry, id });
+      repository.appendCommunicationHistory({ ...finalEntry, id });
       const verified = repository.loadCommunicationHistory().find(item => item.id === id);
-      if (!verified || !equal(historyContent(verified), historyContent(entry)))
+      if (!verified || !equal(historyContent(verified), historyContent(finalEntry)))
         throw failure('确认记录未能保存，请重试。', 'EXPRESSION_DRAFT_STORAGE_FAILED');
     }
     // A failed cleanup leaves the stable draft ID in place. Retry reads actual
