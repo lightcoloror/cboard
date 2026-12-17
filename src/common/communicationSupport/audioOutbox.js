@@ -694,7 +694,7 @@ export function createOutboxHttpRequest({
         let code;
         if (response.status === 409) {
           const payload = await response.json().catch(() => null);
-          code = payload?.error?.code;
+          code = payload?.code ?? payload?.error?.code;
         }
         throw new OutboxError(
           'Audio outbox request failed',

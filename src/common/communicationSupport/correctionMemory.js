@@ -130,6 +130,53 @@ export function mergeRemoteCorrectionRevocations(localState, remoteSyncPayload) 
   });
 }
 
+// A care snapshot carries server-approved rules and proposal IDs. A local
+// proposal supplies the original token, which is deliberately absent from
+// the server's pictogram-only contract.
+export function applyCareCorrectionSnapshot(
+  localProposals,
+  snapshot,
+  { workspaceId, profileId, previous, now } = {}
+) {
+  if (
+    !workspaceId || !profileId ||
+    snapshot?.workspaceId !== workspaceId || snapshot.profileId !== profileId ||
+    !isVersion(snapshot.scopeVersion) || !Array.isArray(snapshot.rules) ||
+    !Array.isArray(snapshot.tombstones) ||
+    (previous && (previous.workspaceId !== workspaceId || previous.profileId !== profileId))
+  ) {
+    throw new TypeError('Invalid care correction snapshot scope');
+  }
+  if (previous && previous.scopeVersion > snapshot.scopeVersion) return previous;
+
+  const tombstones = snapshot.tombstones.map(item => ({
+    kind: 'rule', target: item?.sourceProposalId, scopeVersion: item?.scopeVersion
+  }));
+  const ledger = { workspaceId, scopeVersion: snapshot.scopeVersion, tombstones };
+  const base = previous || buildWorkspaceCorrectionMemory([], { workspaceId, now });
+  const revocations = mergeRemoteCorrectionRevocations(base, ledger);
+  const rulesByProposal = new Map(snapshot.rules.map(rule => [rule.sourceProposalId, rule]));
+  const entries = localProposals.filter(entry => entry?.workspaceId === workspaceId).map(entry => {
+    const rule = rulesByProposal.get(entry.id);
+    const action = REPLACEMENT_ACTIONS.has(entry.action) ? 'replace' :
+      DELETION_ACTIONS.has(entry.action) ? 'remove' : null;
+    const approved = rule && action && rule.proposedAction === action &&
+      rule.beforePictogramId === entry.pictogramIdBefore &&
+      (action === 'remove' || rule.afterPictogramId === entry.pictogramIdAfter) &&
+      isVersion(rule.scopeVersion) && rule.scopeVersion > 0 &&
+      rule.scopeVersion <= snapshot.scopeVersion;
+    return {
+      ...entry,
+      learningStatus: approved ? 'approved' : 'pending_review',
+      scopeVersion: approved ? rule.scopeVersion : entry.scopeVersion
+    };
+  });
+  return {
+    ...buildWorkspaceCorrectionMemory(entries, { workspaceId, now, revocations }),
+    profileId
+  };
+}
+
 export function revokeWorkspaceCorrectionRule(state, ruleId) {
   if (!state.approvedRules.some(rule => rule.id === ruleId)) return state;
   return addRevocation(state, 'rule', ruleId);

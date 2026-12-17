@@ -408,6 +408,21 @@ test('429 preserves retry delay and uses only the current account credentials', 
   });
 });
 
+test.each([{ code: 'TURN_REVOKED' }, { error: { code: 'TURN_REVOKED' } }])(
+  'preserves the turn revocation code from HTTP 409 (%j)',
+  async body => {
+    const request = createOutboxHttpRequest({
+      getIdentity: () => ({ scope, token: 'fixture' }),
+      fetch: async () => ({
+        ok: false, status: 409, json: async () => body
+      })
+    });
+    await expect(request('/test', {}, scope)).rejects.toMatchObject({
+      status: 409, code: 'TURN_REVOKED'
+    });
+  }
+);
+
 test('a sealed revoked recording completes without delivering a transcript', async () => {
   const request = jest.fn(async () => ({
     recognitionId: 'r',

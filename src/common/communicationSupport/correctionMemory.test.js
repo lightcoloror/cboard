@@ -3,6 +3,7 @@ import zhMessages from '../../translations/zh-CN.communication';
 import {
   RECEIVER_CORRECTION_RECENCY_HALF_LIFE_MS,
   RECEIVER_CORRECTION_TOMBSTONE_RETENTION_MS,
+  applyCareCorrectionSnapshot,
   buildCorrectionMemoryManagementRows,
   buildWorkspaceCorrectionMemory,
   disableWorkspaceCorrectionMemoryToken,
@@ -76,6 +77,36 @@ function createCorrection(overrides = {}) {
     ...overrides
   };
 }
+
+test('reconciles a profile snapshot with known local proposals and retains revocations', () => {
+  const options = { profileId: 'profile-a', workspaceId: 'workspace-a', now: 100 };
+  const entries = [createCorrection(), createCorrection({ id: 'local-only' })];
+  const rule = {
+    sourceProposalId: 'correction-1', proposedAction: 'replace', scopeVersion: 1,
+    beforePictogramId: 'water-default', afterPictogramId: 'water-preferred'
+  };
+  const snapshot = { workspaceId: options.workspaceId, profileId: options.profileId,
+    scopeVersion: 1, rules: [rule], tombstones: [] };
+  const approved = applyCareCorrectionSnapshot(entries, snapshot, options);
+  expect(approved.approvedRules.map(row => row.id)).toEqual(['correction-1']);
+  expect(approved.pendingProposals.map(row => row.id)).toEqual(['local-only']);
+  expect(applyCareCorrectionSnapshot(entries, {
+    ...snapshot, rules: [{ ...rule, afterPictogramId: 'another-card' }]
+  }, options).rules).toEqual([]);
+  const revoked = applyCareCorrectionSnapshot(entries, {
+    ...snapshot, scopeVersion: 2, rules: [],
+    tombstones: [{ sourceProposalId: 'correction-1', scopeVersion: 2 }]
+  }, { ...options, previous: approved });
+  expect(revoked.rules).toEqual([]);
+  expect(applyCareCorrectionSnapshot(entries, snapshot, { ...options, previous: revoked }))
+    .toBe(revoked);
+  expect(applyCareCorrectionSnapshot(entries, {
+    ...snapshot, scopeVersion: 3, rules: [], tombstones: []
+  }, { ...options, previous: revoked }).tombstones).toEqual(revoked.tombstones);
+  expect(() => applyCareCorrectionSnapshot(entries, snapshot, {
+    ...options, profileId: 'other-profile'
+  })).toThrow('Invalid care correction snapshot scope');
+});
 
 describe('workspace receiver correction memory', () => {
   test('reuses the latest approved replacement in the same workspace', () => {
