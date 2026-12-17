@@ -1,0 +1,17 @@
+{
+  "suiteVersion": 1,
+  "casesSha256": "99d11431bb7ed77621ff878db6aa90890d86ce29e7175f10b7b57bba66add2ff",
+  "caseCount": 15,
+  "requiredRunModes": [
+    "learning_off",
+    "rule_approved",
+    "rule_revoked"
+  ],
+  "requiredCases": [
+    "negation-intent:1",
+    "negation-action:1",
+    "medication-action:1",
+    "quantity-cups:1",
+    "cantonese-mandarin:1"
+  ]
+}

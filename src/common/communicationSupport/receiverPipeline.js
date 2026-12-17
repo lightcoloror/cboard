@@ -1,3 +1,4 @@
+import { HIGH_RISK_FIELDS } from './explicitConfirmationStateMachine';
 import {
   applyCommunicationContextGuards,
   buildCommunicationTileCatalog,
@@ -504,5 +505,18 @@ export function buildReceiverHistoryEntry(inputText, reviewItems) {
     labels: outputItems.map(item => item.label).filter(Boolean),
     output: outputItems,
     pictogramSequence
+  };
+}
+
+
+// Output is always based on the whole original, including during segmented viewing.
+export function buildReceiverConfirmationSnapshot(inputText, reviewItems) {
+  const text = inputText.trim();
+  const complete = Boolean(text && reviewItems.length && reviewItems.every(item => item.tile));
+  return {
+    inputText,
+    reviewItems,
+    requiredFields: HIGH_RISK_FIELDS,
+    candidates: [{ id: 'receiver-original', text, presentedFields: complete ? HIGH_RISK_FIELDS : [] }]
   };
 }

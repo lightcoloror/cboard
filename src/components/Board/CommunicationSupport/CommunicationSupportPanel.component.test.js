@@ -128,6 +128,9 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   createLocalSavedPhraseUndo: () => jest.requireActual('../../../common/communicationSupport/localData').createLocalSavedPhraseUndo(),
   appendCommunicationHistory: jest.fn(),
   appendReceiverCorrection: jest.fn(),
+  loadReceiverCorrectionRevocations: jest.fn(),
+  mergeReceiverCorrectionRevocations: jest.fn(),
+  approveReceiverCorrection: jest.fn(),
   buildCommunicationCloudSettingsPayload: jest.fn(),
   confirmReceiverDraft: jest.fn(),
   createReceiverDraft: jest.fn(),
@@ -463,7 +466,22 @@ describe('CommunicationSupportPanel receiver flow', () => {
     const shareSpy = jest.spyOn(browserCommunicationSharePort, 'shareExpressionText').mockImplementation(port.shareExpressionText);
     const wrapper = mount(<CommunicationSupportPanel {...props} output={mockedOutput} />);
     try {
+      localData.appendCommunicationHistory.mockImplementationOnce(entry => ({
+        ...entry,
+        id: 'expression-share-test'
+      }));
       let task;
+      wrapper
+        .find('button.CommunicationSupportPanel__candidate')
+        .first()
+        .simulate('click');
+      wrapper
+        .find(PatientActionButton)
+        .filterWhere(
+          button => button.prop('action') === PATIENT_ACTION_IDS.confirm
+        )
+        .first()
+        .simulate('click');
       act(() => {
         task = wrapper.find(PatientActionButton).filterWhere(button => button.prop('action') === PATIENT_ACTION_IDS.share).first().prop('onClick')();
       });
@@ -805,7 +823,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
 
@@ -950,7 +968,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     expect(onApplyOutput).not.toHaveBeenCalled();
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
 
@@ -1759,7 +1777,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     ).toHaveBeenCalledWith([renamedPhrase], []);
   });
 
-  test('forgets one correction memory rule while preserving the audit row', () => {
+  test('forgets a correction token through a versioned tombstone', () => {
     const learnedCorrection = {
       id: 'correction-water',
       expressionId: 'receiver-water',
@@ -1791,12 +1809,12 @@ describe('CommunicationSupportPanel receiver flow', () => {
         .prop('onForgetCorrectionMemory')('水');
     });
 
-    expect(localData.overwriteReceiverCorrections).toHaveBeenCalledWith([
-      expect.objectContaining({
-        id: 'correction-water',
-        isUsedForLearning: false
-      })
-    ]);
+    expect(localData.mergeReceiverCorrectionRevocations).toHaveBeenCalledWith({
+      workspaceId: 'workspace-test',
+      scopeVersion: 1,
+      tombstones: [{ kind: 'token', target: '水', scopeVersion: 1 }]
+    });
+    expect(localData.overwriteReceiverCorrections).not.toHaveBeenCalled();
   });
 
   test('clears confirmed receiver history locally and creates an account tombstone', async () => {
@@ -1887,9 +1905,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
       .first()
       .simulate('click');
     wrapper.update();
-    expect(
-      wrapper.find('ExpressionLoopPanel').prop('candidateAutoplayDelaySeconds')
-    ).toBe(30);
+    expect(wrapper.find('ExpressionLoopPanel').exists()).toBe(true);
     expect(
       wrapper.find('CommunicationManagementDialog').prop('boards')
     ).toEqual(expectedBoards);

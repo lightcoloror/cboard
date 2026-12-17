@@ -6,7 +6,6 @@ import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import {
-  COMMUNICATION_CANDIDATE_AUTOPLAY_DELAYS,
   toggleCommunicationBoardVisibility,
   updateCommunicationPreferences
 } from '../../../common/communicationSupport/communicationPreferences';
@@ -29,13 +28,6 @@ const SPEECH_RATE_OPTIONS = [
   { value: 1, label: '正常' },
   { value: 1.3, label: '快速' }
 ];
-
-const CANDIDATE_AUTOPLAY_OPTIONS = COMMUNICATION_CANDIDATE_AUTOPLAY_DELAYS.map(
-  value => ({
-    value,
-    label: value ? `${value} 秒` : '关闭'
-  })
-);
 
 export default function CommunicationAccessibilityDialog({
   open,
@@ -164,32 +156,6 @@ export default function CommunicationAccessibilityDialog({
                 {option.label}
               </Button>
             ))}
-          </div>
-          <div className="CommunicationSupportPanel__preferenceGroup">
-            <strong>候选句自动播报</strong>
-            <p className="CommunicationSupportPanel__hint">
-              候选句出现后开始计时；患者触摸、滚动、单句朗读或停止都会取消。
-            </p>
-            <div className="CommunicationSupportPanel__preferenceOptions">
-              {CANDIDATE_AUTOPLAY_OPTIONS.map(option => (
-                <Button
-                  key={option.value}
-                  color="primary"
-                  variant={
-                    value.candidateAutoplayDelaySeconds === option.value
-                      ? 'contained'
-                      : 'outlined'
-                  }
-                  onClick={() =>
-                    patch({
-                      candidateAutoplayDelaySeconds: option.value
-                    })
-                  }
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </div>
           </div>
         </section>
 

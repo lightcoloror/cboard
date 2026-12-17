@@ -33,7 +33,13 @@ export function ListenNumbersProvider({ children }) {
     interimText,
     audioLevel,
     error: speechError,
+    recognitionStatus,
+    audioRecoveryAvailable,
+    pressToRecord,
+    retryAudioOutbox,
     startListening,
+    abortListening,
+    finalizesOnStop,
     stopListening
   } = useCommunicationSpeechRecognition(language);
 
@@ -42,9 +48,9 @@ export function ListenNumbersProvider({ children }) {
       activeSession.current = null;
       audioPlayer.current?.stop();
       audioPlayer.current = null;
-      stopListening();
+      (abortListening || stopListening)();
     },
-    [stopListening]
+    [abortListening, stopListening]
   );
 
   const handleSpeechResult = useCallback((session, finalText) => {
@@ -83,6 +89,7 @@ export function ListenNumbersProvider({ children }) {
           onRecoverableEnd: () => {
             if (
               activeSession.current !== session ||
+              session.stopping ||
               document.hidden ||
               resumeCount >= 3 ||
               performance.now() - startedAt >= 60000
@@ -167,19 +174,29 @@ export function ListenNumbersProvider({ children }) {
     [abortSession, language]
   );
 
-  const stop = useCallback(
+  const cancelAndFinish = useCallback(
     () => {
       const session = activeSession.current;
       abortSession();
       setStatus(current => {
-        if (current === 'listening' || current === 'playing') {
-          if (session?.heardNumbers) return 'success';
-          return 'no-numbers';
-        }
-        return current;
+        if (current !== 'listening' && current !== 'playing') return current;
+        return session?.heardNumbers ? 'success' : 'no-numbers';
       });
     },
     [abortSession]
+  );
+
+  const stop = useCallback(
+    () => {
+      const session = activeSession.current;
+      if (finalizesOnStop && session && status === 'listening') {
+        session.stopping = true;
+        stopListening();
+        return;
+      }
+      cancelAndFinish();
+    },
+    [cancelAndFinish, finalizesOnStop, status, stopListening]
   );
 
   useEffect(
@@ -192,7 +209,7 @@ export function ListenNumbersProvider({ children }) {
         setErrorType(speechError);
       } else if (isListening) {
         session.started = true;
-      } else if (session.started) {
+      } else if (session.started || session.stopping) {
         activeSession.current = null;
         setStatus(session.heardNumbers ? 'success' : 'no-numbers');
       }
@@ -206,8 +223,9 @@ export function ListenNumbersProvider({ children }) {
         if (
           history.location.pathname === '/listen-numbers' &&
           (event.type === 'pagehide' || document.visibilityState === 'hidden')
-        )
-          stop();
+        ) {
+          cancelAndFinish();
+        }
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
       window.addEventListener('pagehide', onVisibilityChange);
@@ -216,7 +234,7 @@ export function ListenNumbersProvider({ children }) {
         window.removeEventListener('pagehide', onVisibilityChange);
       };
     },
-    [history, stop]
+    [history, cancelAndFinish]
   );
 
   const prevPathRef = useRef(location.pathname);
@@ -247,6 +265,10 @@ export function ListenNumbersProvider({ children }) {
     audioLevel,
     isListening,
     isAvailable,
+    recognitionStatus,
+    audioRecoveryAvailable,
+    pressToRecord,
+    retryAudioOutbox,
     priceMode,
     hasConflict,
     startAndNavigate,

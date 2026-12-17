@@ -36,6 +36,7 @@ export default function ReceiverDisplay({
   onClose,
   onFeedback,
   onReplay,
+  onConfirmPlayback,
   onShare
 }) {
   const reading = buildReceiverReading(speechText, sequence, items);
@@ -211,6 +212,14 @@ export default function ReceiverDisplay({
           {historyNotice && <p role="status">{historyNotice}</p>}
           {historyActions && <div className="CommunicationSupportPanel__actions">{historyActions}</div>}
           {meaning.requiresAssistance && <p role="status">请伙伴辅助解释：{meaning.unresolvedMeaningItems.map(item => item.token).join('、')}。文字是原话参照，不表示已经理解。</p>}
+          {onConfirmPlayback && (
+            <PatientActionButton
+              action={PATIENT_ACTION_IDS.confirm}
+              label="确认并播报原句"
+              ariaLabel="确认并播报原句"
+              onClick={onConfirmPlayback}
+            />
+          )}
           <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen}
             className="CommunicationSupportPanel__segmentToggle"
             label={segment ? '看整句' : '一段一段看'}
@@ -366,6 +375,7 @@ ReceiverDisplay.propTypes = {
   onClose: PropTypes.func.isRequired,
   onFeedback: PropTypes.func.isRequired,
   onReplay: PropTypes.func.isRequired,
+  onConfirmPlayback: PropTypes.func,
   onShare: PropTypes.func
 };
 

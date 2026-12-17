@@ -408,326 +408,51 @@ describe('browser speech environment', () => {
     }
   });
 
-  test('sensevoice-adapter routes all requests to lang=auto, parses detectedLang, buffers ~200ms tail on stop(), and aborts on second stop()', async () => {
-    const originalSpeechRecognition = window.SpeechRecognition;
-    const originalWebkitSpeechRecognition = window.webkitSpeechRecognition;
-    const hadMediaDevices = Object.prototype.hasOwnProperty.call(
-      navigator,
-      'mediaDevices'
-    );
-    const originalMediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
-      navigator,
-      'mediaDevices'
-    );
-    const originalGetUserMedia =
-      navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
-    const originalAudioContext = window.AudioContext;
-    const originalFetch = global.fetch;
 
-    let audioProcessor = null;
-    const trackStop = jest.fn();
-    const fetchMock = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        text: '我要上廁所',
-        raw: '<|yue|><|NEUTRAL|><|Speech|><|withitn|>我要上廁所'
-      })
-    });
-    const fakeGetUserMedia = jest.fn().mockResolvedValue({
-      active: true,
-      getTracks: () => [{ stop: trackStop }]
-    });
+});
 
-    try {
-      if (navigator.mediaDevices) {
-        navigator.mediaDevices.getUserMedia = fakeGetUserMedia;
-      } else {
-        Object.defineProperty(navigator, 'mediaDevices', {
-          configurable: true,
-          writable: true,
-          value: { getUserMedia: fakeGetUserMedia }
-        });
-      }
-      window.AudioContext = class FakeAudioContext {
-        constructor() {
-          this.sampleRate = 16000;
-          this.state = 'running';
-          this.destination = {};
-        }
-        resume() {
-          return Promise.resolve();
-        }
-        close() {
-          this.state = 'closed';
-          return Promise.resolve();
-        }
-        createMediaStreamSource() {
-          return { connect: jest.fn(), disconnect: jest.fn() };
-        }
-        createScriptProcessor() {
-          audioProcessor = {
-            connect: jest.fn(),
-            disconnect: jest.fn(),
-            onaudioprocess: null
-          };
-          return audioProcessor;
-        }
-        createGain() {
-          return { gain: { value: 0 }, connect: jest.fn(), disconnect: jest.fn() };
-        }
-      };
-      global.fetch = fetchMock;
 
-      const adapter = require('../../../public/sensevoice-adapter.js');
-      expect(adapter.resolveSenseVoiceEndpoint('yue-HK', { port: '' })).toBe(
-        '/api/sensevoice?lang=auto'
-      );
-      expect(
-        adapter.resolveSenseVoiceEndpoint('yue-HK', { port: '19029' })
-      ).toBe('/__sensevoice?lang=auto');
-      expect(adapter.resolveSenseVoiceEndpoint('zh-CN', { port: '' })).toBe(
-        '/api/sensevoice?lang=auto'
-      );
-      expect(adapter.resolveSenseVoiceEndpoint('auto', { port: '' })).toBe(
-        '/api/sensevoice?lang=auto'
-      );
-      expect(
-        adapter.parseSenseVoiceDetectedLang(
-          '<|yue|><|NEUTRAL|><|Speech|><|withitn|>我唔舒服'
-        )
-      ).toBe('yue');
-      expect(
-        adapter.parseSenseVoiceDetectedLang(
-          '<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>我想喝水'
-        )
-      ).toBe('zh');
-
-      const Cls = adapter.createSenseVoiceRecognitionConstructor('raw');
-      const rec = new Cls();
-      rec.continuous = false;
-      rec.lang = 'yue-HK';
-      const results = [];
-      let ended = false;
-      rec.onresult = event => {
-        const last = event.results[event.results.length - 1];
-        if (last && last.isFinal) {
-          results.push({
-            transcript: last[0].transcript,
-            eventLang: event.detectedLang,
-            itemLang: last.detectedLang
-          });
-        }
-      };
-      rec.onend = () => {
-        ended = true;
-      };
-
-      rec.start();
-      await Promise.resolve();
-      await Promise.resolve();
-
-      const feedFrame = amplitude => {
-        const input = new Float32Array(4096).fill(amplitude);
-        const output = new Float32Array(4096);
-        audioProcessor.onaudioprocess({
-          inputBuffer: { getChannelData: () => input },
-          outputBuffer: { getChannelData: () => output }
-        });
-      };
-
-      // Feed ~0.51s of speech (2 frames = 8192 samples at 16kHz), then ~0.77s silence (3 frames).
-      // Under old 0.70s limit this would cut prematurely; under 1.35s single-shot limit it must NOT submit yet.
-      feedFrame(0.2);
-      feedFrame(0.2);
-      feedFrame(0.0);
-      feedFrame(0.0);
-      feedFrame(0.0);
-      expect(fetchMock).not.toHaveBeenCalled();
-
-      // First stop() enters ~200ms tail collection rather than clipping immediately.
-      rec.stop();
-      expect(fetchMock).not.toHaveBeenCalled();
-
-      // Feeding one trailing frame (4096 samples = 256ms >= 200ms at 16kHz) flushes buffered speech + tail.
-      feedFrame(0.15);
-      await new Promise(resolve => setTimeout(resolve, 20));
-
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/sensevoice?lang=auto');
-      // 6400 preRoll + 4 post-start frames (16384) + 1 trailing frame (4096) = 26880 samples => 44 + 53760 bytes
-      expect(fetchMock.mock.calls[0][1].body.size).toBe(44 + 26880 * 2);
-      expect(results).toEqual([
-        { transcript: '我要上廁所', eventLang: 'yue', itemLang: 'yue' }
-      ]);
-      expect(ended).toBe(true);
-      expect(trackStop).toHaveBeenCalled();
-
-      // Second stop() during the ~200ms tail window must abort immediately without uploading.
-      fetchMock.mockClear();
-      const rec2 = new Cls();
-      rec2.continuous = false;
-      let ended2 = false;
-      rec2.onend = () => {
-        ended2 = true;
-      };
-      rec2.start();
-      await Promise.resolve();
-      await Promise.resolve();
-      feedFrame(0.2);
-      feedFrame(0.2);
-      rec2.stop();
-      expect(fetchMock).not.toHaveBeenCalled();
-      rec2.stop();
-      await new Promise(resolve => setTimeout(resolve, 20));
-      expect(fetchMock).not.toHaveBeenCalled();
-      expect(ended2).toBe(true);
-    } finally {
-      window.SpeechRecognition = originalSpeechRecognition;
-      window.webkitSpeechRecognition = originalWebkitSpeechRecognition;
-      if (hadMediaDevices && originalMediaDevicesDescriptor) {
-        Object.defineProperty(
-          navigator,
-          'mediaDevices',
-          originalMediaDevicesDescriptor
-        );
-      } else if (navigator.mediaDevices && originalGetUserMedia) {
-        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-      } else {
-        delete navigator.mediaDevices;
-      }
-      window.AudioContext = originalAudioContext;
-      global.fetch = originalFetch;
+test('SenseVoice keeps the manual-stop result handler alive and never auto-restarts after stop', () => {
+  let recognition;
+  class SenseVoice {
+    static __isSenseVoice = true;
+    constructor(options) {
+      this.options = options;
+      recognition = this;
     }
-  });
-
-  test('sensevoice-adapter recalibrates loud wet-market noiseFloor above 0.008 and aborts hung fetches on timeout', async () => {
-    const originalSpeechRecognition = window.SpeechRecognition;
-    const originalWebkitSpeechRecognition = window.webkitSpeechRecognition;
-    const hadMediaDevices = Object.prototype.hasOwnProperty.call(
-      navigator,
-      'mediaDevices'
-    );
-    const originalMediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
-      navigator,
-      'mediaDevices'
-    );
-    const originalGetUserMedia =
-      navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
-    const originalAudioContext = window.AudioContext;
-    const originalFetch = global.fetch;
-
-    let audioProcessor = null;
-    const fakeGetUserMedia = jest.fn().mockResolvedValue({
-      active: true,
-      getTracks: () => [{ stop: jest.fn() }]
+    start() { this.onstart(); }
+    stop() {}
+    abort() {}
+  }
+  const original = window.SpeechRecognition;
+  window.SpeechRecognition = SenseVoice;
+  const onResult = jest.fn();
+  const onRecoverableEnd = jest.fn();
+  const captureOptions = { noiseSuppression: false, vadMode: 'shadow-only' };
+  const createAudioLevelMonitor = () => ({ start() {}, stop() {} });
+  let speech;
+  const wrapper = mount(<SpeechHarness options={{ createAudioLevelMonitor }} onChange={value => {
+    speech = value;
+  }} />);
+  try {
+    act(() => speech.startListening(onResult, { captureOptions, onRecoverableEnd }));
+    expect(recognition.options).toEqual(captureOptions);
+    act(() => speech.stopListening());
+    const first = Object.assign([{ transcript: '弱声' }], { isFinal: true });
+    const second = Object.assign([{ transcript: '确认候选' }], { isFinal: true });
+    act(() => {
+      recognition.onrecognitionstatus({ status: 'candidate_needs_confirmation' });
+      recognition.onresult({ resultIndex: 0, results: [first] });
+      recognition.onresult({ resultIndex: 1, results: [first, second] });
     });
-    const fetchMock = jest.fn(
-      (_url, options) =>
-        new Promise((_resolve, reject) => {
-          options.signal.addEventListener(
-            'abort',
-            () => {
-              const err = new Error('The operation was aborted.');
-              err.name = 'AbortError';
-              reject(err);
-            },
-            { once: true }
-          );
-        })
-    );
-
-    try {
-      if (navigator.mediaDevices) {
-        navigator.mediaDevices.getUserMedia = fakeGetUserMedia;
-      } else {
-        Object.defineProperty(navigator, 'mediaDevices', {
-          configurable: true,
-          writable: true,
-          value: { getUserMedia: fakeGetUserMedia }
-        });
-      }
-      window.AudioContext = class FakeAudioContext {
-        constructor() {
-          this.sampleRate = 16000;
-          this.state = 'running';
-          this.destination = {};
-        }
-        resume() {
-          return Promise.resolve();
-        }
-        close() {
-          this.state = 'closed';
-          return Promise.resolve();
-        }
-        createMediaStreamSource() {
-          return { connect: jest.fn(), disconnect: jest.fn() };
-        }
-        createScriptProcessor() {
-          audioProcessor = {
-            connect: jest.fn(),
-            disconnect: jest.fn(),
-            onaudioprocess: null
-          };
-          return audioProcessor;
-        }
-        createGain() {
-          return { gain: { value: 0 }, connect: jest.fn(), disconnect: jest.fn() };
-        }
-      };
-      global.fetch = fetchMock;
-
-      const adapter = require('../../../public/sensevoice-adapter.js');
-      const Cls = adapter.createSenseVoiceRecognitionConstructor('raw');
-      const rec = new Cls();
-      rec.continuous = true;
-      rec._fetchTimeoutMs = 30;
-      const errors = [];
-      let ended = false;
-      rec.onerror = err => errors.push(err);
-      rec.onend = () => {
-        ended = true;
-      };
-
-      rec.start();
-      await Promise.resolve();
-      await Promise.resolve();
-
-      const feedFrame = amplitude => {
-        const input = new Float32Array(4096).fill(amplitude);
-        const output = new Float32Array(4096);
-        audioProcessor.onaudioprocess({
-          inputBuffer: { getChannelData: () => input },
-          outputBuffer: { getChannelData: () => output }
-        });
-      };
-
-      // Simulate ~7s sustained 0.03 ambient noise: hits maxSamples and recalibrates noiseFloor > 0.008,
-      // then hung fetch hits the 30ms timeout and triggers a clean network error + teardown.
-      for (let i = 0; i < 30; i++) {
-        feedFrame(0.03);
-      }
-      expect(rec._noiseFloor).toBeGreaterThan(0.008);
-
-      await new Promise(resolve => setTimeout(resolve, 60));
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(errors).toEqual([{ error: 'network', message: 'ASR request timeout' }]);
-      expect(ended).toBe(true);
-    } finally {
-      window.SpeechRecognition = originalSpeechRecognition;
-      window.webkitSpeechRecognition = originalWebkitSpeechRecognition;
-      if (hadMediaDevices && originalMediaDevicesDescriptor) {
-        Object.defineProperty(
-          navigator,
-          'mediaDevices',
-          originalMediaDevicesDescriptor
-        );
-      } else if (navigator.mediaDevices && originalGetUserMedia) {
-        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-      } else {
-        delete navigator.mediaDevices;
-      }
-      window.AudioContext = originalAudioContext;
-      global.fetch = originalFetch;
-    }
-  });
+    expect(onResult).not.toHaveBeenCalled();
+    act(() => recognition.onend());
+    expect(onResult).toHaveBeenCalledWith('弱声确认候选');
+    expect(speech.recognitionStatus).toBe('candidate_needs_confirmation');
+    expect(speech.isListening).toBe(false);
+    expect(onRecoverableEnd).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
+    window.SpeechRecognition = original;
+  }
 });

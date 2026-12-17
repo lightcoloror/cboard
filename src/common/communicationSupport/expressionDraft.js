@@ -9,9 +9,15 @@ const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const failure = (message, code = 'EXPRESSION_DRAFT_CONFLICT') =>
   Object.assign(new Error(message), { code });
 const emptySnapshot = () => ({
-  pipeline: { contractVersion: 1, outputSnapshot: [], outputSignature: '[]',
-    candidateSentences: [], selectedIndex: 0 },
-  rejected: false, candidateFeedbackEntries: []
+  pipeline: {
+    contractVersion: 1,
+    outputSnapshot: [],
+    outputSignature: '[]',
+    candidateSentences: [],
+    selectedIndex: null
+  },
+  rejected: false,
+  candidateFeedbackEntries: []
 });
 
 // Preserve reviewed snapshots, never re-resolve by label/ID or run a matcher.
@@ -23,11 +29,17 @@ export function normalizeExpressionDraftSnapshot(value) {
     throw failure('表达草稿格式不可用，原数据已保留。', 'EXPRESSION_DRAFT_INVALID');
   }
   const p = value.pipeline;
-  if (p.outputSnapshot.some(item => !item || typeof item !== 'object' ||
+  if (
+    p.outputSnapshot.some(item => !item || typeof item !== 'object' ||
       typeof item.label !== 'string') ||
       p.candidateSentences.some(text => typeof text !== 'string') ||
-      !Number.isInteger(p.selectedIndex) || p.selectedIndex < 0 ||
-      (p.candidateSentences.length ? p.selectedIndex >= p.candidateSentences.length : p.selectedIndex !== 0)) {
+    (p.selectedIndex != null &&
+      (!Number.isInteger(p.selectedIndex) ||
+        p.selectedIndex < 0 ||
+        (p.candidateSentences.length
+          ? p.selectedIndex >= p.candidateSentences.length
+          : p.selectedIndex !== 0)))
+  ) {
     throw failure('表达草稿内容不完整，请重新复核。', 'EXPRESSION_DRAFT_INVALID');
   }
   const output = clone(p.outputSnapshot);
@@ -35,10 +47,14 @@ export function normalizeExpressionDraftSnapshot(value) {
     ? normalizeConfirmedExpressionPictures(p.confirmedPictures, p.candidateSentences[p.selectedIndex])
     : null;
   const pipeline = {
-    contractVersion: 1, outputSnapshot: output,
+    contractVersion: 1,
+    outputSnapshot: output,
     outputSignature: buildExpressionOutputSignature(output),
     candidateSentences: p.candidateSentences.slice(),
-    selectedIndex: p.selectedIndex,
+    selectedIndex: p.selectedIndex ?? null,
+    ...(typeof p.originalSentence === 'string'
+      ? { originalSentence: p.originalSentence }
+      : {}),
     ...(pictures ? { confirmedPictures: pictures } : {}),
     ...(typeof p.candidateProvider === 'string' ? { candidateProvider: p.candidateProvider } : {}),
     ...(p.needsPartnerChoice === true ? { needsPartnerChoice: true, partnerSelected: p.partnerSelected === true } : {}),
@@ -167,7 +183,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
       revision: previous ? previous.revision + 1 : 1, scope, status: 'cleared',
       snapshot: emptySnapshot(), createdAt: (previous && previous.createdAt) || now(), updatedAt: now() });
   };
-  const confirm = entry => {
+  const confirm = (entry, selectedIndex) => {
     const previous = current();
     if (!previous || previous.status === 'cleared') throw failure('请先保存当前表达再确认。');
     if (!(entry && entry.sentence) || previous.snapshot.rejected)
@@ -175,9 +191,13 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     const pipeline = previous.snapshot.pipeline;
     if (pipeline.needsPartnerChoice && !pipeline.partnerSelected)
       throw failure('请先共同澄清，再选择一句。');
-    if (entry.sentence !== pipeline.candidateSentences[pipeline.selectedIndex] ||
-        !equal(entry.output || [], pipeline.outputSnapshot) ||
-        !equal(entry.confirmedPictures || [], pipeline.confirmedPictures || []))
+    const index = selectedIndex ?? pipeline.selectedIndex;
+    if (
+      !Number.isInteger(index) ||
+      entry.sentence !== pipeline.candidateSentences[index] ||
+      !equal(entry.output || [], pipeline.outputSnapshot) ||
+      !equal(entry.confirmedPictures || [], pipeline.confirmedPictures || [])
+    )
       throw failure('表达已变化，请重新复核并保存后再确认。');
     const id = previous.confirmedRecordId || `expression_${previous.id}`;
     const history = repository.loadCommunicationHistory();
@@ -203,8 +223,17 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     // A failed cleanup leaves the stable draft ID in place. Retry reads actual
     // history rather than appending, changing timestamps or resurrecting data.
     if (previous.status !== 'confirmed')
-      write({ ...previous, status: 'confirmed', confirmedRecordId: id,
-        revision: previous.revision + 1, updatedAt: now() });
+      write({
+        ...previous,
+        status: 'confirmed',
+        confirmedRecordId: id,
+        snapshot: {
+          ...previous.snapshot,
+          pipeline: { ...pipeline, selectedIndex: index }
+        },
+        revision: previous.revision + 1,
+        updatedAt: now()
+      });
     return repository.loadCommunicationHistory().find(item => item.id === id);
   };
   return { load, save, discard, confirm, getCurrent: () => head ? clone(head) : null,

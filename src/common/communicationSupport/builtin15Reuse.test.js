@@ -94,7 +94,12 @@ test.each(cases)(
       catalog
     );
     expect(item.tile.id).toBe(id);
-    expect(item.tile.tile.image).toMatch(/^\/symbols\/mulberry\//);
+    if (id === 'tuyujia-builtin-wash-face') {
+      expect(item.tile.tile.image).toBe('/symbols/picom/59359.png');
+      expect(fs.existsSync(path.resolve(__dirname, '../../../public', item.tile.tile.image.slice(1)))).toBe(true);
+    } else {
+      expect(item.tile.tile.image).toMatch(/^\/symbols\/mulberry\//);
+    }
   }
 );
 

@@ -491,6 +491,15 @@ function normalizeReceiverCorrection(entry) {
         }
       : {}),
     isUsedForLearning: Boolean(entry.isUsedForLearning),
+    ...(['pending_review', 'approved', 'legacy_pending_confirmation'].includes(entry.learningStatus)
+      ? { learningStatus: entry.learningStatus }
+      : {}),
+    ...(Number.isSafeInteger(entry.scopeVersion) && entry.scopeVersion >= 0
+      ? { scopeVersion: entry.scopeVersion }
+      : {}),
+    ...(Number.isSafeInteger(entry.tokenScopeVersion) && entry.tokenScopeVersion >= 0
+      ? { tokenScopeVersion: entry.tokenScopeVersion }
+      : {}),
     createdAt: normalizeTimestamp(entry.createdAt)
   };
 

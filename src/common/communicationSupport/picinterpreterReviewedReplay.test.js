@@ -125,16 +125,16 @@ describe('PicInterpreter reviewed scenario replay', () => {
       // daily-08: the reviewed 协助 alias reuses the existing 帮忙 picture.
       // daily-37 now resolves 下楼 independently of 散步.
       // daily-27 now resolves 关灯 locally.
-      unmatchedOccurrences: 147,
-      unmatchedUnique: 97,
+      unmatchedOccurrences: 146,
+      unmatchedUnique: 96,
       // 呼吸困难 is now one protected symptom, not separate 呼吸 / 困难
       // suggestions. Keep the coverage decrease visible; do not invent an alias.
-      reviewedOccurrences: 98,
-      reviewedUnique: 68
+      reviewedOccurrences: 97,
+      reviewedUnique: 67
     });
     expect(
       result.reviewedOccurrences / result.unmatchedOccurrences
-    ).toBeCloseTo(98 / 147, 4);
+    ).toBeCloseTo(97 / 146, 4);
   });
 
   test('daily-08 covers 协助 with the reviewed help picture and preserves the original wording', () => {

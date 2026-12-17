@@ -54,7 +54,9 @@ import {
   overwriteCommunicationHistory,
   overwriteCommunicationSavedPhrases,
   overwriteCommunicationSettings,
-  overwriteReceiverCorrections,
+  loadReceiverCorrectionRevocations,
+  mergeReceiverCorrectionRevocations,
+  approveReceiverCorrection,
   overwriteReceiverRecords,
   recordMissingTokens,
   recordReceiverPatientFeedback,
@@ -71,7 +73,8 @@ import {
 import { browserLocalDeviceDataPort } from '../../../common/communicationSupport/browserLocalDeviceData';
 import {
   buildWorkspaceCorrectionMemory,
-  disableWorkspaceCorrectionMemoryToken
+  forgetWorkspaceCorrectionToken,
+  revokeWorkspaceCorrectionRule
 } from '../../../common/communicationSupport/correctionMemory';
 import {
   applyPersonalImagePreferencesToBoards
@@ -123,7 +126,6 @@ import {
   extractClarificationReplyChoices,
   getClarificationQuestionExamples
 } from '../../../common/communicationSupport/clarificationFollowups';
-
 
 function ClarificationPictures({ items, label }) {
   return (
@@ -345,7 +347,7 @@ const DEFAULT_COPY = {
   emptyPreview: '无',
   missingLabel: '缺词提示',
   sendToOutput: '发送到输出栏',
-  fullscreen: '全屏展示',
+  fullscreen: '确认并全屏播报',
   recentHistoryTitle: '最近历史',
   historyHint: '表达与接收都会记录',
   noHistory: '还没有本地历史。',
@@ -602,13 +604,19 @@ function CommunicationSupportWorkspace({
     },
     [autoExpandOnOutput, expressionOutputSignature, output.length, showReceiver]
   );
-  const correctionMemory = buildWorkspaceCorrectionMemory(receiverCorrections, {
-    workspaceId: personalImageRuntime.identity.workspaceId
-  });
+  const correctionWorkspaceId = personalImageRuntime.identity.workspaceId;
+  const correctionMemory = useMemo(
+    () =>
+      buildWorkspaceCorrectionMemory(receiverCorrections, {
+        workspaceId: correctionWorkspaceId,
+        revocations: loadReceiverCorrectionRevocations(correctionWorkspaceId)
+      }),
+    [receiverCorrections, correctionWorkspaceId]
+  );
 
   const speech = useCommunicationSpeechRecognition();
   const speechIsListening = speech.isListening;
-  const stopSpeechListening = speech.stopListening;
+  const stopSpeechListening = speech.abortListening || speech.stopListening;
 
   useEffect(() => {
     if (simplified && onModeChange) onModeChange(showReceiver ? 'receive' : 'express');
@@ -933,13 +941,29 @@ function CommunicationSupportWorkspace({
   }
 
   function handleForgetCorrectionMemory(token) {
-    const result = disableWorkspaceCorrectionMemoryToken(receiverCorrections, {
-      workspaceId: personalImageRuntime.identity.workspaceId,
-      token
-    });
-    if (!result.changed) return false;
+    return saveCorrectionRevocation(forgetWorkspaceCorrectionToken, token);
+  }
 
-    overwriteReceiverCorrections(result.items);
+  function saveCorrectionRevocation(revoke, target) {
+    const current = buildWorkspaceCorrectionMemory(loadReceiverCorrections(), {
+      workspaceId: correctionWorkspaceId,
+      revocations: loadReceiverCorrectionRevocations(correctionWorkspaceId)
+    });
+    const next = revoke(current, target);
+    if (next === current) return false;
+    const { workspaceId, scopeVersion, tombstones } = next;
+    mergeReceiverCorrectionRevocations({
+      workspaceId,
+      scopeVersion,
+      tombstones
+    });
+    setReceiverCorrections(loadReceiverCorrections());
+    return true;
+  }
+
+  function handleApproveCorrection(id) {
+    if (approveReceiverCorrection(correctionWorkspaceId, id) !== true)
+      return false;
     setReceiverCorrections(loadReceiverCorrections());
     return true;
   }
@@ -1493,7 +1517,7 @@ function CommunicationSupportWorkspace({
         )}
       </div>
 
-        <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length)}>
+      <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length)}>
           <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
             {clarificationOpen ? <Button onClick={closeClarification}>返回普通表达</Button> :
@@ -1816,7 +1840,7 @@ function CommunicationSupportWorkspace({
           onSavedPhrasesChange={handleManagedSavedPhrasesChange}
           onSaveHistoryPhrase={handleSavePhrase}
           onSavedPhrasesCommitted={handleCommittedSavedPhrases}
-        onSavedPhraseContextChange={handleSavedPhraseContextChange}
+          onSavedPhraseContextChange={handleSavedPhraseContextChange}
           onHistoryChange={handleManagedHistoryChange}
           onPersonalImageSave={handlePersonalImageSave}
           onPersonalImageRemove={handlePersonalImageRemove}
@@ -1824,6 +1848,10 @@ function CommunicationSupportWorkspace({
           galleryUndo={getGalleryTileUndo && getGalleryTileUndo()}
           onCreatePersonalBoard={handleCreatePersonalBoard}
           onForgetCorrectionMemory={handleForgetCorrectionMemory}
+          onApproveCorrection={handleApproveCorrection}
+          onRevokeCorrection={id =>
+            saveCorrectionRevocation(revokeWorkspaceCorrectionRule, id)
+          }
           onReceiverCorrection={handleReceiverCorrection}
           onExportDeviceData={handleExportDeviceData}
           onClearPrivatePictograms={handleClearPrivatePictograms}

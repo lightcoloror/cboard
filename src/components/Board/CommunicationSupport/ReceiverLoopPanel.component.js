@@ -1,3 +1,10 @@
+import {
+  assertCanExecuteConfirmedOutput,
+  CONFIRMATION_STATUS,
+  confirmDirectOutput
+} from '../../../common/communicationSupport/explicitConfirmationStateMachine';
+import { canShareExpression } from '../../../common/communicationSupport/communicationShare';
+import { useExplicitConfirmation } from '../../../common/communicationSupport/useExplicitConfirmation';
 import { receiverDraftContentSignature } from '../../../common/communicationSupport/receiverDraftPersistence';
 import { createLiveReceiverOperation } from '../../../common/communicationSupport/liveReceiverContext';
 import TransferCue from './TransferCue.component';
@@ -71,7 +78,8 @@ import {
   replaceReceiverReviewItem,
   retainReceiverReviewItemAsText,
   restoreReceiverReviewOrder,
-  restoreReceiverLoopState
+  restoreReceiverLoopState,
+  buildReceiverConfirmationSnapshot
 } from '../../../common/communicationSupport/receiverPipeline';
 import {
   RECEIVER_CORRECTION_ACTIONS,
@@ -181,7 +189,7 @@ const DEFAULT_COPY = {
   emptyPreview: '无',
   missingLabel: '缺词提示',
   sendToOutput: '发送到输出栏',
-  fullscreen: '全屏展示',
+  fullscreen: '确认并全屏播报',
   shareReceiverImage: '分享图片序列',
   recentHistoryTitle: '最近历史',
   historyHint: '表达与接收都会记录',
@@ -240,9 +248,8 @@ const DEFAULT_COPY = {
   feedbackSavedRepeat: '患者请求再说一次。',
   feedbackSaveFailed: '患者反馈未能保存，仍可继续沟通。',
   receiverDraftRestored: '已恢复上次未完成的图片复核。',
-  learnFromCorrections: '记住本次人工换图和删除',
-  learnFromCorrectionsHint:
-    '仅在当前工作区本机生效，可随时关闭；不会修改 CBoard 默认词典。',
+  learnFromCorrections: '提交本次人工换图和删除供审核',
+  learnFromCorrectionsHint: '由照护者在修正记忆中批准后生效。',
   expressHistoryLabel: '表达',
   receiveHistoryLabel: '接收'
 };
@@ -621,6 +628,16 @@ export default function ReceiverLoopPanel({
   const [displayRecordId, setDisplayRecordId] = useState(null);
   const [activeDraft, setActiveDraftState] = useState(() =>
     restoredReceiverState ? initialRecord : null
+  );
+  const displayConfirmation = useExplicitConfirmation(
+    JSON.stringify([
+      activeDraft?.id,
+      activeDraft?.workspaceId,
+      activeDraft?.patientId,
+      activeDraft?.sessionId
+    ]),
+    buildReceiverConfirmationSnapshot(inputText, reviewItems),
+    inputText
   );
   const activeDraftRef = useRef(activeDraft);
   const [draftSaveError, setDraftSaveError] = useState('');
@@ -1016,6 +1033,10 @@ export default function ReceiverLoopPanel({
   }
 
   function handleInputTextChange(nextText) {
+    if (nextText !== inputText && displayConfirmation.current().confirmation) {
+      displayConfirmation.send('WITHDRAW_CONFIRMATION');
+      onCancelSpeech?.();
+    }
     if (onCancelSpeech) onCancelSpeech();
     dialectGenerationRef.current += 1;
     dialectAudioGenerationRef.current += 1;
@@ -1057,7 +1078,7 @@ export default function ReceiverLoopPanel({
   }
 
   function handleApplyReceiveOutput() {
-    if (preparationMode) return;
+    if (preparationMode || clarificationMode || buildReceiverMeaningAssessment(inputText, reviewItems).requiresAssistance) return;
     if (reviewItems.some(item => !item.tile)) {
       setReviewNotice('请先处理未匹配词，避免输出时遗漏原意。');
       return;
@@ -1068,7 +1089,7 @@ export default function ReceiverLoopPanel({
       return;
     }
 
-    onApplyOutput(outputItems);
+    if (confirmDisplayOriginal()) onApplyOutput(outputItems);
   }
 
   const meaning = buildReceiverMeaningAssessment(inputText, reviewItems);
@@ -1155,6 +1176,12 @@ export default function ReceiverLoopPanel({
       finally { displayOpeningRef.current = false; }
       return;
     }
+    const request = confirmDisplayOriginal();
+    if (!request) {
+      displayOpeningRef.current = false;
+      return;
+    }
+
     let confirmedRecord = null;
 
     const currentDraft = activeDraftRef.current;
@@ -1187,11 +1214,45 @@ export default function ReceiverLoopPanel({
       confirmedRecord && confirmedRecord.id ? confirmedRecord.id : null
     );
     setShowDisplay(true);
-    if (!assisted) handleReplayDisplay();
+    if (!assisted) handleReplayDisplay(request);
+  }
+
+  function confirmDisplayOriginal() {
+    let expected = displayConfirmation.state;
+    if (expected !== displayConfirmation.current()) return null;
+    if (expected.status === CONFIRMATION_STATUS.rejected) {
+      expected = displayConfirmation.send(
+        'UPDATE_INPUT_OR_CANDIDATES',
+        {
+          snapshot: buildReceiverConfirmationSnapshot(inputText, reviewItems)
+        },
+        expected
+      );
+    }
+    const candidateId = 'receiver-original';
+    displayConfirmation.send('FOCUS_CANDIDATE', { candidateId }, expected);
+    const confirmed = displayConfirmation.send(
+      'EXPLICIT_CONFIRM',
+      {
+        candidateId,
+        confirmedAt: Date.now()
+      },
+      expected
+    );
+    const request = { ...confirmed.confirmation, trigger: 'explicit' };
+    return assertCanExecuteConfirmedOutput(confirmed, request).allowed
+      ? request
+      : null;
+  }
+
+  function handleConfirmDisplayPlayback() {
+    const request = confirmDisplayOriginal();
+    if (request) handleReplayDisplay(request);
   }
 
   function handleCloseDisplay() {
     displayOpeningRef.current = false;
+    displayConfirmation.send('WITHDRAW_CONFIRMATION');
     if (onCancelSpeech) {
       onCancelSpeech();
     }
@@ -1199,14 +1260,58 @@ export default function ReceiverLoopPanel({
     setDisplayRecordId(null);
   }
 
-  function handleReplayDisplay(segmentText) {
-    const text = (typeof segmentText === 'string' ? segmentText : inputText).trim();
-    if (!text || !onSpeak) return false;
-    if (onCancelSpeech) {
-      onCancelSpeech();
+  function handleReplayDisplay(
+    request = {
+      ...displayConfirmation.state.confirmation,
+      trigger: 'explicit'
     }
+  ) {
+    const text = inputText.trim();
+    if (
+      !text ||
+      !onSpeak ||
+      !assertCanExecuteConfirmedOutput(displayConfirmation.current(), request)
+        .allowed
+    )
+      return false;
+    onCancelSpeech?.();
     onSpeak(text, () => {});
     return true;
+  }
+
+  function handleReplayRepairOriginal() {
+    const text = repairSource?.inputText?.trim();
+    if (!text || !onSpeak) return;
+    const state = confirmDirectOutput({
+      inputText: text,
+      candidates: [{ id: 'repair-original', text }]
+    });
+    if (
+      !assertCanExecuteConfirmedOutput(state, {
+        ...state.confirmation,
+        trigger: 'explicit'
+      }).allowed
+    )
+      return;
+    onCancelSpeech?.();
+    onSpeak(text, () => {});
+  }
+
+  function handleShareConfirmedReceiver(items, options) {
+    const request = {
+      ...displayConfirmation.state.confirmation,
+      trigger: 'explicit'
+    };
+    const isCurrent = () =>
+      options.isCurrent() &&
+      assertCanExecuteConfirmedOutput(displayConfirmation.current(), request)
+        .allowed;
+    if (!isCurrent() || options.speechText !== inputText ||
+        !equals(items, buildReceiverOutputPreview(reviewItems)) ||
+        !canShareExpression(options.speechText)) {
+      return { ok: false, message: '请确认完整原句后再分享。' };
+    }
+    return onShareReceiver(items, { ...options, isCurrent });
   }
 
   function handleFeedbackPersistenceFailure(feedback) {
@@ -1219,6 +1324,7 @@ export default function ReceiverLoopPanel({
 
   function handlePatientFeedback(feedback, event) {
     if (feedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood) {
+      displayConfirmation.send('REJECT_ALL');
       setRepairSource(activeDraftRef.current && activeDraftRef.current.recordStatus === 'confirmed' ? activeDraftRef.current : null);
       setRepairRequested(true);
       setRepairEditing(false);
@@ -1280,6 +1386,43 @@ export default function ReceiverLoopPanel({
     try { repairStatus = getHistoryRepairStatus?.(record.id) || repairStatus; }
     catch (_) { /* History can still be read when the repair store is unavailable. */ }
     setHistoryDisplay({ record, playback, repairStatus, startSegmented, archive: false, error: '', epoch: currentImageOperationEpoch() });
+  }
+
+  const historyDisplayRef = useRef(historyDisplay);
+  historyDisplayRef.current = historyDisplay;
+
+  function replayHistory(display) {
+    if (
+      !display ||
+      historyDisplayRef.current !== display ||
+      display.epoch !== currentImageOperationEpoch() ||
+      !onSpeak
+    )
+      return;
+    const { playback, record, archive } = display;
+    const text = playback.inputText.trim();
+    if (!text) return;
+    const state = confirmDirectOutput({
+      inputText: text,
+      scope: [
+        record.id,
+        record.workspaceId,
+        record.personId,
+        record.sessionId,
+        record.updatedAt
+      ],
+      sequence: archive ? record.pictogramSequence : playback.sequence,
+      candidates: [{ id: 'history-original', text }]
+    });
+    if (
+      !assertCanExecuteConfirmedOutput(state, {
+        ...state.confirmation,
+        trigger: 'explicit'
+      }).allowed
+    )
+      return;
+    onCancelSpeech?.();
+    onSpeak(text, () => {});
   }
 
   function startHistoryRepair() {
@@ -1680,7 +1823,7 @@ export default function ReceiverLoopPanel({
     closeDialectAudioDialog();
     invalidatePendingMatch();
     if (isListening && speechState) {
-      speechState.stopListening();
+      (speechState.abortListening || speechState.stopListening)();
     }
     if (activeDraft && onDiscardResumableRecord) {
       try {
@@ -1938,25 +2081,32 @@ export default function ReceiverLoopPanel({
           </Button>
           {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
         </section>}
-        {repairRequested && <section className="CommunicationSupportPanel__repair" aria-label="误解修复">
-          <h4>换一种方式说明</h4>
-          <p>{repairSource ? `原句：${repairSource.inputText}` : '原记录不可用；当前草稿仍可继续编辑和确认。'}</p>
-          <Button onClick={() => setShowPartnerGuidance(value => !value)} aria-expanded={showPartnerGuidance}>
+        {repairRequested && (
+          <section className="CommunicationSupportPanel__repair" aria-label="误解修复">
+            <h4>换一种方式说明</h4>
+            <p>{repairSource ? `原句：${repairSource.inputText}` : '原记录不可用；当前草稿仍可继续编辑和确认。'}</p>
+            <Button onClick={() => setShowPartnerGuidance(value => !value)} aria-expanded={showPartnerGuidance}>
             {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
           </Button>
-          {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
-          <div className="CommunicationSupportPanel__actions">
-            <PatientActionButton action={PATIENT_ACTION_IDS.replay} label="再听原句" ariaLabel="再听原句"
-              disabled={!repairSource} onClick={() => handleReplayDisplay(repairSource.inputText)} />
-            <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen} label="一段一段看" ariaLabel="重新展示原记录，不新增历史"
+            {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
+            <div className="CommunicationSupportPanel__actions">
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.replay}
+                label="再听原句"
+                ariaLabel="再听原句"
+                disabled={!repairSource}
+                onClick={handleReplayRepairOriginal}
+              />
+              <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen} label="一段一段看" ariaLabel="重新展示原记录，不新增历史"
               disabled={!repairSource || repairEditing} onClick={reopenRepairOriginal} />
-            <Button className="CommunicationSupportPanel__receiverMainAction" ref={receiverRepairTextRef}
+              <Button className="CommunicationSupportPanel__receiverMainAction" ref={receiverRepairTextRef}
               onClick={event => startRepair('text', event)} disabled={!repairSource}>我换个说法</Button>
-            <Button onClick={() => startRepair('pictures')} disabled={!repairSource}>调整图片</Button>
-            {repairEditing && repairSource && <PatientActionButton action={PATIENT_ACTION_IDS.undo}
+              <Button onClick={() => startRepair('pictures')} disabled={!repairSource}>调整图片</Button>
+              {repairEditing && repairSource && <PatientActionButton action={PATIENT_ACTION_IDS.undo}
               label="取消修改" ariaLabel="取消修改并返回原记录" onClick={cancelRepair} />}
-          </div>
-        </section>}
+            </div>
+          </section>
+        )}
         <TextField
           id="receiver-input"
           fullWidth
@@ -2037,14 +2187,18 @@ export default function ReceiverLoopPanel({
               ? copy.matching
               : copy.generateSequence}
           </Button>
-          {!preparationMode && <>
-          {speechState && speechState.isAvailable && (
-            <Button
-              className="CommunicationSupportPanel__voiceButton"
-              startIcon={<ProgressiveActionIcon kind={isListening ? 'stop' : 'voice'} size={38} animatedSrc={isListening ? undefined : '/action-motion/voice.svg'} />}
-              color="primary"
-              variant="outlined"
-              onClick={() => {
+          {!preparationMode && (
+            <>
+              {speechState && speechState.isAvailable && (
+                <Button
+                  className="CommunicationSupportPanel__voiceButton"
+                  startIcon={<ProgressiveActionIcon kind={isListening ? 'stop' : 'voice'} size={38} animatedSrc={isListening ? undefined : '/action-motion/voice.svg'} />}
+                  color="primary"
+                  variant="outlined"
+                  onPointerDown={() => {
+                    if (!isListening) speechState.pressToRecord?.();
+                  }}
+                  onClick={() => {
                 if (isListening) {
                   speechState.stopListening();
                   return;
@@ -2090,12 +2244,25 @@ export default function ReceiverLoopPanel({
                   }
                 );
               }}
-            >
-              {isListening ? copy.stopRecording : simplified ? '说话，转成图片' : copy.voiceInput}
-            </Button>
-          )}
-          {simplified && <Button className="CommunicationSupportPanel__typingButton" startIcon={<ProgressiveActionIcon kind="keyboard" size={24} animatedSrc="/action-motion/keyboard.svg" />} onClick={() => receiverInputRef.current?.focus()}>改用打字</Button>}
-          {dialectAudioRecognitionAvailable &&
+                >
+                  {isListening ? copy.stopRecording : simplified ? '说话，转成图片' : copy.voiceInput}
+                </Button>
+              )}
+              {(speechState?.audioRecoveryAvailable ||
+                ['audio_queued', 'audio_queue_paused'].includes(
+                  speechState?.recognitionStatus
+                )) &&
+                speechState.retryAudioOutbox && (
+                  <Button
+                    onClick={() => {
+                      void speechState.retryAudioOutbox();
+                    }}
+                  >
+                    重试同步录音
+                  </Button>
+                )}
+              {simplified && <Button className="CommunicationSupportPanel__typingButton" startIcon={<ProgressiveActionIcon kind="keyboard" size={24} animatedSrc="/action-motion/keyboard.svg" />} onClick={() => receiverInputRef.current?.focus()}>改用打字</Button>}
+              {dialectAudioRecognitionAvailable &&
             typeof onRecognizeDialectAudio === 'function' && (
             <Button
               color="primary"
@@ -2114,7 +2281,7 @@ export default function ReceiverLoopPanel({
               {copy.dialectAudioUpload}
             </Button>
           )}
-          {hasDetectedDialectText && (
+              {hasDetectedDialectText && (
             <Button
               color="primary"
               variant="outlined"
@@ -2128,7 +2295,7 @@ export default function ReceiverLoopPanel({
                 : copy.dialectNormalize}
             </Button>
           )}
-          {dialectSourceText && dialectSourceText !== inputText && (
+              {dialectSourceText && dialectSourceText !== inputText && (
             <Button
               color="primary"
               variant="outlined"
@@ -2143,7 +2310,7 @@ export default function ReceiverLoopPanel({
               {copy.dialectRestoreSource}
             </Button>
           )}
-          <Button
+              <Button
             color="primary"
             variant="outlined"
             startIcon={<ImageIcon aria-hidden="true" />}
@@ -2162,14 +2329,15 @@ export default function ReceiverLoopPanel({
           >
             {copy.imageOcr}
           </Button>
-          <Button
+              <Button
             color="primary"
             variant="outlined"
             onClick={handleResetReceive}
           >
             {copy.resetInput}
           </Button>
-          </>}
+            </>
+          )}
           {simplified && <Button className="CommunicationSupportPanel__extraButton" startIcon={<ActionPictogramIcon kind="tools" size={24} />} onClick={() => setShowExtraInput(value => !value)}>{showExtraInput ? '收起输入工具' : '更多输入工具'}</Button>}
         </div>
         {!preparationMode && speechState && speechState.isAvailable && (
@@ -2706,21 +2874,32 @@ export default function ReceiverLoopPanel({
         onStop={onCancelSpeech}
         onClose={handleCloseDisplay}
         onFeedback={handlePatientFeedback}
-        onReplay={handleReplayDisplay}
-        onShare={onShareReceiver}
+        onReplay={() => handleReplayDisplay()}
+        onConfirmPlayback={
+          displayConfirmation.state.confirmation
+            ? null
+            : handleConfirmDisplayPlayback
+        }
+        onShare={onShareReceiver ? handleShareConfirmedReceiver : null}
       />
-      {historyDisplay && <ReceiverDisplay
-        key={`${historyDisplay.record.id}-${historyDisplay.archive}`}
-        open title={historyDisplay.archive ? '当时图卡 · 只读历史快照' : '历史回看'} readOnly
-        items={historyDisplay.archive ? historyDisplay.playback.snapshotItems : historyDisplay.playback.items}
-        feedbackQuestion={copy.feedbackQuestion} understoodLabel={copy.feedbackUnderstood}
-        notUnderstoodLabel={copy.feedbackNotUnderstood} repeatRequestedLabel={copy.feedbackRepeatRequested}
-        attributionLabel={copy.attributionLabel} speechText={historyDisplay.playback.inputText}
-        sequence={historyDisplay.archive ? historyDisplay.record.pictogramSequence || [] : historyDisplay.playback.sequence}
-        startSegmented={!historyDisplay.archive && historyDisplay.startSegmented}
-        historyNotice={historyDisplay.archive ? '仅供核对当时的图卡，可能包含尚未核对的旧图。'
+      {historyDisplay && (
+        <ReceiverDisplay
+          key={`${historyDisplay.record.id}-${historyDisplay.archive}`}
+          open
+          title={historyDisplay.archive ? '当时图卡 · 只读历史快照' : '历史回看'}
+          readOnly
+          items={historyDisplay.archive ? historyDisplay.playback.snapshotItems : historyDisplay.playback.items}
+          feedbackQuestion={copy.feedbackQuestion}
+          understoodLabel={copy.feedbackUnderstood}
+          notUnderstoodLabel={copy.feedbackNotUnderstood}
+          repeatRequestedLabel={copy.feedbackRepeatRequested}
+          attributionLabel={copy.attributionLabel}
+          speechText={historyDisplay.playback.inputText}
+          sequence={historyDisplay.archive ? historyDisplay.record.pictogramSequence || [] : historyDisplay.playback.sequence}
+          startSegmented={!historyDisplay.archive && historyDisplay.startSegmented}
+          historyNotice={historyDisplay.archive ? '仅供核对当时的图卡，可能包含尚未核对的旧图。'
           : historyDisplay.playback.needsReview ? '部分旧图待核对，先显示原词。' : undefined}
-        historyActions={historyDisplay.archive ? <Button onClick={() => setHistoryDisplay(current => ({ ...current, archive: false }))}>回到普通回看</Button>
+          historyActions={historyDisplay.archive ? <Button onClick={() => setHistoryDisplay(current => ({ ...current, archive: false }))}>回到普通回看</Button>
           : <>
             {!!historyDisplay.playback.snapshotItems.length && <Button onClick={() => setHistoryDisplay(current => ({ ...current, archive: true }))}>查看当时图卡</Button>}
             {historyDisplay.repairStatus === 'ready' && <Button onClick={startHistoryRepair}>从这条记录更正</Button>}
@@ -2728,9 +2907,13 @@ export default function ReceiverLoopPanel({
             {historyDisplay.repairStatus === 'unavailable' && <p>这条记录仅供回看。如需沟通，请新建独立表达。</p>}
             {historyDisplay.error && <p role="status">{historyDisplay.error}</p>}
           </>}
-        onClose={() => setHistoryDisplay(null)} onStop={onCancelSpeech}
-        onFeedback={() => {}} onReplay={() => false}
-      />}
+          onClose={() => setHistoryDisplay(null)}
+          onStop={onCancelSpeech}
+          onFeedback={() => {}}
+          onConfirmPlayback={() => replayHistory(historyDisplay)}
+          onReplay={() => false}
+        />
+      )}
     </div>
   );
 }
@@ -2770,12 +2953,17 @@ ReceiverLoopPanel.propTypes = {
     error: PropTypes.string,
     audioLevel: PropTypes.number,
     audioLevelAvailable: PropTypes.bool,
+    recognitionStatus: PropTypes.string,
+    audioRecoveryAvailable: PropTypes.bool,
+    pressToRecord: PropTypes.func,
+    retryAudioOutbox: PropTypes.func,
     onDeviceSupported: PropTypes.bool,
     onDeviceStatus: PropTypes.string,
     onDeviceLanguage: PropTypes.string,
     checkOnDeviceAvailability: PropTypes.func,
     installOnDeviceLanguage: PropTypes.func,
     stopListening: PropTypes.func,
+    abortListening: PropTypes.func,
     startListening: PropTypes.func
   }),
   aiAvailable: PropTypes.bool,

@@ -19,10 +19,11 @@ import SpeechProvider from './providers/SpeechProvider';
 import ThemeProvider from './providers/ThemeProvider';
 import configureStore, { getStore } from './store';
 import SubscriptionProvider from './providers/SubscriptionProvider';
-import { PAYPAL_CLIENT_ID } from './constants';
+import { API_URL, PAYPAL_CLIENT_ID } from './constants';
 import { initializeAppInsights } from './appInsights';
 import { isDemoMode, setDemoModeOverride } from './demoMode';
 import { legacyServicesEnabled } from './legacyServices';
+import { installBrowserAudioOutbox } from './common/communicationSupport/browserAudioOutbox';
 import { clearReleaseRefreshParam } from './components/Settings/Tuyujia/releaseChannel';
 
 clearReleaseRefreshParam();
@@ -34,6 +35,14 @@ if (!demoMode) {
 }
 const { persistor } = configureStore({}, { demoMode });
 const store = getStore();
+if (!isCordova())
+  installBrowserAudioOutbox({
+    window,
+    document,
+    store,
+    persistor,
+    apiUrl: API_URL
+  });
 const dndOptions = {
   enableTouchEvents: true,
   enableMouseEvents: true,

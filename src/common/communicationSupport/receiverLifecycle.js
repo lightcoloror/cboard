@@ -100,8 +100,10 @@ function buildReceiverRevisionSnapshot(items) {
     const matchType = normalizeReceiverMatchType(item && item.matchType);
     const attribution =
       getPictogramAttribution(candidate) || getPictogramAttribution(tile);
-    const pictogramSemantics = matchType === 'online'
-      ? normalizePictogramSemantics(tile?.pictogramSemantics) : null;
+    const pictogramSemantics =
+      matchType === 'online'
+        ? normalizePictogramSemantics(tile?.pictogramSemantics)
+        : null;
 
     return {
       pictogramId:
@@ -209,10 +211,13 @@ export function updateReceiverDraftEntry(
 
   return {
     ...historyEntry,
-    ...(currentDraft.repairOfRecordId ? {
-      repairOfRecordId: currentDraft.repairOfRecordId,
-      repairSourceSessionId: currentDraft.repairSourceSessionId || currentDraft.sessionId
-    } : {}),
+    ...(currentDraft.repairOfRecordId
+      ? {
+          repairOfRecordId: currentDraft.repairOfRecordId,
+          repairSourceSessionId:
+            currentDraft.repairSourceSessionId || currentDraft.sessionId
+        }
+      : {}),
     id: currentDraft.id,
     sessionId: currentDraft.sessionId,
     patientId: currentDraft.patientId,
@@ -264,6 +269,11 @@ function buildReceiverCorrection(
     .map(item => String((item && item.token) || '').trim())
     .filter(Boolean);
 
+  const canLearn =
+    Boolean(isUsedForLearning) &&
+    !(action === RECEIVER_CORRECTION_ACTIONS.replace &&
+      isUnverifiedManualReceiverPicture(after.item));
+
   return {
     id: resolveId(createId, 'correction'),
     expressionId: record.id,
@@ -291,8 +301,15 @@ function buildReceiverCorrection(
     pictogramIdsAfter: getReviewPictogramIds(afterItems),
     revisionBefore: buildReceiverRevisionSnapshot(beforeItems),
     revisionAfter: buildReceiverRevisionSnapshot(afterItems),
-    isUsedForLearning: Boolean(isUsedForLearning) &&
-      !(action === RECEIVER_CORRECTION_ACTIONS.replace && isUnverifiedManualReceiverPicture(after.item)),
+    isUsedForLearning: canLearn,
+    learningStatus:
+      canLearn &&
+      [
+        RECEIVER_CORRECTION_ACTIONS.replace,
+        RECEIVER_CORRECTION_ACTIONS.delete
+      ].includes(action)
+        ? 'pending_review'
+        : null,
     createdAt: resolveNow(now)
   };
 }

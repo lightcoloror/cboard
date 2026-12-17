@@ -94,7 +94,7 @@ describe('expressionPipeline', () => {
       outputSignature: '[]',
       outputSnapshot: [],
       candidateSentences: [],
-      selectedIndex: 0
+      selectedIndex: null
     });
   });
 
@@ -145,7 +145,7 @@ describe('expressionPipeline', () => {
     });
   });
 
-  test('keeps a saved custom sentence as the selected candidate', () => {
+  test('presents a saved custom sentence first and waits for selection', () => {
     const state = buildExpressionLoopStateFromSavedPhrase({
       contractVersion: EXPRESSION_PIPELINE_CONTRACT_VERSION,
       sentence: '请帮我喝一点水。',
@@ -154,7 +154,8 @@ describe('expressionPipeline', () => {
 
     expect(state.candidateSentences[0]).toBe('请帮我喝一点水。');
     expect(state.candidateSentences).toContain('想水。');
-    expect(getSelectedExpressionSentence(state)).toBe('请帮我喝一点水。');
+    expect(getSelectedExpressionSentence(state)).toBe('');
+    expect(getSelectedExpressionSentence(selectExpressionCandidate(state, 0))).toBe('请帮我喝一点水。');
   });
 
   test('normalizes an invalid candidate count while restoring a saved phrase', () => {
@@ -170,14 +171,14 @@ describe('expressionPipeline', () => {
     expect(state.candidateSentences).toHaveLength(3);
   });
 
-  test('falls back to the first candidate for an invalid selection', () => {
+  test('leaves an invalid selection unset', () => {
     const state = selectExpressionCandidate(
       buildExpressionLoopState(createOutput()),
       99
     );
 
-    expect(state.selectedIndex).toBe(0);
-    expect(getSelectedExpressionSentence(state)).toBe('想水。');
+    expect(state.selectedIndex).toBeNull();
+    expect(getSelectedExpressionSentence(state)).toBe('');
   });
 
   test('exposes a versioned input contract for cross-platform callers', () => {
@@ -198,7 +199,7 @@ describe('expressionPipeline', () => {
 
   test('only reports expression history confirmation after persistence succeeds', () => {
     const entry = buildExpressionHistoryEntry(
-      buildExpressionLoopState(createOutput())
+      selectExpressionCandidate(buildExpressionLoopState(createOutput()), 0)
     );
     const persist = jest.fn(value => ({ ...value, id: 'history-1' }));
 

@@ -148,7 +148,7 @@ export function applyOnlineExpressionClarifications(localState, response) {
   return {
     ...localState,
     candidateSentences: [...new Set([localState.candidateSentences[0], ...ranked, ...allowed])],
-    selectedIndex: 0,
+    selectedIndex: null,
     needsPartnerChoice: true,
     partnerSelected: false,
     candidateProvider: response.provider || 'cboard-api-ai',
@@ -181,7 +181,7 @@ export function applyCommunicationAiSentenceResponse(
       ...candidates,
       ...localState.candidateSentences
     ]).slice(0, normalizeCandidateCount(candidateCount)),
-    selectedIndex: 0,
+    selectedIndex: null,
     candidateProvider: String(
       (response && response.provider) || 'cboard-api-ai'
     ),

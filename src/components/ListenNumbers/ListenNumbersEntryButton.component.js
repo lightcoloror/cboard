@@ -13,6 +13,7 @@ export function ListenNumbersEntryButton() {
       color="primary"
       size="small"
       startIcon={<HearingIcon />}
+      onPointerDown={listenContext.pressToRecord}
       onClick={listenContext.startAndNavigate}
       className="ListenNumbersEntryButton"
     >

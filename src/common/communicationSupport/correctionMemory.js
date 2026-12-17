@@ -1,10 +1,16 @@
-export const RECEIVER_CORRECTION_MEMORY_CONTRACT_VERSION = 1;
+import { isAutomaticCommunicationCandidateAllowed } from './chineseLexicon';
+import { extractSpokenNumbers } from './spokenNumbers';
+
+export const RECEIVER_CORRECTION_MEMORY_CONTRACT_VERSION = 2;
 export const RECEIVER_CORRECTION_RECENCY_HALF_LIFE_MS =
   30 * 24 * 60 * 60 * 1000;
 export const RECEIVER_CORRECTION_TOMBSTONE_RETENTION_MS =
   90 * 24 * 60 * 60 * 1000;
 
 const REPLACEMENT_ACTIONS = new Set(['replace_pictogram']);
+// Critical negation and numeric utterances must retain their exact wording.
+const NEGATION = /^(?:不|没|未|无|别|勿|唔|冇|咪)/u;
+const QUANTITY_TOKEN = /^(?:[零〇一二两三四五六七八九十百千万亿半\d.]+|毫升|升|毫克|克|公斤|千克|片|粒|杯|次|瓶)$/u;
 const DELETION_ACTIONS = new Set(['delete_pictogram', 'remove_pictogram']);
 
 export function normalizeReceiverCorrectionToken(value) {
@@ -55,11 +61,162 @@ function getPairKey(token, pictogramId) {
   return `${token}\u0000${pictogramId}`;
 }
 
+function learningStatus(entry) {
+  if (entry.isUsedForLearning === false) return null;
+  if (entry.learningStatus) return entry.learningStatus;
+  return entry.isUsedForLearning === true ? 'legacy_pending_confirmation' : null;
+}
+
+function isVersion(version) {
+  return Number.isSafeInteger(version) && version >= 0;
+}
+
+function validateRevocations(payload, workspaceId) {
+  if (
+    !payload ||
+    !workspaceId ||
+    payload.workspaceId !== workspaceId ||
+    !isVersion(payload.scopeVersion) ||
+    !Array.isArray(payload.tombstones)
+  ) {
+    throw new TypeError('Invalid correction revocation scope');
+  }
+
+  const keys = new Set();
+  return payload.tombstones.map(item => {
+    if (
+      !item ||
+      !['rule', 'token'].includes(item.kind) ||
+      typeof item.target !== 'string' ||
+      !item.target ||
+      item.target !== item.target.trim() ||
+      (item.kind === 'token' &&
+        normalizeReceiverCorrectionToken(item.target) !== item.target) ||
+      !isVersion(item.scopeVersion) ||
+      item.scopeVersion === 0 ||
+      item.scopeVersion > payload.scopeVersion
+    ) {
+      throw new TypeError('Invalid correction tombstone');
+    }
+    const { kind, target, scopeVersion } = item;
+    const key = getPairKey(kind, target);
+    if (keys.has(key)) throw new TypeError('Duplicate correction tombstone');
+    keys.add(key);
+    return { kind, target, scopeVersion };
+  });
+}
+
+export function mergeRemoteCorrectionRevocations(localState, remoteSyncPayload) {
+  const { workspaceId, corrections, generatedAt, tombstoneRetentionMs } = localState;
+  const localTombstones = validateRevocations(localState, workspaceId);
+  const remoteTombstones = validateRevocations(remoteSyncPayload, workspaceId);
+  const byTarget = new Map();
+  for (const item of [...localTombstones, ...remoteTombstones]) {
+    const key = getPairKey(item.kind, item.target);
+    if (!byTarget.has(key) || byTarget.get(key).scopeVersion < item.scopeVersion) {
+      byTarget.set(key, item);
+    }
+  }
+  // A stale peer can still carry a concurrent revocation. Only merge its
+  // tombstones. Remote approvals, rules and caches never enter this projection.
+  return buildWorkspaceCorrectionMemory(corrections, {
+    workspaceId,
+    now: generatedAt,
+    tombstoneRetentionMs,
+    revocations: {
+      workspaceId,
+      scopeVersion: Math.max(localState.scopeVersion, remoteSyncPayload.scopeVersion),
+      tombstones: [...byTarget.values()]
+    }
+  });
+}
+
+// A care snapshot carries server-approved rules and proposal IDs. A local
+// proposal supplies the original token, which is deliberately absent from
+// the server's pictogram-only contract.
+export function applyCareCorrectionSnapshot(
+  localProposals,
+  snapshot,
+  { workspaceId, profileId, previous, now } = {}
+) {
+  if (
+    !workspaceId || !profileId ||
+    snapshot?.workspaceId !== workspaceId || snapshot.profileId !== profileId ||
+    !isVersion(snapshot.scopeVersion) || !Array.isArray(snapshot.rules) ||
+    !Array.isArray(snapshot.tombstones) ||
+    (previous && (previous.workspaceId !== workspaceId || previous.profileId !== profileId))
+  ) {
+    throw new TypeError('Invalid care correction snapshot scope');
+  }
+  if (previous && previous.scopeVersion > snapshot.scopeVersion) return previous;
+
+  const tombstones = snapshot.tombstones.map(item => ({
+    kind: 'rule', target: item?.sourceProposalId, scopeVersion: item?.scopeVersion
+  }));
+  const ledger = { workspaceId, scopeVersion: snapshot.scopeVersion, tombstones };
+  const base = previous || buildWorkspaceCorrectionMemory([], { workspaceId, now });
+  const revocations = mergeRemoteCorrectionRevocations(base, ledger);
+  const rulesByProposal = new Map(snapshot.rules.map(rule => [rule.sourceProposalId, rule]));
+  const entries = localProposals.filter(entry => entry?.workspaceId === workspaceId).map(entry => {
+    const rule = rulesByProposal.get(entry.id);
+    const action = REPLACEMENT_ACTIONS.has(entry.action) ? 'replace' :
+      DELETION_ACTIONS.has(entry.action) ? 'remove' : null;
+    const approved = rule && action && rule.proposedAction === action &&
+      rule.beforePictogramId === entry.pictogramIdBefore &&
+      (action === 'remove' || rule.afterPictogramId === entry.pictogramIdAfter) &&
+      isVersion(rule.scopeVersion) && rule.scopeVersion > 0 &&
+      rule.scopeVersion <= snapshot.scopeVersion;
+    return {
+      ...entry,
+      learningStatus: approved ? 'approved' : 'pending_review',
+      scopeVersion: approved ? rule.scopeVersion : entry.scopeVersion
+    };
+  });
+  return {
+    ...buildWorkspaceCorrectionMemory(entries, { workspaceId, now, revocations }),
+    profileId
+  };
+}
+
+export function revokeWorkspaceCorrectionRule(state, ruleId) {
+  if (!state.approvedRules.some(rule => rule.id === ruleId)) return state;
+  return addRevocation(state, 'rule', ruleId);
+}
+
+export function forgetWorkspaceCorrectionToken(state, token) {
+  const target = normalizeReceiverCorrectionToken(token);
+  if (!target) return state;
+  return addRevocation(state, 'token', target);
+}
+
+export function versionWorkspaceCorrectionProposal(entry, ledger) {
+  if (!ledger) return { ...entry, scopeVersion: 0, tokenScopeVersion: 0 };
+  const token = getCorrectionToken(entry);
+  const tombstone = validateRevocations(ledger, entry.workspaceId).find(
+    item => item.kind === 'token' && item.target === token
+  );
+  return {
+    ...entry,
+    scopeVersion: ledger.scopeVersion,
+    tokenScopeVersion: tombstone ? tombstone.scopeVersion : 0
+  };
+}
+
+function addRevocation(state, kind, target) {
+  const scopeVersion = state.scopeVersion + 1;
+  return mergeRemoteCorrectionRevocations(state, {
+    workspaceId: state.workspaceId,
+    scopeVersion,
+    tombstones: [{ kind, target, scopeVersion }]
+  });
+}
+
 export function buildWorkspaceCorrectionMemory(
   corrections,
   {
     workspaceId,
     now = Date.now,
+    revocations,
     tombstoneRetentionMs = RECEIVER_CORRECTION_TOMBSTONE_RETENTION_MS
   } = {}
 ) {
@@ -71,7 +228,60 @@ export function buildWorkspaceCorrectionMemory(
     tombstoneRetentionMs >= 0
       ? tombstoneRetentionMs
       : RECEIVER_CORRECTION_TOMBSTONE_RETENTION_MS;
-  const events = (Array.isArray(corrections) ? corrections : [])
+  const scopeVersion = revocations ? revocations.scopeVersion : 0;
+  const tombstones = revocations
+    ? validateRevocations(revocations, normalizedWorkspaceId).sort((left, right) => {
+        const a = getPairKey(left.kind, left.target);
+        const b = getPairKey(right.kind, right.target);
+        return a < b ? -1 : Number(a > b);
+      })
+    : [];
+  const revoked = new Map(
+    tombstones.map(item => [getPairKey(item.kind, item.target), item.scopeVersion])
+  );
+  const sourceCorrections = (Array.isArray(corrections) ? corrections : []).filter(
+    entry => entry && normalizedWorkspaceId &&
+      String(entry.workspaceId || '').trim() === normalizedWorkspaceId
+  );
+  const eligible = sourceCorrections.filter(entry => {
+    const token = getCorrectionToken(entry);
+    const target = REPLACEMENT_ACTIONS.has(entry.action)
+      ? entry.pictogramIdAfter
+      : DELETION_ACTIONS.has(entry.action) && entry.pictogramIdBefore;
+    const version = entry.scopeVersion === undefined ? 0 : entry.scopeVersion;
+    const observedForget = entry.tokenScopeVersion ?? 0;
+    return Boolean(
+      entry.id &&
+        token &&
+        normalizePictogramId(target) &&
+        isVersion(version) &&
+        version <= scopeVersion &&
+        !revoked.has(getPairKey('rule', entry.id)) &&
+        observedForget <= version &&
+        observedForget === (revoked.get(getPairKey('token', token)) || 0)
+    );
+  });
+  const reviewRows = eligible.map(entry => ({
+    id: entry.id,
+    token: getCorrectionToken(entry),
+    status:
+      learningStatus(entry) === 'approved' && !isVersion(entry.scopeVersion)
+        ? null
+        : learningStatus(entry),
+    action: entry.action,
+    pictogramId: normalizePictogramId(
+      REPLACEMENT_ACTIONS.has(entry.action)
+        ? entry.pictogramIdAfter
+        : entry.pictogramIdBefore
+    )
+  }));
+  const approvedRules = reviewRows.filter(row => row.status === 'approved');
+  const pendingProposals = reviewRows.filter(row => row.status === 'pending_review');
+  const legacyMigration = reviewRows.filter(
+    row => row.status === 'legacy_pending_confirmation'
+  );
+  const events = eligible
+    .filter(entry => learningStatus(entry) === 'approved' && isVersion(entry.scopeVersion))
     .map((entry, index) => ({
       entry,
       index,
@@ -82,14 +292,6 @@ export function buildWorkspaceCorrectionMemory(
           ? entry.createdAt
           : 0
     }))
-    .filter(({ entry }) => {
-      return Boolean(
-        entry &&
-          entry.isUsedForLearning === true &&
-          normalizedWorkspaceId &&
-          String(entry.workspaceId || '').trim() === normalizedWorkspaceId
-      );
-    })
     .sort((left, right) => {
       return left.createdAt - right.createdAt || right.index - left.index;
     });
@@ -184,6 +386,13 @@ export function buildWorkspaceCorrectionMemory(
     scope: 'workspace-local',
     workspaceId: normalizedWorkspaceId,
     generatedAt: currentTime,
+    tombstoneRetentionMs: safeRetention,
+    scopeVersion,
+    tombstones,
+    corrections: sourceCorrections,
+    approvedRules,
+    pendingProposals,
+    legacyMigration,
     rules
   };
 }
@@ -202,7 +411,7 @@ export function disableWorkspaceCorrectionMemoryToken(
         DELETION_ACTIONS.has(entry.action));
     const shouldDisable =
       isLearnedAction &&
-      entry.isUsedForLearning === true &&
+      Boolean(learningStatus(entry)) &&
       normalizedWorkspaceId &&
       String(entry.workspaceId || '').trim() === normalizedWorkspaceId &&
       getCorrectionToken(entry) === normalizedToken;
@@ -211,7 +420,8 @@ export function disableWorkspaceCorrectionMemoryToken(
     disabledCount += 1;
     return {
       ...entry,
-      isUsedForLearning: false
+      isUsedForLearning: false,
+      learningStatus: null
     };
   });
 
@@ -308,7 +518,22 @@ export function applyWorkspaceCorrectionMemory(
     const preferred = catalogById.get(
       normalizePictogramId(rule.preferredPictogramId)
     );
-    if (preferred) {
+    const spokenLabel = preferred?.tile?.vocalization || preferred?.displayLabel;
+    const exactWordingRequired =
+      NEGATION.test(token) ||
+      QUANTITY_TOKEN.test(token) ||
+      extractSpokenNumbers(token).length > 0;
+    if (
+      preferred &&
+      (!exactWordingRequired ||
+        (preferred.displayLabel === token && spokenLabel === token)) &&
+      isAutomaticCommunicationCandidateAllowed(
+        token,
+        preferred.displayLabel,
+        spokenLabel,
+        preferred.tile
+      )
+    ) {
       return {
         ...match,
         tile: preferred,

@@ -7,6 +7,13 @@ export const COMMUNICATION_SHARE_CONTRACT_VERSION = 1;
 export const RECEIVER_SHARE_CANVAS_WIDTH = 1080;
 export const MAX_RECEIVER_SHARE_ITEMS = 40;
 
+export const COMMUNICATION_SHARE_TEXT_LIMIT = 240;
+
+export function canShareExpression(text) {
+  return typeof text === 'string' &&
+    text.replace(/\s+/g, ' ').trim().length <= COMMUNICATION_SHARE_TEXT_LIMIT;
+}
+
 const CANVAS_PADDING = 64;
 const CARD_GAP = 24;
 const CARD_HEIGHT_SINGLE = 320;
@@ -33,7 +40,7 @@ export function wrapCommunicationShareText(value, maxCharacters) {
 }
 
 export function buildExpressionSharePayload(sentence) {
-  const text = normalizeText(sentence, 240);
+  const text = normalizeText(sentence, COMMUNICATION_SHARE_TEXT_LIMIT);
   if (!text) return null;
 
   return {
@@ -84,7 +91,7 @@ export function buildReceiverShareDocument(
   return {
     contractVersion: COMMUNICATION_SHARE_CONTRACT_VERSION,
     title: normalizeText(title, 80) || '图语家 · 接收理解',
-    speechText: normalizeText(speechText, 240),
+    speechText: normalizeText(speechText, COMMUNICATION_SHARE_TEXT_LIMIT),
     items: normalizedItems,
     attributionLines
   };

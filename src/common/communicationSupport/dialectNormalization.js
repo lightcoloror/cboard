@@ -1,3 +1,8 @@
+import {
+  findProtectedDialectSpans,
+  recallLayeredDialectCandidates
+} from './layeredDialectLexicon';
+
 export const DIALECT_NORMALIZATION_CONTRACT_VERSION = 1;
 export const MAX_DIALECT_NORMALIZATION_TEXT_LENGTH = 120;
 export const MAX_DIALECT_NORMALIZATION_VOCABULARY = 200;
@@ -311,6 +316,9 @@ export function simplifyTraditionalChineseText(value) {
   return changed ? out : text;
 }
 
+const CANTONESE_BRIDGE_ENTRIES = CANTONESE_LOCAL_REPLACEMENTS.map(
+  ([source, text]) => ({ source, text, reviewed: true })
+);
 export function normalizeCommunicationDialect(value) {
   const dialect = String(value || '').trim();
   return Object.prototype.hasOwnProperty.call(COMMUNICATION_DIALECTS, dialect)
@@ -346,22 +354,29 @@ function normalizeVocabulary(values) {
     .slice(0, MAX_DIALECT_NORMALIZATION_VOCABULARY);
 }
 
-export function buildLocalDialectNormalization(text, dialect = 'cantonese') {
+export function buildLocalDialectNormalization(
+  text,
+  dialect = 'cantonese',
+  lexiconOptions = {}
+) {
   const sourceText = normalizeDialectText(text);
   const normalizedDialect = normalizeCommunicationDialect(dialect);
   if (!sourceText || !normalizedDialect) return null;
 
+  const candidates = recallLayeredDialectCandidates(sourceText, {
+    ...lexiconOptions,
+    public_variant_bridge: [
+      ...CANTONESE_BRIDGE_ENTRIES,
+      ...(Array.isArray(lexiconOptions.public_variant_bridge)
+        ? lexiconOptions.public_variant_bridge
+        : [])
+    ]
+  });
   let normalizedText = sourceText;
   if (normalizedDialect === 'cantonese') {
-    normalizedText = applyReplacementTable(
-      normalizedText,
-      CANTONESE_PRE_SIMPLIFY_REPLACEMENTS
-    );
+    normalizedText = applyReplacementTable(normalizedText, CANTONESE_PRE_SIMPLIFY_REPLACEMENTS);
     normalizedText = simplifyTraditionalChineseText(normalizedText);
-    normalizedText = applyReplacementTable(
-      normalizedText,
-      CANTONESE_LOCAL_REPLACEMENTS
-    );
+    normalizedText = applyReplacementTable(normalizedText, CANTONESE_LOCAL_REPLACEMENTS);
   }
 
   return {
@@ -369,6 +384,7 @@ export function buildLocalDialectNormalization(text, dialect = 'cantonese') {
     normalizedText,
     dialect: normalizedDialect,
     provider: 'local-dialect-lexicon',
+    candidates,
     sourceStored: false,
     changed: normalizedText !== sourceText
   };
@@ -408,6 +424,8 @@ export function normalizeDialectNormalizationResponse(value, expected = {}) {
     !normalizedText ||
     !dialect ||
     value.sourceStored !== false ||
+    (normalizedText !== sourceText &&
+      findProtectedDialectSpans(sourceText).length > 0) ||
     (expectedSourceText && sourceText !== expectedSourceText) ||
     (expectedDialect && dialect !== expectedDialect)
   ) {

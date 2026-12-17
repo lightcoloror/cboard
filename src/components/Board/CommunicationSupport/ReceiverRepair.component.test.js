@@ -68,13 +68,15 @@ test('not-understood offers original replay and segmented redisplay without new 
 
 test('manual rewrite persists across unmount, cancel restores original, reconfirm preserves both records', async () => {
   jest.useFakeTimers();
-  const f = fixture(); let w = f.open();
+  const f = fixture();
+  let w = f.open();
   await click(w, '我换个说法');
   const firstDraft = f.repo.loadResumableReceiverRecord();
   await click(w, '我换个说法');
   expect(f.repo.loadResumableReceiverRecord().id).toBe(firstDraft.id);
   await act(async () => { w.find('ForwardRef(TextField)').filterWhere(node => node.prop('id') === 'receiver-input').prop('onChange')({ target: { value: revised } }); });
-  w.update(); w.unmount();
+  w.update();
+  w.unmount();
   w = f.open();
   expect(w.text()).toContain(`原句：${raw}`);
   expect(w.find('ForwardRef(TextField)').filterWhere(node => node.prop('id') === 'receiver-input').prop('value')).toBe(revised);
@@ -82,14 +84,15 @@ test('manual rewrite persists across unmount, cancel restores original, reconfir
   await click(w, '取消修改');
   expect(f.repo.loadResumableReceiverRecord().id).toBe(f.original.id);
   await click(w, '调整图片');
-  await click(w, '全屏展示');
+  await click(w, '确认并全屏播报');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(1);
   expect(w.find('ForwardRef(Dialog)').filterWhere(n => n.prop('aria-labelledby') === 'receiver-assistance-title').prop('open')).toBe(true);
   await click(w, '我会辅助解释，继续展示');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(2);
   expect(f.repo.loadCommunicationHistory().find(record => record.id !== f.original.id).repairOfRecordId).toBe(f.original.id);
   const before = f.repo.loadReceiverRecords().find(record => record.id === f.original.id);
-  await act(async () => { w.find(ReceiverDisplay).prop('onFeedback')('understood'); }); w.update();
+  await act(async () => { w.find(ReceiverDisplay).prop('onFeedback')('understood'); });
+  w.update();
   expect(w.find('section[aria-label="误解修复"]')).toHaveLength(0);
   expect(f.repo.loadReceiverRecords().find(record => record.id === f.original.id).inputText).toBe(before.inputText);
   expect(f.props.onAiResegment).not.toHaveBeenCalled();
@@ -100,17 +103,19 @@ test('a confirmed repair remains linked in history while the next draft opens in
   const f = fixture();
   let w = f.open();
   await click(w, '调整图片');
-  await click(w, '全屏展示');
+  await click(w, '确认并全屏播报');
   await click(w, '我会辅助解释，继续展示');
   const repair = f.repo.loadCommunicationHistory().find(row => row.id !== f.original.id);
   expect(repair.repairOfRecordId).toBe(f.original.id);
   expect(w.find('section[aria-label="误解修复"]')).toHaveLength(0);
 
-  await act(async () => { w.find(ReceiverDisplay).prop('onClose')(); }); w.update();
-  await click(w, '全屏展示');
+  await act(async () => { w.find(ReceiverDisplay).prop('onClose')(); });
+  w.update();
+  await click(w, '确认并全屏播报');
   await click(w, '我会辅助解释，继续展示');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(2);
-  await act(async () => { w.find(ReceiverDisplay).prop('onClose')(); }); w.update();
+  await act(async () => { w.find(ReceiverDisplay).prop('onClose')(); });
+  w.update();
 
   await act(async () => {
     w.find('ForwardRef(TextField)').filterWhere(node => node.prop('id') === 'receiver-input')

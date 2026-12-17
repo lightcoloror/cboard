@@ -1,3 +1,5 @@
+import { browserTurnInterruptCoordinator as turns } from './turnInterruptCoordinator';
+
 // Browser adapter for the existing CBoard Output Audio/onended contract.
 // The shared coordinator owns sequence order, fallback and cancellation policy.
 export function createBrowserExpressionAudio(createAudio = () => new Audio()) {
@@ -11,12 +13,19 @@ export function createBrowserExpressionAudio(createAudio = () => new Audio()) {
     play(source, { rate = 1 } = {}) {
       stop();
       return new Promise(resolve => {
+        const token = turns.playbackToken();
+        const unregister = turns.registerPlayback(stop);
+        if (!unregister) {
+          resolve({ ok: false, reason: 'stopped', message: '朗读已停止。' });
+          return;
+        }
         let audio,
           timer,
           done = false;
         const finish = result => {
           if (done) return;
           done = true;
+          unregister();
           clearTimeout(timer);
           if (finishActive === finish) finishActive = null;
           if (audio) {
@@ -28,7 +37,11 @@ export function createBrowserExpressionAudio(createAudio = () => new Audio()) {
               /* A failed audio device must still settle playback. */
             }
           }
-          resolve(result);
+          resolve(
+            turns.accepts(token)
+              ? result
+              : { ok: false, reason: 'stopped', message: '朗读已停止。' }
+          );
         };
         finishActive = finish;
         try {

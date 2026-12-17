@@ -36,6 +36,24 @@ function findPatientAction(wrapper, action) {
     .first();
 }
 
+function focusCandidate(wrapper, index = 0) {
+  wrapper
+    .find('button.CommunicationSupportPanel__candidate')
+    .at(index)
+    .simulate('click');
+  wrapper.update();
+}
+
+function confirmCandidate(wrapper, index = 0) {
+  focusCandidate(wrapper, index);
+  findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+  wrapper.update();
+}
+
+function replayConfirmed(wrapper) {
+  findPatientAction(wrapper, PATIENT_ACTION_IDS.replay).simulate('click');
+}
+
 describe('ExpressionLoopPanel', () => {
   const onApplyOutput = jest.fn();
   const onPictogramUsed = jest.fn();
@@ -102,36 +120,43 @@ describe('ExpressionLoopPanel', () => {
       throw error;
     }).mockImplementationOnce(() => { throw new Error('合成读回失败'); }).mockReturnValue(true);
     const wrapper = mount(<ExpressionLoopPanel {...props} onSavePhrase={save} />);
+    confirmCandidate(wrapper);
     const click = () => act(() => findPatientAction(wrapper, PATIENT_ACTION_IDS.save).prop('onClick')());
-    expect(click).not.toThrow(); wrapper.update();
+    expect(click).not.toThrow();
+    wrapper.update();
     expect(wrapper.find('[role="alert"]').text()).toContain('容量上限');
     expect(findPatientAction(wrapper, PATIENT_ACTION_IDS.save).prop('disabled')).toBe(false);
     expect(wrapper.text()).toContain('想水。');
-    click(); wrapper.update();
+    click();
+    wrapper.update();
     expect(wrapper.find('[role="alert"]').text()).toContain('合成读回失败');
-    click(); wrapper.update();
+    click();
+    wrapper.update();
     expect(findPatientAction(wrapper, PATIENT_ACTION_IDS.save).prop('label')).toBe('已收藏');
     expect(wrapper.text()).not.toContain('合成读回失败');
     expect(save).toHaveBeenCalledTimes(3);
     expect(save.mock.calls[0][0]).toEqual(save.mock.calls[2][0]);
-    expect(onAppendHistory).not.toHaveBeenCalled();
+    expect(onAppendHistory).toHaveBeenCalledTimes(1);
     expect(onSpeak).not.toHaveBeenCalled();
     expect(onApplyOutput).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
-  test.each([99, 100, 101])('direct favorite with %i existing items keeps old snapshots and permits a safe retry', count => {
-    const values = new Map([['cboard_communication_saved_phrases', JSON.stringify(Array.from({ length: count }, (_, index) => ({
+  test.each([99, 100, 101])(
+    'direct favorite with %i existing items keeps old snapshots and permits a safe retry',
+    count => {
+      const values = new Map([['cboard_communication_saved_phrases', JSON.stringify(Array.from({ length: count }, (_, index) => ({
       id: `old-${index}`, sentence: `合成原句${index}`, createdAt: index + 1,
       output: [{ id: 'same', label: '合成林安', personId: `person-${index}`, image: '/synthetic.png' }]
     })))]]);
-    const repository = createCommunicationRepository({ storage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) } });
-    const before = repository.loadCommunicationSavedPhrases();
-    const save = jest.fn(repository.saveCommunicationPhrase);
-    const wrapper = mount(<ExpressionLoopPanel {...props} onSavePhrase={save} />);
-    const click = () => { act(() => findPatientAction(wrapper, PATIENT_ACTION_IDS.save).prop('onClick')()); wrapper.update(); };
-    click();
-    if (count >= 100) {
+      const repository = createCommunicationRepository({ storage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) } });
+      const before = repository.loadCommunicationSavedPhrases();
+      const save = jest.fn(repository.saveCommunicationPhrase);
+      const wrapper = mount(<ExpressionLoopPanel {...props} onSavePhrase={save} />);
+      confirmCandidate(wrapper);
+      const click = () => { act(() => findPatientAction(wrapper, PATIENT_ACTION_IDS.save).prop('onClick')()); wrapper.update(); };
+      click();
+      if (count >= 100) {
       expect(wrapper.find('[role="alert"]').text()).toContain('容量上限');
       expect(repository.loadCommunicationSavedPhrases()).toEqual(before);
       expect(wrapper.text()).toContain('想水。');
@@ -139,16 +164,17 @@ describe('ExpressionLoopPanel', () => {
         repository.deleteCommunicationSavedPhrase(repository.loadCommunicationSavedPhrases().slice(-1)[0].id);
       click();
     }
-    expect(repository.loadCommunicationSavedPhrases()).toHaveLength(100);
-    expect(repository.loadCommunicationSavedPhrases().filter(item => item.sentence === '想水。')).toHaveLength(1);
-    expect(repository.loadCommunicationSavedPhrases().find(item => item.sentence === '想水。').output).toEqual(output);
-    repository.loadCommunicationSavedPhrases().filter(item => item.id.startsWith('old-')).forEach(item => expect(item).toEqual(before.find(old => old.id === item.id)));
-    expect(findPatientAction(wrapper, PATIENT_ACTION_IDS.save).prop('disabled')).toBe(true);
-    expect(onAppendHistory).not.toHaveBeenCalled();
-    expect(onSpeak).not.toHaveBeenCalled();
-    expect(onApplyOutput).not.toHaveBeenCalled();
-    wrapper.unmount();
-  });
+      expect(repository.loadCommunicationSavedPhrases()).toHaveLength(100);
+      expect(repository.loadCommunicationSavedPhrases().filter(item => item.sentence === '想水。')).toHaveLength(1);
+      expect(repository.loadCommunicationSavedPhrases().find(item => item.sentence === '想水。').output).toEqual(output);
+      repository.loadCommunicationSavedPhrases().filter(item => item.id.startsWith('old-')).forEach(item => expect(item).toEqual(before.find(old => old.id === item.id)));
+      expect(findPatientAction(wrapper, PATIENT_ACTION_IDS.save).prop('disabled')).toBe(true);
+      expect(onAppendHistory).toHaveBeenCalledTimes(1);
+      expect(onSpeak).not.toHaveBeenCalled();
+      expect(onApplyOutput).not.toHaveBeenCalled();
+      wrapper.unmount();
+    }
+  );
 
   test('silent view preserves identities; replay counts once; late completion after close does not count', async () => {
     const item = { id:'synthetic-view', sentence:'我今晚不回家吃饭', output:[
@@ -246,7 +272,9 @@ describe('ExpressionLoopPanel', () => {
     onGenerateAiSentences.mockImplementation(() => new Promise(resolve => { resolveAi = resolve; }));
     const wrapper = mount(<ExpressionLoopPanel {...props} output={ambiguousOutput} conversationContext={{ turns: [{ direction: 'receive', text: '你想喝什么？' }] }} aiAvailable onGenerateAiSentences={onGenerateAiSentences} candidateAutoplayDelaySeconds={5} />);
     expect(wrapper.text()).not.toContain('5 秒无操作后自动播报');
-    await act(async () => { findPatientAction(wrapper, PATIENT_ACTION_IDS.improve).prop('onClick')(); });
+    await act(async () => {
+      findPatientAction(wrapper, PATIENT_ACTION_IDS.improve).prop('onClick')();
+    });
     wrapper.update();
     expect(wrapper.text()).not.toContain('秒无操作后自动播报');
     act(() => { findPatientAction(wrapper, PATIENT_ACTION_IDS.notUnderstood).prop('onClick')(); });
@@ -272,15 +300,17 @@ describe('ExpressionLoopPanel', () => {
       .simulate('submit', { preventDefault() {} });
     wrapper.update();
     expect(onSpeak).not.toHaveBeenCalled();
+    findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
     wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '播报已选句').first().simulate('click');
     expect(onSpeak).toHaveBeenCalledTimes(1);
     wrapper.unmount();
     jest.useRealTimers();
   });
 
-  test('reject during all-play stops the remaining queue even after the speech callback arrives', async () => {
+  test('reject during confirmed playback invalidates its pending completion', async () => {
     const wrapper = mount(<ExpressionLoopPanel {...props} />);
-    act(() => { findPatientAction(wrapper, PATIENT_ACTION_IDS.playAll).prop('onClick')(); });
+    confirmCandidate(wrapper);
+    replayConfirmed(wrapper);
     expect(onSpeak).toHaveBeenCalledTimes(1);
     act(() => { findPatientAction(wrapper, PATIENT_ACTION_IDS.notUnderstood).prop('onClick')(); });
     await act(async () => { onSpeak.mock.calls[0][1](); await Promise.resolve(); });
@@ -344,7 +374,9 @@ describe('ExpressionLoopPanel', () => {
     wrapper.unmount();
     const reopened = createCommunicationRepository({ storage });
     wrapper = mount(<ExpressionLoopPanel {...savedProps} candidateFeedbackDrafts={reopened.loadExpressionCandidateFeedbackDrafts()} />);
-    act(() => { jest.advanceTimersByTime(10000); });
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
     expect(wrapper.text()).not.toContain('秒无操作后自动播报');
     expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
     expect(wrapper.find('img.CommunicationSupportPanel__sequenceImage').first().prop('src')).toBe('synthetic-private://person-b');
@@ -356,7 +388,7 @@ describe('ExpressionLoopPanel', () => {
     expect(reopened.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
     expect(reopened.loadCommunicationHistory()).toEqual([]);
     expect(wrapper.text()).not.toContain('秒无操作后自动播报');
-    expect(wrapper.text()).toContain('当前不会自动播报，请手动选择一句或全部播报。');
+    expect(wrapper.text()).toContain('请选择并确认一句，再播报或分享。');
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(onSpeak).not.toHaveBeenCalled();
     wrapper.unmount();
@@ -365,8 +397,7 @@ describe('ExpressionLoopPanel', () => {
 
   test('rejecting an already confirmed expression never removes its history, even if draft save fails', () => {
     const wrapper = mount(<ExpressionLoopPanel {...props} />);
-    act(() => { findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')(); });
-    wrapper.update();
+    confirmCandidate(wrapper);
     onSaveCandidateFeedbackDraft.mockReturnValueOnce(null);
     act(() => { findPatientAction(wrapper, PATIENT_ACTION_IDS.notUnderstood).prop('onClick')(); });
     wrapper.update();
@@ -457,17 +488,10 @@ describe('ExpressionLoopPanel', () => {
 
     expect(wrapper.text()).toContain('想水。');
 
-    findPatientAction(wrapper, PATIENT_ACTION_IDS.playAll).simulate('click');
-    await finishSpeechRun(wrapper, onSpeak, 1);
-
-    expect(onSpeak).toHaveBeenCalledTimes(1);
-    expect(wrapper.text()).toContain('想水。');
-
-    onSpeak.mockClear();
-    wrapper
-      .find('button.CommunicationSupportPanel__candidate')
-      .at(0)
-      .simulate('click');
+    focusCandidate(wrapper);
+    expect(onSpeak).not.toHaveBeenCalled();
+    findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    replayConfirmed(wrapper);
     await finishSpeechRun(wrapper, onSpeak, 1);
 
     expect(onSpeak).toHaveBeenCalledTimes(1);
@@ -478,7 +502,6 @@ describe('ExpressionLoopPanel', () => {
     );
 
     findPatientAction(wrapper, PATIENT_ACTION_IDS.save).simulate('click');
-    findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
 
     expect(onSavePhrase).toHaveBeenCalledWith({
       contractVersion: 1,
@@ -503,8 +526,10 @@ describe('ExpressionLoopPanel', () => {
       .find('button.CommunicationSupportPanel__candidate')
       .at(0)
       .simulate('click');
-    await finishSpeechRun(wrapper, onSpeak, 1);
-    onSpeak.mockClear();
+    expect(
+      findPatientAction(wrapper, PATIENT_ACTION_IDS.share).prop('disabled')
+    ).toBe(true);
+    findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
 
     await act(async () => {
       findPatientAction(wrapper, PATIENT_ACTION_IDS.share).prop('onClick')();
@@ -538,6 +563,7 @@ describe('ExpressionLoopPanel', () => {
       const findConfirm = () =>
         findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm);
 
+      focusCandidate(wrapper);
       findConfirm().simulate('click');
       wrapper.update();
 
@@ -628,37 +654,27 @@ describe('ExpressionLoopPanel', () => {
     ).toHaveLength(0);
   });
 
-  test('autoplays all candidates after inactivity and cancels on interaction', async () => {
+  test('legacy delays never speak a high-risk candidate, including after focus', () => {
     jest.useFakeTimers();
     const wrapper = mount(
-      <ExpressionLoopPanel {...props} candidateAutoplayDelaySeconds={5} />
+      <ExpressionLoopPanel
+        {...props}
+        output={[{ id: 'synthetic-medication', label: '不要吃两片药' }]}
+        candidateAutoplayDelaySeconds={5}
+      />
     );
-
     try {
-      expect(wrapper.text()).toContain('5 秒无操作后自动播报');
-      await act(async () => {
-        jest.advanceTimersByTime(4999);
-        await Promise.resolve();
-      });
+      act(() => jest.advanceTimersByTime(5000));
       expect(onSpeak).not.toHaveBeenCalled();
-
-      await act(async () => {
-        jest.advanceTimersByTime(1);
-        await Promise.resolve();
-      });
-      wrapper.update();
-      expect(onSpeak).toHaveBeenCalledTimes(1);
-      expect(onSpeak.mock.calls[0][0]).toBe('想水。');
-      expect(wrapper.text()).not.toContain('秒无操作后自动播报');
-      expect(wrapper.text()).toContain('正在播报');
-
-      wrapper
-        .find('div.CommunicationSupportPanel__content')
-        .first()
-        .simulate('mouseDown');
-      expect(onCancelSpeech).toHaveBeenCalled();
-      wrapper.update();
-      expect(wrapper.text()).toContain('当前不会自动播报，请手动选择一句或全部播报。');
+      focusCandidate(wrapper);
+      act(() => jest.advanceTimersByTime(30000));
+      expect(onSpeak).not.toHaveBeenCalled();
+      expect(
+        findPatientAction(wrapper, PATIENT_ACTION_IDS.replay).prop('disabled')
+      ).toBe(true);
+      expect(
+        findPatientAction(wrapper, PATIENT_ACTION_IDS.share).prop('disabled')
+      ).toBe(true);
     } finally {
       wrapper.unmount();
       jest.useRealTimers();
@@ -676,7 +692,9 @@ describe('ExpressionLoopPanel', () => {
         .find('button.CommunicationSupportPanel__candidate')
         .at(0)
         .simulate('click');
-      expect(onSpeak).toHaveBeenCalledTimes(1);
+      expect(onSpeak).not.toHaveBeenCalled();
+      findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+      replayConfirmed(wrapper);
       expect(onSpeak.mock.calls[0][0]).toBe('想水。');
 
       await act(async () => {
@@ -690,33 +708,23 @@ describe('ExpressionLoopPanel', () => {
     }
   });
 
-  test('resets the inactivity timer when the selected images change', async () => {
+  test('abstention and input edits prevent delayed output', () => {
     jest.useFakeTimers();
-    const wrapper = mount(
-      <ExpressionLoopPanel {...props} candidateAutoplayDelaySeconds={5} />
-    );
-
+    const wrapper = mount(<ExpressionLoopPanel {...props} />);
     try {
-      await act(async () => {
-        jest.advanceTimersByTime(3000);
-        wrapper.setProps({
-          output: [{ id: 'rest', label: '休息', image: '/rest.png' }]
-        });
-        await Promise.resolve();
-      });
-      await act(async () => {
-        jest.advanceTimersByTime(2000);
-        await Promise.resolve();
-      });
+      focusCandidate(wrapper);
+      wrapper
+        .find('button')
+        .filterWhere(node => node.text() === '跳过澄清')
+        .simulate('click');
+      expect(wrapper.text()).toContain('已结束澄清');
+      wrapper.setProps({ output: [{ id: 'rest', label: '休息' }] });
+      act(() => jest.advanceTimersByTime(30000));
+      expect(
+        findPatientAction(wrapper, PATIENT_ACTION_IDS.replay).prop('disabled')
+      ).toBe(true);
       expect(onSpeak).not.toHaveBeenCalled();
-      wrapper.update();
-      expect(wrapper.text()).toContain('5 秒无操作后自动播报');
-
-      await act(async () => {
-        jest.advanceTimersByTime(3000);
-        await Promise.resolve();
-      });
-      expect(onSpeak.mock.calls[0][0]).toBe('休息。');
+      expect(wrapper.text()).toContain('休息。');
     } finally {
       wrapper.unmount();
       jest.useRealTimers();
@@ -726,7 +734,8 @@ describe('ExpressionLoopPanel', () => {
   test('replaces stale candidates when the Cboard output changes', async () => {
     const wrapper = mount(<ExpressionLoopPanel {...props} />);
 
-    findPatientAction(wrapper, PATIENT_ACTION_IDS.playAll).simulate('click');
+    confirmCandidate(wrapper);
+    replayConfirmed(wrapper);
     wrapper.update();
 
     const staleOnEnd = onSpeak.mock.calls[0][1];
@@ -810,16 +819,12 @@ describe('ExpressionLoopPanel', () => {
       .find('button.CommunicationSupportPanel__candidate')
       .map(node => node.text());
     expect(candidates).toEqual(['我痛。']);
-    findPatientAction(wrapper, PATIENT_ACTION_IDS.playAll).simulate('click');
-    await finishSpeechRun(wrapper, onSpeak, 1);
-    expect(onSpeak.mock.calls.map(call => call[0])).toEqual(candidates);
-    onSpeak.mockClear();
-    wrapper
-      .find('button.CommunicationSupportPanel__candidate')
-      .at(0)
-      .simulate('click');
-    await finishSpeechRun(wrapper, onSpeak, 1);
+    focusCandidate(wrapper);
+    expect(onSpeak).not.toHaveBeenCalled();
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    replayConfirmed(wrapper);
+    await finishSpeechRun(wrapper, onSpeak, 1);
+    expect(onSpeak.mock.calls.map(call => call[0])).toEqual([candidates[0]]);
     findPatientAction(wrapper, PATIENT_ACTION_IDS.save).simulate('click');
     expect(onSavePhrase).toHaveBeenLastCalledWith(
       expect.objectContaining({ sentence: '我痛。' })
@@ -938,10 +943,10 @@ describe('ExpressionLoopPanel', () => {
       .at(0)
       .simulate('click');
     expect(onSpeak).not.toHaveBeenCalled();
+    findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
     wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '播报已选句').first().simulate('click');
     await finishSpeechRun(wrapper, onSpeak, 1);
     expect(onSpeak.mock.calls[0][0]).toBe(onlineChoices[0]);
-    findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
     findPatientAction(wrapper, PATIENT_ACTION_IDS.save).simulate('click');
     expect(onAppendHistory).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -1012,12 +1017,7 @@ describe('ExpressionLoopPanel', () => {
 
   test('does not let a late AI result replace a manual choice, confirmation or favorite', async () => {
     let resolveAi;
-    onGenerateAiSentences.mockImplementation(
-      () =>
-        new Promise(resolve => {
-          resolveAi = resolve;
-        })
-    );
+    onGenerateAiSentences.mockImplementation(() => new Promise(resolve => { resolveAi = resolve; }));
     const wrapper = mount(
       <ExpressionLoopPanel
         {...props}
@@ -1037,7 +1037,7 @@ describe('ExpressionLoopPanel', () => {
     wrapper.find('form').filterWhere(form => form.find('#expression-partner-wording').length > 0)
       .simulate('submit', { preventDefault() {} });
     wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '播报已选句').first().simulate('click');
-    await finishSpeechRun(wrapper, onSpeak, 1);
+    expect(onSpeak).not.toHaveBeenCalled();
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
     findPatientAction(wrapper, PATIENT_ACTION_IDS.save).simulate('click');
     await act(async () => {
@@ -1074,7 +1074,7 @@ describe('ExpressionLoopPanel', () => {
         wrapper.find('button.CommunicationSupportPanel__candidate').map(node => node.text())
       ).toEqual(['我需要我的耳机。']);
       expect(onGenerateAiSentences).not.toHaveBeenCalled();
-      findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+      confirmCandidate(wrapper);
       await act(async () => {
         jest.advanceTimersByTime(5000);
       });
@@ -1096,7 +1096,8 @@ describe('ExpressionLoopPanel', () => {
     );
 
     try {
-      findPatientAction(wrapper, PATIENT_ACTION_IDS.playAll).simulate('click');
+      confirmCandidate(wrapper);
+      replayConfirmed(wrapper);
 
       expect(stalledSpeak).toHaveBeenCalledTimes(1);
 
@@ -1137,7 +1138,7 @@ describe('ExpressionLoopPanel', () => {
     expect(onApplyOutput).toHaveBeenCalledWith(output);
     expect(wrapper.text()).toContain('请帮我喝一点水。');
 
-    findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    confirmCandidate(wrapper);
 
     expect(onAppendHistory).toHaveBeenCalledWith(
       expect.objectContaining({ sentence: '请帮我喝一点水。' })

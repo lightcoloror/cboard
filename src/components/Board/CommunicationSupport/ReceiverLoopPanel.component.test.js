@@ -180,7 +180,8 @@ describe('ReceiverLoopPanel', () => {
   });
   test('partner consent is content-bound, cancellable and distinct from understanding; failed save retries once', async () => {
     symbolMatching.matchTextToCommunicationTiles.mockReturnValue({ matches: [{ token: '不要', tile: null, matchType: 'none' }], matchRate: 0 });
-    const values = new Map(); let fail = false;
+    const values = new Map();
+    let fail = false;
     const repo = createCommunicationRepository({ storage: {
       getItem: key => values.get(key) || null,
       setItem: (key, value) => { if (!fail) values.set(key, value); }
@@ -196,8 +197,9 @@ describe('ReceiverLoopPanel', () => {
     };
     await setInput(wrapper, '不要');
     await click('生成图片序列');
-    await act(async () => jest.runAllTimers()); wrapper.update();
-    await click('全屏展示');
+    await act(async () => jest.runAllTimers());
+    wrapper.update();
+    await click('确认并全屏播报');
     expect(wrapper.find('ForwardRef(Dialog)').filterWhere(n => n.prop('aria-labelledby') === 'receiver-assistance-title').prop('open')).toBe(true);
     expect(onApplyOutput).not.toHaveBeenCalled();
     await click('返回复核');
@@ -205,15 +207,19 @@ describe('ReceiverLoopPanel', () => {
     await click('保留文字');
     expect(wrapper.text()).toContain('尚有意思未图示');
     expect(wrapper.text()).not.toContain('本机图片暂不可用');
-    await click('全屏展示');
+    await click('确认并全屏播报');
     fail = true;
     await click('我会辅助解释，继续展示');
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('尚未保存');
     fail = false;
-    await click('全屏展示');
+    await click('确认并全屏播报');
     const confirm = wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === '我会辅助解释，继续展示').prop('onClick');
-    await act(async () => { confirm(); confirm(); }); wrapper.update();
+    await act(async () => {
+      confirm();
+      confirm();
+    });
+    wrapper.update();
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(wrapper.find('MockReceiverDisplay').filterWhere(node => node.prop('open') === true).first().prop('items'))
       .toEqual([expect.objectContaining({label: '不要', textOnly: true})]);
@@ -225,7 +231,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper = mount(<ReceiverLoopPanel {...props} initialRecord={repo.loadReceiverRecords()[0]} />);
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
     expect(speak).not.toHaveBeenCalled();
-    await click('全屏展示');
+    await click('确认并全屏播报');
     await click('我会辅助解释，继续展示');
     expect(repo.loadCommunicationHistory()).toEqual(records);
     expect(repo.loadReceiverRecords()).toHaveLength(1);
@@ -355,7 +361,7 @@ describe('ReceiverLoopPanel', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1035,7 +1041,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1067,7 +1073,7 @@ describe('ReceiverLoopPanel', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '全屏展示')
+      .filterWhere(node => node.text() === '确认并全屏播报')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1261,7 +1267,9 @@ describe('ReceiverLoopPanel', () => {
     await act(async () => {
       wrapper
         .find('ForwardRef(FormControlLabel)')
-        .filterWhere(node => node.prop('label') === '记住本次人工换图和删除')
+        .filterWhere(
+          node => node.prop('label') === '提交本次人工换图和删除供审核'
+        )
         .first()
         .prop('control')
         .props.onChange({ target: { checked: false } });
@@ -1599,7 +1607,7 @@ describe('ReceiverLoopPanel', () => {
       jest.runAllTimers();
     });
     wrapper.update();
-    for (const label of ['发送到输出栏', '全屏展示']) {
+    for (const label of ['发送到输出栏', '确认并全屏播报']) {
       const button = wrapper
         .find('ForwardRef(Button)')
         .filterWhere(node => node.text() === label)

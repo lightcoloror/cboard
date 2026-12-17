@@ -1,4 +1,9 @@
-import { buildPartnerExpressionChoices, generateCommunicationCandidateSentences } from './phraseSuggestions';
+import {
+  buildExpressionClarificationChoices,
+  buildPartnerExpressionChoices,
+  generateCommunicationCandidateSentences,
+  preservesExpressionMeaning
+} from './phraseSuggestions';
 import { normalizeExpressionCandidates } from './candidateFeedback';
 import { findChineseCommunicationEntry } from './chineseLexicon';
 import {
@@ -7,6 +12,8 @@ import {
   normalizeExpressionOutput,
   resolveSupplementedExpressionChoices
 } from './clarificationFollowups';
+
+import { HIGH_RISK_FIELDS } from './explicitConfirmationStateMachine';
 
 export {
   EXPRESSION_CLARIFICATION_FOLLOWUP,
@@ -33,7 +40,7 @@ function normalizeSelectedIndex(candidateSentences, selectedIndex) {
     return selectedIndex;
   }
 
-  return 0;
+  return null;
 }
 
 function normalizeCandidateCount(value) {
@@ -112,7 +119,7 @@ export function runExpressionPipeline(input = {}) {
     candidateSentences: labels.length
       ? generateCommunicationCandidateSentences(labels, candidateCount)
       : [],
-    selectedIndex: 0
+    selectedIndex: null
   };
 }
 
@@ -125,7 +132,10 @@ export function buildExpressionLoopState(
   );
 }
 
-export function buildPartnerExpressionLoopState(output, { localOnly = false } = {}) {
+export function buildPartnerExpressionLoopState(
+  output,
+  { localOnly = false } = {}
+) {
   const state = buildExpressionLoopState(output, 1);
   const supplemented = resolveSupplementedExpressionChoices(state.outputSnapshot);
   const { localSentence, candidates, needsPartnerChoice } =
@@ -136,6 +146,7 @@ export function buildPartnerExpressionLoopState(output, { localOnly = false } = 
     );
   return {
     ...state,
+    originalSentence: localSentence,
     candidateSentences: localOnly && localSentence ? [localSentence] : candidates,
     ...(needsPartnerChoice ? { needsPartnerChoice, partnerSelected: false } : {})
   };
@@ -176,7 +187,13 @@ export function buildExpressionLoopStateFromSavedPhrase(
   );
   const sentence = String((entry && entry.sentence) || '').trim();
   if (localOnly) {
-    if (sentence) return { ...state, candidateSentences: [sentence] };
+    if (sentence)
+      return {
+        ...state,
+        originalSentence: sentence,
+        candidateSentences: [sentence],
+        candidateProvider: 'saved-phrase'
+      };
     return buildPartnerExpressionLoopState(entry && entry.output, { localOnly: true });
   }
 
@@ -186,6 +203,7 @@ export function buildExpressionLoopStateFromSavedPhrase(
 
   return {
     ...state,
+    originalSentence: sentence,
     candidateSentences: [
       sentence,
       ...state.candidateSentences.filter(candidate => candidate !== sentence)
@@ -218,9 +236,11 @@ export function getSelectedExpressionSentence(state) {
     return '';
   }
 
-  return candidateSentences[
-    normalizeSelectedIndex(candidateSentences, state.selectedIndex)
-  ];
+  return (
+    candidateSentences[
+      normalizeSelectedIndex(candidateSentences, state.selectedIndex)
+    ] || ''
+  );
 }
 
 export function buildExpressionSavedPhraseEntry(state) {
@@ -274,4 +294,45 @@ export function persistExpressionHistoryEntry(entry, persist) {
   } catch (error) {
     return null;
   }
+}
+
+export function buildExpressionConfirmationSnapshot(state) {
+  const output = state.outputSnapshot;
+  const originalSentence =
+    state.originalSentence ||
+    (!output.length && state.candidateSentences.length === 1
+      ? state.candidateSentences[0]
+      : null);
+  const reviewedChoices = buildExpressionClarificationChoices(
+    output.map(item => item.label)
+  );
+  const labels = originalSentence
+    ? [originalSentence]
+    : output.map(item => item.label);
+  return {
+    output,
+    originalSentence,
+    pictures: state.confirmedPictures,
+    reviewedOutputsBySentence: state.reviewedOutputsBySentence,
+    requiredFields: HIGH_RISK_FIELDS,
+    candidates: state.candidateSentences.map((text, index) => ({
+      id: index,
+      text,
+      presentedFields:
+        preservesExpressionMeaning(labels, text) ||
+        (state.needsPartnerChoice && reviewedChoices.includes(text)) ||
+        preservesExpressionMeaning(
+          state.reviewedOutputsBySentence?.[text]?.map(item => item.label),
+          text
+        ) ||
+        (state.selectedIndex === index &&
+          state.partnerSelected &&
+          ((state.candidateProvider === EXPRESSION_NEGATION_REVIEW &&
+            state.confirmedPictures?.length) ||
+            state.candidateProvider === 'clarification-reply' ||
+            state.candidateProvider === EXPRESSION_CLARIFICATION_FOLLOWUP))
+          ? HIGH_RISK_FIELDS
+          : []
+    }))
+  };
 }
