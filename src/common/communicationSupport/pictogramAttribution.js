@@ -305,6 +305,10 @@ function buildBundledAttribution(value) {
 }
 
 function buildDeclaredPublicAttribution(value) {
+  // The bundled OpenSymbols edition has its own source and licence.
+  if (normalizeString(value && value.image).toLocaleLowerCase() === '/symbols/arasaac/opensymbols/wait-12085.png') {
+    return buildBundledAttribution(value);
+  }
   const provider = normalizeString(
     value && value.pictogramProvider
   ).toLocaleLowerCase();

@@ -1094,7 +1094,7 @@
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationCategory": "drinks",
           "communicationSynonyms": "冷饮料,冰饮,冰饮料",
-          "pictogramProvider": "globalsymbols",
+          "pictogramProvider": "picom",
           "pictogramOriginalId": "63000"
         }
       ],
@@ -2880,7 +2880,7 @@
         {
           "labelKey": "symbol.peopleProfession.nurse",
           "image": "/symbols/jellow/6308.png",
-          "pictogramProvider": "globalsymbols",
+          "pictogramProvider": "jellow",
           "pictogramOriginalId": "6308",
           "id": "S1SiXR9TXcFZ",
           "backgroundColor": "rgb(255, 241, 118)"
@@ -2997,7 +2997,7 @@
           "image": "/symbols/arasaac/opensymbols/wait-12085.png",
           "id": "S182XA56XcYW",
           "backgroundColor": "rgb(255, 241, 118)",
-          "pictogramProvider": "opensymbols",
+          "pictogramProvider": "arasaac",
           "pictogramOriginalId": "12085"
         },
         {
@@ -5824,7 +5824,7 @@
           "image": "/symbols/picom/59359.png",
           "communicationSynonyms": "",
           "communicationCategory": "actions",
-          "pictogramProvider": "globalsymbols",
+          "pictogramProvider": "picom",
           "pictogramOriginalId": "59359"
         },
         {
@@ -6762,7 +6762,7 @@
           "image": "/symbols/picom/59359.png",
           "communicationSynonyms": "",
           "communicationCategory": "actions",
-          "pictogramProvider": "globalsymbols",
+          "pictogramProvider": "picom",
           "pictogramOriginalId": "59359"
         },
         {

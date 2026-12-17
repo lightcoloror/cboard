@@ -185,6 +185,17 @@ test('keeps the bundled Jellow nurse source when only its local path is availabl
   });
 });
 
+test('preserves the bundled wait symbol licence under its ARASAAC source declaration', () => {
+  expect(getPictogramAttribution({
+    image: '/symbols/arasaac/opensymbols/wait-12085.png',
+    pictogramProvider: 'arasaac',
+    pictogramOriginalId: '12085'
+  })).toMatchObject({
+    provider: 'opensymbols', originalId: '12085', repoKey: 'arasaac',
+    license: 'CC BY-NC-SA 3.0'
+  });
+});
+
 test.each(['help-me', 'afraid', 'hungry', 'shout', 'you', 'open-box'])('credits only shipped AI artwork %s', name => {
   expect(getPictogramAttribution({ image: '/symbols/tuyujia/' + name + '.png' }))
     .toMatchObject({ provider: 'tuyujia', originalId: name, name: '图语家 · AI 生成图卡' });
