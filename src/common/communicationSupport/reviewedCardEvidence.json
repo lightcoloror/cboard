@@ -1,0 +1,167 @@
+{
+  "/symbols/tuyujia/help-me.png": {
+    "zh": "帮帮我",
+    "en": "help me",
+    "zhSynonyms": [
+      "求助"
+    ],
+    "enSynonyms": [
+      "I need help"
+    ],
+    "visualDescription": "一个人向上伸手求助，另一只手伸向他",
+    "excludeTokens": [
+      "拒绝"
+    ],
+    "sha256": "f953127ce6949af5f6146861f22221912340415eea0c65aa912b5bf994ab8b3b",
+    "blindTest": {
+      "size": 72,
+      "imageSha256": "d7de2323ca4bb9ad6a870dc19606975261469ac22f71a01725f355730fe2b977",
+      "attempts": 21,
+      "valid": 20,
+      "matched": 20
+    },
+    "category": "request"
+  },
+  "/symbols/tuyujia/afraid.png": {
+    "zh": "害怕",
+    "en": "afraid",
+    "zhSynonyms": [
+      "我害怕"
+    ],
+    "enSynonyms": [
+      "scared"
+    ],
+    "visualDescription": "人物睁大眼睛，双手紧贴脸颊，神情惊恐",
+    "excludeTokens": [
+      "高兴"
+    ],
+    "sha256": "fa72d6ac0d64f7aab03a6919605f366ee8a3d04ecb2758006bee566238e85749",
+    "blindTest": {
+      "size": 72,
+      "imageSha256": "6d72bd98780e70938b01bd010bb89bd2dbbf6b4dbcc566a88cff36c473d97395",
+      "attempts": 21,
+      "valid": 20,
+      "matched": 20
+    },
+    "category": "emotions"
+  },
+  "/symbols/tuyujia/hungry.png": {
+    "zh": "我饿了",
+    "en": "I'm hungry",
+    "zhSynonyms": [
+      "肚子饿",
+      "饥饿"
+    ],
+    "enSynonyms": [
+      "hungry"
+    ],
+    "visualDescription": "人物摸着肚子，旁边有一碗饭的想象气泡",
+    "excludeTokens": [
+      "吃饱了"
+    ],
+    "sha256": "7fedea96a1a615c223a3bd2ce54ea5a72918e5639ed2e31a8eafb0fbdf85637a",
+    "blindTest": {
+      "size": 72,
+      "imageSha256": "5abfd3b8806b727bcb4bf66b1fdcc6c156597c447af0ee47c097a8828ee3236f",
+      "attempts": 21,
+      "valid": 20,
+      "matched": 18
+    },
+    "category": "needs"
+  },
+  "/symbols/tuyujia/shout.png": {
+    "zh": "大声喊叫",
+    "en": "to shout",
+    "zhSynonyms": [
+      "喊叫"
+    ],
+    "enSynonyms": [
+      "yell"
+    ],
+    "visualDescription": "人物张嘴把手拢在嘴边，声音线向外发散",
+    "excludeTokens": [
+      "请安静"
+    ],
+    "sha256": "bdd5307ff521a1b6b97ee979a5ae9310ed28b360e08cb87f399061a5624fdb61",
+    "blindTest": {
+      "size": 72,
+      "imageSha256": "4651e8335ff405d2e0a7e088d350aecdac500b7592314a2801bee4a9b8b0c20c",
+      "attempts": 21,
+      "valid": 20,
+      "matched": 18
+    },
+    "category": "actions"
+  },
+  "/symbols/tuyujia/fill-up.png": {
+    "zh": "装满",
+    "en": "fill up",
+    "zhSynonyms": [
+      "加满",
+      "倒满"
+    ],
+    "enSynonyms": [
+      "fill"
+    ],
+    "visualDescription": "左边是空杯，右边同样大小的杯子已满，箭头朝右",
+    "excludeTokens": [
+      "倒空",
+      "喝水"
+    ],
+    "sha256": "cf732b29c392801268f3b9e67e68f6d684f149599a0be1280f72d12f9c9f9dc6",
+    "blindTest": {
+      "size": 72,
+      "imageSha256": "1acc4de0da053b6d83d6c3b214f569427d77f5c7f7c988fafa6ba9347a2e1913",
+      "attempts": 21,
+      "valid": 19,
+      "matched": 16
+    },
+    "category": "actions"
+  },
+  "/symbols/tuyujia/you.png": {
+    "zh": "你",
+    "en": "you",
+    "zhSynonyms": [
+      "您"
+    ],
+    "enSynonyms": [],
+    "visualDescription": "正面人物用食指向画面外的观看者指去",
+    "excludeTokens": [
+      "我"
+    ],
+    "sha256": "7f9d20db213eb4b5d0d23617c4843608a3d692903088786026465350acc0b26d",
+    "blindTest": {
+      "size": 72,
+      "imageSha256": "4738764742242e8d3f5de9518b0d0c4c8a056c55ce4416fec70cd6b344f92af0",
+      "attempts": 21,
+      "valid": 20,
+      "matched": 15
+    },
+    "category": "pronouns"
+  },
+  "/symbols/tuyujia/open-box.png": {
+    "zh": "打开盒子",
+    "en": "open the box",
+    "zhSynonyms": [
+      "开盒子"
+    ],
+    "enSynonyms": [
+      "open a box"
+    ],
+    "visualDescription": "手掀起红盒盖，绿色箭头向上",
+    "excludeTokens": [
+      "盖上盒子",
+      "开门",
+      "开灯",
+      "拧开盖子"
+    ],
+    "sha256": "4ceaf70f27e759a7bf7c7bb6c25f3d4fb15636a9e75ed53be168396a3f4428ea",
+    "blindTest": {
+      "size": 72,
+      "imageSha256": "6d5bef62a86f742114677622be5037ef1ab8710944d9210dbfe5b57f77df7229",
+      "attempts": 21,
+      "valid": 18,
+      "matched": 18
+    },
+    "category": "actions"
+  }
+}

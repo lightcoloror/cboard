@@ -1,0 +1,105 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { buildProfiles, attachModelReview } = require('./symbol-profiles.cjs');
+const data = buildProfiles();
+const lookup = image => data.assets.find(a => a.image === '/symbols/' + image);
+
+test('every bundled asset has attributed bilingual records, separate from private cards', () => {
+  assert.equal(new Set(data.assets.map(a => a.image)).size, data.assets.length);
+  for (const asset of data.assets) {
+    assert.match(asset.sha256, /^[a-f0-9]{64}$/);
+    assert.ok(asset.senses.length);
+    for (const record of asset.senses) {
+      assert.ok(record.labels.en && record.labels.zh && record.category);
+      assert.ok(record.source.originalId && record.source.license);
+      assert.notEqual(record.source.provider, 'device-private');
+      assert.notEqual(record.labels.zh, record.labels.en);
+      assert.equal(record.review.missing.includes('visualDescription'), !record.visualDescription);
+    }
+  }
+});
+
+test('keeps index, navigation, use and test target separate', () => {
+  const asset = lookup('arasaac/picinterpreter-care/6632.png');
+  assert.ok(asset.multipleLabels);
+  assert.ok(asset.senses.some(s => s.usage === 'navigation' && s.labels.zh === '核心词'));
+  assert.ok(asset.senses.some(s => s.usage === 'card' && s.labels.zh === '我'));
+  const boxing = lookup('mulberry/box_,_to.svg').senses[0];
+  assert.equal(boxing.labels.zh, '拳击');
+  assert.ok(boxing.excludeTokens.includes('盒子'));
+  assert.equal(lookup('tuyujia/fill-up.png').senses[0].labels.en, 'fill up');
+  assert.equal(lookup('tuyujia/fill-up.svg').senses[0].review.blindTest, null);
+  assert.equal(lookup('arasaac/toOpen.png').targetTest.target, '打开');
+});
+
+test('model-only observations stay separate from previous target tests', () => {
+  const reviewed = data.assets.filter(a => a.modelReview);
+  assert.equal(reviewed.length, Object.keys(require('./symbol-model-reviews.json')).length);
+  assert.equal(new Set(reviewed.map(a => a.modelReview.id)).size, reviewed.length);
+  assert.equal(data.summary.withDescription, data.summary.files);
+  for (const asset of reviewed) {
+    const m = asset.modelReview;
+    assert.equal(m.kind, 'model-only');
+    assert.match(m.id, /^G\d{2}-\d{3}$/);
+    assert.match(m.sheetSha256, /^[a-f0-9]{64}$/);
+    assert.ok(m.firstMeaning && m.size === 72 && !asset.targetTest);
+    assert.ok(asset.senses.every(s => s.visualDescription && !s.review.blindTest));
+  }
+  const pressure = reviewed.find(a => a.modelReview.id === 'G01-023');
+  assert.deepEqual(new Set(pressure.senses.map(s => s.labels.zh)), new Set(['测血压', '血压']));
+  assert.equal(reviewed.find(a => a.modelReview.id === 'G04-076').senses[0].labels.zh, '悬挂');
+  assert.equal(reviewed.find(a => a.modelReview.id === 'G26-062').senses[0].labels.zh, '四分之三');
+});
+
+test('changed image or meanings invalidate the model review', () => {
+  const asset = data.assets.find(a => a.modelReview);
+  const review = require('./symbol-model-reviews.json')[asset.image];
+  assert.throws(() => attachModelReview(asset, { ...review, sha256: 'changed' }), /Stale/);
+  assert.throws(() => attachModelReview(asset, { ...review, labels: [] }), /Stale/);
+});
+
+test('uses the existing room picture for the indoors card and finds it by its aliases', () => {
+  const room = lookup('mulberry/inside_room.svg');
+  const card = room.senses.find(sense => sense.tileId === 'X8bk5E5Oe');
+  const index = room.senses.find(sense => sense.usage === 'index');
+
+  assert.equal(card.boardId, '1R4sFwAYCC');
+  assert.deepEqual(card.labels, { zh: '室内', en: 'indoors' });
+  assert.ok(card.synonyms.zh.includes('里面'));
+  assert.equal(card.review.imageMismatch, undefined);
+  assert.deepEqual(index.labels, { zh: '室内房间', en: 'inside room' });
+  assert.deepEqual(index.synonyms.zh, ['室内', '里面']);
+});
+
+test('records the confirmed replacements without transferring earlier image judgments', () => {
+  const repeat = lookup('arasaac/picinterpreter-care/27363.png');
+  assert.equal(repeat.senses.length, 6);
+  assert.equal(repeat.modelReview, undefined);
+  for (const sense of repeat.senses) {
+    assert.equal(sense.vocalization, '再说一次');
+    assert.deepEqual(sense.synonyms.zh, ['重复一遍', '再说一遍']);
+    assert.equal(sense.source.originalId, '27363');
+    assert.equal(sense.source.copyrightHolder, 'Gobierno de Aragón');
+  }
+  const box = lookup('tuyujia/takeaway-box-commons-70059284.png').senses[0];
+  assert.equal(box.tileId, 'Uro7Rm9Mo');
+  assert.equal(box.source.author, 'SIUkcjdkhvi');
+  assert.equal(box.source.license, 'CC BY-SA 4.0');
+  assert.match(box.source.modifications, /透明 PNG/);
+  const shout = lookup('mulberry/call_out_,_to.svg');
+  assert.equal(shout.senses[0].usage, 'index');
+  assert.equal(shout.senses[1].tileId, 'b9aD6gqYg');
+  assert.equal(shout.senses[1].review.visual, 'clear');
+  const phone = lookup('arasaac/toCallOut.png').senses[0];
+  assert.deepEqual(phone.labels, { zh: '打电话', en: 'phone someone' });
+  assert.equal(phone.source.originalId, '36306');
+  for (const image of ['arasaac/picinterpreter-care/11752.png', 'arasaac/takeawayContainer.png']) {
+    const previous = lookup(image);
+    assert.equal(previous.senses[0].usage, 'retained');
+    assert.ok(previous.modelReview && previous.finalReview.priorUses.length);
+  }
+  const mismatches = data.assets.flatMap(asset =>
+    asset.senses.filter(sense => sense.review.imageMismatch));
+  assert.equal(mismatches.length, 3);
+  assert.ok(mismatches.every(sense => sense.usage === 'index'));
+});

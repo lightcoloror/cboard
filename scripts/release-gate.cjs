@@ -1,0 +1,385 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const http = require('node:http');
+const { once } = require('node:events');
+const path = require('node:path');
+const { parseArgs } = require('node:util');
+const mime = require('mime-types');
+
+const root = path.resolve(__dirname, '..');
+const build = path.resolve(root, process.env.BUILD_PATH || 'build');
+const host = '127.0.0.1';
+const forbiddenHost = 'api.app.tuyujia.com.cn';
+const sizes = {
+  beta: [[360, 640], [1280, 800]],
+  stable: [[360, 640], [390, 844], [768, 1024], [1024, 768], [1280, 800]]
+};
+const motionNames = ['express', 'generate', 'keyboard', 'receive', 'voice'];
+const betaTests = [
+  'src/constants.api.test.js',
+  'src/providers/SpeechProvider/__tests__/tts.lifecycle.test.js',
+  'src/components/Board/CommunicationSupport/WeChatGuidance.test.js',
+  'src/components/Board/CommunicationSupport/ProgressiveActionIcon.test.js',
+  'src/components/Board/CommunicationSupport/EmergencyCommunicationDialog.component.test.js',
+  'src/components/Settings/Tuyujia/ReleaseChannel.component.test.js'
+];
+
+function runCommand(command, args, env = process.env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd: root, env, stdio: 'inherit' });
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      if (code === 0) resolve();
+      else reject(new Error('命令失败 (' + (code ?? signal) + ')：' + command + ' ' + args.join(' ')));
+    });
+  });
+}
+
+async function serve(request, response) {
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    return;
+  }
+  try {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://' + host).pathname);
+    const file = path.resolve(build, '.' + pathname);
+    assert(file === build || file.startsWith(build + path.sep), '请求超出 build 目录');
+    const navigation = request.headers.accept?.includes('text/html');
+    const target = navigation && !path.extname(file) ? path.join(build, 'index.html') : file;
+    const data = await fs.promises.readFile(target);
+    response.writeHead(200, {
+      'Content-Type': mime.lookup(target) || 'application/octet-stream',
+      'Cache-Control': 'no-cache'
+    });
+    response.end(request.method === 'HEAD' ? undefined : data);
+  } catch (error) {
+    response.writeHead(error.code === 'ENOENT' ? 404 : 400).end();
+  }
+}
+
+async function releasePort(server, port) {
+  const closed = new Promise((resolve, reject) =>
+    server.close(error => error ? reject(error) : resolve()));
+  server.closeAllConnections();
+  await closed;
+  const probe = http.createServer();
+  probe.listen(port, host);
+  await once(probe, 'listening');
+  await new Promise((resolve, reject) =>
+    probe.close(error => error ? reject(error) : resolve()));
+  return { port, released: true };
+}
+
+function button(context, name) {
+  return context.getByRole('button', { name, exact: true });
+}
+
+async function openBoard(page, base, expect) {
+  await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+  const tour = page.locator('[data-action="skip"],[data-test-id="button-close"]');
+  if (await tour.first().isVisible()) await tour.first().click();
+}
+
+async function checkLayout(page, expect) {
+  const overflow = await page.evaluate(() =>
+    [document.documentElement, document.body, ...document.querySelectorAll(
+      '.Board__communicationSupport, .CommunicationSupportPanel, .MuiDialog-paper'
+    )].filter(node => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1)
+      .map(node => ({ name: node.className || node.tagName, width: node.clientWidth, scroll: node.scrollWidth })));
+  assert.deepEqual(overflow, [], '检测到横向溢出');
+  await expect(page.locator('.MuiSnackbarContent-root:visible').filter({ hasText: /[A-Za-z]{3,}/ })
+    .filter({ hasNotText: /[\u3400-\u9fff]/ })).toHaveCount(0);
+  await expect(page.locator('.MuiAlert-filledError:visible, .MuiAlert-standardError:visible, .MuiAlert-outlinedError:visible')
+    .filter({ hasText: /语音|朗读|播报|声音|speech|voice|tts/i })).toHaveCount(0);
+}
+
+function press(page, locator) {
+  return page.viewportSize().width <= 1024 ? locator.tap() : locator.click();
+}
+
+async function core(page, base, expect, check, label) {
+  await check(label + ' 初始布局', async () => {
+    await openBoard(page, base, expect);
+    await checkLayout(page, expect);
+  });
+  const tabs = page.getByRole('navigation', { name: '沟通方式' });
+  const express = button(tabs, /^TA 点图/);
+  const receive = button(tabs, /^我说/);
+  await check(label + ' 刷新保留选中 Tab', async () => {
+    await press(page, express);
+    await expect(express).toHaveAttribute('aria-pressed', 'true');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(express).toHaveAttribute('aria-pressed', 'true');
+    await expect(receive).toHaveAttribute('aria-pressed', 'false');
+    await checkLayout(page, expect);
+  });
+  await check(label + ' 快捷例句生成图卡', async () => {
+    await press(page, receive);
+    await press(page, button(page.locator('.CommunicationSupportPanel__examples'), '想喝水'));
+    await expect(page.locator('#receiver-input')).toHaveValue('想喝水');
+    await press(page, page.locator('.CommunicationSupportPanel__matchButton'));
+    const results = page.locator('.CommunicationSupportPanel__results');
+    await expect(results).toBeVisible();
+    await expect(results.locator('img').first()).toBeVisible();
+    await expect.poll(() => results.locator('img').evaluateAll(images =>
+      images.some(image => image.complete && image.naturalWidth > 0))).toBe(true);
+    await checkLayout(page, expect);
+  });
+  await check(label + ' 紧急求助弹窗与返回', async () => {
+    await press(page, button(page, '紧急求助'));
+    const dialog = page.getByRole('dialog', { name: '紧急求助' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveCSS('opacity', '1');
+    await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const back = button(dialog, '返回沟通');
+    const box = await back.boundingBox();
+    const paper = await dialog.boundingBox();
+    assert(box && paper && box.x >= paper.x && box.x - paper.x <= 32 &&
+      box.y >= paper.y && box.y - paper.y <= 32 && box.width >= 44 && box.height >= 44,
+    '左上角返回按钮的位置或触控面积不符');
+    await press(page, back);
+    await expect(dialog).toBeHidden();
+  });
+}
+
+async function probeBrowser(base, channel, check, report) {
+  const { chromium, expect: playwrightExpect } = require('@playwright/test');
+  const expect = playwrightExpect.configure({ timeout: 5500 });
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  const options = executablePath ? { executablePath } :
+    fs.existsSync(chromium.executablePath()) ? { channel: 'chromium' } :
+      process.platform === 'win32' ? { channel: 'msedge' } : {};
+  const browser = await chromium.launch(options);
+  report.browser = { engine: 'chromium', channel: options.channel || (executablePath ? 'custom' : 'bundled'), version: browser.version() };
+  const forbidden = [];
+  try {
+    async function withPage(width, height, options, callback) {
+      const context = await browser.newContext({
+        locale: 'zh-CN',
+        viewport: { width, height },
+        hasTouch: width <= 1024,
+        serviceWorkers: 'block',
+        ...options
+      });
+      const errors = [];
+      const requests = [];
+      try {
+        // Observe attempts before blocking them. Keep this local gate free of external writes.
+        context.on('request', request => {
+          const url = new URL(request.url());
+          requests.push(url.pathname);
+          if (url.hostname === forbiddenHost) forbidden.push(request.method());
+        });
+        await context.route(/^https?:\/\//, route =>
+          new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+        const page = await context.newPage();
+        page.setDefaultTimeout(5500);
+        page.on('pageerror', error => errors.push(error.message));
+        await callback(page, errors, requests);
+      } finally {
+        await context.close();
+      }
+    }
+
+    for (const [width, height] of sizes[channel]) {
+      const label = width + '×' + height;
+      await withPage(width, height, {}, async (page, errors) => {
+        await core(page, base, expect, check, label);
+        await check(label + ' 无 pageerror', () => assert.deepEqual(errors, []));
+      });
+    }
+
+    await check('5 个动图返回 HTTP 200 和 SVG', async () => {
+      await withPage(360, 640, {}, async page => {
+        for (const name of motionNames) {
+          const response = await page.request.get(base + '/action-motion/' + name + '.svg', { timeout: 5500 });
+          assert.equal(response.status(), 200, name);
+          assert.match(response.headers()['content-type'], /^image\/svg\+xml/, name);
+          assert.match(await response.text(), /<svg\b/i, name);
+        }
+      });
+    });
+
+    await check('微信 UA 引导条与关闭记忆', async () => {
+      await withPage(360, 640, { userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile MicroMessenger/8.0.50' }, async page => {
+        await openBoard(page, base, expect);
+        const banner = page.locator('.WeChatGuidance__banner');
+        await expect(banner).toContainText('在浏览器打开');
+        await button(banner, '关闭微信提示').tap();
+        await expect(banner).toHaveCount(0);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+        await expect(banner).toHaveCount(0);
+      });
+    });
+
+    await check('无语音合成时主动播报给出安静提示且无 pageerror', async () => {
+      await withPage(360, 640, {}, async (page, errors) => {
+        await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
+        try {
+          await openBoard(page, base, expect);
+          assert.equal(await page.evaluate(() => window.speechSynthesis === undefined), true);
+          await expect(page.locator('.Board__speechNotice')).toBeHidden();
+          await button(page, '紧急求助').tap();
+          const dialog = page.getByRole('dialog', { name: '紧急求助' });
+          await dialog.getByRole('button', { name: /^朗读紧急短句/ }).first().tap();
+          await expect(dialog.locator('[role="status"]')).toBeVisible();
+          await button(dialog, '返回沟通').tap();
+          await expect(page.locator('.Board__speechNotice')).toContainText('暂时无法播放声音');
+          await checkLayout(page, expect);
+        } finally {
+          assert.deepEqual(errors, [], '无 speechSynthesis 场景发生 pageerror');
+        }
+      });
+    });
+
+    for (const scenario of [
+      { name: '2G', effectiveType: '2g' },
+      { name: '省流量', saveData: true },
+      { name: '减动效', reducedMotion: true }
+    ]) {
+      await check(scenario.name + ' 保留静态图标', async () => {
+        const { effectiveType = '4g', saveData = false, reducedMotion = false } = scenario;
+        await withPage(360, 640, { reducedMotion: reducedMotion ? 'reduce' : 'no-preference' }, async (page, _errors, requests) => {
+          await page.addInitScript(connection =>
+            Object.defineProperty(navigator, 'connection', { value: connection, configurable: true }),
+          { effectiveType, saveData });
+          await openBoard(page, base, expect);
+          const icons = page.locator('.CommunicationSupportPanel__tabs .ProgressiveActionIcon');
+          await expect(icons.locator('svg:visible')).toHaveCount(2);
+          // Let queued idle callbacks run before asserting no animated resource was requested.
+          await page.evaluate(() => new Promise(resolve => requestIdleCallback(() =>
+            requestIdleCallback(resolve, { timeout: 500 }), { timeout: 500 })));
+          await expect(icons.and(page.locator('[data-icon-layer="static"]'))).toHaveCount(2);
+          assert.deepEqual(requests.filter(url => url.startsWith('/action-motion/')), []);
+        });
+      });
+    }
+  } finally {
+    try {
+      await browser.close();
+    } finally {
+      await check('禁用域名零请求', () => {
+        assert.equal(forbidden.length, 0, forbiddenHost + ' 收到 ' + forbidden.length + ' 次请求尝试');
+        return { host: forbiddenHost, attempts: forbidden.length };
+      });
+    }
+  }
+}
+
+function scanBuild() {
+  const index = fs.readFileSync(path.join(build, 'index.html'), 'utf8');
+  const resources = [...index.matchAll(/\b(?:src|href|srcset|poster|data|action)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
+    .map(match => match[1] ?? match[2] ?? match[3])
+    .filter(value => /(?:^|[\s,])http:\/\//i.test(value));
+  resources.push(...Array.from(index.matchAll(/\burl\(\s*['"]?(http:\/\/[^)'"\s]+)/gi), match => match[1]));
+  assert.deepEqual(resources, [], '入口 HTML 包含明文 HTTP 资源');
+  assert.match(index, /<script\b[^>]*\bsrc=/i, '入口 HTML 缺少脚本');
+  const code = fs.readdirSync(build, { recursive: true }).filter(file => /\.(?:[cm]?js|html)$/i.test(file));
+  const matches = code.filter(file => fs.readFileSync(path.join(build, file), 'utf8')
+    .replace(/\\u002e|\\x2e/gi, '.')
+    .replace(/["']\s*\+\s*["']/g, '')
+    .toLowerCase().includes(forbiddenHost));
+  assert.deepEqual(matches, [], '构建代码含线上 API 域名');
+  return { filesScanned: code.length };
+}
+
+async function main() {
+  const { values } = parseArgs({ options: {
+    channel: { type: 'string', default: 'beta' },
+    'skip-build': { type: 'boolean' },
+    'output-dir': { type: 'string', default: 'release-gate-output' }
+  } });
+  const { channel } = values;
+  assert(Object.hasOwn(sizes, channel), '--channel 必须为 beta 或 stable');
+  const out = path.resolve(values['output-dir']);
+  const report = {
+    channel, startedAt: new Date().toISOString(), skipBuild: Boolean(values['skip-build']),
+    checks: [], manualPending: ['真机核验', '线上冒烟', '计时回滚及旧版快照']
+  };
+  const check = async (name, fn) => {
+    const start = Date.now();
+    console.log('[release-gate] 开始 ' + name);
+    let result;
+    try {
+      result = { status: 'PASS', details: await fn() };
+    } catch (error) {
+      result = { status: 'FAIL', error: error.message };
+    }
+    report.checks.push({ name, ...result, durationMs: Date.now() - start });
+    console.log('[release-gate] ' + result.status + ' ' + name + (result.error ? '\n' + result.error : ''));
+    return result.status === 'PASS';
+  };
+  const heartbeat = setInterval(() => console.log('[release-gate] 检查进行中'), 15000);
+  try {
+    await check('应用单测（' + (channel === 'beta' ? '定向' : '全量') + '）', async () => {
+      const cracoPackage = require.resolve('@craco/craco/package.json');
+      const craco = path.resolve(path.dirname(cracoPackage), require(cracoPackage).bin.craco);
+      await runCommand(process.execPath, [craco, 'test', '--watchAll=false', '--runInBand',
+        ...(channel === 'beta' ? ['--runTestsByPath', ...betaTests] : [])], { ...process.env, CI: 'true' });
+    });
+    await check('全图库完整性', () => runCommand(process.execPath, ['--test', 'scripts/symbol-profiles.test.cjs']));
+    await check('发布包与旧 SW 缓存回退测试', () => runCommand(process.execPath, ['--test', 'scripts/build-release.test.cjs']));
+    const usableBuild = values['skip-build'] || await check('生产构建', () => {
+      const env = { ...process.env, REACT_APP_RELEASE_CHANNEL: channel, BUILD_PATH: build };
+      return process.platform === 'win32'
+        ? runCommand(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'npm run build'], env)
+        : runCommand('npm', ['run', 'build'], env);
+    });
+    if (usableBuild) {
+      await check('生产静态扫描', scanBuild);
+      await check('发布产物身份', () => {
+        report.artifact = JSON.parse(fs.readFileSync(path.join(build, 'version.json'), 'utf8'));
+        assert.match(report.artifact.commit, /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i);
+        const entry = JSON.parse(fs.readFileSync(path.join(build, 'asset-manifest.json'), 'utf8')).files['main.js'];
+        const entryFile = path.resolve(build, '.' + new URL(entry, 'http://' + host).pathname);
+        assert(entryFile.startsWith(build + path.sep));
+        assert(fs.readFileSync(path.join(build, 'index.html'), 'utf8').includes(entry), '入口 HTML 和 asset-manifest 的主脚本不一致');
+        report.artifact.entry = entry;
+        report.artifact.entrySha256 = createHash('sha256').update(fs.readFileSync(entryFile)).digest('hex');
+        assert.equal(report.artifact.channel, channel, '构建通道与门控通道不符');
+        return report.artifact;
+      });
+      const server = http.createServer(serve);
+      const listening = await check('启动环回静态预览', async () => {
+        server.listen(0, host);
+        await once(server, 'listening');
+        return { port: server.address().port };
+      });
+      if (listening) {
+        const port = server.address().port;
+        try {
+          await check('Playwright 执行环境', () => probeBrowser('http://' + host + ':' + port, channel, check, report));
+        } finally {
+          await check('停止预览并重新绑定端口', () => releasePort(server, port));
+        }
+      }
+    }
+  } finally {
+    clearInterval(heartbeat);
+  }
+  report.finishedAt = new Date().toISOString();
+  report.verdict = report.checks.some(item => item.status === 'FAIL') ? 'NO-GO' : 'GO';
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'release-gate-report.json'), JSON.stringify(report, null, 2) + '\n');
+  const summary = [
+    '# 图语家 ' + channel + ' 本地自动门控',
+    '', '**' + report.verdict + '**',
+    '', '构建通道 **' + (report.artifact?.channel || '未知') + '**',
+    '', values['skip-build'] ? '检查现有 build/。' : '本次执行生产构建。',
+    '', ...report.checks.map(item => '- ' + item.status + ' ' + item.name +
+      (item.error ? '\n\n  ' + item.error.trim().replace(/\n/g, '\n  ') + '\n' : '')),
+    '', '发布前另行核对 ' + report.manualPending.join('、') + '。', ''
+  ].join('\n').replace(/\x1b\[[0-9;]*m/g, '');
+  fs.writeFileSync(path.join(out, 'release-gate-summary.md'), summary);
+  console.log('[release-gate] ' + report.verdict + ' ' + out);
+  process.exitCode = report.verdict === 'GO' ? 0 : 1;
+}
+
+main().catch(error => {
+  console.error('[release-gate] NO-GO', error.message);
+  process.exitCode = 1;
+});

@@ -1,0 +1,234 @@
+{
+  "HJbRf0qpmqF-": {
+    "terms": [
+      "伤心",
+      "难过",
+      "悲伤"
+    ],
+    "previous": "/symbols/mulberry/sad_man.svg"
+  },
+  "tuyujia-builtin-wash-face": {
+    "terms": [
+      "洗脸"
+    ],
+    "previous": "/symbols/mulberry/wash_face_,_to.svg"
+  },
+  "tuyujia-builtin-light-on": {
+    "terms": [
+      "开灯",
+      "打开灯"
+    ]
+  },
+  "tuyujia-builtin-light-off": {
+    "terms": [
+      "关灯",
+      "关闭灯"
+    ]
+  },
+  "HJ6nNR56m9YW": {
+    "terms": [
+      "肚子疼",
+      "肚子痛"
+    ],
+    "previous": "/symbols/mulberry/stomach_ache.svg"
+  },
+  "xS4k4XveL": {
+    "terms": [
+      "拉"
+    ],
+    "previous": "/symbols/mulberry/pull_,_to.svg"
+  },
+  "S182XA56XcYW": {
+    "terms": [
+      "等待"
+    ],
+    "previous": "/symbols/mulberry/wait_,_to.svg"
+  },
+  "iiMiBtxhX": {
+    "terms": [
+      "等待"
+    ],
+    "previous": "/symbols/arasaac/toWait.png"
+  },
+  "ygm4POQVl7": {
+    "terms": [
+      "看电视",
+      "看个电视",
+      "去看电视"
+    ],
+    "previous": "/symbols/arasaac/toWatchTv.png"
+  },
+  "pi-home-help": {
+    "terms": [
+      "帮帮我",
+      "求助"
+    ],
+    "previous": "/symbols/arasaac/picinterpreter-care/32648.png",
+    "version": 7,
+    "priorFields": {
+      "image": "/symbols/arasaac/picinterpreter-care/32648.png",
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32648"
+    }
+  },
+  "pi-quick-help": {
+    "terms": [
+      "帮帮我",
+      "求助"
+    ],
+    "previous": "/symbols/arasaac/picinterpreter-care/32648.png",
+    "version": 7,
+    "priorFields": {
+      "image": "/symbols/arasaac/picinterpreter-care/32648.png",
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32648"
+    }
+  },
+  "BymCzRcam5F-": {
+    "terms": [
+      "害怕",
+      "我害怕"
+    ],
+    "previous": "/symbols/mulberry/afraid_man.svg",
+    "version": 7,
+    "priorFields": {
+      "image": "/symbols/mulberry/afraid_man.svg"
+    }
+  },
+  "HkqHz0cTX5tZ": {
+    "terms": [
+      "肚子饿",
+      "我饿了",
+      "饥饿"
+    ],
+    "previous": "/symbols/mulberry/hungry.svg",
+    "version": 7,
+    "priorFields": {
+      "image": "/symbols/mulberry/hungry.svg"
+    }
+  },
+  "Bkk6XAc6m9KZ": {
+    "terms": [
+      "喊叫",
+      "大声喊叫"
+    ],
+    "previous": "/symbols/mulberry/shout_,_to.svg",
+    "version": 7,
+    "priorFields": {
+      "image": "/symbols/mulberry/shout_,_to.svg"
+    }
+  },
+  "xCLiX2AeP": {
+    "terms": [
+      "喊叫",
+      "大声喊叫"
+    ],
+    "previous": "/symbols/arasaac/toShout.png",
+    "version": 7,
+    "priorFields": {
+      "image": "/symbols/arasaac/toShout.png"
+    }
+  },
+  "Sk7zER5Tmqtb": {
+    "terms": [
+      "装满",
+      "满"
+    ],
+    "previous": "/symbols/mulberry/full.svg",
+    "version": 8,
+    "priorFields": {
+      "image": "/symbols/mulberry/full.svg"
+    }
+  },
+  "3nOTlKxFY": {
+    "terms": [
+      "你"
+    ],
+    "previous": "/symbols/arasaac/you.png",
+    "version": 8,
+    "priorFields": {
+      "image": "/symbols/arasaac/you.png"
+    }
+  },
+  "7Mzj-msC4": {
+    "terms": [
+      "打开盒子",
+      "开盒子"
+    ],
+    "previous": "/symbols/arasaac/toOpen.png",
+    "version": 8,
+    "priorFields": {
+      "image": "/symbols/arasaac/toOpen.png",
+      "labelKey": "symbol.peopleActions.toOpen"
+    }
+  },
+  "pi-core-you": {
+    "terms": [
+      "你",
+      "您"
+    ],
+    "version": 8,
+    "previous": "/symbols/arasaac/picinterpreter-care/6625.png",
+    "priorFields": {
+      "image": "/symbols/arasaac/picinterpreter-care/6625.png",
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "6625"
+    }
+  },
+  "pi-home-repeat": {
+    "terms": [
+      "再说一次",
+      "重复一遍",
+      "再说一遍"
+    ],
+    "version": 9,
+    "previous": "/symbols/arasaac/picinterpreter-care/11752.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "11752"
+    }
+  },
+  "pi-quick-repeat": {
+    "terms": [
+      "再说一次",
+      "重复一遍",
+      "再说一遍"
+    ],
+    "version": 9,
+    "previous": "/symbols/arasaac/picinterpreter-care/11752.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "11752"
+    }
+  },
+  "pi-repair-repeat": {
+    "terms": [
+      "再说一次",
+      "重复一遍",
+      "再说一遍"
+    ],
+    "version": 9,
+    "previous": "/symbols/arasaac/picinterpreter-care/11752.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "11752"
+    }
+  },
+  "Uro7Rm9Mo": {
+    "terms": [
+      "外卖饭盒"
+    ],
+    "version": 9,
+    "previous": "/symbols/arasaac/takeawayContainer.png"
+  },
+  "b9aD6gqYg": {
+    "version": 9,
+    "previous": "/symbols/arasaac/toCallOut.png"
+  },
+  "tuyujia-action-phone-someone": {
+    "terms": [
+      "打电话"
+    ],
+    "version": 9
+  }
+}

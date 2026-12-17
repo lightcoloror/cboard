@@ -1,0 +1,222 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const root = path.resolve(__dirname, '..');
+const base = '../src/common/communicationSupport/';
+const { createSemanticRecord } = require(base + 'semanticRecord');
+const { getPictogramAttribution } = require(base + 'pictogramAttribution');
+const { getCboardCommunicationConceptProfile } = require(base + 'cboardConceptProfiles');
+const history = require('./symbol-visual-history.json');
+const modelReviews = require('./symbol-model-reviews.json');
+const finalReviews = require('./symbol-final-reviews.json');
+const evidence = require(base + 'reviewedCardEvidence.json');
+const vocabulary = require(base + 'mulberryVocabulary.json');
+const indexReview = require(base + 'mulberryIndexReview.json');
+const direct = require(base + 'directCardEnglish.json');
+const updates = require(base + 'reviewedPictureUpdates.json');
+const zh = { ...require('../src/translations/zh-CN.json'),
+  ...require('../src/translations/zh-CN.aac-review.json') };
+const en = require('../src/translations/en-US.json');
+
+// Assets retained after replacement and library covers have no current tile.
+const retained = {
+  'arasaac/arasaac.svg': ['ARASAAC 标志', 'ARASAAC logo', 'library'],
+  'arasaac/toOpen.png': ['打开', 'open', 'actions'],
+  'arasaac/toShout.png': ['喊叫', 'shout', 'actions'],
+  'arasaac/toWait.png': ['等待', 'wait', 'actions'],
+  'arasaac/toWatchTv.png': ['看电视', 'watch TV', 'actions'],
+  'arasaac/you.png': ['你', 'you', 'pronouns'],
+  'arasaac/takeawayContainer.png': ['瓶罐组合', 'assorted cans and bottles', 'containers'],
+  'arasaac/picinterpreter-care/11752.png': ['挤压红团', 'squeezing a red ball', 'actions'],
+  'arasaac/picinterpreter-care/32648.png': ['帮忙', 'help', 'actions'],
+  'arasaac/picinterpreter-care/35271.png': ['医生和注射器', 'doctor and syringe', 'health'],
+  'arasaac/picinterpreter-care/38481.png': ['不舒服', 'unwell', 'health'],
+  'arasaac/picinterpreter-care/39668.png': ['害怕', 'afraid', 'emotions'],
+  'arasaac/picinterpreter-care/6071.png': ['请安静', 'please be quiet', 'actions'],
+  'arasaac/picinterpreter-care/6625.png': ['你', 'you', 'pronouns'],
+  'cboard/cboardRoot.png': ['图板首页', 'home board', 'library'],
+  'cboard/picseepal.png': ['核心图板', 'PicSeePal board', 'library'],
+  'tuyujia/fill-up.svg': ['装满', 'fill up', 'actions']
+};
+
+// A model guess applies to the picture, not to every utterance using it.
+function matchesDigest(expected, actual, alternate) {
+  return expected === actual || (alternate !== undefined && expected === alternate);
+}
+
+// Candidate words are never search approvals or runtime exclusions.
+function attachModelReview(asset, review, finalReview, alternateDigest) {
+  const { sha256, labels, description, ...evidence } = review;
+  const signedUses = finalReview?.uses.filter(use => !use.addedAfterReview);
+  const actual = asset.senses.filter((_, i) => !finalReview?.uses[i]?.addedAfterReview)
+    .map(s => s.labels);
+  const historical = finalReview?.priorUses || [];
+  // A fully retired binding keeps its old evidence without judging the new use.
+  const expected = historical.length ? [] : labels.map((label, i) => signedUses?.[i]?.approvedLabels || label);
+  if (!matchesDigest(sha256, asset.sha256, alternateDigest) || !description ||
+      labels.length !== historical.length + actual.length ||
+      JSON.stringify(expected) !== JSON.stringify(actual)) {
+    throw new Error('Stale model review: ' + asset.image);
+  }
+  asset.modelReview = evidence;
+  asset.visualDescription = description;
+  for (const [i, sense] of asset.senses.entries()) {
+    sense.visualDescription = description;
+    sense.review.missing = sense.review.missing.filter(v => v !== 'visualDescription');
+    if (finalReview?.uses[i]?.addedAfterReview) continue;
+    sense.review.visual = evidence.concern || evidence.judgment === '存疑'
+      ? 'uncertain' : asset.multipleLabels || evidence.judgment !== '命中'
+        ? 'ambiguous' : 'clear';
+  }
+}
+
+function attachFinalReview(asset, finalReview, alternateDigest) {
+  const { uses, sha256, visualDescription, ...decision } = finalReview;
+  if (sha256 && !matchesDigest(sha256, asset.sha256, alternateDigest)) {
+    throw new Error('Stale final review image: ' + asset.image);
+  }
+  if (uses.length !== asset.senses.length || uses.some((use, i) => {
+    const { boardId, tileId, usage } = asset.senses[i];
+    return use.boardId !== boardId || use.tileId !== tileId || use.usage !== usage;
+  })) {
+    throw new Error('Stale final review uses: ' + asset.image);
+  }
+  asset.finalReview = decision;
+  if (visualDescription) asset.visualDescription = visualDescription;
+  for (const [i, sense] of asset.senses.entries()) {
+    const { id, decision, selection, imageMismatch, visual } = uses[i];
+    const description = uses[i].visualDescription || visualDescription;
+    if (description) {
+      sense.visualDescription = description;
+      sense.review.missing = sense.review.missing.filter(v => v !== 'visualDescription');
+    }
+    sense.finalReview = { id, decision, ...(selection && { selection }) };
+    if (visual) sense.review.visual = visual;
+    if (imageMismatch) {
+      sense.review.imageMismatch = imageMismatch;
+      sense.review.visual = 'uncertain';
+    }
+  }
+}
+
+function digest(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+function alternateSvgDigest(file, bytes) {
+  if (!/\.svg$/i.test(file)) return undefined;
+  // Preserve all bytes except the line endings Git can change on checkout.
+  const text = bytes.toString('latin1');
+  const alternate = text.includes('\r\n')
+    ? text.replace(/\r\n/g, '\n')
+    : text.replace(/\n/g, '\r\n');
+  return alternate !== text ? digest(Buffer.from(alternate, 'latin1')) : undefined;
+}
+
+function buildProfiles() {
+  const dir = path.join(root, 'public/symbols');
+  const profiles = new Map();
+  const alternateDigests = new Map();
+  for (const file of fs.readdirSync(dir, { recursive: true }).sort()) {
+    if (!/\.(svg|webp|gif|png|jpe?g|avif)$/i.test(file)) continue;
+    const relative = file.split(path.sep).join('/');
+    const image = '/symbols/' + relative;
+    const bytes = fs.readFileSync(path.join(dir, file));
+    const sha256 = digest(bytes);
+    const alternateDigest = alternateSvgDigest(file, bytes);
+    if (alternateDigest) alternateDigests.set(image, alternateDigest);
+    if (evidence[image] && !matchesDigest(evidence[image].sha256, sha256, alternateDigest)) {
+      throw new Error('Stale visual evidence: ' + image);
+    }
+    const sample = history[image];
+    const asset = { image, sha256, library: relative.split('/')[0], senses: [] };
+    // A historical test evaluates one target, not every sense of the image.
+    if (sample && matchesDigest(sample.sha256, sha256, alternateDigest)) {
+      const { target, valid, firstMeaningHits, imageSha256 } = sample;
+      asset.targetTest = { target, valid, firstMeaningHits, imageSha256, size: 72 };
+      asset.visualDescription = sample.visualDescription;
+    }
+    profiles.set(image, asset);
+  }
+  function add(tile, boardId, boardCategory) {
+    const { image, labelKey, id } = tile;
+    const asset = profiles.get(image);
+    if (!asset) throw new Error('Missing bundled image: ' + image);
+    const hint = getCboardCommunicationConceptProfile(labelKey, image) || {};
+    const checked = evidence[image] || {};
+    const isIndex = boardId === 'mulberry-index';
+    const file = image.split('/').pop();
+    const rule = asset.library === 'mulberry' ? vocabulary.entries[file] : null;
+    const indexRule = isIndex ? { ...rule, ...indexReview[file] } : null;
+    const source = image === '/symbols/tuyujia/fill-up.svg'
+      ? getPictogramAttribution({ image: '/symbols/tuyujia/fill-up.png' })
+      : getPictogramAttribution({ ...tile, id: image.split('/').pop(),
+        ...(image.startsWith('/symbols/arasaac/picinterpreter-care/') ? {
+          pictogramProvider: 'arasaac', pictogramOriginalId: path.parse(image).name
+        } : {}) });
+    const category = checked.category || tile.communicationCategory || hint.category ||
+      (labelKey?.startsWith('symbol.') ? labelKey.split('.')[1] : '') ||
+      (tile.loadBoard ? 'navigation' : boardCategory);
+    const synonymList = v => Array.isArray(v) ? v : String(v || '').split(/[,，]/);
+    const record = createSemanticRecord({
+      visualDescription: asset.visualDescription,
+      ...checked, source, category,
+      zh: checked.zh || tile.label || indexRule?.zh || hint.label || zh[labelKey],
+      en: checked.en || tile.english || direct[tile.label] || indexRule?.en || en[labelKey],
+      zhSynonyms: (isIndex && indexReview[file]?.synonymsZh) ||
+        [...synonymList(tile.communicationSynonyms), ...(hint.synonyms || []),
+          ...(indexRule?.synonymsZh || []), ...(updates[id]?.terms || []), ...(checked.zhSynonyms || [])],
+      relatedTerms: [...synonymList(tile.communicationRelatedTerms), ...(hint.relatedTerms || []),
+        ...(indexRule?.relatedTerms || [])],
+      excludeTokens: [...synonymList(tile.communicationExcludeTokens),
+        ...(rule?.excludeQueries || []), ...(hint.excludeTokens || []), ...(checked.excludeTokens || [])]
+    });
+    if (!/[\u3400-\u9fff0-9]/.test(record.labels.zh) || !/[a-z]/i.test(record.labels.en) ||
+        !source || !record.category) throw new Error('Missing metadata: ' + image + JSON.stringify(record.labels));
+    asset.senses.push({ boardId, tileId: id, labelKey, usage: tile.loadBoard ? 'navigation' :
+      isIndex ? 'index' : boardId === 'retained' ? 'retained' : 'card',
+      ...(tile.vocalization && { vocalization: tile.vocalization }),
+      ...(tile.loadBoard && { loadBoardId: tile.loadBoard }), ...record });
+  }
+  for (const { src, id } of require('../src/api/mulberry-symbols.json')) {
+    add({ image: src, labelKey: id, id }, 'mulberry-index');
+  }
+  const boards = [...require('../src/api/boards.json').advanced, ...require('../src/api/corePicSeePal.json')];
+  for (const board of boards) {
+    const category = en[board.nameKey] || board.name;
+    for (const tile of board.tiles) if (tile.image) add(tile, board.id, category);
+  }
+  for (const [file, [label, english, communicationCategory]] of Object.entries(retained)) {
+    add({ image: '/symbols/' + file, id: file, label, english, communicationCategory }, 'retained');
+  }
+  for (const asset of profiles.values()) {
+    asset.multipleLabels = new Set(asset.senses.map(s => s.labels.zh)).size > 1;
+    if (!asset.senses.length) throw new Error('Uncatalogued asset: ' + asset.image);
+    const modelReview = modelReviews[asset.image];
+    const finalReview = finalReviews[asset.image];
+    const alternateDigest = alternateDigests.get(asset.image);
+    if (modelReview) attachModelReview(asset, modelReview, finalReview, alternateDigest);
+    if (finalReview) attachFinalReview(asset, finalReview, alternateDigest);
+  }
+  const assets = [...profiles.values()];
+  const summary = {
+    files: assets.length,
+    records: assets.reduce((n, a) => n + a.senses.length, 0),
+    multipleLabels: assets.filter(a => a.multipleLabels).length,
+    withDescription: assets.filter(a => a.senses.some(s => s.visualDescription)).length,
+    withModelReview: assets.filter(a => a.modelReview).length,
+    withTest: assets.filter(a => a.targetTest || a.senses.some(s => s.review.blindTest)).length
+  };
+  return { version: 1, vocabularyVersion: vocabulary.version, summary, assets };
+}
+
+function writeProfiles(data, target) {
+  fs.writeFileSync(target, JSON.stringify(data, null, 2) + '\n');
+}
+
+if (require.main === module) {
+  const data = buildProfiles();
+  if (process.argv[2]) writeProfiles(data, process.argv[2]);
+  console.log(data.assets.length, 'assets,', data.assets.flatMap(a => a.senses).length, 'records');
+}
+module.exports = { buildProfiles, writeProfiles, attachModelReview };

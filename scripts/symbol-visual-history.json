@@ -1,0 +1,786 @@
+{
+  "/symbols/arasaac/picinterpreter-care/6071.png": {
+    "sha256": "ee077d83f0d740997f3d053504e142fa33b35cbc67d5d55689ab32310ab2eaf9",
+    "target": "请安静",
+    "imageSha256": "6efea42fe2830c1341007c9d9c532e5ecfb7a127af69a15ea0973f3f0ff41462",
+    "visualDescription": "侧脸前的食指竖在嘴唇旁，旁边有嘘声线",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/picinterpreter-care/38481.png": {
+    "sha256": "55c0483c49f7f6c6d4d2e983a01742e4bf801b116f5046b8d12efe0a6f3b9942",
+    "target": "不舒服",
+    "imageSha256": "5292bf32cd477a171acbb5d71b8dab31361f18b4c925377aafe019ac8d4796a1",
+    "visualDescription": "脸上有汗滴和红晕，双眼闭合，脸旁有颤动线",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/picinterpreter-care/32648.png": {
+    "sha256": "282786bdfc66294ecc034af96ec538cf37f658e46ae9999537ae4e8b6e51ab9b",
+    "target": "帮帮我",
+    "imageSha256": "8869f92ea57fbb185ea91c0081da6ff23c69f01e191151cc5bef79a255e120e2",
+    "visualDescription": "站立的人伸手拉起坐在地上的人",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/picinterpreter-care/2367.png": {
+    "sha256": "eb44fbec8060b07bf35869dbfde06c2656b4ab5679b82a5097292d6709901af2",
+    "target": "我很痛",
+    "imageSha256": "3f8e73b21db33779e4aaee0b694c55901debfdcf9e842065f80be7afead2bc3f",
+    "visualDescription": "皱眉咬牙的脸周围有红色闪电",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/doctor_1a.svg": {
+    "sha256": "cdc4a363885d96ebfd5f9fd9f4d042f444539118dde3919f858833e9de135036",
+    "target": "叫医生",
+    "imageSha256": "e24ec5315ae2757c69a427f81672672bd8778ea2222f4a309dedf25303c87ac6",
+    "visualDescription": "穿白大褂的人拿着听诊器",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/picinterpreter-care/39668.png": {
+    "sha256": "43b67b27c638ca28da1f944504752b2bf149aacdaac5ad805f2385ca8c979d1a",
+    "target": "我害怕",
+    "imageSha256": "3a2a1ff7c19dffd321deac2cb7bbe88c7e62f39643c1128218a420e2a21910a0",
+    "visualDescription": "人物双手靠近嘴边，身体两侧有颤动线",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/arasaac/drink.png": {
+    "sha256": "aeed2b63b5e2f6b9896b78f39a7f6e3edb37c30afcab93189d6eeb8e6697c4d6",
+    "target": "要喝水",
+    "imageSha256": "6c3814b89613e535d902db23d5ce52a144aac103f3139d787c213d1dcfc21e99",
+    "visualDescription": "侧脸人物把蓝色杯子举到嘴边",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/bathroom.png": {
+    "sha256": "6d207475d8b2e2e47f046ef3650ba1815d9f57dde3ada2b551652509a9036889",
+    "target": "上厕所",
+    "imageSha256": "edcc6145be8f06d41a7f5ce489c602d481e14b23e24c42b9c8a90e3f2609e093",
+    "visualDescription": "揭开盖子的马桶",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/picinterpreter-care/32528.png": {
+    "sha256": "68fe10ed8da2aabefc0e2ba9d5e4b0128f19e8f1a7961c607b11de734372142b",
+    "target": "轮椅",
+    "imageSha256": "716b89fa4063bba7bd8fa7f4d12609f8edc53412437b92408a4d893a2d6b4515",
+    "visualDescription": "穿红衣的人坐在轮椅上",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/glasses.svg": {
+    "sha256": "9be8d1f71ddb8a721bffebe9a59977a1b7a8dca4179f790a11764018223f1528",
+    "target": "眼镜",
+    "imageSha256": "36562c9b77f75185002370b9aa8942fd1d5b266ab616bf0723e9d995b6d42e07",
+    "visualDescription": "一副黑框眼镜",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/quiet.svg": {
+    "sha256": "5eef4975818106211f1fe6378c61401a4d95c8a4068dd637256bf6f3a987e6c4",
+    "target": "请安静",
+    "imageSha256": "d28fc5d3418b8137ade3ce9b75d972bcca52be2bf81b05c513c82bcb9688292a",
+    "visualDescription": "人物把食指竖在嘴前",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/afraid_man.svg": {
+    "sha256": "e9291089b60b57843e570fd6a53034ca75d0af299548cafc0648a4223be89f7f",
+    "target": "害怕",
+    "imageSha256": "5ddc4289cd894bc19af0ccbd4b60dd4789abc2db4b096bb5f1829a887b12042b",
+    "visualDescription": "短发人物睁大眼睛，嘴微张",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/angry_lady.svg": {
+    "sha256": "8d057b1a28d81cd2651be276a07eea6f40d7169e4abbd693a32c164739479fdb",
+    "target": "生气",
+    "imageSha256": "68d51bb962b61908728e6d3b83da8fe033408d72a3f2013d1dd7e32c71ffcec0",
+    "visualDescription": "长发人物眉头下压，目光侧向一边",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/happy_man.svg": {
+    "sha256": "abefc4ece8da28e735faab459535e1997c0dbbce9be5449ba3823d8595713de0",
+    "target": "开心",
+    "imageSha256": "52c0adbb5da321c58ad8aefee86db6c77fdb862397643e02b1bae699b44f0870",
+    "visualDescription": "短发人物露齿微笑",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/sad_lady.svg": {
+    "sha256": "b68a7b3f890db5674463409f8e7bff385415f1332c73fec084e0bbdfafbf6db5",
+    "target": "伤心",
+    "imageSha256": "99ece41c80f14bcee89f96037d6c559a574ec88126bea60b9652902911d35198",
+    "visualDescription": "长发人物皱眉，嘴角下垂",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/worried_man.svg": {
+    "sha256": "df28e66e8c7b4f449e3921a42b69347583fc0d268b2479b198b0919839154562",
+    "target": "担心",
+    "imageSha256": "72645c22e46095a30aacb508f07b2b0a2e7617a00d587f382dc9d077912d1715",
+    "visualDescription": "短发人物眉头微皱，嘴角下垂",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/headache.svg": {
+    "sha256": "b8fbdbb6797d784483c480a101939630129fd10db59d3d5e09945d694a4c1178",
+    "target": "头痛",
+    "imageSha256": "8510bb97bd28db293bc85b3e54eb807cdadc0aa5d13575ad804f80378ae7a5a2",
+    "visualDescription": "人物手扶额头，头旁有闪电",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/stomach_ache.svg": {
+    "sha256": "a975434fc3ee32cee01d8d9d6c27832122f76f492a5711a27c84ba4de467f034",
+    "target": "肚子痛",
+    "imageSha256": "b6a36411a58a561289a5b944a7760794e68a2ffa27ebff9ea1971585dad61d56",
+    "visualDescription": "弯腰的人双手捂腹，腹部有红色标记",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/hot_person.svg": {
+    "sha256": "b534e3fa59bd15a02b338f65f593c81c146860aa69ece8378927a1c9009eab17",
+    "target": "我很热",
+    "imageSha256": "533307404ef4d1e31a1ff24873cc8de52ebb184307f0450f34bfe8078ab09fb2",
+    "visualDescription": "一只手横放在人物额头上",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/sneeze_cold.svg": {
+    "sha256": "d24529d5c242fc72c80e1da6128b29433ac122052345d52180227501ffd6c61d",
+    "target": "打喷嚏",
+    "imageSha256": "dd8213d52d7fde28ded5a07e4412c6cca0ccebfa03ddc663bff186cc9ec4628c",
+    "visualDescription": "人物用白色纸巾遮住口鼻",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/hungry.svg": {
+    "sha256": "7704cb3f2502ae7b57c8de5b347409f100bd35fa52f116b2a757a167e1b8d4db",
+    "target": "肚子饿",
+    "imageSha256": "54231bdb456a41af760c714f8c8dfac93cd91fa5718dc5131955cc15d780cd14",
+    "visualDescription": "人物头顶的想象气泡里有面包和奶酪",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/thirsty.svg": {
+    "sha256": "cc03ed16240bfe3a232bce832154f33e1833c5f7e9fdf123c81b06a59aecfee9",
+    "target": "口渴",
+    "imageSha256": "355e6010c924a93f74827cbf8953a2a827f84210e320612116435bf60c4704dd",
+    "visualDescription": "人物头顶的想象气泡里有一杯饮料",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/vomit_,_to.svg": {
+    "sha256": "92a142352e1aa7a0545238d6b7ccd3cdce26284b20aa00c43d4d543687511e00",
+    "target": "呕吐",
+    "imageSha256": "cf4d311ba99233775f9db1d0546d310c9603d06fa1223ef8e7e24af47b46c328",
+    "visualDescription": "人物俯身向杯中呕吐",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/sleep_male_,_to.svg": {
+    "sha256": "eb12557260bde99ff5f7c9eb59f9935485773d1460536a42daf5cda6a0ae27f3",
+    "target": "睡觉",
+    "imageSha256": "199062e1aa17a74d595e8be73e5379a992168b79df9df43b0f2c7d92008a45e0",
+    "visualDescription": "人物侧躺在蓝色枕头上，双眼闭合",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/closed_eyes.svg": {
+    "sha256": "87b72b0010c3056754ed96e716ce70cd6214ad257535e81c4a95fec3066fe548",
+    "target": "闭眼",
+    "imageSha256": "0f8106684f61a74ea2cd78200a5e4188d32d5554c28c5c8532a0bfbc67544223",
+    "visualDescription": "一双合拢的眼睛",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/nurse_1a.svg": {
+    "sha256": "fa78fbd7e00758b5e2bea5c51ef765273a80e8dbf5d08f76562d88a7ddc71517",
+    "target": "护士",
+    "imageSha256": "452e408b367574824f10974b740178008dde2c3db203a6ec4a697a8066a0af61",
+    "visualDescription": "穿白色制服的人站立，颈部有听诊器",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/medicine.svg": {
+    "sha256": "7e19df27ba83bb14d610408a2a9f24bbde958eff0d661220a5be6418771ea966",
+    "target": "药",
+    "imageSha256": "80900d2460217943a86af4f5176a4b71ae71efe6a08d584619cd53071773cd8b",
+    "visualDescription": "红色瓶子旁有勺子和绿色十字药箱",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/tablets.svg": {
+    "sha256": "1b176efc705e0259303c8439149b74cb000625cb062ca8b22613b1b314a7f318",
+    "target": "药片",
+    "imageSha256": "fb10aff0e499e5502612819171e650a183784bce86617966ca7332236725f441",
+    "visualDescription": "棕色药瓶旁有两片圆药片和十字药箱",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/tablet_blister_pack.svg": {
+    "sha256": "a3b42831b0dbe7ac2d9cb3787e767ad89b54ae826d0708f4147c8a84224140b4",
+    "target": "药板",
+    "imageSha256": "6f8f40ac920251908ade54cc3a874c35737ef0a37e185e6e883f817567b69466",
+    "visualDescription": "一板药片旁有散落药片和十字药箱",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/medicine_cabinet.svg": {
+    "sha256": "a898540107592a87737e0a5e7035bd4b69ecfcbde3699cfe98d91488227283c5",
+    "target": "药柜",
+    "imageSha256": "d40d84c2fcea61ae030bf8783dc4f71dd4ce9e96a82a9fd602af8ac5a170cdc6",
+    "visualDescription": "绿色双门柜上方有药瓶、勺子和十字药箱",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/wheelchair.svg": {
+    "sha256": "5a76eb1b17c148d2ac5065e6ddea069a3b579aa131ffc0ef609892ccaf1513ad",
+    "target": "轮椅",
+    "imageSha256": "69c973d1e7edc2f657248a6dcd22da617ccf0b3f8c64a166ec0fa09c275257a4",
+    "visualDescription": "一辆空轮椅，侧面可见大轮和脚踏",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/walking_stick.svg": {
+    "sha256": "e621d76e2aa6da733f985559c0746995d985dffe28061b499ea7c3ff584a5873",
+    "target": "拐杖",
+    "imageSha256": "c1edc277ff83613b36ebac81c6a0e37e5c41f7bc5e9ff8967e8a803d625a7593",
+    "visualDescription": "单根弯柄手杖，旁有持杖人物",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/walking_frame.svg": {
+    "sha256": "f30e1ef350720d7f6221e5e22057bc253f18139a61755e937ef9d7e38e017ad1",
+    "target": "助行器",
+    "imageSha256": "e1529368132e389745c2c07bb0cca4bc6b27277f1c5bf0c26db91dfe5f519f2b",
+    "visualDescription": "四脚助行架，旁有人物示范",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/plug_2.svg": {
+    "sha256": "053723663addcdec1178ca8e972ad3dc00e52095738515fc50612923e57af558",
+    "target": "插头",
+    "imageSha256": "2e81e39a97a41c00c1b9cf6cef29778b60091e75724cf5efd6fb4d7058847d83",
+    "visualDescription": "一只黑色双脚电源插头",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/glass_,_drinking.svg": {
+    "sha256": "b394bd01e95e15b3ceec7312eee7054ea1cc973df5c0ca7bc9be38b24db91a43",
+    "target": "杯子",
+    "imageSha256": "4b6843be08d6b926609db152795cf682107a0e395db30bfbd7e7983cab3d13f4",
+    "visualDescription": "一个透明的高玻璃杯",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/window.svg": {
+    "sha256": "7deaae127ec178a3bf50d72b4fcba972d7796608d2c35934938066b9fe905c1e",
+    "target": "窗户",
+    "imageSha256": "8d95b0c5e6515c3d51a93620d719215e4bd5891db677f91ab57e02522b75dce5",
+    "visualDescription": "一扇带十字窗格的窗户",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/door.svg": {
+    "sha256": "76333585d58e41b0ba86439f106851a8cca5358ff3b5f5abbd4f770b5c87611a",
+    "target": "门",
+    "imageSha256": "ec2ca9cbf294a2ec69d7a04604b9be49057aff02c04f0343d4b6dc1c78eb3e5d",
+    "visualDescription": "一扇带圆把手的绿色门",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/key_1.svg": {
+    "sha256": "ee9ce1318407b09b781311710510ccbd9e876342e4aadee923794bd21e156cde",
+    "target": "钥匙",
+    "imageSha256": "5ac66680cb8c0ca25183f09c3aca831931dc1a54a9a6615560db30cbe9767b31",
+    "visualDescription": "一把竖放的黄色钥匙",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/toilet.svg": {
+    "sha256": "c986367e3ee348cce567106ea0acd7ea9dd336d123e128b386a297c8b3640945",
+    "target": "马桶",
+    "imageSha256": "c19a986cd4e24a71e78f73517f69369ec8940cfe6d4ef0a793fbfb20d18c0758",
+    "visualDescription": "带蓝色水箱的马桶",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/toilet_roll.svg": {
+    "sha256": "4435c5187ba15f911b9c7db65c5ab57fa53b5ed936a803c2b949a1ecd2509c76",
+    "target": "卫生纸",
+    "imageSha256": "789d9f45ac94c11c7a6519bb7c293db279c33f884172187f608c24fad0d23300",
+    "visualDescription": "一卷展开一段的卫生纸",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/bath.svg": {
+    "sha256": "4fbba77f1f9e052d4d46a76590354513ea6b08451c27f8ef0bbcac02763206ef",
+    "target": "浴缸",
+    "imageSha256": "44e79a56fdbd805d1e02341786e8a3909cf4a3c38d2828dedf4248792382590e",
+    "visualDescription": "带水龙头的红色浴缸",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/shower.svg": {
+    "sha256": "a3f5aa5536c5de36a41751989122013042be2e4eba60421b9414ec7c4a7c6d6c",
+    "target": "淋浴",
+    "imageSha256": "c94f8cdd9bfab4524379490437fe32e95633be22b35208d577c9355f76de1537",
+    "visualDescription": "喷头向下喷出多股水流",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/watch.svg": {
+    "sha256": "b781b557cc0bd7b6cb8dc088de5344e88bde4c13e3866da2839153ca2b93e4b2",
+    "target": "手表",
+    "imageSha256": "bd92a620bbf1b3a7210840b0277da4ccc788ae71fd258ee657a186af156f08da",
+    "visualDescription": "棕色表带的指针手表",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/open_door_,_to.svg": {
+    "sha256": "4ff6880c5b910dbb0a22d9995b2f1264e7294a7dd16f5bbc6d829a45a795c492",
+    "target": "开门",
+    "imageSha256": "f957cf9f12ab6f0fea351d89ad01231025595b1110a5b31a2c5299283350a622",
+    "visualDescription": "一只手握住黄色门把手",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/close_door_,_to.svg": {
+    "sha256": "64e1936966b9eb96feddc87b7c814cea48ea7c4fb774a87182d0d90e4472dfb9",
+    "target": "关门",
+    "imageSha256": "5f3658a56c07fd654e43a1660b2c3938ba432b7bea21e4eff36b6affabd8dcab",
+    "visualDescription": "人物面对门并伸手推门，旁有方向箭头",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/turn_on_light_switch_,_to.svg": {
+    "sha256": "53082167a80e376e88aaaeb7b5192f329688cf9d77138ac548b9e2d4b99f1652",
+    "target": "开灯",
+    "imageSha256": "f466711b51e9275f43fd4347cba376a274c932a534df3c895db7909dabc7f5ca",
+    "visualDescription": "手指按下墙上开关，开关带红色标记",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/turn_off_light_switch_,_to.svg": {
+    "sha256": "68bee4d5ea09bf6d7ebfaa83eb89f9198c295bc2fb8422ec72736e4f1099ebc7",
+    "target": "关灯",
+    "imageSha256": "d5626dbdbd1a5d195a3d3c85b04da7196e5e087c63785dca700caf3705dd20a3",
+    "visualDescription": "手指按墙上开关",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/turn_up_light_,_to.svg": {
+    "sha256": "97940b3c6762b7a8646430ca284940dcdbaabdefedb990e6fba2785d109aef69",
+    "target": "调亮",
+    "imageSha256": "a27b1360c32a7546632b174199949589429a7f3e325c3f25da5c19e86cdd4def",
+    "visualDescription": "手转动旋钮，旁边是亮黄色灯罩",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/turn_down_light_,_to.svg": {
+    "sha256": "927cd4bed69688011e25a1187a3d02eaa50a1d2e0fbe3f26c2ae89a23f56e62f",
+    "target": "调暗",
+    "imageSha256": "3ca75dfea9c96bc860e98751514b17655c40f78cd9f56c1745f438b5b7110935",
+    "visualDescription": "手反向转动旋钮，旁边是浅黄色灯罩",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/push_,_to.svg": {
+    "sha256": "e7810ba9883a92cf5db48171aa70bbb40ee3ddc56660e21a8ce853ad0085fb63",
+    "target": "推",
+    "imageSha256": "48ec77df23252c469d9f827a574747c5ba08ec33497423148ba12c1aaadc865f",
+    "visualDescription": "伸出的手掌旁有向右的箭头",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/pull_,_to.svg": {
+    "sha256": "bc49e424d1429a34429ce3e8fe62296b58b7e2eda01b05a6defe97b10d12b90a",
+    "target": "拉",
+    "imageSha256": "02b25f0cc1d6824d558361f056770975e28c6a7f109667311780f05b0bd6d06f",
+    "visualDescription": "手握弯柄，旁边有弧形方向箭头",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/sit_,_to.svg": {
+    "sha256": "17efd9dc81c0df59d5ddf62381f979b36f8bd95f0fda7d6c34baca4ed0b852fe",
+    "target": "坐下",
+    "imageSha256": "e26a2f5de290db026bbdc899cb576c013a2409cb13de69db35ad345861a6e824",
+    "visualDescription": "人物坐在椅子上，双腿弯曲",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/stand_,_to.svg": {
+    "sha256": "1ca198c9ea20fff695b4ebd6f00e7b093d0b94b4053dbdeb4a55c98cd3d7a9d4",
+    "target": "站起来",
+    "imageSha256": "499bbd00491345c64530bb00e6e562f088f8b25849eb2a5d7a0f500d7ff43ec3",
+    "visualDescription": "人物双腿伸直站立",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/walk_upstairs_,_to.svg": {
+    "sha256": "b36a529d00ec11797ce4dbb0234e6b300c14965aaa2dba4d46d3ca73b187b778",
+    "target": "上楼",
+    "imageSha256": "0fcb8c6e37d122c53f5e5392938bf0bd120d7571c4ff76ccdb207c30c7893847",
+    "visualDescription": "人物沿黄色阶梯向右上方迈步",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/walk_downstairs_,_to.svg": {
+    "sha256": "2a9dff65b456dade79a22c462a66cd216a9529fa9cd082e648e3838e2296f84d",
+    "target": "下楼",
+    "imageSha256": "b71d333cfefbd4b08158b5a53e42388815adf5997727b8a5a41fb03d64faee77",
+    "visualDescription": "人物沿黄色台阶向左下方迈步",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/walk_,_to.svg": {
+    "sha256": "8e2dd1b71a03367536b109bb45b6eb3d90a5c1110bce187aafb07c0c32d96a90",
+    "target": "走路",
+    "imageSha256": "c2976a40b1e252d985c69df8c9f1d9822f79f2d7718270befcaff7bcbe38b798",
+    "visualDescription": "侧面人物迈步行走",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/run_,_to.svg": {
+    "sha256": "f3d40f9af23b5af06f3f62d4b8946579fbbcc1007373caf1dd1253828a501137",
+    "target": "跑步",
+    "imageSha256": "f54cf512c4fa255ea846b2aef661a797eea0acd3aeca43c6e1a5a7c644003d56",
+    "visualDescription": "人物身体前倾，大步奔跑",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/give_,_to.svg": {
+    "sha256": "0867e3b5165563be0b1ed4801f1caf58a300cd5af9c0fd8279f8d6cf8223446f",
+    "target": "给",
+    "imageSha256": "e8b37796a18b93e0bae03c1d141129b135c82aee763d02b99d4fd0387f233aff",
+    "visualDescription": "一只手托着红球，另一只手在下方接球",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/take_,_to.svg": {
+    "sha256": "8ed4f2f9383bd6ada7bfb7bcebc49106927647596e11ce67fee9136af17d62d9",
+    "target": "拿",
+    "imageSha256": "a8936acbba54c352848fbe823b1bd8d9520dac6f30cb19f2c6e2184cfda8e691",
+    "visualDescription": "一只手抓住红球，旁有弯曲箭头",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/wait_,_to.svg": {
+    "sha256": "b2e10823e881bf14c232751cfdb848270aa422bd8f95c3f107943b078be5e848",
+    "target": "等待",
+    "imageSha256": "865ee5febbd13d5fc3f24034cc94ac32d7ebd63eb90b3e7f447321aae4486663",
+    "visualDescription": "人物直立，手臂下垂",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/help_,_to.svg": {
+    "sha256": "ddd7cf89f34bd9e2e6e2f0b67758b608be049e69a586ffc26f6632ba91c116b2",
+    "target": "帮忙",
+    "imageSha256": "62c32f3e1dd84aa37130575a5575a46d5c0306cc6a5e4a0fa3dfcd2cd37d5e4f",
+    "visualDescription": "两只张开的手相向伸出",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/wash_hands_,_to.svg": {
+    "sha256": "220897da676085563a8916967f82e9a851de57e55e88d663272aa22128411341",
+    "target": "洗手",
+    "imageSha256": "1b9cd7a8854c76026e6f2e14c07150cbc20966dcd98fbefdec8d9df78a68154e",
+    "visualDescription": "水龙头下双手相互搓洗",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/wash_face_,_to.svg": {
+    "sha256": "505c8d8ae4f0f52ce8266d608f8cae64153ef51f69c3375e4d052d5c740defce",
+    "target": "洗脸",
+    "imageSha256": "0494fe83a9923d8a130b78a05b2f42e3e919839551ee543ca0b16eb8e61623f6",
+    "visualDescription": "人物用蓝色毛巾擦脸",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/brush_teeth_,_to.svg": {
+    "sha256": "87f045df83dc0bad76b6222eefb82fe4c30716f9ef0db70f7600b16515990b72",
+    "target": "刷牙",
+    "imageSha256": "f77e01219a371d79b2dce6d99cebde20834f5cc62971d6f4caa14ae56d527c1b",
+    "visualDescription": "人物手持牙刷刷牙",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/brush_hair_,_to.svg": {
+    "sha256": "9410bf77c34f6186e38580e6a8fabbb46e22c1538dc35bbf8cc812f90c817865",
+    "target": "梳头",
+    "imageSha256": "7fb8cc36f6034ecdd1e90a3ddd8214e7743af794a072c9a871993547eaf8151e",
+    "visualDescription": "手持梳子在头发上梳理",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/drink_,_to.svg": {
+    "sha256": "dfa6a053f6b421459d811869e635a44b960c5d4b7d5542bae46bcc0a91142905",
+    "target": "喝水",
+    "imageSha256": "61032ce2286d2d6a03f76e3dec2570ce9447993e3c3733d8ff8a304b1aad39ba",
+    "visualDescription": "侧面人物举杯喝饮料",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/eat_,_to.svg": {
+    "sha256": "5327b30dcced46c7dd04f8fbf8fe3bb3470b51c8664cd527e0dbd761d14fcc82",
+    "target": "吃饭",
+    "imageSha256": "2a21c603f82321b95d73a22947203a029441ceec3389db4a5c1a4021618c2b01",
+    "visualDescription": "人物双手拿汉堡靠近嘴边",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/bathe_,_to.svg": {
+    "sha256": "81a7cf51ce9268a82142566e6cb2f3bc07404cd8c3a290a4e8ed3b4f8b74b6b7",
+    "target": "洗澡",
+    "imageSha256": "335acf173721a9f7e76f5f5470f9a72a5afb57d4a780f75ed68c214bcf2d349f",
+    "visualDescription": "人物坐在盛有泡沫的浴缸里",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/clean_window_,_to.svg": {
+    "sha256": "f8842f2b13727694cb963adab1f513e4c0d741f5930d4415cf312463e2a530ba",
+    "target": "擦窗",
+    "imageSha256": "0f3a199e9334e8cdd14bfb114855bd41a1618943ad60514cc4a43d7830e5e076",
+    "visualDescription": "人物用黄色抹布擦窗户",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/take_picture_,_to.svg": {
+    "sha256": "b1d070447e279f5e69a99e154c493e56e4627f3153f3cfe6713b0feae6599351",
+    "target": "拍照",
+    "imageSha256": "c66a84d030d90f03d9317c63dfbc2871d49263bf395ba3cb608aae647ec911ee",
+    "visualDescription": "两手拿着相机，食指靠近快门",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/take_off_cap_,_to.svg": {
+    "sha256": "4789a296fd6ee3bd5d7af817060ea1493361fd3d377328177e67a727d89682ed",
+    "target": "摘帽",
+    "imageSha256": "cc5ddea6c56be8bb7bbfc8d13a29a716f7f34bdd5f04450185e6b7c76ab07bd8",
+    "visualDescription": "蓝色帽子从人物头顶移开，旁有方向箭头",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/no_mobile_phone.svg": {
+    "sha256": "48d6831771915de0d1fd43744c38753468b8fdb95fa806ea4664dcafb445b43e",
+    "target": "禁止用手机",
+    "imageSha256": "a408eb64cc4b8b822e5e2448cfa50ffabe966b3e6bda7156d0a8fbde276d29a0",
+    "visualDescription": "手机图案上覆盖红色禁止符号",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/no_smoking_sign.svg": {
+    "sha256": "9b6d4cc224adecd49618b367afd2ac5d5c2ed07584d6411d178d67cca38cedd0",
+    "target": "禁止吸烟",
+    "imageSha256": "ae148e967235dd8d5269d6abae37c8fd967935e3bd456b43f3cec9de3fc6b533",
+    "visualDescription": "点燃的香烟上覆盖红色禁止符号",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/no.svg": {
+    "sha256": "9ea9cfc0455e4ad6e6264abd033a346a3fb866acac346ffb35acba5c2758b524",
+    "target": "不要",
+    "imageSha256": "93c2cd18d907fb5dd4f265ad8fda1647f97c8ed66b70c4192920b3ea738f73d0",
+    "visualDescription": "黑色交叉线",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/mulberry/full.svg": {
+    "sha256": "48b1598b6c41378b5523df6e31f4239f109e3f59582a6e6e48d2a8360bf778f0",
+    "target": "装满",
+    "imageSha256": "d2237f2e8f4a6196ca4ee6b0a6a423aa022bc2484f3f0055502b311cfde6c4b1",
+    "visualDescription": "橙色液体接近杯口，左侧刻度箭头指向顶部",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/empty.svg": {
+    "sha256": "e17f3b9f4577f81125698de446099ab13f560b955820bfc6b702c6166c3d4a7e",
+    "target": "空",
+    "imageSha256": "f656f041dba0c21ce02e9e439230ae55a84064e69b45a2038e2dbe1970d1e39b",
+    "visualDescription": "透明杯旁的刻度箭头指向杯底",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/mulberry/hot_drink.svg": {
+    "sha256": "132b7c774d099532dbca2d8167b192cc1402c397c0e31a403c54965df0723ba2",
+    "target": "热饮",
+    "imageSha256": "97782b71a249233c6795cd9d374672000f6d6e02c5178708086a3eb7ad825960",
+    "visualDescription": "绿色杯碟上方有三条蒸汽线",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/mulberry/cold_drink.svg": {
+    "sha256": "2c5e7160918f4a3517679d127c553e8ba429114644bba905361093eab8e24ccd",
+    "target": "冷饮",
+    "imageSha256": "bfde401144e43508e3afecdb744af94879f29bfcd96ea945e1c2a7525020398c",
+    "visualDescription": "绿色杯碟旁有雪花符号",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/toGive.png": {
+    "sha256": "ef978109d0d335beb3177c806a58332e7e998e35dff89b207c3c6b2e2a5a0090",
+    "target": "给",
+    "imageSha256": "36650f225cfe253f2a1a77f946b9beafca531bbe38baffdec3683fb7ff03bf31",
+    "visualDescription": "左侧人物拿红球，右侧人物伸手，左方人物上有黑箭头",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/toCome.png": {
+    "sha256": "de94c1a1020cc4362cf5f632faf383b9dd8b1772853e35dea7ebd774f2c0947e",
+    "target": "过来",
+    "imageSha256": "0a21a4ea9043479bf734b5f662285816a082bba8bb7fe0871d02af39a5ad39c1",
+    "visualDescription": "两人相向站立，右侧人物旁的箭头朝左",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/toGo.png": {
+    "sha256": "12de240c5ff2d52e3f5c4cc26245fbe470bff373afc10d03ce6c6d85eafc9df4",
+    "target": "去",
+    "imageSha256": "b59c496ebcda71f06f3e6786a27577f50b81b19d3cc665d75617e80c22215bea",
+    "visualDescription": "人物迈步，黑色箭头朝右",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/toClose.png": {
+    "sha256": "b8f16bc42d776153ba97937f6d2c1213cd1fae41cb87061f86a7face230725e9",
+    "target": "关",
+    "imageSha256": "791dcdd4d3c0efaa3b4bca01af0d57a1019939aaff214dc3f30b155abd2d1f57",
+    "visualDescription": "一扇棕色门半开，旁有指向门边的箭头",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/toOpen.png": {
+    "sha256": "181777df29039072b969c2ff532704f766cf0ef0da5610e3e32c2fae4decce8f",
+    "target": "打开",
+    "imageSha256": "d0adcef07915d69fb025e99d99892a7051313b8a8bbaadfdd6cbff527feaea46",
+    "visualDescription": "蓝白两片面板之间有弧形箭头",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/toRest.png": {
+    "sha256": "50940ae825aad334e938229f58da7d47a145cb4143aaac543a1f104dd0fb171e",
+    "target": "休息",
+    "imageSha256": "6f76156307be13485a4cfb4e5ff7eb3212ae6f7d764ee23775ae8724be679134",
+    "visualDescription": "人物后仰靠坐在黄色扶手椅里",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/arasaac/toWait.png": {
+    "sha256": "99474b63cbe3e77da43d74499c3912eeaff54cf1d75a6492377ad6d35d262aa1",
+    "target": "等待",
+    "imageSha256": "0a860dc0044be20afb8ff9a4ced1e018c9bf2d3ecfc07ed09bdba5d06ddff47d",
+    "visualDescription": "侧身站立的人看向手腕",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/toShout.png": {
+    "sha256": "c50443e67ed986751e11f0c31f4c77a67a3cab9db380113536cfbdfd9a32d94c",
+    "target": "喊叫",
+    "imageSha256": "41b8ee23edd9cc64d9ec542d8237f589c2607562d641db7947832d1b947438cb",
+    "visualDescription": "人物双手拢在张开的嘴旁，发出声音",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/toTalk.png": {
+    "sha256": "7a8045ad340841912d80434fe15735089271ab0cd9a23264922cdd618bb5cec8",
+    "target": "说话",
+    "imageSha256": "a5124aa7801b7486fd388aa362be247dfc2b14eb1e902d7b42edd0d59fd19636",
+    "visualDescription": "两张侧脸相向，一方头顶有说话气泡",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/toHug.png": {
+    "sha256": "fe7fd28231c6e8bce7af2dc8c73b5edddd469b05db5f309b9ad107998c03cd76",
+    "target": "拥抱",
+    "imageSha256": "d828579bdc92bdc81aae8a0d9e1b435738639cbf7e13d84ec0ddc607c5e42740",
+    "visualDescription": "两个人相互拥抱",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/arasaac/toEat.png": {
+    "sha256": "1891fb3637dd4a9fef1ec82ce3021a843250f4a10c97599b2849319139983b7e",
+    "target": "吃饭",
+    "imageSha256": "3ac7c50f12049aeb31f0fd85b9097807654c630cb06c006e5979ca4fc3dbc689",
+    "visualDescription": "侧面人物用勺子往嘴里送食物",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/arasaac/toWatchTv.png": {
+    "sha256": "10f7a33cb52222187d259de3a9e1f83ebf96bd6f11d5d5b3b9f2eaed2eb239d9",
+    "target": "看电视",
+    "imageSha256": "38ce1d0148af525385eea6bccd8bd01ada22111599f1fddc4e7335b3d493a7d3",
+    "visualDescription": "人物面对电视屏幕，屏幕旁有蓝色线条",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/me.png": {
+    "sha256": "6565d20753e9045894c7321fbe5dde6c34b4e4d9ef21d8c4f46f3fe0d8bfc5a8",
+    "target": "我",
+    "imageSha256": "1b4ccb51574f256e77140f91befec6c959b032eec079db7f844e8181a57f9434",
+    "visualDescription": "正面人物用手指向自己胸口",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/you.png": {
+    "sha256": "02d599019b76c2bb077683c46c4661aa05b867377b3ce2469a59278bde5e5e0a",
+    "target": "你",
+    "imageSha256": "725812b6d1aacdf622b1a774ee438be410d5a5c71daa43d380d103b2817768c8",
+    "visualDescription": "正面人物伸手指向画面外",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/yes.png": {
+    "sha256": "7126ccf32c6e0660edb2a216db1f5b692100fcafc499a82dd139f6a043b70f8e",
+    "target": "是",
+    "imageSha256": "b6ede8bf4725e2a16fc29912f71fe6cce97595fda34c4faff7868520a7067f30",
+    "visualDescription": "绿色对勾",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/no.png": {
+    "sha256": "13c0de5490f1a34a24507dac617850219647e9f5df656078d83508a9103da308",
+    "target": "不是",
+    "imageSha256": "5e00658b54e6796203ccf4a133aab37b3f41623d4ece4376bc2c5b4135bb8779",
+    "visualDescription": "红色叉号",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/hot.png": {
+    "sha256": "29ce8c900431960b8cdf2d58d1fa17e19eb8430094f429269fe859e360050c62",
+    "target": "热",
+    "imageSha256": "9f2f281488a5c6ee36e6c0f8266087bc3cce30aac80dbe08d44249092089ed4c",
+    "visualDescription": "红色圆内有三条向上的黑色热气线",
+    "firstMeaningHits": 1,
+    "valid": 2
+  },
+  "/symbols/arasaac/dirty.png": {
+    "sha256": "ac770a5402c7cc3cd199b379b9e7c0b7f297ac7441b0c6e0ad9ed06f4c1d91d2",
+    "target": "脏",
+    "imageSha256": "2b35224b368ce424a0a2b5694e09bcfe5ed34c05d8127dd0465c57084b9448cf",
+    "visualDescription": "袜子上有黄褐色污渍，旁有气味线",
+    "firstMeaningHits": 0,
+    "valid": 2
+  },
+  "/symbols/arasaac/i_am_pain.png": {
+    "sha256": "a185c6a1fe211e3787a78925d37ceaf053154fce4210ac49d149ceb100215608",
+    "target": "疼痛",
+    "imageSha256": "9d8940911a968b5c58cb6f2da012560905da69e0739d2ac84fbc33a1c0d7c6c7",
+    "visualDescription": "穿红衣的人皱眉捂住胸口",
+    "firstMeaningHits": 2,
+    "valid": 2
+  },
+  "/symbols/arasaac/awake.png": {
+    "sha256": "4141d12078b0199a5f4a2ab92a2a0a3117940e12eee8cf6fc401b1aa3b1b89a0",
+    "target": "醒来",
+    "imageSha256": "430e6fef4f95b1319ac2691059a55e864132d75f6ee3b0ac2717ece39b0eb618",
+    "visualDescription": "躺着的人张嘴举起双臂",
+    "firstMeaningHits": 0,
+    "valid": 2
+  }
+}

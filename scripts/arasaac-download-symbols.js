@@ -2,7 +2,12 @@ const fs = require('fs');
 const Axios = require('axios');
 
 const ARASAAC_BASE_PATH_API = 'https://api.arasaac.org/api/';
-const jsonData = require('../src/api/arasaac/es.json');
+const catalogPath = process.argv[2];
+if (!catalogPath) {
+  console.error('Usage: node scripts/arasaac-download-symbols.js <ARASAAC catalog JSON>');
+  process.exit(1);
+}
+const jsonData = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
 const pictosPath = `pictograms/`;
 
 console.log('Fetching symbol data from ARASAAC API .....');

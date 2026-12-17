@@ -1,0 +1,137 @@
+import isEqual from 'lodash/isEqual';
+import pictureUpdates from './reviewedPictureUpdates.json';
+
+// Add a reviewed supplement through redux-persist's existing migration. Never
+// merge a default tile over a user's same-ID tile or rewrite a saved record.
+export const REVIEWED_GALLERY_BOARD_ID = 'tuyujia-reviewed-common-v1';
+const LINK_ID = 'tuyujia-reviewed-common-link';
+const copy = value => JSON.parse(JSON.stringify(value));
+
+export function migrateReviewedDefaultGallery(state, defaultBoards) {
+  if (!state?.board || !Array.isArray(state.board.boards)) return state;
+  const template = defaultBoards.find(board => board.id === REVIEWED_GALLERY_BOARD_ID);
+  if (!template || state.board.syncMeta?.[REVIEWED_GALLERY_BOARD_ID]?.isDeleted) return state;
+  // A collision could be a prior or user-edited board. Respect it unchanged;
+  // replaying this migration never resurrects deleted cards or duplicates data.
+  if (state.board.boards.some(board => board.id === REVIEWED_GALLERY_BOARD_ID)) return state;
+  const supplement = copy(template);
+  const rootTemplate = defaultBoards.find(board => board.id === 'root');
+  const link = rootTemplate?.tiles?.find(tile => tile.id === LINK_ID);
+  const boards = state.board.boards.map(board => {
+    // Keep fixed/custom roots' geometry unchanged. The supplement is still in
+    // the catalogue and available from the existing picture search/board list.
+    if (board.id !== 'root' || board.isFixed || board.grid || !Array.isArray(board.tiles) ||
+        !link || state.board.syncMeta?.root?.isDeleted || board.tiles.some(tile => tile.id === LINK_ID)) return board;
+    return { ...board, tiles: [...board.tiles, copy(link)] };
+  });
+  return { ...state, board: { ...state.board, boards: [...boards, supplement] } };
+}
+
+// Only the unchanged, shipped professions tile is eligible. Never update history,
+// personal copies, customized tiles or deleted boards.
+export function migrateDefaultNurse(state, defaults) {
+  const boardId = 'SkUlYTw3wT-';
+  const tileId = 'S1SiXR9TXcFZ';
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards) || state.board.syncMeta?.[boardId]?.isDeleted) return state;
+  const board = boards.find(item => item?.id === boardId);
+  if (!Array.isArray(board?.tiles)) return state;
+  const original = board.tiles.find(tile => tile?.id === tileId);
+  if (!original || original.labelKey !== 'symbol.peopleProfession.nurse' ||
+      original.backgroundColor !== 'rgb(255, 241, 118)') return state;
+  const fields = Object.keys(original).length;
+  const blueUniform = fields === 4 && original.image === '/symbols/mulberry/nurse_2a.svg';
+  const syringe = fields === 6 && original.image === '/symbols/arasaac/picinterpreter-care/35271.png' &&
+    original.pictogramProvider === 'arasaac' && original.pictogramOriginalId === '35271';
+  if (!blueUniform && !syringe) return state;
+  const replacement = defaults.find(item => item.id === boardId)?.tiles.find(tile => tile.id === tileId);
+  if (!replacement) return state;
+  const tiles = board.tiles.map(tile => tile === original ? copy(replacement) : tile);
+  return { ...state, board: { ...state.board,
+    boards: boards.map(item => item === board ? { ...board, tiles } : item)
+  } };
+}
+
+// Only extend untouched stock boards. Preserve custom layouts and deletions.
+export function migrateDownstairsAndColdDrink(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards)) return state;
+  const additions = new Map([
+    ['SywlK6Phv6Z', 'tuyujia-builtin-downstairs'],
+    ['HJmKTw2vT-', 'tuyujia-builtin-cold-drink']
+  ]);
+  const updated = boards.map(board => {
+    const id = additions.get(board?.id);
+    if (!id || board.grid || board.isFixed || state.board.syncMeta?.[board.id]?.isDeleted) return board;
+    // A v4 installation still contains the images from before the v6 review.
+    const template = templateBeforeReview(defaults.find(item => item.id === board.id));
+    const tile = template?.tiles.find(item => item.id === id);
+    if (!tile || !isEqual(board.tiles, template.tiles.filter(item => item.id !== id))) return board;
+    return { ...board, tiles: [...board.tiles, copy(tile)] };
+  });
+  if (updated.every((board, i) => board === boards[i])) return state;
+  return { ...state, board: { ...state.board, boards: updated } };
+}
+
+// Reconstruct the pre-review data without guessing from labels or translating
+// user content. A missing prior image identifies an addition, never a deletion.
+function templateBeforeReview(board, version = 6) {
+  if (!board) return board;
+  const tiles = board.tiles.flatMap(tile => {
+    const update = pictureUpdates[tile.id];
+    if (!update || (update.version || 6) < version) return [tile];
+    if (!update.previous) return [];
+    const original = { ...tile, image: update.previous };
+    delete original.pictogramProvider;
+    delete original.pictogramOriginalId;
+    return [{ ...original, ...update.priorFields }];
+  });
+  return { ...board, tiles };
+}
+
+export function migrateReviewedPictures(state, defaults, version = 6) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards)) return state;
+  const updated = boards.map(board => {
+    if (!Array.isArray(board?.tiles) || state.board.syncMeta?.[board.id]?.isDeleted) return board;
+    const current = defaults.find(item => item.id === board.id);
+    const template = version < 9 ? templateBeforeReview(current, 9) : current;
+    const applies = id => pictureUpdates[id] && (pictureUpdates[id].version || 6) === version;
+    if (!template || !template.tiles.some(tile => applies(tile.id))) return board;
+    const previous = templateBeforeReview(template);
+    if (version === 6 && !board.grid && !board.isFixed && isEqual(board.tiles, previous.tiles)) {
+      return { ...board, tiles: copy(template.tiles) };
+    }
+    // Even on rearranged boards only replace a byte-for-byte stock tile.
+    // Never append to a custom layout, restore a deletion or touch the draft.
+    const tiles = board.tiles.map(tile => {
+      if (!applies(tile?.id) || !pictureUpdates[tile.id].previous) return tile;
+      const original = previous.tiles.find(item => item.id === tile.id);
+      if (!isEqual(original, tile)) return tile;
+      return copy(template.tiles.find(item => item.id === tile.id));
+    });
+    return tiles.every((tile, i) => tile === board.tiles[i]) ? board : { ...board, tiles };
+  });
+  if (updated.every((board, i) => board === boards[i])) return state;
+  return { ...state, board: { ...state.board, boards: updated } };
+}
+
+export function migrateConfirmedPictureChoices(state, defaults) {
+  const migrated = migrateReviewedPictures(state, defaults, 9);
+  const boardId = 'zxah1D5mr4';
+  const tileId = 'tuyujia-action-phone-someone';
+  const boards = migrated?.board?.boards;
+  if (!Array.isArray(boards) || migrated.board.syncMeta?.[boardId]?.isDeleted) return migrated;
+  const stock = defaults.find(board => board.id === boardId);
+  const board = boards.find(board => board.id === boardId);
+  if (!stock || !board) return migrated;
+
+  const tiles = stock.tiles.filter(tile => tile.id !== tileId);
+  const order = stock.grid.order.map(row => row.map(id => id === tileId ? null : id));
+  const priorGrid = { ...stock.grid, order };
+  if (!isEqual(board.tiles, tiles) || !isEqual(board.grid, priorGrid)) return migrated;
+  return { ...migrated, board: { ...migrated.board,
+    boards: boards.map(item => item === board
+      ? { ...board, tiles: copy(stock.tiles), grid: copy(stock.grid) } : item)
+  } };
+}
