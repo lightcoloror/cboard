@@ -76,11 +76,25 @@ function button(context, name) {
   return context.getByRole('button', { name, exact: true });
 }
 
+function welcomeDialog(page) {
+  return page.getByRole('dialog', { name: '欢迎使用图语家', exact: true });
+}
+
 async function openBoard(page, base, expect) {
   await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
   const tour = page.locator('[data-action="skip"],[data-test-id="button-close"]');
   if (await tour.first().isVisible()) await tour.first().click();
+  const welcome = welcomeDialog(page);
+  await expect(welcome).toBeVisible();
+  await press(page, button(welcome, '开始使用'));
+  await expect(welcome).toBeHidden();
+}
+
+async function reloadBoard(page, expect) {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+  await expect(welcomeDialog(page)).toHaveCount(0);
 }
 
 async function checkLayout(page, expect) {
@@ -101,17 +115,19 @@ function press(page, locator) {
 }
 
 async function core(page, base, expect, check, label) {
-  await check(label + ' 初始布局', async () => {
+  await check(label + ' 首次欢迎层与关闭记忆', async () => {
     await openBoard(page, base, expect);
-    await checkLayout(page, expect);
+    await reloadBoard(page, expect);
+    return { visibleOnFirstVisit: true, dismissedByStart: true, visibleAfterReload: false };
   });
+  await check(label + ' 初始布局', () => checkLayout(page, expect));
   const tabs = page.getByRole('navigation', { name: '沟通方式' });
   const express = button(tabs, /^TA 点图/);
   const receive = button(tabs, /^我说/);
   await check(label + ' 刷新保留选中 Tab', async () => {
     await press(page, express);
     await expect(express).toHaveAttribute('aria-pressed', 'true');
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadBoard(page, expect);
     await expect(express).toHaveAttribute('aria-pressed', 'true');
     await expect(receive).toHaveAttribute('aria-pressed', 'false');
     await checkLayout(page, expect);
@@ -210,8 +226,7 @@ async function probeBrowser(base, channel, check, report) {
         await expect(banner).toContainText('在浏览器打开');
         await button(banner, '关闭微信提示').tap();
         await expect(banner).toHaveCount(0);
-        await page.reload({ waitUntil: 'domcontentloaded' });
-        await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+        await reloadBoard(page, expect);
         await expect(banner).toHaveCount(0);
       });
     });
