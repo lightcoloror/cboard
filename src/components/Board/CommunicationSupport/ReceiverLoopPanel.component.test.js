@@ -2102,3 +2102,46 @@ describe('ReceiverLoopPanel', () => {
     wrapper.unmount();
   });
 });
+
+test('ordinary receive has no shortcut pills and clarification examples remain usable', async () => {
+  symbolMatching.buildCommunicationTileCatalog.mockReturnValue([]);
+  const props = {
+    boards: [],
+    onApplyOutput: jest.fn(),
+    onJumpBoard: jest.fn()
+  };
+  const ordinary = mount(<ReceiverLoopPanel {...props} simplified />);
+  expect(ordinary.find('.CommunicationSupportPanel__example')).toHaveLength(0);
+  const extra = ordinary.find('button.CommunicationSupportPanel__extraButton');
+  expect(extra.text()).toContain('更多输入工具');
+  expect(
+    ordinary
+      .find('.CommunicationSupportPanel__simpleInputActions')
+      .hasClass('is-expanded')
+  ).toBe(false);
+  extra.simulate('click');
+  expect(
+    ordinary
+      .find('.CommunicationSupportPanel__simpleInputActions')
+      .hasClass('is-expanded')
+  ).toBe(true);
+  ordinary.unmount();
+
+  const clarification = mount(
+    <ReceiverLoopPanel
+      {...props}
+      onClarificationReply={jest.fn()}
+      clarificationExamples={['你想喝水吗？']}
+    />
+  );
+  const example = clarification.find(
+    'button.CommunicationSupportPanel__example'
+  );
+  expect(example.text()).toBe('你想喝水吗？');
+  await act(async () => example.simulate('click'));
+  clarification.update();
+  expect(clarification.find('textarea#receiver-input').prop('value')).toBe(
+    '你想喝水吗？'
+  );
+  clarification.unmount();
+});

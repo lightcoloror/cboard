@@ -52,7 +52,8 @@ import {
 
 export class Board extends Component {
   handleCommunicationModeChange = mode => {
-    if (this.state.communicationMode !== mode) this.setState({ communicationMode: mode });
+    if (this.state.communicationMode !== mode)
+      this.setState({ communicationMode: mode });
   };
   static propTypes = {
     board: PropTypes.shape({
@@ -166,6 +167,10 @@ export class Board extends Component {
 
   componentDidMount() {
     window.addEventListener('tuyujia-speech-failed', this.handleSpeechFailure);
+    window.addEventListener(
+      'tuyujia-speech-succeeded',
+      this.handleSpeechSuccess
+    );
     if (this.props.scannerSettings.active) {
       this.props.onScannerActive();
     }
@@ -176,7 +181,14 @@ export class Board extends Component {
   }
 
   componentWillUnmount() {
-    window.removeEventListener('tuyujia-speech-failed', this.handleSpeechFailure);
+    window.removeEventListener(
+      'tuyujia-speech-failed',
+      this.handleSpeechFailure
+    );
+    window.removeEventListener(
+      'tuyujia-speech-succeeded',
+      this.handleSpeechSuccess
+    );
     window.removeEventListener(
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
@@ -184,6 +196,8 @@ export class Board extends Component {
   }
 
   handleSpeechFailure = () => this.setState({ speechFailed: true });
+
+  handleSpeechSuccess = () => this.setState({ speechFailed: false });
 
   handleCommunicationWheel = event => {
     const { deltaMode, deltaX, deltaY, target } = event;
@@ -205,7 +219,11 @@ export class Board extends Component {
         : element.scrollTop < element.scrollHeight - element.clientHeight - 1;
 
     // Let the panel and any nested scroller finish scrolling before the board.
-    for (let element = target; element && element !== panel; element = element.parentElement) {
+    for (
+      let element = target;
+      element && element !== panel;
+      element = element.parentElement
+    ) {
       if (
         canScroll(element) &&
         ['auto', 'scroll'].includes(window.getComputedStyle(element).overflowY)
@@ -221,7 +239,8 @@ export class Board extends Component {
     if (!board || !canScroll(board)) return;
 
     event.preventDefault();
-    const units = deltaMode === 2 ? board.clientHeight : deltaMode === 1 ? 16 : 1;
+    const units =
+      deltaMode === 2 ? board.clientHeight : deltaMode === 1 ? 16 : 1;
     board.scrollTop += deltaY * units;
   };
 
@@ -537,32 +556,48 @@ export class Board extends Component {
               onPictogramUsed={this.handlePictogramUsed}
               onModeChange={this.handleCommunicationModeChange}
               onOpenGuide={() => this.setState({ welcomeReopen: true })}
-              navigationMenu={<Navbar
-                compact
-                className="Board__navbar"
-                disabled={disableBackButton || isSelecting || isSaving}
-                isLocked={isLocked}
-                isScannerActive={this.props.scannerSettings.active}
-                onBackClick={onRequestPreviousBoard}
-                onLockClick={onLockClick}
-                onDeactivateScannerClick={deactivateScanner}
-                onLockNotify={onLockNotify}
-                title={resolveBoardName(board, intl)} board={board} userData={userData}
-                publishBoard={publishBoard} showNotification={this.props.showNotification}
-                demoMode={this.props.demoMode}
-              />}
+              navigationMenu={
+                <Navbar
+                  compact
+                  className="Board__navbar"
+                  disabled={disableBackButton || isSelecting || isSaving}
+                  isLocked={isLocked}
+                  isScannerActive={this.props.scannerSettings.active}
+                  onBackClick={onRequestPreviousBoard}
+                  onLockClick={onLockClick}
+                  onDeactivateScannerClick={deactivateScanner}
+                  onLockNotify={onLockNotify}
+                  title={resolveBoardName(board, intl)}
+                  board={board}
+                  userData={userData}
+                  publishBoard={publishBoard}
+                  showNotification={this.props.showNotification}
+                  demoMode={this.props.demoMode}
+                />
+              }
             />
           </div>
 
-          {this.state.speechFailed && <div className="Board__speechNotice" role="status">
-            暂时无法播放声音，可让身边的人看图 <Link className="CommunicationSupportPanel__soundLink" to="/settings/speech"><ActionPictogramIcon kind="sound" size={24} />声音设置</Link>
-            <WeChatSpeechHint />
-          </div>}
+          {this.state.speechFailed && (
+            <div className="Board__speechNotice" role="status">
+              暂时无法播放声音，可让身边的人看图{' '}
+              <Link
+                className="CommunicationSupportPanel__soundLink"
+                to="/settings/speech"
+              >
+                <ActionPictogramIcon kind="sound" size={24} />
+                声音设置
+              </Link>
+              <WeChatSpeechHint />
+            </div>
+          )}
 
           <Scannable>
-            <div className={classNames('Board__output', {
-              hidden: this.props.displaySettings.hideOutputActive
-            })}>
+            <div
+              className={classNames('Board__output', {
+                hidden: this.props.displaySettings.hideOutputActive
+              })}
+            >
               <OutputContainer />
             </div>
           </Scannable>
@@ -617,8 +652,12 @@ export class Board extends Component {
           {this.props.galleryUndoControl}
           {!disableBackButton && (
             <div className="Board__subboardNavigation">
-              <button type="button" className="Board__subboardBack"
-                disabled={isSelecting || isSaving} onClick={onRequestPreviousBoard}>
+              <button
+                type="button"
+                className="Board__subboardBack"
+                disabled={isSelecting || isSaving}
+                onClick={onRequestPreviousBoard}
+              >
                 ← 返回
               </button>
             </div>

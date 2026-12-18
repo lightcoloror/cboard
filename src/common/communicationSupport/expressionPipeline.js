@@ -1,5 +1,6 @@
 import {
   buildExpressionClarificationChoices,
+  buildLocalActionSequence,
   buildPartnerExpressionChoices,
   generateCommunicationCandidateSentences,
   preservesExpressionMeaning
@@ -15,10 +16,7 @@ import {
 
 import { HIGH_RISK_FIELDS } from './explicitConfirmationStateMachine';
 
-export {
-  EXPRESSION_CLARIFICATION_FOLLOWUP,
-  buildExpressionOutputSignature
-};
+export { EXPRESSION_CLARIFICATION_FOLLOWUP, buildExpressionOutputSignature };
 
 export const EXPRESSION_PIPELINE_CONTRACT_VERSION = 1;
 export const DEFAULT_EXPRESSION_CANDIDATE_COUNT = 3;
@@ -137,8 +135,10 @@ export function buildPartnerExpressionLoopState(
   { localOnly = false } = {}
 ) {
   const state = buildExpressionLoopState(output, 1);
-  const supplemented = resolveSupplementedExpressionChoices(state.outputSnapshot);
-  const { localSentence, candidates, needsPartnerChoice } =
+  const supplemented = resolveSupplementedExpressionChoices(
+    state.outputSnapshot
+  );
+  const { localSentence, candidates, needsPartnerChoice, keepLocalChoices } =
     supplemented ||
     buildPartnerExpressionChoices(
       state.outputSnapshot,
@@ -147,23 +147,35 @@ export function buildPartnerExpressionLoopState(
   return {
     ...state,
     originalSentence: localSentence,
-    candidateSentences: localOnly && localSentence ? [localSentence] : candidates,
-    ...(needsPartnerChoice ? { needsPartnerChoice, partnerSelected: false } : {})
+    candidateSentences: keepLocalChoices
+      ? [localSentence, ...candidates]
+      : localOnly && localSentence
+      ? [localSentence]
+      : candidates,
+    ...(needsPartnerChoice
+      ? { needsPartnerChoice, partnerSelected: false }
+      : {})
   };
 }
 
 export function buildExpressionNegationReview(output, conversationContext) {
   const turns = conversationContext?.turns;
   const latest = Array.isArray(turns) ? turns[turns.length - 1] : null;
-  if (latest?.direction !== 'receive' || typeof latest.text !== 'string') return null;
+  if (latest?.direction !== 'receive' || typeof latest.text !== 'string')
+    return null;
 
-  const question = /^你刚(?:才)?(?:摇头)?说不(喝水|喝牛奶|想吃饭|吃饭)[，,]\s*(?:是|对)吗[？?]?$/u.exec(latest.text.trim());
+  const question = /^你刚(?:才)?(?:摇头)?说不(喝水|喝牛奶|想吃饭|吃饭)[，,]\s*(?:是|对)吗[？?]?$/u.exec(
+    latest.text.trim()
+  );
   if (!question) return null;
   const action = question[1];
   const state = buildExpressionLoopState(output, 1);
   const labels = NEGATION_REVIEW_LABELS[action];
-  if (state.outputSnapshot.length !== labels.length ||
-      labels.some((label, index) => state.outputSnapshot[index].label !== label)) return null;
+  if (
+    state.outputSnapshot.length !== labels.length ||
+    labels.some((label, index) => state.outputSnapshot[index].label !== label)
+  )
+    return null;
 
   return {
     ...state,
@@ -194,7 +206,9 @@ export function buildExpressionLoopStateFromSavedPhrase(
         candidateSentences: [sentence],
         candidateProvider: 'saved-phrase'
       };
-    return buildPartnerExpressionLoopState(entry && entry.output, { localOnly: true });
+    return buildPartnerExpressionLoopState(entry && entry.output, {
+      localOnly: true
+    });
   }
 
   if (!sentence) {
@@ -211,13 +225,19 @@ export function buildExpressionLoopStateFromSavedPhrase(
   };
 }
 
-export function selectExpressionCandidate(state, selectedIndex, reviewedPictures) {
+export function selectExpressionCandidate(
+  state,
+  selectedIndex,
+  reviewedPictures
+) {
   assertContractVersion(state && state.contractVersion);
   const candidateSentences = state.candidateSentences || [];
   const index = normalizeSelectedIndex(candidateSentences, selectedIndex);
   const { confirmedPictures, ...previous } = state;
-  const pictures = reviewedPictures === undefined && index === state.selectedIndex
-    ? confirmedPictures : reviewedPictures;
+  const pictures =
+    reviewedPictures === undefined && index === state.selectedIndex
+      ? confirmedPictures
+      : reviewedPictures;
 
   return {
     ...previous,
@@ -276,7 +296,9 @@ export function buildExpressionHistoryEntry(state, candidates) {
     sentence: savedPhrase.sentence,
     labels: savedPhrase.output.map(item => item.label),
     output: savedPhrase.output,
-    ...(state.partnerSelected && state.confirmedPictures ? { confirmedPictures: state.confirmedPictures } : {}),
+    ...(state.partnerSelected && state.confirmedPictures
+      ? { confirmedPictures: state.confirmedPictures }
+      : {}),
     candidateSentences: normalizedCandidates.map(
       candidate => candidate.sentence
     ),
@@ -308,7 +330,13 @@ export function buildExpressionConfirmationSnapshot(state) {
   );
   const labels = output.length
     ? output.map(item => item.label)
-    : originalSentence ? [originalSentence] : [];
+    : originalSentence
+    ? [originalSentence]
+    : [];
+  const actionSequence = buildLocalActionSequence(labels);
+  const localActionChoices =
+    actionSequence?.choices ||
+    (actionSequence ? [actionSequence.sentence + '。'] : []);
   return {
     output,
     originalSentence,
@@ -321,6 +349,8 @@ export function buildExpressionConfirmationSnapshot(state) {
       presentedFields:
         preservesExpressionMeaning(labels, text) ||
         (state.needsPartnerChoice && reviewedChoices.includes(text)) ||
+        (localActionChoices.includes(text) &&
+          (!actionSequence.choices || state.needsPartnerChoice)) ||
         preservesExpressionMeaning(
           state.reviewedOutputsBySentence?.[text]?.map(item => item.label),
           text

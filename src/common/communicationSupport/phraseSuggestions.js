@@ -308,11 +308,40 @@ export function evaluateClarificationContextEligibility(
     : { eligible: false, reason: 'insufficient-context' };
 }
 
+// These action cards already express a complete activity. Keep particles,
+// subjects and split verb/object sequences on the existing composition path.
+const completeAction = /^(?:骑自行车|去洗澡|洗澡|喝(?:水|牛奶|茶|果汁)|吃(?:饭|面包|苹果)|洗手|刷牙|穿衣服|上厕所|睡觉|散步|看书|做作业)$/u;
+
+export function buildLocalActionSequence(labels) {
+  const stop = labels[0] === '停止';
+  const actions = stop ? labels.slice(1) : labels;
+  if (actions.length < 2 || !actions.every(label => completeAction.test(label)))
+    return null;
+
+  if (!stop) {
+    return { sentence: actions.join('，再') };
+  }
+
+  const [current, ...next] = actions;
+  const finished =
+    current === '骑自行车' ? '骑完自行车' : '做完这件事（' + current + '）';
+  const rest = next.join('，再');
+  return {
+    sentence: labels.join('、'),
+    choices: [
+      '现在停止' + current + '，再' + rest + '。',
+      '先' + finished + '，再' + rest + '。'
+    ]
+  };
+}
+
 export function buildPartnerExpressionChoices(output, findEntry) {
   const labels = output.map(item => item.label.trim());
   const isPerson = index =>
     isExpressionPersonLabel(labels[index]) || Boolean(output[index]?.personId);
-  const suggestions = buildExpressionClarificationChoices(labels, isPerson);
+  const sequence = buildLocalActionSequence(labels);
+  const suggestions =
+    sequence?.choices || buildExpressionClarificationChoices(labels, isPerson);
   const [subject, location] = labels;
   const locationSentence =
     labels.length === 2 && isPerson(0)
@@ -323,6 +352,7 @@ export function buildPartnerExpressionChoices(output, findEntry) {
         : ''
       : '';
   const text =
+    sequence?.sentence ||
     locationSentence ||
     renderHelpRequest(labels, isPerson, findEntry) ||
     renderDesirePrefixes(labels)
@@ -349,6 +379,7 @@ export function buildPartnerExpressionChoices(output, findEntry) {
       : localSentence
       ? [localSentence]
       : [],
-    needsPartnerChoice: suggestions.length > 0 || incomplete
+    needsPartnerChoice: suggestions.length > 0 || incomplete,
+    ...(sequence?.choices ? { keepLocalChoices: true } : {})
   };
 }

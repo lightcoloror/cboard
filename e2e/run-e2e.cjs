@@ -293,6 +293,15 @@ async function main() {
       if (spec === '01') queue.forEach(({ item, row }) => receive.set(item.id, row));
     }
 
+    const ux = values.mode === 'full' ? require('./specs/04-resilience-and-ux.spec.cjs') : [];
+    const uxQueue = ux.map(item => ({ ...item, spec: '04', item, row: entry('04', item) }));
+    // The system speech engine and device are shared across browser contexts.
+    // Exercise real playback before the parallel cases can queue or cancel speech.
+    for (const task of uxQueue.filter(item => item.exclusiveAudio)) {
+      report.rows.push(task.row);
+      await execute(task);
+    }
+
     await runSpec('01');
     const inventoryInfo = { boards: 0, folderErrors: [], returnJumps: [] };
     report.inventory = inventoryInfo;
@@ -307,16 +316,16 @@ async function main() {
       report.infrastructure.push('图板盘点未完成：' + error.message);
     }
     inventoryInfo.labels = locations.size;
+    if (inventoryInfo.returnJumps.length) {
+      report.infrastructure.push('子图板返回跳级 ' + inventoryInfo.returnJumps.length + ' 次，要求为 0');
+    }
     console.log('[e2e] 图板盘点 ' + inventoryInfo.boards + ' 个图板，' + locations.size +
       ' 个标签，' + inventoryInfo.folderErrors.length + ' 个路径异常');
     await runSpec('02');
     await runSpec('03');
-    if (values.mode === 'full') {
-      const ux = require('./specs/04-resilience-and-ux.spec.cjs');
-      const queue = ux.map(item => ({ ...item, spec: '04', item, row: entry('04', item) }));
-      report.rows.push(...queue.map(task => task.row));
-      await pool(queue, workers, execute);
-    }
+    const uxParallel = uxQueue.filter(item => !item.exclusiveAudio);
+    report.rows.push(...uxParallel.map(task => task.row));
+    await pool(uxParallel, workers, execute);
   } catch (error) {
     report.infrastructure.push(error.stack || error.message);
   } finally {

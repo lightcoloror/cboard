@@ -5,6 +5,7 @@ import {
   buildExpressionClarificationChoices
 } from './phraseSuggestions';
 import {
+  buildExpressionConfirmationSnapshot,
   buildExpressionLoopState,
   buildPartnerExpressionLoopState
 } from './expressionPipeline';
@@ -214,4 +215,38 @@ describe('expression meaning guard', () => {
       []
     );
   });
+});
+
+test('joins complete action cards in their original order', () => {
+  const output = ['骑自行车', '去洗澡', '喝牛奶'].map(label => ({ label }));
+  const result = buildPartnerExpressionLoopState(output, { localOnly: true });
+  expect(result.outputSnapshot).toEqual(output);
+  expect(result.candidateSentences).toEqual(['骑自行车，再去洗澡，再喝牛奶。']);
+  expect(result.needsPartnerChoice).toBeUndefined();
+  const snapshot = buildExpressionConfirmationSnapshot(result);
+  expect(snapshot.candidates[0].presentedFields).toEqual(
+    snapshot.requiredFields
+  );
+});
+
+test('keeps the stop and finish readings pending with their original cards', () => {
+  const labels = ['停止', '骑自行车', '去洗澡', '喝牛奶'];
+  const output = labels.map(label => ({ label }));
+  const result = buildPartnerExpressionLoopState(output, { localOnly: true });
+  expect(result).toMatchObject({
+    outputSnapshot: output,
+    needsPartnerChoice: true,
+    partnerSelected: false,
+    originalSentence: '停止、骑自行车、去洗澡、喝牛奶。',
+    candidateSentences: [
+      '停止、骑自行车、去洗澡、喝牛奶。',
+      '现在停止骑自行车，再去洗澡，再喝牛奶。',
+      '先骑完自行车，再去洗澡，再喝牛奶。'
+    ]
+  });
+  expect(buildExpressionClarificationChoices(labels)).toEqual([]);
+  const snapshot = buildExpressionConfirmationSnapshot(result);
+  expect(
+    snapshot.candidates.map(candidate => candidate.presentedFields)
+  ).toEqual([[], snapshot.requiredFields, snapshot.requiredFields]);
 });

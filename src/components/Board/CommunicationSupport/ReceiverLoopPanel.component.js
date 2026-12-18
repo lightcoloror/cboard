@@ -25,7 +25,6 @@ import PhotoLibraryIcon from '@material-ui/icons/PhotoLibrary';
 import TuneIcon from '@material-ui/icons/Tune';
 import FullscreenIcon from '@material-ui/icons/Fullscreen';
 import ImageIcon from '@material-ui/icons/Image';
-import { ExamplePictogram } from './ExamplePictogram';
 import Dialog from '@material-ui/core/Dialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogContent from '@material-ui/core/DialogContent';
@@ -63,7 +62,6 @@ import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ReceiverDisplay from './ReceiverDisplay.component';
 import MissingTokenQueue from './MissingTokenQueue.component';
-import { CBOARD_COMMUNICATION_EXAMPLE_PHRASES } from '../../../common/communicationSupport/cboardConceptProfiles';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
 import { getLocalPictogramCandidates } from '../../../common/communicationSupport/pictogramSemantics';
 import defaultBoards from '../../../api/boards.json';
@@ -2849,20 +2847,6 @@ export default function ReceiverLoopPanel({
           <div className="CommunicationSupportPanel__missing">
             {speechError}
             <WeChatSpeechHint action="录音" />
-          </div>
-        )}
-        {!preparationMode && !clarificationMode && (
-          <div className="CommunicationSupportPanel__examples">
-            {CBOARD_COMMUNICATION_EXAMPLE_PHRASES.map(phrase => (
-              <button
-                key={phrase}
-                className="CommunicationSupportPanel__example"
-                onClick={() => handleInputTextChange(phrase)}
-              >
-                <ExamplePictogram phrase={phrase} />
-                {phrase}
-              </button>
-            ))}
           </div>
         )}
         {clarificationMode &&

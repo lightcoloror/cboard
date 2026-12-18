@@ -11,8 +11,24 @@
   color: #000;
 }
 
+.SymbolOutput > .Scroll__container {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0;
+  scroll-padding-inline: 5px;
+}
+
+.SymbolOutput__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding-inline-start: 4px;
+  border-inline-start: 1px solid currentColor;
+}
+
 .SymbolOutput__value {
   height: calc(100% - 10px);
+  flex: 0 0 auto;
   min-width: 100px;
   padding: 0 5px;
   position: relative;
@@ -21,6 +37,7 @@
 .LiveSymbolOutput__value {
   display: flex;
   height: 100%;
+  flex: 0 0 auto;
   min-width: 140px;
   padding: 3px 5px;
   align-self: flex-end;

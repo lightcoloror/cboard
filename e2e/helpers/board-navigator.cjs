@@ -132,8 +132,7 @@ async function inventory(page, maxDepth, locations, info) {
       } catch (error) {
         info.folderErrors.push({ path: [...path, label], error: error.message });
       }
-      // The visible back action may jump directly to root from a nested board.
-      // Return to the observed parent via the UI before inspecting its next sibling.
+      // Restore after a recorded failure so the report covers all siblings.
       await restoreBoard(path, ancestry);
     }
   }

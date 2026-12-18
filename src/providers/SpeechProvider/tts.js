@@ -29,7 +29,6 @@ const audioElement = new Audio();
 
 let appleFirstCloudPlay = IS_BROWSING_FROM_APPLE;
 var speakQueue = [];
-var platformVoices = [];
 let speechGeneration = 0;
 let activeCloudEntry = null;
 const pendingSpeechRequests = new Set();
@@ -44,22 +43,15 @@ const createSpeechRequest = onend => {
     if (pendingSpeechRequests.size) tts.cancel();
   });
   let active = true;
-  let alertTimer;
   let timer;
   const request = {
     isCurrent: () =>
       active && generation === speechGeneration && turns.accepts(turn),
-    startAlert(start) {
-      clearTimeout(alertTimer);
-      alertTimer = start();
-      return alertTimer;
-    },
     finish(event) {
       if (!active || request.canceling) return;
       active = false;
       unregister?.();
       clearTimeout(timer);
-      clearTimeout(alertTimer);
       pendingSpeechRequests.delete(request);
       try {
         if (onend)
@@ -190,9 +182,28 @@ const enqueueSpeech = (audioData, request) => {
 
 initAzureSynthesizer();
 
+export function selectLocalVoiceFallback(voices, lang) {
+  const local = voices.filter(
+    voice => voice.localService !== false && voice.voiceURI && voice.lang
+  );
+  const language = (lang || 'zh').split(/[-_]/)[0].toLowerCase();
+  const sameLanguage = local.filter(
+    voice => voice.lang.split(/[-_]/)[0].toLowerCase() === language
+  );
+  return (
+    sameLanguage.find(voice => voice.lang === lang) ||
+    sameLanguage[0] ||
+    local.find(voice => voice.default) ||
+    local[0]
+  );
+}
+
 const tts = {
   isSupported() {
-    return Boolean(window.speechSynthesis);
+    return (
+      typeof window.speechSynthesis?.speak === 'function' &&
+      typeof window.SpeechSynthesisUtterance === 'function'
+    );
   },
 
   initElevenLabsInstance(apiKey) {
@@ -221,20 +232,15 @@ const tts = {
     return getConnectionStatus();
   },
 
-  getLocalVoiceByVoiceURI(VoiceURI) {
-    return platformVoices.find(voice => voice.voiceURI === VoiceURI);
-  },
-
-  _getPlatformVoices() {
-    if (!synth || typeof synth.getVoices !== 'function') return [];
+  _getPlatformVoices(engine = window.speechSynthesis) {
+    if (typeof engine?.getVoices !== 'function') return [];
     try {
-      const voices = synth.getVoices();
+      const voices = engine.getVoices();
       // On Cordova, voice results are under `._list`
-      const voiceList = voices._list || voices;
+      const voiceList = voices?._list || voices;
       return Array.isArray(voiceList) ? voiceList : [];
     } catch (err) {
       console.error('Error getting platform voices:', err.message);
-      synth = window.speechSynthesis;
       return [];
     }
   },
@@ -275,39 +281,102 @@ const tts = {
       return [];
     }
   },
-  async getPlatformVoicesAsync() {
-    return new Promise(resolve => {
-      const VOICES_TIMEOUT = 7000;
+  observePlatformVoices(onVoicesChanged) {
+    const engine = window.speechSynthesis;
+    if (
+      typeof engine?.addEventListener !== 'function' ||
+      typeof engine.removeEventListener !== 'function'
+    )
+      return undefined;
+    const listener = () => {
+      const voices = this._getPlatformVoices(engine);
+      if (voices.length) onVoicesChanged(voices);
+    };
+    try {
+      engine.addEventListener('voiceschanged', listener);
+    } catch (_) {
+      return undefined;
+    }
+    return () => {
+      try {
+        engine.removeEventListener('voiceschanged', listener);
+      } catch (_) {
+        // Some platform engines have already released their listeners.
+      }
+    };
+  },
 
-      const resolveWithVoices = () => {
-        const voices = this._getPlatformVoices();
-        platformVoices = voices;
+  async getPlatformVoicesAsync() {
+    const engine = window.speechSynthesis;
+    const initialVoices = this._getPlatformVoices(engine);
+    if (
+      initialVoices.length ||
+      typeof engine?.addEventListener !== 'function' ||
+      typeof engine.removeEventListener !== 'function'
+    ) {
+      return initialVoices;
+    }
+
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = voices => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        try {
+          engine.removeEventListener('voiceschanged', handleVoicesChanged);
+        } catch (_) {
+          // Native listener cleanup must not block discovery.
+        }
         resolve(voices);
       };
-
-      const supportsVoicesChanged = Boolean(synth) && 'onvoiceschanged' in synth &&
-        typeof synth.addEventListener === 'function' && typeof synth.removeEventListener === 'function';
-      const initialVoices = this._getPlatformVoices();
-
-      if (initialVoices.length > 0 || !supportsVoicesChanged) {
-        platformVoices = initialVoices;
-        resolve(initialVoices);
-        return;
-      }
-
-      const timeoutId = setTimeout(() => {
-        synth.removeEventListener('voiceschanged', handleVoicesChanged);
-        resolveWithVoices();
-      }, VOICES_TIMEOUT);
-
       const handleVoicesChanged = () => {
-        clearTimeout(timeoutId);
-        synth.removeEventListener('voiceschanged', handleVoicesChanged);
-        resolveWithVoices();
+        const voices = this._getPlatformVoices();
+        if (voices.length) finish(voices);
       };
-
-      synth.addEventListener('voiceschanged', handleVoicesChanged);
+      const timeout = setTimeout(() => finish(this._getPlatformVoices()), 7000);
+      try {
+        engine.addEventListener('voiceschanged', handleVoicesChanged);
+        handleVoicesChanged();
+      } catch (_) {
+        finish(this._getPlatformVoices());
+      }
     });
+  },
+
+  async speakLocal(
+    text,
+    { voiceURI, lang, pitch, rate, volume, onend, onLocalVoices },
+    request
+  ) {
+    if (this.isSupported() && !this._getPlatformVoices().length) {
+      await this.getPlatformVoicesAsync();
+    }
+    if (!request.isCurrent()) return;
+    if (!this.isSupported()) {
+      onend({ error: true, reason: 'unsupported' });
+      return;
+    }
+
+    const engine = window.speechSynthesis;
+    const voices = this._getPlatformVoices(engine);
+    const localVoice =
+      voices.find(voice => voice.voiceURI === voiceURI) ||
+      selectLocalVoiceFallback(voices, lang);
+    if (voices.length) onLocalVoices?.(voices);
+
+    const msg = new window.SpeechSynthesisUtterance(text);
+    if (localVoice) msg.voice = localVoice;
+    msg.lang = localVoice?.lang || lang || 'zh-CN';
+    msg.pitch = pitch;
+    msg.rate = rate;
+    msg.volume = volume;
+    msg.onend = onend;
+    msg.onerror = () => onend({ error: true, reason: 'playback' });
+    if (IS_BROWSING_FROM_SAFARI || IS_BROWSING_FROM_APPLE_TOUCH)
+      engine.cancel?.();
+    synth = engine;
+    engine.speak(msg);
   },
 
   async getVoices() {
@@ -348,7 +417,8 @@ const tts = {
       synth = window.speechSynthesis;
     }
 
-    if (!synth || typeof synth.setEngine !== 'function') return Promise.resolve([]);
+    if (!synth || typeof synth.setEngine !== 'function')
+      return Promise.resolve([]);
 
     console.log('[TTS] Setting engine to:', ttsEngineName);
     return new Promise((resolve, reject) => {
@@ -389,7 +459,11 @@ const tts = {
       if (synth === undefined) {
         synth = window.speechSynthesis;
       }
-      const ttsEngs = (synth && typeof synth.getEngines === 'function' && synth.getEngines()) || {};
+      const ttsEngs =
+        (synth &&
+          typeof synth.getEngines === 'function' &&
+          synth.getEngines()) ||
+        {};
       return ttsEngs._list || [];
     }
   },
@@ -398,7 +472,11 @@ const tts = {
     if (!isAndroid()) {
       return;
     } else {
-      const ttsDefaultEng = (synth && typeof synth.getDefaultEngine === 'function' && synth.getDefaultEngine()) || {};
+      const ttsDefaultEng =
+        (synth &&
+          typeof synth.getDefaultEngine === 'function' &&
+          synth.getDefaultEngine()) ||
+        {};
       return ttsDefaultEng;
     }
   },
@@ -431,19 +509,14 @@ const tts = {
     }
   },
 
-  async speak(text, options, setCloudSpeakAlertTimeout = () => undefined) {
+  async speak(text, options) {
     if (!turns.canPlay()) {
       options.onend?.({ error: true, reason: 'stopped' });
       return;
     }
     const request = createSpeechRequest(options.onend);
     try {
-      await this._speak(
-        text,
-        { ...options, onend: request.finish },
-        () => request.startAlert(setCloudSpeakAlertTimeout),
-        request
-      );
+      await this._speak(text, { ...options, onend: request.finish }, request);
     } catch (_) {
       request.finish({ error: true, reason: 'synthesis' });
     }
@@ -451,15 +524,13 @@ const tts = {
 
   async _speak(
     text,
-    { voiceURI, pitch = 1, rate = 1, volume = 1, onend },
-    setCloudSpeakAlertTimeout,
+    { voiceURI, lang, pitch = 1, rate = 1, volume = 1, onend, onLocalVoices },
     request
   ) {
     const voice = this.getVoiceByVoiceURI(voiceURI);
 
     if (voice && voice.voiceSource === ELEVEN_LABS) {
       initAppleUserAgent();
-      const speakAlertTimeoutId = setCloudSpeakAlertTimeout();
 
       const MAX_RETRIES = 2;
 
@@ -515,7 +586,6 @@ const tts = {
             voiceURI,
             elevenLabsSettings
           );
-          clearTimeout(speakAlertTimeoutId);
           if (!request.isCurrent()) return;
           enqueueSpeech(audioBlob, request);
           success = true;
@@ -529,45 +599,11 @@ const tts = {
       }
 
       if (!success) {
-        clearTimeout(speakAlertTimeoutId);
-
-        if (!platformVoices.length) {
-          try {
-            await this.getPlatformVoicesAsync();
-          } catch (voiceErr) {
-            console.error(
-              'Failed to get voices for fallback:',
-              voiceErr.message
-            );
-          }
-        }
-        if (!request.isCurrent()) return;
-
-        if (platformVoices.length && voice.lang) {
-          const fallbackVoice = platformVoices.find(
-            v => v.lang && v.lang.substring(0, 2) === voice.lang.substring(0, 2)
-          );
-
-          if (fallbackVoice) {
-            const msg = new SpeechSynthesisUtterance(text);
-            msg.text = text;
-            msg.voice = fallbackVoice;
-            msg.name = fallbackVoice.name;
-            msg.lang = fallbackVoice.lang;
-            msg.voiceURI = fallbackVoice.voiceURI;
-            msg.pitch = pitch;
-            msg.rate = rate;
-            msg.volume = volume;
-            msg.onend = onend;
-            msg.onerror = () => onend({ error: true, reason: 'playback' });
-            if (IS_BROWSING_FROM_SAFARI || IS_BROWSING_FROM_APPLE_TOUCH)
-              synth.cancel();
-            synth.speak(msg);
-            return;
-          }
-        }
-
-        onend({ error: true });
+        await this.speakLocal(
+          text,
+          { lang: voice.lang, pitch, rate, volume, onend },
+          request
+        );
       }
     } else if (voice && voice.voiceSource === 'cloud') {
       if (!azureSynthesizer) {
@@ -575,7 +611,6 @@ const tts = {
         return;
       }
       initAppleUserAgent();
-      const speakAlertTimeoutId = setCloudSpeakAlertTimeout();
       const synthesizer = azureSynthesizer;
       const resetSynthesizer = () => {
         if (azureSynthesizer === synthesizer) {
@@ -593,7 +628,6 @@ const tts = {
         text,
         function(result) {
           if (!request.isCurrent()) return;
-          clearTimeout(speakAlertTimeoutId);
           if (
             result?.reason === azureSdk.ResultReason.SynthesizingAudioCompleted
           ) {
@@ -610,35 +644,11 @@ const tts = {
         }
       );
     } else {
-      if (!platformVoices.length) {
-        try {
-          await this.getPlatformVoicesAsync();
-        } catch (err) {
-          console.error(err.message);
-        }
-      }
-      if (!request.isCurrent()) return;
-      if (platformVoices.length) {
-        const localVoice = this.getLocalVoiceByVoiceURI(voiceURI);
-        if (localVoice) {
-          const msg = new SpeechSynthesisUtterance(text);
-          msg.text = text;
-          msg.voice = localVoice;
-          msg.name = localVoice.name;
-          msg.lang = localVoice.lang;
-          msg.voiceURI = localVoice.voiceURI;
-          msg.pitch = pitch;
-          msg.rate = rate;
-          msg.volume = volume;
-          msg.onend = onend;
-          msg.onerror = () => onend({ error: true, reason: 'playback' });
-          if (IS_BROWSING_FROM_SAFARI || IS_BROWSING_FROM_APPLE_TOUCH)
-            synth.cancel();
-          synth.speak(msg);
-          return;
-        }
-      }
-      onend({ error: true, reason: 'voice-unavailable' });
+      await this.speakLocal(
+        text,
+        { voiceURI, lang, pitch, rate, volume, onend, onLocalVoices },
+        request
+      );
     }
   }
 };

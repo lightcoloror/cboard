@@ -165,6 +165,58 @@ async function fault(page, row, kind) {
   await check(reviews.locator('.CommunicationSupportPanel__token')).toHaveText(before);
 }
 
+async function assertLastOutputCardVisible(page, label, row) {
+  const last = output(page).last();
+  await check(last).toHaveText(label);
+  const geometry = () => last.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const scroll = node.closest('.Scroll__container').getBoundingClientRect();
+    const actions = node.closest('.SymbolOutput').querySelector('.SymbolOutput__actions').getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(node);
+    const content = text.getBoundingClientRect();
+    const visible = rect.left >= scroll.left - 1 && rect.right <= scroll.right + 1 &&
+      scroll.right <= actions.left + 1 && content.left >= rect.left - 1 && content.right <= rect.right + 1;
+    return { visible, labelLeft: rect.left, labelRight: rect.right, scrollLeft: scroll.left,
+      scrollRight: scroll.right, actionsLeft: actions.left, textLeft: content.left, textRight: content.right };
+  });
+  await check.poll(async () => (await geometry()).visible).toBe(true);
+  row.outputGeometry = await geometry();
+}
+
+async function addSyntheticMilkAction(page) {
+  // Stock boards have separate 喝 and 牛奶 cards. Add one local fixture for
+  // the compound card in the reported sequence, then use the normal board UI.
+  await check.poll(() => page.evaluate(async () => new Promise((resolve, reject) => {
+    const open = indexedDB.open('cboard');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains('cboard_store')) {
+        db.close();
+        resolve(false);
+        return;
+      }
+      const tx = db.transaction('cboard_store', 'readwrite');
+      const store = tx.objectStore('cboard_store');
+      const get = store.get('persist:root');
+      get.onsuccess = () => {
+        if (!get.result) return;
+        const persisted = JSON.parse(get.result);
+        const board = JSON.parse(persisted.board);
+        const root = board.boards.find(item => item.id === 'root');
+        root.tiles.unshift({ id: 'batch1-synthetic-milk-action', label: '喝牛奶',
+          image: '/symbols/mulberry/milk.svg', backgroundColor: '#fff' });
+        persisted.board = JSON.stringify(board);
+        store.put(JSON.stringify(persisted), 'persist:root');
+      };
+      tx.oncomplete = () => { db.close(); resolve(Boolean(get.result)); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    };
+  }))).toBe(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+}
+
 const cases = [
   { id: 'navigation-delete', test: async ({ page }) => {
     await tapRootWater(page);
@@ -180,6 +232,107 @@ const cases = [
     await check(output(page)).toHaveText(['我要喝水']);
     await button(bar, '清空').click();
     await check(output(page)).toHaveCount(0);
+  } },
+  { id: 'nested-return-keeps-output', test: async ({ page, row }) => {
+    await tapRootWater(page);
+    const root = page.url();
+    await enter(page, '食物');
+    const parent = page.url();
+    await enter(page, '汤');
+    await returnToParent(page);
+    await check(page).toHaveURL(parent);
+    await check(output(page)).toHaveText(['我要喝水']);
+    await returnToParent(page);
+    await check(page).toHaveURL(root);
+    await check(output(page)).toHaveText(['我要喝水']);
+    row.returnJumps = 0;
+  } },
+  { id: 'stop-or-finish-local-clarification', test: async ({ page, row }) => {
+    await addSyntheticMilkAction(page);
+    let sentenceRequests = 0;
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.endsWith('/gpt/communication/sentences')) sentenceRequests++;
+    });
+    await mode(page, 'express');
+    await boardTile(page, '停止', false).click();
+    await enter(page, '活动');
+    await boardTile(page, '骑自行车', false).click();
+    await boardTile(page, '去洗澡', false).click();
+    await returnToParent(page);
+    await boardTile(page, '喝牛奶', false).click();
+    const labels = ['停止', '骑自行车', '去洗澡', '喝牛奶'];
+    await check(output(page)).toHaveText(labels);
+    await button(page, '确认或修改').click();
+    await check(page.getByText('原图词 · 待澄清')).toBeVisible();
+    const stop = button(page, '现在停止骑自行车，再去洗澡，再喝牛奶。');
+    const finish = button(page, '先骑完自行车，再去洗澡，再喝牛奶。');
+    const confirm = button(page, '确认此句');
+    const replay = button(page, '全部重播');
+    await check(stop).toBeVisible();
+    await check(finish).toBeVisible();
+    await check(confirm).toBeDisabled();
+    await check(replay).toBeDisabled();
+    await check(page.getByText('请先确认句子，再重播、收藏或分享。')).toBeVisible();
+    await finish.click();
+    await check(confirm).toBeEnabled();
+    await check(replay).toBeDisabled();
+    await confirm.click();
+    await check(replay).toBeEnabled();
+    await check(output(page)).toHaveText(labels);
+    assert.equal(sentenceRequests, 0);
+    row.sentenceRequests = sentenceRequests;
+  } },
+  ...[[360, 640], [390, 844]].map(([width, height]) => ({
+    id: 'output-last-card-' + width,
+    options: { viewport: { width, height }, hasTouch: true },
+    test: async ({ page, row }) => {
+      await tapRootWater(page);
+      await boardTile(page, '停止', false).click();
+      await enter(page, '活动');
+      await boardTile(page, '骑自行车', false).click();
+      await boardTile(page, '去洗澡', false).click();
+      await check(output(page)).toHaveText(['我要喝水', '停止', '骑自行车', '去洗澡']);
+      await assertLastOutputCardVisible(page, '去洗澡', row);
+    }
+  })),
+  { id: 'native-chinese-speech', exclusiveAudio: true, test: async ({ page, row }) => {
+    // Test the actual device API when this browser exposes a local Chinese voice.
+    // The release gate separately exercises failure/recovery with a deterministic engine.
+    await page.waitForFunction(() => window.speechSynthesis?.getVoices().length,
+      undefined, { timeout: 3000 }).catch(error => {
+      if (error.name !== 'TimeoutError') throw error;
+    });
+    const available = await page.evaluate(() => {
+      const synth = window.speechSynthesis;
+      if (!synth?.getVoices().some(voice => voice.localService && /^zh(?:-|$)/i.test(voice.lang)))
+        return false;
+      const speak = synth.speak.bind(synth);
+      window.batchNativeSpeech = { completed: 0, localChinese: false, nativeEvents: [] };
+      synth.speak = utterance => {
+        window.batchNativeSpeech.localChinese =
+          utterance.voice?.localService === true && /^zh(?:-|$)/i.test(utterance.voice.lang);
+        for (const type of ['start', 'end', 'error']) {
+          utterance.addEventListener(type, event => window.batchNativeSpeech.nativeEvents.push(event.error || event.type));
+        }
+        speak(utterance);
+      };
+      window.addEventListener('tuyujia-speech-succeeded', () => { window.batchNativeSpeech.completed++; });
+      return true;
+    });
+    if (!available) {
+      row.nativeSpeech = { status: 'unavailable', reason: 'no local Chinese voice' };
+      return;
+    }
+    await button(page, '紧急求助').click();
+    const dialog = page.getByRole('dialog', { name: '紧急求助' });
+    await dialog.getByRole('button', { name: /^朗读紧急短句/ }).first().click();
+    try {
+      await check.poll(() => page.evaluate(() => window.batchNativeSpeech), { timeout: 12000 })
+        .toEqual({ completed: 1, localChinese: true, nativeEvents: ['start', 'end'] });
+      await check(page.getByText(/暂时无法播放声音/)).toHaveCount(0);
+    } finally {
+      row.nativeSpeech = await page.evaluate(() => window.batchNativeSpeech);
+    }
   } },
   { id: 'emergency-modal', test: ({ page }) => emergency(page) },
   { id: 'welcome-and-wechat', options: { userAgent: wechat, viewport: { width: 390, height: 844 },
