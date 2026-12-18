@@ -1,0 +1,8 @@
+{
+  "provenance": "real_user_deidentified",
+  "metadata": {
+    "schema": "cases 使用 seed-literature-cases.json 的逐条字段。ID 唯一，provenance 固定为 real_user_deidentified。tap_board_paths 可省，省略时搜索真实图板。",
+    "deidentification": "仅回填获授权的聚合高频意图及改写句。去除姓名、账号、地址、联系方式、病例号、精确日期和可重识别组合。不可放原始对话、图片或音频。"
+  },
+  "cases": []
+}

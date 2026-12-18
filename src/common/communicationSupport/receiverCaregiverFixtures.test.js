@@ -12,16 +12,14 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
   {
     id: 1,
     text: '你想喝水吗？',
-    expectedLabelKeys: [
-      'cboard.symbol.iWant',
-      'symbol.drinkType.drink',
-      'symbol.drinkType.water'
-    ]
+    expectedTileIds: ['pi-home-want'],
+    expectedLabelKeys: ['symbol.drinkType.drink', 'symbol.drinkType.water']
   },
   {
     id: 2,
     text: '你想喝水还是喝汤？',
-    expectedLabelKeys: ['cboard.symbol.iWant', 'symbol.drinkType.water'],
+    expectedTileIds: ['pi-home-want'],
+    expectedLabelKeys: ['symbol.drinkType.water'],
     preservedTokens: ['还是', '汤']
   },
   {
@@ -328,7 +326,8 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
   {
     id: 58,
     text: '你是想喝水吗？',
-    expectedLabelKeys: ['cboard.symbol.iWant', 'symbol.drinkType.water']
+    expectedTileIds: ['pi-home-want'],
+    expectedLabelKeys: ['symbol.drinkType.water']
   },
   {
     id: 59,

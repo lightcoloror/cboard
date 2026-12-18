@@ -1,0 +1,541 @@
+{
+  "metadata": {
+    "description": "资料推导冷启动语料，非真实用户统计",
+    "method": "从仓库既有沟通支持用例、默认 AAC 图板和就医、家庭生活等场景推导，例句为合成测试材料。",
+    "reference_paths": [
+      "src/common/communicationSupport/fixtures/communicationQualityAcceptance.json",
+      "src/api/boards.json"
+    ]
+  },
+  "cases": [
+    {
+      "id": "seed-01",
+      "provenance": "literature_seed",
+      "category": "饮水进食",
+      "source_sentence": "我想喝水",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "喝",
+        "target": "水",
+        "forbidden_meanings": ["喝咖啡"]
+      },
+      "tap_sequence_labels": ["我要喝水"],
+      "tap_board_paths": [[]],
+      "expected_natural_variants": ["我想喝水", "请给我水"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-02",
+      "provenance": "literature_seed",
+      "category": "饮水进食",
+      "source_sentence": "我想喝牛奶",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "喝",
+        "target": "牛奶",
+        "forbidden_meanings": ["喝咖啡"]
+      },
+      "tap_sequence_labels": ["我", "要", "喝", "牛奶"],
+      "tap_board_paths": [["核心词"], [], ["饮品"], ["饮品"]],
+      "expected_natural_variants": ["我想喝牛奶", "我想要牛奶"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-03",
+      "provenance": "literature_seed",
+      "category": "饮水进食",
+      "source_sentence": "我想吃面包",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "吃",
+        "target": "面包",
+        "forbidden_meanings": ["吃面条"]
+      },
+      "tap_sequence_labels": ["我", "要", "吃", "面包"],
+      "tap_board_paths": [["核心词"], [], ["食物"], ["食物"]],
+      "expected_natural_variants": ["我想吃面包", "我要吃面包"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-04",
+      "provenance": "literature_seed",
+      "category": "饮水进食",
+      "source_sentence": "请给我冷水",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "给",
+        "target": "冷水",
+        "forbidden_meanings": ["请给我热水"]
+      },
+      "tap_sequence_labels": ["给", "我", "冷水"],
+      "tap_board_paths": [["核心词"], ["核心词"], ["饮品"]],
+      "expected_natural_variants": ["请给我冷水", "给我一杯冷水"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-05",
+      "provenance": "literature_seed",
+      "category": "如厕卫生",
+      "source_sentence": "我想上厕所",
+      "intent_slots": {
+        "polarity": "positive",
+        "forbidden_meanings": ["我不想上厕所"],
+        "content_keywords": ["我", "上厕所"],
+        "required_sentences": ["我想上厕所。", "我要上厕所。"]
+      },
+      "tap_sequence_labels": ["我", "要", "我想上厕所"],
+      "tap_board_paths": [["核心词"], [], []],
+      "expected_natural_variants": ["我想上厕所", "我要上厕所"],
+      "max_hops_per_tile": 2,
+      "expected_picture_labels": ["我想上厕所"]
+    },
+    {
+      "id": "seed-06",
+      "provenance": "literature_seed",
+      "category": "如厕卫生",
+      "source_sentence": "我要洗手",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "洗手",
+        "target": "",
+        "forbidden_meanings": ["我要洗脸"]
+      },
+      "tap_sequence_labels": ["我", "要", "洗手"],
+      "tap_board_paths": [["核心词"], [], ["个人卫生"]],
+      "expected_natural_variants": ["我要洗手", "我想洗手"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-07",
+      "provenance": "literature_seed",
+      "category": "如厕卫生",
+      "source_sentence": "我想刷牙",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "刷牙",
+        "target": "",
+        "forbidden_meanings": ["我想洗脸"]
+      },
+      "tap_sequence_labels": ["我", "要", "刷牙"],
+      "tap_board_paths": [["核心词"], [], ["个人卫生"]],
+      "expected_natural_variants": ["我想刷牙", "我要刷牙"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-08",
+      "provenance": "literature_seed",
+      "category": "如厕卫生",
+      "source_sentence": "请给我毛巾",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "给",
+        "target": "毛巾",
+        "forbidden_meanings": ["请给我牙刷"]
+      },
+      "tap_sequence_labels": ["给", "我", "毛巾"],
+      "tap_board_paths": [["核心词"], ["核心词"], ["个人卫生"]],
+      "expected_natural_variants": ["请给我毛巾", "可以给我毛巾吗"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-09",
+      "provenance": "literature_seed",
+      "category": "疼痛就医",
+      "source_sentence": "我头疼",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "疼|痛",
+        "target": "头",
+        "forbidden_meanings": ["我肚子疼"]
+      },
+      "tap_sequence_labels": ["我", "头痛"],
+      "tap_board_paths": [["核心词"], ["医疗"]],
+      "expected_natural_variants": ["我头疼", "我的头很痛"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-10",
+      "provenance": "literature_seed",
+      "category": "疼痛就医",
+      "source_sentence": "我肚子疼",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "疼|痛",
+        "target": "肚子",
+        "forbidden_meanings": ["我头疼"]
+      },
+      "tap_sequence_labels": ["我", "肚子疼"],
+      "tap_board_paths": [["核心词"], ["医疗"]],
+      "expected_natural_variants": ["我肚子疼", "我的肚子痛"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-11",
+      "provenance": "literature_seed",
+      "category": "疼痛就医",
+      "source_sentence": "请叫医生",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "",
+        "action": "叫",
+        "target": "医生",
+        "forbidden_meanings": ["请叫家人"]
+      },
+      "tap_sequence_labels": ["请叫医生"],
+      "tap_board_paths": [[]],
+      "expected_natural_variants": ["请叫医生", "请帮我叫医生"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-12",
+      "provenance": "literature_seed",
+      "category": "疼痛就医",
+      "source_sentence": "我不舒服",
+      "intent_slots": {
+        "polarity": "negative",
+        "actor": "我",
+        "action": "不舒服",
+        "target": "",
+        "forbidden_meanings": ["我很舒服"]
+      },
+      "tap_sequence_labels": ["我不舒服"],
+      "tap_board_paths": [[]],
+      "expected_natural_variants": ["我不舒服", "我感觉不舒服"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-13",
+      "provenance": "literature_seed",
+      "category": "情绪与拒绝",
+      "source_sentence": "我很开心",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "开心",
+        "target": "",
+        "forbidden_meanings": ["我很伤心"]
+      },
+      "tap_sequence_labels": ["我", "开心"],
+      "tap_board_paths": [["核心词"], ["情绪"]],
+      "expected_natural_variants": ["我很开心", "我很高兴"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-14",
+      "provenance": "literature_seed",
+      "category": "情绪与拒绝",
+      "source_sentence": "我很害怕",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "害怕",
+        "target": "",
+        "forbidden_meanings": ["我很开心"]
+      },
+      "tap_sequence_labels": ["我", "害怕"],
+      "tap_board_paths": [["核心词"], ["情绪"]],
+      "expected_natural_variants": ["我很害怕", "我有点害怕"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-15",
+      "provenance": "literature_seed",
+      "category": "情绪与拒绝",
+      "source_sentence": "我不要牛奶",
+      "intent_slots": {
+        "polarity": "negative",
+        "actor": "我",
+        "action": "要",
+        "target": "牛奶",
+        "forbidden_meanings": ["我要牛奶"]
+      },
+      "tap_sequence_labels": ["我", "不要", "牛奶"],
+      "tap_board_paths": [["核心词"], [], ["饮品"]],
+      "expected_natural_variants": ["我不要牛奶", "我不想喝牛奶"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-16",
+      "provenance": "literature_seed",
+      "category": "情绪与拒绝",
+      "source_sentence": "请停止",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "",
+        "action": "停止",
+        "target": "",
+        "forbidden_meanings": ["请继续"]
+      },
+      "tap_sequence_labels": ["请", "停止"],
+      "tap_board_paths": [["快速交流"], []],
+      "expected_natural_variants": ["请停止", "请停一下"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-17",
+      "provenance": "literature_seed",
+      "category": "时间地点",
+      "source_sentence": "我现在要回家",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "回",
+        "target": "家",
+        "forbidden_meanings": ["我明天回家"]
+      },
+      "tap_sequence_labels": ["我", "现在", "要", "回家"],
+      "tap_board_paths": [["核心词"], ["时间"], [], ["动作"]],
+      "expected_natural_variants": ["我现在要回家", "我想现在回家"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-18",
+      "provenance": "literature_seed",
+      "category": "时间地点",
+      "source_sentence": "我明天去学校",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "去",
+        "target": "学校",
+        "forbidden_meanings": ["我今天去学校"]
+      },
+      "tap_sequence_labels": ["我", "明天", "去", "学校"],
+      "tap_board_paths": [["核心词"], ["时间"], ["核心词"], ["地点"]],
+      "expected_natural_variants": ["我明天去学校", "明天我要去学校"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-19",
+      "provenance": "literature_seed",
+      "category": "时间地点",
+      "source_sentence": "他在外面",
+      "intent_slots": {
+        "polarity": "positive",
+        "forbidden_meanings": ["他在房间里"],
+        "content_keywords": ["他", "外面"],
+        "sentence_keywords": ["在外面"],
+        "required_sentences": ["他在外面。"]
+      },
+      "tap_sequence_labels": ["他", "外面"],
+      "tap_board_paths": [["核心词"], ["地点"]],
+      "expected_natural_variants": ["他在外面", "他在室外"],
+      "max_hops_per_tile": 2,
+      "expected_picture_labels": ["他", "外面"]
+    },
+    {
+      "id": "seed-20",
+      "provenance": "literature_seed",
+      "category": "家人称呼",
+      "source_sentence": "妈妈来了",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "妈妈",
+        "action": "来",
+        "target": "",
+        "forbidden_meanings": ["爸爸来了"]
+      },
+      "tap_sequence_labels": ["妈妈", "来"],
+      "tap_board_paths": [["人物"], ["核心词"]],
+      "expected_natural_variants": ["妈妈来了", "妈妈过来了"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-21",
+      "provenance": "literature_seed",
+      "category": "家人称呼",
+      "source_sentence": "我要找爸爸",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "找",
+        "target": "爸爸",
+        "forbidden_meanings": ["我要找妈妈"]
+      },
+      "tap_sequence_labels": ["我", "要", "找", "爸爸"],
+      "tap_board_paths": [["核心词"], [], ["动作"], ["人物"]],
+      "expected_natural_variants": ["我要找爸爸", "我想找爸爸"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-22",
+      "provenance": "literature_seed",
+      "category": "家人称呼",
+      "source_sentence": "请叫家人",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "",
+        "action": "叫",
+        "target": "家人",
+        "forbidden_meanings": ["请叫医生"]
+      },
+      "tap_sequence_labels": ["请叫家人"],
+      "tap_board_paths": [[]],
+      "expected_natural_variants": ["请叫家人", "请帮我叫家人"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-23",
+      "provenance": "literature_seed",
+      "category": "否定/疑问句",
+      "source_sentence": "我不要喝水",
+      "intent_slots": {
+        "polarity": "negative",
+        "actor": "我",
+        "action": "喝",
+        "target": "水",
+        "forbidden_meanings": ["我要喝水"]
+      },
+      "tap_sequence_labels": ["我", "不要", "喝", "水"],
+      "tap_board_paths": [["核心词"], [], ["饮品"], ["饮品"]],
+      "expected_natural_variants": ["我不要喝水", "我不想喝水"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-24",
+      "provenance": "literature_seed",
+      "category": "否定/疑问句",
+      "source_sentence": "你要吃什么？",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "你",
+        "action": "吃",
+        "target": "什么",
+        "forbidden_meanings": ["你要喝什么"],
+        "question": true
+      },
+      "tap_sequence_labels": ["你", "要", "吃", "什么"],
+      "tap_board_paths": [["核心词"], [], ["食物"], ["提问"]],
+      "expected_natural_variants": ["你要吃什么？", "你想吃什么？"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-25",
+      "provenance": "literature_seed",
+      "category": "否定/疑问句",
+      "source_sentence": "你什么时候来？",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "你",
+        "action": "来",
+        "target": "什么时候",
+        "forbidden_meanings": ["你什么时候走"],
+        "question": true
+      },
+      "tap_sequence_labels": ["你", "什么时候", "来"],
+      "tap_board_paths": [["核心词"], ["提问"], ["核心词"]],
+      "expected_natural_variants": ["你什么时候来？", "你几点来？"],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-26",
+      "provenance": "literature_seed",
+      "category": "否定/疑问句",
+      "source_sentence": "医生在哪里？",
+      "intent_slots": {
+        "polarity": "positive",
+        "forbidden_meanings": ["护士在哪里"],
+        "question": true,
+        "content_keywords": ["医生", "哪里"],
+        "sentence_keywords": ["在哪里"],
+        "required_sentences": ["医生在哪里？"]
+      },
+      "tap_sequence_labels": ["医生", "哪里"],
+      "tap_board_paths": [["人物"], ["提问"]],
+      "expected_natural_variants": ["医生在哪里？", "哪里能找到医生？"],
+      "max_hops_per_tile": 2,
+      "expected_picture_labels": ["医生", "哪里"]
+    },
+    {
+      "id": "seed-27",
+      "provenance": "literature_seed",
+      "category": "复合短句",
+      "source_sentence": "我想喝水，也想吃面包",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "喝+吃",
+        "target": "水+面包",
+        "forbidden_meanings": ["我要喝牛奶，也想吃面包"]
+      },
+      "tap_sequence_labels": ["我要喝水", "和", "吃", "面包"],
+      "tap_board_paths": [[], ["食物"], ["食物"], ["食物"]],
+      "expected_natural_variants": [
+        "我想喝水，也想吃面包",
+        "我要喝水，还要吃面包"
+      ],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-28",
+      "provenance": "literature_seed",
+      "category": "复合短句",
+      "source_sentence": "我肚子疼，请叫医生",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "疼|痛+叫",
+        "target": "肚子+医生",
+        "forbidden_meanings": ["我头疼，请叫医生"]
+      },
+      "tap_sequence_labels": ["我", "肚子疼", "请叫医生"],
+      "tap_board_paths": [["核心词"], ["医疗"], []],
+      "expected_natural_variants": [
+        "我肚子疼，请叫医生",
+        "我肚子痛，请帮我叫医生"
+      ],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-29",
+      "provenance": "literature_seed",
+      "category": "复合短句",
+      "source_sentence": "我不要牛奶，我要冷水",
+      "intent_slots": {
+        "polarity": "mixed",
+        "actor": "我",
+        "action": "要",
+        "target": "牛奶+冷水",
+        "forbidden_meanings": ["我不要冷水，我要牛奶"],
+        "negative_target": "牛奶",
+        "positive_target": "冷水"
+      },
+      "tap_sequence_labels": ["我", "不要", "牛奶", "要", "冷水"],
+      "tap_board_paths": [["核心词"], [], ["饮品"], [], ["饮品"]],
+      "expected_natural_variants": [
+        "我不要牛奶，我要冷水",
+        "我不喝牛奶，我想喝冷水"
+      ],
+      "max_hops_per_tile": 2
+    },
+    {
+      "id": "seed-30",
+      "provenance": "literature_seed",
+      "category": "复合短句",
+      "source_sentence": "我现在要上厕所，请帮帮我",
+      "intent_slots": {
+        "polarity": "positive",
+        "actor": "我",
+        "action": "上+帮",
+        "target": "厕所",
+        "forbidden_meanings": ["我明天想上厕所"]
+      },
+      "tap_sequence_labels": ["现在", "我想上厕所", "帮帮我"],
+      "tap_board_paths": [["时间"], [], []],
+      "expected_natural_variants": [
+        "我现在要上厕所，请帮帮我",
+        "我现在想上厕所，请帮我"
+      ],
+      "max_hops_per_tile": 2
+    }
+  ]
+}

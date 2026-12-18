@@ -306,6 +306,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     channel: { type: 'string', default: 'beta' },
     'skip-build': { type: 'boolean' },
+    'skip-e2e': { type: 'boolean' },
     'output-dir': { type: 'string', default: 'release-gate-output' }
   } });
   const { channel } = values;
@@ -370,6 +371,22 @@ async function main() {
           await check('Playwright 执行环境', () => probeBrowser('http://' + host + ':' + port, channel, check, report));
         } finally {
           await check('停止预览并重新绑定端口', () => releasePort(server, port));
+        }
+      }
+      if (channel === 'stable') {
+        const name = '双向沟通 E2E（轨 1）';
+        if (values['skip-e2e']) report.checks.push({ name, status: 'SKIP', details: '--skip-e2e' });
+        else {
+          const e2eOut = path.join(out, 'bidirectional-e2e');
+          await check(name, async () => {
+            try {
+              await runCommand(process.execPath, ['e2e/run-e2e.cjs', '--mode', 'core',
+                '--build-dir', build, '--output-dir', e2eOut]);
+            } catch (error) {
+              throw new Error(error.message + '\nE2E 报告：' + e2eOut, { cause: error });
+            }
+            return { outputDir: e2eOut };
+          });
         }
       }
     }

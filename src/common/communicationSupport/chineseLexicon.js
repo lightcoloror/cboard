@@ -37,6 +37,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '本人', synonyms: [], exactOnly: true, category: 'daily' },
   { zh: '你', synonyms: ['您'], category: 'daily' },
   { zh: '他', synonyms: [], category: 'daily' },
+  { zh: '在', synonyms: [], category: 'daily' },
   { zh: '她', synonyms: [], category: 'daily' },
   // Reviewed object-specific actions reuse existing CBoard drawings. Keep the
   // whole phrase, but never borrow the jar-opening picture for generic 打开.
@@ -162,12 +163,11 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     category: 'daily'
   })),
   {
-    zh: '想',
-    synonyms: ['希望'],
+    zh: '要',
+    synonyms: ['想', '想要', '需要', '需', '希望'],
     category: 'actions',
     reviewBareComplementCategory: 'food'
   },
-  { zh: '要', synonyms: ['想要', '需要', '需'], category: 'actions' },
   { zh: '去', synonyms: ['出去'], category: 'actions' },
   { zh: '来', synonyms: ['过来'], category: 'actions' },
   {
@@ -343,8 +343,20 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '买', synonyms: ['购买', '购物'], category: 'actions' },
   { zh: '洗手', synonyms: [], exactOnly: true, category: 'actions' },
   { zh: '洗脸', synonyms: [], exactOnly: true, category: 'actions' },
-  { zh: '开灯', synonyms: ['打开灯'], exactOnly: true, automaticLabels: ['开灯', '打开灯'], category: 'actions' },
-  { zh: '关灯', synonyms: ['关闭灯'], exactOnly: true, automaticLabels: ['关灯', '关闭灯'], category: 'actions' },
+  {
+    zh: '开灯',
+    synonyms: ['打开灯'],
+    exactOnly: true,
+    automaticLabels: ['开灯', '打开灯'],
+    category: 'actions'
+  },
+  {
+    zh: '关灯',
+    synonyms: ['关闭灯'],
+    exactOnly: true,
+    automaticLabels: ['关灯', '关闭灯'],
+    category: 'actions'
+  },
   { zh: '翻身', synonyms: [], exactOnly: true, category: 'actions' },
   { zh: '躺下', synonyms: [], exactOnly: true, category: 'actions' },
   {
@@ -672,9 +684,27 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     automaticLabels: ['吃药', '服药', '服用药物'],
     category: 'actions'
   },
-  { zh: '倒水', synonyms: [], exactOnly: true, automaticLabels: ['倒水'], category: 'actions' },
-  { zh: '聊天', synonyms: ['聊', '交谈', '谈话'], exactOnly: true, automaticLabels: ['聊天', '交谈', '谈话'], category: 'actions' },
-  { zh: '一会儿', synonyms: ['片刻'], exactOnly: true, automaticLabels: ['一会儿', '片刻'], category: 'time' },
+  {
+    zh: '倒水',
+    synonyms: [],
+    exactOnly: true,
+    automaticLabels: ['倒水'],
+    category: 'actions'
+  },
+  {
+    zh: '聊天',
+    synonyms: ['聊', '交谈', '谈话'],
+    exactOnly: true,
+    automaticLabels: ['聊天', '交谈', '谈话'],
+    category: 'actions'
+  },
+  {
+    zh: '一会儿',
+    synonyms: ['片刻'],
+    exactOnly: true,
+    automaticLabels: ['一会儿', '片刻'],
+    category: 'time'
+  },
   // The reviewed CBoard snail/arrow tile (board tile aP9FKgU3F,
   // labelKey symbol.descriptiveQuantity.slow, displayLabel 慢速) is a general
   // speed symbol. It can be a reviewed alias for bare 慢, but it never claims
@@ -914,9 +944,12 @@ export function findChineseCommunicationEntry(word) {
 }
 
 export function isReviewedBackAcheTile(tile) {
-  return tile.id === 'SJi2N0cT7ctb' &&
-    (tile.labelKey || tile.keyPath) === 'symbol.healthcareMedicalConditions.backAche' &&
-    tile.image === '/symbols/mulberry/back_ache.svg';
+  return (
+    tile.id === 'SJi2N0cT7ctb' &&
+    (tile.labelKey || tile.keyPath) ===
+      'symbol.healthcareMedicalConditions.backAche' &&
+    tile.image === '/symbols/mulberry/back_ache.svg'
+  );
 }
 
 export function isAutomaticCommunicationCandidateAllowed(
@@ -926,9 +959,13 @@ export function isAutomaticCommunicationCandidateAllowed(
   tile = {}
 ) {
   if (
-    word === '递给' && displayLabel === '给' &&
-    !getLocalPictogramCandidates(word, [{ tile }]).some(candidate => candidate.relation === 'equivalent')
-  ) return false;
+    word === '递给' &&
+    displayLabel === '给' &&
+    !getLocalPictogramCandidates(word, [{ tile }]).some(
+      candidate => candidate.relation === 'equivalent'
+    )
+  )
+    return false;
   if (
     (tile.pictogramSemantics ||
       tile.boardId === 'runtime-pictograms' ||
@@ -959,7 +996,10 @@ export function isAutomaticCommunicationCandidateAllowed(
     ) ||
     (attribution.provider === 'mulberry' &&
       attribution.originalId === 'help_,_to.svg');
-  if (isHelpingHands && ['要', '想要', '需要', '需', '我需要'].includes(word))
+  if (
+    isHelpingHands &&
+    ['要', '想', '想要', '需要', '需', '我需要'].includes(word)
+  )
     return false;
   const isFirstPerson =
     (tile.pictogramProvider === 'arasaac' &&
@@ -995,7 +1035,11 @@ export function isAutomaticCommunicationCandidateAllowed(
   if (isOpenState && word === '打开') return false;
   // Preserve the built-in card's established input and the text fallback for
   // 背疼 when the reviewed caption is in use.
-  if (isReviewedBackAcheTile(tile) && displayLabel === '背痛' && spokenLabel === '背痛') {
+  if (
+    isReviewedBackAcheTile(tile) &&
+    displayLabel === '背痛' &&
+    spokenLabel === '背痛'
+  ) {
     if (word === '背疼') return false;
     if (word === '腰背痛') return true;
   }
