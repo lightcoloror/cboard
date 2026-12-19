@@ -39,6 +39,7 @@ import ImprovePhraseOutput from './ImprovePhraseOutput';
 import CommunicationSupportFeature from './CommunicationSupport';
 import ActionPictogramIcon from './CommunicationSupport/ActionPictogramIcon';
 import { WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
+import { startPatientBoardScroll, trackPatientBoardScroll } from './patientBoardScroll';
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
 import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
 import { applyPersonalImagePreferencesToItems } from '../../common/communicationSupport/personalImagePreferences';
@@ -53,7 +54,7 @@ import {
 export class Board extends Component {
   handleCommunicationModeChange = mode => {
     if (this.state.communicationMode !== mode)
-      this.setState({ communicationMode: mode });
+      this.setState({ communicationMode: mode, patientHeaderCollapsed: false });
   };
   static propTypes = {
     board: PropTypes.shape({
@@ -154,6 +155,8 @@ export class Board extends Component {
       openTitleDialog: false,
       welcomeReopen: false,
       communicationMode: 'receive',
+      compactViewport: false,
+      patientHeaderCollapsed: false,
       speechFailed: false,
       titleDialogValue: props.board && props.board.name ? props.board.name : '',
       pictogramSortMode: preferences.pictogramSortMode,
@@ -163,6 +166,8 @@ export class Board extends Component {
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
     this.communicationSupportRef = React.createRef();
+    this.patientScroller = null;
+    this.patientScroll = startPatientBoardScroll();
   }
 
   componentDidMount() {
@@ -178,6 +183,43 @@ export class Board extends Component {
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
     );
+    this.compactViewport = window.matchMedia?.(
+      '(max-width: 639px), (max-width: 950px) and (pointer: coarse)'
+    );
+    if (this.compactViewport?.addEventListener) {
+      this.compactViewport.addEventListener('change', this.updateCompactViewport);
+    } else {
+      this.compactViewport?.addListener?.(this.updateCompactViewport);
+    }
+    this.updateCompactViewport();
+  }
+
+  componentDidUpdate(previousProps, previousState) {
+    const boardChanged = previousProps.board.id !== this.props.board.id;
+    const modeChanged = previousState.communicationMode !== this.state.communicationMode;
+    const scroller = this.isPatientBrowsing()
+      ? (this.props.board.isFixed ? this.fixedBoardContainerRef : this.boardContainerRef).current
+      : null;
+    if (scroller !== this.patientScroller) {
+      this.stopPatientScroll();
+      if (scroller) {
+        this.patientScroller = scroller;
+        scroller.addEventListener('scroll', this.schedulePatientScroll, { passive: true });
+        this.patientDialogs = new MutationObserver(this.checkPatientDialogs);
+        this.patientDialogs.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['aria-hidden', 'hidden', 'open']
+        });
+        this.checkPatientDialogs();
+      }
+      this.resetPatientHeader();
+    }
+    if (scroller && (boardChanged || modeChanged)) {
+      scroller.scrollTop = 0;
+      this.resetPatientHeader();
+    }
   }
 
   componentWillUnmount() {
@@ -193,7 +235,69 @@ export class Board extends Component {
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
     );
+    if (this.compactViewport?.removeEventListener) {
+      this.compactViewport.removeEventListener('change', this.updateCompactViewport);
+    } else {
+      this.compactViewport?.removeListener?.(this.updateCompactViewport);
+    }
+    this.stopPatientScroll();
   }
+
+  updateCompactViewport = () => {
+    const compactViewport = Boolean(this.compactViewport?.matches);
+    if (compactViewport !== this.state.compactViewport) this.setState({ compactViewport });
+  };
+
+  isPatientBrowsing = () =>
+    this.state.compactViewport &&
+    this.state.communicationMode === 'express' &&
+    !this.props.isSelecting &&
+    !this.props.isSaving;
+
+  stopPatientScroll = () => {
+    this.patientScroller?.removeEventListener('scroll', this.schedulePatientScroll);
+    this.patientScroller = null;
+    this.patientDialogs?.disconnect();
+    this.patientDialogs = null;
+    this.patientDialogOpen = false;
+    this.cancelPatientScrollFrame();
+  };
+
+  cancelPatientScrollFrame = () => {
+    if (this.patientScrollFrame == null) return;
+    window.cancelAnimationFrame(this.patientScrollFrame);
+    this.patientScrollFrame = null;
+  };
+
+  resetPatientHeader = () => {
+    this.cancelPatientScrollFrame();
+    this.patientScroll = startPatientBoardScroll(this.patientScroller?.scrollTop ?? 0);
+    if (this.state.patientHeaderCollapsed) this.setState({ patientHeaderCollapsed: false });
+  };
+
+  checkPatientDialogs = () => {
+    const open = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+      dialog => !dialog.closest('[aria-hidden="true"], [hidden]') && dialog.getClientRects().length
+    );
+    if (open === this.patientDialogOpen) return;
+    this.patientDialogOpen = open;
+    this.resetPatientHeader();
+  };
+
+  schedulePatientScroll = () => {
+    if (this.patientDialogOpen || this.patientScrollFrame != null) return;
+    this.patientScrollFrame = window.requestAnimationFrame(() => {
+      this.patientScrollFrame = null;
+      const { scrollTop, scrollHeight, clientHeight } = this.patientScroller;
+      this.patientScroll = trackPatientBoardScroll(
+        this.patientScroll, scrollTop, scrollHeight - clientHeight
+      );
+      const patientHeaderCollapsed = this.patientScroll.collapsed;
+      if (patientHeaderCollapsed !== this.state.patientHeaderCollapsed) {
+        this.setState({ patientHeaderCollapsed });
+      }
+    });
+  };
 
   handleSpeechFailure = () => this.setState({ speechFailed: true });
 
@@ -532,7 +636,10 @@ export class Board extends Component {
         <div
           className={classNames('Board', {
             'is-locked': this.props.isLocked,
-            'Board--receive': this.state.communicationMode === 'receive'
+            'Board--receive': this.state.communicationMode === 'receive',
+            'Board--patientBrowsing': this.isPatientBrowsing(),
+            'Board--patientHeaderCollapsed':
+              this.isPatientBrowsing() && this.state.patientHeaderCollapsed
           })}
         >
           <BoardTour
@@ -682,6 +789,7 @@ export class Board extends Component {
               <div
                 id="BoardTilesContainer"
                 className={classNames('Board__tiles', {
+                  'Board__tiles--fixed': board.isFixed,
                   ScrollButtonsOnTheSides:
                     navigationSettings.bigScrollButtonsActive &&
                     isNavigationButtonsOnTheSide
@@ -695,6 +803,7 @@ export class Board extends Component {
                       board={board}
                       edit={isSelecting && !isSaving}
                       cols={cols}
+                      rowSizingHeight={this.isPatientBrowsing() ? 450 : undefined}
                       onLayoutChange={onLayoutChange}
                       setIsScroll={setIsScroll}
                       isBigScrollBtns={
@@ -709,6 +818,7 @@ export class Board extends Component {
 
                 {board.isFixed && (
                   <FixedGrid
+                    className="Board__fixedPage"
                     order={
                       activePictogramSortMode === 'popularity'
                         ? this.buildFixedGridOrder(

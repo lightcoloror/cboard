@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const { persistAuthenticatedUser } = require('../../tests/offline/helpers/authentication.js');
 const { back, boardTile, button, check, enter, generate, input, mode, openBoard,
   output, results, returnToParent, showInput, welcome } = require('../helpers/board-navigator.cjs');
@@ -24,6 +25,161 @@ async function hittable(locator) {
     const rect = node.getBoundingClientRect();
     return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
   });
+}
+
+async function hitInViewport(locator) {
+  return locator.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return rect.x >= 0 && rect.y >= 0 && rect.right <= innerWidth &&
+      rect.bottom <= innerHeight && node.contains(hit);
+  });
+}
+
+async function swipeTiles(page, tiles, distance) {
+  const { x, y, width, height } = await tiles.boundingBox();
+  assert(height > Math.abs(distance) + 12, '滑动范围超过图卡视口');
+  const client = await page.context().newCDPSession(page);
+  try {
+    const startY = Math.round(y + (distance > 0 ? height - 6 : 6));
+    const points = Array.from({ length: 7 }, (_, step) => ({
+      x: Math.round(x + width / 2), y: Math.round(startY - distance * step / 6)
+    }));
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [points[0]] });
+    for (const point of points.slice(1)) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
+    }
+    // Let the finger come to rest before lifting so the next gesture starts without a fling.
+    await page.waitForTimeout(150);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await client.detach();
+  }
+}
+
+async function collapsePatientTabs({ page, row, outputDir }) {
+  await tapRootWater(page);
+  await enter(page, '活动');
+  const grid = page.locator('.Board__tiles');
+  const tabs = page.locator('.CommunicationSupportPanel__tabs');
+  const banner = page.locator('.WeChatGuidance__banner');
+  const expression = page.locator('#communication-expression-panel');
+  const expressionRegion = page.locator('.CommunicationSupportPanel__collapsibleExpression');
+  const bar = page.locator('.Board__output');
+  const emergencyButton = button(page, '紧急求助');
+  const headers = page.locator('.CommunicationSupportPanel__collapsibleHeader');
+  const headerHeights = () => headers.evaluateAll(nodes => nodes.map(node => node.clientHeight));
+  const settleHeader = () => check.poll(() => headers.evaluateAll(nodes =>
+    nodes.every(node => node.getAnimations().every(animation => animation.playState !== 'running'))
+  )).toBe(true);
+  const layout = () => grid.evaluate(node => {
+    const board = node.closest('.Board');
+    const box = node.getBoundingClientRect();
+    const tile = node.querySelector('.react-grid-item').getBoundingClientRect();
+    return {
+      gridHeight: node.clientHeight,
+      visibleHeight: Math.min(innerHeight, box.bottom) - Math.max(0, box.top),
+      scrollTop: node.scrollTop,
+      maxTop: node.scrollHeight - node.clientHeight,
+      tileHeight: tile.height,
+      tileWidth: tile.width,
+      boardTop: board.scrollTop,
+      horizontalOverflow: [document.scrollingElement, board, node].map(el => el.scrollWidth - el.clientWidth)
+    };
+  });
+  const screenshot = async state => {
+    const file = 'screenshots/' + row.id + '-' + state + '.png';
+    await page.screenshot({ path: path.join(outputDir, file), animations: 'disabled' });
+    return file;
+  };
+  await check(tabs).toBeVisible();
+  await check(expression).toBeVisible();
+  for (const label of ['患者表达', '一起澄清', '编辑图卡', '确认或修改']) {
+    await check(expression.getByText(label, { exact: true })).toBeVisible();
+  }
+  if (await banner.count()) await check(banner).toBeVisible();
+  await check.poll(async () => (await layout()).scrollTop).toBe(0);
+  await check.poll(() => grid.locator('.react-grid-item').evaluateAll(nodes => {
+    const firstRow = nodes.slice(0, 3).map(node => node.getBoundingClientRect().top);
+    return firstRow.length === 3 && firstRow.every(top => top === firstRow[0]);
+  })).toBe(true);
+  await settleHeader();
+  if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    await check(headers.last()).toHaveCSS('transition-duration', '0s');
+  }
+  const expandedHeaders = await headerHeights();
+  const expressionHeight = await expressionRegion.evaluate(node => node.clientHeight);
+  assert(expressionHeight >= 150, '患者表达区未进入视口高度测量');
+  const before = await layout();
+  const emergencyBefore = await emergencyButton.boundingBox();
+  assert(before.maxTop > 80, '测试图板没有足够滚动内容');
+  row.beforeScreenshot = await screenshot('before');
+
+  await swipeTiles(page, grid, 90);
+  await check(tabs).toBeHidden();
+  await check(banner).toBeHidden();
+  await check(expression).toBeHidden();
+  await check.poll(headerHeights).toEqual([0, 0, 0]);
+  await check.poll(async () => (await layout()).visibleHeight).toBeGreaterThan(before.visibleHeight + 200);
+  const after = await layout();
+  assert(after.scrollTop > 32);
+  const headerHeight = expandedHeaders.reduce((sum, height) => sum + height, 0);
+  assert(Math.abs(after.visibleHeight - before.visibleHeight - headerHeight) <= 2,
+    '图卡视口增量与收起区域高度不符');
+  assert.equal(after.tileHeight, before.tileHeight, '收起顶栏改变了图卡高度');
+  assert.equal(after.tileWidth, before.tileWidth, '收起顶栏改变了图卡宽度');
+  assert.equal(after.boardTop, 0);
+  assert.deepEqual(after.horizontalOverflow, [0, 0, 0]);
+  assert.deepEqual(await emergencyButton.boundingBox(), emergencyBefore,
+    '收起微信引导条或 Tab 时紧急求助按钮发生位移');
+  for (const control of [emergencyButton, back(page), button(bar, '退格'), button(bar, '清空')]) {
+    assert.equal(await hitInViewport(control), true, '收起后常驻控件被遮挡或移出视口');
+  }
+  assert.equal(await hitInViewport(output(page).first()), true, '已选图卡不可见');
+  row.afterScreenshot = await screenshot('after');
+  row.scrollCollapse = { before, after, expressionHeight, gainedPx: after.visibleHeight - before.visibleHeight };
+  const pinned = [emergencyButton, back(page), bar];
+  const pinnedBefore = await Promise.all(pinned.map(control => control.boundingBox()));
+  await grid.evaluate(node => { node.scrollTop += 30; });
+  await check.poll(async () => (await layout()).scrollTop).toBeGreaterThan(after.scrollTop);
+  assert.deepEqual(await Promise.all(pinned.map(control => control.boundingBox())), pinnedBefore);
+
+  await swipeTiles(page, grid, -44);
+  await check(tabs).toBeVisible();
+  await check(expression).toBeVisible();
+  await check.poll(headerHeights).toEqual(expandedHeaders);
+  assert((await layout()).scrollTop > 8, '下滑应在回到顶部前恢复 Tab');
+
+  await grid.evaluate(node => { node.scrollTop += 90; });
+  await check(tabs).toBeHidden();
+  await emergencyButton.tap();
+  const dialog = page.getByRole('dialog', { name: '紧急求助' });
+  await check(dialog).toBeVisible();
+  await button(dialog, '返回沟通').tap();
+  await check(dialog).toBeHidden();
+  await check(tabs).toBeVisible();
+  await check(expression).toBeVisible();
+
+  await grid.evaluate(node => { node.scrollTop += 90; });
+  await check(tabs).toBeHidden();
+  await grid.evaluate(node => { node.scrollTop = 0; });
+  await check(tabs).toBeVisible();
+  await check(expression).toBeVisible();
+  for (const control of await tabs.getByRole('button').all()) {
+    await check.poll(() => hitInViewport(control)).toBe(true);
+  }
+  await mode(page, 'receive');
+  await check(button(tabs, '我说，出图给 TA 看')).toHaveAttribute('aria-pressed', 'true');
+  await mode(page, 'express');
+  await check(button(tabs, 'TA 点图，帮 TA 说')).toHaveAttribute('aria-pressed', 'true');
+  await check(expression).toBeVisible();
+
+  await grid.evaluate(node => { node.scrollTop = 100; });
+  await check(tabs).toBeHidden();
+  await returnToParent(page);
+  await check(tabs).toBeVisible();
+  await check(expression).toBeVisible();
+  await check(back(page)).toBeHidden();
 }
 
 async function emergency(page) {
@@ -282,6 +438,14 @@ const cases = [
     assert.equal(sentenceRequests, 0);
     row.sentenceRequests = sentenceRequests;
   } },
+  ...[[360, 640], [390, 844]].map(([width, height]) => ({
+    id: 'patient-scroll-collapse-' + width,
+    options: {
+      viewport: { width, height }, hasTouch: true,
+      ...(width === 360 ? { userAgent: wechat } : { reducedMotion: 'reduce' })
+    },
+    test: collapsePatientTabs
+  })),
   ...[[360, 640], [390, 844]].map(([width, height]) => ({
     id: 'output-last-card-' + width,
     options: { viewport: { width, height }, hasTouch: true },

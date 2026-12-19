@@ -126,6 +126,21 @@
 .Board--receive .BoardSideButtonsContainer,
 .Board--receive .Board__communicator-toolbar,
 .Board--receive .Board__edit-toolbar { display: none; }
+.Board--patientBrowsing { overflow: hidden; }
+.Board--patientBrowsing .Board__output { flex: 0 0 auto; }
+.Board--patientBrowsing .BoardSideButtonsContainer { min-height: 0; overflow: hidden; }
+.Board--patientBrowsing .Board__tiles {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+}
+.Board--patientBrowsing .Board__tiles--fixed { overflow: hidden; }
+.Board--patientBrowsing .Board__tiles--fixed > div {
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+}
+.Board--patientBrowsing .Board__fixedPage { height: 450px; }
 .Board__output:not(:has(.SymbolOutput)) { display: none; }
 .Board__speechNotice { padding: 8px 16px; color: #344d48; background: #f2f7f5; }
 

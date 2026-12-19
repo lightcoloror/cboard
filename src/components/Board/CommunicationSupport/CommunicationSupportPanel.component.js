@@ -1430,7 +1430,9 @@ function CommunicationSupportWorkspace({
       }`}
     >
       {simplified ? <>
-        <WeChatBanner />
+        <div className="CommunicationSupportPanel__collapsibleHeader">
+          <div><WeChatBanner /></div>
+        </div>
         <div className="CommunicationSupportPanel__simpleHeader">
           <strong>图语家</strong>
           <PatientActionButton action={PATIENT_ACTION_IDS.emergency} color="secondary" variant="contained"
@@ -1445,10 +1447,14 @@ function CommunicationSupportWorkspace({
             </div>
           </details>
         </div>
-        <nav className="CommunicationSupportPanel__tabs" aria-label="沟通方式">
-          <Button startIcon={<ProgressiveActionIcon kind="receive" size={28} animatedSrc="/action-motion/receive.svg" />} aria-pressed={showReceiver} onClick={() => selectSimpleMode('receive')}>我说，出图给 TA 看</Button>
-          <Button startIcon={<ProgressiveActionIcon kind="express" size={28} animatedSrc="/action-motion/express.svg" />} aria-pressed={isExpanded} onClick={() => selectSimpleMode('express')}>TA 点图，帮 TA 说</Button>
-        </nav>
+        <div className="CommunicationSupportPanel__collapsibleHeader">
+          <div>
+            <nav className="CommunicationSupportPanel__tabs" aria-label="沟通方式">
+              <Button startIcon={<ProgressiveActionIcon kind="receive" size={28} animatedSrc="/action-motion/receive.svg" />} aria-pressed={showReceiver} onClick={() => selectSimpleMode('receive')}>我说，出图给 TA 看</Button>
+              <Button startIcon={<ProgressiveActionIcon kind="express" size={28} animatedSrc="/action-motion/express.svg" />} aria-pressed={isExpanded} onClick={() => selectSimpleMode('express')}>TA 点图，帮 TA 说</Button>
+            </nav>
+          </div>
+        </div>
       </> : <div className="CommunicationSupportPanel__header">
         <div>
           <h3 className="CommunicationSupportPanel__title">{copy.title}</h3>
@@ -1495,6 +1501,7 @@ function CommunicationSupportWorkspace({
         </div>
       </div>}
 
+      <div className="CommunicationSupportPanel__workspace">
       <div
         id="communication-caregiver-tools"
         className="CommunicationSupportPanel__caregiverTools"
@@ -1524,7 +1531,8 @@ function CommunicationSupportWorkspace({
         )}
       </div>
 
-      <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length)}>
+      <div className={simplified ? 'CommunicationSupportPanel__collapsibleHeader CommunicationSupportPanel__collapsibleExpression' : undefined}>
+        <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length)}>
           <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
             {clarificationOpen ? <Button onClick={closeClarification}>返回普通表达</Button> :
@@ -1672,6 +1680,8 @@ function CommunicationSupportWorkspace({
           </section>}
           </div>
         </div>
+        </div>
+      </div>
       <CommunicationReceiverDialog
         inline={simplified}
         open={showReceiver}

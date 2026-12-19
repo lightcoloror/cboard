@@ -255,7 +255,7 @@ async function main() {
           }
           try {
             await openBoard(page, { dismissWelcome: !keepWelcome });
-            await test({ page, item, row, profiles, locations, receiveRow: receive.get(item.id) });
+            await test({ page, item, row, profiles, locations, outputDir: out, receiveRow: receive.get(item.id) });
           } catch (error) {
             row.error = error.message;
           }

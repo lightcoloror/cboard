@@ -33,6 +33,24 @@ const intlMock = {
   formatMessage: ({ id }) => id
 };
 
+it('resets the mobile patient header on a Tab change and disables it in receiver mode', () => {
+  const wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', tiles: [] }} />);
+  wrapper.setState({ compactViewport: true });
+  const selectMode = wrapper.find('CommunicationSupportFeature').prop('onModeChange');
+  selectMode('express');
+  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
+  wrapper.setState({ patientHeaderCollapsed: true });
+  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(true);
+
+  selectMode('receive');
+  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(false);
+  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
+  selectMode('express');
+  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
+  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
+  wrapper.unmount();
+});
+
 it('renders without crashing', () => {
   const props = {
     intl: intlMock,

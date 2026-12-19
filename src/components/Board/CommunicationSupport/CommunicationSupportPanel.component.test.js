@@ -258,6 +258,20 @@ describe('CommunicationSupportPanel receiver flow', () => {
     initiallyExpanded: true
   };
 
+  test('patient expression is inside the scroll-collapse region and receiver content is outside it', () => {
+    const wrapper = mount(<CommunicationSupportPanel {...props} simplified output={mockedOutput} />);
+    try {
+      const region = wrapper.find('.CommunicationSupportPanel__collapsibleExpression');
+      expect(region.find('#communication-expression-panel').exists()).toBe(true);
+      expect(region.find('ExpressionLoopPanel').exists()).toBe(true);
+      expect(region.find('CommunicationReceiverDialog').exists()).toBe(false);
+      expect(wrapper.find('#communication-caregiver-tools').parents()
+        .someWhere(node => node.hasClass('CommunicationSupportPanel__collapsibleExpression'))).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('committed import, consecutive deletes and undo refresh the canonical list without another CAS write', async () => {
     const actual = jest.requireActual('../../../common/communicationSupport/localData');
     const { buildCommunicationSavedPhraseExport } = jest.requireActual('../../../common/communicationSupport/savedPhraseManagement');
