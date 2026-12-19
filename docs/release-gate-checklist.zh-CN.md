@@ -38,16 +38,16 @@ Beta 是体验／尝鲜通道，Stable 是稳定通道。每个候选包都记�
 ```powershell
 npm run verify:release-gate:beta
 npm run verify:release-gate:stable
-node scripts/release-gate.cjs --channel beta --skip-build --output-dir D:/used-by-codex/outputs/tuyujia-release-gate-20261216
+node scripts/release-gate.cjs --channel beta --skip-build --output-dir ./release-gate-output
 ```
 
 `--channel` 默认 `beta`，`--output-dir` 默认当前目录的 `release-gate-output/`。Windows 在本工作区执行完整门控时用工作区 watchdog 包裹，构建或全量测试按实际耗时设置上限。
 
 ```powershell
-python D:/used-by-codex/scripts/run_with_watchdog.py --hard-timeout 180 --idle-timeout 90 --heartbeat-sec 20 -- node scripts/release-gate.cjs --channel beta --skip-build --output-dir D:/used-by-codex/outputs/tuyujia-release-gate-20261216
+$env:WORKSPACE_ROOT = "<workspace-root>"
+python "$env:WORKSPACE_ROOT/scripts/run_with_watchdog.py" --hard-timeout 180 --idle-timeout 90 --heartbeat-sec 20 -- node scripts/release-gate.cjs --channel beta --skip-build --output-dir ./release-gate-output
 ```
 
 - **GO（退出码 0）**表示本地自动检查全部通过。按上表另核真机、线上冒烟与回滚记录。
 - **NO-GO（退出码 1）**表示有自动检查失败，含产物通道不符、禁用域名请求、启动或端口释放失败。报告列出失败项，修复后对指定候选包重跑。
 - 查看 `release-gate-report.json` 和 `release-gate-summary.md`。本地预览只绑定临时环回端口。浏览器场景隔离外部 HTTP 请求，旧 SW 刷新自动用例使用夹具，完整升级按表实测。
-

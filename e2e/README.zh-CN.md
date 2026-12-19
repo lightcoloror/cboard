@@ -10,7 +10,8 @@
 | `npm run test:e2e:full` | 轨 1 加导航、删除、紧急求助、欢迎卡与微信、全屏、API 故障、极端输入和连点。输出轨 2 盲测包，可按需调用外部裁判。 |
 
 ```powershell
-python D:/used-by-codex/scripts/run_with_watchdog.py --hard-timeout 240 --idle-timeout 90 --heartbeat-sec 20 -- npm.cmd run test:e2e:full -- --build-dir ./build --output-dir D:/used-by-codex/outputs/tuyujia-e2e-baseline-20261217
+$env:WORKSPACE_ROOT = "<workspace-root>"
+python "$env:WORKSPACE_ROOT/scripts/run_with_watchdog.py" --hard-timeout 240 --idle-timeout 90 --heartbeat-sec 20 -- npm.cmd run test:e2e:full -- --build-dir ./build --output-dir ../tuyujia-e2e-output
 ```
 
 可通过 `BUILD_PATH` 和 `E2E_OUTPUT_DIR` 设置默认路径。省略输出目录时在仓库旁创建独立目录，建议每次验证使用新的输出目录。可用 `E2E_BROWSER_CHANNEL=chrome` 或 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定浏览器。默认使用已安装的 Playwright Chromium，Windows 上缺少匹配包则用 Edge。默认并发 3，可用 `--workers 1` 串行排查。Stable 发布门控复用同一个构建运行 core，失败计入 NO-GO。遇到有记录的例外可明确传入 `--skip-e2e`，报告标为 SKIP。Beta 保留原门控。
