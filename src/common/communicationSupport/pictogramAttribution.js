@@ -52,7 +52,7 @@ export function normalizePictogramAttribution(value) {
   const hasSafeSourceUrl = isDevicePrivate
     ? sourceUrl.startsWith('device-private://')
     : Boolean(normalizeHttpsUrl(sourceUrl)) ||
-      (provider === 'tuyujia' && ['fill-up', 'hold-phone'].includes(originalId) &&
+      (provider === 'tuyujia' && ['fill-up', 'hold-phone', 'say-it-again'].includes(originalId) &&
         sourceUrl === `/symbols/tuyujia/${originalId}.svg`);
 
   if (
@@ -160,6 +160,13 @@ function buildBundledAttribution(value) {
     return normalizePictogramAttribution({
       provider: 'tuyujia', originalId: 'hold-phone', name: '图语家 · 矢量图卡',
       sourceUrl: '/symbols/tuyujia/hold-phone.svg',
+      author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
+    });
+  }
+  if (lowerImage === '/symbols/tuyujia/say-it-again.svg') {
+    return normalizePictogramAttribution({
+      provider: 'tuyujia', originalId: 'say-it-again', name: '图语家 · 矢量图卡',
+      sourceUrl: '/symbols/tuyujia/say-it-again.svg',
       author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
     });
   }

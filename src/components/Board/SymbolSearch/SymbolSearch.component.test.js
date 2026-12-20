@@ -101,7 +101,7 @@ describe('SymbolSearch tests', () => {
     ['叫医生', '请叫医生', '/symbols/arasaac/picinterpreter-care/32085.png', 'arasaac', '32085'],
     ['叫家人', '请叫家人', '/symbols/arasaac/picinterpreter-care/39610.png', 'arasaac', '39610'],
     ['护士', '护士', '/symbols/jellow/6308.png', 'globalsymbols', '6308'],
-    ['再说一遍', '再说一次', '/symbols/arasaac/picinterpreter-care/27363.png', 'arasaac', '27363'],
+    ['再说一遍', '再说一次', '/symbols/tuyujia/say-it-again.svg', 'tuyujia', 'say-it-again'],
     ['外卖饭盒', '外卖饭盒', '/symbols/tuyujia/takeaway-box-commons-70059284.png', 'wikimedia-commons', '70059284'],
     ['打电话', '打电话', '/symbols/arasaac/toCallOut.png', 'arasaac', '36306']
   ])('offers the confirmed local picture for %s with its attribution', (query, label, src, provider, originalId) => {

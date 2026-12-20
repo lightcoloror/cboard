@@ -54,7 +54,7 @@ describe('communication symbol matching with cboard defaults', () => {
       ['呼喊', '/symbols/mulberry/call_out_,_to.svg'],
       ['打电话', '/symbols/arasaac/toCallOut.png'],
       ['外卖饭盒', '/symbols/tuyujia/takeaway-box-commons-70059284.png'],
-      ['再说一次', '/symbols/arasaac/picinterpreter-care/27363.png']
+      ['再说一次', '/symbols/tuyujia/say-it-again.svg']
     ]) {
       const result = matchTextToCommunicationTiles(text, active, {
         intl,

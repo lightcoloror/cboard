@@ -61547,66 +61547,71 @@
     ]
   },
   "/symbols/arasaac/picinterpreter-care/27363.png": {
-    "decision": "用户确认换图",
+    "decision": "已换图",
     "selection": "01",
     "replacesImage": "/symbols/arasaac/picinterpreter-care/11752.png",
+    "replacementImage": "/symbols/tuyujia/say-it-again.svg",
     "sha256": "07b1efa9f10e051bf11adba41f43955a6d815b918b3bd9da78f29213645d7343",
     "visualDescription": "两个人面对面说话，气泡与问号表现对话理解遇阻。",
-    "visualNote": "用户选定 ARASAAC 27363 作为复述请求的情境提示，配合「再说一次」与原显式朗读。上游义项为「我不明白你说的话」。",
+    "visualNote": "原 ARASAAC 27363 上游义项为「我不明白你说的话」，静音遮字盲测第一眼易读成「没听懂」，已在 Batch 5 子流 B 替换为矢量循环说话图卡。",
     "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "arasaac/picinterpreter-care/27363.png",
+        "usage": "retained",
+        "id": "G08-053-27363-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "root",
         "tileId": "pi-home-repeat",
         "usage": "card",
         "id": "G08-053-0098",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "BJgYav2vp-",
         "tileId": "pi-quick-repeat",
         "usage": "card",
         "id": "G08-053-0099",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "pi-repair-v1",
         "tileId": "pi-repair-repeat",
         "usage": "card",
         "id": "G08-053-0100",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-repeat",
         "usage": "card",
         "id": "G08-053-0101",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-quick-repeat",
         "usage": "card",
         "id": "G08-053-0102",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-repair-repeat",
         "usage": "card",
         "id": "G08-053-0103",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       }
     ]
   },
@@ -61731,6 +61736,63 @@
         "usage": "retained",
         "id": "tuyujia/hold-phone.svg",
         "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/tuyujia/say-it-again.svg": {
+    "decision": "用户确认换图",
+    "replacesImage": "/symbols/arasaac/picinterpreter-care/27363.png",
+    "sha256": "28c6e614a10241f3b106bbaad254cd4748adf331e85bbda1a379e97c0a9c9eaf",
+    "visualDescription": "蓝色上衣的侧面说话人物向右张口发出三道蓝色声波，周围环绕两条首尾相接的绿色循环箭头，无文字或问号。",
+    "visualNote": "Batch 5 子流 B 替换 N50「再说一次」六个默认槽位（原 ARASAAC 27363 遮字易混为没听懂），采用发声波纹与双箭头循环图符，无文字、字母或拟声符号。",
+    "uses": [
+      {
+        "boardId": "root",
+        "tileId": "pi-home-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-root",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "pi-quick-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-quick",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "pi-repair-v1",
+        "tileId": "pi-repair-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-repair",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-home-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-common-home",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-quick-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-common-quick",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-repair-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-common-repair",
+        "decision": "用户确认换图",
+        "visual": "clear"
       }
     ]
   }

@@ -200,3 +200,13 @@ test.each(['help-me', 'afraid', 'hungry', 'shout', 'you', 'open-box'])('credits 
   expect(getPictogramAttribution({ image: '/symbols/tuyujia/' + name + '.png' }))
     .toMatchObject({ provider: 'tuyujia', originalId: name, name: '图语家 · AI 生成图卡' });
 });
+
+test('attributes shipped vector card say-it-again.svg to tuyujia', () => {
+  expect(getPictogramAttribution({ image: '/symbols/tuyujia/say-it-again.svg' }))
+    .toMatchObject({
+      provider: 'tuyujia',
+      originalId: 'say-it-again',
+      name: '图语家 · 矢量图卡',
+      sourceUrl: '/symbols/tuyujia/say-it-again.svg'
+    });
+});

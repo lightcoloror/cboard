@@ -72,13 +72,13 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/arasaac/picinterpreter-care/27363.png",
+          "image": "/symbols/tuyujia/say-it-again.svg",
           "id": "pi-home-repeat",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "27363"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "say-it-again"
         },
         {
           "label": "我痛",
@@ -460,13 +460,13 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/arasaac/picinterpreter-care/27363.png",
+          "image": "/symbols/tuyujia/say-it-again.svg",
           "id": "pi-quick-repeat",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "27363"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "say-it-again"
         },
         {
           "label": "我痛",
@@ -6263,13 +6263,13 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/arasaac/picinterpreter-care/27363.png",
+          "image": "/symbols/tuyujia/say-it-again.svg",
           "id": "pi-repair-repeat",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "27363"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "say-it-again"
         },
         {
           "label": "说慢一点",
@@ -6392,13 +6392,13 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/arasaac/picinterpreter-care/27363.png",
+          "image": "/symbols/tuyujia/say-it-again.svg",
           "id": "pi-home-repeat",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "27363"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "say-it-again"
         },
         {
           "label": "我痛",
@@ -6491,13 +6491,13 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/arasaac/picinterpreter-care/27363.png",
+          "image": "/symbols/tuyujia/say-it-again.svg",
           "id": "pi-quick-repeat",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "27363"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "say-it-again"
         },
         {
           "label": "我痛",
@@ -6950,13 +6950,13 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/arasaac/picinterpreter-care/27363.png",
+          "image": "/symbols/tuyujia/say-it-again.svg",
           "id": "pi-repair-repeat",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "27363"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "say-it-again"
         },
         {
           "label": "说慢一点",

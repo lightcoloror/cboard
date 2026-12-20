@@ -72,14 +72,15 @@ test('uses the existing room picture for the indoors card and finds it by its al
 });
 
 test('records the confirmed replacements without transferring earlier image judgments', () => {
-  const repeat = lookup('arasaac/picinterpreter-care/27363.png');
+  const repeat = lookup('tuyujia/say-it-again.svg');
   assert.equal(repeat.senses.length, 6);
   assert.equal(repeat.modelReview, undefined);
   for (const sense of repeat.senses) {
     assert.equal(sense.vocalization, '再说一次');
     assert.deepEqual(sense.synonyms.zh, ['重复一遍', '再说一遍']);
-    assert.equal(sense.source.originalId, '27363');
-    assert.equal(sense.source.copyrightHolder, 'Gobierno de Aragón');
+    assert.equal(sense.source.provider, 'tuyujia');
+    assert.equal(sense.source.originalId, 'say-it-again');
+    assert.equal(sense.review.visual, 'clear');
   }
   const box = lookup('tuyujia/takeaway-box-commons-70059284.png').senses[0];
   assert.equal(box.tileId, 'Uro7Rm9Mo');
@@ -93,10 +94,10 @@ test('records the confirmed replacements without transferring earlier image judg
   const phone = lookup('arasaac/toCallOut.png').senses[0];
   assert.deepEqual(phone.labels, { zh: '打电话', en: 'phone someone' });
   assert.equal(phone.source.originalId, '36306');
-  for (const image of ['arasaac/picinterpreter-care/11752.png', 'arasaac/takeawayContainer.png']) {
+  for (const image of ['arasaac/picinterpreter-care/11752.png', 'arasaac/picinterpreter-care/27363.png', 'arasaac/takeawayContainer.png']) {
     const previous = lookup(image);
     assert.equal(previous.senses[0].usage, 'retained');
-    assert.ok(previous.modelReview && previous.finalReview.priorUses.length);
+    assert.ok(previous.finalReview.priorUses.length);
   }
   const mismatches = data.assets.flatMap(asset =>
     asset.senses.filter(sense => sense.review.imageMismatch));

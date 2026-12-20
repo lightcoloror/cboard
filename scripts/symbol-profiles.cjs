@@ -28,6 +28,7 @@ const retained = {
   'arasaac/you.png': ['你', 'you', 'pronouns'],
   'arasaac/takeawayContainer.png': ['瓶罐组合', 'assorted cans and bottles', 'containers'],
   'arasaac/picinterpreter-care/11752.png': ['挤压红团', 'squeezing a red ball', 'actions'],
+  'arasaac/picinterpreter-care/27363.png': ['我不明白你说的话', 'I do not understand what you say', 'repair'],
   'arasaac/picinterpreter-care/32648.png': ['帮忙', 'help', 'actions'],
   'arasaac/picinterpreter-care/35271.png': ['医生和注射器', 'doctor and syringe', 'health'],
   'arasaac/picinterpreter-care/32528.png': ['轮椅', 'wheelchair', 'health'],
