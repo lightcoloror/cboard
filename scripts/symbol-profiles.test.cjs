@@ -103,4 +103,11 @@ test('records the confirmed replacements without transferring earlier image judg
     asset.senses.filter(sense => sense.review.imageMismatch));
   assert.equal(mismatches.length, 3);
   assert.ok(mismatches.every(sense => sense.usage === 'index'));
+
+  const handToMe = lookup('tuyujia/hand-to-me.svg');
+  assert.equal(handToMe.senses.length, 1);
+  assert.deepEqual(handToMe.senses[0].labels, { zh: '递给我', en: 'hand it to me' });
+  assert.equal(handToMe.senses[0].source.provider, 'tuyujia');
+  assert.equal(handToMe.senses[0].source.originalId, 'hand-to-me');
+  assert.equal(handToMe.senses[0].review.visual, 'clear');
 });

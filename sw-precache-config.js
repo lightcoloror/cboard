@@ -52,6 +52,7 @@ module.exports = {
     ...Object.values(emergencyPictograms).map(image => `${buildPath}${image}`),
     `${buildPrefix}symbols/mulberry/tuyujia-b1-*.png`,
     `${buildPrefix}symbols/tuyujia/hold-phone.svg`,
+    `${buildPrefix}symbols/tuyujia/hand-to-me.svg`,
     `${buildPrefix}symbols/mulberry/telephone_mobile_,_to.svg`,
     ...['first', 'next', 'toilet_,_go_to_the', 'confused_lady', 'left_hand', 'right_hand', 'tea', 'water']
       .map(name => `${buildPrefix}symbols/mulberry/${name}.svg`),

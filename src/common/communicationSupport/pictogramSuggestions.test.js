@@ -1,3 +1,5 @@
+import boardsFixture from '../../api/boards.json';
+import zhMessages from '../../translations/zh-CN.communication';
 import {
   PICTOGRAM_SUGGESTION_MODES,
   buildExpressionPictogramSuggestions
@@ -270,5 +272,55 @@ describe('expression pictogram suggestions', () => {
         {}
       ).tiles
     ).toEqual([]);
+  });
+
+  test('H26 hits the independent hand-to-me vector card from bundled boards after selecting water', () => {
+    const localizedBoards = boardsFixture.advanced.map(board =>
+      createBoardDTO({
+        ...board,
+        name: board.name || board.id,
+        tiles: (board.tiles || []).map(tile => ({
+          ...tile,
+          label:
+            tile.label ||
+            (tile.labelKey ? zhMessages[tile.labelKey] : '') ||
+            ''
+        }))
+      })
+    );
+    const waterBoard = localizedBoards.find(board =>
+      board.tiles.some(tile => tile.label === '水')
+    );
+    const waterTile = waterBoard.tiles.find(tile => tile.label === '水');
+
+    const afterWater = buildExpressionPictogramSuggestions(
+      localizedBoards,
+      [waterTile],
+      {},
+      { activeBoardId: waterBoard.id, limit: 6 }
+    );
+    const handToMeTile = afterWater.tiles.find(
+      tile => tile.id === 'tuyujia-hand-to-me'
+    );
+    expect(handToMeTile).toMatchObject({
+      id: 'tuyujia-hand-to-me',
+      label: '递给我',
+      image: '/symbols/tuyujia/hand-to-me.svg'
+    });
+    expect(afterWater.tiles.map(tile => tile.label)).toContain('递给我');
+    expect(afterWater.tiles.map(tile => tile.label)).not.toContain('给');
+
+    const afterHandToMe = buildExpressionPictogramSuggestions(
+      localizedBoards,
+      [handToMeTile],
+      {},
+      { activeBoardId: 'tuyujia-reviewed-common-v1', limit: 6 }
+    );
+    expect(afterHandToMe.tiles.slice(0, 4).map(tile => tile.label)).toEqual([
+      '水',
+      '茶',
+      '手机',
+      '药'
+    ]);
   });
 });

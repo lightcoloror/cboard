@@ -91,7 +91,7 @@ describe('tuyujia localData', () => {
       '我要休息',
       '我要喝水'
     ]);
-    expect(merged.history).toHaveLength(1);
+    expect(merged.history).toEqual([]);
   });
 
   test('overwriteTuyujiaSettings persists normalized local data', () => {

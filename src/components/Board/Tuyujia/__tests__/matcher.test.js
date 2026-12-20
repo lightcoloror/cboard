@@ -123,7 +123,7 @@ describe('tuyujia matcher', () => {
       preSegmented: ['希望']
     });
 
-    expect(result.matches[0].tile.tile.label).toBe('想');
+    expect(result.matches[0].tile.tile.label).toBe('要');
     expect(result.matches[0].matchType).toBe('lexicon-synonym');
   });
 

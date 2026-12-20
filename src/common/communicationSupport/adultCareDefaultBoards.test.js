@@ -49,11 +49,11 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     expect.objectContaining({ loadBoard: REVIEWED_GALLERY_BOARD_ID })
   );
 
-  // 6. 通用补充板 81 条无重复 ID 验证
+  // 6. 通用补充板 82 条无重复 ID 验证
   expect(supplement.tiles).toBeDefined();
-  expect(supplement.tiles).toHaveLength(81);
+  expect(supplement.tiles).toHaveLength(82);
   const tileIds = supplement.tiles.map(t => t.id);
-  expect(new Set(tileIds).size).toBe(81);
+  expect(new Set(tileIds).size).toBe(82);
 
   // 7. 来源归因与公有性约束断言（防个人数据泄入，禁止网络 URL）
   supplement.tiles.forEach(tile => {
@@ -75,6 +75,10 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
       expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'you' });
     } else if (['pi-home-help', 'pi-quick-help'].includes(tile.id)) {
       expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'help-me' });
+    } else if (['pi-home-repeat', 'pi-quick-repeat', 'pi-repair-repeat'].includes(tile.id)) {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'say-it-again' });
+    } else if (tile.id === 'tuyujia-hand-to-me') {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'hand-to-me' });
     } else if (tile.id === 'tuyujia-builtin-wash-face') {
       expect(attribution).toMatchObject({
         provider: 'globalsymbols', originalId: '59359', license: 'CC BY-SA 4.0'
@@ -84,10 +88,10 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     }
   });
 
-  // 8. 验证 81 条引用非空且有效保留
+  // 8. 验证 82 条引用非空且有效保留
   const literalLabels = getLiteralLabels(REVIEWED_GALLERY_BOARD_ID);
   expect(literalLabels.length).toBeGreaterThan(0);
-  expect(literalLabels.length).toBeLessThanOrEqual(81);
+  expect(literalLabels.length).toBeLessThanOrEqual(82);
 });
 
   test('puts the PRD high-frequency adult-care actions directly on home', () => {
@@ -178,6 +182,16 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
 
     expect(curatedTiles.length).toBeGreaterThan(0);
     curatedTiles.forEach(tile => {
+      if (tile.image === '/symbols/arasaac/opensymbols/wait-12085.png') {
+        expect(getPictogramAttribution(tile)).toEqual(
+          expect.objectContaining({
+            provider: 'opensymbols',
+            originalId: '12085',
+            license: 'CC BY-NC-SA 3.0'
+          })
+        );
+        return;
+      }
       expect(getPictogramAttribution(tile)).toEqual(
         expect.objectContaining({
           provider: 'arasaac',

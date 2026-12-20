@@ -210,3 +210,13 @@ test('attributes shipped vector card say-it-again.svg to tuyujia', () => {
       sourceUrl: '/symbols/tuyujia/say-it-again.svg'
     });
 });
+
+test('attributes shipped vector card hand-to-me.svg to tuyujia', () => {
+  expect(getPictogramAttribution({ image: '/symbols/tuyujia/hand-to-me.svg' }))
+    .toMatchObject({
+      provider: 'tuyujia',
+      originalId: 'hand-to-me',
+      name: '图语家 · 矢量图卡',
+      sourceUrl: '/symbols/tuyujia/hand-to-me.svg'
+    });
+});
