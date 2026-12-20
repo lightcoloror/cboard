@@ -61798,9 +61798,9 @@
   },
   "/symbols/tuyujia/hand-to-me.svg": {
     "decision": "新增独立图卡",
-    "sha256": "a5a8ab6407425a476b6118e54b9c5192ab999398fccb0e0daef580321e6df921",
-    "visualDescription": "左上角灰色袖口伸出的手拿着红色圆球，绿色箭头向下指向右侧蓝色上衣人物向左伸出的摊开手掌，无文字或字母。",
-    "visualNote": "Batch 7 子流 B 新增 H26 独立「递给我」纯矢量图卡，在「递给我/给我/给」搭配槽位中命中独立「递给我」图卡，无文字、字母或拟声符号。",
+    "sha256": "7559d43da8add97a95ebbb583973cf9b2cdd9ddbd6453ffd195344ea80cb8d91",
+    "visualDescription": "左侧灰衣人物伸手托出浅色立体方盒，右侧蓝色上衣人物向左伸出双手呈承接姿态，带白色描边的绿色箭头自方盒弯向右侧人物胸口，无文字或字母。",
+    "visualNote": "Batch 8 子流 1 优化 H26 独立「递给我」纯矢量图卡：将圆形物替换为浅色立体方盒消除接球歧义，增加右侧受者双手承接与指向胸口的绿色箭头，无文字、字母或拟声符号。",
     "uses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
