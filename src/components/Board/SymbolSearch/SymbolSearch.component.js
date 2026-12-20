@@ -45,6 +45,7 @@ const additionalBundledTerms = {
   'tuyujia-builtin-cold-water': ['冷水', '凉水', '冰水'],
   'pi-home-call-doctor': ['请叫医生', '叫医生', '找医生'],
   'pi-home-call-family': ['请叫家人', '叫家人', '找家人'],
+  'tuyujia-hand-to-me': ['递给我', '给我', '拿给我', '递过来'],
   S1SiXR9TXcFZ: ['护士']
 };
 const bundledSuggestions = new Map();

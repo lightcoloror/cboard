@@ -61795,5 +61795,21 @@
         "visual": "clear"
       }
     ]
+  },
+  "/symbols/tuyujia/hand-to-me.svg": {
+    "decision": "新增独立图卡",
+    "sha256": "a5a8ab6407425a476b6118e54b9c5192ab999398fccb0e0daef580321e6df921",
+    "visualDescription": "左上角灰色袖口伸出的手拿着红色圆球，绿色箭头向下指向右侧蓝色上衣人物向左伸出的摊开手掌，无文字或字母。",
+    "visualNote": "Batch 7 子流 B 新增 H26 独立「递给我」纯矢量图卡，在「递给我/给我/给」搭配槽位中命中独立「递给我」图卡，无文字、字母或拟声符号。",
+    "uses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "tuyujia-hand-to-me",
+        "usage": "card",
+        "id": "tuyujia/hand-to-me-common",
+        "decision": "新增独立图卡",
+        "visual": "clear"
+      }
+    ]
   }
 }

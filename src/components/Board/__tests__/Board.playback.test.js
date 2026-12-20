@@ -142,7 +142,7 @@ test('vocalized folders keep their new recording during the intended board trans
   instance.handleTileClick({ ...first, loadBoard: 'food' });
   updateProps({ board: target });
   expect(props.changeBoard).toHaveBeenLastCalledWith('food');
-  expect(props.history.push).toHaveBeenCalledWith('food');
+  expect(props.history.push).toHaveBeenCalledWith('/board/food');
   expect(props.changeOutput).not.toHaveBeenCalled();
   expect(audios[0].pause).not.toHaveBeenCalled();
 });

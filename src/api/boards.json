@@ -7127,6 +7127,17 @@
           "pictogramProvider": "arasaac",
           "pictogramOriginalId": "8322",
           "reviewedAt": "2026-10-15"
+        },
+        {
+          "id": "tuyujia-hand-to-me",
+          "label": "递给我",
+          "vocalization": "递给我",
+          "image": "/symbols/tuyujia/hand-to-me.svg",
+          "backgroundColor": "rgb(255, 241, 118)",
+          "communicationSynonyms": "给我,拿给我,递过来",
+          "communicationCategory": "actions",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "hand-to-me"
         }
       ]
     }
