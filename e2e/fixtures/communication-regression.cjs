@@ -76,9 +76,14 @@ module.exports = [
     common('browserCommunicationShare.lifecycle', 'P03 long image defaults to hiding synthetic private pictures'),
     component('ReceiverDisplay.lifecycle', 'one selected private occurrence is downloaded once and the preview resets')
   ]),
-  preserve('H14', '解码后才判可用，坏图与检查中可区分', [
+  preserve('H14', '解码后才判可用，坏图与检查中可区分，慢缓存不阻塞核心表达交互', [
     common('imageAvailability', 'embedded bytes must decode, and timeout differs from corruption'),
-    common('imageAvailability', 'an uncached packaged picture is not reported as deleted or offline-ready')
+    common('imageAvailability', 'an uncached packaged picture is not reported as deleted or offline-ready'),
+    common('browserImagePrecacheVerification', 'stalled CacheStorage reads time out to check-failed instead of blocking verification or preparation'),
+    component('LocalSnapshotImage.component', 'a stalled CacheStorage lookup times out cleanly to packaged or unavailable fallback without hanging'),
+    { layer: 'jest', file: 'src/components/Board/Symbol/Symbol.h14.test.js', name: 'renders readable fallback on broken image without blocking parent tile clicks, and recovers on valid source' },
+    { layer: 'jest', file: 'src/components/Board/Symbol/Symbol.h14.test.js', name: 'stalled IndexedDB lookup never delays immediate packaged image rendering or expression clicks' },
+    browser('full', 'batch4-H14')
   ], '旧缓存冷启动上的设备实测'),
   preserve('H15', '导入导出往返，重复及坏图保护旧数据', [
     common('savedPhraseManagement', 'round-trips the neutral export and accepts legacy Tuyujia JSON'),
@@ -86,12 +91,14 @@ module.exports = [
     common('savedPhraseUse', 'capacity, duplicate text and read-only do not overwrite; retry succeeds'),
     common('savedPhraseMaintenance', 'imports 99 and 100 total phrases while refusing all of a 101 phrase batch')
   ]),
-  preserve('H16', '高对比和隐藏项更新，末卡仍可点击，固定板保位置', [
+  preserve('H16', '高对比和隐藏项更新，末卡仍可点击，固定板保位置，360px 200% 设置完整可达无溢出', [
     component('CommunicationAccessibilityDialog.component', 'updates high contrast through the shared preferences contract'),
     component('CommunicationAccessibilityDialog.component', 'never lets the caregiver hide the last visible matching board'),
+    component('CommunicationAccessibilityDialog.component', 'H16 keeps responsive header and updates font size, grid columns and S05 auto-read controls'),
     browser('full', 'output-last-card-360'),
+    browser('full', 'batch4-H16'),
     common('pictogramOrdering', 'moves only expression tiles and keeps navigation positions stable')
-  ], '设置切换后列数与字号需要端到端核对'),
+  ]),
   preserve('H17', '模拟超时与丢 ACK 用原身份恢复，撤回阻止回填', [
     common('audioOutbox', 'retries the same chunk and commit after their ACKs are lost'),
     common('audioOutbox', 'a sealed revoked recording completes without delivering a transcript'),

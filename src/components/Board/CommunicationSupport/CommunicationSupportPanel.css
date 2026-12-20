@@ -315,10 +315,20 @@
 }
 
 .CommunicationSupportPanel__caregiverTools {
+  flex-wrap: wrap;
   justify-content: flex-end;
   margin-top: 10px;
   border-top: 1px solid #d8e3f2;
   padding-top: 10px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.CommunicationSupportPanel__caregiverTools .MuiButton-root {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .CommunicationSupportPanel__caregiverTools[hidden] {
@@ -643,34 +653,92 @@
   flex: 1;
 }
 
+.CommunicationSupportPanel__accessibilityHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 16px;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.CommunicationSupportPanel__accessibilityHeader .MuiButton-root {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__accessibilityTitle {
+  padding: 0 !important;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__accessibilityTitle .MuiTypography-root {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
 .CommunicationSupportPanel__accessibilityScreen {
   box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
   background: #f7f9fb;
+}
+
+.CommunicationSupportPanel__accessibilityScreen .MuiButton-root {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .CommunicationSupportPanel__preferenceSection {
   box-sizing: border-box;
-  max-width: 960px;
+  min-width: 0;
+  max-width: min(960px, 100%);
   margin: 0 auto 18px;
   border: 1px solid #d8e3f2;
   border-radius: 16px;
   background: #fff;
   padding: 18px;
+  overflow-wrap: anywhere;
 }
 
 .CommunicationSupportPanel__preferenceSection h4 {
   margin: 0;
   color: #133152;
-  font-size: 18px;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
 }
 
 .CommunicationSupportPanel__preferenceRow,
 .CommunicationSupportPanel__preferenceGroup,
 .CommunicationSupportPanel__boardVisibilityRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .CommunicationSupportPanel__accessibilityHeader {
+    padding: 8px 12px;
+  }
+
+  .CommunicationSupportPanel__accessibilityScreen {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .CommunicationSupportPanel__preferenceSection {
+    padding: 12px;
+  }
 }
 
 .CommunicationSupportPanel__preferenceRow,

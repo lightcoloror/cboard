@@ -15,6 +15,49 @@ const SW_PRECACHE_HASH_PARAM = '_sw-precache';
 // i.e. a non-empty 32-character hexadecimal digest. Only that exact single
 // parameter shape is accepted as this project's cache-busting key.
 const SW_PRECACHE_HASH_PATTERN = /^[0-9a-f]{32}$/i;
+export const DEFAULT_IMAGE_CACHE_TIMEOUT_MS = 1500;
+
+export function withCacheTimeout(
+  work,
+  timeoutMs = DEFAULT_IMAGE_CACHE_TIMEOUT_MS,
+  message = 'Image cache timed out',
+  signal = null
+) {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return Promise.resolve().then(work);
+  }
+  let timer = null;
+  let onAbort = null;
+  const operation = Promise.resolve().then(work);
+  operation.catch(() => {});
+  return Promise.race([
+    operation,
+    new Promise((_, reject) => {
+      if (signal && signal.aborted) {
+        reject(new Error('Image cache operation aborted'));
+        return;
+      }
+      timer = setTimeout(() => {
+        reject(new Error(message));
+      }, timeoutMs);
+      if (signal && typeof signal.addEventListener === 'function') {
+        onAbort = () => {
+          if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+          }
+          reject(new Error('Image cache operation aborted'));
+        };
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+    })
+  ]).finally(() => {
+    if (timer !== null) clearTimeout(timer);
+    if (signal && onAbort && typeof signal.removeEventListener === 'function') {
+      signal.removeEventListener('abort', onAbort);
+    }
+  });
+}
 
 function resolveUrl(value, baseUrl) {
   try {
@@ -138,16 +181,24 @@ async function findCachedImageResponse(source, { cacheStorage, kind, pageUrl }) 
 // another cached version.
 export async function findLocalImageResponse(source, {
   cacheStorage = globalThis.caches,
-  baseUrl = globalThis.location && globalThis.location.href
+  baseUrl = globalThis.location && globalThis.location.href,
+  cacheTimeoutMs = DEFAULT_IMAGE_CACHE_TIMEOUT_MS,
+  signal = null
 } = {}) {
   if (!cacheStorage) return undefined;
   const kind = classifyImageReference(source);
   if (kind !== 'packaged' && kind !== 'remote-only') return undefined;
-  return findCachedImageResponse(source, {
-    cacheStorage,
-    kind,
-    pageUrl: resolveUrl(baseUrl)
-  });
+  return withCacheTimeout(
+    () =>
+      findCachedImageResponse(source, {
+        cacheStorage,
+        kind,
+        pageUrl: resolveUrl(baseUrl)
+      }),
+    cacheTimeoutMs,
+    'Image cache lookup timed out',
+    signal
+  );
 }
 
 export function decodeBrowserImage(source, ImageClass = globalThis.Image) {
@@ -171,7 +222,8 @@ export function decodeBrowserImage(source, ImageClass = globalThis.Image) {
 export async function verifyBrowserLocalImage(source, {
   decode = decodeBrowserImage,
   cacheStorage = globalThis.caches,
-  baseUrl = globalThis.location && globalThis.location.href
+  baseUrl = globalThis.location && globalThis.location.href,
+  cacheTimeoutMs = DEFAULT_IMAGE_CACHE_TIMEOUT_MS
 } = {}) {
   const kind = classifyImageReference(source);
   if (kind === 'embedded') {
@@ -183,7 +235,11 @@ export async function verifyBrowserLocalImage(source, {
     let url;
     try {
       const pageUrl = resolveUrl(baseUrl);
-      const response = await findCachedImageResponse(source, { cacheStorage, kind, pageUrl });
+      const response = await withCacheTimeout(
+        () => findCachedImageResponse(source, { cacheStorage, kind, pageUrl }),
+        cacheTimeoutMs,
+        'Image cache lookup timed out'
+      );
       // A cold browser may display the resource from HTTP cache while the
       // Service Worker cache is still preparing. Absence here proves neither
       // a deleted file nor offline availability; never fetch during a check.
@@ -191,8 +247,12 @@ export async function verifyBrowserLocalImage(source, {
       // A cached entry that reports a non-success status is not usable local
       // evidence, even if its bytes could still be decoded.
       if (response.ok === false) return { status: 'corrupt' };
-      const blob = await response.blob();
-      if (!blob.size) return { status: 'corrupt' };
+      const blob = await withCacheTimeout(
+        () => response.blob(),
+        cacheTimeoutMs,
+        'Image cache blob timed out'
+      );
+      if (!blob || !blob.size) return { status: 'corrupt' };
       url = URL.createObjectURL(blob);
       return { status: 'available', ...(await decode(url)) };
     } catch (error) { return { status: /decode|dimensions/i.test(String(error)) ? 'corrupt' : 'check-failed' }; }
@@ -206,7 +266,8 @@ export async function verifyBrowserLocalImage(source, {
 export async function prepareSelectedPackagedImages(items, {
   cacheStorage = globalThis.caches, fetchImage = globalThis.fetch,
   decode = decodeBrowserImage, isCurrent = () => true,
-  baseUrl = globalThis.location && globalThis.location.href
+  baseUrl = globalThis.location && globalThis.location.href,
+  cacheTimeoutMs = DEFAULT_IMAGE_CACHE_TIMEOUT_MS
 } = {}) {
   if (!cacheStorage || typeof fetchImage !== 'function') return [];
   const pageUrl = resolveUrl(baseUrl);
@@ -215,7 +276,7 @@ export async function prepareSelectedPackagedImages(items, {
       (!tile.pictogramAttribution || tile.pictogramAttribution.provider !== 'device-private'))
     .map(tile => tile.image)
     .filter(source => typeof source === 'string' &&
-      /^\/symbols\/(arasaac|mulberry|cboard|jellow|picom|tuyujia)\/[A-Za-z0-9_.,()' /-]+\.(png|jpe?g|gif|webp|svg)$/i.test(source) &&
+      /^\/symbols\/(arasaac|mulberry|cboard|jellow|picom|tuyujia|curated-v1)\/[A-Za-z0-9_.,()' /-]+\.(png|jpe?g|gif|webp|svg)$/i.test(source) &&
       !source.split('/').includes('..')))];
   const results = [];
   for (const source of sources) {
@@ -224,7 +285,11 @@ export async function prepareSelectedPackagedImages(items, {
     try {
       // Same lookup as the read-only availability check, so an entry under the
       // sw-precache hash key is not downloaded a second time.
-      const cached = await findCachedImageResponse(source, { cacheStorage, kind: 'packaged', pageUrl });
+      const cached = await withCacheTimeout(
+        () => findCachedImageResponse(source, { cacheStorage, kind: 'packaged', pageUrl }),
+        cacheTimeoutMs,
+        'Image cache lookup timed out'
+      );
       if (!isCurrent()) break;
       // A corrupt existing item needs the explicit repair flow; never silently
       // replace an existing cached image during text matching.
@@ -240,24 +305,40 @@ export async function prepareSelectedPackagedImages(items, {
       clearTimeout(timer);
       if (!isCurrent()) break;
       if (!response.ok) throw new Error('Packaged image unavailable');
-      const blob = await response.clone().blob();
-      if (!blob.size) throw new Error('Empty image');
+      const blob = await withCacheTimeout(
+        () => response.clone().blob(),
+        cacheTimeoutMs,
+        'Packaged image blob timed out'
+      );
+      if (!blob || !blob.size) throw new Error('Empty image');
       objectUrl = URL.createObjectURL(blob);
       await decode(objectUrl);
       if (!isCurrent()) break;
-      const cache = await cacheStorage.open(`symbols-${source.split('/')[2]}`);
+      const cache = await withCacheTimeout(
+        () => cacheStorage.open(`symbols-${source.split('/')[2]}`),
+        cacheTimeoutMs,
+        'Image cache open timed out'
+      );
       if (!isCurrent()) break;
       // Re-check after the download: another tab or the service worker may have
       // written the same image meanwhile. Existing bytes, including corrupt
       // ones, are preserved and repaired only by the explicit repair flow.
-      if (await findCachedImageResponse(source, { cacheStorage, kind: 'packaged', pageUrl })) {
+      if (await withCacheTimeout(
+        () => findCachedImageResponse(source, { cacheStorage, kind: 'packaged', pageUrl }),
+        cacheTimeoutMs,
+        'Image cache lookup timed out'
+      )) {
         results.push({ source, status: 'existing-cache' });
         continue;
       }
       if (!isCurrent()) break;
-      await cache.put(source, response);
+      await withCacheTimeout(
+        () => cache.put(source, response),
+        cacheTimeoutMs,
+        'Image cache write timed out'
+      );
       if (!isCurrent()) break;
-      results.push({ source, ...(await verifyBrowserLocalImage(source, { cacheStorage, decode, baseUrl })) });
+      results.push({ source, ...(await verifyBrowserLocalImage(source, { cacheStorage, decode, baseUrl, cacheTimeoutMs })) });
     } catch (_) { results.push({ source, status: 'check-failed' }); }
     finally { clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); }
   }

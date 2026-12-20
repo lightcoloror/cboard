@@ -122,4 +122,54 @@ describe('CommunicationAccessibilityDialog', () => {
 
     expect(onReplayOnboarding).toHaveBeenCalledTimes(1);
   });
+
+  test('H16 keeps responsive header and updates font size, grid columns and S05 auto-read controls', () => {
+    const onChange = jest.fn();
+    const wrapper = mount(
+      <CommunicationAccessibilityDialog
+        open
+        onClose={jest.fn()}
+        boards={boards}
+        value={DEFAULT_COMMUNICATION_PREFERENCES}
+        onChange={onChange}
+      />
+    );
+
+    expect(
+      wrapper.find('.CommunicationSupportPanel__accessibilityHeader')
+    ).toHaveLength(1);
+    expect(
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '返回沟通')
+    ).toHaveLength(1);
+
+    wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '超大')
+      .first()
+      .simulate('click');
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fontSize: 'extra-large' })
+    );
+
+    wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '大图')
+      .first()
+      .simulate('click');
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ gridColumns: 2 })
+    );
+
+    wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '已关闭（默认）')
+      .first()
+      .simulate('click');
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selectedTileAutoReadEnabled: true })
+    );
+    wrapper.unmount();
+  });
 });

@@ -49,6 +49,7 @@ test('requires a currently reviewed source ID when the previous gateway omits la
 
 test.each([
   '/pictograms/arasaac/35949/image',
+  '/pictograms/curated/walking-aid-01/image',
   '/pictograms/opensymbols/c3ludGhldGlj.0123456789abcdef0123456789abcdef/image',
   '/pictograms/globalsymbols/c3ludGhldGlj.0123456789abcdef0123456789abcdef/image'
 ])(
@@ -99,6 +100,8 @@ test.each([
 test.each([
   '/pictograms/globalsymbols/unsigned/image',
   '/pictograms/globalsymbols/c3ludGhldGlj.1234/image',
+  '/pictograms/curated/UPPERCASE/image',
+  '/pictograms/curated/../secret/image',
   '/pictograms/unknown/c3ludGhldGlj.0123456789abcdef0123456789abcdef/image',
   '/communication/private-library/image',
   'https://globalsymbols.com/uploads/image.png'
@@ -111,5 +114,43 @@ test.each([
     expect(get).not.toHaveBeenCalled();
   } finally {
     get.mockRestore();
+  }
+});
+
+test('R-012 filters missing-image and private-library paths at search time while accepting trusted curated media', async () => {
+  expect(resolveTrustedApiMediaUrl('')).toBe('');
+  expect(resolveTrustedApiMediaUrl('   ')).toBe('');
+  const post = jest.spyOn(API.axiosInstance, 'post').mockResolvedValue({
+    data: {
+      results: [
+        { token: '助行架', pictogram: { id: 'no-img', imageUrl: '' } },
+        {
+          token: '助行架',
+          pictogram: {
+            id: 'private-leak',
+            imageUrl: '/communication/private-library/image'
+          }
+        },
+        {
+          token: '助行架',
+          pictogram: {
+            id: 'curated-ok',
+            imageUrl: '/pictograms/curated/walking-aid-01/image'
+          }
+        }
+      ],
+      completedTokens: ['助行架']
+    }
+  });
+  try {
+    const response = await API.searchCommunicationPictograms(['助行架'], {
+      compareLibraries: true
+    });
+    expect(response.results.map(item => item.pictogram.id)).toEqual([
+      'curated-ok'
+    ]);
+    expect(response.completedTokens).toEqual([]);
+  } finally {
+    post.mockRestore();
   }
 });

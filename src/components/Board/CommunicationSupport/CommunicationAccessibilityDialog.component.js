@@ -55,10 +55,23 @@ export default function CommunicationAccessibilityDialog({
       onClose={onClose}
       aria-labelledby="communication-accessibility-dialog-title"
     >
-      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={onClose} style={{ minHeight: 44 }}>返回沟通</Button>
-      <DialogTitle id="communication-accessibility-dialog-title" style={{ padding: 0 }}>
-        显示与易用性
-      </DialogTitle></div>
+      <div className="CommunicationSupportPanel__accessibilityHeader">
+        <Button
+          startIcon={<ArrowBackIcon />}
+          color="primary"
+          variant="contained"
+          onClick={onClose}
+          style={{ minHeight: 44 }}
+        >
+          返回沟通
+        </Button>
+        <DialogTitle
+          id="communication-accessibility-dialog-title"
+          className="CommunicationSupportPanel__accessibilityTitle"
+        >
+          显示与易用性
+        </DialogTitle>
+      </div>
       <DialogContent className="CommunicationSupportPanel__accessibilityScreen">
         <section className="CommunicationSupportPanel__preferenceSection">
           <h4>视觉显示</h4>

@@ -6,7 +6,8 @@ const PUBLIC_PICTOGRAM_PROVIDERS = new Set([
   'wikimedia-commons',
   'cboard',
   'cboard-default',
-  'tuyujia'
+  'tuyujia',
+  'tuyujia-curated'
 ]);
 
 export const DEVICE_PRIVATE_PICTOGRAM_PROVIDER = 'device-private';
