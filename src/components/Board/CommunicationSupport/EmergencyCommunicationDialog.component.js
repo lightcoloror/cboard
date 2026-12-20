@@ -14,6 +14,7 @@ export default function EmergencyCommunicationDialog({
   open,
   onClose,
   onSpeak,
+  onStop,
   onConfirm
 }) {
   const [selected, setSelected] = useState(null);
@@ -52,6 +53,18 @@ export default function EmergencyCommunicationDialog({
         <PatientActionButton action={PATIENT_ACTION_IDS.back} color="primary" variant="contained"
           onClick={onClose} label="返回" ariaLabel="返回沟通" style={{ minWidth: 44, minHeight: 44 }} />
         <DialogTitle id="communication-emergency-title" style={{ padding: 0 }}>紧急求助</DialogTitle>
+        <PatientActionButton
+          action={PATIENT_ACTION_IDS.stop}
+          color="secondary"
+          variant="outlined"
+          disabled={typeof onStop !== 'function'}
+          onClick={() => {
+            if (typeof onStop === 'function') onStop();
+          }}
+          label="停止播报"
+          ariaLabel="停止播报"
+          style={{ minWidth: 44, minHeight: 44, marginLeft: 'auto' }}
+        />
       </div>
       <DialogContent className="CommunicationSupportPanel__emergencyScreen">
         <p className="CommunicationSupportPanel__emergencyHint">
@@ -106,9 +119,11 @@ EmergencyCommunicationDialog.propTypes = {
   open: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSpeak: PropTypes.func.isRequired,
+  onStop: PropTypes.func,
   onConfirm: PropTypes.func.isRequired
 };
 
 EmergencyCommunicationDialog.defaultProps = {
-  open: false
+  open: false,
+  onStop: null
 };

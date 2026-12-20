@@ -226,9 +226,13 @@ export function applyOnlineExpressionClarifications(localState, response) {
   if (!allowed.length || response?.isOfflineFallback === true) return localState;
   const ranked = filterExpressionClarificationCandidates(allowed, response?.candidates);
   if (!ranked.length) return localState;
+  const candidateSentences = [...new Set([localState.candidateSentences[0], ...ranked, ...allowed])];
   return {
     ...localState,
-    candidateSentences: [...new Set([localState.candidateSentences[0], ...ranked, ...allowed])],
+    candidateSentences,
+    aiCandidateIndices: candidateSentences.flatMap((text, index) =>
+      index > 0 && ranked.includes(text) ? [index] : []
+    ),
     selectedIndex: null,
     needsPartnerChoice: true,
     partnerSelected: false,
@@ -254,14 +258,18 @@ export function applyCommunicationAiSentenceResponse(
 
   if (!localState || !candidates.length) return localState;
 
+  // Keep valid AI alternatives first. A short/duplicate response is topped
+  // up locally, never by issuing another paid request.
+  const candidateSentences = filterFaithfulExpressionCandidates(labels, [
+    ...candidates,
+    ...localState.candidateSentences
+  ]).slice(0, normalizeCandidateCount(candidateCount));
   return {
     ...localState,
-    // Keep valid AI alternatives first. A short/duplicate response is topped
-    // up locally, never by issuing another paid request.
-    candidateSentences: filterFaithfulExpressionCandidates(labels, [
-      ...candidates,
-      ...localState.candidateSentences
-    ]).slice(0, normalizeCandidateCount(candidateCount)),
+    candidateSentences,
+    aiCandidateIndices: candidateSentences.flatMap((text, index) =>
+      candidates.includes(text) ? [index] : []
+    ),
     selectedIndex: null,
     candidateProvider: String(
       (response && response.provider) || 'cboard-api-ai'

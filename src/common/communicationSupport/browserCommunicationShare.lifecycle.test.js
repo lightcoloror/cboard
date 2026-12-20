@@ -302,3 +302,52 @@ test('a private grant cannot be transferred to a different destination or image 
   expect(f.dependencies.loadImage).not.toHaveBeenCalled();
   expect(f.dependencies.downloadBlob).not.toHaveBeenCalled();
 });
+
+test('N35 preserves >2048-char granted private data URI while keeping N34/P03 default isolation', async () => {
+  const f = fixture();
+  const longPrivateDataUri = `data:image/png;base64,${'C'.repeat(2490)}`;
+  const privateItems = [
+    {
+      ...items[0],
+      personId: 'synthetic-person',
+      image: longPrivateDataUri,
+      attribution: { provider: 'device-private', originalId: 'synthetic-person' }
+    },
+    items[1]
+  ];
+
+  // Default share hides private image (N34/P03).
+  await f.port.shareReceiverImage(privateItems, { destination: 'download' });
+  expect(f.dependencies.loadImage.mock.calls.map(([source]) => source)).toEqual([
+    items[1].image
+  ]);
+
+  // Single-use explicit grant passes the full >2048-char source without truncation.
+  f.dependencies.loadImage.mockClear();
+  const permission = createReceiverSharePermission(
+    privateItems,
+    [0],
+    'download',
+    () => true
+  );
+  await expect(
+    f.port.shareReceiverImage(privateItems, {
+      destination: 'download',
+      permission
+    })
+  ).resolves.toMatchObject({ ok: true, mode: 'downloaded' });
+  expect(f.dependencies.loadImage.mock.calls.map(([source]) => source)).toEqual([
+    longPrivateDataUri,
+    items[1].image
+  ]);
+  expect(f.dependencies.loadImage.mock.calls[0][0].length).toBe(
+    longPrivateDataUri.length
+  );
+
+  // Subsequent default call reverts to hiding the private image.
+  f.dependencies.loadImage.mockClear();
+  await f.port.shareReceiverImage(privateItems, { destination: 'download' });
+  expect(f.dependencies.loadImage.mock.calls.map(([source]) => source)).toEqual([
+    items[1].image
+  ]);
+});

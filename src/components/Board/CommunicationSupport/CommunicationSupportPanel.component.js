@@ -2059,6 +2059,7 @@ function CommunicationSupportWorkspace({
         open={showEmergency}
         onClose={() => setShowEmergency(false)}
         onSpeak={onSpeak}
+        onStop={onCancelSpeech}
         onConfirm={handleEmergencyConfirm}
       />
       {!demoMode && (

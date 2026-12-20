@@ -2970,3 +2970,60 @@
   object-fit: contain;
   margin-inline-end: 8px;
 }
+
+.CommunicationSupportPanel__literalPreview .CommunicationSupportPanel__candidatePictograms {
+  justify-content: center;
+  gap: 8px;
+}
+
+.CommunicationSupportPanel__literalPreview .CommunicationSupportPanel__candidatePictogram {
+  width: clamp(90px, 30vw, 150px);
+  height: clamp(90px, 30vw, 150px);
+  flex-basis: clamp(90px, 30vw, 150px);
+  padding: 5px;
+  background: white;
+}
+
+.CommunicationSupportPanel__literalPreview .CommunicationSupportPanel__candidatePictogram img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ExpressionSources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-block: 4px;
+}
+
+.ExpressionSources__target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ExpressionSources__target .CommunicationSupportPanel__candidatePictograms {
+  margin: 0;
+  max-width: 100%;
+}
+
+.ExpressionSources__target,
+.ExpressionSources small {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.ExpressionSources button {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  font-size: 16px;
+  flex-wrap: wrap;
+}

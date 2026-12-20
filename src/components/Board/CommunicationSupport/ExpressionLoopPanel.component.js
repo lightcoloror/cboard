@@ -25,9 +25,15 @@ import {
 import { useExplicitConfirmation } from '../../../common/communicationSupport/useExplicitConfirmation';
 import Button from '@material-ui/core/Button';
 import ActionPictogramIcon from './ActionPictogramIcon';
+import CheckIcon from '@material-ui/icons/Check';
 import EditIcon from '@material-ui/icons/Edit';
 import FactCheckIcon from '@material-ui/icons/AssignmentTurnedIn';
 import FullscreenIcon from '@material-ui/icons/Fullscreen';
+import GroupIcon from '@material-ui/icons/Group';
+import HistoryIcon from '@material-ui/icons/History';
+import PersonIcon from '@material-ui/icons/Person';
+import TouchAppIcon from '@material-ui/icons/TouchApp';
+import UndoIcon from '@material-ui/icons/Undo';
 import VolumeUpIcon from '@material-ui/icons/VolumeUp';
 import {
   CANDIDATE_FEEDBACK,
@@ -68,7 +74,6 @@ import {
   selectExpressionCandidate
 } from '../../../common/communicationSupport/expressionPipeline';
 import {
-  buildClarificationFollowupState,
   resolveFollowupReviewedOutput
 } from '../../../common/communicationSupport/clarificationFollowups';
 import {
@@ -212,6 +217,15 @@ function restoreExpressionCandidateRows(pipeline, feedback) {
   const restored = {
     ...pipeline,
     candidateSentences: [selected],
+    ...(Array.isArray(pipeline.aiCandidateIndices)
+      ? {
+          aiCandidateIndices: pipeline.aiCandidateIndices.includes(
+            pipeline.selectedIndex
+          )
+            ? [0]
+            : []
+        }
+      : {}),
     originalSentence: selected,
     selectedIndex: null
   };
@@ -428,6 +442,7 @@ export default function ExpressionLoopPanel({
   const draftReadyRef = useRef(!initialBlocked);
   const awaitingInitialClearRef = useRef(Boolean(initialDraft));
   const draftCompletedRef = useRef(initialDraft?.status === 'confirmed');
+  const signedHereRef = useRef(null);
   const lastDraftSnapshotRef = useRef(null);
   const confirmPendingRef = useRef(false);
   const initialLoopStateRef = useRef(null);
@@ -599,16 +614,8 @@ export default function ExpressionLoopPanel({
   const hasAbstained =
     confirmation.state.status === CONFIRMATION_STATUS.abstain;
   const [expressionConfirmError, setExpressionConfirmError] = useState('');
-  const [sentenceReview, setPartnerReview] = useState(null);
-  const sentenceReviewRef = useRef(null);
-  const sentenceReviewIsCurrent =
-    sentenceReview &&
-    sentenceReview.pipeline === loopState &&
-    sentenceReview.confirmation === confirmation.state &&
-    active &&
-    showSentenceTools &&
-    !needsWording &&
-    !isConfirmed;
+  const [sourcePrompt, setSourcePrompt] = useState(null);
+  const sourcePromptRef = useRef(null);
   const [isSharingExpression, setIsSharingExpression] = useState(false);
   const [expressionShareNotice, setExpressionShareNotice] = useState('');
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
@@ -635,6 +642,24 @@ export default function ExpressionLoopPanel({
   const candidatesRejectedRef = useRef(candidatesRejected);
   const [playbackPhrase, setPlaybackPhrase] = useState(null);
   const [candidatePreviewOpen, setCandidatePreviewOpen] = useState(false);
+  // Never carry an attribution choice into another view, revision or mount.
+  React.useLayoutEffect(() => {
+    setSourcePrompt(null);
+    return () => {
+      sourcePromptRef.current = null;
+    };
+  }, [
+    confirmation.state,
+    loopState,
+    active,
+    candidatePreviewOpen,
+    showSentenceTools,
+    showPictureTools,
+    candidatesRejected,
+    isPreparingPicture,
+    restoreChoice,
+    conversationSessionId
+  ]);
   useEffect(
     () => {
       setCandidatePreviewOpen(false);
@@ -673,7 +698,6 @@ export default function ExpressionLoopPanel({
   const sharePendingRef = useRef(false);
   const shareMountedRef = useRef(true);
   const shareContextRef = useRef(null);
-  const followupRejectedSignatureRef = useRef(null);
   const appliedClarificationChoiceRef = useRef(null);
 
   useEffect(
@@ -827,7 +851,8 @@ export default function ExpressionLoopPanel({
 
       if (candidatesChanged) {
         if (outputChanged || sessionChanged) {
-          followupRejectedSignatureRef.current = null;
+          setPartnerText('');
+          signedHereRef.current = null;
         }
         if (!isInitial) {
           draftCompletedRef.current = false;
@@ -878,6 +903,7 @@ export default function ExpressionLoopPanel({
 
       if (sessionChanged) {
         draftCompletedRef.current = false;
+        signedHereRef.current = null;
         setRepairSource(null);
         aiRunRef.current += 1;
         aiPendingRef.current = false;
@@ -902,56 +928,10 @@ export default function ExpressionLoopPanel({
     ]
   );
 
-  useEffect(
-    () => {
-      if (!clarificationActive) return;
-      setShowSentenceTools(true);
-      if (
-        !draftReadyRef.current ||
-        draftCompletedRef.current ||
-        isConfirmed ||
-        isPreparingPicture ||
-        !candidatesRejected ||
-        followupRejectedSignatureRef.current === outputSignature
-      ) {
-        return;
-      }
-      const followup = buildClarificationFollowupState(output, boards, {
-        rejectedSentences: loopStateRef.current.candidateSentences
-      });
-      if (!followup) return;
-      discardCandidateFeedbackDraft();
-      candidatesRejectedRef.current = false;
-      setCandidatesRejected(false);
-      aiRunRef.current += 1;
-      aiPendingRef.current = false;
-      setIsGeneratingAi(false);
-      setPendingAiRecovery(null);
-      setExpressionConfirmError('');
-      setLoopState(followup);
-      loopStateRef.current = followup;
-      setCandidateFeedbackEntries(
-        normalizeExpressionCandidates([], followup.candidateSentences)
-      );
-      setCandidateFeedbackNotice('');
-      setCandidatePhase('ready');
-      setIsSaved(false);
-      setFavoriteSaveError('');
-      setAiNotice(
-        '已排除先前说法，请看图选择或通过补充图卡、右侧回问继续澄清。'
-      );
-    },
-    [
-      clarificationActive,
-      candidatesRejected,
-      isConfirmed,
-      isPreparingPicture,
-      output,
-      outputSignature,
-      boards,
-      discardCandidateFeedbackDraft
-    ]
-  );
+  // Opening clarification is not consent to replace a rejected group.
+  useEffect(() => {
+    if (clarificationActive) setShowSentenceTools(true);
+  }, [clarificationActive]);
 
   useEffect(
     () => {
@@ -965,11 +945,18 @@ export default function ExpressionLoopPanel({
       appliedClarificationChoiceRef.current =
         clarificationAdoptedChoice.requestId;
       const { sentence, reviewedOutput } = clarificationAdoptedChoice;
-      if (sentence && output.length && !isConfirmed && !isNegationReview) {
+      // Consume even a blocked reply so it cannot replay after manual undo.
+      if (
+        sentence &&
+        output.length &&
+        !isConfirmed &&
+        !isNegationReview &&
+        !candidatesRejectedRef.current &&
+        draftReadyRef.current &&
+        !draftCompletedRef.current
+      ) {
         cancelPendingAi();
         discardCandidateFeedbackDraft();
-        candidatesRejectedRef.current = false;
-        setCandidatesRejected(false);
         const next = {
           ...buildPartnerExpressionLoopState(output),
           candidateSentences: [sentence],
@@ -1190,6 +1177,7 @@ export default function ExpressionLoopPanel({
       const empty = buildExpressionLoopState([]);
       draftReadyRef.current = true;
       draftCompletedRef.current = false;
+      signedHereRef.current = null;
       previousOutputSignatureRef.current = empty.outputSignature;
       previousOutputSnapshotRef.current = '[]';
       autoReadPrevOutputRef.current = [];
@@ -1304,7 +1292,7 @@ export default function ExpressionLoopPanel({
     isClarificationReply ||
     candidatesRejected ||
     restoreChoice !== 'active' ||
-    Boolean(sentenceReview);
+    Boolean(sourcePrompt);
 
   useEffect(
     () => {
@@ -1472,6 +1460,7 @@ export default function ExpressionLoopPanel({
     if (confirmation.current().confirmation)
       confirmation.send('WITHDRAW_CONFIRMATION');
     draftCompletedRef.current = false;
+    signedHereRef.current = null;
     previousOutputSnapshotRef.current = JSON.stringify(nextOutput);
     previousOutputSignatureRef.current = nextState.outputSignature;
     loopStateRef.current = nextState;
@@ -1511,13 +1500,10 @@ export default function ExpressionLoopPanel({
 
   function handleRejectCandidates() {
     if (!loopStateRef.current.candidateSentences.length) return;
-    if (
-      loopStateRef.current.candidateProvider ===
-      EXPRESSION_CLARIFICATION_FOLLOWUP
-    ) {
-      followupRejectedSignatureRef.current =
-        loopStateRef.current.outputSignature;
-    }
+    setPartnerText('');
+    signedHereRef.current = null;
+    sourcePromptRef.current = null;
+    setSourcePrompt(null);
     cancelExpressionShare();
     // Change the guard synchronously, before storage or a provider callback.
     confirmation.send('REJECT_ALL');
@@ -1560,7 +1546,12 @@ export default function ExpressionLoopPanel({
   }
 
   function handleUndoRejection() {
-    if (!candidatesRejectedRef.current) return;
+    if (
+      !candidatesRejectedRef.current ||
+      loopState !== loopStateRef.current ||
+      !shareMountedRef.current
+    )
+      return;
     handleStopPlayback();
     try {
       const id = candidateFeedbackDraftIdRef.current;
@@ -1605,6 +1596,7 @@ export default function ExpressionLoopPanel({
     cancelExpressionShare();
     handleStopPlayback();
     draftCompletedRef.current = false;
+    signedHereRef.current = null;
   }
 
   function getReviewedExpressionState(state = loopState) {
@@ -1759,16 +1751,63 @@ export default function ExpressionLoopPanel({
     }
   }
 
-  function handleConfirmExpression(event, reviewedProposal = null) {
-    const isPartnerProposal = loopState.candidateProvider === 'partner';
-    if (reviewedProposal &&
-        (!sentenceReviewIsCurrent ||
-          reviewedProposal !== sentenceReviewRef.current ||
-          reviewedProposal.pipeline !== loopStateRef.current ||
-          reviewedProposal.confirmation !== confirmation.current())) {
-      setExpressionConfirmError('建议已变化，请重新核对后确认。');
+  function openConfirmationSources() {
+    if (
+      confirmation.state !== confirmation.current() ||
+      !active ||
+      candidatesRejectedRef.current ||
+      isConfirmed ||
+      needsWording ||
+      isPreparingPicture ||
+      hasAbstained ||
+      draftCompletedRef.current
+    )
+      return;
+    const expected = confirmation.state;
+    const mustFocus =
+      expected.candidates.length !== 1 ||
+      loopState.candidateProvider === 'saved-phrase';
+    const candidateId =
+      expected.focusedCandidateId ??
+      (mustFocus ? null : expected.candidates[0]?.id ?? null);
+    if (
+      candidateId === null ||
+      expected.status !== CONFIRMATION_STATUS.unconfirmed
+    )
+      return;
+    const candidate = expected.candidates.find(item => item.id === candidateId);
+    if (
+      !candidate ||
+      expected.requiredFields.some(
+        field => !candidate.presentedFields.includes(field)
+      )
+    ) {
+      setExpressionConfirmError('当前图序和说法的意思尚未核对，请修改图卡或补充原句。');
       return;
     }
+    cancelPendingAi();
+    cancelSelectedTileAutoRead();
+    const prompt = {
+      state: confirmation.state,
+      pipeline: loopState,
+      candidateId
+    };
+    sourcePromptRef.current = prompt;
+    setSourcePrompt(prompt);
+    setExpressionConfirmError('');
+  }
+
+  function handleConfirmExpression(event, basis) {
+    if (
+      !sourcePrompt ||
+      sourcePrompt !== sourcePromptRef.current ||
+      sourcePrompt.state !== confirmation.current() ||
+      sourcePrompt.pipeline !== loopStateRef.current
+    )
+      return;
+    sourcePromptRef.current = null;
+    setSourcePrompt(null);
+    if (basis === 'unsure') return;
     let expected = confirmation.state;
     const mustFocus =
       expected.candidates.length !== 1 ||
@@ -1783,6 +1822,11 @@ export default function ExpressionLoopPanel({
       expected.status !== CONFIRMATION_STATUS.unconfirmed
     )
       return;
+    const evidence = declaredConfirmation(
+      basis,
+      expressionProposal(loopState, candidateId)
+    );
+    if (!evidence) return;
     const candidate = expected.candidates.find(item => item.id === candidateId);
     if (
       !candidate ||
@@ -1802,18 +1846,6 @@ export default function ExpressionLoopPanel({
     )
       return;
     if (needsWording) return;
-    if ((isPartnerProposal || clarificationActive) && !reviewedProposal) {
-      const review = { pipeline: loopState, confirmation: expected, candidate };
-      sentenceReviewRef.current = review;
-      setPartnerReview(review);
-      setShowSentenceTools(true);
-      setExpressionConfirmError('');
-      return;
-    }
-    if (reviewedProposal) {
-      sentenceReviewRef.current = null;
-      setPartnerReview(null);
-    }
     cancelPendingAi();
     cancelSelectedTileAutoRead();
     handlePatientInteraction();
@@ -1843,7 +1875,8 @@ export default function ExpressionLoopPanel({
             JSON.stringify(reviewed.outputSnapshot) &&
           JSON.stringify(draft.confirmedPictures || []) ===
             JSON.stringify(reviewed.confirmedPictures || []) &&
-          draft.candidateSentences[candidateId] === entry.sentence;
+          draft.candidateSentences[candidateId] === entry.sentence &&
+          expressionProposal(draft, candidateId) === evidence.proposal;
         if (!matchesDraft && !persistDraft({ pipeline: reviewed })) {
           setExpressionConfirmError(copy.expressionSaveFailed);
           return;
@@ -1851,11 +1884,7 @@ export default function ExpressionLoopPanel({
       }
       const finalEntry = {
         ...entry,
-        ...(reviewedProposal ? {
-          confirmationEvidence: declaredConfirmation(
-            'self', expressionProposal(loopState, candidateId)
-          )
-        } : {}),
+        confirmationEvidence: evidence,
         ...(!expressionDraftService && candidateFeedbackDraftIdRef.current
           ? { id: candidateFeedbackDraftIdRef.current }
           : {}),
@@ -1896,6 +1925,13 @@ export default function ExpressionLoopPanel({
     loopStateRef.current = selected;
     setLoopState(selected);
     draftCompletedRef.current = true;
+    signedHereRef.current = {
+      id: persisted.id,
+      session: conversationSessionId,
+      service: expressionDraftService,
+      pipeline: selected,
+      outputKey: outputSnapshotKey
+    };
     if (event?.detail === 0) nextFocusRef.current = { type: 'confirmed' };
     setRepairSource(null);
     if (onDraftConfirmed) onDraftConfirmed(persisted);
@@ -1942,6 +1978,7 @@ export default function ExpressionLoopPanel({
     previousOutputSnapshotRef.current = JSON.stringify(next.outputSnapshot);
     awaitingInitialClearRef.current = false;
     draftCompletedRef.current = false;
+    signedHereRef.current = null;
     if (event?.detail === 0) nextFocusRef.current = { type: 'wording' };
     loopStateRef.current = next;
     setLoopState(next);
@@ -1953,13 +1990,28 @@ export default function ExpressionLoopPanel({
     setCandidatesRejected(false);
     setCandidateFeedbackEntries(entries);
     setExpressionConfirmError('');
+    setShowSentenceTools(true);
     onApplyOutput(next.outputSnapshot);
   }
 
   function applyPartnerWording(event) {
     event.preventDefault();
     const sentence = partnerText.trim();
-    if (!sentence || !output.length || isConfirmed || isNegationReview) return;
+    // A queued submit must still belong to the current, unstopped turn.
+    if (
+      !sentence ||
+      !output.length ||
+      isConfirmed ||
+      isNegationReview ||
+      !active ||
+      !shareMountedRef.current ||
+      !draftReadyRef.current ||
+      draftCompletedRef.current ||
+      candidatesRejectedRef.current ||
+      confirmation.state !== confirmation.current() ||
+      loopState !== loopStateRef.current
+    )
+      return;
     cancelPendingAi();
     const next = {
       ...buildPartnerExpressionLoopState(output),
@@ -1970,14 +2022,12 @@ export default function ExpressionLoopPanel({
       candidateProvider: 'partner'
     };
     draftCompletedRef.current = false;
-    candidatesRejectedRef.current = false;
     nextFocusRef.current = { type: 'confirm' };
     next.selectedIndex = 0;
     const revised = confirmation.send('UPDATE_INPUT_OR_CANDIDATES', {
       snapshot: buildExpressionConfirmationSnapshot(next)
     });
     confirmation.send('FOCUS_CANDIDATE', { candidateId: 0 }, revised);
-    setCandidatesRejected(false);
     loopStateRef.current = next;
     setLoopState(next);
     resetCandidateFeedback(next);
@@ -2168,6 +2218,7 @@ export default function ExpressionLoopPanel({
     previousOutputSignatureRef.current = nextState.outputSignature;
     previousOutputSnapshotRef.current = JSON.stringify(item.output);
     draftCompletedRef.current = false;
+    signedHereRef.current = null;
 
     loopStateRef.current = nextState;
     setLoopState(nextState);
@@ -2286,6 +2337,7 @@ export default function ExpressionLoopPanel({
   function showLocalCandidates(notice) {
     const nextState = negationReview || buildPartnerExpressionLoopState(output);
     draftCompletedRef.current = false;
+    signedHereRef.current = null;
     setLoopState(nextState);
     loopStateRef.current = nextState;
     resetCandidateFeedback(nextState);
@@ -2570,15 +2622,147 @@ export default function ExpressionLoopPanel({
     );
   }
 
+  // Leaving the view revokes live output permissions. History can explain a
+  // finished turn but cannot act as a new explicit confirmation.
+  const signedHere = signedHereRef.current;
+  const closedTurn = Boolean(
+    !isConfirmed &&
+      draftCompletedRef.current &&
+      !candidatesRejected &&
+      output.length > 0 &&
+      signedHere?.pipeline === loopState &&
+      signedHere.outputKey === outputSnapshotKey &&
+      signedHere.session === conversationSessionId &&
+      signedHere.service === expressionDraftService
+  );
+  const canRepairClosed = Boolean(
+    closedTurn &&
+      expressionDraftService &&
+      signedHere.id &&
+      latestConfirmedExpression?.id === signedHere.id &&
+      latestConfirmedExpression.sessionId === conversationSessionId &&
+      latestConfirmedExpression.output?.length > 0
+  );
+
+  function handleClosedTurnEdit(event) {
+    if (closedTurn && canRepairClosed) {
+      startExpressionRepair(event);
+      return;
+    }
+    if (closedTurn) {
+      draftCompletedRef.current = false;
+      signedHereRef.current = null;
+      setShowPictureTools(true);
+    }
+  }
+
   const playbackInProgress = candidatePhase === 'playing';
+  const proposedIndex =
+    sourcePrompt?.candidateId ??
+    confirmation.state.focusedCandidateId ??
+    (confirmation.state.candidates.length === 1 &&
+    loopState.candidateProvider !== 'saved-phrase'
+      ? confirmation.state.candidates[0]?.id ?? 0
+      : loopState.selectedIndex ?? 0);
+  const proposedSentence = loopState.candidateSentences[proposedIndex];
+  const proposal = expressionProposal(loopState, proposedIndex);
+  // An exact single literal can reuse the current cards for display. It is
+  // not an extra choice and does not supply evidence for a different sentence.
+  const literalPictures =
+    output.length > 0 &&
+    loopState.outputSignature === outputSignature &&
+    loopState.candidateSentences.length === 1 &&
+    !candidatePictures.has(proposedSentence) &&
+    output.every(card => card.label && card.image) &&
+    proposedSentence === output.map(card => card.label).join('') + '。'
+      ? output.map(card => ({ token: card.label, image: card.image }))
+      : undefined;
+  const sourceChoices =
+    sourcePrompt &&
+    sourcePrompt.state === confirmation.state &&
+    sourcePrompt.pipeline === loopState &&
+    active &&
+    !closedTurn &&
+    !candidatesRejected &&
+    !isConfirmed &&
+    !needsWording &&
+    proposedSentence && (
+      <div
+        className="ExpressionSources"
+        role="group"
+        aria-label="确认当前这句的方式"
+      >
+        <div className="ExpressionSources__target">
+          <CandidatePictograms
+            pictures={
+              candidatePictures.get(proposedSentence)?.pictures ||
+              literalPictures
+            }
+          />
+          <strong>
+            {proposal === 'partner'
+              ? '伙伴建议 · '
+              : proposal === 'ai'
+              ? 'AI 建议 · '
+              : ''}
+            {proposedSentence}
+          </strong>
+        </div>
+        <button
+          type="button"
+          data-confirm-source="self"
+          onClick={event => handleConfirmExpression(event, 'self')}
+        >
+          <PersonIcon />
+          <CheckIcon />
+          我确认这句
+        </button>
+        <button
+          type="button"
+          data-confirm-source="unsure"
+          onClick={event => handleConfirmExpression(event, 'unsure')}
+        >
+          <UndoIcon />
+          再看看
+        </button>
+        <small>伙伴代录 · 只有本人明确同意这句才选</small>
+        <button
+          type="button"
+          data-confirm-source="pointing"
+          aria-label="本人指认这句"
+          onClick={event => handleConfirmExpression(event, 'pointing')}
+        >
+          <GroupIcon />
+          <TouchAppIcon />
+          本人指认
+        </button>
+        <button
+          type="button"
+          data-confirm-source="gesture"
+          aria-label="约定手势同意"
+          onClick={event => handleConfirmExpression(event, 'gesture')}
+        >
+          <GroupIcon />
+          <CheckIcon />
+          手势同意
+        </button>
+      </div>
+    );
+  const choiceStatus = closedTurn
+    ? canRepairClosed
+      ? '上句已确认'
+      : '本轮已结束'
+    : copy.expressionConfirmed;
   const candidateLabel = index => {
     if (index === 0 && originalWordsPending) return '原图词 · 待澄清';
+    if (expressionProposal(loopState, index) === 'partner') return '伙伴建议';
+    if (expressionProposal(loopState, index) === 'ai') return 'AI 建议';
     if (isFollowupClarification) return '澄清备选';
     if (isClarificationReply) return '回问确认';
     if (loopState.candidateSentences.length < 2) return undefined;
-    return index > 0 && loopState.isOfflineFallback === false
-      ? '在线建议'
-      : '本地成句';
+    return expressionProposal(loopState, index) === 'local'
+      ? '本地成句'
+      : '候选句';
   };
   const previewOffset = originalWordsPending && !hasOnlyOriginalWords ? 1 : 0;
   const canContinueClarification = Boolean(
@@ -2590,6 +2774,7 @@ export default function ExpressionLoopPanel({
   const previewCandidates =
     candidatePreviewOpen &&
     active &&
+    !closedTurn &&
     !candidatesRejected &&
     loopState.outputSignature === outputSignature
       ? loopState.candidateSentences
@@ -2597,6 +2782,7 @@ export default function ExpressionLoopPanel({
           .map((text, index) => ({
             text,
             label: candidateLabel(index + previewOffset),
+            ...(literalPictures ? { literalPictures } : {}),
             ...(candidatePictures.has(text)
               ? { pictureOption: candidatePictures.get(text) }
               : {}),
@@ -2914,7 +3100,25 @@ export default function ExpressionLoopPanel({
             </div>
           </div>
         )}
-        <div className="CommunicationSupportPanel__expressionCandidates">
+        {closedTurn && (
+          <div className="CommunicationSupportPanel__actions">
+            <span role="status">
+              <HistoryIcon />
+              {choiceStatus}
+            </span>
+            <Button
+              onClick={handleClosedTurnEdit}
+              startIcon={<EditIcon />}
+              aria-label={canRepairClosed ? '改口，更正上一条表达' : '重新表达'}
+            >
+              {canRepairClosed ? '改口' : '重新表达'}
+            </Button>
+          </div>
+        )}
+        <div
+          className="CommunicationSupportPanel__expressionCandidates"
+          hidden={closedTurn}
+        >
           <Button
             className="CommunicationSupportPanel__expressionDisclosure"
             startIcon={<ActionPictogramIcon kind="confirm" size={24} />}
@@ -2922,8 +3126,8 @@ export default function ExpressionLoopPanel({
             aria-expanded={showSentenceTools}
             aria-controls="expression-sentence-tools"
             onClick={() => {
-              sentenceReviewRef.current = null;
-              setPartnerReview(null);
+              sourcePromptRef.current = null;
+              setSourcePrompt(null);
               setShowSentenceTools(value => !value);
             }}
           >
@@ -3030,8 +3234,9 @@ export default function ExpressionLoopPanel({
                   className="CommunicationSupportPanel__expressionMainAction"
                   color="primary"
                   variant="contained"
-                  onClick={event => handleConfirmExpression(event)}
+                  onClick={openConfirmationSources}
                   disabled={
+                    closedTurn ||
                     isPreparingPicture ||
                     !loopState.candidateSentences.length ||
                     isConfirmed ||
@@ -3050,29 +3255,7 @@ export default function ExpressionLoopPanel({
                 />
               </div>
             )}
-            {sentenceReviewIsCurrent && (
-              <div role="group" aria-label="核对确认原句">
-                <p>
-                  {loopState.candidateProvider === 'partner' && '伙伴建议 · '}
-                  {sentenceReview.candidate.text}
-                </p>
-                {loopState.candidateProvider === 'partner' && (
-                  <p>请本人核对原句后确认。图卡保留最初点选的内容。</p>
-                )}
-                <Button
-                  data-confirm-source="self"
-                  onClick={event => handleConfirmExpression(event, sentenceReview)}
-                >
-                  我确认这句
-                </Button>
-                <Button onClick={() => {
-                  sentenceReviewRef.current = null;
-                  setPartnerReview(null);
-                }}>
-                  再看看
-                </Button>
-              </div>
-            )}
+            {sourceChoices}
             <div className="CommunicationSupportPanel__actions">
               <PatientActionButton
                 action={PATIENT_ACTION_IDS.improve}
@@ -3138,6 +3321,7 @@ export default function ExpressionLoopPanel({
               />
             </div>
             {!isNegationReview &&
+              !candidatesRejected &&
               (partnerClarification || loopState.needsPartnerChoice) &&
               output.length > 0 &&
               !isConfirmed && (
@@ -3145,7 +3329,7 @@ export default function ExpressionLoopPanel({
                   <summary>家属补充说法</summary>
                   <form onSubmit={applyPartnerWording}>
                     <label htmlFor="expression-partner-wording">
-                      共同确认的说法
+                      伙伴建议，待本人核对
                     </label>
                     <input
                       id="expression-partner-wording"
@@ -3325,14 +3509,18 @@ export default function ExpressionLoopPanel({
                     >
                       {!candidatePictures.get(sentence)?.needsAssistance && (
                         <CandidatePictograms
-                          pictures={candidatePictures.get(sentence)?.pictures}
+                          pictures={
+                            candidatePictures.get(sentence)?.pictures ||
+                            literalPictures
+                          }
                         />
                       )}
                       {sentence}
                     </button>
-                    {loopState.candidateSentences.length > 1 && (
-                      <small>{candidateLabel(index)}</small>
-                    )}
+                    {(loopState.candidateSentences.length > 1 ||
+                      ['partner', 'ai'].includes(
+                        expressionProposal(loopState, index)
+                      )) && <small>{candidateLabel(index)}</small>}
                     <div
                       className="CommunicationSupportPanel__candidateFeedbackActions"
                       hidden={!showSentenceTools}

@@ -54,6 +54,15 @@ function fixture({ sentence = defaultSentence, output = orderedPeople, rejected 
 function action(wrapper, name) {
   return wrapper.find(PatientActionButton).filterWhere(node => node.prop('action') === name).first();
 }
+function confirmWithSource(wrapper, basis = 'self') {
+  act(() => { action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')(); });
+  wrapper.update();
+  const sourceBtn = wrapper.find(`button[data-confirm-source="${basis}"]`).first();
+  if (sourceBtn.exists()) {
+    act(() => { sourceBtn.simulate('click'); });
+    wrapper.update();
+  }
+}
 function resume(wrapper) {
   act(() => { wrapper.find('button#expression-draft-continue-button').simulate('click'); });
   wrapper.update();
@@ -160,8 +169,8 @@ test('confirmed marker prevents legacy Redux output from resurfacing after resta
     .find('button.CommunicationSupportPanel__candidate')
     .first()
     .simulate('click');
+  confirmWithSource(first);
   act(() => {
-    action(first, PATIENT_ACTION_IDS.confirm).prop('onClick')();
     action(first, PATIENT_ACTION_IDS.confirm).prop('onClick')();
   });
   first.update();
@@ -220,7 +229,7 @@ test('pure text resumes and confirms the exact original sentence without inventi
     .find('button.CommunicationSupportPanel__candidate')
     .first()
     .simulate('click');
-  act(() => action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')());
+  confirmWithSource(wrapper);
   expect(f.repository.loadCommunicationHistory()[0]).toEqual(expect.objectContaining({
     sentence: '我今晚不回家吃饭'
   }));
@@ -318,8 +327,7 @@ test('confirmed history survives failed draft cleanup and retry never creates an
     .find('button.CommunicationSupportPanel__candidate')
     .first()
     .simulate('click');
-  act(() => action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')());
-  wrapper.update();
+  confirmWithSource(wrapper);
   expect(wrapper.text()).toContain('表达未能保存');
   const history = f.repository.loadCommunicationHistory();
   expect(history).toHaveLength(1);
@@ -329,8 +337,8 @@ test('confirmed history survives failed draft cleanup and retry never creates an
     .find('button.CommunicationSupportPanel__candidate')
     .first()
     .simulate('click');
+  confirmWithSource(wrapper);
   act(() => {
-    action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
     action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
   });
   expect(f.service().load().status).toBe('confirmed');
@@ -416,8 +424,7 @@ test.each([
     scope: { accountId: 'synthetic-account', profileId: 'synthetic-profile', fundingId: 'synthetic-fund' } });
     wrapper.find('button.CommunicationSupportPanel__candidate').first()
       .simulate('click');
-    act(() => action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')());
-    wrapper.update();
+    confirmWithSource(wrapper);
     const original = f.service().load(), history = f.repository.loadCommunicationHistory();
     expect(original.status).toBe('confirmed');
     expect(original.snapshot.pendingAi.requestId).toBe('synthetic-old-request');
@@ -445,10 +452,10 @@ test.each([
     expect(onUseSavedPhrase).toHaveBeenCalledTimes(2);
     wrapper.find('button.CommunicationSupportPanel__candidate').first()
       .simulate('click');
+    confirmWithSource(wrapper);
     act(() => {
-    action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
-    action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
-  });
+      action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
+    });
     const finalHistory = f.repository.loadCommunicationHistory();
     expect(finalHistory).toHaveLength(2);
     expect(finalHistory.find(entry => entry.id === history[0].id)).toEqual(history[0]);
@@ -473,7 +480,7 @@ test('failed start-new persistence keeps confirmed UI and retries the same saved
     .find('button.CommunicationSupportPanel__candidate')
     .first()
     .simulate('click');
-  act(() => action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')());
+  confirmWithSource(wrapper);
   const original = f.service().load(), history = f.repository.loadCommunicationHistory();
   f.setFailure(true);
   await act(async () => { reuseSaved(wrapper, item, 'failed-new'); });
@@ -509,7 +516,7 @@ test('reuse during failed confirmation cleanup does not bypass its stable histor
     .find('button.CommunicationSupportPanel__candidate')
     .first()
     .simulate('click');
-  act(() => action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')());
+  confirmWithSource(wrapper);
   const history = f.repository.loadCommunicationHistory();
   expect(history).toHaveLength(1);
   await act(async () => { reuseSaved(wrapper, item, 'before-cleanup-retry'); });
@@ -521,7 +528,7 @@ test('reuse during failed confirmation cleanup does not bypass its stable histor
     .find('button.CommunicationSupportPanel__candidate')
     .first()
     .simulate('click');
-  act(() => action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')());
+  confirmWithSource(wrapper);
   expect(f.service().load().status).toBe('confirmed');
   await act(async () => { reuseSaved(wrapper, item, 'after-cleanup-retry'); });
   expect(f.service().load().status).toBe('draft');
@@ -542,7 +549,7 @@ test('the fresh identical draft survives reopening and resumes without playback 
     .find('button.CommunicationSupportPanel__candidate')
     .first()
     .simulate('click');
-  act(() => action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')());
+  confirmWithSource(wrapper);
   await act(async () => { reuseSaved(wrapper, item, 'second'); });
   const draft = f.service().load(), history = f.repository.loadCommunicationHistory();
   expect(draft.status).toBe('draft');
@@ -602,7 +609,7 @@ test('N48: cold reopen suppresses an expression whose history committed before d
   resume(first);
   f.setFailure(true);
   first.find('button.CommunicationSupportPanel__candidate').first().simulate('click');
-  act(() => action(first, PATIENT_ACTION_IDS.confirm).prop('onClick')());
+  confirmWithSource(first);
   const history = f.repository.loadCommunicationHistory();
   expect(history).toHaveLength(1);
   first.unmount();
@@ -778,5 +785,160 @@ test('N48: rejecting during an online request keeps the saved ordered cards stop
     expect(f.repository.loadCommunicationHistory()).toEqual([]);
   } finally {
     reopened.unmount();
+  }
+});
+
+test('N39: three view switchbacks keep history unique at 1, show 上句已确认 with confirm disabled, and 改口 opens a fresh repair draft', () => {
+  const f = fixture();
+  f.data.clear();
+  const saltOutput = [
+    { id: 'take', label: '拿', image: '/symbols/take.svg' },
+    { id: 'salt', label: '盐', image: '/symbols/salt.svg' }
+  ];
+  const onSpeak = jest.fn();
+  const service = f.service();
+  let setHostOutput;
+  function Host(runtimeProps) {
+    const [output, setOutput] = useState([]);
+    setHostOutput = setOutput;
+    const [latestConfirmed, setLatestConfirmed] = useState(null);
+    return (
+      <ExpressionLoopPanel
+        boards={[]}
+        savedPhrases={[]}
+        pictogramOrdering={{}}
+        onPictogramUsed={() => {}}
+        onSavePhrase={jest.fn()}
+        onAppendHistory={jest.fn()}
+        conversationSessionId="synthetic-session"
+        onSpeak={onSpeak}
+        onCancelSpeech={jest.fn()}
+        candidateAutoplayDelaySeconds={0}
+        allowLegacyOutput={false}
+        expressionDraftService={service}
+        latestConfirmedExpression={latestConfirmed}
+        onDraftConfirmed={record => setLatestConfirmed(record)}
+        {...runtimeProps}
+        output={output}
+        onApplyOutput={setOutput}
+      />
+    );
+  }
+  let wrapper;
+  act(() => {
+    wrapper = mount(<Host active />);
+  });
+  act(() => {
+    setHostOutput(saltOutput);
+  });
+  wrapper.update();
+  try {
+    act(() => {
+      action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
+    });
+    wrapper.update();
+    const staleSelfConfirm = wrapper
+      .find('button[data-confirm-source="self"]')
+      .first()
+      .prop('onClick');
+    act(() => {
+      wrapper.find('button[data-confirm-source="self"]').first().simulate('click');
+    });
+    wrapper.update();
+
+    const signedHistory = f.repository.loadCommunicationHistory();
+    expect(signedHistory).toHaveLength(1);
+    expect(signedHistory[0].sentence).toBe('拿盐。');
+    expect(signedHistory[0].confirmationEvidence).toEqual({
+      operator: 'self',
+      basis: 'self',
+      proposal: 'local',
+      identityVerified: false
+    });
+    const signedDraft = f.service().load();
+    expect(signedDraft.status).toBe('confirmed');
+
+    for (let i = 0; i < 3; i += 1) {
+      act(() => {
+        wrapper.setProps({ active: false });
+      });
+      wrapper.update();
+      act(() => {
+        wrapper.setProps({ active: true });
+      });
+      wrapper.update();
+
+      expect(wrapper.text()).toContain('上句已确认');
+      expect(
+        wrapper.find('.CommunicationSupportPanel__expressionCandidates').prop('hidden')
+      ).toBe(true);
+      expect(action(wrapper, PATIENT_ACTION_IDS.confirm).prop('disabled')).toBe(true);
+      expect(action(wrapper, PATIENT_ACTION_IDS.replay).prop('disabled')).toBe(true);
+      expect(action(wrapper, PATIENT_ACTION_IDS.save).prop('disabled')).toBe(true);
+      expect(action(wrapper, PATIENT_ACTION_IDS.share).prop('disabled')).toBe(true);
+
+      // Attempting a stale confirmation callback after switching back must be a no-op.
+      act(() => {
+        staleSelfConfirm({ preventDefault() {} });
+      });
+      wrapper.update();
+      expect(f.repository.loadCommunicationHistory()).toEqual(signedHistory);
+      expect(f.service().load()).toEqual(signedDraft);
+    }
+
+    // Clicking "改口" starts a fresh repair draft linked to the original confirmed record.
+    const repairBtn = wrapper
+      .find('button')
+      .filterWhere(node => node.text() === '改口')
+      .first();
+    expect(repairBtn.exists()).toBe(true);
+    act(() => {
+      repairBtn.simulate('click');
+    });
+    wrapper.update();
+
+    const repairDraft = f.service().load();
+    expect(repairDraft.status).toBe('draft');
+    expect(repairDraft.id).not.toBe(signedDraft.id);
+    expect(repairDraft.snapshot.repairSource).toEqual({
+      id: signedHistory[0].id,
+      sessionId: 'synthetic-session',
+      sentence: '拿盐。'
+    });
+    expect(f.repository.loadCommunicationHistory()).toEqual(signedHistory);
+
+    // Propose revised partner wording and confirm via gesture attribution.
+    act(() => {
+      wrapper
+        .find('#expression-partner-wording')
+        .simulate('change', { target: { value: '拿醋。' } });
+    });
+    wrapper.update();
+    act(() => {
+      wrapper
+        .find('form')
+        .filterWhere(form => form.find('#expression-partner-wording').exists())
+        .simulate('submit', { preventDefault() {} });
+    });
+    wrapper.update();
+    confirmWithSource(wrapper, 'gesture');
+
+    const finalHistory = f.repository.loadCommunicationHistory();
+    expect(finalHistory).toHaveLength(2);
+    const repaired = finalHistory.find(item => item.sentence === '拿醋。');
+    expect(repaired).toMatchObject({
+      sentence: '拿醋。',
+      repairOfRecordId: signedHistory[0].id,
+      repairSourceSessionId: 'synthetic-session',
+      confirmationEvidence: {
+        operator: 'partner',
+        basis: 'gesture',
+        proposal: 'partner',
+        identityVerified: false
+      }
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
   }
 });

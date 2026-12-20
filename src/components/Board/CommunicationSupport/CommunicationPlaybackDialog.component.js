@@ -87,7 +87,7 @@ export default function CommunicationPlaybackDialog({
             const track = event.currentTarget;
             if (paged && track.clientWidth) setIndex(Math.round(track.scrollLeft / track.clientWidth));
           }}>
-          {candidates.map(({ text, label, pictureOption, requiresPictures }, index) => (
+          {candidates.map(({ text, label, pictureOption, literalPictures, requiresPictures }, index) => (
             <li key={text} className="CommunicationSupportPanel__candidatePreviewSentence">
               {label && <small>{label}</small>}
               {pictureOption && !pictureOption.needsAssistance && onChooseCandidate ? (
@@ -97,7 +97,13 @@ export default function CommunicationPlaybackDialog({
                   <span>{text}</span>
                 </button>
               ) : <>
-                <CandidatePictograms pictures={pictureOption?.pictures} />
+                {literalPictures ? (
+                  <div className="CommunicationSupportPanel__literalPreview">
+                    <CandidatePictograms pictures={literalPictures} />
+                  </div>
+                ) : (
+                  <CandidatePictograms pictures={pictureOption?.pictures} />
+                )}
                 <p>{text}</p>
                 {pictureOption?.needsAssistance && <>
                   <small>图序需家属辅助解释</small>
@@ -188,6 +194,7 @@ CommunicationPlaybackDialog.propTypes = {
     text: PropTypes.string.isRequired,
     label: PropTypes.string,
     pictureOption: PropTypes.object,
+    literalPictures: PropTypes.arrayOf(PropTypes.object),
     requiresPictures: PropTypes.bool
   })),
   referenceText: PropTypes.string,

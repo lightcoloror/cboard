@@ -8,4 +8,5 @@ src/common/communicationSupport/repository.js whitespace=cr-at-eol
 src/components/Board/CommunicationSupport/ExpressionLoopPanel.component.test.js whitespace=cr-at-eol
 src/common/communicationSupport/linguisticSupport.js whitespace=cr-at-eol
 src/components/Board/CommunicationSupport/ExpressionLoopPanel.draft.test.js whitespace=cr-at-eol
+src/components/Board/CommunicationSupport/ExpressionLoopPanel.shareLifecycle.test.js whitespace=cr-at-eol
 src/components/Board/CommunicationSupport/CommunicationManagementDialog.component.js whitespace=cr-at-eol
