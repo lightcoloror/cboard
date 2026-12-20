@@ -1543,6 +1543,7 @@ function CommunicationSupportWorkspace({
         })
     : [];
 
+  const expressionContext = getConversationContext();
   return (
     <section
       className={`CommunicationSupportPanel CommunicationSupportPanel--grid-${
@@ -1775,13 +1776,29 @@ function CommunicationSupportWorkspace({
             activeBoardId={activeBoardId}
             pictogramOrdering={pictogramOrdering}
             savedPhrases={[...savedPhrases, ...careSharedPhrases]}
-            conversationContext={getConversationContext()}
+            conversationContext={expressionContext}
             aiAvailable={textAi.available}
             aiUnavailableReason={textAi.message}
             aiContextKey={getExpressionAiContextKey()}
-            getAiContextKey={getExpressionAiContextKey}
-            onGenerateAiSentences={request =>
-              API.generateCommunicationSentences(request)
+            getAiContextKey={() => {
+              try {
+                if (
+                  scopeKey !== getCommunicationStorageScopeKey() ||
+                  conversationSession?.id !== getActiveConversationSession()?.id ||
+                  JSON.stringify(loadConversationContext({ maxTurns: 6 })) !==
+                    JSON.stringify(expressionContext)
+                ) {
+                  return 'unavailable';
+                }
+                return getExpressionAiContextKey();
+              } catch (_) {
+                return 'unavailable';
+              }
+            }}
+            onGenerateAiSentences={(request, options) =>
+              options === undefined
+                ? API.generateCommunicationSentences(request)
+                : API.generateCommunicationSentences(request, options)
             }
             onApplyOutput={onApplyOutput}
             onContinueClarification={clarificationOpen || !conversationSession?.id ? undefined : openClarification}
@@ -1868,8 +1885,10 @@ function CommunicationSupportWorkspace({
               speech={speech}
               onCancelSpeech={onCancelSpeech}
               dialectNormalizationAvailable={isLogged}
-              onNormalizeDialectText={request =>
-                API.normalizeCommunicationDialectText(request)
+              onNormalizeDialectText={(request, options) =>
+                options === undefined
+                  ? API.normalizeCommunicationDialectText(request)
+                  : API.normalizeCommunicationDialectText(request, options)
               }
               copyOverrides={{ receiveSectionTitle: '家属回问', receiveHint: '说一句或输入文字，核对图序后展示给患者。' }}
             />
@@ -2008,18 +2027,28 @@ function CommunicationSupportWorkspace({
               onCancelSpeech={onCancelSpeech}
               aiAvailable={textAi.available}
               aiUnavailableReason={textAi.message}
-              onAiResegment={request => API.resegmentCommunicationText(request)}
+              onAiResegment={(request, options) =>
+                options === undefined
+                  ? API.resegmentCommunicationText(request)
+                  : API.resegmentCommunicationText(request, options)
+              }
               dialectNormalizationAvailable={isLogged}
-              onNormalizeDialectText={request =>
-                API.normalizeCommunicationDialectText(request)
+              onNormalizeDialectText={(request, options) =>
+                options === undefined
+                  ? API.normalizeCommunicationDialectText(request)
+                  : API.normalizeCommunicationDialectText(request, options)
               }
               dialectAudioRecognitionAvailable={isLogged}
-              onRecognizeDialectAudio={file =>
-                API.recognizeCommunicationDialectAudio(file)
+              onRecognizeDialectAudio={(file, options) =>
+                options === undefined
+                  ? API.recognizeCommunicationDialectAudio(file)
+                  : API.recognizeCommunicationDialectAudio(file, options)
               }
               imageOcrAvailable={isLogged}
-              onRecognizeImageText={file =>
-                API.recognizeCommunicationImageText(file)
+              onRecognizeImageText={(file, options) =>
+                options === undefined
+                  ? API.recognizeCommunicationImageText(file)
+                  : API.recognizeCommunicationImageText(file, options)
               }
               copyOverrides={copy}
             />

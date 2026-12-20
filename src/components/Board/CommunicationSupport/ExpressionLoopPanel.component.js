@@ -37,7 +37,11 @@ import {
 } from '../../../common/communicationSupport/candidateFeedback';
 import {
   applyOnlineExpressionClarifications,
-  buildCommunicationAiSentenceRequest
+  buildCommunicationAiSentenceRequest,
+  DEFAULT_COMMUNICATION_AI_TIMEOUT_MS,
+  isCommunicationRequestTimeoutError,
+  raceWithCommunicationRequestTimeout,
+  resolveCommunicationRequestTimeout
 } from '../../../common/communicationSupport/communicationAi';
 import {
   buildExpressionClarificationChoices,
@@ -132,6 +136,7 @@ const DEFAULT_COPY = {
   aiLoginRequired: '登录后可使用 AI 增强，当前继续使用本地规则。',
   aiUnavailable: '服务端尚未配置 AI，当前继续使用本地规则。',
   aiFailed: 'AI 服务暂时不可用，当前继续使用本地规则。',
+  aiTimeout: 'AI 请求超时，已保留本地说法，可稍后重试。',
   aiRateLimited: 'AI 增强请求较多，请稍后重试；当前继续使用本地候选句。',
   aiMonthlyQuota: '本月 AI 增强额度已用完，当前继续使用本地候选句。',
   aiApplied: '已补充在线说法。请一起核对，再选一句播报。',
@@ -295,6 +300,12 @@ function getAiFailureMessage(error, copy) {
     return copy.aiRateLimited;
   }
   if (
+    code !== 'AI_REQUEST_RESULT_UNKNOWN' &&
+    isCommunicationRequestTimeoutError(error)
+  ) {
+    return copy.aiTimeout || copy.aiFailed;
+  }
+  if (
     error?.response?.data?.code ||
     error?.response?.data?.error?.code ||
     error?.data?.code ||
@@ -346,6 +357,7 @@ export default function ExpressionLoopPanel({
   aiContextKey,
   getAiContextKey,
   onGenerateAiSentences,
+  aiRequestTimeoutMs,
   candidateFeedbackSyncAvailable,
   expressionDraftService,
   allowLegacyOutput = true,
@@ -643,6 +655,7 @@ export default function ExpressionLoopPanel({
   const playRunRef = useRef(0);
   const aiRunRef = useRef(0);
   const aiPendingRef = useRef(false);
+  const aiTimeoutsRef = useRef(new Set());
   const previousAiContextRef = useRef(aiContextKey);
   const speechTimeoutsRef = useRef(new Set());
   const previousOutputSignatureRef = useRef(null);
@@ -825,6 +838,8 @@ export default function ExpressionLoopPanel({
         }
         aiRunRef.current += 1;
         aiPendingRef.current = false;
+        aiTimeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
+        aiTimeoutsRef.current.clear();
         if (nextState.candidateProvider === EXPRESSION_NEGATION_REVIEW)
           setShowSentenceTools(true);
         setLoopState(nextState);
@@ -866,6 +881,8 @@ export default function ExpressionLoopPanel({
         setRepairSource(null);
         aiRunRef.current += 1;
         aiPendingRef.current = false;
+        aiTimeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
+        aiTimeoutsRef.current.clear();
         onCancelSpeech();
       }
     },
@@ -1076,6 +1093,8 @@ export default function ExpressionLoopPanel({
       playRunRef.current += 1;
       aiRunRef.current += 1;
       aiPendingRef.current = false;
+      aiTimeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
+      aiTimeoutsRef.current.clear();
       playbackActiveRef.current = false;
       invalidateExpressionShare();
       setIsSharingExpression(false);
@@ -1098,6 +1117,8 @@ export default function ExpressionLoopPanel({
       previousAiContextRef.current = aiContextKey;
       aiRunRef.current += 1;
       aiPendingRef.current = false;
+      aiTimeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
+      aiTimeoutsRef.current.clear();
       setIsGeneratingAi(false);
       playRunRef.current += 1;
       playbackActiveRef.current = false;
@@ -1197,12 +1218,16 @@ export default function ExpressionLoopPanel({
   useEffect(
     () => {
       const speechTimeouts = speechTimeoutsRef.current;
+      const aiTimeouts = aiTimeoutsRef.current;
       autoReadMountedRef.current = true;
 
       return () => {
         autoReadMountedRef.current = false;
         playRunRef.current += 1;
         aiRunRef.current += 1;
+        aiPendingRef.current = false;
+        aiTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+        aiTimeouts.clear();
         playbackActiveRef.current = false;
         autoReadControllerRef.current?.dispose();
         speechTimeouts.forEach(timeoutId => window.clearTimeout(timeoutId));
@@ -1473,6 +1498,8 @@ export default function ExpressionLoopPanel({
     if (!aiPendingRef.current) return;
     aiRunRef.current += 1;
     aiPendingRef.current = false;
+    aiTimeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
+    aiTimeoutsRef.current.clear();
     setIsGeneratingAi(false);
   }
 
@@ -2314,10 +2341,7 @@ export default function ExpressionLoopPanel({
       output,
       boards,
       candidateMode: 'clarification',
-      context: {
-        ...(conversationContext || {}),
-        recentSentences
-      }
+      context: { scene: conversationContext?.scene }
     });
     if (!pendingAiRecovery) {
       const allowed = buildExpressionClarificationChoices(
@@ -2338,6 +2362,24 @@ export default function ExpressionLoopPanel({
         return;
       }
     }
+    const requestContextKey =
+      aiContextKey !== undefined
+        ? aiContextKey
+        : getAiContextKey
+        ? getAiContextKey()
+        : undefined;
+    const matchesIntent = () =>
+      confirmation.current() === expected &&
+      requestContextKey !== 'unavailable' &&
+      (!getAiContextKey || getAiContextKey() === requestContextKey);
+    if (
+      !conversationSessionId ||
+      !matchesIntent() ||
+      (conversationContext?.sessionId &&
+        conversationContext.sessionId !== conversationSessionId)
+    ) {
+      return;
+    }
     draftCompletedRef.current = false;
     if (expressionDraftService) {
       if (!persistDraft({}, { startNew: startNewDraft })) return;
@@ -2349,19 +2391,35 @@ export default function ExpressionLoopPanel({
       }
     }
     const runId = aiRunRef.current + 1;
-    const requestContextKey = getAiContextKey
-      ? getAiContextKey()
-      : aiContextKey;
-    const currentAiRun = () =>
-      aiRunRef.current === runId &&
-      (!getAiContextKey || getAiContextKey() === requestContextKey);
+    const currentAiRun = () => aiRunRef.current === runId && matchesIntent();
+    const timeoutMs = resolveCommunicationRequestTimeout(
+      aiRequestTimeoutMs,
+      DEFAULT_COMMUNICATION_AI_TIMEOUT_MS
+    );
+    let timedOut = false;
     aiRunRef.current = runId;
     aiPendingRef.current = true;
     setIsGeneratingAi(true);
     setAiNotice('');
 
     try {
-      const response = await onGenerateAiSentences(request);
+      const response = await raceWithCommunicationRequestTimeout(
+        onGenerateAiSentences(request, {
+          isCurrent: currentAiRun,
+          timeout: timeoutMs
+        }),
+        timeoutMs,
+        {
+          onTimeout: () => {
+            if (aiRunRef.current === runId) {
+              timedOut = true;
+              aiRunRef.current += 1;
+            }
+          },
+          registerTimer: id => aiTimeoutsRef.current.add(id),
+          unregisterTimer: id => aiTimeoutsRef.current.delete(id)
+        }
+      );
       if (!currentAiRun()) return;
       const nextState = applyOnlineExpressionClarifications(local, response);
       if (nextState === local) {
@@ -2398,7 +2456,12 @@ export default function ExpressionLoopPanel({
       setExpressionConfirmError('');
       setAiNotice(copy.aiApplied);
     } catch (error) {
-      if (currentAiRun()) {
+      const activeForTimeout =
+        timedOut && matchesIntent() && aiRunRef.current === runId + 1;
+      if (
+        (currentAiRun() || activeForTimeout) &&
+        error?.code !== 'AI_REQUEST_CONTEXT_CHANGED'
+      ) {
         setAiNotice(getAiFailureMessage(error, copy));
         setPendingAiRecovery(
           expressionDraftService?.getCurrent()?.snapshot?.pendingAi || null
@@ -2407,7 +2470,10 @@ export default function ExpressionLoopPanel({
         // previous candidates' countdown while telling the user to recover it.
       }
     } finally {
-      if (aiRunRef.current === runId) {
+      if (
+        aiRunRef.current === runId ||
+        (timedOut && aiRunRef.current === runId + 1)
+      ) {
         aiPendingRef.current = false;
         setIsGeneratingAi(false);
       }
@@ -3086,7 +3152,11 @@ export default function ExpressionLoopPanel({
                       ref={partnerWordingRef}
                       value={partnerText}
                       maxLength={240}
-                      onChange={event => setPartnerText(event.target.value)}
+                      onChange={event => {
+                        const nextValue = event.target.value;
+                        if (nextValue.trim()) cancelPendingAi();
+                        setPartnerText(nextValue);
+                      }}
                     />
                     <Button type="submit" disabled={!partnerText.trim()}>
                       提出这句建议
@@ -3503,6 +3573,7 @@ ExpressionLoopPanel.propTypes = {
   aiContextKey: PropTypes.string,
   getAiContextKey: PropTypes.func,
   onGenerateAiSentences: PropTypes.func,
+  aiRequestTimeoutMs: PropTypes.number,
   candidateFeedbackSyncAvailable: PropTypes.bool,
   expressionDraftService: PropTypes.object,
   allowLegacyOutput: PropTypes.bool,
@@ -3534,6 +3605,7 @@ ExpressionLoopPanel.defaultProps = {
   aiAvailable: false,
   aiUnavailableReason: '',
   onGenerateAiSentences: null,
+  aiRequestTimeoutMs: DEFAULT_COMMUNICATION_AI_TIMEOUT_MS,
   onUseSavedPhrase: () => {},
   onShareExpression: null,
   onSaveCandidateFeedbackDraft: () => null,

@@ -42,6 +42,91 @@ export const MAX_COMMUNICATION_AI_LABELS = 12;
 export const MAX_COMMUNICATION_AI_CANDIDATES = 5;
 export const MAX_COMMUNICATION_AI_CONTEXT_TURNS = 6;
 export const MAX_COMMUNICATION_AI_VOCABULARY = 200;
+export const DEFAULT_COMMUNICATION_AI_TIMEOUT_MS = 20000;
+export const DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS = 30000;
+export const MAX_COMMUNICATION_AI_TIMEOUT_MS = 60000;
+
+export function resolveCommunicationRequestTimeout(
+  timeout,
+  fallbackMs = DEFAULT_COMMUNICATION_AI_TIMEOUT_MS
+) {
+  const numeric = Number(timeout);
+  if (Number.isFinite(numeric) && numeric > 0) {
+    return Math.min(Math.round(numeric), MAX_COMMUNICATION_AI_TIMEOUT_MS);
+  }
+  return fallbackMs;
+}
+
+export function createCommunicationRequestTimeoutError(timeoutMs) {
+  return Object.assign(
+    new Error(`Communication AI request timed out after ${timeoutMs}ms`),
+    {
+      code: 'AI_REQUEST_TIMEOUT',
+      isTimeout: true
+    }
+  );
+}
+
+export function isCommunicationRequestTimeoutError(error) {
+  const code = error?.code;
+  return Boolean(
+    error?.isTimeout === true ||
+      code === 'AI_REQUEST_TIMEOUT' ||
+      code === 'ECONNABORTED' ||
+      code === 'ETIMEDOUT'
+  );
+}
+
+export function raceWithCommunicationRequestTimeout(
+  promise,
+  timeoutMs,
+  { onTimeout, registerTimer, unregisterTimer } = {}
+) {
+  const boundedTimeout = resolveCommunicationRequestTimeout(timeoutMs, 0);
+  if (!boundedTimeout) return Promise.resolve(promise);
+  let timerId = null;
+  let settled = false;
+  const clear = () => {
+    if (timerId !== null) {
+      const id = timerId;
+      timerId = null;
+      clearTimeout(id);
+      if (unregisterTimer) unregisterTimer(id);
+    }
+  };
+  return new Promise((resolve, reject) => {
+    timerId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const id = timerId;
+      timerId = null;
+      if (unregisterTimer) unregisterTimer(id);
+      if (onTimeout) {
+        try {
+          onTimeout();
+        } catch (_) {
+          // Ignore cleanup errors during timeout invalidation.
+        }
+      }
+      reject(createCommunicationRequestTimeoutError(boundedTimeout));
+    }, boundedTimeout);
+    if (registerTimer) registerTimer(timerId);
+    Promise.resolve(promise).then(
+      value => {
+        if (settled) return;
+        settled = true;
+        clear();
+        resolve(value);
+      },
+      error => {
+        if (settled) return;
+        settled = true;
+        clear();
+        reject(error);
+      }
+    );
+  });
+}
 
 function normalizeStringList(values, maxItems, maxLength) {
   const seen = new Set();
@@ -111,12 +196,8 @@ export function buildCommunicationAiSentenceRequest({
     })
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS);
-  const recentSentences = normalizeStringList(
-    candidateMode === 'clarification' && context && context.recentSentences,
-    MAX_COMMUNICATION_AI_CONTEXT_TURNS,
-    120
-  );
-  // Prior feedback stays local even when the current question is used to clarify.
+  // Local eligibility is not permission to transmit a conversation.
+  const recentSentences = [];
   const candidateFeedback = [];
   return attachPrivatePersonContext(
     {

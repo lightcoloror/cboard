@@ -27,6 +27,10 @@ import {
   restorePrivatePersonAiResponse
 } from '../common/communicationSupport/privatePersonAi';
 import {
+  raceWithCommunicationRequestTimeout,
+  resolveCommunicationRequestTimeout
+} from '../common/communicationSupport/communicationAi';
+import {
   buildCommunicationSavedPhraseSyncPayload,
   normalizeSavedPhraseTombstones
 } from '../common/communicationSupport/savedPhraseSync';
@@ -162,6 +166,14 @@ export const applyCareRequestHeaders = (
   request,
   configuredBaseUrl = BASE_URL
 ) => {
+  if (request.assertRequestCurrent) {
+    request.assertRequestCurrent();
+    delete request.assertRequestCurrent;
+  }
+  if (request.assertClarificationCurrent) {
+    request.assertClarificationCurrent();
+    delete request.assertClarificationCurrent;
+  }
   if (request.accountClosure) return request;
   if (request.careAiRequestScope) {
     const frozen = request.careAiRequestScope;
@@ -631,9 +643,53 @@ class API {
     const requestConfig = {
       headers: { Authorization: `Bearer ${authToken}` }
     };
-    const timeout = Number(options.timeout);
-    if (Number.isFinite(timeout) && timeout > 0) {
-      requestConfig.timeout = Math.min(Math.round(timeout), 60000);
+    const boundedTimeout = resolveCommunicationRequestTimeout(
+      options.timeout,
+      0
+    );
+    if (boundedTimeout > 0) {
+      requestConfig.timeout = boundedTimeout;
+    }
+    const clarification =
+      operation === 'communication-sentences' &&
+      request.candidateMode === 'clarification';
+    const hasCurrentGuard =
+      clarification || typeof options.isCurrent === 'function';
+    const assertCurrent = () => {
+      if (!hasCurrentGuard) return;
+      try {
+        if (getAuthToken() === authToken && options.isCurrent?.() === true) {
+          return;
+        }
+      } catch (_) {
+        // An unavailable scope cannot authorize dispatch or restoration.
+      }
+      throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
+    };
+    if (clarification) {
+      // Draft recovery can restore a pre-fix body. Never rewrite it under
+      // its old request identity or retry it with a new identity.
+      const context = request.context;
+      const history = context?.recentSentences;
+      const feedback = context?.candidateFeedback;
+      if (
+        !context ||
+        typeof context !== 'object' ||
+        Array.isArray(context) ||
+        !Array.isArray(history) ||
+        history.length !== 0 ||
+        Object.keys(context).some(
+          key => !['recentSentences', 'candidateFeedback', 'scene'].includes(key)
+        ) ||
+        !Array.isArray(feedback) ||
+        feedback.length !== 0
+      ) {
+        throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
+      }
+    }
+    if (hasCurrentGuard) {
+      assertCurrent();
+      requestConfig.assertRequestCurrent = assertCurrent;
     }
     let ticket;
     let journal;
@@ -656,10 +712,9 @@ class API {
       };
     }
     try {
-      const response = await this.axiosInstance.post(
-        path,
-        request,
-        requestConfig
+      const response = await raceWithCommunicationRequestTimeout(
+        this.axiosInstance.post(path, request, requestConfig),
+        boundedTimeout
       );
       if (ticket) {
         try {
@@ -681,6 +736,7 @@ class API {
         }
         if (!unchanged) throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
       }
+      assertCurrent();
       return restorePrivatePersonAiResponse(
         originalRequest,
         response.data,
@@ -711,6 +767,7 @@ class API {
           error.code = 'AI_REQUEST_RESULT_UNKNOWN';
         }
       }
+      assertCurrent();
       throw error;
     }
   }
@@ -808,29 +865,72 @@ class API {
     return data;
   }
 
-  async resegmentCommunicationText(request = {}) {
+  async resegmentCommunicationText(request = {}, options = {}) {
     return this.requestCareTextAi(
       '/gpt/communication/resegment',
       'communication-resegment',
-      request
+      request,
+      options
     );
   }
 
-  async normalizeCommunicationDialectText(request = {}) {
+  async postGuardedCommunicationRequest(path, body, headers, options = {}) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
     }
-
-    const { data } = await this.axiosInstance.post(
-      '/gpt/communication/dialect-normalization',
-      request,
-      { headers: { Authorization: `Bearer ${authToken}` } }
+    const requestConfig = {
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+        ...headers
+      }
+    };
+    const boundedTimeout = resolveCommunicationRequestTimeout(
+      options.timeout,
+      0
     );
-    return data;
+    if (boundedTimeout > 0) {
+      requestConfig.timeout = boundedTimeout;
+    }
+    const hasCurrentGuard = typeof options.isCurrent === 'function';
+    const assertCurrent = () => {
+      if (!hasCurrentGuard) return;
+      try {
+        if (getAuthToken() === authToken && options.isCurrent() === true) {
+          return;
+        }
+      } catch (_) {
+        // An unavailable scope cannot authorize dispatch or delivery.
+      }
+      throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
+    };
+    if (hasCurrentGuard) {
+      assertCurrent();
+      requestConfig.assertRequestCurrent = assertCurrent;
+    }
+    try {
+      const { data } = await raceWithCommunicationRequestTimeout(
+        this.axiosInstance.post(path, body, requestConfig),
+        boundedTimeout
+      );
+      assertCurrent();
+      return data;
+    } catch (error) {
+      assertCurrent();
+      throw error;
+    }
   }
 
-  async recognizeCommunicationDialectAudio(file) {
+  async normalizeCommunicationDialectText(request = {}, options = {}) {
+    return this.postGuardedCommunicationRequest(
+      '/gpt/communication/dialect-normalization',
+      request,
+      {},
+      options
+    );
+  }
+
+  async recognizeCommunicationDialectAudio(file, options = {}) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
@@ -845,20 +945,15 @@ class API {
       file,
       file.name || 'communication-cantonese-audio'
     );
-    const { data } = await this.axiosInstance.post(
+    return this.postGuardedCommunicationRequest(
       '/gpt/communication/dialect-asr',
       formData,
-      {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      }
+      { 'Content-Type': 'multipart/form-data' },
+      options
     );
-    return data;
   }
 
-  async recognizeCommunicationImageText(file) {
+  async recognizeCommunicationImageText(file, options = {}) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
@@ -869,17 +964,12 @@ class API {
 
     const formData = new FormData();
     formData.append('image', file, file.name || 'communication-ocr-image');
-    const { data } = await this.axiosInstance.post(
+    return this.postGuardedCommunicationRequest(
       '/gpt/communication/ocr',
       formData,
-      {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      }
+      { 'Content-Type': 'multipart/form-data' },
+      options
     );
-    return data;
   }
 
   async suggestCommunicationPictogramMetadata(file) {
