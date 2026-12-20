@@ -328,11 +328,6 @@ function getAiFailureMessage(error, copy) {
 }
 
 function getOcrFailureMessage(error, copy) {
-  if (error?.response?.data?.code || error?.data?.code)
-    return careErrorMessage(error);
-  if (isCommunicationRequestTimeoutError(error)) {
-    return copy.imageOcrTimeout || copy.imageOcrFailed;
-  }
   const limitScope = getCommunicationEnhancementLimitScope(error);
   if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month) {
     return copy.imageOcrMonthlyQuota;
@@ -340,6 +335,15 @@ function getOcrFailureMessage(error, copy) {
   if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.minute) {
     return copy.imageOcrRateLimited;
   }
+  if (isCommunicationRequestTimeoutError(error)) {
+    return copy.imageOcrTimeout || copy.imageOcrFailed;
+  }
+  if (
+    error?.response?.data?.code ||
+    error?.response?.data?.error?.code ||
+    error?.data?.code
+  )
+    return careErrorMessage(error);
   const status = error && error.response && Number(error.response.status);
   if (status === 401 || status === 403) return copy.imageOcrLoginRequired;
   if (status === 503) return copy.imageOcrUnavailable;
@@ -347,11 +351,6 @@ function getOcrFailureMessage(error, copy) {
 }
 
 function getDialectAudioFailureMessage(error, copy) {
-  if (error?.response?.data?.code || error?.data?.code)
-    return careErrorMessage(error);
-  if (isCommunicationRequestTimeoutError(error)) {
-    return copy.dialectAudioTimeout || copy.dialectAudioFailed;
-  }
   const limitScope = getCommunicationEnhancementLimitScope(error);
   if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month) {
     return copy.dialectAudioMonthlyQuota;
@@ -359,6 +358,15 @@ function getDialectAudioFailureMessage(error, copy) {
   if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.minute) {
     return copy.dialectAudioRateLimited;
   }
+  if (isCommunicationRequestTimeoutError(error)) {
+    return copy.dialectAudioTimeout || copy.dialectAudioFailed;
+  }
+  if (
+    error?.response?.data?.code ||
+    error?.response?.data?.error?.code ||
+    error?.data?.code
+  )
+    return careErrorMessage(error);
   const status = error && error.response && Number(error.response.status);
   if (status === 401 || status === 403) {
     return copy.dialectAudioLoginRequired;
@@ -2111,19 +2119,21 @@ export default function ReceiverLoopPanel({
           return;
         }
         const limitScope = getCommunicationEnhancementLimitScope(error);
-        if (isCommunicationRequestTimeoutError(error)) {
-          serverFailureNotice =
-            copy.dialectTimeoutLocalApplied || copy.dialectLocalApplied;
-        } else if (error?.response?.data?.code || error?.data?.code) {
-          serverFailureNotice = careErrorMessage(error);
-        } else if (
-          limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month
-        ) {
+        if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month) {
           serverFailureNotice = copy.dialectMonthlyQuotaLocalApplied;
         } else if (
           limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.minute
         ) {
           serverFailureNotice = copy.dialectRateLimitedLocalApplied;
+        } else if (isCommunicationRequestTimeoutError(error)) {
+          serverFailureNotice =
+            copy.dialectTimeoutLocalApplied || copy.dialectLocalApplied;
+        } else if (
+          error?.response?.data?.code ||
+          error?.response?.data?.error?.code ||
+          error?.data?.code
+        ) {
+          serverFailureNotice = careErrorMessage(error);
         }
         result = null;
       }
@@ -3940,6 +3950,14 @@ export default function ReceiverLoopPanel({
               setInputNotice('');
             }}
           />
+          {inputNotice && (
+            <div
+              className="CommunicationSupportPanel__environmentNotice"
+              role="alert"
+            >
+              {inputNotice}
+            </div>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={closeOcrDialog} color="primary">

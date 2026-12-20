@@ -133,6 +133,7 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   approveReceiverCorrection: jest.fn(),
   buildCommunicationCloudSettingsPayload: jest.fn(),
   confirmReceiverDraft: jest.fn(),
+  createLocalExpressionDraft: jest.fn(() => null),
   createReceiverDraft: jest.fn(),
   discardResumableReceiverRecord: jest.fn(),
   getActiveConversationSession: jest.fn(),
@@ -2377,6 +2378,81 @@ describe('CommunicationSupportPanel receiver flow', () => {
       expect(onCancelSpeech).toHaveBeenCalledTimes(1);
     } finally {
       wrapper.unmount();
+    }
+  });
+
+  test('keeps simplified expression panel visible when a rejected/unfinished local draft awaits recovery with empty output', () => {
+    let storedDraft = {
+      id: 'draft-rejected-1',
+      status: 'draft',
+      updatedAt: 1700000000000,
+      snapshot: {
+        pipeline: {
+          contractVersion: 1,
+          outputSnapshot: [{ id: 'water', label: '水', image: '/water.svg' }],
+          outputSignature: 'water:水',
+          candidateSentences: ['我要喝水。'],
+          selectedIndex: 0
+        },
+        rejected: true,
+        candidateFeedbackEntries: []
+      }
+    };
+    const discardMock = jest.fn(() => {
+      storedDraft = null;
+    });
+    const draftService = {
+      load: () => storedDraft,
+      save: snapshot => {
+        storedDraft = {
+          id: storedDraft?.id || 'draft-empty-1',
+          status: 'draft',
+          snapshot
+        };
+        return storedDraft;
+      },
+      discard: discardMock,
+      confirm: entry => entry,
+      getCurrent: () => storedDraft
+    };
+    localData.createLocalExpressionDraft.mockReturnValue(draftService);
+    window.localStorage.setItem('tuyujia-last-tab', 'express');
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        {...props}
+        simplified
+        initialMode="express"
+        output={[]}
+      />
+    );
+    wrapper.update();
+    try {
+      const panelNode = wrapper.find('#communication-expression-panel').first();
+      expect(panelNode.prop('hidden')).toBe(false);
+      expect(wrapper.find('[aria-label="恢复未完成表达"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain('上次候选已拒绝。');
+
+      wrapper.find('#expression-draft-new-button').first().simulate('click');
+      wrapper.update();
+      wrapper
+        .find('#expression-draft-confirm-new-button')
+        .first()
+        .simulate('click');
+      wrapper.update();
+
+      expect(discardMock).toHaveBeenCalledTimes(1);
+      expect(storedDraft?.snapshot?.rejected).toBe(false);
+      expect(storedDraft?.snapshot?.pipeline?.outputSnapshot).toEqual([]);
+      expect(
+        wrapper
+          .find('#communication-expression-panel')
+          .first()
+          .prop('hidden')
+      ).toBe(true);
+    } finally {
+      wrapper.unmount();
+      localData.createLocalExpressionDraft.mockReturnValue(null);
+      window.localStorage.removeItem('tuyujia-last-tab');
     }
   });
 });

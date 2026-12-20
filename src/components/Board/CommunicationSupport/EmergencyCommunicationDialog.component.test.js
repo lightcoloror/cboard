@@ -118,6 +118,13 @@ describe('EmergencyCommunicationDialog', () => {
       .filterWhere(button => button.prop('action') === PATIENT_ACTION_IDS.stop)
       .first();
     expect(stopButton.prop('disabled')).toBe(true);
+    const headerNode = wrapper
+      .find('#communication-emergency-title')
+      .first()
+      .getDOMNode().parentElement;
+    expect(headerNode.style.display).toBe('flex');
+    expect(headerNode.style.flexWrap).toBe('wrap');
+    expect(headerNode.style.boxSizing).toBe('border-box');
     wrapper.unmount();
   });
 });
