@@ -69,3 +69,32 @@ test('the refresh handler only bypasses the cached shell for explicit navigation
   offline = true;
   assert.equal(await dispatch(refresh), cached);
 });
+
+test('buildReleaseManifest emits optional sanitized channel URLs for runtime-channel builds', () => {
+  const { buildReleaseManifest } = require('./build-release.cjs');
+  const commit = 'c'.repeat(40);
+  const builtAt = '2026-12-20T00:00:00.000Z';
+
+  assert.deepEqual(
+    buildReleaseManifest({ channel: 'beta', commit, builtAt, env: {} }),
+    { channel: 'beta', commit, builtAt }
+  );
+
+  assert.deepEqual(
+    buildReleaseManifest({
+      channel: 'beta',
+      commit,
+      builtAt,
+      env: {
+        REACT_APP_STABLE_URL: 'https://stable.example.test',
+        REACT_APP_BETA_URL: 'https://user:pass@beta.example.test/'
+      }
+    }),
+    {
+      channel: 'beta',
+      commit,
+      builtAt,
+      stableUrl: 'https://stable.example.test/'
+    }
+  );
+});

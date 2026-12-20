@@ -6,77 +6,86 @@ import Paper from '@material-ui/core/Paper';
 import FullScreenDialog from '../../UI/FullScreenDialog';
 import messages from './Tuyujia.messages';
 import {
-  getReleaseChannel,
-  isReleaseCommit,
-  refreshRelease
+  isReleaseUpdateAvailable,
+  loadRuntimeReleaseChannel,
+  refreshRelease,
+  resolveReleaseChannel
 } from './releaseChannel';
 import './Tuyujia.css';
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
-function useReleaseUpdate(channel, commit) {
+function useReleaseChannelState() {
+  const initialRelease = resolveReleaseChannel();
+  const [release, setRelease] = useState(initialRelease);
   const [hasUpdate, setHasUpdate] = useState(false);
 
-  useEffect(
-    () => {
-      if (!isReleaseCommit(commit)) return undefined;
-      let disposed = false;
-      let checking = false;
-      let controller;
+  useEffect(() => {
+    let disposed = false;
+    let checking = false;
+    let controller;
 
-      const check = async () => {
-        if (disposed || checking || document.hidden) return;
-        checking = true;
-        controller =
-          typeof AbortController === 'function' ? new AbortController() : null;
-        const timeout = controller
-          ? setTimeout(() => controller.abort(), 10000)
-          : null;
-        try {
-          const response = await fetch('/version.json', {
-            cache: 'no-store',
-            redirect: 'error',
-            ...(controller ? { signal: controller.signal } : {})
-          });
-          if (!response.ok) return;
-          const latest = await response.json();
-          if (
-            !disposed &&
-            latest?.channel === channel &&
-            isReleaseCommit(latest.commit)
-          ) {
-            setHasUpdate(latest.commit.toLowerCase() !== commit.toLowerCase());
+    const check = async () => {
+      if (disposed || checking || document.hidden) return;
+      checking = true;
+      controller =
+        typeof AbortController === 'function' ? new AbortController() : null;
+      try {
+        const { manifest, release: resolved } = await loadRuntimeReleaseChannel({
+          signal: controller ? controller.signal : undefined,
+          force: true
+        });
+        if (disposed) return;
+        if (manifest) {
+          setRelease(prev =>
+            prev.channel === resolved.channel &&
+            prev.alternateUrl === resolved.alternateUrl &&
+            prev.commit === resolved.commit &&
+            prev.source === resolved.source &&
+            prev.hasRuntimeManifest === resolved.hasRuntimeManifest
+              ? prev
+              : resolved
+          );
+          if (resolved.channelMismatch) {
+            setHasUpdate(false);
+          } else {
+            const baselineCommit = initialRelease.commit || resolved.commit;
+            setHasUpdate(
+              isReleaseUpdateAvailable({
+                currentCommit: baselineCommit,
+                currentChannel: resolved.channel,
+                latestManifest: manifest
+              })
+            );
           }
-        } catch {
-          // Version checks stay silent when the device is offline or the host is unavailable.
-        } finally {
-          clearTimeout(timeout);
-          checking = false;
         }
-      };
+      } catch {
+        // Version checks stay silent when the device is offline or the host is unavailable.
+      } finally {
+        checking = false;
+      }
+    };
 
-      check();
-      const interval = setInterval(check, CHECK_INTERVAL_MS);
-      document.addEventListener('visibilitychange', check);
-      window.addEventListener('online', check);
-      return () => {
-        disposed = true;
-        clearInterval(interval);
-        controller?.abort();
-        document.removeEventListener('visibilitychange', check);
-        window.removeEventListener('online', check);
-      };
-    },
-    [channel, commit]
-  );
+    check();
+    const interval = setInterval(check, CHECK_INTERVAL_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    return () => {
+      disposed = true;
+      clearInterval(interval);
+      controller?.abort();
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('online', check);
+    };
+  }, [initialRelease.commit]);
 
-  return hasUpdate;
+  return { release, hasUpdate };
 }
 
 export default function ReleaseChannelSettings({ history, onRefresh }) {
-  const { channel, alternateUrl, commit } = getReleaseChannel();
+  const { release, hasUpdate } = useReleaseChannelState();
+  const { channel, alternateUrl } = release;
   const isBeta = channel === 'beta';
-  const hasUpdate = useReleaseUpdate(channel, commit);
 
   return (
     <FullScreenDialog
