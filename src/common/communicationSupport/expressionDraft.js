@@ -288,6 +288,16 @@ export function attachExpressionDraftRequest(request, service) {
   const current = service.getCurrent();
   const previous = current && current.snapshot.pendingAi;
   if (previous && previous.body) {
+    // Never import stale labels, extra fields or history under an old ticket.
+    if (
+      request.candidateMode === 'clarification' &&
+      JSON.stringify(previous.body) !== JSON.stringify(request)
+    ) {
+      throw failure(
+        '上次请求与当前图卡或隐私设置不一致，请保留草稿或重新开始。',
+        'AI_REQUEST_CONTEXT_CHANGED'
+      );
+    }
     // Only the anonymous wire fields are restored. The non-enumerable person
     // map still comes from the current ordered local snapshot, and its digest
     // must match the original journal fingerprint before any request is sent.

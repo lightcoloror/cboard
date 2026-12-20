@@ -812,9 +812,13 @@ describe('ExpressionLoopPanel', () => {
         candidateCount: 2,
         candidateMode: 'clarification',
         context: expect.objectContaining({
-          recentSentences: ['你要我把什么递给你？'],
+          recentSentences: [],
           scene: 'hospital'
         })
+      }),
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
       })
     );
     expect(wrapper.find('button.CommunicationSupportPanel__candidate').map(node => node.text()))

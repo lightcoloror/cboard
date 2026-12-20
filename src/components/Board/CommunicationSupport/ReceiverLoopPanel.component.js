@@ -44,6 +44,11 @@ import { currentImageOperationEpoch } from '../../../common/communicationSupport
 import {
   applyCommunicationAiResegmentation,
   buildCommunicationAiResegmentRequest,
+  DEFAULT_COMMUNICATION_AI_TIMEOUT_MS,
+  DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS,
+  isCommunicationRequestTimeoutError,
+  raceWithCommunicationRequestTimeout,
+  resolveCommunicationRequestTimeout,
   validateResegmentSource
 } from '../../../common/communicationSupport/communicationAi';
 import {
@@ -163,6 +168,7 @@ const DEFAULT_COPY = {
   dialectNormalizing: '转换中...',
   dialectAiApplied: '已生成可编辑的普通话图卡词草稿，请确认后再生成图片序列。',
   dialectLocalApplied: '网络增强不可用，已用本地高置信词典生成可编辑草稿。',
+  dialectTimeoutLocalApplied: '网络转换超时，已用本地高置信词典生成可编辑草稿。',
   dialectRateLimitedLocalApplied:
     '增强服务请求较多，已用本地高置信词典生成可编辑草稿。',
   dialectMonthlyQuotaLocalApplied:
@@ -187,6 +193,7 @@ const DEFAULT_COPY = {
   dialectAudioUnavailable:
     '服务端尚未配置粤语识别，当前仍可手工输入或尝试浏览器语音。',
   dialectAudioFailed: '粤语录音识别暂时不可用，录音没有写入沟通记录。',
+  dialectAudioTimeout: '粤语录音识别超时，原输入已保留，请稍后重试或手工输入。',
   dialectAudioRateLimited:
     '粤语识别请求较多，请稍后重试；当前仍可手工输入或尝试浏览器语音。',
   dialectAudioMonthlyQuota:
@@ -203,6 +210,7 @@ const DEFAULT_COPY = {
   imageOcrLoginRequired: '登录后可使用图片识字，当前仍可手工输入文字。',
   imageOcrUnavailable: '服务端尚未配置图片识字，当前仍可手工输入文字。',
   imageOcrFailed: '图片识字暂时不可用，当前仍可手工输入文字。',
+  imageOcrTimeout: '图片识字超时，原输入已保留，请稍后重试或手工输入。',
   imageOcrRateLimited: '图片识字请求较多，请稍后重试；当前仍可手工输入文字。',
   imageOcrMonthlyQuota: '本月增强服务额度已用完；当前仍可手工输入文字。',
   resetInput: '重新输入',
@@ -253,6 +261,7 @@ const DEFAULT_COPY = {
   aiLoginRequired: '登录后可使用 AI 增强，当前结果仍可人工修改。',
   aiUnavailable: '服务端尚未配置 AI，当前结果仍可人工修改。',
   aiFailed: 'AI 服务暂时不可用，当前结果仍可人工修改。',
+  aiTimeout: 'AI 分词请求超时，当前结果已保留，可继续人工修改或稍后重试。',
   aiRateLimited: 'AI 增强请求较多，请稍后重试；当前结果仍可人工修改。',
   aiMonthlyQuota: '本月 AI 增强额度已用完，当前结果仍可人工修改。',
   aiNoImprovement: 'AI 建议未完整保留原文，已保留当前结果。',
@@ -298,6 +307,12 @@ function getAiFailureMessage(error, copy) {
     return copy.aiRateLimited;
   }
   if (
+    error?.code !== 'AI_REQUEST_RESULT_UNKNOWN' &&
+    isCommunicationRequestTimeoutError(error)
+  ) {
+    return copy.aiTimeout || copy.aiFailed;
+  }
+  if (
     error?.response?.data?.code ||
     error?.response?.data?.error?.code ||
     error?.data?.code ||
@@ -313,6 +328,9 @@ function getAiFailureMessage(error, copy) {
 function getOcrFailureMessage(error, copy) {
   if (error?.response?.data?.code || error?.data?.code)
     return careErrorMessage(error);
+  if (isCommunicationRequestTimeoutError(error)) {
+    return copy.imageOcrTimeout || copy.imageOcrFailed;
+  }
   const limitScope = getCommunicationEnhancementLimitScope(error);
   if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month) {
     return copy.imageOcrMonthlyQuota;
@@ -329,6 +347,9 @@ function getOcrFailureMessage(error, copy) {
 function getDialectAudioFailureMessage(error, copy) {
   if (error?.response?.data?.code || error?.data?.code)
     return careErrorMessage(error);
+  if (isCommunicationRequestTimeoutError(error)) {
+    return copy.dialectAudioTimeout || copy.dialectAudioFailed;
+  }
   const limitScope = getCommunicationEnhancementLimitScope(error);
   if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month) {
     return copy.dialectAudioMonthlyQuota;
@@ -648,6 +669,8 @@ export default function ReceiverLoopPanel({
   aiAvailable,
   aiUnavailableReason,
   onAiResegment,
+  aiRequestTimeoutMs,
+  mediaRequestTimeoutMs,
   onInferContext,
   contextInferencePolicy,
   dialectNormalizationAvailable,
@@ -844,6 +867,8 @@ export default function ReceiverLoopPanel({
   const dialectGenerationRef = useRef(0);
   const dialectAudioGenerationRef = useRef(0);
   const ocrGenerationRef = useRef(0);
+  const mountedRef = useRef(true);
+  const asyncTimeoutsRef = useRef(new Set());
   const restoredGapsRecordedRef = useRef(false);
   const preparationUpdateRef = useRef(onUpdateDraft);
   preparationUpdateRef.current = onUpdateDraft;
@@ -944,7 +969,10 @@ export default function ReceiverLoopPanel({
   );
 
   useEffect(() => {
+    const asyncTimeouts = asyncTimeoutsRef.current;
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       assistanceRef.current = null;
       if (preparationMode && onCancelSpeech) onCancelSpeech();
       matchGenerationRef.current += 1;
@@ -952,6 +980,8 @@ export default function ReceiverLoopPanel({
       dialectGenerationRef.current += 1;
       dialectAudioGenerationRef.current += 1;
       ocrGenerationRef.current += 1;
+      asyncTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+      asyncTimeouts.clear();
       if (pendingMatchTimerRef.current !== null) {
         window.clearTimeout(pendingMatchTimerRef.current);
       }
@@ -1212,8 +1242,10 @@ export default function ReceiverLoopPanel({
       onCancelSpeech?.();
     }
     if (onCancelSpeech) onCancelSpeech();
+    aiGenerationRef.current += 1;
     dialectGenerationRef.current += 1;
     dialectAudioGenerationRef.current += 1;
+    ocrGenerationRef.current += 1;
     invalidatePendingMatch();
     if (repairRequested) setRepairEditing(true);
     setInputText(nextText);
@@ -2025,6 +2057,16 @@ export default function ReceiverLoopPanel({
       ])
     });
     const generation = dialectGenerationRef.current + 1;
+    const scope = getCommunicationStorageScopeKey();
+    const isCurrent = () =>
+      mountedRef.current &&
+      dialectGenerationRef.current === generation &&
+      scope === getCommunicationStorageScopeKey();
+    const timeoutMs = resolveCommunicationRequestTimeout(
+      aiRequestTimeoutMs,
+      DEFAULT_COMMUNICATION_AI_TIMEOUT_MS
+    );
+    let timedOut = false;
     dialectGenerationRef.current = generation;
     setIsDialectNormalizing(true);
     setInputNotice('');
@@ -2038,7 +2080,20 @@ export default function ReceiverLoopPanel({
     ) {
       try {
         result = normalizeDialectNormalizationResponse(
-          await onNormalizeDialectText(request),
+          await raceWithCommunicationRequestTimeout(
+            onNormalizeDialectText(request, { isCurrent, timeout: timeoutMs }),
+            timeoutMs,
+            {
+              onTimeout: () => {
+                if (dialectGenerationRef.current === generation) {
+                  timedOut = true;
+                  dialectGenerationRef.current += 1;
+                }
+              },
+              registerTimer: id => asyncTimeoutsRef.current.add(id),
+              unregisterTimer: id => asyncTimeoutsRef.current.delete(id)
+            }
+          ),
           {
             sourceText: request.text,
             dialect: request.dialect
@@ -2046,8 +2101,17 @@ export default function ReceiverLoopPanel({
         );
         usedServer = Boolean(result);
       } catch (error) {
+        if (error?.code === 'AI_REQUEST_CONTEXT_CHANGED') {
+          if (dialectGenerationRef.current === generation) {
+            setIsDialectNormalizing(false);
+          }
+          return;
+        }
         const limitScope = getCommunicationEnhancementLimitScope(error);
-        if (error?.response?.data?.code || error?.data?.code) {
+        if (isCommunicationRequestTimeoutError(error)) {
+          serverFailureNotice =
+            copy.dialectTimeoutLocalApplied || copy.dialectLocalApplied;
+        } else if (error?.response?.data?.code || error?.data?.code) {
           serverFailureNotice = careErrorMessage(error);
         } else if (
           limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month
@@ -2062,7 +2126,12 @@ export default function ReceiverLoopPanel({
       }
     }
 
-    if (dialectGenerationRef.current !== generation) return;
+    const activeForTimeout =
+      timedOut &&
+      mountedRef.current &&
+      dialectGenerationRef.current === generation + 1 &&
+      scope === getCommunicationStorageScopeKey();
+    if (!isCurrent() && !activeForTimeout) return;
     setIsDialectNormalizing(false);
     result = result || localResult;
 
@@ -2108,15 +2177,41 @@ export default function ReceiverLoopPanel({
     }
 
     const generation = dialectAudioGenerationRef.current + 1;
+    const scope = getCommunicationStorageScopeKey();
+    const isCurrent = () =>
+      mountedRef.current &&
+      dialectAudioGenerationRef.current === generation &&
+      scope === getCommunicationStorageScopeKey();
+    const timeoutMs = resolveCommunicationRequestTimeout(
+      mediaRequestTimeoutMs,
+      DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS
+    );
+    let timedOut = false;
     dialectAudioGenerationRef.current = generation;
     setIsDialectAudioRecognizing(true);
     setDialectAudioNotice('');
 
     try {
       const result = normalizeDialectAudioRecognitionResponse(
-        await onRecognizeDialectAudio(dialectAudioFile)
+        await raceWithCommunicationRequestTimeout(
+          onRecognizeDialectAudio(dialectAudioFile, {
+            isCurrent,
+            timeout: timeoutMs
+          }),
+          timeoutMs,
+          {
+            onTimeout: () => {
+              if (dialectAudioGenerationRef.current === generation) {
+                timedOut = true;
+                dialectAudioGenerationRef.current += 1;
+              }
+            },
+            registerTimer: id => asyncTimeoutsRef.current.add(id),
+            unregisterTimer: id => asyncTimeoutsRef.current.delete(id)
+          }
+        )
       );
-      if (dialectAudioGenerationRef.current !== generation) return;
+      if (!isCurrent()) return;
       if (!result) {
         setDialectAudioNotice(copy.dialectAudioNoText);
         return;
@@ -2134,11 +2229,22 @@ export default function ReceiverLoopPanel({
       setInputNotice(copy.dialectAudioApplied);
       closeDialectAudioDialog();
     } catch (error) {
-      if (dialectAudioGenerationRef.current === generation) {
+      const activeForTimeout =
+        timedOut &&
+        mountedRef.current &&
+        dialectAudioGenerationRef.current === generation + 1 &&
+        scope === getCommunicationStorageScopeKey();
+      if (
+        (isCurrent() || activeForTimeout) &&
+        error?.code !== 'AI_REQUEST_CONTEXT_CHANGED'
+      ) {
         setDialectAudioNotice(getDialectAudioFailureMessage(error, copy));
       }
     } finally {
-      if (dialectAudioGenerationRef.current === generation) {
+      if (
+        dialectAudioGenerationRef.current === generation ||
+        (timedOut && dialectAudioGenerationRef.current === generation + 1)
+      ) {
         setIsDialectAudioRecognizing(false);
       }
     }
@@ -2164,15 +2270,38 @@ export default function ReceiverLoopPanel({
     }
 
     const generation = ocrGenerationRef.current + 1;
+    const scope = getCommunicationStorageScopeKey();
+    const isCurrent = () =>
+      mountedRef.current &&
+      ocrGenerationRef.current === generation &&
+      scope === getCommunicationStorageScopeKey();
+    const timeoutMs = resolveCommunicationRequestTimeout(
+      mediaRequestTimeoutMs,
+      DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS
+    );
+    let timedOut = false;
     ocrGenerationRef.current = generation;
     setIsOcrReading(true);
     setInputNotice('');
 
     try {
       const result = normalizeImageTextRecognitionResponse(
-        await onRecognizeImageText(ocrImage)
+        await raceWithCommunicationRequestTimeout(
+          onRecognizeImageText(ocrImage, { isCurrent, timeout: timeoutMs }),
+          timeoutMs,
+          {
+            onTimeout: () => {
+              if (ocrGenerationRef.current === generation) {
+                timedOut = true;
+                ocrGenerationRef.current += 1;
+              }
+            },
+            registerTimer: id => asyncTimeoutsRef.current.add(id),
+            unregisterTimer: id => asyncTimeoutsRef.current.delete(id)
+          }
+        )
       );
-      if (ocrGenerationRef.current !== generation) {
+      if (!isCurrent()) {
         return;
       }
       if (!result.text) {
@@ -2190,11 +2319,22 @@ export default function ReceiverLoopPanel({
       setInputNotice(copy.imageOcrApplied);
       closeOcrDialog();
     } catch (error) {
-      if (ocrGenerationRef.current === generation) {
+      const activeForTimeout =
+        timedOut &&
+        mountedRef.current &&
+        ocrGenerationRef.current === generation + 1 &&
+        scope === getCommunicationStorageScopeKey();
+      if (
+        (isCurrent() || activeForTimeout) &&
+        error?.code !== 'AI_REQUEST_CONTEXT_CHANGED'
+      ) {
         setInputNotice(getOcrFailureMessage(error, copy));
       }
     } finally {
-      if (ocrGenerationRef.current === generation) {
+      if (
+        ocrGenerationRef.current === generation ||
+        (timedOut && ocrGenerationRef.current === generation + 1)
+      ) {
         setIsOcrReading(false);
       }
     }
@@ -2221,8 +2361,12 @@ export default function ReceiverLoopPanel({
       handleInputTextChange('');
       return;
     }
+    aiGenerationRef.current += 1;
     dialectGenerationRef.current += 1;
     closeDialectAudioDialog();
+    closeOcrDialog();
+    asyncTimeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
+    asyncTimeoutsRef.current.clear();
     invalidatePendingMatch();
     if (isListening && speechState) {
       (speechState.abortListening || speechState.stopListening)();
@@ -2322,14 +2466,44 @@ export default function ReceiverLoopPanel({
     });
     const reviewKey = meaningKeyRef.current;
     const generation = aiGenerationRef.current + 1;
+    const scope = getCommunicationStorageScopeKey();
+    const isCurrent = () =>
+      mountedRef.current &&
+      aiGenerationRef.current === generation &&
+      meaningKeyRef.current === reviewKey &&
+      scope === getCommunicationStorageScopeKey();
+    const timeoutMs = resolveCommunicationRequestTimeout(
+      aiRequestTimeoutMs,
+      DEFAULT_COMMUNICATION_AI_TIMEOUT_MS
+    );
+    let timedOut = false;
     aiGenerationRef.current = generation;
     setPendingAiSuggestion(null);
     setIsAiResegmenting(true);
     setReviewNotice('');
 
     try {
-      const response = await onAiResegment(request);
-      if (aiGenerationRef.current !== generation) return;
+      const response = await raceWithCommunicationRequestTimeout(
+        onAiResegment(request, { isCurrent, timeout: timeoutMs }),
+        timeoutMs,
+        {
+          onTimeout: () => {
+            if (aiGenerationRef.current === generation) {
+              timedOut = true;
+              aiGenerationRef.current += 1;
+            }
+          },
+          registerTimer: id => asyncTimeoutsRef.current.add(id),
+          unregisterTimer: id => asyncTimeoutsRef.current.delete(id)
+        }
+      );
+      if (
+        !mountedRef.current ||
+        aiGenerationRef.current !== generation ||
+        scope !== getCommunicationStorageScopeKey()
+      ) {
+        return;
+      }
       if (meaningKeyRef.current !== reviewKey) {
         setReviewNotice(copy.aiReviewChanged);
         return;
@@ -2354,11 +2528,23 @@ export default function ReceiverLoopPanel({
       setPendingAiSuggestion({ applied, generation, reviewKey });
       setReviewNotice('AI 建议已返回，请比较后选择采用；当前结果尚未改变。');
     } catch (error) {
-      if (aiGenerationRef.current === generation) {
+      const activeForTimeout =
+        timedOut &&
+        mountedRef.current &&
+        aiGenerationRef.current === generation + 1 &&
+        meaningKeyRef.current === reviewKey &&
+        scope === getCommunicationStorageScopeKey();
+      if (
+        (isCurrent() || activeForTimeout) &&
+        error?.code !== 'AI_REQUEST_CONTEXT_CHANGED'
+      ) {
         setReviewNotice(getAiFailureMessage(error, copy));
       }
     } finally {
-      if (aiGenerationRef.current === generation) {
+      if (
+        aiGenerationRef.current === generation ||
+        (timedOut && aiGenerationRef.current === generation + 1)
+      ) {
         setIsAiResegmenting(false);
       }
     }
@@ -3904,6 +4090,8 @@ ReceiverLoopPanel.propTypes = {
   aiAvailable: PropTypes.bool,
   aiUnavailableReason: PropTypes.string,
   onAiResegment: PropTypes.func,
+  aiRequestTimeoutMs: PropTypes.number,
+  mediaRequestTimeoutMs: PropTypes.number,
   onInferContext: PropTypes.func,
   contextInferencePolicy: PropTypes.oneOf(['pos', 'dep']),
   dialectNormalizationAvailable: PropTypes.bool,
@@ -3945,6 +4133,8 @@ ReceiverLoopPanel.defaultProps = {
   aiAvailable: false,
   aiUnavailableReason: '',
   onAiResegment: null,
+  aiRequestTimeoutMs: DEFAULT_COMMUNICATION_AI_TIMEOUT_MS,
+  mediaRequestTimeoutMs: DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS,
   onInferContext: null,
   contextInferencePolicy: 'pos',
   dialectNormalizationAvailable: false,

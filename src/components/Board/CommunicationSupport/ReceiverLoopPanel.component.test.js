@@ -837,6 +837,10 @@ describe('ReceiverLoopPanel', () => {
         text: '我想饮水',
         dialect: 'cantonese',
         pictogramVocabulary: expect.arrayContaining(['饮料', '喝的'])
+      }),
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
       })
     );
     expect(
@@ -1185,7 +1189,13 @@ describe('ReceiverLoopPanel', () => {
     });
     wrapper.update();
 
-    expect(onRecognizeDialectAudio).toHaveBeenCalledWith(audio);
+    expect(onRecognizeDialectAudio).toHaveBeenCalledWith(
+      audio,
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
+      })
+    );
     expect(document.body.textContent).toContain('本月增强服务额度已用完');
     expect(document.body.textContent).toContain('当前仍可手工输入');
     expect(
@@ -1597,6 +1607,10 @@ describe('ReceiverLoopPanel', () => {
       expect.objectContaining({
         text: '想喝水',
         pictogramVocabulary: expect.any(Array)
+      }),
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
       })
     );
     expect(wrapper.text()).toContain('当前结果尚未改变');
@@ -1928,7 +1942,13 @@ describe('ReceiverLoopPanel', () => {
     });
     wrapper.update();
 
-    expect(onRecognizeImageText).toHaveBeenCalledWith(file);
+    expect(onRecognizeImageText).toHaveBeenCalledWith(
+      file,
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
+      })
+    );
     expect(
       wrapper
         .find('ForwardRef(TextField)')
