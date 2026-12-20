@@ -229,7 +229,10 @@ function boardReducer(state = initialState, action) {
       const fixed = taBoard.isFixed || false;
       return {
         ...state,
-        navHistory: Array.from(new Set([...state.navHistory, action.boardId])),
+        navHistory:
+          state.navHistory.at(-1) === action.boardId
+            ? state.navHistory
+            : [...state.navHistory, action.boardId],
         activeBoardId: action.boardId,
         isFixed: fixed
       };
@@ -302,17 +305,15 @@ function boardReducer(state = initialState, action) {
         navHistory: [action.boardId],
         activeBoardId: action.boardId
       };
-    case PREVIOUS_BOARD:
-      const [...navHistory] = state.navHistory;
-      if (navHistory.length === 1) {
-        return state;
-      }
-      navHistory.pop();
+    case PREVIOUS_BOARD: {
+      if (state.navHistory.length < 2) return state;
+      const navHistory = state.navHistory.slice(0, -1);
       return {
         ...state,
         navHistory,
-        activeBoardId: navHistory[navHistory.length - 1]
+        activeBoardId: navHistory.at(-1)
       };
+    }
     case TO_ROOT_BOARD:
       const [...navigationHistory] = state.navHistory;
       if (navigationHistory.length <= 1) {

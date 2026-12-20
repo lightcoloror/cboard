@@ -12,6 +12,7 @@ export default function CommunicationSupportFeature({
   outputBarVisible,
   pictogramOrdering,
   onPictogramUsed,
+  onRefreshPictogramOrdering,
   navigationMenu,
   onModeChange,
   onOpenGuide
@@ -30,6 +31,7 @@ export default function CommunicationSupportFeature({
         outputBarVisible={outputBarVisible}
         pictogramOrdering={pictogramOrdering}
         onPictogramUsed={onPictogramUsed}
+        onRefreshPictogramOrdering={onRefreshPictogramOrdering}
       />
     );
   }
@@ -39,6 +41,7 @@ export default function CommunicationSupportFeature({
       demoMode={demoMode}
       pictogramOrdering={pictogramOrdering}
       onPictogramUsed={onPictogramUsed}
+      onRefreshPictogramOrdering={onRefreshPictogramOrdering}
     />
   );
 }
@@ -48,7 +51,8 @@ CommunicationSupportFeature.propTypes = {
   demoMode: PropTypes.bool,
   outputBarVisible: PropTypes.bool,
   pictogramOrdering: PropTypes.object,
-  onPictogramUsed: PropTypes.func
+  onPictogramUsed: PropTypes.func,
+  onRefreshPictogramOrdering: PropTypes.func
 };
 
 CommunicationSupportFeature.defaultProps = {
@@ -56,5 +60,6 @@ CommunicationSupportFeature.defaultProps = {
   demoMode: false,
   outputBarVisible: false,
   pictogramOrdering: {},
-  onPictogramUsed: () => {}
+  onPictogramUsed: () => {},
+  onRefreshPictogramOrdering: () => {}
 };

@@ -60,6 +60,7 @@ const MERGE_PAIRS = {
   '回+家': '回家',
   '吃+饭': '吃饭',
   '需+要': '需要',
+  '想+要': '想要',
   '休+息': '休息',
   '开+心': '开心',
   '伤+心': '伤心',
@@ -142,13 +143,19 @@ const BEFORE_PERSON = /(?:找|叫|联系|通知|等|让|谢谢|问|带|跟|和|�
 const AFTER_PERSON = /^(?:今天|明天|昨天|早上|晚上|刚|又|也|还|就|说|叫|陪|来|去|在|给|把|被|和|跟|与|不|没|要|想|会|能|请|找|等|到|回|住|让|帮|比|看|玩|喝|吃|问|的|了|呢|吗|吧|啊)/u;
 
 function hasLeftPersonBoundary(before) {
-  return !NAME_LEFT_EDGE.test(before) || BEFORE_PERSON.test(before) ||
-    SEGMENTATION_TERMS.some(term => term.length > 1 && before.endsWith(term));
+  return (
+    !NAME_LEFT_EDGE.test(before) ||
+    BEFORE_PERSON.test(before) ||
+    SEGMENTATION_TERMS.some(term => term.length > 1 && before.endsWith(term))
+  );
 }
 
 function hasRightPersonBoundary(after) {
-  return !NAME_RIGHT_EDGE.test(after) || AFTER_PERSON.test(after) ||
-    SEGMENTATION_TERMS.some(term => term.length > 1 && after.startsWith(term));
+  return (
+    !NAME_RIGHT_EDGE.test(after) ||
+    AFTER_PERSON.test(after) ||
+    SEGMENTATION_TERMS.some(term => term.length > 1 && after.startsWith(term))
+  );
 }
 
 // Keep adjacent, unverified name text together. Only the exact, bounded
@@ -156,7 +163,9 @@ function hasRightPersonBoundary(after) {
 // masked as a single reference when the user requests online segmentation.
 function expandUnverifiedPersonSpan(source, start, end, minStart) {
   if (start > minStart && !hasLeftPersonBoundary(source.slice(0, start))) {
-    for (const character of Array.from(source.slice(minStart, start)).reverse()) {
+    for (const character of Array.from(
+      source.slice(minStart, start)
+    ).reverse()) {
       if (!NAME_LEFT_EDGE.test(character)) break;
       start -= character.length;
       if (hasLeftPersonBoundary(source.slice(0, start))) break;
@@ -182,20 +191,30 @@ export function findCommunicationPersonSpans(
 ) {
   const source = String(text || '');
   const registered = new Set(normalizePersonalTerms(contextualNames, 1, true));
-  const names = Array.from(new Set(normalizePersonalTerms(personalTerms).concat(
-    Array.from(registered)
-  ))).sort((left, right) => right.length - left.length);
+  const names = Array.from(
+    new Set(
+      normalizePersonalTerms(personalTerms).concat(Array.from(registered))
+    )
+  ).sort((left, right) => right.length - left.length);
   const spans = [];
   for (let index = 0; index < source.length; index += 1) {
     const named = names.find(name => source.startsWith(name, index));
     if (registered.has(named)) {
       const namedEnd = index + named.length;
       const { start, end } = expandUnverifiedPersonSpan(
-        source, index, namedEnd, spans[spans.length - 1]?.end || 0
+        source,
+        index,
+        namedEnd,
+        spans[spans.length - 1]?.end || 0
       );
       if (start !== index || end !== namedEnd) {
-        spans.push({ text: source.slice(start, end), start, end, personal: false,
-          privatePrefix: true });
+        spans.push({
+          text: source.slice(start, end),
+          start,
+          end,
+          personal: false,
+          privatePrefix: true
+        });
         index = end - 1;
         continue;
       }
@@ -293,6 +312,8 @@ export function hasHelpPossessiveContinuation(
 export function splitCommunicationGrammarPair(token) {
   const pair =
     /^([我你他她它])([是])$/.exec(token) ||
+    /^(我|你|您|他|她|它|我们|你们|他们|她们|它们)(在)$/.exec(token) ||
+    /^(在)(哪里)$/.exec(token) ||
     /^([我你他她它])([把])$/.exec(token) ||
     /^(帮)([你他她它])$/.exec(token) ||
     /^(慢)(一点|点)$/.exec(token) ||
@@ -319,7 +340,9 @@ const BARE_CLOCK = new RegExp(
 );
 
 export function hasCommunicationClockCue(prefix) {
-  return /(?:今早|明早|昨早|今晚|明晚|昨晚|今天|明天|昨天|早上|上午|中午|下午|晚上|凌晨|早晨|早|晚|从|到|在)$/.test(prefix);
+  return /(?:今早|明早|昨早|今晚|明晚|昨晚|今天|明天|昨天|早上|上午|中午|下午|晚上|凌晨|早晨|早|晚|从|到|在)$/.test(
+    prefix
+  );
 }
 
 function findSegmentationTerm(text, index, personalTerms) {
@@ -544,16 +567,20 @@ export function segmentChineseCommunicationText(text, options = {}) {
   );
   // Caller-scoped person names, never cached globally across families.
   const registeredTerms = normalizePersonalTerms(
-    options.contextualNames || options.personalTerms, 1, true
+    options.contextualNames || options.personalTerms,
+    1,
+    true
   );
-  const personalTerms = Array.from(new Set(normalizePersonalTerms([
-    ...(options.personalTerms || []),
-    ...findCommunicationPersonSpans(cleaned, options.personalTerms, {
-      contextualNames: options.contextualNames || options.personalTerms
-    }).map(
-      span => span.text
+  const personalTerms = Array.from(
+    new Set(
+      normalizePersonalTerms([
+        ...(options.personalTerms || []),
+        ...findCommunicationPersonSpans(cleaned, options.personalTerms, {
+          contextualNames: options.contextualNames || options.personalTerms
+        }).map(span => span.text)
+      ]).concat(registeredTerms)
     )
-  ]).concat(registeredTerms))).sort((left, right) => right.length - left.length);
+  ).sort((left, right) => right.length - left.length);
   const raw = segmentWithCommunicationTerms(
     cleaned,
     intlSegmenter,
@@ -606,7 +633,12 @@ export function segmentChineseCommunicationText(text, options = {}) {
       const triKey = [split[index], split[index + 1], split[index + 2]].join(
         '+'
       );
-      if (MERGE_PAIRS[triKey] && !split.slice(index, index + 3).some(token => personalTerms.includes(token))) {
+      if (
+        MERGE_PAIRS[triKey] &&
+        !split
+          .slice(index, index + 3)
+          .some(token => personalTerms.includes(token))
+      ) {
         merged.push(MERGE_PAIRS[triKey]);
         index += 3;
         continue;
@@ -615,7 +647,12 @@ export function segmentChineseCommunicationText(text, options = {}) {
 
     if (index + 1 < split.length) {
       const biKey = [split[index], split[index + 1]].join('+');
-      if (MERGE_PAIRS[biKey] && !split.slice(index, index + 2).some(token => personalTerms.includes(token))) {
+      if (
+        MERGE_PAIRS[biKey] &&
+        !split
+          .slice(index, index + 2)
+          .some(token => personalTerms.includes(token))
+      ) {
         merged.push(MERGE_PAIRS[biKey]);
         index += 2;
         continue;

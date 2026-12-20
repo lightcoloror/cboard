@@ -75,8 +75,8 @@ describe('browser communication share port', () => {
 
     const result = await port.shareReceiverImage(
       [
-        { id: 'want', label: '想', image: '/want.png' },
-        { id: 'water', label: '水', image: '/water.png' }
+        { id: 'want', label: '想', image: '/symbols/mulberry/want.svg' },
+        { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
       ],
       { speechText: '我想喝水' }
     );

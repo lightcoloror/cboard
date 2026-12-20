@@ -28,6 +28,8 @@ describe('communication preferences', () => {
       speechRate: 2,
       speechVoice: 'verse',
       candidateAutoplayDelaySeconds: 30,
+      selectedTileAutoReadEnabled: false,
+      selectedTileAutoReadDelaySeconds: 30,
       onlinePictogramSearchEnabled: false,
       pictogramSortMode: 'popularity',
       hiddenBoardIds: ['home'],
@@ -55,6 +57,8 @@ describe('communication preferences', () => {
         speechRate: 0.8,
         speechVoice: 'v'.repeat(80),
         candidateAutoplayDelaySeconds: 15,
+        selectedTileAutoReadEnabled: false,
+        selectedTileAutoReadDelaySeconds: 15,
         onlinePictogramSearchEnabled: true,
         pictogramSortMode: 'manual'
       })
@@ -72,6 +76,47 @@ describe('communication preferences', () => {
         candidateAutoplayDelaySeconds: '5'
       }).candidateAutoplayDelaySeconds
     ).toBe(5);
+  });
+
+  test('keeps S05 selected-tile auto-read off by default even with legacy delays', () => {
+    expect(DEFAULT_COMMUNICATION_PREFERENCES.selectedTileAutoReadEnabled).toBe(
+      false
+    );
+    expect(
+      DEFAULT_COMMUNICATION_PREFERENCES.selectedTileAutoReadDelaySeconds
+    ).toBe(15);
+    expect(
+      normalizeCommunicationPreferences({
+        candidateAutoplayDelaySeconds: 30
+      })
+    ).toEqual(
+      expect.objectContaining({
+        selectedTileAutoReadEnabled: false,
+        selectedTileAutoReadDelaySeconds: 30
+      })
+    );
+    expect(
+      normalizeCommunicationPreferences({
+        selectedTileAutoReadEnabled: 'true',
+        selectedTileAutoReadDelaySeconds: 7
+      })
+    ).toEqual(
+      expect.objectContaining({
+        selectedTileAutoReadEnabled: false,
+        selectedTileAutoReadDelaySeconds: 15
+      })
+    );
+    expect(
+      normalizeCommunicationPreferences({
+        selectedTileAutoReadEnabled: true,
+        selectedTileAutoReadDelaySeconds: 10
+      })
+    ).toEqual(
+      expect.objectContaining({
+        selectedTileAutoReadEnabled: true,
+        selectedTileAutoReadDelaySeconds: 10
+      })
+    );
   });
 
   test('accepts only fixed manual or popularity pictogram ordering', () => {

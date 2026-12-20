@@ -57,7 +57,7 @@
     "version": "1.50.0",
     "workers": 1,
     "webServer": {
-      "command": "\"C:/Program Files/nodejs/node.exe\" scripts/serve-offline-build.mjs",
+      "command": "node scripts/serve-offline-build.mjs",
       "cwd": "<WORKSPACE>\\fork-cboard\\cboard",
       "env": {
         "PLAYWRIGHT_OFFLINE_HOST": "127.0.0.1",

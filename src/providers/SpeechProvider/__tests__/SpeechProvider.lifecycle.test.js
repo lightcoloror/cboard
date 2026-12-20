@@ -53,11 +53,10 @@ describe('speech action completion state', () => {
     tts.speak.mock.calls[1][1].onend();
     expect(ends()).toHaveLength(1);
   });
-  test('cancel settles pending callbacks but suppresses late results and alerts', () => {
+  test('cancel settles pending callbacks but suppresses late results', () => {
     const done = jest.fn();
     store.dispatch(speak('synthetic canceled', done));
-    const [, options, alert] = tts.speak.mock.calls[0];
-    alert();
+    const [, options] = tts.speak.mock.calls[0];
     store.dispatch(cancelSpeech());
     const count = store.getActions().length;
     options.onend({ error: true });

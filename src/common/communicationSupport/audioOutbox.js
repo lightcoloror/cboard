@@ -165,6 +165,7 @@ export function createAudioOutbox({
   const seenTerminal = new Set();
   let channel;
   let running;
+  let activeOmni;
   let requested = false;
   let timer;
   let attached = false;
@@ -317,7 +318,8 @@ export function createAudioOutbox({
       if (!matchesTurn(audio)) continue;
       await store.update(audio.key, current => {
         if (!current || [STATES.GC_PENDING, STATES.DONE].includes(current.status) ||
-            (!current.directRecognition && current.status !== STATES.RESULT_READY)) return undefined;
+            (!current.directRecognition && !current.omniAttempted &&
+              current.status !== STATES.RESULT_READY)) return undefined;
         return {
           ...current,
           resultPayload: { revoked: true },
@@ -330,6 +332,36 @@ export function createAudioOutbox({
       });
     }
     await save(row, { status: STATES.DONE });
+  }
+
+  async function tryOmni(row) {
+    // Record the attempt before sending so retries and resumed leases can only
+    // fall back to ASR. The existing audio lease still owns the result.
+    const attempted = await store.update(row.key, current =>
+      current?.leaseGeneration === row.leaseGeneration && !current.omniAttempted
+        ? { ...current, omniAttempted: true }
+        : undefined
+    );
+    if (!attempted) return;
+    if (!(await canTransfer(row.accountScope))) {
+      await save(row, {});
+      return;
+    }
+    const controller = new AbortController();
+    activeOmni = { row, controller };
+    try {
+      const result = await transport.recognizeOmni(row, controller.signal);
+      const transferable = !controller.signal.aborted && await canTransfer(row.accountScope);
+      if (result && transferable && !controller.signal.aborted) {
+        await save(row, { resultPayload: result, status: STATES.RESULT_READY });
+      } else {
+        // Release the lease for the regular drain, which prioritizes pending
+        // revocations and rechecks account/online state before any transfer.
+        await save(row, {});
+      }
+    } finally {
+      activeOmni = null;
+    }
   }
 
   async function advance(row) {
@@ -349,6 +381,10 @@ export function createAudioOutbox({
             resultPayload: result,
             status: STATES.RESULT_READY
           });
+          break;
+        }
+        if (row.omniEligible && !row.omniAttempted && transport.recognizeOmni) {
+          await tryOmni(row);
           break;
         }
         const session = await transport.init(row);
@@ -630,6 +666,12 @@ export function createAudioOutbox({
       });
     },
     enqueueRevocation(operation) {
+      const active = activeOmni?.row;
+      if (active?.accountScope === operation.accountScope &&
+          active.draftId === operation.turnId &&
+          active.draftGeneration === operation.generation) {
+        activeOmni.controller.abort();
+      }
       return submit({
         ...operation,
         ...makeRow(
@@ -642,6 +684,7 @@ export function createAudioOutbox({
     },
     wake,
     scopeChanged() {
+      activeOmni?.controller.abort();
       reportResults(getScope(), []);
       reportRecovery(false);
       void wake();
@@ -769,7 +812,11 @@ export function createOutboxHttpRequest({
     if (identity?.scope !== scope)
       throw new OutboxError('Account changed', 425);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const abort = () => controller.abort();
+    const signal = options.signal;
+    if (signal?.aborted) abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(abort, timeoutMs);
     try {
       const headers = { ...options.headers };
       if (identity.token) headers.Authorization = `Bearer ${identity.token}`;
@@ -805,6 +852,7 @@ export function createOutboxHttpRequest({
       return await response.json();
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
     }
   };
 }

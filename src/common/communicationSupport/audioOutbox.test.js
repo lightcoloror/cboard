@@ -545,3 +545,60 @@ test.each([true, false])('legacy GC without acknowledgement returns its result (
   await restarted.acknowledge(meta.audioId);
   expect(await f.row()).toMatchObject({ status: S.DONE, blob: undefined });
 });
+
+test('uses one Omni request across duplicate enqueue and wake, with no ASR send on success', async () => {
+  const f = fixture();
+  f.transport.recognizeOmni = jest.fn(async () => ({ text: '想喝水', concepts: ['补水'] }));
+  const outbox = f.make();
+  await Promise.all([
+    outbox.enqueue(audio, { ...meta, omniEligible: true }),
+    outbox.enqueue(audio, { ...meta, omniEligible: true })
+  ]);
+  await Promise.all([outbox.wake(), outbox.wake()]);
+  expect(f.transport.recognizeOmni).toHaveBeenCalledTimes(1);
+  expect(f.transport.init).not.toHaveBeenCalled();
+  expect((await f.row()).resultPayload).toEqual({ text: '想喝水', concepts: ['补水'] });
+});
+
+test('falls back to one resumable ASR session after Omni is unavailable', async () => {
+  const f = fixture();
+  f.transport.recognizeOmni = jest.fn(async () => null);
+  const outbox = f.make();
+  await outbox.enqueue(audio, { ...meta, omniEligible: true });
+  await outbox.wake();
+  await outbox.retry();
+  expect(f.transport.recognizeOmni).toHaveBeenCalledTimes(1);
+  expect(f.transport.init).toHaveBeenCalledTimes(1);
+  expect(f.transport.commit).toHaveBeenCalledTimes(1);
+  expect((await f.row()).resultPayload).toEqual({ text: '识别文本' });
+});
+
+test.each(['revoke', 'scope change'])('discards a late Omni success after %s', async operation => {
+  const f = fixture();
+  let finish;
+  let started;
+  const start = new Promise(resolve => { started = resolve; });
+  f.transport.recognizeOmni = jest.fn((row, signal) => {
+    started(signal);
+    return new Promise(resolve => { finish = resolve; });
+  });
+  const outbox = f.make();
+  const results = [];
+  outbox.subscribePendingResults(rows => results.push(...rows));
+  await outbox.enqueue(audio, { ...meta, omniEligible: true });
+  const signal = await start;
+  if (operation === 'revoke') {
+    await outbox.enqueueRevocation({
+      accountScope: scope, turnId: meta.draftId, generation: meta.draftGeneration, opId: 'cancel-fixture'
+    });
+  } else {
+    f.setScope('another-account');
+    outbox.scopeChanged();
+  }
+  expect(signal.aborted).toBe(true);
+  finish({ text: '迟到结果', concepts: ['迟到'] });
+  await outbox.wake();
+  expect(results).toEqual([]);
+  expect((await f.row()).resultPayload?.text).toBeUndefined();
+  expect(f.transport.init).not.toHaveBeenCalled();
+});

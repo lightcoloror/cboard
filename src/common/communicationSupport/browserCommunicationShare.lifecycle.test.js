@@ -1,12 +1,13 @@
 import { createBrowserCommunicationSharePort } from './browserCommunicationShare';
+import { createReceiverSharePermission } from './receiverSharePrivacy';
 
 const items = [
   {
     id: 'synthetic-person',
     label: '合成人甲',
-    image: 'blob:synthetic-private-person'
+    image: '/symbols/mulberry/person.svg'
   },
-  { id: 'water', label: '水', image: '/synthetic-water.png' }
+  { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
 ];
 const deferred = () => {
   let resolve, reject;
@@ -187,6 +188,17 @@ test('synthetic private sources, order and negative wording remain unchanged wit
   expect(JSON.stringify(items)).toBe(before);
 });
 
+test('P03 long image defaults to hiding synthetic private pictures', async () => {
+  const f = fixture();
+  const privateImage = 'blob:synthetic-private-person';
+  await f.port.shareReceiverImage([
+    { ...items[0], image: privateImage, personId: 'synthetic-person',
+      attribution: { provider: 'device-private', originalId: 'synthetic-person' } },
+    items[1]
+  ], { speechText: '合成人甲不喝水' });
+  expect(f.dependencies.loadImage.mock.calls.map(([source]) => source)).toEqual([items[1].image]);
+});
+
 test('default image loading times out with a visible placeholder and detaches late handlers', async () => {
   jest.useFakeTimers();
   const image = { width: 100, height: 100 };
@@ -215,7 +227,12 @@ test('default image loading handles success without leaving its watchdog or sour
   jest.spyOn(global, 'Image').mockImplementation(() => image);
   const f = fixture({ loadImage: undefined });
   const task = f.port.shareReceiverImage([
-    { ...items[0], image: 'https://synthetic.invalid/picture.png' }
+    { ...items[0], image: 'https://synthetic.invalid/picture.png',
+      attribution: {
+        provider: 'mulberry', originalId: 'person', name: 'Mulberry',
+        license: 'CC BY-SA', sourceUrl: 'https://synthetic.invalid/picture.png'
+      }
+    }
   ]);
   expect(image.crossOrigin).toBe('anonymous');
   image.onload();
@@ -272,3 +289,16 @@ test.each([
     expect(JSON.stringify(items)).toBe(before);
   }
 );
+
+test('a private grant cannot be transferred to a different destination or image sequence', async () => {
+  const f = fixture();
+  const privateItems = [{ ...items[0], personId: 'synthetic-person', image: 'blob:synthetic-private-person' }];
+  const grant = () => createReceiverSharePermission(privateItems, [0], 'share', () => true);
+
+  await expect(f.port.shareReceiverImage(privateItems, { destination: 'download', permission: grant() }))
+    .resolves.toMatchObject({ cancelled: true });
+  await expect(f.port.shareReceiverImage([...privateItems], { destination: 'share', permission: grant() }))
+    .resolves.toMatchObject({ cancelled: true });
+  expect(f.dependencies.loadImage).not.toHaveBeenCalled();
+  expect(f.dependencies.downloadBlob).not.toHaveBeenCalled();
+});

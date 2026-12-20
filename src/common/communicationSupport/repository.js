@@ -8,6 +8,7 @@ import { LEGACY_COMMUNICATION_STORAGE_KEYS } from './legacy';
 import { PREPARATION_STORAGE_KEY } from './savedPhrasePreparation';
 import { EXPRESSION_DRAFT_STORAGE_KEY, normalizeExpressionDraft } from './expressionDraft';
 import { receiverDraftContentSignature } from './receiverDraftPersistence';
+import { getReceiverChoiceGroups, normalizeReceiverAnswer } from './receiverChoice';
 import {
   DEFAULT_PERSONAL_IMAGE_PREFERENCE_LIMIT,
   deletePersonalImagePreference,
@@ -1338,6 +1339,18 @@ export function createCommunicationRepository({
     return confirmed;
   }
 
+  function recordReceiverAnswer(recordId, value) {
+    const records = loadReceiverRecords();
+    const target = records.find(record => record.id === recordId &&
+      record.direction === 'receive' && record.recordStatus === 'confirmed');
+    if (!target) return null;
+    const answer = normalizeReceiverAnswer(value, getReceiverChoiceGroups(target.inputText, target.output));
+    if (!answer) return null;
+    overwriteReceiverRecords(records.map(record =>
+      record === target ? { ...record, receiverAnswer: answer } : record));
+    return answer;
+  }
+
   function recordReceiverPatientFeedback(recordId, feedback) {
     const normalizedRecordId = String(recordId || '').trim();
     const receiverRecords = loadReceiverRecords();
@@ -1630,6 +1643,7 @@ export function createCommunicationRepository({
     overwriteCommunicationSettings,
     recordMissingTokens,
     recordReceiverPatientFeedback,
+    recordReceiverAnswer,
     retireAnonymousUserIdentity,
     resetConversationSession,
     setConversationScene,

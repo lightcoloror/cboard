@@ -159,8 +159,7 @@ describe('actions', () => {
       expect.objectContaining({
         ...initialState.speech.options,
         onend: expect.any(Function)
-      }),
-      expect.any(Function)
+      })
     );
 
     const speechOptions = tts.speak.mock.calls[0][1];

@@ -123,8 +123,11 @@ export class Navbar extends React.Component {
               onFocus={this.onScannableFocus('backButton')}
               onBlur={this.onScannableBlur('backButton')}
             >
-              <BackButton disabled={disabled} onClick={onBackClick} />
-              {compact && <span>返回上级图板</span>}
+              <BackButton
+                disabled={disabled}
+                onClick={onBackClick}
+                visibleLabel={compact ? '返回上级图板' : undefined}
+              />
             </Scannable>
           </div>
           {isScannerActive && (
@@ -152,8 +155,11 @@ export class Navbar extends React.Component {
               {!isCordova() && <FullScreenButton />}
               {!demoMode && (
                 <React.Fragment>
-                  {compact ? <div><SettingsButton component={Link} to="/settings" /><span>设置</span></div> :
-                    <SettingsButton component={Link} to="/settings" />}
+                  <SettingsButton
+                    component={Link}
+                    to="/settings"
+                    visibleLabel={compact ? '设置' : undefined}
+                  />
                   <BoardShare
                     label={intl.formatMessage(messages.share)}
                     intl={this.props.intl}
@@ -174,8 +180,10 @@ export class Navbar extends React.Component {
           )}
           {!demoMode && (
             <div className={'personal__account'}>
-              <UserIcon onClick={this.onUserIconClick} />
-              {compact && <span>账户</span>}
+              <UserIcon
+                onClick={this.onUserIconClick}
+                visibleLabel={compact ? '账户' : undefined}
+              />
             </div>
           )}
           <div className={'open__lock'}>
@@ -183,8 +191,8 @@ export class Navbar extends React.Component {
               locked={isLocked}
               onLockTick={onLockNotify}
               onClick={onLockClick}
+              visibleLabel={compact ? (isLocked ? '解锁' : '锁定') : undefined}
             />
-            {compact && <span>{isLocked ? '解锁' : '锁定'}</span>}
           </div>
         </div>
       </div>

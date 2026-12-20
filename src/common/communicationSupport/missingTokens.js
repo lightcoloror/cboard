@@ -379,7 +379,11 @@ export function reviewMissingTokenRecord(
       throw new TypeError('Only a current suggestion can be rejected');
     updated.rejectedPictureIds = [...rejectedPictureIds(target), review.rejectedPictureId].slice(-32);
   }
+  delete updated.destinationBoardId;
   if (status === MISSING_TOKEN_STATUSES.resolved) {
+    if (resolvedPictogram && typeof review.destinationBoardId === 'string' && review.destinationBoardId.trim()) {
+      updated.destinationBoardId = review.destinationBoardId.trim();
+    }
     updated.resolvedPictogramId = resolvedPictogramId;
     updated.resolvedPictogram = resolvedPictogram;
     updated.suggestedPictogramId = null;

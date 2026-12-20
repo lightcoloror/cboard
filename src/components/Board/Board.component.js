@@ -39,10 +39,14 @@ import ImprovePhraseOutput from './ImprovePhraseOutput';
 import CommunicationSupportFeature from './CommunicationSupport';
 import ActionPictogramIcon from './CommunicationSupport/ActionPictogramIcon';
 import { WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
+import { startPatientBoardScroll, trackPatientBoardScroll } from './patientBoardScroll';
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
 import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
 import { applyPersonalImagePreferencesToItems } from '../../common/communicationSupport/personalImagePreferences';
-import { sortPictogramsForDisplay } from '../../common/communicationSupport/pictogramOrdering';
+import {
+  createDisplayOrderingSnapshot,
+  sortPictogramsForDisplay
+} from '../../common/communicationSupport/pictogramOrdering';
 import {
   COMMUNICATION_PREFERENCES_CHANGED_EVENT,
   loadCommunicationPreferences,
@@ -52,7 +56,8 @@ import {
 
 export class Board extends Component {
   handleCommunicationModeChange = mode => {
-    if (this.state.communicationMode !== mode) this.setState({ communicationMode: mode });
+    if (this.state.communicationMode !== mode)
+      this.setState({ communicationMode: mode, patientHeaderCollapsed: false });
   };
   static propTypes = {
     board: PropTypes.shape({
@@ -60,6 +65,7 @@ export class Board extends Component {
       name: PropTypes.string,
       tiles: PropTypes.arrayOf(PropTypes.object)
     }),
+    output: PropTypes.arrayOf(PropTypes.object),
     /**
      * @ignore
      */
@@ -138,6 +144,7 @@ export class Board extends Component {
     navigationSettings: {},
     scannerSettings: { active: false, delay: 2000, strategy: 'automatic' },
     selectedTileIds: [],
+    output: [],
     emptyVoiceAlert: false,
     userData: {},
     demoMode: false,
@@ -148,24 +155,36 @@ export class Board extends Component {
   constructor(props) {
     super(props);
     const preferences = loadCommunicationPreferences();
+    const initialOrdering = loadPictogramOrdering();
 
     this.state = {
       openTitleDialog: false,
       welcomeReopen: false,
       communicationMode: 'receive',
+      compactViewport: false,
+      patientHeaderCollapsed: false,
       speechFailed: false,
       titleDialogValue: props.board && props.board.name ? props.board.name : '',
       pictogramSortMode: preferences.pictogramSortMode,
-      pictogramOrdering: loadPictogramOrdering()
+      pictogramOrdering: initialOrdering,
+      displayPictogramOrdering: createDisplayOrderingSnapshot(initialOrdering),
+      orderingRoundLocked:
+        Array.isArray(props.output) && props.output.length > 0
     };
 
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
     this.communicationSupportRef = React.createRef();
+    this.patientScroller = null;
+    this.patientScroll = startPatientBoardScroll();
   }
 
   componentDidMount() {
     window.addEventListener('tuyujia-speech-failed', this.handleSpeechFailure);
+    window.addEventListener(
+      'tuyujia-speech-succeeded',
+      this.handleSpeechSuccess
+    );
     if (this.props.scannerSettings.active) {
       this.props.onScannerActive();
     }
@@ -173,17 +192,152 @@ export class Board extends Component {
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
     );
+    this.compactViewport = window.matchMedia?.(
+      '(max-width: 639px), (max-width: 950px) and (pointer: coarse)'
+    );
+    if (this.compactViewport?.addEventListener) {
+      this.compactViewport.addEventListener('change', this.updateCompactViewport);
+    } else {
+      this.compactViewport?.addListener?.(this.updateCompactViewport);
+    }
+    this.updateCompactViewport();
+  }
+
+  componentDidUpdate(previousProps, previousState) {
+    const boardChanged = previousProps.board.id !== this.props.board.id;
+    const modeChanged = previousState.communicationMode !== this.state.communicationMode;
+    const scroller = this.isPatientBrowsing()
+      ? (this.props.board.isFixed ? this.fixedBoardContainerRef : this.boardContainerRef).current
+      : null;
+    if (scroller !== this.patientScroller) {
+      this.stopPatientScroll();
+      if (scroller) {
+        this.patientScroller = scroller;
+        scroller.addEventListener('scroll', this.schedulePatientScroll, { passive: true });
+        this.patientDialogs = new MutationObserver(this.checkPatientDialogs);
+        this.patientDialogs.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['aria-hidden', 'hidden', 'open']
+        });
+        this.checkPatientDialogs();
+      }
+      this.resetPatientHeader();
+    }
+    if (scroller && (boardChanged || modeChanged)) {
+      scroller.scrollTop = 0;
+      this.resetPatientHeader();
+    }
+
+    const prevOutputLength = Array.isArray(previousProps.output)
+      ? previousProps.output.length
+      : 0;
+    const nextOutputLength = Array.isArray(this.props.output)
+      ? this.props.output.length
+      : 0;
+    const sortModeChanged =
+      previousState.pictogramSortMode !== this.state.pictogramSortMode;
+    const roundEnded = prevOutputLength > 0 && nextOutputLength === 0;
+    const orderingUpdatedBeforeRound =
+      !this.state.orderingRoundLocked &&
+      nextOutputLength === 0 &&
+      previousState.pictogramOrdering !== this.state.pictogramOrdering;
+
+    if (roundEnded || sortModeChanged || orderingUpdatedBeforeRound) {
+      this.setState({
+        displayPictogramOrdering: createDisplayOrderingSnapshot(
+          this.state.pictogramOrdering
+        ),
+        orderingRoundLocked: roundEnded
+          ? false
+          : sortModeChanged
+          ? nextOutputLength > 0
+          : false
+      });
+    }
   }
 
   componentWillUnmount() {
-    window.removeEventListener('tuyujia-speech-failed', this.handleSpeechFailure);
+    window.removeEventListener(
+      'tuyujia-speech-failed',
+      this.handleSpeechFailure
+    );
+    window.removeEventListener(
+      'tuyujia-speech-succeeded',
+      this.handleSpeechSuccess
+    );
     window.removeEventListener(
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
     );
+    if (this.compactViewport?.removeEventListener) {
+      this.compactViewport.removeEventListener('change', this.updateCompactViewport);
+    } else {
+      this.compactViewport?.removeListener?.(this.updateCompactViewport);
+    }
+    this.stopPatientScroll();
   }
 
+  updateCompactViewport = () => {
+    const compactViewport = Boolean(this.compactViewport?.matches);
+    if (compactViewport !== this.state.compactViewport) this.setState({ compactViewport });
+  };
+
+  isPatientBrowsing = () =>
+    this.state.compactViewport &&
+    this.state.communicationMode === 'express' &&
+    !this.props.isSelecting &&
+    !this.props.isSaving;
+
+  stopPatientScroll = () => {
+    this.patientScroller?.removeEventListener('scroll', this.schedulePatientScroll);
+    this.patientScroller = null;
+    this.patientDialogs?.disconnect();
+    this.patientDialogs = null;
+    this.patientDialogOpen = false;
+    this.cancelPatientScrollFrame();
+  };
+
+  cancelPatientScrollFrame = () => {
+    if (this.patientScrollFrame == null) return;
+    window.cancelAnimationFrame(this.patientScrollFrame);
+    this.patientScrollFrame = null;
+  };
+
+  resetPatientHeader = () => {
+    this.cancelPatientScrollFrame();
+    this.patientScroll = startPatientBoardScroll(this.patientScroller?.scrollTop ?? 0);
+    if (this.state.patientHeaderCollapsed) this.setState({ patientHeaderCollapsed: false });
+  };
+
+  checkPatientDialogs = () => {
+    const open = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+      dialog => !dialog.closest('[aria-hidden="true"], [hidden]') && dialog.getClientRects().length
+    );
+    if (open === this.patientDialogOpen) return;
+    this.patientDialogOpen = open;
+    this.resetPatientHeader();
+  };
+
+  schedulePatientScroll = () => {
+    if (this.patientDialogOpen || this.patientScrollFrame != null) return;
+    this.patientScrollFrame = window.requestAnimationFrame(() => {
+      this.patientScrollFrame = null;
+      const { scrollTop, scrollHeight, clientHeight } = this.patientScroller;
+      this.patientScroll = trackPatientBoardScroll(
+        this.patientScroll, scrollTop, scrollHeight - clientHeight
+      );
+      const patientHeaderCollapsed = this.patientScroll.collapsed;
+      if (patientHeaderCollapsed !== this.state.patientHeaderCollapsed) {
+        this.setState({ patientHeaderCollapsed });
+      }
+    });
+  };
+
   handleSpeechFailure = () => this.setState({ speechFailed: true });
+
+  handleSpeechSuccess = () => this.setState({ speechFailed: false });
 
   handleCommunicationWheel = event => {
     const { deltaMode, deltaX, deltaY, target } = event;
@@ -205,7 +359,11 @@ export class Board extends Component {
         : element.scrollTop < element.scrollHeight - element.clientHeight - 1;
 
     // Let the panel and any nested scroller finish scrolling before the board.
-    for (let element = target; element && element !== panel; element = element.parentElement) {
+    for (
+      let element = target;
+      element && element !== panel;
+      element = element.parentElement
+    ) {
       if (
         canScroll(element) &&
         ['auto', 'scroll'].includes(window.getComputedStyle(element).overflowY)
@@ -221,20 +379,41 @@ export class Board extends Component {
     if (!board || !canScroll(board)) return;
 
     event.preventDefault();
-    const units = deltaMode === 2 ? board.clientHeight : deltaMode === 1 ? 16 : 1;
+    const units =
+      deltaMode === 2 ? board.clientHeight : deltaMode === 1 ? 16 : 1;
     board.scrollTop += deltaY * units;
   };
 
   handleCommunicationPreferencesChanged = event => {
     const preferences =
       (event && event.detail) || loadCommunicationPreferences();
-    this.setState({ pictogramSortMode: preferences.pictogramSortMode });
+    this.setState(prevState => ({
+      pictogramSortMode: preferences.pictogramSortMode,
+      ...(prevState.pictogramSortMode !== preferences.pictogramSortMode
+        ? {
+            displayPictogramOrdering: createDisplayOrderingSnapshot(
+              prevState.pictogramOrdering
+            ),
+            orderingRoundLocked:
+              Array.isArray(this.props.output) && this.props.output.length > 0
+          }
+        : {})
+    }));
   };
 
   handlePictogramUsed = (boardId, tileId) => {
     const pictogramOrdering = recordPictogramUsage(boardId, tileId);
-    this.setState({ pictogramOrdering });
+    this.setState({ pictogramOrdering, orderingRoundLocked: true });
     return pictogramOrdering;
+  };
+
+  handleRefreshPictogramDisplayOrder = () => {
+    this.setState(prevState => ({
+      displayPictogramOrdering: createDisplayOrderingSnapshot(
+        prevState.pictogramOrdering
+      ),
+      orderingRoundLocked: false
+    }));
   };
 
   handleTileClick = tile => {
@@ -275,7 +454,7 @@ export class Board extends Component {
     return sortPictogramsForDisplay(
       this.getManualBoardTiles(board),
       sortMode,
-      this.state.pictogramOrdering,
+      this.state.displayPictogramOrdering,
       board.id
     );
   }
@@ -513,7 +692,10 @@ export class Board extends Component {
         <div
           className={classNames('Board', {
             'is-locked': this.props.isLocked,
-            'Board--receive': this.state.communicationMode === 'receive'
+            'Board--receive': this.state.communicationMode === 'receive',
+            'Board--patientBrowsing': this.isPatientBrowsing(),
+            'Board--patientHeaderCollapsed':
+              this.isPatientBrowsing() && this.state.patientHeaderCollapsed
           })}
         >
           <BoardTour
@@ -535,34 +717,53 @@ export class Board extends Component {
               demoMode={this.props.demoMode}
               pictogramOrdering={this.state.pictogramOrdering}
               onPictogramUsed={this.handlePictogramUsed}
+              onRefreshPictogramOrdering={
+                this.handleRefreshPictogramDisplayOrder
+              }
               onModeChange={this.handleCommunicationModeChange}
               onOpenGuide={() => this.setState({ welcomeReopen: true })}
-              navigationMenu={<Navbar
-                compact
-                className="Board__navbar"
-                disabled={disableBackButton || isSelecting || isSaving}
-                isLocked={isLocked}
-                isScannerActive={this.props.scannerSettings.active}
-                onBackClick={onRequestPreviousBoard}
-                onLockClick={onLockClick}
-                onDeactivateScannerClick={deactivateScanner}
-                onLockNotify={onLockNotify}
-                title={resolveBoardName(board, intl)} board={board} userData={userData}
-                publishBoard={publishBoard} showNotification={this.props.showNotification}
-                demoMode={this.props.demoMode}
-              />}
+              navigationMenu={
+                <Navbar
+                  compact
+                  className="Board__navbar"
+                  disabled={disableBackButton || isSelecting || isSaving}
+                  isLocked={isLocked}
+                  isScannerActive={this.props.scannerSettings.active}
+                  onBackClick={onRequestPreviousBoard}
+                  onLockClick={onLockClick}
+                  onDeactivateScannerClick={deactivateScanner}
+                  onLockNotify={onLockNotify}
+                  title={resolveBoardName(board, intl)}
+                  board={board}
+                  userData={userData}
+                  publishBoard={publishBoard}
+                  showNotification={this.props.showNotification}
+                  demoMode={this.props.demoMode}
+                />
+              }
             />
           </div>
 
-          {this.state.speechFailed && <div className="Board__speechNotice" role="status">
-            暂时无法播放声音，可让身边的人看图 <Link className="CommunicationSupportPanel__soundLink" to="/settings/speech"><ActionPictogramIcon kind="sound" size={24} />声音设置</Link>
-            <WeChatSpeechHint />
-          </div>}
+          {this.state.speechFailed && (
+            <div className="Board__speechNotice" role="status">
+              暂时无法播放声音，可让身边的人看图{' '}
+              <Link
+                className="CommunicationSupportPanel__soundLink"
+                to="/settings/speech"
+              >
+                <ActionPictogramIcon kind="sound" size={24} />
+                声音设置
+              </Link>
+              <WeChatSpeechHint />
+            </div>
+          )}
 
           <Scannable>
-            <div className={classNames('Board__output', {
-              hidden: this.props.displaySettings.hideOutputActive
-            })}>
+            <div
+              className={classNames('Board__output', {
+                hidden: this.props.displaySettings.hideOutputActive
+              })}
+            >
               <OutputContainer />
             </div>
           </Scannable>
@@ -617,8 +818,12 @@ export class Board extends Component {
           {this.props.galleryUndoControl}
           {!disableBackButton && (
             <div className="Board__subboardNavigation">
-              <button type="button" className="Board__subboardBack"
-                disabled={isSelecting || isSaving} onClick={onRequestPreviousBoard}>
+              <button
+                type="button"
+                className="Board__subboardBack"
+                disabled={isSelecting || isSaving}
+                onClick={onRequestPreviousBoard}
+              >
                 ← 返回
               </button>
             </div>
@@ -643,6 +848,7 @@ export class Board extends Component {
               <div
                 id="BoardTilesContainer"
                 className={classNames('Board__tiles', {
+                  'Board__tiles--fixed': board.isFixed,
                   ScrollButtonsOnTheSides:
                     navigationSettings.bigScrollButtonsActive &&
                     isNavigationButtonsOnTheSide
@@ -656,6 +862,7 @@ export class Board extends Component {
                       board={board}
                       edit={isSelecting && !isSaving}
                       cols={cols}
+                      rowSizingHeight={this.isPatientBrowsing() ? 450 : undefined}
                       onLayoutChange={onLayoutChange}
                       setIsScroll={setIsScroll}
                       isBigScrollBtns={
@@ -670,6 +877,7 @@ export class Board extends Component {
 
                 {board.isFixed && (
                   <FixedGrid
+                    className="Board__fixedPage"
                     order={
                       activePictogramSortMode === 'popularity'
                         ? this.buildFixedGridOrder(

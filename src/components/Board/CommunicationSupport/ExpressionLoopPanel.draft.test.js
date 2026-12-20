@@ -5,6 +5,7 @@ import ExpressionLoopPanel from './ExpressionLoopPanel.component';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import { createCommunicationRepository } from '../../../common/communicationSupport/repository';
+import { createScopedCommunicationStorage } from '../../../common/communicationSupport/scopedCommunicationStorage';
 import {
   createExpressionDraftService, EXPRESSION_DRAFT_STORAGE_KEY,
   getExpressionDraftRequestContext
@@ -20,27 +21,34 @@ const person = id => ({
 const orderedPeople = [person('person-a'), person('person-b'), person('person-a')];
 const defaultSentence = orderedPeople.map(item => item.label).join('');
 const clarificationOutput = [{ id: 'me', label: '我' }, { id: 'water', label: '水' }];
-function fixture({ sentence = defaultSentence, output = orderedPeople, rejected = false } = {}) {
+function fixture({ sentence = defaultSentence, output = orderedPeople, rejected = false, scoped = false } = {}) {
   const data = new Map();
   let fail = false;
+  let profileId = 'profile-a';
   const storage = {
     getItem: key => data.get(key) || null,
     setItem: (key, value) => {
-      if (fail && key === EXPRESSION_DRAFT_STORAGE_KEY) {
+      if (fail && key.endsWith(EXPRESSION_DRAFT_STORAGE_KEY)) {
         if (fail === 'silent') return true;
-        throw new Error('synthetic disk full');
+        throw new DOMException('synthetic disk full', 'QuotaExceededError');
       }
       data.set(key, value);
       return true;
     }
   };
-  const repository = createCommunicationRepository({ storage });
-  const service = () => createExpressionDraftService({ repository, getScopeKey: () => 'synthetic-scope' });
+  const port = scoped ? createScopedCommunicationStorage(storage, () => ({
+    accountId: 'synthetic-account', familyId: 'synthetic-family', profileId
+  })) : storage;
+  const repository = createCommunicationRepository({ storage: port });
+  const getScopeKey = () => port.getScopeKey?.() || 'synthetic-scope';
+  const service = () => createExpressionDraftService({ repository, getScopeKey });
   const pipeline = buildExpressionLoopStateFromSavedPhrase({ sentence, output });
   pipeline.candidateSentences = [sentence, '请看这些图卡'];
   pipeline.selectedIndex = 0;
   service().save({ pipeline, rejected, candidateFeedbackEntries: [] });
-  return { repository, service, data, pipeline, setFailure: value => { fail = value; } };
+  return { repository, service, data, pipeline, getScopeKey,
+    setProfile: value => { profileId = value; },
+    setFailure: value => { fail = value; } };
 }
 
 function action(wrapper, name) {
@@ -315,7 +323,7 @@ test('confirmed history survives failed draft cleanup and retry never creates an
   expect(wrapper.text()).toContain('表达未能保存');
   const history = f.repository.loadCommunicationHistory();
   expect(history).toHaveLength(1);
-  expect(f.service().load().status).toBe('draft');
+  expect(f.service().load().status).toBe('confirmed');
   f.setFailure(false);
   wrapper
     .find('button.CommunicationSupportPanel__candidate')
@@ -585,4 +593,190 @@ test('management playback waits for the restored draft decision', async () => {
   expect(onSpeak).toHaveBeenCalledWith('想水', expect.any(Function), item.output);
   expect(handled).toHaveBeenCalledWith('play');
   wrapper.unmount();
+});
+
+test('N48: cold reopen suppresses an expression whose history committed before draft cleanup', () => {
+  const f = fixture();
+  const onSpeak = jest.fn();
+  const first = controlled({ expressionDraftService: f.service() });
+  resume(first);
+  f.setFailure(true);
+  first.find('button.CommunicationSupportPanel__candidate').first().simulate('click');
+  act(() => action(first, PATIENT_ACTION_IDS.confirm).prop('onClick')());
+  const history = f.repository.loadCommunicationHistory();
+  expect(history).toHaveLength(1);
+  first.unmount();
+
+  const reopened = controlled({
+    expressionDraftService: f.service(), initialOutput: orderedPeople, onSpeak,
+    candidateAutoplayDelaySeconds: 0
+  });
+  try {
+    expect(reopened.find('button#expression-draft-continue-button')).toHaveLength(0);
+    expect(reopened.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+    expect(onSpeak).not.toHaveBeenCalled();
+    expect(f.repository.loadCommunicationHistory()).toEqual(history);
+  } finally {
+    reopened.unmount();
+  }
+});
+
+test('N48: an already-open recovery prompt cannot restore a draft rejected on another page', () => {
+  const f = fixture();
+  const onSpeak = jest.fn();
+  const first = controlled({ expressionDraftService: f.service(), onSpeak });
+  try {
+    f.service().save({ pipeline: f.pipeline, rejected: true });
+    resume(first);
+    expect(first.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+    expect(first.find('button#expression-draft-continue-button')).toHaveLength(1);
+    resume(first);
+    expect(first.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+    expect(action(first, PATIENT_ACTION_IDS.confirm)).toHaveLength(0);
+    expect(onSpeak).not.toHaveBeenCalled();
+    expect(f.repository.loadCommunicationHistory()).toEqual([]);
+  } finally {
+    first.unmount();
+  }
+});
+
+test('N48: invalid draft JSON reports a recoverable error without adopting legacy output', () => {
+  const f = fixture();
+  const onSpeak = jest.fn();
+  f.data.set(EXPRESSION_DRAFT_STORAGE_KEY, '{broken');
+  const wrapper = controlled({ expressionDraftService: f.service(), initialOutput: orderedPeople, onSpeak });
+  try {
+    expect(wrapper.find('#expression-draft-save-status').text()).toContain('无法读取');
+    expect(wrapper.find('button#expression-draft-continue-button').prop('disabled')).toBe(true);
+    expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+    expect(onSpeak).not.toHaveBeenCalled();
+    expect(f.data.get(EXPRESSION_DRAFT_STORAGE_KEY)).toBe('{broken');
+  } finally {
+    wrapper.unmount();
+  }
+});
+
+test.each(['disconnected', 'timed out'])('N48: unfinished ordered input survives a request that %s', async outcome => {
+  const output = clarificationOutput;
+  const f = fixture({ sentence: '我水。', output });
+  const onSpeak = jest.fn();
+  const onGenerateAiSentences = jest.fn(async () => { throw new Error(outcome); });
+  const first = controlled({
+    expressionDraftService: f.service(), aiAvailable: true, onSpeak, onGenerateAiSentences,
+    conversationContext: { turns: [{ direction: 'receive', text: '你想喝什么？' }] }
+  });
+  try {
+    resume(first);
+    await act(async () => { await action(first, PATIENT_ACTION_IDS.improve).prop('onClick')(); });
+    expect(onGenerateAiSentences).toHaveBeenCalledTimes(1);
+  } finally {
+    first.unmount();
+  }
+
+  const reopened = controlled({ expressionDraftService: f.service(), onSpeak, onGenerateAiSentences });
+  try {
+    resume(reopened);
+    expect(reopened.find('ExpressionLoopPanel').prop('output')).toEqual(output);
+    expect(onGenerateAiSentences).toHaveBeenCalledTimes(1);
+    expect(onSpeak).not.toHaveBeenCalled();
+    expect(f.repository.loadCommunicationHistory()).toEqual([]);
+  } finally {
+    reopened.unmount();
+  }
+});
+
+test('N48: profile B cannot recover profile A input or receive its delayed response', async () => {
+  const f = fixture({ scoped: true, sentence: '我水。', output: clarificationOutput });
+  let complete;
+  let request;
+  const onSpeak = jest.fn();
+  const onGenerateAiSentences = jest.fn(() => new Promise(resolve => { complete = resolve; }));
+  const first = controlled({
+    expressionDraftService: f.service(), getAiContextKey: f.getScopeKey,
+    aiAvailable: true, onSpeak, onGenerateAiSentences,
+    conversationContext: { turns: [{ direction: 'receive', text: '你想喝什么？' }] }
+  });
+  try {
+    resume(first);
+    await act(async () => { request = action(first, PATIENT_ACTION_IDS.improve).prop('onClick')(); });
+    f.setProfile('profile-b');
+    await act(async () => { complete({ candidates: ['请把水递给我。'] }); await request; });
+    first.update();
+    expect(first.text()).not.toContain('请把水递给我。');
+    expect(f.service().load()).toBeNull();
+    expect(f.repository.loadCommunicationHistory()).toEqual([]);
+  } finally {
+    first.unmount();
+  }
+
+  const reopened = controlled({ expressionDraftService: f.service(), initialOutput: clarificationOutput, onSpeak });
+  try {
+    expect(reopened.find('button#expression-draft-continue-button').prop('disabled')).toBe(true);
+    expect(reopened.find('ExpressionLoopPanel').prop('output')).toEqual([]);
+    expect(reopened.text()).not.toContain('请把水递给我。');
+    expect(onSpeak).not.toHaveBeenCalled();
+  } finally {
+    reopened.unmount();
+  }
+  f.setProfile('profile-a');
+  expect(f.service().load().snapshot.pipeline.outputSnapshot).toEqual(clarificationOutput);
+});
+
+test('N48: quota failure during undo keeps a rejected candidate stopped after reopening', () => {
+  const f = fixture({ rejected: true });
+  const onSpeak = jest.fn();
+  const first = controlled({ expressionDraftService: f.service(), onSpeak });
+  try {
+    resume(first);
+    f.setFailure(true);
+    act(() => action(first, PATIENT_ACTION_IDS.undo).prop('onClick')());
+    expect(first.text()).toContain('候选仍保持停止');
+    expect(first.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+  } finally {
+    first.unmount();
+  }
+  const reopened = controlled({ expressionDraftService: f.service(), onSpeak });
+  try {
+    resume(reopened);
+    expect(reopened.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+    expect(f.service().load().snapshot.rejected).toBe(true);
+    expect(onSpeak).not.toHaveBeenCalled();
+  } finally {
+    reopened.unmount();
+  }
+});
+
+test('N48: rejecting during an online request keeps the saved ordered cards stopped after re-open', async () => {
+  const f = fixture({ sentence: '我水。', output: clarificationOutput });
+  const onSpeak = jest.fn();
+  let respond;
+  let request;
+  const onGenerateAiSentences = jest.fn(() => new Promise(resolve => { respond = resolve; }));
+  const first = controlled({
+    expressionDraftService: f.service(), aiAvailable: true, onSpeak, onGenerateAiSentences,
+    conversationContext: { turns: [{ direction: 'receive', text: '你想喝什么？' }] }
+  });
+  try {
+    resume(first);
+    await act(async () => { request = action(first, PATIENT_ACTION_IDS.improve).prop('onClick')(); });
+    act(() => first.find(PatientActionButton).filterWhere(node => node.prop('label') === '都不对').first().prop('onClick')());
+    await act(async () => { respond({ candidates: ['请把水递给我。'] }); await request; });
+    expect(f.service().load().snapshot.rejected).toBe(true);
+    expect(first.text()).not.toContain('请把水递给我。');
+  } finally {
+    first.unmount();
+  }
+  const reopened = controlled({ expressionDraftService: f.service(), onSpeak, onGenerateAiSentences });
+  try {
+    expect(reopened.text()).toContain('上次候选已拒绝');
+    expect(reopened.text()).not.toContain('我水。');
+    resume(reopened);
+    expect(reopened.find('ExpressionLoopPanel').prop('output')).toEqual(clarificationOutput);
+    expect(reopened.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+    expect(onGenerateAiSentences).toHaveBeenCalledTimes(1);
+    expect(onSpeak).not.toHaveBeenCalled();
+    expect(f.repository.loadCommunicationHistory()).toEqual([]);
+  } finally {
+    reopened.unmount();
+  }
 });

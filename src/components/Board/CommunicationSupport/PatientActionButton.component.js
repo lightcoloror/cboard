@@ -40,6 +40,7 @@ const ICON_BY_NAME = {
   receive: VisibilityIcon,
   remove: DeleteOutlineIcon,
   replay: ReplayIcon,
+  repeat: ReplayIcon,
   right: ChevronRightIcon,
   save: StarBorderIcon,
   share: ShareIcon,

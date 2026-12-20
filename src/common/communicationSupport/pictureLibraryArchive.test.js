@@ -95,6 +95,7 @@ function createInput() {
         source: 'device-private',
         reviewedByCaregiver: true,
         resolvedPictogramId: 'device_private_missing_missing-1',
+        destinationBoardId: 'HJmKTw2vT-',
         resolvedPictogram: {
           id: 'device_private_missing_missing-1',
           label: '急救包',
@@ -426,6 +427,7 @@ describe('picture library archive', () => {
       })
     );
     expect(skipped.personalImagePreferences[0].labelSnapshot).toBe('本机图片');
+    expect(merged.missingTokens[0].destinationBoardId).toBe('HJmKTw2vT-');
     expect(merged.missingTokens[0].resolvedPictogram.image).toContain(
       'restored://images/runtime/'
     );

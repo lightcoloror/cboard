@@ -61,6 +61,11 @@ import LoadBoardEditor from './LoadBoardEditor/LoadBoardEditor';
 import { Typography } from '@material-ui/core';
 import { LostedFolderForLoadBoardAlert } from './LostedFolderForLoadBoardAlert';
 import { isLocalBoard } from '../Board.utils';
+import {
+  GENERAL_PICTURE_BOARD_ID,
+  getPictureDestinationOptions,
+  resolvePictureDestination
+} from '../../../common/communicationSupport/pictureDestination';
 const NONE_VALUE = 'none';
 export const MAX_TILE_VIDEO_SIZE_BYTES = 8 * 1024 * 1024;
 export const MAX_TILE_VIDEO_DURATION_SECONDS = 10;
@@ -123,6 +128,7 @@ export class TileEditor extends Component {
      */
     onAddSubmit: PropTypes.func.isRequired,
     saveContextKey: PropTypes.string,
+    currentBoardId: PropTypes.string,
     boards: PropTypes.array,
     userData: PropTypes.object,
     folders: PropTypes.array,
@@ -175,6 +181,7 @@ export class TileEditor extends Component {
       isLoading: false,
       isSavingTile: false,
       saveStatus: '',
+      destinationSelection: '',
       metadataSuggestionConsent: false,
       metadataSuggestionStatus: '',
       isMetadataSuggestionLoading: false,
@@ -222,6 +229,7 @@ export class TileEditor extends Component {
         tile: { ...this.defaultTile }, activeStep: 0,
         imageUploadedData: [], videoUploadedData: [],
         selectedBackgroundColor: '', saveStatus: '', isSavingTile: false,
+        destinationSelection: '',
         ...this.resetMediaState()
       });
     } else if (!props.open && this.props.open) {
@@ -373,7 +381,25 @@ export class TileEditor extends Component {
     return this.mediaIds.get(blob);
   };
 
+  pictureDestinationOptions = () => getPictureDestinationOptions(
+    (this.props.boards || []).filter(board => board.id === this.props.currentBoardId ||
+      (!board.isFixed && !board.grid && (!board.isPublic || !board.email || board.email === this.props.userData?.email))),
+    board => resolveBoardName(board, this.props.intl)
+  );
+
+  pictureDestination = () => {
+    const { currentBoardId } = this.props;
+    const { tile, destinationSelection } = this.state;
+    if (!currentBoardId || this.editingTile() || tile.loadBoard || tile.type === 'board') return '';
+    if (destinationSelection) return destinationSelection;
+    if (currentBoardId !== 'root' && currentBoardId !== GENERAL_PICTURE_BOARD_ID) return currentBoardId;
+    const options = this.pictureDestinationOptions();
+    const recommended = resolvePictureDestination(tile.label, options);
+    return options.some(option => option.id === recommended) ? recommended : currentBoardId;
+  };
+
   saveInputKey = () => JSON.stringify({
+    destinationBoardId: this.pictureDestination(),
     tiles: this.editingTile() ? this.state.editingTiles : [this.state.tile],
     color: this.state.selectedBackgroundColor,
     images: this.state.imageUploadedData.map(item => item && [item.isUploaded, item.fileName, this.mediaIdentity(item.blob)]),
@@ -420,6 +446,7 @@ export class TileEditor extends Component {
     this.setState({ isSavingTile: true, saveStatus: '正在保存到本机并核对，请稍候…' });
     try {
       const editing = Boolean(this.editingTile());
+      const destinationBoardId = this.pictureDestination();
       const tiles = JSON.parse(JSON.stringify(editing ? this.state.editingTiles : [this.state.tile]));
       const images = this.state.imageUploadedData.slice();
       const videos = this.state.videoUploadedData.slice();
@@ -434,7 +461,7 @@ export class TileEditor extends Component {
       if (!guard()) return false;
       const result = editing
         ? await this.props.onEditSubmit(tiles, { guard })
-        : await this.props.onAddSubmit(tiles[0], { guard });
+        : await this.props.onAddSubmit(tiles[0], { guard, ...(destinationBoardId ? { destinationBoardId } : {}) });
       if (!guard()) return false;
       if (result !== true) throw new Error('本机保存尚未确认，内容已保留，请重试保存。');
       this.resetSavedEditor();
@@ -1187,6 +1214,8 @@ export class TileEditor extends Component {
         isAnimatedGifFile(uploadedImageData.blob, uploadedImageData.fileName)
     );
     const isVideo = tileInView.mediaType === 'video';
+    const destinationBoardId = this.pictureDestination();
+    const destinationOptions = destinationBoardId ? this.pictureDestinationOptions() : [];
 
     const loadBoard = this.currentTileProp('loadBoard');
     const haveLoadBoard = loadBoard?.length > 0;
@@ -1224,6 +1253,25 @@ export class TileEditor extends Component {
                   className="TileEditor__save-status" color={this.state.isSavingTile ? 'textPrimary' : 'error'}>
                   {this.state.saveStatus}
                 </Typography>
+              )}
+              {destinationOptions.length > 0 && (
+                <TextField
+                  select
+                  label="目标分类"
+                  variant="outlined"
+                  margin="dense"
+                  value={destinationBoardId}
+                  disabled={this.state.isSavingTile}
+                  onChange={event => this.setState({ destinationSelection: event.target.value })}
+                  SelectProps={{ native: true }}
+                  id="tile-editor-destination"
+                >
+                  {!destinationOptions.some(option => option.id === destinationBoardId) &&
+                    <option value={destinationBoardId} disabled>原图板已不可用，请重新选择</option>}
+                  {destinationOptions.map(option => (
+                    <option key={option.id} value={option.id}>{option.label}</option>
+                  ))}
+                </TextField>
               )}
               <div className="TileEditor__row">
                 <div className="TileEditor__main-info">

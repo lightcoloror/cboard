@@ -1,3 +1,4 @@
+import { getCommunicationStorageScopeKey } from '../../../common/communicationSupport/localData';
 import {
   assertCanExecuteConfirmedOutput,
   CONFIRMATION_STATUS,
@@ -25,7 +26,6 @@ import PhotoLibraryIcon from '@material-ui/icons/PhotoLibrary';
 import TuneIcon from '@material-ui/icons/Tune';
 import FullscreenIcon from '@material-ui/icons/Fullscreen';
 import ImageIcon from '@material-ui/icons/Image';
-import { ExamplePictogram } from './ExamplePictogram';
 import Dialog from '@material-ui/core/Dialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogContent from '@material-ui/core/DialogContent';
@@ -36,7 +36,10 @@ import TextField from '@material-ui/core/TextField';
 import Symbol from '../Symbol';
 import ImageRepairControls from './ImageRepairControls.component';
 import { repairCatalogImage } from '../../../common/communicationSupport/imageRepair';
-import { prepareSelectedPackagedImages, verifyBrowserLocalImage } from '../../../common/communicationSupport/browserImageVerification';
+import {
+  prepareSelectedPackagedImages,
+  verifyBrowserLocalImage
+} from '../../../common/communicationSupport/browserImageVerification';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import {
   applyCommunicationAiResegmentation,
@@ -47,13 +50,21 @@ import {
   COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES,
   getCommunicationEnhancementLimitScope
 } from '../../../common/communicationSupport/communicationEnhancementError';
-import { getReceiverRepairSource, withReceiverRepair, RECEIVER_PARTNER_GUIDANCE } from '../../../common/communicationSupport/receiverRepair';
-import { isGrammaticalFunctionWord, receiverReviewMatchesSource } from '../../../common/communicationSupport/receiverContract';
+import {
+  getReceiverRepairSource,
+  withReceiverRepair,
+  RECEIVER_PARTNER_GUIDANCE
+} from '../../../common/communicationSupport/receiverRepair';
+import {
+  isGrammaticalFunctionWord,
+  receiverReviewMatchesSource
+} from '../../../common/communicationSupport/receiverContract';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ReceiverDisplay from './ReceiverDisplay.component';
 import MissingTokenQueue from './MissingTokenQueue.component';
-import { CBOARD_COMMUNICATION_EXAMPLE_PHRASES } from '../../../common/communicationSupport/cboardConceptProfiles';
+import { getPictureDestinationOptions } from '../../../common/communicationSupport/pictureDestination';
+import { resolveCommunicationBoardName as resolveDestinationName } from '../../../common/communicationSupport/resolvers';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
 import { getLocalPictogramCandidates } from '../../../common/communicationSupport/pictogramSemantics';
 import defaultBoards from '../../../api/boards.json';
@@ -103,10 +114,17 @@ import {
   hasLocalDialectNormalization,
   normalizeDialectNormalizationResponse
 } from '../../../common/communicationSupport/dialectNormalization';
+import { buildVoiceTranscriptDraft } from '../../../common/communicationSupport/voiceTranscriptDraft';
 import {
   normalizeDialectAudioRecognitionResponse,
   validateDialectAudioFile
 } from '../../../common/communicationSupport/dialectAudioRecognition';
+import {
+  buildAsrCorrectionSuggestions,
+  extractBoardHotwords
+} from '../../../common/communicationSupport/asrConfidenceCorrection';
+
+const MAX_RECEIVER_TEXT_LENGTH = 80;
 
 const DEFAULT_COPY = {
   receiveSectionTitle: '文字转图片',
@@ -134,9 +152,9 @@ const DEFAULT_COPY = {
   stopRecording: '停止录音',
   voiceInput: '语音输入',
   autoLanguageVoiceHint:
-    '支持普通话 / 粤语自动识别，直接说即可；粤语语音会自动转为图卡词供核对。',
+    '支持普通话 / 粤语自动识别，直接说即可。原话会保留供核对。',
   cantoneseDetectedNotice:
-    '检测到粤语或繁体表达，可点击「粤语转图卡词」转为普通话图卡词后再生成图片序列。',
+    '检测到粤语或繁体表达，可直接生成图片序列，原话会保留供核对。',
   cantoneseRecognized:
     '粤语识别原文已填入，请先修改或转换成图卡词，再手动生成图片序列。',
   dialectRestoredNotice:
@@ -150,6 +168,7 @@ const DEFAULT_COPY = {
   dialectMonthlyQuotaLocalApplied:
     '本月增强服务额度已用完，已用本地高置信词典生成可编辑草稿。',
   dialectNoChange: '没有发现可安全自动转换的词，请直接人工修改原文。',
+  voiceTranscriptNeedsReview: '请核对识别文字，再转成图片。',
   dialectRestoreSource: '恢复原识别文字',
   dialectAudioUpload: '粤语录音识别',
   dialectAudioTitle: '上传粤语录音',
@@ -352,11 +371,13 @@ function HistoryRow({ item, copy, onView, onViewSource, record }) {
       : item.inputText || item.labels.join('');
 
   return (
-    <div className="CommunicationSupportPanel__historyRow"
+    <div
+      className="CommunicationSupportPanel__historyRow"
       data-record-id={record && record.id}
       data-repair-of-record-id={record && record.repairOfRecordId}
       data-session-id={record && record.sessionId}
-      data-repair-source-session-id={record && record.repairSourceSessionId}>
+      data-repair-source-session-id={record && record.repairSourceSessionId}
+    >
       <div className="CommunicationSupportPanel__historyTitle">{title}</div>
       <div className="CommunicationSupportPanel__meta">
         {item.direction === 'express'
@@ -364,8 +385,16 @@ function HistoryRow({ item, copy, onView, onViewSource, record }) {
           : copy.receiveHistoryLabel}{' '}
         {item.direction === 'express' && `· ${item.labels.join(' / ')}`}
       </div>
-      {onView && <Button onClick={onView} color="primary">查看确认快照</Button>}
-      {onViewSource && <Button onClick={onViewSource} color="primary">查看更正前快照</Button>}
+      {onView && (
+        <Button onClick={onView} color="primary">
+          查看确认快照
+        </Button>
+      )}
+      {onViewSource && (
+        <Button onClick={onViewSource} color="primary">
+          查看更正前快照
+        </Button>
+      )}
     </div>
   );
 }
@@ -385,6 +414,7 @@ HistoryRow.propTypes = {
 
 function MatchRow({
   match,
+  repairTarget,
   onJumpBoard,
   onMoveLeft,
   onMoveRight,
@@ -399,15 +429,24 @@ function MatchRow({
   copy
 }) {
   const hasMatch = Boolean(match.tile);
-  const grammarText = !hasMatch && !match.personalReference && isGrammaticalFunctionWord(match.token);
+  const grammarText =
+    !hasMatch &&
+    !match.personalReference &&
+    isGrammaticalFunctionWord(match.token);
   const matchedLabel = getCatalogItemDisplayLabel(match.tile);
 
   return (
-    <div className="CommunicationSupportPanel__matchRow">
+    <div className="CommunicationSupportPanel__matchRow" data-repair-target={repairTarget ? 'true' : undefined}>
       <div className="CommunicationSupportPanel__matchMain">
-        <div className="CommunicationSupportPanel__matchPreview">
-          {hasMatch && match.tile.textOnly ? <span className="CommunicationSupportPanel__textReference">{match.token}</span> : hasMatch ? (
-            <Symbol localOnly
+        <div className="CommunicationSupportPanel__matchPreview"
+          data-tile-id={hasMatch && !match.tile.textOnly ? match.tile.id : undefined}>
+          {hasMatch && match.tile.textOnly ? (
+            <span className="CommunicationSupportPanel__textReference">
+              {match.token}
+            </span>
+          ) : hasMatch ? (
+            <Symbol
+              localOnly
               className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
               image={match.tile.tile.image}
               keyPath={match.tile.tile.keyPath}
@@ -415,7 +454,9 @@ function MatchRow({
               labelpos="Below"
             />
           ) : grammarText ? (
-            <span className="CommunicationSupportPanel__textReference">{match.token}</span>
+            <span className="CommunicationSupportPanel__textReference">
+              {match.token}
+            </span>
           ) : (
             <div className="CommunicationSupportPanel__missingPreview">?</div>
           )}
@@ -433,9 +474,13 @@ function MatchRow({
           >
             {hasMatch
               ? match.tile.textOnly
-                ? isReceiverPunctuation(match.token) ? '原文标点' : '文字参照，仍需伙伴解释'
+                ? isReceiverPunctuation(match.token)
+                  ? '原文标点'
+                  : '文字参照，仍需伙伴解释'
                 : matchedLabel
-              : grammarText ? '保留原词，无需搜图' : copy.unmatched}
+              : grammarText
+              ? '保留原词，无需搜图'
+              : copy.unmatched}
           </span>
           {hasMatch && (
             <span className="CommunicationSupportPanel__meta">
@@ -445,18 +490,46 @@ function MatchRow({
           )}
         </div>
       </div>
-      <div className="CommunicationSupportPanel__matchActions">
-        {candidates.length > 0 && <div role="group" aria-label={`${match.token}的已有图卡候选`}>
-          {candidates.map(candidate => <Button key={candidate.sourceId} onClick={() => onCandidatePick(match.id, candidate.item)}>
-            <Symbol localOnly image={candidate.item.tile.image} label={candidate.item.displayLabel} labelpos="Below" className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview" />
-            {candidate.item.displayLabel} · {({ equivalent: '等义候选', narrower: '更具体', broader: '较宽泛', related: '相关' })[candidate.relation]} · {candidate.hint}
-          </Button>)}
-        </div>}
-        {hasMatch && !match.tile.textOnly && <ImageRepairControls
-          tile={match.tile.tile} operationKey={operationKey}
-          onChoose={() => onSwap(match.id)} onKeepText={() => onKeepText(match.id)}
-          onAdopt={tile => onPersonPick(match.id, repairCatalogImage(match.tile, tile))}
-        />}
+      {repairTarget !== false && <div className="CommunicationSupportPanel__matchActions">
+        {candidates.length > 0 && (
+          <div role="group" aria-label={`${match.token}的已有图卡候选`}>
+            {candidates.map(candidate => (
+              <Button
+                key={candidate.sourceId}
+                onClick={() => onCandidatePick(match.id, candidate.item)}
+              >
+                <Symbol
+                  localOnly
+                  image={candidate.item.tile.image}
+                  label={candidate.item.displayLabel}
+                  labelpos="Below"
+                  className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
+                />
+                {candidate.item.displayLabel} ·{' '}
+                {
+                  {
+                    equivalent: '等义候选',
+                    narrower: '更具体',
+                    broader: '较宽泛',
+                    related: '相关'
+                  }[candidate.relation]
+                }{' '}
+                · {candidate.hint}
+              </Button>
+            ))}
+          </div>
+        )}
+        {repairTarget === undefined && hasMatch && !match.tile.textOnly && (
+          <ImageRepairControls
+            tile={match.tile.tile}
+            operationKey={operationKey}
+            onChoose={() => onSwap(match.id)}
+            onKeepText={() => onKeepText(match.id)}
+            onAdopt={tile =>
+              onPersonPick(match.id, repairCatalogImage(match.tile, tile))
+            }
+          />
+        )}
         {!hasMatch &&
           match.personCandidates &&
           match.personCandidates.length > 0 && (
@@ -490,7 +563,7 @@ function MatchRow({
         <Button color="primary" size="small" onClick={() => onSwap(match.id)}>
           {copy.replaceAction}
         </Button>
-        <Button color="primary" size="small" onClick={() => onInsert(match.id)}>
+        {repairTarget === undefined && <><Button color="primary" size="small" onClick={() => onInsert(match.id)}>
           {copy.insertAction}
         </Button>
         {hasMatch && match.tile.boardId && (
@@ -510,8 +583,8 @@ function MatchRow({
         </Button>
         <Button size="small" onClick={() => onDelete(match.id)}>
           {copy.remove}
-        </Button>
-      </div>
+        </Button></>}
+      </div>}
     </div>
   );
 }
@@ -562,6 +635,8 @@ export default function ReceiverLoopPanel({
   onConfirmDraft,
   onDiscardResumableRecord,
   onRecordPatientFeedback,
+  onRecordAnswer,
+  onReadAnswer,
   onRecordCorrection,
   onRecordMissingTokens,
   onReviewMissingToken,
@@ -592,10 +667,11 @@ export default function ReceiverLoopPanel({
 }) {
   const clarificationMode = Boolean(onClarificationReply);
   const liveContextOperation = useMemo(
-    () => createLiveReceiverOperation({
-      requestContext: onInferContext,
-      policy: contextInferencePolicy
-    }),
+    () =>
+      createLiveReceiverOperation({
+        requestContext: onInferContext,
+        policy: contextInferencePolicy
+      }),
     [onInferContext, contextInferencePolicy]
   );
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
@@ -618,6 +694,8 @@ export default function ReceiverLoopPanel({
   const [showInsertAfterId, setShowInsertAfterId] = useState(null);
   const [swapQuery, setSwapQuery] = useState('');
   const [showDisplay, setShowDisplay] = useState(false);
+  const [displayAnswer, setDisplayAnswer] = useState(null);
+  const displayAnswerRef = useRef(null);
   const receiverInputRef = useRef(null);
   const receiverReviewFocusRef = useRef(null);
   const receiverFullscreenRef = useRef(null);
@@ -648,18 +726,30 @@ export default function ReceiverLoopPanel({
     activeDraftRef.current = record;
     setActiveDraftState(record);
   }
-  const restoringRepairDraft = initialRecord?.recordStatus === 'draft' &&
+  const restoringRepairDraft =
+    initialRecord?.recordStatus === 'draft' &&
     Boolean(initialRecord.repairOfRecordId);
-  const restoringUnresolvedConfirmation = initialRecord?.recordStatus === 'confirmed' &&
+  const restoringUnresolvedConfirmation =
+    initialRecord?.recordStatus === 'confirmed' &&
     initialRecord.patientFeedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood;
-  const [repairSource, setRepairSource] = useState(() => restoringRepairDraft
-    ? getReceiverRepairSource(initialRecord, receiverRecords)
-    : restoringUnresolvedConfirmation ? initialRecord : null);
-  const [repairRequested, setRepairRequested] = useState(() =>
-    restoringRepairDraft || restoringUnresolvedConfirmation);
-  const [repairEditing, setRepairEditing] = useState(() => restoringRepairDraft);
+  const [repairSource, setRepairSource] = useState(() =>
+    restoringRepairDraft
+      ? getReceiverRepairSource(initialRecord, receiverRecords)
+      : restoringUnresolvedConfirmation
+      ? initialRecord
+      : null
+  );
+  const [repairRequested, setRepairRequested] = useState(
+    () => restoringRepairDraft || restoringUnresolvedConfirmation
+  );
+  const [repairEditing, setRepairEditing] = useState(
+    () => restoringRepairDraft
+  );
+
+  const [repairTargets, setRepairTargets] = useState(null);
 
   function clearRepair() {
+    setRepairTargets(null);
     setRepairSource(null);
     setRepairRequested(false);
     setRepairEditing(false);
@@ -674,26 +764,37 @@ export default function ReceiverLoopPanel({
         )
       : ''
   );
-  useEffect(() => {
-    if (showDisplay || !repairRequested || !focusReceiverRepairRef.current) return;
-    // Material UI restores the previous dialog trigger during the same commit.
-    const timer = window.setTimeout(() => {
-      focusReceiverRepairRef.current = false;
-      receiverRepairTextRef.current?.focus();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [repairRequested, showDisplay]);
-  useEffect(() => {
-    const trigger = receiverReviewFocusRef.current;
-    if (receivePhase !== 'review' || !trigger) return;
-    receiverReviewFocusRef.current = null;
-    const active = document.activeElement;
-    const container = trigger.closest('.MuiDialog-container');
-    // The outer receiver dialog takes focus when the matching button is disabled.
-    if (active === trigger || active === document.body || active === container) {
-      receiverFullscreenRef.current?.focus();
-    }
-  }, [receivePhase]);
+  useEffect(
+    () => {
+      if (showDisplay || !repairRequested || !focusReceiverRepairRef.current)
+        return;
+      // Material UI restores the previous dialog trigger during the same commit.
+      const timer = window.setTimeout(() => {
+        focusReceiverRepairRef.current = false;
+        receiverRepairTextRef.current?.focus();
+      }, 0);
+      return () => window.clearTimeout(timer);
+    },
+    [repairRequested, showDisplay]
+  );
+  useEffect(
+    () => {
+      const trigger = receiverReviewFocusRef.current;
+      if (receivePhase !== 'review' || !trigger) return;
+      receiverReviewFocusRef.current = null;
+      const active = document.activeElement;
+      const container = trigger.closest('.MuiDialog-container');
+      // The outer receiver dialog takes focus when the matching button is disabled.
+      if (
+        active === trigger ||
+        active === document.body ||
+        active === container
+      ) {
+        receiverFullscreenRef.current?.focus();
+      }
+    },
+    [receivePhase]
+  );
   const [reviewNotice, setReviewNotice] = useState(() => {
     if (!restoredReceiverState) return '';
     return initialRecord && initialRecord.recordStatus === 'confirmed'
@@ -706,6 +807,12 @@ export default function ReceiverLoopPanel({
   const [preferOnDeviceSpeech, setPreferOnDeviceSpeech] = useState(false);
   const [weakVoiceSafeMode, setWeakVoiceSafeMode] = useState(false);
   const [dialectSourceText, setDialectSourceText] = useState('');
+  const [asrSuggestions, setAsrSuggestions] = useState([]);
+  const [correctionOriginText, setCorrectionOriginText] = useState('');
+  const pendingCaretRef = useRef(null);
+  const localBoardHotwords = useMemo(() => extractBoardHotwords(boards), [
+    boards
+  ]);
   const [isDialectNormalizing, setIsDialectNormalizing] = useState(false);
   const [showDialectAudioDialog, setShowDialectAudioDialog] = useState(false);
   const [dialectAudioFile, setDialectAudioFile] = useState(null);
@@ -741,16 +848,36 @@ export default function ReceiverLoopPanel({
   const preparationUpdateRef = useRef(onUpdateDraft);
   preparationUpdateRef.current = onUpdateDraft;
 
-  useEffect(() => {
-    if (!preparationMode || !preparationUpdateRef.current || !activeDraftRef.current) return;
-    try {
-      setActiveDraft(preparationUpdateRef.current(activeDraftRef.current, buildReceiverHistoryEntry(inputText, reviewItems)));
-    } catch (_) { setDraftSaveError('准备草稿保存失败，请保留当前页面并重试。'); }
-  }, [preparationMode, inputText, reviewItems]);
+  useEffect(
+    () => {
+      if (
+        !preparationMode ||
+        !preparationUpdateRef.current ||
+        !activeDraftRef.current
+      )
+        return;
+      try {
+        setActiveDraft(
+          preparationUpdateRef.current(
+            activeDraftRef.current,
+            buildReceiverHistoryEntry(inputText, reviewItems)
+          )
+        );
+      } catch (_) {
+        setDraftSaveError('准备草稿保存失败，请保留当前页面并重试。');
+      }
+    },
+    [preparationMode, inputText, reviewItems]
+  );
 
   useEffect(
     () => {
-      if (preparationMode || restoredGapsRecordedRef.current || !onRecordMissingTokens) return;
+      if (
+        preparationMode ||
+        restoredGapsRecordedRef.current ||
+        !onRecordMissingTokens
+      )
+        return;
       restoredGapsRecordedRef.current = true;
       if (
         !restoredReceiverState ||
@@ -790,7 +917,7 @@ export default function ReceiverLoopPanel({
         matchGenerationRef.current += 1;
         assistanceRef.current = null;
         setAssistanceRequest(null);
-        setReceivePhase(phase => phase === 'matching' ? 'idle' : phase);
+        setReceivePhase(phase => (phase === 'matching' ? 'idle' : phase));
       }
       aiContextRef.current = {
         inputText,
@@ -836,13 +963,16 @@ export default function ReceiverLoopPanel({
     [boards, intl]
   );
 
-  useEffect(() => {
-    setReceivePhase(phase => phase === 'matching' ? 'idle' : phase);
-    return () => {
-      matchGenerationRef.current += 1;
-      liveContextOperation.cancel();
-    };
-  }, [liveContextOperation]);
+  useEffect(
+    () => {
+      setReceivePhase(phase => (phase === 'matching' ? 'idle' : phase));
+      return () => {
+        matchGenerationRef.current += 1;
+        liveContextOperation.cancel();
+      };
+    },
+    [liveContextOperation]
+  );
 
   // Match the existing mini-program refresh path: confirming a cached image
   // updates this review immediately, without regenerating words or losing edits.
@@ -855,7 +985,8 @@ export default function ReceiverLoopPanel({
             missingTokenRecords,
             correctionMemory
           ),
-          tileCatalog, inputText
+          tileCatalog,
+          inputText
         );
         return next.every((item, index) => item === current[index])
           ? current
@@ -885,10 +1016,9 @@ export default function ReceiverLoopPanel({
     [swapQuery, tileCatalog]
   );
 
-  const missingTokens = useMemo(
-    () => getReceiverMissingTokens(reviewItems),
-    [reviewItems]
-  );
+  const missingTokens = useMemo(() => getReceiverMissingTokens(reviewItems), [
+    reviewItems
+  ]);
 
   const matchQuality = useMemo(() => buildReceiverMatchQuality(reviewItems), [
     reviewItems
@@ -905,8 +1035,7 @@ export default function ReceiverLoopPanel({
   const isSenseVoiceSpeech = Boolean(speechState && speechState.isSenseVoice);
   const hasDetectedDialectText = useMemo(
     () =>
-      !preparationMode &&
-      hasLocalDialectNormalization(inputText, 'cantonese'),
+      !preparationMode && hasLocalDialectNormalization(inputText, 'cantonese'),
     [inputText, preparationMode]
   );
   const effectiveInputNotice =
@@ -952,14 +1081,20 @@ export default function ReceiverLoopPanel({
     setSwapQuery('');
   }
 
-  async function openReviewForText(text, keyboardMatchButton) {
+  async function openReviewForText(text, keyboardMatchButton, speechConcepts) {
     const generation = matchGenerationRef.current;
     const epoch = currentImageOperationEpoch();
-    const isCurrent = () => generation === matchGenerationRef.current && epoch === currentImageOperationEpoch() && equals(boards, matchBoardsRef.current);
+    const scope = getCommunicationStorageScopeKey();
+    const isCurrent = () =>
+      generation === matchGenerationRef.current &&
+      scope === getCommunicationStorageScopeKey() &&
+      epoch === currentImageOperationEpoch() &&
+      equals(boards, matchBoardsRef.current);
     const options = { intl, missingTokenRecords, correctionMemory, isCurrent };
-    const result = !preparationMode && typeof onInferContext === 'function'
-      ? await liveContextOperation.run(text, boards, options)
-      : buildReceiverLoopState(text, boards, options);
+    const result =
+      !speechConcepts?.length && !preparationMode && typeof onInferContext === 'function'
+        ? await liveContextOperation.run(text, boards, options)
+        : buildReceiverLoopState(text, boards, options);
     if (!result || !isCurrent()) return;
     // Matching is a user action. Cache only its selected bundled public assets,
     // never private references or a whole library, before the local-only viewer.
@@ -975,7 +1110,11 @@ export default function ReceiverLoopPanel({
           : result.reviewItems.map(item => item.token)
       )
     );
-    setReviewNotice(result.contextInference?.status === 'unavailable' ? '本地结果' : '');
+    setReviewNotice(
+      speechConcepts?.length
+        ? `语音概念建议（请核对原话）：${speechConcepts.join('、')}`
+        : result.contextInference?.status === 'unavailable' ? '本地结果' : ''
+    );
     receiverReviewFocusRef.current = keyboardMatchButton || null;
     setReceivePhase('review');
     closeSymbolPicker();
@@ -984,19 +1123,33 @@ export default function ReceiverLoopPanel({
       try {
         const automatic = allowAutomaticOnlineSearch && automaticOnlineSearch;
         setAutomaticSearchNotice('');
-        const search = onRecordMissingTokens({
-          tokens: result.missingTokens,
-          rawText: result.inputText || String(text || '').trim(),
-          scene: 'receiver'
-        }, automatic);
+        const search = onRecordMissingTokens(
+          {
+            tokens: result.missingTokens,
+            rawText: result.inputText || String(text || '').trim(),
+            scene: 'receiver'
+          },
+          automatic
+        );
         if (search && typeof search.then === 'function') {
           setAutomaticSearchNotice('正在查找补图建议…');
-          search.then(({ foundCount, incomplete, hasMore }) => {
-            if (isCurrent()) setAutomaticSearchNotice(foundCount
-              ? '已找到补图建议，请核对后选用。' : hasMore ? '还有候选，可继续查下一批。' : incomplete ? '联网查图未完成，可重试或保留原词。' : '暂时没有找到合适的图，可保留原词。');
-          }).catch(() => {
-            if (isCurrent()) setAutomaticSearchNotice('联网查图未完成，可重试或保留原词。');
-          });
+          search
+            .then(({ foundCount, incomplete, hasMore }) => {
+              if (isCurrent())
+                setAutomaticSearchNotice(
+                  foundCount
+                    ? '已找到补图建议，请核对后选用。'
+                    : hasMore
+                    ? '还有候选，可继续查下一批。'
+                    : incomplete
+                    ? '联网查图未完成，可重试或保留原词。'
+                    : '暂时没有找到合适的图，可保留原词。'
+                );
+            })
+            .catch(() => {
+              if (isCurrent())
+                setAutomaticSearchNotice('联网查图未完成，可重试或保留原词。');
+            });
         }
       } catch (error) {
         // Vocabulary-gap evidence must not block the receiver flow.
@@ -1005,17 +1158,23 @@ export default function ReceiverLoopPanel({
 
     if (onCreateDraft) {
       try {
-        const entry = withReceiverRepair(buildReceiverHistoryEntry(text, result.reviewItems), repairSource);
+        const entry = withReceiverRepair(
+          buildReceiverHistoryEntry(text, result.reviewItems),
+          repairSource
+        );
         const current = activeDraftRef.current;
-        setActiveDraft(current && current.recordStatus === 'draft' && onUpdateDraft
-          ? onUpdateDraft(current, entry) : onCreateDraft(entry));
+        setActiveDraft(
+          current && current.recordStatus === 'draft' && onUpdateDraft
+            ? onUpdateDraft(current, entry)
+            : onCreateDraft(entry)
+        );
       } catch (error) {
         setDraftSaveError('本机草稿保存失败，请保留当前页面并重试。');
       }
     }
   }
 
-  function scheduleReviewForText(text, keyboardMatchButton) {
+  function scheduleReviewForText(text, keyboardMatchButton, speechConcepts) {
     const normalizedText = String(text || '');
 
     if (!normalizedText.trim()) {
@@ -1023,19 +1182,31 @@ export default function ReceiverLoopPanel({
     }
 
     const generation = invalidatePendingMatch();
+    if (Array.from(normalizedText.trim()).length > MAX_RECEIVER_TEXT_LENGTH) {
+      setInputNotice('一次说一句（最多 80 字），更方便 TA 看图。');
+      setReceivePhase('idle');
+      return;
+    }
+
     setReceivePhase('matching');
+    const scope = getCommunicationStorageScopeKey();
 
     pendingMatchTimerRef.current = window.setTimeout(() => {
-      if (matchGenerationRef.current !== generation) {
+      if (matchGenerationRef.current !== generation || scope !== getCommunicationStorageScopeKey()) {
         return;
       }
 
       pendingMatchTimerRef.current = null;
-      openReviewForText(normalizedText, keyboardMatchButton);
+      openReviewForText(normalizedText, keyboardMatchButton, speechConcepts).catch(() => {
+        if (matchGenerationRef.current !== generation) return;
+        setInputNotice('匹配未完成，原文已保留。请重试。');
+        setReceivePhase('idle');
+      });
     }, 30);
   }
 
-  function handleInputTextChange(nextText) {
+  function handleInputTextChange(nextText, options = {}) {
+    if (repairTargets) return;
     if (nextText !== inputText && displayConfirmation.current().confirmation) {
       displayConfirmation.send('WITHDRAW_CONFIRMATION');
       onCancelSpeech?.();
@@ -1046,7 +1217,13 @@ export default function ReceiverLoopPanel({
     invalidatePendingMatch();
     if (repairRequested) setRepairEditing(true);
     setInputText(nextText);
-    if (!nextText.trim()) setDialectSourceText('');
+    if (!nextText.trim()) {
+      setDialectSourceText('');
+      setCorrectionOriginText('');
+    } else if (!options.preserveCorrectionOrigin) {
+      setCorrectionOriginText('');
+    }
+    setAsrSuggestions([]);
     setInputNotice('');
     setReviewItems([]);
     setSegmentationDraft('');
@@ -1060,7 +1237,10 @@ export default function ReceiverLoopPanel({
           onDiscardResumableRecord(activeDraft.id, { expected: activeDraft });
         setActiveDraft(null);
       } else {
-        const entry = withReceiverRepair(buildReceiverHistoryEntry(nextText, []), repairSource);
+        const entry = withReceiverRepair(
+          buildReceiverHistoryEntry(nextText, []),
+          repairSource
+        );
         if (
           activeDraft &&
           activeDraft.recordStatus === 'draft' &&
@@ -1075,13 +1255,20 @@ export default function ReceiverLoopPanel({
   }
 
   function handleMatch(event) {
-    const keyboardMatchButton = !preparationMode && !clarificationMode && event?.detail === 0
-      ? event.currentTarget : null;
+    const keyboardMatchButton =
+      !preparationMode && !clarificationMode && event?.detail === 0
+        ? event.currentTarget
+        : null;
     scheduleReviewForText(inputText, keyboardMatchButton);
   }
 
   function handleApplyReceiveOutput() {
-    if (preparationMode || clarificationMode || buildReceiverMeaningAssessment(inputText, reviewItems).requiresAssistance) return;
+    if (
+      preparationMode ||
+      clarificationMode ||
+      buildReceiverMeaningAssessment(inputText, reviewItems).requiresAssistance
+    )
+      return;
     if (reviewItems.some(item => !item.tile)) {
       setReviewNotice('请先处理未匹配词，避免输出时遗漏原意。');
       return;
@@ -1096,13 +1283,31 @@ export default function ReceiverLoopPanel({
   }
 
   const meaning = buildReceiverMeaningAssessment(inputText, reviewItems);
-  const originalReviewOrder = restoreReceiverReviewOrder(inputText, reviewItems);
-  const unresolvedNegation = meaning.unresolvedMeaningItems.find(item => item.role === '否定');
-  const fallbackCatalog = useMemo(() => buildCommunicationTileCatalog(defaultBoards.advanced, intl), [intl]);
-  const meaningKey = JSON.stringify([inputText, reviewItems, currentImageOperationEpoch()]);
+  const originalReviewOrder = restoreReceiverReviewOrder(
+    inputText,
+    reviewItems
+  );
+  const unresolvedNegation = meaning.unresolvedMeaningItems.find(
+    item => item.role === '否定'
+  );
+  const fallbackCatalog = useMemo(
+    () => buildCommunicationTileCatalog(defaultBoards.advanced, intl),
+    [intl]
+  );
+  const meaningKey = JSON.stringify([
+    inputText,
+    reviewItems,
+    currentImageOperationEpoch()
+  ]);
   const meaningKeyRef = useRef(meaningKey);
   meaningKeyRef.current = meaningKey;
-  useEffect(() => { assistanceRef.current = null; setAssistanceRequest(null); }, [meaningKey]);
+  useEffect(
+    () => {
+      assistanceRef.current = null;
+      setAssistanceRequest(null);
+    },
+    [meaningKey]
+  );
 
   function cancelAssistance() {
     assistanceRef.current = null;
@@ -1110,43 +1315,80 @@ export default function ReceiverLoopPanel({
   }
 
   function confirmAssistance() {
-    if (assistanceRef.current !== meaningKeyRef.current || displayOpeningRef.current) return;
+    if (
+      assistanceRef.current !== meaningKeyRef.current ||
+      displayOpeningRef.current
+    )
+      return;
     const nextItems = prepareReceiverAssistedItems(reviewItems);
     if (clarificationMode) {
-      const unresolved = new Set(meaning.unresolvedMeaningItems.map(item => item.itemId));
+      const unresolved = new Set(
+        meaning.unresolvedMeaningItems.map(item => item.itemId)
+      );
       cancelAssistance();
-      handleOpenDisplay(nextItems.reduce((items, item) => unresolved.has(item.id)
-        ? retainReceiverReviewItemAsText(items, item.id) : items, nextItems), true);
+      handleOpenDisplay(
+        nextItems.reduce(
+          (items, item) =>
+            unresolved.has(item.id)
+              ? retainReceiverReviewItemAsText(items, item.id)
+              : items,
+          nextItems
+        ),
+        true
+      );
       return;
     }
     try {
-      const entry = withReceiverRepair(buildReceiverHistoryEntry(inputText, nextItems), repairSource);
+      const entry = withReceiverRepair(
+        buildReceiverHistoryEntry(inputText, nextItems),
+        repairSource
+      );
       const current = activeDraftRef.current;
       // Redisplay must preserve the existing confirmation and its snapshots.
-      const sameConfirmed = current && current.recordStatus === 'confirmed' &&
-        (!repairSource || (current.repairOfRecordId || '') === (entry.repairOfRecordId || '')) &&
-        receiverDraftContentSignature(current) === receiverDraftContentSignature(entry);
-      const saved = sameConfirmed ? current : current && current.recordStatus === 'draft'
-        ? onUpdateDraft && onUpdateDraft(current, entry) : onCreateDraft && onCreateDraft(entry);
+      const sameConfirmed =
+        current &&
+        current.recordStatus === 'confirmed' &&
+        (!repairSource ||
+          (current.repairOfRecordId || '') ===
+            (entry.repairOfRecordId || '')) &&
+        receiverDraftContentSignature(current) ===
+          receiverDraftContentSignature(entry);
+      const saved = sameConfirmed
+        ? current
+        : current && current.recordStatus === 'draft'
+        ? onUpdateDraft && onUpdateDraft(current, entry)
+        : onCreateDraft && onCreateDraft(entry);
       if (!saved) throw new Error('draft unavailable');
       setActiveDraft(saved);
       setReviewItems(nextItems);
       cancelAssistance();
       handleOpenDisplay(nextItems, true);
-    } catch (_) { setDraftSaveError('辅助展示草稿未保存，请重试；原内容仍保留。'); }
+    } catch (_) {
+      setDraftSaveError('辅助展示草稿未保存，请重试；原内容仍保留。');
+    }
   }
 
   function handleOpenDisplay(displayItems = reviewItems, assisted = false) {
     if (displayOpeningRef.current) return;
-    if (clarificationMode && !receiverReviewMatchesSource(inputText, displayItems)) {
+    if (
+      clarificationMode &&
+      !receiverReviewMatchesSource(inputText, displayItems)
+    ) {
       setReviewNotice('图序与原话不一致。请修改上方原话后重新配图。');
       return;
     }
-    if (preparationMode && displayItems.some(isUnverifiedManualReceiverPicture)) {
+    if (
+      preparationMode &&
+      displayItems.some(isUnverifiedManualReceiverPicture)
+    ) {
       setReviewNotice('所选图卡尚未核对为等义，请换图或保留原词后再保存。');
       return;
     }
-    if (!preparationMode && !assisted && buildReceiverMeaningAssessment(inputText, displayItems).requiresAssistance) {
+    if (
+      !preparationMode &&
+      !assisted &&
+      buildReceiverMeaningAssessment(inputText, displayItems).requiresAssistance
+    ) {
       assistanceRef.current = meaningKey;
       setAssistanceRequest(meaningKey);
       if (onCancelSpeech) onCancelSpeech();
@@ -1164,19 +1406,27 @@ export default function ReceiverLoopPanel({
     }
 
     displayOpeningRef.current = true;
-    const historyEntry = withReceiverRepair(buildReceiverHistoryEntry(inputText, displayItems), repairSource);
+    const historyEntry = withReceiverRepair(
+      buildReceiverHistoryEntry(inputText, displayItems),
+      repairSource
+    );
     if (clarificationMode) {
       try {
         onClarificationReply(historyEntry);
         setReviewNotice('已在上方展示这句回问。');
       } catch (_) {
         setReviewNotice('这句回问未能保存，原话和图序已保留，请重试。');
-      } finally { displayOpeningRef.current = false; }
+      } finally {
+        displayOpeningRef.current = false;
+      }
       return;
     }
     if (preparationMode) {
-      try { if (onConfirmPreparedPhrase) onConfirmPreparedPhrase(historyEntry); }
-      finally { displayOpeningRef.current = false; }
+      try {
+        if (onConfirmPreparedPhrase) onConfirmPreparedPhrase(historyEntry);
+      } finally {
+        displayOpeningRef.current = false;
+      }
       return;
     }
     const request = confirmDisplayOriginal(displayItems);
@@ -1188,7 +1438,11 @@ export default function ReceiverLoopPanel({
     let confirmedRecord = null;
 
     const currentDraft = activeDraftRef.current;
-    if (currentDraft && currentDraft.recordStatus === 'draft' && onConfirmDraft) {
+    if (
+      currentDraft &&
+      currentDraft.recordStatus === 'draft' &&
+      onConfirmDraft
+    ) {
       try {
         confirmedRecord = onConfirmDraft(currentDraft, historyEntry);
         if (!confirmedRecord) throw new Error('confirmation unavailable');
@@ -1203,8 +1457,9 @@ export default function ReceiverLoopPanel({
     } else if (currentDraft && currentDraft.recordStatus === 'confirmed') {
       confirmedRecord = currentDraft;
     } else if (onAppendHistory) {
-      try { onAppendHistory(historyEntry); }
-      catch (_) {
+      try {
+        onAppendHistory(historyEntry);
+      } catch (_) {
         displayOpeningRef.current = false;
         setDraftSaveError('确认记录尚未保存，请重试；原内容仍保留。');
         return;
@@ -1216,6 +1471,8 @@ export default function ReceiverLoopPanel({
     setDisplayRecordId(
       confirmedRecord && confirmedRecord.id ? confirmedRecord.id : null
     );
+    displayAnswerRef.current = confirmedRecord?.receiverAnswer || null;
+    setDisplayAnswer(displayAnswerRef.current);
     setShowDisplay(true);
     if (!assisted) handleReplayDisplay(request);
   }
@@ -1224,7 +1481,10 @@ export default function ReceiverLoopPanel({
     const snapshot = buildReceiverConfirmationSnapshot(inputText, items);
     let expected = displayConfirmation.state;
     if (expected !== displayConfirmation.current()) return null;
-    if (!displayConfirmation.matches(snapshot) || expected.status === CONFIRMATION_STATUS.rejected) {
+    if (
+      !displayConfirmation.matches(snapshot) ||
+      expected.status === CONFIRMATION_STATUS.rejected
+    ) {
       expected = displayConfirmation.send(
         'UPDATE_INPUT_OR_CANDIDATES',
         {
@@ -1249,7 +1509,34 @@ export default function ReceiverLoopPanel({
       : null;
   }
 
+  function handleReceiverAnswer(value) {
+    if (!showDisplay || !displayRecordId || !onRecordAnswer) return false;
+    if (value.rejected) {
+      displayAnswerRef.current = { rejected: true, answers: {} };
+      setDisplayAnswer(displayAnswerRef.current);
+      displayConfirmation.send('REJECT_ALL');
+      invalidatePendingMatch();
+      dialectGenerationRef.current += 1;
+      dialectAudioGenerationRef.current += 1;
+      ocrGenerationRef.current += 1;
+      speech?.stopListening?.();
+      onCancelSpeech?.();
+    }
+    try {
+      const saved = onRecordAnswer(displayRecordId, value);
+      if (!saved) return false;
+      displayAnswerRef.current = saved;
+      setDisplayAnswer(saved);
+      if (activeDraftRef.current?.id === displayRecordId)
+        setActiveDraft({ ...activeDraftRef.current, receiverAnswer: saved });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function handleConfirmDisplayPlayback() {
+    if (displayAnswerRef.current?.rejected) return;
     const request = confirmDisplayOriginal();
     if (request) handleReplayDisplay(request);
   }
@@ -1274,6 +1561,7 @@ export default function ReceiverLoopPanel({
     if (
       !text ||
       !onSpeak ||
+      displayAnswerRef.current?.rejected ||
       !assertCanExecuteConfirmedOutput(displayConfirmation.current(), request)
         .allowed
     )
@@ -1288,7 +1576,9 @@ export default function ReceiverLoopPanel({
     if (!text || !onSpeak) return;
     const state = confirmDirectOutput({
       inputText: text,
-      candidates: [{ id: 'repair-original', text, presentedFields: HIGH_RISK_FIELDS }]
+      candidates: [
+        { id: 'repair-original', text, presentedFields: HIGH_RISK_FIELDS }
+      ]
     });
     if (
       !assertCanExecuteConfirmedOutput(state, {
@@ -1308,11 +1598,15 @@ export default function ReceiverLoopPanel({
     };
     const isCurrent = () =>
       options.isCurrent() &&
+      !displayAnswerRef.current?.rejected &&
       assertCanExecuteConfirmedOutput(displayConfirmation.current(), request)
         .allowed;
-    if (!isCurrent() || options.speechText !== inputText ||
-        !equals(items, buildReceiverOutputPreview(reviewItems)) ||
-        !canShareExpression(options.speechText)) {
+    if (
+      !isCurrent() ||
+      options.speechText !== inputText ||
+      !equals(items, buildReceiverOutputPreview(reviewItems)) ||
+      !canShareExpression(options.speechText)
+    ) {
       return { ok: false, message: '请确认完整原句后再分享。' };
     }
     return onShareReceiver(items, { ...options, isCurrent });
@@ -1326,10 +1620,26 @@ export default function ReceiverLoopPanel({
     return false;
   }
 
+  function handleScopedRepair(outputIndices, event) {
+    const targets = outputIndices && buildReceiverHistoryEntry(inputText, reviewItems)
+      .pictogramSequence.flatMap((row, index) =>
+        outputIndices.includes(row.preparedOutputIndex) ? [reviewItems[index].id] : []
+      );
+    invalidatePendingMatch();
+    closeSymbolPicker();
+    setRepairTargets(targets);
+    handlePatientFeedback(RECEIVER_PATIENT_FEEDBACK.notUnderstood, event);
+  }
+
   function handlePatientFeedback(feedback, event) {
     if (feedback === RECEIVER_PATIENT_FEEDBACK.notUnderstood) {
-      displayConfirmation.send('REJECT_ALL');
-      setRepairSource(activeDraftRef.current && activeDraftRef.current.recordStatus === 'confirmed' ? activeDraftRef.current : null);
+      displayConfirmation.send('WITHDRAW_CONFIRMATION');
+      setRepairSource(
+        activeDraftRef.current &&
+          activeDraftRef.current.recordStatus === 'confirmed'
+          ? activeDraftRef.current
+          : null
+      );
       setRepairRequested(true);
       setRepairEditing(false);
       focusReceiverRepairRef.current = event?.detail === 0;
@@ -1372,7 +1682,11 @@ export default function ReceiverLoopPanel({
     if (onCancelSpeech) onCancelSpeech();
     setInputText(restored.inputText);
     setReviewItems(restored.reviewItems);
-    setSegmentationDraft(formatCommunicationSegmentation(restored.reviewItems.map(item => item.token)));
+    setSegmentationDraft(
+      formatCommunicationSegmentation(
+        restored.reviewItems.map(item => item.token)
+      )
+    );
     setReceivePhase(restored.reviewItems.length ? 'review' : 'idle');
     setActiveDraft(record);
     closeSymbolPicker();
@@ -1381,15 +1695,35 @@ export default function ReceiverLoopPanel({
 
   function restoreRepairOriginal() {
     if (!repairSource) return false;
-    return applyRestoredReceiver(restoreReceiverLoopState(repairSource, boards, { intl }), repairSource);
+    return applyRestoredReceiver(
+      restoreReceiverLoopState(repairSource, boards, { intl }),
+      repairSource
+    );
   }
 
   function showHistoryRecord(record, startSegmented = false) {
-    const playback = buildReceiverHistoryPlayback(getEffectiveReceiverHistoryEntry(record, receiverHistoryCorrections), record);
+    const playback = buildReceiverHistoryPlayback(
+      getEffectiveReceiverHistoryEntry(record, receiverHistoryCorrections),
+      record
+    );
     let repairStatus = 'unavailable';
-    try { repairStatus = getHistoryRepairStatus?.(record.id) || repairStatus; }
-    catch (_) { /* History can still be read when the repair store is unavailable. */ }
-    setHistoryDisplay({ record, playback, repairStatus, startSegmented, archive: false, error: '', epoch: currentImageOperationEpoch() });
+    let answer = record.receiverAnswer;
+    try {
+      repairStatus = getHistoryRepairStatus?.(record.id) || repairStatus;
+      if (onReadAnswer) answer = onReadAnswer(record.id);
+    } catch (_) {
+      /* History can still be read when the repair store is unavailable. */
+    }
+    setHistoryDisplay({
+      record,
+      playback,
+      answer,
+      repairStatus,
+      startSegmented,
+      archive: false,
+      error: '',
+      epoch: currentImageOperationEpoch()
+    });
   }
 
   const historyDisplayRef = useRef(historyDisplay);
@@ -1416,7 +1750,9 @@ export default function ReceiverLoopPanel({
         record.updatedAt
       ],
       sequence: archive ? record.pictogramSequence : playback.sequence,
-      candidates: [{ id: 'history-original', text, presentedFields: HIGH_RISK_FIELDS }]
+      candidates: [
+        { id: 'history-original', text, presentedFields: HIGH_RISK_FIELDS }
+      ]
     });
     if (
       !assertCanExecuteConfirmedOutput(state, {
@@ -1432,21 +1768,32 @@ export default function ReceiverLoopPanel({
   function startHistoryRepair() {
     const { record, playback, epoch } = historyDisplay;
     try {
-      if (epoch !== currentImageOperationEpoch() || getHistoryRepairStatus?.(record.id) !== 'ready') {
+      if (
+        epoch !== currentImageOperationEpoch() ||
+        getHistoryRepairStatus?.(record.id) !== 'ready'
+      ) {
         throw new Error('请处理当前草稿或在原会话中更正。');
       }
-      const saved = onCreateDraft?.(withReceiverRepair(
-        buildReceiverHistoryEntry(playback.inputText, playback.reviewItems), record
-      ), { fromHistory: true });
+      const saved = onCreateDraft?.(
+        withReceiverRepair(
+          buildReceiverHistoryEntry(playback.inputText, playback.reviewItems),
+          record
+        ),
+        { fromHistory: true }
+      );
       const restored = restoreReceiverLoopState(saved, boards, { intl });
-      if (!applyRestoredReceiver(restored, saved)) throw new Error('更正草稿未能恢复。');
+      if (!applyRestoredReceiver(restored, saved))
+        throw new Error('更正草稿未能恢复。');
       setRepairSource(record);
+      setRepairTargets(null);
       setRepairRequested(true);
       setRepairEditing(true);
       setReviewNotice('已从这条记录开始更正，核对后重新确认。');
       setHistoryDisplay(null);
     } catch (error) {
-      setHistoryDisplay(current => current && { ...current, error: error.message });
+      setHistoryDisplay(
+        current => current && { ...current, error: error.message }
+      );
     }
   }
 
@@ -1454,10 +1801,20 @@ export default function ReceiverLoopPanel({
     if (!repairSource) return;
     if (onCancelSpeech) onCancelSpeech();
     const current = activeDraftRef.current;
-    if (!current || current.recordStatus !== 'draft' || current.repairOfRecordId !== repairSource.id) {
+    if (
+      !current ||
+      current.recordStatus !== 'draft' ||
+      current.repairOfRecordId !== repairSource.id
+    ) {
       try {
-        const draft = onCreateDraft && onCreateDraft(withReceiverRepair(
-          buildReceiverHistoryEntry(inputText, reviewItems), repairSource));
+        const draft =
+          onCreateDraft &&
+          onCreateDraft(
+            withReceiverRepair(
+              buildReceiverHistoryEntry(inputText, reviewItems),
+              repairSource
+            )
+          );
         if (!draft) throw new Error('draft unavailable');
         setActiveDraft(draft);
       } catch (_) {
@@ -1468,17 +1825,32 @@ export default function ReceiverLoopPanel({
     invalidatePendingMatch();
     setPendingAiSuggestion(null);
     setRepairEditing(true);
-    setReviewNotice(kind === 'text' ? '请在下方手动改说，一次说一个意思；修改后重新确认。' : '请使用下方已有换图、补图和排序功能，修改后重新确认。');
-    if (kind === 'text' && event?.detail === 0) receiverInputRef.current?.focus();
+    setReviewNotice(
+      kind === 'text'
+        ? '请在下方手动改说，一次说一个意思；修改后重新确认。'
+        : '请使用下方已有换图、补图和排序功能，修改后重新确认。'
+    );
+    if (kind === 'text' && event?.detail === 0)
+      receiverInputRef.current?.focus();
   }
 
   function cancelRepair() {
     const current = activeDraftRef.current;
     try {
-      if (current && current.recordStatus === 'draft' && onDiscardResumableRecord &&
-          !onDiscardResumableRecord(current.id, { expected: current })) throw new Error('discard failed');
-    } catch (_) { setReviewNotice('取消未保存，请重试；原记录仍保留。'); return; }
+      if (
+        current &&
+        current.recordStatus === 'draft' &&
+        onDiscardResumableRecord &&
+        !onDiscardResumableRecord(current.id, { expected: current })
+      )
+        throw new Error('discard failed');
+    } catch (_) {
+      setReviewNotice('取消未保存，请重试；原记录仍保留。');
+      return;
+    }
     if (restoreRepairOriginal()) {
+      closeSymbolPicker();
+      setRepairTargets(null);
       setRepairEditing(false);
       setReviewNotice('已取消本次修改，原句和原图片仍保留。');
     }
@@ -1489,21 +1861,33 @@ export default function ReceiverLoopPanel({
     showHistoryRecord(repairSource, true);
   }
 
-  function persistReceiverEdit(action, itemId, nextItems, holdOnFailure = false, learn = learnFromCorrections) {
+  function persistReceiverEdit(
+    action,
+    itemId,
+    nextItems,
+    holdOnFailure = false,
+    learn = learnFromCorrections
+  ) {
+    if (repairTargets && (action !== RECEIVER_CORRECTION_ACTIONS.replace ||
+      !repairTargets.includes(itemId))) return false;
     if (repairRequested) setRepairEditing(true);
     aiGenerationRef.current += 1;
     setIsAiResegmenting(false);
     if (!holdOnFailure || clarificationMode) setReviewItems(nextItems);
-    if (!holdOnFailure || clarificationMode) setSegmentationDraft(
-      formatCommunicationSegmentation(nextItems.map(item => item.token))
-    );
+    if (!holdOnFailure || clarificationMode)
+      setSegmentationDraft(
+        formatCommunicationSegmentation(nextItems.map(item => item.token))
+      );
     if (clarificationMode) return true;
 
     let draft = activeDraft;
     if ((!draft || draft.recordStatus !== 'draft') && onCreateDraft) {
       try {
         draft = onCreateDraft(
-          withReceiverRepair(buildReceiverHistoryEntry(inputText, reviewItems), repairSource)
+          withReceiverRepair(
+            buildReceiverHistoryEntry(inputText, reviewItems),
+            repairSource
+          )
         );
         setActiveDraft(draft);
       } catch (error) {
@@ -1536,13 +1920,18 @@ export default function ReceiverLoopPanel({
     if (!holdOnFailure) recordCorrection();
     if (onUpdateDraft) {
       try {
-        const updated = onUpdateDraft(draft, buildReceiverHistoryEntry(inputText, nextItems));
-        if (!updated) throw new Error("draft unavailable");
+        const updated = onUpdateDraft(
+          draft,
+          buildReceiverHistoryEntry(inputText, nextItems)
+        );
+        if (!updated) throw new Error('draft unavailable');
         setActiveDraft(updated);
         if (holdOnFailure) {
           recordCorrection();
           setReviewItems(nextItems);
-          setSegmentationDraft(formatCommunicationSegmentation(nextItems.map(item => item.token)));
+          setSegmentationDraft(
+            formatCommunicationSegmentation(nextItems.map(item => item.token))
+          );
         }
         return true;
       } catch (error) {
@@ -1565,10 +1954,16 @@ export default function ReceiverLoopPanel({
 
   function handleRestoreReviewOrder() {
     if (!originalReviewOrder) return;
-    const moved = reviewItems.find((item, index) => item !== originalReviewOrder[index]);
+    const moved = reviewItems.find(
+      (item, index) => item !== originalReviewOrder[index]
+    );
     const requireSavedDraft = !clarificationMode && Boolean(onUpdateDraft);
     const saved = persistReceiverEdit(
-      RECEIVER_CORRECTION_ACTIONS.reorder, moved.id, originalReviewOrder, requireSavedDraft, false
+      RECEIVER_CORRECTION_ACTIONS.reorder,
+      moved.id,
+      originalReviewOrder,
+      requireSavedDraft,
+      false
     );
     if (saved || !requireSavedDraft) {
       setPendingAiSuggestion(null);
@@ -1822,7 +2217,10 @@ export default function ReceiverLoopPanel({
   }
 
   function handleResetReceive() {
-    if (preparationMode) { handleInputTextChange(''); return; }
+    if (preparationMode) {
+      handleInputTextChange('');
+      return;
+    }
     dialectGenerationRef.current += 1;
     closeDialectAudioDialog();
     invalidatePendingMatch();
@@ -1843,11 +2241,61 @@ export default function ReceiverLoopPanel({
     setReviewNotice('');
     setInputText('');
     setDialectSourceText('');
+    setAsrSuggestions([]);
+    setCorrectionOriginText('');
     setIsDialectNormalizing(false);
     setInputNotice('');
     setShowDisplay(false);
     setActiveDraft(null);
     closeSymbolPicker();
+  }
+
+  useEffect(() => {
+    if (pendingCaretRef.current == null) return;
+    const caret = pendingCaretRef.current;
+    pendingCaretRef.current = null;
+    const input = receiverInputRef.current;
+    if (input && typeof input.setSelectionRange === 'function') {
+      const clamped = Math.min(Math.max(0, caret), input.value.length);
+      input.setSelectionRange(clamped, clamped);
+    }
+  }, [inputText]);
+
+  function replaceSelectedSpeechText(word) {
+    if (repairTargets || isListening) return;
+    const input = receiverInputRef.current;
+    if (!input || input.value !== inputText) return;
+    const { selectionStart, selectionEnd } = input;
+    if (
+      selectionStart == null ||
+      selectionEnd == null ||
+      selectionStart === selectionEnd
+    ) {
+      setInputNotice('请先在原话中选中要替换的一段。');
+      input.focus();
+      return;
+    }
+    const next =
+      inputText.slice(0, selectionStart) +
+      word +
+      inputText.slice(selectionEnd);
+    if (next === inputText) {
+      input.focus();
+      return;
+    }
+    if (!correctionOriginText) setCorrectionOriginText(inputText);
+    pendingCaretRef.current = selectionStart + word.length;
+    handleInputTextChange(next, { preserveCorrectionOrigin: true });
+    input.focus();
+  }
+
+  function restoreCorrectionOrigin() {
+    if (!correctionOriginText || repairTargets || isListening) return;
+    const original = correctionOriginText;
+    setCorrectionOriginText('');
+    setAsrSuggestions([]);
+    handleInputTextChange(original);
+    receiverInputRef.current?.focus();
   }
 
   async function handleAiResegmentation() {
@@ -1897,7 +2345,9 @@ export default function ReceiverLoopPanel({
       });
       if (!applied.applied) {
         setReviewNotice(
-          applied.reason === 'picture-regression' ? copy.aiPictureRegression : copy.aiNoImprovement
+          applied.reason === 'picture-regression'
+            ? copy.aiPictureRegression
+            : copy.aiNoImprovement
         );
         return;
       }
@@ -1989,35 +2439,74 @@ export default function ReceiverLoopPanel({
     );
   }
 
-  const currentDraftEntry = withReceiverRepair(buildReceiverHistoryEntry(inputText, reviewItems), repairSource);
-  const draftSaved = Boolean(activeDraft && receiverDraftContentSignature(activeDraft) === receiverDraftContentSignature(currentDraftEntry));
+  const currentDraftEntry = withReceiverRepair(
+    buildReceiverHistoryEntry(inputText, reviewItems),
+    repairSource
+  );
+  const draftSaved = Boolean(
+    activeDraft &&
+      receiverDraftContentSignature(activeDraft) ===
+        receiverDraftContentSignature(currentDraftEntry)
+  );
   const retryDraftSave = () => {
     try {
       const current = activeDraftRef.current;
       if (!inputText.trim() && !preparationMode) {
-        if (current && onDiscardResumableRecord && !onDiscardResumableRecord(current.id, { expected: current })) throw new Error('discard failed');
-        setActiveDraft(null); return;
+        if (
+          current &&
+          onDiscardResumableRecord &&
+          !onDiscardResumableRecord(current.id, { expected: current })
+        )
+          throw new Error('discard failed');
+        setActiveDraft(null);
+        return;
       }
-      const saved = current && current.recordStatus === 'draft' && onUpdateDraft
-        ? onUpdateDraft(current, currentDraftEntry) : onCreateDraft && onCreateDraft(currentDraftEntry);
+      const saved =
+        current && current.recordStatus === 'draft' && onUpdateDraft
+          ? onUpdateDraft(current, currentDraftEntry)
+          : onCreateDraft && onCreateDraft(currentDraftEntry);
       if (!saved) throw new Error('draft unavailable');
       setActiveDraft(saved);
-    } catch (_) { setDraftSaveError('本机草稿保存失败，请保留当前页面并重试。'); }
+    } catch (_) {
+      setDraftSaveError('本机草稿保存失败，请保留当前页面并重试。');
+    }
   };
   return (
-    <div className={`CommunicationSupportPanel__content${!preparationMode && !clarificationMode ? ' CommunicationSupportPanel__content--receiver' : ''}${simplified ? ' CommunicationSupportPanel__content--simpleReceiver' : ''}`}>
-      <Dialog open={Boolean(assistanceRequest)} onClose={cancelAssistance} aria-labelledby="receiver-assistance-title">
+    <div
+      className={`CommunicationSupportPanel__content${
+        !preparationMode && !clarificationMode
+          ? ' CommunicationSupportPanel__content--receiver'
+          : ''
+      }${
+        simplified ? ' CommunicationSupportPanel__content--simpleReceiver' : ''
+      }`}
+    >
+      <Dialog
+        open={Boolean(assistanceRequest)}
+        onClose={cancelAssistance}
+        aria-labelledby="receiver-assistance-title"
+      >
         <DialogTitle id="receiver-assistance-title">由伙伴辅助展示</DialogTitle>
         <DialogContent>
           <p>原句：{inputText}</p>
           <p>以下意思尚需解释，保留文字不代表对方已理解：</p>
-          <ul>{meaning.unresolvedMeaningItems.map((item, index) => <li key={index}>{item.token} · {item.explanation || item.role}</li>)}</ul>
-          {reviewItems.some(isUnverifiedManualReceiverPicture) && <p>继续时，未核对为等义的图片将改为保留原词。</p>}
+          <ul>
+            {meaning.unresolvedMeaningItems.map((item, index) => (
+              <li key={index}>
+                {item.token} · {item.explanation || item.role}
+              </li>
+            ))}
+          </ul>
+          {reviewItems.some(isUnverifiedManualReceiverPicture) && (
+            <p>继续时，未核对为等义的图片将改为保留原词。</p>
+          )}
           <p>{RECEIVER_PARTNER_GUIDANCE}</p>
           {draftSaveError && <p role="alert">{draftSaveError}</p>}
         </DialogContent>
-        <DialogActions><Button onClick={cancelAssistance}>返回复核</Button>
-          <Button onClick={confirmAssistance}>我会辅助解释，继续展示</Button></DialogActions>
+        <DialogActions>
+          <Button onClick={cancelAssistance}>返回复核</Button>
+          <Button onClick={confirmAssistance}>我会辅助解释，继续展示</Button>
+        </DialogActions>
       </Dialog>
       <div className="CommunicationSupportPanel__section">
         <div className="CommunicationSupportPanel__sectionHeader">
@@ -2032,13 +2521,16 @@ export default function ReceiverLoopPanel({
         {!preparationMode && speechState?.isAvailable && isSenseVoiceSpeech && (
           <FormControlLabel
             label="弱声模式（关闭麦克风降噪）"
-            control={<Checkbox checked={weakVoiceSafeMode} disabled={isListening}
-              onChange={event => setWeakVoiceSafeMode(event.target.checked)} />}
+            control={
+              <Checkbox
+                checked={weakVoiceSafeMode}
+                disabled={isListening}
+                onChange={event => setWeakVoiceSafeMode(event.target.checked)}
+              />
+            }
           />
         )}
-        {!preparationMode &&
-          speechState &&
-          speechState.onDeviceSupported && (
+        {!preparationMode && speechState && speechState.onDeviceSupported && (
           <div className="CommunicationSupportPanel__environmentNotice CommunicationSupportPanel__onDeviceSpeech">
             <strong>{copy.onDeviceSpeechTitle}</strong>
             <span>{copy.onDeviceSpeechHint}</span>
@@ -2086,19 +2578,35 @@ export default function ReceiverLoopPanel({
             </Button>
           </div>
         )}
-        {preparationMode && <section aria-label="伙伴提示">
-          <Button onClick={() => setShowPartnerGuidance(value => !value)} aria-expanded={showPartnerGuidance}>
-            {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
-          </Button>
-          {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
-        </section>}
+        {preparationMode && (
+          <section aria-label="伙伴提示">
+            <Button
+              onClick={() => setShowPartnerGuidance(value => !value)}
+              aria-expanded={showPartnerGuidance}
+            >
+              {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
+            </Button>
+            {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
+          </section>
+        )}
         {repairRequested && (
-          <section className="CommunicationSupportPanel__repair" aria-label="误解修复">
+          <section
+            className="CommunicationSupportPanel__repair"
+            aria-label="误解修复"
+          >
             <h4>换一种方式说明</h4>
-            <p>{repairSource ? `原句：${repairSource.inputText}` : '原记录不可用；当前草稿仍可继续编辑和确认。'}</p>
-            <Button onClick={() => setShowPartnerGuidance(value => !value)} aria-expanded={showPartnerGuidance}>
-            {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
-          </Button>
+            {repairTargets && <p>只调整本人标记的图片。请选标记旁的换图，或用实物和动作解释。</p>}
+            <p>
+              {repairSource
+                ? `原句：${repairSource.inputText}`
+                : '原记录不可用；当前草稿仍可继续编辑和确认。'}
+            </p>
+            <Button
+              onClick={() => setShowPartnerGuidance(value => !value)}
+              aria-expanded={showPartnerGuidance}
+            >
+              {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
+            </Button>
             {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
             <div className="CommunicationSupportPanel__actions">
               <PatientActionButton
@@ -2108,13 +2616,35 @@ export default function ReceiverLoopPanel({
                 disabled={!repairSource}
                 onClick={handleReplayRepairOriginal}
               />
-              <PatientActionButton action={PATIENT_ACTION_IDS.fullscreen} label="一段一段看" ariaLabel="重新展示原记录，不新增历史"
-              disabled={!repairSource || repairEditing} onClick={reopenRepairOriginal} />
-              <Button className="CommunicationSupportPanel__receiverMainAction" ref={receiverRepairTextRef}
-              onClick={event => startRepair('text', event)} disabled={!repairSource}>我换个说法</Button>
-              <Button onClick={() => startRepair('pictures')} disabled={!repairSource}>调整图片</Button>
-              {repairEditing && repairSource && <PatientActionButton action={PATIENT_ACTION_IDS.undo}
-              label="取消修改" ariaLabel="取消修改并返回原记录" onClick={cancelRepair} />}
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.fullscreen}
+                label="一段一段看"
+                ariaLabel="重新展示原记录，不新增历史"
+                disabled={!repairSource || repairEditing}
+                onClick={reopenRepairOriginal}
+              />
+              <Button
+                className="CommunicationSupportPanel__receiverMainAction"
+                ref={receiverRepairTextRef}
+                onClick={event => startRepair('text', event)}
+                disabled={!repairSource || Boolean(repairTargets)}
+              >
+                我换个说法
+              </Button>
+              <Button
+                onClick={() => startRepair('pictures')}
+                disabled={!repairSource}
+              >
+                调整图片
+              </Button>
+              {(repairEditing || repairTargets) && repairSource && (
+                <PatientActionButton
+                  action={PATIENT_ACTION_IDS.undo}
+                  label="取消修改"
+                  ariaLabel="取消修改并返回原记录"
+                  onClick={cancelRepair}
+                />
+              )}
             </div>
           </section>
         )}
@@ -2134,7 +2664,7 @@ export default function ReceiverLoopPanel({
               handleInputTextChange(event.target.value);
             }
           }}
-          InputProps={{ readOnly: isListening }}
+          InputProps={{ readOnly: isListening || Boolean(repairTargets) }}
         />
         {isListening && (
           <div
@@ -2183,10 +2713,21 @@ export default function ReceiverLoopPanel({
             )}
           </div>
         )}
-        <div className={`CommunicationSupportPanel__actions${simplified ? ' CommunicationSupportPanel__simpleInputActions' : ''}${showExtraInput ? ' is-expanded' : ''}`}>
+        <div
+          style={repairTargets ? { display: 'none' } : undefined}
+          className={`CommunicationSupportPanel__actions${
+            simplified ? ' CommunicationSupportPanel__simpleInputActions' : ''
+          }${showExtraInput ? ' is-expanded' : ''}`}
+        >
           <Button
             className="CommunicationSupportPanel__receiverMainAction CommunicationSupportPanel__matchButton"
-            startIcon={<ProgressiveActionIcon kind="generate" size={24} animatedSrc="/action-motion/generate.svg" />}
+            startIcon={
+              <ProgressiveActionIcon
+                kind="generate"
+                size={24}
+                animatedSrc="/action-motion/generate.svg"
+              />
+            }
             color="primary"
             variant="contained"
             onClick={handleMatch}
@@ -2203,61 +2744,116 @@ export default function ReceiverLoopPanel({
               {speechState && speechState.isAvailable && (
                 <Button
                   className="CommunicationSupportPanel__voiceButton"
-                  startIcon={<ProgressiveActionIcon kind={isListening ? 'stop' : 'voice'} size={38} animatedSrc={isListening ? undefined : '/action-motion/voice.svg'} />}
+                  startIcon={
+                    <ProgressiveActionIcon
+                      kind={isListening ? 'stop' : 'voice'}
+                      size={38}
+                      animatedSrc={
+                        isListening ? undefined : '/action-motion/voice.svg'
+                      }
+                    />
+                  }
                   color="primary"
                   variant="outlined"
                   onPointerDown={() => {
                     if (!isListening) speechState.pressToRecord?.();
                   }}
                   onClick={() => {
-                if (isListening) {
-                  speechState.stopListening();
-                  return;
-                }
-
-                const speechGeneration = invalidatePendingMatch();
-                dialectGenerationRef.current += 1;
-                if (!simplified) {
-                  setInputText('');
-                  setDialectSourceText('');
-                  setInputNotice('');
-                  setReviewItems([]);
-                  setReceivePhase('idle');
-                }
-                speechState.startListening(
-                  finalText => {
-                    if (matchGenerationRef.current !== speechGeneration) {
-                      return false;
-                    }
-
-                    const normalized = buildLocalDialectNormalization(
-                      finalText,
-                      'cantonese'
-                    );
-                    if (normalized && normalized.changed) {
-                      setDialectSourceText(normalized.sourceText);
-                      setInputText(normalized.normalizedText);
-                      setInputNotice(
-                        `已自动将粤语「${normalized.sourceText}」转为图卡词，可核对或点「${copy.dialectRestoreSource}」`
-                      );
-                      scheduleReviewForText(normalized.normalizedText);
+                    if (isListening) {
+                      speechState.stopListening();
                       return;
                     }
 
-                    setDialectSourceText('');
-                    setInputNotice('');
-                    setInputText(finalText);
-                    scheduleReviewForText(finalText);
-                  },
-                  {
-                    language: isSenseVoiceSpeech ? 'auto' : 'zh-CN',
-                    processLocally: !isSenseVoiceSpeech && preferOnDeviceSpeech,
-                    ...(weakVoiceSafeMode && { weakVoiceSafeMode: true })
-                  }
-                );
-              }}
+                    const speechGeneration = invalidatePendingMatch();
+                    const speechScope = getCommunicationStorageScopeKey();
+                    dialectGenerationRef.current += 1;
+                    if (!simplified) {
+                      setInputText('');
+                      setDialectSourceText('');
+                      setAsrSuggestions([]);
+                      setCorrectionOriginText('');
+                      setInputNotice('');
+                      setReviewItems([]);
+                      setReceivePhase('idle');
+                    }
+                    speechState.startListening(
+                      (finalText, metadata) => {
+                        if (matchGenerationRef.current !== speechGeneration ||
+                            speechScope !== getCommunicationStorageScopeKey()) {
+                          return false;
+                        }
+
+                        const svMeta =
+                          metadata?.senseVoiceMeta ||
+                          (typeof window !== 'undefined'
+                            ? window.__tuyujiaLastSenseVoiceMeta || null
+                            : null);
+                        setAsrSuggestions(
+                          buildAsrCorrectionSuggestions(
+                            finalText,
+                            svMeta,
+                            localBoardHotwords
+                          )
+                        );
+                        setCorrectionOriginText('');
+
+                        const draft =
+                          Array.from(finalText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
+                            ? { text: finalText, kind: 'original' }
+                            : buildVoiceTranscriptDraft(finalText);
+                        if (draft.kind === 'review') {
+                          handleInputTextChange(finalText, {
+                            preserveCorrectionOrigin: true
+                          });
+                          setAsrSuggestions(
+                            buildAsrCorrectionSuggestions(
+                              finalText,
+                              svMeta,
+                              localBoardHotwords
+                            )
+                          );
+                          setDialectSourceText('');
+                          setInputNotice(copy.voiceTranscriptNeedsReview);
+                          return;
+                        }
+
+                        if (draft.kind === 'repair' || draft.kind === 'dialect') {
+                          const notice =
+                            draft.kind === 'dialect'
+                              ? `已自动将粤语「${finalText}」转为图卡词，可核对或点「${copy.dialectRestoreSource}」`
+                              : `已整理识别文字「${finalText}」，可核对或点「${copy.dialectRestoreSource}」`;
+                          applyDialectDraft(
+                            { sourceText: finalText, normalizedText: draft.text },
+                            notice
+                          );
+                        } else {
+                          setDialectSourceText('');
+                          handleInputTextChange(finalText);
+                          setAsrSuggestions(
+                            buildAsrCorrectionSuggestions(
+                              finalText,
+                              svMeta,
+                              localBoardHotwords
+                            )
+                          );
+                        }
+                        scheduleReviewForText(draft.text, null, metadata?.concepts);
+                      },
+                      {
+                        language: isSenseVoiceSpeech ? 'auto' : 'zh-CN',
+                        ...(isSenseVoiceSpeech && { omniEligible: true }),
+                        processLocally:
+                          !isSenseVoiceSpeech && preferOnDeviceSpeech,
+                        ...(weakVoiceSafeMode && { weakVoiceSafeMode: true })
+                      }
+                    );
+                  }}
                 >
-                  {isListening ? copy.stopRecording : simplified ? '说话，转成图片' : copy.voiceInput}
+                  {isListening
+                    ? copy.stopRecording
+                    : simplified
+                    ? '说话，转成图片'
+                    : copy.voiceInput}
                 </Button>
               )}
               {(speechState?.audioRecoveryAvailable ||
@@ -2273,86 +2869,110 @@ export default function ReceiverLoopPanel({
                     重试同步录音
                   </Button>
                 )}
-              {simplified && <Button className="CommunicationSupportPanel__typingButton" startIcon={<ProgressiveActionIcon kind="keyboard" size={24} animatedSrc="/action-motion/keyboard.svg" />} onClick={() => receiverInputRef.current?.focus()}>改用打字</Button>}
+              {simplified && (
+                <Button
+                  className="CommunicationSupportPanel__typingButton"
+                  startIcon={
+                    <ProgressiveActionIcon
+                      kind="keyboard"
+                      size={24}
+                      animatedSrc="/action-motion/keyboard.svg"
+                    />
+                  }
+                  onClick={() => receiverInputRef.current?.focus()}
+                >
+                  改用打字
+                </Button>
+              )}
               {dialectAudioRecognitionAvailable &&
-            typeof onRecognizeDialectAudio === 'function' && (
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={
-                isListening || isDialectNormalizing || isDialectAudioRecognizing
-              }
-              onClick={() => {
-                setInputNotice('');
-                setDialectAudioFile(null);
-                setDialectAudioConsent(false);
-                setDialectAudioNotice('');
-                setShowDialectAudioDialog(true);
-              }}
-            >
-              {copy.dialectAudioUpload}
-            </Button>
-          )}
-              {hasDetectedDialectText && (
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={
-                !inputText.trim() || isListening || isDialectNormalizing
-              }
-              onClick={handleNormalizeDialectText}
-            >
-              {isDialectNormalizing
-                ? copy.dialectNormalizing
-                : copy.dialectNormalize}
-            </Button>
-          )}
+                typeof onRecognizeDialectAudio === 'function' && (
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    disabled={
+                      isListening ||
+                      isDialectNormalizing ||
+                      isDialectAudioRecognizing
+                    }
+                    onClick={() => {
+                      setInputNotice('');
+                      setDialectAudioFile(null);
+                      setDialectAudioConsent(false);
+                      setDialectAudioNotice('');
+                      setShowDialectAudioDialog(true);
+                    }}
+                  >
+                    {copy.dialectAudioUpload}
+                  </Button>
+                )}
+              {hasDetectedDialectText && inputNotice !== copy.voiceTranscriptNeedsReview && (
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  disabled={
+                    !inputText.trim() || isListening || isDialectNormalizing
+                  }
+                  onClick={handleNormalizeDialectText}
+                >
+                  {isDialectNormalizing
+                    ? copy.dialectNormalizing
+                    : copy.dialectNormalize}
+                </Button>
+              )}
               {dialectSourceText && dialectSourceText !== inputText && (
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={isListening || isDialectNormalizing}
-              onClick={() => {
-                const sourceText = dialectSourceText;
-                handleInputTextChange(sourceText);
-                setDialectSourceText(sourceText);
-                setInputNotice(copy.dialectRestoredNotice);
-              }}
-            >
-              {copy.dialectRestoreSource}
-            </Button>
-          )}
+                <Button
+                  color="primary"
+                  variant="outlined"
+                  disabled={isListening || isDialectNormalizing}
+                  onClick={() => {
+                    const sourceText = dialectSourceText;
+                    handleInputTextChange(sourceText);
+                    setDialectSourceText(sourceText);
+                    setInputNotice(copy.dialectRestoredNotice);
+                  }}
+                >
+                  {copy.dialectRestoreSource}
+                </Button>
+              )}
               <Button
-            color="primary"
-            variant="outlined"
-            startIcon={<ImageIcon aria-hidden="true" />}
-            onClick={() => {
-              if (
-                !imageOcrAvailable ||
-                typeof onRecognizeImageText !== 'function'
-              ) {
-                setInputNotice(copy.imageOcrLoginRequired);
-                return;
-              }
-              setInputNotice('');
-              setOcrImage(null);
-              setShowOcrDialog(true);
-            }}
-          >
-            {copy.imageOcr}
-          </Button>
+                color="primary"
+                variant="outlined"
+                startIcon={<ImageIcon aria-hidden="true" />}
+                onClick={() => {
+                  if (
+                    !imageOcrAvailable ||
+                    typeof onRecognizeImageText !== 'function'
+                  ) {
+                    setInputNotice(copy.imageOcrLoginRequired);
+                    return;
+                  }
+                  setInputNotice('');
+                  setOcrImage(null);
+                  setShowOcrDialog(true);
+                }}
+              >
+                {copy.imageOcr}
+              </Button>
               <Button
-            color="primary"
-            variant="outlined"
-            onClick={handleResetReceive}
-          >
-            {copy.resetInput}
-          </Button>
+                color="primary"
+                variant="outlined"
+                onClick={handleResetReceive}
+              >
+                {copy.resetInput}
+              </Button>
             </>
           )}
-          {simplified && <Button className="CommunicationSupportPanel__extraButton" startIcon={<ActionPictogramIcon kind="tools" size={24} />} onClick={() => setShowExtraInput(value => !value)}>{showExtraInput ? '收起输入工具' : '更多输入工具'}</Button>}
+          {simplified && (
+            <Button
+              className="CommunicationSupportPanel__extraButton"
+              startIcon={<ActionPictogramIcon kind="tools" size={24} />}
+              onClick={() => setShowExtraInput(value => !value)}
+            >
+              {showExtraInput ? '收起输入工具' : '更多输入工具'}
+            </Button>
+          )}
         </div>
-        {!preparationMode && !isListening && (
+        {!repairTargets && !preparationMode && !isListening && (
           <PendingAudioResults
             speech={speechState}
             onUse={text => {
@@ -2369,10 +2989,95 @@ export default function ReceiverLoopPanel({
             {copy.autoLanguageVoiceHint}
           </div>
         )}
-        {!clarificationMode && <div role="status" data-testid="receiver-draft-save-status">
-          {externalSaveError || draftSaveError || (draftSaved ? '已保存到本机' : inputText ? '当前修改尚未保存到本机' : '')}
-          {(externalSaveError || draftSaveError || (inputText && !draftSaved)) && <Button onClick={retryDraftSave}>重试保存</Button>}
-        </div>}
+        {!clarificationMode && (
+          <div role="status" data-testid="receiver-draft-save-status">
+            {externalSaveError ||
+              draftSaveError ||
+              (draftSaved
+                ? '已保存到本机'
+                : inputText
+                ? '当前修改尚未保存到本机'
+                : '')}
+            {(externalSaveError ||
+              draftSaveError ||
+              (inputText && !draftSaved)) && (
+              <Button onClick={retryDraftSave}>重试保存</Button>
+            )}
+          </div>
+        )}
+        {asrSuggestions.length > 0 && !repairTargets && !isListening && (
+          <div
+            className="CommunicationSupportPanel__asrSuggestions"
+            role="region"
+            aria-label="语音同音纠偏建议"
+          >
+            {asrSuggestions.map(suggestion => (
+              <Button
+                key={suggestion.id}
+                size="small"
+                variant="outlined"
+                color="primary"
+                onClick={() => {
+                  if (!correctionOriginText) setCorrectionOriginText(inputText);
+                  setAsrSuggestions([]);
+                  handleInputTextChange(suggestion.replacementText, {
+                    preserveCorrectionOrigin: true
+                  });
+                }}
+              >
+                把「{suggestion.original}」改为「{suggestion.suggested}」
+              </Button>
+            ))}
+          </div>
+        )}
+        {!repairTargets && !isListening && inputText.trim() && (
+          <details
+            className="CommunicationSupportPanel__selectedCorrection"
+            data-testid="selected-speech-correction"
+          >
+            <summary>改正听错的关键词</summary>
+            <p>
+              在原话框选中听错的一段，再点你实际说的词。漏了一段也可以直接在原话框补写。
+            </p>
+            <div className="CommunicationSupportPanel__selectedCorrectionActions">
+              {['定', '而家', '等阵', '先', '唔', '冇', '饮', '递', '畀我', '畀佢'].map(
+                word => (
+                  <Button
+                    key={word}
+                    size="small"
+                    variant="outlined"
+                    onClick={() => replaceSelectedSpeechText(word)}
+                  >
+                    {word}
+                  </Button>
+                )
+              )}
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => replaceSelectedSpeechText('')}
+              >
+                删除选中的多听文字
+              </Button>
+            </div>
+          </details>
+        )}
+        {!repairTargets &&
+          !isListening &&
+          correctionOriginText &&
+          correctionOriginText !== inputText && (
+            <div className="CommunicationSupportPanel__environmentNotice" role="status">
+              <span>已局部改正，原话：{correctionOriginText}</span>{' '}
+              <Button
+                size="small"
+                variant="text"
+                color="primary"
+                onClick={restoreCorrectionOrigin}
+              >
+                取消修改恢复原话
+              </Button>
+            </div>
+          )}
         {effectiveInputNotice && (
           <div
             className="CommunicationSupportPanel__environmentNotice"
@@ -2395,32 +3100,26 @@ export default function ReceiverLoopPanel({
             <WeChatSpeechHint action="录音" />
           </div>
         )}
-        {!preparationMode && !clarificationMode && <div className="CommunicationSupportPanel__examples">
-          {CBOARD_COMMUNICATION_EXAMPLE_PHRASES.map(phrase => (
-            <button
-              key={phrase}
-              className="CommunicationSupportPanel__example"
-              onClick={() => handleInputTextChange(phrase)}
+        {clarificationMode &&
+          Array.isArray(clarificationExamples) &&
+          clarificationExamples.length > 0 && (
+            <div
+              className="CommunicationSupportPanel__examples"
+              role="group"
+              aria-label="常用澄清回问示例"
             >
-              <ExamplePictogram phrase={phrase} />
-              {phrase}
-            </button>
-          ))}
-        </div>}
-        {clarificationMode && Array.isArray(clarificationExamples) && clarificationExamples.length > 0 && (
-          <div className="CommunicationSupportPanel__examples" role="group" aria-label="常用澄清回问示例">
-            {clarificationExamples.map(phrase => (
-              <button
-                key={phrase}
-                type="button"
-                className="CommunicationSupportPanel__example"
-                onClick={() => handleInputTextChange(phrase)}
-              >
-                {phrase}
-              </button>
-            ))}
-          </div>
-        )}
+              {clarificationExamples.map(phrase => (
+                <button
+                  key={phrase}
+                  type="button"
+                  className="CommunicationSupportPanel__example"
+                  onClick={() => handleInputTextChange(phrase)}
+                >
+                  {phrase}
+                </button>
+              ))}
+            </div>
+          )}
         {receivePhase === 'review' && (
           <div className="CommunicationSupportPanel__results">
             {preparationMode && <p aria-label="待收藏完整句子">{inputText}</p>}
@@ -2434,13 +3133,16 @@ export default function ReceiverLoopPanel({
               aria-live="polite"
             >
               <strong>{copy.matchSummaryLabel}：</strong>
-              {meaning.pictureCount}/{meaning.meaningfulCount}（不含标点；不是理解程度）
+              {meaning.pictureCount}/{meaning.meaningfulCount}
+              （不含标点；不是理解程度）
               {matchQuality.textOnlyCount > 0 && (
                 <span> · 保留文字 {matchQuality.textOnlyCount} 项</span>
               )}
               <span>
                 {' · '}
-                {meaning.requiresAssistance ? '尚有意思未图示，需要伙伴解释' : matchQuality.needsReview
+                {meaning.requiresAssistance
+                  ? '尚有意思未图示，需要伙伴解释'
+                  : matchQuality.needsReview
                   ? copy.reviewRecommended
                   : matchQuality.textOnlyCount > 0
                   ? copy.textReady
@@ -2448,39 +3150,84 @@ export default function ReceiverLoopPanel({
               </span>
             </div>
             {!preparationMode && !clarificationMode && (
-              <Button className="CommunicationSupportPanel__receiverMainAction" color="primary" variant="outlined"
+              <Button
+                className="CommunicationSupportPanel__receiverMainAction"
+                color="primary"
+                variant="outlined"
                 startIcon={<ActionPictogramIcon kind="fullscreen" size={24} />}
                 ref={receiverFullscreenRef}
                 disabled={!reviewItems.length}
-                onClick={() => handleOpenDisplay()}>
+                onClick={() => handleOpenDisplay()}
+              >
                 {copy.fullscreen}
               </Button>
             )}
             <TransferCue text={inputText} />
-            {meaning.requiresAssistance && <section aria-label="尚需伙伴解释" role="status">
-              <p>尚需解释：{meaning.unresolvedMeaningItems.map(item => `${item.token}（${item.explanation || item.role}）`).join('、')}</p>
-              {unresolvedNegation && <p role="alert">
-                原话包含「{unresolvedNegation.token}」，当前图序还未可靠表达这个否定。请先补图或由伙伴解释。
-              </p>}
-              <p>文字仅供伙伴核对原话。图片是否合适、对方是否理解仍需分别确认。</p>
-              {reviewItems.some(row => !row.tile || row.tile.textOnly) && <Button onClick={() => {
-                const item = reviewItems.find(row => !row.tile || row.tile.textOnly);
-                setShowSwapId(item.id);
-                setSwapQuery(item.token);
-              }}>选图或补图</Button>}
-              <Button onClick={event => {
-                if (activeDraftRef.current && activeDraftRef.current.recordStatus === 'confirmed') {
-                  setRepairSource(activeDraftRef.current); setRepairRequested(true);
-                }
-                setReviewNotice(`原句参照：${inputText}。请在上方手动改说，一次说一个意思。`);
-                if (onCancelSpeech) onCancelSpeech();
-                if (event?.detail === 0) receiverInputRef.current?.focus();
-              }}>我换个说法</Button>
-              {!preparationMode && <Button onClick={() => handleOpenDisplay()}>由伙伴辅助展示</Button>}
-              <Button onClick={() => setShowPartnerGuidance(!showPartnerGuidance)}>{showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}</Button>
-              {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
-            </section>}
-            <div className="CommunicationSupportPanel__segmentationEditor">
+            {!repairTargets && meaning.requiresAssistance && (
+              <section aria-label="尚需伙伴解释" role="status">
+                <p>
+                  尚需解释：
+                  {meaning.unresolvedMeaningItems
+                    .map(
+                      item =>
+                        `${item.token}（${item.explanation || item.role}）`
+                    )
+                    .join('、')}
+                </p>
+                {unresolvedNegation && (
+                  <p role="alert">
+                    原话包含「{unresolvedNegation.token}
+                    」，当前图序还未可靠表达这个否定。请先补图或由伙伴解释。
+                  </p>
+                )}
+                <p>
+                  文字仅供伙伴核对原话。图片是否合适、对方是否理解仍需分别确认。
+                </p>
+                {reviewItems.some(row => !row.tile || row.tile.textOnly) && (
+                  <Button
+                    onClick={() => {
+                      const item = reviewItems.find(
+                        row => !row.tile || row.tile.textOnly
+                      );
+                      setShowSwapId(item.id);
+                      setSwapQuery(item.token);
+                    }}
+                  >
+                    选图或补图
+                  </Button>
+                )}
+                <Button
+                  onClick={event => {
+                    if (
+                      activeDraftRef.current &&
+                      activeDraftRef.current.recordStatus === 'confirmed'
+                    ) {
+                      setRepairSource(activeDraftRef.current);
+                      setRepairRequested(true);
+                    }
+                    setReviewNotice(
+                      `原句参照：${inputText}。请在上方手动改说，一次说一个意思。`
+                    );
+                    if (onCancelSpeech) onCancelSpeech();
+                    if (event?.detail === 0) receiverInputRef.current?.focus();
+                  }}
+                >
+                  我换个说法
+                </Button>
+                {!preparationMode && (
+                  <Button onClick={() => handleOpenDisplay()}>
+                    由伙伴辅助展示
+                  </Button>
+                )}
+                <Button
+                  onClick={() => setShowPartnerGuidance(!showPartnerGuidance)}
+                >
+                  {showPartnerGuidance ? '收起伙伴提示' : '伙伴提示'}
+                </Button>
+                {showPartnerGuidance && <p>{RECEIVER_PARTNER_GUIDANCE}</p>}
+              </section>
+            )}
+            {!repairTargets && <><div className="CommunicationSupportPanel__segmentationEditor">
               <TextField
                 id="receiver-segmentation-draft"
                 fullWidth
@@ -2502,23 +3249,27 @@ export default function ReceiverLoopPanel({
                 >
                   {copy.applySegmentation}
                 </Button>
-                {originalReviewOrder && <Button
-                  color="primary"
-                  variant="outlined"
-                  onClick={handleRestoreReviewOrder}
-                >
-                  按原句恢复图序
-                </Button>}
-                {!preparationMode && !clarificationMode && <Button
-                  color="primary"
-                  variant="outlined"
-                  onClick={handleAiResegmentation}
-                  disabled={
-                    !reviewItems.length || isAiResegmenting || !aiAvailable
-                  }
-                >
-                  {isAiResegmenting ? copy.aiResegmenting : copy.aiResegment}
-                </Button>}
+                {originalReviewOrder && (
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    onClick={handleRestoreReviewOrder}
+                  >
+                    按原句恢复图序
+                  </Button>
+                )}
+                {!preparationMode && !clarificationMode && (
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    onClick={handleAiResegmentation}
+                    disabled={
+                      !reviewItems.length || isAiResegmenting || !aiAvailable
+                    }
+                  >
+                    {isAiResegmenting ? copy.aiResegmenting : copy.aiResegment}
+                  </Button>
+                )}
               </div>
               {pendingAiSuggestion && (
                 <section aria-label="AI 分词建议">
@@ -2543,7 +3294,10 @@ export default function ReceiverLoopPanel({
                   </Button>
                 </section>
               )}
-              <div hidden={preparationMode || clarificationMode} className="CommunicationSupportPanel__learningControl">
+              <div
+                hidden={preparationMode || clarificationMode}
+                className="CommunicationSupportPanel__learningControl"
+              >
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -2567,149 +3321,254 @@ export default function ReceiverLoopPanel({
                 </div>
               )}
             </div>
+            </>}
             <div className="CommunicationSupportPanel__resultMeta">
               {copy.previewLabel}：
               {receiveOutputPreview.map(item => item.label).join(' / ') ||
                 copy.emptyPreview}
             </div>
             <div className="CommunicationSupportPanel__matches">
-              {reviewItems.filter(match => !isReceiverPunctuation(match.token)).map(match => (
-                <MatchRow
-                  key={match.id}
-                  match={match}
-                  candidates={match.personalReference ? [] : getLocalPictogramCandidates(match.token, tileCatalog, fallbackCatalog)}
-                  onCandidatePick={async (id, candidate) => {
-                    if (candidatePendingRef.current) return;
-                    candidatePendingRef.current = true;
-                    const key = meaningKeyRef.current;
-                    const generation = matchGenerationRef.current;
-                    const epoch = currentImageOperationEpoch();
-                    const isCurrent = () => meaningKeyRef.current === key && generation === matchGenerationRef.current && epoch === currentImageOperationEpoch();
-                    const next = replaceReceiverReviewItem(reviewItems, id, candidate);
-                    try {
-                      await prepareSelectedPackagedImages(next.filter(item => item.id === id), { isCurrent });
-                      const image = await verifyBrowserLocalImage(candidate.tile.image);
-                      if (!isCurrent()) return;
-                      if (image.status !== 'available') { setReviewNotice('候选图片尚未核验可用，请重试或使用已有图片修复入口。'); return; }
-                      persistReceiverEdit(RECEIVER_CORRECTION_ACTIONS.replace, id, next, true, false);
-                    } finally { candidatePendingRef.current = false; }
-                  }}
-                  operationKey={JSON.stringify([activeDraft && activeDraft.id, inputText, reviewItems])}
-                  onPersonPick={(id, candidate) =>
-                    persistReceiverEdit(
-                      RECEIVER_CORRECTION_ACTIONS.replace,
-                      id,
-                      replaceReceiverReviewItem(reviewItems, id, candidate), true
-                    )
-                  }
-                  onJumpBoard={onJumpBoard}
-                  onMoveLeft={id => moveReviewItem(id, -1)}
-                  onMoveRight={id => moveReviewItem(id, 1)}
-                  onDelete={handleDeleteReviewItem}
-                  onInsert={id => {
-                    setShowSwapId(null);
-                    setShowInsertAfterId(id);
-                    setSwapQuery('');
-                  }}
-                  onSwap={id => {
-                    setShowInsertAfterId(null);
-                    setShowSwapId(id);
-                    setSwapQuery('');
-                  }}
-                  onKeepText={id => {
-                    persistReceiverEdit(
-                      RECEIVER_CORRECTION_ACTIONS.replace,
-                      id,
-                      retainReceiverReviewItemAsText(reviewItems, id)
-                    );
-                  }}
-                  copy={copy}
-                />
-              ))}
+              {reviewItems
+                .filter(match => !isReceiverPunctuation(match.token))
+                .map(match => (
+                  <MatchRow
+                    key={match.id}
+                    match={match}
+                    repairTarget={repairTargets?.includes(match.id)}
+                    candidates={
+                      match.personalReference
+                        ? []
+                        : getLocalPictogramCandidates(
+                            match.token,
+                            tileCatalog,
+                            fallbackCatalog
+                          )
+                    }
+                    onCandidatePick={async (id, candidate) => {
+                      if (candidatePendingRef.current) return;
+                      candidatePendingRef.current = true;
+                      const key = meaningKeyRef.current;
+                      const generation = matchGenerationRef.current;
+                      const epoch = currentImageOperationEpoch();
+                      const isCurrent = () =>
+                        meaningKeyRef.current === key &&
+                        generation === matchGenerationRef.current &&
+                        epoch === currentImageOperationEpoch();
+                      const next = replaceReceiverReviewItem(
+                        reviewItems,
+                        id,
+                        candidate
+                      );
+                      try {
+                        await prepareSelectedPackagedImages(
+                          next.filter(item => item.id === id),
+                          { isCurrent }
+                        );
+                        const image = await verifyBrowserLocalImage(
+                          candidate.tile.image
+                        );
+                        if (!isCurrent()) return;
+                        if (image.status !== 'available') {
+                          setReviewNotice(
+                            '候选图片尚未核验可用，请重试或使用已有图片修复入口。'
+                          );
+                          return;
+                        }
+                        persistReceiverEdit(
+                          RECEIVER_CORRECTION_ACTIONS.replace,
+                          id,
+                          next,
+                          true,
+                          false
+                        );
+                      } finally {
+                        candidatePendingRef.current = false;
+                      }
+                    }}
+                    operationKey={JSON.stringify([
+                      activeDraft && activeDraft.id,
+                      inputText,
+                      reviewItems
+                    ])}
+                    onPersonPick={(id, candidate) =>
+                      persistReceiverEdit(
+                        RECEIVER_CORRECTION_ACTIONS.replace,
+                        id,
+                        replaceReceiverReviewItem(reviewItems, id, candidate),
+                        true
+                      )
+                    }
+                    onJumpBoard={onJumpBoard}
+                    onMoveLeft={id => moveReviewItem(id, -1)}
+                    onMoveRight={id => moveReviewItem(id, 1)}
+                    onDelete={handleDeleteReviewItem}
+                    onInsert={id => {
+                      setShowSwapId(null);
+                      setShowInsertAfterId(id);
+                      setSwapQuery('');
+                    }}
+                    onSwap={id => {
+                      setShowInsertAfterId(null);
+                      setShowSwapId(id);
+                      setSwapQuery('');
+                    }}
+                    onKeepText={id => {
+                      persistReceiverEdit(
+                        RECEIVER_CORRECTION_ACTIONS.replace,
+                        id,
+                        retainReceiverReviewItemAsText(reviewItems, id)
+                      );
+                    }}
+                    copy={copy}
+                  />
+                ))}
             </div>
             {!!missingTokens.length && (
               <div className="CommunicationSupportPanel__missing">
                 {copy.missingLabel}：{missingTokens.join('、')}
-                {onReviewMissingToken && <Button size="small" color="primary"
-                  onClick={openMissingTools}>查看缺图与补图</Button>}
-                {automaticSearchNotice && <div role="status">{automaticSearchNotice}</div>}
+                {onReviewMissingToken && (
+                  <Button
+                    size="small"
+                    color="primary"
+                    onClick={openMissingTools}
+                  >
+                    查看缺图与补图
+                  </Button>
+                )}
+                {automaticSearchNotice && (
+                  <div role="status">{automaticSearchNotice}</div>
+                )}
               </div>
             )}
             <div className="CommunicationSupportPanel__actions">
-              {!preparationMode && !clarificationMode && <Button
-                color="primary"
-                variant="contained"
-                onClick={handleApplyReceiveOutput}
-                disabled={
-                  !receiveOutputPreview.length || missingTokens.length > 0 || meaning.requiresAssistance
-                }
-              >
-                {copy.sendToOutput}
-              </Button>}
-              {preparationMode ? <PatientActionButton action={PATIENT_ACTION_IDS.save}
-                label={(copyOverrides && copyOverrides.fullscreen) || '确认存为常用语'} ariaLabel={(copyOverrides && copyOverrides.fullscreen) || '确认存为常用语'} onClick={() => handleOpenDisplay()}
-                disabled={!receiveOutputPreview.length || reviewItems.some(item => !item.tile)} /> : clarificationMode && <Button
-                color="primary"
-                variant="outlined"
-                onClick={() => handleOpenDisplay()}
-                disabled={
-                  !reviewItems.length
-                }
-              >
-                展示这句回问
-              </Button>}
+              {!preparationMode && !clarificationMode && (
+                <Button
+                  color="primary"
+                  variant="contained"
+                  onClick={handleApplyReceiveOutput}
+                  disabled={
+                    !receiveOutputPreview.length ||
+                    missingTokens.length > 0 ||
+                    meaning.requiresAssistance
+                  }
+                >
+                  {copy.sendToOutput}
+                </Button>
+              )}
+              {preparationMode ? (
+                <PatientActionButton
+                  action={PATIENT_ACTION_IDS.save}
+                  label={
+                    (copyOverrides && copyOverrides.fullscreen) ||
+                    '确认存为常用语'
+                  }
+                  ariaLabel={
+                    (copyOverrides && copyOverrides.fullscreen) ||
+                    '确认存为常用语'
+                  }
+                  onClick={() => handleOpenDisplay()}
+                  disabled={
+                    !receiveOutputPreview.length ||
+                    reviewItems.some(item => !item.tile)
+                  }
+                />
+              ) : (
+                clarificationMode && (
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    onClick={() => handleOpenDisplay()}
+                    disabled={!reviewItems.length}
+                  >
+                    展示这句回问
+                  </Button>
+                )
+              )}
             </div>
           </div>
         )}
       </div>
 
-      {!preparationMode && !clarificationMode && <details className="CommunicationSupportPanel__section CommunicationSupportPanel__receiverTools">
-        <summary>{copy.recentHistoryTitle}</summary>
-        <p className="CommunicationSupportPanel__hint">{copy.historyHint}</p>
-        <div className="CommunicationSupportPanel__savedList">
-          {historyItems.length ? (
-            historyItems.map((item, index) => {
-              const record = item.direction === 'receive' && receiverRecords.find(entry => entry.id === item.id && entry.recordStatus === 'confirmed');
-              const hasScope = record && [record.patientId, record.workspaceId, record.sessionId]
-                .every(value => typeof value === 'string' && value.trim()) &&
-                (record.repairSourceSessionId === undefined ||
-                  (typeof record.repairSourceSessionId === 'string' && record.repairSourceSessionId.trim()));
-              const source = hasScope && getReceiverRepairSource(record, receiverRecords);
-              return (
-              <HistoryRow
-                key={item.createdAt || index}
-                item={item}
-                copy={copy}
-                record={record || null}
-                onView={item.direction === 'receive' ? () => showHistoryRecord(record || item) : null}
-                onViewSource={source ? () => showHistoryRecord(source) : null}
-              />
-            ); })
-          ) : (
-            <div className="CommunicationSupportPanel__empty">
-              {copy.noHistory}
-            </div>
-          )}
-        </div>
-      </details>}
+      {!preparationMode && !clarificationMode && (
+        <details className="CommunicationSupportPanel__section CommunicationSupportPanel__receiverTools">
+          <summary>{copy.recentHistoryTitle}</summary>
+          <p className="CommunicationSupportPanel__hint">{copy.historyHint}</p>
+          <div className="CommunicationSupportPanel__savedList">
+            {historyItems.length ? (
+              historyItems.map((item, index) => {
+                const record =
+                  item.direction === 'receive' &&
+                  receiverRecords.find(
+                    entry =>
+                      entry.id === item.id && entry.recordStatus === 'confirmed'
+                  );
+                const hasScope =
+                  record &&
+                  [
+                    record.patientId,
+                    record.workspaceId,
+                    record.sessionId
+                  ].every(value => typeof value === 'string' && value.trim()) &&
+                  (record.repairSourceSessionId === undefined ||
+                    (typeof record.repairSourceSessionId === 'string' &&
+                      record.repairSourceSessionId.trim()));
+                const source =
+                  hasScope && getReceiverRepairSource(record, receiverRecords);
+                return (
+                  <HistoryRow
+                    key={item.createdAt || index}
+                    item={item}
+                    copy={copy}
+                    record={record || null}
+                    onView={
+                      item.direction === 'receive'
+                        ? () => showHistoryRecord(record || item)
+                        : null
+                    }
+                    onViewSource={
+                      source ? () => showHistoryRecord(source) : null
+                    }
+                  />
+                );
+              })
+            ) : (
+              <div className="CommunicationSupportPanel__empty">
+                {copy.noHistory}
+              </div>
+            )}
+          </div>
+        </details>
+      )}
 
       {onReviewMissingToken && (
-        <details className="CommunicationSupportPanel__section CommunicationSupportPanel__receiverTools" ref={missingToolsRef}>
+        <details
+          className="CommunicationSupportPanel__section CommunicationSupportPanel__receiverTools"
+          ref={missingToolsRef}
+        >
           <summary>缺图维护</summary>
-          {allowAutomaticOnlineSearch && <FormControlLabel
-            control={<Checkbox checked={automaticOnlineSearch}
-              onChange={event => setAutomaticOnlineSearch(event.target.checked)} />}
-            label="本次对话自动联网查补图（发送可查询的缺图词）"
-          />}
+          {allowAutomaticOnlineSearch && (
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={automaticOnlineSearch}
+                  onChange={event =>
+                    setAutomaticOnlineSearch(event.target.checked)
+                  }
+                />
+              }
+              label="本次对话自动联网查补图（发送可查询的缺图词）"
+            />
+          )}
           <MissingTokenQueue
-          records={missingTokenRecords}
-          catalog={tileCatalog}
-          sourceText={inputText}
-          onReview={onReviewMissingToken}
-          onlineSearchAvailable={onlineSearchAvailable}
-          onSearchOnline={onSearchMissingTokensOnline}
-          aiImageGenerationAvailable={aiImageGenerationAvailable}
-          onGeneratePictogram={onGenerateMissingTokenPictogram}
+            destinationOptions={getPictureDestinationOptions(boards, board => resolveDestinationName(board, intl))}
+            records={missingTokenRecords}
+            catalog={tileCatalog}
+            sourceText={inputText}
+            onReview={onReviewMissingToken}
+            onlineSearchAvailable={onlineSearchAvailable}
+            onSearchOnline={onSearchMissingTokensOnline}
+            aiImageGenerationAvailable={aiImageGenerationAvailable}
+            onGeneratePictogram={onGenerateMissingTokenPictogram}
           />
         </details>
       )}
@@ -2890,11 +3749,16 @@ export default function ReceiverLoopPanel({
         attributionLabel={copy.attributionLabel}
         shareLabel={copy.shareReceiverImage}
         speechText={inputText}
-        sequence={buildReceiverHistoryEntry(inputText, reviewItems).pictogramSequence}
+        sequence={
+          buildReceiverHistoryEntry(inputText, reviewItems).pictogramSequence
+        }
         startSegmented={startSegmented}
+        answer={displayAnswer}
+        onAnswer={onRecordAnswer ? handleReceiverAnswer : null}
         onStop={onCancelSpeech}
         onClose={handleCloseDisplay}
         onFeedback={handlePatientFeedback}
+        onRepairScope={handleScopedRepair}
         onReplay={() => handleReplayDisplay()}
         onConfirmPlayback={
           displayConfirmation.state.confirmation
@@ -2907,27 +3771,75 @@ export default function ReceiverLoopPanel({
         <ReceiverDisplay
           key={`${historyDisplay.record.id}-${historyDisplay.archive}`}
           open
-          title={historyDisplay.archive ? '当时图卡 · 只读历史快照' : '历史回看'}
+          title={
+            historyDisplay.archive ? '当时图卡 · 只读历史快照' : '历史回看'
+          }
           readOnly
-          items={historyDisplay.archive ? historyDisplay.playback.snapshotItems : historyDisplay.playback.items}
+          answer={historyDisplay.answer}
+          items={
+            historyDisplay.archive
+              ? historyDisplay.playback.snapshotItems
+              : historyDisplay.playback.items
+          }
           feedbackQuestion={copy.feedbackQuestion}
           understoodLabel={copy.feedbackUnderstood}
           notUnderstoodLabel={copy.feedbackNotUnderstood}
           repeatRequestedLabel={copy.feedbackRepeatRequested}
           attributionLabel={copy.attributionLabel}
           speechText={historyDisplay.playback.inputText}
-          sequence={historyDisplay.archive ? historyDisplay.record.pictogramSequence || [] : historyDisplay.playback.sequence}
-          startSegmented={!historyDisplay.archive && historyDisplay.startSegmented}
-          historyNotice={historyDisplay.archive ? '仅供核对当时的图卡，可能包含尚未核对的旧图。'
-          : historyDisplay.playback.needsReview ? '部分旧图待核对，先显示原词。' : undefined}
-          historyActions={historyDisplay.archive ? <Button onClick={() => setHistoryDisplay(current => ({ ...current, archive: false }))}>回到普通回看</Button>
-          : <>
-            {!!historyDisplay.playback.snapshotItems.length && <Button onClick={() => setHistoryDisplay(current => ({ ...current, archive: true }))}>查看当时图卡</Button>}
-            {historyDisplay.repairStatus === 'ready' && <Button onClick={startHistoryRepair}>从这条记录更正</Button>}
-            {historyDisplay.repairStatus === 'draft-conflict' && <p role="status">已有其他接收草稿，请先处理该草稿。</p>}
-            {historyDisplay.repairStatus === 'unavailable' && <p>这条记录仅供回看。如需沟通，请新建独立表达。</p>}
-            {historyDisplay.error && <p role="status">{historyDisplay.error}</p>}
-          </>}
+          sequence={
+            historyDisplay.archive
+              ? historyDisplay.record.pictogramSequence || []
+              : historyDisplay.playback.sequence
+          }
+          startSegmented={
+            !historyDisplay.archive && historyDisplay.startSegmented
+          }
+          historyNotice={
+            historyDisplay.archive
+              ? '仅供核对当时的图卡，可能包含尚未核对的旧图。'
+              : historyDisplay.playback.needsReview
+              ? '部分旧图待核对，先显示原词。'
+              : undefined
+          }
+          historyActions={
+            historyDisplay.archive ? (
+              <Button
+                onClick={() =>
+                  setHistoryDisplay(current => ({ ...current, archive: false }))
+                }
+              >
+                回到普通回看
+              </Button>
+            ) : (
+              <>
+                {!!historyDisplay.playback.snapshotItems.length && (
+                  <Button
+                    onClick={() =>
+                      setHistoryDisplay(current => ({
+                        ...current,
+                        archive: true
+                      }))
+                    }
+                  >
+                    查看当时图卡
+                  </Button>
+                )}
+                {historyDisplay.repairStatus === 'ready' && (
+                  <Button onClick={startHistoryRepair}>从这条记录更正</Button>
+                )}
+                {historyDisplay.repairStatus === 'draft-conflict' && (
+                  <p role="status">已有其他接收草稿，请先处理该草稿。</p>
+                )}
+                {historyDisplay.repairStatus === 'unavailable' && (
+                  <p>这条记录仅供回看。如需沟通，请新建独立表达。</p>
+                )}
+                {historyDisplay.error && (
+                  <p role="status">{historyDisplay.error}</p>
+                )}
+              </>
+            )
+          }
           onClose={() => setHistoryDisplay(null)}
           onStop={onCancelSpeech}
           onFeedback={() => {}}
@@ -2959,6 +3871,8 @@ ReceiverLoopPanel.propTypes = {
   onConfirmDraft: PropTypes.func,
   onDiscardResumableRecord: PropTypes.func,
   onRecordPatientFeedback: PropTypes.func,
+  onReadAnswer: PropTypes.func,
+  onRecordAnswer: PropTypes.func,
   onRecordCorrection: PropTypes.func,
   onRecordMissingTokens: PropTypes.func,
   onReviewMissingToken: PropTypes.func,

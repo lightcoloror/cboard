@@ -4,8 +4,8 @@
 - 执行工具 / 模型：Codex (GPT-5)
 - 记录时间：2026-07-15 19:36:02
 - 推送前复核：2026-07-16 00:11:32，Codex (GPT-5)
-- 原项目证据：`D:\used-by-codex\picinterpreter\picinterpreter-github\docs` 与 `src`
-- 当前实现：`D:\used-by-codex\fork-cboard\cboard`
+- 原项目证据：`PicInterpreter\docs` 与 `src`
+- 当前实现：`CBoard 仓库`
 - 总边界：继续使用 CBoard 默认板、分类、Tile、TTS、PWA、设置、扫描和导入导出能力；图语家差异逻辑只进入中性 `communicationSupport` 层。
 
 ## 审计结论

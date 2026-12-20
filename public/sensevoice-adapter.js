@@ -77,6 +77,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           typeof options[key] === 'boolean' ? options[key] : fallback
         ])
       );
+      this._omniEligible = options.omniEligible === true;
       this._shadowOnly = options.vadMode === 'shadow-only';
       this.captureSettings = null;
       this.vadDiagnostics = null;
@@ -384,6 +385,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           draftId: turn.turnId,
           draftGeneration: turn.generation,
           directRecognition,
+          ...(this._omniEligible && !directRecognition && { omniEligible: true }),
           commitHeaders: directRecognition
             ? undefined
             : runtime.commitHeaders?.(audioId),
@@ -453,6 +455,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           String(detectedLang || detected_lang || language || lang || '').trim().toLowerCase();
         const item = [detected ? { transcript: text, detectedLang: detected } : { transcript: text }];
         if (detected) item.detectedLang = detected;
+        if (Array.isArray(event.resultPayload.concepts)) item.concepts = event.resultPayload.concepts;
         item.isFinal = true;
         this._allResults.push(item);
         this._reportStatus('candidate_needs_confirmation');

@@ -1,3 +1,4 @@
+import { normalizeConfirmationEvidence } from './confirmationEvidence';
 import {
   getReceiverMatchConfidence,
   normalizeReceiverMatchType
@@ -10,6 +11,7 @@ import {
   normalizeMissingTokenText
 } from './missingTokens';
 import { normalizeRuntimePictogram } from './runtimePictogram';
+import { getReceiverChoiceGroups, normalizeReceiverAnswer } from './receiverChoice';
 import { normalizePictogramSemantics } from './pictogramSemantics';
 import {
   normalizeReceiverPatientFeedback,
@@ -235,6 +237,8 @@ function normalizeHistoryEntry(entry) {
   }
 
   if (entry.direction === 'express' && entry.recordStatus === 'confirmed') {
+    const evidence = normalizeConfirmationEvidence(entry.confirmationEvidence);
+    if (evidence) normalized.confirmationEvidence = evidence;
     const pictures = normalizeConfirmedExpressionPictures(entry.confirmedPictures, sentence);
     if (pictures) normalized.confirmedPictures = pictures;
   }
@@ -330,6 +334,11 @@ function normalizeHistoryEntry(entry) {
     normalized.patientFeedback = latestFeedback.type;
     normalized.patientFeedbackAt = latestFeedback.createdAt;
     normalized.patientFeedbackEvents = patientFeedbackEvents;
+  }
+  if (normalized.direction === 'receive' && normalized.recordStatus === 'confirmed') {
+    const answer = normalizeReceiverAnswer(entry.receiverAnswer,
+      getReceiverChoiceGroups(normalized.inputText, normalized.output));
+    if (answer) normalized.receiverAnswer = answer;
   }
 
   return preserveContractVersion(normalized, entry);
@@ -549,6 +558,8 @@ function normalizeMissingTokenRecord(entry) {
       ? String(entry.resolvedPictogramId).trim()
       : null,
     resolvedPictogram: normalizeRuntimePictogram(entry.resolvedPictogram),
+    ...(status === MISSING_TOKEN_STATUSES.resolved && typeof entry.destinationBoardId === 'string' &&
+      entry.destinationBoardId.trim() ? { destinationBoardId: entry.destinationBoardId.trim() } : {}),
     reviewedByCaregiver: Boolean(entry.reviewedByCaregiver),
     patientId: String(entry.patientId || '').trim(),
     workspaceId: String(entry.workspaceId || '').trim(),

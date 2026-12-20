@@ -93,9 +93,15 @@ function guardedBoardSync(options, work) {
     let boundary = dispatch[BOARD_SYNC_GUARD];
     if (!boundary && typeof options?.guard === 'function') {
       const galleryMigration = options.galleryUndoOperationId
-        ? extra?.galleryTileUndo?.createSyncMigration(options.galleryUndoOperationId, options.galleryUndoBoardId) : null;
+        ? extra?.galleryTileUndo?.createSyncMigration(
+            options.galleryUndoOperationId,
+            options.galleryUndoBoardId
+          )
+        : null;
       if (options.galleryUndoOperationId && !galleryMigration)
-        return Promise.reject(new Error('Gallery sync identity service unavailable'));
+        return Promise.reject(
+          new Error('Gallery sync identity service unavailable')
+        );
       const snapshot = () => {
         const state = getState();
         return JSON.stringify({
@@ -108,26 +114,45 @@ function guardedBoardSync(options, work) {
         });
       };
       let expected = snapshot();
-      const isCurrent = () => options.guard() && (!galleryMigration || galleryMigration.isCurrent()) && expected === snapshot();
+      const isCurrent = () =>
+        options.guard() &&
+        (!galleryMigration || galleryMigration.isCurrent()) &&
+        expected === snapshot();
       const assert = () => {
-        if (!isCurrent()) throw Object.assign(new Error('Board sync was superseded'), { code: 'BOARD_SAVE_CANCELLED' });
+        if (!isCurrent())
+          throw Object.assign(new Error('Board sync was superseded'), {
+            code: 'BOARD_SAVE_CANCELLED'
+          });
       };
-      const guardedGetState = () => { assert(); return getState(); };
+      const guardedGetState = () => {
+        assert();
+        return getState();
+      };
       const guardedDispatch = action => {
         assert();
-        if (typeof action === 'function') return action(guardedDispatch, guardedGetState, extra);
-        const result = galleryMigration ? galleryMigration.dispatch(action, dispatch) : dispatch(action);
+        if (typeof action === 'function')
+          return action(guardedDispatch, guardedGetState, extra);
+        const result = galleryMigration
+          ? galleryMigration.dispatch(action, dispatch)
+          : dispatch(action);
         expected = snapshot();
         return result;
       };
-      boundary = { dispatch: guardedDispatch, getState: guardedGetState, assert, isCurrent };
+      boundary = {
+        dispatch: guardedDispatch,
+        getState: guardedGetState,
+        assert,
+        isCurrent
+      };
       guardedDispatch[BOARD_SYNC_GUARD] = boundary;
     }
     if (!boundary) return work(dispatch, getState, extra, () => {});
     try {
       boundary.assert();
       if (options?.onGuard) options.onGuard(boundary.isCurrent);
-    } catch (error) { return Promise.reject(error); }
+    } catch (error) {
+      return Promise.reject(error);
+    }
     return work(boundary.dispatch, boundary.getState, extra, boundary.assert);
   };
 }
@@ -284,7 +309,9 @@ export function replaceDefaultHomeBoardIfIsNescesary(prev, current) {
     const defaultBoardsIncluded = activeCommunicator.defaultBoardsIncluded;
 
     const updatedValue = defaultBoardsIncluded?.map(defaultBoard =>
-      defaultBoard.homeBoard === prev ? { ...defaultBoard, homeBoard: current } : defaultBoard
+      defaultBoard.homeBoard === prev
+        ? { ...defaultBoard, homeBoard: current }
+        : defaultBoard
     );
 
     if (!!defaultBoardsIncluded)
@@ -344,12 +371,12 @@ export function changeBoard(boardId) {
   };
 }
 
-export function previousBoard() {
+export function previousBoard(updateLocation = true) {
   return (dispatch, getState) => {
     dispatch({
       type: PREVIOUS_BOARD
     });
-    replaceHistoryWithActiveBoardId(getState);
+    if (updateLocation) replaceHistoryWithActiveBoardId(getState);
   };
 }
 
@@ -1085,69 +1112,80 @@ export function syncBoards(remoteBoards) {
 }
 
 export function sanitizeBoardMedia(board, options) {
-  return guardedBoardSync(options, async (dispatch, getState, extra, assert) => {
-    assert();
-    const { board: sanitized, hadFailure } = await API.uploadBoardLocalMedia(
-      board,
-      ...(dispatch[BOARD_SYNC_GUARD] ? [{ guard: dispatch[BOARD_SYNC_GUARD].isCurrent }] : [])
-    );
-    assert();
-    if (sanitized !== board) {
-      dispatch(updateBoard(sanitized));
+  return guardedBoardSync(
+    options,
+    async (dispatch, getState, extra, assert) => {
+      assert();
+      const { board: sanitized, hadFailure } = await API.uploadBoardLocalMedia(
+        board,
+        ...(dispatch[BOARD_SYNC_GUARD]
+          ? [{ guard: dispatch[BOARD_SYNC_GUARD].isCurrent }]
+          : [])
+      );
+      assert();
+      if (sanitized !== board) {
+        dispatch(updateBoard(sanitized));
+      }
+      if (hadFailure) {
+        throw new Error('media upload failed');
+      }
+      return sanitized;
     }
-    if (hadFailure) {
-      throw new Error('media upload failed');
-    }
-    return sanitized;
-  });
+  );
 }
 
 export function createApiBoard(boardData, boardId, options) {
-  return guardedBoardSync(options, async (dispatch, getState, extra, assert) => {
-    dispatch(createApiBoardStarted());
-    boardData = {
-      ...boardData,
-      isPublic: false
-    };
-    try {
-      boardData = await dispatch(sanitizeBoardMedia(boardData));
-    } catch (err) {
-      dispatch(createApiBoardFailure(err.message));
-      throw new Error(err.message);
-    }
-    assert();
-    return API.createBoard(boardData)
-      .then(res => {
-        dispatch(createApiBoardSuccess(res, boardId));
-        return res;
-      })
-      .catch(err => {
+  return guardedBoardSync(
+    options,
+    async (dispatch, getState, extra, assert) => {
+      dispatch(createApiBoardStarted());
+      boardData = {
+        ...boardData,
+        isPublic: false
+      };
+      try {
+        boardData = await dispatch(sanitizeBoardMedia(boardData));
+      } catch (err) {
         dispatch(createApiBoardFailure(err.message));
         throw new Error(err.message);
-      });
-  });
+      }
+      assert();
+      return API.createBoard(boardData)
+        .then(res => {
+          dispatch(createApiBoardSuccess(res, boardId));
+          return res;
+        })
+        .catch(err => {
+          dispatch(createApiBoardFailure(err.message));
+          throw new Error(err.message);
+        });
+    }
+  );
 }
 
 export function updateApiBoard(boardData, options) {
-  return guardedBoardSync(options, async (dispatch, getState, extra, assert) => {
-    dispatch(updateApiBoardStarted());
-    try {
-      boardData = await dispatch(sanitizeBoardMedia(boardData));
-    } catch (err) {
-      dispatch(updateApiBoardFailure(err.message));
-      throw new Error(err.message);
-    }
-    assert();
-    return API.updateBoard(boardData)
-      .then(res => {
-        dispatch(updateApiBoardSuccess(res));
-        return res;
-      })
-      .catch(err => {
+  return guardedBoardSync(
+    options,
+    async (dispatch, getState, extra, assert) => {
+      dispatch(updateApiBoardStarted());
+      try {
+        boardData = await dispatch(sanitizeBoardMedia(boardData));
+      } catch (err) {
         dispatch(updateApiBoardFailure(err.message));
-        throw err;
-      });
-  });
+        throw new Error(err.message);
+      }
+      assert();
+      return API.updateBoard(boardData)
+        .then(res => {
+          dispatch(updateApiBoardSuccess(res));
+          return res;
+        })
+        .catch(err => {
+          dispatch(updateApiBoardFailure(err.message));
+          throw err;
+        });
+    }
+  );
 }
 
 export function upsertApiBoard(boardData, options) {
@@ -1318,7 +1356,8 @@ export function updateApiObjectsNoChild(
   options
 ) {
   const syncOptions = options?.galleryUndoOperationId
-    ? { ...options, galleryUndoBoardId: parentBoard.id } : options;
+    ? { ...options, galleryUndoBoardId: parentBoard.id }
+    : options;
   return guardedBoardSync(syncOptions, async (dispatch, getState) => {
     // A single-card deletion's ownership migration belongs to the same guarded
     // chain as its API ID mapping, so it cannot look like a user scope switch.
@@ -1344,10 +1383,12 @@ export function updateApiObjectsNoChild(
         );
 
         //check if parent board is the root board of the communicator
-        const comm = { ...getState().communicator.communicators.find(
-          communicator =>
-            communicator.id === getState().communicator.activeCommunicatorId
-        ) };
+        const comm = {
+          ...getState().communicator.communicators.find(
+            communicator =>
+              communicator.id === getState().communicator.activeCommunicatorId
+          )
+        };
         if (comm.rootBoard === parentBoard.id) {
           comm.rootBoard = updatedParentBoardId;
           comm.activeBoardId = updatedParentBoardId;
@@ -1445,7 +1486,8 @@ export function updateApiObjects(
         // Creating the child can rewrite loadBoard references locally. A guarded
         // chain must carry those accepted changes into the parent request.
         const currentParent = dispatch[BOARD_SYNC_GUARD]
-          ? getState().board.boards.find(item => item.id === parentBoard.id) || parentBoard
+          ? getState().board.boards.find(item => item.id === parentBoard.id) ||
+            parentBoard
           : parentBoard;
         //create - update parent board
         const updateTilesParentBoard = () =>
@@ -1482,10 +1524,13 @@ export function updateApiObjects(
             );
 
             //check if parent board is the root board of the communicator
-            const comm = { ...getState().communicator.communicators.find(
-              communicator =>
-                communicator.id === getState().communicator.activeCommunicatorId
-            ) };
+            const comm = {
+              ...getState().communicator.communicators.find(
+                communicator =>
+                  communicator.id ===
+                  getState().communicator.activeCommunicatorId
+              )
+            };
             if (comm.rootBoard === parentBoard.id) {
               comm.rootBoard = updatedParentBoardId;
               comm.activeBoardId = updatedParentBoardId;
@@ -1493,7 +1538,8 @@ export function updateApiObjects(
             }
             return dispatch(upsertApiCommunicator(comm))
               .then(async () => {
-                if (dispatch[BOARD_SYNC_GUARD]) await dispatch(updateApiMarkedBoards());
+                if (dispatch[BOARD_SYNC_GUARD])
+                  await dispatch(updateApiMarkedBoards());
                 else dispatch(updateApiMarkedBoards());
                 return updatedParentBoardId;
               })

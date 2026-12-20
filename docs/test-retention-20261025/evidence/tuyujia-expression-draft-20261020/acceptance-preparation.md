@@ -17,7 +17,7 @@
 - Web 交互/TTS/SW：`fork-cboard/cboard/tests/offline/helpers/communicationSupport.js`。
 - Web 合成图片及完整收藏 UI 载入：`outputs/tuyujia-phrase-use-final-deploy-20261020/phrase-use-production.spec.js`。
 - Web 既有 AI 合成适配：`fork-cboard/cboard/tests/offline/communication-expression-three.spec.js`，以及 `tests/offline/helpers/authentication.js`。仅用于独立测试上下文，不能写入真实浏览器状态。
-- Mini CLI：`D:\Tencent\微信web开发者工具\wechatide.cmd -c Codex`。先按 skill 检查登录和版本；本轮不能用关闭 urlCheck/私有覆盖配置换取成功。
+- Mini CLI：`<WECHAT_DEVTOOLS_DIR>/cli.bat`。先按 skill 检查登录和版本；本轮不能用关闭 urlCheck/私有覆盖配置换取成功。
 - Mini UI：上一轮 `outputs/tuyujia-mini-text-ai-20261020/{ide.py,runtime.py,ui.py,final_runtime.py}`。禁止运行旧 `guard` / `fixture_control.py` 以免重新启用真实模型测试。
 - Mongo：`fork-cboard/cboard-api/test/integration/careAiIdempotency.mongo.integration.js` 与 `careAiIdempotency.provider.fixture.js`。前者禁止读取真实 .env，要求空独立 `care_test_<hex>` 数据库及副本集，后者是本地 HTTP 可控供应商。
 - 隔离执行 recipe：`outputs/tuyujia-mini-text-ai-20261020/run_mongo.py`，内部 Docker 网络、原 API image、临时 Mongo tmpfs，结束只清理带该 run 标签的资源。须更新本阶段输出/现场 image hash，不直接跑旧脚本覆盖旧证据。

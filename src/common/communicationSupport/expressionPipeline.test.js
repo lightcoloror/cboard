@@ -35,9 +35,20 @@ describe('expressionPipeline', () => {
       needsPartnerChoice: true,
       partnerSelected: false
     });
-    expect(selectExpressionCandidate(result, 1)).toMatchObject({ selectedIndex: 1, partnerSelected: true });
-    expect(buildExpressionNegationReview(output, { turns: [receive, { direction: 'express', text: '我喝水。' }] })).toBeNull();
-    expect(buildExpressionNegationReview([...output, { label: '牛奶' }], { turns: [receive] })).toBeNull();
+    expect(selectExpressionCandidate(result, 1)).toMatchObject({
+      selectedIndex: 1,
+      partnerSelected: true
+    });
+    expect(
+      buildExpressionNegationReview(output, {
+        turns: [receive, { direction: 'express', text: '我喝水。' }]
+      })
+    ).toBeNull();
+    expect(
+      buildExpressionNegationReview([...output, { label: '牛奶' }], {
+        turns: [receive]
+      })
+    ).toBeNull();
   });
 
   test.each([
@@ -47,7 +58,11 @@ describe('expressionPipeline', () => {
     '你刚说不要不要喝水，是吗？'
   ])('leaves the existing words alone for %s', text => {
     const output = ['我', '喝', '水'].map(label => ({ label }));
-    expect(buildExpressionNegationReview(output, { turns: [{ direction: 'receive', text }] })).toBeNull();
+    expect(
+      buildExpressionNegationReview(output, {
+        turns: [{ direction: 'receive', text }]
+      })
+    ).toBeNull();
   });
 
   test.each([
@@ -55,17 +70,35 @@ describe('expressionPipeline', () => {
     [['我', '要', '面包'], ['我想吃面包。', '我想要面包。']],
     [['我', '不', '药片'], ['我不想吃药片。', '那不是我的药片。']],
     [['爸爸', '奶奶', '书'], ['爸爸把书递给奶奶。', '奶奶把书递给爸爸。']]
-  ])('presents distinct possible readings of %j for explicit partner selection', (labels, sentences) => {
-    const state = buildPartnerExpressionLoopState(labels.map(label => ({ label })));
-    expect(state.candidateSentences).toEqual(sentences);
-    expect(state.partnerSelected).toBe(false);
-    expect(selectExpressionCandidate(state, 1)).toMatchObject({ selectedIndex: 1, partnerSelected: true });
-  });
+  ])(
+    'presents distinct possible readings of %j for explicit partner selection',
+    (labels, sentences) => {
+      const state = buildPartnerExpressionLoopState(
+        labels.map(label => ({ label }))
+      );
+      expect(state.candidateSentences).toEqual(sentences);
+      expect(state.partnerSelected).toBe(false);
+      expect(selectExpressionCandidate(state, 1)).toMatchObject({
+        selectedIndex: 1,
+        partnerSelected: true
+      });
+    }
+  );
 
   test('keeps an explicit refusal literal and exposes an incomplete desire for review', () => {
-    const from = labels => buildPartnerExpressionLoopState(labels.map(label => ({ label })));
-    expect(from(['我', '不', '喝', '茶']).candidateSentences).toEqual(['我不喝茶。']);
-    expect(from(['我', '想'])).toMatchObject({ candidateSentences: ['我想。'], needsPartnerChoice: true, partnerSelected: false });
+    const from = labels =>
+      buildPartnerExpressionLoopState(labels.map(label => ({ label })));
+    expect(from(['我', '不', '喝', '茶']).candidateSentences).toEqual([
+      '我不喝茶。'
+    ]);
+    const refusal = from(['我', '不要', '牛奶']);
+    expect(refusal.candidateSentences).toEqual(['我不要牛奶。']);
+    expect(selectExpressionCandidate(refusal, 0).selectedIndex).toBe(0);
+    expect(from(['我', '想'])).toMatchObject({
+      candidateSentences: ['我想。'],
+      needsPartnerChoice: true,
+      partnerSelected: false
+    });
   });
 
   test('builds candidates from an immutable output snapshot', () => {
@@ -156,7 +189,9 @@ describe('expressionPipeline', () => {
     expect(state.candidateSentences[0]).toBe('请帮我喝一点水。');
     expect(state.candidateSentences).toContain('想水。');
     expect(getSelectedExpressionSentence(state)).toBe('');
-    expect(getSelectedExpressionSentence(selectExpressionCandidate(state, 0))).toBe('请帮我喝一点水。');
+    expect(
+      getSelectedExpressionSentence(selectExpressionCandidate(state, 0))
+    ).toBe('请帮我喝一点水。');
   });
 
   test('normalizes an invalid candidate count while restoring a saved phrase', () => {
@@ -219,9 +254,32 @@ describe('expressionPipeline', () => {
 
 test('the stored sentence cannot override the source picture labels for confirmation', () => {
   const state = buildExpressionLoopStateFromSavedPhrase({
-    sentence: '不要喝水', output: [{ id: 'water', label: '喝水' }]
+    sentence: '不要喝水',
+    output: [{ id: 'water', label: '喝水' }]
   });
-  expect(buildExpressionConfirmationSnapshot(state).candidates[0].presentedFields).toEqual([]);
-  expect(buildExpressionConfirmationSnapshot({ ...state, outputSnapshot: [] }).candidates[0].presentedFields)
-    .toEqual(['negation', 'medication', 'quantity']);
+  expect(
+    buildExpressionConfirmationSnapshot(state).candidates[0].presentedFields
+  ).toEqual([]);
+  expect(
+    buildExpressionConfirmationSnapshot({ ...state, outputSnapshot: [] })
+      .candidates[0].presentedFields
+  ).toEqual(['negation', 'medication', 'quantity']);
+});
+
+test('offers distinct phone actions without selecting or replacing the original pictures', () => {
+  const output = [
+    { id: 'me', label: '我', image: '/symbols/me.svg' },
+    { id: 'phone', label: '手机', image: '/symbols/phone.svg' }
+  ];
+  for (const localOnly of [false, true]) {
+    const state = buildPartnerExpressionLoopState(output, { localOnly });
+    expect(state.outputSnapshot).toEqual(output);
+    expect(state).toMatchObject({ selectedIndex: null, partnerSelected: false, needsPartnerChoice: true });
+    expect(state.candidateSentences).toEqual(['我拿手机。', '我打电话。']);
+    const [hold, call] = state.candidateSentences.map(sentence => state.reviewedOutputsBySentence[sentence]);
+    expect(hold[1].image).not.toBe(call[1].image);
+    for (const [person, , phone] of [hold, call]) expect([person, phone]).toEqual(output);
+  }
+  expect(buildPartnerExpressionLoopState([{ ...output[0], label: '你' }, output[1]])
+    .candidateSentences).not.toContain('我打电话。');
 });

@@ -55,6 +55,8 @@ const drinkable = /^(水|温水|开水|温开水|凉水|茶|咖啡|牛奶|豆浆
 const edible = /^(鸡蛋|苹果|香蕉|面包|米饭|面条|饼干|馒头|包子|橙子|葡萄|鱼|肉|蔬菜|水果)$/;
 const medicine = /^(药|药物|药片|药丸|口服药)$/;
 const person = /^(我|你|他|她|爸爸|妈妈|爷爷|奶奶|外公|外婆|哥哥|姐姐|弟弟|妹妹|医生|护士)$/;
+const standaloneLocation = /^(外面|里面|楼上|楼下)$/u;
+const firstPersonDesire = /^我(想要|想|要|需要)(.+)$/u;
 const standalonePossessive = /^(?:我|你|您|他|她|它|咱|我们|你们|您们|他们|她们|它们|咱们)的$/u;
 function isExpressionPersonLabel(label) {
   return person.test(label) || /^⟦P\d+⟧$/.test(label);
@@ -63,6 +65,33 @@ const transferable = /^(杯子|水杯|茶杯|杯|勺子|碗|盘子|书|眼镜|�
 const desire = /^(想|要|想要|需要)$/;
 const duration = /^(?:一会儿?|片刻|[一二两三四五六七八九十几\d]+(?:秒|分钟|小时))$/u;
 const actionBeforeDuration = new Map([['聊天', '聊']]);
+
+function renderDesirePrefixes(labels) {
+  const rendered = [];
+  for (const label of labels) {
+    const clause =
+      !desire.test(label.slice(1)) && firstPersonDesire.exec(label);
+    const previous = rendered.at(-1);
+    const time =
+      rendered.length === 3 &&
+      rendered[0] === '我' &&
+      /^(?:现在|今天|明天|一会儿)$/u.test(rendered[1])
+        ? rendered[1]
+        : '';
+    const overlappingDesire =
+      desire.test(previous) &&
+      (rendered.length === 1 || rendered.at(-2) === '我' || time);
+    if (clause && overlappingDesire) {
+      rendered.splice(time ? -3 : rendered.at(-2) === '我' ? -2 : -1);
+      rendered.push('我' + time + previous + clause[2]);
+    } else if (clause && previous === '我') {
+      rendered[rendered.length - 1] = label;
+    } else {
+      rendered.push(label);
+    }
+  }
+  return rendered;
+}
 
 function renderHelpRequest(labels, isPerson, findEntry) {
   const helpIndex = labels[0] === '请' ? 1 : 0;
@@ -80,25 +109,53 @@ function renderHelpRequest(labels, isPerson, findEntry) {
 // Keep the selected people and objects. Any added action is a possible
 // reading for the partners to check, so it must not be played automatically.
 export function buildExpressionClarificationChoices(labels, isPerson) {
-  const checkPerson = typeof isPerson === 'function' ? isPerson : (idx => isExpressionPersonLabel(labels[idx]));
+  const checkPerson =
+    typeof isPerson === 'function'
+      ? isPerson
+      : idx => isExpressionPersonLabel(labels[idx]);
   const [subject, second] = labels;
   const object = labels[labels.length - 1];
-  if (labels.length === 3 && checkPerson(0) && checkPerson(1) && subject !== second && transferable.test(object)) {
-    return [`${subject}把${object}递给${second}。`, `${second}把${object}递给${subject}。`];
+  if (
+    labels.length === 3 &&
+    checkPerson(0) &&
+    checkPerson(1) &&
+    subject !== second &&
+    transferable.test(object)
+  ) {
+    return [
+      `${subject}把${object}递给${second}。`,
+      `${second}把${object}递给${subject}。`
+    ];
   }
   // When only one other person is named, offer both directions for the
   // partners to check. A sequence naming both parties already has its roles.
-  if (labels.length === 3 && second === '给' && subject !== '我' && checkPerson(0) &&
-      !checkPerson(2) && (transferable.test(object) || edible.test(object) || drinkable.test(object))) {
+  if (
+    labels.length === 3 &&
+    second === '给' &&
+    subject !== '我' &&
+    checkPerson(0) &&
+    !checkPerson(2) &&
+    (transferable.test(object) || edible.test(object) || drinkable.test(object))
+  ) {
     return [`${subject}给我${object}。`, `我给${subject}${object}。`];
   }
-  if (labels.length === 3 && subject === '我' && second === '不' && medicine.test(object)) {
+  if (
+    labels.length === 3 &&
+    subject === '我' &&
+    second === '不' &&
+    medicine.test(object)
+  ) {
     return [`我不想吃${object}。`, `那不是我的${object}。`];
   }
   let suggestions = [];
-  if (subject === '我' && (labels.length === 2 || (labels.length === 3 && desire.test(second)))) {
-    if (drinkable.test(object)) suggestions = [`我想喝${object}`, `请把${object}递给我`];
-    if (edible.test(object)) suggestions = [`我想吃${object}`, `我想要${object}`];
+  if (
+    subject === '我' &&
+    (labels.length === 2 || (labels.length === 3 && desire.test(second)))
+  ) {
+    if (drinkable.test(object))
+      suggestions = [`我想喝${object}`, `请把${object}递给我`];
+    if (edible.test(object))
+      suggestions = [`我想吃${object}`, `我想要${object}`];
     if (labels.length === 2 && transferable.test(object))
       suggestions = [`请把${object}递给我`, `这是我的${object}`];
   }
@@ -106,7 +163,9 @@ export function buildExpressionClarificationChoices(labels, isPerson) {
 }
 
 export function filterExpressionClarificationCandidates(allowed, candidates) {
-  const canonical = new Map(allowed.map(sentence => [normalizeExpressionText(sentence), sentence]));
+  const canonical = new Map(
+    allowed.map(sentence => [normalizeExpressionText(sentence), sentence])
+  );
   const accepted = new Set();
   for (const candidate of Array.isArray(candidates) ? candidates : []) {
     if (typeof candidate !== 'string' || candidate.length > 120) continue;
@@ -127,23 +186,34 @@ const GENERIC_DRINK_QUESTION = /(?:喝|饮|飲)(?:点|些)?(?:什么|啥|乜嘢)
 const GENERIC_FOOD_QUESTION = /(?:吃|食)(?:点|些)?(?:什么|啥|乜嘢)/u;
 const MEDICINE_IN_CONTEXT = /药(?!盒)|胶囊/u;
 
-const THIRD_PARTY_RECIPIENT =
-  /(?:给|畀|帮|[拿递送交]到)\s*(?:他|她|别人|其他人|你们|你?(?:父亲|母亲|爸爸|妈妈|爷爷|奶奶|外公|外婆|姐姐|妹妹|哥哥|弟弟|朋友|同事|同学|老师|医生|护士|叔叔|阿姨|儿子|女儿|家人))/u;
+const THIRD_PARTY_RECIPIENT = /(?:给|畀|帮|[拿递送交]到)\s*(?:他|她|别人|其他人|你们|你?(?:父亲|母亲|爸爸|妈妈|爷爷|奶奶|外公|外婆|姐姐|妹妹|哥哥|弟弟|朋友|同事|同学|老师|医生|护士|叔叔|阿姨|儿子|女儿|家人))/u;
 
 function contextClauses(text) {
   return text.split(/[。！？!?；;\n]+/u).flatMap(sentence => {
-    const clauses = sentence.split(/[，,]+/u).map(clause => clause.trim()).filter(Boolean);
-    return clauses.map((clause, index) => ({ clause, topic: clauses[index - 1] || '' }));
+    const clauses = sentence
+      .split(/[，,]+/u)
+      .map(clause => clause.trim())
+      .filter(Boolean);
+    return clauses.map((clause, index) => ({
+      clause,
+      topic: clauses[index - 1] || ''
+    }));
   });
 }
 
 // Gate online ordering without choosing an interpretation.
-export function evaluateClarificationContextEligibility(allowed, recentSentences, labels = []) {
+export function evaluateClarificationContextEligibility(
+  allowed,
+  recentSentences,
+  labels = []
+) {
   if (!Array.isArray(allowed) || allowed.length !== 2) {
     return { eligible: false, reason: 'invalid-pool' };
   }
   const history = Array.isArray(recentSentences)
-    ? recentSentences.filter(text => typeof text === 'string' && text.trim()).slice(-2)
+    ? recentSentences
+        .filter(text => typeof text === 'string' && text.trim())
+        .slice(-2)
     : [];
   const latest = history[history.length - 1];
   if (!latest) return { eligible: false, reason: 'empty-context' };
@@ -155,7 +225,8 @@ export function evaluateClarificationContextEligibility(allowed, recentSentences
   if (!object) return { eligible: false, reason: 'missing-object' };
 
   const clauses = contextClauses(latest);
-  const hasObject = clause => clause.includes(object) ||
+  const hasObject = clause =>
+    clause.includes(object) ||
     (object === '牛奶' && /盒奶|瓶奶|鲜奶|鮮奶/u.test(clause)) ||
     (object === '杯子' && clause.includes('水杯'));
   const transferForPatient = clause =>
@@ -163,67 +234,152 @@ export function evaluateClarificationContextEligibility(allowed, recentSentences
   let hasSignal = false;
 
   if (medicine.test(object) && labels[1] === '不') {
-    const ownership = clauses.some(({ clause }) =>
-      MEDICINE_IN_CONTEXT.test(clause) && ASK_ABOUT_OWNERSHIP.test(clause));
-    const use = clauses.some(({ clause }) =>
-      MEDICINE_IN_CONTEXT.test(clause) && ASK_ABOUT_USE.test(clause));
-    const conflictingTurns = history.length === 2 && MEDICINE_IN_CONTEXT.test(history[0]) &&
+    const ownership = clauses.some(
+      ({ clause }) =>
+        MEDICINE_IN_CONTEXT.test(clause) && ASK_ABOUT_OWNERSHIP.test(clause)
+    );
+    const use = clauses.some(
+      ({ clause }) =>
+        MEDICINE_IN_CONTEXT.test(clause) && ASK_ABOUT_USE.test(clause)
+    );
+    const conflictingTurns =
+      history.length === 2 &&
+      MEDICINE_IN_CONTEXT.test(history[0]) &&
       ((ownership && ASK_ABOUT_USE.test(history[0])) ||
-       (use && ASK_ABOUT_OWNERSHIP.test(history[0])));
+        (use && ASK_ABOUT_OWNERSHIP.test(history[0])));
     hasSignal = ownership !== use && !conflictingTurns;
-  } else if (labels.length <= 3 && labels[0] === '我' &&
-      (drinkable.test(object) || edible.test(object))) {
+  } else if (
+    labels.length <= 3 &&
+    labels[0] === '我' &&
+    (drinkable.test(object) || edible.test(object))
+  ) {
     const isDrink = drinkable.test(object);
     const relevantUse = isDrink ? DRINK_QUESTION : FOOD_QUESTION;
     const genericUse = isDrink ? GENERIC_DRINK_QUESTION : GENERIC_FOOD_QUESTION;
-    const use = clauses.some(({ clause }) =>
-      (hasObject(clause) && relevantUse.test(clause)) || genericUse.test(clause));
-    const transfer = clauses.some(({ clause, topic }) =>
-      transferForPatient(clause) &&
-      (hasObject(clause) || GENERIC_TRANSFER_QUESTION.test(clause) ||
-       (/^你指的/u.test(topic) && hasObject(topic) && /^要我/u.test(clause))));
+    const use = clauses.some(
+      ({ clause }) =>
+        (hasObject(clause) && relevantUse.test(clause)) ||
+        genericUse.test(clause)
+    );
+    const transfer = clauses.some(
+      ({ clause, topic }) =>
+        transferForPatient(clause) &&
+        (hasObject(clause) ||
+          GENERIC_TRANSFER_QUESTION.test(clause) ||
+          (/^你指的/u.test(topic) && hasObject(topic) && /^要我/u.test(clause)))
+    );
     hasSignal = transfer !== use && !/自己(?:倒|拿|取)/u.test(latest);
   } else if (labels.length === 2 && transferable.test(object)) {
-    const transfer = clauses.some(({ clause }) => hasObject(clause) && transferForPatient(clause));
+    const transfer = clauses.some(
+      ({ clause }) => hasObject(clause) && transferForPatient(clause)
+    );
     // A bare ownership question can refer to the item introduced immediately
     // before it, within the same sentence. Other clauses need their own object.
-    const ownership = clauses.some(({ clause, topic }) =>
-      ASK_ABOUT_OWNERSHIP.test(clause) &&
-      (hasObject(clause) || (/^(?:谁|邊個|边个)(?:掉的|的|嘅)$/u.test(clause) &&
-        topic.endsWith(object) && /(?:有|发现|找到|拿着)/u.test(topic))));
+    const ownership = clauses.some(
+      ({ clause, topic }) =>
+        ASK_ABOUT_OWNERSHIP.test(clause) &&
+        (hasObject(clause) ||
+          (/^(?:谁|邊個|边个)(?:掉的|的|嘅)$/u.test(clause) &&
+            topic.endsWith(object) &&
+            /(?:有|发现|找到|拿着)/u.test(topic)))
+    );
     hasSignal = transfer !== ownership;
   } else {
-    const namedPeople = labels.slice(0, -1).filter(personLabel =>
-      isExpressionPersonLabel(personLabel) && personLabel !== '我');
+    const namedPeople = labels
+      .slice(0, -1)
+      .filter(
+        personLabel =>
+          isExpressionPersonLabel(personLabel) && personLabel !== '我'
+      );
     const wholeContext = history.join(' ');
-    hasSignal = namedPeople.length > 0 && namedPeople.every(name => wholeContext.includes(name)) &&
-      clauses.some(({ clause }) => hasObject(clause) &&
-        /(?:我|你|他|她|那个人|爸爸|妈妈).{0,18}(?:递给|给|交给|送给|畀)/u.test(clause));
+    hasSignal =
+      namedPeople.length > 0 &&
+      namedPeople.every(name => wholeContext.includes(name)) &&
+      clauses.some(
+        ({ clause }) =>
+          hasObject(clause) &&
+          /(?:我|你|他|她|那个人|爸爸|妈妈).{0,18}(?:递给|给|交给|送给|畀)/u.test(
+            clause
+          )
+      );
   }
   return hasSignal
     ? { eligible: true, reason: 'context-supported' }
     : { eligible: false, reason: 'insufficient-context' };
 }
 
+// These action cards already express a complete activity. Keep particles,
+// subjects and split verb/object sequences on the existing composition path.
+const completeAction = /^(?:骑自行车|去洗澡|洗澡|喝(?:水|牛奶|茶|果汁)|吃(?:饭|面包|苹果)|洗手|刷牙|穿衣服|上厕所|睡觉|散步|看书|做作业)$/u;
+
+export function buildLocalActionSequence(labels) {
+  const stop = labels[0] === '停止';
+  const actions = stop ? labels.slice(1) : labels;
+  if (actions.length < 2 || !actions.every(label => completeAction.test(label)))
+    return null;
+
+  if (!stop) {
+    return { sentence: actions.join('，再') };
+  }
+
+  const [current, ...next] = actions;
+  const finished =
+    current === '骑自行车' ? '骑完自行车' : '做完这件事（' + current + '）';
+  const rest = next.join('，再');
+  return {
+    sentence: labels.join('、'),
+    choices: [
+      '现在停止' + current + '，再' + rest + '。',
+      '先' + finished + '，再' + rest + '。'
+    ]
+  };
+}
+
 export function buildPartnerExpressionChoices(output, findEntry) {
   const labels = output.map(item => item.label.trim());
-  const isPerson = index => isExpressionPersonLabel(labels[index]) || Boolean(output[index]?.personId);
-  const suggestions = buildExpressionClarificationChoices(labels, isPerson);
-  const text = renderHelpRequest(labels, isPerson, findEntry) || labels
-    .map((label, index) => duration.test(labels[index + 1] || '')
-      ? actionBeforeDuration.get(label) || label
-      : label)
-    .join('');
+  const isPerson = index =>
+    isExpressionPersonLabel(labels[index]) || Boolean(output[index]?.personId);
+  const sequence = buildLocalActionSequence(labels);
+  const suggestions =
+    sequence?.choices || buildExpressionClarificationChoices(labels, isPerson);
+  const [subject, location] = labels;
+  const locationSentence =
+    labels.length === 2 && isPerson(0)
+      ? location === '哪里'
+        ? subject + '在哪里？'
+        : standaloneLocation.test(location)
+        ? subject + '在' + location
+        : ''
+      : '';
+  const text =
+    sequence?.sentence ||
+    locationSentence ||
+    renderHelpRequest(labels, isPerson, findEntry) ||
+    renderDesirePrefixes(labels)
+      .map((label, index) =>
+        duration.test(labels[index + 1] || '')
+          ? actionBeforeDuration.get(label) || label
+          : label
+      )
+      .join('');
   const last = labels[labels.length - 1];
   const localSentence = !text || /[。.!！?？]$/.test(text) ? text : `${text}。`;
   const unresolvedPossession =
     (labels.length === 1 && standalonePossessive.test(last)) ||
     (labels.length === 2 && isPerson(0) && last === '的');
-  const incomplete = (labels.length === 1 && isPerson(0)) || unresolvedPossession ||
-    desire.test(last) || last === '不';
+  const incomplete =
+    (labels.length === 1 && isPerson(0)) ||
+    unresolvedPossession ||
+    desire.test(last) ||
+    last === '不';
   return {
     localSentence,
-    candidates: suggestions.length ? suggestions : (localSentence ? [localSentence] : []),
-    needsPartnerChoice: suggestions.length > 0 || incomplete
+    candidates: suggestions.length
+      ? suggestions
+      : localSentence
+      ? [localSentence]
+      : [],
+    needsPartnerChoice: suggestions.length > 0 || incomplete,
+    ...(sequence?.choices ? { keepLocalChoices: true } : {})
   };
 }

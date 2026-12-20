@@ -120,6 +120,9 @@ export default function CommunicationManagementDialog({
   onExportDeviceData,
   onClearPrivatePictograms,
   onClearAllLocalData,
+  remotePreparedState,
+  onGrantRemotePreparedBoard,
+  onRevokeRemotePreparedBoard,
   onApplyOutput,
   onSpeak
 }) {
@@ -820,9 +823,21 @@ export default function CommunicationManagementDialog({
     return runDeviceAction(onExportDeviceData, '完整本机数据备份已导出。');
   }
 
-  function confirmClearPrivatePictograms() {
+  async function confirmClearPrivatePictograms() {
     setDeviceAction(null);
-    return runDeviceAction(onClearPrivatePictograms, '本机私人图片已清除。');
+    const result = await runDeviceAction(
+      onClearPrivatePictograms,
+      '本机私人图片已清除。'
+    );
+    if (result) {
+      setHistoryReview(null);
+      setPendingHistorySwap(null);
+      setHistoryPicker(null);
+      setPictureReview(null);
+      setImportPreview(null);
+      refreshUndoState();
+    }
+    return result;
   }
 
   function confirmClearAllLocalData() {
@@ -1379,9 +1394,56 @@ export default function CommunicationManagementDialog({
               </article>
               <article className="CommunicationSupportPanel__managementRow">
                 <div>
+                  <strong>
+                    远程备图（本地模拟权限：
+                    {remotePreparedState?.permission?.status === 'granted'
+                      ? '已授权'
+                      : remotePreparedState?.permission?.status === 'revoked'
+                      ? '已撤权'
+                      : '未授权'}
+                    ）
+                  </strong>
+                  <div className="CommunicationSupportPanel__meta">
+                    纯本机模拟家属备图权限与即时撤权，不接入真实远程外发；无权查看对话、统计或覆盖原图板。
+                  </div>
+                </div>
+                <div className="CommunicationSupportPanel__matchActions">
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    disabled={deviceBusy}
+                    onClick={() =>
+                      runDeviceAction(
+                        onGrantRemotePreparedBoard,
+                        '已模拟授权并备好就医图板。'
+                      )
+                    }
+                  >
+                    模拟授权并备好就医图板
+                  </Button>
+                  <Button
+                    color="secondary"
+                    variant="outlined"
+                    disabled={
+                      deviceBusy ||
+                      remotePreparedState?.permission?.status !== 'granted'
+                    }
+                    onClick={() =>
+                      runDeviceAction(
+                        onRevokeRemotePreparedBoard,
+                        '已撤回远程备图授权。'
+                      )
+                    }
+                  >
+                    立即撤权
+                  </Button>
+                </div>
+              </article>
+              <article className="CommunicationSupportPanel__managementRow">
+                <div>
                   <strong>只清除私人图片</strong>
                   <div className="CommunicationSupportPanel__meta">
-                    删除个人换图和本机补图，保留公开图库、沟通历史及云端数据。
+                    删除个人换图、本机补图及历史/收藏中的私图引用，保留公开图库、文字记录及云端数据。
                   </div>
                 </div>
                 {deviceAction === 'private' ? (
@@ -1502,6 +1564,9 @@ CommunicationManagementDialog.propTypes = {
   onExportDeviceData: PropTypes.func,
   onClearPrivatePictograms: PropTypes.func,
   onClearAllLocalData: PropTypes.func,
+  remotePreparedState: PropTypes.object,
+  onGrantRemotePreparedBoard: PropTypes.func,
+  onRevokeRemotePreparedBoard: PropTypes.func,
   onApplyOutput: PropTypes.func.isRequired,
   onSpeak: PropTypes.func.isRequired
 };
@@ -1529,5 +1594,8 @@ CommunicationManagementDialog.defaultProps = {
   onReceiverCorrection: () => false,
   onExportDeviceData: () => null,
   onClearPrivatePictograms: () => null,
-  onClearAllLocalData: () => null
+  onClearAllLocalData: () => null,
+  remotePreparedState: null,
+  onGrantRemotePreparedBoard: () => null,
+  onRevokeRemotePreparedBoard: () => null
 };

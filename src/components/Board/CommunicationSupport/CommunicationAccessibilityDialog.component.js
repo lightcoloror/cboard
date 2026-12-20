@@ -6,6 +6,7 @@ import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import {
+  SELECTED_TILE_AUTO_READ_DELAYS,
   toggleCommunicationBoardVisibility,
   updateCommunicationPreferences
 } from '../../../common/communicationSupport/communicationPreferences';
@@ -156,6 +157,49 @@ export default function CommunicationAccessibilityDialog({
                 {option.label}
               </Button>
             ))}
+          </div>
+          <div className="CommunicationSupportPanel__preferenceRow">
+            <strong>亲选图卡自动朗读</strong>
+            <Button
+              color="primary"
+              aria-pressed={Boolean(value.selectedTileAutoReadEnabled)}
+              variant={
+                value.selectedTileAutoReadEnabled ? 'contained' : 'outlined'
+              }
+              onClick={() =>
+                patch({
+                  selectedTileAutoReadEnabled: !value.selectedTileAutoReadEnabled
+                })
+              }
+            >
+              {value.selectedTileAutoReadEnabled ? '已开启' : '已关闭（默认）'}
+            </Button>
+          </div>
+          <p className="CommunicationSupportPanel__hint">
+            默认关闭，升级不会自动开启。开启后只按原序读本人亲选图卡，不读 AI
+            或组合句；首次开启建议从 15 秒试起。
+          </p>
+          <div className="CommunicationSupportPanel__preferenceGroup">
+            <strong>自动朗读等待时间</strong>
+            <div className="CommunicationSupportPanel__preferenceOptions">
+              {SELECTED_TILE_AUTO_READ_DELAYS.map(seconds => (
+                <Button
+                  key={seconds}
+                  color="primary"
+                  disabled={!value.selectedTileAutoReadEnabled}
+                  variant={
+                    value.selectedTileAutoReadDelaySeconds === seconds
+                      ? 'contained'
+                      : 'outlined'
+                  }
+                  onClick={() =>
+                    patch({ selectedTileAutoReadDelaySeconds: seconds })
+                  }
+                >
+                  {seconds} 秒
+                </Button>
+              ))}
+            </div>
           </div>
         </section>
 

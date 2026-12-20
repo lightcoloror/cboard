@@ -40,8 +40,8 @@
 在 cboard 仓库根目录运行（把两个路径替换为本机路径；workspace 必须尚不存在）：
 
 ```powershell
-python docs/test-retention-20261025/rehydrate.py --workspace D:/test-replay/new-run --cboard D:/code/cboard
-node docs/test-retention-20261025/profile-rebuild-smoke.cjs D:/test-replay/new-run
+python docs/test-retention-20261025/rehydrate.py --workspace ./test-replay/new-run --cboard .
+node docs/test-retention-20261025/profile-rebuild-smoke.cjs ./test-replay/new-run
 ```
 
 重建命令复用已安装的 Playwright，既不安装依赖也不下载浏览器。Chrome 冒烟使用本机 Chrome 和 127.0.0.1:4197；端口被占用即失败，不关闭别人的服务。2026-10-25 已实际验证：全新合成配置、两个不同浏览器进程、关闭重开后 localStorage 值一致、进程退出后删除冒烟自有配置。详见 `rebuild-smoke.json`。这不是产品测试全套通过，也未重新验证 WebKit。

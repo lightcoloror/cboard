@@ -372,7 +372,28 @@ describe('MissingTokenQueue', () => {
         id: alternativePictogram.id,
         image: 'data:image/png;base64,cGl4ZWxz'
       }),
-      source: 'online'
+      source: 'online',
+      destinationBoardId: 'tuyujia-reviewed-common-v1'
     });
   });
+});
+
+test('preselects drinking and sends the manual category with a private picture', async () => {
+  const onReview = jest.fn(() => ({ ...record, status: 'resolved' }));
+  const wrapper = mount(
+    <MissingTokenQueue records={[{ ...record, normalizedToken: '奶茶' }]} catalog={[]}
+      destinationOptions={[{ id: 'HJmKTw2vT-', label: '饮品' }, { id: 'custom', label: '自定义' }]}
+      onReview={onReview}
+      readPrivateImage={jest.fn().mockResolvedValue('data:image/png;base64,YQ==')}
+    />
+  );
+  expect(wrapper.find('select').prop('value')).toBe('HJmKTw2vT-');
+  wrapper.find('select').simulate('change', { target: { value: 'custom' } });
+  wrapper.find('button').filterWhere(button => button.text() === '选择本机图片').first().simulate('click');
+  await act(async () => {
+    await wrapper.find('button.MockInputImage').prop('onClick')();
+  });
+  expect(onReview).toHaveBeenCalledWith('missing-1', expect.objectContaining({
+    source: 'device-private', destinationBoardId: 'custom'
+  }));
 });

@@ -56,18 +56,25 @@ describe('communication symbol matching with cboard defaults', () => {
       ['外卖饭盒', '/symbols/tuyujia/takeaway-box-commons-70059284.png'],
       ['再说一次', '/symbols/arasaac/picinterpreter-care/27363.png']
     ]) {
-      const result = matchTextToCommunicationTiles(text, active, { intl, preSegmented: [text] });
+      const result = matchTextToCommunicationTiles(text, active, {
+        intl,
+        preSegmented: [text]
+      });
       expect(findMatch(result, text).tile.tile.image).toBe(image);
     }
   });
 
   test('uses the reviewed action labels and leaves kinship search terms out of sentence matching', () => {
-    const catalog = buildCommunicationTileCatalog([...boards, ...picSeePal], intl);
+    const catalog = buildCommunicationTileCatalog(
+      [...boards, ...picSeePal],
+      intl
+    );
     const byId = new Map(catalog.map(item => [item.id, item]));
     expect(byId.get('ulZBEmoyR').displayLabel).toBe('做饭');
     expect(byId.get('62MO4Zxrc').displayLabel).toBe('关门');
     expect(byId.get('X8bk5E5Oe')).toMatchObject({
-      displayLabel: '室内', synonyms: expect.arrayContaining(['里面'])
+      displayLabel: '室内',
+      synonyms: expect.arrayContaining(['里面'])
     });
     for (const [id, label, synonym] of [
       ['znB8dkzR2', '爷爷', '外公'],
@@ -95,7 +102,9 @@ describe('communication symbol matching with cboard defaults', () => {
       expect(result.matches.map(item => item.token).join('')).toBe(
         '我今晚不回家吃饭'
       );
-      expect(findMatch(result, '吃饭').tile.tile.pictogramOriginalId).toBe('38057');
+      expect(findMatch(result, '吃饭').tile.tile.pictogramOriginalId).toBe(
+        '38057'
+      );
       expect(findMatch(result, '吃饭').sourceSpan).toEqual({
         start: 6,
         end: 8,
@@ -241,10 +250,14 @@ describe('communication symbol matching with cboard defaults', () => {
     'uses the reviewed back-ache tile for %s while preserving the source term',
     token => {
       const result = matchTextToCommunicationTiles(token, boards, {
-        intl, preSegmented: [token], preserveSegments: true, allowPartial: false
+        intl,
+        preSegmented: [token],
+        preserveSegments: true,
+        allowPartial: false
       });
       expect(result.matches[0]).toMatchObject({
-        token, tile: { id: 'SJi2N0cT7ctb', displayLabel: '背痛' }
+        token,
+        tile: { id: 'SJi2N0cT7ctb', displayLabel: '背痛' }
       });
     }
   );
@@ -382,7 +395,7 @@ describe('communication symbol matching with cboard defaults', () => {
     expect(findMatch(result, '护士').tile.tile).toMatchObject({
       labelKey: 'symbol.peopleProfession.nurse',
       image: '/symbols/jellow/6308.png',
-      pictogramProvider: 'globalsymbols',
+      pictogramProvider: 'jellow',
       pictogramOriginalId: '6308'
     });
     expect(result.segmentation.segments).not.toContain('电梯');
@@ -592,8 +605,7 @@ describe('communication symbol matching with cboard defaults', () => {
     const want = findMatch(result, '想');
     const apple = findMatch(result, '苹果');
 
-    expect(want.tile.tile.labelKey).toBe('cboard.symbol.iWant');
-    expect(want.tile.displayLabel).toBe('想');
+    expect(want.tile).toMatchObject({ id: 'pi-home-want', displayLabel: '要' });
     expect(apple.tile.tile.labelKey).toBe('symbol.foodFruit.apple');
     expect(apple.tile.tile.labelKey).not.toBe('symbol.drinkType.appleJuice');
   });
@@ -607,7 +619,7 @@ describe('communication symbol matching with cboard defaults', () => {
     const apple = findMatch(result, '苹果');
 
     expect(subject.tile.id).toBe('pi-core-i');
-    expect(want.tile.tile.labelKey).toBe('cboard.symbol.iWant');
+    expect(want.tile).toMatchObject({ id: 'pi-home-want', displayLabel: '要' });
     expect(apple.tile.tile.labelKey).toBe('symbol.foodFruit.apple');
   });
 
@@ -653,18 +665,14 @@ describe('communication symbol matching with cboard defaults', () => {
     expect(result.segmentation.segments).toEqual(['我', '想', '喝', '水']);
     expect(result.matches.filter(match => !match.tile)).toEqual([]);
     expect(findMatch(result, '我').tile.id).toBe('pi-core-i');
-    expect(findMatch(result, '想').tile.tile.labelKey).toBe(
-      'cboard.symbol.iWant'
-    );
+    expect(findMatch(result, '想').tile.id).toBe('pi-home-want');
   });
 
   test('keeps drink action and water object in the real segmentation path', () => {
     const result = matchTextToCommunicationTiles('想喝水', boards, { intl });
 
     expect(result.segmentation.segments).toEqual(['想', '喝', '水']);
-    expect(findMatch(result, '想').tile.tile.labelKey).toBe(
-      'cboard.symbol.iWant'
-    );
+    expect(findMatch(result, '想').tile.id).toBe('pi-home-want');
     expect(findMatch(result, '喝').tile.tile.labelKey).toBe(
       'symbol.drinkType.drink'
     );
@@ -708,21 +716,46 @@ describe('communication symbol matching with cboard defaults', () => {
     });
   });
 
-  test('keeps want, need, and drink as separate concepts', () => {
-    const result = matchSegments(['想', '要', '喝', '水']);
+  test.each(['想', '想要', '需要', '要'])(
+    'uses one core desire picture for %s',
+    token => {
+      const result = matchTextToCommunicationTiles(`我${token}喝水`, boards, {
+        intl
+      });
+      expect(result.segmentation.segments).toEqual(['我', token, '喝', '水']);
+      expect(findMatch(result, token).tile).toMatchObject({
+        id: 'pi-home-want',
+        displayLabel: '要'
+      });
+      expect(findMatch(result, '喝').tile.tile.labelKey).toBe(
+        'symbol.drinkType.drink'
+      );
+      expect(findMatch(result, '水').tile.tile.labelKey).toBe(
+        'symbol.drinkType.water'
+      );
+    }
+  );
 
-    expect(findMatch(result, '想').tile.tile.labelKey).toBe(
-      'cboard.symbol.iWant'
-    );
-    expect(findMatch(result, '要').tile.tile.labelKey).toBe(
-      'cboard.symbol.iNeed'
-    );
-    expect(findMatch(result, '喝').tile.tile.labelKey).toBe(
-      'symbol.drinkType.drink'
-    );
-    expect(findMatch(result, '水').tile.tile.labelKey).toBe(
-      'symbol.drinkType.water'
-    );
+  test.each([
+    ['我想上厕所', ['我想上厕所']],
+    ['我想上厕所。', ['我想上厕所']],
+    ['上厕所', ['我想上厕所']],
+    ['我要上厕所', ['我', '要', '我想上厕所']],
+    ['他在外面', ['他', '外面']],
+    ['她在外面', ['她', '外面']],
+    ['医生在哪里？', ['医生', '哪里']]
+  ])('matches only the required pictures for %s', (text, labels) => {
+    const checkSequence = () => {
+      const result = matchTextToCommunicationTiles(text, boards, { intl });
+      expect(
+        result.matches
+          .filter(match => match.tile && !match.tile.textOnly)
+          .map(match => match.tile.displayLabel)
+      ).toEqual(labels);
+      expect(result.matches.map(match => match.token).join('')).toBe(text);
+    };
+    checkSequence();
+    withoutIntlSegmenter(checkSequence);
   });
 
   test('does not infer sadness from negated happiness', () => {
@@ -735,7 +768,9 @@ describe('communication symbol matching with cboard defaults', () => {
   test('hard-blocks risky partial matches', () => {
     const result = matchSegments(['开心果', '苹果手机']);
 
-    expect(findMatch(result, '开心果').tile.tile.pictogramOriginalId).toBe('3372');
+    expect(findMatch(result, '开心果').tile.tile.pictogramOriginalId).toBe(
+      '3372'
+    );
     expect(findMatch(result, '开心果').matchType).toBe('exact');
     expect(findMatch(result, '苹果手机').tile.tile.labelKey).toBe(
       'symbol.electricalPhone.iphone'
@@ -828,8 +863,12 @@ describe('communication symbol matching with cboard defaults', () => {
       'symbol.electricalPhone.iphone'
     );
     // An object-only medicine drawing does not express taking medicine.
-    expect(findMatch(result, '吃药').tile.tile.pictogramOriginalId).toBe('30117');
-    expect(findMatch(result, '吃药').tile.tile.labelKey).not.toBe('symbol.healthcareMedicalItems.medicine');
+    expect(findMatch(result, '吃药').tile.tile.pictogramOriginalId).toBe(
+      '30117'
+    );
+    expect(findMatch(result, '吃药').tile.tile.labelKey).not.toBe(
+      'symbol.healthcareMedicalItems.medicine'
+    );
 
     ['难受', '不舒服'].forEach(token => {
       expect(findMatch(result, token).tile.id).toBe('pi-home-uncomfortable');
@@ -853,11 +892,21 @@ describe('communication symbol matching with cboard defaults', () => {
     ['电视', '/symbols/mulberry/flatscreen_tv.svg', '电视'],
     ['电视机', '/symbols/mulberry/flatscreen_tv.svg', '电视'],
     ['看个电视', '/symbols/arasaac/reviewed-actions/2782.png', '看电视']
-  ])('distinguishes the TV set and the act of watching for %s', (token, image, label) => {
-    const result = matchTextToCommunicationTiles(token, [...boards, ...picSeePal], { intl });
-    const match = findMatch(result, token);
-    expect(match.tile).toMatchObject({ displayLabel: label, tile: { image } });
-  });
+  ])(
+    'distinguishes the TV set and the act of watching for %s',
+    (token, image, label) => {
+      const result = matchTextToCommunicationTiles(
+        token,
+        [...boards, ...picSeePal],
+        { intl }
+      );
+      const match = findMatch(result, token);
+      expect(match.tile).toMatchObject({
+        displayLabel: label,
+        tile: { image }
+      });
+    }
+  );
 
   test.each([
     '干呕',
@@ -898,37 +947,81 @@ describe('communication symbol matching with cboard defaults', () => {
 });
 
 test('downstairs and chilled drinks resolve independently of water and reverse meanings', () => {
-  const result = matchTextToCommunicationTiles('我要下楼喝冷饮', boards, { intl });
-  expect(findMatch(result, '下楼')?.tile?.tile.image).toBe('/symbols/arasaac/reviewed-actions/6053.png');
-  expect(findMatch(result, '冷饮')?.tile?.tile.image).toBe('/symbols/picom/63000.png');
-  for (const token of ['冷水', '冰水', '热水', '上楼', '热饮', '冰红茶', '橙汁']) {
+  const result = matchTextToCommunicationTiles('我要下楼喝冷饮', boards, {
+    intl
+  });
+  expect(findMatch(result, '下楼')?.tile?.tile.image).toBe(
+    '/symbols/arasaac/reviewed-actions/6053.png'
+  );
+  expect(findMatch(result, '冷饮')?.tile?.tile.image).toBe(
+    '/symbols/picom/63000.png'
+  );
+  for (const token of [
+    '冷水',
+    '冰水',
+    '热水',
+    '上楼',
+    '热饮',
+    '冰红茶',
+    '橙汁'
+  ]) {
     const match = findMatch(matchSegments([token]), token);
-    expect(['6053', '63000']).not.toContain(match?.tile?.tile.pictogramOriginalId);
+    expect(['6053', '63000']).not.toContain(
+      match?.tile?.tile.pictogramOriginalId
+    );
   }
-  expect(findMatch(matchSegments(['冷水']), '冷水').tile.tile.image).toBe('/symbols/mulberry/cold_drink_2.svg');
+  expect(findMatch(matchSegments(['冷水']), '冷水').tile.tile.image).toBe(
+    '/symbols/mulberry/cold_drink_2.svg'
+  );
 });
 
 test('keeps light controls separate from the object and from each other', () => {
-  const result = matchTextToCommunicationTiles('请开灯，然后关灯', boards, { intl });
-  expect(findMatch(result, '开灯')?.tile?.tile.pictogramOriginalId).toBe('8103');
-  expect(findMatch(result, '关灯')?.tile?.tile.pictogramOriginalId).toBe('8027');
+  const result = matchTextToCommunicationTiles('请开灯，然后关灯', boards, {
+    intl
+  });
+  expect(findMatch(result, '开灯')?.tile?.tile.pictogramOriginalId).toBe(
+    '8103'
+  );
+  expect(findMatch(result, '关灯')?.tile?.tile.pictogramOriginalId).toBe(
+    '8027'
+  );
   for (const token of ['灯', '调亮', '调暗', '关门', '打开']) {
-    expect(['8103', '8027']).not.toContain(findMatch(matchSegments([token]), token)?.tile?.tile.pictogramOriginalId);
+    expect(['8103', '8027']).not.toContain(
+      findMatch(matchSegments([token]), token)?.tile?.tile.pictogramOriginalId
+    );
   }
 });
 
 test.each([['装满', 'fill-up'], ['你', 'you'], ['打开盒子', 'open-box']])(
-  'uses reviewed picture for %s', (token, id) => {
-    const result = matchTextToCommunicationTiles(token, [...boards, ...picSeePal], {
-      intl, preSegmented: [token]
-    });
-    expect(findMatch(result, token).tile.tile.image).toBe('/symbols/tuyujia/' + id + '.png');
+  'uses reviewed picture for %s',
+  (token, id) => {
+    const result = matchTextToCommunicationTiles(
+      token,
+      [...boards, ...picSeePal],
+      {
+        intl,
+        preSegmented: [token]
+      }
+    );
+    expect(findMatch(result, token).tile.tile.image).toBe(
+      '/symbols/tuyujia/' + id + '.png'
+    );
   }
 );
 
-test.each(['打开', '拧开盖子', '开门', '开灯'])('keeps %s separate from opening a box', token => {
-  const result = matchTextToCommunicationTiles(token, [...boards, ...picSeePal], {
-    intl, preSegmented: [token]
-  });
-  expect(findMatch(result, token)?.tile?.tile.image).not.toBe('/symbols/tuyujia/open-box.png');
-});
+test.each(['打开', '拧开盖子', '开门', '开灯'])(
+  'keeps %s separate from opening a box',
+  token => {
+    const result = matchTextToCommunicationTiles(
+      token,
+      [...boards, ...picSeePal],
+      {
+        intl,
+        preSegmented: [token]
+      }
+    );
+    expect(findMatch(result, token)?.tile?.tile.image).not.toBe(
+      '/symbols/tuyujia/open-box.png'
+    );
+  }
+);

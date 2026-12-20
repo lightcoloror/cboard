@@ -90,7 +90,7 @@ test.each(legacyHelpImages)(
   }
 );
 
-test('reuses the existing want drawing in all three corrected need cards', () => {
+test('keeps the corrected legacy drawings and matches the shared core desire picture', () => {
   const tiles = boards.advanced
     .flatMap(board => board.tiles)
     .filter(tile => tile.labelKey === 'cboard.symbol.iNeed');
@@ -101,7 +101,7 @@ test('reuses the existing want drawing in all three corrected need cards', () =>
   const state = buildReceiverLoopState('我要杯子', boards.advanced, { intl });
   expect(
     state.reviewItems.find(item => item.token === '要').tile.tile.image
-  ).toBe('/symbols/mulberry/want_,_to.svg');
+  ).toBe('/symbols/arasaac/picinterpreter-care/37160.png');
 });
 
 test.each([

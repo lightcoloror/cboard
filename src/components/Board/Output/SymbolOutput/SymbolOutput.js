@@ -64,6 +64,7 @@ class SymbolOutput extends PureComponent {
 
       if (lastOutputSymbol && lastOutputSymbol.scrollIntoView)
         lastOutputSymbol.scrollIntoView({
+          block: 'nearest',
           inline: 'end'
         });
     } catch (err) {
@@ -158,13 +159,7 @@ class SymbolOutput extends PureComponent {
             )
           )}
         </Scroll>
-        <div
-          style={{
-            display: 'flex',
-            marginLeft: 'auto',
-            minWidth: 'fit-content'
-          }}
-        >
+        <div className="SymbolOutput__actions">
           {canUndoDelete && (
             <Scannable>
               <Tooltip
@@ -188,7 +183,9 @@ class SymbolOutput extends PureComponent {
                         : 'Output__icon__sm'
                     }
                   />
-                  <span className="SymbolOutput__actionLabel">{intl.formatMessage(messages.undoDeletion)}</span>
+                  <span className="SymbolOutput__actionLabel">
+                    {intl.formatMessage(messages.undoDeletion)}
+                  </span>
                 </IconButton>
               </Tooltip>
             </Scannable>

@@ -23365,6 +23365,14 @@
         "decision": "保留原义"
       },
       {
+        "boardId": "root",
+        "tileId": "tuyujia-home-medical",
+        "usage": "navigation",
+        "id": "tuyujia-home-medical",
+        "decision": "沿用医疗合集入口图意",
+        "addedAfterReview": true
+      },
+      {
         "boardId": "rJ3FTw2D6b",
         "tileId": "SyhWX0camctW",
         "usage": "navigation",

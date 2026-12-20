@@ -242,3 +242,41 @@ export function recordPictogramUsage(state, boardId, tileId, now = Date.now()) {
     }
   };
 }
+
+export function revertPictogramUsage(state, boardId, tileId) {
+  const normalized = normalizePictogramOrderingState(state);
+  const key = getPictogramTileKey(boardId, tileId);
+  if (!key || !normalized.usageByTileKey[key]) return normalized;
+  const previous = normalized.usageByTileKey[key];
+  const nextUsageByTileKey = { ...normalized.usageByTileKey };
+
+  if (previous.count <= 1) {
+    delete nextUsageByTileKey[key];
+  } else {
+    nextUsageByTileKey[key] = {
+      ...previous,
+      count: previous.count - 1
+    };
+  }
+
+  return {
+    ...normalized,
+    usageByTileKey: nextUsageByTileKey
+  };
+}
+
+export function createDisplayOrderingSnapshot(state) {
+  return normalizePictogramOrderingState(state);
+}
+
+export function shouldRefreshDisplayOrdering({
+  prevOutputLength = 0,
+  nextOutputLength = 0,
+  prevSortMode,
+  nextSortMode,
+  roundLocked = false
+} = {}) {
+  if (prevSortMode !== nextSortMode) return true;
+  if (prevOutputLength > 0 && nextOutputLength === 0) return true;
+  return !roundLocked && nextOutputLength === 0;
+}

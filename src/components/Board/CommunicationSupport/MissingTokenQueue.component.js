@@ -1,4 +1,5 @@
 import { reviewCue, visualHint } from '../../../common/communicationSupport/pictureReviewPolicy';
+import { GENERAL_PICTURE_BOARD_ID, resolvePictureDestination, resolveStoredPictureDestination } from '../../../common/communicationSupport/pictureDestination';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getSemanticCandidateHint } from '../../../common/communicationSupport/pictogramSemantics';
 import API, { resolveTrustedApiMediaUrl } from '../../../api';
@@ -110,6 +111,7 @@ export default function MissingTokenQueue({
   records,
   catalog,
   sourceText,
+  destinationOptions,
   onReview,
   onlineSearchAvailable,
   onSearchOnline,
@@ -121,6 +123,12 @@ export default function MissingTokenQueue({
 }) {
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
   const [activeRecordId, setActiveRecordId] = useState(null);
+  const [destinations, setDestinations] = useState(() => new Map());
+  const pictureDestinations = destinationOptions.some(option => option.id === GENERAL_PICTURE_BOARD_ID)
+    ? destinationOptions
+    : [...destinationOptions, { id: GENERAL_PICTURE_BOARD_ID, label: '通用补图' }];
+  const destinationFor = record => resolvePictureDestination(record.normalizedToken, pictureDestinations,
+    destinations.get(record.id));
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
   const [privateImageRecordId, setPrivateImageRecordId] = useState(null);
@@ -278,7 +286,10 @@ export default function MissingTokenQueue({
 
   function applyReview(recordId, review) {
     try {
-      const result = onReview(recordId, review);
+      const record = recordsRef.current.find(item => item.id === recordId);
+      const result = onReview(recordId, review.resolvedPictogram && record
+        ? { ...review, destinationBoardId: destinationFor(record) }
+        : review);
       if (!result) {
         throw new Error('Missing token review was not persisted');
       }
@@ -553,6 +564,28 @@ export default function MissingTokenQueue({
                         {copy.privateImageScope}
                       </span>
                     )}
+                  {isPending && (
+                    <label className="CommunicationSupportPanel__pictureDestination">
+                      新图片的目标分类
+                      <select
+                        value={destinationFor(record)}
+                        disabled={Boolean(cachingRecordId || generatingRecordId || privateImageRecordId || generatedCandidate)}
+                        onChange={event => {
+                          const id = event.target.value;
+                          setDestinations(current => new Map(current).set(record.id, id));
+                        }}
+                      >
+                        {pictureDestinations.map(option => (
+                          <option key={option.id} value={option.id}>{option.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {record.status === 'resolved' && resolvedPictogram && (
+                    <span className="CommunicationSupportPanel__meta">
+                      目标分类：{pictureDestinations.find(option => option.id === resolveStoredPictureDestination(record, pictureDestinations))?.label}
+                    </span>
+                  )}
                   {isPending && reviewCue(record.normalizedToken) && (
                     <strong>{reviewCue(record.normalizedToken)}</strong>
                   )}
@@ -818,6 +851,7 @@ export default function MissingTokenQueue({
 }
 
 MissingTokenQueue.propTypes = {
+  destinationOptions: PropTypes.arrayOf(PropTypes.object),
   records: PropTypes.arrayOf(PropTypes.object),
   catalog: PropTypes.arrayOf(PropTypes.object),
   sourceText: PropTypes.string,
@@ -832,6 +866,7 @@ MissingTokenQueue.propTypes = {
 };
 
 MissingTokenQueue.defaultProps = {
+  destinationOptions: [],
   records: [],
   catalog: [],
   onlineSearchAvailable: false,

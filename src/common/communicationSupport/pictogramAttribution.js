@@ -51,8 +51,8 @@ export function normalizePictogramAttribution(value) {
   const hasSafeSourceUrl = isDevicePrivate
     ? sourceUrl.startsWith('device-private://')
     : Boolean(normalizeHttpsUrl(sourceUrl)) ||
-      (provider === 'tuyujia' && originalId === 'fill-up' &&
-        sourceUrl === '/symbols/tuyujia/fill-up.svg');
+      (provider === 'tuyujia' && ['fill-up', 'hold-phone'].includes(originalId) &&
+        sourceUrl === `/symbols/tuyujia/${originalId}.svg`);
 
   if (
     !provider ||
@@ -155,6 +155,13 @@ function buildBundledAttribution(value) {
   if (!originalId || !image) return null;
 
   // These shipped project assets are distinct from device-private AI cards.
+  if (lowerImage === '/symbols/tuyujia/hold-phone.svg') {
+    return normalizePictogramAttribution({
+      provider: 'tuyujia', originalId: 'hold-phone', name: '图语家 · 矢量图卡',
+      sourceUrl: '/symbols/tuyujia/hold-phone.svg',
+      author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
+    });
+  }
   if (lowerImage === '/symbols/tuyujia/takeaway-box-commons-70059284.png') {
     return normalizePictogramAttribution({
       provider: 'wikimedia-commons',

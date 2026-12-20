@@ -29,7 +29,7 @@
           "image": "/symbols/arasaac/picinterpreter-care/37160.png",
           "id": "pi-home-want",
           "backgroundColor": "rgb(255, 241, 118)",
-          "communicationSynonyms": "想要,需要",
+          "communicationSynonyms": "想,想要,需要",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
           "pictogramProvider": "arasaac",
@@ -94,13 +94,13 @@
         {
           "label": "我不舒服",
           "vocalization": "我不舒服",
-          "image": "/symbols/arasaac/picinterpreter-care/32528.png",
+          "image": "/symbols/arasaac/picinterpreter-care/38481.png",
           "id": "pi-home-uncomfortable",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "不舒服,难受",
           "communicationCategory": "medical",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32528"
+          "pictogramOriginalId": "38481"
         },
         {
           "label": "我要喝水",
@@ -220,6 +220,13 @@
           "image": "/symbols/mulberry/body_outline.svg",
           "loadBoard": "rJ3FTw2D6b",
           "id": "S127zA5TQ5Fb",
+          "backgroundColor": "rgb(187, 222, 251)"
+        },
+        {
+          "labelKey": "cboard.symbol.medical",
+          "image": "/symbols/mulberry/first_aid_box.svg",
+          "loadBoard": "SkmWY6DhwpW",
+          "id": "tuyujia-home-medical",
           "backgroundColor": "rgb(187, 222, 251)"
         },
         {
@@ -475,13 +482,13 @@
         {
           "label": "我不舒服",
           "vocalization": "我不舒服",
-          "image": "/symbols/arasaac/picinterpreter-care/32528.png",
+          "image": "/symbols/arasaac/picinterpreter-care/38481.png",
           "id": "pi-quick-uncomfortable",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "不舒服,难受",
           "communicationCategory": "medical",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32528"
+          "pictogramOriginalId": "38481"
         },
         {
           "label": "我要喝水",
@@ -6122,7 +6129,7 @@
           "image": "/symbols/arasaac/picinterpreter-care/37160.png",
           "id": "pi-core-want",
           "backgroundColor": "rgb(255, 241, 118)",
-          "communicationSynonyms": "想要,需要",
+          "communicationSynonyms": "想,想要,需要",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
           "pictogramProvider": "arasaac",
@@ -6342,7 +6349,7 @@
           "image": "/symbols/arasaac/picinterpreter-care/37160.png",
           "id": "pi-home-want",
           "backgroundColor": "rgb(255, 241, 118)",
-          "communicationSynonyms": "想要,需要",
+          "communicationSynonyms": "想,想要,需要",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
           "pictogramProvider": "arasaac",
@@ -6407,13 +6414,13 @@
         {
           "label": "我不舒服",
           "vocalization": "我不舒服",
-          "image": "/symbols/arasaac/picinterpreter-care/32528.png",
+          "image": "/symbols/arasaac/picinterpreter-care/38481.png",
           "id": "pi-home-uncomfortable",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "不舒服,难受",
           "communicationCategory": "medical",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32528"
+          "pictogramOriginalId": "38481"
         },
         {
           "label": "我要喝水",
@@ -6506,13 +6513,13 @@
         {
           "label": "我不舒服",
           "vocalization": "我不舒服",
-          "image": "/symbols/arasaac/picinterpreter-care/32528.png",
+          "image": "/symbols/arasaac/picinterpreter-care/38481.png",
           "id": "pi-quick-uncomfortable",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "不舒服,难受",
           "communicationCategory": "medical",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32528"
+          "pictogramOriginalId": "38481"
         },
         {
           "label": "我要喝水",
@@ -6821,7 +6828,7 @@
           "image": "/symbols/arasaac/picinterpreter-care/37160.png",
           "id": "pi-core-want",
           "backgroundColor": "rgb(255, 241, 118)",
-          "communicationSynonyms": "想要,需要",
+          "communicationSynonyms": "想,想要,需要",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
           "pictogramProvider": "arasaac",

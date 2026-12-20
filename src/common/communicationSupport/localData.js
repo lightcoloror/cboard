@@ -6,6 +6,7 @@ import { createSavedPhraseUndoService, clearSavedPhraseUndoSession } from './sav
 import { createBrowserStoragePort } from './storagePorts';
 import { createCommunicationPreferencesStore } from './communicationPreferencesStore';
 import { createPictogramOrderingStore } from './pictogramOrderingStore';
+import { createRemotePreparedBoardsStore } from './remotePreparedBoardsStore';
 import {
   buildCommunicationSupportMergePreview,
   buildCommunicationSupportCloudSettings,
@@ -14,6 +15,7 @@ import {
   normalizeCommunicationSupportSettings
 } from './storage';
 import { buildPrivatePictogramClearPlan } from './localDeviceData';
+import { invalidateImageOperations } from './imageOperationEpoch';
 import { createMemoryKeyValueStorage, isDemoMode } from '../../demoMode';
 import { createScopedCommunicationStorage } from './scopedCommunicationStorage';
 let resolveCareAccount = () => null;
@@ -111,6 +113,10 @@ function createDefaultPictogramOrderingStore() {
   return createPictogramOrderingStore(createDefaultStoragePort());
 }
 
+function createDefaultRemotePreparedBoardsStore() {
+  return createRemotePreparedBoardsStore(createDefaultStoragePort());
+}
+
 export const COMMUNICATION_PREFERENCES_CHANGED_EVENT =
   'cboard-communication-preferences-changed';
 
@@ -168,6 +174,41 @@ export function recordPictogramUsage(boardId, tileId, now) {
     tileId,
     now
   );
+}
+
+export function revertPictogramUsage(boardId, tileId) {
+  return createDefaultPictogramOrderingStore().revertUsage(boardId, tileId);
+}
+
+export function loadRemotePreparedBoardsState() {
+  return createDefaultRemotePreparedBoardsStore().load();
+}
+
+export function grantRemotePreparedBoardPermission(options) {
+  return createDefaultRemotePreparedBoardsStore().grant(options);
+}
+
+export function revokeRemotePreparedBoardPermission(options) {
+  return createDefaultRemotePreparedBoardsStore().revoke(options);
+}
+
+export function stageRemotePreparedBoard(draftBoard, options) {
+  return createDefaultRemotePreparedBoardsStore().stageBoard(
+    draftBoard,
+    options
+  );
+}
+
+export function skipRemotePreparedBoard(boardId) {
+  return createDefaultRemotePreparedBoardsStore().skipBoard(boardId);
+}
+
+export function rejectRemotePreparedBoard(boardId) {
+  return createDefaultRemotePreparedBoardsStore().rejectBoard(boardId);
+}
+
+export function restoreSkippedRemotePreparedBoards() {
+  return createDefaultRemotePreparedBoardsStore().restoreSkipped();
 }
 
 export function loadPersonalImageRuntime() {
@@ -328,6 +369,10 @@ export function recordReceiverPatientFeedback(recordId, feedback) {
   return createDefaultStore().recordReceiverPatientFeedback(recordId, feedback);
 }
 
+export function recordReceiverAnswer(recordId, value) {
+  return createDefaultStore().recordReceiverAnswer(recordId, value);
+}
+
 export function appendReceiverCorrection(entry) {
   return createDefaultStore().appendReceiverCorrection(entry);
 }
@@ -382,14 +427,45 @@ export function overwriteCommunicationSettings(value) {
 
 export function clearPrivatePictograms(now = Date.now()) {
   clearSavedPhraseUndoSession();
+  invalidateImageOperations();
   const store = createDefaultStore();
   store.clearExpressionDrafts();
+  let savedPhrasePreparation = null;
+  try {
+    savedPhrasePreparation = store.loadSavedPhrasePreparation();
+  } catch (_) {
+    savedPhrasePreparation = null;
+  }
   const plan = buildPrivatePictogramClearPlan({
     personalImagePreferences: store.loadAllPersonalImagePreferences(),
     missingTokens: store.loadMissingTokens(),
+    savedPhrases: store.loadCommunicationSavedPhrases(),
+    history: store.loadCommunicationHistory(),
+    receiverRecords: store.loadReceiverRecords(),
+    savedPhrasePreparation,
+    expressionCandidateFeedbackDrafts: store.loadExpressionCandidateFeedbackDrafts(),
+    receiverCorrections: store.loadReceiverCorrections(),
     now
   });
   store.overwriteAllPersonalImagePreferences(plan.personalImagePreferences);
   store.overwriteMissingTokens(plan.missingTokens);
+  if (plan.removedSavedPhraseImageCount > 0) {
+    store.overwriteCommunicationSavedPhrases(plan.savedPhrases);
+  }
+  if (plan.removedHistoryImageCount > 0) {
+    store.overwriteCommunicationHistory(plan.history);
+    store.overwriteReceiverRecords(plan.receiverRecords);
+  }
+  if (plan.savedPhrasePreparationChanged) {
+    store.writeSavedPhrasePreparation(plan.savedPhrasePreparation);
+  }
+  if (plan.draftFeedbackChanged) {
+    store.overwriteExpressionCandidateFeedbackDrafts(
+      plan.expressionCandidateFeedbackDrafts
+    );
+  }
+  if (plan.correctionsChanged) {
+    store.overwriteReceiverCorrections(plan.receiverCorrections);
+  }
   return plan;
 }

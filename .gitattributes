@@ -1,1 +1,11 @@
 scripts/fixtures/holdout-redline-cases.jsonl text eol=lf
+
+# Preserve existing CRLF line endings while checking trailing whitespace.
+scripts/symbol-profiles.cjs whitespace=cr-at-eol
+src/common/communicationSupport/expressionDraft.js whitespace=cr-at-eol
+src/common/communicationSupport/localData.js whitespace=cr-at-eol
+src/common/communicationSupport/repository.js whitespace=cr-at-eol
+src/components/Board/CommunicationSupport/ExpressionLoopPanel.component.test.js whitespace=cr-at-eol
+src/common/communicationSupport/linguisticSupport.js whitespace=cr-at-eol
+src/components/Board/CommunicationSupport/ExpressionLoopPanel.draft.test.js whitespace=cr-at-eol
+src/components/Board/CommunicationSupport/CommunicationManagementDialog.component.js whitespace=cr-at-eol

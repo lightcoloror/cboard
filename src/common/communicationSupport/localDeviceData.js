@@ -1,6 +1,11 @@
 import { normalizeExpressionCandidateFeedbackDraft } from './candidateFeedback';
 import { normalizePersonalImagePreferences } from './personalImagePreferences';
 import {
+  DEVICE_PRIVATE_PICTOGRAM_PROVIDER as ATTRIBUTION_DEVICE_PRIVATE_PROVIDER,
+  getPictogramAttribution,
+  normalizePublicPictogramAttribution
+} from './pictogramAttribution';
+import {
   PICTURE_LIBRARY_ARCHIVE_MANIFEST,
   PICTURE_LIBRARY_CONFLICT_STRATEGIES,
   PICTURE_LIBRARY_ARCHIVE_SCOPES,
@@ -554,6 +559,202 @@ function isPrivateRuntimePictogram(value) {
   return getProvider(value) === DEVICE_PRIVATE_PROVIDER;
 }
 
+function isDeviceLocalImageReference(value) {
+  const image = normalizeText(value);
+  return (
+    /^(?:blob|data|file|local|wxfile):/i.test(image) ||
+    /^https?:\/\/(?:tmp|usr)\//i.test(image) ||
+    /^[a-z]:[\\/]/i.test(image)
+  );
+}
+
+function isPrivateSnapshotItem(item, clearedImageSources = new Set()) {
+  if (!item || typeof item !== 'object') return false;
+  const attribution = getPictogramAttribution(item);
+  const publicAttribution = normalizePublicPictogramAttribution(attribution);
+  const source = item.source;
+  const sourceProvider =
+    source && typeof source === 'object'
+      ? normalizeText(source.provider).toLocaleLowerCase()
+      : normalizeText(source).toLocaleLowerCase();
+  const id = normalizeText(item.id).toLocaleLowerCase();
+  const pictogramId = normalizeText(item.pictogramId).toLocaleLowerCase();
+  const boardId = normalizeText(item.boardId).toLocaleLowerCase();
+  const image = normalizeText(item.image);
+
+  if (
+    (attribution &&
+      attribution.provider === ATTRIBUTION_DEVICE_PRIVATE_PROVIDER) ||
+    sourceProvider === DEVICE_PRIVATE_PROVIDER ||
+    sourceProvider === 'user' ||
+    normalizeText(item.scope).toLocaleLowerCase() === DEVICE_PRIVATE_PROVIDER ||
+    boardId === 'device-private-pictograms' ||
+    id.startsWith('device_private_') ||
+    pictogramId.startsWith('device_private_') ||
+    Boolean(normalizeText(item.personId)) ||
+    (image && clearedImageSources.has(image))
+  ) {
+    return true;
+  }
+
+  return Boolean(image && isDeviceLocalImageReference(image) && !publicAttribution);
+}
+
+function collectPrivateImageSourcesFromList(items, targetSet) {
+  (Array.isArray(items) ? items : []).forEach(item => {
+    if (!item || typeof item !== 'object') return;
+    if (isPrivateSnapshotItem(item, targetSet)) {
+      const image = normalizeText(item.image);
+      if (image) targetSet.add(image);
+    }
+  });
+}
+
+function scrubPrivateOutputItems(items, clearedImageSources) {
+  if (!Array.isArray(items)) return { items, removedCount: 0 };
+  let removedCount = 0;
+  const next = items.map((item, index) => {
+    if (!isPrivateSnapshotItem(item, clearedImageSources)) return item;
+    removedCount += 1;
+    const label = normalizeText(item && item.label) || '图片已清除';
+    return {
+      id: `missing-${index}`,
+      label,
+      textOnly: true
+    };
+  });
+  return { items: next, removedCount };
+}
+
+function scrubPrivateReceiverSequence(items, clearedImageSources) {
+  if (!Array.isArray(items)) return { items, removedCount: 0 };
+  let removedCount = 0;
+  const next = items.map(item => {
+    if (!isPrivateSnapshotItem(item, clearedImageSources)) return item;
+    removedCount += 1;
+    const label = normalizeText(item && (item.label || item.originalToken)) || '图片已清除';
+    const originalToken = normalizeText(item && (item.originalToken || item.label)) || label;
+    return {
+      pictogramId: null,
+      label,
+      source: 'text',
+      boardId: '',
+      matchType: item.matchType === 'online' ? 'manual' : item.matchType || 'manual',
+      confidence: Number.isFinite(Number(item.confidence)) ? item.confidence : 0,
+      originalToken,
+      textOnly: true,
+      ...(item.lookupToken ? { lookupToken: item.lookupToken } : {}),
+      ...(item.sourceSpan ? { sourceSpan: item.sourceSpan } : {})
+    };
+  });
+  return { items: next, removedCount };
+}
+
+function scrubPrivateCollectionEntries(entries, clearedImageSources, timestamp) {
+  let removedCount = 0;
+  const next = (Array.isArray(entries) ? entries : []).map(entry => {
+    if (!entry || typeof entry !== 'object') return entry;
+    let entryChanged = false;
+    const updated = { ...entry };
+    if (Array.isArray(entry.output)) {
+      const scrubbedOutput = scrubPrivateOutputItems(entry.output, clearedImageSources);
+      if (scrubbedOutput.removedCount > 0) {
+        removedCount += scrubbedOutput.removedCount;
+        updated.output = scrubbedOutput.items;
+        entryChanged = true;
+      }
+    }
+    if (Array.isArray(entry.pictogramSequence)) {
+      const scrubbedSequence = scrubPrivateReceiverSequence(entry.pictogramSequence, clearedImageSources);
+      if (scrubbedSequence.removedCount > 0) {
+        removedCount += scrubbedSequence.removedCount;
+        updated.pictogramSequence = scrubbedSequence.items;
+        entryChanged = true;
+      }
+    }
+    if (Array.isArray(entry.confirmedPictures)) {
+      const hasPrivateConfirmed = entry.confirmedPictures.some(picture =>
+        isPrivateSnapshotItem(picture, clearedImageSources)
+      );
+      if (hasPrivateConfirmed) {
+        delete updated.confirmedPictures;
+        removedCount += 1;
+        entryChanged = true;
+      }
+    }
+    if (entry.sourceSnapshot && typeof entry.sourceSnapshot === 'object') {
+      const scrubbedSnapshot = scrubPrivateCollectionEntries(
+        [entry.sourceSnapshot],
+        clearedImageSources,
+        timestamp
+      );
+      if (scrubbedSnapshot.removedCount > 0) {
+        removedCount += scrubbedSnapshot.removedCount;
+        updated.sourceSnapshot = scrubbedSnapshot.items[0];
+        entryChanged = true;
+      }
+    }
+    if (entryChanged) {
+      updated.updatedAt = timestamp;
+    }
+    return updated;
+  });
+  return { items: next, removedCount };
+}
+
+function scrubPrivateCorrections(entries, clearedImageSources) {
+  let changed = false;
+  const next = (Array.isArray(entries) ? entries : []).map(entry => {
+    if (!entry || typeof entry !== 'object') return entry;
+    let entryChanged = false;
+    const updated = { ...entry };
+    ['revisionBefore', 'revisionAfter'].forEach(field => {
+      const revision = entry[field];
+      if (!revision || typeof revision !== 'object') return;
+      const nextRevision = { ...revision };
+      let revisionChanged = false;
+      if (Array.isArray(revision.output)) {
+        const scrubbedOutput = scrubPrivateOutputItems(revision.output, clearedImageSources);
+        if (scrubbedOutput.removedCount > 0) {
+          nextRevision.output = scrubbedOutput.items;
+          revisionChanged = true;
+        }
+      }
+      if (Array.isArray(revision.pictogramSequence)) {
+        const scrubbedSequence = scrubPrivateReceiverSequence(
+          revision.pictogramSequence,
+          clearedImageSources
+        );
+        if (scrubbedSequence.removedCount > 0) {
+          nextRevision.pictogramSequence = scrubbedSequence.items;
+          revisionChanged = true;
+        }
+      }
+      if (revisionChanged) {
+        updated[field] = nextRevision;
+        entryChanged = true;
+      }
+    });
+    if (
+      updated.pictogramIdBefore &&
+      String(updated.pictogramIdBefore).startsWith('device_private_')
+    ) {
+      updated.pictogramIdBefore = null;
+      entryChanged = true;
+    }
+    if (
+      updated.pictogramIdAfter &&
+      String(updated.pictogramIdAfter).startsWith('device_private_')
+    ) {
+      updated.pictogramIdAfter = null;
+      entryChanged = true;
+    }
+    if (entryChanged) changed = true;
+    return updated;
+  });
+  return { items: next, changed };
+}
+
 function clearPrivateMissingToken(record, timestamp) {
   const hasPrivatePictogram =
     isPrivateRuntimePictogram(record.resolvedPictogram) ||
@@ -576,6 +777,12 @@ function clearPrivateMissingToken(record, timestamp) {
 export function buildPrivatePictogramClearPlan({
   personalImagePreferences = [],
   missingTokens = [],
+  savedPhrases = [],
+  history = [],
+  receiverRecords = [],
+  savedPhrasePreparation = null,
+  expressionCandidateFeedbackDrafts = [],
+  receiverCorrections = [],
   now = Date.now()
 } = {}) {
   const preferences = normalizePersonalImagePreferences(
@@ -590,18 +797,109 @@ export function buildPrivatePictogramClearPlan({
       isPrivateRuntimePictogram(record.resolvedPictogram) ||
       isPrivateRuntimePictogram(record.suggestedPictogram)
   );
-  const imageSources = Array.from(
-    new Set(
-      [
-        ...preferences.map(preference => preference.image),
-        ...privateRuntimeRecords.flatMap(record => [
-          record.resolvedPictogram && record.resolvedPictogram.image,
-          record.suggestedPictogram && record.suggestedPictogram.image
-        ])
-      ]
-        .map(normalizeText)
-        .filter(Boolean)
-    )
+  const clearedImageSources = new Set(
+    [
+      ...preferences.map(preference => preference.image),
+      ...privateRuntimeRecords.flatMap(record => [
+        record.resolvedPictogram && record.resolvedPictogram.image,
+        record.suggestedPictogram && record.suggestedPictogram.image
+      ])
+    ]
+      .map(normalizeText)
+      .filter(Boolean)
+  );
+
+  (Array.isArray(savedPhrases) ? savedPhrases : []).forEach(phrase =>
+    collectPrivateImageSourcesFromList(phrase && phrase.output, clearedImageSources)
+  );
+  [...(Array.isArray(history) ? history : []), ...(Array.isArray(receiverRecords) ? receiverRecords : [])]
+    .forEach(entry => {
+      collectPrivateImageSourcesFromList(entry && entry.output, clearedImageSources);
+      collectPrivateImageSourcesFromList(entry && entry.pictogramSequence, clearedImageSources);
+    });
+  if (savedPhrasePreparation && typeof savedPhrasePreparation === 'object') {
+    collectPrivateImageSourcesFromList(savedPhrasePreparation.output, clearedImageSources);
+    collectPrivateImageSourcesFromList(
+      savedPhrasePreparation.pictogramSequence,
+      clearedImageSources
+    );
+    if (
+      savedPhrasePreparation.sourceSnapshot &&
+      typeof savedPhrasePreparation.sourceSnapshot === 'object'
+    ) {
+      collectPrivateImageSourcesFromList(
+        savedPhrasePreparation.sourceSnapshot.output,
+        clearedImageSources
+      );
+    }
+  }
+  (Array.isArray(expressionCandidateFeedbackDrafts)
+    ? expressionCandidateFeedbackDrafts
+    : []
+  ).forEach(draft => {
+    collectPrivateImageSourcesFromList(draft && draft.output, clearedImageSources);
+    collectPrivateImageSourcesFromList(
+      draft && draft.outputSnapshot,
+      clearedImageSources
+    );
+  });
+
+  const scrubbedSavedPhrases = scrubPrivateCollectionEntries(
+    savedPhrases,
+    clearedImageSources,
+    timestamp
+  );
+  const scrubbedHistory = scrubPrivateCollectionEntries(
+    history,
+    clearedImageSources,
+    timestamp
+  );
+  const scrubbedReceiverRecords = scrubPrivateCollectionEntries(
+    receiverRecords,
+    clearedImageSources,
+    timestamp
+  );
+  let nextPreparation = savedPhrasePreparation;
+  let savedPhrasePreparationChanged = false;
+  if (savedPhrasePreparation && typeof savedPhrasePreparation === 'object') {
+    const scrubbedPrep = scrubPrivateCollectionEntries(
+      [savedPhrasePreparation],
+      clearedImageSources,
+      timestamp
+    );
+    if (scrubbedPrep.removedCount > 0) {
+      nextPreparation = scrubbedPrep.items[0];
+      savedPhrasePreparationChanged = true;
+    }
+  }
+  let draftFeedbackChanged = false;
+  const nextFeedbackDrafts = (Array.isArray(expressionCandidateFeedbackDrafts)
+    ? expressionCandidateFeedbackDrafts
+    : []
+  ).map(draft => {
+    if (!draft || typeof draft !== 'object') return draft;
+    let changed = false;
+    const updated = { ...draft };
+    if (Array.isArray(draft.output)) {
+      const s = scrubPrivateOutputItems(draft.output, clearedImageSources);
+      if (s.removedCount > 0) {
+        updated.output = s.items;
+        changed = true;
+      }
+    }
+    if (Array.isArray(draft.outputSnapshot)) {
+      const s = scrubPrivateOutputItems(draft.outputSnapshot, clearedImageSources);
+      if (s.removedCount > 0) {
+        updated.outputSnapshot = s.items;
+        changed = true;
+      }
+    }
+    if (changed) draftFeedbackChanged = true;
+    return updated;
+  });
+  const scrubbedCorrections = scrubPrivateCorrections(
+    receiverCorrections,
+    clearedImageSources
   );
 
   return {
@@ -609,8 +907,20 @@ export function buildPrivatePictogramClearPlan({
     missingTokens: records.map(record =>
       clearPrivateMissingToken(record, timestamp)
     ),
-    imageSources,
+    savedPhrases: scrubbedSavedPhrases.items,
+    history: scrubbedHistory.items,
+    receiverRecords: scrubbedReceiverRecords.items,
+    savedPhrasePreparation: nextPreparation,
+    savedPhrasePreparationChanged,
+    expressionCandidateFeedbackDrafts: nextFeedbackDrafts,
+    draftFeedbackChanged,
+    receiverCorrections: scrubbedCorrections.items,
+    correctionsChanged: scrubbedCorrections.changed,
+    imageSources: Array.from(clearedImageSources),
     removedPreferenceCount: preferences.length,
-    removedRuntimePictogramCount: privateRuntimeRecords.length
+    removedRuntimePictogramCount: privateRuntimeRecords.length,
+    removedSavedPhraseImageCount: scrubbedSavedPhrases.removedCount,
+    removedHistoryImageCount:
+      scrubbedHistory.removedCount + scrubbedReceiverRecords.removedCount
   };
 }

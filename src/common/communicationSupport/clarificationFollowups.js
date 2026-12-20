@@ -189,7 +189,13 @@ export function resolveSupplementedExpressionChoices(output) {
   if (labels[0] === '我') {
     const rest = labels.slice(1);
     const hasCold = rest.some(label => COLD_WATER_WORDS.test(label));
-    if (hasCold && rest.every(label => label === '水' || label === '要' || COLD_WATER_WORDS.test(label))) {
+    if (
+      hasCold &&
+      rest.every(
+        label =>
+          label === '水' || label === '要' || COLD_WATER_WORDS.test(label)
+      )
+    ) {
       return {
         localSentence: '我要冷水。',
         candidates: ['我要冷水。'],
@@ -197,10 +203,26 @@ export function resolveSupplementedExpressionChoices(output) {
       };
     }
     const hasHot = rest.some(label => HOT_WATER_WORDS.test(label));
-    if (hasHot && rest.every(label => label === '水' || label === '要' || HOT_WATER_WORDS.test(label))) {
+    if (
+      hasHot &&
+      rest.every(
+        label => label === '水' || label === '要' || HOT_WATER_WORDS.test(label)
+      )
+    ) {
       return {
         localSentence: '我要热水。',
         candidates: ['我要热水。'],
+        needsPartnerChoice: false
+      };
+    }
+
+    // A full 不要 gives an explicit refusal. Only a bare 不 before a
+    // food or drink needs the refusal-versus-ownership clarification below.
+    if (labels.length === 3 && rest[0] === '不要') {
+      const sentence = `我不要${rest[1]}。`;
+      return {
+        localSentence: sentence,
+        candidates: [sentence],
         needsPartnerChoice: false
       };
     }
@@ -217,7 +239,10 @@ export function resolveSupplementedExpressionChoices(output) {
           label === '喝' ||
           label === '想'
       );
-    if (hasNegDrink && ![`不喝${drinkObj}`, `不想喝${drinkObj}`].includes(rest.join(''))) {
+    if (
+      hasNegDrink &&
+      ![`不喝${drinkObj}`, `不想喝${drinkObj}`].includes(rest.join(''))
+    ) {
       const sentence = `我不想喝${drinkObj}。`;
       return {
         localSentence: sentence,
@@ -602,11 +627,7 @@ export function getClarificationSupplementTiles(output, boards, intl) {
       ['掉了'],
       ['tuyujia-builtin-drop']
     );
-    const findCard = findCatalogTileByLabels(
-      catalog,
-      ['找'],
-      ['S1QA7CcTQ9YW']
-    );
+    const findCard = findCatalogTileByLabels(catalog, ['找'], ['S1QA7CcTQ9YW']);
     const noCard = findCatalogTileByLabels(
       catalog,
       ['不'],
@@ -676,7 +697,11 @@ export function getClarificationQuestionExamples(output) {
   const drink = labels.find(label => DRINKABLE.test(label));
   if (drink) {
     if (drink === '水') {
-      return ['水洒了，还是不想喝水？', '你要冷水，还是想喝热水？', '水洒了吗？'];
+      return [
+        '水洒了，还是不想喝水？',
+        '你要冷水，还是想喝热水？',
+        '水洒了吗？'
+      ];
     }
     return [`${drink}洒了，还是不想喝${drink}？`, `${drink}洒了吗？`];
   }
@@ -689,7 +714,11 @@ export function getClarificationQuestionExamples(output) {
   }
   const obj = labels.find(label => TRANSFERABLE.test(label));
   if (obj) {
-    return [`${obj}掉了，还是找不到${obj}？`, `${obj}掉了吗？`, `你找不到${obj}吗？`];
+    return [
+      `${obj}掉了，还是找不到${obj}？`,
+      `${obj}掉了吗？`,
+      `你找不到${obj}吗？`
+    ];
   }
   return [];
 }
@@ -737,13 +766,15 @@ function buildOptionFromReplySlice(sequenceSlice, replyOutput, originalOutput) {
     const outputItem = Number.isInteger(item.preparedOutputIndex)
       ? replyOutput[item.preparedOutputIndex]
       : null;
-    if (!outputItem || item.textOnly || outputItem.textOnly || !outputItem.image) {
+    if (
+      !outputItem ||
+      item.textOnly ||
+      outputItem.textOnly ||
+      !outputItem.image
+    ) {
       return true;
     }
-    if (
-      item.matchType === 'partial' ||
-      item.source === 'unresolved'
-    ) {
+    if (item.matchType === 'partial' || item.source === 'unresolved') {
       return true;
     }
     const pseudoPicture = {

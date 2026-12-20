@@ -527,6 +527,20 @@ describe('reducer', () => {
       activeBoardId: '123'
     });
   });
+  it('pops exactly one visit even when the same board appears earlier, retaining output', () => {
+    const output = [{ label: 'water' }];
+    const before = {
+      ...initialState,
+      navHistory: ['root', 'parent', 'root'],
+      activeBoardId: 'root',
+      output
+    };
+    const result = boardReducer(before, { type: PREVIOUS_BOARD });
+    expect(result.navHistory).toEqual(['root', 'parent']);
+    expect(result.activeBoardId).toBe('parent');
+    expect(result.output).toBe(output);
+  });
+
   it('should handle previousBoard 2', () => {
     const previousBoard = {
       type: PREVIOUS_BOARD

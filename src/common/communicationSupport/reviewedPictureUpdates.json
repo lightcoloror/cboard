@@ -230,5 +230,26 @@
       "打电话"
     ],
     "version": 9
+  },
+  "pi-home-uncomfortable": {
+    "version": 11,
+    "previous": "/symbols/arasaac/picinterpreter-care/32528.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32528"
+    },
+    "terms": [
+      "我不舒服",
+      "不舒服",
+      "难受"
+    ]
+  },
+  "pi-quick-uncomfortable": {
+    "version": 11,
+    "previous": "/symbols/arasaac/picinterpreter-care/32528.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32528"
+    }
   }
 }

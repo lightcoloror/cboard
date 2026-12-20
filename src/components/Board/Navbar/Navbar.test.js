@@ -1,5 +1,10 @@
 import React from 'react';
 import { shallow } from 'enzyme';
+import { render, unmountComponentAtNode } from 'react-dom';
+import { act } from 'react-dom/test-utils';
+import BackButton from '../../UI/BackButton';
+import LockToggle from '../../UI/LockToggle';
+import SharedIconButton from '../../UI/IconButton';
 
 import Navbar, { Navbar as NavbarComponent } from './Navbar';
 import BoardShare from '../BoardShare';
@@ -8,6 +13,11 @@ import PrintBoardButton from '../../UI/PrintBoardButton';
 import UserIcon from '../../UI/UserIcon';
 import HelpButton from '../../UI/HelpButton';
 import SettingsButton from '../../UI/SettingsButton';
+
+jest.mock('../Board.messages', () => ({
+  __esModule: true,
+  default: { share: { id: 'share', defaultMessage: 'Share' } }
+}));
 
 const mockBoard = {
   name: 'tewt',
@@ -64,4 +74,46 @@ describe('NavBar tests', () => {
     expect(wrapper.find(PrintBoardButton).exists()).toBe(true);
     expect(wrapper.find(FullScreenButton).exists()).toBe(true);
   });
+});
+
+test('compact navigation sends each visible label to its own actionable control', () => {
+  const onLockClick = jest.fn();
+  const onBackClick = jest.fn();
+  const history = { push: jest.fn() };
+  const wrapper = shallow(
+    <NavbarComponent compact intl={{ formatMessage: message => message.defaultMessage }}
+      userData={{}} board={mockBoard} history={history}
+      onBackClick={onBackClick} onLockClick={onLockClick} />
+  );
+  expect(wrapper.find(BackButton).props()).toMatchObject({
+    visibleLabel: '返回上级图板', onClick: onBackClick
+  });
+  expect(wrapper.find(SettingsButton).props()).toMatchObject({ visibleLabel: '设置', to: '/settings' });
+  expect(wrapper.find(LockToggle).props()).toMatchObject({ visibleLabel: '锁定', onClick: onLockClick });
+  expect(wrapper.find(UserIcon).prop('visibleLabel')).toBe('账户');
+  wrapper.find(UserIcon).prop('onClick')();
+  expect(history.push).toHaveBeenCalledWith('/login-signup');
+  wrapper.setProps({ isLocked: true, disabled: true });
+  expect(wrapper.find(BackButton).prop('disabled')).toBe(true);
+  expect(wrapper.find(LockToggle).prop('visibleLabel')).toBe('解锁');
+});
+
+test('label click and icon click each bubble once to the shared button', () => {
+  const onClick = jest.fn();
+  const host = document.body.appendChild(document.createElement('div'));
+  try {
+    act(() => {
+      render(<SharedIconButton onClick={onClick} label="Back" visibleLabel="返回上级图板"><svg /></SharedIconButton>, host);
+    });
+    const button = host.querySelector('button');
+    expect(button.textContent).toBe('返回上级图板');
+    for (const target of [button.querySelector('svg'), Array.from(button.querySelectorAll('span'))
+      .find(node => node.textContent === '返回上级图板' && !node.childElementCount)]) {
+      act(() => { target.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    }
+    expect(onClick).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => { unmountComponentAtNode(host); });
+    host.remove();
+  }
 });

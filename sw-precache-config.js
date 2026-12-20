@@ -45,9 +45,17 @@ module.exports = {
     `${buildPrefix}manifest.json`,
     `${buildPrefix}police-filing.png`,
     `${buildPrefix}audio/ask-price.wav`,
+    `${buildPrefix}audio/ask-item-price.wav`,
+    `${buildPrefix}audio/ask-total-price.wav`,
     `${buildPrefix}static/**/!(*map*)`,
     ...['me', 'you', 'no', 'water'].map(name => buildPath + '/symbols/arasaac/' + name + '.png'),
     ...Object.values(emergencyPictograms).map(image => `${buildPath}${image}`),
+    `${buildPrefix}symbols/mulberry/tuyujia-b1-*.png`,
+    `${buildPrefix}symbols/tuyujia/hold-phone.svg`,
+    `${buildPrefix}symbols/mulberry/telephone_mobile_,_to.svg`,
+    ...['first', 'next', 'toilet_,_go_to_the', 'confused_lady', 'left_hand', 'right_hand', 'tea', 'water']
+      .map(name => `${buildPrefix}symbols/mulberry/${name}.svg`),
+    `${buildPrefix}symbols/arasaac/i_am_pain.png`,
     ...boardImages
   ],
   // Include the main application bundle in a cold offline navigation.

@@ -115,7 +115,6 @@ describe('existing CBoard speech engine lifecycle', () => {
     window.speechSynthesis = originalSpeech;
     global.SpeechSynthesisUtterance = originalUtterance;
   });
-  const alert = () => setTimeout(() => {}, 5000);
   const completed = () => ({
     reason: azure.ResultReason.SynthesizingAudioCompleted,
     audioData: new Uint8Array([1])
@@ -124,23 +123,25 @@ describe('existing CBoard speech engine lifecycle', () => {
   test('undefined speechSynthesis returns no local voices and reports playback failure', async () => {
     window.speechSynthesis = undefined;
     let isolated;
-    jest.isolateModules(() => { isolated = require('../tts').default; });
+    jest.isolateModules(() => {
+      isolated = require('../tts').default;
+    });
     try {
       expect(isolated.isSupported()).toBe(false);
       await expect(isolated.getPlatformVoicesAsync()).resolves.toEqual([]);
       const onend = jest.fn();
       await isolated.speak('测试', { voiceURI: 'missing', onend });
-      expect(onend).toHaveBeenCalledWith(expect.objectContaining({ error: true }));
-    } finally { window.speechSynthesis = platform; }
+      expect(onend).toHaveBeenCalledWith(
+        expect.objectContaining({ error: true })
+      );
+    } finally {
+      window.speechSynthesis = platform;
+    }
   });
 
   test('cancel invalidates delayed Azure synthesis, settles once, and clears its alert', async () => {
     const done = jest.fn();
-    await tts.speak(
-      'synthetic old',
-      { voiceURI: cloud.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic old', { voiceURI: cloud.voiceURI, onend: done });
     const success = sdk.speakTextAsync.mock.calls[0][1];
     tts.cancel();
     success(completed());
@@ -158,11 +159,10 @@ describe('existing CBoard speech engine lifecycle', () => {
       request.promise
     );
     const done = jest.fn();
-    const pending = tts.speak(
-      'synthetic old',
-      { voiceURI: eleven.voiceURI, onend: done },
-      alert
-    );
+    const pending = tts.speak('synthetic old', {
+      voiceURI: eleven.voiceURI,
+      onend: done
+    });
     tts.cancel();
     request.resolve(new Blob(['synthetic']));
     await pending;
@@ -179,11 +179,10 @@ describe('existing CBoard speech engine lifecycle', () => {
     elevenEngine.synthesizeSpeechElevenLabs.mockRejectedValue(
       new Error('network unavailable')
     );
-    const pending = tts.speak(
-      'synthetic retry',
-      { voiceURI: eleven.voiceURI, onend: jest.fn() },
-      alert
-    );
+    const pending = tts.speak('synthetic retry', {
+      voiceURI: eleven.voiceURI,
+      onend: jest.fn()
+    });
     await flush();
     tts.cancel();
     jest.advanceTimersByTime(600);
@@ -195,21 +194,16 @@ describe('existing CBoard speech engine lifecycle', () => {
     expect(platform.speak).not.toHaveBeenCalled();
   });
   test('old cloud callbacks cannot finish or pause a newer playback', async () => {
-    await tts.speak(
-      'synthetic old',
-      { voiceURI: cloud.voiceURI, onend: jest.fn() },
-      alert
-    );
+    await tts.speak('synthetic old', {
+      voiceURI: cloud.voiceURI,
+      onend: jest.fn()
+    });
     sdk.speakTextAsync.mock.calls[0][1](completed());
     await flush();
     const oldEnd = audio.onended;
     tts.cancel();
     const done = jest.fn();
-    await tts.speak(
-      'synthetic new',
-      { voiceURI: cloud.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic new', { voiceURI: cloud.voiceURI, onend: done });
     sdk.speakTextAsync.mock.calls[1][1](completed());
     await flush();
     const pauses = audio.pause.mock.calls.length;
@@ -224,34 +218,150 @@ describe('existing CBoard speech engine lifecycle', () => {
   test('cloud audio rejection completes with an error and releases its object URL', async () => {
     audio.play.mockRejectedValueOnce(new Error('synthetic autoplay refusal'));
     const done = jest.fn();
-    await tts.speak(
-      'synthetic refusal',
-      { voiceURI: cloud.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic refusal', {
+      voiceURI: cloud.voiceURI,
+      onend: done
+    });
     sdk.speakTextAsync.mock.calls[0][1](completed());
     await flush();
     expect(done).toHaveBeenCalledTimes(1);
     expect(done.mock.calls[0][0]).toMatchObject({ error: true });
     expect(window.URL.revokeObjectURL).toHaveBeenCalled();
   });
-  test('missing configured voice ends as an error rather than hanging', async () => {
+  test('binds the native engine after import and falls back to a local Chinese voice', async () => {
+    window.speechSynthesis = undefined;
+    let isolated;
+    jest.isolateModules(() => {
+      isolated = require('../tts').default;
+    });
+    const english = {
+      ...local,
+      voiceURI: 'en',
+      lang: 'en-US',
+      default: true,
+      localService: true
+    };
+    const remote = { ...local, voiceURI: 'remote', localService: false };
+    window.speechSynthesis = platform;
+    voices = [english, remote, local];
+    await expect(isolated.getPlatformVoicesAsync()).resolves.toEqual(voices);
     const done = jest.fn();
-    await tts.speak(
-      'synthetic missing',
-      { voiceURI: 'missing', onend: done },
-      alert
-    );
-    expect(done).toHaveBeenCalledWith(expect.objectContaining({ error: true }));
-    expect(platform.speak).not.toHaveBeenCalled();
+    await isolated.speak('测试', {
+      voiceURI: 'stale',
+      lang: 'zh-TW',
+      onend: done
+    });
+    const utterance = platform.speak.mock.calls[0][0];
+    expect(utterance.voice).toBe(local);
+    utterance.onend();
+    expect(done).toHaveBeenCalledTimes(1);
   });
+
+  test('ignores empty voice events, uses late voices and updates settings', async () => {
+    const engine = new EventTarget();
+    engine.getVoices = () => voices;
+    engine.speak = platform.speak;
+    engine.cancel = platform.cancel;
+    const remove = jest.spyOn(engine, 'removeEventListener');
+    window.speechSynthesis = engine;
+    voices = [];
+    const store = configureMockStore([thunk])({
+      speech: { voices: [], options: { voiceURI: 'stale', lang: 'zh-CN' } }
+    });
+    try {
+      const pending = store.dispatch(speechActions.speak('测试'));
+      engine.dispatchEvent(new Event('voiceschanged'));
+      expect(platform.speak).not.toHaveBeenCalled();
+      voices = [local];
+      engine.dispatchEvent(new Event('voiceschanged'));
+      await pending;
+      expect(platform.speak.mock.calls[0][0].voice).toBe(local);
+      expect(remove).toHaveBeenCalledWith(
+        'voiceschanged',
+        expect.any(Function)
+      );
+      expect(store.getActions()).toContainEqual(
+        expect.objectContaining({
+          voiceURI: local.voiceURI,
+          lang: local.lang
+        })
+      );
+      platform.speak.mock.calls[0][0].onend();
+    } finally {
+      window.speechSynthesis = platform;
+    }
+  });
+
+  test('the provider listener still sees a voice arriving after discovery times out', async () => {
+    const engine = new EventTarget();
+    engine.getVoices = () => voices;
+    window.speechSynthesis = engine;
+    voices = [];
+    const onVoices = jest.fn();
+    const stop = tts.observePlatformVoices(onVoices);
+    try {
+      const pending = tts.getPlatformVoicesAsync();
+      jest.advanceTimersByTime(7000);
+      await expect(pending).resolves.toEqual([]);
+      voices = [local];
+      engine.dispatchEvent(new Event('voiceschanged'));
+      expect(onVoices).toHaveBeenCalledWith([local]);
+      stop();
+      engine.dispatchEvent(new Event('voiceschanged'));
+      expect(onVoices).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+      window.speechSynthesis = platform;
+    }
+  });
+
+  test('uses the local browser default when the requested language is missing', async () => {
+    const english = {
+      voiceURI: 'en',
+      lang: 'en-US',
+      default: true,
+      localService: true
+    };
+    voices = [english];
+    await tts.speak('测试', { lang: 'zh-CN', onend: jest.fn() });
+    const utterance = platform.speak.mock.calls[0][0];
+    expect(utterance.voice).toBe(english);
+    utterance.onend();
+  });
+
+  test('cloud wait stays pending at 5s and a later success clears the failure state', async () => {
+    const store = configureMockStore([thunk])({
+      speech: { voices: [local, cloud], options: { voiceURI: cloud.voiceURI } }
+    });
+    const failed = jest.fn();
+    const succeeded = jest.fn();
+    window.addEventListener('tuyujia-speech-failed', failed);
+    window.addEventListener('tuyujia-speech-succeeded', succeeded);
+    try {
+      await store.dispatch(speechActions.speak('测试'));
+      sdk.speakTextAsync.mock.calls[0][2]();
+      expect(failed).toHaveBeenCalledTimes(1);
+      await store.dispatch(speechActions.speak('测试'));
+      jest.advanceTimersByTime(5500);
+      expect(failed).toHaveBeenCalledTimes(1);
+      expect(succeeded).not.toHaveBeenCalled();
+      sdk.speakTextAsync.mock.calls[1][1](completed());
+      await flush();
+      audio.onended();
+      await flush();
+      expect(succeeded).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('tuyujia-speech-failed', failed);
+      window.removeEventListener('tuyujia-speech-succeeded', succeeded);
+    }
+  });
+
   test('native speech error ends once even when the browser also emits ended', async () => {
     const done = jest.fn();
-    await tts.speak(
-      'synthetic native',
-      { voiceURI: local.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic native', {
+      voiceURI: local.voiceURI,
+      onend: done
+    });
     const utterance = platform.speak.mock.calls[0][0];
     expect(utterance.onerror).toEqual(expect.any(Function));
     utterance.onerror({ error: 'audio-busy' });
@@ -261,11 +371,10 @@ describe('existing CBoard speech engine lifecycle', () => {
   });
   test('a synthesis that never responds times out and cannot play later', async () => {
     const done = jest.fn();
-    await tts.speak(
-      'synthetic timeout',
-      { voiceURI: cloud.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic timeout', {
+      voiceURI: cloud.voiceURI,
+      onend: done
+    });
     jest.advanceTimersByTime(60000);
     sdk.speakTextAsync.mock.calls[0][1](completed());
     await flush();
@@ -278,11 +387,10 @@ describe('existing CBoard speech engine lifecycle', () => {
   });
   test('native speech that never ends is cancelled on timeout', async () => {
     const done = jest.fn();
-    await tts.speak(
-      'synthetic native timeout',
-      { voiceURI: local.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic native timeout', {
+      voiceURI: local.voiceURI,
+      onend: done
+    });
     jest.advanceTimersByTime(60000);
     expect(platform.cancel).toHaveBeenCalled();
     expect(done).toHaveBeenCalledWith(
@@ -291,11 +399,10 @@ describe('existing CBoard speech engine lifecycle', () => {
   });
   test('synchronous native end during cancel reports stopped, not successful speech', async () => {
     const done = jest.fn();
-    await tts.speak(
-      'synthetic native',
-      { voiceURI: local.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic native', {
+      voiceURI: local.voiceURI,
+      onend: done
+    });
     const utterance = platform.speak.mock.calls[0][0];
     platform.cancel.mockImplementationOnce(() => utterance.onend());
     tts.cancel();
@@ -311,11 +418,10 @@ describe('existing CBoard speech engine lifecycle', () => {
     const original = tts.getPlatformVoicesAsync;
     tts.getPlatformVoicesAsync = jest.fn(() => discovery.promise);
     const done = jest.fn();
-    const pending = tts.speak(
-      'synthetic waiting',
-      { voiceURI: local.voiceURI, onend: done },
-      alert
-    );
+    const pending = tts.speak('synthetic waiting', {
+      voiceURI: local.voiceURI,
+      onend: done
+    });
     tts.cancel();
     voices = [local];
     await original.call(tts);
@@ -327,11 +433,10 @@ describe('existing CBoard speech engine lifecycle', () => {
   });
   test('native and media stop failures still settle requests and clear timers', async () => {
     const done = jest.fn();
-    await tts.speak(
-      'synthetic native',
-      { voiceURI: local.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic native', {
+      voiceURI: local.voiceURI,
+      onend: done
+    });
     platform.cancel.mockImplementationOnce(() => {
       throw new Error('synthetic stop failure');
     });
@@ -347,17 +452,15 @@ describe('existing CBoard speech engine lifecycle', () => {
   test('cloud media error settles once and the next queued clip can play', async () => {
     const first = jest.fn(),
       second = jest.fn();
-    await tts.speak(
-      'synthetic first',
-      { voiceURI: cloud.voiceURI, onend: first },
-      alert
-    );
+    await tts.speak('synthetic first', {
+      voiceURI: cloud.voiceURI,
+      onend: first
+    });
     sdk.speakTextAsync.mock.calls[0][1](completed());
-    await tts.speak(
-      'synthetic second',
-      { voiceURI: cloud.voiceURI, onend: second },
-      alert
-    );
+    await tts.speak('synthetic second', {
+      voiceURI: cloud.voiceURI,
+      onend: second
+    });
     sdk.speakTextAsync.mock.calls[1][1](completed());
     expect(audio.play).toHaveBeenCalledTimes(1);
     const oldEnd = audio.onended;
@@ -375,19 +478,14 @@ describe('existing CBoard speech engine lifecycle', () => {
     expect(jest.getTimerCount()).toBe(0);
   });
   test('stale Azure failure cannot reset the synthesizer used by a new request', async () => {
-    await tts.speak(
-      'synthetic old',
-      { voiceURI: cloud.voiceURI, onend: jest.fn() },
-      alert
-    );
+    await tts.speak('synthetic old', {
+      voiceURI: cloud.voiceURI,
+      onend: jest.fn()
+    });
     const oldError = sdk.speakTextAsync.mock.calls[0][2];
     tts.cancel();
     const done = jest.fn();
-    await tts.speak(
-      'synthetic new',
-      { voiceURI: cloud.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic new', { voiceURI: cloud.voiceURI, onend: done });
     oldError(new Error('synthetic late failure'));
     expect(sdk.close).not.toHaveBeenCalled();
     expect(done).not.toHaveBeenCalled();
@@ -401,11 +499,10 @@ describe('existing CBoard speech engine lifecycle', () => {
       new Error('synthetic unsupported voice')
     );
     const done = jest.fn();
-    await tts.speak(
-      'synthetic original, no paraphrase',
-      { voiceURI: eleven.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic original, no paraphrase', {
+      voiceURI: eleven.voiceURI,
+      onend: done
+    });
     expect(platform.speak).toHaveBeenCalledWith(
       expect.objectContaining({ text: 'synthetic original, no paraphrase' })
     );
@@ -414,19 +511,17 @@ describe('existing CBoard speech engine lifecycle', () => {
     expect(jest.getTimerCount()).toBe(0);
   });
   test('after cancellation a new local request works and does not revive old cloud audio', async () => {
-    await tts.speak(
-      'synthetic cloud',
-      { voiceURI: cloud.voiceURI, onend: jest.fn() },
-      alert
-    );
+    await tts.speak('synthetic cloud', {
+      voiceURI: cloud.voiceURI,
+      onend: jest.fn()
+    });
     const oldSuccess = sdk.speakTextAsync.mock.calls[0][1];
     tts.cancel();
     const done = jest.fn();
-    await tts.speak(
-      'synthetic local',
-      { voiceURI: local.voiceURI, onend: done },
-      alert
-    );
+    await tts.speak('synthetic local', {
+      voiceURI: local.voiceURI,
+      onend: done
+    });
     oldSuccess(completed());
     expect(audio.play).not.toHaveBeenCalled();
     platform.speak.mock.calls[0][0].onend();
@@ -434,7 +529,7 @@ describe('existing CBoard speech engine lifecycle', () => {
   });
   test('real action and engine keep the next native frame speaking after the previous callback', async () => {
     const store = configureMockStore([thunk])({
-      speech: { options: { voiceURI: local.voiceURI } }
+      speech: { voices: [local], options: { voiceURI: local.voiceURI } }
     });
     await store.dispatch(
       speechActions.speak('synthetic first', () => {
@@ -455,7 +550,7 @@ describe('existing CBoard speech engine lifecycle', () => {
   });
   test('real action and cloud timeout release waiting state; a new local request remains usable', async () => {
     const store = configureMockStore([thunk])({
-      speech: { options: { voiceURI: cloud.voiceURI } }
+      speech: { voices: [local, cloud], options: { voiceURI: cloud.voiceURI } }
     });
     const done = jest.fn();
     await store.dispatch(speechActions.speak('synthetic timeout', done));

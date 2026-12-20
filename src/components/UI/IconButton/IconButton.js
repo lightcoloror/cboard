@@ -1,5 +1,6 @@
 import React, { Fragment } from 'react';
 import PropTypes from 'prop-types';
+import Button from '@material-ui/core/Button';
 import Tooltip from '@material-ui/core/Tooltip';
 import MUIIconButton from '@material-ui/core/IconButton';
 
@@ -24,6 +25,7 @@ const propTypes = {
    *
    */
   label: PropTypes.string.isRequired,
+  visibleLabel: PropTypes.string,
   /**
    *
    */
@@ -34,7 +36,7 @@ const propTypes = {
   to: PropTypes.string
 };
 
-function IconButton({ children, component, to, label, disabled, onClick }) {
+function IconButton({ children, component, to, label, visibleLabel, disabled, onClick }) {
   const child = React.Children.only(children);
 
   const iconButtonProps = {
@@ -45,6 +47,23 @@ function IconButton({ children, component, to, label, disabled, onClick }) {
     'aria-label': label,
     color: 'inherit'
   };
+
+  if (visibleLabel) {
+    return (
+      <Button
+        className="IconButton--withLabel"
+        component={component}
+        disabled={disabled}
+        onClick={onClick}
+        to={to}
+        {...(to ? { role: 'link' } : {})}
+        color="inherit"
+        startIcon={child}
+      >
+        <span>{visibleLabel}</span>
+      </Button>
+    );
+  }
 
   const disableIconButtondStyle = {
     color: 'rgba(255, 255, 255, 0.26)'

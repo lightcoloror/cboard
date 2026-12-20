@@ -132,11 +132,21 @@ async function core(page, base, expect, check, label) {
     await expect(receive).toHaveAttribute('aria-pressed', 'false');
     await checkLayout(page, expect);
   });
-  await check(label + ' 快捷例句生成图卡', async () => {
+  await check(label + ' 输入家属原话生成图卡', async () => {
     await press(page, receive);
-    await press(page, button(page.locator('.CommunicationSupportPanel__examples'), '想喝水'));
-    await expect(page.locator('#receiver-input')).toHaveValue('想喝水');
-    await press(page, page.locator('.CommunicationSupportPanel__matchButton'));
+    for (const phrase of ['想喝水', '要喝牛奶', '想要苹果', '头疼', '开心', '渴']) {
+      await expect(button(page.locator('.CommunicationSupportPanel__examples'), phrase)).toHaveCount(0);
+    }
+    const ocr = button(page, '图片识字');
+    await expect(ocr).toBeHidden();
+    await press(page, button(page, '更多输入工具'));
+    await expect(ocr).toBeVisible();
+    await press(page, button(page, '收起输入工具'));
+    const input = page.locator('#receiver-input');
+    if (!await input.isVisible()) await press(page, button(page, '改用打字'));
+    await input.fill('想喝水');
+    await expect(input).toHaveValue('想喝水');
+    await press(page, button(page, '生成图片序列'));
     const results = page.locator('.CommunicationSupportPanel__results');
     await expect(results).toBeVisible();
     await expect(results.locator('img').first()).toBeVisible();
@@ -231,6 +241,46 @@ async function probeBrowser(base, channel, check, report) {
       });
     });
 
+    await check('浏览器本地语音成功回调并清除失败横幅', async () => {
+      await withPage(360, 640, {}, async (page, errors) => {
+        await page.addInitScript(() => {
+          const engine = new EventTarget();
+          const voice = { voiceURI: 'gate-local-zh', name: 'Gate Chinese',
+            lang: 'zh-CN', localService: true, default: true };
+          window.gateSpeechCompletions = 0;
+          engine.getVoices = () => [voice];
+          engine.cancel = () => {};
+          engine.speak = utterance => setTimeout(() => {
+            if (window.gateSpeechFails) {
+              utterance.onerror({ error: 'audio-busy' });
+            } else {
+              window.gateSpeechCompletions++;
+              utterance.onend();
+            }
+          }, 0);
+          Object.defineProperty(window, 'speechSynthesis', { value: engine, configurable: true });
+          window.SpeechSynthesisUtterance = function(text) { this.text = text; };
+        });
+        await openBoard(page, base, expect);
+        await button(page, '紧急求助').tap();
+        const dialog = page.getByRole('dialog', { name: '紧急求助' });
+        const speak = dialog.getByRole('button', { name: /^朗读紧急短句/ }).first();
+        const banner = page.locator('.Board__speechNotice');
+        await speak.tap();
+        await expect.poll(() => page.evaluate(() => window.gateSpeechCompletions)).toBe(1);
+        await expect(page.getByText(/暂时无法播放声音/)).toHaveCount(0);
+        await page.evaluate(() => { window.gateSpeechFails = true; });
+        await speak.tap();
+        await expect(banner).toContainText('暂时无法播放声音');
+        await page.evaluate(() => { window.gateSpeechFails = false; });
+        await speak.tap();
+        await expect.poll(() => page.evaluate(() => window.gateSpeechCompletions)).toBe(2);
+        await expect(page.getByText(/暂时无法播放声音/)).toHaveCount(0);
+        assert.deepEqual(errors, []);
+      });
+      return { speechBackend: 'browser Web Speech API fixture', successfulCompletions: 2 };
+    });
+
     await check('无语音合成时主动播报给出安静提示且无 pageerror', async () => {
       await withPage(360, 640, {}, async (page, errors) => {
         await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
@@ -306,6 +356,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     channel: { type: 'string', default: 'beta' },
     'skip-build': { type: 'boolean' },
+    'skip-e2e': { type: 'boolean' },
     'output-dir': { type: 'string', default: 'release-gate-output' }
   } });
   const { channel } = values;
@@ -370,6 +421,22 @@ async function main() {
           await check('Playwright 执行环境', () => probeBrowser('http://' + host + ':' + port, channel, check, report));
         } finally {
           await check('停止预览并重新绑定端口', () => releasePort(server, port));
+        }
+      }
+      if (channel === 'stable') {
+        const name = '双向沟通 E2E（轨 1）';
+        if (values['skip-e2e']) report.checks.push({ name, status: 'SKIP', details: '--skip-e2e' });
+        else {
+          const e2eOut = path.join(out, 'bidirectional-e2e');
+          await check(name, async () => {
+            try {
+              await runCommand(process.execPath, ['e2e/run-e2e.cjs', '--mode', 'core',
+                '--build-dir', build, '--output-dir', e2eOut]);
+            } catch (error) {
+              throw new Error(error.message + '\nE2E 报告：' + e2eOut, { cause: error });
+            }
+            return { outputDir: e2eOut };
+          });
         }
       }
     }

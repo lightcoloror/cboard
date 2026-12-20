@@ -93,7 +93,7 @@ describe('communication API calls', () => {
         turns: [
           {
             direction: 'express',
-            text: 'PRIVATE_HISTORY_SENTINEL',
+            text: 'PRIVATE_HISTORY_SENTINEL：合成姓名柯样本，虚构样本路 900 号',
             candidateFeedback: [
               { sentence: 'PRIVATE_FEEDBACK_SENTINEL', feedback: 'up' }
             ]
@@ -109,6 +109,8 @@ describe('communication API calls', () => {
     expect(sent.context.recentSentences).toEqual([]);
     expect(sent.context.candidateFeedback).toEqual([]);
     expect(JSON.stringify(sent)).not.toContain('PRIVATE_');
+    expect(JSON.stringify(sent)).not.toContain('柯样本');
+    expect(JSON.stringify(sent)).not.toContain('样本路 900 号');
   });
 
   afterEach(() => {

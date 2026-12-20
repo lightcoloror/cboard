@@ -24,6 +24,7 @@ export class GridContainer extends PureComponent {
     gap: PropTypes.number,
     children: PropTypes.node,
     edit: PropTypes.bool,
+    rowSizingHeight: PropTypes.number,
     onLayoutChange: PropTypes.func
   };
 
@@ -73,7 +74,7 @@ export class GridContainer extends PureComponent {
     return matching;
   }
 
-  calcRowHeight(height) {
+  calcRowHeight() {
     // todo: rewrite this with variable caching
     const breakpoints = ['lg', 'md', 'sm', 'xs', 'xxs'];
     let rowHeight;
@@ -90,7 +91,7 @@ export class GridContainer extends PureComponent {
         const padding = this.props.gap * (rows - 1);
         const margin = this.props.gap * 2;
         const spaceBetween = margin + padding;
-        const gridHeight = this.props.size.height;
+        const gridHeight = this.props.rowSizingHeight ?? this.props.size.height;
         rowHeight = (gridHeight - spaceBetween) / rows;
         break;
       }
@@ -146,7 +147,7 @@ export class GridContainer extends PureComponent {
           cols={cols}
           layouts={this.generateLayouts()}
           width={size.width}
-          rowHeight={this.calcRowHeight(size.height)}
+          rowHeight={this.calcRowHeight()}
           containerPadding={[gap, gap]}
           margin={[gap, gap]}
           isDraggable={edit}

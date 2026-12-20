@@ -258,6 +258,57 @@ describe('CommunicationSupportPanel receiver flow', () => {
     initiallyExpanded: true
   };
 
+  test('patient expression is inside the scroll-collapse region and receiver content is outside it', () => {
+    const wrapper = mount(<CommunicationSupportPanel {...props} simplified output={mockedOutput} />);
+    try {
+      const region = wrapper.find('.CommunicationSupportPanel__collapsibleExpression');
+      expect(region.find('#communication-expression-panel').exists()).toBe(true);
+      expect(region.find('ExpressionLoopPanel').exists()).toBe(true);
+      expect(region.find('CommunicationReceiverDialog').exists()).toBe(false);
+      expect(wrapper.find('#communication-caregiver-tools').parents()
+        .someWhere(node => node.hasClass('CommunicationSupportPanel__collapsibleExpression'))).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('N48: a settings response arriving after storage scope changes cannot write to the new profile', async () => {
+    let resolveSettings;
+    API.getSettings.mockImplementationOnce(() => new Promise(resolve => { resolveSettings = resolve; }));
+    localData.getCommunicationStorageScopeKey.mockReturnValue('synthetic-profile-a');
+    localData.overwriteCommunicationSettings.mockClear();
+    API.updateSettings.mockClear();
+    const wrapper = mount(<CommunicationSupportPanel {...props} isLogged />);
+    try {
+      localData.getCommunicationStorageScopeKey.mockReturnValue('synthetic-profile-b');
+      await act(async () => { resolveSettings({}); });
+      expect(localData.overwriteCommunicationSettings).not.toHaveBeenCalled();
+      expect(API.updateSettings).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('N48: switching into a corrupt receiver store shows the retry screen and preserves the previous scope', () => {
+    localData.getCommunicationStorageScopeKey.mockReturnValue('synthetic-profile-a');
+    const wrapper = mount(<CommunicationSupportPanel {...props} />);
+    const loadReceiverRecords = localData.loadReceiverRecords.getMockImplementation();
+    try {
+      localData.getCommunicationStorageScopeKey.mockReturnValue('synthetic-profile-b');
+      localData.loadReceiverRecords.mockImplementation(() => { throw new SyntaxError('invalid JSON'); });
+      act(() => wrapper.setProps({ accountId: 'synthetic-profile-b' }));
+      expect(wrapper.text()).toContain('本机接收草稿暂时无法读取');
+      expect(localData.overwriteReceiverRecords).not.toHaveBeenCalled();
+      localData.loadReceiverRecords.mockImplementation(loadReceiverRecords);
+      act(() => wrapper.find('button').filterWhere(node => node.text() === '重试读取草稿').simulate('click'));
+      wrapper.update();
+      expect(wrapper.text()).not.toContain('本机接收草稿暂时无法读取');
+    } finally {
+      localData.loadReceiverRecords.mockImplementation(loadReceiverRecords);
+      wrapper.unmount();
+    }
+  });
+
   test('committed import, consecutive deletes and undo refresh the canonical list without another CAS write', async () => {
     const actual = jest.requireActual('../../../common/communicationSupport/localData');
     const { buildCommunicationSavedPhraseExport } = jest.requireActual('../../../common/communicationSupport/savedPhraseManagement');
@@ -2254,6 +2305,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
       act(() => {
         wrapper.find(PatientActionButton).filterWhere(n => n.prop('action') === PATIENT_ACTION_IDS.confirm).first().prop('onClick')();
       });
+      wrapper.update();
+      expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
+      wrapper.find('button[data-confirm-source="self"]').simulate('click');
       wrapper.update();
       const expressRecords = history.filter(item => item.direction === 'express' && item.recordStatus === 'confirmed');
       expect(expressRecords).toHaveLength(1);

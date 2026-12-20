@@ -1,0 +1,77 @@
+import { simplifyTraditionalChineseText } from './dialectNormalization';
+
+export const drinkChoice = /^(?:你)?(?:想|要)?[喝饮飲]([水茶])(?:还是|還是|定[係系]?)(?:[喝饮飲])?([水茶])[？?]?$/u;
+const toiletQuestion = /^(?:你)?(?:(?:去|上)厕所吗|(?:是不是|係唔係|系唔系)(?:去|上)厕所)[？?]?$/u;
+export const handQuestion = /^(左|右)手(不?)[痛疼](?:还是|還是)(左|右)手(不?)[痛疼][？?]?$/u;
+
+export function receiverQuestionKind(value) {
+  const text = String(value || '').trim();
+  const simplified = simplifyTraditionalChineseText(text);
+  const drinks = drinkChoice.exec(text);
+  if (drinks && drinks[1] !== drinks[2]) return 'drink';
+  if (toiletQuestion.test(simplified)) return 'toilet';
+  const hands = handQuestion.exec(simplified);
+  if (hands && hands[1] !== hands[3]) return 'hands';
+  if (/(?:水|茶).*(?:还是|還是|定[係系]?).*(?:水|茶)/u.test(text)) return 'check';
+  return null;
+}
+
+const withdrawal = /^((?:(?:热水|熱水|冷水|凍水|冻水)[，,])*)(热水|熱水|冷水|凍水|冻水)[，,](?:唔[係系]|不是)[，,]要(热水|熱水|冷水|凍水|冻水)[。.!！]?$/u;
+const waterTemperature = word => /[热熱]/u.test(word) ? 'hot' : 'cold';
+const aliases = new Map([
+  ['係唔係', '是不是'], ['系唔系', '是不是'], ['唔係', '不是'], ['唔系', '不是'],
+  ['唔要', '不要'], ['唔想', '不想'], ['唔舒服', '不舒服'], ['唔好意思', '不好意思'],
+  ['去厕所', '上厕所'], ['去廁所', '上厕所'], ['凍水', '冷水'], ['冻水', '冷水']
+]);
+
+export function receiverWithdrawal(value) {
+  const text = String(value || '').trim();
+  const match = withdrawal.exec(text);
+  return match && waterTemperature(match[2]) !== waterTemperature(match[3])
+    ? { preceding: Array.from(match[1]).length, previous: match[2], next: match[3], prefix: text.lastIndexOf('要') }
+    : null;
+}
+
+export function receiverStructuralToken(text, token, start) {
+  const correction = receiverWithdrawal(text);
+  const leading = Array.from(String(text || '').match(/^\s*/u)[0]).length;
+  if (correction && (/^(?:唔[係系]|不是)$/u.test(token) ||
+      token === '要' && start === leading + correction.prefix)) return true;
+  switch (receiverQuestionKind(text)) {
+    case 'toilet': return /^(吗|嗎|是不是|係唔係|系唔系)$/u.test(token);
+    case 'drink':
+    case 'hands': return /^(还是|還是|定[係系]?)$/u.test(token);
+    default: return false;
+  }
+}
+
+// Each replacement maps to its original Unicode positions. An expanded word
+// can only be matched as a whole, so no row can claim a partial source span.
+export function projectReceiverSource(value, names = []) {
+  const text = String(value || '');
+  const points = Array.from(text);
+  const terms = [...names].sort((a, b) => b.length - a.length);
+  const isDrinkQuestion = receiverQuestionKind(text) === 'drink';
+  const bounds = [0];
+  let matchedText = '';
+  for (let i = 0; i < points.length;) {
+    const tail = points.slice(i).join('');
+    const name = terms.find(term => tail.startsWith(term));
+    const word = name || /^(?:係唔係|系唔系|唔係|唔系|唔要|唔想|唔舒服|唔好意思|去[厕廁]所|凍水|冻水)/u.exec(tail)?.[0] ||
+      (isDrinkQuestion && /^定[係系]?/u.exec(tail)?.[0]) || points[i];
+    let normalized = word;
+    if (!name) {
+      if (isDrinkQuestion && /^定[係系]?$/u.test(word)) normalized = '还是';
+      else if (/^[饮飲][水茶](?=$|[\s\p{P}定还還啦咗了先再和同])/u.test(tail)) normalized = '喝';
+      else normalized = aliases.get(word) || simplifyTraditionalChineseText(word);
+    }
+    const size = Array.from(word).length;
+    const outputSize = Array.from(normalized).length;
+    for (let offset = 1; offset <= outputSize; offset += 1) {
+      bounds.push(offset === outputSize ? i + size : size === outputSize ? i + offset : null);
+    }
+    matchedText += normalized;
+    i += size;
+  }
+  return { text, points, matchedText, bounds };
+}

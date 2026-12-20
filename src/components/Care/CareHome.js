@@ -642,6 +642,20 @@ function CareHome({ intl }) {
                 setNotice('最近使用记录保存失败，当前表达仍可继续。');
               }
             }}
+            onRevertPictogramUsage={(boardId, tileId) => {
+              const instance = engine.current;
+              if (
+                !instance ||
+                instance.scope.profileId !== active.id ||
+                instance.accountId !== who.id
+              )
+                return;
+              try {
+                setOrdering(
+                  instance.orderingStore.revertUsage(boardId, tileId)
+                );
+              } catch (_) {}
+            }}
             displaySettings={{
               fontSize:
                 {

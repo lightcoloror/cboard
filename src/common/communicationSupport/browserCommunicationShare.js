@@ -4,6 +4,10 @@ import {
   buildReceiverShareLayout,
   renderReceiverShareLayout
 } from './communicationShare';
+import {
+  claimReceiverSharePermission,
+  projectReceiverShareItems
+} from './receiverSharePrivacy';
 
 function isShareCancellation(error) {
   const name = String(error && error.name);
@@ -148,11 +152,14 @@ export function createBrowserCommunicationSharePort(dependencies = {}) {
     },
 
     async shareReceiverImage(items, options = {}) {
-      // Same request-validity contract as the existing mini-program share port.
+      const { destination, permission } = options;
+      const grant = claimReceiverSharePermission(permission, items, destination);
       let abandoned = false;
       let timer = null;
       const isCurrent = () =>
-        !abandoned && (!options.isCurrent || options.isCurrent());
+        !abandoned &&
+        (!options.isCurrent || options.isCurrent()) &&
+        (!grant || grant.isCurrent());
       const cancelled = () => ({
         ok: false,
         cancelled: true,
@@ -161,7 +168,12 @@ export function createBrowserCommunicationSharePort(dependencies = {}) {
       const timeoutError = new Error('Receiver image rendering timed out');
       try {
         if (!isCurrent()) return cancelled();
-        const shareDocument = buildReceiverShareDocument(items, options);
+        if (
+          (destination !== undefined && !['share', 'download'].includes(destination)) ||
+          (permission && !grant)
+        ) return cancelled();
+        const outputItems = projectReceiverShareItems(items, grant?.selectedIndices);
+        const shareDocument = buildReceiverShareDocument(outputItems, options);
         const layout = buildReceiverShareLayout(shareDocument);
         if (!layout) {
           return { ok: false, message: '请先生成图片序列再分享。' };
@@ -198,7 +210,9 @@ export function createBrowserCommunicationSharePort(dependencies = {}) {
         timer = null;
         if (!isCurrent()) return cancelled();
         const fileName = '图语家接收图片.png';
-        const file = createFile(blob, fileName);
+        const failedImageCount = renderResult.failedImageCount -
+          layout.imageBlocks.filter(block => !block.source).length;
+        const file = destination === 'download' ? null : createFile(blob, fileName);
         const canShareFile = Boolean(
           file &&
             navigatorRef &&
@@ -207,6 +221,7 @@ export function createBrowserCommunicationSharePort(dependencies = {}) {
             navigatorRef.canShare({ files: [file] })
         );
 
+        if (!isCurrent()) return cancelled();
         if (canShareFile) {
           try {
             await navigatorRef.share({
@@ -217,9 +232,9 @@ export function createBrowserCommunicationSharePort(dependencies = {}) {
             return {
               ok: true,
               mode: 'shared',
-              message: renderResult.failedImageCount
+              message: failedImageCount
                 ? `分享面板已打开；${
-                    renderResult.failedImageCount
+                    failedImageCount
                   } 张图片加载失败，已用问号标记。`
                 : '图片分享面板已打开。'
             };
@@ -231,18 +246,24 @@ export function createBrowserCommunicationSharePort(dependencies = {}) {
         }
 
         if (!isCurrent()) return cancelled();
+        if (destination === 'share') {
+          return { ok: false, message: '系统分享不可用。可返回预览，另行选择下载。' };
+        }
         downloadBlob(blob, fileName);
         return {
           ok: true,
           mode: 'downloaded',
-          message: renderResult.failedImageCount
-            ? `已下载图片；${
-                renderResult.failedImageCount
+          message: failedImageCount
+            ? `已发起图片下载；${
+                failedImageCount
               } 张图片加载失败，已用问号标记。`
-            : '当前浏览器不支持图片分享，已下载图片。'
+            : '已发起图片下载。'
         };
       } catch (error) {
-        if (options.isCurrent && !options.isCurrent()) return cancelled();
+        if (
+          (options.isCurrent && !options.isCurrent()) ||
+          (grant && !grant.isCurrent())
+        ) return cancelled();
         if (error === timeoutError) {
           return {
             ok: false,

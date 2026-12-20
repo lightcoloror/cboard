@@ -94,6 +94,31 @@ describe('ExpressionLoopPanel', () => {
     candidateAutoplayDelaySeconds: 0
   };
 
+  test('N37 saves exact partner wording only after the person confirms it', () => {
+    const original = [{ id: 'no', label: '不要' }, output[1]];
+    const wrapper = mount(<ExpressionLoopPanel {...props} output={original} partnerClarification />);
+    const sentence = '不要加水。';
+    wrapper.find('button[aria-controls="expression-sentence-tools"]').simulate('click');
+    wrapper.find('#expression-partner-wording').simulate('change', { target: { value: sentence } });
+    wrapper.find('form').filterWhere(form => form.find('#expression-partner-wording').exists())
+      .simulate('submit', { preventDefault() {} });
+    focusCandidate(wrapper);
+    findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    expect(onAppendHistory).not.toHaveBeenCalled();
+    expect(wrapper.find('[role="group"][aria-label="核对确认原句"]').text()).toContain(sentence);
+    wrapper.find('button[data-confirm-source="self"]').simulate('click');
+    expect(onAppendHistory).toHaveBeenCalledTimes(1);
+    expect(onAppendHistory).toHaveBeenCalledWith(expect.objectContaining({
+      sentence, labels: ['不要', '水'], recordStatus: 'confirmed',
+      confirmationEvidence: {
+        operator: 'self', basis: 'self', proposal: 'partner', identityVerified: false
+      }
+    }));
+    expect(wrapper.find('button[data-confirm-source="self"]').exists()).toBe(false);
+    expect(onSpeak).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   test('waits for an adopted picture before generating or confirming the expression', () => {
     let setPreparing;
     const wrapper = mount(<ExpressionLoopPanel {...props}
@@ -301,6 +326,7 @@ describe('ExpressionLoopPanel', () => {
     wrapper.update();
     expect(onSpeak).not.toHaveBeenCalled();
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    wrapper.update().find('button[data-confirm-source="self"]').simulate('click');
     wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '播报已选句').first().simulate('click');
     expect(onSpeak).toHaveBeenCalledTimes(1);
     wrapper.unmount();
@@ -1039,6 +1065,7 @@ describe('ExpressionLoopPanel', () => {
     wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '播报已选句').first().simulate('click');
     expect(onSpeak).not.toHaveBeenCalled();
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    wrapper.update().find('button[data-confirm-source="self"]').simulate('click');
     findPatientAction(wrapper, PATIENT_ACTION_IDS.save).simulate('click');
     await act(async () => {
       resolveAi({ candidates: [onlineChoices[1]] });
@@ -1272,6 +1299,9 @@ describe('ExpressionLoopPanel', () => {
         findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
       });
       wrapper.update();
+      expect(onAppendHistory).not.toHaveBeenCalled();
+      wrapper.find('button[data-confirm-source="self"]').simulate('click');
+      wrapper.update();
       expect(onAppendHistory).toHaveBeenCalledTimes(1);
       expect(onAppendHistory).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -1340,4 +1370,371 @@ test('saved play and replay with an omitted negation never reach speech', async 
   await act(async () => wrapper.find('CommunicationPlaybackDialog').first().prop('onReplay')());
   expect(speak).not.toHaveBeenCalled();
   wrapper.unmount();
+});
+
+describe('H26 / S05 first-card suggestions and default-off timed auto-read', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  function makeDrinkBoards() {
+    return [
+      createBoardDTO({
+        id: 'core',
+        name: '核心',
+        tiles: [
+          { id: 'dont-want', label: '不要', tuyujiaCategory: 'core' },
+          { id: 'give-me', label: '递给我', tuyujiaCategory: 'action' }
+        ]
+      }),
+      createBoardDTO({
+        id: 'drinks',
+        name: '饮品',
+        tiles: [
+          { id: 'drink', label: '喝', tuyujiaCategory: 'drink' },
+          { id: 'water', label: '水', tuyujiaCategory: 'drink' },
+          { id: 'tea', label: '茶', tuyujiaCategory: 'drink' },
+          { id: 'milk', label: '牛奶', tuyujiaCategory: 'drink' },
+          {
+            id: 'i-want-1',
+            label: '我想',
+            labelKey: 'cboard.symbol.iWant',
+            image: '/symbols/want.svg',
+            tuyujiaCategory: 'drink'
+          },
+          {
+            id: 'i-want-2',
+            label: '我想',
+            labelKey: 'cboard.symbol.iWant',
+            image: '/symbols/want.svg',
+            tuyujiaCategory: 'drink'
+          }
+        ]
+      })
+    ];
+  }
+
+  test('H26 shows collapsible cross-category suggestions on the first card without opening picture tools', () => {
+    const boards = makeDrinkBoards();
+    const drinkTile = boards[1].tiles[0];
+    const onApplyOutput = jest.fn();
+    const onPictogramUsed = jest.fn();
+    const onSpeak = jest.fn();
+
+    const wrapper = mount(
+      <ExpressionLoopPanel
+        output={[drinkTile]}
+        boards={boards}
+        activeBoardId="drinks"
+        pictogramOrdering={{}}
+        savedPhrases={[]}
+        onApplyOutput={onApplyOutput}
+        onPictogramUsed={onPictogramUsed}
+        onSpeak={onSpeak}
+        onCancelSpeech={jest.fn()}
+        onSavePhrase={jest.fn()}
+        onAppendHistory={jest.fn()}
+        conversationSessionId="s-h26"
+      />
+    );
+
+    // Picture tools stay closed by default, yet suggestions are directly visible.
+    expect(wrapper.find('#expression-picture-tools').prop('hidden')).toBe(true);
+    const suggestionStrip = wrapper.find(
+      '[data-testid="expression-pictogram-suggestions"]'
+    );
+    expect(suggestionStrip.exists()).toBe(true);
+    const labels = suggestionStrip
+      .find('button.CommunicationSupportPanel__pictogramSuggestion')
+      .map(node => node.text());
+    expect(labels.slice(0, 4)).toEqual(['水', '茶', '牛奶', '不要']);
+    expect(labels.filter(label => label === '我想')).toHaveLength(1);
+
+    // Displaying candidates never inserts, counts usage, or speaks.
+    expect(onApplyOutput).not.toHaveBeenCalled();
+    expect(onPictogramUsed).not.toHaveBeenCalled();
+    expect(onSpeak).not.toHaveBeenCalled();
+
+    // User can collapse and re-expand the fixed candidate strip.
+    suggestionStrip
+      .find('button.CommunicationSupportPanel__suggestionToggle')
+      .simulate('click');
+    wrapper.update();
+    expect(
+      wrapper.find('button.CommunicationSupportPanel__pictogramSuggestion')
+    ).toHaveLength(0);
+    wrapper
+      .find('button.CommunicationSupportPanel__suggestionToggle')
+      .simulate('click');
+    wrapper.update();
+    expect(
+      wrapper.find('button.CommunicationSupportPanel__pictogramSuggestion')
+    ).toHaveLength(labels.length);
+
+    // Tapping a suggestion appends only that tile in exact order.
+    const waterTile = boards[1].tiles[1];
+    wrapper.setProps({ output: [waterTile] });
+    wrapper.update();
+    wrapper
+      .find('button.CommunicationSupportPanel__pictogramSuggestion')
+      .filterWhere(node => node.text() === '不要')
+      .first()
+      .simulate('click');
+    expect(onPictogramUsed).toHaveBeenCalledWith('core', 'dont-want');
+    expect(onApplyOutput).toHaveBeenCalledWith([waterTile, boards[0].tiles[0]]);
+    wrapper.unmount();
+  });
+
+  test('S05 auto-read stays off by default even with legacy candidateAutoplayDelaySeconds', () => {
+    const boards = makeDrinkBoards();
+    const onSpeak = jest.fn();
+    const onAppendHistory = jest.fn();
+    const wrapper = mount(
+      <ExpressionLoopPanel
+        output={[]}
+        boards={boards}
+        activeBoardId="drinks"
+        pictogramOrdering={{}}
+        savedPhrases={[]}
+        onApplyOutput={jest.fn()}
+        onPictogramUsed={jest.fn()}
+        onSpeak={onSpeak}
+        onCancelSpeech={jest.fn()}
+        onSavePhrase={jest.fn()}
+        onAppendHistory={onAppendHistory}
+        conversationSessionId="s-s05-off"
+        candidateAutoplayDelaySeconds={5}
+      />
+    );
+
+    wrapper.setProps({ output: [{ id: 'me', label: '我' }] });
+    wrapper.update();
+    act(() => {
+      jest.advanceTimersByTime(60000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+    expect(onAppendHistory).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  test('S05 when explicitly enabled resets on append and speaks selected tiles in order without confirming', async () => {
+    const onSpeak = jest.fn((text, done) => {
+      if (done) done();
+    });
+    const onAppendHistory = jest.fn();
+    const onSavePhrase = jest.fn();
+    const onShareExpression = jest.fn();
+    const wrapper = mount(
+      <ExpressionLoopPanel
+        output={[]}
+        boards={makeDrinkBoards()}
+        activeBoardId="drinks"
+        pictogramOrdering={{}}
+        savedPhrases={[]}
+        onApplyOutput={jest.fn()}
+        onPictogramUsed={jest.fn()}
+        onSpeak={onSpeak}
+        onCancelSpeech={jest.fn()}
+        onSavePhrase={onSavePhrase}
+        onAppendHistory={onAppendHistory}
+        onShareExpression={onShareExpression}
+        conversationSessionId="s-s05-on"
+        selectedTileAutoReadEnabled
+        selectedTileAutoReadDelaySeconds={5}
+      />
+    );
+
+    const me = { id: 'me', label: '我' };
+    const water = { id: 'water', label: '水' };
+    act(() => {
+      wrapper.setProps({ output: [me] });
+    });
+    wrapper.update();
+    expect(
+      wrapper.find('[data-testid="selected-tile-auto-read-status"]').exists()
+    ).toBe(true);
+
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+
+    // Appending a second tile resets the full 5s timer.
+    act(() => {
+      wrapper.setProps({ output: [me, water] });
+    });
+    wrapper.update();
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(onSpeak.mock.calls.map(call => call[0])).toEqual(['我', '水']);
+    expect(onAppendHistory).not.toHaveBeenCalled();
+    expect(onSavePhrase).not.toHaveBeenCalled();
+    expect(onShareExpression).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  test('S05 cancels cleanly on backspace, clear, board switch, emergency, manual cancel and unmount', () => {
+    const onSpeak = jest.fn();
+    const onCancelSpeech = jest.fn();
+    const me = { id: 'me', label: '我' };
+    const water = { id: 'water', label: '水' };
+    const makeWrapper = sessionId =>
+      mount(
+        <ExpressionLoopPanel
+          output={[]}
+          boards={makeDrinkBoards()}
+          activeBoardId="drinks"
+          pictogramOrdering={{}}
+          savedPhrases={[]}
+          onApplyOutput={jest.fn()}
+          onPictogramUsed={jest.fn()}
+          onSpeak={onSpeak}
+          onCancelSpeech={onCancelSpeech}
+          onSavePhrase={jest.fn()}
+          onAppendHistory={jest.fn()}
+          conversationSessionId={sessionId}
+          selectedTileAutoReadEnabled
+          selectedTileAutoReadDelaySeconds={5}
+        />
+      );
+
+    // Backspace cancels.
+    const w1 = makeWrapper('s-bs');
+    act(() => {
+      w1.setProps({ output: [me] });
+      w1.setProps({ output: [me, water] });
+      w1.setProps({ output: [me] });
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+    w1.unmount();
+
+    // Clear cancels.
+    const w2 = makeWrapper('s-clr');
+    act(() => {
+      w2.setProps({ output: [me] });
+      w2.setProps({ output: [] });
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+    w2.unmount();
+
+    // Board switch cancels.
+    const w3 = makeWrapper('s-brd');
+    act(() => {
+      w3.setProps({ output: [me] });
+      w3.setProps({ activeBoardId: 'core' });
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+    w3.unmount();
+
+    // Emergency cancels.
+    const w4 = makeWrapper('s-emg');
+    act(() => {
+      w4.setProps({ output: [me] });
+      w4.setProps({ emergencyActive: true });
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+    w4.unmount();
+
+    // Manual cancel button cancels.
+    const w5 = makeWrapper('s-can');
+    act(() => {
+      w5.setProps({ output: [me] });
+    });
+    w5.update();
+    w5.find('[data-testid="selected-tile-auto-read-status"] button')
+      .filterWhere(node => node.text().includes('取消本次自动朗读'))
+      .first()
+      .simulate('click');
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+    w5.unmount();
+
+    // Unmount cancels pending timer with zero leak.
+    const w6 = makeWrapper('s-unm');
+    act(() => {
+      w6.setProps({ output: [me] });
+    });
+    w6.unmount();
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+  });
+
+  test('S05 pauses on patient interaction and resumes cleanly', async () => {
+    const onSpeak = jest.fn((text, done) => {
+      if (done) done();
+    });
+    const wrapper = mount(
+      <ExpressionLoopPanel
+        output={[]}
+        boards={makeDrinkBoards()}
+        activeBoardId="drinks"
+        pictogramOrdering={{}}
+        savedPhrases={[]}
+        onApplyOutput={jest.fn()}
+        onPictogramUsed={jest.fn()}
+        onSpeak={onSpeak}
+        onCancelSpeech={jest.fn()}
+        onSavePhrase={jest.fn()}
+        onAppendHistory={jest.fn()}
+        conversationSessionId="s-pause"
+        selectedTileAutoReadEnabled
+        selectedTileAutoReadDelaySeconds={5}
+      />
+    );
+
+    act(() => {
+      wrapper.setProps({ output: [{ id: 'no', label: '不要' }] });
+    });
+    wrapper.update();
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    wrapper
+      .find('.CommunicationSupportPanel__content--expression')
+      .simulate('mouseDown');
+    wrapper.update();
+    expect(
+      wrapper.find('[data-testid="selected-tile-auto-read-status"]').text()
+    ).toContain('已暂停');
+
+    act(() => {
+      jest.advanceTimersByTime(20000);
+    });
+    expect(onSpeak).not.toHaveBeenCalled();
+
+    wrapper
+      .find('[data-testid="selected-tile-auto-read-status"] button')
+      .filterWhere(node => node.text().includes('继续等待'))
+      .first()
+      .simulate('click');
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+      await Promise.resolve();
+    });
+    expect(onSpeak.mock.calls.map(call => call[0])).toEqual(['不要']);
+    wrapper.unmount();
+  });
 });

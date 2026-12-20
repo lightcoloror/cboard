@@ -30,7 +30,7 @@ import {
   getVoiceURI,
   filterLocalLangs
 } from '../../i18n';
-import tts from './tts';
+import tts, { selectLocalVoiceFallback } from './tts';
 import { interruptSpeechQueues } from './speechInterruption';
 import { showNotification } from '../../components/Notifications/Notifications.actions';
 
@@ -110,20 +110,9 @@ export function updateLangSpeechStatus(voices) {
         : getDefaultLang(supportedLangs);
       dispatch(changeLang(lang));
 
-      // last step is to change voice in case it is available
-      if (
-        getState().speech.options.lang.substring(0, 2) !== lang.substring(0, 2)
-      ) {
-        const uris = voices.map(v => {
-          return v.voiceURI;
-        });
-        let voiceURI = '';
-        if (uris.includes(voiceURI)) {
-          voiceURI = getState().speech.options.voiceURI;
-        } else {
-          voiceURI = getVoiceURI(lang, voices);
-        }
-        dispatch(changeVoice(voiceURI, lang));
+      const options = getState().speech.options;
+      if (!voices.some(voice => voice.voiceURI === options.voiceURI)) {
+        dispatch(changeVoice(getVoiceURI(lang, voices), lang));
       }
 
       return voices;
@@ -176,6 +165,49 @@ export function changeElevenLabsApiKey(elevenLabsApiKey) {
   return {
     type: CHANGE_ELEVENLABS_API_KEY,
     elevenLabsApiKey
+  };
+}
+
+export function syncLocalVoices(local) {
+  return (dispatch, getState) => {
+    const { voices = [], options } = getState().speech;
+    const isLocal = voice =>
+      !voice.voiceSource || voice.voiceSource === 'local';
+    const listed = voices.filter(isLocal);
+    const discovered = local
+      .filter(voice => voice.voiceURI && voice.lang)
+      .map(({ name, lang, voiceURI }) => ({
+        name,
+        lang,
+        voiceURI,
+        voiceSource: 'local'
+      }));
+    if (!discovered.length) return;
+    const available = [
+      ...discovered,
+      ...voices.filter(voice => !isLocal(voice))
+    ];
+    if (
+      listed.length !== discovered.length ||
+      discovered.some(
+        voice =>
+          !listed.some(
+            old =>
+              old.voiceURI === voice.voiceURI &&
+              old.lang === voice.lang &&
+              old.name === voice.name
+          )
+      )
+    ) {
+      dispatch(receiveVoices(available));
+      dispatch(
+        setLangs(getSupportedLangs(available), filterLocalLangs(available))
+      );
+    }
+    if (!available.some(voice => voice.voiceURI === options.voiceURI)) {
+      const fallback = selectLocalVoiceFallback(local, options.lang);
+      if (fallback) dispatch(changeVoice(fallback.voiceURI, fallback.lang));
+    }
   };
 }
 
@@ -330,18 +362,26 @@ export function speak(text, onend = () => {}, overrides = {}) {
     interruptSpeechQueues(playbackOwner);
     const options = getState().speech.options;
     let finished = false;
-    let alertTimer;
     const request = {
       canceled: false,
       finish: event => {
         if (finished) return;
         finished = true;
-        clearTimeout(alertTimer);
         pendingSpeech.delete(request);
         // End before the callback: it may synchronously start the next frame.
         if (!request.canceled && !pendingSpeech.size) dispatch(endSpeech());
-        if (!request.canceled && event?.error && event.reason !== 'stopped') {
-          if (typeof window !== 'undefined') window.dispatchEvent(new Event('tuyujia-speech-failed'));
+        if (
+          !request.canceled &&
+          event?.reason !== 'stopped' &&
+          typeof window !== 'undefined'
+        ) {
+          window.dispatchEvent(
+            new Event(
+              event?.error
+                ? 'tuyujia-speech-failed'
+                : 'tuyujia-speech-succeeded'
+            )
+          );
         }
         try {
           onend(event);
@@ -351,24 +391,16 @@ export function speak(text, onend = () => {}, overrides = {}) {
       }
     };
     pendingSpeech.add(request);
-    const setCloudSpeakAlertTimeout = () => {
-      const REASONABLE_TIME_TO_AWAIT = 5000;
-      clearTimeout(alertTimer);
-      alertTimer = setTimeout(() => {
-        if (!finished && !request.canceled)
-          if (typeof window !== 'undefined') window.dispatchEvent(new Event('tuyujia-speech-failed'));
-      }, REASONABLE_TIME_TO_AWAIT);
-      return alertTimer;
-    };
     dispatch(startSpeech(text));
 
     try {
       return Promise.resolve(
-        tts.speak(
-          text,
-          { ...options, ...speechOverrides, onend: request.finish },
-          setCloudSpeakAlertTimeout
-        )
+        tts.speak(text, {
+          ...options,
+          ...speechOverrides,
+          onend: request.finish,
+          onLocalVoices: voices => dispatch(syncLocalVoices(voices))
+        })
       ).catch(() => request.finish({ error: true, reason: 'synthesis' }));
     } catch (_) {
       request.finish({ error: true, reason: 'synthesis' });

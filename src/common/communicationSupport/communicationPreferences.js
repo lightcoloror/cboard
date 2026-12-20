@@ -15,6 +15,8 @@ export const COMMUNICATION_CANDIDATE_AUTOPLAY_DELAYS = Object.freeze([
   15,
   30
 ]);
+export const SELECTED_TILE_AUTO_READ_DELAYS = Object.freeze([5, 10, 15, 30]);
+export const DEFAULT_SELECTED_TILE_AUTO_READ_DELAY_SECONDS = 15;
 export const DEFAULT_COMMUNICATION_PREFERENCES = Object.freeze({
   highContrast: false,
   fontSize: 'normal',
@@ -22,6 +24,8 @@ export const DEFAULT_COMMUNICATION_PREFERENCES = Object.freeze({
   speechRate: 1,
   speechVoice: '',
   candidateAutoplayDelaySeconds: 15,
+  selectedTileAutoReadEnabled: false,
+  selectedTileAutoReadDelaySeconds: DEFAULT_SELECTED_TILE_AUTO_READ_DELAY_SECONDS,
   onlinePictogramSearchEnabled: true,
   pictogramSortMode: 'manual',
   hiddenBoardIds: Object.freeze([]),
@@ -58,6 +62,18 @@ function normalizeCandidateAutoplayDelaySeconds(value) {
     : DEFAULT_COMMUNICATION_PREFERENCES.candidateAutoplayDelaySeconds;
 }
 
+function normalizeSelectedTileAutoReadDelaySeconds(value, legacyDelay) {
+  if (value === undefined || value === null || value === '') {
+    const legacy = Number(legacyDelay);
+    if (SELECTED_TILE_AUTO_READ_DELAYS.includes(legacy)) return legacy;
+    return DEFAULT_SELECTED_TILE_AUTO_READ_DELAY_SECONDS;
+  }
+  const delay = Number(value);
+  return SELECTED_TILE_AUTO_READ_DELAYS.includes(delay)
+    ? delay
+    : DEFAULT_SELECTED_TILE_AUTO_READ_DELAY_SECONDS;
+}
+
 export function normalizeCommunicationPreferences(value) {
   const input = value && typeof value === 'object' ? value : {};
   const fontSize = COMMUNICATION_FONT_SIZES.includes(input.fontSize)
@@ -76,6 +92,12 @@ export function normalizeCommunicationPreferences(value) {
     speechRate: normalizeSpeechRate(input.speechRate),
     speechVoice: normalizeSpeechVoice(input.speechVoice),
     candidateAutoplayDelaySeconds: normalizeCandidateAutoplayDelaySeconds(
+      input.candidateAutoplayDelaySeconds
+    ),
+    // S05: Always default off; legacy candidateAutoplayDelaySeconds is reference-only.
+    selectedTileAutoReadEnabled: input.selectedTileAutoReadEnabled === true,
+    selectedTileAutoReadDelaySeconds: normalizeSelectedTileAutoReadDelaySeconds(
+      input.selectedTileAutoReadDelaySeconds,
       input.candidateAutoplayDelaySeconds
     ),
     onlinePictogramSearchEnabled:

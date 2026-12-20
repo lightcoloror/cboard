@@ -115,7 +115,9 @@ describe('dialect normalization contract', () => {
       },
       {
         cantonese: '我想去廁所',
-        expectedTokens: ['我', '想', '上厕所']
+        // The default board deliberately represents this intent with one whole-sentence card.
+        expectedTokens: ['我想上厕所'],
+        expectedWholePhrase: true
       },
       {
         cantonese: '我要飲熱水，唔要凍水',
@@ -131,7 +133,7 @@ describe('dialect normalization contract', () => {
       }
     ];
 
-    sentences.forEach(({ cantonese, expectedTokens }) => {
+    sentences.forEach(({ cantonese, expectedTokens, expectedWholePhrase }) => {
       const normalized = buildLocalDialectNormalization(cantonese, 'cantonese');
       expect(normalized.changed).toBe(true);
 
@@ -143,6 +145,19 @@ describe('dialect normalization contract', () => {
       const matchedTokens = loopState.reviewItems
         .filter(item => item.tile && !item.tile.textOnly)
         .map(item => item.token);
+
+      if (expectedWholePhrase) {
+        expect(matchedTokens).toEqual(expectedTokens);
+        const original = buildReceiverLoopState(cantonese, defaultBoards.advanced, { intl: zhIntl });
+        const [card] = original.reviewItems;
+        expect(original.reviewItems).toHaveLength(1);
+        expect(card.token).toBe(cantonese);
+        expect(card.sourceSpan).toMatchObject({ start: 0, end: Array.from(cantonese).length });
+        expect(card.tile.id).toBe(loopState.reviewItems[0].tile.id);
+        expect(card.tile.tile.image).toBe(loopState.reviewItems[0].tile.tile.image);
+        expect(card.tile.tile.image).toMatch(/^\/symbols\//u);
+        expect(card.matchType).toBe(loopState.reviewItems[0].matchType);
+      }
 
       expectedTokens.forEach(token => {
         expect(matchedTokens).toContain(token);

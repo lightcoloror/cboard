@@ -1,7 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Button from '@material-ui/core/Button';
-import { sortPictogramsForDisplay } from '../../common/communicationSupport/pictogramOrdering';
+import ArrowBackIcon from '@material-ui/icons/ArrowBack';
+import HomeIcon from '@material-ui/icons/Home';
+import FolderOpenIcon from '@material-ui/icons/FolderOpen';
+import ReplayIcon from '@material-ui/icons/Replay';
+import ClearIcon from '@material-ui/icons/Clear';
+import {
+  createDisplayOrderingSnapshot,
+  shouldRefreshDisplayOrdering,
+  sortPictogramsForDisplay
+} from '../../common/communicationSupport/pictogramOrdering';
 import { getClarificationSupplementTiles } from '../../common/communicationSupport/clarificationFollowups';
+
+const EMPTY_OBJECT = Object.freeze({});
 
 export default function CareExpressionBoard({
   boards,
@@ -9,13 +20,49 @@ export default function CareExpressionBoard({
   output,
   onApplyOutput,
   onJumpBoard,
-  preferences = {},
-  pictogramOrdering = {},
+  preferences = EMPTY_OBJECT,
+  pictogramOrdering = EMPTY_OBJECT,
   onPictogramUsed = () => {},
+  onRevertPictogramUsage = () => {},
   clarificationMode = false,
   intl = null
 }) {
   const [notice, setNotice] = useState('');
+  const [boardPath, setBoardPath] = useState([]);
+  const [displayOrdering, setDisplayOrdering] = useState(() =>
+    createDisplayOrderingSnapshot(pictogramOrdering)
+  );
+  const roundLockedRef = useRef(Array.isArray(output) && output.length > 0);
+  const roundSelectionsRef = useRef([]);
+  const prevOutputLengthRef = useRef(Array.isArray(output) ? output.length : 0);
+  const prevSortModeRef = useRef(preferences.pictogramSortMode);
+
+  useEffect(() => {
+    const nextOutputLength = Array.isArray(output) ? output.length : 0;
+    const prevOutputLength = prevOutputLengthRef.current;
+    const prevSortMode = prevSortModeRef.current;
+    prevOutputLengthRef.current = nextOutputLength;
+    prevSortModeRef.current = preferences.pictogramSortMode;
+
+    if (
+      shouldRefreshDisplayOrdering({
+        prevOutputLength,
+        nextOutputLength,
+        prevSortMode,
+        nextSortMode: preferences.pictogramSortMode,
+        roundLocked: roundLockedRef.current
+      })
+    ) {
+      roundLockedRef.current = nextOutputLength > 0;
+      if (nextOutputLength === 0) roundSelectionsRef.current = [];
+      const nextSnapshot = createDisplayOrderingSnapshot(pictogramOrdering);
+      setDisplayOrdering(prev =>
+        JSON.stringify(prev) === JSON.stringify(nextSnapshot)
+          ? prev
+          : nextSnapshot
+      );
+    }
+  }, [pictogramOrdering, output, preferences.pictogramSortMode]);
   const supplements = useMemo(
     () =>
       clarificationMode && output.length
@@ -38,14 +85,21 @@ export default function CareExpressionBoard({
     manualTiles,
     preferences.pictogramSortMode,
     {
-      ...pictogramOrdering,
+      ...displayOrdering,
       manualOrderByBoard: {
-        ...pictogramOrdering.manualOrderByBoard,
+        ...displayOrdering.manualOrderByBoard,
         [board?.id]: order
       }
     },
     board?.id
   );
+  const currentPath = boardPath[boardPath.length - 1] === board?.id
+    ? boardPath : board ? [board.id] : [];
+  const navigate = path => {
+    setNotice('');
+    setBoardPath(path);
+    onJumpBoard(path[path.length - 1]);
+  };
   const select = tile => {
     const target = tile.loadBoardId || tile.loadBoard;
     if (target) {
@@ -53,12 +107,13 @@ export default function CareExpressionBoard({
         boards.find(item => item.id === target) ||
         boards.find(item => item.name === tile.label);
       if (next) {
-        setNotice('');
-        onJumpBoard(next.id);
+        if (next.id !== board.id) navigate([...currentPath, next.id]);
       } else setNotice('目标图板已不存在，请从上方选择其他图板。');
       return;
     }
     setNotice('');
+    roundLockedRef.current = true;
+    roundSelectionsRef.current.push({ boardId: board.id, tileId: tile.id });
     onPictogramUsed(board.id, tile.id);
     onApplyOutput([...output, tile]);
   };
@@ -71,9 +126,12 @@ export default function CareExpressionBoard({
       item.appendTiles.every((tile, index) => tailLabels[index] === tile.label);
     if (alreadyTrailing) return;
     setNotice('');
-    item.appendTiles.forEach(tile =>
-      onPictogramUsed(tile.boardId || board?.id, tile.id)
-    );
+    roundLockedRef.current = true;
+    item.appendTiles.forEach(tile => {
+      const targetBoardId = tile.boardId || board?.id;
+      roundSelectionsRef.current.push({ boardId: targetBoardId, tileId: tile.id });
+      onPictogramUsed(targetBoardId, tile.id);
+    });
     onApplyOutput([...output, ...item.appendTiles]);
   };
   return (
@@ -120,17 +178,16 @@ export default function CareExpressionBoard({
           ))}
         </div>
       )}
-      <nav aria-label="选择沟通图板">
-        {boards.map(item => (
-          <Button
-            key={item.id}
-            aria-pressed={item.id === board?.id}
-            onClick={() => onJumpBoard(item.id)}
-          >
-            {item.name}
+      {currentPath.length > 1 && (
+        <div className="CommunicationSupportPanel__actions">
+          <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(currentPath.slice(0, -1))}>
+            返回上一级图片目录
           </Button>
-        ))}
-      </nav>
+          <Button startIcon={<HomeIcon />} onClick={() => navigate(currentPath.slice(0, 1))}>
+            返回图片目录首页
+          </Button>
+        </div>
+      )}
       <div
         role="group"
         aria-label="可选择的图卡"
@@ -174,6 +231,20 @@ export default function CareExpressionBoard({
       {!tiles.length && (
         <p>此图板还没有图卡，请由有编辑权限的成员从设置添加。</p>
       )}
+      <details>
+        <summary><FolderOpenIcon aria-hidden="true" />文字目录</summary>
+        <nav aria-label="选择沟通图板">
+          {boards.map(item => (
+            <Button
+              key={item.id}
+              aria-pressed={item.id === board?.id}
+              onClick={() => navigate([item.id])}
+            >
+              {item.name}
+            </Button>
+          ))}
+        </nav>
+      </details>
       {notice && <p role="status">{notice}</p>}
       <p aria-live="polite">
         已选：
@@ -181,12 +252,27 @@ export default function CareExpressionBoard({
           '尚未选图'}
       </p>
       <Button
+        startIcon={<ReplayIcon />}
         disabled={!output.length}
-        onClick={() => onApplyOutput(output.slice(0, -1))}
+        onClick={() => {
+          const undone = roundSelectionsRef.current.pop();
+          if (undone) onRevertPictogramUsage(undone.boardId, undone.tileId);
+          onApplyOutput(output.slice(0, -1));
+        }}
       >
         撤回最后一张
       </Button>
-      <Button disabled={!output.length} onClick={() => onApplyOutput([])}>
+      <Button
+        startIcon={<ClearIcon />}
+        disabled={!output.length}
+        onClick={() => {
+          while (roundSelectionsRef.current.length) {
+            const undone = roundSelectionsRef.current.pop();
+            onRevertPictogramUsage(undone.boardId, undone.tileId);
+          }
+          onApplyOutput([]);
+        }}
+      >
         清空已选图卡
       </Button>
     </section>

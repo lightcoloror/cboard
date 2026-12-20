@@ -1,6 +1,6 @@
 import {test} from '../../../fork-cboard/cboard/node_modules/@playwright/test';
 import {createPersistentBrowserHarness} from './persistent-browser-harness.cjs';
-const modern=require('C:/Users/lightcolor/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const modern=require('playwright');
 test('existing Playwright 1.62.1 WebKit 26.5 cache persistence minimum comparison',async()=>{
  const h=createPersistentBrowserHarness({browserType:modern.webkit});const checks=[];let browser;
  async function check(p,mode){return p.evaluate(async mode=>{const cache=await caches.open('minimal-'+mode);const key='/synthetic-'+mode+'.txt';await cache.put(key,new Response('synthetic cache probe'));const response=await cache.match(key);return{mode,secureContext:isSecureContext,controller:!!navigator.serviceWorker.controller,keys:(await cache.keys()).map(r=>r.url),found:!!response,body:response?await response.text():null};},mode);}

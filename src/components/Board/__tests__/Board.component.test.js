@@ -33,6 +33,24 @@ const intlMock = {
   formatMessage: ({ id }) => id
 };
 
+it('resets the mobile patient header on a Tab change and disables it in receiver mode', () => {
+  const wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', tiles: [] }} />);
+  wrapper.setState({ compactViewport: true });
+  const selectMode = wrapper.find('CommunicationSupportFeature').prop('onModeChange');
+  selectMode('express');
+  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
+  wrapper.setState({ patientHeaderCollapsed: true });
+  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(true);
+
+  selectMode('receive');
+  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(false);
+  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
+  selectMode('express');
+  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
+  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
+  wrapper.unmount();
+});
+
 it('renders without crashing', () => {
   const props = {
     intl: intlMock,
@@ -84,15 +102,27 @@ it('forwards isolated demo mode to the communication flow and navbar', () => {
   expect(wrapper.find('CommunicationSupportFeature').prop('demoMode')).toBe(
     true
   );
-  const navbar = wrapper.find('CommunicationSupportFeature').prop('navigationMenu');
+  const navbar = wrapper
+    .find('CommunicationSupportFeature')
+    .prop('navigationMenu');
   expect(navbar.type).toBe(Navbar);
   expect(navbar.props.demoMode).toBe(true);
 });
 
 it('forwards the native delete scope to its confirmation toolbar', () => {
-  const wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', name: 'home', tiles: [] }}
-    deleteContextKey="native-scope" onAddRemoveColumn={() => {}} onAddRemoveRow={() => {}} disableTour={() => {}} />);
-  expect(wrapper.find(EditToolbar).prop('deleteContextKey')).toBe('native-scope');
+  const wrapper = shallow(
+    <Board
+      intl={intlMock}
+      board={{ id: 'root', name: 'home', tiles: [] }}
+      deleteContextKey="native-scope"
+      onAddRemoveColumn={() => {}}
+      onAddRemoveRow={() => {}}
+      disableTour={() => {}}
+    />
+  );
+  expect(wrapper.find(EditToolbar).prop('deleteContextKey')).toBe(
+    'native-scope'
+  );
 });
 
 it('renders a private image overlay but clicks the unchanged CBoard tile', () => {
@@ -244,14 +274,36 @@ it('counts only actual expression tile clicks and reacts to ordering changes', (
 
 it('shows direct back navigation only on a subboard and invokes the previous board action', () => {
   const onRequestPreviousBoard = jest.fn();
-  const wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', name: 'home', tiles: [] }}
-    disableBackButton onRequestPreviousBoard={onRequestPreviousBoard}
-    onAddRemoveColumn={() => {}} onAddRemoveRow={() => {}} disableTour={() => {}} />);
+  const wrapper = shallow(
+    <Board
+      intl={intlMock}
+      board={{ id: 'root', name: 'home', tiles: [] }}
+      disableBackButton
+      onRequestPreviousBoard={onRequestPreviousBoard}
+      onAddRemoveColumn={() => {}}
+      onAddRemoveRow={() => {}}
+      disableTour={() => {}}
+    />
+  );
   expect(wrapper.find('.Board__subboardBack').exists()).toBe(false);
-  wrapper.setProps({ disableBackButton: false, board: { id: 'child', name: '分类', tiles: [] } });
+  wrapper.setProps({
+    disableBackButton: false,
+    board: { id: 'child', name: '分类', tiles: [] }
+  });
   expect(wrapper.find('.Board__subboardBack').text()).toContain('返回');
   wrapper.find('.Board__subboardBack').simulate('click');
   expect(onRequestPreviousBoard).toHaveBeenCalledTimes(1);
   wrapper.setProps({ disableBackButton: true });
   expect(wrapper.find('.Board__subboardBack').exists()).toBe(false);
+});
+
+it('clears the failed speech banner when a new playback succeeds', () => {
+  const wrapper = shallow(
+    <Board intl={intlMock} board={{ id: 'root', name: 'home', tiles: [] }} />
+  );
+  window.dispatchEvent(new Event('tuyujia-speech-failed'));
+  expect(wrapper.find('.Board__speechNotice').exists()).toBe(true);
+  window.dispatchEvent(new Event('tuyujia-speech-succeeded'));
+  expect(wrapper.find('.Board__speechNotice').exists()).toBe(false);
+  wrapper.unmount();
 });

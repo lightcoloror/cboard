@@ -41,7 +41,8 @@ export const mapStateToProps = ({ board, app, speech = {} }, ownProps) => ({
   copyOverrides: ownProps.copyOverrides,
   demoMode: Boolean(ownProps.demoMode),
   pictogramOrdering: ownProps.pictogramOrdering || {},
-  onPictogramUsed: ownProps.onPictogramUsed
+  onPictogramUsed: ownProps.onPictogramUsed,
+  onRefreshPictogramOrdering: ownProps.onRefreshPictogramOrdering
 });
 
 export const mapDispatchToProps = dispatch => ({

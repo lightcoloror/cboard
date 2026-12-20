@@ -336,36 +336,24 @@ export class BoardContainer extends Component {
   }
 
   UNSAFE_componentWillReceiveProps(nextProps) {
-    if (this.props.match.params.id !== nextProps.match.params.id) {
-      const {
-        navHistory,
-        boards,
-        changeBoard,
-        previousBoard,
-        historyRemoveBoard
-      } = this.props;
+    const boardId = nextProps.match.params.id;
+    if (
+      nextProps.history.action !== 'POP' ||
+      this.props.match.params.id === boardId
+    )
+      return;
 
-      const boardExists = boards.find(b => b.id === nextProps.match.params.id);
-      if (boardExists) {
-        // Was a browser back action?
-        if (
-          navHistory.length >= 2 &&
-          nextProps.match.params.id === navHistory[navHistory.length - 2]
-        ) {
-          changeBoard(nextProps.match.params.id);
-          previousBoard();
-          this.scrollToTop();
-        }
-      } else {
-        // Was a browser back action?
-        if (
-          navHistory.length >= 2 &&
-          nextProps.match.params.id === navHistory[navHistory.length - 2]
-        ) {
-          //board is invalid so we remove from navigation history
-          historyRemoveBoard(nextProps.match.params.id);
-        }
-      }
+    // Browser Back already changed the URL. The explicit board back button
+    // updates Redux first and replaces the URL, so it must not pop again here.
+    const { navHistory, boards, previousBoard, historyRemoveBoard } = nextProps;
+    if (navHistory.length < 2 || boardId !== navHistory[navHistory.length - 2])
+      return;
+
+    if (boards.some(board => board.id === boardId)) {
+      previousBoard(false);
+      this.scrollToTop();
+    } else {
+      historyRemoveBoard(boardId);
     }
   }
 
@@ -377,7 +365,12 @@ export class BoardContainer extends Component {
       this.nativeEditorBaseline = null;
       this.nativeEditorSavedRevision = null;
       this.nativePendingOperation = null;
-      this.setState({ selectedTileIds: [], isSelectAll: false, isSelecting: false, tileEditorOpen: false });
+      this.setState({
+        selectedTileIds: [],
+        isSelectAll: false,
+        isSelecting: false,
+        tileEditorOpen: false
+      });
     }
     if (
       this.tilePlaybackActive &&
@@ -393,7 +386,12 @@ export class BoardContainer extends Component {
   }
 
   componentWillUnmount() {
-    if (this.nativeCloudRequestId && this.state.isSaving && this.props.setIsSaving) this.props.setIsSaving(false);
+    if (
+      this.nativeCloudRequestId &&
+      this.state.isSaving &&
+      this.props.setIsSaving
+    )
+      this.props.setIsSaving(false);
     this.nativeSaveDisposed = true;
     if (this.unsubscribeTileSpeech) this.unsubscribeTileSpeech();
     this.stopTileAudio();
@@ -520,7 +518,9 @@ export class BoardContainer extends Component {
       const result = await this.tileAudio.play(src);
       if (
         generation === this.tilePlaybackGeneration &&
-        !result.ok && result.reason !== 'stopped' && fallbackText
+        !result.ok &&
+        result.reason !== 'stopped' &&
+        fallbackText
       ) {
         // Reuse CBoard's selected vocalization; never infer another sentence.
         // A late failed recording must not speak after a newer selection/stop.
@@ -534,7 +534,8 @@ export class BoardContainer extends Component {
       }
       return result;
     } finally {
-      if (generation === this.tilePlaybackGeneration) this.tilePlaybackActive = false;
+      if (generation === this.tilePlaybackGeneration)
+        this.tilePlaybackActive = false;
     }
   }
 
@@ -656,7 +657,8 @@ export class BoardContainer extends Component {
   };
 
   handleTileEditorCancel = () => {
-    if (this.nativeEditorSavedRevision === this.nativeEditorRevision) this.toggleSelectMode();
+    if (this.nativeEditorSavedRevision === this.nativeEditorRevision)
+      this.toggleSelectMode();
     this.nativeEditorSavedRevision = null;
     this.nativeEditorRevision += 1;
     this.nativeEditorBaseline = null;
@@ -671,16 +673,21 @@ export class BoardContainer extends Component {
   nativePendingOperation = null;
   nativeSavePromise = null;
 
-  nativeSaveContextKey = (props = this.props) => JSON.stringify([
-    getCommunicationStorageScopeKey(), currentImageOperationEpoch(),
-    props.playbackScope, props.board?.id, props.communicator?.id,
-    props.userData?.id || props.userData?._id || props.userData?.email
-  ]);
+  nativeSaveContextKey = (props = this.props) =>
+    JSON.stringify([
+      getCommunicationStorageScopeKey(),
+      currentImageOperationEpoch(),
+      props.playbackScope,
+      props.board?.id,
+      props.communicator?.id,
+      props.userData?.id || props.userData?._id || props.userData?.email
+    ]);
 
   captureNativeEditor = () => {
     this.nativeEditorRevision += 1;
     this.nativeEditorSavedRevision = null;
-    this.nativeEditorBaseline = this.props.board && JSON.parse(JSON.stringify(this.props.board));
+    this.nativeEditorBaseline =
+      this.props.board && JSON.parse(JSON.stringify(this.props.board));
     this.nativeEditorContext = this.nativeSaveContextKey();
     this.nativePendingOperation = null;
   };
@@ -688,11 +695,15 @@ export class BoardContainer extends Component {
   nativeSaveError = (message, code = 'BOARD_PERSISTENCE_FAILED') =>
     Object.assign(new Error(message), { code });
 
-  nativeCloudScopeKey = () => JSON.stringify([
-    getCommunicationStorageScopeKey(), currentImageOperationEpoch(),
-    this.props.userData?.id || this.props.userData?._id || this.props.userData?.email,
-    this.props.userData?.authToken
-  ]);
+  nativeCloudScopeKey = () =>
+    JSON.stringify([
+      getCommunicationStorageScopeKey(),
+      currentImageOperationEpoch(),
+      this.props.userData?.id ||
+        this.props.userData?._id ||
+        this.props.userData?.email,
+      this.props.userData?.authToken
+    ]);
 
   scheduleNativeCloudSync = operation => {
     // Finish the local receipt first. The legacy cloud flow can itself switch
@@ -703,16 +714,24 @@ export class BoardContainer extends Component {
       delete value.lastEdited;
       return value;
     };
-    const current = () => !this.nativeSaveDisposed &&
+    const current = () =>
+      !this.nativeSaveDisposed &&
       this.nativeSaveContextKey() === operation.context &&
       operation.changes.every(({ board }) => {
-        const stored = (this.props.boards || []).find(item => item.id === board.id);
-        return stored && isEqual(withoutTimestamp(stored), withoutTimestamp(board));
+        const stored = (this.props.boards || []).find(
+          item => item.id === board.id
+        );
+        return (
+          stored && isEqual(withoutTimestamp(stored), withoutTimestamp(board))
+        );
       });
     const cloudScope = this.nativeCloudScopeKey();
     const editorRevision = this.nativeEditorRevision;
-    const scopeGuard = () => !this.nativeSaveDisposed && this.nativeCloudScopeKey() === cloudScope &&
-      this.nativeEditorRevision <= editorRevision + (operation.kind === 'delete' ? 0 : 1);
+    const scopeGuard = () =>
+      !this.nativeSaveDisposed &&
+      this.nativeCloudScopeKey() === cloudScope &&
+      this.nativeEditorRevision <=
+        editorRevision + (operation.kind === 'delete' ? 0 : 1);
     setTimeout(() => {
       if (!current() || !scopeGuard()) return;
       const { kind, payload, desired } = operation;
@@ -721,8 +740,12 @@ export class BoardContainer extends Component {
         kind === 'delete' ? payload : null,
         kind === 'edit' ? JSON.parse(JSON.stringify(payload)) : null,
         desired && JSON.parse(JSON.stringify(desired)),
-        { guard: current, scopeGuard, localCommitted: true,
-          galleryUndoOperationId: operation.changes[0]?.galleryUndoOperationId }
+        {
+          guard: current,
+          scopeGuard,
+          localCommitted: true,
+          galleryUndoOperationId: operation.changes[0]?.galleryUndoOperationId
+        }
       ).catch(() => {
         // This rejection concerns the existing cloud attempt only. The local
         // receipt was already confirmed and must not prompt a duplicate retry.
@@ -734,89 +757,201 @@ export class BoardContainer extends Component {
   // Keep the original native board and exact requested DTOs across an
   // unconfirmed write. Rebuilding from already-mutated Redux state would append
   // a duplicate card or silently accept a later edit as our own retry.
-  saveNativeChange = (kind, value, { guard = () => true } = {}) => {
+  saveNativeChange = (kind, value, { guard = () => true, destinationBoardId } = {}) => {
     let payload;
-    try { payload = JSON.parse(JSON.stringify(value)); }
-    catch (_) { return Promise.reject(this.nativeSaveError('图卡内容不能保存，请保留输入。')); }
+    try {
+      payload = JSON.parse(JSON.stringify(value));
+    } catch (_) {
+      return Promise.reject(
+        this.nativeSaveError('图卡内容不能保存，请保留输入。')
+      );
+    }
     const context = this.nativeSaveContextKey();
-    const revision = kind === 'delete' ? this.nativeSelectionRevision : this.nativeEditorRevision;
-    const current = () => !this.nativeSaveDisposed && guard() &&
+    const revision =
+      kind === 'delete'
+        ? this.nativeSelectionRevision
+        : this.nativeEditorRevision;
+    const current = () =>
+      !this.nativeSaveDisposed &&
+      guard() &&
       this.nativeSaveContextKey() === context &&
-      (kind === 'delete' ? this.nativeSelectionRevision : this.nativeEditorRevision) === revision;
+      (kind === 'delete'
+        ? this.nativeSelectionRevision
+        : this.nativeEditorRevision) === revision;
     const assertCurrent = () => {
-      if (!current()) throw this.nativeSaveError('当前操作已过期，未覆盖当前内容。', 'BOARD_SAVE_CANCELLED');
+      if (!current())
+        throw this.nativeSaveError(
+          '当前操作已过期，未覆盖当前内容。',
+          'BOARD_SAVE_CANCELLED'
+        );
     };
     let operation = this.nativePendingOperation;
-    const sameAttempt = operation && operation.kind === kind && operation.context === context &&
-      operation.revision === revision && isEqual(operation.payload, payload);
+    const sameAttempt =
+      operation &&
+      operation.kind === kind &&
+      operation.context === context &&
+      operation.revision === revision &&
+      operation.destinationBoardId === destinationBoardId &&
+      isEqual(operation.payload, payload);
     if (this.nativeSavePromise) {
-      return sameAttempt ? this.nativeSavePromise : Promise.reject(this.nativeSaveError('正在确认保存，请稍后重试。'));
+      return sameAttempt
+        ? this.nativeSavePromise
+        : Promise.reject(this.nativeSaveError('正在确认保存，请稍后重试。'));
     }
     try {
       assertCurrent();
-      if (kind !== 'delete' && this.nativeEditorBaseline && this.nativeEditorContext !== context)
-        throw this.nativeSaveError('编辑范围已变化，请保留输入后重新打开图卡。', 'BOARD_SAVE_CANCELLED');
+      if (
+        kind !== 'delete' &&
+        this.nativeEditorBaseline &&
+        this.nativeEditorContext !== context
+      )
+        throw this.nativeSaveError(
+          '编辑范围已变化，请保留输入后重新打开图卡。',
+          'BOARD_SAVE_CANCELLED'
+        );
       if (!sameAttempt) {
-        const board = JSON.parse(JSON.stringify(kind !== 'delete' && this.nativeEditorBaseline || this.props.board));
-        if (!board || !Array.isArray(board.tiles)) throw this.nativeSaveError('当前图板不可用。');
+        let sourceBoard = (kind !== 'delete' && this.nativeEditorBaseline) || this.props.board;
+        if (kind === 'add' && !payload.loadBoard && payload.type !== 'board' &&
+          destinationBoardId && destinationBoardId !== this.props.board?.id) {
+          sourceBoard = this.props.boards.find(board => board?.id === destinationBoardId &&
+            this.props.communicator?.boards?.includes(board.id));
+          if (!sourceBoard || sourceBoard.isFixed || sourceBoard.grid ||
+            (sourceBoard.isPublic && sourceBoard.email && sourceBoard.email !== this.props.userData?.email))
+            throw this.nativeSaveError('目标图板已不可用，请重新选择。');
+        }
+        const board = sourceBoard && JSON.parse(JSON.stringify(sourceBoard));
+        if (!board || !Array.isArray(board.tiles))
+          throw this.nativeSaveError('当前图板不可用。');
         const userData = this.props.userData || {};
         const logged = 'name' in userData && 'email' in userData;
         const changes = [];
         let desired = null;
         if (kind === 'add') {
-          if (!payload.id || board.tiles.some(tile => tile.id === payload.id))
-            throw this.nativeSaveError('图卡身份已存在，请重新查看当前图板。', 'BOARD_SAVE_CONFLICT');
+          const priorBoardId = operation?.desired?.id;
+          // A failed receipt can leave the first write in Redux. Retry its
+          // original destination before writing this tile ID to another board.
+          const priorWrite = priorBoardId && priorBoardId !== board.id &&
+            operation.payload.id === payload.id &&
+            this.props.boards.find(item => item?.id === priorBoardId)?.tiles.some(tile => tile.id === payload.id);
+          if (!payload.id || priorWrite || board.tiles.some(tile => tile.id === payload.id))
+            throw this.nativeSaveError(
+              '图卡身份已存在，请重新查看当前图板。',
+              'BOARD_SAVE_CONFLICT'
+            );
           if (payload.loadBoard && !payload.linkedBoard) {
             const child = {
-              id: payload.loadBoard, name: payload.label, nameKey: payload.labelKey,
-              hidden: false, tiles: [], isPublic: false,
-              email: userData.email || board.email, author: userData.name || board.author,
-              ...(logged ? { locale: this.props.lang, caption: payload.image } : {})
+              id: payload.loadBoard,
+              name: payload.label,
+              nameKey: payload.labelKey,
+              hidden: false,
+              tiles: [],
+              isPublic: false,
+              email: userData.email || board.email,
+              author: userData.name || board.author,
+              ...(logged
+                ? { locale: this.props.lang, caption: payload.image }
+                : {})
             };
             changes.push({ board: child, expectedBoard: null, create: true });
           }
-          if (payload.type !== 'board') desired = { ...board, tiles: [...board.tiles, payload] };
+          if (payload.type !== 'board')
+            desired = { ...board, tiles: [...board.tiles, payload] };
         } else {
-          const ids = kind === 'delete' ? payload : payload.map(tile => tile.id);
-          if (!ids.length || new Set(ids).size !== ids.length || ids.some(id => !board.tiles.some(tile => tile.id === id)))
-            throw this.nativeSaveError('所选图卡已变化，请重新查看当前图板。', 'BOARD_SAVE_CONFLICT');
-          desired = { ...board, tiles: kind === 'delete'
-            ? board.tiles.filter(tile => !ids.includes(tile.id))
-            : board.tiles.map(tile => payload.find(edited => edited.id === tile.id) || tile) };
+          const ids =
+            kind === 'delete' ? payload : payload.map(tile => tile.id);
+          if (
+            !ids.length ||
+            new Set(ids).size !== ids.length ||
+            ids.some(id => !board.tiles.some(tile => tile.id === id))
+          )
+            throw this.nativeSaveError(
+              '所选图卡已变化，请重新查看当前图板。',
+              'BOARD_SAVE_CONFLICT'
+            );
+          desired = {
+            ...board,
+            tiles:
+              kind === 'delete'
+                ? board.tiles.filter(tile => !ids.includes(tile.id))
+                : board.tiles.map(
+                    tile =>
+                      payload.find(edited => edited.id === tile.id) || tile
+                  )
+          };
         }
         if (desired) {
           desired = this.updateIfFeaturedBoard(desired, false);
           changes.push({ board: desired, expectedBoard: board });
         }
         if (!changes.length) throw this.nativeSaveError('没有可保存的图板。');
-        operation = { kind, context, revision, payload, changes, desired, logged };
+        operation = {
+          kind,
+          context,
+          revision,
+          payload,
+          destinationBoardId,
+          changes,
+          desired,
+          logged
+        };
         this.nativePendingOperation = operation;
       }
-      if (!this.props.saveVerifiedBoards) throw this.nativeSaveError('本机保存服务未就绪，请保留输入。');
-    } catch (error) { return Promise.reject(error); }
+      if (!this.props.saveVerifiedBoards)
+        throw this.nativeSaveError('本机保存服务未就绪，请保留输入。');
+    } catch (error) {
+      return Promise.reject(error);
+    }
 
     let saving;
-    const removedTile = kind === 'delete' && payload.length === 1 && operation.changes.length === 1
-      && operation.changes[0].expectedBoard.tiles.find(tile => tile.id === payload[0]);
-    const galleryDeleteTileId = removedTile && !removedTile.loadBoard && !removedTile.loadBoardId && removedTile.type !== 'board'
-      ? removedTile.id : undefined;
-    try { saving = this.props.saveVerifiedBoards(operation.changes, { guard: current, galleryDeleteTileId }); }
-    catch (error) { return Promise.reject(error); }
+    const removedTile =
+      kind === 'delete' &&
+      payload.length === 1 &&
+      operation.changes.length === 1 &&
+      operation.changes[0].expectedBoard.tiles.find(
+        tile => tile.id === payload[0]
+      );
+    const galleryDeleteTileId =
+      removedTile &&
+      !removedTile.loadBoard &&
+      !removedTile.loadBoardId &&
+      removedTile.type !== 'board'
+        ? removedTile.id
+        : undefined;
+    try {
+      saving = this.props.saveVerifiedBoards(operation.changes, {
+        guard: current,
+        galleryDeleteTileId
+      });
+    } catch (error) {
+      return Promise.reject(error);
+    }
     const pending = Promise.resolve(saving).then(result => {
       assertCurrent();
-      if (result !== true) throw this.nativeSaveError('本机保存未确认，请保留输入后重试。');
+      if (result !== true)
+        throw this.nativeSaveError('本机保存未确认，请保留输入后重试。');
       if (operation.logged) {
-        if (operation.desired) operation.desired = operation.changes.find(change => change.board.id === operation.desired.id)?.board || operation.desired;
+        if (operation.desired)
+          operation.desired =
+            operation.changes.find(
+              change => change.board.id === operation.desired.id
+            )?.board || operation.desired;
         this.scheduleNativeCloudSync(operation);
       }
       if (kind === 'delete') this.toggleSelectMode();
       if (kind === 'edit') this.nativeEditorSavedRevision = revision;
-      if (kind === 'delete') this.props.showNotification(this.props.intl.formatMessage(messages.tilesDeleted));
+      if (kind === 'delete')
+        this.props.showNotification(
+          this.props.intl.formatMessage(messages.tilesDeleted)
+        );
       if (kind === 'add' && payload.type === 'board' && !operation.logged) {
         // Let the editor consume success before navigation changes its scope.
         setTimeout(() => {
-          if (this.nativeSaveDisposed || this.nativeSaveContextKey() !== context ||
-              this.nativeEditorRevision > revision + 1) return;
+          if (
+            this.nativeSaveDisposed ||
+            this.nativeSaveContextKey() !== context ||
+            this.nativeEditorRevision > revision + 1
+          )
+            return;
           this.props.switchBoard(payload.loadBoard);
           this.replaceBoardLocation(`/board/${payload.loadBoard}`, []);
         }, 0);
@@ -828,14 +963,18 @@ export class BoardContainer extends Component {
       return true;
     });
     this.nativeSavePromise = pending;
-    const clearPending = () => { if (this.nativeSavePromise === pending) this.nativeSavePromise = null; };
+    const clearPending = () => {
+      if (this.nativeSavePromise === pending) this.nativeSavePromise = null;
+    };
     pending.then(clearPending, clearPending);
     return pending;
   };
 
-  handleEditTileEditorSubmit = (tiles, options) => this.saveNativeChange('edit', tiles, options);
+  handleEditTileEditorSubmit = (tiles, options) =>
+    this.saveNativeChange('edit', tiles, options);
 
-  handleAddTileEditorSubmit = (tile, options) => this.saveNativeChange('add', tile, options);
+  handleAddTileEditorSubmit = (tile, options) =>
+    this.saveNativeChange('add', tile, options);
 
   updateIfFeaturedBoard = (board, persist = true) => {
     const { userData, updateBoard, intl, lang } = this.props;
@@ -1123,7 +1262,7 @@ export class BoardContainer extends Component {
         boards.find(b => b.name === tile.label);
       if (nextBoard) {
         changeBoard(nextBoard.id);
-        this.pushBoardLocation(nextBoard.id);
+        this.pushBoardLocation(`/board/${nextBoard.id}`);
         if (navigationSettings.vocalizeFolders) {
           say(nextBoard.id);
         }
@@ -1157,7 +1296,8 @@ export class BoardContainer extends Component {
     showNotification(intl.formatMessage(messages.tilesCreated));
   };
 
-  handleDeleteClick = (options) => this.saveNativeChange('delete', this.state.selectedTileIds, options);
+  handleDeleteClick = options =>
+    this.saveNativeChange('delete', this.state.selectedTileIds, options);
 
   handleLockNotify = countdown => {
     const { intl, showNotification, hideNotification } = this.props;
@@ -1315,29 +1455,49 @@ export class BoardContainer extends Component {
       switchBoard,
       lang
     } = this.props;
-    const requestId = this.nativeCloudRequestId = (this.nativeCloudRequestId || 0) + 1;
-    const scopeGuard = nativeSave && (nativeSave.scopeGuard || nativeSave.guard);
-    const requestGuard = () => !this.nativeSaveDisposed && this.nativeCloudRequestId === requestId && scopeGuard();
+    const requestId = (this.nativeCloudRequestId =
+      (this.nativeCloudRequestId || 0) + 1);
+    const scopeGuard =
+      nativeSave && (nativeSave.scopeGuard || nativeSave.guard);
+    const requestGuard = () =>
+      !this.nativeSaveDisposed &&
+      this.nativeCloudRequestId === requestId &&
+      scopeGuard();
     const finishSaving = () => {
       // Releasing this request's indicator is valid even when its scope expired.
       // The request token prevents an old completion from clearing a newer one.
-      if (nativeSave && (this.nativeSaveDisposed || this.nativeCloudRequestId !== requestId)) return;
+      if (
+        nativeSave &&
+        (this.nativeSaveDisposed || this.nativeCloudRequestId !== requestId)
+      )
+        return;
       this.setState({ isSaving: false });
       this.props.setIsSaving(false);
     };
-    const canApplyCloudResult = () => !nativeSave ||
-      (requestGuard() && (!nativeSave.currentAfterApi || nativeSave.currentAfterApi()));
-    const cloudOptions = nativeSave ? {
-      guard: requestGuard,
-      galleryUndoOperationId: nativeSave.galleryUndoOperationId,
-      ...(nativeSave.galleryUndoOperationId && communicator.email !== userData.email
-        ? { ownedCommunicator: communicator } : {}),
-      onGuard: current => { nativeSave.currentAfterApi = current; }
-    } : undefined;
+    const canApplyCloudResult = () =>
+      !nativeSave ||
+      (requestGuard() &&
+        (!nativeSave.currentAfterApi || nativeSave.currentAfterApi()));
+    const cloudOptions = nativeSave
+      ? {
+          guard: requestGuard,
+          galleryUndoOperationId: nativeSave.galleryUndoOperationId,
+          ...(nativeSave.galleryUndoOperationId &&
+          communicator.email !== userData.email
+            ? { ownedCommunicator: communicator }
+            : {}),
+          onGuard: current => {
+            nativeSave.currentAfterApi = current;
+          }
+        }
+      : undefined;
     const assertNativePending = () => {
       if (nativeSave && (!requestGuard() || !nativeSave.guard())) {
         finishSaving();
-        throw this.nativeSaveError('当前操作已过期，云端同步未继续。', 'BOARD_SAVE_CANCELLED');
+        throw this.nativeSaveError(
+          '当前操作已过期，云端同步未继续。',
+          'BOARD_SAVE_CANCELLED'
+        );
       }
     };
     // Loggedin user?
@@ -1407,7 +1567,10 @@ export class BoardContainer extends Component {
       const createsLinkedBoard = tile && tile.loadBoard && !tile.linkedBoard;
       if (createsLinkedBoard) {
         verifyAndAddBoardCommunicator(communicator, tile.loadBoard);
-      } else if (communicator.email !== userData.email && !nativeSave?.galleryUndoOperationId) {
+      } else if (
+        communicator.email !== userData.email &&
+        !nativeSave?.galleryUndoOperationId
+      ) {
         verifyAndUpsertCommunicator(communicator);
       }
       //check for a new  own board
@@ -1443,9 +1606,16 @@ export class BoardContainer extends Component {
       //api updates
       if (tile && tile.type === 'board') {
         //child becomes parent
-        updateApiObjectsNoChild(childBoardData, true, ...(cloudOptions ? [cloudOptions] : []))
+        updateApiObjectsNoChild(
+          childBoardData,
+          true,
+          ...(cloudOptions ? [cloudOptions] : [])
+        )
           .then(parentBoardId => {
-            if (!canApplyCloudResult()) { finishSaving(); return; }
+            if (!canApplyCloudResult()) {
+              finishSaving();
+              return;
+            }
             switchBoard(parentBoardId);
             this.replaceBoardLocation(`/board/${parentBoardId}`, []);
             finishSaving();
@@ -1455,25 +1625,41 @@ export class BoardContainer extends Component {
           });
       } else {
         if (!createChildBoard) {
-          updateApiObjectsNoChild(parentBoardData, createParentBoard, ...(cloudOptions ? [cloudOptions] : []))
+          updateApiObjectsNoChild(
+            parentBoardData,
+            createParentBoard,
+            ...(cloudOptions ? [cloudOptions] : [])
+          )
             .then(parentBoardId => {
-              if (!canApplyCloudResult()) { finishSaving(); return; }
+              if (!canApplyCloudResult()) {
+                finishSaving();
+                return;
+              }
               if (createParentBoard && !nativeSave?.localCommitted) {
                 replaceBoard(
                   { ...parentBoardData },
                   { ...parentBoardData, id: parentBoardId }
                 );
               }
-              this.historyReplaceBoardId(parentBoardId);
+              if (!nativeSave?.localCommitted || parentBoardData.id === board.id)
+                this.historyReplaceBoardId(parentBoardId);
               finishSaving();
             })
             .catch(e => {
               finishSaving();
             });
         } else {
-          updateApiObjects(childBoardData, parentBoardData, createParentBoard, ...(cloudOptions ? [cloudOptions] : []))
+          updateApiObjects(
+            childBoardData,
+            parentBoardData,
+            createParentBoard,
+            ...(cloudOptions ? [cloudOptions] : [])
+          )
             .then(parentBoardId => {
-              if (!canApplyCloudResult()) { finishSaving(); return; }
+              if (!canApplyCloudResult()) {
+                finishSaving();
+                return;
+              }
               if (createParentBoard && !nativeSave?.localCommitted) {
                 /* Here the parentBoardData is not updated with the values
                 that updatedApiObjects store on the API. Inside the boards are already updated
@@ -1846,9 +2032,10 @@ export class BoardContainer extends Component {
     return;
   }
 
-  selectedTiles = (board = this.props.board) => (this.state.selectedTileIds || [])
-    .map(id => board?.tiles?.find(tile => tile.id === id))
-    .filter(Boolean);
+  selectedTiles = (board = this.props.board) =>
+    (this.state.selectedTileIds || [])
+      .map(id => board?.tiles?.find(tile => tile.id === id))
+      .filter(Boolean);
 
   handleAddApiBoard = async boardId => {
     if (!this.props.boards.find(board => board.id === boardId)) {
@@ -1881,8 +2068,13 @@ export class BoardContainer extends Component {
     }
 
     const disableBackButton = navHistory.length === 1;
-    const editorBoard = this.nativeEditorBaseline && this.nativeEditorContext !== this.nativeSaveContextKey()
-      ? null : this.nativeEditorBaseline?.id === board.id ? this.nativeEditorBaseline : board;
+    const editorBoard =
+      this.nativeEditorBaseline &&
+      this.nativeEditorContext !== this.nativeSaveContextKey()
+        ? null
+        : this.nativeEditorBaseline?.id === board.id
+        ? this.nativeEditorBaseline
+        : board;
     const editingTiles = this.state.tileEditorOpen
       ? this.selectedTiles(editorBoard)
       : [];
@@ -1891,6 +2083,7 @@ export class BoardContainer extends Component {
       <Fragment>
         <Board
           board={board}
+          output={this.props.output}
           intl={this.props.intl}
           scannerSettings={this.props.scannerSettings}
           deactivateScanner={this.props.deactivateScanner}
@@ -1908,7 +2101,13 @@ export class BoardContainer extends Component {
           onAddClick={this.handleAddClick}
           onDeleteClick={this.handleDeleteClick}
           deleteContextKey={this.nativeSaveContextKey()}
-          galleryUndoControl={<GalleryTileUndoControl service={this.props.getGalleryTileUndo && this.props.getGalleryTileUndo()} />}
+          galleryUndoControl={
+            <GalleryTileUndoControl
+              service={
+                this.props.getGalleryTileUndo && this.props.getGalleryTileUndo()
+              }
+            />
+          }
           onEditClick={this.handleEditClick}
           onSelectAllToggle={this.handleSelectAllToggle}
           onFocusTile={focusTile}
@@ -2047,6 +2246,7 @@ export class BoardContainer extends Component {
         </Dialog>
         <TileEditor
           saveContextKey={this.nativeSaveContextKey()}
+          currentBoardId={this.props.board?.id}
           editingTiles={editingTiles}
           open={this.state.tileEditorOpen}
           onClose={this.handleTileEditorCancel}

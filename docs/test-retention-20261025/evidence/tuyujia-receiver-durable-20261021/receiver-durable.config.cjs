@@ -21,7 +21,7 @@ module.exports = defineConfig({
   }]],
   ...(production ? {} : {
     webServer: {
-      command: '"C:/Program Files/nodejs/node.exe" scripts/serve-offline-build.mjs',
+      command: 'node scripts/serve-offline-build.mjs',
       cwd: path.resolve(__dirname, '../../fork-cboard/cboard'),
       env: {
         PLAYWRIGHT_OFFLINE_HOST: '127.0.0.1',

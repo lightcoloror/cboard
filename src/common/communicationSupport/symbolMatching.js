@@ -66,8 +66,7 @@ function isSeparatorToken(token) {
 // of this shape. SVG is used for system/bundled inline icons and blob: URLs are
 // temporary object URLs, so neither is evidence of a persisted user upload. No
 // tile id, board id or label is hard-coded: only the persisted shape is used.
-const LOCAL_UPLOAD_IMAGE_PATTERN =
-  /^data:image\/(?:png|jpe?g|gif|webp);base64,/i;
+const LOCAL_UPLOAD_IMAGE_PATTERN = /^data:image\/(?:png|jpe?g|gif|webp);base64,/i;
 const PICTOGRAM_DECLARATION_KEYS = [
   'pictogramAttribution',
   'attribution',
@@ -185,7 +184,10 @@ function normalizeTile(tile, board, intl) {
     ? conceptProfile.label
     : resolvedLabel || tile.label || tile.vocalization;
   const labels = uniqueStrings([
-    conceptProfile?.label, resolvedLabel, tile.label, tile.vocalization,
+    conceptProfile?.label,
+    resolvedLabel,
+    tile.label,
+    tile.vocalization,
     displayLabel === '背痛' && isReviewedBackAcheTile(tile) ? '腰背痛' : ''
   ]);
   const synonyms = uniqueStrings([
@@ -383,15 +385,20 @@ function normalizeSegments(segments, protectedNames = []) {
 // this is not another tokenizer or an inference about unfamiliar people.
 function preserveRegisteredNameBoundaries(segments, registeredNames) {
   const text = segments.join('');
-  const spans = findCommunicationPersonSpans(text, registeredNames)
-    .filter(span => span.personal || span.privatePrefix);
+  const spans = findCommunicationPersonSpans(text, registeredNames).filter(
+    span => span.personal || span.privatePrefix
+  );
   if (!spans.length) return segments.slice();
   let cursor = 0;
   const boundaries = new Set([0, text.length]);
-  segments.forEach(token => { cursor += token.length; boundaries.add(cursor); });
+  segments.forEach(token => {
+    cursor += token.length;
+    boundaries.add(cursor);
+  });
   spans.forEach(span => {
     for (const boundary of boundaries) {
-      if (boundary > span.start && boundary < span.end) boundaries.delete(boundary);
+      if (boundary > span.start && boundary < span.end)
+        boundaries.delete(boundary);
     }
     boundaries.add(span.start);
     boundaries.add(span.end);
@@ -536,6 +543,15 @@ export function applyCommunicationContextGuards(
         (start !== name.start || cursor !== name.end)
     );
     const image = String(match.tile.tile.image || '').split(/[?#]/)[0];
+    // A standalone person as the complement of 想 may mean missing them.
+    // A following action (想妈妈陪我) leaves the request reading available.
+    const next = matches[index + 1];
+    const personEnd = names.find(name => name.start === cursor)?.end ??
+      (next?.tile?.semanticDomain === 'people' ? cursor + next.token.length : null);
+    const ambiguousWant = match.token === '想' &&
+      (match.tile.id === 'pi-home-want' || image === '/symbols/mulberry/want_,_to.svg') &&
+      personEnd !== null &&
+      /^(?:\s*[，。！？；、,!?;]|\s*$)/.test(source.slice(personEnd));
     const personHeatPicture =
       match.tile.id === 'SyS0fA96XqtW' ||
       /(?:^|\/)(?:hot_person\.svg|38329bea3476fac5\.png)$/.test(image);
@@ -575,6 +591,7 @@ export function applyCommunicationContextGuards(
     }
     return !explicitChoice &&
       (helpPossessive ||
+        ambiguousWant ||
         nameFragment ||
         wrongTemperature ||
         wrongObjectHeat ||
@@ -624,6 +641,11 @@ function getExactWholeUnitTokens(catalog) {
 
 export function matchTextToCommunicationTiles(text, boards, options = {}) {
   const catalog = buildCommunicationTileCatalog(boards, options.intl);
+  const coreWant = catalog.find(
+    item =>
+      item.displayLabel === '要' &&
+      item.tile.image === '/symbols/arasaac/picinterpreter-care/37160.png'
+  );
   const registeredNames = getPersonalPersonTerms(catalog);
   // Reuse the existing person/category metadata and labels. User phrases and
   // synonyms are not a second segmentation dictionary; names stay workspace scoped.
@@ -632,14 +654,31 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
     .map(item => item.tile.label)
     .concat(registeredNames);
   const rawSegmentation = options.preSegmented
-    ? { segments: preserveRegisteredNameBoundaries(
-        options.preSegmented, registeredNames
-      ), engine: 'intl-segmenter' }
+    ? {
+        segments: preserveRegisteredNameBoundaries(
+          options.preSegmented,
+          registeredNames
+        ),
+        engine: 'intl-segmenter'
+      }
     : segmentChineseCommunicationText(text, {
         personalTerms,
         contextualNames: registeredNames,
         exactWholeUnits: getExactWholeUnitTokens(catalog)
       });
+  const toiletSentence = '我想上厕所';
+  if (
+    !options.preSegmented &&
+    /^\s*我想上厕所[\s。！？.!?]*$/u.test(text) &&
+    catalog.some(item => item.labels.includes(toiletSentence))
+  ) {
+    const segments = rawSegmentation.segments;
+    const start = segments.findIndex(token => !isSeparatorToken(token));
+    const count = segments.filter(token => !isSeparatorToken(token)).length;
+    if (segments.slice(start, start + count).join('') === toiletSentence) {
+      segments.splice(start, count, toiletSentence);
+    }
+  }
   const segmentation = {
     ...rawSegmentation,
     segments: options.preserveSegments
@@ -669,17 +708,27 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
     // Match this occurrence only. Looking across a preserved boundary used to
     // turn [不, 开心] into [不, 伤心], duplicating the negation in the output.
 
-    const exactCandidate = pickBestCandidate(
-      token,
-      mapCandidates(
-        catalog.filter(
-          item => !isPrivatePerson(item) && item.labels.includes(token)
+    // Keep the original token for review while selecting the shared core picture.
+    if (coreWant && lexiconEntry?.zh === '要' && token !== '希望') {
+      matched = pickBestCandidate(
+        token,
+        mapCandidates([coreWant], token === '要' ? 'exact' : 'synonym', '要'),
+        lexiconEntry
+      );
+    }
+    const exactCandidate =
+      matched ||
+      pickBestCandidate(
+        token,
+        mapCandidates(
+          catalog.filter(
+            item => !isPrivatePerson(item) && item.labels.includes(token)
+          ),
+          'exact',
+          token
         ),
-        'exact',
-        token
-      ),
-      lexiconEntry
-    );
+        lexiconEntry
+      );
 
     if (exactCandidate) {
       matched = exactCandidate;
@@ -871,7 +920,11 @@ export function matchCommunicationConceptsToTiles(
 
     // Unmatched compound concept (e.g. "不吃药", "喝茶", "喝水"):
     // fall back to standard segmentation so negation and verb/object tiles split cleanly.
-    const fallback = matchTextToCommunicationTiles(concept, boards, baseOptions);
+    const fallback = matchTextToCommunicationTiles(
+      concept,
+      boards,
+      baseOptions
+    );
     (fallback.matches || []).forEach(item => {
       combinedMatches.push(item);
       combinedSegments.push(item.token);

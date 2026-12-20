@@ -30,13 +30,20 @@ const retained = {
   'arasaac/picinterpreter-care/11752.png': ['挤压红团', 'squeezing a red ball', 'actions'],
   'arasaac/picinterpreter-care/32648.png': ['帮忙', 'help', 'actions'],
   'arasaac/picinterpreter-care/35271.png': ['医生和注射器', 'doctor and syringe', 'health'],
-  'arasaac/picinterpreter-care/38481.png': ['不舒服', 'unwell', 'health'],
+  'arasaac/picinterpreter-care/32528.png': ['轮椅', 'wheelchair', 'health'],
   'arasaac/picinterpreter-care/39668.png': ['害怕', 'afraid', 'emotions'],
   'arasaac/picinterpreter-care/6071.png': ['请安静', 'please be quiet', 'actions'],
   'arasaac/picinterpreter-care/6625.png': ['你', 'you', 'pronouns'],
   'cboard/cboardRoot.png': ['图板首页', 'home board', 'library'],
   'cboard/picseepal.png': ['核心图板', 'PicSeePal board', 'library'],
-  'tuyujia/fill-up.svg': ['装满', 'fill up', 'actions']
+  'mulberry/tuyujia-b1-tonight.png': ['今晚', 'tonight', 'time'],
+  'mulberry/tuyujia-b1-tomorrow-night.png': ['明晚', 'tomorrow night', 'time'],
+  'mulberry/tuyujia-b1-two-waters.png': ['两杯水', 'two glasses of water', 'quantity'],
+  'mulberry/tuyujia-b1-only-two-waters.png': ['只喝两杯水', 'only two glasses of water', 'quantity'],
+  'mulberry/tuyujia-b1-more-than-two-waters.png': ['不只两杯水', 'more than two glasses of water', 'quantity'],
+  'mulberry/tuyujia-b1-only-a-water.png': ['只想喝杯水', 'just want a glass of water', 'quantity'],
+  'tuyujia/fill-up.svg': ['装满', 'fill up', 'actions'],
+  'tuyujia/hold-phone.svg': ['拿手机', 'hold a mobile phone', 'actions']
 };
 
 // A model guess applies to the picture, not to every utterance using it.

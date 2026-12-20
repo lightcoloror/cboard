@@ -39,15 +39,19 @@ const SymbolSets = {
   cboard: '3'
 };
 
+const additionalBundledTerms = {
+  'tuyujia-builtin-downstairs': ['下楼', '下楼梯', '走下楼梯'],
+  'tuyujia-builtin-cold-drink': ['冷饮', '冷饮料', '冰饮', '冰饮料'],
+  'tuyujia-builtin-cold-water': ['冷水', '凉水', '冰水'],
+  'pi-home-call-doctor': ['请叫医生', '叫医生', '找医生'],
+  'pi-home-call-family': ['请叫家人', '叫家人', '找家人'],
+  S1SiXR9TXcFZ: ['护士']
+};
 const bundledSuggestions = new Map();
 for (const board of [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal]) {
   for (const tile of board.tiles) {
-    const terms = pictureUpdates[tile.id]?.terms;
-    if (terms || ['tuyujia-builtin-downstairs', 'tuyujia-builtin-cold-drink'].includes(tile.id)) {
-      bundledSuggestions.set(tile.image, {
-        tile, terms: terms || [tile.label, ...tile.communicationSynonyms.split(',')]
-      });
-    }
+    const terms = pictureUpdates[tile.id]?.terms || additionalBundledTerms[tile.id];
+    if (terms) bundledSuggestions.set(tile.image, { tile, terms });
   }
 }
 
@@ -425,8 +429,9 @@ export class SymbolSearch extends PureComponent {
     const sets = this.state.symbolSets;
     const suggestions = Array.from(bundledSuggestions.values()).filter(({ tile, terms }) => {
       const library = tile.image.split('/')[2];
+      const attribution = getPictogramAttribution(tile);
       const source = library === 'tuyujia' ? SymbolSets.cboard :
-        tile.pictogramProvider === 'globalsymbols' ? SymbolSets.global : SymbolSets[library];
+        attribution?.provider === 'globalsymbols' ? SymbolSets.global : SymbolSets[library];
       return sets[source]?.enabled && terms.includes(value.trim());
     }).map(({ tile, terms }) => ({
       id: tile.id, src: tile.image, translatedId: terms[0],

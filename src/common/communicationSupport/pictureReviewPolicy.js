@@ -1,13 +1,13 @@
 // These are partner review cues, never a reason to change the speaker's words.
 export function transferTemplate(text) {
-  const clean = String(text || '').replace(/[，。！!\s]/g, '');
-  const match = clean.match(/^(?:请)?(不要|别|不许)?(我给你|我递给你|你给我|你递给我|递给我|给我)(?:一杯|一瓶)?水$/);
-  const inverted = clean.match(/^(?:请)?(不要|别|不许)?(我把水递给你|你把水递给我|把水递给我)$/);
+  const source = String(text || '').trim();
+  const clean = source.replace(/[。！!.]+$/u, '');
+  const match = clean.match(/^(?:请)?(不要|别|不许)?(我(?:递)?给你|你(?:递)?给我)(?:一杯|一瓶)?水$/u);
+  const inverted = clean.match(/^(?:请)?(不要|别|不许)?(我把水递给你|你把水递给我)$/u);
   const parts = match || inverted;
   if (!parts) return null;
   const outgoing = parts[2].startsWith('我');
-  return { negative: Boolean(parts[1]), outgoing,
-    label: (parts[1] || '') + (outgoing ? '我给你水' : '你给我水') };
+  return { negative: Boolean(parts[1]), outgoing, label: source };
 }
 
 export function reviewCue(text) {

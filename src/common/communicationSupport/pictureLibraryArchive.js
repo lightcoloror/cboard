@@ -430,6 +430,7 @@ function archiveMissingTokenResolution(record, assets) {
     createdAt: normalizeTimestamp(record.createdAt),
     updatedAt: normalizeTimestamp(record.updatedAt),
     resolvedPictogramId: pictogramId,
+    ...(record.destinationBoardId ? { destinationBoardId: record.destinationBoardId } : {}),
     resolvedPictogram: {
       id: pictogramId,
       label: normalizeText(pictogram.label) || normalizedToken,
@@ -702,6 +703,8 @@ export function normalizePictureLibraryArchiveManifest(value) {
         createdAt: normalizeTimestamp(record.createdAt),
         updatedAt: normalizeTimestamp(record.updatedAt),
         resolvedPictogramId: pictogramId,
+        ...(normalizeText(record.destinationBoardId)
+          ? { destinationBoardId: normalizeText(record.destinationBoardId) } : {}),
         resolvedPictogram: {
           id: pictogramId,
           label: normalizeText(pictogram.label) || normalizedToken,

@@ -61,6 +61,7 @@ import {
   overwriteReceiverRecords,
   recordMissingTokens,
   recordReceiverPatientFeedback,
+  recordReceiverAnswer,
   removeExpressionCandidateFeedbackDraft,
   removePersonalImagePreference,
   resetConversationSession,
@@ -69,8 +70,20 @@ import {
   saveExpressionCandidateFeedbackDraft,
   savePersonalImagePreference,
   saveCommunicationPreferences,
-  updateReceiverDraft
+  updateReceiverDraft,
+  loadRemotePreparedBoardsState,
+  grantRemotePreparedBoardPermission,
+  revokeRemotePreparedBoardPermission,
+  stageRemotePreparedBoard,
+  skipRemotePreparedBoard,
+  rejectRemotePreparedBoard
 } from '../../../common/communicationSupport/localData';
+import {
+  buildRemotePreparedTileOutputItem,
+  createSimulatedHospitalPreparedBoard,
+  getVisibleRemotePreparedBoards,
+  normalizeRemotePreparedBoardsState
+} from '../../../common/communicationSupport/remotePreparedBoards';
 import { browserLocalDeviceDataPort } from '../../../common/communicationSupport/browserLocalDeviceData';
 import {
   buildWorkspaceCorrectionMemory,
@@ -93,7 +106,8 @@ import {
   normalizeMissingTokenSuggestions,
   normalizeMissingTokenText
 } from '../../../common/communicationSupport/missingTokens';
-import { buildRuntimeCommunicationCatalogItem, normalizeRuntimePictogram } from '../../../common/communicationSupport/runtimePictogram';
+import { GENERAL_PICTURE_BOARD_ID, getPictureDestinationOptions, resolveStoredPictureDestination } from '../../../common/communicationSupport/pictureDestination';
+import { buildRuntimeCommunicationCatalogItem, getRuntimePictogramStorageState, normalizeRuntimePictogram } from '../../../common/communicationSupport/runtimePictogram';
 import { createBoardDTO } from '../../../common/communicationSupport/dto';
 import {
   PERSONAL_COMMUNICATION_BOARD_ID_PREFIX,
@@ -432,6 +446,10 @@ function mergeCboardPreferences(
 }
 
 export default function CommunicationSupportPanel(props) {
+  return <ScopedCommunicationSupportPanel key={getCommunicationStorageScopeKey()} {...props} />;
+}
+
+function ScopedCommunicationSupportPanel(props) {
   const readError = () => {
     try { loadReceiverRecords(); loadReceiverCorrections(); return ''; }
     catch (_) { return '本机接收草稿暂时无法读取，原数据已保留；不会用旧内容覆盖。'; }
@@ -457,6 +475,8 @@ function CommunicationSupportWorkspace({
   displaySettings,
   pictogramOrdering,
   onPictogramUsed,
+  onRevertPictogramUsage,
+  onRefreshPictogramOrdering,
   onCreateCommunicationBoard,
   onUpdateCommunicationBoard,
   getGalleryTileUndo,
@@ -533,6 +553,13 @@ function CommunicationSupportWorkspace({
   const [personalImageError, setPersonalImageError] = useState(personalImageRuntime.error || '');
   const [personalImagePreferences, setPersonalImagePreferences] = useState(
     personalImageRuntime.preferences
+  );
+  const readRemotePreparedBoardsState = () =>
+    typeof loadRemotePreparedBoardsState === 'function'
+      ? loadRemotePreparedBoardsState()
+      : normalizeRemotePreparedBoardsState(null);
+  const [remotePreparedState, setRemotePreparedState] = useState(
+    readRemotePreparedBoardsState
   );
   const [conversationSession, setConversationSession] = useState(null);
   const [clarification, setClarification] = useState(null);
@@ -681,6 +708,7 @@ function CommunicationSupportWorkspace({
       autoSearchAttempts.current.clear();
       searchEpoch.current += 1;
       setMissingTokenRecords(loadMissingTokens());
+      setRemotePreparedState(readRemotePreparedBoardsState());
       return () => {
         searchEpoch.current += 1;
       };
@@ -721,6 +749,8 @@ function CommunicationSupportWorkspace({
   useEffect(
     () => {
       let cancelled = false;
+      const isCurrent = () =>
+        !cancelled && scopeKey === getCommunicationStorageScopeKey();
 
       async function loadRemoteSettings() {
         if (!isLogged || careMode) {
@@ -729,7 +759,7 @@ function CommunicationSupportWorkspace({
 
         try {
           const settings = await API.getSettings();
-          if (cancelled) {
+          if (!isCurrent()) {
             return;
           }
 
@@ -755,9 +785,10 @@ function CommunicationSupportWorkspace({
           // Local fallback is already loaded above.
         }
 
+        if (!isCurrent()) return;
         try {
           const receiverData = await loadMergedReceiverCloudData();
-          if (cancelled) {
+          if (!isCurrent()) {
             return;
           }
           overwriteReceiverRecords(receiverData.receiverRecords);
@@ -774,7 +805,7 @@ function CommunicationSupportWorkspace({
         cancelled = true;
       };
     },
-    [isLogged, careMode]
+    [isLogged, careMode, scopeKey]
   );
 
   useEffect(
@@ -852,6 +883,7 @@ function CommunicationSupportWorkspace({
       removeExpressionCandidateFeedbackDraft(entry.id);
     }
     refreshHistory();
+    if (onRefreshPictogramOrdering) onRefreshPictogramOrdering();
     return persisted;
   }
 
@@ -896,7 +928,7 @@ function CommunicationSupportWorkspace({
   }
 
   function handleCreateReceiverDraft(entry, options) {
-    if (options?.fromHistory && scopeKey !== getCommunicationStorageScopeKey()) return null;
+    if (scopeKey !== getCommunicationStorageScopeKey()) return null;
     return options ? createReceiverDraft(entry, options) : createReceiverDraft(entry);
   }
 
@@ -905,9 +937,12 @@ function CommunicationSupportWorkspace({
   }
 
   function syncReceiverCloudData() {
-    if (!isLogged || careMode) return;
+    const isCurrent = () =>
+      panelMounted.current && scopeKey === getCommunicationStorageScopeKey();
+    if (!isLogged || careMode || !isCurrent()) return;
     loadMergedReceiverCloudData()
       .then(receiverData => {
+        if (!isCurrent()) return;
         overwriteReceiverRecords(receiverData.receiverRecords);
         overwriteCommunicationHistory(receiverData.history);
         setHistoryItems(receiverData.history);
@@ -1133,6 +1168,7 @@ function CommunicationSupportWorkspace({
     setConfirmingNewConversation(false);
     setSessionNotice(copy.newConversationStarted);
     onApplyOutput([]);
+    if (onRefreshPictogramOrdering) onRefreshPictogramOrdering();
   }
 
   function handleConversationScene(sceneId) {
@@ -1339,14 +1375,76 @@ function CommunicationSupportWorkspace({
     onApplyOutput([]);
     setExpressionDraftEpoch(current => current + 1);
     refreshPersonalImages();
+    setSavedPhrases(loadCommunicationSavedPhrases());
+    setHistoryItems(loadCommunicationHistory());
+    setReceiverCorrections(loadReceiverCorrections());
     setMissingTokenRecords(loadMissingTokens());
+    setRemotePreparedState(readRemotePreparedBoardsState());
+    if (onRefreshPictogramOrdering) onRefreshPictogramOrdering();
+    const scrubbedSnapshotCount =
+      (plan.removedSavedPhraseImageCount || 0) +
+      (plan.removedHistoryImageCount || 0);
     return {
       ok: true,
       message:
-        `已清除 ${plan.removedPreferenceCount} 项个人换图和 ` +
-        `${plan.removedRuntimePictogramCount} 项本机补图；` +
-        '公开图库、历史和云端数据均已保留。'
+        `已清除 ${plan.removedPreferenceCount} 项个人换图、` +
+        `${plan.removedRuntimePictogramCount} 项本机补图` +
+        (scrubbedSnapshotCount
+          ? `及 ${scrubbedSnapshotCount} 项收藏/历史中的私图引用`
+          : '') +
+        '；公开图库、文字记录与云端数据均已保留。'
     };
+  }
+
+  function handleGrantAndStageRemotePreparedBoard(
+    draftBoard = createSimulatedHospitalPreparedBoard()
+  ) {
+    if (
+      typeof grantRemotePreparedBoardPermission !== 'function' ||
+      typeof stageRemotePreparedBoard !== 'function'
+    ) {
+      return { ok: false, message: '当前环境未启用本地模拟远程备图。' };
+    }
+    const granted = grantRemotePreparedBoardPermission();
+    const staged = stageRemotePreparedBoard(draftBoard, {
+      existingBoardIds: boards.map(board => board.id),
+      expectedGrantId: granted.permission.grantId,
+      expectedScopeVersion: granted.permission.scopeVersion
+    });
+    const nextState = staged.ok ? staged.state : granted;
+    setRemotePreparedState(nextState);
+    if (!staged.ok) {
+      return {
+        ok: false,
+        message: '未覆盖已有图板，已保留原图板和个人偏好。'
+      };
+    }
+    return {
+      ok: true,
+      message: `已模拟授权并备好「${staged.board.name}」，可直接点选或跳过，原图板未覆盖。`
+    };
+  }
+
+  function handleRevokeRemotePreparedBoardPermission() {
+    if (typeof revokeRemotePreparedBoardPermission !== 'function') {
+      return { ok: false, message: '当前环境未启用本地模拟远程备图。' };
+    }
+    const revoked = revokeRemotePreparedBoardPermission();
+    setRemotePreparedState(revoked);
+    return {
+      ok: true,
+      message: '已撤回远程备图授权，远程备好图组已立即隐藏，原图板未受影响。'
+    };
+  }
+
+  function handleSkipRemotePreparedBoard(boardId) {
+    if (typeof skipRemotePreparedBoard !== 'function') return;
+    setRemotePreparedState(skipRemotePreparedBoard(boardId));
+  }
+
+  function handleRejectRemotePreparedBoard(boardId) {
+    if (typeof rejectRemotePreparedBoard !== 'function') return;
+    setRemotePreparedState(rejectRemotePreparedBoard(boardId));
   }
 
   function handleClearAllLocalData() {
@@ -1423,6 +1521,28 @@ function CommunicationSupportWorkspace({
     setShowReceiver(true);
   }
 
+  const destinations = getPictureDestinationOptions(communicationBoards);
+  const generalBoardVisible = destinations.some(option => option.id === GENERAL_PICTURE_BOARD_ID);
+  const visibleRemotePreparedBoards = useMemo(
+    () =>
+      getVisibleRemotePreparedBoards(remotePreparedState, {
+        existingBoardIds: boards.map(board => board.id)
+      }),
+    [remotePreparedState, boards]
+  );
+  const localPictures = !demoMode && simplified && isExpanded
+    ? filterMissingTokenResolutionsByCorrectionMemory(missingTokenRecords, correctionMemory)
+        .filter(record => {
+          if (record.status !== 'resolved' || !record.reviewedByCaregiver ||
+            !['embedded', 'local-file'].includes(getRuntimePictogramStorageState(record.resolvedPictogram)))
+            return false;
+          const destination = resolveStoredPictureDestination(record, destinations);
+          return activeBoardId === destination ||
+            (destination === GENERAL_PICTURE_BOARD_ID && !generalBoardVisible &&
+              activeBoardId === destinations[0]?.id);
+        })
+    : [];
+
   return (
     <section
       className={`CommunicationSupportPanel CommunicationSupportPanel--grid-${
@@ -1430,11 +1550,16 @@ function CommunicationSupportWorkspace({
       }`}
     >
       {simplified ? <>
-        <WeChatBanner />
+        <div className="CommunicationSupportPanel__collapsibleHeader">
+          <div><WeChatBanner /></div>
+        </div>
         <div className="CommunicationSupportPanel__simpleHeader">
           <strong>图语家</strong>
           <PatientActionButton action={PATIENT_ACTION_IDS.emergency} color="secondary" variant="contained"
-            onClick={() => setShowEmergency(true)} label="紧急求助" ariaLabel="紧急求助" />
+            onClick={() => {
+              onCancelSpeech();
+              setShowEmergency(true);
+            }} label="紧急求助" ariaLabel="紧急求助" />
           <details className="CommunicationSupportPanel__simpleMenu">
             <summary aria-label="更多菜单">⋮</summary>
             <div className="CommunicationSupportPanel__simpleMenuContent">
@@ -1445,10 +1570,14 @@ function CommunicationSupportWorkspace({
             </div>
           </details>
         </div>
-        <nav className="CommunicationSupportPanel__tabs" aria-label="沟通方式">
-          <Button startIcon={<ProgressiveActionIcon kind="receive" size={28} animatedSrc="/action-motion/receive.svg" />} aria-pressed={showReceiver} onClick={() => selectSimpleMode('receive')}>我说，出图给 TA 看</Button>
-          <Button startIcon={<ProgressiveActionIcon kind="express" size={28} animatedSrc="/action-motion/express.svg" />} aria-pressed={isExpanded} onClick={() => selectSimpleMode('express')}>TA 点图，帮 TA 说</Button>
-        </nav>
+        <div className="CommunicationSupportPanel__collapsibleHeader">
+          <div>
+            <nav className="CommunicationSupportPanel__tabs" aria-label="沟通方式">
+              <Button startIcon={<ProgressiveActionIcon kind="receive" size={28} animatedSrc="/action-motion/receive.svg" />} aria-pressed={showReceiver} onClick={() => selectSimpleMode('receive')}>我说，出图给 TA 看</Button>
+              <Button startIcon={<ProgressiveActionIcon kind="express" size={28} animatedSrc="/action-motion/express.svg" />} aria-pressed={isExpanded} onClick={() => selectSimpleMode('express')}>TA 点图，帮 TA 说</Button>
+            </nav>
+          </div>
+        </div>
       </> : <div className="CommunicationSupportPanel__header">
         <div>
           <h3 className="CommunicationSupportPanel__title">{copy.title}</h3>
@@ -1478,7 +1607,10 @@ function CommunicationSupportWorkspace({
             action={PATIENT_ACTION_IDS.emergency}
             color="secondary"
             variant="contained"
-            onClick={() => setShowEmergency(true)}
+            onClick={() => {
+              onCancelSpeech();
+              setShowEmergency(true);
+            }}
             label={copy.emergency}
             ariaLabel={copy.emergency}
           />
@@ -1495,6 +1627,7 @@ function CommunicationSupportWorkspace({
         </div>
       </div>}
 
+      <div className="CommunicationSupportPanel__workspace">
       <div
         id="communication-caregiver-tools"
         className="CommunicationSupportPanel__caregiverTools"
@@ -1524,7 +1657,8 @@ function CommunicationSupportWorkspace({
         )}
       </div>
 
-      <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length)}>
+      <div className={simplified ? 'CommunicationSupportPanel__collapsibleHeader CommunicationSupportPanel__collapsibleExpression' : undefined}>
+        <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length)}>
           <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
             {clarificationOpen ? <Button onClick={closeClarification}>返回普通表达</Button> :
@@ -1545,6 +1679,7 @@ function CommunicationSupportWorkspace({
               preferences={preferences}
               pictogramOrdering={pictogramOrdering}
               onPictogramUsed={onPictogramUsed}
+              onRevertPictogramUsage={onRevertPictogramUsage}
               boards={expressionBoardDtos}
               activeBoardId={activeBoardId}
               output={output}
@@ -1553,6 +1688,59 @@ function CommunicationSupportWorkspace({
               clarificationMode={clarificationOpen}
               intl={intl}
             />
+          )}
+          {isExpanded && !showReceiver && visibleRemotePreparedBoards.length > 0 && (
+            <section
+              aria-label="家属远程备好图组"
+              className="CommunicationSupportPanel__remotePreparedBoards"
+            >
+              {visibleRemotePreparedBoards.map(preparedBoard => (
+                <article
+                  key={preparedBoard.id}
+                  className="CommunicationSupportPanel__remotePreparedBoard"
+                >
+                  <div className="CommunicationSupportPanel__remotePreparedHeader">
+                    <strong>{preparedBoard.name}</strong>
+                    <span className="CommunicationSupportPanel__meta">
+                      不覆盖原有图板 · 仅限当前授权可用
+                    </span>
+                    <div className="CommunicationSupportPanel__matchActions">
+                      <Button
+                        size="small"
+                        onClick={() => handleSkipRemotePreparedBoard(preparedBoard.id)}
+                      >
+                        跳过
+                      </Button>
+                      <Button
+                        size="small"
+                        onClick={() => handleRejectRemotePreparedBoard(preparedBoard.id)}
+                      >
+                        不用这组
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="CommunicationSupportPanel__remotePreparedTiles">
+                    {preparedBoard.tiles.map(tile => (
+                      <Button
+                        key={tile.id}
+                        variant="outlined"
+                        aria-label={`选择备图：${tile.label}`}
+                        onClick={() => {
+                          const item = buildRemotePreparedTileOutputItem(
+                            preparedBoard,
+                            tile
+                          );
+                          if (item) onApplyOutput([...output, item]);
+                        }}
+                      >
+                        {tile.image && <img src={tile.image} alt="" />}
+                        <span>{tile.label}</span>
+                      </Button>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </section>
           )}
           <ExpressionLoopPanel
             activeBoardName={resolveBoardName(boards.find(board => board.id === activeBoardId) || {}, intl)}
@@ -1619,6 +1807,22 @@ function CommunicationSupportWorkspace({
             candidateAutoplayDelaySeconds={
               clarificationOpen ? 0 : preferences.candidateAutoplayDelaySeconds
             }
+            selectedTileAutoReadEnabled={
+              !clarificationOpen &&
+              !showEmergency &&
+              preferences.selectedTileAutoReadEnabled === true
+            }
+            selectedTileAutoReadDelaySeconds={
+              preferences.selectedTileAutoReadDelaySeconds
+            }
+            onSelectedTileAutoReadChange={({ enabled, delaySeconds }) =>
+              handlePreferencesChange({
+                ...preferences,
+                selectedTileAutoReadEnabled: enabled === true,
+                selectedTileAutoReadDelaySeconds: delaySeconds
+              })
+            }
+            emergencyActive={showEmergency}
             candidateFeedbackSyncAvailable={isLogged}
             copyOverrides={copy}
           />
@@ -1672,6 +1876,8 @@ function CommunicationSupportWorkspace({
           </section>}
           </div>
         </div>
+        </div>
+      </div>
       <CommunicationReceiverDialog
         inline={simplified}
         open={showReceiver}
@@ -1776,6 +1982,10 @@ function CommunicationSupportWorkspace({
               onConfirmDraft={handleConfirmReceiverDraft}
               onDiscardResumableRecord={discardResumableReceiverRecord}
               onRecordPatientFeedback={handleReceiverPatientFeedback}
+              onRecordAnswer={(id, value) => scopeKey === getCommunicationStorageScopeKey()
+                ? recordReceiverAnswer(id, value) : null}
+              onReadAnswer={id => scopeKey === getCommunicationStorageScopeKey()
+                ? loadReceiverRecords().find(record => record.id === id)?.receiverAnswer : null}
               onRecordCorrection={handleReceiverCorrection}
               onRecordMissingTokens={handleMissingTokens}
               allowAutomaticOnlineSearch={preferences.onlinePictogramSearchEnabled && !demoMode}
@@ -1863,6 +2073,11 @@ function CommunicationSupportWorkspace({
           onExportDeviceData={handleExportDeviceData}
           onClearPrivatePictograms={handleClearPrivatePictograms}
           onClearAllLocalData={handleClearAllLocalData}
+          remotePreparedState={remotePreparedState}
+          onGrantRemotePreparedBoard={() =>
+            handleGrantAndStageRemotePreparedBoard()
+          }
+          onRevokeRemotePreparedBoard={handleRevokeRemotePreparedBoardPermission}
           onApplyOutput={onApplyOutput}
           onSpeak={onSpeak}
         />
@@ -1882,6 +2097,24 @@ function CommunicationSupportWorkspace({
           setPreparedSelection({ ...item, cleanupPending });
           setShowPreparation(false); setShowManagement(true);
         }} />}
+      {localPictures.length > 0 && (
+        <section aria-label="本机补图" className="CommunicationSupportPanel__categorizedPictures">
+          <h3>{generalBoardVisible ? '本机补图' : '本机补图（含通用补图）'}</h3>
+          <div className="CommunicationSupportPanel__categorizedPictureList">
+            {localPictures.map(record => {
+              const { tile } = buildRuntimeCommunicationCatalogItem(record.resolvedPictogram);
+              return (
+                <Button key={record.id} variant="outlined" onClick={() => onApplyOutput([
+                  ...output, { ...tile, label: record.normalizedToken, vocalization: record.normalizedToken }
+                ])}>
+                  <img src={tile.image} alt="" />
+                  <span>{record.normalizedToken}</span>
+                </Button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <CommunicationAccessibilityDialog
         open={showAccessibility}
         onClose={() => setShowAccessibility(false)}
@@ -1911,6 +2144,8 @@ CommunicationSupportPanel.propTypes = {
   displaySettings: PropTypes.object,
   pictogramOrdering: PropTypes.object.isRequired,
   onPictogramUsed: PropTypes.func.isRequired,
+  onRevertPictogramUsage: PropTypes.func,
+  onRefreshPictogramOrdering: PropTypes.func,
   onCreateCommunicationBoard: PropTypes.func,
   onUpdateCommunicationBoard: PropTypes.func,
   onChangeSpeechRate: PropTypes.func.isRequired,
@@ -1943,6 +2178,8 @@ CommunicationSupportPanel.defaultProps = {
     uiSize: DISPLAY_SIZE_STANDARD
   },
   copyOverrides: null,
+  onRevertPictogramUsage: () => {},
+  onRefreshPictogramOrdering: () => {},
   onCreateCommunicationBoard: () => false,
   onUpdateCommunicationBoard: () => false,
   initialMode: 'express',

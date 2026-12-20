@@ -114,26 +114,50 @@ async function setInput(wrapper, value) {
 
 describe('ReceiverLoopPanel', () => {
   test('saved label follows current content; silent failure keeps UI text and retry saves without matching', async () => {
-    const values = new Map(); let fail = false;
-    const repo = createCommunicationRepository({ storage: {
-      getItem: key => values.get(key) || null,
-      setItem: (key, value) => {
-        if (!(fail && key === 'cboard_communication_receiver_records')) values.set(key, value);
+    const values = new Map();
+    let fail = false;
+    const repo = createCommunicationRepository({
+      storage: {
+        getItem: key => values.get(key) || null,
+        setItem: (key, value) => {
+          if (!(fail && key === 'cboard_communication_receiver_records'))
+            values.set(key, value);
+        }
       }
-    } });
-    const wrapper = mount(<ReceiverLoopPanel boards={[]} onApplyOutput={jest.fn()} onJumpBoard={jest.fn()}
-      onCreateDraft={repo.createReceiverDraft} onUpdateDraft={repo.updateReceiverDraft}
-      onDiscardResumableRecord={repo.discardResumableReceiverRecord} />);
+    });
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        onApplyOutput={jest.fn()}
+        onJumpBoard={jest.fn()}
+        onCreateDraft={repo.createReceiverDraft}
+        onUpdateDraft={repo.updateReceiverDraft}
+        onDiscardResumableRecord={repo.discardResumableReceiverRecord}
+      />
+    );
     await setInput(wrapper, '我今晚不回家吃饭');
-    expect(wrapper.find('[data-testid="receiver-draft-save-status"]').text()).toBe('已保存到本机');
+    expect(
+      wrapper.find('[data-testid="receiver-draft-save-status"]').text()
+    ).toBe('已保存到本机');
     fail = true;
     await setInput(wrapper, '明早七点半回家');
-    expect(wrapper.find('[data-testid="receiver-draft-save-status"]').text()).not.toContain('已保存到本机');
-    expect(repo.loadResumableReceiverRecord().inputText).toBe('我今晚不回家吃饭');
+    expect(
+      wrapper.find('[data-testid="receiver-draft-save-status"]').text()
+    ).not.toContain('已保存到本机');
+    expect(repo.loadResumableReceiverRecord().inputText).toBe(
+      '我今晚不回家吃饭'
+    );
     fail = false;
-    await act(async () => wrapper.find('button').filterWhere(node => node.text() === '重试保存').simulate('click'));
+    await act(async () =>
+      wrapper
+        .find('button')
+        .filterWhere(node => node.text() === '重试保存')
+        .simulate('click')
+    );
     wrapper.update();
-    expect(wrapper.find('[data-testid="receiver-draft-save-status"]').text()).toBe('已保存到本机');
+    expect(
+      wrapper.find('[data-testid="receiver-draft-save-status"]').text()
+    ).toBe('已保存到本机');
     expect(repo.loadResumableReceiverRecord().inputText).toBe('明早七点半回家');
     expect(repo.loadCommunicationHistory()).toHaveLength(0);
     wrapper.unmount();
@@ -179,20 +203,41 @@ describe('ReceiverLoopPanel', () => {
     wrapper.unmount();
   });
   test('partner consent is content-bound, cancellable and distinct from understanding; failed save retries once', async () => {
-    symbolMatching.matchTextToCommunicationTiles.mockReturnValue({ matches: [{ token: '不要', tile: null, matchType: 'none' }], matchRate: 0 });
+    symbolMatching.matchTextToCommunicationTiles.mockReturnValue({
+      matches: [{ token: '不要', tile: null, matchType: 'none' }],
+      matchRate: 0
+    });
     const values = new Map();
     let fail = false;
-    const repo = createCommunicationRepository({ storage: {
-      getItem: key => values.get(key) || null,
-      setItem: (key, value) => { if (!fail) values.set(key, value); }
-    } });
+    const repo = createCommunicationRepository({
+      storage: {
+        getItem: key => values.get(key) || null,
+        setItem: (key, value) => {
+          if (!fail) values.set(key, value);
+        }
+      }
+    });
     const speak = jest.fn();
-    const props = { boards: [], intl: null, onApplyOutput, onJumpBoard: jest.fn(),
-      onSpeak: speak, onCreateDraft: repo.createReceiverDraft, onUpdateDraft: repo.updateReceiverDraft,
-      onConfirmDraft: repo.confirmReceiverDraft, onAppendHistory };
+    const props = {
+      boards: [],
+      intl: null,
+      onApplyOutput,
+      onJumpBoard: jest.fn(),
+      onSpeak: speak,
+      onCreateDraft: repo.createReceiverDraft,
+      onUpdateDraft: repo.updateReceiverDraft,
+      onConfirmDraft: repo.confirmReceiverDraft,
+      onAppendHistory
+    };
     let wrapper = mount(<ReceiverLoopPanel {...props} />);
     const click = async label => {
-      await act(async () => wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === label).first().prop('onClick')());
+      await act(async () =>
+        wrapper
+          .find('ForwardRef(Button)')
+          .filterWhere(n => n.text() === label)
+          .first()
+          .prop('onClick')()
+      );
       wrapper.update();
     };
     await setInput(wrapper, '不要');
@@ -200,10 +245,24 @@ describe('ReceiverLoopPanel', () => {
     await act(async () => jest.runAllTimers());
     wrapper.update();
     await click('确认并全屏播报');
-    expect(wrapper.find('ForwardRef(Dialog)').filterWhere(n => n.prop('aria-labelledby') === 'receiver-assistance-title').prop('open')).toBe(true);
+    expect(
+      wrapper
+        .find('ForwardRef(Dialog)')
+        .filterWhere(
+          n => n.prop('aria-labelledby') === 'receiver-assistance-title'
+        )
+        .prop('open')
+    ).toBe(true);
     expect(onApplyOutput).not.toHaveBeenCalled();
     await click('返回复核');
-    expect(wrapper.find('ForwardRef(Dialog)').filterWhere(n => n.prop('aria-labelledby') === 'receiver-assistance-title').prop('open')).toBe(false);
+    expect(
+      wrapper
+        .find('ForwardRef(Dialog)')
+        .filterWhere(
+          n => n.prop('aria-labelledby') === 'receiver-assistance-title'
+        )
+        .prop('open')
+    ).toBe(false);
     await click('保留文字');
     expect(wrapper.text()).toContain('尚有意思未图示');
     expect(wrapper.text()).not.toContain('本机图片暂不可用');
@@ -214,21 +273,36 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.text()).toContain('尚未保存');
     fail = false;
     await click('确认并全屏播报');
-    const confirm = wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === '我会辅助解释，继续展示').prop('onClick');
+    const confirm = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(n => n.text() === '我会辅助解释，继续展示')
+      .prop('onClick');
     await act(async () => {
       confirm();
       confirm();
     });
     wrapper.update();
     expect(onApplyOutput).not.toHaveBeenCalled();
-    expect(wrapper.find('MockReceiverDisplay').filterWhere(node => node.prop('open') === true).first().prop('items'))
-      .toEqual([expect.objectContaining({label: '不要', textOnly: true})]);
+    expect(
+      wrapper
+        .find('MockReceiverDisplay')
+        .filterWhere(node => node.prop('open') === true)
+        .first()
+        .prop('items')
+    ).toEqual([expect.objectContaining({ label: '不要', textOnly: true })]);
     expect(speak).not.toHaveBeenCalled();
     const records = repo.loadCommunicationHistory();
     expect(records).toHaveLength(1);
-    expect(JSON.stringify(records)).not.toContain('"patientFeedback":"understood"');
+    expect(JSON.stringify(records)).not.toContain(
+      '"patientFeedback":"understood"'
+    );
     wrapper.unmount();
-    wrapper = mount(<ReceiverLoopPanel {...props} initialRecord={repo.loadReceiverRecords()[0]} />);
+    wrapper = mount(
+      <ReceiverLoopPanel
+        {...props}
+        initialRecord={repo.loadReceiverRecords()[0]}
+      />
+    );
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
     expect(speak).not.toHaveBeenCalled();
     await click('确认并全屏播报');
@@ -239,20 +313,50 @@ describe('ReceiverLoopPanel', () => {
     wrapper.unmount();
   });
   test('recovered recognition stays in the list until the caregiver uses or abandons it', async () => {
-    const result = { audioId: 'sealed', accountScope: 'synthetic', text: '我要喝水' };
+    const result = {
+      audioId: 'sealed',
+      accountScope: 'synthetic',
+      text: '我要喝水'
+    };
     const acknowledgeAudioResult = jest.fn().mockResolvedValue(true);
     const abandonAudioResult = jest.fn().mockResolvedValue(true);
-    const wrapper = mount(<ReceiverLoopPanel boards={[]} onApplyOutput={onApplyOutput}
-      onJumpBoard={jest.fn()} speech={{ pendingAudioResults: [result], acknowledgeAudioResult, abandonAudioResult }} />);
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        onApplyOutput={onApplyOutput}
+        onJumpBoard={jest.fn()}
+        speech={{
+          pendingAudioResults: [result],
+          acknowledgeAudioResult,
+          abandonAudioResult
+        }}
+      />
+    );
     const click = async text => {
-      await act(async () => wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === text).first().prop('onClick')());
+      await act(async () =>
+        wrapper
+          .find('ForwardRef(Button)')
+          .filterWhere(node => node.text() === text)
+          .first()
+          .prop('onClick')()
+      );
       wrapper.update();
     };
-    expect(wrapper.find('ForwardRef(TextField)').first().prop('value')).toBe('');
+    expect(
+      wrapper
+        .find('ForwardRef(TextField)')
+        .first()
+        .prop('value')
+    ).toBe('');
     expect(acknowledgeAudioResult).not.toHaveBeenCalled();
     expect(abandonAudioResult).not.toHaveBeenCalled();
     await click('使用这段文字');
-    expect(wrapper.find('ForwardRef(TextField)').first().prop('value')).toBe(result.text);
+    expect(
+      wrapper
+        .find('ForwardRef(TextField)')
+        .first()
+        .prop('value')
+    ).toBe(result.text);
     expect(acknowledgeAudioResult).toHaveBeenCalledWith(result);
     expect(onApplyOutput).not.toHaveBeenCalled();
     await click('放弃这段录音');
@@ -262,20 +366,37 @@ describe('ReceiverLoopPanel', () => {
 
   test('assisted fullscreen snapshots converted text-only items before sharing', async () => {
     symbolMatching.matchTextToCommunicationTiles.mockReturnValue({
-      matches: [{ token: '不要', tile: null, matchType: 'none' }], matchRate: 0
+      matches: [{ token: '不要', tile: null, matchType: 'none' }],
+      matchRate: 0
     });
     const share = jest.fn(() => ({ ok: true }));
     const values = new Map();
-    const repo = createCommunicationRepository({ storage: {
-      getItem: key => values.get(key) || null,
-      setItem: (key, value) => values.set(key, value)
-    } });
-    const wrapper = mount(<ReceiverLoopPanel boards={[]} onApplyOutput={onApplyOutput}
-      onJumpBoard={jest.fn()} onShareReceiver={share} onCreateDraft={repo.createReceiverDraft}
-      onUpdateDraft={repo.updateReceiverDraft} onConfirmDraft={repo.confirmReceiverDraft} />);
+    const repo = createCommunicationRepository({
+      storage: {
+        getItem: key => values.get(key) || null,
+        setItem: (key, value) => values.set(key, value)
+      }
+    });
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        onApplyOutput={onApplyOutput}
+        onJumpBoard={jest.fn()}
+        onShareReceiver={share}
+        onCreateDraft={repo.createReceiverDraft}
+        onUpdateDraft={repo.updateReceiverDraft}
+        onConfirmDraft={repo.confirmReceiverDraft}
+      />
+    );
     await setInput(wrapper, '不要');
     const click = async text => {
-      await act(async () => wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === text).first().prop('onClick')());
+      await act(async () =>
+        wrapper
+          .find('ForwardRef(Button)')
+          .filterWhere(node => node.text() === text)
+          .first()
+          .prop('onClick')()
+      );
       wrapper.update();
     };
     await click('生成图片序列');
@@ -283,10 +404,20 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
     await click('确认并全屏播报');
     await click('我会辅助解释，继续展示');
-    const fullscreen = wrapper.find('MockReceiverDisplay').filterWhere(node => node.prop('open')).first();
+    const fullscreen = wrapper
+      .find('MockReceiverDisplay')
+      .filterWhere(node => node.prop('open'))
+      .first();
     const items = fullscreen.prop('items');
-    expect(items).toEqual([expect.objectContaining({ label: '不要', textOnly: true })]);
-    expect(fullscreen.prop('onShare')(items, { speechText: '不要', isCurrent: () => true })).toEqual({ ok: true });
+    expect(items).toEqual([
+      expect.objectContaining({ label: '不要', textOnly: true })
+    ]);
+    expect(
+      fullscreen.prop('onShare')(items, {
+        speechText: '不要',
+        isCurrent: () => true
+      })
+    ).toEqual({ ok: true });
     expect(share).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
@@ -382,7 +513,11 @@ describe('ReceiverLoopPanel', () => {
 
     expect(wrapper.text()).toContain('预览图片：喝 / 想 / 水');
     expect(wrapper.text()).toContain('完整原句');
-    wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === '左移').at(1).simulate('click');
+    wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(n => n.text() === '左移')
+      .at(1)
+      .simulate('click');
     wrapper.update();
 
     wrapper
@@ -407,8 +542,13 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.text()).toContain('预览图片：想 / 喝 / 饮料');
 
     expect(wrapper.text()).toContain('所选图卡尚未核对为等义');
-    expect(wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '发送到输出栏')
-      .first().prop('disabled')).toBe(true);
+    expect(
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '发送到输出栏')
+        .first()
+        .prop('disabled')
+    ).toBe(true);
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(onAppendHistory).not.toHaveBeenCalled();
 
@@ -419,8 +559,15 @@ describe('ReceiverLoopPanel', () => {
       .simulate('click');
     wrapper.update();
     expect(onAppendHistory).not.toHaveBeenCalled();
-    expect(wrapper.findWhere(node => node.prop('aria-labelledby') === 'receiver-assistance-title' &&
-      node.prop('open') === true).exists()).toBe(true);
+    expect(
+      wrapper
+        .findWhere(
+          node =>
+            node.prop('aria-labelledby') === 'receiver-assistance-title' &&
+            node.prop('open') === true
+        )
+        .exists()
+    ).toBe(true);
   });
 
   test('keeps browser speech text and segmentation editable before confirmation', async () => {
@@ -720,7 +867,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.unmount();
   });
 
-  test('auto-normalizes Cantonese voice results without manual toggle, prevents raw missing-token pollution, and keeps Mandarin untouched', async () => {
+  test('keeps simulated Cantonese transcript editable while matching local equivalents', async () => {
     let voiceCallback = null;
     const onRecordMissingTokens = jest.fn();
     const speech = {
@@ -748,8 +895,15 @@ describe('ReceiverLoopPanel', () => {
 
     expect(wrapper.text()).not.toContain('粤语输入与转图卡词');
     expect(wrapper.text()).toContain('支持普通话 / 粤语自动识别，直接说即可');
-    act(() => wrapper.find('ForwardRef(FormControlLabel)')
-      .filterWhere(node => node.prop('label') === '弱声模式（关闭麦克风降噪）').prop('control').props.onChange({ target: { checked: true } }));
+    act(() =>
+      wrapper
+        .find('ForwardRef(FormControlLabel)')
+        .filterWhere(
+          node => node.prop('label') === '弱声模式（关闭麦克风降噪）'
+        )
+        .prop('control')
+        .props.onChange({ target: { checked: true } })
+    );
     wrapper.update();
 
     wrapper
@@ -760,10 +914,19 @@ describe('ReceiverLoopPanel', () => {
 
     expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), {
       language: 'auto',
+      omniEligible: true,
       processLocally: false,
       weakVoiceSafeMode: true
     });
 
+    symbolMatching.matchTextToCommunicationTiles.mockImplementationOnce(text => ({
+      inputText: text,
+      segmentation: { segments: [text] },
+      matches: [{
+        token: text, tile: { id: 'fixture', tile: { label: text } }, matchType: 'exact',
+        sourceSpan: { start: 0, end: Array.from(text).length, offsetUnit: 'unicode-code-point' }
+      }]
+    }));
     await act(async () => {
       voiceCallback('我唔舒服，想去廁所', { detectedLang: 'yue' });
       jest.runAllTimers();
@@ -776,39 +939,26 @@ describe('ReceiverLoopPanel', () => {
         .at(0)
         .prop('value')
     ).toBe('我不舒服，想上厕所');
-    expect(wrapper.text()).toContain(
-      '已自动将粤语「我唔舒服，想去廁所」转为图卡词'
+    const restoreTranscript = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '恢复原识别文字')
+      .first();
+    expect(restoreTranscript).toHaveLength(1);
+    expect(symbolMatching.matchTextToCommunicationTiles).toHaveBeenCalledTimes(
+      1
     );
     expect(
       symbolMatching.matchTextToCommunicationTiles
-    ).toHaveBeenCalledTimes(1);
-    expect(
-      symbolMatching.matchTextToCommunicationTiles
-    ).toHaveBeenLastCalledWith(
-      '我不舒服，想上厕所',
-      [],
-      expect.any(Object)
-    );
+    ).toHaveBeenLastCalledWith('我不舒服，想上厕所', [], expect.any(Object));
     expect(onRecordMissingTokens).not.toHaveBeenCalled();
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
 
-    const restoreBtn = wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '恢复原识别文字');
-    expect(restoreBtn).toHaveLength(1);
-
-    await act(async () => {
-      restoreBtn.first().simulate('click');
-    });
+    await act(async () => restoreTranscript.simulate('click'));
     wrapper.update();
-    expect(
-      wrapper
-        .find('ForwardRef(TextField)')
-        .at(0)
-        .prop('value')
-    ).toBe('我唔舒服，想去廁所');
+    expect(wrapper.find('ForwardRef(TextField)').at(0).prop('value'))
+      .toBe('我唔舒服，想去廁所');
 
-    // Speaking Mandarin next clears dialectSourceText and matches directly.
+    // The next transcript replaces the first and uses the same entry point.
     wrapper
       .find('ForwardRef(Button)')
       .filterWhere(node => node.text() === '语音输入')
@@ -1198,7 +1348,9 @@ describe('ReceiverLoopPanel', () => {
       .simulate('click');
     wrapper.update();
 
-    expect(onDiscardResumableRecord).toHaveBeenCalledWith('receiver-restored', { expected: initialRecord });
+    expect(onDiscardResumableRecord).toHaveBeenCalledWith('receiver-restored', {
+      expected: initialRecord
+    });
     expect(
       wrapper
         .find('ForwardRef(TextField)')
@@ -1278,7 +1430,10 @@ describe('ReceiverLoopPanel', () => {
         isUsedForLearning: true
       })
     );
-    expect(onUpdateDraft.mock.calls[onUpdateDraft.mock.calls.length - 1][1].pictogramSequence[1]).toEqual(
+    expect(
+      onUpdateDraft.mock.calls[onUpdateDraft.mock.calls.length - 1][1]
+        .pictogramSequence[1]
+    ).toEqual(
       expect.objectContaining({
         pictogramId: 'drink',
         source: 'manual'
@@ -1835,6 +1990,51 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.text()).toContain('当前仍可手工输入文字');
   });
 
+  test('guards a paste longer than 80 characters and can immediately match a short sentence', async () => {
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        onApplyOutput={jest.fn()}
+        onJumpBoard={jest.fn()}
+      />
+    );
+    const matchButton = () =>
+      wrapper.find('button.CommunicationSupportPanel__matchButton');
+    const paste = '我今天想喝水，然后去洗手。'.repeat(100);
+    for (const text of ['水'.repeat(81), paste]) {
+      symbolMatching.matchTextToCommunicationTiles.mockClear();
+      await setInput(wrapper, text);
+      await act(async () => matchButton().simulate('click'));
+      wrapper.update();
+      expect(wrapper.text()).toContain(
+        '一次说一句（最多 80 字），更方便 TA 看图。'
+      );
+      expect(
+        wrapper
+          .find('ForwardRef(TextField)')
+          .at(0)
+          .prop('value')
+      ).toBe(text);
+      expect(matchButton().prop('disabled')).toBe(false);
+      expect(
+        symbolMatching.matchTextToCommunicationTiles
+      ).not.toHaveBeenCalled();
+    }
+    for (const text of ['水'.repeat(80), '想喝水']) {
+      await setInput(wrapper, text);
+      await act(async () => {
+        matchButton().simulate('click');
+        jest.advanceTimersByTime(50);
+      });
+      wrapper.update();
+      expect(
+        symbolMatching.matchTextToCommunicationTiles
+      ).toHaveBeenLastCalledWith(text, [], expect.any(Object));
+      expect(matchButton().prop('disabled')).toBe(false);
+    }
+    wrapper.unmount();
+  });
+
   test('cancels a delayed match when the caregiver resets the input', async () => {
     const wrapper = mount(
       <ReceiverLoopPanel
@@ -1901,4 +2101,142 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.find('ForwardRef(TextField)')).toHaveLength(1);
     wrapper.unmount();
   });
+
+  describe('N47 voice transcript semantics', () => {
+    test.each([
+      ['错字', '我想合水', '我想喝水'],
+      ['错字', '我想上测所。', '我想上厕所。'],
+      ['错字', '我度子疼', '我肚子疼'],
+      ['错字', '不药冷水', '不要冷水'],
+      ['错字', '我不想合水', '我不想喝水'],
+      ['停顿', '我，嗯，想，喝水', '我想喝水'],
+      ['停顿', '我想，喝水', '我想喝水'],
+      ['停顿', '那个，不要，不要冷水', '不要冷水'],
+      ['停顿', '我想，我想上厕所', '我想上厕所'],
+      ['粤普', '我想飲水', '我想喝水'],
+      ['粤普', '唔要冻水', '不要冷水'],
+      ['粤普', '我不想飲凍水', '我不想喝冷水'],
+      ['粤普', '系唔系想飲水？', '是不是想喝水？'],
+      ['粤普', '我唔舒服，想去廁所', '我不舒服，想上厕所'],
+      ['粤普', '我，嗯，想，饮水', '我想喝水']
+    ])('positive %s | %s', async (_kind, raw, expected) => {
+      await checkVoiceTranscript({ raw, expected });
+    });
+
+    test.each([
+      ['异义', '我想喝河水', false],
+      ['异义', '不要喝药水', false],
+      ['异义', '我要那瓶药水', false],
+      ['异义', '我想河水', true],
+      ['异义', '河水', true],
+      ['异义', '药水', true],
+      ['异义', '不药', true],
+      ['异义', '饮水机坏了', true],
+      ['人物', '我叫张飲水', true],
+      ['人物', '请找合水', true],
+      ['人物', '那个人叫李度子', false],
+      ['人物', '合成人小吴唔想饮水', true],
+      ['极性', '不要，不要冷水，拿药水', false],
+      ['极性', '我不是不想喝水', false],
+      ['极性', '不。要冷水', false],
+      ['极性', '我想，嗯。不要冷水', false],
+      ['极性', '唔要食藥，只要飲水', true],
+      ['停顿', '嗯，好', false],
+      ['停顿', '我想喝水。嗯。不要冷水', false]
+    ])('negative %s | %s', async (_kind, raw, needsReview) => {
+      await checkVoiceTranscript({ raw, expected: raw, needsReview });
+    });
+
+    async function checkVoiceTranscript({ raw, expected, needsReview = false }) {
+      const speech = {
+        isAvailable: true,
+        isSenseVoice: true,
+        isListening: false,
+        startListening: jest.fn()
+      };
+      const wrapper = mount(
+        <ReceiverLoopPanel boards={[]} intl={null} speech={speech} />
+      );
+
+      try {
+        wrapper
+          .find('ForwardRef(Button)')
+          .filterWhere(node => node.text() === '语音输入')
+          .first()
+          .simulate('click');
+        const [voiceCallback] = speech.startListening.mock.calls[0];
+        await act(async () => {
+          voiceCallback(raw, { detectedLang: 'zh' });
+          jest.runAllTimers();
+        });
+        wrapper.update();
+
+        const textField = () => wrapper.find('ForwardRef(TextField)').at(0);
+        expect(textField().prop('value')).toBe(expected);
+        if (needsReview) {
+          expect(wrapper.text()).toContain('请核对识别文字');
+          expect(symbolMatching.matchTextToCommunicationTiles).not.toHaveBeenCalled();
+        } else {
+          expect(symbolMatching.matchTextToCommunicationTiles).toHaveBeenCalledWith(
+            expected, expect.any(Array), expect.any(Object)
+          );
+        }
+        expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
+
+        if (expected !== raw) {
+          const restore = wrapper.find('ForwardRef(Button)')
+            .filterWhere(node => node.text() === '恢复原识别文字');
+          expect(restore).toHaveLength(1);
+          await act(async () => restore.first().simulate('click'));
+          wrapper.update();
+          expect(textField().prop('value')).toBe(raw);
+        }
+      } finally {
+        wrapper.unmount();
+      }
+    }
+  });
+});
+
+test('ordinary receive has no shortcut pills and clarification examples remain usable', async () => {
+  symbolMatching.buildCommunicationTileCatalog.mockReturnValue([]);
+  const props = {
+    boards: [],
+    onApplyOutput: jest.fn(),
+    onJumpBoard: jest.fn()
+  };
+  const ordinary = mount(<ReceiverLoopPanel {...props} simplified />);
+  expect(ordinary.find('.CommunicationSupportPanel__example')).toHaveLength(0);
+  const extra = ordinary.find('button.CommunicationSupportPanel__extraButton');
+  expect(extra.text()).toContain('更多输入工具');
+  expect(
+    ordinary
+      .find('.CommunicationSupportPanel__simpleInputActions')
+      .hasClass('is-expanded')
+  ).toBe(false);
+  extra.simulate('click');
+  expect(
+    ordinary
+      .find('.CommunicationSupportPanel__simpleInputActions')
+      .hasClass('is-expanded')
+  ).toBe(true);
+  ordinary.unmount();
+
+  const clarification = mount(
+    <ReceiverLoopPanel
+      {...props}
+      onClarificationReply={jest.fn()}
+      clarificationExamples={['你想喝水吗？']}
+    />
+  );
+  const example = clarification.find(
+    'button.CommunicationSupportPanel__example'
+  );
+  expect(example.text()).toBe('你想喝水吗？');
+  await act(async () => example.simulate('click'));
+  clarification.update();
+  expect(clarification.find('textarea#receiver-input').prop('value')).toBe(
+    '你想喝水吗？'
+  );
+  clarification.unmount();
 });

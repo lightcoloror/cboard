@@ -5,6 +5,7 @@ import { connect } from 'react-redux';
 import tts from './tts';
 import {
   getVoices,
+  syncLocalVoices,
   getTtsEngines,
   getTtsDefaultEngine,
   updateLangSpeechStatus,
@@ -17,7 +18,8 @@ export class SpeechProvider extends Component {
   static propTypes = {
     children: PropTypes.node.isRequired,
     ttsEngine: PropTypes.object,
-    setTtsEngine: PropTypes.func
+    setTtsEngine: PropTypes.func,
+    syncLocalVoices: PropTypes.func
   };
 
   async componentDidMount() {
@@ -36,6 +38,9 @@ export class SpeechProvider extends Component {
       tts.initElevenLabsInstance(elevenLabsApiKey);
     }
 
+    this.stopWatchingPlatformVoices = tts.observePlatformVoices(
+      this.props.syncLocalVoices
+    );
     if (tts.isSupported()) {
       if (isAndroid()) {
         getTtsEngines();
@@ -67,6 +72,10 @@ export class SpeechProvider extends Component {
     setCurrentVoiceSource();
   }
 
+  componentWillUnmount() {
+    this.stopWatchingPlatformVoices?.();
+  }
+
   render() {
     const { children } = this.props;
 
@@ -81,6 +90,7 @@ const mapStateToProps = state => ({
 
 const mapDispatchToProps = {
   getVoices,
+  syncLocalVoices,
   getTtsEngines,
   getTtsDefaultEngine,
   setTtsEngine,

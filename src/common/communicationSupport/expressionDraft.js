@@ -109,6 +109,7 @@ export function hasResumableExpressionDraft(record) {
 function historyContent(entry) {
   const normalized = normalizeCommunicationHistory([{ ...entry, id: 'comparison', createdAt: 1 }])[0];
   return { sentence: normalized?.sentence || '', output: normalized?.output || [],
+    confirmationEvidence: normalized?.confirmationEvidence || null,
     confirmedPictures: normalized?.confirmedPictures || [],
     repairOfRecordId: normalized?.repairOfRecordId || '', repairSourceSessionId: normalized?.repairSourceSessionId || '' };
 }
@@ -121,6 +122,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
   };
   const scope = readScope();
   let head;
+  let headView;
   let attemptedWrite;
   const assertScope = () => {
     if (scope !== readScope()) throw failure('当前档案已切换，旧表达不会写入新档案。');
@@ -128,7 +130,28 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
   const read = () => { assertScope(); const value = normalizeExpressionDraft(repository.loadExpressionDraft());
     if (value && value.scope !== scope) throw failure('草稿所属档案不一致，请重新打开。');
     return value; };
-  const load = () => { head = read(); attemptedWrite = undefined; return head && clone(head); };
+  const recoverConfirmed = record => {
+    if (!record || record.status !== 'draft') return record;
+    // History commits first. If cleanup was interrupted, its stable ID still
+    // ends this draft. Keep the physical head for the next compare-and-write.
+    const id = `expression_${record.id}`;
+    const confirmed = repository.loadCommunicationHistory().find(item =>
+      item.id === id && item.direction === 'express' && item.recordStatus !== 'draft');
+    if (!confirmed) return record;
+    const pipeline = record.snapshot.pipeline;
+    const selectedIndex = pipeline.candidateSentences[pipeline.selectedIndex] === confirmed.sentence
+      ? pipeline.selectedIndex
+      : pipeline.candidateSentences.indexOf(confirmed.sentence);
+    return { ...record, status: 'confirmed', confirmedRecordId: id,
+      snapshot: { ...record.snapshot, pipeline: { ...pipeline,
+        selectedIndex: selectedIndex === -1 ? null : selectedIndex } } };
+  };
+  const load = () => {
+    head = read();
+    headView = recoverConfirmed(head);
+    attemptedWrite = undefined;
+    return clone(headView);
+  };
   const current = () => {
     const value = read();
     if (head === undefined) head = value;
@@ -141,7 +164,8 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
         attemptedWrite = undefined;
       } else throw failure('表达已在其他页面更新，请重新载入；当前内容仍保留。');
     }
-    return value;
+    headView = recoverConfirmed(value);
+    return headView;
   };
   const write = value => {
     assertScope();
@@ -158,6 +182,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     const verified = read();
     if (!equal(normalized, verified)) throw failure('表达未能保存到本机，请重试。', 'EXPRESSION_DRAFT_STORAGE_FAILED');
     head = verified;
+    headView = verified;
     attemptedWrite = undefined;
     return clone(head);
   };
@@ -215,14 +240,14 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     if (!existing && previous.status === 'confirmed')
       throw failure('原确认记录已被清理，不会重新创建。');
     if (!existing) {
-      repository.appendCommunicationHistory({ ...finalEntry, id });
+      repository.appendCommunicationHistory({ ...finalEntry, id, recordStatus: 'confirmed' });
       const verified = repository.loadCommunicationHistory().find(item => item.id === id);
       if (!verified || !equal(historyContent(verified), historyContent(finalEntry)))
         throw failure('确认记录未能保存，请重试。', 'EXPRESSION_DRAFT_STORAGE_FAILED');
     }
     // A failed cleanup leaves the stable draft ID in place. Retry reads actual
     // history rather than appending, changing timestamps or resurrecting data.
-    if (previous.status !== 'confirmed')
+    if (head.status !== 'confirmed')
       write({
         ...previous,
         status: 'confirmed',
@@ -236,7 +261,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
       });
     return repository.loadCommunicationHistory().find(item => item.id === id);
   };
-  return { load, save, discard, confirm, getCurrent: () => head ? clone(head) : null,
+  return { load, save, discard, confirm, getCurrent: () => headView ? clone(headView) : null,
     prepareAi(ticket) {
       const previous = current();
       if (!hasResumableExpressionDraft(previous)) throw failure('请先可靠保存当前表达。', 'AI_REQUEST_STORAGE_UNAVAILABLE');
@@ -250,7 +275,8 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     },
     observeAi(ticket, completed) {
       const previous = current();
-      if (!(previous && previous.snapshot.pendingAi) || previous.snapshot.pendingAi.requestId !== ticket.requestId) return;
+      if (!hasResumableExpressionDraft(previous) ||
+          previous.snapshot.pendingAi?.requestId !== ticket.requestId) return;
       return save({ ...previous.snapshot, pendingAi: { ...previous.snapshot.pendingAi,
         state: completed ? 'completed' : 'unknown' } });
     }

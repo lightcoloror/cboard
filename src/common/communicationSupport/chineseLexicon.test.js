@@ -6,9 +6,9 @@ function canonical(word) {
 }
 
 describe('Chinese communication lexicon semantic boundaries', () => {
-  test('keeps want and need separate', () => {
-    expect(canonical('想')).toBe('想');
-    expect(canonical('希望')).toBe('想');
+  test('uses the same desire concept for want and need', () => {
+    expect(canonical('想')).toBe('要');
+    expect(canonical('希望')).toBe('要');
     expect(canonical('要')).toBe('要');
     expect(canonical('想要')).toBe('要');
     expect(canonical('需要')).toBe('要');
