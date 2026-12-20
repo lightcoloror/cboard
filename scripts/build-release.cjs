@@ -20,11 +20,40 @@ async function packageRelease(manifest) {
   );
 }
 
-async function buildRelease(channel) {
+function sanitizeOptionalHttpUrl(value) {
+  if (!value || typeof value !== 'string') return undefined;
+  try {
+    const parsed = new URL(value);
+    if (
+      !['https:', 'http:'].includes(parsed.protocol) ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return undefined;
+    }
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function buildReleaseManifest({ channel, commit, builtAt, env = process.env }) {
+  const manifest = { channel, commit, builtAt };
+  const stableUrl = sanitizeOptionalHttpUrl(env.REACT_APP_STABLE_URL);
+  const betaUrl = sanitizeOptionalHttpUrl(env.REACT_APP_BETA_URL);
+  if (stableUrl) manifest.stableUrl = stableUrl;
+  if (betaUrl) manifest.betaUrl = betaUrl;
+  return manifest;
+}
+
+async function buildRelease(channel, options = {}) {
   if (!['stable', 'beta'].includes(channel)) {
     throw new Error('Release channel must be stable or beta.');
   }
 
+  const runtimeChannel =
+    Boolean(options.runtimeChannel) ||
+    process.env.TUYUJIA_RUNTIME_CHANNEL === 'true';
   const { buildProfiles, writeProfiles } = require('./symbol-profiles.cjs');
   const profiles = buildProfiles();
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
@@ -36,11 +65,21 @@ async function buildRelease(channel) {
     path.dirname(cracoPackage),
     require(cracoPackage).bin.craco
   );
-  process.env.REACT_APP_RELEASE_CHANNEL = channel;
-  process.env.REACT_APP_RELEASE_COMMIT = commit;
+  const buildEnv = {
+    ...process.env,
+    REACT_APP_RELEASE_COMMIT: commit
+  };
+  if (runtimeChannel) {
+    delete buildEnv.REACT_APP_RELEASE_CHANNEL;
+    delete buildEnv.REACT_APP_STABLE_URL;
+    delete buildEnv.REACT_APP_BETA_URL;
+  } else {
+    buildEnv.REACT_APP_RELEASE_CHANNEL = channel;
+  }
 
   const build = spawnSync(process.execPath, [craco, 'build', '--verbose'], {
     cwd: projectRoot,
+    env: buildEnv,
     stdio: 'inherit'
   });
   if (build.error) throw build.error;
@@ -48,16 +87,30 @@ async function buildRelease(channel) {
     throw new Error(`Web build failed (${build.status ?? build.signal}).`);
   }
 
-  writeProfiles(profiles, path.resolve(projectRoot, process.env.BUILD_PATH || 'build', 'symbol-profiles.json'));
-  await packageRelease({ channel, commit, builtAt: new Date().toISOString() });
+  writeProfiles(
+    profiles,
+    path.resolve(projectRoot, process.env.BUILD_PATH || 'build', 'symbol-profiles.json')
+  );
+  await packageRelease(
+    buildReleaseManifest({
+      channel,
+      commit,
+      builtAt: new Date().toISOString(),
+      env: process.env
+    })
+  );
 }
 
 if (require.main === module) {
-  const channel = process.argv[2] || process.env.REACT_APP_RELEASE_CHANNEL || 'stable';
-  buildRelease(channel).catch(error => {
+  const args = process.argv.slice(2);
+  const runtimeChannel = args.includes('--runtime-channel');
+  const positional = args.filter(arg => !arg.startsWith('--'));
+  const channel =
+    positional[0] || process.env.REACT_APP_RELEASE_CHANNEL || 'stable';
+  buildRelease(channel, { runtimeChannel }).catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });
 }
 
-module.exports = { packageRelease };
+module.exports = { buildReleaseManifest, packageRelease };

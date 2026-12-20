@@ -41,7 +41,11 @@ import {
 } from '../../constants';
 import { COMMUNICATION_SUPPORT_ROUTE_SEGMENTS } from '../../common/communicationSupport/legacy';
 import tuyujiaMessages from './Tuyujia/Tuyujia.messages';
-import { getReleaseChannel, RELEASE_SETTINGS_PATH } from './Tuyujia/releaseChannel';
+import {
+  loadRuntimeReleaseChannel,
+  RELEASE_SETTINGS_PATH,
+  resolveReleaseChannel
+} from './Tuyujia/releaseChannel';
 
 const propTypes = {
   isLogged: PropTypes.bool.isRequired,
@@ -52,6 +56,28 @@ const propTypes = {
 };
 
 export class Settings extends PureComponent {
+  state = {
+    releaseInfo: resolveReleaseChannel()
+  };
+
+  componentDidMount() {
+    this._releaseUnmounted = false;
+    const { releaseInfo } = this.state;
+    if (!isCordova() && releaseInfo.source === 'default') {
+      loadRuntimeReleaseChannel()
+        .then(({ manifest, release }) => {
+          if (!this._releaseUnmounted && manifest) {
+            this.setState({ releaseInfo: release });
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  componentWillUnmount() {
+    this._releaseUnmounted = true;
+  }
+
   getSettingsSections() {
     const { isLogged, logout, user, isInFreeCountry } = this.props;
 
@@ -145,8 +171,16 @@ export class Settings extends PureComponent {
       }
     ];
 
-    const { channel, alternateUrl, commit } = getReleaseChannel();
-    if (!isCordova() && (commit || alternateUrl || channel === 'beta')) {
+    const {
+      channel,
+      alternateUrl,
+      commit,
+      hasRuntimeManifest
+    } = this.state.releaseInfo;
+    if (
+      !isCordova() &&
+      (commit || alternateUrl || channel === 'beta' || hasRuntimeManifest)
+    ) {
       systemSettings.push({
         icon: <InfoOutlinedIcon />,
         text: tuyujiaMessages.releaseTitle,
