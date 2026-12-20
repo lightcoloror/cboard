@@ -1990,6 +1990,144 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.text()).toContain('当前仍可手工输入文字');
   });
 
+  test('R-015 keeps image OCR inside collapsed extra tools, warns on 81-120/120+ drafts without auto-matching, preserves full OCR draft, and matches once shortened to <=80 chars', async () => {
+    const longParagraph =
+      '请先喝半杯温水。' +
+      '休息一会儿再测量血压，'.repeat(10) +
+      '有不舒服告诉我。';
+    const onRecognizeImageText = jest.fn().mockResolvedValue({
+      text: longParagraph,
+      provider: 'synthetic-ocr',
+      sourceStored: false
+    });
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        simplified
+        boards={[]}
+        intl={null}
+        onApplyOutput={onApplyOutput}
+        onJumpBoard={jest.fn()}
+        historyItems={[]}
+        imageOcrAvailable
+        onRecognizeImageText={onRecognizeImageText}
+      />
+    );
+
+    // Collapsed by default in simplified mode (hidden by .CommunicationSupportPanel__simpleInputActions:not(.is-expanded))
+    expect(
+      wrapper
+        .find('.CommunicationSupportPanel__simpleInputActions')
+        .hasClass('is-expanded')
+    ).toBe(false);
+
+    // Expand "更多输入工具"
+    wrapper
+      .find('button.CommunicationSupportPanel__extraButton')
+      .simulate('click');
+    wrapper.update();
+    expect(
+      wrapper
+        .find('.CommunicationSupportPanel__simpleInputActions')
+        .hasClass('is-expanded')
+    ).toBe(true);
+    const ocrBtn = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '图片识字');
+    expect(ocrBtn).toHaveLength(1);
+    ocrBtn.first().simulate('click');
+    wrapper.update();
+
+    const file = new File(['image'], 'notice.png', { type: 'image/png' });
+    await act(async () => {
+      wrapper
+        .find('input[type="file"]')
+        .first()
+        .simulate('change', { target: { files: [file] } });
+    });
+    wrapper.update();
+
+    symbolMatching.matchTextToCommunicationTiles.mockClear();
+    await act(async () => {
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '发送并识别')
+        .first()
+        .simulate('click');
+      await Promise.resolve();
+    });
+    wrapper.update();
+
+    const recognizedValue = wrapper.find('textarea#receiver-input').prop('value');
+    expect(Array.from(recognizedValue)).toHaveLength(120);
+    expect(wrapper.text()).toContain('120 字');
+    expect(wrapper.text()).toContain('一次说一句（最多 80 字）');
+    expect(symbolMatching.matchTextToCommunicationTiles).not.toHaveBeenCalled();
+
+    // Clicking match at 120 chars is blocked and retains original OCR text
+    const matchButton = () =>
+      wrapper.find('button.CommunicationSupportPanel__matchButton');
+    await act(async () => matchButton().simulate('click'));
+    wrapper.update();
+    expect(wrapper.text()).toContain('一次说一句（最多 80 字），更方便 TA 看图。');
+    expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(
+      recognizedValue
+    );
+    expect(symbolMatching.matchTextToCommunicationTiles).not.toHaveBeenCalled();
+
+    // Picking a single-sentence candidate fills <=80 sentence and keeps restore button
+    const pickSentenceBtn = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text().includes('选用单句：请先喝半杯温水。'));
+    expect(pickSentenceBtn.length).toBeGreaterThan(0);
+    await act(async () => pickSentenceBtn.first().simulate('click'));
+    wrapper.update();
+    expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(
+      '请先喝半杯温水。'
+    );
+
+    // Matching the shortened sentence succeeds
+    await act(async () => {
+      matchButton().simulate('click');
+      jest.advanceTimersByTime(50);
+    });
+    wrapper.update();
+    expect(
+      symbolMatching.matchTextToCommunicationTiles
+    ).toHaveBeenLastCalledWith('请先喝半杯温水。', [], expect.any(Object));
+
+    // Restoring original OCR text recovers all 120 chars, and 79 / 80 / 81 boundaries hold
+    const restoreBtn = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '恢复识字原文');
+    expect(restoreBtn).toHaveLength(1);
+    await act(async () => restoreBtn.first().simulate('click'));
+    wrapper.update();
+    expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(
+      recognizedValue
+    );
+
+    symbolMatching.matchTextToCommunicationTiles.mockClear();
+    await setInput(wrapper, '水'.repeat(81));
+    await act(async () => matchButton().simulate('click'));
+    wrapper.update();
+    expect(symbolMatching.matchTextToCommunicationTiles).not.toHaveBeenCalled();
+
+    for (const boundaryLen of [80, 79]) {
+      const boundaryText = '水'.repeat(boundaryLen);
+      await setInput(wrapper, boundaryText);
+      await act(async () => {
+        matchButton().simulate('click');
+        jest.advanceTimersByTime(50);
+      });
+      wrapper.update();
+      expect(
+        symbolMatching.matchTextToCommunicationTiles
+      ).toHaveBeenLastCalledWith(boundaryText, [], expect.any(Object));
+    }
+
+    wrapper.unmount();
+  });
+
   test('guards a paste longer than 80 characters and can immediately match a short sentence', async () => {
     const wrapper = mount(
       <ReceiverLoopPanel

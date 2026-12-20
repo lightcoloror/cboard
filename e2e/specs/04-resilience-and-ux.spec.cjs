@@ -630,6 +630,7 @@ const cases = [
   { id: 'welcome-and-wechat', options: { userAgent: wechat, viewport: { width: 390, height: 844 },
     hasTouch: true }, keepWelcome: true, test: ({ page }) => guide(page) },
   ...require('./batch2.cjs'),
+  ...require('./batch4-offline-and-gate.cjs'),
   { id: 'fullscreen-portrait-landscape', test: ({ page, row }) => fullscreen(page, row) },
   ...['500', 'timeout'].map(kind => ({
     id: 'api-' + kind, test: ({ page, row }) => fault(page, row, kind)

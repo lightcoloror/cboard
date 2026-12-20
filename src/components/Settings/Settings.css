@@ -1,6 +1,7 @@
 .Settings__content {
-  max-width: 680px;
+  max-width: min(680px, 100%);
   margin: 0 auto;
+  box-sizing: border-box;
 }
 
 .Settings__spinner-container {
@@ -15,6 +16,36 @@
 
 .Settings__section {
   margin-bottom: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.Settings__section .MuiListSubheader-root {
+  line-height: 1.4;
+  padding-top: 10px;
+  padding-bottom: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.Settings__section .MuiListItem-root {
+  min-height: 48px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.Settings__section .MuiListItem-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+}
+
+.Settings__section .MuiListItem-container > .MuiListItem-root {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding-right: 16px;
 }
 
 .adSense__marker {
@@ -23,7 +54,21 @@
 }
 
 .Settings__section--secondaryAction {
-  padding-right: 1.5rem;
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  transform: none !important;
+  padding: 8px 16px;
+  margin-left: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.Settings__section--secondaryAction .MuiButton-root {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .Settings__UserIcon__Container button {
@@ -137,8 +182,9 @@
 }
 
 .Settings_EnableTour_Button {
-  margin: 0 20px 0 auto;
+  margin: 0 8px 0 auto;
   display: flex;
+  align-items: center;
 }
 
 .Settings_Tour_Description_Scanning {
@@ -206,6 +252,16 @@
   align-items: center;
   padding-left: 6px;
   padding-right: 6px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.Settings__Item__Container .MuiListItemText-root {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .Settings__Tour__Step__Swiper__Container {

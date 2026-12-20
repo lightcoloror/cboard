@@ -105,7 +105,8 @@ import {
   parseCommunicationSegmentationInput
 } from '../../../common/communicationSupport/segmentation';
 import {
-  normalizeImageTextRecognitionResponse,
+  buildImageTextRecognitionNotice,
+  inspectImageTextRecognitionDraft,
   validateImageTextRecognitionFile
 } from '../../../common/communicationSupport/imageTextRecognition';
 import {
@@ -195,7 +196,8 @@ const DEFAULT_COPY = {
   imageOcrTitle: '从图片提取文字',
   imageOcrPrivacy:
     '所选图片会发送到当前配置的识字服务，仅用于本次文字识别；服务端不会保存原图。',
-  imageOcrChoose: '选择 JPEG、PNG 或 WebP 图片（不超过 2 MiB）',
+  imageOcrChoose:
+    '拍照或从相册选择 JPEG、PNG 或 WebP 图片（不超过 2 MiB，最多填入 120 字草稿）',
   imageOcrSubmit: '发送并识别',
   imageOcrReading: '识别中...',
   imageOcrApplied: '识别文字已填入，可继续人工修改后再生成图片序列。',
@@ -824,6 +826,7 @@ export default function ReceiverLoopPanel({
   const [showOcrDialog, setShowOcrDialog] = useState(false);
   const [ocrImage, setOcrImage] = useState(null);
   const [isOcrReading, setIsOcrReading] = useState(false);
+  const [ocrSourceText, setOcrSourceText] = useState('');
   const [inputNotice, setInputNotice] = useState('');
   const [automaticOnlineSearch, setAutomaticOnlineSearch] = useState(false);
   const [automaticSearchNotice, setAutomaticSearchNotice] = useState('');
@@ -2125,6 +2128,7 @@ export default function ReceiverLoopPanel({
       invalidatePendingMatch();
       dialectGenerationRef.current += 1;
       setInputText(result.text);
+      setOcrSourceText('');
       setDialectSourceText(result.text);
       setReviewItems([]);
       setSegmentationDraft('');
@@ -2169,25 +2173,44 @@ export default function ReceiverLoopPanel({
     setInputNotice('');
 
     try {
-      const result = normalizeImageTextRecognitionResponse(
+      const draft = inspectImageTextRecognitionDraft(
         await onRecognizeImageText(ocrImage)
       );
       if (ocrGenerationRef.current !== generation) {
         return;
       }
-      if (!result.text) {
+      if (!draft.text) {
         setInputNotice(copy.imageOcrNoText);
         return;
       }
 
       invalidatePendingMatch();
-      setInputText(result.text);
+      setInputText(draft.text);
+      setOcrSourceText(draft.text);
+      setDialectSourceText('');
+      setAsrSuggestions([]);
+      setCorrectionOriginText('');
       setReviewItems([]);
       setSegmentationDraft('');
       setReviewNotice('');
       setReceivePhase('idle');
       setDisplayRecordId(null);
-      setInputNotice(copy.imageOcrApplied);
+      setInputNotice(buildImageTextRecognitionNotice(draft, copy));
+      try {
+        const entry = withReceiverRepair(
+          buildReceiverHistoryEntry(draft.text, []),
+          repairSource
+        );
+        if (
+          activeDraft &&
+          activeDraft.recordStatus === 'draft' &&
+          onUpdateDraft
+        )
+          setActiveDraft(onUpdateDraft(activeDraft, entry));
+        else if (onCreateDraft) setActiveDraft(onCreateDraft(entry));
+      } catch (_) {
+        setDraftSaveError('本机草稿保存失败，请保留当前页面并重试。');
+      }
       closeOcrDialog();
     } catch (error) {
       if (ocrGenerationRef.current === generation) {
@@ -2240,6 +2263,7 @@ export default function ReceiverLoopPanel({
     setSegmentationDraft('');
     setReviewNotice('');
     setInputText('');
+    setOcrSourceText('');
     setDialectSourceText('');
     setAsrSuggestions([]);
     setCorrectionOriginText('');
@@ -2796,6 +2820,7 @@ export default function ReceiverLoopPanel({
                           )
                         );
                         setCorrectionOriginText('');
+                        setOcrSourceText('');
 
                         const draft =
                           Array.from(finalText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
@@ -3078,6 +3103,33 @@ export default function ReceiverLoopPanel({
               </Button>
             </div>
           )}
+        {!repairTargets &&
+          !isListening &&
+          ocrSourceText &&
+          ocrSourceText !== inputText && (
+            <div
+              className="CommunicationSupportPanel__environmentNotice"
+              role="status"
+            >
+              <span>识字原文已保留，可继续从原文挑句。</span>{' '}
+              <Button
+                size="small"
+                variant="text"
+                color="primary"
+                onClick={() => {
+                  handleInputTextChange(ocrSourceText);
+                  setInputNotice(
+                    buildImageTextRecognitionNotice(
+                      inspectImageTextRecognitionDraft({ text: ocrSourceText }),
+                      copy
+                    )
+                  );
+                }}
+              >
+                恢复识字原文
+              </Button>
+            </div>
+          )}
         {effectiveInputNotice && (
           <div
             className="CommunicationSupportPanel__environmentNotice"
@@ -3086,6 +3138,35 @@ export default function ReceiverLoopPanel({
             {effectiveInputNotice}
           </div>
         )}
+        {!repairTargets &&
+          !isListening &&
+          ocrSourceText &&
+          inputText === ocrSourceText &&
+          inspectImageTextRecognitionDraft({ text: ocrSourceText })
+            .sentenceCandidates.length > 0 && (
+            <div
+              className="CommunicationSupportPanel__asrSuggestions"
+              role="group"
+              aria-label="从识字原文挑一句"
+            >
+              {inspectImageTextRecognitionDraft({
+                text: ocrSourceText
+              }).sentenceCandidates.map(sentence => (
+                <Button
+                  key={sentence}
+                  size="small"
+                  variant="outlined"
+                  color="primary"
+                  onClick={() => {
+                    handleInputTextChange(sentence);
+                    setInputNotice('已填入所选单句，核对后点“生成图片序列”；可随时恢复识字原文。');
+                  }}
+                >
+                  选用单句：{sentence}
+                </Button>
+              ))}
+            </div>
+          )}
         {speechState && !speechState.isAvailable && (
           <div
             className="CommunicationSupportPanel__environmentNotice"

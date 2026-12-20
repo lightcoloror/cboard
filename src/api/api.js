@@ -40,10 +40,13 @@ const isUnrecoverableFileError = error =>
   !!error &&
   (error.code === FILE_NOT_FOUND_ERR || error.code === FILE_ENCODING_ERR);
 
+const TRUSTED_PUBLIC_PICTOGRAM_MEDIA_PATH = /\/pictograms\/(arasaac\/[0-9]+|curated\/[a-z0-9_-]{1,64}|(?:opensymbols|globalsymbols)\/[a-zA-Z0-9_-]+\.[a-f0-9]{32})\/image$/;
+
 export const resolveTrustedApiMediaUrl = value => {
   try {
     const apiUrl = new URL(BASE_URL, window.location.href);
-    const raw = String(value || '');
+    const raw = String(value || '').trim();
+    if (!raw) return '';
     // Pictogram paths are relative to the API mount, not the website root.
     // Keep /api/ when using the same-origin production gateway.
     const mediaUrl = new URL(raw, apiUrl);
@@ -995,7 +998,14 @@ class API {
         const imageUrl = resolveTrustedApiMediaUrl(
           pictogram && (pictogram.imageUrl || pictogram.image)
         );
-        if (!result || !result.token || !pictogram || !imageUrl) return null;
+        if (
+          !result ||
+          !result.token ||
+          !pictogram ||
+          !imageUrl ||
+          !TRUSTED_PUBLIC_PICTOGRAM_MEDIA_PATH.test(new URL(imageUrl).pathname)
+        )
+          return null;
         const token = String(result.token).trim();
         if (!normalizedTokens.includes(token)) return null;
         const candidate = revalidatePublicPictogramSearchResult(token, {
@@ -1017,12 +1027,7 @@ class API {
 
   async downloadCommunicationPictogram(pictogram) {
     const url = resolveTrustedApiMediaUrl(pictogram && pictogram.image);
-    if (
-      !url ||
-      !/\/pictograms\/(arasaac\/[0-9]+|(?:opensymbols|globalsymbols)\/[a-zA-Z0-9_-]+\.[a-f0-9]{32})\/image$/.test(
-        new URL(url).pathname
-      )
-    ) {
+    if (!url || !TRUSTED_PUBLIC_PICTOGRAM_MEDIA_PATH.test(new URL(url).pathname)) {
       throw new Error('Invalid public pictogram media URL');
     }
     const { data } = await this.axiosInstance.get(url, {

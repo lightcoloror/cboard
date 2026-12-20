@@ -51,6 +51,7 @@ function Symbol(props) {
     videoControls,
     videoLoop,
     localOnly = false,
+    idbTimeoutMs = 1500,
     ...other
   } = props;
 
@@ -73,11 +74,34 @@ function Symbol(props) {
   useEffect(
     () => {
       let cancelled = false;
+      let idbTimer = null;
+      const immediateSrc = image ? formatSrc(image) : '';
+      setSrc(immediateSrc);
 
       async function getSrc() {
         // A captured private/embedded image wins over a mutable library key.
-        const imageFromIndexedDb = /^data:image\//.test(image || '')
-          ? null : await fetchArasaacImagefromIndexedDB(keyPath);
+        // Never block packaged image display on a slow or stalled IndexedDB read.
+        if (!keyPath || /^data:image\//.test(image || '')) {
+          return;
+        }
+        const lookup = fetchArasaacImagefromIndexedDB(keyPath);
+        lookup.catch(() => {});
+        const imageFromIndexedDb =
+          Number.isFinite(idbTimeoutMs) && idbTimeoutMs > 0
+            ? await Promise.race([
+                lookup,
+                new Promise(resolve => {
+                  idbTimer = setTimeout(() => {
+                    idbTimer = null;
+                    resolve(null);
+                  }, idbTimeoutMs);
+                })
+              ])
+            : await lookup;
+        if (idbTimer !== null) {
+          clearTimeout(idbTimer);
+          idbTimer = null;
+        }
 
         if (cancelled) return;
 
@@ -92,27 +116,23 @@ function Symbol(props) {
             URL.revokeObjectURL(objectUrlRef.current);
           }
           objectUrlRef.current = url;
-          return;
         }
-
-        if (image) {
-          setSrc(formatSrc(image));
-          return;
-        }
-
-        setSrc('');
       }
       getSrc();
 
       return () => {
         cancelled = true;
+        if (idbTimer !== null) {
+          clearTimeout(idbTimer);
+          idbTimer = null;
+        }
         if (objectUrlRef.current) {
           URL.revokeObjectURL(objectUrlRef.current);
           objectUrlRef.current = null;
         }
       };
     },
-    [fetchArasaacImagefromIndexedDB, image, keyPath]
+    [fetchArasaacImagefromIndexedDB, idbTimeoutMs, image, keyPath]
   );
 
   const symbolClassName = classNames('Symbol', className);
@@ -169,15 +189,31 @@ function Symbol(props) {
             src={videoSrc}
           />
         ) : localOnly ? (
-          <LocalSnapshotImage className="Symbol__image" src={image} alt="" />
+          <LocalSnapshotImage
+            className="Symbol__image"
+            src={image}
+            alt={typeof label === 'string' ? label : ''}
+            fallback={
+              <span className="Symbol__fallback" role="status">
+                {typeof label === 'string' && label
+                  ? `${label} · 本机图片暂不可用，请重新检查或选择图片`
+                  : '本机图片暂不可用，请重新检查或选择图片'}
+              </span>
+            }
+          />
         ) : (
           src && <img className="Symbol__image" src={src} alt=""
             style={failedSource === src ? { display: 'none' } : undefined}
             onLoad={() => setFailedSource('')}
             onError={() => setFailedSource(src)} />
         )}
-        {!shouldRenderVideo && (!src || failedSource === src) &&
-          <span role="status">{label} · 图片暂不可用，可在编辑中重新选择或保留文字</span>}
+        {!shouldRenderVideo && !localOnly && (!src || failedSource === src) && (
+          <span className="Symbol__fallback" role="status">
+            {typeof label === 'string' && label
+              ? `${label} · 图片暂不可用，可在编辑中重新选择或保留文字`
+              : '图片暂不可用，可在编辑中重新选择或保留文字'}
+          </span>
+        )}
       </div>
 
       {props.type !== 'live' &&

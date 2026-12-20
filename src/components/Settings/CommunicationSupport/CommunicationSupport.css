@@ -1,12 +1,17 @@
 .CommunicationSupportSettings {
-  margin: 16px;
+  margin: 12px;
   padding: 16px;
+  box-sizing: border-box;
+  max-width: calc(100% - 24px);
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
 }
 
 .CommunicationSupportSettings__summary {
   color: #516072;
-  font-size: 14px;
+  font-size: 0.875rem;
   margin-bottom: 16px;
+  overflow-wrap: anywhere;
 }
 
 .CommunicationSupportSettings__actions {
@@ -14,4 +19,11 @@
   gap: 12px;
   flex-wrap: wrap;
   margin-top: 16px;
+}
+
+.CommunicationSupportSettings__actions .MuiButton-root {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

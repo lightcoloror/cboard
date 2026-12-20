@@ -2,14 +2,32 @@
 import React, { useEffect, useState } from 'react';
 import { classifyImageReference } from '../../../common/communicationSupport/imageAvailability';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
-import { findLocalImageResponse } from '../../../common/communicationSupport/browserImageVerification';
+import {
+  DEFAULT_IMAGE_CACHE_TIMEOUT_MS,
+  findLocalImageResponse,
+  withCacheTimeout
+} from '../../../common/communicationSupport/browserImageVerification';
 
 // Render persisted snapshots from local bytes only. A remote URL in an old
 // snapshot is not permission to download it again on restore.
-export default function LocalSnapshotImage({ src, alt = '', allowPackaged = false, caption, fallback, pendingIndicator, ...props }) {
+export default function LocalSnapshotImage({
+  src,
+  alt = '',
+  allowPackaged = false,
+  caption,
+  fallback,
+  pendingIndicator,
+  cacheTimeoutMs = DEFAULT_IMAGE_CACHE_TIMEOUT_MS,
+  ...props
+}) {
   const [local, setLocal] = useState(null);
   useEffect(() => {
     let alive = true, objectUrl;
+    const controller =
+      typeof globalThis.AbortController === 'function'
+        ? new globalThis.AbortController()
+        : null;
+    const signal = controller ? controller.signal : null;
     const epoch = currentImageOperationEpoch();
     const kind = classifyImageReference(src);
     setLocal(null);
@@ -19,6 +37,7 @@ export default function LocalSnapshotImage({ src, alt = '', allowPackaged = fals
     };
     // Only the explicit allowPackaged boundary may use a bundled path.
     const finishWithPackagedFallback = () => {
+      if (!alive) return;
       const usePackaged = allowPackaged && kind === 'packaged' &&
         /^\/?(?:symbols|assets|static)\//u.test(src);
       finish(usePackaged ? (src.startsWith('/') ? src : `/${src}`) : null);
@@ -28,9 +47,17 @@ export default function LocalSnapshotImage({ src, alt = '', allowPackaged = fals
       // Reuse the strict read-only local lookup (direct CacheStorage match
       // first, then the project's sw-precache revision key). No fetch, write or
       // delete happens here, and a present-but-corrupt direct entry is never
-      // replaced by another cached version.
-      findLocalImageResponse(src).then(response => (
-        response && response.ok !== false ? response.blob() : null
+      // replaced by another cached version. Bound slow CacheStorage reads so
+      // contended storage never blocks expression or snapshot fallbacks.
+      findLocalImageResponse(src, { cacheTimeoutMs, signal }).then(response => (
+        response && response.ok !== false
+          ? withCacheTimeout(
+              () => response.blob(),
+              cacheTimeoutMs,
+              'Image cache blob timed out',
+              signal
+            )
+          : null
       )).then(blob => {
         if (!isCurrent()) { finish(null); return; }
         if (!blob || !blob.size) { finishWithPackagedFallback(); return; }
@@ -38,11 +65,18 @@ export default function LocalSnapshotImage({ src, alt = '', allowPackaged = fals
         finish(objectUrl);
       }).catch(finishWithPackagedFallback);
     } else finishWithPackagedFallback();
-    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [src, allowPackaged]);
+    return () => {
+      alive = false;
+      if (controller) controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, allowPackaged, cacheTimeoutMs]);
   const resolved = local && local.original === src && local.allowPackaged === allowPackaged;
   const checking = pendingIndicator ?? <span role="status" aria-busy="true">正在检查本机图片…</span>;
-  const unavailable = fallback || <span role="status">{alt} · 本机图片暂不可用，请重新检查或选择图片</span>;
+  const unavailableText = alt
+    ? `${alt} · 本机图片暂不可用，请重新检查或选择图片`
+    : '本机图片暂不可用，请重新检查或选择图片';
+  const unavailable = fallback || <span role="status">{unavailableText}</span>;
   if (!resolved) return checking;
   if (!local.source || local.epoch !== currentImageOperationEpoch()) return unavailable;
   return <>
