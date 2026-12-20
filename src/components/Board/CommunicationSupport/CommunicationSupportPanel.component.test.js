@@ -533,6 +533,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
         )
         .first()
         .simulate('click');
+      wrapper.update();
+      wrapper.find('button[data-confirm-source="self"]').first().simulate('click');
+      wrapper.update();
       act(() => {
         task = wrapper.find(PatientActionButton).filterWhere(button => button.prop('action') === PATIENT_ACTION_IDS.share).first().prop('onClick')();
       });
@@ -2288,6 +2291,17 @@ describe('CommunicationSupportPanel receiver flow', () => {
       expect(history.filter(item => item.direction === 'receive')).toHaveLength(1);
       expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
 
+      // N32: rejection stays stopped after opening clarification until explicitly undone.
+      expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+      act(() => {
+        wrapper
+          .find(PatientActionButton)
+          .filterWhere(n => n.prop('action') === PATIENT_ACTION_IDS.undo)
+          .first()
+          .prop('onClick')();
+      });
+      wrapper.update();
+
       // Patient clicking "是这个意思" stages the choice without auto-confirming until "确认".
       const replyBox = partnerSection().find('.CommunicationSupportPanel__clarificationReply');
       expect(replyBox.text()).toContain('水洒了吗？');
@@ -2331,6 +2345,38 @@ describe('CommunicationSupportPanel receiver flow', () => {
       if (widthDesc) Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', widthDesc);
       else delete HTMLImageElement.prototype.naturalWidth;
       jest.useRealTimers();
+    }
+  });
+
+  test('S02 wires onCancelSpeech into EmergencyCommunicationDialog dedicated stop button', () => {
+    const onCancelSpeech = jest.fn();
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        {...props}
+        onCancelSpeech={onCancelSpeech}
+      />
+    );
+    try {
+      wrapper
+        .find('button')
+        .filterWhere(node => node.text().includes('紧急求助'))
+        .first()
+        .simulate('click');
+      wrapper.update();
+      onCancelSpeech.mockClear();
+
+      const emergencyDialog = wrapper.find('EmergencyCommunicationDialog');
+      expect(emergencyDialog.prop('open')).toBe(true);
+      expect(emergencyDialog.prop('onStop')).toBe(onCancelSpeech);
+
+      emergencyDialog
+        .find(PatientActionButton)
+        .filterWhere(btn => btn.prop('action') === PATIENT_ACTION_IDS.stop)
+        .first()
+        .simulate('click');
+      expect(onCancelSpeech).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
     }
   });
 });

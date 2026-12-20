@@ -71,15 +71,21 @@ function fixture(overrides = {}) {
       .first()
       .prop('onClick');
   };
-  function confirmFirst() {
+  function confirmFirst(basis = 'self') {
     wrapper.update();
-    act(() =>
+    act(() => {
       wrapper
         .find('button.CommunicationSupportPanel__candidate')
         .first()
-        .simulate('click')
-    );
-    act(() => action(PATIENT_ACTION_IDS.confirm)());
+        .simulate('click');
+    });
+    act(() => {
+      action(PATIENT_ACTION_IDS.confirm)();
+    });
+    wrapper.update();
+    act(() => {
+      wrapper.find(`button[data-confirm-source="${basis}"]`).first().simulate('click');
+    });
     wrapper.update();
   }
   if (props.output !== clarificationOutput) confirmFirst();
@@ -166,7 +172,10 @@ test('focusing a different sentence withdraws the old share without speaking', a
       .prop('onClick')();
   });
   act(() => { f.wrapper.update().find('button.CommunicationSupportPanel__candidate').at(0).simulate('click'); });
-  await act(async () => f.action(PATIENT_ACTION_IDS.confirm)());
+  await act(async () => { f.action(PATIENT_ACTION_IDS.confirm)(); });
+  f.wrapper.update();
+  act(() => { f.wrapper.find('button[data-confirm-source="self"]').first().simulate('click'); });
+  f.wrapper.update();
   let task;
   act(() => {
     task = f.share();

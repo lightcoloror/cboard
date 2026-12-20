@@ -6,6 +6,17 @@ import { getPrivatePersonRequestIdentity, restorePrivatePersonAiResponse } from 
 import { createCareAiRequestJournal } from './careAiRequestJournal';
 import { createExpressionDraftService, EXPRESSION_DRAFT_STORAGE_KEY,
   attachExpressionDraftRequest, getExpressionDraftRequestContext, hasResumableExpressionDraft } from './expressionDraft';
+import { declaredConfirmation, expressionProposal } from './confirmationEvidence';
+
+const confirmedEntry = (pipeline, extra = {}, basis = 'self') => ({
+  ...buildExpressionHistoryEntry(pipeline),
+  recordStatus: 'confirmed',
+  confirmationEvidence: declaredConfirmation(
+    basis,
+    expressionProposal(pipeline, pipeline.selectedIndex)
+  ),
+  ...extra
+});
 
 const tile = (name = '林小明', personId = 'synthetic-a') => ({
   id: 'same-tile', boardId: 'private-synthetic', personId, label: name,
@@ -43,7 +54,7 @@ test('keeps the selected direction pictures and original cards across draft and 
   const { pipeline } = resumed.load().snapshot;
   expect(pipeline.candidateSentences).toEqual([motherToFather, fatherToMother]);
   expect(buildExpressionHistoryEntry(selectExpressionCandidate(pipeline, 0)).confirmedPictures).toBeUndefined();
-  const entry = { ...buildExpressionHistoryEntry(pipeline), recordStatus: 'confirmed' };
+  const entry = confirmedEntry(pipeline);
   const committed = resumed.confirm(entry);
   expect(f.repo.loadCommunicationHistory()).toEqual([expect.objectContaining({
     sentence: fatherToMother, output: original, confirmedPictures: pictures
@@ -59,7 +70,7 @@ test('links a reviewed correction to the original express record across reopen',
   const sessionId = f.repo.getActiveConversationSession().id;
   const original = selectExpressionCandidate(buildExpressionLoopState([{ id: 'my-tea', label: '我的茶' }], 1), 0);
   first.save({ pipeline: original });
-  const old = first.confirm({ ...buildExpressionHistoryEntry(original), sessionId, recordStatus: 'confirmed' });
+  const old = first.confirm(confirmedEntry(original, { sessionId }));
   const next = buildPartnerExpressionLoopState([{ label: '我' }, { label: '茶' }]);
   const repairSource = { id: old.id, sessionId, sentence: old.sentence };
   first.save({ pipeline: next, repairSource }, { startNew: true });
@@ -70,7 +81,7 @@ test('links a reviewed correction to the original express record across reopen',
   expect(() => reopened.confirm({ sentence: next.candidateSentences[0], sessionId })).toThrow('共同澄清');
   const selected = selectExpressionCandidate(next, 1);
   reopened.save({ pipeline: selected, repairSource });
-  const entry = { ...buildExpressionHistoryEntry(selected), sessionId, recordStatus: 'confirmed' };
+  const entry = confirmedEntry(selected, { sessionId });
   expect(() => reopened.confirm({ ...entry, sessionId: 'wrong-session' })).toThrow('原话已不在本次会话');
   const corrected = reopened.confirm(entry);
   expect(corrected).toMatchObject({ sentence: '请把茶递给我。', repairOfRecordId: old.id, repairSourceSessionId: sessionId });
@@ -117,7 +128,7 @@ test('pure text expression preserves exact full sentence and can confirm', () =>
   const f = fixture(), s = f.make();
   const pipeline = { ...buildExpressionLoopStateFromSavedPhrase({ sentence: '我今晚不回家吃饭', output: [] }), selectedIndex: 0 };
   s.save({ pipeline });
-  expect(s.confirm(buildExpressionHistoryEntry(pipeline)).sentence).toBe('我今晚不回家吃饭');
+  expect(s.confirm(confirmedEntry(pipeline)).sentence).toBe('我今晚不回家吃饭');
   expect(f.make().load().status).toBe('confirmed');
 });
 test('clear/discard markers prevent old expression reappearing; no persisted undo or side effects', () => {
@@ -167,7 +178,7 @@ test.each(['throw', 'silent'])('storage %s failure leaves prior valid draft and 
 test('confirmation retry after cleanup failure does not append or update history again', () => {
   const f = fixture(), s = f.make(), value = snapshot();
   s.save(value);
-  const entry = buildExpressionHistoryEntry(value.pipeline);
+  const entry = confirmedEntry(value.pipeline);
   const real = f.storage.setItem;
   f.storage.setItem = (key, value) => {
     if (key === EXPRESSION_DRAFT_STORAGE_KEY) throw new Error('cleanup failed');
@@ -326,7 +337,7 @@ test.each(['throw', 'silent'])('AI beforeDispatch blocks %s recovery-association
 
 test('confirmed expression stays finished on replay but explicit generation can begin new human work', () => {
   const f = fixture(), s = f.make(), state = snapshot();
-  s.save(state); s.confirm(buildExpressionHistoryEntry(state.pipeline));
+  s.save(state); s.confirm(confirmedEntry(state.pipeline));
   const old = s.getCurrent();
   expect(s.save(state).id).toBe(old.id);
   expect(s.save(state).status).toBe('confirmed');
@@ -334,4 +345,68 @@ test('confirmed expression stays finished on replay but explicit generation can 
   expect(next.id).not.toBe(old.id);
   expect(next.status).toBe('draft');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(1);
+});
+
+test('N33 enforces confirmationEvidence, proposal match, and preserves aiCandidateIndices in drafts', () => {
+  const f = fixture(), s = f.make();
+  const base = snapshot();
+  const aiPipeline = {
+    ...base.pipeline,
+    isOfflineFallback: false,
+    aiCandidateIndices: [1, 99, -1],
+    selectedIndex: 1
+  };
+  const saved = s.save({ ...base, pipeline: aiPipeline });
+  expect(saved.snapshot.pipeline.aiCandidateIndices).toEqual([1]);
+
+  const rawEntry = {
+    ...buildExpressionHistoryEntry(saved.snapshot.pipeline),
+    recordStatus: 'confirmed'
+  };
+  // Missing confirmationEvidence must fail closed.
+  expect(() => s.confirm(rawEntry)).toThrow('请由本人确认本句');
+  // Forged identityVerified: true must fail closed.
+  expect(() =>
+    s.confirm({
+      ...rawEntry,
+      confirmationEvidence: {
+        operator: 'self',
+        basis: 'self',
+        proposal: 'ai',
+        identityVerified: true
+      }
+    })
+  ).toThrow('请由本人确认本句');
+  // Impersonating self with partner gesture basis must fail closed.
+  expect(() =>
+    s.confirm({
+      ...rawEntry,
+      confirmationEvidence: {
+        operator: 'self',
+        basis: 'gesture',
+        proposal: 'ai',
+        identityVerified: false
+      }
+    })
+  ).toThrow('请由本人确认本句');
+  // Mismatched proposal (claiming local on an AI row) must fail closed.
+  expect(() =>
+    s.confirm({
+      ...rawEntry,
+      confirmationEvidence: declaredConfirmation('self', 'local')
+    })
+  ).toThrow('请由本人确认本句');
+  expect(f.repo.loadCommunicationHistory()).toHaveLength(0);
+
+  // Valid partner-recorded gesture evidence for the AI proposal succeeds and persists verbatim.
+  const committed = s.confirm({
+    ...rawEntry,
+    confirmationEvidence: declaredConfirmation('gesture', 'ai')
+  });
+  expect(committed.confirmationEvidence).toEqual({
+    operator: 'partner',
+    basis: 'gesture',
+    proposal: 'ai',
+    identityVerified: false
+  });
 });

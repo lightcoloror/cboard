@@ -1,3 +1,4 @@
+import { expressionProposal, normalizeConfirmationEvidence } from './confirmationEvidence';
 import { buildExpressionOutputSignature } from './expressionPipeline';
 import { normalizeExpressionCandidates } from './candidateFeedback';
 import { normalizeCommunicationHistory, normalizeConfirmedExpressionPictures } from './storage';
@@ -58,6 +59,16 @@ export function normalizeExpressionDraftSnapshot(value) {
     ...(pictures ? { confirmedPictures: pictures } : {}),
     ...(typeof p.candidateProvider === 'string' ? { candidateProvider: p.candidateProvider } : {}),
     ...(p.needsPartnerChoice === true ? { needsPartnerChoice: true, partnerSelected: p.partnerSelected === true } : {}),
+    ...(p.isOfflineFallback === false && Array.isArray(p.aiCandidateIndices)
+      ? {
+          aiCandidateIndices: p.aiCandidateIndices.filter(
+            index =>
+              Number.isInteger(index) &&
+              index >= 0 &&
+              index < p.candidateSentences.length
+          )
+        }
+      : {}),
     ...(typeof p.isOfflineFallback === 'boolean' ? { isOfflineFallback: p.isOfflineFallback } : {})
   };
   const snapshot = {
@@ -224,6 +235,14 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
       !equal(entry.confirmedPictures || [], pipeline.confirmedPictures || [])
     )
       throw failure('表达已变化，请重新复核并保存后再确认。');
+    const evidence = normalizeConfirmationEvidence(entry.confirmationEvidence);
+    if (
+      !evidence ||
+      entry.recordStatus !== 'confirmed' ||
+      entry.direction !== 'express' ||
+      evidence.proposal !== expressionProposal(pipeline, index)
+    )
+      throw failure('请由本人确认本句，或根据本人对本句的明确示意代录。');
     const id = previous.confirmedRecordId || `expression_${previous.id}`;
     const history = repository.loadCommunicationHistory();
     const source = previous.snapshot.repairSource;
@@ -233,7 +252,13 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     if (source && !original) throw failure('原话已不在本次会话，无法关联这次更正。');
     if (original && entry.sentence === original.sentence && equal(historyContent(entry).output, historyContent(original).output))
       throw failure('请先调整图卡或说法，再确认更正。');
-    const finalEntry = original ? { ...entry, repairOfRecordId: original.id, repairSourceSessionId: original.sessionId } : entry;
+    const finalEntry = {
+      ...entry,
+      confirmationEvidence: evidence,
+      ...(original
+        ? { repairOfRecordId: original.id, repairSourceSessionId: original.sessionId }
+        : {})
+    };
     const existing = history.find(item => item.id === id);
     if (existing && !equal(historyContent(existing), historyContent(finalEntry)))
       throw failure('这次表达已经确认，不能覆盖原记录。');

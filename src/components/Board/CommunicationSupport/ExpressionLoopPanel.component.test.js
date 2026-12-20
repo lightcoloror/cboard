@@ -44,10 +44,15 @@ function focusCandidate(wrapper, index = 0) {
   wrapper.update();
 }
 
-function confirmCandidate(wrapper, index = 0) {
+function confirmCandidate(wrapper, index = 0, basis = 'self') {
   focusCandidate(wrapper, index);
   findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
   wrapper.update();
+  const sourceBtn = wrapper.find(`button[data-confirm-source="${basis}"]`).first();
+  if (sourceBtn.exists()) {
+    sourceBtn.simulate('click');
+    wrapper.update();
+  }
 }
 
 function replayConfirmed(wrapper) {
@@ -105,7 +110,7 @@ describe('ExpressionLoopPanel', () => {
     focusCandidate(wrapper);
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
     expect(onAppendHistory).not.toHaveBeenCalled();
-    expect(wrapper.find('[role="group"][aria-label="核对确认原句"]').text()).toContain(sentence);
+    expect(wrapper.find('[role="group"][aria-label="确认当前这句的方式"]').text()).toContain(sentence);
     wrapper.find('button[data-confirm-source="self"]').simulate('click');
     expect(onAppendHistory).toHaveBeenCalledTimes(1);
     expect(onAppendHistory).toHaveBeenCalledWith(expect.objectContaining({
@@ -517,6 +522,8 @@ describe('ExpressionLoopPanel', () => {
     focusCandidate(wrapper);
     expect(onSpeak).not.toHaveBeenCalled();
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    wrapper.update().find('button[data-confirm-source="self"]').simulate('click');
+    wrapper.update();
     replayConfirmed(wrapper);
     await finishSpeechRun(wrapper, onSpeak, 1);
 
@@ -556,6 +563,8 @@ describe('ExpressionLoopPanel', () => {
       findPatientAction(wrapper, PATIENT_ACTION_IDS.share).prop('disabled')
     ).toBe(true);
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    wrapper.update().find('button[data-confirm-source="self"]').simulate('click');
+    wrapper.update();
 
     await act(async () => {
       findPatientAction(wrapper, PATIENT_ACTION_IDS.share).prop('onClick')();
@@ -592,6 +601,8 @@ describe('ExpressionLoopPanel', () => {
       focusCandidate(wrapper);
       findConfirm().simulate('click');
       wrapper.update();
+      wrapper.find('button[data-confirm-source="self"]').simulate('click');
+      wrapper.update();
 
       expect(wrapper.text()).toContain(
         '表达未能保存，图片和候选句已保留，请重试。'
@@ -605,6 +616,8 @@ describe('ExpressionLoopPanel', () => {
       expect(findConfirm().prop('disabled')).toBe(false);
 
       findConfirm().simulate('click');
+      wrapper.update();
+      wrapper.find('button[data-confirm-source="self"]').simulate('click');
       wrapper.update();
 
       expect(onAppendHistory).toHaveBeenCalledTimes(2);
@@ -720,6 +733,8 @@ describe('ExpressionLoopPanel', () => {
         .simulate('click');
       expect(onSpeak).not.toHaveBeenCalled();
       findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+      wrapper.update().find('button[data-confirm-source="self"]').simulate('click');
+      wrapper.update();
       replayConfirmed(wrapper);
       expect(onSpeak.mock.calls[0][0]).toBe('想水。');
 
@@ -852,6 +867,8 @@ describe('ExpressionLoopPanel', () => {
     focusCandidate(wrapper);
     expect(onSpeak).not.toHaveBeenCalled();
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    wrapper.update().find('button[data-confirm-source="self"]').simulate('click');
+    wrapper.update();
     replayConfirmed(wrapper);
     await finishSpeechRun(wrapper, onSpeak, 1);
     expect(onSpeak.mock.calls.map(call => call[0])).toEqual([candidates[0]]);
@@ -919,7 +936,13 @@ describe('ExpressionLoopPanel', () => {
       output={[{ id: 'drink', label: '我要喝水', image: '/drink.png' }]} />);
     wrapper.find('button').filterWhere(node => node.text() === '全屏查看').simulate('click');
     const preview = wrapper.find('CommunicationPlaybackDialog');
-    expect(preview.prop('candidates')).toEqual([{ text: '我要喝水。', label: undefined }]);
+    expect(preview.prop('candidates')).toEqual([
+      {
+        text: '我要喝水。',
+        label: undefined,
+        literalPictures: [{ token: '我要喝水', image: '/drink.png' }]
+      }
+    ]);
     expect(preview.prop('open')).toBe(true);
     expect(onSpeak).not.toHaveBeenCalled();
     expect(onAppendHistory).not.toHaveBeenCalled();
@@ -956,7 +979,7 @@ describe('ExpressionLoopPanel', () => {
     const preview = wrapper.find('CommunicationPlaybackDialog');
     expect(preview.prop('referenceText')).toBe(candidates[0]);
     expect(preview.prop('candidates')).toMatchObject([
-      ...onlineChoices.map(text => ({ text, label: '在线建议' }))
+      ...onlineChoices.map(text => ({ text, label: 'AI 建议' }))
     ]);
     expect(preview.prop('candidates')[0].pictureOption).toMatchObject({ needsAssistance: true });
     expect(onSpeak).not.toHaveBeenCalled();
@@ -974,6 +997,8 @@ describe('ExpressionLoopPanel', () => {
       .simulate('click');
     expect(onSpeak).not.toHaveBeenCalled();
     findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+    wrapper.update().find('button[data-confirm-source="self"]').simulate('click');
+    wrapper.update();
     wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '播报已选句').first().simulate('click');
     await finishSpeechRun(wrapper, onSpeak, 1);
     expect(onSpeak.mock.calls[0][0]).toBe(onlineChoices[0]);
@@ -1238,126 +1263,144 @@ describe('ExpressionLoopPanel', () => {
     expect(onApplyOutput).not.toHaveBeenCalled();
   });
 
-  test('clarificationActive follows up Scene 03 with spill picture candidate and never loops on second rejection', async () => {
-    const completeDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete');
-    const widthDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'naturalWidth');
-    Object.defineProperty(HTMLImageElement.prototype, 'complete', { configurable: true, get: () => true });
-    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', { configurable: true, get: () => 64 });
+  test('N32: opening clarification, stale partner resubmit, stale confirm, and clarification replies never overwrite rejection', async () => {
+    const onContinueClarification = jest.fn();
+    const onClarificationAdoptedHandled = jest.fn();
+    const wrapper = mount(
+      <ExpressionLoopPanel
+        {...props}
+        output={ambiguousOutput}
+        partnerClarification
+        onContinueClarification={onContinueClarification}
+        onClarificationAdoptedHandled={onClarificationAdoptedHandled}
+      />
+    );
     try {
-      const boardsData = require('../../../api/boards.json');
-      const messages = require('../../../translations/zh-CN.communication').default;
-      const resolvers = require('../../../common/communicationSupport/resolvers');
-      const intl = { messages, formatMessage: ({ id }) => messages[id] || id };
-      const dtoBoards = boardsData.advanced.map(board =>
-        createBoardDTO(board, {
-          resolveName: src => resolvers.resolveCommunicationBoardName(src, intl),
-          resolveTileLabel: src => resolvers.resolveCommunicationTileLabel(src, intl)
-        })
-      );
-      const waterOutput = [
-        { id: 'me', label: '我', image: '/symbols/mulberry/I.svg' },
-        { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
-      ];
-      const onContinueClarification = jest.fn();
-      const wrapper = mount(
-        <ExpressionLoopPanel
-          {...props}
-          output={waterOutput}
-          boards={dtoBoards}
-          onContinueClarification={onContinueClarification}
-        />
-      );
-      await act(async () => {
-        findPatientAction(wrapper, PATIENT_ACTION_IDS.improve).prop('onClick')();
-      });
+      // Open sentence tools and propose a partner wording.
+      wrapper.find('button[aria-controls="expression-sentence-tools"]').simulate('click');
+      wrapper.find('#expression-partner-wording').simulate('change', { target: { value: '我想喝水。' } });
+      const partnerForm = wrapper.find('form').filterWhere(form => form.find('#expression-partner-wording').exists());
+      const staleFormSubmit = partnerForm.prop('onSubmit');
+      partnerForm.simulate('submit', { preventDefault() {} });
       wrapper.update();
-      expect(
-        wrapper.find('button.CommunicationSupportPanel__candidate').map(n => n.text())
-      ).toEqual(['我想喝水。', '请把水递给我。']);
 
-      wrapper
-        .find('button')
-        .filterWhere(n => n.text() === '都不是／继续澄清')
-        .first()
-        .simulate('click');
-      expect(onContinueClarification).toHaveBeenCalledTimes(1);
-      expect(onAppendHistory).not.toHaveBeenCalled();
+      // Open 4-button confirmation attribution and capture a stale self-confirm handler.
+      findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+      wrapper.update();
+      const staleSelfConfirm = wrapper.find('button[data-confirm-source="self"]').prop('onClick');
 
+      // Reject all candidates ("都不对").
+      findPatientAction(wrapper, PATIENT_ACTION_IDS.notUnderstood).simulate('click');
+      wrapper.update();
+      expect(wrapper.text()).toContain('已停止这组候选');
+      expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+      expect(wrapper.find('#expression-partner-wording').exists()).toBe(false);
+
+      // Opening clarification must NOT auto-replace the rejected group.
       act(() => {
         wrapper.setProps({ clarificationActive: true });
       });
       wrapper.update();
+      expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+      expect(wrapper.text()).toContain('已停止这组候选');
 
-      const followupButtons = wrapper.find('button.CommunicationSupportPanel__candidate');
-      expect(followupButtons.map(n => n.text())).toEqual(['水洒了。', '我要冷水。', '我不想喝水。']);
-      expect(findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).prop('disabled')).toBe(true);
-
-      const spillBtn = followupButtons.at(0);
+      // Stale partner form resubmit and stale confirmation handler must NOT clear rejection or write history.
       act(() => {
-        spillBtn.prop('onClick')({ currentTarget: spillBtn.getDOMNode() });
+        staleFormSubmit({ preventDefault() {} });
+        staleSelfConfirm({ preventDefault() {} });
       });
       wrapper.update();
-      expect(findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).prop('disabled')).toBe(false);
-
-      act(() => {
-        findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
-      });
-      wrapper.update();
+      expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
       expect(onAppendHistory).not.toHaveBeenCalled();
-      wrapper.find('button[data-confirm-source="self"]').simulate('click');
+
+      // Blocked clarification reply is consumed without overwriting rejection and will not replay after manual undo.
+      act(() => {
+        wrapper.setProps({
+          clarificationAdoptedChoice: { requestId: 'blocked-reply-1', sentence: '水洒了。' }
+        });
+      });
       wrapper.update();
+      expect(onClarificationAdoptedHandled).toHaveBeenCalledWith('blocked-reply-1');
+      expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+      expect(onAppendHistory).not.toHaveBeenCalled();
+
+      // Explicit manual undo restores only the prior candidate without replaying the blocked reply.
+      findPatientAction(wrapper, PATIENT_ACTION_IDS.undo).simulate('click');
+      wrapper.update();
+      expect(wrapper.find('button.CommunicationSupportPanel__candidate').map(n => n.text())).toEqual(['我想喝水。']);
+      expect(onAppendHistory).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('N33 & N36: four-button confirmation attribution records honest evidence, uses GroupIcon+CheckIcon (never PanTool), and renders literalPictures in single-sentence zoom', () => {
+    const saltOutput = [
+      { id: 'take', label: '拿', image: '/symbols/take.svg' },
+      { id: 'salt', label: '盐', image: '/symbols/salt.svg' }
+    ];
+    const wrapper = mount(<ExpressionLoopPanel {...props} output={saltOutput} />);
+    try {
+      // N36: single-sentence fullscreen preview renders .CommunicationSupportPanel__literalPreview with both card images.
+      wrapper.find('button').filterWhere(node => node.text() === '全屏查看').simulate('click');
+      wrapper.update();
+      const literalPreview = wrapper.find('.CommunicationSupportPanel__literalPreview');
+      expect(literalPreview.exists()).toBe(true);
+      expect(literalPreview.find('img').map(img => img.prop('src'))).toEqual([
+        '/symbols/take.svg',
+        '/symbols/salt.svg'
+      ]);
+      act(() => {
+        wrapper.find('CommunicationPlaybackDialog').first().prop('onClose')();
+      });
+      wrapper.update();
+
+      // N33: clicking confirm opens the 4-button .ExpressionSources group without writing history yet.
+      findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+      wrapper.update();
+      const sources = wrapper.find('.ExpressionSources[role="group"]');
+      expect(sources.exists()).toBe(true);
+      expect(sources.find('button[data-confirm-source]').map(b => b.prop('data-confirm-source'))).toEqual([
+        'self',
+        'unsure',
+        'pointing',
+        'gesture'
+      ]);
+      expect(onAppendHistory).not.toHaveBeenCalled();
+
+      // N36: gesture consent button uses GroupIcon + CheckIcon and NEVER PanTool.
+      const gestureBtn = sources.find('button[data-confirm-source="gesture"]');
+      expect(gestureBtn.text()).toContain('手势同意');
+      expect(gestureBtn.find('svg')).toHaveLength(2);
+      expect(gestureBtn.debug()).not.toContain('PanTool');
+
+      // Clicking "unsure" ("再看看") dismisses attribution without confirming or logging history.
+      sources.find('button[data-confirm-source="unsure"]').simulate('click');
+      wrapper.update();
+      expect(wrapper.find('.ExpressionSources').exists()).toBe(false);
+      expect(onAppendHistory).not.toHaveBeenCalled();
+
+      // Re-open and confirm via "gesture" -> partner-recorded gesture evidence, never impersonating self.
+      findPatientAction(wrapper, PATIENT_ACTION_IDS.confirm).simulate('click');
+      wrapper.update();
+      wrapper.find('button[data-confirm-source="gesture"]').simulate('click');
+      wrapper.update();
+
       expect(onAppendHistory).toHaveBeenCalledTimes(1);
       expect(onAppendHistory).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          direction: 'express',
+          sentence: '拿盐。',
           recordStatus: 'confirmed',
-          sentence: '水洒了。'
+          confirmationEvidence: {
+            operator: 'partner',
+            basis: 'gesture',
+            proposal: 'local',
+            identityVerified: false
+          }
         })
       );
-
-      // Second rejection in a fresh session must stop without looping.
-      onAppendHistory.mockClear();
-      const wrapperNoLoop = mount(
-        <ExpressionLoopPanel
-          {...props}
-          output={waterOutput}
-          boards={dtoBoards}
-          onContinueClarification={onContinueClarification}
-        />
-      );
-      await act(async () => {
-        findPatientAction(wrapperNoLoop, PATIENT_ACTION_IDS.improve).prop('onClick')();
-      });
-      wrapperNoLoop.update();
-      wrapperNoLoop
-        .find('button')
-        .filterWhere(n => n.text() === '都不是／继续澄清')
-        .first()
-        .simulate('click');
-      act(() => {
-        wrapperNoLoop.setProps({ clarificationActive: true });
-      });
-      wrapperNoLoop.update();
-      expect(
-        wrapperNoLoop.find('button.CommunicationSupportPanel__candidate').map(n => n.text())
-      ).toEqual(['水洒了。', '我要冷水。', '我不想喝水。']);
-      wrapperNoLoop
-        .find('button')
-        .filterWhere(n => n.text() === '都不是／继续澄清')
-        .first()
-        .simulate('click');
-      wrapperNoLoop.update();
-      expect(wrapperNoLoop.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
-      expect(wrapperNoLoop.text()).toContain('已停止这组候选');
-      expect(onAppendHistory).not.toHaveBeenCalled();
-
-      wrapper.unmount();
-      wrapperNoLoop.unmount();
     } finally {
-      if (completeDesc) Object.defineProperty(HTMLImageElement.prototype, 'complete', completeDesc);
-      else delete HTMLImageElement.prototype.complete;
-      if (widthDesc) Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', widthDesc);
-      else delete HTMLImageElement.prototype.naturalWidth;
+      wrapper.unmount();
     }
   });
 });
