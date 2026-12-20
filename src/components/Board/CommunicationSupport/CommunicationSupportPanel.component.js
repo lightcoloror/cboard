@@ -502,6 +502,10 @@ function CommunicationSupportWorkspace({
   const panelMounted = useRef(true);
   useEffect(() => () => { panelMounted.current = false; }, []);
   const [expressionDraftEpoch, setExpressionDraftEpoch] = useState(0);
+  const [
+    hasPendingExpressionRecovery,
+    setHasPendingExpressionRecovery
+  ] = useState(false);
   const expressionDraftService = useMemo(() => {
     if (typeof createLocalExpressionDraft !== 'function') return null;
     try { return createLocalExpressionDraft(); }
@@ -1659,7 +1663,7 @@ function CommunicationSupportWorkspace({
       </div>
 
       <div className={simplified ? 'CommunicationSupportPanel__collapsibleHeader CommunicationSupportPanel__collapsibleExpression' : undefined}>
-        <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length)}>
+        <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length && !hasPendingExpressionRecovery)}>
           <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
             {clarificationOpen ? <Button onClick={closeClarification}>返回普通表达</Button> :
@@ -1839,6 +1843,7 @@ function CommunicationSupportWorkspace({
                 selectedTileAutoReadDelaySeconds: delaySeconds
               })
             }
+            onPendingRecoveryChange={setHasPendingExpressionRecovery}
             emergencyActive={showEmergency}
             candidateFeedbackSyncAvailable={isLogged}
             copyOverrides={copy}

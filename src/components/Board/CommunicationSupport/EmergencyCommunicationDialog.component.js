@@ -49,7 +49,16 @@ export default function EmergencyCommunicationDialog({
       onClose={onClose}
       aria-labelledby="communication-emergency-title"
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 8,
+          padding: '8px 16px',
+          boxSizing: 'border-box'
+        }}
+      >
         <PatientActionButton action={PATIENT_ACTION_IDS.back} color="primary" variant="contained"
           onClick={onClose} label="返回" ariaLabel="返回沟通" style={{ minWidth: 44, minHeight: 44 }} />
         <DialogTitle id="communication-emergency-title" style={{ padding: 0 }}>紧急求助</DialogTitle>

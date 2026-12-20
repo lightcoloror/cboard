@@ -2010,6 +2010,86 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.text()).toContain('当前仍可手工输入文字');
   });
 
+  test('renders 503 OCR degradation notice inside the open OCR modal dialog with role="alert" and retains it on close', async () => {
+    const onRecognizeImageText = jest.fn().mockRejectedValue({
+      message: 'Request failed with status code 503',
+      response: {
+        status: 503,
+        data: {
+          error: {
+            code: 'COMMUNICATION_RATE_LIMIT_UNAVAILABLE',
+            message: 'Communication enhancement limit store is unavailable'
+          }
+        }
+      }
+    });
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onApplyOutput={onApplyOutput}
+        onJumpBoard={jest.fn()}
+        historyItems={[]}
+        imageOcrAvailable
+        onRecognizeImageText={onRecognizeImageText}
+      />
+    );
+
+    wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '图片识字')
+      .first()
+      .simulate('click');
+    wrapper.update();
+
+    const file = new File(['image'], 'request.png', { type: 'image/png' });
+    await act(async () => {
+      wrapper
+        .find('input[type="file"]')
+        .first()
+        .simulate('change', { target: { files: [file] } });
+    });
+    wrapper.update();
+
+    await act(async () => {
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '发送并识别')
+        .first()
+        .simulate('click');
+      await Promise.resolve();
+    });
+    wrapper.update();
+
+    const openOcrDialog = wrapper
+      .find('ForwardRef(Dialog)')
+      .filterWhere(
+        dialog =>
+          dialog.prop('open') === true &&
+          dialog.text().includes('从图片提取文字')
+      );
+    expect(openOcrDialog).toHaveLength(1);
+    const alertNode = openOcrDialog.find('[role="alert"]');
+    expect(alertNode.exists()).toBe(true);
+    expect(alertNode.text()).toContain('云端服务暂时不可用');
+    expect(alertNode.text()).not.toContain('Request failed');
+
+    openOcrDialog
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '关闭')
+      .first()
+      .simulate('click');
+    wrapper.update();
+
+    expect(
+      wrapper
+        .find('.CommunicationSupportPanel__environmentNotice')
+        .map(node => node.text())
+        .join(' ')
+    ).toContain('云端服务暂时不可用');
+    wrapper.unmount();
+  });
+
   test('R-015 keeps image OCR inside collapsed extra tools, warns on 81-120/120+ drafts without auto-matching, preserves full OCR draft, and matches once shortened to <=80 chars', async () => {
     const longParagraph =
       '请先喝半杯温水。' +

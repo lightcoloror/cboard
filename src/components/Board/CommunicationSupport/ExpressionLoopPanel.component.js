@@ -388,6 +388,7 @@ export default function ExpressionLoopPanel({
   selectedTileAutoReadEnabled = false,
   selectedTileAutoReadDelaySeconds = DEFAULT_SELECTED_TILE_AUTO_READ_DELAY_SECONDS,
   onSelectedTileAutoReadChange = null,
+  onPendingRecoveryChange = null,
   emergencyActive = false,
   copyOverrides
 }) {
@@ -419,6 +420,14 @@ export default function ExpressionLoopPanel({
   );
   const [restoreChoice, setRestoreChoice] = useState(
     initialBlocked ? 'pending' : 'active'
+  );
+  React.useLayoutEffect(
+    () => {
+      if (typeof onPendingRecoveryChange === 'function') {
+        onPendingRecoveryChange(restoreChoice !== 'active');
+      }
+    },
+    [restoreChoice, onPendingRecoveryChange]
   );
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [draftNotice, setDraftNotice] = useState(
@@ -3782,6 +3791,7 @@ ExpressionLoopPanel.propTypes = {
   selectedTileAutoReadEnabled: PropTypes.bool,
   selectedTileAutoReadDelaySeconds: PropTypes.number,
   onSelectedTileAutoReadChange: PropTypes.func,
+  onPendingRecoveryChange: PropTypes.func,
   emergencyActive: PropTypes.bool,
   copyOverrides: PropTypes.object
 };
@@ -3807,6 +3817,7 @@ ExpressionLoopPanel.defaultProps = {
   selectedTileAutoReadEnabled: false,
   selectedTileAutoReadDelaySeconds: DEFAULT_SELECTED_TILE_AUTO_READ_DELAY_SECONDS,
   onSelectedTileAutoReadChange: null,
+  onPendingRecoveryChange: null,
   emergencyActive: false,
   copyOverrides: null
 };

@@ -94,22 +94,42 @@ export function careErrorMessage(error) {
       '上传状态需要核对，系统已保留本地内容，请联系支持人员处理。',
     MEDIA_QUOTA_RECONCILIATION_REQUIRED:
       '家庭云存储额度状态需要核对，系统已保留本地内容，请联系支持人员处理。',
-    MEDIA_FILE_DELETED: '该云端媒体已删除，不能继续上传此版本。'
+    MEDIA_FILE_DELETED: '该云端媒体已删除，不能继续上传此版本。',
+    COMMUNICATION_AUTH_REQUIRED: '登录已失效，请重新登录；本地内容仍保留。',
+    COMMUNICATION_RATE_LIMIT_UNAVAILABLE:
+      '云端服务暂时不可用，请稍后重试；本地内容和待同步修改仍保留。',
+    COMMUNICATION_AI_TOKEN_QUOTA_UNAVAILABLE:
+      '云端服务暂时不可用，请稍后重试；本地内容和待同步修改仍保留。',
+    COMMUNICATION_ENHANCEMENT_GLOBAL_DAILY_LIMIT_EXCEEDED:
+      '今天的全站沟通增强额度已用完，请暂时使用本地功能。',
+    COMMUNICATION_AI_GLOBAL_DAILY_TOKEN_QUOTA_EXCEEDED:
+      '今天的全站沟通增强额度已用完，请暂时使用本地功能。',
+    AI_RESEGMENT_CONFIGURATION_INVALID:
+      '在线 AI 暂时不可用，请联系支持人员；本地沟通仍可使用。',
+    AI_SENTENCE_CONFIGURATION_INVALID:
+      '在线 AI 暂时不可用，请联系支持人员；本地沟通仍可使用。',
+    CARE_DISABLED: '云端协作服务暂未开启；本地内容仍可使用。',
+    CARE_NEXT_DISABLED: '云端协作服务暂未开启；本地内容仍可使用。'
   };
   if (messages[code]) return messages[code];
-  if (error?.status === 401 || error?.response?.status === 401)
-    return '登录已失效，请重新登录；本地内容仍保留。';
+  const status = Number(error?.status || error?.response?.status);
+  if (status === 401) return '登录已失效，请重新登录；本地内容仍保留。';
+  if (status === 503)
+    return '云端服务暂时不可用，请稍后重试；本地内容和待同步修改仍保留。';
+  if (status >= 500)
+    return '云端暂时无法完成此操作，请稍后重试；本地内容和待同步修改仍保留。';
   if (error?.errMsg?.includes('url not in domain list'))
     return '当前客户端未获准连接配置的云端地址，请联系管理员检查服务配置；本地内容仍保留。';
   if (
-    !error?.status &&
-    !error?.response?.status &&
-    [
-      'Failed to fetch',
-      'Network request failed',
-      'Load failed',
-      'NetworkError when attempting to fetch resource.'
-    ].includes(error?.message)
+    !status &&
+    (code === 'ERR_NETWORK' ||
+      [
+        'Failed to fetch',
+        'Network Error',
+        'Network request failed',
+        'Load failed',
+        'NetworkError when attempting to fetch resource.'
+      ].includes(error?.message))
   )
     return '暂时无法连接云端；本地内容可继续使用，待同步修改会在恢复连接后上传。';
   return error?.message || '暂时无法连接；本地修改保留，联网后可继续同步。';
