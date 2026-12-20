@@ -561,6 +561,7 @@ const cases = [
     await check(confirm).toBeEnabled();
     await check(replay).toBeDisabled();
     await confirm.click();
+    await button(page, '我确认这句').click();
     await check(replay).toBeEnabled();
     await check(output(page)).toHaveText(labels);
     assert.equal(sentenceRequests, 0);
