@@ -61628,5 +61628,110 @@
         "visual": "clear"
       }
     ]
+  },
+  "/symbols/mulberry/tuyujia-b1-more-than-two-waters.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "4c6eebe1a828e297370716c840154ded87d0e773cb2a3cbb4affa1d013683c28",
+    "visualDescription": "两个装水玻璃杯右侧带有一个深蓝色加号。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-more-than-two-waters.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-more-than-two-waters.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-only-a-water.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "622b26a6f57555eb49f82f76261c1218012eacd4c0173cf6f0b2f767dfbbdd47",
+    "visualDescription": "深蓝色圆角方框内有一个装水的玻璃杯。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-only-a-water.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-only-a-water.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-only-two-waters.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "323a62bebd79efcb2aee10cf9d71a2cf8b704db4727620c2e62dfb2ad6251cfe",
+    "visualDescription": "深蓝色圆角方框内有两个装水玻璃杯，右侧框外一个水杯被红色斜杠划掉。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-only-two-waters.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-only-two-waters.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-tomorrow-night.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "bb83f55bd2ae0dab0faed097e15b8bf53316f44533a37d65dad4b00896babf47",
+    "visualDescription": "左右两张时间卡中突出右侧深蓝框卡片，上方为日照右移箭头，下方为深蓝夜空中的弯月与两颗星。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-tomorrow-night.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-tomorrow-night.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-tonight.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "3325ff330708c1cd3c36a22cb00280598bd6cfaac1e49ba652a2a83316d4d762",
+    "visualDescription": "左右两张时间卡中突出左侧深蓝框卡片，上方为指向太阳的向下箭头，下方为深蓝夜空中的弯月与两颗星。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-tonight.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-tonight.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-two-waters.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "f2bc2efba4be95cfd0e9a79c7b828ce946c97ff0b061f54f4c54d402368a69b0",
+    "visualDescription": "并排摆放的两个装水玻璃杯。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-two-waters.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-two-waters.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/tuyujia/hold-phone.svg": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "90af6965dc7cc8dd8b9845e7cfec72ad55e96eef06650bc9a2663e57c547a386",
+    "visualDescription": "蓝色袖口伸出的手握着略微倾斜的浅色智能手机，屏幕为蓝绿色。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "tuyujia/hold-phone.svg",
+        "usage": "retained",
+        "id": "tuyujia/hold-phone.svg",
+        "decision": "保留原义"
+      }
+    ]
   }
 }
