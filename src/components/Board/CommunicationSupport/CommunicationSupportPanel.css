@@ -54,6 +54,9 @@
     env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .CommunicationSupportPanel__drawerTitle.MuiDialogTitle-root { padding: 4px 8px; }
+.CommunicationSupportPanel__drawerTitle .CommunicationSupportPanel__networkStatus {
+  margin: 4px 0 0;
+}
 .CommunicationSupportPanel__drawerScroll.MuiDialogContent-root {
   min-height: 0;
   padding: 0;
@@ -2590,7 +2593,6 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   }
 
   .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__expressionDisclosure.MuiButton-root,
-  .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__expressionMainAction.MuiButton-root,
   .CommunicationSupportPanel__content--expression [data-patient-action='stop'],
   .CommunicationSupportPanel__content--expression .CommunicationSupportPanel__candidate,
   .CommunicationSupportPanel__content--receiver .CommunicationSupportPanel__receiverMainAction.MuiButton-root,

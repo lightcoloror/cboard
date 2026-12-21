@@ -140,7 +140,12 @@
 .Board__output:not(:has(.SymbolOutput)) { display: none; }
 .Board__speechNotice { padding-inline: 8px; color: #344d48; background: #f2f7f5; }
 
-.Board__subboardNavigation { flex: 0 0 auto; padding-inline: 8px; background: #fff; }
+.Board__subboardNavigation {
+  flex: 0 0 auto;
+  padding: 0 8px 3px;
+  border-bottom: 1px solid #d9e2eb;
+  background: #fff;
+}
 .Board__subboardBack { min-width: 88px; min-height: 44px; padding: 8px 16px; border: 2px solid #1764a0; border-radius: 8px; background: #fff; color: #12598f; font-size: 17px; font-weight: 700; cursor: pointer; }
 .Board__subboardBack:focus-visible { outline: 3px solid #183d62; outline-offset: 2px; }
 .Board__subboardBack:disabled { opacity: .5; cursor: default; }

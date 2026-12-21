@@ -8,6 +8,7 @@ import * as symbolMatching from '../../../common/communicationSupport/symbolMatc
 import * as localData from '../../../common/communicationSupport/localData';
 import * as communicationSpeech from '../../../common/communicationSupport/communicationSpeech';
 import API from '../../../api';
+import { browserNetworkStatusPort } from '../../../common/communicationSupport/browserNetworkStatus';
 import { createBoardDTO } from '../../../common/communicationSupport/dto';
 import { browserCommunicationSharePort, createBrowserCommunicationSharePort } from '../../../common/communicationSupport/browserCommunicationShare';
 
@@ -305,6 +306,46 @@ describe('CommunicationSupportPanel receiver flow', () => {
       wrapper.unmount();
     }
   });
+
+  test.each(['一起澄清', '沟通支持'])(
+    '%s shows live network status below the close control and above the scroller', title => {
+      const getCurrent = jest.spyOn(browserNetworkStatusPort, 'getCurrent')
+        .mockReturnValue({ availability: 'weak' });
+      const listeners = new Set();
+      const subscribe = jest.spyOn(browserNetworkStatusPort, 'subscribe')
+        .mockImplementation(listener => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        });
+      const wrapper = mount(<CommunicationSupportPanel {...props} simplified boardWorkspace
+        output={mockedOutput} />);
+      const drawer = () => wrapper.find('CommunicationWorkspaceDrawer');
+      const header = () => drawer().find('div.CommunicationSupportPanel__drawerTitle');
+      const status = () => header().find('div.CommunicationSupportPanel__networkStatus');
+      function updateAvailability(availability) {
+        act(() => listeners.forEach(listener => listener({ availability })));
+        wrapper.update();
+      }
+      try {
+        wrapper.find('.CommunicationSupportPanel__boardActions button')
+          .filterWhere(node => node.text() === title).simulate('click');
+        expect(status().text()).toContain('网络较慢');
+        expect(header().children().first().find('button').text()).toBe('返回图卡');
+        expect(header().children().last().find('div.CommunicationSupportPanel__networkStatus'))
+          .toHaveLength(1);
+        expect(drawer().find('div.CommunicationSupportPanel__drawerScroll')
+          .find('div.CommunicationSupportPanel__networkStatus')).toHaveLength(0);
+        updateAvailability('offline');
+        expect(status().text()).toContain('当前为离线模式');
+        updateAvailability('online');
+        expect(status()).toHaveLength(0);
+      } finally {
+        wrapper.unmount();
+        subscribe.mockRestore();
+        getCurrent.mockRestore();
+      }
+    }
+  );
 
   test('N48: a settings response arriving after storage scope changes cannot write to the new profile', async () => {
     let resolveSettings;

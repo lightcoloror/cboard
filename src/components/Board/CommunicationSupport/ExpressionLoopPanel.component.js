@@ -2672,25 +2672,23 @@ export default function ExpressionLoopPanel({
       signedHere.session === conversationSessionId &&
       signedHere.service === expressionDraftService
   );
-  const canRepairClosed = Boolean(
-    closedTurn &&
-      expressionDraftService &&
-      signedHere.id &&
-      latestConfirmedExpression?.id === signedHere.id &&
+  const canRepairLatest = Boolean(
+    expressionDraftService &&
+      latestConfirmedExpression?.output?.length &&
       latestConfirmedExpression.sessionId === conversationSessionId &&
-      latestConfirmedExpression.output?.length > 0
+      !repairSource
   );
+  const canRepairClosed =
+    closedTurn && canRepairLatest && signedHere.id &&
+    latestConfirmedExpression.id === signedHere.id;
+  const showRepairAction = closedTurn
+    ? canRepairClosed
+    : canRepairLatest && (isConfirmed || !output.length);
 
-  function handleClosedTurnEdit(event) {
-    if (closedTurn && canRepairClosed) {
-      startExpressionRepair(event);
-      return;
-    }
-    if (closedTurn) {
-      draftCompletedRef.current = false;
-      signedHereRef.current = null;
-      setShowPictureTools(true);
-    }
+  function reopenClosedTurn() {
+    draftCompletedRef.current = false;
+    signedHereRef.current = null;
+    setShowPictureTools(true);
   }
 
   const playbackInProgress = candidatePhase === 'playing';
@@ -3146,19 +3144,30 @@ export default function ExpressionLoopPanel({
             </div>
           </div>
         )}
-        {closedTurn && (
+        {(closedTurn || showRepairAction) && (
           <div className="CommunicationSupportPanel__actions">
-            <span role="status">
-              <HistoryIcon />
-              {choiceStatus}
-            </span>
-            <Button
-              onClick={handleClosedTurnEdit}
-              startIcon={<EditIcon />}
-              aria-label={canRepairClosed ? '改口，更正上一条表达' : '重新表达'}
-            >
-              {canRepairClosed ? '改口' : '重新表达'}
-            </Button>
+            {closedTurn && (
+              <span role="status">
+                <HistoryIcon />
+                {choiceStatus}
+              </span>
+            )}
+            {showRepairAction ? (
+              <Button
+                type="button"
+                color="primary"
+                variant="contained"
+                startIcon={<EditIcon />}
+                style={{ minHeight: 44 }}
+                onClick={startExpressionRepair}
+              >
+                改口，更正上一条表达
+              </Button>
+            ) : (
+              <Button onClick={reopenClosedTurn} startIcon={<EditIcon />}>
+                重新表达
+              </Button>
+            )}
           </div>
         )}
         <div
@@ -3259,17 +3268,6 @@ export default function ExpressionLoopPanel({
                 <Button onClick={discardAndStart}>取消本次更正</Button>
               </div>
             )}
-            {expressionDraftService &&
-              latestConfirmedExpression?.output?.length > 0 &&
-              !repairSource &&
-              (isConfirmed || !output.length) && (
-                <Button
-                  className="CommunicationSupportPanel__expressionMainAction"
-                  onClick={startExpressionRepair}
-                >
-                  更正上一条表达
-                </Button>
-              )}
             {!candidatesRejected && candidatePhase !== 'idle' && (
               <div
                 ref={confirmationActionsRef}

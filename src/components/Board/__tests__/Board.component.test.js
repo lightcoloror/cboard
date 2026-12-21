@@ -307,6 +307,12 @@ it('shows direct back navigation only on a subboard and invokes the previous boa
     board: { id: 'child', name: '分类', tiles: [] }
   });
   expect(wrapper.find('.Board__subboardBack').text()).toContain('返回');
+  const navigationRow = wrapper.find('.Board__subboardNavigation');
+  expect(navigationRow.parent().hasClass('Board')).toBe(true);
+  const boardRows = wrapper.find('.Board').children().map(node => node);
+  const navigationIndex = boardRows.findIndex(node => node.hasClass('Board__subboardNavigation'));
+  expect(boardRows[navigationIndex + 1].find('#BoardTilesContainer')).toHaveLength(1);
+  expect(wrapper.find('#BoardTilesContainer').find('.Board__subboardBack')).toHaveLength(0);
   wrapper.find('.Board__subboardBack').simulate('click');
   expect(onRequestPreviousBoard).toHaveBeenCalledTimes(1);
   wrapper.setProps({ disableBackButton: true });

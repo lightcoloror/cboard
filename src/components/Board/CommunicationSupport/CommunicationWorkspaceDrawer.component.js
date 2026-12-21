@@ -4,6 +4,7 @@ import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
+import CommunicationNetworkStatusNotice from './CommunicationNetworkStatusNotice.component';
 
 export default function CommunicationWorkspaceDrawer({
   open, onClose, title, panelClass, returnFocusRef, children
@@ -37,6 +38,7 @@ export default function CommunicationWorkspaceDrawer({
           </Button>
           <strong id="communication-workspace-title">{title}</strong>
         </div>
+        {open && <CommunicationNetworkStatusNotice />}
       </DialogTitle>
       <DialogContent ref={scrollRef} className="CommunicationSupportPanel__drawerScroll">
         <div className={panelClass}>{children}</div>

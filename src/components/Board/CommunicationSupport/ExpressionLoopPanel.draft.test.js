@@ -861,6 +861,14 @@ test('N39: three view switchbacks keep history unique at 1, show 上句已确认
     const signedDraft = f.service().load();
     expect(signedDraft.status).toBe('confirmed');
 
+    const repairButton = () => wrapper.find('button')
+      .filterWhere(node => node.text() === '改口，更正上一条表达');
+    expect(repairButton()).toHaveLength(1);
+    expect(repairButton().prop('type')).toBe('button');
+    expect(repairButton().prop('style').minHeight).toBeGreaterThanOrEqual(44);
+    expect(repairButton().hasClass('MuiButton-containedPrimary')).toBe(true);
+    expect(repairButton().parents('[hidden=true]')).toHaveLength(0);
+
     for (let i = 0; i < 3; i += 1) {
       act(() => {
         wrapper.setProps({ active: false });
@@ -890,13 +898,9 @@ test('N39: three view switchbacks keep history unique at 1, show 上句已确认
     }
 
     // Clicking "改口" starts a fresh repair draft linked to the original confirmed record.
-    const repairBtn = wrapper
-      .find('button')
-      .filterWhere(node => node.text() === '改口')
-      .first();
-    expect(repairBtn.exists()).toBe(true);
+    expect(repairButton()).toHaveLength(1);
     act(() => {
-      repairBtn.simulate('click');
+      repairButton().simulate('click');
     });
     wrapper.update();
 
