@@ -227,6 +227,18 @@ export default defineMessages({
     id: 'cboard.components.Board.outputBackspace',
     defaultMessage: 'Backspace'
   },
+  outputClearQuestion: {
+    id: 'cboard.components.Board.outputClearQuestion',
+    defaultMessage: 'Clear the whole sentence?'
+  },
+  outputKeepSentence: {
+    id: 'cboard.components.Board.outputKeepSentence',
+    defaultMessage: 'Keep sentence'
+  },
+  outputConfirmClear: {
+    id: 'cboard.components.Board.outputConfirmClear',
+    defaultMessage: 'Clear sentence'
+  },
   outputClear: {
     id: 'cboard.components.Board.outputClear',
     defaultMessage: 'Clear'

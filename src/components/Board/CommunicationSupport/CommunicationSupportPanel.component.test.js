@@ -260,6 +260,38 @@ describe('CommunicationSupportPanel receiver flow', () => {
     initiallyExpanded: true
   };
 
+  test('menu text clicks do not reach a body scanner handler registered before the drawer', () => {
+    const scannerClick = jest.fn(event => event.preventDefault());
+    const openGuide = jest.fn();
+    const host = document.body.appendChild(document.createElement('div'));
+    document.body.addEventListener('click', scannerClick);
+    const wrapper = mount(
+      <CommunicationSupportPanel {...props} simplified boardWorkspace
+        output={mockedOutput} onOpenGuide={openGuide} />,
+      { attachTo: host }
+    );
+    try {
+      wrapper.find('.CommunicationSupportPanel__boardActions button')
+        .filterWhere(button => button.text() === '沟通支持').simulate('click');
+      scannerClick.mockClear();
+      const menu = document.querySelector('.CommunicationSupportPanel__simpleMenu');
+      const button = [...menu.querySelectorAll('button')].find(node => node.textContent === '使用引导');
+      const label = [...button.querySelectorAll('span')].find(node => node.textContent === '使用引导');
+      act(() => {
+        expect(menu.querySelector('summary').dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true })
+        )).toBe(true);
+        label.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      });
+      expect(openGuide).toHaveBeenCalledTimes(1);
+      expect(scannerClick).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      document.body.removeEventListener('click', scannerClick);
+      host.remove();
+    }
+  });
+
   test('patient expression is inside the scroll-collapse region and receiver content is outside it', () => {
     const wrapper = mount(<CommunicationSupportPanel {...props} simplified output={mockedOutput} />);
     try {
@@ -734,7 +766,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
         );
         expect(panel.prop('aiAvailable')).toBe(state === 'ready');
         const expected = {
-          disabled: '尚未开放在线 AI',
+          disabled: '尚未开放智能润色',
           login: '请先登录',
           profile: '选择患者档案',
           funding: '选择 AI 额度来源'

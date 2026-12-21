@@ -623,6 +623,8 @@ describe('ExpressionLoopPanel', () => {
       expect(onAppendHistory).toHaveBeenCalledTimes(2);
       expect(wrapper.text()).not.toContain('表达未能保存');
       expect(findConfirm().prop('label')).toBe('已确认');
+      expect(wrapper.text()).toContain('这句话已确认。');
+      expect(wrapper.text()).not.toContain('请选择并确认一句，再播报或分享。');
     }
   );
 
@@ -1124,7 +1126,7 @@ describe('ExpressionLoopPanel', () => {
     try {
       expect(
         findPatientAction(wrapper, PATIENT_ACTION_IDS.improve).prop('label')
-      ).toBe('本地成句');
+      ).toBe('整理成一句话');
       findPatientAction(wrapper, PATIENT_ACTION_IDS.improve).simulate('click');
       expect(
         wrapper.find('button.CommunicationSupportPanel__candidate').map(node => node.text())

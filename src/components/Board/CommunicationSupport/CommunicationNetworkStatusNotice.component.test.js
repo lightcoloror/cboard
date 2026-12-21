@@ -20,9 +20,9 @@ describe('CommunicationNetworkStatusNotice', () => {
 
     expect(wrapper.text()).toContain('当前为离线模式');
     expect(wrapper.text()).toContain(
-      '本地图板、分词、图片、朗读和本机历史仍可使用'
+      '图板、按词配图、朗读和本机历史仍可使用'
     );
-    expect(wrapper.text()).toContain('AI、在线补图和账号同步暂时不可用');
+    expect(wrapper.text()).toContain('智能润色、在线补图和账号同步暂时不可用');
   });
 
   test.each(['online', 'unknown'])(

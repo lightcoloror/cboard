@@ -11,10 +11,25 @@
 .CommunicationSupportPanel__simpleHeader button, .CommunicationSupportPanel__simpleMenu summary { min-height: 44px; }
 .CommunicationSupportPanel__simpleMenu { position: relative; }
 .CommunicationSupportPanel__simpleMenu summary { min-width: 44px; display: grid; place-items: center; cursor: pointer; font-size: 28px; list-style: none; }
-.CommunicationSupportPanel__simpleMenuContent { position: absolute; right: 0; z-index: 20; width: min(320px, 90vw); background: white; box-shadow: 0 4px 18px #0003; padding: 8px; }
-.CommunicationSupportPanel__simpleMenuContent > button { min-height: 44px; }
+.CommunicationSupportPanel__simpleMenuContent {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  width: min(320px, 90vw);
+  max-height: calc(100vh - 160px);
+  max-height: calc(100dvh - 160px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #fff;
+  box-shadow: 0 4px 18px #0003;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.CommunicationSupportPanel__simpleMenuContent > button { width: 100%; min-height: 48px; }
 .CommunicationSupportPanel__simpleMenuContent .Navbar { background: #fff; color: #222; height: auto; flex-direction: column; align-items: stretch; }
-.CommunicationSupportPanel__simpleMenuContent { display: flex; flex-direction: column; align-items: stretch; }
+.CommunicationSupportPanel__simpleMenuContent > * { flex-shrink: 0; }
 .CommunicationSupportPanel__simpleMenuContent > button { justify-content: flex-start; text-align: left; }
 .CommunicationSupportPanel__simpleMenuContent .Navbar button,
 .CommunicationSupportPanel__simpleMenuContent .Navbar a,
@@ -26,6 +41,7 @@
 .CommunicationSupportPanel__simpleMenuContent .Navbar__group .IconButton--withLabel {
   width: 100%;
   min-height: 48px;
+  align-self: stretch;
   justify-content: flex-start;
   padding-inline: 12px;
   text-align: start;
@@ -96,7 +112,16 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-.CommunicationSupportPanel__drawerTitle.MuiDialogTitle-root { padding: 4px 8px; }
+.CommunicationSupportPanel__drawerTitle.MuiDialogTitle-root {
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 8px;
+  position: relative;
+  z-index: 2;
+  background: inherit;
+  border-bottom: 1px solid #d9e2eb;
+  border-bottom-color: color-mix(in srgb, currentColor 20%, transparent);
+}
 .CommunicationSupportPanel__drawerTitle .CommunicationSupportPanel__networkStatus {
   margin: 4px 0 0;
 }
@@ -519,6 +544,16 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   color: #603226;
   font-size: 16px;
   text-align: center;
+}
+
+.CommunicationSupportPanel__emergencyHint--silent {
+  color: #7a1710;
+  background: #fff;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: clamp(22px, 5vw, 32px);
+  font-weight: 700;
 }
 
 .CommunicationSupportPanel__emergencyDisplay {

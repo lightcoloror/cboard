@@ -418,6 +418,7 @@ const Speech = ({
             const VoiceItem = (
               <MenuItem
                 key={key}
+                style={{ minHeight: 48 }}
                 selected={index === selectedVoiceIndex}
                 onClick={() => onMenuItemClick(voice, index)}
               >

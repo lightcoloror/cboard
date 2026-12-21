@@ -903,7 +903,7 @@ describe('ReceiverLoopPanel', () => {
       wrapper
         .find('ForwardRef(FormControlLabel)')
         .filterWhere(
-          node => node.prop('label') === '弱声模式（关闭麦克风降噪）'
+          node => node.prop('label') === '说话轻时打开（更容易收音）'
         )
         .prop('control')
         .props.onChange({ target: { checked: true } })

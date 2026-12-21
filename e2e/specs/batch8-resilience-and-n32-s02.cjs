@@ -831,7 +831,7 @@ async function resilience503Degradation({ page, row, outputDir }) {
     .click();
   const assist = button(page, '我会辅助解释，继续展示');
   if (await assist.isVisible()) await assist.click();
-  const receiverDialog = page.getByRole('dialog', { name: '接收端全屏展示' });
+  const receiverDialog = page.getByRole('dialog', { name: '大字给 TA 看' });
   await check(receiverDialog).toBeVisible();
   await button(receiverDialog, '回退').click();
   await check(receiverDialog).toBeHidden();
@@ -1064,7 +1064,7 @@ async function resilienceOfflineAndTimeoutDegradation({
   await check(caregiverTools).toBeVisible();
   await check(caregiverTools).toContainText('当前为离线模式');
   await check(caregiverTools).toContainText(
-    '本地图板、分词、图片、朗读和本机历史仍可使用'
+    '图板、按词配图、朗读和本机历史仍可使用'
   );
 
   // Offline Path 1: Local text-to-tiles + fullscreen display
@@ -1088,7 +1088,7 @@ async function resilienceOfflineAndTimeoutDegradation({
     .click();
   const assist = button(page, '我会辅助解释，继续展示');
   if (await assist.isVisible()) await assist.click();
-  const fullDialog = page.getByRole('dialog', { name: '接收端全屏展示' });
+  const fullDialog = page.getByRole('dialog', { name: '大字给 TA 看' });
   await check(fullDialog).toBeVisible();
   await button(fullDialog, '回退').click();
   await check(fullDialog).toBeHidden();
@@ -1098,6 +1098,7 @@ async function resilienceOfflineAndTimeoutDegradation({
   const bar = page.locator('.Board__output');
   if (await output(page).count()) {
     await button(bar, '清空').click();
+    await button(page, '确认清空').click();
   }
   await enter(page, '个人卫生');
   await boardTile(page, '洗手', false).click();

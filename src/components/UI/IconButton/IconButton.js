@@ -26,6 +26,8 @@ const propTypes = {
    */
   label: PropTypes.string.isRequired,
   visibleLabel: PropTypes.string,
+  className: PropTypes.string,
+  id: PropTypes.string,
   /**
    *
    */
@@ -36,10 +38,12 @@ const propTypes = {
   to: PropTypes.string
 };
 
-function IconButton({ children, component, to, label, visibleLabel, disabled, onClick }) {
+function IconButton({ children, component, to, label, visibleLabel, disabled, onClick, className, id }) {
   const child = React.Children.only(children);
 
   const iconButtonProps = {
+    id,
+    className,
     component,
     disabled,
     onClick,
@@ -51,13 +55,10 @@ function IconButton({ children, component, to, label, visibleLabel, disabled, on
   if (visibleLabel) {
     return (
       <Button
-        className="IconButton--withLabel"
-        component={component}
-        disabled={disabled}
-        onClick={onClick}
-        to={to}
+        {...iconButtonProps}
+        className={['IconButton--withLabel', className].filter(Boolean).join(' ')}
+        aria-label={visibleLabel}
         {...(to ? { role: 'link' } : {})}
-        color="inherit"
         startIcon={child}
       >
         <span>{visibleLabel}</span>

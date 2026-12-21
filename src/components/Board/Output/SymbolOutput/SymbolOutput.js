@@ -1,6 +1,10 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 
+import Button from '@material-ui/core/Button';
+import Dialog from '@material-ui/core/Dialog';
+import DialogActions from '@material-ui/core/DialogActions';
+import DialogTitle from '@material-ui/core/DialogTitle';
 import ClearIcon from '@material-ui/icons/Clear';
 import IconButton from '@material-ui/core/IconButton';
 import FormControlLabel from '@material-ui/core/FormControlLabel';
@@ -25,6 +29,7 @@ class SymbolOutput extends PureComponent {
     this.scrollContainerRef = React.createRef();
     this.state = {
       openPhraseShareDialog: false,
+      confirmClear: false,
       previousSymbols: props.symbols
     };
   }
@@ -34,6 +39,7 @@ class SymbolOutput extends PureComponent {
     const last = symbols[symbols.length - 1];
     return {
       previousSymbols: symbols,
+      confirmClear: false,
       addedIndex:
         symbols.length > previousSymbols.length && last.type !== 'live'
           ? symbols.length - 1
@@ -47,6 +53,14 @@ class SymbolOutput extends PureComponent {
 
   onShareClose = () => {
     this.setState({ openPhraseShareDialog: false });
+  };
+
+  closeClearConfirmation = () => this.setState({ confirmClear: false });
+
+  confirmClear = onClearClick => {
+    if (!this.state.confirmClear || !this.props.symbols.length) return;
+    this.closeClearConfirmation();
+    onClearClick();
   };
 
   static propTypes = {
@@ -272,13 +286,32 @@ class SymbolOutput extends PureComponent {
             <ClearButton
               label={intl.formatMessage(messages.outputClear)}
               color="inherit"
-              onClick={onClearClick}
+              onClick={() => this.setState({ confirmClear: true })}
               style={clearButtonStyle}
               hidden={!symbols.length}
               increaseOutputButtons={increaseOutputButtons}
             />
           </div>
         </div>
+        <Dialog open={this.state.confirmClear} onClose={this.closeClearConfirmation}
+          aria-labelledby="output-clear-confirmation-title">
+          <DialogTitle id="output-clear-confirmation-title">
+            {intl.formatMessage(messages.outputClearQuestion)}
+          </DialogTitle>
+          <DialogActions>
+            <Scannable>
+              <Button autoFocus onClick={this.closeClearConfirmation} style={{ minHeight: 48 }}>
+                {intl.formatMessage(messages.outputKeepSentence)}
+              </Button>
+            </Scannable>
+            <Scannable>
+              <Button color="secondary" variant="contained" onClick={() => this.confirmClear(onClearClick)}
+                style={{ minHeight: 48 }}>
+                {intl.formatMessage(messages.outputConfirmClear)}
+              </Button>
+            </Scannable>
+          </DialogActions>
+        </Dialog>
       </div>
     );
   }

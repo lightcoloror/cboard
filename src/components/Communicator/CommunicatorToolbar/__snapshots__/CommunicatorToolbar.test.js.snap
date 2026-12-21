@@ -24,9 +24,14 @@ exports[`Communicator tests default renderer 1`] = `
     onClose={[Function]}
     open={false}
   >
-    <WithStyles(ForwardRef(ListItem))
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -38,10 +43,15 @@ exports[`Communicator tests default renderer 1`] = `
         primary="board-1-name-key"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
-    <WithStyles(ForwardRef(ListItem))
+    </WithStyles(ForwardRef(MenuItem))>
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -53,7 +63,7 @@ exports[`Communicator tests default renderer 1`] = `
         primary="board-2-name"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
+    </WithStyles(ForwardRef(MenuItem))>
   </WithStyles(ForwardRef(Menu))>
   <WithWidth(WithMobileDialog)
     onClose={[Function]}
@@ -132,10 +142,15 @@ exports[`Communicator tests menu behavior 1`] = `
     onClose={[Function]}
     open={false}
   >
-    <WithStyles(ForwardRef(ListItem))
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       key="board-1"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -147,11 +162,16 @@ exports[`Communicator tests menu behavior 1`] = `
         primary="board-1-name-key"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
-    <WithStyles(ForwardRef(ListItem))
+    </WithStyles(ForwardRef(MenuItem))>
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       key="board-2"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -163,7 +183,7 @@ exports[`Communicator tests menu behavior 1`] = `
         primary="board-2-name"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
+    </WithStyles(ForwardRef(MenuItem))>
   </WithStyles(ForwardRef(Menu))>
   <WithWidth(WithMobileDialog)
     onClose={[Function]}
@@ -242,10 +262,15 @@ exports[`Communicator tests menu behavior 2`] = `
     onClose={[Function]}
     open={true}
   >
-    <WithStyles(ForwardRef(ListItem))
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       key="board-1"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -257,11 +282,16 @@ exports[`Communicator tests menu behavior 2`] = `
         primary="board-1-name-key"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
-    <WithStyles(ForwardRef(ListItem))
+    </WithStyles(ForwardRef(MenuItem))>
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       key="board-2"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -273,7 +303,7 @@ exports[`Communicator tests menu behavior 2`] = `
         primary="board-2-name"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
+    </WithStyles(ForwardRef(MenuItem))>
   </WithStyles(ForwardRef(Menu))>
   <WithWidth(WithMobileDialog)
     onClose={[Function]}
@@ -352,10 +382,15 @@ exports[`Communicator tests switching boards behavior 1`] = `
     onClose={[Function]}
     open={false}
   >
-    <WithStyles(ForwardRef(ListItem))
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       key="board-1"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -367,11 +402,16 @@ exports[`Communicator tests switching boards behavior 1`] = `
         primary="board-1-name-key"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
-    <WithStyles(ForwardRef(ListItem))
+    </WithStyles(ForwardRef(MenuItem))>
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       key="board-2"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -383,7 +423,7 @@ exports[`Communicator tests switching boards behavior 1`] = `
         primary="board-2-name"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
+    </WithStyles(ForwardRef(MenuItem))>
   </WithStyles(ForwardRef(Menu))>
   <WithWidth(WithMobileDialog)
     onClose={[Function]}
@@ -462,10 +502,15 @@ exports[`Communicator tests switching boards behavior 2`] = `
     onClose={[Function]}
     open={true}
   >
-    <WithStyles(ForwardRef(ListItem))
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       key="board-1"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -477,11 +522,16 @@ exports[`Communicator tests switching boards behavior 2`] = `
         primary="board-1-name-key"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
-    <WithStyles(ForwardRef(ListItem))
+    </WithStyles(ForwardRef(MenuItem))>
+    <WithStyles(ForwardRef(MenuItem))
       className="CommunicatorToolbar__menuitem"
       key="board-2"
       onClick={[Function]}
+      style={
+        Object {
+          "minHeight": 48,
+        }
+      }
     >
       <WithStyles(ForwardRef(ListItemAvatar))>
         <WithStyles(ForwardRef(Avatar))>
@@ -493,7 +543,7 @@ exports[`Communicator tests switching boards behavior 2`] = `
         primary="board-2-name"
         secondary="cboard.components.CommunicatorToolbar.tiles"
       />
-    </WithStyles(ForwardRef(ListItem))>
+    </WithStyles(ForwardRef(MenuItem))>
   </WithStyles(ForwardRef(Menu))>
   <WithWidth(WithMobileDialog)
     onClose={[Function]}

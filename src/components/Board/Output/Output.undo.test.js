@@ -71,8 +71,13 @@ afterEach(() => {
 test('clear leaves a visible one-click undo even with an empty sequence', () => {
   wrapper = mount(<Harness />);
   expect(wrapper.find('button[aria-label="清空"]').text()).toContain('清空');
-  expect(wrapper.find('button[aria-label="退格"]').text()).toContain('退格');
-  control(wrapper, 'onClearClick');
+  expect(wrapper.find('button[aria-label="删一个"]').text()).toContain('删一个');
+  wrapper.find('button[aria-label="清空"]').simulate('click');
+  expect(symbols(wrapper)).toEqual(initial);
+  wrapper.find('button').filterWhere(button => button.text() === '保留这句话').simulate('click');
+  expect(symbols(wrapper)).toEqual(initial);
+  wrapper.find('button[aria-label="清空"]').simulate('click');
+  wrapper.find('button').filterWhere(button => button.text() === '确认清空').simulate('click');
   expect(symbols(wrapper)).toEqual([]);
   expect(undoButton(wrapper)).toHaveLength(1);
   expect(undoButton(wrapper).text()).toContain('撤销删除');

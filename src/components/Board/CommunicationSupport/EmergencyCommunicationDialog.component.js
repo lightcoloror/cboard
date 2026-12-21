@@ -18,7 +18,7 @@ export default function EmergencyCommunicationDialog({
   onConfirm
 }) {
   const [selected, setSelected] = useState(null);
-  const [hasSystemVoice, setHasSystemVoice] = useState(true);
+  const [hasSystemVoice, setHasSystemVoice] = useState(false);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -46,7 +46,7 @@ export default function EmergencyCommunicationDialog({
     const fallback = buildEmergencyCommunicationFallback(phrase.id);
     if (!fallback) return;
     setSelected(phrase);
-    onSpeak(fallback.text);
+    if (hasSystemVoice) onSpeak(fallback.text);
     onConfirm({
       contractVersion: 1,
       direction: 'express',
@@ -83,7 +83,7 @@ export default function EmergencyCommunicationDialog({
           className="CommunicationSupportPanel__emergencyStop"
           color="secondary"
           variant="outlined"
-          disabled={typeof onStop !== 'function'}
+          disabled={!hasSystemVoice || typeof onStop !== 'function'}
           onClick={() => {
             if (typeof onStop === 'function') onStop();
           }}
@@ -93,7 +93,9 @@ export default function EmergencyCommunicationDialog({
         />
       </div>
       <DialogContent className="CommunicationSupportPanel__emergencyScreen">
-        <p className="CommunicationSupportPanel__emergencyHint">
+        <p className={hasSystemVoice
+          ? 'CommunicationSupportPanel__emergencyHint'
+          : 'CommunicationSupportPanel__emergencyHint CommunicationSupportPanel__emergencyHint--silent'}>
           {hasSystemVoice
             ? '点击一句立即朗读；文字会同时放大显示，便于无法听清时直接查看。'
             : '当前设备无可用语音，请直接向对方展示大字'}
@@ -115,7 +117,7 @@ export default function EmergencyCommunicationDialog({
               }`}
               key={phrase.id}
               data-emergency-phrase={phrase.id}
-              aria-label={`朗读紧急短句：${phrase.text}`}
+              aria-label={`${hasSystemVoice ? "朗读" : "显示"}紧急短句：${phrase.text}`}
               onClick={() => selectPhrase(phrase)}
             >
               <img
@@ -129,12 +131,12 @@ export default function EmergencyCommunicationDialog({
               <span className="CommunicationSupportPanel__emergencyPhraseLabel">
                 {phrase.label}
               </span>
-              <span
+              {hasSystemVoice && <span
                 className="CommunicationSupportPanel__emergencyPhraseSound"
                 aria-hidden="true"
               >
                 ▶
-              </span>
+              </span>}
             </button>
           ))}
         </div>

@@ -228,7 +228,7 @@ const DEFAULT_COPY = {
   replaceSymbol: '替换图片',
   searchPlaceholder: '搜索标签或同义词',
   close: '关闭',
-  fullscreenTitle: '接收端全屏展示',
+  fullscreenTitle: '大字给 TA 看',
   attributionLabel: '图片来源与许可',
   replaceAction: '换图',
   insertAction: '后加图片',
@@ -2740,7 +2740,7 @@ export default function ReceiverLoopPanel({
         )}
         {!preparationMode && speechState?.isAvailable && isSenseVoiceSpeech && (
           <FormControlLabel
-            label="弱声模式（关闭麦克风降噪）"
+            label="说话轻时打开（更容易收音）"
             control={
               <Checkbox
                 checked={weakVoiceSafeMode}
