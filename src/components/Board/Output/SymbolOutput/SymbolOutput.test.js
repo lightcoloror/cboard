@@ -50,6 +50,28 @@ describe('SymbolOutput tests', () => {
     wrapper.unmount();
   });
 
+  it('marks only the newest entry immediately, including two deliberate taps on the same card', () => {
+    const wrapper = mount(<SymbolOutput {...props} symbols={[]} />);
+    const latest = () => wrapper.find('div[data-just-added=true]');
+    wrapper.setProps({ symbols: [symbol] });
+    expect(latest()).toHaveLength(1);
+    expect(latest().key()).toBe('0');
+    wrapper.setProps({ symbols: [symbol, symbol] });
+    expect(latest()).toHaveLength(1);
+    expect(latest().key()).toBe('1');
+    wrapper.setProps({ symbols: [symbol] });
+    expect(latest()).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  it('keeps the confirmation outline when reduced motion hides the fade', () => {
+    const css = require('fs').readFileSync(
+      require('path').join(__dirname, 'SymbolOutput.css'), 'utf8'
+    );
+    expect(css).toMatch(/\[data-just-added\]\s*\{\s*outline:/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.SymbolOutput__value\[data-just-added\]::after \{ display: none; \}/);
+  });
+
   it('renders with <ClearButton />', () => {
     const wrapper = mount(<SymbolOutput {...props} />);
     expect(wrapper.find(ClearButton)).toHaveLength(1);

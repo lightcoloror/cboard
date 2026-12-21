@@ -22,7 +22,8 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  padding-inline-start: 4px;
+  padding-inline-start: 8px;
+  gap: 8px;
   border-inline-start: 1px solid currentColor;
 }
 
@@ -34,6 +35,29 @@
   max-width: 100%;
   padding: 0 5px;
   position: relative;
+}
+
+.SymbolOutput__value[data-just-added] {
+  outline: 2px solid #176143;
+  outline-offset: -2px;
+}
+
+.SymbolOutput__value[data-just-added]::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 3px solid #176143;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@starting-style {
+  .SymbolOutput__value[data-just-added]::after { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .SymbolOutput__value[data-just-added]::after { display: none; }
 }
 
 .SymbolOutput__value > .Symbol {

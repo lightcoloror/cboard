@@ -85,6 +85,16 @@
   border-radius: 15px;
 }
 
+.WelcomeScreen__footer .WelcomeScreen__button--signup {
+  background-color: #332263;
+  color: #fff;
+}
+
+.WelcomeScreen__footer .WelcomeScreen__button--signup:hover,
+.WelcomeScreen__footer .WelcomeScreen__button--signup:focus-visible {
+  background-color: #24164e;
+}
+
 .WelcomeScreen__footer .WelcomeScreen__button--skip {
   min-height: 44px;
   border: 2px solid #fff;

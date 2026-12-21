@@ -2941,6 +2941,7 @@ export default function ReceiverLoopPanel({
         >
           <Button
             className="CommunicationSupportPanel__receiverMainAction CommunicationSupportPanel__matchButton"
+            disableRipple
             startIcon={
               <ProgressiveActionIcon
                 kind="generate"

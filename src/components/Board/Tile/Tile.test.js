@@ -96,3 +96,23 @@ it('on tile click and props', () => {
   };
   const wrapper = shallow(<Tile {...props} />);
 });
+
+it('highlights a touch before click and clears it on release or cancellation', () => {
+  const onClick = jest.fn();
+  const wrapper = mount(<Tile onClick={onClick} />);
+  const button = wrapper.find('button');
+  const element = button.getDOMNode();
+  const pointer = { pointerType: 'touch', pointerId: 1, isPrimary: true };
+
+  for (const end of ['pointercancel', 'pointerup']) {
+    button.simulate('pointerdown', pointer);
+    expect(element.hasAttribute('data-touch-pressed')).toBe(true);
+    expect(onClick).not.toHaveBeenCalled();
+    button.simulate(end, pointer);
+    expect(element.hasAttribute('data-touch-pressed')).toBe(false);
+  }
+
+  button.simulate('click');
+  expect(onClick).toHaveBeenCalledTimes(1);
+  wrapper.unmount();
+});

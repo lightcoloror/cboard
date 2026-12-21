@@ -42,11 +42,54 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 8px;
 }
-.CommunicationSupportPanel__boardActions button {
-  white-space: nowrap;
-  padding-inline: 8px;
+.CommunicationSupportPanel .CommunicationSupportPanel__boardActions button {
+  flex: 1 1 0;
+  min-width: 48px;
+  min-height: 48px;
+  padding-inline: 6px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel .CommunicationSupportPanel__boardActions button.Mui-disabled,
+.CommunicationSupportPanel .CommunicationSupportPanel__matchButton.Mui-disabled,
+.CommunicationSupportPanel .CommunicationSupportPanel__autoReadSettings button.Mui-disabled {
+  color: #465568;
+  background-color: #ecf0f4;
+  border-color: #8693a3;
+  opacity: 1;
+}
+
+.CommunicationSupportPanel .CommunicationSupportPanel__matchButton.Mui-disabled .MuiButton-startIcon {
+  filter: grayscale(1);
+  opacity: 0.65;
+}
+
+.CommunicationSupportPanel__boardActions button:is(:active, [data-touch-pressed]):not(:disabled),
+.CommunicationSupportPanel__drawerTitle button:is(:active, [data-touch-pressed]):not(:disabled),
+.CommunicationSupportPanel__drawerScroll .MuiButton-root:is(:active, [data-touch-pressed]):not(:disabled),
+button.CommunicationSupportPanel__pictogramSuggestion:is(:active, [data-touch-pressed]) {
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #101c2d;
+  transition: none;
+}
+
+.CommunicationSupportPanel__boardActions button:focus-visible,
+.CommunicationSupportPanel__drawerTitle button:focus-visible,
+.CommunicationSupportPanel__drawerScroll .MuiButton-root:focus-visible,
+button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
+  outline: 2px solid #101c2d;
+  outline-offset: -2px;
+}
+
+.CommunicationSupportPanel__drawerTitle .MuiButton-root,
+.CommunicationSupportPanel .CommunicationSupportPanel__matchButton,
+.CommunicationSupportPanel .CommunicationSupportPanel__repairAction,
+.CommunicationSupportPanel .CommunicationSupportPanel__draftStatus button,
+.CommunicationSupportPanel .CommunicationSupportPanel__draftRestore button {
+  min-width: 48px;
+  min-height: 48px;
 }
 .CommunicationSupportPanel__workspacePaper.MuiDialog-paper {
   overflow: hidden;
@@ -77,10 +120,11 @@
   margin-top: 0;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 .CommunicationSupportPanel__suggestionDock button.CommunicationSupportPanel__pictogramSuggestion {
-  min-height: 58px;
-  padding: 2px 6px;
+  min-height: 54px;
+  padding: 0 6px;
 }
 .CommunicationSupportPanel__suggestionDock .CommunicationSupportPanel__pictogramSuggestion img {
   width: 34px;
@@ -453,6 +497,16 @@
   background: #fff8d8;
   padding: 8px 10px;
   color: #513e00;
+}
+
+.CommunicationSupportPanel__emergencyStop.MuiButton-outlinedSecondary:not(:disabled) {
+  color: #9c2635;
+  border-color: currentColor;
+  background: #fff;
+}
+
+.CommunicationSupportPanel__emergencyStop.MuiButton-outlinedSecondary:not(:disabled):hover {
+  background: #fdecef;
 }
 
 .CommunicationSupportPanel__emergencyScreen {
@@ -1857,9 +1911,11 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 
 .CommunicationSupportPanel__privateConsent {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
+  gap: 8px;
+  min-width: 48px;
+  min-height: 48px;
   cursor: pointer;
 }
 

@@ -130,6 +130,7 @@ import CommunicationOnboardingDialog from './CommunicationOnboardingDialog.compo
 import CommunicationWorkspaceDrawer from './CommunicationWorkspaceDrawer.component';
 import CommunicationReceiverDialog from './CommunicationReceiverDialog.component';
 import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.component';
+import { touchPressHandlers } from '../touchPressHandlers';
 import CommunicationNetworkStatusNotice from './CommunicationNetworkStatusNotice.component';
 import PatientActionButton from './PatientActionButton.component';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
@@ -1688,7 +1689,7 @@ function CommunicationSupportWorkspace({
         <div id="communication-expression-panel" hidden={!isExpanded || showReceiver || (simplified && !boardWorkspace && !output.length && !hasPendingExpressionRecovery)}>
           <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
-            {clarificationOpen ? <Button onClick={closeClarification}>返回普通表达</Button> :
+            {clarificationOpen ? <Button variant="outlined" color="primary" onClick={closeClarification}>返回普通表达</Button> :
               output.length > 0 && <Button color="primary" onClick={openClarification}
                 disabled={!conversationSession?.id}>一起澄清</Button>}
           </div>
@@ -2106,15 +2107,15 @@ function CommunicationSupportWorkspace({
   return (
     <section className={boardWorkspace ? `${panelClass} CommunicationSupportPanel--boardEntry` : panelClass}>
       {boardWorkspace ? <>
-        <nav className="CommunicationSupportPanel__boardActions" aria-label="图卡沟通工具">
+        <nav className="CommunicationSupportPanel__boardActions" aria-label="图卡沟通工具" {...touchPressHandlers}>
           <PatientActionButton action={PATIENT_ACTION_IDS.emergency} color="secondary" variant="contained"
-            onClick={() => {
+            disableRipple onClick={() => {
               onCancelSpeech();
               setShowEmergency(true);
             }} label="紧急求助" ariaLabel="紧急求助" />
           <Button aria-haspopup="dialog" disabled={!output.length || !conversationSession?.id}
-            onClick={openClarification}>一起澄清</Button>
-          <Button aria-haspopup="dialog" onClick={openWorkspace}>沟通支持</Button>
+            disableRipple onClick={openClarification}>一起澄清</Button>
+          <Button aria-haspopup="dialog" disableRipple onClick={openWorkspace}>沟通支持</Button>
         </nav>
         <CommunicationWorkspaceDrawer open={workspaceOpen} onClose={closeWorkspace}
           title={clarificationOpen ? '一起澄清' : '沟通支持'} panelClass={panelClass}

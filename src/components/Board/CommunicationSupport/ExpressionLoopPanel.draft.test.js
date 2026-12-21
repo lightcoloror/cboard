@@ -865,7 +865,7 @@ test('N39: three view switchbacks keep history unique at 1, show 上句已确认
       .filterWhere(node => node.text() === '改口，更正上一条表达');
     expect(repairButton()).toHaveLength(1);
     expect(repairButton().prop('type')).toBe('button');
-    expect(repairButton().prop('style').minHeight).toBeGreaterThanOrEqual(44);
+    expect(repairButton().hasClass('CommunicationSupportPanel__repairAction')).toBe(true);
     expect(repairButton().hasClass('MuiButton-containedPrimary')).toBe(true);
     expect(repairButton().parents('[hidden=true]')).toHaveLength(0);
 

@@ -307,6 +307,44 @@ describe('CommunicationSupportPanel receiver flow', () => {
     }
   });
 
+  test('keeps empty clarification semantically disabled inside the contrast scope', () => {
+    const wrapper = mount(<CommunicationSupportPanel {...props} simplified boardWorkspace output={[]} />);
+    const entry = wrapper.find('.CommunicationSupportPanel__boardActions button')
+      .filterWhere(node => node.text() === '一起澄清');
+    expect(entry.prop('disabled')).toBe(true);
+    expect(entry.prop('className')).toContain('Mui-disabled');
+    wrapper.unmount();
+  });
+
+  test('focuses the drawer close control and returns to the trigger without scrolling', () => {
+    jest.useFakeTimers();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const wrapper = mount(
+      <CommunicationSupportPanel {...props} simplified boardWorkspace output={mockedOutput} />,
+      { attachTo: host }
+    );
+    try {
+      const trigger = wrapper.find('.CommunicationSupportPanel__boardActions button')
+        .filterWhere(node => node.text() === '沟通支持').getDOMNode();
+      const returnFocus = jest.spyOn(trigger, 'focus');
+      const open = () => trigger.click();
+      act(open);
+      wrapper.update();
+      const drawer = wrapper.find('CommunicationWorkspaceDrawer');
+      const close = drawer.find('.CommunicationSupportPanel__drawerTitle button').getDOMNode();
+      expect(document.activeElement).toBe(close);
+      act(() => close.click());
+      act(() => jest.runOnlyPendingTimers());
+      expect(document.activeElement).toBe(trigger);
+      expect(returnFocus).toHaveBeenLastCalledWith({ preventScroll: true });
+    } finally {
+      wrapper.unmount();
+      host.remove();
+      jest.useRealTimers();
+    }
+  });
+
   test.each(['一起澄清', '沟通支持'])(
     '%s shows live network status below the close control and above the scroller', title => {
       const getCurrent = jest.spyOn(browserNetworkStatusPort, 'getCurrent')

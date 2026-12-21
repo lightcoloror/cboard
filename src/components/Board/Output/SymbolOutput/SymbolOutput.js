@@ -24,7 +24,20 @@ class SymbolOutput extends PureComponent {
     super(props);
     this.scrollContainerRef = React.createRef();
     this.state = {
-      openPhraseShareDialog: false
+      openPhraseShareDialog: false,
+      previousSymbols: props.symbols
+    };
+  }
+
+  static getDerivedStateFromProps({ symbols }, { previousSymbols }) {
+    if (symbols === previousSymbols) return null;
+    const last = symbols[symbols.length - 1];
+    return {
+      previousSymbols: symbols,
+      addedIndex:
+        symbols.length > previousSymbols.length && last.type !== 'live'
+          ? symbols.length - 1
+          : undefined
     };
   }
 
@@ -132,6 +145,7 @@ class SymbolOutput extends PureComponent {
                     ? 'LiveSymbolOutput__value'
                     : 'SymbolOutput__value'
                 }
+                data-just-added={this.state.addedIndex === index || undefined}
                 key={index}
               >
                 <Symbol

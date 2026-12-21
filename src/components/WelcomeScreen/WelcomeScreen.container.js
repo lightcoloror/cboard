@@ -47,9 +47,7 @@ const styles = theme => ({
     position: 'relative',
     color: '#eceff1',
     overflow: 'auto',
-    backgroundColor:
-      'linear-gradient(to right, rgb(45, 22, 254), rgb(141, 92, 255))',
-    background: `url(${backgroundImage}) no-repeat center center fixed, linear-gradient(to right, rgb(45, 22, 254), rgb(141, 92, 255))`,
+    background: `url(${backgroundImage}) no-repeat center center, linear-gradient(to right, #2d16ba, #5933b2)`,
     backgroundSize: 'cover'
   }
 });
@@ -278,7 +276,8 @@ export class WelcomeScreen extends Component {
 
                 {!isElectron() && (
                   <FacebookLoginButton
-                    style={SocialBtnStyle}
+                    style={{ ...SocialBtnStyle, background: '#19488d', color: '#fff' }}
+                    activeStyle={{ background: '#143975' }}
                     className="WelcomeScreen__button WelcomeScreen__button--facebook"
                     onClick={this.handleFacebookLoginClick}
                   >

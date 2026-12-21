@@ -71,7 +71,7 @@ export default function EmergencyCommunicationDialog({
           flexWrap: 'wrap',
           alignItems: 'center',
           gap: 8,
-          padding: '8px 16px',
+          padding: 'max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left))',
           boxSizing: 'border-box'
         }}
       >
@@ -80,6 +80,7 @@ export default function EmergencyCommunicationDialog({
         <DialogTitle id="communication-emergency-title" style={{ padding: 0 }}>紧急求助</DialogTitle>
         <PatientActionButton
           action={PATIENT_ACTION_IDS.stop}
+          className="CommunicationSupportPanel__emergencyStop"
           color="secondary"
           variant="outlined"
           disabled={typeof onStop !== 'function'}
@@ -88,7 +89,7 @@ export default function EmergencyCommunicationDialog({
           }}
           label="停止播报"
           ariaLabel="停止播报"
-          style={{ minWidth: 44, minHeight: 44, marginLeft: 'auto' }}
+          style={{ minWidth: 48, minHeight: 48, marginInlineStart: 'auto' }}
         />
       </div>
       <DialogContent className="CommunicationSupportPanel__emergencyScreen">

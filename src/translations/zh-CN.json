@@ -7,7 +7,7 @@
   "cboard.components.WelcomeScreen.signUp": "注册",
   "cboard.components.WelcomeScreen.skipForNow": "下次再说",
   "cboard.components.WelcomeScreen.google": "使用 Google 账号登录",
-  "cboard.components.WelcomeScreen.facebook": "使用Facebook登录",
+  "cboard.components.WelcomeScreen.facebook": "使用 Facebook 登录",
   "cboard.components.WelcomeScreen.apple": "使用苹果登录",
   "cboard.components.WelcomeScreen.loginErrorAndroid": "抱歉。在身份验证过程中发生错误。请再试一次",
   "cboard.components.WelcomeScreen.terms": "服务条款",

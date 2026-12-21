@@ -28,8 +28,8 @@
   .Board__output .SymbolOutput__right__btns,
   .Board__output .SymbolOutput__right__btns__lg { flex-direction: row; align-items: center; }
   .Board__output { flex-basis: 58px; height: 58px; }
-  .Board__output button.Output__button__sm { width: 52px; height: 52px; }
-  .Board__output button.Output__button__lg { height: 56px; }
+  .Board__output button.Output__button__sm,
+  .Board__output button.Output__button__lg { width: 48px; height: 48px; }
 }
 
 .hidden {
@@ -146,6 +146,6 @@
   border-bottom: 1px solid #d9e2eb;
   background: #fff;
 }
-.Board__subboardBack { min-width: 88px; min-height: 44px; padding: 8px 16px; border: 2px solid #1764a0; border-radius: 8px; background: #fff; color: #12598f; font-size: 17px; font-weight: 700; cursor: pointer; }
+.Board__subboardBack { min-width: 88px; min-height: 48px; padding: 8px 16px; border: 2px solid #1764a0; border-radius: 8px; background: #fff; color: #12598f; font-size: 17px; font-weight: 700; cursor: pointer; }
 .Board__subboardBack:focus-visible { outline: 3px solid #183d62; outline-offset: 2px; }
 .Board__subboardBack:disabled { opacity: .5; cursor: default; }

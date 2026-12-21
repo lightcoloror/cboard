@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { Scannable } from 'react-scannable';
 
+import { touchPressHandlers } from '../touchPressHandlers';
 import './Tile.css';
 
 const propTypes = {
@@ -73,7 +74,7 @@ const Tile = props => {
 
   return (
     <Scannable onSelect={onSelect} id={'scannable'}>
-      <button className={className} type="button" key={id} {...other}>
+      <button className={className} type="button" key={id} {...touchPressHandlers} {...other}>
         <div className={tileShapeClassName} style={tileShapeStyles} />
         {children}
       </button>

@@ -5,13 +5,17 @@ import Dialog from '@material-ui/core/Dialog';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import CommunicationNetworkStatusNotice from './CommunicationNetworkStatusNotice.component';
+import { touchPressHandlers } from '../touchPressHandlers';
 
 export default function CommunicationWorkspaceDrawer({
   open, onClose, title, panelClass, returnFocusRef, children
 }) {
   const scrollRef = useRef(null);
-  function resetScroll() {
+  const closeRef = useRef(null);
+
+  function enterDrawer() {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    closeRef.current?.focus({ preventScroll: true });
   }
 
   function restoreFocus() {
@@ -27,13 +31,14 @@ export default function CommunicationWorkspaceDrawer({
       open={open}
       onClose={onClose}
       scroll="paper"
-      TransitionProps={{ onEnter: resetScroll, onExited: restoreFocus }}
+      TransitionProps={{ onEnter: enterDrawer, onExited: restoreFocus }}
       classes={{ paper: 'CommunicationSupportPanel__workspacePaper' }}
+      PaperProps={touchPressHandlers}
       aria-labelledby="communication-workspace-title"
     >
       <DialogTitle className="CommunicationSupportPanel__drawerTitle" disableTypography>
         <div className="CommunicationSupportPanel__receiverHeader">
-          <Button color="primary" variant="contained" onClick={onClose} style={{ minHeight: 44, minWidth: 44 }}>
+          <Button ref={closeRef} color="primary" variant="contained" onClick={onClose} disableRipple>
             返回图卡
           </Button>
           <strong id="communication-workspace-title">{title}</strong>

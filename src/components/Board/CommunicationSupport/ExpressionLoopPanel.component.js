@@ -2,6 +2,7 @@ import { declaredConfirmation, expressionProposal } from '../../../common/commun
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import { preservesExpressionMeaning } from '../../../common/communicationSupport/phraseSuggestions';
+import { touchPressHandlers } from '../touchPressHandlers';
 import React, {
   useCallback,
   useEffect,
@@ -2583,7 +2584,7 @@ export default function ExpressionLoopPanel({
       snapshot?.pipeline?.outputSnapshot?.map(item => item.label).join(' / ');
     return (
       <div
-        className="CommunicationSupportPanel__section"
+        className="CommunicationSupportPanel__section CommunicationSupportPanel__draftRestore"
         aria-label="恢复未完成表达"
       >
         <p
@@ -2602,27 +2603,31 @@ export default function ExpressionLoopPanel({
                 {new Date(initialDraft.updatedAt).toLocaleString()}
               </p>
             )}
-            <Button
-              id="expression-draft-continue-button"
-              variant="contained"
-              color="primary"
-              disabled={!snapshot}
-              onClick={continueDraft}
-            >
-              继续上次表达
-            </Button>
-            <Button
-              id="expression-draft-new-button"
-              onClick={() => setConfirmingDiscard(true)}
-            >
-              开始新表达
-            </Button>
-            <Button
-              id="expression-draft-defer-button"
-              onClick={() => setRestoreChoice('later')}
-            >
-              稍后处理
-            </Button>
+            <div className="CommunicationSupportPanel__actions">
+              <Button
+                id="expression-draft-continue-button"
+                variant="contained"
+                color="primary"
+                disabled={!snapshot}
+                onClick={continueDraft}
+              >
+                继续上次表达
+              </Button>
+              <Button
+                id="expression-draft-new-button"
+                variant="outlined"
+                onClick={() => setConfirmingDiscard(true)}
+              >
+                开始新表达
+              </Button>
+              <Button
+                id="expression-draft-defer-button"
+                variant="outlined"
+                onClick={() => setRestoreChoice('later')}
+              >
+                稍后处理
+              </Button>
+            </div>
           </>
         )}
         {restoreChoice === 'later' && (
@@ -2636,13 +2641,15 @@ export default function ExpressionLoopPanel({
               将丢弃这份未完成表达；图库、收藏和历史保持不变。丢弃不代表取消已提交的
               AI 执行或退款。
             </p>
-            <Button
-              id="expression-draft-confirm-new-button"
-              onClick={discardAndStart}
-            >
-              确认开始新表达
-            </Button>
-            <Button onClick={() => setConfirmingDiscard(false)}>取消</Button>
+            <div className="CommunicationSupportPanel__actions">
+              <Button
+                id="expression-draft-confirm-new-button"
+                onClick={discardAndStart}
+              >
+                确认开始新表达
+              </Button>
+              <Button onClick={() => setConfirmingDiscard(false)}>取消</Button>
+            </div>
           </div>
         )}
         <CommunicationPlaybackDialog
@@ -2892,6 +2899,7 @@ export default function ExpressionLoopPanel({
               type="button"
               className="CommunicationSupportPanel__pictogramSuggestion"
               key={`${tile.boardId}:${tile.id}`}
+              {...touchPressHandlers}
               onClick={() => handlePictogramSuggestion(tile)}
               aria-label={`${copy.nextPictograms}：${tile.label}`}
             >
@@ -3158,7 +3166,7 @@ export default function ExpressionLoopPanel({
                 color="primary"
                 variant="contained"
                 startIcon={<EditIcon />}
-                style={{ minHeight: 44 }}
+                className="CommunicationSupportPanel__repairAction"
                 onClick={startExpressionRepair}
               >
                 改口，更正上一条表达
@@ -3226,9 +3234,14 @@ export default function ExpressionLoopPanel({
                     size="small"
                     color="primary"
                     variant={
+                      selectedTileAutoReadEnabled &&
                       selectedTileAutoReadDelaySeconds === seconds
                         ? 'contained'
                         : 'outlined'
+                    }
+                    aria-pressed={
+                      selectedTileAutoReadEnabled &&
+                      selectedTileAutoReadDelaySeconds === seconds
                     }
                     disabled={!selectedTileAutoReadEnabled}
                     data-auto-read-control="true"

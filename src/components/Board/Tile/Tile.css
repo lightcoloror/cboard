@@ -79,15 +79,21 @@
   z-index: -1;
 }
 
-.Tile:focus .TileShape::before,
-.Tile:focus .TileShape--folder::after,
-.Tile:active .TileShape::before,
-.Tile:active .TileShape--folder::after {
-  border-color: rgb(0, 0, 0);
+.Tile:focus-visible .TileShape::before,
+.Tile:focus-visible .TileShape--folder::after {
+  border-color: #101c2d;
 }
 
-.Tile:not(:focus):hover .TileShape::before,
-.Tile:not(:focus):hover .TileShape--folder::after {
-  border-color: rgba(0, 0, 0, 0.5);
+.Tile:is(:active, [data-touch-pressed]) .TileShape::before,
+.Tile:is(:active, [data-touch-pressed]) .TileShape--folder::after {
+  border-color: #101c2d;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #101c2d;
   transition: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape::before,
+  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape--folder::after {
+    border-color: rgba(0, 0, 0, 0.5);
+  }
 }
