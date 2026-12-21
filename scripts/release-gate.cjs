@@ -89,6 +89,29 @@ async function openBoard(page, base, expect) {
   await expect(welcome).toBeVisible();
   await press(page, button(welcome, '开始使用'));
   await expect(welcome).toBeHidden();
+  // Redux updates the screen before its queued IndexedDB write finishes.
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('cboard');
+      request.onupgradeneeded = () => request.transaction.abort();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }).catch(() => null);
+    if (!db) return false;
+    try {
+      return await new Promise(resolve => {
+        const request = db.transaction('cboard_store').objectStore('cboard_store').get('persist:root');
+        request.onsuccess = () => {
+          const root = JSON.parse(request.result || '{}');
+          const app = JSON.parse(root.app || '{}');
+          resolve(app.liveHelp?.isRootBoardTourEnabled === false);
+        };
+        request.onerror = () => resolve(false);
+      });
+    } finally {
+      db.close();
+    }
+  }), { timeout: 10000 }).toBe(true);
 }
 
 async function reloadBoard(page, expect) {
