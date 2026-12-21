@@ -4,7 +4,19 @@
 
 图语家自制图标放在 `public/symbols/tuyujia/`，入库的第三方图标放在 `public/symbols/imported/` 或已登记的来源目录。检查还读取 `src/api/boards.json` 和 `src/api/corePicSeePal.json` 的 `image`，涵盖本地资源和内嵌图片。ARASAAC、Cboard 和 Mulberry 的上游原始单层资源保留在原库目录，新增到其中的同级资源需在 `scripts/symbol-transparency.json` 的 `prefixes` 中登记。线上链接由本地检查范围外的来源提供。
 
-图标请使用透明 SVG 或有实际透明像素的 PNG／WEBP。四角应完全透明，透明边框内也不得保留覆盖可见范围的白底矩形。SVG 可移除铺满画布的背景元素。栅格图可从外缘清理与边缘连通的白底，保留封闭线条内的白色。将 JPG 或 WEBP 修成 PNG 时，改完后同步更新看板和清单的路径。
+## 制图与导入的三层防线
+
+1. **优先纯矢量 SVG。** 画布保持透明，禁止添加全画布白底 `<rect>`。主体内部需要的白色可正常绘制。导出前关闭画板背景，并在深浅两种底色上确认外部透明。
+2. **AI 位图按工具能力出图。** 支持原生透明时传 `background="transparent"`，导出带 Alpha 的图片。不支持原生透明时，提示词禁用“透明背景”，避免生成画进图片的假棋盘格。改用“纯白平底、闭合粗黑描边、无外阴影”，再运行下方导入命令。
+3. **入库前运行预处理与门禁。** 在仓库根目录用装有 Pillow 的 Python 和已配置 Playwright 的 Node 运行下方命令。脚本读取单张 PNG、JPG／JPEG、WEBP、SVG 或输入目录的直接子文件。位图统一输出 RGBA PNG，清理和外边界连通的近白底，保留闭合描边内的白色。SVG 会移除可明确识别的底层全画布不透明纯白矩形。带复杂样式的背景需先在源文件里清除。
+
+```powershell
+python scripts/import-transparent-symbol.py ./incoming/card.jpg --output-dir ./prepared-symbols
+python scripts/import-transparent-symbol.py ./incoming --output-dir ./prepared-symbols
+node scripts/check-symbol-transparency.cjs --directory ./prepared-symbols
+```
+
+预处理脚本将候选文件落盘后调用同一透明门禁。四角须完全透明，可见范围内的白底矩形也会导致失败。验证通过后才写入输出目录，失败返回非零，同名输出会报错。将通过的文件放入相应图标目录，JPG 或 WEBP 转成 PNG 后同步更新看板和清单的引用路径，最后运行仓库全量门禁。
 
 确需保留底色的图标，在 `scripts/symbol-transparency.json` 的 `exceptions` 下登记精确资源路径和理由，例如 `"/symbols/imported/printed-board.png": "保留原图白色印刷底板"`。无效或过期的特例会使检查失败。全量 Jest 和 Beta 发布门控均执行检查。
 

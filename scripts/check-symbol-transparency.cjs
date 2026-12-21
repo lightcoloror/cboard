@@ -159,7 +159,11 @@ async function inspectIcons(icons) {
 async function checkSymbols(root = projectRoot) {
   const config = JSON.parse(fs.readFileSync(path.join(root, 'scripts/symbol-transparency.json'), 'utf8'));
   const assets = collectAssets(root, config);
-  const exceptions = Object.entries(config.exceptions);
+  return checkAssets(assets, config.exceptions);
+}
+
+async function checkAssets(assets, configuredExceptions = {}) {
+  const exceptions = Object.entries(configuredExceptions);
   const exempt = new Set();
   const failures = [];
   const icons = [];
@@ -191,9 +195,21 @@ async function checkSymbols(root = projectRoot) {
 async function main() {
   const { values } = parseArgs({ options: {
     root: { type: 'string' },
+    directory: { type: 'string' },
     json: { type: 'boolean' }
   } });
-  const result = await checkSymbols(values.root ? path.resolve(values.root) : projectRoot);
+  let result;
+  if (values.directory !== undefined) {
+    if (values.root !== undefined) throw new Error('--directory 和 --root 不能同时使用');
+    const directory = path.resolve(values.directory);
+    const assets = new Map(fs.readdirSync(directory, { withFileTypes: true })
+      .filter(entry => entry.isFile() && imageExtension.test(entry.name))
+      .map(entry => [entry.name, { file: path.join(directory, entry.name) }]));
+    if (!assets.size) throw new Error('目录中没有可检查的图标');
+    result = await checkAssets(assets);
+  } else {
+    result = await checkSymbols(values.root ? path.resolve(values.root) : projectRoot);
+  }
   if (values.json) console.log(JSON.stringify(result, null, 2));
   else {
     for (const { name, error } of result.failures) console.error(name + ' ' + error);
