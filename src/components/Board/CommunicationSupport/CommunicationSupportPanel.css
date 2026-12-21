@@ -65,6 +65,10 @@
   overscroll-behavior-y: contain;
   scroll-padding-block: 10px;
 }
+.Board--patientBrowsing .CommunicationSupportPanel__workspace:has(.ExpressionSources) {
+  min-height: min(200px, 33vh);
+  min-height: min(200px, 33dvh);
+}
 .Board--patientBrowsing:not(.Board--patientHeaderCollapsed)
   .CommunicationSupportPanel__collapsibleExpression > div {
   overflow: visible;

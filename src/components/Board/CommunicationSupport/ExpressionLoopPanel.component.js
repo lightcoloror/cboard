@@ -638,11 +638,20 @@ export default function ExpressionLoopPanel({
       '.Board--patientBrowsing .CommunicationSupportPanel__workspace'
     );
     if (!workspace) return;
-    const group = element.getBoundingClientRect();
-    const viewport = workspace.getBoundingClientRect();
-    if (group.top < viewport.top || group.bottom > viewport.bottom) {
-      workspace.scrollTop += group.top - viewport.top - 8;
-    }
+    // Let the workspace resize before moving it. Align the whole group when it
+    // fits and favor the actual choice rows on very short screens.
+    window.requestAnimationFrame(() => {
+      if (!element.isConnected) return;
+      const viewport = workspace.getBoundingClientRect();
+      const group = element.getBoundingClientRect();
+      const firstChoice = element.querySelector('[data-confirm-source]');
+      const top = group.height <= workspace.clientHeight - 16
+        ? group.top
+        : firstChoice.getBoundingClientRect().top;
+      if (group.top < viewport.top || group.bottom > viewport.bottom - 8) {
+        workspace.scrollTop += top - viewport.top - 8;
+      }
+    });
   }, []);
   const [isSharingExpression, setIsSharingExpression] = useState(false);
   const [expressionShareNotice, setExpressionShareNotice] = useState('');
