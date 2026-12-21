@@ -58,6 +58,17 @@ test('changed image or meanings invalidate the model review', () => {
   assert.throws(() => attachModelReview(asset, { ...review, labels: [] }), /Stale/);
 });
 
+test('transparent derivatives retain the source digest without counting its blind test', () => {
+  const image = '/symbols/tuyujia/help-me.png';
+  const source = require('../src/common/communicationSupport/reviewedCardEvidence.json')[image];
+  const help = lookup('tuyujia/help-me.png');
+  assert.equal(help.backgroundEdit.sourceSha256, source.sha256);
+  assert.equal(help.backgroundEdit.sha256, help.sha256);
+  assert.notEqual(help.sha256, source.sha256);
+  assert.ok(source.sourceBlindTest.matched > 0);
+  assert.ok(help.senses.every(sense => !sense.review.blindTest));
+});
+
 test('uses the existing room picture for the indoors card and finds it by its aliases', () => {
   const room = lookup('mulberry/inside_room.svg');
   const card = room.senses.find(sense => sense.tileId === 'X8bk5E5Oe');

@@ -10,6 +10,7 @@ const history = require('./symbol-visual-history.json');
 const modelReviews = require('./symbol-model-reviews.json');
 const finalReviews = require('./symbol-final-reviews.json');
 const evidence = require(base + 'reviewedCardEvidence.json');
+const backgroundEdits = require('./symbol-background-edits.json');
 const vocabulary = require(base + 'mulberryVocabulary.json');
 const indexReview = require(base + 'mulberryIndexReview.json');
 const direct = require(base + 'directCardEnglish.json');
@@ -48,8 +49,9 @@ const retained = {
 };
 
 // A model guess applies to the picture, not to every utterance using it.
-function matchesDigest(expected, actual, alternate) {
-  return expected === actual || (alternate !== undefined && expected === alternate);
+function matchesDigest(expected, actual, alternate, source) {
+  return expected === actual || (alternate !== undefined && expected === alternate) ||
+    (source !== undefined && expected === source);
 }
 
 // Candidate words are never search approvals or runtime exclusions.
@@ -61,7 +63,7 @@ function attachModelReview(asset, review, finalReview, alternateDigest) {
   const historical = finalReview?.priorUses || [];
   // A fully retired binding keeps its old evidence without judging the new use.
   const expected = historical.length ? [] : labels.map((label, i) => signedUses?.[i]?.approvedLabels || label);
-  if (!matchesDigest(sha256, asset.sha256, alternateDigest) || !description ||
+  if (!matchesDigest(sha256, asset.sha256, alternateDigest, asset.backgroundEdit?.sourceSha256) || !description ||
       labels.length !== historical.length + actual.length ||
       JSON.stringify(expected) !== JSON.stringify(actual)) {
     throw new Error('Stale model review: ' + asset.image);
@@ -80,7 +82,7 @@ function attachModelReview(asset, review, finalReview, alternateDigest) {
 
 function attachFinalReview(asset, finalReview, alternateDigest) {
   const { uses, sha256, visualDescription, ...decision } = finalReview;
-  if (sha256 && !matchesDigest(sha256, asset.sha256, alternateDigest)) {
+  if (sha256 && !matchesDigest(sha256, asset.sha256, alternateDigest, asset.backgroundEdit?.sourceSha256)) {
     throw new Error('Stale final review image: ' + asset.image);
   }
   if (uses.length !== asset.senses.length || uses.some((use, i) => {
@@ -132,12 +134,17 @@ function buildProfiles() {
     const bytes = fs.readFileSync(path.join(dir, file));
     const sha256 = digest(bytes);
     const alternateDigest = alternateSvgDigest(file, bytes);
+    const backgroundEdit = backgroundEdits[image];
+    if (backgroundEdit && sha256 !== backgroundEdit.sha256) {
+      throw new Error('Stale symbol background edit: ' + image);
+    }
     if (alternateDigest) alternateDigests.set(image, alternateDigest);
-    if (evidence[image] && !matchesDigest(evidence[image].sha256, sha256, alternateDigest)) {
+    if (evidence[image] && !matchesDigest(evidence[image].sha256, sha256, alternateDigest, backgroundEdit?.sourceSha256)) {
       throw new Error('Stale visual evidence: ' + image);
     }
     const sample = history[image];
     const asset = { image, sha256, library: relative.split('/')[0], senses: [] };
+    if (backgroundEdit) asset.backgroundEdit = backgroundEdit;
     // A historical test evaluates one target, not every sense of the image.
     if (sample && matchesDigest(sample.sha256, sha256, alternateDigest)) {
       const { target, valid, firstMeaningHits, imageSha256 } = sample;

@@ -412,6 +412,9 @@ async function main() {
   };
   const heartbeat = setInterval(() => console.log('[release-gate] 检查进行中'), 15000);
   try {
+    if (channel === 'beta') {
+      await check('图标透明背景', () => runCommand(process.execPath, ['scripts/check-symbol-transparency.cjs']));
+    }
     await check('应用单测（' + (channel === 'beta' ? '定向' : '全量') + '）', async () => {
       const cracoPackage = require.resolve('@craco/craco/package.json');
       const craco = path.resolve(path.dirname(cracoPackage), require(cracoPackage).bin.craco);

@@ -1,0 +1,18 @@
+{
+  "prefixes": [
+    "/symbols/tuyujia/",
+    "/symbols/arasaac/opensymbols/",
+    "/symbols/arasaac/picinterpreter-care/",
+    "/symbols/arasaac/reviewed-actions/",
+    "/symbols/arasaac/reviewed-common/",
+    "/symbols/jellow/",
+    "/symbols/mulberry/tuyujia-b1-",
+    "/symbols/picom/",
+    "/symbols/imported/"
+  ],
+  "boardFiles": [
+    "src/api/boards.json",
+    "src/api/corePicSeePal.json"
+  ],
+  "exceptions": {}
+}

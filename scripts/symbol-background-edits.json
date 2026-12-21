@@ -1,0 +1,122 @@
+{
+  "/symbols/arasaac/opensymbols/wait-12085.png": {
+    "sourceSha256": "3b8502cd1ace1cfd80799e6ff7bf21f5c65b02f240866e2ba5942972527aa5ee",
+    "sha256": "3b4ab88db3295f8d714b5dc2854f9ef1f0dc7732543f3b0a1832dc7f3dc27453",
+    "transparentPadding": 0
+  },
+  "/symbols/arasaac/reviewed-actions/2782.png": {
+    "sourceSha256": "ea10ec5b7f8d53ad3827c30646ea7a861a16f6f39f6a5af9e11004767d537123",
+    "sha256": "610c023fc30169cd2f37189828232522b9300b327e2b997d803e67229bd61973",
+    "transparentPadding": 0
+  },
+  "/symbols/arasaac/reviewed-actions/28766.png": {
+    "sourceSha256": "df31654b18db5e98be9287ae951beb07511c43aaea555b59ef2c77adba9a437f",
+    "sha256": "5a33dc002965e2c51b6c501ab5a32dde8164722a27f56d0862de2902ba285fb2",
+    "transparentPadding": 0
+  },
+  "/symbols/arasaac/reviewed-actions/6053.png": {
+    "sourceSha256": "3b59843511543231cc2cc706e441e63b447ef765127789448c9571caa2b4bd6e",
+    "sha256": "ac93ef4b0e2a475d9629a237972898c171a8c551d6231fa8b7ef44484fe6aa50",
+    "transparentPadding": 0
+  },
+  "/symbols/arasaac/reviewed-actions/8027.png": {
+    "sourceSha256": "8001d32a17d10f39fda48c27c588055893168e30e59b6d3406566a282c77fc34",
+    "sha256": "adc82a5459dbd90d6fd8dd99aa4db32890813c638d4d04df99fe18cc026aafef",
+    "transparentPadding": 0
+  },
+  "/symbols/arasaac/reviewed-actions/8103.png": {
+    "sourceSha256": "658906f25ef1557fb2d07d2a4ef06a7458a004946f1a50262a9bd3187cfd20d0",
+    "sha256": "c3318ccd81a2a976badd2c03df9fde863c5e30ba0de0f0cd45480a74b4dfdfba",
+    "transparentPadding": 0
+  },
+  "/symbols/arasaac/reviewed-actions/sad.png": {
+    "sourceSha256": "050735f7ed379c7fdd1e90c088d6f9e9d2c67b93684fe99660ee2b1925d621a4",
+    "sha256": "8ef30559de0e437f4d7e0f407e92229a17951c613af7f3b3ca194cabe4b2ae55",
+    "transparentPadding": 0
+  },
+  "/symbols/jellow/6308.png": {
+    "sourceSha256": "485e22cb7e43b5c8e98ae0f32a3e3649522ca9d4710e2934076686278a0a56db",
+    "sha256": "0b7fb4f86dcf184651f0c981c9a6e7d345cd8f476e64003c736a8b4ae46656ae",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/tuyujia-b1-more-than-two-waters.png": {
+    "sourceSha256": "4c6eebe1a828e297370716c840154ded87d0e773cb2a3cbb4affa1d013683c28",
+    "sha256": "31ddf475d3f0a2d48ff94328a2d9a5ee835fcef9a19f33785419ef5499a890cf",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/tuyujia-b1-only-a-water.png": {
+    "sourceSha256": "622b26a6f57555eb49f82f76261c1218012eacd4c0173cf6f0b2f767dfbbdd47",
+    "sha256": "816e140b0d54d0c4af3b56c3bc00255d84fff4c07ee4ec58c701fffd365f6e1e",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/tuyujia-b1-only-two-waters.png": {
+    "sourceSha256": "323a62bebd79efcb2aee10cf9d71a2cf8b704db4727620c2e62dfb2ad6251cfe",
+    "sha256": "61f3dacc4d9073d4b3f31999fcad85d53c8ed96680ce73d17c6978e9320dd3e3",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/tuyujia-b1-tomorrow-night.png": {
+    "sourceSha256": "bb83f55bd2ae0dab0faed097e15b8bf53316f44533a37d65dad4b00896babf47",
+    "sha256": "bcb7d38f7aac98858e96ea5b39d4c4cde765033a380044748667cee2cd3125d9",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/tuyujia-b1-tonight.png": {
+    "sourceSha256": "3325ff330708c1cd3c36a22cb00280598bd6cfaac1e49ba652a2a83316d4d762",
+    "sha256": "4f42bd498281ec5dfe8155c7f8a365b25874a20eab20581ca818825315ca79f9",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/tuyujia-b1-two-waters.png": {
+    "sourceSha256": "f2bc2efba4be95cfd0e9a79c7b828ce946c97ff0b061f54f4c54d402368a69b0",
+    "sha256": "827507bb50973e853007ba554657fd5761bc658d00157d13c3fbf934410d4de8",
+    "transparentPadding": 0
+  },
+  "/symbols/picom/58853.png": {
+    "sourceSha256": "18735d619a63628215d956f40df3ecb286191ce1ac36db3615a9537f5e9430c7",
+    "sha256": "0ce5ae3e260293c7d80ae2a0421d3d1902f52f49324ce8760713a675f341c46d",
+    "transparentPadding": 0
+  },
+  "/symbols/picom/59359.png": {
+    "sourceSha256": "0948c8466f501ec25057d8af7f862cdf2fdfc3cbc619cc4b4a6330fb5007be31",
+    "sha256": "96b8f0c1894da55a4373040e8f2138f6d8e176127cca6aff7f3794b6426aa143",
+    "transparentPadding": 0
+  },
+  "/symbols/picom/63000.png": {
+    "sourceSha256": "0e17ea83454a798bcc3410239b4f645dbb5313a31a122768acd2bd87b5f8b77f",
+    "sha256": "9f7ebc9a86510e82700930b71f8b21b5a74d8dda6f7fb0f659c05e31ae134e10",
+    "transparentPadding": 0
+  },
+  "/symbols/tuyujia/afraid.png": {
+    "sourceSha256": "fa72d6ac0d64f7aab03a6919605f366ee8a3d04ecb2758006bee566238e85749",
+    "sha256": "36ab02642994416a22c8d42552fa7bc616b5236a9969a9c00921c51d2094059f",
+    "transparentPadding": 0
+  },
+  "/symbols/tuyujia/fill-up.png": {
+    "sourceSha256": "cf732b29c392801268f3b9e67e68f6d684f149599a0be1280f72d12f9c9f9dc6",
+    "sha256": "6750baff90645d19642ab8c4484228836babe4fad188d422379464c172968901",
+    "transparentPadding": 0
+  },
+  "/symbols/tuyujia/help-me.png": {
+    "sourceSha256": "f953127ce6949af5f6146861f22221912340415eea0c65aa912b5bf994ab8b3b",
+    "sha256": "697bba778ab2e069e36aaa151d4fc79e2fafbbf771f64fbcdea328dc12dfc1a1",
+    "transparentPadding": 1
+  },
+  "/symbols/tuyujia/hungry.png": {
+    "sourceSha256": "7fedea96a1a615c223a3bd2ce54ea5a72918e5639ed2e31a8eafb0fbdf85637a",
+    "sha256": "adf1698c05c3f2bbaedd6e435c2bd4a565176dc474418e4ffaaa4882964c36c7",
+    "transparentPadding": 0
+  },
+  "/symbols/tuyujia/open-box.png": {
+    "sourceSha256": "4ceaf70f27e759a7bf7c7bb6c25f3d4fb15636a9e75ed53be168396a3f4428ea",
+    "sha256": "9fb5ac3f9ede45520343180327f386e5f1ce37aec9aa0ef32ace397a42968a60",
+    "transparentPadding": 0
+  },
+  "/symbols/tuyujia/shout.png": {
+    "sourceSha256": "bdd5307ff521a1b6b97ee979a5ae9310ed28b360e08cb87f399061a5624fdb61",
+    "sha256": "e131168dedea45c30541335bc5c6f4fe3e0c248e8dafd9b8b57c8f1141e392c9",
+    "transparentPadding": 1
+  },
+  "/symbols/tuyujia/you.png": {
+    "sourceSha256": "7f9d20db213eb4b5d0d23617c4843608a3d692903088786026465350acc0b26d",
+    "sha256": "705848191de231dedaa663512319bd9bde114be8b96e9cdb491f382e8c474024",
+    "transparentPadding": 0
+  }
+}
