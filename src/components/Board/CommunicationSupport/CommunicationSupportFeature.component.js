@@ -10,7 +10,9 @@ export default function CommunicationSupportFeature({
   variant,
   demoMode,
   outputBarVisible,
-  dockSuggestions,
+  boardWorkspace,
+  suggestionDock,
+  onOverlayChange,
   pictogramOrdering,
   onPictogramUsed,
   onRefreshPictogramOrdering,
@@ -30,7 +32,9 @@ export default function CommunicationSupportFeature({
         onOpenGuide={onOpenGuide}
         autoExpandOnOutput
         outputBarVisible={outputBarVisible}
-        dockSuggestions={dockSuggestions}
+        boardWorkspace={boardWorkspace}
+        suggestionDock={suggestionDock}
+        onOverlayChange={onOverlayChange}
         pictogramOrdering={pictogramOrdering}
         onPictogramUsed={onPictogramUsed}
         onRefreshPictogramOrdering={onRefreshPictogramOrdering}
@@ -52,7 +56,9 @@ CommunicationSupportFeature.propTypes = {
   variant: PropTypes.oneOf(Object.values(COMMUNICATION_SUPPORT_VARIANTS)),
   demoMode: PropTypes.bool,
   outputBarVisible: PropTypes.bool,
-  dockSuggestions: PropTypes.bool,
+  boardWorkspace: PropTypes.bool,
+  suggestionDock: PropTypes.object,
+  onOverlayChange: PropTypes.func,
   pictogramOrdering: PropTypes.object,
   onPictogramUsed: PropTypes.func,
   onRefreshPictogramOrdering: PropTypes.func

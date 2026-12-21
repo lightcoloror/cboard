@@ -82,7 +82,7 @@ function welcomeDialog(page) {
 
 async function openBoard(page, base, expect) {
   await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+  await expect(button(page, '沟通支持')).toBeVisible();
   const tour = page.locator('[data-action="skip"],[data-test-id="button-close"]');
   if (await tour.first().isVisible()) await tour.first().click();
   const welcome = welcomeDialog(page);
@@ -93,7 +93,7 @@ async function openBoard(page, base, expect) {
 
 async function reloadBoard(page, expect) {
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+  await expect(button(page, '沟通支持')).toBeVisible();
   await expect(welcomeDialog(page)).toHaveCount(0);
 }
 
@@ -121,13 +121,16 @@ async function core(page, base, expect, check, label) {
     return { visibleOnFirstVisit: true, dismissedByStart: true, visibleAfterReload: false };
   });
   await check(label + ' 初始布局', () => checkLayout(page, expect));
-  const tabs = page.getByRole('navigation', { name: '沟通方式' });
+  const support = page.getByRole('dialog', { name: '沟通支持', exact: true });
+  const tabs = support.getByRole('navigation', { name: '沟通方式' });
   const express = button(tabs, /^TA 点图/);
   const receive = button(tabs, /^我说/);
   await check(label + ' 刷新保留选中 Tab', async () => {
+    await press(page, button(page, '沟通支持'));
     await press(page, express);
     await expect(express).toHaveAttribute('aria-pressed', 'true');
     await reloadBoard(page, expect);
+    await press(page, button(page, '沟通支持'));
     await expect(express).toHaveAttribute('aria-pressed', 'true');
     await expect(receive).toHaveAttribute('aria-pressed', 'false');
     await checkLayout(page, expect);
@@ -155,6 +158,8 @@ async function core(page, base, expect, check, label) {
     await checkLayout(page, expect);
   });
   await check(label + ' 紧急求助弹窗与返回', async () => {
+    await press(page, button(support, '返回图卡'));
+    await expect(support).toBeHidden();
     await press(page, button(page, '紧急求助'));
     const dialog = page.getByRole('dialog', { name: '紧急求助' });
     await expect(dialog).toBeVisible();
@@ -232,11 +237,13 @@ async function probeBrowser(base, channel, check, report) {
     await check('微信 UA 引导条与关闭记忆', async () => {
       await withPage(360, 640, { userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile MicroMessenger/8.0.50' }, async page => {
         await openBoard(page, base, expect);
+        await button(page, '沟通支持').tap();
         const banner = page.locator('.WeChatGuidance__banner');
         await expect(banner).toContainText('在浏览器打开');
         await button(banner, '关闭微信提示').tap();
         await expect(banner).toHaveCount(0);
         await reloadBoard(page, expect);
+        await button(page, '沟通支持').tap();
         await expect(banner).toHaveCount(0);
       });
     });
@@ -313,6 +320,7 @@ async function probeBrowser(base, channel, check, report) {
             Object.defineProperty(navigator, 'connection', { value: connection, configurable: true }),
           { effectiveType, saveData });
           await openBoard(page, base, expect);
+          await button(page, '沟通支持').tap();
           const icons = page.locator('.CommunicationSupportPanel__tabs .ProgressiveActionIcon');
           await expect(icons.locator('svg:visible')).toHaveCount(2);
           // Let queued idle callbacks run before asserting no animated resource was requested.

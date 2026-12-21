@@ -127,6 +127,7 @@ import { resolveBoardName } from '../../../helpers';
 import CommunicationAccessibilityDialog from './CommunicationAccessibilityDialog.component';
 import CommunicationManagementDialog from './CommunicationManagementDialog.component';
 import CommunicationOnboardingDialog from './CommunicationOnboardingDialog.component';
+import CommunicationWorkspaceDrawer from './CommunicationWorkspaceDrawer.component';
 import CommunicationReceiverDialog from './CommunicationReceiverDialog.component';
 import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.component';
 import CommunicationNetworkStatusNotice from './CommunicationNetworkStatusNotice.component';
@@ -491,7 +492,9 @@ function CommunicationSupportWorkspace({
   initiallyExpanded,
   autoExpandOnOutput,
   outputBarVisible = false,
-  dockSuggestions = false,
+  boardWorkspace = false,
+  suggestionDock = null,
+  onOverlayChange,
   careMode = false,
   careSharedPhrases = [],
   onCareFavoritesChanged,
@@ -540,14 +543,16 @@ function CommunicationSupportWorkspace({
   });
   const [isExpanded, setIsExpanded] = useState(
     () =>
+      boardWorkspace ||
       (simplified && savedMode === 'express') ||
       (initiallyExpanded && initialMode === 'express') ||
       (autoExpandOnOutput && output.length > 0 && initialMode !== 'receive')
   );
-  const [showReceiver, setShowReceiver] = useState(
+  const [receiverSelected, setShowReceiver] = useState(
     () => simplified ? savedMode === 'receive' : initiallyExpanded && initialMode === 'receive'
   );
-  const [suggestionDock, setSuggestionDock] = useState(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const showReceiver = receiverSelected && (!boardWorkspace || workspaceOpen);
   const [showCaregiverTools, setShowCaregiverTools] = useState(false);
   const [savedPhrases, setSavedPhrases] = useState([]);
   const [historyItems, setHistoryItems] = useState([]);
@@ -656,10 +661,16 @@ function CommunicationSupportWorkspace({
     if (simplified && onModeChange) onModeChange(showReceiver ? 'receive' : 'express');
   }, [simplified, showReceiver, onModeChange]);
 
+  const overlayOpen = workspaceOpen || showEmergency || showManagement ||
+    showAccessibility || showPreparation || showOnboarding;
+  useEffect(() => {
+    onOverlayChange?.(overlayOpen);
+  }, [onOverlayChange, overlayOpen]);
+
   function selectSimpleMode(mode) {
     if (speech.isListening) speech.stopListening();
     if (clarificationOpen) closeClarification();
-    setIsExpanded(mode === 'express');
+    setIsExpanded(boardWorkspace || mode === 'express');
     setShowReceiver(mode === 'receive');
     try { window.localStorage.setItem('tuyujia-last-tab', mode); } catch (_) {}
   }
@@ -909,6 +920,10 @@ function CommunicationSupportWorkspace({
   function openClarification() {
     if (!output.length || !conversationSession?.id) return;
     onCancelSpeech();
+    if (boardWorkspace) {
+      setShowReceiver(false);
+      setWorkspaceOpen(true);
+    }
     setClarificationAdoptedChoice(null);
     setRejectedClarificationReplies({});
     setClarification({ context: clarificationContext, original: output.slice(), replies: [] });
@@ -1521,6 +1536,11 @@ function CommunicationSupportWorkspace({
     setIsExpanded(true);
   }
 
+  function closeWorkspace() {
+    if (clarificationOpen) closeClarification();
+    setWorkspaceOpen(false);
+  }
+
   function openReceiverDialog() {
     if (clarificationOpen) closeClarification();
     setIsExpanded(false);
@@ -1550,23 +1570,17 @@ function CommunicationSupportWorkspace({
     : [];
 
   const expressionContext = getConversationContext();
-  return (
-    <section
-      className={`CommunicationSupportPanel CommunicationSupportPanel--grid-${
-        preferences.gridColumns
-      }`}
-    >
-      {simplified ? <>
+  const simplifiedHeader = <>
         <div className="CommunicationSupportPanel__collapsibleHeader">
           <div><WeChatBanner /></div>
         </div>
         <div className="CommunicationSupportPanel__simpleHeader">
-          <strong>图语家</strong>
-          <PatientActionButton action={PATIENT_ACTION_IDS.emergency} color="secondary" variant="contained"
+          <strong>{boardWorkspace ? copy.title : '图语家'}</strong>
+          {!boardWorkspace && <PatientActionButton action={PATIENT_ACTION_IDS.emergency} color="secondary" variant="contained"
             onClick={() => {
               onCancelSpeech();
               setShowEmergency(true);
-            }} label="紧急求助" ariaLabel="紧急求助" />
+            }} label="紧急求助" ariaLabel="紧急求助" />}
           <details className="CommunicationSupportPanel__simpleMenu">
             <summary aria-label="更多菜单">⋮</summary>
             <div className="CommunicationSupportPanel__simpleMenuContent">
@@ -1581,11 +1595,12 @@ function CommunicationSupportWorkspace({
           <div>
             <nav className="CommunicationSupportPanel__tabs" aria-label="沟通方式">
               <Button startIcon={<ProgressiveActionIcon kind="receive" size={28} animatedSrc="/action-motion/receive.svg" />} aria-pressed={showReceiver} onClick={() => selectSimpleMode('receive')}>我说，出图给 TA 看</Button>
-              <Button startIcon={<ProgressiveActionIcon kind="express" size={28} animatedSrc="/action-motion/express.svg" />} aria-pressed={isExpanded} onClick={() => selectSimpleMode('express')}>TA 点图，帮 TA 说</Button>
+              <Button startIcon={<ProgressiveActionIcon kind="express" size={28} animatedSrc="/action-motion/express.svg" />} aria-pressed={isExpanded && !showReceiver} onClick={() => selectSimpleMode('express')}>TA 点图，帮 TA 说</Button>
             </nav>
           </div>
         </div>
-      </> : <div className="CommunicationSupportPanel__header">
+  </>;
+  const legacyHeader = <div className="CommunicationSupportPanel__header">
         <div>
           <h3 className="CommunicationSupportPanel__title">{copy.title}</h3>
           {(!isExpanded || !output.length) && <p className="CommunicationSupportPanel__subtitle">{copy.subtitle}</p>}
@@ -1632,11 +1647,9 @@ function CommunicationSupportWorkspace({
             {copy.caregiverTools}
           </Button>
         </div>
-      </div>}
+      </div>;
 
-      <CommunicationNetworkStatusNotice />
-      {dockSuggestions && <div className="CommunicationSupportPanel__suggestionDock" ref={setSuggestionDock} />}
-      <div className="CommunicationSupportPanel__workspace">
+  const workspace = <>
       <div
         id="communication-caregiver-tools"
         className="CommunicationSupportPanel__caregiverTools"
@@ -1666,7 +1679,7 @@ function CommunicationSupportWorkspace({
       </div>
 
       <div className={simplified ? 'CommunicationSupportPanel__collapsibleHeader CommunicationSupportPanel__collapsibleExpression' : undefined}>
-        <div id="communication-expression-panel" hidden={!isExpanded || (simplified && !output.length && !hasPendingExpressionRecovery)}>
+        <div id="communication-expression-panel" hidden={!isExpanded || showReceiver || (simplified && !boardWorkspace && !output.length && !hasPendingExpressionRecovery)}>
           <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
             {clarificationOpen ? <Button onClick={closeClarification}>返回普通表达</Button> :
@@ -1759,7 +1772,7 @@ function CommunicationSupportWorkspace({
             output={output}
             expressionDraftService={expressionDraftService}
             outputBarVisible={outputBarVisible && !clarificationOpen}
-            suggestionDock={dockSuggestions && !clarificationOpen && !showReceiver ? suggestionDock : null}
+            suggestionDock={!workspaceOpen ? suggestionDock : null}
             allowLegacyOutput={false}
             active={isExpanded && !showReceiver && !showManagement && !showPreparation}
             clarificationActive={clarificationOpen}
@@ -1905,7 +1918,6 @@ function CommunicationSupportWorkspace({
           </div>
         </div>
         </div>
-      </div>
       <CommunicationReceiverDialog
         inline={simplified}
         open={showReceiver}
@@ -2064,6 +2076,50 @@ function CommunicationSupportWorkspace({
           </div>
         )}
       </CommunicationReceiverDialog>
+      {!showReceiver && localPictures.length > 0 && (
+        <section aria-label="本机补图" className="CommunicationSupportPanel__categorizedPictures">
+          <h3>{generalBoardVisible ? '本机补图' : '本机补图（含通用补图）'}</h3>
+          <div className="CommunicationSupportPanel__categorizedPictureList">
+            {localPictures.map(record => {
+              const { tile } = buildRuntimeCommunicationCatalogItem(record.resolvedPictogram);
+              return (
+                <Button key={record.id} variant="outlined" onClick={() => onApplyOutput([
+                  ...output, { ...tile, label: record.normalizedToken, vocalization: record.normalizedToken }
+                ])}>
+                  <img src={tile.image} alt="" />
+                  <span>{record.normalizedToken}</span>
+                </Button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+  </>;
+
+  const panelClass = `CommunicationSupportPanel CommunicationSupportPanel--grid-${preferences.gridColumns}`;
+  return (
+    <section className={boardWorkspace ? `${panelClass} CommunicationSupportPanel--boardEntry` : panelClass}>
+      {boardWorkspace ? <>
+        <nav className="CommunicationSupportPanel__boardActions" aria-label="图卡沟通工具">
+          <PatientActionButton action={PATIENT_ACTION_IDS.emergency} color="secondary" variant="contained"
+            onClick={() => {
+              onCancelSpeech();
+              setShowEmergency(true);
+            }} label="紧急求助" ariaLabel="紧急求助" />
+          <Button aria-haspopup="dialog" disabled={!output.length || !conversationSession?.id}
+            onClick={openClarification}>一起澄清</Button>
+          <Button aria-haspopup="dialog" onClick={() => setWorkspaceOpen(true)}>沟通支持</Button>
+        </nav>
+        <CommunicationWorkspaceDrawer open={workspaceOpen} onClose={closeWorkspace}
+          title={clarificationOpen ? '一起澄清' : '沟通支持'} panelClass={panelClass}>
+          {simplifiedHeader}
+          {workspace}
+        </CommunicationWorkspaceDrawer>
+      </> : <>
+        {simplified ? simplifiedHeader : legacyHeader}
+        {workspace}
+      </>}
+      <CommunicationNetworkStatusNotice />
       <EmergencyCommunicationDialog
         open={showEmergency}
         onClose={() => setShowEmergency(false)}
@@ -2136,24 +2192,6 @@ function CommunicationSupportWorkspace({
           setPreparedSelection({ ...item, cleanupPending });
           setShowPreparation(false); setShowManagement(true);
         }} />}
-      {localPictures.length > 0 && (
-        <section aria-label="本机补图" className="CommunicationSupportPanel__categorizedPictures">
-          <h3>{generalBoardVisible ? '本机补图' : '本机补图（含通用补图）'}</h3>
-          <div className="CommunicationSupportPanel__categorizedPictureList">
-            {localPictures.map(record => {
-              const { tile } = buildRuntimeCommunicationCatalogItem(record.resolvedPictogram);
-              return (
-                <Button key={record.id} variant="outlined" onClick={() => onApplyOutput([
-                  ...output, { ...tile, label: record.normalizedToken, vocalization: record.normalizedToken }
-                ])}>
-                  <img src={tile.image} alt="" />
-                  <span>{record.normalizedToken}</span>
-                </Button>
-              );
-            })}
-          </div>
-        </section>
-      )}
       <CommunicationAccessibilityDialog
         open={showAccessibility}
         onClose={() => setShowAccessibility(false)}
@@ -2198,7 +2236,9 @@ CommunicationSupportPanel.propTypes = {
   initiallyExpanded: PropTypes.bool,
   autoExpandOnOutput: PropTypes.bool,
   outputBarVisible: PropTypes.bool,
-  dockSuggestions: PropTypes.bool,
+  boardWorkspace: PropTypes.bool,
+  suggestionDock: PropTypes.object,
+  onOverlayChange: PropTypes.func,
   careMode: PropTypes.bool,
   careSharedPhrases: PropTypes.arrayOf(PropTypes.object),
   careDataVersion: PropTypes.string,

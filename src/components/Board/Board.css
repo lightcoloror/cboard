@@ -5,8 +5,7 @@
   margin-inline: auto;
   box-sizing: border-box;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -17,9 +16,8 @@
   top: 0;
   right: 0;
   width: 100%;
-  height: 112px;
-  max-height: 15%;
-  min-height: 70px;
+  flex: 0 0 70px;
+  height: 70px;
   z-index: 1;
 }
 
@@ -55,7 +53,6 @@
   right: 0;
   width: 100%;
   z-index: 5;
-  /* Keep the next picture reachable when three candidates expand above it. */
   flex: 0 0 auto;
   min-height: 0;
 }
@@ -84,13 +81,14 @@
 .Board__tiles {
   position: relative;
   height: 100%;
+  min-height: 0;
   z-index: 4;
   flex: 1;
   background: #fff;
   direction: ltr; /* for grid */
   overflow-x: hidden;
-  overflow-y: visible;
-  -webkit-overflow-scrolling: touch;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .ScrollButtonsOnTheSides {
@@ -116,44 +114,22 @@
 
 .BoardSideButtonsContainer {
   display: flex;
-  min-height: 450px;
-  overflow-y: visible;
-  overflow-x: hidden;
-  flex: 1 1;
-}
-
-.Board--receive .Board__output,
-.Board--receive .BoardSideButtonsContainer,
-.Board--receive .Board__communicator-toolbar,
-.Board--receive .Board__edit-toolbar { display: none; }
-.Board--patientBrowsing { overflow-y: auto; }
-.Board--patientBrowsing .Board__output { flex: 0 0 auto; }
-.Board--patientBrowsing .Board__communicationSupport {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-}
-.Board--patientBrowsing .BoardSideButtonsContainer {
-  min-height: min(150px, 30vh);
-  min-height: min(150px, 30dvh);
-  overflow: hidden;
-}
-.Board--patientBrowsing .Board__tiles {
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  overflow-anchor: none;
+  overflow: hidden;
+  flex: 1 1 auto;
 }
-.Board--patientBrowsing .Board__tiles--fixed { overflow: hidden; }
-.Board--patientBrowsing .Board__tiles--fixed > div {
-  overscroll-behavior-y: contain;
-  overflow-anchor: none;
-}
-.Board--patientBrowsing .Board__fixedPage { height: 450px; }
-.Board__output:not(:has(.SymbolOutput)) { display: none; }
-.Board__speechNotice { padding: 8px 16px; color: #344d48; background: #f2f7f5; }
 
-.Board__subboardNavigation { flex: 0 0 auto; padding: 4px 12px; background: #fff; }
+/* A fixed board scrolls inside FixedGrid, whose ref also drives its paging controls. */
+.Board__tiles--fixed { overflow: hidden; }
+.Board__tiles--fixed > div { overscroll-behavior-y: contain; }
+.Board--overlayOpen .Board__tiles,
+.Board--overlayOpen .Board__tiles--fixed > div { overflow: hidden; }
+.Board--patientBrowsing .Board__fixedPage { height: 450px; }
+
+.Board__output:not(:has(.SymbolOutput)) { display: none; }
+.Board__speechNotice { padding-inline: 8px; color: #344d48; background: #f2f7f5; }
+
+.Board__subboardNavigation { flex: 0 0 auto; padding-inline: 8px; background: #fff; }
 .Board__subboardBack { min-width: 88px; min-height: 44px; padding: 8px 16px; border: 2px solid #1764a0; border-radius: 8px; background: #fff; color: #12598f; font-size: 17px; font-weight: 700; cursor: pointer; }
 .Board__subboardBack:focus-visible { outline: 3px solid #183d62; outline-offset: 2px; }
 .Board__subboardBack:disabled { opacity: .5; cursor: default; }

@@ -34,33 +34,36 @@ const intlMock = {
   formatMessage: ({ id }) => id
 };
 
-it('resets the mobile patient header on a Tab change and disables it in receiver mode', () => {
+it('keeps one grid scroller mounted and locks it while the communication overlay is open', () => {
   const wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', tiles: [] }} />);
-  wrapper.setState({ compactViewport: true });
-  const selectMode = wrapper.find('CommunicationSupportFeature').prop('onModeChange');
-  selectMode('express');
-  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
-  wrapper.setState({ patientHeaderCollapsed: true });
-  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(true);
-
-  selectMode('receive');
-  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(false);
-  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
-  selectMode('express');
-  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
-  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
+  const setOverlay = wrapper.find('CommunicationSupportFeature').prop('onOverlayChange');
+  const tiles = () => wrapper.find('#BoardTilesContainer');
+  const originalRef = tiles().getElement().ref;
+  expect(tiles()).toHaveLength(1);
+  setOverlay(true);
+  expect(wrapper.find('.Board--overlayOpen')).toHaveLength(1);
+  expect(tiles().getElement().ref).toBe(originalRef);
+  setOverlay(false);
+  expect(wrapper.find('.Board--overlayOpen')).toHaveLength(0);
+  expect(tiles().getElement().ref).toBe(originalRef);
   wrapper.unmount();
 });
 
-it('keeps a two-column large-card grid and its dock in compact express mode', () => {
+it('keeps a two-column large-card grid and places the suggestion dock below the output', () => {
   const wrapper = shallow(<Board intl={intlMock}
     board={{ id: 'root', tiles: [{ id: 'yes', label: '是' }, { id: 'no', label: '不' }] }}
     displaySettings={{ uiSize: 'ExtraLarge' }} />);
-  const feature = () => wrapper.find('CommunicationSupportFeature');
   expect(wrapper.find(Grid).prop('cols').xxs).toBe(1);
-  wrapper.setState({ compactViewport: true, communicationMode: 'express', patientHeaderCollapsed: true });
+  wrapper.setState({ compactViewport: true });
   expect(wrapper.find(Grid).prop('cols').xxs).toBe(2);
-  expect(feature().prop('dockSuggestions')).toBe(true);
+  const children = wrapper.find('.Board').children().map(node => node);
+  const dockIndex = children.findIndex(node => node.hasClass('CommunicationSupportPanel__suggestionDock'));
+  const outputIndex = children.findIndex(node => node.children().someWhere(child => child.hasClass('Board__output')));
+  expect(outputIndex).toBeGreaterThanOrEqual(0);
+  expect(dockIndex).toBe(outputIndex + 1);
+  const dock = document.createElement('div');
+  wrapper.instance().setSuggestionDock(dock);
+  expect(wrapper.find('CommunicationSupportFeature').prop('suggestionDock')).toBe(dock);
   wrapper.unmount();
 });
 

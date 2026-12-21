@@ -35,59 +35,49 @@
 }
 .CommunicationSupportPanel__simpleMenuContent .Navbar__title { display: none; }
 .CommunicationSupportPanel__tabs { display: flex; gap: 8px; margin: 8px 0; }
-.Board--patientBrowsing .CommunicationSupportPanel {
+.CommunicationSupportPanel--boardEntry {
+  padding: 0 6px;
+}
+.CommunicationSupportPanel__boardActions {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.CommunicationSupportPanel__boardActions button {
+  white-space: nowrap;
+  padding-inline: 8px;
+}
+.CommunicationSupportPanel__workspacePaper.MuiDialog-paper {
+  overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.CommunicationSupportPanel__drawerTitle.MuiDialogTitle-root { padding: 4px 8px; }
+.CommunicationSupportPanel__drawerScroll.MuiDialogContent-root {
   min-height: 0;
-}
-.Board--patientBrowsing .CommunicationSupportPanel > :not(.CommunicationSupportPanel__workspace) {
-  flex-shrink: 0;
-}
-.Board--patientBrowsing .CommunicationSupportPanel__simpleHeader { order: -1; }
-.CommunicationSupportPanel__collapsibleHeader { display: grid; grid-template-rows: 1fr; min-width: 0; }
-.CommunicationSupportPanel__collapsibleHeader > div { min-width: 0; min-height: 0; overflow: hidden; }
-.Board--patientBrowsing .CommunicationSupportPanel__collapsibleHeader {
-  transition: grid-template-rows 180ms ease, opacity 120ms ease;
-}
-.Board--patientHeaderCollapsed .CommunicationSupportPanel__collapsibleHeader {
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-.Board--patientHeaderCollapsed .CommunicationSupportPanel__collapsibleHeader > div { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) {
-  .Board--patientBrowsing .CommunicationSupportPanel__collapsibleHeader { transition: none; }
-}
-.Board--patientBrowsing .CommunicationSupportPanel__workspace {
-  max-height: 42vh;
-  max-height: 42dvh;
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior-y: contain;
-  scroll-padding-block: 10px;
-}
-.Board--patientBrowsing .CommunicationSupportPanel__workspace:has(.ExpressionSources) {
-  min-height: min(200px, 33vh);
-  min-height: min(200px, 33dvh);
-}
-.Board--patientBrowsing:not(.Board--patientHeaderCollapsed)
-  .CommunicationSupportPanel__collapsibleExpression > div {
-  overflow: visible;
+  padding: 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 .CommunicationSupportPanel__suggestionDock:empty { display: none; }
-.CommunicationSupportPanel__suggestionDock { min-width: 0; }
+.CommunicationSupportPanel__suggestionDock {
+  flex: 0 0 auto;
+  min-width: 0;
+}
 .CommunicationSupportPanel__suggestionDock .CommunicationSupportPanel__pictogramSuggestions {
   margin: 0;
-  padding: 2px 6px 4px;
+  padding: 2px 6px;
 }
 .CommunicationSupportPanel__suggestionDock .CommunicationSupportPanel__suggestionList {
+  flex-wrap: nowrap;
   margin-top: 0;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
 }
-.CommunicationSupportPanel__suggestionDock .CommunicationSupportPanel__suggestionHeader > span {
-  display: none;
-}
-.CommunicationSupportPanel .CommunicationSupportPanel__suggestionDock .CommunicationSupportPanel__pictogramSuggestion {
-  min-height: 64px;
-  padding: 4px 6px;
+.CommunicationSupportPanel__suggestionDock button.CommunicationSupportPanel__pictogramSuggestion {
+  min-height: 58px;
+  padding: 2px 6px;
 }
 .CommunicationSupportPanel__suggestionDock .CommunicationSupportPanel__pictogramSuggestion img {
   width: 34px;
@@ -1151,7 +1141,7 @@
   padding-bottom: 2px;
 }
 
-.CommunicationSupportPanel button.CommunicationSupportPanel__pictogramSuggestion {
+button.CommunicationSupportPanel__pictogramSuggestion {
   display: flex;
   box-sizing: border-box;
   flex: 0 0 88px;
@@ -3147,3 +3137,5 @@
   background: #fff;
   color: #000;
 }
+
+.CommunicationSupportPanel.CommunicationSupportPanel--boardEntry { padding-block: 0; }

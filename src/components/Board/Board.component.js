@@ -39,7 +39,6 @@ import ImprovePhraseOutput from './ImprovePhraseOutput';
 import CommunicationSupportFeature from './CommunicationSupport';
 import ActionPictogramIcon from './CommunicationSupport/ActionPictogramIcon';
 import { WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
-import { startPatientBoardScroll, trackPatientBoardScroll } from './patientBoardScroll';
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
 import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
 import { applyPersonalImagePreferencesToItems } from '../../common/communicationSupport/personalImagePreferences';
@@ -55,10 +54,6 @@ import {
 } from '../../common/communicationSupport/localData';
 
 export class Board extends Component {
-  handleCommunicationModeChange = mode => {
-    if (this.state.communicationMode !== mode)
-      this.setState({ communicationMode: mode, patientHeaderCollapsed: false });
-  };
   static propTypes = {
     board: PropTypes.shape({
       id: PropTypes.string,
@@ -160,9 +155,9 @@ export class Board extends Component {
     this.state = {
       openTitleDialog: false,
       welcomeReopen: false,
-      communicationMode: 'receive',
+      communicationOverlayOpen: false,
+      suggestionDock: null,
       compactViewport: false,
-      patientHeaderCollapsed: false,
       speechFailed: false,
       titleDialogValue: props.board && props.board.name ? props.board.name : '',
       pictogramSortMode: preferences.pictogramSortMode,
@@ -174,9 +169,6 @@ export class Board extends Component {
 
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
-    this.communicationSupportRef = React.createRef();
-    this.patientScroller = null;
-    this.patientScroll = startPatientBoardScroll();
   }
 
   componentDidMount() {
@@ -204,30 +196,11 @@ export class Board extends Component {
   }
 
   componentDidUpdate(previousProps, previousState) {
-    const boardChanged = previousProps.board.id !== this.props.board.id;
-    const modeChanged = previousState.communicationMode !== this.state.communicationMode;
-    const scroller = this.isPatientBrowsing()
-      ? (this.props.board.isFixed ? this.fixedBoardContainerRef : this.boardContainerRef).current
-      : null;
-    if (scroller !== this.patientScroller) {
-      this.stopPatientScroll();
-      if (scroller) {
-        this.patientScroller = scroller;
-        scroller.addEventListener('scroll', this.schedulePatientScroll, { passive: true });
-        this.patientDialogs = new MutationObserver(this.checkPatientDialogs);
-        this.patientDialogs.observe(document.body, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ['aria-hidden', 'hidden', 'open']
-        });
-        this.checkPatientDialogs();
-      }
-      this.resetPatientHeader();
-    }
-    if (scroller && (boardChanged || modeChanged)) {
-      scroller.scrollTop = 0;
-      this.resetPatientHeader();
+    if (previousProps.board.id !== this.props.board.id) {
+      const scroller = (this.props.board.isFixed
+        ? this.fixedBoardContainerRef
+        : this.boardContainerRef).current;
+      if (scroller) scroller.scrollTop = 0;
     }
 
     const prevOutputLength = Array.isArray(previousProps.output)
@@ -276,7 +249,6 @@ export class Board extends Component {
     } else {
       this.compactViewport?.removeListener?.(this.updateCompactViewport);
     }
-    this.stopPatientScroll();
   }
 
   updateCompactViewport = () => {
@@ -286,103 +258,17 @@ export class Board extends Component {
 
   isPatientBrowsing = () =>
     this.state.compactViewport &&
-    this.state.communicationMode === 'express' &&
     !this.props.isSelecting &&
     !this.props.isSaving;
 
-  stopPatientScroll = () => {
-    this.patientScroller?.removeEventListener('scroll', this.schedulePatientScroll);
-    this.patientScroller = null;
-    this.patientDialogs?.disconnect();
-    this.patientDialogs = null;
-    this.patientDialogOpen = false;
-    this.cancelPatientScrollFrame();
-  };
+  setSuggestionDock = suggestionDock => this.setState({ suggestionDock });
 
-  cancelPatientScrollFrame = () => {
-    if (this.patientScrollFrame == null) return;
-    window.cancelAnimationFrame(this.patientScrollFrame);
-    this.patientScrollFrame = null;
-  };
-
-  resetPatientHeader = () => {
-    this.cancelPatientScrollFrame();
-    this.patientScroll = startPatientBoardScroll(this.patientScroller?.scrollTop ?? 0);
-    if (this.state.patientHeaderCollapsed) this.setState({ patientHeaderCollapsed: false });
-  };
-
-  checkPatientDialogs = () => {
-    const open = Array.from(document.querySelectorAll('[role="dialog"]')).some(
-      dialog => !dialog.closest('[aria-hidden="true"], [hidden]') && dialog.getClientRects().length
-    );
-    if (open === this.patientDialogOpen) return;
-    this.patientDialogOpen = open;
-    this.resetPatientHeader();
-  };
-
-  schedulePatientScroll = () => {
-    if (this.patientDialogOpen || this.patientScrollFrame != null) return;
-    this.patientScrollFrame = window.requestAnimationFrame(() => {
-      this.patientScrollFrame = null;
-      const { scrollTop, scrollHeight, clientHeight } = this.patientScroller;
-      this.patientScroll = trackPatientBoardScroll(
-        this.patientScroll, scrollTop, scrollHeight - clientHeight
-      );
-      const patientHeaderCollapsed = this.patientScroll.collapsed;
-      if (patientHeaderCollapsed !== this.state.patientHeaderCollapsed) {
-        this.setState({ patientHeaderCollapsed });
-      }
-    });
-  };
+  handleCommunicationOverlayChange = communicationOverlayOpen =>
+    this.setState({ communicationOverlayOpen });
 
   handleSpeechFailure = () => this.setState({ speechFailed: true });
 
   handleSpeechSuccess = () => this.setState({ speechFailed: false });
-
-  handleCommunicationWheel = event => {
-    const { deltaMode, deltaX, deltaY, target } = event;
-    if (
-      !event.cancelable ||
-      event.defaultPrevented ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      Math.abs(deltaY) <= Math.abs(deltaX) ||
-      target.closest?.('select, input[type="number"], input[type="range"]')
-    ) {
-      return;
-    }
-
-    const panel = this.communicationSupportRef.current;
-    const canScroll = element =>
-      deltaY < 0
-        ? element.scrollTop > 0
-        : element.scrollTop < element.scrollHeight - element.clientHeight - 1;
-
-    // Let the panel and any nested scroller finish scrolling before the board.
-    for (
-      let element = target;
-      element && element !== panel;
-      element = element.parentElement
-    ) {
-      if (
-        canScroll(element) &&
-        ['auto', 'scroll'].includes(window.getComputedStyle(element).overflowY)
-      ) {
-        return;
-      }
-    }
-    if (canScroll(panel)) return;
-
-    const board = this.props.board.isFixed
-      ? this.fixedBoardContainerRef.current
-      : this.boardContainerRef.current;
-    if (!board || !canScroll(board)) return;
-
-    event.preventDefault();
-    const units =
-      deltaMode === 2 ? board.clientHeight : deltaMode === 1 ? 16 : 1;
-    board.scrollTop += deltaY * units;
-  };
 
   handleCommunicationPreferencesChanged = event => {
     const preferences =
@@ -697,10 +583,8 @@ export class Board extends Component {
         <div
           className={classNames('Board', {
             'is-locked': this.props.isLocked,
-            'Board--receive': this.state.communicationMode === 'receive',
-            'Board--patientBrowsing': this.isPatientBrowsing(),
-            'Board--patientHeaderCollapsed':
-              this.isPatientBrowsing() && this.state.patientHeaderCollapsed
+            'Board--patientBrowsing': patientBrowsing,
+            'Board--overlayOpen': this.state.communicationOverlayOpen
           })}
         >
           <BoardTour
@@ -712,21 +596,19 @@ export class Board extends Component {
             reopen={this.state.welcomeReopen}
             onClose={() => this.setState({ welcomeReopen: false })}
           />
-          <div
-            className="Board__communicationSupport"
-            ref={this.communicationSupportRef}
-          >
+          <div className="Board__communicationSupport">
             <CommunicationSupportFeature
               variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
               outputBarVisible={!this.props.displaySettings.hideOutputActive}
-              dockSuggestions={patientBrowsing}
+              boardWorkspace
+              suggestionDock={this.state.suggestionDock}
               demoMode={this.props.demoMode}
               pictogramOrdering={this.state.pictogramOrdering}
               onPictogramUsed={this.handlePictogramUsed}
               onRefreshPictogramOrdering={
                 this.handleRefreshPictogramDisplayOrder
               }
-              onModeChange={this.handleCommunicationModeChange}
+              onOverlayChange={this.handleCommunicationOverlayChange}
               onOpenGuide={() => this.setState({ welcomeReopen: true })}
               navigationMenu={
                 <Navbar
@@ -773,6 +655,11 @@ export class Board extends Component {
               <OutputContainer />
             </div>
           </Scannable>
+
+          <div
+            className="CommunicationSupportPanel__suggestionDock"
+            ref={this.setSuggestionDock}
+          />
 
           {offlineVoiceAlert && (
             <Alert

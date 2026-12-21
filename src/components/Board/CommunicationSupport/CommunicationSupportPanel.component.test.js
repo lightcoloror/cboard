@@ -273,6 +273,39 @@ describe('CommunicationSupportPanel receiver flow', () => {
     }
   });
 
+  test('keeps the board entry compact and opens and closes both full-screen communication workflows', () => {
+    const onOverlayChange = jest.fn();
+    const dock = document.createElement('div');
+    const wrapper = mount(<CommunicationSupportPanel {...props} simplified boardWorkspace
+      output={mockedOutput} suggestionDock={dock} onOverlayChange={onOverlayChange} />);
+    const drawer = () => wrapper.find('CommunicationWorkspaceDrawer');
+    const entry = name => wrapper.find('.CommunicationSupportPanel__boardActions button')
+      .filterWhere(node => node.text() === name);
+    try {
+      expect(drawer().prop('open')).toBe(false);
+      expect(wrapper.find('ExpressionLoopPanel').prop('suggestionDock')).toBe(dock);
+      entry('沟通支持').simulate('click');
+      expect(drawer().prop('open')).toBe(true);
+      expect(drawer().prop('title')).toBe('沟通支持');
+      expect(onOverlayChange).toHaveBeenLastCalledWith(true);
+      expect(wrapper.find('ExpressionLoopPanel').prop('suggestionDock')).toBeNull();
+      wrapper.find('button').filterWhere(node => node.text() === '返回图卡').simulate('click');
+      expect(drawer().prop('open')).toBe(false);
+      expect(onOverlayChange).toHaveBeenLastCalledWith(false);
+      entry('一起澄清').simulate('click');
+      expect(drawer().prop('title')).toBe('一起澄清');
+      expect(wrapper.find('[aria-label="患者最初选择的图卡"]').exists()).toBe(true);
+      expect(wrapper.find('section[aria-label="家属回问"]').exists()).toBe(true);
+      expect(onOverlayChange).toHaveBeenLastCalledWith(true);
+      wrapper.find('button').filterWhere(node => node.text() === '返回图卡').simulate('click');
+      expect(drawer().prop('open')).toBe(false);
+      expect(wrapper.find('ExpressionLoopPanel').prop('suggestionDock')).toBe(dock);
+      expect(onOverlayChange).toHaveBeenLastCalledWith(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('N48: a settings response arriving after storage scope changes cannot write to the new profile', async () => {
     let resolveSettings;
     API.getSettings.mockImplementationOnce(() => new Promise(resolve => { resolveSettings = resolve; }));

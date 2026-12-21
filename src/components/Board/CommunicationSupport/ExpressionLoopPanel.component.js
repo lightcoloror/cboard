@@ -2846,6 +2846,7 @@ export default function ExpressionLoopPanel({
     />
   );
 
+  const dockedSuggestions = Boolean(suggestionDock && output.length);
   const suggestionStrip = pictogramSuggestions.tiles.length > 0 && (
     <div
       className="CommunicationSupportPanel__pictogramSuggestions"
@@ -2858,7 +2859,7 @@ export default function ExpressionLoopPanel({
           : copy.nextPictograms
       }
     >
-      <div className="CommunicationSupportPanel__suggestionHeader">
+      {!dockedSuggestions && <div className="CommunicationSupportPanel__suggestionHeader">
         <strong>
           {pictogramSuggestions.mode ===
           PICTOGRAM_SUGGESTION_MODES.recent
@@ -2880,8 +2881,8 @@ export default function ExpressionLoopPanel({
             ? copy.collapseSuggestions
             : copy.expandSuggestions}
         </Button>
-      </div>
-      {showPictogramSuggestions && (
+      </div>}
+      {(dockedSuggestions || showPictogramSuggestions) && (
         <div
           id="expression-pictogram-suggestion-list"
           className="CommunicationSupportPanel__suggestionList"
@@ -2964,7 +2965,7 @@ export default function ExpressionLoopPanel({
           >
             {showPictureTools ? '收起图卡工具' : '编辑图卡'}
           </Button>
-          {suggestionDock && output.length
+          {dockedSuggestions
             ? (active && createPortal(suggestionStrip, suggestionDock))
             : suggestionStrip}
           {showPictureTools && output.length > 1 && (
