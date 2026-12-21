@@ -82,7 +82,7 @@ function welcomeDialog(page) {
 
 async function openBoard(page, base, expect) {
   await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
-  await expect(button(page, '沟通支持')).toBeVisible();
+  await expect(page.locator('.CommunicationSupportPanel__boardActions')).toBeVisible();
   const tour = page.locator('[data-action="skip"],[data-test-id="button-close"]');
   if (await tour.first().isVisible()) await tour.first().click();
   const welcome = welcomeDialog(page);

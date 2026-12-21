@@ -219,6 +219,10 @@ export default defineMessages({
     id: 'cboard.components.Board.undoDeletion',
     defaultMessage: 'Undo deletion'
   },
+  outputPlay: {
+    id: 'cboard.components.Board.outputPlay',
+    defaultMessage: 'Speak'
+  },
   outputBackspace: {
     id: 'cboard.components.Board.outputBackspace',
     defaultMessage: 'Backspace'

@@ -6,6 +6,7 @@ import IconButton from '@material-ui/core/IconButton';
 import FormControlLabel from '@material-ui/core/FormControlLabel';
 import Switch from '@material-ui/core/Switch';
 import Tooltip from '@material-ui/core/Tooltip';
+import VolumeUpIcon from '@material-ui/icons/VolumeUp';
 import UndoIcon from '@material-ui/icons/Undo';
 import { Scannable } from 'react-scannable';
 
@@ -86,6 +87,7 @@ class SymbolOutput extends PureComponent {
       intl,
       onBackspaceClick,
       onClearClick,
+      onPlay,
       onUndoDelete,
       canUndoDelete,
       getPhraseToShare,
@@ -118,6 +120,7 @@ class SymbolOutput extends PureComponent {
     };
 
     if (!symbols.length && !canUndoDelete) return null;
+    const playLabel = intl.formatMessage(messages.outputPlay);
     return (
       <div className="SymbolOutput">
         <Scroll scrollContainerReference={this.scrollContainerRef} {...other}>
@@ -160,6 +163,19 @@ class SymbolOutput extends PureComponent {
           )}
         </Scroll>
         <div className="SymbolOutput__actions">
+          {onPlay && symbols.length > 0 && (
+            <Scannable>
+              <IconButton
+                aria-label={playLabel}
+                className={increaseOutputButtons ? 'Output__button__lg' : 'Output__button__sm'}
+                color="inherit"
+                onClick={onPlay}
+              >
+                <VolumeUpIcon className={increaseOutputButtons ? 'Output__icon__lg' : 'Output__icon__sm'} />
+                <span className="SymbolOutput__actionLabel">{playLabel}</span>
+              </IconButton>
+            </Scannable>
+          )}
           {canUndoDelete && (
             <Scannable>
               <Tooltip

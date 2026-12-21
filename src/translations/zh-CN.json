@@ -1,6 +1,7 @@
 {
   "cboard.components.Board.undoDeletion": "撤销删除",
   "cboard.components.Board.outputBackspace": "退格",
+  "cboard.components.Board.outputPlay": "播报",
   "cboard.components.Board.outputClear": "清空",
   "cboard.components.WelcomeScreen.login": "登录",
   "cboard.components.WelcomeScreen.signUp": "注册",

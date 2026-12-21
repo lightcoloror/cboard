@@ -327,6 +327,8 @@ export class OutputContainer extends Component {
     }
   };
 
+  handlePlay = () => this.play();
+
   handleOutputClick = event => {
     const targetEl = event.target;
     const targetElLow = targetEl.tagName.toLowerCase();
@@ -415,6 +417,7 @@ export class OutputContainer extends Component {
         }
         onCopyClick={this.handleCopyClick}
         onRemoveClick={this.handleRemoveClick}
+        onPlay={isLiveMode ? undefined : this.handlePlay}
         onClick={isLiveMode ? undefined : this.handleOutputClick}
         onKeyDown={this.handleOutputKeyDown}
         onSwitchLiveMode={this.handleSwitchLiveMode}

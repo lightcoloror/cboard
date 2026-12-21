@@ -552,6 +552,7 @@ function CommunicationSupportWorkspace({
     () => simplified ? savedMode === 'receive' : initiallyExpanded && initialMode === 'receive'
   );
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const workspaceTrigger = useRef(null);
   const showReceiver = receiverSelected && (!boardWorkspace || workspaceOpen);
   const [showCaregiverTools, setShowCaregiverTools] = useState(false);
   const [savedPhrases, setSavedPhrases] = useState([]);
@@ -917,12 +918,12 @@ function CommunicationSupportWorkspace({
     refreshHistory();
   }
 
-  function openClarification() {
+  function openClarification(event) {
     if (!output.length || !conversationSession?.id) return;
     onCancelSpeech();
     if (boardWorkspace) {
       setShowReceiver(false);
-      setWorkspaceOpen(true);
+      openWorkspace(event);
     }
     setClarificationAdoptedChoice(null);
     setRejectedClarificationReplies({});
@@ -1536,6 +1537,11 @@ function CommunicationSupportWorkspace({
     setIsExpanded(true);
   }
 
+  function openWorkspace(event) {
+    if (!workspaceOpen) workspaceTrigger.current = event?.currentTarget;
+    setWorkspaceOpen(true);
+  }
+
   function closeWorkspace() {
     if (clarificationOpen) closeClarification();
     setWorkspaceOpen(false);
@@ -2108,10 +2114,11 @@ function CommunicationSupportWorkspace({
             }} label="紧急求助" ariaLabel="紧急求助" />
           <Button aria-haspopup="dialog" disabled={!output.length || !conversationSession?.id}
             onClick={openClarification}>一起澄清</Button>
-          <Button aria-haspopup="dialog" onClick={() => setWorkspaceOpen(true)}>沟通支持</Button>
+          <Button aria-haspopup="dialog" onClick={openWorkspace}>沟通支持</Button>
         </nav>
         <CommunicationWorkspaceDrawer open={workspaceOpen} onClose={closeWorkspace}
-          title={clarificationOpen ? '一起澄清' : '沟通支持'} panelClass={panelClass}>
+          title={clarificationOpen ? '一起澄清' : '沟通支持'} panelClass={panelClass}
+          returnFocusRef={workspaceTrigger}>
           {simplifiedHeader}
           {workspace}
         </CommunicationWorkspaceDrawer>

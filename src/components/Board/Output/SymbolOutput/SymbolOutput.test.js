@@ -42,6 +42,14 @@ describe('SymbolOutput tests', () => {
     expect(wrapper.find(Scroll)).toHaveLength(1);
   });
 
+  it('can speak the current expression without activating the scrolling strip', () => {
+    const onPlay = jest.fn();
+    const wrapper = mount(<SymbolOutput {...props} onPlay={onPlay} />);
+    wrapper.find('button[aria-label="Speak"]').simulate('click');
+    expect(onPlay).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
   it('renders with <ClearButton />', () => {
     const wrapper = mount(<SymbolOutput {...props} />);
     expect(wrapper.find(ClearButton)).toHaveLength(1);

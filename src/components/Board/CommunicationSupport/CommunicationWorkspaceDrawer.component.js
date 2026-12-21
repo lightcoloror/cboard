@@ -1,11 +1,24 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 
-export default function CommunicationWorkspaceDrawer({ open, onClose, title, panelClass, children }) {
+export default function CommunicationWorkspaceDrawer({
+  open, onClose, title, panelClass, returnFocusRef, children
+}) {
+  const scrollRef = useRef(null);
+  function resetScroll() {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }
+
+  function restoreFocus() {
+    const trigger = returnFocusRef.current;
+    returnFocusRef.current = null;
+    trigger?.focus?.({ preventScroll: true });
+  }
+
   return (
     <Dialog
       fullScreen
@@ -13,6 +26,7 @@ export default function CommunicationWorkspaceDrawer({ open, onClose, title, pan
       open={open}
       onClose={onClose}
       scroll="paper"
+      TransitionProps={{ onEnter: resetScroll, onExited: restoreFocus }}
       classes={{ paper: 'CommunicationSupportPanel__workspacePaper' }}
       aria-labelledby="communication-workspace-title"
     >
@@ -24,7 +38,7 @@ export default function CommunicationWorkspaceDrawer({ open, onClose, title, pan
           <strong id="communication-workspace-title">{title}</strong>
         </div>
       </DialogTitle>
-      <DialogContent className="CommunicationSupportPanel__drawerScroll">
+      <DialogContent ref={scrollRef} className="CommunicationSupportPanel__drawerScroll">
         <div className={panelClass}>{children}</div>
       </DialogContent>
     </Dialog>
@@ -36,5 +50,6 @@ CommunicationWorkspaceDrawer.propTypes = {
   onClose: PropTypes.func.isRequired,
   title: PropTypes.string.isRequired,
   panelClass: PropTypes.string.isRequired,
+  returnFocusRef: PropTypes.shape({ current: PropTypes.object }).isRequired,
   children: PropTypes.node.isRequired
 };

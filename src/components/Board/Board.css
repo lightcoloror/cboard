@@ -21,6 +21,15 @@
   z-index: 1;
 }
 
+@media (min-width: 640px) {
+  .Board__output { flex-basis: 112px; height: 112px; }
+}
+@media (max-width: 639px) {
+  .Board__output .SymbolOutput__right__btns,
+  .Board__output .SymbolOutput__right__btns__lg { flex-direction: row; align-items: center; }
+  .Board__output button.Output__button__sm { width: 52px; }
+}
+
 .hidden {
   display: none;
 }
