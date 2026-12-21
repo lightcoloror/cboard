@@ -311,7 +311,7 @@ async function probeBrowser(base, channel, check, report) {
       return { speechBackend: 'browser Web Speech API fixture', successfulCompletions: 2 };
     });
 
-    await check('无语音合成时主动播报给出安静提示且无 pageerror', async () => {
+    await check('无语音合成时紧急短句可展示，句栏播报给出安静提示且无 pageerror', async () => {
       await withPage(360, 640, {}, async (page, errors) => {
         await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
         try {
@@ -320,10 +320,19 @@ async function probeBrowser(base, channel, check, report) {
           await expect(page.locator('.Board__speechNotice')).toBeHidden();
           await button(page, '紧急求助').tap();
           const dialog = page.getByRole('dialog', { name: '紧急求助' });
-          await dialog.getByRole('button', { name: /^朗读紧急短句/ }).first().tap();
-          await expect(dialog.locator('[role="status"]')).toBeVisible();
+          await expect(dialog.getByText('当前设备无可用语音，请直接向对方展示大字')).toBeVisible();
+          await expect(button(dialog, '停止播报')).toBeDisabled();
+          await expect(dialog.getByRole('button', { name: /^朗读紧急短句/ })).toHaveCount(0);
+          await button(dialog, '显示紧急短句：帮帮我').tap();
+          await expect(dialog.getByRole('status')).toHaveText('帮帮我');
           await button(dialog, '返回沟通').tap();
-          await expect(page.locator('.Board__speechNotice')).toContainText('暂时无法播放声音');
+          const banner = page.locator('.Board__speechNotice');
+          await expect(banner).toBeHidden();
+
+          const { boardTile } = require('../e2e/helpers/board-navigator.cjs');
+          await boardTile(page, '是', false).tap();
+          await button(page.locator('.Board__output'), '播报').tap();
+          await expect(banner).toContainText('暂时无法播放声音');
           await checkLayout(page, expect);
         } finally {
           assert.deepEqual(errors, [], '无 speechSynthesis 场景发生 pageerror');
