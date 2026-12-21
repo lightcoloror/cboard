@@ -1,22 +1,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs } = require('node:util');
+const { findTransparencyIssue } = require('../src/common/symbolTransparency.js');
 
 const projectRoot = path.resolve(__dirname, '..');
 const imageExtension = /\.(svg|png|webp|jpe?g|gif|avif|bmp|ico)$/i;
-const stockLibraries = /^\/symbols\/(arasaac|cboard|mulberry)\/[^/]+$/;
-
-function isInScope(image, prefixes) {
-  return prefixes.some(prefix => image.startsWith(prefix)) || !stockLibraries.test(image);
-}
-
-function collectAssets(root, { prefixes, boardFiles }) {
+function collectAssets(root, { boardFiles }) {
   const publicDir = path.join(root, 'public');
   const symbolsDir = path.join(publicDir, 'symbols');
   const assets = new Map();
 
   function addLocal(image) {
-    if (!isInScope(image, prefixes)) return;
     const file = path.resolve(publicDir, '.' + image);
     if (!file.startsWith(publicDir + path.sep)) throw new Error('图标路径超出 public：' + image);
     assets.set(image, { file });
@@ -37,7 +31,9 @@ function collectAssets(root, { prefixes, boardFiles }) {
         const source = node.image;
         if (/^data:image\//i.test(source)) {
           assets.set(boardFile + '#' + location, { source });
-        } else if (source && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(source)) {
+        } else if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(source)) {
+          assets.set(boardFile + '#' + location, { external: true });
+        } else if (source) {
           const image = '/' + decodeURIComponent(source.split(/[?#]/, 1)[0]).replace(/^(?:\.\/|\/)/, '');
           addLocal(image);
         }
@@ -49,7 +45,8 @@ function collectAssets(root, { prefixes, boardFiles }) {
   return assets;
 }
 
-function readIcon({ file, source }) {
+function readIcon({ file, source, external }) {
+  if (external) throw new Error('图卡须使用可离线检查的本地或内嵌图片');
   let mime;
   let bytes;
   if (source) {
@@ -87,70 +84,55 @@ async function inspectIcons(icons) {
   const browser = await chromium.launch(options);
   try {
     const page = await browser.newPage({ offline: true });
-    return await page.evaluate(async icons => {
-      const results = [];
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      for (const { url, svg, allowBackground } of icons) {
-        try {
-          if (svg !== undefined) {
-            const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
-            if (doc.documentElement.localName !== 'svg' ||
-                doc.documentElement.namespaceURI !== 'http://www.w3.org/2000/svg' ||
-                doc.querySelector('parsererror')) throw new Error('无效 SVG');
-          }
-          const img = new Image();
-          img.src = url;
-          await img.decode();
-          const { naturalWidth: w, naturalHeight: h } = img;
-          if (!w || !h || w * h > 16777216 || Math.max(w, h) > 8192) {
-            throw new Error('图片尺寸无效或超过检查上限');
-          }
-          if (allowBackground) {
-            results.push(null);
-            continue;
-          }
-          canvas.width = w;
-          canvas.height = h;
-          ctx.drawImage(img, 0, 0);
-          const { data } = ctx.getImageData(0, 0, w, h);
-          const alpha = (x, y) => data[(y * w + x) * 4 + 3];
-          if ([[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].some(([x, y]) => alpha(x, y))) {
-            throw new Error('四角必须完全透明');
-          }
-
-          // Check the visible bounds as well, so a transparent border cannot hide a white matte.
-          let left = w, right = -1, top = h, bottom = -1;
-          for (let y = 0; y < h; y++) {
-            for (let x = 0; x < w; x++) {
-              if (!alpha(x, y)) continue;
-              left = Math.min(left, x);
-              right = Math.max(right, x);
-              top = Math.min(top, y);
-              bottom = y;
+    const reasons = {
+      corners: '四角必须完全透明',
+      'white-matte': '可见范围有不透明白底矩形',
+      empty: '图片没有可见主体'
+    };
+    await page.evaluate(source => {
+      const script = document.createElement('script');
+      script.textContent = source;
+      document.head.appendChild(script);
+    }, findTransparencyIssue.toString());
+    const results = [];
+    for (let start = 0; start < icons.length; start += 100) {
+      const batch = await page.evaluate(async icons => {
+        const results = [];
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        for (const { url, svg, allowBackground } of icons) {
+          try {
+            if (svg !== undefined) {
+              const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+              if (doc.documentElement.localName !== 'svg' ||
+                  doc.documentElement.namespaceURI !== 'http://www.w3.org/2000/svg' ||
+                  doc.querySelector('parsererror')) throw new Error('无效 SVG');
             }
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            const { naturalWidth: w, naturalHeight: h } = img;
+            if (!w || !h || w * h > 16777216 || Math.max(w, h) > 8192) {
+              throw new Error('图片尺寸无效或超过检查上限');
+            }
+            if (allowBackground) {
+              results.push(null);
+              continue;
+            }
+            canvas.width = w;
+            canvas.height = h;
+            ctx.drawImage(img, 0, 0);
+            const { data } = ctx.getImageData(0, 0, w, h);
+            results.push(window.findTransparencyIssue(data, w, h));
+          } catch (error) {
+            results.push(error.message);
           }
-          const white = (x, y) => {
-            const i = (y * w + x) * 4;
-            return data[i + 3] === 255 && data[i] >= 250 &&
-              data[i] === data[i + 1] && data[i] === data[i + 2];
-          };
-          const whiteSpan = (start, end, sample) => {
-            for (let i = start; i <= end; i++) if (!sample(i)) return false;
-            return true;
-          };
-          if (right - left > 1 && bottom - top > 1 &&
-              whiteSpan(left, right, x => white(x, top) && white(x, bottom)) &&
-              whiteSpan(top, bottom, y => white(left, y) && white(right, y))) {
-            throw new Error('可见范围有不透明白底矩形');
-          }
-          results.push(null);
-        } catch (error) {
-          results.push(error.message);
         }
-      }
-      return results;
-    }, icons);
+        return results;
+      }, icons.slice(start, start + 100));
+      results.push(...batch.map(issue => reasons[issue] || issue));
+    }
+    return results;
   } finally {
     await browser.close();
   }

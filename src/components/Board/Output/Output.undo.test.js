@@ -29,7 +29,8 @@ function Harness({
   outputScope = 'synthetic:one',
   isLiveMode = false,
   seed = initial,
-  increaseOutputButtons = false
+  increaseOutputButtons = false,
+  removeOutputActive = false
 }) {
   const [output, update] = useState(seed);
   setOutput = update;
@@ -44,7 +45,7 @@ function Harness({
           isLiveMode={isLiveMode}
           cancelSpeech={cancelSpeech}
           clickOutput={jest.fn()}
-          navigationSettings={{ removeOutputActive: false }}
+          navigationSettings={{ removeOutputActive }}
           increaseOutputButtons={increaseOutputButtons}
         />
       </Scanner>
@@ -100,8 +101,12 @@ test('undo follows the existing output button sizing and retains its accessible 
 });
 
 test('removing a middle card restores its position and all chosen media fields', () => {
-  wrapper = mount(<Harness />);
-  wrapper.find(SymbolOutput).prop('onRemoveClick')(1)({});
+  wrapper = mount(<Harness removeOutputActive />);
+  expect(wrapper.find('button[aria-label="删除词卡：我"]')).toHaveLength(2);
+  const deleteWater = wrapper.find('button[aria-label="删除词卡：喝水"]');
+  expect(deleteWater).toHaveLength(1);
+  expect(deleteWater.prop('disabled')).toBe(false);
+  deleteWater.simulate('click');
   wrapper.update();
   expect(symbols(wrapper).map(i => i.id)).toEqual(['a', 'c']);
   undo(wrapper);

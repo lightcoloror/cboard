@@ -243,3 +243,33 @@ export function migrateDefaultMedicalLink(state, defaults) {
     }
   };
 }
+
+export function migrateDefaultBodyLink(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards)) return state;
+
+  const stock = defaults.find(board => board.id === 'SkmWY6DhwpW');
+  const link = stock?.tiles.find(tile => tile.id === 'tyj-medical-body-entry-v1');
+  if (!link || state.board.syncMeta?.[stock.id]?.isDeleted ||
+      state.board.syncMeta?.[link.loadBoard]?.isDeleted ||
+      !boards.some(board => board.id === link.loadBoard)) {
+    return state;
+  }
+
+  const medical = boards.find(board => board.id === stock.id);
+  const previousTiles = stock.tiles.filter(tile => tile.id !== link.id);
+  if (!medical || medical.email !== stock.email || medical.grid || medical.isFixed ||
+      !isEqual(medical.tiles, previousTiles)) {
+    return state;
+  }
+
+  return {
+    ...state,
+    board: {
+      ...state.board,
+      boards: boards.map(board =>
+        board === medical ? { ...board, tiles: [copy(link), ...medical.tiles] } : board
+      )
+    }
+  };
+}

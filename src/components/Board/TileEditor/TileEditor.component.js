@@ -1341,6 +1341,7 @@ export class TileEditor extends Component {
                         onChange={this.handleInputImageChange}
                         setIsLoadingImage={this.handleLoadingStateChange}
                         createChangeGuard={this.beginMediaChange}
+                        checkSymbolTransparency
                       />
                     </div>
                     {this.currentTileProp('type') === 'button' && (

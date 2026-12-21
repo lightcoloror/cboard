@@ -33,7 +33,12 @@ test('shipped custom and imported symbols pass the transparency check', () => {
   const { status, failures, assets } = runChecker();
   expect(failures).toEqual([]);
   expect(status).toBe(0);
-  expect(assets).toContain('/symbols/tuyujia/help-me.png');
+  expect(assets).toEqual(expect.arrayContaining([
+    '/symbols/tuyujia/help-me.png',
+    '/symbols/arasaac/was.png',
+    '/symbols/cboard/cboardRoot.png',
+    '/symbols/mulberry/body_outline.svg'
+  ]));
 });
 
 test('rejects opaque formats and mattes, checks board imports and supports reasoned exceptions', () => {
@@ -46,7 +51,6 @@ test('rejects opaque formats and mattes, checks board imports and supports reaso
 
   try {
     write('scripts/symbol-transparency.json', JSON.stringify({
-      prefixes: ['/symbols/imported/'],
       boardFiles: ['boards.json'],
       exceptions: {
         '/symbols/tuyujia/intentional.svg': 'Printed white board backing',
@@ -69,11 +73,11 @@ test('rejects opaque formats and mattes, checks board imports and supports reaso
     write('boards.json', JSON.stringify([{ tiles: [
       { image: '/images/old-photo.jpg?version=1' },
       { image: '/images/missing.png' },
-      { image: 'data:image/svg+xml,' + encodeURIComponent(matte) }
+      { image: 'data:image/svg+xml,' + encodeURIComponent(matte) },
+      { image: 'https://example.invalid/opaque.png' }
     ] }]));
     const result = runChecker('--root', root);
     expect(result.status).toBe(1);
-    expect(result.assets).not.toContain('/symbols/mulberry/stock.png');
     expect(Object.fromEntries(result.failures.map(({ name, error }) => [name, error]))).toEqual({
       '/symbols/tuyujia/blank-reason.svg': expect.stringContaining('理由'),
       '/symbols/tuyujia/removed.svg': expect.stringContaining('理由'),
@@ -82,9 +86,11 @@ test('rejects opaque formats and mattes, checks board imports and supports reaso
       '/symbols/tuyujia/flat.png': expect.stringContaining('四角'),
       '/symbols/tuyujia/mislabeled.webp': expect.stringContaining('格式'),
       '/symbols/imported/bundled.png': expect.stringContaining('四角'),
+      '/symbols/mulberry/stock.png': expect.stringContaining('四角'),
       '/images/old-photo.jpg': expect.stringContaining('仅支持'),
       '/images/missing.png': expect.stringContaining('ENOENT'),
-      'boards.json#/0/tiles/2': expect.stringContaining('四角')
+      'boards.json#/0/tiles/2': expect.stringContaining('四角'),
+      'boards.json#/0/tiles/3': expect.stringContaining('离线')
     });
   } finally {
     // The fixture directory was created under os.tmpdir() for this test.

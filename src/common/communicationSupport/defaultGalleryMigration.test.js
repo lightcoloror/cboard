@@ -113,14 +113,14 @@ test('a deleted or user-edited supplemental board is not resurrected or overwrit
   expect(migrateReviewedDefaultGallery({}, defaults)).toEqual({});
 });
 
-test('the root persistence migration uses version 11 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 12 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(11);
+  expect(rootConfig.version).toBe(12);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -395,4 +395,27 @@ test('v9 migrates the stock pictures and adds the phone card only to the origina
   state.board.boards = [action];
   state.board.syncMeta[actionId] = { isDeleted: true };
   expect(boardMigrations[9](state)).toBe(state);
+});
+
+test('version 12 adds the second body entry to unmodified medical defaults only', async () => {
+  const medical = defaults.find(board => board.id === 'SkmWY6DhwpW');
+  const body = defaults.find(board => board.id === 'rJ3FTw2D6b');
+  const link = medical.tiles.find(tile => tile.loadBoard === body.id);
+  const previous = { ...medical, tiles: medical.tiles.filter(tile => tile.id !== link.id) };
+  const editedBody = { ...body, tiles: [{ ...body.tiles[0], label: '合成编辑' }] };
+  const before = { _persist: { version: 11 }, board: { boards: [previous, editedBody] } };
+  const after = await createMigrate(boardMigrations)(before, 12);
+
+  expect(after.board.boards[0].tiles).toEqual(medical.tiles);
+  expect(after.board.boards[1]).toBe(editedBody);
+  expect(boardMigrations[12](after)).toBe(after);
+
+  const customMedical = { ...previous, tiles: previous.tiles.slice(1) };
+  const customized = { board: { boards: [customMedical, editedBody] } };
+  expect(boardMigrations[12](customized)).toBe(customized);
+
+  const deleted = {
+    board: { ...before.board, syncMeta: { [body.id]: { isDeleted: true } } }
+  };
+  expect(boardMigrations[12](deleted)).toBe(deleted);
 });

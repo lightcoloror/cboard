@@ -177,7 +177,6 @@ svg.Output__icon__lg {
   .SymbolOutput__right__btns__lg {
     display: flex;
     flex-direction: column;
-    flex-wrap: n;
     height: 100%;
     overflow: visible;
     justify-content: center;

@@ -178,7 +178,12 @@ class SymbolOutput extends PureComponent {
                 <div className="SymbolOutput__value__IconButton">
                   <IconButton
                     color="inherit"
-                    size={'small'}
+                    size="small"
+                    aria-label={
+                      typeof label === 'string' && label.trim()
+                        ? intl.formatMessage(messages.outputRemoveCard, { label: label.trim() })
+                        : intl.formatMessage(messages.outputRemoveCardAt, { position: index + 1 })
+                    }
                     onClick={onRemoveClick(index)}
                     disabled={!navigationSettings.removeOutputActive}
                     style={removeButtonStyle}

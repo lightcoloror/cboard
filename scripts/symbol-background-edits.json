@@ -34,9 +34,64 @@
     "sha256": "8ef30559de0e437f4d7e0f407e92229a17951c613af7f3b3ca194cabe4b2ae55",
     "transparentPadding": 0
   },
+  "/symbols/arasaac/was.png": {
+    "sourceSha256": "8bd6e13477ecc76550e66377278d1a796af42d3225284016b0f329b5e4459021",
+    "sha256": "d788d3510e0259ed1c2a92ea42c7c200076d3f1bd59fdb6308ffa93cef2a13cb",
+    "transparentPadding": 0
+  },
   "/symbols/jellow/6308.png": {
     "sourceSha256": "485e22cb7e43b5c8e98ae0f32a3e3649522ca9d4710e2934076686278a0a56db",
     "sha256": "0b7fb4f86dcf184651f0c981c9a6e7d345cd8f476e64003c736a8b4ae46656ae",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/adapted_fork.svg": {
+    "sourceSha256": "98434d2d55839a18054320e0f0c03c701a31ace82c5228728e4396dff5c38155",
+    "sha256": "52da14b1d76c29ab6c55fbd8d7f86cdb89ce1fac997bd4c9b233dc1cc6ef6796",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/country_kazakhstan.svg": {
+    "sourceSha256": "3938753bb08273987a2b3d2e635e61f25f488bad0e57181423bd0d4175445589",
+    "sha256": "a76fca875220d311e4043a0892f67dd359ecf614530aa1631e4ec4b834bdfbb9",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/country_luxembourg.svg": {
+    "sourceSha256": "e8de519d71d869f87b07a77daab36a2f646db1a61e577cdfafe365aa2c26b81a",
+    "sha256": "d78b04f04d120467ae8723bb6b4c8532c5af2c10a95f970942d9ac0dae0670e3",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/country_pakistan.svg": {
+    "sourceSha256": "512a035d8864245e5f34a471194a0171d8d0b05ad58b417b84fdd7d2b1efb10d",
+    "sha256": "56375a2b6348bdae2ca4fb1c57f813e32f6e228a2b5675cea3c1e0b331d17a60",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/cream.svg": {
+    "sourceSha256": "f778352eca80eb76b226829580ccea01b0a3c6b3aeb3c953cbb9ede36e242b0c",
+    "sha256": "ae73a8d5f248e448653c759a6c1bba0325090f7314de3f09401b277bd36c7a38",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/flag_ajman_dubia_-_uae.svg": {
+    "sourceSha256": "54e3095cbcd19248cf2502ac093448c78043dd241af1ec79c9d801555b604929",
+    "sha256": "c1766cccfbe5035d5d1fd1eee149b2c2151bbd4997518402711cd03b38c046a8",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/flag_kazakhstan.svg": {
+    "sourceSha256": "3dd62aa98a8128c5ef635c041e81eeff417b108a61f954e37c4947b36cf30cb5",
+    "sha256": "dcecb713ac6a72e356e9fdb0cd187750aada66553c517adefc3a05ca0ccfcee8",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/flag_pakistan.svg": {
+    "sourceSha256": "0e4134abded8ce3cecf8ccc6bfd0a5ebad9a4c0212c85ff43b5fa5fd9d3f51b2",
+    "sha256": "9058b1ca8d8e7b4eddfac14900c1910424063e5d40eb54e1a5cf44a2b7286659",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/sour_cream.svg": {
+    "sourceSha256": "07818bde1d79aeb965b44108a903878e15148aea6480c48dee5fc4a37e6f1cc9",
+    "sha256": "068f2b95181dc8c2588ba18975a10daa40bddb2e56b31c3a15dc8dea37201e65",
+    "transparentPadding": 0
+  },
+  "/symbols/mulberry/spotty.svg": {
+    "sourceSha256": "980beb6e3005eca3ced208ae08be520ea1ca02a2a4a4d99e574cbaa45e360327",
+    "sha256": "c3f2cf3b5b63e542b7c5bd2c64511b79ffc4bdff4f21aeb04607fe85d2bbe8b0",
     "transparentPadding": 0
   },
   "/symbols/mulberry/tuyujia-b1-more-than-two-waters.png": {

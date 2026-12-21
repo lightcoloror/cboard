@@ -4841,6 +4841,13 @@
       "hidden": true,
       "tiles": [
         {
+          "labelKey": "cboard.symbol.body",
+          "image": "/symbols/mulberry/body_outline.svg",
+          "loadBoard": "rJ3FTw2D6b",
+          "id": "tyj-medical-body-entry-v1",
+          "backgroundColor": "rgb(187, 222, 251)"
+        },
+        {
           "labelKey": "cboard.symbol.iAm",
           "image": "/symbols/arasaac/i_am.png",
           "id": "S1_hN09T79KZ",

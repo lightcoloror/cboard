@@ -7,6 +7,28 @@ import { readAndCompressImage } from 'browser-image-resizer';
 import messages from './InputImage.messages';
 import './InputImage.css';
 import Button from '@material-ui/core/Button';
+import { findTransparencyIssue } from '../../../common/symbolTransparency';
+
+async function inspectTransparency(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const issue = findTransparencyIssue(data, canvas.width, canvas.height);
+    if (issue === 'empty') return messages.transparencyUnverified;
+    return issue ? messages.opaqueBackground : null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 
 const configLQ = {
   quality: 7,
@@ -44,8 +66,11 @@ export class InputImage extends Component {
      * Set image loading state
      */
     setIsLoadingImage: PropTypes.func.isRequired,
-    createChangeGuard: PropTypes.func
+    createChangeGuard: PropTypes.func,
+    checkSymbolTransparency: PropTypes.bool
   };
+
+  state = { transparencyNotice: null };
 
   changeRevision = 0;
   unmounted = false;
@@ -64,19 +89,34 @@ export class InputImage extends Component {
   async resizeImage(file, imageName = null, guard = this.beginChange()) {
     //if you cancel the image uploaded, the event is dispached and the file is null
     try {
-      const { onChange } = this.props;
+      const { onChange, checkSymbolTransparency } = this.props;
       if (!guard()) return;
       const fileName = imageName || file.name;
+      if (checkSymbolTransparency) this.setState({ transparencyNotice: null });
       if (isAnimatedGifFile(file, fileName)) {
+        if (checkSymbolTransparency) {
+          this.setState({ transparencyNotice: { message: messages.transparencyUnverified, guard } });
+        }
         onChange(file, fileName, file);
         return;
       }
       const resizedBlob = await readAndCompressImage(file, configLQ);
       if (!guard()) return;
       const blobHQ = await readAndCompressImage(file, configHQ);
-      if (guard()) onChange(resizedBlob, fileName, blobHQ);
+      if (!guard()) return;
+      if (checkSymbolTransparency) {
+        const message = await inspectTransparency(resizedBlob)
+          .catch(() => messages.transparencyUnverified);
+        if (!guard()) return;
+        this.setState({ transparencyNotice: message ? { message, guard } : null });
+      }
+      onChange(resizedBlob, fileName, blobHQ);
     } catch (err) {
-      console.error(err);
+      if (this.props.checkSymbolTransparency && guard()) {
+        this.setState({ transparencyNotice: { message: messages.imageReadError, guard } });
+      } else {
+        console.error(err);
+      }
     }
   }
 
@@ -134,6 +174,7 @@ export class InputImage extends Component {
   };
   render() {
     const { intl } = this.props;
+    const { transparencyNotice } = this.state;
     return (
       <div>
         {isAndroid() ? (
@@ -160,6 +201,9 @@ export class InputImage extends Component {
               />
             </label>
           </div>
+        )}
+        {transparencyNotice?.guard() && (
+          <p role="status">{intl.formatMessage(transparencyNotice.message)}</p>
         )}
       </div>
     );

@@ -223,6 +223,14 @@ export default defineMessages({
     id: 'cboard.components.Board.outputPlay',
     defaultMessage: 'Speak'
   },
+  outputRemoveCard: {
+    id: 'cboard.components.Board.outputRemoveCard',
+    defaultMessage: 'Remove card: {label}'
+  },
+  outputRemoveCardAt: {
+    id: 'cboard.components.Board.outputRemoveCardAt',
+    defaultMessage: 'Remove card {position}'
+  },
   outputBackspace: {
     id: 'cboard.components.Board.outputBackspace',
     defaultMessage: 'Backspace'

@@ -20,6 +20,7 @@ import notificationsReducer from './components/Notifications/Notifications.reduc
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
 import {
+  migrateDefaultBodyLink,
   migrateDefaultMedicalLink,
   migrateConfirmedPictureChoices,
   migrateReviewedPictures,
@@ -189,7 +190,8 @@ export const boardMigrations = {
       ...DEFAULT_BOARDS.picSeePal
     ]),
   10: state => migrateDefaultMedicalLink(state, DEFAULT_BOARDS.advanced),
-  11: state => migrateReviewedPictures(state, DEFAULT_BOARDS.advanced, 11)
+  11: state => migrateReviewedPictures(state, DEFAULT_BOARDS.advanced, 11),
+  12: state => migrateDefaultBodyLink(state, DEFAULT_BOARDS.advanced)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -215,7 +217,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 11,
+    version: 12,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };

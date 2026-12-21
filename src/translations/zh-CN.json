@@ -1,5 +1,7 @@
 {
   "cboard.components.Board.undoDeletion": "撤销删除",
+  "cboard.components.Board.outputRemoveCard": "删除词卡：{label}",
+  "cboard.components.Board.outputRemoveCardAt": "删除第 {position} 张词卡",
   "cboard.components.Board.outputBackspace": "删一个",
   "cboard.components.Board.outputPlay": "播报",
   "cboard.components.Board.outputClear": "清空",
@@ -224,6 +226,9 @@
   "cboard.components.SkinTone.skinToneDisabled": "皮肤色调选项仅用于 ARSAAC 和板号符号",
   "cboard.components.HairColor.hairColor": "头发颜色",
   "cboard.components.HairColor.hairColorDisabled": "只为 ARASAAC 符号提供头发颜色选项",
+  "cboard.components.InputImage.imageReadError": "无法读取图片，请重新选择文件。",
+  "cboard.components.InputImage.opaqueBackground": "图片没有透明背景，或仍带白底。可换用透明图标，或将原图作为照片使用。",
+  "cboard.components.InputImage.transparencyUnverified": "无法确认图片的透明背景。图标建议换用透明 PNG 或 WebP。",
   "cboard.components.InputImage.uploadImage": "上传图片",
   "cboard.components.Board.TileEditor.voiceRecorder": "录音机",
   "cboard.components.Board.TileEditor.createTile": "创建图块",

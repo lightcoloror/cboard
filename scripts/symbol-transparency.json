@@ -1,18 +1,10 @@
 {
-  "prefixes": [
-    "/symbols/tuyujia/",
-    "/symbols/arasaac/opensymbols/",
-    "/symbols/arasaac/picinterpreter-care/",
-    "/symbols/arasaac/reviewed-actions/",
-    "/symbols/arasaac/reviewed-common/",
-    "/symbols/jellow/",
-    "/symbols/mulberry/tuyujia-b1-",
-    "/symbols/picom/",
-    "/symbols/imported/"
-  ],
   "boardFiles": [
     "src/api/boards.json",
     "src/api/corePicSeePal.json"
   ],
-  "exceptions": {}
+  "exceptions": {
+    "/symbols/cboard/cboardRoot.png": "CBoard 图板预览截图，保留完整布局与底色。",
+    "/symbols/cboard/picseepal.png": "PicSeePal 图板预览截图，保留完整布局与底色。"
+  }
 }
