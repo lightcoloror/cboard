@@ -96,6 +96,8 @@ it('limits the enabled cloud trial to test-account login or local use', () => {
 
     delete process.env.REACT_APP_TUYUJIA_CLOUD_TRIAL;
     const standard = shallow(<WelcomeScreen {...props} />);
+    expect(standard.find('h1.WelcomeScreen__logo').text()).toBe('图语家');
+    expect(standard.find('.WelcomeScreen__button--skip').prop('onClick')).toBe(props.finishFirstVisit);
     expect(standard.find('.WelcomeScreen__cloud-trial')).toHaveLength(0);
     expect(
       standard

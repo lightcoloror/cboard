@@ -5,6 +5,7 @@ import Board from '../Board.component';
 import Symbol from '../Symbol';
 import Tile from '../Tile';
 import FixedGrid from '../../FixedGrid';
+import Grid from '../../Grid';
 import Navbar from '../Navbar';
 import EditToolbar from '../EditToolbar';
 import { COMMUNICATION_PREFERENCES_CHANGED_EVENT } from '../../../common/communicationSupport/localData';
@@ -48,6 +49,18 @@ it('resets the mobile patient header on a Tab change and disables it in receiver
   selectMode('express');
   expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
   expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
+  wrapper.unmount();
+});
+
+it('keeps a two-column large-card grid and its dock in compact express mode', () => {
+  const wrapper = shallow(<Board intl={intlMock}
+    board={{ id: 'root', tiles: [{ id: 'yes', label: '是' }, { id: 'no', label: '不' }] }}
+    displaySettings={{ uiSize: 'ExtraLarge' }} />);
+  const feature = () => wrapper.find('CommunicationSupportFeature');
+  expect(wrapper.find(Grid).prop('cols').xxs).toBe(1);
+  wrapper.setState({ compactViewport: true, communicationMode: 'express', patientHeaderCollapsed: true });
+  expect(wrapper.find(Grid).prop('cols').xxs).toBe(2);
+  expect(feature().prop('dockSuggestions')).toBe(true);
   wrapper.unmount();
 });
 

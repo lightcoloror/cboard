@@ -415,7 +415,7 @@ export default function ReceiverDisplay({
           <PatientActionButton action={PATIENT_ACTION_IDS.back} label="返回原句" ariaLabel="返回原句"
             onClick={() => { setRepairMode(null); setMarked([]); }} />
         </div>}
-        {showSpatial ? <ClauseBoardRenderer clauseIr={clauseIr} items={clauseItems} /> : <div
+        {!previewIsCurrent && (showSpatial ? <ClauseBoardRenderer clauseIr={clauseIr} items={clauseItems} /> : <div
           className={`CommunicationSupportPanel__displayOverlay CommunicationSupportPanel__displayOverlay--${displayMode}`}
           role="list"
           aria-label={sequenceLabel}
@@ -468,7 +468,7 @@ export default function ReceiverDisplay({
               {retraction?.previous === index && <span className="CommunicationSupportPanel__withdrawalLabel">已撤回</span>}
             </div>
           ))}
-        </div>}
+        </div>)}
         {questionKind === 'check' && <p role="status">请伙伴先核对否定的是哪一项，再请本人作答。</p>}
         {!retraction && /[，,]不[，,]要/u.test(speechText) &&
           <p role="status">请伙伴核对这次「不」指哪一张图。</p>}
@@ -505,7 +505,9 @@ export default function ReceiverDisplay({
               ariaLabel="分享整句"
             />
             {previewIsCurrent && (
-              <section aria-label="分享和下载预览">
+              <section className="CommunicationSupportPanel__sharePreview" aria-label="分享和下载预览">
+                <PatientActionButton action={PATIENT_ACTION_IDS.back}
+                  label="返回看原句" ariaLabel="返回看原句" onClick={closeSharePreview} />
                 <p>{speechText}</p>
                 <ol>
                   {items.map((item, index) => {
@@ -517,20 +519,19 @@ export default function ReceiverDisplay({
                         {projected.image && (
                           <img src={projected.image} alt="" width="56" height="56" />
                         )}
-                        {item.label}
-                        {kind === 'private' && !selected && <span>（私图隐藏）</span>}
+                        <span>{item.label}</span>
+                        {kind === 'private' && !selected && (
+                          <span className="CommunicationSupportPanel__privatePlaceholder">私图隐藏</span>
+                        )}
                         {kind === 'private' && (
-                          <label>
+                          <label className="CommunicationSupportPanel__privateConsent">
                             <input
                               type="checkbox"
                               checked={selected}
                               onChange={() => togglePrivateSelection(index)}
                               disabled={isSharing}
                             />
-                            {!selected && (
-                              <img src={item.image.trim()} alt="" width="48" height="48" />
-                            )}
-                            本次带上这张私图
+                            <span>本次带上<em>这张私图</em></span>
                           </label>
                         )}
                         {kind === 'hidden' && <span>（图片许可待核对）</span>}

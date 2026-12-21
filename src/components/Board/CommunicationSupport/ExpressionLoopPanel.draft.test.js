@@ -837,6 +837,9 @@ test('N39: three view switchbacks keep history unique at 1, show 上句已确认
       action(wrapper, PATIENT_ACTION_IDS.confirm).prop('onClick')();
     });
     wrapper.update();
+    expect(wrapper.find('.ExpressionSources button').map(button => button.prop('data-confirm-source')))
+      .toEqual(['self', 'unsure', 'pointing', 'gesture']);
+    expect(wrapper.find('.ExpressionSources button').everyWhere(button => button.find('svg').exists())).toBe(true);
     const staleSelfConfirm = wrapper
       .find('button[data-confirm-source="self"]')
       .first()

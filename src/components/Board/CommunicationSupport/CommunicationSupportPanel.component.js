@@ -491,6 +491,7 @@ function CommunicationSupportWorkspace({
   initiallyExpanded,
   autoExpandOnOutput,
   outputBarVisible = false,
+  dockSuggestions = false,
   careMode = false,
   careSharedPhrases = [],
   onCareFavoritesChanged,
@@ -546,6 +547,7 @@ function CommunicationSupportWorkspace({
   const [showReceiver, setShowReceiver] = useState(
     () => simplified ? savedMode === 'receive' : initiallyExpanded && initialMode === 'receive'
   );
+  const [suggestionDock, setSuggestionDock] = useState(null);
   const [showCaregiverTools, setShowCaregiverTools] = useState(false);
   const [savedPhrases, setSavedPhrases] = useState([]);
   const [historyItems, setHistoryItems] = useState([]);
@@ -1632,13 +1634,14 @@ function CommunicationSupportWorkspace({
         </div>
       </div>}
 
+      <CommunicationNetworkStatusNotice />
+      {dockSuggestions && <div className="CommunicationSupportPanel__suggestionDock" ref={setSuggestionDock} />}
       <div className="CommunicationSupportPanel__workspace">
       <div
         id="communication-caregiver-tools"
         className="CommunicationSupportPanel__caregiverTools"
         hidden={!showCaregiverTools}
       >
-        <CommunicationNetworkStatusNotice />
         <span className="CommunicationSupportPanel__caregiverToolsLabel">
           照护者设置
         </span>
@@ -1756,6 +1759,7 @@ function CommunicationSupportWorkspace({
             output={output}
             expressionDraftService={expressionDraftService}
             outputBarVisible={outputBarVisible && !clarificationOpen}
+            suggestionDock={dockSuggestions && !clarificationOpen && !showReceiver ? suggestionDock : null}
             allowLegacyOutput={false}
             active={isExpanded && !showReceiver && !showManagement && !showPreparation}
             clarificationActive={clarificationOpen}
@@ -2194,6 +2198,7 @@ CommunicationSupportPanel.propTypes = {
   initiallyExpanded: PropTypes.bool,
   autoExpandOnOutput: PropTypes.bool,
   outputBarVisible: PropTypes.bool,
+  dockSuggestions: PropTypes.bool,
   careMode: PropTypes.bool,
   careSharedPhrases: PropTypes.arrayOf(PropTypes.object),
   careDataVersion: PropTypes.string,

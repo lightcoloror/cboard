@@ -363,7 +363,12 @@ test('one selected private occurrence is downloaded once and the preview resets'
   f.wrapper.update();
   expect(f.wrapper.find('input[type="checkbox"]').map(input => input.prop('checked')))
     .toEqual([false, false]);
+  expect(f.wrapper.find('[src^="blob:synthetic-"]')).toHaveLength(0);
+  expect(f.wrapper.find('.CommunicationSupportPanel__privatePlaceholder')).toHaveLength(2);
   f.wrapper.find('input[type="checkbox"]').at(1).simulate('change');
+  f.wrapper.update();
+  expect(f.wrapper.find('img[src^="blob:synthetic-"]').map(img => img.prop('src')))
+    .toEqual([second.image]);
   await act(async () => {
     await shareAction(f.wrapper.update(), '确认本次下载')();
   });

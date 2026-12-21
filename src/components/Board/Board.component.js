@@ -675,7 +675,12 @@ export class Board extends Component {
       activePictogramSortMode
     );
     const tiles = this.renderTiles(displayBoardTiles);
-    const cols = DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
+    const displayCols = DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
+    const patientBrowsing = this.isPatientBrowsing();
+    // Keep the first two communication choices side by side on a phone.
+    const cols = patientBrowsing && displayCols?.xxs === 1
+      ? { ...displayCols, xs: 2, xxs: 2 }
+      : displayCols;
     const isLoggedIn = !!userData.email;
     const isNavigationButtonsOnTheSide =
       navigationSettings.navigationButtonsStyle === undefined ||
@@ -714,6 +719,7 @@ export class Board extends Component {
             <CommunicationSupportFeature
               variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
               outputBarVisible={!this.props.displaySettings.hideOutputActive}
+              dockSuggestions={patientBrowsing}
               demoMode={this.props.demoMode}
               pictogramOrdering={this.state.pictogramOrdering}
               onPictogramUsed={this.handlePictogramUsed}

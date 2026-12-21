@@ -126,9 +126,18 @@
 .Board--receive .BoardSideButtonsContainer,
 .Board--receive .Board__communicator-toolbar,
 .Board--receive .Board__edit-toolbar { display: none; }
-.Board--patientBrowsing { overflow: hidden; }
+.Board--patientBrowsing { overflow-y: auto; }
 .Board--patientBrowsing .Board__output { flex: 0 0 auto; }
-.Board--patientBrowsing .BoardSideButtonsContainer { min-height: 0; overflow: hidden; }
+.Board--patientBrowsing .Board__communicationSupport {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+}
+.Board--patientBrowsing .BoardSideButtonsContainer {
+  min-height: min(150px, 30vh);
+  min-height: min(150px, 30dvh);
+  overflow: hidden;
+}
 .Board--patientBrowsing .Board__tiles {
   min-height: 0;
   overflow-y: auto;

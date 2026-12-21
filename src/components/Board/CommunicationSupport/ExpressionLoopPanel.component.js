@@ -10,6 +10,7 @@ import React, {
   useState
 } from 'react';
 import PropTypes from 'prop-types';
+import { createPortal } from 'react-dom';
 import ImageRepairControls from './ImageRepairControls.component';
 import ExpressionSequenceSort from './ExpressionSequenceSort.component';
 import { careErrorMessage } from '../../../common/communicationSupport/careErrors';
@@ -382,6 +383,7 @@ export default function ExpressionLoopPanel({
   latestConfirmedExpression,
   renderPictureSearch,
   outputBarVisible = false,
+  suggestionDock = null,
   clarificationActive = false,
   clarificationAdoptedChoice = null,
   onClarificationAdoptedHandled = null,
@@ -496,6 +498,12 @@ export default function ExpressionLoopPanel({
   const [showPictureTools, setShowPictureTools] = useState(false);
   const [showSentenceTools, setShowSentenceTools] = useState(false);
   const [showPictogramSuggestions, setShowPictogramSuggestions] = useState(true);
+  const suggestionListRef = useRef(null);
+  useEffect(() => {
+    if (!suggestionDock) return;
+    if (suggestionListRef.current) suggestionListRef.current.scrollLeft = 0;
+    setShowPictogramSuggestions(true);
+  }, [suggestionDock, outputSignature]);
   const [stopHasFocus, setStopHasFocus] = useState(false);
   const [autoReadState, setAutoReadState] = useState({
     status: SELECTED_TILE_AUTO_READ_STATUS.idle,
@@ -625,6 +633,17 @@ export default function ExpressionLoopPanel({
   const [expressionConfirmError, setExpressionConfirmError] = useState('');
   const [sourcePrompt, setSourcePrompt] = useState(null);
   const sourcePromptRef = useRef(null);
+  const revealSourceChoices = useCallback(element => {
+    const workspace = element?.closest(
+      '.Board--patientBrowsing .CommunicationSupportPanel__workspace'
+    );
+    if (!workspace) return;
+    const group = element.getBoundingClientRect();
+    const viewport = workspace.getBoundingClientRect();
+    if (group.top < viewport.top || group.bottom > viewport.bottom) {
+      workspace.scrollTop += group.top - viewport.top - 8;
+    }
+  }, []);
   const [isSharingExpression, setIsSharingExpression] = useState(false);
   const [expressionShareNotice, setExpressionShareNotice] = useState('');
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
@@ -2698,6 +2717,7 @@ export default function ExpressionLoopPanel({
     proposedSentence && (
       <div
         className="ExpressionSources"
+        ref={revealSourceChoices}
         role="group"
         aria-label="确认当前这句的方式"
       >
@@ -2817,6 +2837,65 @@ export default function ExpressionLoopPanel({
     />
   );
 
+  const suggestionStrip = pictogramSuggestions.tiles.length > 0 && (
+    <div
+      className="CommunicationSupportPanel__pictogramSuggestions"
+      data-testid="expression-pictogram-suggestions"
+      role="group"
+      aria-label={
+        pictogramSuggestions.mode ===
+        PICTOGRAM_SUGGESTION_MODES.recent
+          ? copy.recentPictograms
+          : copy.nextPictograms
+      }
+    >
+      <div className="CommunicationSupportPanel__suggestionHeader">
+        <strong>
+          {pictogramSuggestions.mode ===
+          PICTOGRAM_SUGGESTION_MODES.recent
+            ? copy.recentPictograms
+            : copy.nextPictograms}
+        </strong>
+        <span>{copy.pictogramSuggestionsHint}</span>
+        <Button
+          size="small"
+          className="CommunicationSupportPanel__suggestionToggle"
+          data-auto-read-control="true"
+          aria-expanded={showPictogramSuggestions}
+          aria-controls="expression-pictogram-suggestion-list"
+          onClick={() =>
+            setShowPictogramSuggestions(current => !current)
+          }
+        >
+          {showPictogramSuggestions
+            ? copy.collapseSuggestions
+            : copy.expandSuggestions}
+        </Button>
+      </div>
+      {showPictogramSuggestions && (
+        <div
+          id="expression-pictogram-suggestion-list"
+          className="CommunicationSupportPanel__suggestionList"
+          ref={suggestionListRef}
+          tabIndex={0}
+        >
+          {pictogramSuggestions.tiles.map(tile => (
+            <button
+              type="button"
+              className="CommunicationSupportPanel__pictogramSuggestion"
+              key={`${tile.boardId}:${tile.id}`}
+              onClick={() => handlePictogramSuggestion(tile)}
+              aria-label={`${copy.nextPictograms}：${tile.label}`}
+            >
+              {tile.image && <img src={tile.image} alt="" />}
+              <span>{tile.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div
       className="CommunicationSupportPanel__content CommunicationSupportPanel__content--expression"
@@ -2876,61 +2955,9 @@ export default function ExpressionLoopPanel({
           >
             {showPictureTools ? '收起图卡工具' : '编辑图卡'}
           </Button>
-          {pictogramSuggestions.tiles.length > 0 && (
-            <div
-              className="CommunicationSupportPanel__pictogramSuggestions"
-              data-testid="expression-pictogram-suggestions"
-              aria-label={
-                pictogramSuggestions.mode ===
-                PICTOGRAM_SUGGESTION_MODES.recent
-                  ? copy.recentPictograms
-                  : copy.nextPictograms
-              }
-            >
-              <div className="CommunicationSupportPanel__suggestionHeader">
-                <strong>
-                  {pictogramSuggestions.mode ===
-                  PICTOGRAM_SUGGESTION_MODES.recent
-                    ? copy.recentPictograms
-                    : copy.nextPictograms}
-                </strong>
-                <span>{copy.pictogramSuggestionsHint}</span>
-                <Button
-                  size="small"
-                  className="CommunicationSupportPanel__suggestionToggle"
-                  data-auto-read-control="true"
-                  aria-expanded={showPictogramSuggestions}
-                  aria-controls="expression-pictogram-suggestion-list"
-                  onClick={() =>
-                    setShowPictogramSuggestions(current => !current)
-                  }
-                >
-                  {showPictogramSuggestions
-                    ? copy.collapseSuggestions
-                    : copy.expandSuggestions}
-                </Button>
-              </div>
-              {showPictogramSuggestions && (
-                <div
-                  id="expression-pictogram-suggestion-list"
-                  className="CommunicationSupportPanel__suggestionList"
-                >
-                  {pictogramSuggestions.tiles.map(tile => (
-                    <button
-                      type="button"
-                      className="CommunicationSupportPanel__pictogramSuggestion"
-                      key={`${tile.boardId}:${tile.id}`}
-                      onClick={() => handlePictogramSuggestion(tile)}
-                      aria-label={`${copy.nextPictograms}：${tile.label}`}
-                    >
-                      {tile.image && <img src={tile.image} alt="" />}
-                      <span>{tile.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          {suggestionDock && output.length
+            ? (active && createPortal(suggestionStrip, suggestionDock))
+            : suggestionStrip}
           {showPictureTools && output.length > 1 && (
             <ExpressionSequenceSort
               sequence={output}
@@ -3781,6 +3808,7 @@ ExpressionLoopPanel.propTypes = {
   latestConfirmedExpression: PropTypes.object,
   renderPictureSearch: PropTypes.func,
   outputBarVisible: PropTypes.bool,
+  suggestionDock: PropTypes.object,
   clarificationActive: PropTypes.bool,
   clarificationAdoptedChoice: PropTypes.shape({
     requestId: PropTypes.string.isRequired,

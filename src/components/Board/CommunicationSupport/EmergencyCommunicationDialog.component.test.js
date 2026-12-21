@@ -1,11 +1,37 @@
 import React from 'react';
 import { mount } from 'enzyme';
+import { act } from 'react-dom/test-utils';
 import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.component';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import { EMERGENCY_COMMUNICATION_PHRASES } from '../../../common/communicationSupport/emergencyCommunication';
 
 describe('EmergencyCommunicationDialog', () => {
+  test('shows large-text fallback for an empty system voice list and keeps stop available', () => {
+    const original = window.speechSynthesis;
+    const engine = new EventTarget();
+    engine.getVoices = jest.fn().mockReturnValue([]);
+    window.speechSynthesis = engine;
+    const onStop = jest.fn();
+    const wrapper = mount(
+      <EmergencyCommunicationDialog open onStop={onStop} onClose={jest.fn()}
+        onSpeak={jest.fn()} onConfirm={jest.fn()} />
+    );
+    try {
+      expect(wrapper.text()).toContain('当前设备无可用语音，请直接向对方展示大字');
+      wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
+      expect(wrapper.find('[role="status"]').text()).toBe('帮帮我');
+      wrapper.find('button[aria-label="停止播报"]').simulate('click');
+      expect(onStop).toHaveBeenCalledTimes(1);
+
+      engine.getVoices.mockReturnValue([{ lang: 'zh-CN' }]);
+      act(() => { engine.dispatchEvent(new Event('voiceschanged')); });
+      expect(wrapper.update().text()).not.toContain('当前设备无可用语音');
+    } finally {
+      wrapper.unmount();
+      window.speechSynthesis = original;
+    }
+  });
   test('speaks and records an emergency phrase from an independent screen', () => {
     const onSpeak = jest.fn();
     const onConfirm = jest.fn();

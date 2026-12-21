@@ -1436,7 +1436,7 @@ describe('H26 / S05 first-card suggestions and default-off timed auto-read', () 
         name: '核心',
         tiles: [
           { id: 'dont-want', label: '不要', tuyujiaCategory: 'core' },
-          { id: 'give-me', label: '递给我', tuyujiaCategory: 'action' }
+          { id: 'give-me', label: '递给我', image: '/symbols/tuyujia/hand-to-me.svg', tuyujiaCategory: 'action' }
         ]
       }),
       createBoardDTO({
@@ -1535,6 +1535,31 @@ describe('H26 / S05 first-card suggestions and default-off timed auto-read', () 
     expect(onPictogramUsed).toHaveBeenCalledWith('core', 'dont-want');
     expect(onApplyOutput).toHaveBeenCalledWith([waterTile, boards[0].tiles[0]]);
     wrapper.unmount();
+  });
+
+  test('keeps the mobile suggestion cards outside the scrollable expression workspace', () => {
+    const boards = makeDrinkBoards();
+    const water = boards[1].tiles[1];
+    const dock = document.createElement('div');
+    const onApplyOutput = jest.fn();
+    const wrapper = mount(
+      <ExpressionLoopPanel active suggestionDock={dock} output={[water]}
+        boards={boards} activeBoardId="drinks" onApplyOutput={onApplyOutput} onPictogramUsed={jest.fn()}
+        onSpeak={jest.fn()} onCancelSpeech={jest.fn()} onSavePhrase={jest.fn()}
+        onAppendHistory={jest.fn()} />
+    );
+    try {
+      const rail = dock.querySelector('.CommunicationSupportPanel__suggestionList');
+      expect(rail.tabIndex).toBe(0);
+      const choice = [...rail.querySelectorAll('button')].find(node => node.textContent === '递给我');
+      expect(choice.querySelector('img').getAttribute('src')).toBe('/symbols/tuyujia/hand-to-me.svg');
+      expect(wrapper.getDOMNode().contains(choice)).toBe(false);
+      wrapper.find('button.CommunicationSupportPanel__pictogramSuggestion')
+        .filterWhere(node => node.text() === '递给我').simulate('click');
+      expect(onApplyOutput).toHaveBeenCalledWith([water, boards[0].tiles[1]]);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   test('S05 auto-read stays off by default even with legacy candidateAutoplayDelaySeconds', () => {

@@ -18,6 +18,22 @@ export default function EmergencyCommunicationDialog({
   onConfirm
 }) {
   const [selected, setSelected] = useState(null);
+  const [hasSystemVoice, setHasSystemVoice] = useState(true);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const engine = window.speechSynthesis;
+    function updateVoices() {
+      try {
+        setHasSystemVoice(Boolean(engine?.getVoices?.()?.length));
+      } catch (_) {
+        setHasSystemVoice(false);
+      }
+    }
+    updateVoices();
+    engine?.addEventListener?.('voiceschanged', updateVoices);
+    return () => engine?.removeEventListener?.('voiceschanged', updateVoices);
+  }, [open]);
 
   useEffect(
     () => {
@@ -77,7 +93,9 @@ export default function EmergencyCommunicationDialog({
       </div>
       <DialogContent className="CommunicationSupportPanel__emergencyScreen">
         <p className="CommunicationSupportPanel__emergencyHint">
-          点击一句立即朗读；文字会同时放大显示，便于无法听清时直接查看。
+          {hasSystemVoice
+            ? '点击一句立即朗读；文字会同时放大显示，便于无法听清时直接查看。'
+            : '当前设备无可用语音，请直接向对方展示大字'}
         </p>
         {selected && (
           <div
