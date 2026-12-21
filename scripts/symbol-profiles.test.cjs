@@ -51,6 +51,15 @@ test('model-only observations stay separate from previous target tests', () => {
   assert.equal(reviewed.find(a => a.modelReview.id === 'G26-062').senses[0].labels.zh, '四分之三');
 });
 
+test('the medical shortcut adds a navigation use while preserving the body image review', () => {
+  const body = lookup('mulberry/body_outline.svg');
+  const navigation = body.senses.filter(sense => sense.usage === 'navigation');
+  assert.equal(body.modelReview.id, 'G01-005');
+  assert.deepEqual(navigation.map(sense => sense.boardId), ['root', 'SkmWY6DhwpW']);
+  assert.deepEqual(navigation.map(sense => sense.labels.zh), ['身体', '身体']);
+  assert.equal(navigation[1].finalReview.id, 'B12-R010-medical-navigation');
+});
+
 test('changed image or meanings invalidate the model review', () => {
   const asset = data.assets.find(a => a.modelReview);
   const review = require('./symbol-model-reviews.json')[asset.image];

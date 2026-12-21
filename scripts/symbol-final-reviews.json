@@ -7167,6 +7167,14 @@
         "usage": "navigation",
         "id": "G01-005-0572",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "SkmWY6DhwpW",
+        "tileId": "tyj-medical-body-entry-v1",
+        "usage": "navigation",
+        "id": "B12-R010-medical-navigation",
+        "decision": "医疗入口复用身体图标",
+        "addedAfterReview": true
       }
     ]
   },
