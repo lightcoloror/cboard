@@ -68,6 +68,26 @@
   min-height: 0;
 }
 
+.Board--patientBrowsing .Board__auxiliary {
+  display: grid;
+  grid-template-rows: 1fr;
+  flex: 0 0 auto;
+  transition: grid-template-rows 160ms ease-out;
+}
+
+.Board--patientBrowsing .Board__auxiliaryContent {
+  min-height: 0;
+  overflow: clip;
+}
+
+.Board--auxiliaryCollapsed .Board__auxiliary {
+  grid-template-rows: 0fr;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .Board--patientBrowsing .Board__auxiliary { transition: none; }
+}
+
 .Board__loading {
   color: rgb(121, 22, 254);
   position: fixed;
@@ -136,6 +156,11 @@
 .Board--overlayOpen .Board__tiles,
 .Board--overlayOpen .Board__tiles--fixed > div { overflow: hidden; }
 .Board--patientBrowsing .Board__fixedPage { height: 450px; }
+.Board--patientBrowsing .Board__tiles,
+.Board--patientBrowsing .Board__tiles--fixed > div {
+  overflow-anchor: none;
+  overscroll-behavior-y: none;
+}
 
 .Board__output:not(:has(.SymbolOutput)) { display: none; }
 .Board__speechNotice { padding-inline: 8px; color: #344d48; background: #f2f7f5; }
