@@ -133,7 +133,7 @@ async function collapsePatientTabs({ page, row, outputDir }) {
   assert.deepEqual(after.horizontalOverflow, [0, 0, 0]);
   assert.deepEqual(await emergencyButton.boundingBox(), emergencyBefore,
     '收起微信引导条或 Tab 时紧急求助按钮发生位移');
-  for (const control of [emergencyButton, back(page), button(bar, '退格'), button(bar, '清空')]) {
+  for (const control of [emergencyButton, back(page), button(bar, '删一个'), button(bar, '清空')]) {
     assert.equal(await hitInViewport(control), true, '收起后常驻控件被遮挡或移出视口');
   }
   assert.equal(await hitInViewport(output(page).first()), true, '已选图卡不可见');
@@ -250,7 +250,7 @@ async function fullscreen(page, row) {
   await fillAndGenerate(page, '想喝水');
   const full = results(page).getByRole('button', { name: /^(全屏展示|确认并全屏播报)$/ });
   await full.click();
-  const dialog = page.getByRole('dialog', { name: '接收端全屏展示' });
+  const dialog = page.getByRole('dialog', { name: '大字给 TA 看' });
   await check(dialog).toBeVisible();
   row.viewports = [];
   for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -488,8 +488,29 @@ async function commonActionTextHitArea({ page, row }) {
   for (let press = 0; press < 4; press++) await clickText(menuContent, '解锁');
   await check(board).not.toHaveClass(/is-locked/);
 
+  await clickText(menuContent, '全屏');
+  await check.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await clickText(menuContent, '退出全屏');
+  await check.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await clickText(menuContent, '打印图板');
+  const printDialog = page.locator('[role="dialog"]').filter({ hasText: /打印当前|下载当前/ }).last();
+  await check(printDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await check(printDialog).toBeHidden();
+  await clickText(menuContent, '分享图板');
+  const shareDialog = page.locator('.ShareDialog__container');
+  await check(shareDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await check(shareDialog).toBeHidden();
   await clickText(menuContent, '设置');
   await check(page).toHaveURL(/\/settings(?:\/|$)/);
+  await page.goBack();
+  await openMenu();
+  for (let press = 0; press < 4 && await menuContent.getByText('解锁', { exact: true }).isVisible(); press++) {
+    await clickText(menuContent, '解锁');
+  }
+  await clickText(menuContent, '帮助');
+  await check(page).toHaveURL(/\/settings\/help$/);
   if (actions.has('听数字')) {
     await openBoard(page);
     await openMenu();
@@ -512,9 +533,10 @@ const cases = [
     await check(back(page)).toBeHidden();
     await check(output(page)).toHaveText(['我要喝水', '洗手']);
     const bar = page.locator('.Board__output');
-    await button(bar, '退格').click();
+    await button(bar, '删一个').click();
     await check(output(page)).toHaveText(['我要喝水']);
     await button(bar, '清空').click();
+    await button(page, '确认清空').click();
     await check(output(page)).toHaveCount(0);
   } },
   { id: 'nested-return-keeps-output', test: async ({ page, row }) => {
@@ -618,7 +640,7 @@ const cases = [
     }
     await button(page, '紧急求助').click();
     const dialog = page.getByRole('dialog', { name: '紧急求助' });
-    await dialog.getByRole('button', { name: /^朗读紧急短句/ }).first().click();
+    await dialog.getByRole('button', { name: /^(朗读|显示)紧急短句/ }).first().click();
     try {
       await check.poll(() => page.evaluate(() => window.batchNativeSpeech), { timeout: 12000 })
         .toEqual({ completed: 1, localChinese: true, nativeEvents: ['start', 'end'] });

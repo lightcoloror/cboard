@@ -12,13 +12,14 @@ const propTypes = {
    * If true, button will be disabled
    */
   disabled: PropTypes.bool,
+  showLabel: PropTypes.bool,
   /**
    * @ignore
    */
   intl: intlShape.isRequired
 };
 
-const FullScreenButton = ({ disabled, intl }) => {
+const FullScreenButton = ({ disabled, intl, showLabel }) => {
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const requestFullscreen = useCallback(element => {
@@ -95,6 +96,7 @@ const FullScreenButton = ({ disabled, intl }) => {
     <IconButton
       disabled={disabled}
       label={fullScreenLabel}
+      visibleLabel={showLabel ? fullScreenLabel : undefined}
       onClick={handleClick}
     >
       {isFullScreen ? <FullscreenExitIcon /> : <FullscreenIcon />}

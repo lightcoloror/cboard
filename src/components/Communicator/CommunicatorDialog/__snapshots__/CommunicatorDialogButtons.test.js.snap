@@ -30,25 +30,51 @@ exports[`CommunicatorDialogButtons tests default renderer 1`] = `
       onClose={[Function]}
       open={false}
     >
-      <WithStyles(ForwardRef(MenuItem))>
-        <Link
-          to="/settings/help"
-        >
+      <WithStyles(ForwardRef(MenuItem))
+        component={
+          Object {
+            "$$typeof": Symbol(react.forward_ref),
+            "propTypes": Object {
+              "innerRef": [Function],
+              "onClick": [Function],
+              "replace": [Function],
+              "target": [Function],
+              "to": [Function],
+            },
+            "render": [Function],
+          }
+        }
+        onClick={[Function]}
+        style={
+          Object {
+            "minHeight": 48,
+          }
+        }
+        to="/settings/help"
+      >
+        <span>
           <FormattedMessage
             values={Object {}}
           />
-        </Link>
+        </span>
       </WithStyles(ForwardRef(MenuItem))>
-      <WithStyles(ForwardRef(MenuItem))>
-        <a
-          href="https://www.cboard.io/terms-of-use/"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
+      <WithStyles(ForwardRef(MenuItem))
+        component="a"
+        href="https://www.cboard.io/terms-of-use/"
+        onClick={[Function]}
+        rel="noopener noreferrer"
+        style={
+          Object {
+            "minHeight": 48,
+          }
+        }
+        target="_blank"
+      >
+        <span>
           <FormattedMessage
             values={Object {}}
           />
-        </a>
+        </span>
       </WithStyles(ForwardRef(MenuItem))>
     </WithStyles(ForwardRef(Menu))>
   </div>
@@ -85,25 +111,51 @@ exports[`CommunicatorDialogButtons tests menu behavior 1`] = `
       onClose={[Function]}
       open={false}
     >
-      <WithStyles(ForwardRef(MenuItem))>
-        <Link
-          to="/settings/help"
-        >
+      <WithStyles(ForwardRef(MenuItem))
+        component={
+          Object {
+            "$$typeof": Symbol(react.forward_ref),
+            "propTypes": Object {
+              "innerRef": [Function],
+              "onClick": [Function],
+              "replace": [Function],
+              "target": [Function],
+              "to": [Function],
+            },
+            "render": [Function],
+          }
+        }
+        onClick={[Function]}
+        style={
+          Object {
+            "minHeight": 48,
+          }
+        }
+        to="/settings/help"
+      >
+        <span>
           <FormattedMessage
             values={Object {}}
           />
-        </Link>
+        </span>
       </WithStyles(ForwardRef(MenuItem))>
-      <WithStyles(ForwardRef(MenuItem))>
-        <a
-          href="https://www.cboard.io/terms-of-use/"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
+      <WithStyles(ForwardRef(MenuItem))
+        component="a"
+        href="https://www.cboard.io/terms-of-use/"
+        onClick={[Function]}
+        rel="noopener noreferrer"
+        style={
+          Object {
+            "minHeight": 48,
+          }
+        }
+        target="_blank"
+      >
+        <span>
           <FormattedMessage
             values={Object {}}
           />
-        </a>
+        </span>
       </WithStyles(ForwardRef(MenuItem))>
     </WithStyles(ForwardRef(Menu))>
   </div>
@@ -140,25 +192,51 @@ exports[`CommunicatorDialogButtons tests menu behavior 2`] = `
       onClose={[Function]}
       open={true}
     >
-      <WithStyles(ForwardRef(MenuItem))>
-        <Link
-          to="/settings/help"
-        >
+      <WithStyles(ForwardRef(MenuItem))
+        component={
+          Object {
+            "$$typeof": Symbol(react.forward_ref),
+            "propTypes": Object {
+              "innerRef": [Function],
+              "onClick": [Function],
+              "replace": [Function],
+              "target": [Function],
+              "to": [Function],
+            },
+            "render": [Function],
+          }
+        }
+        onClick={[Function]}
+        style={
+          Object {
+            "minHeight": 48,
+          }
+        }
+        to="/settings/help"
+      >
+        <span>
           <FormattedMessage
             values={Object {}}
           />
-        </Link>
+        </span>
       </WithStyles(ForwardRef(MenuItem))>
-      <WithStyles(ForwardRef(MenuItem))>
-        <a
-          href="https://www.cboard.io/terms-of-use/"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
+      <WithStyles(ForwardRef(MenuItem))
+        component="a"
+        href="https://www.cboard.io/terms-of-use/"
+        onClick={[Function]}
+        rel="noopener noreferrer"
+        style={
+          Object {
+            "minHeight": 48,
+          }
+        }
+        target="_blank"
+      >
+        <span>
           <FormattedMessage
             values={Object {}}
           />
-        </a>
+        </span>
       </WithStyles(ForwardRef(MenuItem))>
     </WithStyles(ForwardRef(Menu))>
   </div>

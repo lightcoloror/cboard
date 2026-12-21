@@ -245,18 +245,22 @@ test('unmount prevents late callbacks from remaining current', async () => {
 
 test('unexpected failure clears busy state and permits explicit retry', async () => {
   const f = fixture({
+    items: [{ id: 'person-a', label: '合成人甲', personId: 'a', image: 'blob:synthetic-a' }],
     onShare: jest
       .fn()
       .mockRejectedValueOnce(new Error('synthetic offline'))
       .mockResolvedValueOnce(done)
   });
   act(() => { f.openPreview(); });
+  f.wrapper.update().find('input[type="checkbox"]').simulate('change');
   await act(async () => {
     await f.share();
   });
   f.wrapper.update();
-  expect(f.wrapper.text()).toContain('图片分享失败');
-  act(() => { f.openPreview(); });
+  expect(f.wrapper.text()).toContain('未能分享图片。可重试或下载。');
+  expect(f.wrapper.find('input[type="checkbox"]').prop('checked')).toBe(true);
+  expect(f.wrapper.find('input[type="checkbox"]').prop('disabled')).toBe(false);
+  expect(f.props.onShare.mock.calls[0][1].isCurrent()).toBe(false);
   await act(async () => {
     await f.share();
   });

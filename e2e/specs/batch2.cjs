@@ -3,7 +3,7 @@ const path = require('node:path');
 const { back, boardTile, button, check, enter, input, mode, openBoard, output, results, textToTiles } =
   require('../helpers/board-navigator.cjs');
 
-const receiver = page => page.getByRole('dialog', { name: '接收端全屏展示' });
+const receiver = page => page.getByRole('dialog', { name: '大字给 TA 看' });
 const pictureItems = dialog => dialog.locator('[data-picture-index]');
 const sequence = dialog => pictureItems(dialog).evaluateAll(items => items.map(item => [
   item.getAttribute('data-picture-index'),

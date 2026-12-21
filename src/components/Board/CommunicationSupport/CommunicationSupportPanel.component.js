@@ -3,6 +3,7 @@ import { buildCommunicationTileCatalog } from '../../../common/communicationSupp
 import { clearSavedPhraseUndoSession } from '../../../common/communicationSupport/savedPhraseUse';
 import { isUnreleasedPictogramSearchResult } from '../../../common/communicationSupport/pictogramSemantics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import CareExpressionBoard from '../../Care/CareExpressionBoard';
 import ListenNumbersEntryButton from '../../ListenNumbers/ListenNumbersEntryButton.component';
@@ -358,7 +359,7 @@ const DEFAULT_COPY = {
   caregiverTools: '照护工具',
   collapseExpress: '收起患者表达',
   receiverDialogTitle: '接收理解',
-  receiverDialogSubtitle: '照护者输入或说出文字，确认分词后转换为图片序列。',
+  receiverDialogSubtitle: '照护者输入或说出一句话，再核对需要展示的图片。',
   returnToBoard: '返回图板',
   previewLabel: '预览图片',
   emptyPreview: '无',
@@ -371,7 +372,7 @@ const DEFAULT_COPY = {
   replaceSymbol: '替换图片',
   searchPlaceholder: '搜索标签或同义词',
   close: '关闭',
-  fullscreenTitle: '接收端全屏展示',
+  fullscreenTitle: '大字给 TA 看',
   replaceAction: '换图',
   sourceBoard: '来源板',
   moveLeft: '左移',
@@ -553,6 +554,7 @@ function CommunicationSupportWorkspace({
     () => simplified ? savedMode === 'receive' : initiallyExpanded && initialMode === 'receive'
   );
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [simpleMenuElement, setSimpleMenuElement] = useState(null);
   const workspaceTrigger = useRef(null);
   const showReceiver = receiverSelected && (!boardWorkspace || workspaceOpen);
   const [showCaregiverTools, setShowCaregiverTools] = useState(false);
@@ -1588,14 +1590,21 @@ function CommunicationSupportWorkspace({
               onCancelSpeech();
               setShowEmergency(true);
             }} label="紧急求助" ariaLabel="紧急求助" />}
-          <details className="CommunicationSupportPanel__simpleMenu">
-            <summary aria-label="更多菜单">⋮</summary>
-            <div className="CommunicationSupportPanel__simpleMenuContent">
-              <Button startIcon={<ActionPictogramIcon kind="receive" size={24} />} onClick={onOpenGuide}>使用引导</Button>
-              <ListenNumbersEntryButton />
-              <Button startIcon={<ActionPictogramIcon kind="care" size={24} />} onClick={() => setShowCaregiverTools(value => !value)}>照护工具</Button>
-              {navigationMenu}
-            </div>
+          <details className="CommunicationSupportPanel__simpleMenu" ref={setSimpleMenuElement}
+            onClick={event => event.stopPropagation()}>
+            {/* Delegate menu events here, before the scanner handles clicks on document.body. */}
+            {simpleMenuElement && createPortal(
+              <>
+                <summary aria-label="更多菜单">⋮</summary>
+                <div className="CommunicationSupportPanel__simpleMenuContent">
+                  <Button startIcon={<ActionPictogramIcon kind="receive" size={24} />} onClick={onOpenGuide}>使用引导</Button>
+                  <ListenNumbersEntryButton />
+                  <Button startIcon={<ActionPictogramIcon kind="care" size={24} />} onClick={() => setShowCaregiverTools(value => !value)}>照护工具</Button>
+                  {navigationMenu}
+                </div>
+              </>,
+              simpleMenuElement
+            )}
           </details>
         </div>
         <div className="CommunicationSupportPanel__collapsibleHeader">

@@ -205,7 +205,7 @@ async function h14BrokenImageAndSlowCache({ page, row, outputDir }) {
   const emergencyDialog = page.getByRole('dialog', { name: '紧急求助' });
   await check(emergencyDialog).toBeVisible();
   const firstPhrase = emergencyDialog
-    .getByRole('button', { name: /^朗读紧急短句/ })
+    .getByRole('button', { name: /^(朗读|显示)紧急短句/ })
     .first();
   await firstPhrase.click();
   await check(
@@ -220,6 +220,7 @@ async function h14BrokenImageAndSlowCache({ page, row, outputDir }) {
 
   const outputBar = page.locator('.Board__output');
   await button(outputBar, '清空').click();
+  await button(page, '确认清空').click();
   await check(output(page)).toHaveCount(0);
 
   row.h14 = {

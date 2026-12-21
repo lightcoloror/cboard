@@ -53,6 +53,9 @@ import {
   recordPictogramUsage
 } from '../../common/communicationSupport/localData';
 
+const AUXILIARY_SWIPE_THRESHOLD = 12;
+const BOARD_TOP_TOLERANCE = 1;
+
 export class Board extends Component {
   static propTypes = {
     board: PropTypes.shape({
@@ -158,6 +161,7 @@ export class Board extends Component {
       communicationOverlayOpen: false,
       suggestionDock: null,
       compactViewport: false,
+      boardAuxiliaryCollapsed: false,
       speechFailed: false,
       titleDialogValue: props.board && props.board.name ? props.board.name : '',
       pictogramSortMode: preferences.pictogramSortMode,
@@ -197,10 +201,14 @@ export class Board extends Component {
 
   componentDidUpdate(previousProps, previousState) {
     if (previousProps.board.id !== this.props.board.id) {
-      const scroller = (this.props.board.isFixed
-        ? this.fixedBoardContainerRef
-        : this.boardContainerRef).current;
+      this.endBoardSwipe();
+      const scroller = this.getBoardScroller();
       if (scroller) scroller.scrollTop = 0;
+    }
+
+    if (!this.isPatientBrowsing() && this.state.boardAuxiliaryCollapsed) {
+      this.endBoardSwipe();
+      this.setState({ boardAuxiliaryCollapsed: false });
     }
 
     const prevOutputLength = Array.isArray(previousProps.output)
@@ -260,6 +268,61 @@ export class Board extends Component {
     this.state.compactViewport &&
     !this.props.isSelecting &&
     !this.props.isSaving;
+
+  getBoardScroller = () =>
+    (this.props.board.isFixed ? this.fixedBoardContainerRef : this.boardContainerRef)
+      .current;
+
+  startBoardSwipe = ({ touches }) => {
+    this.endBoardSwipe();
+    if (!this.isPatientBrowsing() || this.state.communicationOverlayOpen ||
+        touches.length !== 1) return;
+    const { identifier, clientX, clientY } = touches[0];
+    this.boardSwipe = { identifier, clientX, clientY, pullOrigin: null };
+    if (this.getBoardScroller()?.scrollTop <= BOARD_TOP_TOLERANCE) {
+      this.boardSwipe.pullOrigin = clientY;
+    }
+  };
+
+  moveBoardSwipe = ({ touches }) => {
+    const swipe = this.boardSwipe;
+    if (!swipe) return;
+    if (touches.length !== 1 || touches[0].identifier !== swipe.identifier ||
+        !this.isPatientBrowsing() || this.state.communicationOverlayOpen) {
+      this.endBoardSwipe();
+      return;
+    }
+
+    const { clientX, clientY } = touches[0];
+    const deltaX = Math.abs(clientX - swipe.clientX);
+    const deltaY = clientY - swipe.clientY;
+    if (deltaX >= AUXILIARY_SWIPE_THRESHOLD && deltaX > Math.abs(deltaY)) {
+      this.endBoardSwipe();
+      return;
+    }
+
+    if (!this.state.boardAuxiliaryCollapsed) {
+      if (deltaY > -AUXILIARY_SWIPE_THRESHOLD) return;
+      this.endBoardSwipe();
+      this.setState({ boardAuxiliaryCollapsed: true });
+      return;
+    }
+
+    // Start measuring a pull only after the real grid scroller reaches its top.
+    // Scrolling, momentum and a layout-induced clamp alone cannot reopen the bars.
+    if (!(this.getBoardScroller()?.scrollTop <= BOARD_TOP_TOLERANCE)) {
+      swipe.pullOrigin = null;
+      return;
+    }
+    swipe.pullOrigin = Math.min(swipe.pullOrigin ?? clientY, clientY);
+    if (clientY - swipe.pullOrigin < AUXILIARY_SWIPE_THRESHOLD) return;
+    this.endBoardSwipe();
+    this.setState({ boardAuxiliaryCollapsed: false });
+  };
+
+  endBoardSwipe = () => {
+    this.boardSwipe = null;
+  };
 
   setSuggestionDock = suggestionDock => this.setState({ suggestionDock });
 
@@ -563,6 +626,7 @@ export class Board extends Component {
     const tiles = this.renderTiles(displayBoardTiles);
     const displayCols = DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const patientBrowsing = this.isPatientBrowsing();
+    const auxiliaryCollapsed = patientBrowsing && this.state.boardAuxiliaryCollapsed;
     // Keep the first two communication choices side by side on a phone.
     const cols = patientBrowsing && displayCols?.xxs === 1
       ? { ...displayCols, xs: 2, xxs: 2 }
@@ -584,6 +648,7 @@ export class Board extends Component {
           className={classNames('Board', {
             'is-locked': this.props.isLocked,
             'Board--patientBrowsing': patientBrowsing,
+            'Board--auxiliaryCollapsed': auxiliaryCollapsed,
             'Board--overlayOpen': this.state.communicationOverlayOpen
           })}
         >
@@ -596,55 +661,56 @@ export class Board extends Component {
             reopen={this.state.welcomeReopen}
             onClose={() => this.setState({ welcomeReopen: false })}
           />
-          <div className="Board__communicationSupport">
-            <CommunicationSupportFeature
-              variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
-              outputBarVisible={!this.props.displaySettings.hideOutputActive}
-              boardWorkspace
-              suggestionDock={this.state.suggestionDock}
-              demoMode={this.props.demoMode}
-              pictogramOrdering={this.state.pictogramOrdering}
-              onPictogramUsed={this.handlePictogramUsed}
-              onRefreshPictogramOrdering={
-                this.handleRefreshPictogramDisplayOrder
-              }
-              onOverlayChange={this.handleCommunicationOverlayChange}
-              onOpenGuide={() => this.setState({ welcomeReopen: true })}
-              navigationMenu={
-                <Navbar
-                  compact
-                  className="Board__navbar"
-                  disabled={disableBackButton || isSelecting || isSaving}
-                  isLocked={isLocked}
-                  isScannerActive={this.props.scannerSettings.active}
-                  onBackClick={onRequestPreviousBoard}
-                  onLockClick={onLockClick}
-                  onDeactivateScannerClick={deactivateScanner}
-                  onLockNotify={onLockNotify}
-                  title={resolveBoardName(board, intl)}
-                  board={board}
-                  userData={userData}
-                  publishBoard={publishBoard}
-                  showNotification={this.props.showNotification}
+          <div className="Board__auxiliary Board__communicationSupport">
+            <div className="Board__auxiliaryContent" inert={auxiliaryCollapsed ? '' : undefined}>
+                <CommunicationSupportFeature
+                  variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
+                  outputBarVisible={!this.props.displaySettings.hideOutputActive}
+                  boardWorkspace
+                  suggestionDock={this.state.suggestionDock}
                   demoMode={this.props.demoMode}
+                  pictogramOrdering={this.state.pictogramOrdering}
+                  onPictogramUsed={this.handlePictogramUsed}
+                  onRefreshPictogramOrdering={
+                    this.handleRefreshPictogramDisplayOrder
+                  }
+                  onOverlayChange={this.handleCommunicationOverlayChange}
+                  onOpenGuide={() => this.setState({ welcomeReopen: true })}
+                  navigationMenu={
+                    <Navbar
+                      compact
+                      className="Board__navbar"
+                      disabled={disableBackButton || isSelecting || isSaving}
+                      isLocked={isLocked}
+                      isScannerActive={this.props.scannerSettings.active}
+                      onBackClick={onRequestPreviousBoard}
+                      onLockClick={onLockClick}
+                      onDeactivateScannerClick={deactivateScanner}
+                      onLockNotify={onLockNotify}
+                      title={resolveBoardName(board, intl)}
+                      board={board}
+                      userData={userData}
+                      publishBoard={publishBoard}
+                      showNotification={this.props.showNotification}
+                      demoMode={this.props.demoMode}
+                    />
+                  }
                 />
-              }
-            />
-          </div>
-
-          {this.state.speechFailed && (
-            <div className="Board__speechNotice" role="status">
-              暂时无法播放声音，可让身边的人看图{' '}
-              <Link
-                className="CommunicationSupportPanel__soundLink"
-                to="/settings/speech"
-              >
-                <ActionPictogramIcon kind="sound" size={24} />
-                声音设置
-              </Link>
-              <WeChatSpeechHint />
+              {this.state.speechFailed && (
+                <div className="Board__speechNotice" role="status">
+                  暂时无法播放声音，可让身边的人看图{' '}
+                  <Link
+                    className="CommunicationSupportPanel__soundLink"
+                    to="/settings/speech"
+                  >
+                    <ActionPictogramIcon kind="sound" size={24} />
+                    声音设置
+                  </Link>
+                  <WeChatSpeechHint />
+                </div>
+              )}
             </div>
-          )}
+          </div>
 
           <Scannable>
             <div
@@ -661,66 +727,70 @@ export class Board extends Component {
             ref={this.setSuggestionDock}
           />
 
-          {offlineVoiceAlert && (
-            <Alert
-              variant="filled"
-              severity="warning"
-              action={
-                <Button
-                  size="small"
-                  variant="outlined"
-                  style={{ color: 'white', borderColor: 'white' }}
-                  component={Link}
-                  to="/settings/speech"
+          <div className="Board__auxiliary">
+            <div className="Board__auxiliaryContent" inert={auxiliaryCollapsed ? '' : undefined}>
+              {offlineVoiceAlert && (
+                <Alert
+                  variant="filled"
+                  severity="warning"
+                  action={
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      style={{ color: 'white', borderColor: 'white' }}
+                      component={Link}
+                      to="/settings/speech"
+                    >
+                      {intl.formatMessage(messages.offlineChangeVoice)}
+                    </Button>
+                  }
                 >
-                  {intl.formatMessage(messages.offlineChangeVoice)}
-                </Button>
-              }
-            >
-              {intl.formatMessage(messages.offlineVoiceAlert)}
-            </Alert>
-          )}
+                  {intl.formatMessage(messages.offlineVoiceAlert)}
+                </Alert>
+              )}
 
-          <CommunicatorToolbar
-            className="Board__communicator-toolbar"
-            isSelecting={isSelecting || isSaving}
-          />
+              <CommunicatorToolbar
+                className="Board__communicator-toolbar"
+                isSelecting={isSelecting || isSaving}
+              />
 
-          <EditToolbar
-            board={board}
-            onBoardTitleClick={this.handleBoardTitleClick}
-            className="Board__edit-toolbar"
-            isSelectAll={isSelectAll}
-            isSelecting={isSelecting}
-            isSaving={isSaving}
-            isLoggedIn={isLoggedIn}
-            onAddClick={onAddClick}
-            isFixedBoard={isFixedBoard}
-            onDeleteClick={onDeleteClick}
-            deleteContextKey={this.props.deleteContextKey}
-            onEditClick={onEditClick}
-            onSaveBoardClick={onSaveBoardClick}
-            onSelectAllToggle={onSelectAllToggle}
-            onSelectClick={onSelectClick}
-            selectedItemsCount={selectedTileIds.length}
-            onBoardTypeChange={onBoardTypeChange}
-            onCopyTiles={onCopyTiles}
-            onPasteTiles={onPasteTiles}
-            copiedTiles={this.props.copiedTiles}
-          />
-          {this.props.galleryUndoControl}
-          {!disableBackButton && (
-            <div className="Board__subboardNavigation">
-              <button
-                type="button"
-                className="Board__subboardBack"
-                disabled={isSelecting || isSaving}
-                onClick={onRequestPreviousBoard}
-              >
-                ← 返回
-              </button>
+              <EditToolbar
+                board={board}
+                onBoardTitleClick={this.handleBoardTitleClick}
+                className="Board__edit-toolbar"
+                isSelectAll={isSelectAll}
+                isSelecting={isSelecting}
+                isSaving={isSaving}
+                isLoggedIn={isLoggedIn}
+                onAddClick={onAddClick}
+                isFixedBoard={isFixedBoard}
+                onDeleteClick={onDeleteClick}
+                deleteContextKey={this.props.deleteContextKey}
+                onEditClick={onEditClick}
+                onSaveBoardClick={onSaveBoardClick}
+                onSelectAllToggle={onSelectAllToggle}
+                onSelectClick={onSelectClick}
+                selectedItemsCount={selectedTileIds.length}
+                onBoardTypeChange={onBoardTypeChange}
+                onCopyTiles={onCopyTiles}
+                onPasteTiles={onPasteTiles}
+                copiedTiles={this.props.copiedTiles}
+              />
+              {this.props.galleryUndoControl}
+              {!disableBackButton && (
+                <div className="Board__subboardNavigation">
+                  <button
+                    type="button"
+                    className="Board__subboardBack"
+                    disabled={isSelecting || isSaving}
+                    onClick={onRequestPreviousBoard}
+                  >
+                    ← 返回
+                  </button>
+                </div>
+              )}
             </div>
-          )}
+          </div>
           <div className="BoardSideButtonsContainer">
             {navigationSettings.caBackButtonActive && (
               <NavigationButtons
@@ -747,6 +817,10 @@ export class Board extends Component {
                     isNavigationButtonsOnTheSide
                 })}
                 onKeyUp={this.handleBoardKeyUp}
+                onTouchStart={this.startBoardSwipe}
+                onTouchMove={this.moveBoardSwipe}
+                onTouchEnd={this.endBoardSwipe}
+                onTouchCancel={this.endBoardSwipe}
                 ref={this.boardContainerRef}
               >
                 {!board.isFixed &&

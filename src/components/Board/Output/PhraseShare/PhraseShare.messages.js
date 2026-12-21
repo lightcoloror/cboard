@@ -13,37 +13,12 @@ export default defineMessages({
     id: 'cboard.components.PhraseShare.copyPhrase',
     defaultMessage: 'Copy phrase'
   },
-  facebook: {
-    id: 'cboard.components.PhraseShare.facebook',
-    defaultMessage: 'Facebook'
+  systemShare: {
+    id: 'cboard.components.PhraseShare.systemShare',
+    defaultMessage: 'Share using this device'
   },
-  twitter: {
-    id: 'cboard.components.PhraseShare.twitter',
-    defaultMessage: 'Twitter'
-  },
-  email: {
-    id: 'cboard.components.PhraseShare.email',
-    defaultMessage: 'Email'
-  },
-  subject: {
-    id: 'cboard.components.PhraseShare.subject',
-    defaultMessage: 'Check out this email from Cboard user!'
-  },
-  whatsapp: {
-    id: 'cboard.components.PhraseShare.whatsapp',
-    defaultMessage: 'Whatsapp'
-  },
-  reddit: {
-    id: 'cboard.components.PhraseShare.reddit',
-    defaultMessage: 'Reddit'
+  shareFailed: {
+    id: 'cboard.components.PhraseShare.shareFailed',
+    defaultMessage: 'Could not share. Try copying the text.'
   }
-  // subject: {
-  //   id: 'cboard.components.PhraseShare.subject',
-  //   defaultMessage: 'Check out this board from Cboard!'
-  // },
-  // body: {
-  //   id: 'cboard.components.PhraseShare.body',
-  //   defaultMessage:
-  //     'Hello! I want to share a communication board from the Cboard tool. Please find it at: {url}'
-  // }
 });

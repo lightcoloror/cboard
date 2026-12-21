@@ -41,7 +41,7 @@ export default function CommunicationOnboardingDialog({ open, onComplete }) {
           </div>
           <p className="CommunicationSupportPanel__onboardingPrivacy">
             核心沟通不依赖网络。语音、AI
-            和在线补图不可用时，仍可继续点图、分词、人工修正和展示。
+            和在线补图不可用时，仍可继续点图、按词配图、修改和展示。
           </p>
         </div>
       </DialogContent>

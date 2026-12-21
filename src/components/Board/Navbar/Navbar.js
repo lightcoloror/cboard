@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { Link, withRouter } from 'react-router-dom';
 import classNames from 'classnames';
 import { Scannable } from 'react-scannable';
-import { IconButton } from '@material-ui/core';
+import IconButton from '../../UI/IconButton';
 import ScannerDeactivateIcon from '@material-ui/icons/ExploreOff';
 import BoardShare from '../BoardShare';
 import FullScreenButton from '../../UI/FullScreenButton';
@@ -138,6 +138,8 @@ export class Navbar extends React.Component {
             >
               <IconButton
                 className="Navbar__deactivateScanner"
+                label="停止扫描"
+                visibleLabel={compact ? "停止扫描" : undefined}
                 onClick={onDeactivateScannerClick}
               >
                 <ScannerDeactivateIcon />
@@ -145,14 +147,14 @@ export class Navbar extends React.Component {
             </div>
           )}
           {!isLocked && !demoMode && (
-            <HelpButton component={Link} to="/settings/help" />
+            <HelpButton component={Link} to="/settings/help" visibleLabel={compact ? "帮助" : undefined} />
           )}
         </div>
         <div className="Navbar__group Navbar__group--end">
           {!isLocked && (
             <React.Fragment>
-              <PrintBoardButton />
-              {!isCordova() && <FullScreenButton />}
+              <PrintBoardButton visibleLabel={compact ? "打印图板" : undefined} />
+              {!isCordova() && <FullScreenButton showLabel={compact} />}
               {!demoMode && (
                 <React.Fragment>
                   <SettingsButton
@@ -163,6 +165,7 @@ export class Navbar extends React.Component {
                   <BoardShare
                     label={intl.formatMessage(messages.share)}
                     intl={this.props.intl}
+                    visibleLabel={compact ? "分享图板" : undefined}
                     isPublic={isPublic}
                     isOwnBoard={isOwnBoard}
                     isLogged={isLogged}

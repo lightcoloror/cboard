@@ -247,7 +247,7 @@ export function createBrowserCommunicationSharePort(dependencies = {}) {
 
         if (!isCurrent()) return cancelled();
         if (destination === 'share') {
-          return { ok: false, message: '系统分享不可用。可返回预览，另行选择下载。' };
+          return { ok: false, message: '系统分享不可用。可重试或在预览里下载。' };
         }
         downloadBlob(blob, fileName);
         return {

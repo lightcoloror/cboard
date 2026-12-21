@@ -49,6 +49,67 @@ it('keeps one grid scroller mounted and locks it while the communication overlay
   wrapper.unmount();
 });
 
+describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', isFixed => {
+  let wrapper, scroller, tiles;
+  const touch = (clientY, clientX = 100, identifier = 0) => ({
+    touches: [{ identifier, clientX, clientY }]
+  });
+
+  beforeEach(() => {
+    wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', isFixed, tiles: [] }} />);
+    wrapper.setState({ compactViewport: true });
+    scroller = { scrollTop: 0 };
+    const instance = wrapper.instance();
+    (isFixed ? instance.fixedBoardContainerRef : instance.boardContainerRef).current = scroller;
+    tiles = () => wrapper.find('#BoardTilesContainer');
+  });
+
+  afterEach(() => wrapper.unmount());
+
+  it('starts collapsing on an upward touch before the grid has moved, keeping the core mounted', () => {
+    const gridRef = tiles().getElement().ref;
+    tiles().simulate('touchStart', touch(150));
+    tiles().simulate('touchMove', touch(141));
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(false);
+    tiles().simulate('touchMove', touch(138));
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
+    expect(wrapper.find('.Board__auxiliaryContent').every('[inert]')).toBe(true);
+    expect(wrapper.find('.Board__output')).toHaveLength(1);
+    expect(wrapper.find('.CommunicationSupportPanel__suggestionDock')).toHaveLength(1);
+    expect(tiles().getElement().ref).toBe(gridRef);
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('collects a fresh downward pull only after reaching the top, during the same gesture', () => {
+    wrapper.setState({ boardAuxiliaryCollapsed: true });
+    scroller.scrollTop = 90;
+    tiles().simulate('touchStart', touch(150));
+    tiles().simulate('touchMove', touch(220));
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
+    scroller.scrollTop = 0;
+    tiles().simulate('touchMove', touch(240));
+    tiles().simulate('touchMove', touch(250));
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
+    tiles().simulate('touchMove', touch(252));
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(false);
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('ignores horizontal and cancelled gestures, and opens on a new top pull', () => {
+    wrapper.setState({ boardAuxiliaryCollapsed: true });
+    tiles().simulate('touchStart', touch(150));
+    tiles().simulate('touchMove', touch(153, 118));
+    tiles().simulate('touchMove', touch(185, 119));
+    tiles().simulate('touchStart', touch(150));
+    tiles().simulate('touchCancel');
+    tiles().simulate('touchMove', touch(185));
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
+    tiles().simulate('touchStart', touch(150));
+    tiles().simulate('touchMove', touch(166));
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(false);
+  });
+});
+
 it('keeps a two-column large-card grid and places the suggestion dock below the output', () => {
   const wrapper = shallow(<Board intl={intlMock}
     board={{ id: 'root', tiles: [{ id: 'yes', label: '是' }, { id: 'no', label: '不' }] }}
@@ -308,9 +369,10 @@ it('shows direct back navigation only on a subboard and invokes the previous boa
   });
   expect(wrapper.find('.Board__subboardBack').text()).toContain('返回');
   const navigationRow = wrapper.find('.Board__subboardNavigation');
-  expect(navigationRow.parent().hasClass('Board')).toBe(true);
+  const auxiliaryRow = navigationRow.closest('.Board__auxiliary');
+  expect(auxiliaryRow.parent().hasClass('Board')).toBe(true);
   const boardRows = wrapper.find('.Board').children().map(node => node);
-  const navigationIndex = boardRows.findIndex(node => node.hasClass('Board__subboardNavigation'));
+  const navigationIndex = boardRows.findIndex(node => node.find('.Board__subboardNavigation').exists());
   expect(boardRows[navigationIndex + 1].find('#BoardTilesContainer')).toHaveLength(1);
   expect(wrapper.find('#BoardTilesContainer').find('.Board__subboardBack')).toHaveLength(0);
   wrapper.find('.Board__subboardBack').simulate('click');

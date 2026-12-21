@@ -7,22 +7,31 @@ import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patient
 import { EMERGENCY_COMMUNICATION_PHRASES } from '../../../common/communicationSupport/emergencyCommunication';
 
 describe('EmergencyCommunicationDialog', () => {
-  test('shows large-text fallback for an empty system voice list and keeps stop available', () => {
+  let originalSpeechSynthesis;
+  beforeEach(() => {
+    originalSpeechSynthesis = window.speechSynthesis;
+    window.speechSynthesis = { getVoices: () => [{ lang: 'zh-CN' }] };
+  });
+  afterEach(() => { window.speechSynthesis = originalSpeechSynthesis; });
+  test('shows the text-only fallback without play affordances or stop', () => {
     const original = window.speechSynthesis;
     const engine = new EventTarget();
     engine.getVoices = jest.fn().mockReturnValue([]);
     window.speechSynthesis = engine;
     const onStop = jest.fn();
+    const onSpeak = jest.fn();
     const wrapper = mount(
       <EmergencyCommunicationDialog open onStop={onStop} onClose={jest.fn()}
-        onSpeak={jest.fn()} onConfirm={jest.fn()} />
+        onSpeak={onSpeak} onConfirm={jest.fn()} />
     );
     try {
       expect(wrapper.text()).toContain('当前设备无可用语音，请直接向对方展示大字');
       wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
       expect(wrapper.find('[role="status"]').text()).toBe('帮帮我');
-      wrapper.find('button[aria-label="停止播报"]').simulate('click');
-      expect(onStop).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('button[aria-label="停止播报"]').prop('disabled')).toBe(true);
+      expect(wrapper.find('.CommunicationSupportPanel__emergencyPhraseSound')).toHaveLength(0);
+      expect(onSpeak).not.toHaveBeenCalled();
+      expect(onStop).not.toHaveBeenCalled();
 
       engine.getVoices.mockReturnValue([{ lang: 'zh-CN' }]);
       act(() => { engine.dispatchEvent(new Event('voiceschanged')); });

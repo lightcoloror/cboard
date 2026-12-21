@@ -2804,7 +2804,7 @@ export default function ExpressionLoopPanel({
     if (isClarificationReply) return '回问确认';
     if (loopState.candidateSentences.length < 2) return undefined;
     return expressionProposal(loopState, index) === 'local'
-      ? '本地成句'
+      ? '整理成一句话'
       : '候选句';
   };
   const previewOffset = originalWordsPending && !hasOnlyOriginalWords ? 1 : 0;
@@ -3331,7 +3331,7 @@ export default function ExpressionLoopPanel({
                     : pendingAiRecovery
                     ? '核对上次结果'
                     : partnerClarification || !aiAvailable
-                    ? '本地成句'
+                    ? '整理成一句话'
                     : copy.aiCandidates
                 }
                 ariaLabel={
@@ -3340,7 +3340,7 @@ export default function ExpressionLoopPanel({
                     : pendingAiRecovery
                     ? '核对上次结果'
                     : partnerClarification || !aiAvailable
-                    ? '本地成句'
+                    ? '整理成一句话'
                     : copy.aiCandidates
                 }
               />
@@ -3481,10 +3481,12 @@ export default function ExpressionLoopPanel({
                 !isNegationReview
               }
             >
-              {hasOnlyOriginalWords
-                ? '请和患者核对意思，再由家属补充说法。'
-                : candidatePhase === 'playing'
+              {candidatePhase === 'playing'
                 ? copy.playbackSpeaking
+                : isConfirmed
+                ? '这句话已确认。'
+                : hasOnlyOriginalWords
+                ? '请和患者核对意思，再由家属补充说法。'
                 : '请选择并确认一句，再播报或分享。'}
             </div>
           )}

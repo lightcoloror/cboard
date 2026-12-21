@@ -35,7 +35,7 @@ export function careErrorMessage(error) {
     AI_REQUEST_STORAGE_UNAVAILABLE:
       '无法保存本次 AI 请求标识，已停止发送；请检查本机存储，本地沟通仍可使用。',
     AI_REQUEST_INPUT_CHANGED:
-      '该原句已有 AI 请求，但辅助词表或缺图信息已变化。已停止再次发送，避免重复调用；本地分词仍可使用，请联系支持人员核对原请求。',
+      '该原句已有 AI 请求，但辅助词表或缺图信息已变化。已停止再次发送，避免重复调用；基础配图仍可使用，请联系支持人员核对原请求。',
     USAGE_ID_REUSED:
       '该 AI 请求的内容或计费配置与原记录不一致，已停止执行；不会另建请求重复扣费，请联系支持人员核对。',
     AI_REQUEST_CONTEXT_CHANGED:

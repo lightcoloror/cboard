@@ -265,7 +265,8 @@ export default function ReceiverDisplay({
       !previewIsCurrent
     )
       return;
-    const isCurrent = () => isSharePreviewCurrent(sharePreview);
+    let attemptActive = true;
+    const isCurrent = () => attemptActive && isSharePreviewCurrent(sharePreview);
     sharePendingRef.current = true;
     setIsSharing(true);
     setShareNotice('正在生成可分享图片…');
@@ -276,14 +277,17 @@ export default function ReceiverDisplay({
       const result = await onShare(items, { speechText, isCurrent, destination, permission });
       if (!isCurrent()) return;
       setShareNotice(
-        (result && result.message) || '图片分享失败，当前沟通内容仍会保留。'
+        result?.message || '未能分享图片。可重试或下载。'
       );
+      if (result?.ok || result?.cancelled) closeSharePreview();
     } catch (error) {
-      if (isCurrent()) setShareNotice('图片分享失败，当前沟通内容仍会保留。');
+      if (isCurrent()) setShareNotice('未能分享图片。可重试或下载。');
     } finally {
       if (isCurrent()) {
-        closeSharePreview();
+        sharePendingRef.current = false;
+        setIsSharing(false);
       }
+      attemptActive = false;
     }
   }
 
