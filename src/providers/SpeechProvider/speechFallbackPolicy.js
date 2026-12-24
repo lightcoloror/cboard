@@ -19,6 +19,7 @@ export const SPEECH_FAILURE_CODES = Object.freeze({
 
 const VALID_FAILURE_CODE_SET = new Set(Object.values(SPEECH_FAILURE_CODES));
 const CJK_CHARACTER_PATTERN = /[\u3400-\u9fff]/;
+const CHINESE_VOICE_NAME = /chinese|mandarin|cantonese|普通话|普通話|中文|国语|國語|粤语|粵語|汉语|漢語|简体|簡體|繁體/i;
 
 function normalizeLangTag(lang) {
   return String(lang || '')
@@ -47,8 +48,8 @@ export function isChineseLocalVoice(voice) {
   return Boolean(
     voice &&
       voice.localService !== false &&
-      voice.voiceURI &&
-      isChineseLanguage(voice.lang)
+      (voice.voiceURI || voice.name) &&
+      (isChineseLanguage(voice.lang) || CHINESE_VOICE_NAME.test(voice.name || ''))
   );
 }
 

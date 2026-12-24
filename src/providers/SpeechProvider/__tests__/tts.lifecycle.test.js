@@ -93,7 +93,7 @@ describe('existing CBoard speech engine lifecycle', () => {
     });
     getStore.mockReturnValue({
       getState: () => ({
-        app: { isConnected: true },
+        app: { isConnected: true, userData: { id: 'legacy-account', authToken: 'legacy-token' } },
         speech: {
           voices: [local, cloud, eleven],
           options: {},
@@ -101,10 +101,12 @@ describe('existing CBoard speech engine lifecycle', () => {
         }
       })
     });
+    tts.setCloudTtsFallbackEnabled(true);
     tts.initElevenLabsInstance('synthetic-fixture-only');
     await tts.getPlatformVoicesAsync();
   });
   afterEach(async () => {
+    tts.setCloudTtsFallbackEnabled(false);
     tts.cancel();
     await flush();
     jest.clearAllTimers();
@@ -257,7 +259,7 @@ describe('existing CBoard speech engine lifecycle', () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
-  test('ignores empty voice events, uses late voices and updates settings', async () => {
+  test('ignores empty voice events, updates settings and uses late voices on the next phrase', async () => {
     const engine = new EventTarget();
     engine.getVoices = () => voices;
     engine.speak = platform.speak;
@@ -269,13 +271,16 @@ describe('existing CBoard speech engine lifecycle', () => {
       speech: { voices: [], options: { voiceURI: 'stale', lang: 'zh-CN' } }
     });
     try {
-      const pending = store.dispatch(speechActions.speak('测试'));
+      const pending = store.dispatch(speechActions.speak('synthetic cloud phrase'));
       engine.dispatchEvent(new Event('voiceschanged'));
-      expect(platform.speak).not.toHaveBeenCalled();
+      expect(platform.speak.mock.calls[0][0].voice).toBeUndefined();
       voices = [local];
       engine.dispatchEvent(new Event('voiceschanged'));
       await pending;
-      expect(platform.speak.mock.calls[0][0].voice).toBe(local);
+      platform.speak.mock.calls[0][0].onstart();
+      platform.speak.mock.calls[0][0].onend();
+      await store.dispatch(speechActions.speak('下一句'));
+      expect(platform.speak.mock.calls[1][0].voice).toBe(local);
       expect(remove).toHaveBeenCalledWith(
         'voiceschanged',
         expect.any(Function)
@@ -286,7 +291,7 @@ describe('existing CBoard speech engine lifecycle', () => {
           lang: local.lang
         })
       );
-      platform.speak.mock.calls[0][0].onend();
+      platform.speak.mock.calls[1][0].onend();
     } finally {
       window.speechSynthesis = platform;
     }
@@ -338,10 +343,10 @@ describe('existing CBoard speech engine lifecycle', () => {
     window.addEventListener('tuyujia-speech-failed', failed);
     window.addEventListener('tuyujia-speech-succeeded', succeeded);
     try {
-      await store.dispatch(speechActions.speak('测试'));
+      await store.dispatch(speechActions.speak('synthetic cloud phrase'));
       sdk.speakTextAsync.mock.calls[0][2]();
       expect(failed).toHaveBeenCalledTimes(1);
-      await store.dispatch(speechActions.speak('测试'));
+      await store.dispatch(speechActions.speak('synthetic cloud phrase'));
       jest.advanceTimersByTime(5500);
       expect(failed).toHaveBeenCalledTimes(1);
       expect(succeeded).not.toHaveBeenCalled();
@@ -357,6 +362,7 @@ describe('existing CBoard speech engine lifecycle', () => {
   });
 
   test('native speech error ends once even when the browser also emits ended', async () => {
+    tts.setCloudTtsFallbackEnabled(false);
     const done = jest.fn();
     await tts.speak('synthetic native', {
       voiceURI: local.voiceURI,
@@ -416,7 +422,6 @@ describe('existing CBoard speech engine lifecycle', () => {
   });
   test('cancel during native voice discovery cannot start speech later', async () => {
     voices = [];
-    await tts.getPlatformVoicesAsync();
     const discovery = deferred();
     const original = tts.getPlatformVoicesAsync;
     tts.getPlatformVoicesAsync = jest.fn(() => discovery.promise);

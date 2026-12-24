@@ -5,6 +5,19 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
+const packPath = path.join(__dirname, '../public/audio/zh-CN');
+const pack = require('../public/audio/zh-CN/manifest.json');
+
+test('the bundled Mandarin index matches the complete pack and stays within 3.5 MB', () => {
+  const index = require('../src/providers/SpeechProvider/staticMandarinEntries.json');
+  assert.deepEqual(index, pack.entries);
+  assert(pack.coreCount >= 150 && pack.coreCount <= 260);
+  assert.equal(new Set(pack.emergency).size, 8);
+  const files = ['manifest.json', ...Object.values(index)].sort();
+  assert.deepEqual(fs.readdirSync(packPath).sort(), files);
+  assert(files.reduce((bytes, file) => bytes + fs.statSync(path.join(packPath, file)).size, 0) <= 3_500_000);
+  for (const text of [...pack.emergency, ...pack.starters]) assert(index[text]);
+});
 
 test('packages both channels without caching version manifests, excludes foreign locales, and includes offline gap assets', async t => {
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'tuyujia-release-test-'));
@@ -17,6 +30,10 @@ test('packages both channels without caching version manifests, excludes foreign
     fs.mkdirSync(path.join(buildPath, 'static', 'media'), { recursive: true });
     fs.mkdirSync(path.join(buildPath, 'action-motion'), { recursive: true });
     fs.mkdirSync(path.join(buildPath, 'symbols', 'arasaac'), { recursive: true });
+    fs.mkdirSync(path.join(buildPath, 'audio/zh-CN'), { recursive: true });
+    for (const file of fs.readdirSync(packPath)) {
+      fs.copyFileSync(path.join(packPath, file), path.join(buildPath, 'audio/zh-CN', file));
+    }
 
     fs.writeFileSync(path.join(buildPath, 'index.html'), `<title>${channel}</title>`);
     fs.writeFileSync(path.join(buildPath, 'sensevoice-adapter.js'), '/* sensevoice */');
@@ -56,6 +73,10 @@ test('packages both channels without caching version manifests, excludes foreign
 
     assert(urls.has('index.html'));
     assert(urls.has('sensevoice-adapter.js'));
+    assert(urls.has('audio/zh-CN/manifest.json'));
+    for (const file of Object.values(pack.entries)) {
+      assert(urls.has(`audio/zh-CN/${file}`), `missing ${file}`);
+    }
     assert(urls.has('symbols/arasaac/was.png'));
     for (const motion of ['express', 'generate', 'keyboard', 'receive', 'voice']) {
       assert(urls.has(`action-motion/${motion}.svg`), `missing ${motion}.svg`);

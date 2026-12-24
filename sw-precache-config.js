@@ -271,6 +271,8 @@ function createSwPrecacheConfig(options = {}) {
       `${currentBuildPrefix}audio/ask-price.wav`,
       `${currentBuildPrefix}audio/ask-item-price.wav`,
       `${currentBuildPrefix}audio/ask-total-price.wav`,
+      `${currentBuildPrefix}audio/zh-CN/manifest.json`,
+      `${currentBuildPrefix}audio/zh-CN/*.mp3`,
       ...staticAssetGlobs,
       ...['me', 'you', 'no', 'water', 'was'].map(
         name => `${currentBuildPath}/symbols/arasaac/${name}.png`
