@@ -497,13 +497,9 @@
 }
 
 .Board__expandTopCue {
-  position: absolute;
-  top: env(safe-area-inset-top, 0px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9;
-  width: 64px;
-  height: 14px;
+  align-self: center;
+  flex: 0 0 20px;
+  width: 96px;
   padding: 0;
   border: 0;
   border-radius: 0 0 8px 8px;
@@ -1062,7 +1058,9 @@
 
 .ExpressImeDraftContinue__progress {
   position: absolute;
-  inset: auto 0 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   height: 4px;
   background: #2e8b55;
   transform-origin: left;

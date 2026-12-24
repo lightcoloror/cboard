@@ -98,23 +98,23 @@ export default function BoardMenuDrawer({
             </div>
 
             {open && !activeTool && hasWaitingUpdate && (
-              <>
-                <button
-                  type="button"
-                  className="ExpressImeModalBtn ExpressImeDrawer__safeUpdate"
-                  onClick={onSafeUpdate}
-                  disabled={updateInProgress}
-                >
-                  <ExpressImeIcon kind="refresh" size={20} />
-                  <span>{updateInProgress ? '正在安全更新…' : '发现新版本，点此安全更新'}</span>
-                </button>
-                {updateFailed && (
-                  <p className="ExpressImeHintLine" role="status">
-                    <ExpressImeIcon kind="warn" size={18} />
-                    <span>更新未完成，稍后可重试</span>
-                  </p>
-                )}
-              </>
+              <button
+                type="button"
+                className="ExpressImeModalBtn ExpressImeDrawer__safeUpdate"
+                onClick={onSafeUpdate}
+                disabled={updateInProgress}
+              >
+                <ExpressImeIcon kind="refresh" size={20} />
+                <span>{updateInProgress ? '正在安全更新…' : '发现新版本，点此安全更新'}</span>
+              </button>
+            )}
+            {open && !activeTool && updateFailed && (
+              <p className="ExpressImeHintLine" role="status">
+                <ExpressImeIcon kind="warn" size={18} />
+                <span>
+                  {hasWaitingUpdate ? '更新未完成，稍后可重试' : '当前没有待安装的更新，可稍后重新打开页面'}
+                </span>
+              </p>
             )}
 
             <h3>切换当前图库</h3>
@@ -182,6 +182,7 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              disabled={updateInProgress}
               onClick={() => openTool('search')}
             >
               <span className="ExpressImeDrawerRow__lead">
@@ -193,6 +194,7 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              disabled={updateInProgress}
               onClick={() => openTool('remote')}
             >
               <span className="ExpressImeDrawerRow__lead">
@@ -221,6 +223,7 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              disabled={updateInProgress && !isScannerActive}
               onClick={() => {
                 if (isScannerActive && onDeactivateScanner) {
                   onDeactivateScanner();
@@ -253,6 +256,7 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              disabled={updateInProgress}
               onClick={() => openTool('network')}
             >
               <span className="ExpressImeDrawerRow__lead">

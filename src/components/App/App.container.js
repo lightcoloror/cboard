@@ -221,7 +221,7 @@ export class AppContainer extends Component {
     if (
       process.env.REACT_APP_RELEASE_COMMIT ||
       pathname === '/' ||
-      /^\/(board|care|demo)(\/|$)/.test(pathname)
+      /^\/(board|care|demo|listen-numbers)(\/|$)/.test(pathname)
     ) return;
     const { intl, showNotification } = this.props;
     showNotification(

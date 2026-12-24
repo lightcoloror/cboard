@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import ExpressImeIcon from './ExpressImeIcons';
@@ -17,6 +17,11 @@ export default function DraftRecoveryModal({
   onDiscard
 }) {
   const [seconds, setSeconds] = useState(RECOVERY_SECONDS);
+  const continueRef = useRef(onContinue);
+  useEffect(() => {
+    continueRef.current = onContinue;
+  }, [onContinue]);
+
   useEffect(() => {
     if (!open) return undefined;
     setSeconds(RECOVERY_SECONDS);
@@ -24,12 +29,12 @@ export default function DraftRecoveryModal({
     const tick = setInterval(() => {
       setSeconds(Math.max(1, Math.ceil((deadline - Date.now()) / 1000)));
     }, 1000);
-    const expiry = setTimeout(onContinue, RECOVERY_SECONDS * 1000);
+    const expiry = setTimeout(() => continueRef.current(), RECOVERY_SECONDS * 1000);
     return () => {
       clearInterval(tick);
       clearTimeout(expiry);
     };
-  }, [open, onContinue]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -145,6 +145,18 @@ describe('AppContainer service worker notifications', () => {
     }
   });
 
+  it('keeps updates silent while using the number listening tool', () => {
+    const original = history.location.pathname;
+    history.replace('/listen-numbers');
+    try {
+      const instance = buildInstance();
+      instance.handleNewContentAvailable();
+      expect(instance.props.showNotification).not.toHaveBeenCalled();
+    } finally {
+      history.replace(original);
+    }
+  });
+
   it('leaves refresh decisions to the version page in a channel build', () => {
     const original = process.env.REACT_APP_RELEASE_COMMIT;
     process.env.REACT_APP_RELEASE_COMMIT = 'a'.repeat(40);

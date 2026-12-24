@@ -564,6 +564,12 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       await safeUpdate();
       expect(apply).toHaveBeenCalledTimes(2);
       expect(wrapper.find('.Board__menuUpdateDot')).toHaveLength(0);
+
+      wrapper.setState({ hasWaitingUpdate: true });
+      apply.mockResolvedValueOnce({ applied: false, reason: 'no-waiting-worker' });
+      await safeUpdate();
+      expect(wrapper.find('.Board__menuUpdateDot')).toHaveLength(0);
+      expect(drawer().dive().find('[role="status"]').text()).toContain('当前没有待安装的更新');
     } finally {
       apply.mockRestore();
       wrapper.unmount();

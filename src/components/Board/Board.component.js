@@ -697,7 +697,7 @@ export class Board extends Component {
       if (this.stopWaitingUpdates) {
         this.setState({
           updateInProgress: false,
-          updateFailed: !result?.applied && result?.reason !== 'no-waiting-worker',
+          updateFailed: !result?.applied,
           ...(result?.applied || result?.reason === 'no-waiting-worker'
             ? { hasWaitingUpdate: false }
             : {})
