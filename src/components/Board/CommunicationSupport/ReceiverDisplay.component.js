@@ -116,9 +116,14 @@ export default function ReceiverDisplay({
   const [speechFailed, setSpeechFailed] = useState(false);
   useEffect(() => {
     if (!open) { setSpeechFailed(false); return undefined; }
-    const handleFailure = () => setSpeechFailed(true);
+    const handleFailure = event => setSpeechFailed(event.detail?.message ? event.detail : true);
+    const handleSuccess = () => setSpeechFailed(false);
+    window.addEventListener('tuyujia-speech-succeeded', handleSuccess);
     window.addEventListener('tuyujia-speech-failed', handleFailure);
-    return () => window.removeEventListener('tuyujia-speech-failed', handleFailure);
+    return () => {
+      window.removeEventListener('tuyujia-speech-failed', handleFailure);
+      window.removeEventListener('tuyujia-speech-succeeded', handleSuccess);
+    };
   }, [open]);
   const shareGenerationRef = useRef(0);
   const sharePendingRef = useRef(false);
@@ -614,7 +619,15 @@ export default function ReceiverDisplay({
             />
           </div>
         </section>}
-        {speechFailed && <p role="status">暂时无法播放声音，可让身边的人看图 <a className="CommunicationSupportPanel__soundLink" href="/settings/speech"><VolumeUpIcon aria-hidden="true" />声音设置</a><WeChatSpeechHint /></p>}
+        {speechFailed && <p role="status">
+          {speechFailed.message || '暂时无法播放声音，可让身边的人看图'}{' '}
+          {speechFailed.suggestLogin && <span>{speechFailed.hint}{' '}</span>}
+          <a className="CommunicationSupportPanel__soundLink" href="/settings/speech">
+            <VolumeUpIcon aria-hidden="true" />
+            {speechFailed.suggestEnableCloud ? '开启云端朗读' : '声音设置'}
+          </a>
+          <WeChatSpeechHint />
+        </p>}
       </FullScreenDialogContent>
     </FullScreenDialog>
   );

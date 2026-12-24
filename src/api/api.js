@@ -837,21 +837,25 @@ class API {
     };
   }
 
-  async getCommunicationAiHealth() {
+  async getCommunicationAiHealth({ signal, timeout } = {}) {
     const authToken = getAuthToken();
-    if (!(authToken && authToken.length)) {
+    if (typeof authToken !== 'string' || !authToken.trim()) {
       throw new Error('Need to be authenticated to perform this request');
     }
 
-    const { data } = await this.axiosInstance.get('/gpt/communication/health', {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
+    const config = { headers: { Authorization: `Bearer ${authToken}` } };
+    if (signal) config.signal = signal;
+    if (timeout) config.timeout = resolveCommunicationRequestTimeout(timeout, 6000);
+    const request = this.axiosInstance.get('/gpt/communication/health', config);
+    const { data } = config.timeout
+      ? await raceWithCommunicationRequestTimeout(request, config.timeout)
+      : await request;
     return data;
   }
 
   async synthesizeCommunicationSpeech(request = {}, options = {}) {
     const authToken = getAuthToken();
-    if (!(authToken && authToken.length)) {
+    if (typeof authToken !== 'string' || !authToken.trim()) {
       throw new Error('Need to be authenticated to perform this request');
     }
 
@@ -906,7 +910,15 @@ class API {
         Accept: 'audio/mpeg'
       },
       responseType: 'blob',
-      timeout: boundedTimeout
+      timeout: boundedTimeout,
+      assertRequestCurrent: () => {
+        if (getAuthToken() !== authToken || options.isCurrent?.() === false) {
+          throw Object.assign(new Error('Communication speech request superseded'), {
+            name: 'AbortError',
+            code: 'ERR_CANCELED'
+          });
+        }
+      }
     };
     if (controller) {
       requestConfig.signal = controller.signal;
@@ -939,7 +951,7 @@ class API {
           : data instanceof ArrayBuffer || ArrayBuffer.isView(data)
             ? new Blob([data], { type: 'audio/mpeg' })
             : null;
-      if (!blob || !blob.size || blob.size > 8 * 1024 * 1024) {
+      if (!blob || blob.type !== 'audio/mpeg' || !blob.size || blob.size > 8 * 1024 * 1024) {
         throw new Error('Invalid communication speech audio response');
       }
       return blob;

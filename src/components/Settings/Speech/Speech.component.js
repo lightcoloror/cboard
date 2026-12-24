@@ -42,6 +42,7 @@ import PremiumFeature from '../../PremiumFeature';
 import { ELEVEN_LABS } from '../../../providers/SpeechProvider/SpeechProvider.constants';
 
 const propTypes = {
+  cloudFallbackSetting: PropTypes.node,
   handleChangePitch: PropTypes.func,
   handleChangeRate: PropTypes.func,
   handleChangeElevenLabsStability: PropTypes.func,
@@ -104,6 +105,7 @@ const getVoiceLabel = voice => {
 };
 
 const Speech = ({
+  cloudFallbackSetting,
   anchorEl,
   classes,
   handleChangePitch,
@@ -137,6 +139,7 @@ const Speech = ({
       onClose={onClose}
     >
       <Paper>
+        {cloudFallbackSetting}
         <List>
           <ListItem
             button

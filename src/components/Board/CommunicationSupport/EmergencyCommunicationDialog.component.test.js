@@ -13,33 +13,27 @@ describe('EmergencyCommunicationDialog', () => {
     window.speechSynthesis = { getVoices: () => [{ lang: 'zh-CN' }] };
   });
   afterEach(() => { window.speechSynthesis = originalSpeechSynthesis; });
-  test('shows the text-only fallback without play affordances or stop', () => {
-    const original = window.speechSynthesis;
-    const engine = new EventTarget();
-    engine.getVoices = jest.fn().mockReturnValue([]);
-    window.speechSynthesis = engine;
+  test('tries speech without a native voice, keeps large text and ignores a replaced phrase failure', () => {
+    window.speechSynthesis = { getVoices: () => [] };
     const onStop = jest.fn();
     const onSpeak = jest.fn();
     const wrapper = mount(
       <EmergencyCommunicationDialog open onStop={onStop} onClose={jest.fn()}
         onSpeak={onSpeak} onConfirm={jest.fn()} />
     );
-    try {
-      expect(wrapper.text()).toContain('当前设备无可用语音，请直接向对方展示大字');
-      wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
-      expect(wrapper.find('[role="status"]').text()).toBe('帮帮我');
-      expect(wrapper.find('button[aria-label="停止播报"]').prop('disabled')).toBe(true);
-      expect(wrapper.find('.CommunicationSupportPanel__emergencyPhraseSound')).toHaveLength(0);
-      expect(onSpeak).not.toHaveBeenCalled();
-      expect(onStop).not.toHaveBeenCalled();
-
-      engine.getVoices.mockReturnValue([{ lang: 'zh-CN' }]);
-      act(() => { engine.dispatchEvent(new Event('voiceschanged')); });
-      expect(wrapper.update().text()).not.toContain('当前设备无可用语音');
-    } finally {
-      wrapper.unmount();
-      window.speechSynthesis = original;
-    }
+    wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
+    expect(wrapper.find('button[aria-label="停止播报"]').prop('disabled')).toBe(false);
+    expect(onSpeak).toHaveBeenCalledWith('帮帮我', expect.any(Function));
+    wrapper.find('[data-emergency-phrase="quiet"]').first().simulate('click');
+    act(() => onSpeak.mock.calls[0][1]({ error: true, message: '旧句失败' }));
+    expect(wrapper.update().text()).not.toContain('旧句失败');
+    act(() => onSpeak.mock.calls[1][1]({ error: true, message: '现在没连上网' }));
+    expect(wrapper.update().text()).toContain('现在没连上网');
+    wrapper.find('button[aria-label="停止播报"]').simulate('click');
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('请安静');
+    wrapper.unmount();
   });
   test('speaks and records an emergency phrase from an independent screen', () => {
     const onSpeak = jest.fn();
@@ -60,7 +54,7 @@ describe('EmergencyCommunicationDialog', () => {
       .simulate('click');
     wrapper.update();
 
-    expect(onSpeak).toHaveBeenCalledWith('帮帮我');
+    expect(onSpeak).toHaveBeenCalledWith('帮帮我', expect.any(Function));
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
         direction: 'express',

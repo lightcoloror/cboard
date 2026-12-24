@@ -620,6 +620,7 @@ export default function ExpressionLoopPanel({
     initialLoopStateRef.current.candidateSentences.length ? 'ready' : 'idle'
   );
   const [speechAvailable, setSpeechAvailable] = useState(true);
+  const [speechFailureDetail, setSpeechFailureDetail] = useState(null);
   const [isSaved, setIsSaved] = useState(false);
   const [favoriteSaveError, setFavoriteSaveError] = useState('');
   const confirmation = useExplicitConfirmation(
@@ -1379,6 +1380,8 @@ export default function ExpressionLoopPanel({
   );
 
   function speakSentence(sentence, playbackOutput = output) {
+    const runId = playRunRef.current;
+    setSpeechFailureDetail(null);
     return new Promise(resolve => {
       let completed = false;
       let timeoutId = null;
@@ -1404,7 +1407,24 @@ export default function ExpressionLoopPanel({
       try {
         const result = onSpeak(
           sentence,
-          event => finish(!event?.error),
+          event => {
+            if (!completed && playRunRef.current === runId) {
+              if (event?.reason === 'stopped') {
+                playRunRef.current += 1;
+                playbackActiveRef.current = false;
+                if (savedPlaybackPending.current) {
+                  savedPlaybackPending.current = false;
+                  setSavedPlaybackNotice('播报已停止，原句和图片仍保留。');
+                }
+                setCandidatePhase(
+                  loopStateRef.current.candidateSentences.length ? 'done' : 'idle'
+                );
+              } else if (event?.message && event?.code) {
+                setSpeechFailureDetail(event);
+              }
+            }
+            finish(!event?.error);
+          },
           playbackOutput
         );
         if (result && typeof result.catch === 'function') {
@@ -3458,13 +3478,14 @@ export default function ExpressionLoopPanel({
             )}
             {!speechAvailable && (
               <div className="CommunicationSupportPanel__missing" role="status">
-                {copy.speechUnavailable}{' '}
+                {speechFailureDetail?.message || copy.speechUnavailable}{' '}
+                {speechFailureDetail?.suggestLogin && <span>{speechFailureDetail.hint}{' '}</span>}
                 <a
                   className="CommunicationSupportPanel__soundLink"
                   href="/settings/speech"
                 >
                   <ActionPictogramIcon kind="sound" size={24} />
-                  声音设置
+                  {speechFailureDetail?.suggestEnableCloud ? '开启云端朗读' : '声音设置'}
                 </a>
                 <WeChatSpeechHint />
               </div>

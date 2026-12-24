@@ -21,6 +21,7 @@ jest.mock('../../../constants', () => ({
 jest.mock('../../../store', () => ({ getStore: jest.fn() }));
 jest.mock('../../../api', () => ({
   getAzureVoices: jest.fn(async () => []),
+  getCommunicationAiHealth: jest.fn(),
   synthesizeCommunicationSpeech: jest.fn()
 }));
 jest.mock('../../../cordova-util', () => ({ isAndroid: () => false }));
@@ -103,6 +104,8 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     jest.useFakeTimers();
     jest.clearAllMocks();
     window.localStorage.clear();
+    window.URL.createObjectURL.mockReturnValue('blob:synthetic-cloud-speech');
+    API.getCommunicationAiHealth.mockReset().mockResolvedValue({ speechConfigured: true });
     setNavigatorOnline(true);
     voices = [];
     platform.getVoices.mockImplementation(() => voices);
@@ -151,6 +154,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
   });
 
   test('fast-checks empty local voices in 1.5s and emits guest no_voice_pack with 0 cloud requests', async () => {
+    window.localStorage.setItem('cboard_cloud_tts_fallback_enabled', 'true');
     const failedEvents = [];
     const onFailed = event => failedEvents.push(event.detail);
     const onSpeechStatus = jest.fn();
@@ -162,6 +166,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       const pending = store.dispatch(
         speechActions.speak('我想喝水', done, {
           cloudTtsFallbackEnabled: true,
+          authToken: 'ignored-request-override',
           onSpeechStatus
         })
       );
@@ -177,6 +182,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       await flush();
 
       expect(platform.speak).not.toHaveBeenCalled();
+      expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
       expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
       expect(done).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -190,7 +196,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       expect(failedEvents).toHaveLength(1);
       expect(failedEvents[0]).toMatchObject({
         code: SPEECH_FAILURE_CODES.NO_VOICE_PACK,
-        message: '手机还没装中文朗读声音，先直接给对方看大字。'
+        message: '手机没有可用的朗读声音，先直接给对方看大字。'
       });
       expect(onSpeechStatus).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -213,7 +219,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
 
   test('English-only local voices for Chinese text trigger no_voice_pack for guest and logged-in opt-out (0 cloud calls)', async () => {
     voices = [enVoice];
-    storeState.app.userData = { authToken: 'synthetic-jwt-token' };
+    storeState.app.userData = { id: 'synthetic-account', authToken: 'synthetic-jwt-token' };
     const store = mockStore(storeState);
     const done = jest.fn();
 
@@ -234,7 +240,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
 
   test('2.5s start watchdog detects silent local hang and recovers via controlled cloud fallback', async () => {
     voices = [zhVoice];
-    storeState.app.userData = { authToken: 'synthetic-jwt-token' };
+    storeState.app.userData = { id: 'synthetic-account', authToken: 'synthetic-jwt-token' };
     tts.setCloudTtsFallbackEnabled(true);
     API.synthesizeCommunicationSpeech.mockResolvedValueOnce(
       new Blob(['synthetic-mp3-audio'], { type: 'audio/mpeg' })
@@ -280,7 +286,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
 
   test('local onstart clears the 2.5s watchdog so normal slow speech finishes without false fallback', async () => {
     voices = [zhVoice];
-    storeState.app.userData = { authToken: 'synthetic-jwt-token' };
+    storeState.app.userData = { id: 'synthetic-account', authToken: 'synthetic-jwt-token' };
     tts.setCloudTtsFallbackEnabled(true);
 
     const done = jest.fn();
@@ -303,7 +309,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
 
   test('cause 2 (autoplay_blocked): native not-allowed never calls cloud; cloud NotAllowedError keeps cache for zero-cost retry', async () => {
     voices = [zhVoice];
-    storeState.app.userData = { authToken: 'synthetic-jwt-token' };
+    storeState.app.userData = { id: 'synthetic-account', authToken: 'synthetic-jwt-token' };
     tts.setCloudTtsFallbackEnabled(true);
 
     const nativeDone = jest.fn();
@@ -344,7 +350,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       expect.objectContaining({
         error: true,
         code: SPEECH_FAILURE_CODES.AUTOPLAY_BLOCKED,
-        message: '浏览器还没打开声音，请再点一下「播报」就能出声。'
+        message: '浏览器还没打开声音，请再点一下「播报」试试。'
       })
     );
 
@@ -367,7 +373,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
 
   test('cause 3 (offline_no_cloud): offline skips cloud request and emits plain offline message', async () => {
     voices = [];
-    storeState.app.userData = { authToken: 'synthetic-jwt-token' };
+    storeState.app.userData = { id: 'synthetic-account', authToken: 'synthetic-jwt-token' };
     tts.setCloudTtsFallbackEnabled(true);
     setNavigatorOnline(false);
 
@@ -384,14 +390,14 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
         error: true,
         code: SPEECH_FAILURE_CODES.OFFLINE_NO_CLOUD,
         suggestLargeText: true,
-        message: '现在没连上网，暂时用不了云端朗读，已改用大字给对方看。'
+        message: '现在没连上网，暂时用不了云端朗读，可以先给对方看大字。'
       })
     );
   });
 
   test('cause 4 (cloud_busy): 429 and consecutive 5xx/timeouts trigger cooldown circuit breaker with 0 requests during cooldown', async () => {
     voices = [];
-    storeState.app.userData = { authToken: 'synthetic-jwt-token' };
+    storeState.app.userData = { id: 'synthetic-account', authToken: 'synthetic-jwt-token' };
     tts.setCloudTtsFallbackEnabled(true);
 
     // 1) 429 rate-limit triggers immediate cooldown
@@ -486,7 +492,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
 
   test('in-memory cloud cache caps at 24 entries and clears on account switch or logout', async () => {
     voices = [];
-    storeState.app.userData = { authToken: 'synthetic-user-a' };
+    storeState.app.userData = { id: 'account-a', authToken: 'synthetic-user-a' };
     tts.setCloudTtsFallbackEnabled(true);
     API.synthesizeCommunicationSpeech.mockImplementation(async ({ text }) => {
       return new Blob([`mp3:${text}`], { type: 'audio/mpeg' });
@@ -514,20 +520,142 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     expect(API.synthesizeCommunicationSpeech).toHaveBeenCalledTimes(25);
 
     // Account switch clears memory cache immediately
-    storeState.app.userData = { authToken: 'synthetic-user-b' };
+    storeState.app.userData = { id: 'account-b', authToken: 'synthetic-user-b' };
+    window.localStorage.setItem('cboard_cloud_tts_fallback_enabled', 'true');
     const afterSwitch = tts.speak('常用句24', { lang: 'zh-CN', onend: jest.fn() });
     jest.advanceTimersByTime(LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS);
     await afterSwitch;
     await flush();
-    audio.onended();
+    expect(API.synthesizeCommunicationSpeech).toHaveBeenCalledTimes(25);
+    expect(API.getCommunicationAiHealth).toHaveBeenCalledTimes(1);
+    expect(tts.isCloudTtsFallbackEnabled()).toBe(false);
+    expect(tts.getCloudFallbackDebugState().cacheSize).toBe(0);
+    expect(tts.getCloudFallbackDebugState().breaker.speechConfigured).toBe(null);
+  });
+
+  test.each([{}, { speechConfigured: false }])(
+    'never uploads a phrase without positive health (%j)',
+    async health => {
+      storeState.app.userData = { id: 'account-a', authToken: 'account-a-token' };
+      tts.setCloudTtsFallbackEnabled(true);
+      API.getCommunicationAiHealth.mockResolvedValueOnce(health);
+      voices = [enVoice];
+      const done = jest.fn();
+      await tts.speak('帮帮我', { lang: 'zh-CN', onend: done });
+      expect(API.getCommunicationAiHealth).toHaveBeenCalledTimes(1);
+      expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
+      expect(done).toHaveBeenCalledWith(expect.objectContaining({ code: 'cloud_busy' }));
+    }
+  );
+
+  test.each(['native', 'cached', 'logout', 'revoke'])(
+    'drops audio arriving after a replacement or session change (%s)',
+    async next => {
+      voices = [enVoice];
+      storeState.app.userData = { id: 'account-a', authToken: 'account-a-token' };
+      tts.setCloudTtsFallbackEnabled(true);
+      const blob = new Blob(['mp3'], { type: 'audio/mpeg' });
+      if (next === 'cached') {
+        API.synthesizeCommunicationSpeech.mockResolvedValueOnce(blob);
+        await tts.speak('已经缓存', { lang: 'zh-CN', onend: jest.fn() });
+        audio.onended();
+        await flush();
+      }
+
+      let deliverOld;
+      API.synthesizeCommunicationSpeech.mockImplementationOnce(() =>
+        new Promise(resolve => { deliverOld = resolve; })
+      );
+      const oldDone = jest.fn();
+      const old = tts.speak('已经过时', { lang: 'zh-CN', onend: oldDone });
+      await flush();
+      const options = API.synthesizeCommunicationSpeech.mock.calls.slice(-1)[0][1];
+      const newDone = jest.fn();
+      if (next === 'native') {
+        voices = [enVoice, zhVoice];
+        await tts.speak('新一句', { lang: 'en-US', voiceURI: enVoice.voiceURI, onend: newDone });
+        expect(platform.speak.mock.calls[0][0].voice).toBe(zhVoice);
+      } else if (next === 'cached') {
+        await tts.speak('已经缓存', { lang: 'zh-CN', onend: newDone });
+      } else if (next === 'logout') {
+        storeState.app.userData = {};
+        tts.syncCloudFallbackSession();
+      } else {
+        tts.setCloudTtsFallbackEnabled(false);
+      }
+      expect(options.signal.aborted).toBe(true);
+      expect(options.isCurrent()).toBe(false);
+      expect(oldDone).toHaveBeenCalledWith({ error: true, reason: 'stopped' });
+      deliverOld(blob);
+      await old;
+      await flush();
+      expect(window.URL.createObjectURL).toHaveBeenCalledTimes(next === 'cached' ? 2 : 0);
+      expect(tts.getCloudFallbackDebugState().cacheSize).toBe(next === 'cached' ? 1 : 0);
+    }
+  );
+
+  test('a late health result cannot authorize a switched account', async () => {
+    voices = [enVoice];
+    storeState.app.userData = { id: 'account-a', authToken: 'account-a-token' };
+    tts.setCloudTtsFallbackEnabled(true);
+    let deliverHealth;
+    API.getCommunicationAiHealth.mockImplementationOnce(() =>
+      new Promise(resolve => { deliverHealth = resolve; })
+    );
+    const oldDone = jest.fn();
+    const old = tts.speak('旧账号的短句', { lang: 'zh-CN', onend: oldDone });
     await flush();
-    expect(API.synthesizeCommunicationSpeech).toHaveBeenCalledTimes(26);
-    expect(tts.getCloudFallbackDebugState().cacheSize).toBe(1);
+    const { signal } = API.getCommunicationAiHealth.mock.calls[0][0];
+    storeState.app.userData = { id: 'account-b', authToken: 'account-b-token' };
+    tts.syncCloudFallbackSession();
+    expect(signal.aborted).toBe(true);
+    expect(oldDone).toHaveBeenCalledWith({ error: true, reason: 'stopped' });
+    deliverHealth({ speechConfigured: true });
+    await old;
+    expect(tts.getCloudFallbackDebugState().breaker.speechConfigured).toBe(null);
+    expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
+  });
+
+  test('logout stops audio already playing and releases its Blob URL', async () => {
+    voices = [enVoice];
+    storeState.app.userData = { id: 'account-a', authToken: 'account-a-token' };
+    tts.setCloudTtsFallbackEnabled(true);
+    API.synthesizeCommunicationSpeech.mockResolvedValueOnce(
+      new Blob(['mp3'], { type: 'audio/mpeg' })
+    );
+    const done = jest.fn();
+    await tts.speak('正在播放', { lang: 'zh-CN', onend: done });
+    expect(audio.paused).toBe(false);
+    storeState.app.userData = {};
+    tts.syncCloudFallbackSession();
+    expect(audio.paused).toBe(true);
+    expect(done).toHaveBeenCalledWith({ error: true, reason: 'stopped' });
+    await flush();
+    expect(window.URL.revokeObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  test('a replacement clears the native start watchdog before the new sentence', async () => {
+    voices = [zhVoice];
+    const oldDone = jest.fn();
+    await tts.speak('旧句', { lang: 'zh-CN', onend: oldDone });
+    const oldUtterance = platform.speak.mock.calls[0][0];
+    jest.advanceTimersByTime(1000);
+    const done = jest.fn();
+    await tts.speak('新句', { lang: 'zh-CN', onend: done });
+    const current = platform.speak.mock.calls[1][0];
+    current.onstart();
+    const cancels = platform.cancel.mock.calls.length;
+    jest.advanceTimersByTime(LOCAL_SPEECH_START_WATCHDOG_MS);
+    expect(platform.cancel).toHaveBeenCalledTimes(cancels);
+    expect(oldUtterance.onerror).toBe(null);
+    expect(oldDone).toHaveBeenCalledWith({ error: true, reason: 'stopped' });
+    current.onend();
+    expect(done).toHaveBeenCalledWith(undefined);
   });
 
   test('stop button immediately aborts in-flight cloud TTS, clears timers, and never triggers failure banner (R-004)', async () => {
     voices = [];
-    storeState.app.userData = { authToken: 'synthetic-jwt-token' };
+    storeState.app.userData = { id: 'synthetic-account', authToken: 'synthetic-jwt-token' };
     tts.setCloudTtsFallbackEnabled(true);
 
     let capturedSignal = null;

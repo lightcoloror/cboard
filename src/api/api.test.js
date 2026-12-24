@@ -1458,13 +1458,16 @@ describe('API.synthesizeCommunicationSpeech', () => {
     jest.restoreAllMocks();
   });
 
-  test('blocks unauthenticated guests with zero network calls', async () => {
+  test.each([{}, { authToken: '   ' }])('blocks guests with zero network calls (%j)', async userData => {
     const store = getStore();
     const originalUserData = store.getState().app.userData;
     const postSpy = jest.spyOn(API.axiosInstance, 'post');
-    store.getState().app.userData = {};
+    const getSpy = jest.spyOn(API.axiosInstance, 'get');
+    store.getState().app.userData = userData;
 
     try {
+      await expect(API.getCommunicationAiHealth()).rejects.toThrow('Need to be authenticated');
+      expect(getSpy).not.toHaveBeenCalled();
       await expect(
         API.synthesizeCommunicationSpeech({ text: '我想喝水', rate: 1 })
       ).rejects.toThrow('Need to be authenticated to perform this request');
@@ -1516,6 +1519,20 @@ describe('API.synthesizeCommunicationSpeech', () => {
       );
     } finally {
       store.getState().app.userData = originalUserData;
+    }
+  });
+
+  test('rejects a non-MP3 Blob response', async () => {
+    const user = getStore().getState().app;
+    const original = user.userData;
+    user.userData = { authToken: 'synthetic-jwt-token' };
+    jest.spyOn(API.axiosInstance, 'post').mockResolvedValueOnce({
+      data: new Blob(['{}'], { type: 'application/json' })
+    });
+    try {
+      await expect(API.synthesizeCommunicationSpeech({ text: '合成测试' })).rejects.toThrow('Invalid communication speech audio response');
+    } finally {
+      user.userData = original;
     }
   });
 

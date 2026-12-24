@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 
 import tts from './tts';
+import { getStore } from '../../store';
 import {
   getVoices,
   syncLocalVoices,
@@ -39,6 +40,10 @@ export class SpeechProvider extends Component {
       tts.initElevenLabsInstance(elevenLabsApiKey);
     }
 
+    tts.syncCloudFallbackSession?.();
+    this.stopWatchingSpeechAccount = getStore()?.subscribe?.(() =>
+      tts.syncCloudFallbackSession?.()
+    );
     this.stopWatchingPlatformVoices = tts.observePlatformVoices(
       this.props.syncLocalVoices
     );
@@ -75,11 +80,12 @@ export class SpeechProvider extends Component {
 
   componentDidUpdate(prevProps) {
     if (prevProps.authToken !== this.props.authToken) {
-      tts.clearCloudFallbackSession?.();
+      tts.syncCloudFallbackSession?.();
     }
   }
 
   componentWillUnmount() {
+    this.stopWatchingSpeechAccount?.();
     this.stopWatchingPlatformVoices?.();
     tts.clearCloudFallbackSession?.();
   }

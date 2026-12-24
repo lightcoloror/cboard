@@ -19,13 +19,12 @@ import {
   CLOUD_TTS_TIMEOUT_MS,
   SPEECH_FAILURE_CODES,
   hasChineseContent,
-  isChineseLocalVoice,
-  hasUsableLocalVoice,
+  getUsableLocalVoices,
+  isChineseLanguage,
   resolveCloudTtsFallbackEnabled,
   persistCloudTtsFallbackEnabled,
   buildSpeechFailureDetail,
   classifyNativeSpeechError,
-  isAutoplayBlockedError,
   evaluateCloudFallbackEligibility,
   classifyCloudSpeechError,
   normalizeCloudSpeechPayload,
@@ -53,76 +52,36 @@ var speakQueue = [];
 let speechGeneration = 0;
 let activeCloudEntry = null;
 let activeCloudFallbackController = null;
-let lastAudioPlayError = null;
-let lastCloudAuthToken = null;
+let cloudSession = { authToken: null, accountId: null };
+let activePlaybackOwner;
+const revokedAccounts = new Set();
 let lastSpeechMeta = { source: 'local', cached: false, timestamp: 0 };
 const pendingSpeechRequests = new Set();
 const cloudSpeechCache = createCloudSpeechCache();
 const cloudSpeechBreaker = createCloudSpeechCircuitBreaker();
 export const speechStatusChannel = createSpeechStatusChannel();
 
-const cloudAudio = createBrowserExpressionAudio(() => {
-  lastAudioPlayError = null;
-  return {
-    get src() {
-      return audioElement.src;
-    },
-    set src(value) {
-      audioElement.src = value;
-    },
-    get playbackRate() {
-      return audioElement.playbackRate;
-    },
-    set playbackRate(value) {
-      audioElement.playbackRate = value;
-    },
-    get onended() {
-      return audioElement.onended;
-    },
-    set onended(handler) {
-      audioElement.onended = handler;
-    },
-    get onerror() {
-      return audioElement.onerror;
-    },
-    set onerror(handler) {
-      audioElement.onerror = handler;
-    },
-    pause() {
-      return audioElement.pause();
-    },
-    play() {
-      const playing = audioElement.play();
-      if (playing && typeof playing.catch === 'function') {
-        return playing.catch(err => {
-          lastAudioPlayError = err;
-          throw err;
-        });
-      }
-      return playing;
-    }
-  };
-});
+const cloudAudio = createBrowserExpressionAudio(() => audioElement);
 
-const getCurrentAuthToken = () => {
-  try {
-    const store = getStore?.();
-    const token = store?.getState?.()?.app?.userData?.authToken;
-    return typeof token === 'string' && token.trim() ? token : null;
-  } catch (_) {
-    return null;
-  }
-};
+export function getSpeechAccount(userData) {
+  const token = userData?.authToken;
+  const authToken = typeof token === 'string' && token.trim() ? token : null;
+  const id = userData?.id || userData?._id;
+  return { authToken, accountId: authToken && id ? String(id) : null };
+}
 
-const syncCloudSessionIdentity = authToken => {
-  const normalized =
-    typeof authToken === 'string' && authToken.trim() ? authToken : null;
-  if (normalized !== lastCloudAuthToken) {
-    cloudSpeechCache.clear();
-    cloudSpeechBreaker.reset();
-    lastCloudAuthToken = normalized;
-  }
-};
+const currentAccount = () =>
+  getSpeechAccount(getStore?.()?.getState?.()?.app?.userData);
+
+const sameAccount = (a, b) =>
+  a.authToken === b.authToken && a.accountId === b.accountId;
+
+const currentSession = session =>
+  session === cloudSession && sameAccount(session, currentAccount());
+
+const hasCloudConsent = ({ accountId } = currentAccount()) =>
+  Boolean(accountId && !revokedAccounts.has(accountId) &&
+    resolveCloudTtsFallbackEnabled({ accountId }));
 
 const abortActiveCloudFallbackRequest = () => {
   const controller = activeCloudFallbackController;
@@ -140,6 +99,7 @@ const abortActiveCloudFallbackRequest = () => {
 const createSpeechRequest = onend => {
   const generation = speechGeneration;
   const turn = turns.playbackToken();
+  const session = cloudSession;
   const cleanups = new Set();
   const unregister = turns.registerPlayback(() => {
     if (pendingSpeechRequests.size) tts.cancel();
@@ -172,7 +132,10 @@ const createSpeechRequest = onend => {
     },
     runCleanups,
     isCurrent: () =>
-      active && generation === speechGeneration && turns.accepts(turn),
+      active &&
+      generation === speechGeneration &&
+      turns.accepts(turn) &&
+      currentSession(session),
     finish(event) {
       if (!active || request.canceling) return;
       active = false;
@@ -180,15 +143,15 @@ const createSpeechRequest = onend => {
       clearTimeout(timer);
       runCleanups();
       pendingSpeechRequests.delete(request);
-      const settledEvent = turns.accepts(turn)
+      const settledEvent = turns.accepts(turn) && currentSession(session)
         ? event
         : { error: true, reason: 'stopped' };
       if (settledEvent?.reason !== 'stopped') {
         if (settledEvent?.error) {
-          const authToken = getCurrentAuthToken();
+          const { authToken } = currentAccount();
           const detail = normalizeSpeechFailureEvent(settledEvent, {
             isAuthenticated: Boolean(authToken),
-            cloudTtsFallbackEnabled: resolveCloudTtsFallbackEnabled()
+            cloudTtsFallbackEnabled: hasCloudConsent()
           });
           speechStatusChannel.reportFailure(detail);
         } else {
@@ -275,16 +238,13 @@ const initElevenLabsSynthesizer = apiKey => {
 };
 
 const initAppleUserAgent = () => {
-  if (appleFirstCloudPlay) {
-    audioElement
-      .play()
-      .then(() => {})
-      .catch(() => {})
-      .finally(() => {
-        console.log('Apple user Agent is ready to reproduce cloud voices');
-      });
+  if (!appleFirstCloudPlay || activeCloudEntry) return;
+  try {
+    audioElement.play()?.catch?.(() => {});
     audioElement.pause();
     appleFirstCloudPlay = false;
+  } catch (_) {
+    // A later user gesture can retry the unlock.
   }
 };
 
@@ -309,8 +269,10 @@ const playQueue = async () => {
     // handling. Its once-only completion cannot finish a replacement clip.
     result = await cloudAudio.play(objectUrl);
   } catch (err) {
-    lastAudioPlayError = err;
-    result = { ok: false, reason: 'playback' };
+    result = {
+      ok: false,
+      reason: err?.name === 'NotAllowedError' ? 'autoplay_blocked' : 'playback'
+    };
   } finally {
     if (objectUrl) window.URL.revokeObjectURL(objectUrl);
   }
@@ -325,7 +287,7 @@ const playQueue = async () => {
     entry.request.finish(undefined);
   } else if (result.reason === 'stopped') {
     entry.request.finish({ error: true, reason: 'stopped' });
-  } else if (isAutoplayBlockedError(lastAudioPlayError)) {
+  } else if (result.reason === 'autoplay_blocked') {
     const detail = buildSpeechFailureDetail(
       SPEECH_FAILURE_CODES.AUTOPLAY_BLOCKED,
       {
@@ -483,7 +445,8 @@ const tts = {
   },
 
   async getPlatformVoicesAsync(
-    timeoutMs = LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS
+    timeoutMs = LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS,
+    request
   ) {
     const engine = window.speechSynthesis;
     const initialVoices = this._getPlatformVoices(engine);
@@ -523,6 +486,7 @@ const tts = {
       );
       try {
         engine.addEventListener('voiceschanged', handleVoicesChanged);
+        request?.onCleanup(() => finish([]));
         handleVoicesChanged();
       } catch (_) {
         finish(this._getPlatformVoices());
@@ -542,16 +506,27 @@ const tts = {
     return speechStatusChannel.subscribe(listener);
   },
 
-  isCloudTtsFallbackEnabled(options) {
-    return resolveCloudTtsFallbackEnabled(options);
+  isCloudTtsFallbackEnabled() {
+    return hasCloudConsent();
   },
 
-  setCloudTtsFallbackEnabled(enabled, options) {
-    return persistCloudTtsFallbackEnabled(enabled, options);
+  setCloudTtsFallbackEnabled(enabled) {
+    const account = currentAccount();
+    if (!account.accountId) return false;
+    const persisted = persistCloudTtsFallbackEnabled(enabled, account);
+    if (enabled !== true) {
+      if (resolveCloudTtsFallbackEnabled(account)) revokedAccounts.add(account.accountId);
+      else revokedAccounts.delete(account.accountId);
+      this.clearCloudFallbackSession();
+    } else if (persisted) {
+      revokedAccounts.delete(account.accountId);
+    }
+    return persisted;
   },
 
-  setCloudSpeechConfigured(configured) {
-    cloudSpeechBreaker.setSpeechConfigured(configured);
+  syncCloudFallbackSession() {
+    const account = currentAccount();
+    if (!sameAccount(cloudSession, account)) this.clearCloudFallbackSession(account);
   },
 
   getCloudFallbackDebugState() {
@@ -562,54 +537,66 @@ const tts = {
     };
   },
 
-  clearCloudFallbackSession() {
-    abortActiveCloudFallbackRequest();
+  clearCloudFallbackSession(account = currentAccount()) {
+    cloudSession.healthController?.abort();
+    cloudSession = account;
     cloudSpeechCache.clear();
     cloudSpeechBreaker.reset();
-    lastCloudAuthToken = null;
+    if (pendingSpeechRequests.size) this.cancel();
   },
 
   async _attemptCloudFallbackOrFail(
     text,
-    {
-      rate,
-      voice,
-      cloudVoice,
-      cloudTtsFallbackEnabled,
-      authToken: authOverride,
-      onend
-    },
+    { rate, cloudVoice, onend },
     request,
     { localReason = 'no_voice_pack' } = {}
   ) {
     if (!request.isCurrent()) return;
 
-    const resolvedAuthToken =
-      typeof authOverride === 'string' ? authOverride : getCurrentAuthToken();
-    syncCloudSessionIdentity(resolvedAuthToken);
+    const session = cloudSession;
+    const { authToken } = session;
+    const isAuthenticated = Boolean(authToken);
+    const fallbackEnabled = hasCloudConsent(session);
+    const isOnline = () => navigator.onLine !== false && this.isConnected() !== false;
+    const evaluateGate = () => {
+      const { speechConfigured, cooldownUntil } = cloudSpeechBreaker.getState();
+      return evaluateCloudFallbackEligibility({
+        authToken,
+        cloudTtsFallbackEnabled: hasCloudConsent(session),
+        isOnline: isOnline(),
+        speechConfigured,
+        cooldownUntil
+      });
+    };
+    const canUseSession = () => request.isCurrent() && hasCloudConsent(session);
+    let gate = evaluateGate();
 
-    const isAuthenticated = Boolean(
-      typeof resolvedAuthToken === 'string' && resolvedAuthToken.trim()
-    );
-    const fallbackEnabled = resolveCloudTtsFallbackEnabled({
-      override: cloudTtsFallbackEnabled
-    });
-    const isOnline =
-      typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
-        ? navigator.onLine
-        : true;
-    const isConnected = this.isConnected();
-    const breakerState = cloudSpeechBreaker.getState();
-
-    const gate = evaluateCloudFallbackEligibility({
-      authToken: resolvedAuthToken,
-      cloudTtsFallbackEnabled: fallbackEnabled,
-      isOnline,
-      isConnected,
-      speechConfigured: breakerState.speechConfigured,
-      cooldownUntil: breakerState.cooldownUntil,
-      now: Date.now()
-    });
+    if (gate.gate === 'health_unknown') {
+      if (!session.healthRequest) {
+        session.healthController =
+          typeof AbortController === 'function' ? new AbortController() : null;
+        // The authenticated probe sends no phrase. Concurrent attempts share it.
+        session.healthRequest = Promise.resolve().then(() => {
+          if (!currentSession(session) || !hasCloudConsent(session) || !isOnline()) return null;
+          return API.getCommunicationAiHealth({
+            signal: session.healthController?.signal,
+            timeout: CLOUD_TTS_TIMEOUT_MS
+          });
+        }).then(health => {
+          if (!currentSession(session) || !hasCloudConsent(session)) return;
+          cloudSpeechBreaker.setSpeechConfigured(health?.speechConfigured);
+          session.voices = Array.isArray(health?.speechVoices) ? health.speechVoices : [];
+        }).catch(() => {
+          // Unknown health remains ineligible and can be checked on a later attempt.
+        }).finally(() => {
+          session.healthRequest = null;
+          session.healthController = null;
+        });
+      }
+      await session.healthRequest;
+      if (!request.isCurrent()) return;
+      gate = evaluateGate();
+    }
 
     if (!gate.allowed) {
       const detail = buildSpeechFailureDetail(gate.code, {
@@ -626,7 +613,7 @@ const tts = {
     const payload = normalizeCloudSpeechPayload({
       text,
       rate,
-      voice: cloudVoice || voice
+      voice: session.voices?.includes(cloudVoice) ? cloudVoice : undefined
     });
     if (!payload) {
       const detail = buildSpeechFailureDetail(
@@ -641,8 +628,6 @@ const tts = {
       onend({ error: true, ...detail });
       return;
     }
-
-    initAppleUserAgent();
 
     const cacheKey = cloudSpeechCache.buildKey(payload);
     const cachedEntry = cloudSpeechCache.get(cacheKey);
@@ -679,12 +664,16 @@ const tts = {
       }
       const audioBlob = await API.synthesizeCommunicationSpeech(payload, {
         signal: controller?.signal,
-        timeout: CLOUD_TTS_TIMEOUT_MS
+        timeout: CLOUD_TTS_TIMEOUT_MS,
+        isCurrent: canUseSession
       });
       if (activeCloudFallbackController === controller) {
         activeCloudFallbackController = null;
       }
-      if (!request.isCurrent()) return;
+      if (!canUseSession()) {
+        onend({ error: true, reason: 'stopped' });
+        return;
+      }
 
       cloudSpeechBreaker.recordSuccess();
       cloudSpeechCache.set(cacheKey, audioBlob);
@@ -698,7 +687,10 @@ const tts = {
       if (activeCloudFallbackController === controller) {
         activeCloudFallbackController = null;
       }
-      if (!request.isCurrent()) return;
+      if (!canUseSession()) {
+        onend({ error: true, reason: 'stopped' });
+        return;
+      }
 
       const currentOnline =
         typeof navigator !== 'undefined' &&
@@ -742,7 +734,7 @@ const tts = {
       onLocalVoices
     } = options;
     if (this.isSupported() && !this._getPlatformVoices().length) {
-      await this.getPlatformVoicesAsync(LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS);
+      await this.getPlatformVoicesAsync(LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS, request);
     }
     if (!request.isCurrent()) return;
     if (!this.isSupported()) {
@@ -756,18 +748,17 @@ const tts = {
     const voices = this._getPlatformVoices(engine);
     if (voices.length) onLocalVoices?.(voices);
 
-    if (!hasUsableLocalVoice(voices, { lang, text, voiceURI })) {
+    const usableVoices = getUsableLocalVoices(voices, { lang, text });
+    const preferredLang =
+      hasChineseContent(text, lang) && !isChineseLanguage(lang) ? 'zh-CN' : lang;
+    const localVoice = usableVoices.find(voice => voice.voiceURI === voiceURI) ||
+      selectLocalVoiceFallback(usableVoices, preferredLang);
+    if (!localVoice) {
       await this._attemptCloudFallbackOrFail(text, options, request, {
         localReason: 'no_voice_pack'
       });
       return;
     }
-
-    const matchedVoice = voices.find(voice => voice.voiceURI === voiceURI);
-    const localVoice = hasChineseContent(text, lang)
-      ? (isChineseLocalVoice(matchedVoice) ? matchedVoice : null) ||
-        selectLocalVoiceFallback(voices, lang || 'zh-CN')
-      : matchedVoice || selectLocalVoiceFallback(voices, lang);
 
     const msg = new window.SpeechSynthesisUtterance(text);
     if (localVoice) msg.voice = localVoice;
@@ -787,6 +778,7 @@ const tts = {
     request.onCleanup(() => {
       localSettled = true;
       clearStartWatchdog();
+      msg.onstart = msg.onend = msg.onerror = null;
     });
 
     msg.onstart = () => {
@@ -809,12 +801,10 @@ const tts = {
         return;
       }
       if (classified.action === 'fail_immediately') {
-        const authToken = getCurrentAuthToken();
+        const { authToken } = currentAccount();
         const detail = buildSpeechFailureDetail(classified.code, {
           isAuthenticated: Boolean(authToken),
-          cloudTtsFallbackEnabled: resolveCloudTtsFallbackEnabled({
-            override: options.cloudTtsFallbackEnabled
-          }),
+          cloudTtsFallbackEnabled: hasCloudConsent(),
           source: 'local',
           reason: classified.reason
         });
@@ -960,6 +950,7 @@ const tts = {
 
   cancel(event = { error: true, reason: 'stopped' }) {
     speechGeneration++;
+    activePlaybackOwner = undefined;
     abortActiveCloudFallbackRequest();
     const canceled = [...pendingSpeechRequests];
     // Some speech engines emit onend synchronously from cancel(). Settle only
@@ -993,6 +984,16 @@ const tts = {
       options.onend?.({ error: true, reason: 'stopped' });
       return;
     }
+    this.syncCloudFallbackSession();
+    const { playbackOwner } = options;
+    if (
+      pendingSpeechRequests.size &&
+      (!playbackOwner || playbackOwner !== activePlaybackOwner)
+    ) {
+      this.cancel();
+    }
+    activePlaybackOwner = playbackOwner;
+    initAppleUserAgent();
     const request = createSpeechRequest(options.onend);
     try {
       await this._speak(text, { ...options, onend: request.finish }, request);

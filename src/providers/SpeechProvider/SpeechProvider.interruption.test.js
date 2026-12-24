@@ -15,7 +15,7 @@ test('CBoard cancel stops registered queues before cancelling the speech device'
   expect(events).toEqual([['queue', undefined], ['dispatch'], ['device']]);
 });
 
-test('CBoard speak hands off queues but never sends the local owner into TTS options', () => {
+test('CBoard speak passes the queue owner to the local TTS scheduler', () => {
   const calls = [];
   const owner = {};
   const unsubscribe = subscribeSpeechInterruption(value => calls.push(value));
@@ -30,9 +30,7 @@ test('CBoard speak hands off queues but never sends the local owner into TTS opt
     '合成文本',
     expect.objectContaining({ lang: 'zh-CN', rate: 0.8 })
   );
-  expect(tts.speak.mock.calls.slice(-1)[0][1]).not.toHaveProperty(
-    'playbackOwner'
-  );
+  expect(tts.speak.mock.calls.slice(-1)[0][1].playbackOwner).toBe(owner);
   cancelSpeech()(dispatch);
   expect(calls).toEqual([owner]);
 });

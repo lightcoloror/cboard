@@ -329,7 +329,8 @@ export class Board extends Component {
   handleCommunicationOverlayChange = communicationOverlayOpen =>
     this.setState({ communicationOverlayOpen });
 
-  handleSpeechFailure = () => this.setState({ speechFailed: true });
+  handleSpeechFailure = event =>
+    this.setState({ speechFailed: event.detail?.message ? event.detail : true });
 
   handleSpeechSuccess = () => this.setState({ speechFailed: false });
 
@@ -698,13 +699,14 @@ export class Board extends Component {
                 />
               {this.state.speechFailed && (
                 <div className="Board__speechNotice" role="status">
-                  暂时无法播放声音，可让身边的人看图{' '}
+                  {this.state.speechFailed.message || '暂时无法播放声音，可让身边的人看图'}{' '}
+                  {this.state.speechFailed.suggestLogin && <span>{this.state.speechFailed.hint}{' '}</span>}
                   <Link
                     className="CommunicationSupportPanel__soundLink"
                     to="/settings/speech"
                   >
                     <ActionPictogramIcon kind="sound" size={24} />
-                    声音设置
+                    {this.state.speechFailed.suggestEnableCloud ? '开启云端朗读' : '声音设置'}
                   </Link>
                   <WeChatSpeechHint />
                 </div>

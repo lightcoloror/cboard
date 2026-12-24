@@ -10,7 +10,7 @@ import {
   CLOUD_TTS_FALLBACK_STORAGE_KEY,
   SPEECH_FAILURE_CODES,
   hasChineseContent,
-  hasUsableLocalVoice,
+  getUsableLocalVoices,
   resolveCloudTtsFallbackEnabled,
   persistCloudTtsFallbackEnabled,
   buildSpeechFailureDetail,
@@ -24,7 +24,7 @@ import {
   createSpeechStatusChannel
 } from '../speechFallbackPolicy';
 
-const JARGON_PATTERN = /tts|api|http|429|5\d\d|token|bearer|notallowederror|speechsynthesis|timeout|blob|abort/i;
+const JARGON_PATTERN = /[①②③④]|no_voice_pack|autoplay_blocked|offline_no_cloud|cloud_busy|tts|api|http|429|5\d\d|token|bearer|notallowederror|speechsynthesis|timeout|blob|abort/i;
 
 describe('speechFallbackPolicy', () => {
   test('exports expected fast-check, watchdog, timeout and cache guard constants', () => {
@@ -44,19 +44,10 @@ describe('speechFallbackPolicy', () => {
     expect(hasChineseContent('hello', 'zh-CN')).toBe(true);
     expect(hasChineseContent('hello', 'en-US')).toBe(false);
 
-    expect(hasUsableLocalVoice([], { lang: 'zh-CN', text: '测试' })).toBe(false);
-    expect(hasUsableLocalVoice([enVoice], { lang: 'zh-CN', text: '测试' })).toBe(
-      false
-    );
-    expect(
-      hasUsableLocalVoice([remoteZh], { lang: 'zh-CN', text: '测试' })
-    ).toBe(false);
-    expect(
-      hasUsableLocalVoice([enVoice, zhVoice], { lang: 'zh-CN', text: '测试' })
-    ).toBe(true);
-    expect(
-      hasUsableLocalVoice([enVoice], { lang: 'fr-FR', text: 'bonjour' })
-    ).toBe(true);
+    expect(getUsableLocalVoices([], { lang: 'zh-CN', text: '测试' })).toEqual([]);
+    expect(getUsableLocalVoices([enVoice, remoteZh], { lang: 'zh-CN', text: '测试' })).toEqual([]);
+    expect(getUsableLocalVoices([enVoice, zhVoice], { lang: 'en-US', text: '测试' })).toEqual([zhVoice]);
+    expect(getUsableLocalVoices([enVoice, remoteZh], { lang: 'fr-FR', text: 'bonjour' })).toEqual([enVoice]);
   });
 
   test('builds plain-Chinese zero-jargon messages for all 4 failure categories', () => {
@@ -187,6 +178,7 @@ describe('speechFallbackPolicy', () => {
         cloudTtsFallbackEnabled: true,
         isOnline: true,
         isConnected: true,
+        speechConfigured: true,
         cooldownUntil: 15000,
         now: 10000
       })
@@ -369,23 +361,18 @@ describe('speechFallbackPolicy', () => {
       setItem: (key, val) => storeMap.set(key, String(val))
     };
 
-    expect(resolveCloudTtsFallbackEnabled({ storage: memoryStorage })).toBe(
-      false
-    );
-    expect(
-      resolveCloudTtsFallbackEnabled({ override: true, storage: memoryStorage })
-    ).toBe(true);
+    const accountA = { storage: memoryStorage, accountId: 'a' };
+    const accountB = { storage: memoryStorage, accountId: 'b' };
 
-    persistCloudTtsFallbackEnabled(true, { storage: memoryStorage });
-    expect(storeMap.get(CLOUD_TTS_FALLBACK_STORAGE_KEY)).toBe('true');
-    expect(resolveCloudTtsFallbackEnabled({ storage: memoryStorage })).toBe(
-      true
-    );
-
-    persistCloudTtsFallbackEnabled(false, { storage: memoryStorage });
-    expect(resolveCloudTtsFallbackEnabled({ storage: memoryStorage })).toBe(
-      false
-    );
+    memoryStorage.setItem(CLOUD_TTS_FALLBACK_STORAGE_KEY, 'true');
+    memoryStorage.setItem('cboard_communication_preferences', '{"cloudTtsFallbackEnabled":true}');
+    expect(resolveCloudTtsFallbackEnabled({ ...accountA, override: true })).toBe(false);
+    expect(persistCloudTtsFallbackEnabled(true, { storage: memoryStorage })).toBe(false);
+    expect(persistCloudTtsFallbackEnabled(true, accountA)).toBe(true);
+    expect(resolveCloudTtsFallbackEnabled(accountA)).toBe(true);
+    expect(resolveCloudTtsFallbackEnabled(accountB)).toBe(false);
+    expect(persistCloudTtsFallbackEnabled(false, accountA)).toBe(false);
+    expect(resolveCloudTtsFallbackEnabled(accountA)).toBe(false);
   });
 
   test('speech status channel isolates subscriber errors and tracks status transitions', () => {

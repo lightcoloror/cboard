@@ -10,9 +10,6 @@ export const CLOUD_TTS_COOLDOWN_TRANSIENT_MS = 60 * 1000;
 export const CLOUD_TTS_TRANSIENT_FAILURE_THRESHOLD = 2;
 export const CLOUD_TTS_FALLBACK_STORAGE_KEY =
   'cboard_cloud_tts_fallback_enabled';
-const COMMUNICATION_PREFERENCES_STORAGE_KEY =
-  'cboard_communication_preferences';
-
 export const SPEECH_FAILURE_CODES = Object.freeze({
   NO_VOICE_PACK: 'no_voice_pack',
   AUTOPLAY_BLOCKED: 'autoplay_blocked',
@@ -55,95 +52,33 @@ export function isChineseLocalVoice(voice) {
   );
 }
 
-export function hasUsableLocalVoice(voices, { lang, text, voiceURI } = {}) {
-  if (!Array.isArray(voices) || voices.length === 0) return false;
-  const usable = voices.filter(
-    voice => voice && voice.localService !== false && voice.voiceURI
-  );
-  if (!usable.length) return false;
-
-  if (hasChineseContent(text, lang)) {
-    return usable.some(isChineseLocalVoice);
-  }
-
-  if (voiceURI && usable.some(voice => voice.voiceURI === voiceURI)) {
-    return true;
-  }
-  return usable.some(voice => Boolean(voice.lang));
+export function getUsableLocalVoices(voices, { lang, text } = {}) {
+  if (!Array.isArray(voices)) return [];
+  if (hasChineseContent(text, lang)) return voices.filter(isChineseLocalVoice);
+  return voices.filter(voice => voice?.localService !== false && voice?.voiceURI && voice?.lang);
 }
 
-export function resolveCloudTtsFallbackEnabled({
-  override,
-  storage = typeof window !== 'undefined' ? window.localStorage : null
-} = {}) {
-  if (typeof override === 'boolean') return override;
-  if (!storage || typeof storage.getItem !== 'function') return false;
+const consentKey = accountId =>
+  accountId ? CLOUD_TTS_FALLBACK_STORAGE_KEY + ':' + encodeURIComponent(accountId) : null;
 
+export function resolveCloudTtsFallbackEnabled({ accountId, storage } = {}) {
+  const key = consentKey(accountId);
   try {
-    const rawPrefs = storage.getItem(COMMUNICATION_PREFERENCES_STORAGE_KEY);
-    if (rawPrefs) {
-      const parsed = JSON.parse(rawPrefs);
-      if (parsed && typeof parsed.cloudTtsFallbackEnabled === 'boolean') {
-        return parsed.cloudTtsFallbackEnabled;
-      }
-    }
+    return Boolean(key && (storage ?? window.localStorage).getItem(key) === 'true');
   } catch (_) {
-    // Ignore malformed preferences storage and fall through to dedicated key.
+    return false;
   }
-
-  try {
-    const dedicated = storage.getItem(CLOUD_TTS_FALLBACK_STORAGE_KEY);
-    if (dedicated === 'true') return true;
-    if (dedicated === 'false') return false;
-  } catch (_) {
-    // Restricted storage environments stay safely opted out.
-  }
-
-  return false;
 }
 
-export function persistCloudTtsFallbackEnabled(
-  enabled,
-  { storage = typeof window !== 'undefined' ? window.localStorage : null } = {}
-) {
-  const nextValue = enabled === true;
-  if (!storage || typeof storage.setItem !== 'function') return nextValue;
-
+export function persistCloudTtsFallbackEnabled(enabled, { accountId, storage } = {}) {
+  const key = consentKey(accountId);
+  if (!key) return false;
   try {
-    storage.setItem(
-      CLOUD_TTS_FALLBACK_STORAGE_KEY,
-      nextValue ? 'true' : 'false'
-    );
+    (storage ?? window.localStorage).setItem(key, enabled === true ? 'true' : 'false');
+    return enabled === true;
   } catch (_) {
-    // Ignore storage quota or privacy-mode failures.
+    return false;
   }
-
-  try {
-    if (typeof storage.getItem === 'function') {
-      const rawPrefs = storage.getItem(COMMUNICATION_PREFERENCES_STORAGE_KEY);
-      if (rawPrefs) {
-        const parsed = JSON.parse(rawPrefs);
-        if (
-          parsed &&
-          typeof parsed === 'object' &&
-          !Array.isArray(parsed) &&
-          typeof parsed.cloudTtsFallbackEnabled === 'boolean'
-        ) {
-          storage.setItem(
-            COMMUNICATION_PREFERENCES_STORAGE_KEY,
-            JSON.stringify({
-              ...parsed,
-              cloudTtsFallbackEnabled: nextValue
-            })
-          );
-        }
-      }
-    }
-  } catch (_) {
-    // Keep existing preferences untouched if parsing fails.
-  }
-
-  return nextValue;
 }
 
 export function buildSpeechFailureDetail(code, context = {}) {
@@ -166,8 +101,8 @@ export function buildSpeechFailureDetail(code, context = {}) {
     case SPEECH_FAILURE_CODES.AUTOPLAY_BLOCKED:
       return {
         ...base,
-        message: '浏览器还没打开声音，请再点一下「播报」就能出声。',
-        hint: '再点一次就会出声，不用重新打字。',
+        message: '浏览器还没打开声音，请再点一下「播报」试试。',
+        hint: '不用重新打字。',
         canRetry: true,
         suggestLargeText: false,
         suggestEnableCloud: false,
@@ -176,8 +111,8 @@ export function buildSpeechFailureDetail(code, context = {}) {
     case SPEECH_FAILURE_CODES.OFFLINE_NO_CLOUD:
       return {
         ...base,
-        message: '现在没连上网，暂时用不了云端朗读，已改用大字给对方看。',
-        hint: '连上网之后，就能继续用云端朗读。',
+        message: '现在没连上网，暂时用不了云端朗读，可以先给对方看大字。',
+        hint: '连上网后可以再试一次。',
         canRetry: true,
         suggestLargeText: true,
         suggestEnableCloud: false,
@@ -199,7 +134,9 @@ export function buildSpeechFailureDetail(code, context = {}) {
         isAuthenticated && context.reason !== 'auth';
       return {
         ...base,
-        message: '手机还没装中文朗读声音，先直接给对方看大字。',
+        message: ['no_voice_pack', 'voice-unavailable', 'language-unavailable', 'unsupported', undefined].includes(context.reason)
+          ? '手机没有可用的朗读声音，先直接给对方看大字。'
+          : '手机暂时没能读出声音，先直接给对方看大字。',
         hint: effectiveAuthenticated
           ? '点这里开启云端朗读，或在手机里安装中文语音。'
           : '登录后可开启云端朗读，或在手机里安装中文语音。',
@@ -290,11 +227,11 @@ export function evaluateCloudFallbackEligibility({
     };
   }
 
-  // Gate 4: Session health explicitly reports cloud speech unconfigured.
-  if (speechConfigured === false) {
+  // Gate 4: Only affirmative health permits sending text.
+  if (speechConfigured !== true) {
     return {
       allowed: false,
-      gate: 'unconfigured',
+      gate: speechConfigured === false ? 'unconfigured' : 'health_unknown',
       code: SPEECH_FAILURE_CODES.CLOUD_BUSY,
       retryAfterMs: 0
     };

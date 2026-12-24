@@ -34,9 +34,7 @@ import tts, { selectLocalVoiceFallback } from './tts';
 import { interruptSpeechQueues } from './speechInterruption';
 import {
   SPEECH_FAILURE_CODES,
-  normalizeSpeechFailureEvent,
-  resolveCloudTtsFallbackEnabled,
-  persistCloudTtsFallbackEnabled
+  normalizeSpeechFailureEvent
 } from './speechFallbackPolicy';
 import { showNotification } from '../../components/Notifications/Notifications.actions';
 
@@ -54,12 +52,12 @@ export function subscribeSpeechStatus(listener) {
     : () => {};
 }
 
-export function isCloudTtsFallbackEnabled(options) {
-  return resolveCloudTtsFallbackEnabled(options);
+export function isCloudTtsFallbackEnabled() {
+  return tts.isCloudTtsFallbackEnabled?.() === true;
 }
 
-export function setCloudTtsFallbackEnabled(enabled, options) {
-  return persistCloudTtsFallbackEnabled(enabled, options);
+export function setCloudTtsFallbackEnabled(enabled) {
+  return tts.setCloudTtsFallbackEnabled(enabled);
 }
 
 export function clearCloudFallbackSession() {
@@ -427,9 +425,7 @@ export function speak(text, onend = () => {}, overrides = {}) {
           if (event?.error) {
             const detail = normalizeSpeechFailureEvent(event, {
               isAuthenticated,
-              cloudTtsFallbackEnabled: resolveCloudTtsFallbackEnabled({
-                override: speechOverrides.cloudTtsFallbackEnabled
-              })
+              cloudTtsFallbackEnabled: isCloudTtsFallbackEnabled()
             });
             deliveredEvent = { ...event, ...detail };
             dispatchSpeechEvent('tuyujia-speech-failed', detail);
@@ -470,6 +466,7 @@ export function speak(text, onend = () => {}, overrides = {}) {
         tts.speak(text, {
           ...options,
           ...speechOverrides,
+          ...(playbackOwner ? { playbackOwner } : {}),
           onend: request.finish,
           onLocalVoices: voices => dispatch(syncLocalVoices(voices))
         })

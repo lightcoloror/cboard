@@ -3,6 +3,10 @@ import { mount, shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import FullScreenDialog from '../../UI/FullScreenDialog';
 import ReceiverDisplay from './ReceiverDisplay.component';
+import {
+  buildSpeechFailureDetail,
+  SPEECH_FAILURE_CODES
+} from '../../../providers/SpeechProvider/speechFallbackPolicy';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 
@@ -27,6 +31,26 @@ describe('ReceiverDisplay', () => {
     expect(wrapper.text()).toContain('复制链接');
     expect(wrapper.find('a[href="/settings/speech"]').exists()).toBe(true);
     expect(wrapper.find('.CommunicationSupportPanel__displayItem')).toHaveLength(1);
+
+    const copyByCause = [
+      [SPEECH_FAILURE_CODES.NO_VOICE_PACK, '手机没有可用的朗读声音'],
+      [SPEECH_FAILURE_CODES.AUTOPLAY_BLOCKED, '浏览器还没打开声音'],
+      [SPEECH_FAILURE_CODES.OFFLINE_NO_CLOUD, '现在没连上网'],
+      [SPEECH_FAILURE_CODES.CLOUD_BUSY, '云端朗读这会儿太忙了']
+    ];
+    copyByCause.forEach(([code, copy]) => {
+      const detail = buildSpeechFailureDetail(code, { isAuthenticated: true });
+      act(() => {
+        window.dispatchEvent(new CustomEvent('tuyujia-speech-failed', { detail }));
+      });
+      const notice = wrapper.update().find('p[role="status"]')
+        .filterWhere(node => node.find('a[href="/settings/speech"]').exists())
+        .text();
+      expect(notice).toContain(copy);
+      expect(notice).not.toMatch(/[①②③④]|no_voice_pack|autoplay_blocked|offline_no_cloud|cloud_busy|429|503/);
+    });
+    act(() => { window.dispatchEvent(new Event('tuyujia-speech-succeeded')); });
+    expect(wrapper.update().text()).not.toContain('云端朗读这会儿太忙了');
     wrapper.unmount();
     if (oldUserAgent) Object.defineProperty(navigator, 'userAgent', oldUserAgent);
     else delete navigator.userAgent;
