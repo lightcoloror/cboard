@@ -4,6 +4,7 @@ import classNames from 'classnames';
 
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
+import BoardMotionDialog from '../../BoardMotionDialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import ClearIcon from '@material-ui/icons/Clear';
@@ -687,7 +688,7 @@ class SymbolOutput extends PureComponent {
         )}
 
         {/* "⋯ 更多" Sentence Actions Bottom Sheet */}
-        <Dialog
+        <BoardMotionDialog
           open={moreSheetOpen}
           onClose={() => this.setState({ moreSheetOpen: false })}
           aria-label="更多句子操作"
@@ -799,7 +800,7 @@ class SymbolOutput extends PureComponent {
               <span>取消</span>
             </button>
           </div>
-        </Dialog>
+        </BoardMotionDialog>
 
         {this.renderClearDialog(onClearClick)}
       </div>

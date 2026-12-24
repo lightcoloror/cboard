@@ -598,7 +598,7 @@ export default function ExpressImeIcon({ kind, className, size }) {
           />
         </svg>
       );
-    case 'pullDown':
+    case 'topBarGrip':
       return (
         <svg
           className={className}
@@ -608,7 +608,7 @@ export default function ExpressImeIcon({ kind, className, size }) {
           focusable="false"
         >
           <path
-            d="M12 4v13m0 0l-5-5m5 5l5-5M5 20h14"
+            d="M6 8h12m-10 5 4 4 4-4"
             fill="none"
             stroke="currentColor"
             strokeWidth="2.2"

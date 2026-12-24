@@ -44,6 +44,10 @@ import CandidateSentencesDialog, {
   synthesizeNaturalBaseSentence
 } from './CandidateSentencesDialog';
 import BoardMenuDrawer from './BoardMenuDrawer';
+import {
+  applyWaitingServiceWorker,
+  subscribeWaitingServiceWorker
+} from '../../registerServiceWorker';
 
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
 import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
@@ -86,6 +90,11 @@ import {
 
 const AUXILIARY_SWIPE_THRESHOLD = 12;
 const BOARD_TOP_TOLERANCE = 1;
+const BOARD_TOPBAR_HEIGHT = 56;
+const TOPBAR_CLOSE_THRESHOLD = 0.45;
+const TOPBAR_OPEN_THRESHOLD = 0.4;
+const TOUCH_SCROLL_IDLE_MS = 180;
+const BOARD_SCROLL_KEYS = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '];
 const CORE_MODE_STORAGE_KEY = 'tuyujia-last-tab';
 const checkedDraftScopes = new Set();
 const draftDocumentId = String(
@@ -287,6 +296,9 @@ export class Board extends Component {
       dTab: 'keyboard',
       phraseContext: '全部',
       menuDrawerOpen: false,
+      hasWaitingUpdate: false,
+      updateInProgress: false,
+      updateFailed: false,
       fullShowOpen: false,
       fullShowMode: 'seq',
       fullShowIndex: 0,
@@ -329,6 +341,7 @@ export class Board extends Component {
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
     this.phrasesScrollerRef = React.createRef();
+    this.boardRootRef = React.createRef();
     this.zoneAContentRef = React.createRef();
     this.lastObservedScrollTop = 0;
     this.toastTimer = null;
@@ -368,6 +381,9 @@ export class Board extends Component {
 
     this.refreshLocalStores();
     this.initializeDraftRecovery();
+    this.stopWaitingUpdates = subscribeWaitingServiceWorker(({ hasWaitingUpdate }) => {
+      this.setState({ hasWaitingUpdate, updateFailed: false });
+    });
   }
 
   componentDidUpdate(previousProps, previousState) {
@@ -376,17 +392,16 @@ export class Board extends Component {
       this.props.board &&
       previousProps.board.id !== this.props.board.id
     ) {
-      this.endBoardSwipe();
+      this.cancelBoardSwipe();
       this.lastObservedScrollTop = 0;
       const scroller = this.getBoardScroller();
       if (scroller) scroller.scrollTop = 0;
     }
 
-    if (
-      (!this.isPatientBrowsing() || this.state.coreMode === 'receive') &&
-      this.state.boardAuxiliaryCollapsed
-    ) {
-      this.endBoardSwipe();
+    if (!this.canCollapseZoneA() || this.isAnyOverlayLocked()) {
+      this.cancelBoardSwipe();
+    }
+    if (!this.canCollapseZoneA() && this.state.boardAuxiliaryCollapsed) {
       this.setState({ boardAuxiliaryCollapsed: false });
     }
 
@@ -438,6 +453,9 @@ export class Board extends Component {
   }
 
   componentWillUnmount() {
+    this.clearTouchScroll();
+    this.stopWaitingUpdates?.();
+    this.stopWaitingUpdates = null;
     clearTimeout(this.toastTimer);
     clearTimeout(this.localSpeakTimer);
     if (this.autoCountdownTimer) {
@@ -515,49 +533,52 @@ export class Board extends Component {
         }
         return;
       }
-      const sentence = synthesizeNaturalBaseSentence(list);
-      const saved = this.draftService.save({
-        pipeline: {
-          contractVersion: 1,
-          outputSnapshot: list.map(item => ({
-            id: item.id || item.label,
-            label: item.label,
-            image: item.image || '',
-            vocalization: item.vocalization || ''
-          })),
-          candidateSentences: sentence ? [sentence] : [],
-          selectedIndex: null
-        },
-        rejected: false,
-        candidateFeedbackEntries: []
-      });
+      const saved = this.saveExpressionDraft(list);
       if (this.state.hasDeferredDraft) {
         this.setState({ pendingDraftRecord: saved });
       }
     } catch (_) {}
   };
 
+  saveExpressionDraft = list => {
+    const sentence = synthesizeNaturalBaseSentence(list);
+    return this.draftService.save({
+      pipeline: {
+        contractVersion: 1,
+        outputSnapshot: list.map(item => ({
+          id: item.id || item.label,
+          label: item.label,
+          image: item.image || '',
+          vocalization: item.vocalization || ''
+        })),
+        candidateSentences: sentence ? [sentence] : [],
+        selectedIndex: null
+      },
+      rejected: false,
+      candidateFeedbackEntries: []
+    });
+  };
+
   handleDraftContinue = () => {
     const record = this.state.pendingDraftRecord;
-    const cards = record?.snapshot?.pipeline?.outputSnapshot || [];
+    if (!record || !this.state.draftModalOpen) return;
+    const { outputSnapshot, candidateSentences, selectedIndex } = record.snapshot.pipeline;
+    const sentence = candidateSentences[selectedIndex ?? 0];
+    const cards = outputSnapshot.length || !sentence
+      ? outputSnapshot
+      : [{ id: record.id, label: sentence, vocalization: sentence }];
+    if (!this.props.changeOutput) {
+      this.setState({ draftModalOpen: false, hasDeferredDraft: true });
+      return;
+    }
     this.setState({
       draftModalOpen: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false
     });
-    if (cards.length && this.props.changeOutput) {
-      this.props.changeOutput(cards);
-    }
+    if (cards.length) this.props.changeOutput(cards);
     this.setCoreMode('express', false);
     this.showToast('已恢复未完成表达', 'check');
-  };
-
-  handleDraftDefer = () => {
-    this.setState({
-      draftModalOpen: false,
-      hasDeferredDraft: Boolean(this.state.pendingDraftRecord)
-    });
-    this.showToast('已收进草稿箱，主屏保持清爽', 'info');
   };
 
   handleDraftDiscard = () => {
@@ -612,6 +633,7 @@ export class Board extends Component {
   setDTab = nextTab => {
     if (nextTab !== 'keyboard' && nextTab !== 'phrases') return;
     if (this.state.dTab === nextTab) return;
+    this.cancelBoardSwipe();
     if (nextTab === 'phrases') {
       this.refreshLocalStores();
     }
@@ -640,10 +662,10 @@ export class Board extends Component {
     !this.props.isSelecting &&
     !this.props.isSaving;
 
-  isAnyOverlayLocked = () =>
+  isAnyOverlayLocked = (includeMenu = true) =>
     Boolean(
       this.state.communicationOverlayOpen ||
-        this.state.menuDrawerOpen ||
+        (includeMenu && this.state.menuDrawerOpen) ||
         this.state.fullShowOpen ||
         this.state.candidatesOpen ||
         this.state.emergencyOpen ||
@@ -651,6 +673,45 @@ export class Board extends Component {
         this.state.draftModalOpen ||
         this.state.managementOpen
     );
+
+  canApplyBoardUpdate = () =>
+    Boolean(this.stopWaitingUpdates && this.state.menuDrawerOpen && !this.isAnyOverlayLocked(false));
+
+  handleSafeUpdate = async () => {
+    if (!this.canApplyBoardUpdate() || this.state.updateInProgress) return;
+    this.setState({ updateInProgress: true, updateFailed: false });
+    let savedOutput;
+    let result;
+    try {
+      result = await applyWaitingServiceWorker({
+        beforeActivate: () => {
+          if (!this.canApplyBoardUpdate()) throw new Error('Update menu closed');
+          savedOutput = this.props.output;
+          if (savedOutput?.length && savedOutput !== this.confirmedDraftOutput) {
+            this.saveExpressionDraft(savedOutput);
+          }
+        },
+        reload: true,
+        reloadPage: () => {
+          if (this.canApplyBoardUpdate() && this.props.output === savedOutput) {
+            window.location.reload();
+          }
+        }
+      });
+    } catch (_) {
+      result = { applied: false };
+    } finally {
+      if (this.stopWaitingUpdates) {
+        this.setState({
+          updateInProgress: false,
+          updateFailed: !result?.applied,
+          ...(result?.applied || result?.reason === 'no-waiting-worker'
+            ? { hasWaitingUpdate: false }
+            : {})
+        });
+      }
+    }
+  };
 
   getBoardScroller = () =>
     (this.props.board?.isFixed
@@ -663,8 +724,14 @@ export class Board extends Component {
       ? this.phrasesScrollerRef.current
       : this.getBoardScroller();
 
-  setZoneACollapsed = collapsed => {
-    if (this.state.coreMode === 'receive' && collapsed) return;
+  canCollapseZoneA = () =>
+    this.state.coreMode === 'express' &&
+    !this.props.isSelecting &&
+    !this.props.isSaving &&
+    (this.state.compactViewport || this.props.isLocked);
+
+  setZoneACollapsed = (collapsed, snap = false, onChange) => {
+    if (!this.canCollapseZoneA() && collapsed) return;
     if (collapsed && this.zoneAContentRef.current) {
       if (
         typeof document !== 'undefined' &&
@@ -678,7 +745,8 @@ export class Board extends Component {
       }
     }
     if (this.state.boardAuxiliaryCollapsed === collapsed) return;
-    this.setState({ boardAuxiliaryCollapsed: collapsed });
+    if (!snap) this.boardRootRef.current?.removeAttribute('data-topbar-motion');
+    this.setState({ boardAuxiliaryCollapsed: collapsed }, onChange);
   };
 
   canScrollDZone = () => {
@@ -687,24 +755,37 @@ export class Board extends Component {
   };
 
   handleDZoneScroll = event => {
-    if (!this.isPatientBrowsing() || this.state.coreMode === 'receive') return;
-    if (this.isAnyOverlayLocked()) return;
+    if (event.currentTarget !== this.getActiveDScroller()) return;
     const st = Number(event?.currentTarget?.scrollTop ?? 0);
+    const previousScrollTop = this.lastObservedScrollTop;
+    this.lastObservedScrollTop = st;
+    const swipe = this.boardSwipe;
+    if (swipe) {
+      if (!swipe.fromTopCue && swipe.wasCollapsed &&
+          previousScrollTop > BOARD_TOP_TOLERANCE && st <= BOARD_TOP_TOLERANCE) {
+        swipe.pullOrigin = swipe.lastY;
+      }
+      return;
+    }
+    if (this.touchScrollTimer != null) {
+      this.waitForTouchScrollIdle();
+      return;
+    }
     if (
+      this.canCollapseZoneA() &&
+      !this.isAnyOverlayLocked() &&
       this.canScrollDZone() &&
-      st > this.lastObservedScrollTop + 2 &&
+      st > previousScrollTop + 2 &&
       st > 6 &&
       !this.state.boardAuxiliaryCollapsed
     ) {
       this.setZoneACollapsed(true);
     }
-    // Mid-scroll upward return NEVER auto-expands Zone A!
-    this.lastObservedScrollTop = st;
   };
 
   handleDZoneWheel = event => {
-    if (!this.isPatientBrowsing() || this.state.coreMode === 'receive') return;
-    if (this.isAnyOverlayLocked()) return;
+    if (!this.canCollapseZoneA() || this.isAnyOverlayLocked() || this.boardSwipe) return;
+    this.clearTouchScroll();
     const dy = Number(event?.deltaY ?? 0);
     const scroller = this.getActiveDScroller();
     const scrollTop = Number(scroller?.scrollTop ?? 0);
@@ -719,11 +800,24 @@ export class Board extends Component {
     }
   };
 
-  startBoardSwipe = ({ touches }) => {
-    this.endBoardSwipe();
+  clearTouchScroll = () => {
+    clearTimeout(this.touchScrollTimer);
+    this.touchScrollTimer = null;
+  };
+
+  waitForTouchScrollIdle = () => {
+    clearTimeout(this.touchScrollTimer);
+    this.touchScrollTimer = setTimeout(this.clearTouchScroll, TOUCH_SCROLL_IDLE_MS);
+  };
+
+  handleDZoneKeyDown = event => {
+    if (BOARD_SCROLL_KEYS.includes(event.key)) this.clearTouchScroll();
+  };
+
+  startBoardSwipe = ({ touches }, fromTopCue = false) => {
+    this.cancelBoardSwipe();
     if (
-      !this.isPatientBrowsing() ||
-      this.state.coreMode === 'receive' ||
+      !this.canCollapseZoneA() ||
       this.isAnyOverlayLocked() ||
       !touches ||
       touches.length !== 1
@@ -731,10 +825,20 @@ export class Board extends Component {
       return;
     }
     const { identifier, clientX, clientY } = touches[0];
-    this.boardSwipe = { identifier, clientX, clientY, pullOrigin: null };
-    if ((this.getActiveDScroller()?.scrollTop ?? 0) <= BOARD_TOP_TOLERANCE) {
-      this.boardSwipe.pullOrigin = clientY;
-    }
+    const scrollTop = this.getActiveDScroller()?.scrollTop ?? 0;
+    if (fromTopCue) this.ignoreCueClickUntil = 0;
+    this.lastObservedScrollTop = scrollTop;
+    this.boardSwipe = {
+      identifier,
+      clientX,
+      clientY,
+      lastY: clientY,
+      fromTopCue,
+      wasCollapsed: this.state.boardAuxiliaryCollapsed,
+      canClose: this.canScrollDZone(),
+      pullOrigin: fromTopCue || scrollTop <= BOARD_TOP_TOLERANCE ? clientY : null,
+      progress: null
+    };
   };
 
   moveBoardSwipe = ({ touches }) => {
@@ -744,43 +848,76 @@ export class Board extends Component {
       !touches ||
       touches.length !== 1 ||
       touches[0].identifier !== swipe.identifier ||
-      !this.isPatientBrowsing() ||
-      this.state.coreMode === 'receive' ||
+      !this.canCollapseZoneA() ||
       this.isAnyOverlayLocked()
     ) {
-      this.endBoardSwipe();
+      this.cancelBoardSwipe();
       return;
     }
 
     const { clientX, clientY } = touches[0];
     const deltaX = Math.abs(clientX - swipe.clientX);
     const deltaY = clientY - swipe.clientY;
-    if (deltaX >= AUXILIARY_SWIPE_THRESHOLD && deltaX > Math.abs(deltaY)) {
-      this.endBoardSwipe();
+    swipe.lastY = clientY;
+    if (swipe.progress === null && deltaX > Math.abs(deltaY)) {
+      if (deltaX >= AUXILIARY_SWIPE_THRESHOLD) {
+        this.cancelBoardSwipe();
+      }
       return;
     }
 
-    if (!this.state.boardAuxiliaryCollapsed) {
-      if (deltaY > -AUXILIARY_SWIPE_THRESHOLD) return;
-      this.endBoardSwipe();
-      if (this.canScrollDZone()) this.setZoneACollapsed(true);
-      return;
-    }
-
-    if (swipe.pullOrigin === null) return;
-    if ((this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE) {
+    if (!swipe.wasCollapsed) {
+      if (!swipe.canClose || (swipe.progress === null && deltaY >= 0)) return;
+      this.updateTopbarDrag(-deltaY / BOARD_TOPBAR_HEIGHT);
+    } else if (!swipe.fromTopCue &&
+        (this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE) {
       swipe.pullOrigin = null;
-      return;
+      if (swipe.progress !== null) this.updateTopbarDrag(1);
+    } else {
+      swipe.pullOrigin = Math.min(swipe.pullOrigin ?? clientY, clientY);
+      const pull = clientY - swipe.pullOrigin;
+      if (pull > 0 || swipe.progress !== null) {
+        this.updateTopbarDrag(1 - pull / BOARD_TOPBAR_HEIGHT);
+      }
     }
-    swipe.pullOrigin = Math.min(swipe.pullOrigin, clientY);
-    if (clientY - swipe.pullOrigin < AUXILIARY_SWIPE_THRESHOLD) return;
-    this.endBoardSwipe();
-    this.setZoneACollapsed(false);
   };
 
-  endBoardSwipe = () => {
-    this.boardSwipe = null;
+  updateTopbarDrag = progress => {
+    const swipe = this.boardSwipe;
+    swipe.progress = Math.max(0, Math.min(1, progress));
+    // Touch moves only update the CSS, keeping the gallery out of React renders.
+    const root = this.boardRootRef.current;
+    root?.setAttribute('data-topbar-motion', 'drag');
+    root?.style.setProperty('--topbar-progress', String(swipe.progress));
   };
+
+  finishBoardSwipe = cancelled => {
+    const swipe = this.boardSwipe;
+    this.boardSwipe = null;
+    if (swipe?.progress == null) return;
+
+    if (swipe.fromTopCue) {
+      // A small failed pull can still generate a touch click on the visible cue.
+      this.ignoreCueClickUntil = Date.now() + 450;
+    } else {
+      // Native touch momentum must not turn a short pull into a second collapse.
+      this.waitForTouchScrollIdle();
+    }
+    let collapsed = swipe.wasCollapsed;
+    if (!cancelled) {
+      collapsed = swipe.wasCollapsed
+        ? swipe.progress > 1 - TOPBAR_OPEN_THRESHOLD
+        : swipe.progress >= TOPBAR_CLOSE_THRESHOLD;
+    }
+    const root = this.boardRootRef.current;
+    root?.setAttribute('data-topbar-motion', 'snap');
+    this.setZoneACollapsed(collapsed, true);
+    root?.style.removeProperty('--topbar-progress');
+  };
+
+  endBoardSwipe = () => this.finishBoardSwipe(false);
+
+  cancelBoardSwipe = () => this.finishBoardSwipe(true);
 
   handleCommunicationOverlayChange = communicationOverlayOpen =>
     this.setState({ communicationOverlayOpen });
@@ -1528,17 +1665,29 @@ export class Board extends Component {
     );
   };
 
+  expandZoneAFromCue = event => {
+    if (this.isAnyOverlayLocked()) return;
+    if (event?.detail > 0 && Date.now() < this.ignoreCueClickUntil) return;
+    this.setZoneACollapsed(false, false, () => {
+      this.zoneAContentRef.current?.querySelector('#btnBoardMenu')?.focus({ preventScroll: true });
+    });
+  };
+
   renderExpandTopCue(auxiliaryCollapsed) {
-    if (!auxiliaryCollapsed) return null;
     return (
       <button
         type="button"
         className="Board__expandTopCue"
+        disabled={!auxiliaryCollapsed}
+        aria-hidden={!auxiliaryCollapsed || undefined}
         aria-label="展开顶栏（菜单 / 我说出图）"
-        onClick={() => this.setZoneACollapsed(false)}
+        onClick={this.expandZoneAFromCue}
+        onTouchStart={event => this.startBoardSwipe(event, true)}
+        onTouchMove={this.moveBoardSwipe}
+        onTouchEnd={this.endBoardSwipe}
+        onTouchCancel={this.cancelBoardSwipe}
       >
-        <ExpressImeIcon kind="pullDown" size={20} />
-
+        <ExpressImeIcon kind="topBarGrip" size={16} />
       </button>
     );
   }
@@ -1565,10 +1714,11 @@ export class Board extends Component {
         tabIndex={0}
         onScroll={this.handleDZoneScroll}
         onWheel={this.handleDZoneWheel}
+        onKeyDownCapture={this.handleDZoneKeyDown}
         onTouchStart={this.startBoardSwipe}
         onTouchMove={this.moveBoardSwipe}
         onTouchEnd={this.endBoardSwipe}
-        onTouchCancel={this.endBoardSwipe}
+        onTouchCancel={this.cancelBoardSwipe}
       >
         <div
           className="Board__phraseFilters"
@@ -1736,8 +1886,7 @@ export class Board extends Component {
         <span>{this.state.toastMessage}</span>
       </div>
     );
-    const auxiliaryCollapsed =
-      patientBrowsing && !isReceiveMode && this.state.boardAuxiliaryCollapsed;
+    const auxiliaryCollapsed = this.canCollapseZoneA() && this.state.boardAuxiliaryCollapsed;
 
     // Keep the first two communication choices ("是" / "不") side by side on a phone.
     const cols =
@@ -1793,6 +1942,8 @@ export class Board extends Component {
         onDeactivation={deactivateScanner}
       >
         <div
+          ref={this.boardRootRef}
+          style={{ '--topbar-height': `${BOARD_TOPBAR_HEIGHT}px` }}
           className={classNames('Board', {
             'is-locked': this.props.isLocked,
             'Board--patientBrowsing': patientBrowsing,
@@ -1814,6 +1965,7 @@ export class Board extends Component {
           />
 
           {/* L1: Zone A Single-Row Collapsible Top Bar (48x48 Menu + 84%/16% Dual-Mode Switch) */}
+          {this.renderExpandTopCue(auxiliaryCollapsed)}
           <div className="Board__auxiliary Board__zoneA Board__communicationSupport">
             <div
               ref={this.zoneAContentRef}
@@ -1826,13 +1978,16 @@ export class Board extends Component {
                   type="button"
                   id="btnBoardMenu"
                   className="Board__menuBtn"
-                  aria-label="更多菜单"
+                  aria-label={this.state.hasWaitingUpdate ? '更多菜单，有新版本' : '更多菜单'}
                   onClick={() => {
                     this.refreshLocalStores();
                     this.setState({ menuDrawerOpen: true });
                   }}
                 >
                   <ExpressImeIcon kind="menu" size={24} />
+                  {this.state.hasWaitingUpdate && (
+                    <span className="Board__menuUpdateDot" aria-hidden="true" />
+                  )}
                 </button>
                 <AsymmetricModeSwitch
                   id="boardCoreModeSwitch"
@@ -2010,7 +2165,6 @@ export class Board extends Component {
             aria-label="图库键盘与常用句"
           >
             <div className="Board__zoneDSwitchWrap" ref={this.dModeSwitchRef}>
-              {this.renderExpandTopCue(auxiliaryCollapsed)}
               <AsymmetricModeSwitch
                 id="boardDZoneSwitch"
                 className="Board__dModeSwitch"
@@ -2118,12 +2272,13 @@ export class Board extends Component {
                       isNavigationButtonsOnTheSide
                   })}
                   onKeyUp={this.handleBoardKeyUp}
+                  onKeyDownCapture={this.handleDZoneKeyDown}
                   onScroll={this.handleDZoneScroll}
                   onWheel={this.handleDZoneWheel}
                   onTouchStart={this.startBoardSwipe}
                   onTouchMove={this.moveBoardSwipe}
                   onTouchEnd={this.endBoardSwipe}
-                  onTouchCancel={this.endBoardSwipe}
+                  onTouchCancel={this.cancelBoardSwipe}
                   ref={this.boardContainerRef}
                 >
 
@@ -2239,6 +2394,10 @@ export class Board extends Component {
           {/* Secondary Overlays (0px main-screen footprint when closed) */}
           <BoardMenuDrawer
             open={this.state.menuDrawerOpen}
+            hasWaitingUpdate={this.state.hasWaitingUpdate && !this.isAnyOverlayLocked(false)}
+            updateInProgress={this.state.updateInProgress}
+            updateFailed={this.state.updateFailed}
+            onSafeUpdate={this.handleSafeUpdate}
             onClose={() => this.setState({ menuDrawerOpen: false })}
             galleries={this.getAvailableGalleries()}
             activeGalleryId={this.getAvailableGalleries().find(item => item.boardId === board?.id)?.id}
@@ -2355,7 +2514,6 @@ export class Board extends Component {
             draftCards={draftSnapshot?.outputSnapshot || []}
             draftSentence={draftSnapshot?.candidateSentences?.[0] || ''}
             onContinue={this.handleDraftContinue}
-            onDeferToBox={this.handleDraftDefer}
             onDiscard={this.handleDraftDiscard}
           />
 

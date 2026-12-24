@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import Dialog from '@material-ui/core/Dialog';
+import BoardMotionDialog from './BoardMotionDialog';
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
@@ -15,6 +15,10 @@ import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSea
 export default function BoardMenuDrawer({
   open,
   onClose,
+  hasWaitingUpdate,
+  updateInProgress,
+  updateFailed,
+  onSafeUpdate,
   galleries,
   activeGalleryId,
   onSelectGallery,
@@ -41,6 +45,11 @@ export default function BoardMenuDrawer({
   demoMode
 }) {
   const [activeTool, setActiveTool] = useState(null);
+  const lastTool = useRef(null);
+  useEffect(() => {
+    if (activeTool) lastTool.current = activeTool;
+  }, [activeTool]);
+  const visibleTool = activeTool || lastTool.current;
 
   function closeAll() {
     setActiveTool(null);
@@ -63,7 +72,7 @@ export default function BoardMenuDrawer({
 
   return (
     <>
-      <Dialog
+      <BoardMotionDialog
         fullScreen
         open={open && !activeTool}
         onClose={closeAll}
@@ -92,6 +101,26 @@ export default function BoardMenuDrawer({
                 <span>关闭</span>
               </button>
             </div>
+
+            {open && !activeTool && hasWaitingUpdate && (
+              <button
+                type="button"
+                className="ExpressImeModalBtn ExpressImeDrawer__safeUpdate"
+                onClick={onSafeUpdate}
+                disabled={updateInProgress}
+              >
+                <ExpressImeIcon kind="refresh" size={20} />
+                <span>{updateInProgress ? '正在安全更新…' : '发现新版本，点此安全更新'}</span>
+              </button>
+            )}
+            {open && !activeTool && updateFailed && (
+              <p className="ExpressImeHintLine" role="status">
+                <ExpressImeIcon kind="warn" size={18} />
+                <span>
+                  {hasWaitingUpdate ? '更新未完成，稍后可重试' : '当前没有待安装的更新，可稍后重新打开页面'}
+                </span>
+              </p>
+            )}
 
             <h3>切换当前图库</h3>
             <div
@@ -158,6 +187,7 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              disabled={updateInProgress}
               onClick={() => openTool('search')}
             >
               <span className="ExpressImeDrawerRow__lead">
@@ -169,6 +199,7 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              disabled={updateInProgress}
               onClick={() => openTool('remote')}
             >
               <span className="ExpressImeDrawerRow__lead">
@@ -197,6 +228,7 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              disabled={updateInProgress && !isScannerActive}
               onClick={() => {
                 if (isScannerActive && onDeactivateScanner) {
                   onDeactivateScanner();
@@ -229,6 +261,7 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              disabled={updateInProgress}
               onClick={() => openTool('network')}
             >
               <span className="ExpressImeDrawerRow__lead">
@@ -339,9 +372,9 @@ export default function BoardMenuDrawer({
             onClick={closeAll}
           />
         </div>
-      </Dialog>
+      </BoardMotionDialog>
 
-      <Dialog
+      <BoardMotionDialog
         fullScreen
         open={Boolean(open && activeTool)}
         onClose={() => setActiveTool(null)}
@@ -362,22 +395,22 @@ export default function BoardMenuDrawer({
             <strong className="ExpressImeFullscreen__title">
               <ExpressImeIcon
                 kind={
-                  activeTool === 'search'
+                  visibleTool === 'search'
                     ? 'search'
-                    : activeTool === 'remote'
+                    : visibleTool === 'remote'
                     ? 'folder'
-                    : activeTool === 'scanner'
+                    : visibleTool === 'scanner'
                     ? 'stop'
                     : 'muteToPicture'
                 }
                 size={20}
               />
               <span>
-                {activeTool === 'search'
+                {visibleTool === 'search'
                   ? '按词搜图入句'
-                  : activeTool === 'remote'
+                  : visibleTool === 'remote'
                   ? '家属远程备好图组'
-                  : activeTool === 'scanner'
+                  : visibleTool === 'scanner'
                   ? '扫描模式与急停'
                   : '微信/离线与语音状态'}
               </span>
@@ -386,7 +419,7 @@ export default function BoardMenuDrawer({
           </header>
 
           <div className="ExpressImeCandMain">
-            {activeTool === 'search' && (
+            {visibleTool === 'search' && (
               <div className="ExpressImeToolCard">
                 <p className="ExpressImeHintLine">
                   <ExpressImeIcon kind="info" size={18} />
@@ -404,7 +437,7 @@ export default function BoardMenuDrawer({
               </div>
             )}
 
-            {activeTool === 'remote' && (
+            {visibleTool === 'remote' && (
               <div className="ExpressImeToolCard">
                 <p className="ExpressImeHintLine">
                   <ExpressImeIcon kind="info" size={18} />
@@ -466,7 +499,7 @@ export default function BoardMenuDrawer({
               </div>
             )}
 
-            {activeTool === 'scanner' && (
+            {visibleTool === 'scanner' && (
               <div className="ExpressImeToolCard">
                 <p className="ExpressImeHintLine">
                   <ExpressImeIcon kind="info" size={18} />
@@ -500,7 +533,7 @@ export default function BoardMenuDrawer({
               </div>
             )}
 
-            {activeTool === 'network' && (
+            {visibleTool === 'network' && (
               <div className="ExpressImeToolCard">
                 <div className="ExpressImeStatusBanner ExpressImeStatusBanner--ok" role="status">
                   <ExpressImeIcon kind="check" size={20} />
@@ -526,7 +559,7 @@ export default function BoardMenuDrawer({
             )}
           </div>
         </div>
-      </Dialog>
+      </BoardMotionDialog>
     </>
   );
 }
@@ -534,6 +567,10 @@ export default function BoardMenuDrawer({
 BoardMenuDrawer.propTypes = {
   open: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
+  hasWaitingUpdate: PropTypes.bool,
+  updateInProgress: PropTypes.bool,
+  updateFailed: PropTypes.bool,
+  onSafeUpdate: PropTypes.func,
   galleries: PropTypes.arrayOf(PropTypes.object),
   activeGalleryId: PropTypes.string,
   onSelectGallery: PropTypes.func.isRequired,
@@ -562,6 +599,10 @@ BoardMenuDrawer.propTypes = {
 
 BoardMenuDrawer.defaultProps = {
   open: false,
+  hasWaitingUpdate: false,
+  updateInProgress: false,
+  updateFailed: false,
+  onSafeUpdate: null,
   galleries: [],
   activeGalleryId: '',
   boards: [],
