@@ -73,6 +73,7 @@ export default function EmergencyCommunicationDialog({
 
   return (
     <Dialog
+      transitionDuration={0}
       fullScreen
       PaperProps={{ style: { backgroundColor: '#ffffff', opacity: 1 } }}
       BackdropProps={{ style: { backgroundColor: '#283d37', opacity: 1 } }}

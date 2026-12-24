@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import Dialog from '@material-ui/core/Dialog';
+import BoardMotionDialog from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 
 const RECOVERY_SECONDS = 5;
@@ -36,18 +36,24 @@ export default function DraftRecoveryModal({
     };
   }, [open]);
 
-  if (!open) return null;
-
-  const cards = Array.isArray(draftCards) ? draftCards : [];
+  const lastOpenDraft = useRef({ cards: [], sentence: '' });
+  const currentDraft = {
+    cards: Array.isArray(draftCards) ? draftCards : [],
+    sentence: draftSentence
+  };
+  useEffect(() => {
+    if (open) lastOpenDraft.current = currentDraft;
+  });
+  const { cards, sentence } = open ? currentDraft : lastOpenDraft.current;
   const summaryText =
-    draftSentence ||
+    sentence ||
     cards
       .map(card => card && card.label)
       .filter(Boolean)
       .join(' · ');
 
   return (
-    <Dialog
+    <BoardMotionDialog
       open={open}
       onClose={onContinue}
       aria-labelledby="draft-recovery-title"
@@ -117,7 +123,7 @@ export default function DraftRecoveryModal({
           </button>
         </div>
       </div>
-    </Dialog>
+    </BoardMotionDialog>
   );
 }
 

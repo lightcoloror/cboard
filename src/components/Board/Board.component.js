@@ -1595,11 +1595,12 @@ export class Board extends Component {
   };
 
   renderExpandTopCue(auxiliaryCollapsed) {
-    if (!auxiliaryCollapsed) return null;
     return (
       <button
         type="button"
         className="Board__expandTopCue"
+        disabled={!auxiliaryCollapsed}
+        aria-hidden={!auxiliaryCollapsed || undefined}
         aria-label="展开顶栏（菜单 / 我说出图）"
         onClick={this.expandZoneAFromCue}
         onTouchStart={event => this.startBoardSwipe(event, true)}

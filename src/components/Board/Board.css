@@ -3,6 +3,7 @@
    ========================================================================== */
 
 .Board {
+  --board-motion: 360ms cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   height: 100vh;
   height: 100dvh;
@@ -77,8 +78,7 @@
   z-index: 8;
   background: #f8fbfa;
   border-bottom: 1px solid #d5dfdc;
-  transition: grid-template-rows 170ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 170ms ease;
+  transition: grid-template-rows var(--board-motion), border-color var(--board-motion);
 }
 
 .Board--auxiliaryCollapsed .Board__zoneA {
@@ -89,11 +89,20 @@
 .Board__zoneA > .Board__auxiliaryContent {
   min-height: 0;
   overflow: hidden;
+  transition: opacity var(--board-motion), transform var(--board-motion);
+}
+
+.Board--auxiliaryCollapsed .Board__auxiliaryContent {
+  opacity: 0;
+  transform: translateY(-16px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .Board__zoneA {
-    transition: none;
+  .Board__zoneA,
+  .Board__zoneA > .Board__auxiliaryContent,
+  .Board__expandTopCue,
+  .ExpressImeSwitch__seg {
+    --board-motion: 0ms;
   }
 }
 
@@ -177,8 +186,8 @@
   gap: 6px;
   overflow: hidden;
   white-space: nowrap;
-  transition: flex-basis 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    background 180ms, color 180ms, box-shadow 180ms;
+  transition: flex-basis var(--board-motion), background-color var(--board-motion),
+    color var(--board-motion), box-shadow var(--board-motion);
 }
 
 .ExpressImeSwitch__seg.is-active {
@@ -199,7 +208,7 @@
 }
 
 .ExpressImeSwitch__seg.is-inactive {
-  flex: 0 0 max(50px, calc(16% - 1px));
+  flex: 0 1 calc(16% - 1px);
   min-width: 50px;
   background: rgba(255, 255, 255, 0.84);
   color: #2f4944;
@@ -500,6 +509,11 @@
   align-self: center;
   flex: 0 0 20px;
   width: 96px;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 1;
+  transition: flex-basis var(--board-motion), opacity var(--board-motion),
+    transform var(--board-motion);
   padding: 0;
   border: 0;
   border-radius: 0 0 8px 8px;
@@ -509,6 +523,13 @@
   place-items: center;
   cursor: pointer;
   touch-action: none;
+}
+
+.Board__expandTopCue:disabled {
+  flex-basis: 0;
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
 }
 
 .BoardSideButtonsContainer {
@@ -1801,4 +1822,32 @@
   background: #fff7ed;
   border: 1px solid #f4d0a6;
   color: #92400e;
+}
+
+/* Fade is managed by Dialog so its content stays mounted through exit. */
+.BoardMotionDialog .MuiDialog-paper,
+.ExpressImeDrawerDialog .ExpressImeDrawer {
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.BoardMotionDialog .MuiDialog-paper {
+  transform: translateY(16px);
+}
+
+.ExpressImeDrawerDialog .ExpressImeDrawer {
+  transform: translateX(-100%);
+}
+
+.ExpressImeDrawerDialog .MuiDialog-paper,
+.BoardMotionDialog .BoardMotionDialog__entered .MuiDialog-paper,
+.ExpressImeDrawerDialog .BoardMotionDialog__entered .ExpressImeDrawer {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .BoardMotionDialog .MuiDialog-paper,
+  .ExpressImeDrawerDialog .ExpressImeDrawer {
+    transition: none;
+    transform: none;
+  }
 }
