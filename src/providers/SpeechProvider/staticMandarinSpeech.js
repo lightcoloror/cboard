@@ -40,18 +40,64 @@ export function planStaticMandarin(text) {
   return plan.length ? plan : null;
 }
 
+// Two milliseconds of zero-valued PCM. Play it unmuted so the browser
+// exercises the same gesture policy as it will for the Mandarin clips.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRkQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
+const UNLOCK_TIMEOUT_MS = 300;
 let sharedContext;
+let sharedAudio;
+let audioUnlocked = false;
+let audioWarmup;
+let releaseActiveAudio;
+
+function waitForUnlock(operation) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(false), UNLOCK_TIMEOUT_MS);
+    const finish = unlocked => {
+      clearTimeout(timer);
+      resolve(unlocked);
+    };
+    Promise.resolve(operation).then(() => finish(true), () => finish(false));
+  });
+}
+
+function warmUpAudio() {
+  if (audioUnlocked || audioWarmup || releaseActiveAudio || typeof Audio !== 'function') return;
+  try {
+    if (!sharedAudio) sharedAudio = new Audio();
+    sharedAudio.src = SILENT_WAV;
+    audioWarmup = waitForUnlock(sharedAudio.play()).then(unlocked => {
+      audioWarmup = null;
+      audioUnlocked = unlocked;
+      sharedAudio.pause();
+    }).catch(() => {});
+  } catch (_) {
+    // A later gesture can retry.
+  }
+}
 
 // Call synchronously under the original button gesture. Playback may begin
 // after a native watchdog fires, when the gesture is no longer available.
 export function unlockStaticMandarin() {
+  warmUpAudio();
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   if (!AudioContext) return null;
   try {
     if (!sharedContext || sharedContext.state === 'closed') sharedContext = new AudioContext();
     const context = sharedContext;
-    if (context.state !== 'running') Promise.resolve(context.resume()).catch(() => {});
-    return context;
+    if (context.state === 'running') return { context };
+    const resume = waitForUnlock(context.resume());
+    // Older mobile implementations also require a source started in the gesture.
+    try {
+      const silent = context.createBufferSource();
+      silent.buffer = context.createBuffer(1, 1, 22050);
+      silent.onended = () => silent.disconnect();
+      silent.connect(context.destination);
+      silent.start(0);
+    } catch (_) {
+      // The resume promise still determines whether decoded playback can start.
+    }
+    return { context, resume };
   } catch (_) {
     return null;
   }
@@ -68,7 +114,7 @@ function decodeClip(context, url, signal) {
   }));
 }
 
-function playDecoded(plan, context, { rate, volume, request }) {
+function playDecoded(plan, { context, resume }, { rate, volume, request }) {
   return new Promise(resolve => {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const nodes = [];
@@ -97,7 +143,8 @@ function playDecoded(plan, context, { rate, volume, request }) {
       if (!decoded.has(url)) decoded.set(url, decodeClip(context, url, controller?.signal));
       return decoded.get(url);
     };
-    Promise.all(plan.map(getBuffer)).then(buffers => {
+    Promise.all(plan.map(getBuffer)).then(async buffers => {
+      if (context.state !== 'running' && resume) await resume;
       if (settled || !request.isCurrent()) return finish(stopped);
       if (context.state !== 'running') {
         return finish({ ok: false, reason: 'autoplay_blocked' });
@@ -122,26 +169,38 @@ function playDecoded(plan, context, { rate, volume, request }) {
   });
 }
 
-export async function playStaticMandarin(plan, context, options, request) {
+export async function playStaticMandarin(plan, unlockedContext, options, request) {
   const rate = Math.min(2, Math.max(0.5, Number(options.rate) || 1));
   const requestedVolume = Number(options.volume);
   const volume = Number.isFinite(requestedVolume) ? Math.min(1, Math.max(0, requestedVolume)) : 1;
-  if (context) {
-    const result = await playDecoded(plan, context, { rate, volume, request });
+  if (unlockedContext) {
+    const result = await playDecoded(plan, unlockedContext, { rate, volume, request });
     if (result.ok || result.scheduled || !request.isCurrent()) return result;
   }
 
-  const audio = new Audio();
+  if (audioWarmup) await audioWarmup;
+  if (!request.isCurrent()) return stopped;
+  const audio = sharedAudio;
+  if (!audio) return { ok: false, reason: 'playback' };
+
+  releaseActiveAudio?.();
   audio.volume = volume;
+  audio.defaultPlaybackRate = rate;
   const player = createBrowserExpressionAudio(() => audio);
-  request.onCleanup(() => {
+  const release = () => {
+    if (releaseActiveAudio !== release) return;
+    releaseActiveAudio = null;
     player.stop();
     audio.removeAttribute?.('src');
     audio.load?.();
-  });
+  };
+  releaseActiveAudio = release;
+  request.onCleanup(release);
   for (const url of plan) {
-    if (!request.isCurrent()) return stopped;
+    if (!request.isCurrent() || releaseActiveAudio !== release) return stopped;
     const result = await player.play(url, { rate });
+    if (releaseActiveAudio !== release) return stopped;
+    if (result.reason === 'autoplay_blocked') audioUnlocked = false;
     if (!result.ok) return result;
   }
   return { ok: true };

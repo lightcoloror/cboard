@@ -45,6 +45,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
   let tts;
   let speechActions;
   let audio;
+  const playClip = jest.fn();
   let platform;
   let voices;
   let storeState;
@@ -83,7 +84,14 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       'onLine'
     );
 
-    audio = { paused: true, play: jest.fn(), pause: jest.fn(), src: '' };
+    audio = {
+      paused: true,
+      play() {
+        return this.src.startsWith('data:audio/wav') ? Promise.resolve() : playClip();
+      },
+      pause: jest.fn(),
+      src: ''
+    };
     global.Audio = jest.fn(() => audio);
     global.SpeechSynthesisUtterance = function(text) {
       this.text = text;
@@ -111,7 +119,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     });
     platform.cancel = jest.fn();
     window.speechSynthesis = platform;
-    audio.play.mockImplementation(() => {
+    playClip.mockReset().mockImplementation(() => {
       audio.paused = false;
       return Promise.resolve();
     });
@@ -178,7 +186,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     utterance.onstart();
     jest.advanceTimersByTime(1300);
     await flush();
-    expect(audio.play).not.toHaveBeenCalled();
+    expect(playClip).not.toHaveBeenCalled();
     utterance.onend();
     expect(done).toHaveBeenCalledWith(undefined);
     expect(tts.getLastSpeechMeta()).toMatchObject({ source: 'local' });
@@ -194,14 +202,14 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     const utterance = platform.speak.mock.calls[0][0];
     const lateStart = utterance.onstart;
     jest.advanceTimersByTime(1199);
-    expect(audio.play).not.toHaveBeenCalled();
+    expect(playClip).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
     await flush();
     expect(platform.cancel).toHaveBeenCalledTimes(1);
     expect(utterance.onstart).toBeNull();
     lateStart();
     expect(audio.src).toContain('/audio/zh-CN/' + entries['请叫医生']);
-    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(playClip).toHaveBeenCalledTimes(1);
     audio.onended();
     await flush();
     expect(done).toHaveBeenCalledWith(undefined);
@@ -215,7 +223,8 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     setNavigatorOnline(false);
     const done = jest.fn();
     const pending = tts.speak('我要喝水', { onend: done });
-    expect(audio.play).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(playClip).toHaveBeenCalledTimes(1);
     audio.onended();
     await pending;
     expect(done).toHaveBeenCalledWith(undefined);
@@ -224,6 +233,40 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
     expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
   });
+
+  test.each(['onend', 'onerror'])(
+    'an unstarted native %s skips the next probe and recovers when a Chinese voice appears',
+    async event => {
+      const entries = require('../staticMandarinEntries.json');
+      platform.speak.mockImplementationOnce(() => {});
+      const first = jest.fn();
+      await tts.speak('请叫医生', { onend: first });
+      const utterance = platform.speak.mock.calls[0][0];
+      jest.advanceTimersByTime(600);
+      utterance[event]({ error: 'language-unavailable' });
+
+      // A second tap can come before the first fallback settles.
+      const discovery = jest.spyOn(tts, 'getPlatformVoicesAsync');
+      try {
+        const next = jest.fn();
+        const playing = tts.speak('我要喝水', { onend: next });
+        await flush();
+        expect(platform.speak).toHaveBeenCalledTimes(1);
+        expect(discovery).not.toHaveBeenCalled();
+        expect(audio.src).toContain(entries['我要喝水']);
+        audio.onended();
+        await playing;
+        expect(next).toHaveBeenCalledWith(undefined);
+        expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
+
+        voices = [zhVoice];
+        await tts.speak('请叫医生', { onend: jest.fn() });
+        expect(platform.speak.mock.calls[1][0].voice).toBe(zhVoice);
+      } finally {
+        discovery.mockRestore();
+      }
+    }
+  );
 
   test('static clips follow card order and a stop drops late events before the next phrase', async () => {
     const entries = require('../staticMandarinEntries.json');
@@ -240,20 +283,20 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     expect(audio.onerror).toBeNull();
     expect(old).toHaveBeenCalledWith({ error: true, reason: 'stopped' });
     const next = jest.fn();
-    await tts.speak('我要喝水', { onend: next });
+    const playing = tts.speak('我要喝水', { onend: next });
     staleEnd();
     await flush();
     expect(audio.src).toContain(entries['我要喝水']);
-    expect(audio.play).toHaveBeenCalledTimes(3);
+    expect(playClip).toHaveBeenCalledTimes(3);
     expect(next).not.toHaveBeenCalled();
     audio.onended();
-    await flush();
+    await playing;
     expect(next).toHaveBeenCalledTimes(1);
     expect(old).toHaveBeenCalledTimes(1);
     expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
   });
 
-  test('plays decoded clips back to back and synchronously unschedules them on stop', async () => {
+  test('waits for asynchronous AudioContext.resume, then schedules clips and stops them together', async () => {
     const originalContext = window.AudioContext;
     const originalFetch = global.fetch;
     const nodes = [];
@@ -266,10 +309,13 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     const context = {
       state: 'suspended',
       currentTime: 4,
-      resume: jest.fn(() => {
-        context.state = 'running';
-        return Promise.resolve();
-      }),
+      resume: jest.fn(() => new Promise(resolve => {
+        setTimeout(() => {
+          context.state = 'running';
+          resolve();
+        }, 60);
+      })),
+      createBuffer: jest.fn(() => ({ duration: 1 / 22050 })),
       createGain: () => ({ gain: {}, connect: jest.fn(), disconnect: jest.fn() }),
       createBufferSource: createSource,
       decodeAudioData: (_data, ready) => ready({ duration: 0.5 })
@@ -278,16 +324,21 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     global.fetch = jest.fn(async () => ({
       ok: true, arrayBuffer: async () => new ArrayBuffer(10)
     }));
-    platform.speak.mockImplementationOnce(() => {});
     const done = jest.fn();
     try {
       const speaking = tts.speak('我你水', { onend: done });
       expect(context.resume).toHaveBeenCalledTimes(1);
-      expect(global.fetch).not.toHaveBeenCalled();
+      expect(context.createBuffer).toHaveBeenCalledWith(1, 1, 22050);
+      expect(nodes[0].start).toHaveBeenCalledWith(0);
+      nodes.shift().onended();
       await speaking;
-      jest.advanceTimersByTime(1200);
       await flush();
-      expect(createSource).toHaveBeenCalledTimes(3);
+      expect(global.fetch).toHaveBeenCalledTimes(3);
+      expect(nodes).toHaveLength(0);
+      expect(playClip).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(60);
+      await flush();
+      expect(nodes).toHaveLength(3);
       expect(nodes.map(node => node.start.mock.calls[0][0])).toEqual([4.02, 4.52, 5.02]);
       const stale = nodes[2].onended;
       tts.cancel();
@@ -304,7 +355,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
   test('an available clip that cannot play stays out of the cloud even with consent', async () => {
     storeState.app.userData = { id: 'account-a', authToken: 'account-a-token' };
     tts.setCloudTtsFallbackEnabled(true);
-    audio.play.mockRejectedValueOnce(Object.assign(new Error(), { name: 'NotAllowedError' }));
+    playClip.mockRejectedValueOnce(Object.assign(new Error(), { name: 'NotAllowedError' }));
     const done = jest.fn();
     await tts.speak('我要喝水', { onend: done });
     await flush();
@@ -433,7 +484,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
           signal: expect.any(Object)
         })
       );
-      expect(audio.play).toHaveBeenCalledTimes(1);
+      expect(playClip).toHaveBeenCalledTimes(1);
 
       audio.onended();
       await flush();
@@ -498,7 +549,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     API.synthesizeCommunicationSpeech.mockResolvedValueOnce(
       new Blob(['cached-mp3'], { type: 'audio/mpeg' })
     );
-    audio.play.mockRejectedValueOnce(
+    playClip.mockRejectedValueOnce(
       Object.assign(new Error('Autoplay blocked'), { name: 'NotAllowedError' })
     );
 
@@ -859,7 +910,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       await flush();
 
       expect(capturedSignal.aborted).toBe(true);
-      expect(audio.play).not.toHaveBeenCalled();
+      expect(playClip).not.toHaveBeenCalled();
       expect(failed).not.toHaveBeenCalled();
       expect(done).toHaveBeenCalledTimes(1);
       expect(done).toHaveBeenCalledWith(

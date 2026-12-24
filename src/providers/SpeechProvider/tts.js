@@ -754,6 +754,10 @@ const tts = {
       options.onend();
       return;
     }
+    if (result.reason === 'stopped') {
+      options.onend({ error: true, reason: 'stopped' });
+      return;
+    }
     const code = result.reason === 'autoplay_blocked'
       ? SPEECH_FAILURE_CODES.AUTOPLAY_BLOCKED
       : SPEECH_FAILURE_CODES.NO_VOICE_PACK;
@@ -787,6 +791,9 @@ const tts = {
     const usable = voices => getUsableLocalVoices(voices, { lang, text });
     let voices = this._getPlatformVoices(engine);
     if (!usable(voices).length) {
+      // Recheck the current voice list before bypassing the recently silent engine.
+      if (chinese && silentDefaultEngines.get(engine) > Date.now())
+        return fallback('no_voice_pack');
       const discovery = this.getPlatformVoicesAsync(
         LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS, request, found => usable(found).length > 0
       );
@@ -808,11 +815,7 @@ const tts = {
     const localVoice = (voiceURI && usableVoices.find(voice => voice.voiceURI === voiceURI)) ||
       selectLocalVoiceFallback(usableVoices, preferredLang);
     if (!localVoice && !chinese) return fallback('no_voice_pack');
-    // Avoid a timeout on every card when this engine just proved silent.
-    // Retry later or as soon as the engine exposes a usable voice.
     if (localVoice && chinese) silentDefaultEngines.delete(engine);
-    if (!localVoice && (silentDefaultEngines.get(engine) || 0) > Date.now())
-      return fallback('no_voice_pack');
 
     const msg = new window.SpeechSynthesisUtterance(text);
     if (localVoice) msg.voice = localVoice;
@@ -833,6 +836,8 @@ const tts = {
     };
     const recover = reason => {
       if (localSettled || !request.isCurrent()) return;
+      if (!localVoice && !started)
+        silentDefaultEngines.set(engine, Date.now() + SILENT_DEFAULT_RETRY_MS);
       detach();
       try {
         engine.cancel?.();
@@ -874,7 +879,6 @@ const tts = {
     synth = engine;
 
     startWatchdogId = setTimeout(() => {
-      if (!localVoice) silentDefaultEngines.set(engine, Date.now() + SILENT_DEFAULT_RETRY_MS);
       recover(localVoice ? 'timeout' : 'no_voice_pack');
     }, localVoice ? LOCAL_SPEECH_START_WATCHDOG_MS : UNBOUND_START_TIMEOUT_MS);
     try {
