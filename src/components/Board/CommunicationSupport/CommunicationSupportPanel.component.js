@@ -615,6 +615,7 @@ function CommunicationSupportWorkspace({
   );
   const [showEmergency, setShowEmergency] = useState(false);
   const [dualClarifyState, setDualClarifyState] = useState(null);
+  const dualClarifyResultRef = useRef(null);
   const [showManagement, setShowManagement] = useState(false);
   useEffect(() => {
     if (managementRequested) setShowManagement(true);
@@ -948,8 +949,9 @@ function CommunicationSupportWorkspace({
   }
 
   function handleAppendReceiveHistory(entry) {
-    appendCommunicationHistory(entry);
+    const saved = appendCommunicationHistory(entry);
     refreshHistory();
+    return saved;
   }
 
   const openDualClarification = useCallback(({
@@ -978,6 +980,7 @@ function CommunicationSupportWorkspace({
       typeof window !== 'undefined' && Number.isFinite(window.scrollY)
         ? window.scrollY
         : 0;
+    dualClarifyResultRef.current = null;
     setDualClarifyState({
       sessionId: shortid.generate(),
       source,
@@ -1002,10 +1005,34 @@ function CommunicationSupportWorkspace({
     onCancelSpeech();
     if (speechIsListening) stopSpeechListening();
     const pending = dualClarifyState;
-    setDualClarifyState(null);
-    if (pending && typeof pending.onReturn === 'function') {
-      pending.onReturn();
+    const result = dualClarifyResultRef.current;
+    if (result?.direction === 'receive') {
+      try {
+        const records = loadReceiverRecords();
+        const sameSession = record =>
+          record.patientId === result.patientId &&
+          record.workspaceId === result.workspaceId &&
+          record.sessionId === result.sessionId;
+        const remaining = records.filter(record => record.id !== result.id &&
+          !(record.recordStatus === 'draft' && sameSession(record)));
+        overwriteReceiverRecords([result, ...remaining]);
+        try {
+          // A draft shadows any resume pointer, including one carried from an earlier session.
+          const scope = { sessionId: result.sessionId };
+          const resumed = loadResumableReceiverRecord(scope);
+          if (resumed) discardResumableReceiverRecord(resumed.id, { ...scope, expected: resumed });
+        } catch (error) {
+          overwriteReceiverRecords(records);
+          throw error;
+        }
+      } catch (_) {
+        return false;
+      }
     }
+    dualClarifyResultRef.current = null;
+    setDualClarifyState(null);
+    if (result?.direction === 'express') onApplyOutput(result.output);
+    pending?.onReturn?.(result);
     if (
       typeof window !== 'undefined' &&
       typeof window.scrollTo === 'function' &&
@@ -1032,60 +1059,60 @@ function CommunicationSupportWorkspace({
   }
 
   function handleDualClarifyConfirm(confirmed) {
-    if (!confirmed || !confirmed.label) return;
-    const confirmationId =
-      String(confirmed.confirmationId || '').trim() ||
-      `dual-clarify-${shortid.generate()}`;
-    const isReceiveSource =
-      confirmed.source === 'receive' || confirmed.source === 'rxDisplay';
-    const pickedOutput = confirmed.pickedItem
-      ? [confirmed.pickedItem]
-      : [
-          {
-            id: confirmationId,
-            label: confirmed.label,
-            image: confirmed.image || '',
-            textOnly: !confirmed.image
-          }
-        ];
-    const current = loadCommunicationHistory().filter(
-      item => item.id !== confirmationId
-    );
-    const entry = isReceiveSource
-      ? {
-          id: confirmationId,
-          contractVersion: 1,
-          direction: 'receive',
-          recordStatus: 'confirmed',
-          sessionId: conversationSession ? conversationSession.id : '',
-          inputText: confirmed.originalSentence || confirmed.label,
-          sentence: confirmed.label,
-          labels: [confirmed.label],
-          output: pickedOutput,
-          confirmedAt: Date.now()
-        }
-      : {
-          id: confirmationId,
-          contractVersion: 1,
-          direction: 'express',
-          recordStatus: 'confirmed',
-          sessionId: conversationSession ? conversationSession.id : '',
-          sentence: confirmed.label,
-          labels: [confirmed.label],
-          output: pickedOutput,
-          confirmedAt: Date.now()
-        };
-    overwriteCommunicationHistory(current);
+    if (
+      !confirmed?.output?.length ||
+      confirmed.sessionId !== dualClarifyState?.sessionId ||
+      scopeKey !== getCommunicationStorageScopeKey()
+    ) return false;
+    const isReceiveSource = confirmed.source === 'receive' || confirmed.source === 'rxDisplay';
+    const entry = {
+      id: confirmed.confirmationId,
+      contractVersion: 1,
+      direction: isReceiveSource ? 'receive' : 'express',
+      recordStatus: 'confirmed',
+      sessionId: conversationSession?.id || '',
+      sentence: confirmed.sentence,
+      labels: confirmed.output.map(item => item?.label).filter(Boolean),
+      output: confirmed.output,
+      confirmedAt: Date.now()
+    };
     if (isReceiveSource) {
-      handleAppendReceiveHistory(entry);
-    } else {
-      handleAppendExpressionHistory(entry);
+      const { patientId, workspaceId } = personalImageRuntime.identity;
+      entry.patientId = patientId;
+      entry.workspaceId = workspaceId;
+      entry.inputText = confirmed.stuckIndices?.length
+        ? entry.labels.join(' ')
+        : confirmed.sentence;
+      entry.pictogramSequence = entry.output.flatMap((item, index) => {
+        if (!item?.label) return [];
+        const textOnly = item.textOnly || !item.image;
+        return [{
+          pictogramId: textOnly ? null : item.id,
+          label: item.label,
+          originalToken: item.label,
+          textOnly: Boolean(textOnly),
+          source: 'manual',
+          matchType: 'manual',
+          preparedOutputIndex: index
+        }];
+      });
+    }
+    try {
+      dualClarifyResultRef.current = isReceiveSource
+        ? handleAppendReceiveHistory(entry)
+        : handleAppendExpressionHistory(entry);
+      return Boolean(dualClarifyResultRef.current);
+    } catch (_) {
+      return false;
     }
   }
 
   function handleDualClarifyOverturn(payload) {
     const confirmationId = String(payload?.confirmationId || '').trim();
     if (!confirmationId) return;
+    if (dualClarifyResultRef.current?.id === confirmationId) {
+      dualClarifyResultRef.current = null;
+    }
     const current = loadCommunicationHistory();
     const next = current.filter(item => item.id !== confirmationId);
     if (next.length !== current.length) {

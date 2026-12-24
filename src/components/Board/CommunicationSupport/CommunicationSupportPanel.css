@@ -3590,6 +3590,36 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   color: #12497a;
 }
 
+@media (max-width: 420px) {
+  .DualClarification__head {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .DualClarification__headBtn,
+  .DualClarification__flipBtn {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    min-width: 48px;
+    padding: 0 6px;
+  }
+
+  .DualClarification__title {
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  .DualClarification__title > svg {
+    flex-shrink: 0;
+  }
+
+  .DualClarification__title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 .DualClarification__flipBtn.is-active {
   background: #12497a;
   border-color: #12497a;
@@ -3773,8 +3803,7 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 }
 
 .DualClarification__cardImg,
-.DualClarification__optImg,
-.DualClarification__confirmedImg {
+.DualClarification__optImg {
   width: 44px;
   height: 44px;
   object-fit: contain;
@@ -3834,6 +3863,7 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   font-size: 16px;
   font-weight: 900;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
 .DualClarification__optCard.is-picked {
@@ -4025,24 +4055,99 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 }
 
 .DualClarification__partnerMic {
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
+  min-width: 48px;
+  min-height: 60px;
+  border-radius: 13px;
+  border: 0;
+  background: #12497a;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.DualClarification__partnerMic:disabled,
+.DualClarification__partnerSend:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.DualClarification__wholeBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-width: 48px;
   min-height: 48px;
-  border-radius: 11px;
-  border: 1.5px solid #b7d2eb;
-  background: #ffffff;
-  color: #12497a;
-  display: grid;
-  place-items: center;
+  padding: 4px 12px;
+  border: 1px solid #a86c1b;
+  border-radius: 12px;
+  background: #fff7ed;
+  color: #92400e;
+  font: inherit;
+  font-weight: 800;
   cursor: pointer;
+}
+
+.DualClarification__sequence {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.DualClarification__sequenceItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid #cbd9d5;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.DualClarification__sequenceImg {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+@media (max-height: 500px) {
+  .DualClarification__partnerBar {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .DualClarification__partnerHead,
+  .DualClarification__partnerBar > [role="status"] {
+    grid-column: 1 / -1;
+  }
 }
 
 .DualClarification__partnerMic.is-listening {
   background: #b91c1c;
   border-color: #b91c1c;
   color: #ffffff;
+}
+
+@media (max-height: 500px) and (min-width: 540px) {
+  .DualClarification__fourKeys {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .DualClarification__keyBtn {
+    min-height: 48px;
+  }
 }
 
 .DualClarification__partnerInput {

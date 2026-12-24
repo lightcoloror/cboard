@@ -14,10 +14,20 @@ import {
   applyPrivateTokenProtection,
   buildPrivateProtectedSegments
 } from './privateTokenProtection';
-import { buildReceiverLoopState } from '../../../common/communicationSupport/receiverPipeline';
+import {
+  buildReceiverHistoryEntry,
+  buildReceiverHistoryPlayback,
+  buildReceiverLoopState
+} from '../../../common/communicationSupport/receiverPipeline';
 import {
   loadCommunicationHistory,
-  overwriteCommunicationHistory
+  loadReceiverRecords,
+  loadResumableReceiverRecord,
+  createReceiverDraft,
+  confirmReceiverDraft,
+  recordReceiverPatientFeedback,
+  overwriteCommunicationHistory,
+  overwriteReceiverRecords
 } from '../../../common/communicationSupport/localData';
 import { useCommunicationSpeechRecognition } from '../../../common/communicationSupport/communicationSpeech';
 
@@ -101,6 +111,57 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     window.localStorage.clear();
     overwriteCommunicationHistory([]);
     useCommunicationSpeechRecognition.mockReturnValue(createMockSpeech());
+  });
+
+  test.each([
+    '想去洗手间？想回房间？',
+    '想去洗手间吗？还是想回房间呢？',
+    '想去洗手间吧。想回房间吗？'
+  ])('whole-sentence contrast splits and cleans each guess: %s', text => {
+    expect(parsePartnerContrastTerms(text, true)).toEqual({
+      error: null,
+      terms: ['想去洗手间', '想回房间']
+    });
+  });
+
+  test('compact clarification header keeps all three action targets at least 48px', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const css = require('postcss').parse(
+      fs.readFileSync(path.join(__dirname, 'CommunicationSupportPanel.css'), 'utf8')
+    );
+    const headerRules = new Map();
+    css.walkRules(rule => {
+      if (rule.parent.type === 'root' || rule.parent.params === '(max-width: 420px)') {
+        rule.selectors.filter(selector => /^\.DualClarification__(head|headBtn|flipBtn|title)$/.test(selector))
+          .forEach(selector => {
+            const declarations = headerRules.get(selector) || {};
+            rule.walkDecls(({ prop, value }) => { declarations[prop] = value; });
+            headerRules.set(selector, declarations);
+          });
+      }
+    });
+    expect(headerRules.get('.DualClarification__head')).toMatchObject({
+      padding: '4px 6px', gap: '4px'
+    });
+    expect(headerRules.get('.DualClarification__title')).toMatchObject({
+      'min-width': '0', 'font-size': '14px'
+    });
+    for (const button of ['headBtn', 'flipBtn']) {
+      expect(headerRules.get(`.DualClarification__${button}`)).toMatchObject({
+        'min-width': '48px', 'min-height': '48px', padding: '0 6px', flex: '0 0 auto'
+      });
+    }
+    const onEmergency = jest.fn();
+    const wrapper = mount(<DualClarificationDialog open onEmergency={onEmergency} />);
+    try {
+      const header = wrapper.find('.DualClarification__head');
+      expect(header.find('button')).toHaveLength(3);
+      header.find('button[aria-label="紧急求助"]').simulate('click');
+      expect(onEmergency).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   test('P1-06: protects ONLY real private tiles and preserves projection & negation normalization on surgical re-slice', () => {
@@ -242,6 +303,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       terms: ['不 喝水', '温水']
     });
     // Negated phrase must NOT steal the positive "热水" picture
+    expect(parsePartnerContrastTerms('你想先喝水，再休息，还是你想睡觉？', true).terms)
+      .toEqual(['你想先喝水，再休息', '你想睡觉']);
+
     const negVisual = resolveOptionVisual('不要热水', SAMPLE_BOARDS, null, []);
     expect(negVisual.image).toBe('');
     expect(negVisual.needsPicture).toBe(true);
@@ -547,6 +611,322 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       wrapper.update();
     } finally {
       wrapper.unmount();
+    }
+  });
+
+  test('marked occurrence replaces only that card on return, and 改口 keeps the original expression', () => {
+    const firstWater = { id: 'water-plain', label: '水', image: '/symbols/mulberry/water.svg' };
+    const secondWater = { ...firstWater, vocalization: '水' };
+    const action = { id: 'dont-want', label: '不要', image: '/symbols/mulberry/no.svg' };
+    const output = [firstWater, action, secondWater];
+    const onApplyOutput = jest.fn();
+    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        boards={SAMPLE_BOARDS}
+        output={output}
+        onApplyOutput={onApplyOutput}
+        onCancelSpeech={jest.fn()}
+        onSpeak={jest.fn()}
+        onJumpBoard={jest.fn()}
+        onPictogramUsed={jest.fn()}
+        onChangeSpeechRate={jest.fn()}
+        onChangeDisplaySettings={jest.fn()}
+        initiallyExpanded
+        initialMode="express"
+      />
+    );
+    onApplyOutput.mockClear();
+    const click = selector => {
+      wrapper.find(selector).first().simulate('click');
+      wrapper.update();
+    };
+    function confirmReplacement() {
+      click('button.DualClarification__origCard:last-child');
+      wrapper.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: '热水、温水还是冷水？' }
+      });
+      click('.DualClarification__partnerSend');
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(3);
+      expect(loadCommunicationHistory()).toHaveLength(0);
+      click('button.DualClarification__optCard[aria-label="温水"]');
+      expect(loadCommunicationHistory()).toHaveLength(0);
+      click('.DualClarification__keyBtn--yes');
+      expect(loadCommunicationHistory()[0].output.map(item => item.label))
+        .toEqual(['水', '不要', '温水']);
+      expect(wrapper.find('.DualClarification__partnerSend').prop('disabled')).toBe(true);
+      expect(wrapper.find('.DualClarification__partnerMic').prop('disabled')).toBe(true);
+    }
+
+    try {
+      click('button.CommunicationSupportPanel__clarifyLaunchBtn');
+      confirmReplacement();
+      click('.DualClarification__overturnBtn');
+      expect(loadCommunicationHistory()).toHaveLength(0);
+      click('button[aria-label="返回原页面"]');
+      expect(onApplyOutput).not.toHaveBeenCalled();
+
+      click('button.CommunicationSupportPanel__clarifyLaunchBtn');
+      confirmReplacement();
+      click('button[aria-label="返回原页面"]');
+      const [replacement] = onApplyOutput.mock.calls[0];
+      expect(replacement[0]).toBe(firstWater);
+      expect(replacement[1]).toBe(action);
+      expect(replacement[2]).toMatchObject({ id: 'water-warm', label: '温水' });
+    } finally {
+      wrapper.unmount();
+      scrollTo.mockRestore();
+    }
+  });
+
+  test('unmarked voice yields two ordered sentence sequences, and route changes discard late voice', () => {
+    let voiceResult;
+    const speech = createMockSpeech({
+      startListening: jest.fn(callback => { voiceResult = callback; })
+    });
+    const onPatientConfirm = jest.fn();
+    const onPatientOverturn = jest.fn();
+    const wrapper = mount(
+      <DualClarificationDialog
+        open
+        originalItems={[{ id: 'plain', label: '水' }]}
+        originalSentence="水"
+        boards={SAMPLE_BOARDS}
+        speech={speech}
+        onPatientConfirm={onPatientConfirm}
+        onPatientOverturn={onPatientOverturn}
+        onClose={jest.fn()}
+      />
+    );
+    const click = selector => {
+      wrapper.find(selector).first().simulate('click');
+      wrapper.update();
+    };
+    const speak = text => {
+      click('.DualClarification__partnerMic');
+      act(() => { voiceResult(text); });
+      wrapper.update();
+    };
+    try {
+      click('.DualClarification__partnerMic');
+      const outdated = voiceResult;
+      click('.DualClarification__origCard');
+      expect(speech.abortListening).toHaveBeenCalled();
+      act(() => { expect(outdated('看温水，还是不要热水？')).toBe(false); });
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(0);
+
+      click('.DualClarification__wholeBtn');
+      speak('看温水，还是不要热水，还是看热水？');
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(0);
+      speak('看温水吗？不要热水呢？');
+      const options = wrapper.find('.DualClarification__optCard');
+      expect(options).toHaveLength(2);
+      const sequenceLabels = card => card.find('.DualClarification__sequenceItem')
+        .map(item => item.find('span').last().text());
+      expect(sequenceLabels(options.at(0))).toEqual(['看', '温水']);
+      expect(sequenceLabels(options.at(1))).toEqual(['不要', '热水']);
+      expect(options.at(1).find('img')).toHaveLength(2);
+      const main = wrapper.find('.DualClarification__main').getDOMNode();
+      const keys = wrapper.find('.DualClarification__fourKeys').getDOMNode();
+      Object.defineProperties(main, {
+        scrollHeight: { value: 1200 },
+        clientHeight: { value: 400 }
+      });
+      let keysTop = 530;
+      Object.defineProperties(keys, {
+        offsetTop: { get: () => keysTop },
+        offsetHeight: { value: 124 }
+      });
+      click('.DualClarification__flipBtn');
+      expect(main.scrollTop).toBe(262);
+      keysTop = 700;
+      speak('看温水看温水吗？不要热水不要热水呢？');
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(2);
+      expect(main.scrollTop).toBe(432);
+      keysTop = 530;
+      speak('看温水吗？还是不要热水呢？');
+      expect(main.scrollTop).toBe(262);
+      click('button.DualClarification__optCard[aria-label="不要热水"]');
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+      keysTop = 770;
+      const offsetTop = jest.spyOn(HTMLElement.prototype, 'offsetTop', 'get')
+        .mockImplementation(function () {
+          return this.classList.contains('DualClarification__overturnBtn') ? 530 : 0;
+        });
+      try {
+        click('.DualClarification__keyBtn--yes');
+      } finally {
+        offsetTop.mockRestore();
+      }
+      expect(main.scrollTop).toBe(502);
+      expect(onPatientConfirm).toHaveBeenCalledWith(expect.objectContaining({
+        sentence: '不要热水',
+        output: [
+          expect.objectContaining({ label: '不要' }),
+          expect.objectContaining({ label: '热水' })
+        ]
+      }));
+      click('.DualClarification__overturnBtn');
+      expect(onPatientOverturn).toHaveBeenCalledWith(expect.objectContaining({ reason: 'overturn' }));
+      expect(wrapper.find('.DualClarification__confirmedBox')).toHaveLength(0);
+      expect(wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('whole sentence return backfills the receiver review with its own confirmed record', async () => {
+    jest.useFakeTimers();
+    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const onApplyOutput = jest.fn();
+    const oldEntry = buildReceiverHistoryEntry('水', buildReceiverLoopState('水', SAMPLE_BOARDS).reviewItems);
+    const oldConfirmed = confirmReceiverDraft(createReceiverDraft(oldEntry), oldEntry);
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        boards={SAMPLE_BOARDS}
+        output={[]}
+        onApplyOutput={onApplyOutput}
+        onCancelSpeech={jest.fn()}
+        onSpeak={jest.fn()}
+        onJumpBoard={jest.fn()}
+        onPictogramUsed={jest.fn()}
+        onChangeSpeechRate={jest.fn()}
+        onChangeDisplaySettings={jest.fn()}
+        initiallyExpanded
+        initialMode="receive"
+      />
+    );
+    onApplyOutput.mockClear();
+    const click = selector => {
+      wrapper.find(selector).first().simulate('click');
+      wrapper.update();
+    };
+
+    try {
+      act(() => {
+        wrapper.find('ForwardRef(TextField)#receiver-input').first().prop('onChange')({
+          target: { value: '水' }
+        });
+      });
+      wrapper.update();
+      await act(async () => {
+        click('button.CommunicationSupportPanel__matchButton');
+        jest.advanceTimersByTime(500);
+      });
+      wrapper.update();
+
+      const oldDraft = loadResumableReceiverRecord();
+      expect(oldDraft).toMatchObject({ recordStatus: 'draft', inputText: '水' });
+      const unrelatedDraft = { ...oldDraft, id: 'other-draft', sessionId: 'other-session' };
+      overwriteReceiverRecords([...loadReceiverRecords(), unrelatedDraft]);
+      expect(recordReceiverPatientFeedback(oldConfirmed.id, 'not_understood')).toBeTruthy();
+
+      function confirmSentence() {
+        click('button.CommunicationSupportPanel__clarifyLaunchBtn');
+        wrapper.find('.DualClarification__partnerInput').simulate('change', {
+          target: { value: '看温水，还是不要热水？' }
+        });
+        click('.DualClarification__partnerSend');
+        click('button.DualClarification__optCard[aria-label="不要热水"]');
+        click('.DualClarification__keyBtn--yes');
+      }
+
+      confirmSentence();
+      click('.DualClarification__overturnBtn');
+      click('button[aria-label="返回原页面"]');
+      expect(wrapper.find('textarea#receiver-input').first().prop('value')).toBe('水');
+      expect(loadCommunicationHistory().map(record => record.id)).toEqual([oldConfirmed.id]);
+      expect(loadResumableReceiverRecord().id).toBe(oldDraft.id);
+
+      confirmSentence();
+      click('button[aria-label="返回原页面"]');
+      expect(wrapper.find('textarea#receiver-input').first().prop('value')).toBe('不要热水');
+      const [entry] = loadCommunicationHistory();
+      expect(entry).toMatchObject({
+        direction: 'receive',
+        sentence: '不要热水',
+        labels: ['不要', '热水']
+      });
+      expect(loadReceiverRecords().find(record => record.id === entry.id).output.map(item => item.label))
+        .toEqual(['不要', '热水']);
+      expect(loadResumableReceiverRecord()).toBeNull();
+      expect(loadResumableReceiverRecord({ sessionId: unrelatedDraft.sessionId }).id).toBe(unrelatedDraft.id);
+      expect(loadReceiverRecords().map(record => record.id)).toContain(oldConfirmed.id);
+      expect(wrapper.find(ReceiverDisplay).first().prop('items').map(item => item.label))
+        .toEqual(['不要', '热水']);
+      expect(onApplyOutput).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      scrollTo.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  test('marked receiver display return keeps source tokens aligned and replays the newly confirmed utterance', () => {
+    const sourceText = '看水';
+    const { reviewItems } = buildReceiverLoopState(sourceText, SAMPLE_BOARDS);
+    const source = buildReceiverHistoryEntry(sourceText, reviewItems);
+    source.output[0] = { ...source.output[0], vocalization: '瞧一瞧' };
+    const sourceRecord = confirmReceiverDraft(createReceiverDraft(source), source);
+    recordReceiverPatientFeedback(sourceRecord.id, 'not_understood');
+    const onSpeak = jest.fn();
+    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        boards={SAMPLE_BOARDS}
+        output={[]}
+        onApplyOutput={jest.fn()}
+        onCancelSpeech={jest.fn()}
+        onSpeak={onSpeak}
+        onJumpBoard={jest.fn()}
+        onPictogramUsed={jest.fn()}
+        onChangeSpeechRate={jest.fn()}
+        onChangeDisplaySettings={jest.fn()}
+        initiallyExpanded
+        initialMode="receive"
+      />
+    );
+    const click = selector => {
+      wrapper.find(selector).first().simulate('click');
+      wrapper.update();
+    };
+    try {
+      click('button.CommunicationSupportPanel__receiverFullscreenCta');
+      const display = () => wrapper.find(ReceiverDisplay).first();
+      expect(display().prop('open')).toBe(true);
+      click('button[aria-label="没明白"]');
+      display().find('button').filterWhere(button => button.text() === '挑出不懂的图')
+        .simulate('click');
+      wrapper.update();
+      click('button[aria-label="第 2 张：水 没看懂"]');
+      display().find('button.CommunicationSupportPanel__clarifyLaunchBtn').simulate('click');
+      wrapper.update();
+      expect(wrapper.find(DualClarificationDialog).prop('initialStuckIndices')).toEqual([1]);
+      wrapper.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: '温水还是热水' }
+      });
+      click('.DualClarification__partnerSend');
+      click('button.DualClarification__optCard[aria-label="温水"]');
+      click('.DualClarification__keyBtn--yes');
+
+      onSpeak.mockClear();
+      click('button[aria-label="返回原页面"]');
+      expect(onSpeak).not.toHaveBeenCalled();
+      expect(display().prop('open')).toBe(true);
+      expect(display().prop('speechText')).toBe('看 温水');
+      expect(display().prop('onConfirmPlayback')).toBeNull();
+      expect(display().text()).not.toContain('请伙伴辅助解释');
+      expect(loadResumableReceiverRecord()).toBeNull();
+      const [entry] = loadCommunicationHistory();
+      expect(entry.output[0].vocalization).toBe('瞧一瞧');
+      expect(buildReceiverHistoryPlayback(entry).items.map(item => item.image))
+        .toEqual(['/symbols/mulberry/look.svg', '/symbols/mulberry/water.svg']);
+      click('button[aria-label="再说一次"]');
+      expect(onSpeak).toHaveBeenCalledTimes(1);
+      expect(onSpeak).toHaveBeenCalledWith('瞧一瞧 温水', expect.any(Function));
+    } finally {
+      wrapper.unmount();
+      scrollTo.mockRestore();
     }
   });
 

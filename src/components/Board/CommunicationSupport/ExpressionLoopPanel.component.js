@@ -3817,7 +3817,8 @@ export default function ExpressionLoopPanel({
                     loopState.candidateSentences[0] ||
                     output.map(item => item?.label).filter(Boolean).join(' · '),
                   preMarked: [],
-                  onReturn: () => {
+                  onReturn: result => {
+                    if (result) return;
                     setCandidatePreviewRestore(viewSnapshot || null);
                     setCandidatePreviewOpen(true);
                   }
