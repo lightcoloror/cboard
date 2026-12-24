@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import {
@@ -146,6 +146,9 @@ export default function DualClarificationDialog({
   const [canPageDown, setCanPageDown] = useState(false);
 
   const mainRef = useRef(null);
+  const patientSectionRef = useRef(null);
+  const confirmationKeysRef = useRef(null);
+  const beforeFlipScrollRef = useRef(null);
   const partnerInputRef = useRef(null);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
@@ -230,6 +233,7 @@ export default function DualClarificationDialog({
     setStatus('waiting');
     setConfirmedItem(null);
     setNotice('');
+    beforeFlipScrollRef.current = null;
     if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [open, sessionId, initialStuckIndices, normalizedOriginal, stopLocalAudioAndVoice]);
 
@@ -287,6 +291,24 @@ export default function DualClarificationDialog({
       window.removeEventListener('resize', schedulePagerUpdate);
     };
   }, [open, flipped, options.length, stuckIndices.length, status, notice, syncFlipPager]);
+
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    const patientSection = patientSectionRef.current;
+    const keys = confirmationKeysRef.current;
+    if (!open || !main || !patientSection || !keys) return;
+    if (flipped) {
+      // Both offsets use the scroll container and are independent of its rotation.
+      main.scrollTop = Math.max(
+        0,
+        patientSection.offsetTop - 8,
+        keys.offsetTop + keys.offsetHeight - main.clientHeight + 8
+      );
+    } else if (beforeFlipScrollRef.current !== null) {
+      main.scrollTop = beforeFlipScrollRef.current;
+      beforeFlipScrollRef.current = null;
+    }
+  }, [open, flipped, showFlipPager]);
 
   function revokeActiveConfirmation(reason) {
     if (!confirmedActiveRef.current && status !== 'confirmed' && !confirmedItem) {
@@ -506,24 +528,12 @@ export default function DualClarificationDialog({
   }
 
   function handleToggleFlip() {
-    const el = mainRef.current;
-    const prevMax = el ? Math.max(0, el.scrollHeight - el.clientHeight) : 0;
-    const prevRatio = el && prevMax > 0 ? el.scrollTop / prevMax : 0;
+    if (!flipped && mainRef.current) {
+      beforeFlipScrollRef.current = mainRef.current.scrollTop;
+    }
     dragRef.current = null;
     suppressClickRef.current = false;
-    setFlipped(prev => {
-      const next = !prev;
-      if (el) {
-        const nextMax = Math.max(0, el.scrollHeight - el.clientHeight);
-        el.scrollTop = Math.round(prevRatio * nextMax);
-      }
-      setNotice(
-        next
-          ? '已开启面对面翻转（对面正向阅读，滑动方向已自动对齐）'
-          : '已恢复同向视图'
-      );
-      return next;
-    });
+    setFlipped(!flipped);
   }
 
   function handleWheel(event) {
@@ -765,6 +775,7 @@ export default function DualClarificationDialog({
           {/* Segment 2: Patient Main Pointing & Confirmation Zone */}
           <section
             className="DualClarification__section DualClarification__section--patient"
+            ref={patientSectionRef}
             aria-label="患者主指认确认区"
           >
             <div className="DualClarification__secHead">
@@ -907,6 +918,7 @@ export default function DualClarificationDialog({
             {/* Four Big-Icon Patient Confirmation Keys */}
             <div
               className="DualClarification__fourKeys"
+              ref={confirmationKeysRef}
               role="group"
               aria-label="患者确认四键"
             >

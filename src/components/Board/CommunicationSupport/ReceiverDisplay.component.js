@@ -419,12 +419,12 @@ export default function ReceiverDisplay({
   return (
     <FullScreenDialog open={open} onClose={handleClose} title={title}
       titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
+      transition="fade" transitionDuration={0}
+      contentRef={screenRef}
+      contentClassName={flipped ? 'CommunicationSupportPanel__displayViewport--flipped' : undefined}
       buttons={topButtons}>
       <FullScreenDialogContent className="CommunicationSupportPanel__displayScreen">
-        <div
-          ref={screenRef}
-          className="CommunicationSupportPanel__displayScreenInner"
-        >
+        <div className="CommunicationSupportPanel__displayScreenInner">
         <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">
           <div className="CommunicationSupportPanel__readingHead">
             <p className="CommunicationSupportPanel__originalText">{speechText}</p>
@@ -543,10 +543,7 @@ export default function ReceiverDisplay({
             onClick={() => { setRepairMode(null); setMarked([]); }} />
         </div>}
         {!previewIsCurrent && (
-          <div
-            className={`CommunicationSupportPanel__displayFlipSurface${flipped ? ' is-flipped' : ''}`}
-            data-flipped={flipped ? 'true' : 'false'}
-          >
+          <div>
             {showSpatial ? <ClauseBoardRenderer clauseIr={clauseIr} items={clauseItems} /> : <div
           className={`CommunicationSupportPanel__displayOverlay CommunicationSupportPanel__displayOverlay--${displayMode}`}
           role="list"

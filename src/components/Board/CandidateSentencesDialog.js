@@ -662,7 +662,7 @@ export default function CandidateSentencesDialog({
                       }
                     >
                       <div className="ExpressImeCandOrigChips">
-                        {(item.tokens || []).map((tk, tIdx) => (
+                        {symbols.map((tk, tIdx) => (
                           <React.Fragment key={`${tk.label}-${tIdx}`}>
                             {tIdx > 0 && (
                               <span

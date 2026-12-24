@@ -153,7 +153,8 @@ describe('AppContainer service worker notifications', () => {
     instance.handleContentCached();
 
     expect(instance.props.showNotification).toHaveBeenCalledWith(
-      'Content is cached for offline use.'
+      'Content is cached for offline use.',
+      'offlineReady'
     );
   });
 

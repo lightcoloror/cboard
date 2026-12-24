@@ -25,6 +25,9 @@ FullScreenDialog.propTypes = {
   closeOnSubmit: PropTypes.bool,
   classes: PropTypes.object.isRequired,
   className: PropTypes.string,
+  contentClassName: PropTypes.string,
+  contentRef: PropTypes.object,
+  transitionDuration: PropTypes.number,
   children: PropTypes.node
 };
 
@@ -101,6 +104,9 @@ function FullScreenDialog(props) {
     onSubmit,
     closeOnSubmit,
     transition = transitions.UP,
+    transitionDuration,
+    contentClassName,
+    contentRef,
     fullWidth
   } = props;
 
@@ -113,6 +119,7 @@ function FullScreenDialog(props) {
       open={open}
       aria-labelledby={title ? titleId : undefined}
       TransitionComponent={getTransition(transition)}
+      transitionDuration={transitionDuration}
       onClose={onClose}
     >
       <AppBar className={classes.appBar}>
@@ -150,7 +157,10 @@ function FullScreenDialog(props) {
           )}
         </Toolbar>
       </AppBar>
-      <div className={dark ? classes.containerDark : classes.container}>
+      <div
+        ref={contentRef}
+        className={[dark ? classes.containerDark : classes.container, contentClassName].filter(Boolean).join(' ')}
+      >
         <div className={fullWidth ? classes.contentFullWidth : classes.content}>
           {children}
         </div>

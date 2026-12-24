@@ -226,7 +226,7 @@ export class AppContainer extends Component {
 
   handleContentCached = () => {
     const { intl, showNotification } = this.props;
-    showNotification(intl.formatMessage(messages.contentIsCached));
+    showNotification(intl.formatMessage(messages.contentIsCached), 'offlineReady');
   };
 
   handleOfflineReadinessChange = offlineReadiness => {

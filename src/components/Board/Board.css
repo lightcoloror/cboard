@@ -224,6 +224,7 @@
 }
 
 .Board__receiveStickyHead {
+  flex: 0 0 auto;
   position: sticky;
   top: 0;
   z-index: 9;
@@ -562,17 +563,6 @@
 .Board--patientBrowsing .Board__tiles--fixed > div {
   overflow-anchor: none;
   overscroll-behavior-y: none;
-}
-
-.Board__gridBottomHint {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  text-align: center;
-  font-size: 12px;
-  color: #3e544f;
-  padding: 14px 8px 16px;
 }
 
 /* Saved Phrases Pane in Zone D */

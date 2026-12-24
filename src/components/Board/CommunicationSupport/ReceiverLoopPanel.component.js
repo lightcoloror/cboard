@@ -2868,7 +2868,9 @@ export default function ReceiverLoopPanel({
       </Dialog>
       <div className="CommunicationSupportPanel__section">
         {!preparationMode && !clarificationMode && (
-          <div className="CommunicationSupportPanel__rxStickyHead">
+          <div className={externalEmergencyEntry
+            ? 'CommunicationSupportPanel__rxStickyHead CommunicationSupportPanel__rxStickyHead--inline'
+            : 'CommunicationSupportPanel__rxStickyHead'}>
             <div className="CommunicationSupportPanel__rxStickyTitle">
               <PatientVisualIcon kind="mic" size={20} />
               <span>说一句话，出大图给 TA 看</span>

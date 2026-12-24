@@ -2203,14 +2203,6 @@ export class Board extends Component {
                     }
                   />
 
-                  {tiles.length > 0 && (
-                    <div className="Board__gridBottomHint">
-                      <ExpressImeIcon kind="pullDown" size={18} />
-                      <span>
-                        已到底部 · 回到第 1 行向下拽或点顶部提示条展开顶栏
-                      </span>
-                    </div>
-                  )}
                 </div>
               </Scannable>
 

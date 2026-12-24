@@ -665,6 +665,24 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   background: #ffe1d6;
 }
 
+.CommunicationSupportPanel__managementHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+.CommunicationSupportPanel__managementHead .CommunicationSupportPanel__managementBack {
+  flex: 0 0 auto;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.CommunicationSupportPanel__managementHead .CommunicationSupportPanel__managementTitle {
+  padding: 0;
+}
+
 .CommunicationSupportPanel__managementScreen {
   box-sizing: border-box;
   background: #f7f9fb;
@@ -3377,6 +3395,10 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   border-bottom: 1px solid #d7e5f2;
 }
 
+.CommunicationSupportPanel__rxStickyHead--inline {
+  position: static;
+}
+
 .CommunicationSupportPanel__rxStickyTitle {
   display: flex;
   align-items: center;
@@ -3590,6 +3612,7 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 }
 
 .DualClarification__main {
+  position: relative;
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
@@ -3599,7 +3622,6 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .DualClarification__main.is-flipped {
@@ -4164,12 +4186,11 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   color: #ffffff;
 }
 
-.CommunicationSupportPanel__displayFlipSurface,
 .CommunicationSupportPanel__playbackCard {
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.CommunicationSupportPanel__displayFlipSurface.is-flipped,
+.CommunicationSupportPanel__displayViewport--flipped,
 .CommunicationSupportPanel__playbackCard.is-flipped {
   transform: rotate(180deg);
 }

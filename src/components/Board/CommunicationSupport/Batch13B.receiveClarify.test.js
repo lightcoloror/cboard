@@ -360,6 +360,12 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         configurable: true,
         value: 400
       });
+      Object.defineProperty(wrapper.find('.DualClarification__section--patient').getDOMNode(),
+        'offsetTop', { configurable: true, value: 260 });
+      Object.defineProperties(wrapper.find('.DualClarification__fourKeys').getDOMNode(), {
+        offsetTop: { configurable: true, value: 530 },
+        offsetHeight: { configurable: true, value: 124 }
+      });
       mainDom.scrollTop = 100;
       const setPointerCapture = jest.fn();
       const releasePointerCapture = jest.fn();
@@ -378,8 +384,8 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(
         wrapper.find('.DualClarification__flipPager--external')
       ).toHaveLength(1);
-      // Scroll anchor preserved on flip
-      expect(mainDom.scrollTop).toBe(100);
+      // A short viewport prioritizes the full key group and keeps the patient section in view.
+      expect(mainDom.scrollTop).toBe(262);
 
       // Pointer drag captures and releases cleanly
       wrapper.find('.DualClarification__main').simulate('pointerDown', {
@@ -392,12 +398,15 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         currentTarget: mainDom
       });
       expect(setPointerCapture).toHaveBeenCalledWith(7);
-      expect(mainDom.scrollTop).toBe(140);
+      expect(mainDom.scrollTop).toBe(302);
       wrapper.find('.DualClarification__main').simulate('pointerUp', {
         pointerId: 7,
         currentTarget: mainDom
       });
       expect(releasePointerCapture).toHaveBeenCalledWith(7);
+
+      wrapper.find('button[aria-label="面对面翻转患者视图"]').simulate('click');
+      expect(mainDom.scrollTop).toBe(100);
 
       // P1-03: Closing cancels active TTS replay
       wrapper.find('button[aria-label="返回原页面"]').simulate('click');
@@ -602,9 +611,11 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(flipBtn.prop('aria-pressed')).toBe(false);
       flipBtn.simulate('click');
       wrapper.update();
-      expect(
-        wrapper.find('.CommunicationSupportPanel__displayFlipSurface').hasClass('is-flipped')
-      ).toBe(true);
+      const flippedViewport = wrapper.find('div.CommunicationSupportPanel__displayViewport--flipped');
+      expect(flippedViewport).toHaveLength(1);
+      expect(flippedViewport.find('.CommunicationSupportPanel__originalText')).toHaveLength(1);
+      expect(flippedViewport.find('.CommunicationSupportPanel__displayOverlay')).toHaveLength(1);
+      expect(flippedViewport.find('.CommunicationSupportPanel__displayFeedback')).toHaveLength(1);
 
       // Mark 2nd card and open DualClarify -> captures viewSnapshot
       wrapper.find('button[aria-label="没明白"]').simulate('click');
@@ -640,9 +651,7 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(
         wrapper.find('button[aria-label="第 2 张：水 没看懂"]').prop('aria-pressed')
       ).toBe(true);
-      expect(
-        wrapper.find('.CommunicationSupportPanel__displayFlipSurface').hasClass('is-flipped')
-      ).toBe(true);
+      expect(wrapper.find('div.CommunicationSupportPanel__displayViewport--flipped')).toHaveLength(1);
     } finally {
       wrapper.unmount();
     }
@@ -677,6 +686,10 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(wrapper.find('.CommunicationSupportPanel__typingButton')).toHaveLength(0);
       expect(wrapper.text()).not.toContain('虚词自动保留');
       expect(wrapper.find('[data-testid="receiver-sticky-sos"]')).toHaveLength(1);
+      wrapper.setProps({ externalEmergencyEntry: true });
+      expect(wrapper.find('[data-testid="receiver-sticky-sos"]')).toHaveLength(0);
+      expect(wrapper.find('.CommunicationSupportPanel__rxStickyHead--inline')).toHaveLength(1);
+      wrapper.setProps({ externalEmergencyEntry: false });
       expect(wrapper.find('.CommunicationSupportPanel__example')).toHaveLength(0);
 
       // P1-04: 81 chars retains full text AND clicking match does NOT trigger review results

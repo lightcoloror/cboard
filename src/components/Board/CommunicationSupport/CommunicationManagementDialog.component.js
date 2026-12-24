@@ -852,10 +852,15 @@ export default function CommunicationManagementDialog({
       onClose={onClose}
       aria-labelledby="communication-management-title"
     >
-      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={onClose} style={{ minHeight: 44 }}>返回沟通</Button>
-      <DialogTitle id="communication-management-title" style={{ padding: 0 }}>
-        常用语、历史、个人图片、修正记忆、匹配诊断与本机数据
-      </DialogTitle></div>
+      <div className="CommunicationSupportPanel__managementHead">
+        <Button startIcon={<ArrowBackIcon />} color="primary" variant="contained"
+          onClick={onClose} className="CommunicationSupportPanel__managementBack">
+          返回沟通
+        </Button>
+        <DialogTitle id="communication-management-title" className="CommunicationSupportPanel__managementTitle">
+          照护与数据管理
+        </DialogTitle>
+      </div>
       <DialogContent className="CommunicationSupportPanel__managementScreen">
         <div className="CommunicationSupportPanel__managementTabs">
           <Button

@@ -418,6 +418,22 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     wrapper.unmount();
   });
 
+  test('the candidate confirmation list presents the original selection order for negation', () => {
+    const symbols = [{ id: 'yes', label: '是' }, { id: 'no', label: '不' }];
+    const candidates = buildCandidateSentenceBatch(symbols);
+    expect(candidates[0].tokens[0].label).toBe('不');
+    const wrapper = mount(
+      <CandidateSentencesDialog open symbols={symbols} candidates={candidates}
+        confirmedId={candidates[0].id} />
+    );
+    const labels = strip => strip.find('.ExpressImeOrigChip > span').map(chip => chip.text());
+    expect(labels(wrapper.find('.ExpressImeCandOrigStrip'))).toEqual(['是', '不']);
+    expect(wrapper.find('.ExpressImeCandCard').map(labels)).toEqual(
+      candidates.map(() => ['是', '不'])
+    );
+    wrapper.unmount();
+  });
+
   test('routing back after starting a new phrase does not present a cold-start draft prompt', () => {
     const props = { intl: intlMock, board: { id: 'root', tiles: [] }, output: [] };
     const original = shallow(<Board {...props} />);
