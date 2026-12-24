@@ -6,7 +6,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-test('packages both channels without caching their version manifests', async t => {
+test('packages both channels without caching version manifests, excludes foreign locales, and includes offline gap assets', async t => {
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'tuyujia-release-test-'));
   t.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
 
@@ -14,8 +14,33 @@ test('packages both channels without caching their version manifests', async t =
     const buildPath = path.join(fixture, channel);
     const version = { channel, commit: 'a'.repeat(40), builtAt: '2026-01-01T00:00:00.000Z' };
     fs.mkdirSync(path.join(buildPath, 'static', 'js'), { recursive: true });
+    fs.mkdirSync(path.join(buildPath, 'static', 'media'), { recursive: true });
+    fs.mkdirSync(path.join(buildPath, 'action-motion'), { recursive: true });
+    fs.mkdirSync(path.join(buildPath, 'symbols', 'arasaac'), { recursive: true });
+
     fs.writeFileSync(path.join(buildPath, 'index.html'), `<title>${channel}</title>`);
+    fs.writeFileSync(path.join(buildPath, 'sensevoice-adapter.js'), '/* sensevoice */');
+    for (const motion of ['express', 'generate', 'keyboard', 'receive', 'voice']) {
+      fs.writeFileSync(path.join(buildPath, 'action-motion', `${motion}.svg`), '<svg/>');
+    }
+    fs.writeFileSync(path.join(buildPath, 'symbols', 'arasaac', 'was.png'), 'png');
+
+    const contextMap = {
+      './zh-CN.json': [74138, [4138]],
+      './en-US.json': [79832, [9832]],
+      './fr-FR.json': [73593, [3593]]
+    };
+    fs.writeFileSync(
+      path.join(buildPath, 'static', 'js', 'main.aaaaaaaa.js'),
+      `var locales=${JSON.stringify(contextMap)};`
+    );
+    fs.writeFileSync(path.join(buildPath, 'static', 'js', 'main.aaaaaaaa.js.LICENSE.txt'), '/* license */');
     fs.writeFileSync(path.join(buildPath, 'static', 'js', 'test.aaaaaaaa.js'), '/* fixture */');
+    fs.writeFileSync(path.join(buildPath, 'static', 'js', '4138.bbbbbbbb.chunk.js'), '/* zh-CN */');
+    fs.writeFileSync(path.join(buildPath, 'static', 'js', '9832.cccccccc.chunk.js'), '/* en-US */');
+    fs.writeFileSync(path.join(buildPath, 'static', 'js', '3593.dddddddd.chunk.js'), '/* fr-FR */');
+    fs.writeFileSync(path.join(buildPath, 'static', 'media', 'zh-CN.11111111111111111111.md'), '# zh');
+    fs.writeFileSync(path.join(buildPath, 'static', 'media', 'fr-FR.22222222222222222222.md'), '# fr');
     fs.writeFileSync(path.join(buildPath, 'version.json'), '{}');
 
     execFileSync(process.execPath, [
@@ -27,19 +52,38 @@ test('packages both channels without caching their version manifests', async t =
     assert.deepEqual(JSON.parse(read('version.json')), version);
     const worker = read('service-worker.js');
     const precached = JSON.parse(worker.match(/var precacheConfig = (.+);/)[1]);
-    assert(precached.some(([url]) => url === 'index.html'));
-    assert(precached.some(([url]) => url === 'static/js/test.aaaaaaaa.js'));
-    assert(!precached.some(([url]) => url === 'version.json'));
-    assert(!worker.includes('self.skipWaiting()'));
+    const urls = new Set(precached.map(([url]) => url));
+
+    assert(urls.has('index.html'));
+    assert(urls.has('sensevoice-adapter.js'));
+    assert(urls.has('symbols/arasaac/was.png'));
+    for (const motion of ['express', 'generate', 'keyboard', 'receive', 'voice']) {
+      assert(urls.has(`action-motion/${motion}.svg`), `missing ${motion}.svg`);
+    }
+    assert(urls.has('static/js/main.aaaaaaaa.js'));
+    assert(urls.has('static/js/test.aaaaaaaa.js'));
+    assert(urls.has('static/js/4138.bbbbbbbb.chunk.js'));
+    assert(urls.has('static/js/9832.cccccccc.chunk.js'));
+    assert(urls.has('static/media/zh-CN.11111111111111111111.md'));
+
+    assert(!urls.has('version.json'));
+    assert(!urls.has('static/js/3593.dddddddd.chunk.js'));
+    assert(!urls.has('static/js/main.aaaaaaaa.js.LICENSE.txt'));
+    assert(!urls.has('static/media/fr-FR.22222222222222222222.md'));
+
+    // Ensure sw-precache install phase never auto-skips waiting (only controlled message handler does).
+    const generatedBody = worker.slice(worker.indexOf('var precacheConfig ='));
+    assert(!generatedBody.includes('self.skipWaiting()'));
   }
 });
 
-test('the refresh handler only bypasses the cached shell for explicit navigations', async () => {
+test('the refresh handler bypasses cached shell only for explicit navigations and responds to controlled SKIP_WAITING', async () => {
   const location = new URL('https://app.example.test');
   const cached = { page: 'offline' };
   const fresh = { page: 'latest' };
   let offline = false;
-  let fetchHandler;
+  let skipWaitingCalls = 0;
+  const listeners = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'release-navigation.js'), 'utf8'), {
     URL,
     cacheName: 'fixture',
@@ -49,12 +93,21 @@ test('the refresh handler only bypasses the cached shell for explicit navigation
       if (offline) throw new Error('offline');
       return fresh;
     },
-    self: { location, addEventListener: (_name, handler) => { fetchHandler = handler; } }
+    self: {
+      location,
+      skipWaiting: () => {
+        skipWaitingCalls += 1;
+        return Promise.resolve('activated');
+      },
+      addEventListener: (name, handler) => {
+        listeners[name] = handler;
+      }
+    }
   });
 
   function dispatch(resource, mode = 'navigate') {
     let response;
-    fetchHandler({
+    listeners.fetch({
       request: { url: new URL(resource, location).href, mode, method: 'GET' },
       respondWith: value => { response = value; }
     });
@@ -68,6 +121,20 @@ test('the refresh handler only bypasses the cached shell for explicit navigation
   assert.equal(await dispatch(refresh), fresh);
   offline = true;
   assert.equal(await dispatch(refresh), cached);
+
+  // Unrelated or cross-origin messages must not trigger skipWaiting.
+  listeners.message({ data: { type: 'PING' }, origin: location.origin });
+  listeners.message({ data: { type: 'SKIP_WAITING' }, origin: 'https://evil.example.test' });
+  assert.equal(skipWaitingCalls, 0);
+
+  let waitedPromise;
+  listeners.message({
+    data: { type: 'SKIP_WAITING' },
+    origin: location.origin,
+    waitUntil: promise => { waitedPromise = promise; }
+  });
+  assert.equal(skipWaitingCalls, 1);
+  assert.equal(await waitedPromise, 'activated');
 });
 
 test('buildReleaseManifest emits optional sanitized channel URLs for runtime-channel builds', () => {

@@ -1,6 +1,32 @@
 /* global cacheName, urlsToCacheKeys */
 'use strict';
 
+// Controlled safe activation: a newly installed worker remains in `waiting`
+// until the client explicitly sends SKIP_WAITING at a non-disruptive moment.
+self.addEventListener('message', event => {
+  if (
+    event &&
+    event.origin &&
+    self.location &&
+    event.origin !== self.location.origin
+  ) {
+    return;
+  }
+  const data = event && event.data;
+  const type = typeof data === 'string' ? data : data && data.type;
+  if (type !== 'SKIP_WAITING' || typeof self.skipWaiting !== 'function') {
+    return;
+  }
+  const activation = self.skipWaiting();
+  if (
+    activation &&
+    typeof activation.then === 'function' &&
+    typeof event.waitUntil === 'function'
+  ) {
+    event.waitUntil(activation);
+  }
+});
+
 // Registered before sw-precache. Only the user's refresh action bypasses its
 // cached shell. The active worker can keep serving other open pages until they close.
 self.addEventListener('fetch', event => {
