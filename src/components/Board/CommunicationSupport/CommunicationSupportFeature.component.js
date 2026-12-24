@@ -18,7 +18,11 @@ export default function CommunicationSupportFeature({
   onRefreshPictogramOrdering,
   navigationMenu,
   onModeChange,
-  onOpenGuide
+  onOpenGuide,
+  receiverActive,
+  clarificationRequest,
+  onOpenEmergency,
+  emergencyActive
 }) {
   if (variant === COMMUNICATION_SUPPORT_VARIANTS.tuyujia) {
     return (
@@ -30,6 +34,10 @@ export default function CommunicationSupportFeature({
         navigationMenu={navigationMenu}
         onModeChange={onModeChange}
         onOpenGuide={onOpenGuide}
+        receiverActive={receiverActive}
+        clarificationRequest={clarificationRequest}
+        onOpenEmergency={onOpenEmergency}
+        emergencyActive={emergencyActive}
         autoExpandOnOutput
         outputBarVisible={outputBarVisible}
         boardWorkspace={boardWorkspace}
@@ -59,6 +67,10 @@ CommunicationSupportFeature.propTypes = {
   boardWorkspace: PropTypes.bool,
   suggestionDock: PropTypes.object,
   onOverlayChange: PropTypes.func,
+  receiverActive: PropTypes.bool,
+  clarificationRequest: PropTypes.object,
+  onOpenEmergency: PropTypes.func,
+  emergencyActive: PropTypes.bool,
   pictogramOrdering: PropTypes.object,
   onPictogramUsed: PropTypes.func,
   onRefreshPictogramOrdering: PropTypes.func

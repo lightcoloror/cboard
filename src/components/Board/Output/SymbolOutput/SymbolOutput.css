@@ -383,7 +383,7 @@ svg.Output__icon__lg {
   box-sizing: border-box;
   border-inline-start: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(48px, 1fr));
   gap: 4px;
   align-items: center;
   background: #ffffff;
@@ -392,6 +392,11 @@ svg.Output__icon__lg {
 .SymbolOutput--ime .SymbolOutput__b2Actions > div {
   min-width: 0;
   width: 100%;
+}
+
+/* Give the adjacent emergency and playback targets extra separation. */
+.SymbolOutput--ime .SymbolOutput__b2Actions > :first-child {
+  width: calc(100% - 10px);
 }
 
 .SymbolOutput__b2Btn {

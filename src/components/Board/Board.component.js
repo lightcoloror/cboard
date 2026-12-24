@@ -292,8 +292,7 @@ export class Board extends Component {
       autoReadCountdownSec: 0,
       autoReadEnabled: preferences.selectedTileAutoReadEnabled === true,
       emergencyOpen: false,
-      clarifyFallbackOpen: false,
-      clarifyReturnSource: null,
+      clarificationRequest: null,
       savedDScrollTop: 0,
       accessibilityOpen: false,
       managementOpen: false,
@@ -633,7 +632,7 @@ export class Board extends Component {
         this.state.fullShowOpen ||
         this.state.candidatesOpen ||
         this.state.emergencyOpen ||
-        this.state.clarifyFallbackOpen ||
+        this.state.clarificationRequest ||
         this.state.draftModalOpen
     );
 
@@ -1187,7 +1186,7 @@ export class Board extends Component {
     });
   };
 
-  handleOpenClarification = (source = 'express') => {
+  handleOpenClarification = (source = 'express', sentence = this.getCurrentSentenceText()) => {
     this.cancelAutoCountdown(false);
     this.stopAllSpeech(true);
     const scroller = this.getActiveDScroller();
@@ -1195,42 +1194,32 @@ export class Board extends Component {
 
     if (source === 'candidates') {
       this.setState({ candidatesOpen: false });
-    } else if (source === 'show') {
-      this.setState({ fullShowOpen: false });
     }
 
     const payload = {
       source,
-      output: this.props.output || [],
-      sentence: this.getCurrentSentenceText(),
+      items: [...(this.props.output || [])],
+      sentence,
       onReturn: () => this.handleReturnFromClarification(source, savedDScrollTop)
     };
 
     if (this.props.onOpenClarification) {
-      this.props.onOpenClarification(payload);
+      this.props.onOpenClarification({
+        ...payload,
+        output: payload.items,
+        returnToCaller: payload.onReturn
+      });
       return;
     }
 
-    this.setState({
-      clarifyFallbackOpen: true,
-      clarifyReturnSource: source,
-      savedDScrollTop
-    });
+    this.setState({ clarificationRequest: payload });
   };
 
-  handleReturnFromClarification = (
-    source = this.state.clarifyReturnSource,
-    savedScroll = this.state.savedDScrollTop
-  ) => {
+  handleReturnFromClarification = (source, savedScroll) => {
     this.setState(
       {
-        clarifyFallbackOpen: false,
-        clarifyReturnSource: null,
-        ...(source === 'candidates'
-          ? { candidatesOpen: true }
-          : source === 'show'
-          ? { fullShowOpen: true }
-          : {})
+        clarificationRequest: null,
+        ...(source === 'candidates' ? { candidatesOpen: true } : {})
       },
       () => {
         if (source !== 'candidates' && source !== 'show') {
@@ -1874,9 +1863,14 @@ export class Board extends Component {
                 onOpenClarification: this.handleOpenClarification,
                 onSwitchMode: this.setCoreMode
               })
-            ) : (
+            ) : null}
+            {(!this.props.renderReceiveWorkspace || this.state.clarificationRequest) && (
               <CommunicationSupportFeature
                 variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
+                receiverActive={isReceiveMode && !this.props.renderReceiveWorkspace}
+                clarificationRequest={this.props.renderClarificationOverlay ? null : this.state.clarificationRequest}
+                onOpenEmergency={this.handleOpenEmergency}
+                emergencyActive={this.state.emergencyOpen}
                 outputBarVisible={!this.props.displaySettings.hideOutputActive}
                 suggestionDock={this.state.suggestionDock}
                 demoMode={this.props.demoMode}
@@ -2280,6 +2274,7 @@ export class Board extends Component {
 
           <FullScreenSentenceDialog
             open={this.state.fullShowOpen}
+            suspended={this.state.clarificationRequest?.source === 'show'}
             mode={this.state.fullShowMode}
             symbols={output}
             sentence={this.getCurrentSentenceText()}
@@ -2440,79 +2435,13 @@ export class Board extends Component {
             />
           )}
 
-          {/* Stream 13B Clarification Handoff Slot (customizable via renderClarificationOverlay) */}
-          {this.props.renderClarificationOverlay
-            ? this.props.renderClarificationOverlay({
-                open: this.state.clarifyFallbackOpen,
-                source: this.state.clarifyReturnSource,
-                output: output || [],
-                sentence: this.getCurrentSentenceText(),
-                onClose: () => this.handleReturnFromClarification()
-              })
-            : this.state.clarifyFallbackOpen && (
-                <Dialog
-                  fullScreen
-                  open={this.state.clarifyFallbackOpen}
-                  onClose={() => this.handleReturnFromClarification()}
-                  aria-label="一起澄清双人协同专页"
-                  className="ExpressImeOverlayDialog"
-                >
-                  <div className="ExpressImeCandPage">
-                    <header className="ExpressImeFullscreen__head">
-                      <button
-                        type="button"
-                        className="ExpressImeTopBtn"
-                        onClick={() => this.handleReturnFromClarification()}
-                        aria-label="返回"
-                      >
-                        <ExpressImeIcon kind="back" size={18} />
-                        <span>返回</span>
-                      </button>
-                      <strong className="ExpressImeFullscreen__title">
-                        <ExpressImeIcon kind="clarifyDual" size={20} />
-                        <span>一起澄清</span>
-                      </strong>
-                      <span
-                        className="ExpressImeTopSpacer"
-                        aria-hidden="true"
-                      />
-                    </header>
-                    <div className="ExpressImeCandMain">
-                      <div
-                        className="ExpressImeCandOrigStrip"
-                        aria-label="当前待澄清原句区"
-                      >
-                        <span className="ExpressImeSecTitle">
-                          <ExpressImeIcon kind="lock" size={16} />
-                          <span>原句图卡已完整锁定保留</span>
-                        </span>
-                        <div className="ExpressImeCandOrigChips">
-                          {(output || []).length > 0 ? (
-                            (output || []).map((tk, idx) => (
-                              <span
-                                key={`${tk.id || tk.label}-${idx}`}
-                                className="ExpressImeOrigChip"
-                              >
-                                {tk.image ? (
-                                  <img src={tk.image} alt="" />
-                                ) : (
-                                  <ExpressImeIcon kind="textCard" size={22} />
-                                )}
-                                <span>{tk.label}</span>
-                              </span>
-                            ))
-                          ) : (
-                            <span className="ExpressImeHintLine">
-                              <ExpressImeIcon kind="info" size={18} />
-                              <span>当前尚未选择原句图卡</span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </Dialog>
-              )}
+          {this.props.renderClarificationOverlay?.({
+            open: Boolean(this.state.clarificationRequest),
+            source: this.state.clarificationRequest?.source,
+            output: this.state.clarificationRequest?.items || [],
+            sentence: this.state.clarificationRequest?.sentence || '',
+            onClose: this.state.clarificationRequest?.onReturn
+          })}
 
           <Dialog
             open={this.state.openTitleDialog}

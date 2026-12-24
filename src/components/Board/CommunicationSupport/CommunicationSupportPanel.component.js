@@ -2,7 +2,7 @@ import { filterPublicPictureTokens } from '../../../common/communicationSupport/
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
 import { clearSavedPhraseUndoSession } from '../../../common/communicationSupport/savedPhraseUse';
 import { isUnreleasedPictogramSearchResult } from '../../../common/communicationSupport/pictogramSemantics';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import CareExpressionBoard from '../../Care/CareExpressionBoard';
@@ -515,6 +515,10 @@ function CommunicationSupportWorkspace({
   boardWorkspace = false,
   suggestionDock = null,
   onOverlayChange,
+  receiverActive,
+  clarificationRequest,
+  onOpenEmergency,
+  emergencyActive,
   careMode = false,
   careSharedPhrases = [],
   onCareFavoritesChanged,
@@ -574,7 +578,7 @@ function CommunicationSupportWorkspace({
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [simpleMenuElement, setSimpleMenuElement] = useState(null);
   const workspaceTrigger = useRef(null);
-  const showReceiver = receiverSelected && (!boardWorkspace || workspaceOpen);
+  const showReceiver = receiverActive ?? (receiverSelected && (!boardWorkspace || workspaceOpen));
   const [showCaregiverTools, setShowCaregiverTools] = useState(false);
   const [savedPhrases, setSavedPhrases] = useState([]);
   const [historyItems, setHistoryItems] = useState([]);
@@ -941,13 +945,13 @@ function CommunicationSupportWorkspace({
     refreshHistory();
   }
 
-  function openDualClarification({
+  const openDualClarification = useCallback(({
     source = 'express',
     items = null,
     sentence = '',
     preMarked = [],
     onReturn = null
-  } = {}) {
+  } = {}) => {
     onCancelSpeech();
     if (speechIsListening) stopSpeechListening();
     const isReceiveSource = source === 'receive' || source === 'rxDisplay';
@@ -977,7 +981,15 @@ function CommunicationSupportWorkspace({
       returnFocusEl,
       returnScrollY
     });
-  }
+  }, [onCancelSpeech, speechIsListening, stopSpeechListening, output]);
+
+  const consumedClarificationRequest = useRef(null);
+  useEffect(() => {
+    if (clarificationRequest && consumedClarificationRequest.current !== clarificationRequest) {
+      consumedClarificationRequest.current = clarificationRequest;
+      openDualClarification(clarificationRequest);
+    }
+  }, [clarificationRequest, openDualClarification]);
 
   function closeDualClarification() {
     onCancelSpeech();
@@ -2090,7 +2102,7 @@ function CommunicationSupportWorkspace({
               })
             }
             onPendingRecoveryChange={setHasPendingExpressionRecovery}
-            emergencyActive={showEmergency}
+            emergencyActive={Boolean(showEmergency || emergencyActive)}
             candidateFeedbackSyncAvailable={isLogged}
             copyOverrides={copy}
           />
@@ -2275,10 +2287,10 @@ function CommunicationSupportWorkspace({
               speech={speech}
               onSpeak={onSpeak}
               onCancelSpeech={onCancelSpeech}
-              onEmergency={() => {
+              onEmergency={onOpenEmergency || (() => {
                 onCancelSpeech();
                 setShowEmergency(true);
-              }}
+              })}
               onOpenClarify={openDualClarification}
               aiAvailable={textAi.available}
               aiUnavailableReason={textAi.message}
@@ -2353,7 +2365,7 @@ function CommunicationSupportWorkspace({
           {workspace}
         </CommunicationWorkspaceDrawer>
       </> : <>
-        {simplified ? simplifiedHeader : legacyHeader}
+        {receiverActive == null && (simplified ? simplifiedHeader : legacyHeader)}
         {workspace}
       </>}
       <CommunicationNetworkStatusNotice />
@@ -2492,6 +2504,10 @@ CommunicationSupportPanel.propTypes = {
   boardWorkspace: PropTypes.bool,
   suggestionDock: PropTypes.object,
   onOverlayChange: PropTypes.func,
+  receiverActive: PropTypes.bool,
+  clarificationRequest: PropTypes.object,
+  onOpenEmergency: PropTypes.func,
+  emergencyActive: PropTypes.bool,
   careMode: PropTypes.bool,
   careSharedPhrases: PropTypes.arrayOf(PropTypes.object),
   careDataVersion: PropTypes.string,

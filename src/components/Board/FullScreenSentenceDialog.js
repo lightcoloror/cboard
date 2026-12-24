@@ -42,6 +42,7 @@ CardVisual.propTypes = {
 
 export default function FullScreenSentenceDialog({
   open,
+  suspended,
   mode,
   symbols,
   sentence,
@@ -83,7 +84,8 @@ export default function FullScreenSentenceDialog({
   return (
     <Dialog
       fullScreen
-      open={open}
+      open={!suspended}
+      keepMounted
       onClose={onClose}
       aria-label="全屏给对方看"
       className="ExpressImeOverlayDialog"
@@ -286,7 +288,7 @@ export default function FullScreenSentenceDialog({
               <button
                 type="button"
                 className="ExpressImeModalBtn ExpressImeModalBtn--clarify"
-                onClick={() => onOpenClarification && onOpenClarification('show')}
+                onClick={() => onOpenClarification && onOpenClarification('show', activeText)}
               >
                 <ExpressImeIcon kind="clarifyDual" size={20} />
                 <span>一起澄清</span>
@@ -301,6 +303,7 @@ export default function FullScreenSentenceDialog({
 
 FullScreenSentenceDialog.propTypes = {
   open: PropTypes.bool,
+  suspended: PropTypes.bool,
   mode: PropTypes.oneOf(['seq', 'candidate']),
   symbols: PropTypes.arrayOf(PropTypes.object),
   sentence: PropTypes.string,
@@ -317,6 +320,7 @@ FullScreenSentenceDialog.propTypes = {
 
 FullScreenSentenceDialog.defaultProps = {
   open: false,
+  suspended: false,
   mode: 'seq',
   symbols: [],
   sentence: '',
