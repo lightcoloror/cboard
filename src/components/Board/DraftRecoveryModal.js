@@ -29,14 +29,14 @@ export default function DraftRecoveryModal({
     <Dialog
       open={open}
       onClose={onDeferToBox}
-      aria-label="未完成草稿"
+      aria-labelledby="draft-recovery-title"
       className="ExpressImeModalDialog"
     >
       <div className="ExpressImeModalCard">
         <div className="ExpressImeModalHero">
           <ExpressImeIcon kind="inbox" size={38} />
           <div>
-            <h2>有 1 份未完成的表达</h2>
+            <h2 id="draft-recovery-title">有 1 份未完成的表达</h2>
             <p>平时不占主屏，关闭仍保存在草稿箱</p>
           </div>
         </div>

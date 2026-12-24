@@ -424,7 +424,7 @@ export default function CandidateSentencesDialog({
       fullScreen
       open={open}
       onClose={onClose}
-      aria-label="整理成一句话与候选句播报"
+      aria-labelledby="expression-candidates-title"
       className="ExpressImeOverlayDialog"
     >
       <div className="ExpressImeCandPage">
@@ -438,7 +438,7 @@ export default function CandidateSentencesDialog({
             <ExpressImeIcon kind="back" size={18} />
             <span>返回</span>
           </button>
-          <strong className="ExpressImeFullscreen__title">
+          <strong id="expression-candidates-title" className="ExpressImeFullscreen__title">
             <ExpressImeIcon kind="spark" size={20} />
             <span>整理成一句话</span>
           </strong>

@@ -88,7 +88,7 @@ export default function FullScreenSentenceDialog({
       open={!suspended}
       keepMounted
       onClose={onClose}
-      aria-label="全屏给对方看"
+      aria-labelledby="expression-show-title"
       className="ExpressImeOverlayDialog"
     >
       <div className="ExpressImeFullscreen">
@@ -102,7 +102,7 @@ export default function FullScreenSentenceDialog({
             <ExpressImeIcon kind="back" size={18} />
             <span>返回</span>
           </button>
-          <strong className="ExpressImeFullscreen__title">
+          <strong id="expression-show-title" className="ExpressImeFullscreen__title">
             <ExpressImeIcon kind="fullShow" size={20} />
             <span>
               {isCandidateMode
