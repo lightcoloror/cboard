@@ -64,7 +64,7 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
       />
     );
     wrapper.setState({ compactViewport: true });
-    scroller = { scrollTop: 0 };
+    scroller = { scrollTop: 0, scrollHeight: 560, clientHeight: 330 };
     const instance = wrapper.instance();
     (isFixed ? instance.fixedBoardContainerRef : instance.boardContainerRef).current = scroller;
     tiles = () => wrapper.find('#BoardTilesContainer');
@@ -86,7 +86,7 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     expect(scroller.scrollTop).toBe(0);
   });
 
-  it('collects a fresh downward pull only after reaching the top, during the same gesture', () => {
+  it('requires a new downward gesture after returning to the top', () => {
     wrapper.setState({ boardAuxiliaryCollapsed: true });
     scroller.scrollTop = 90;
     tiles().simulate('touchStart', touch(150));
@@ -96,7 +96,11 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     tiles().simulate('touchMove', touch(240));
     tiles().simulate('touchMove', touch(250));
     expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
-    tiles().simulate('touchMove', touch(252));
+    tiles().simulate('touchMove', touch(280));
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
+    tiles().simulate('touchEnd');
+    tiles().simulate('touchStart', touch(150));
+    tiles().simulate('touchMove', touch(170));
     expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(false);
     expect(scroller.scrollTop).toBe(0);
   });
@@ -128,9 +132,7 @@ it('keeps a two-column large-card grid and places the suggestion dock below the 
   const outputIndex = children.findIndex(node => node.children().someWhere(child => child.hasClass('Board__output')));
   expect(outputIndex).toBeGreaterThanOrEqual(0);
   expect(dockIndex).toBe(outputIndex + 1);
-  const dock = document.createElement('div');
-  wrapper.instance().setSuggestionDock(dock);
-  expect(wrapper.find('CommunicationSupportFeature').prop('suggestionDock')).toBe(dock);
+  expect(wrapper.find('CommunicationSupportFeature').prop('suggestionDock')).toBeUndefined();
   wrapper.unmount();
 });
 
