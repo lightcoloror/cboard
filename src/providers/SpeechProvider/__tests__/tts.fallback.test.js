@@ -45,6 +45,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
   let tts;
   let speechActions;
   let audio;
+  const playClip = jest.fn();
   let platform;
   let voices;
   let storeState;
@@ -83,13 +84,15 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       'onLine'
     );
 
-    audio = { paused: true, play: jest.fn(), pause: jest.fn(), src: '' };
+    audio = {
+      paused: true,
+      play() {
+        return this.src.startsWith('data:audio/wav') ? Promise.resolve() : playClip();
+      },
+      pause: jest.fn(),
+      src: ''
+    };
     global.Audio = jest.fn(() => audio);
-    platform = new EventTarget();
-    platform.getVoices = jest.fn(() => voices);
-    platform.speak = jest.fn();
-    platform.cancel = jest.fn();
-    window.speechSynthesis = platform;
     global.SpeechSynthesisUtterance = function(text) {
       this.text = text;
     };
@@ -103,13 +106,20 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
+    global.Audio.mockImplementation(() => audio);
     window.localStorage.clear();
     window.URL.createObjectURL.mockReturnValue('blob:synthetic-cloud-speech');
     API.getCommunicationAiHealth.mockReset().mockResolvedValue({ speechConfigured: true });
     setNavigatorOnline(true);
     voices = [];
-    platform.getVoices.mockImplementation(() => voices);
-    audio.play.mockImplementation(() => {
+    platform = new EventTarget();
+    platform.getVoices = jest.fn(() => voices);
+    platform.speak = jest.fn(utterance => {
+      if (!utterance.voice) utterance.onerror({ error: 'language-unavailable' });
+    });
+    platform.cancel = jest.fn();
+    window.speechSynthesis = platform;
+    playClip.mockReset().mockImplementation(() => {
       audio.paused = false;
       return Promise.resolve();
     });
@@ -153,8 +163,212 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     }
   });
 
-  test('fast-checks empty local voices in 1.5s and emits guest no_voice_pack with 0 cloud requests', async () => {
+  test.each([200, 600, 1200])('polls for Mandarin at %d ms even without voiceschanged', async delay => {
+    const namedVoice = { name: '简体中文 Huihui', localService: true };
+    const probe = tts.getPlatformVoicesAsync();
+    jest.advanceTimersByTime(delay - 1);
+    voices = [namedVoice];
+    jest.advanceTimersByTime(1);
+    await expect(probe).resolves.toEqual([namedVoice]);
+    await tts.speak('我要喝水', { lang: 'zh-CN' });
+    expect(platform.speak.mock.calls[0][0]).toMatchObject({
+      voice: namedVoice, lang: 'zh-CN'
+    });
+  });
+
+  test('the unbound zh-CN utterance uses a real onstart and does not replay successful native speech', async () => {
+    platform.speak.mockImplementationOnce(() => {});
+    const done = jest.fn();
+    await tts.speak('请叫医生', { onend: done });
+    const utterance = platform.speak.mock.calls[0][0];
+    expect(utterance.lang).toBe('zh-CN');
+    expect(utterance.voice).toBeUndefined();
+    utterance.onstart();
+    jest.advanceTimersByTime(1300);
+    await flush();
+    expect(playClip).not.toHaveBeenCalled();
+    utterance.onend();
+    expect(done).toHaveBeenCalledWith(undefined);
+    expect(tts.getLastSpeechMeta()).toMatchObject({ source: 'local' });
+    expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
+  });
+
+  test('a silent default engine is canceled at 1.2s, then the exact S02 clip plays offline', async () => {
+    const entries = require('../staticMandarinEntries.json');
+    platform.speak.mockImplementationOnce(() => {});
+    setNavigatorOnline(false);
+    const done = jest.fn();
+    await tts.speak('请叫医生。', { onend: done });
+    const utterance = platform.speak.mock.calls[0][0];
+    const lateStart = utterance.onstart;
+    jest.advanceTimersByTime(1199);
+    expect(playClip).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    await flush();
+    expect(platform.cancel).toHaveBeenCalledTimes(1);
+    expect(utterance.onstart).toBeNull();
+    lateStart();
+    expect(audio.src).toContain('/audio/zh-CN/' + entries['请叫医生']);
+    expect(playClip).toHaveBeenCalledTimes(1);
+    audio.onended();
+    await flush();
+    expect(done).toHaveBeenCalledWith(undefined);
+    expect(tts.getLastSpeechMeta()).toMatchObject({ source: 'static' });
+    expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
+    expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
+  });
+
+  test('plays the offline phrase when there is no Web Speech API at all', async () => {
+    window.speechSynthesis = undefined;
+    setNavigatorOnline(false);
+    const done = jest.fn();
+    const pending = tts.speak('我要喝水', { onend: done });
+    await flush();
+    expect(playClip).toHaveBeenCalledTimes(1);
+    audio.onended();
+    await pending;
+    expect(done).toHaveBeenCalledWith(undefined);
+    await expect(tts.getVoices()).resolves.toEqual([]);
+    expect(API.getAzureVoices).not.toHaveBeenCalled();
+    expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
+    expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
+  });
+
+  test.each(['onend', 'onerror'])(
+    'an unstarted native %s skips the next probe and recovers when a Chinese voice appears',
+    async event => {
+      const entries = require('../staticMandarinEntries.json');
+      platform.speak.mockImplementationOnce(() => {});
+      const first = jest.fn();
+      await tts.speak('请叫医生', { onend: first });
+      const utterance = platform.speak.mock.calls[0][0];
+      jest.advanceTimersByTime(600);
+      utterance[event]({ error: 'language-unavailable' });
+
+      // A second tap can come before the first fallback settles.
+      const discovery = jest.spyOn(tts, 'getPlatformVoicesAsync');
+      try {
+        const next = jest.fn();
+        const playing = tts.speak('我要喝水', { onend: next });
+        await flush();
+        expect(platform.speak).toHaveBeenCalledTimes(1);
+        expect(discovery).not.toHaveBeenCalled();
+        expect(audio.src).toContain(entries['我要喝水']);
+        audio.onended();
+        await playing;
+        expect(next).toHaveBeenCalledWith(undefined);
+        expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
+
+        voices = [zhVoice];
+        await tts.speak('请叫医生', { onend: jest.fn() });
+        expect(platform.speak.mock.calls[1][0].voice).toBe(zhVoice);
+      } finally {
+        discovery.mockRestore();
+      }
+    }
+  );
+
+  test('static clips follow card order and a stop drops late events before the next phrase', async () => {
+    const entries = require('../staticMandarinEntries.json');
+    const old = jest.fn();
+    await tts.speak('我，你，水', { onend: old });
+    expect(audio.src).toContain(entries['我']);
+    audio.onended();
+    await flush();
+    expect(audio.src).toContain(entries['你']);
+    const staleEnd = audio.onended;
+    tts.cancel();
+    expect(audio.paused).toBe(true);
+    expect(audio.onended).toBeNull();
+    expect(audio.onerror).toBeNull();
+    expect(old).toHaveBeenCalledWith({ error: true, reason: 'stopped' });
+    const next = jest.fn();
+    const playing = tts.speak('我要喝水', { onend: next });
+    staleEnd();
+    await flush();
+    expect(audio.src).toContain(entries['我要喝水']);
+    expect(playClip).toHaveBeenCalledTimes(3);
+    expect(next).not.toHaveBeenCalled();
+    audio.onended();
+    await playing;
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(old).toHaveBeenCalledTimes(1);
+    expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
+  });
+
+  test('waits for asynchronous AudioContext.resume, then schedules clips and stops them together', async () => {
+    const originalContext = window.AudioContext;
+    const originalFetch = global.fetch;
+    const nodes = [];
+    const createSource = jest.fn(() => {
+      const node = { connect: jest.fn(), disconnect: jest.fn(), start: jest.fn(),
+        stop: jest.fn(), playbackRate: {} };
+      nodes.push(node);
+      return node;
+    });
+    const context = {
+      state: 'suspended',
+      currentTime: 4,
+      resume: jest.fn(() => new Promise(resolve => {
+        setTimeout(() => {
+          context.state = 'running';
+          resolve();
+        }, 60);
+      })),
+      createBuffer: jest.fn(() => ({ duration: 1 / 22050 })),
+      createGain: () => ({ gain: {}, connect: jest.fn(), disconnect: jest.fn() }),
+      createBufferSource: createSource,
+      decodeAudioData: (_data, ready) => ready({ duration: 0.5 })
+    };
+    window.AudioContext = jest.fn(() => context);
+    global.fetch = jest.fn(async () => ({
+      ok: true, arrayBuffer: async () => new ArrayBuffer(10)
+    }));
+    const done = jest.fn();
+    try {
+      const speaking = tts.speak('我你水', { onend: done });
+      expect(context.resume).toHaveBeenCalledTimes(1);
+      expect(context.createBuffer).toHaveBeenCalledWith(1, 1, 22050);
+      expect(nodes[0].start).toHaveBeenCalledWith(0);
+      nodes.shift().onended();
+      await speaking;
+      await flush();
+      expect(global.fetch).toHaveBeenCalledTimes(3);
+      expect(nodes).toHaveLength(0);
+      expect(playClip).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(60);
+      await flush();
+      expect(nodes).toHaveLength(3);
+      expect(nodes.map(node => node.start.mock.calls[0][0])).toEqual([4.02, 4.52, 5.02]);
+      const stale = nodes[2].onended;
+      tts.cancel();
+      expect(nodes.every(node => node.stop.mock.calls.length === 1 && !node.onended)).toBe(true);
+      stale();
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(done).toHaveBeenCalledWith({ error: true, reason: 'stopped' });
+    } finally {
+      window.AudioContext = originalContext;
+      global.fetch = originalFetch;
+    }
+  });
+
+  test('an available clip that cannot play stays out of the cloud even with consent', async () => {
+    storeState.app.userData = { id: 'account-a', authToken: 'account-a-token' };
+    tts.setCloudTtsFallbackEnabled(true);
+    playClip.mockRejectedValueOnce(Object.assign(new Error(), { name: 'NotAllowedError' }));
+    const done = jest.fn();
+    await tts.speak('我要喝水', { onend: done });
+    await flush();
+    expect(done).toHaveBeenCalledWith(expect.objectContaining({
+      code: 'autoplay_blocked', suggestLargeText: true
+    }));
+    expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
+    expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
+  });
+
+  test('probes an unlisted default voice for 1.2s and emits guest no_voice_pack with 0 cloud requests', async () => {
     window.localStorage.setItem('cboard_cloud_tts_fallback_enabled', 'true');
+    platform.speak.mockImplementationOnce(() => {});
     const failedEvents = [];
     const onFailed = event => failedEvents.push(event.detail);
     const onSpeechStatus = jest.fn();
@@ -164,24 +378,26 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     try {
       const done = jest.fn();
       const pending = store.dispatch(
-        speechActions.speak('我想喝水', done, {
+        speechActions.speak('离线测试未知词', done, {
           cloudTtsFallbackEnabled: true,
           authToken: 'ignored-request-override',
           onSpeechStatus
         })
       );
 
-      // Still waiting before 1.5s
-      jest.advanceTimersByTime(LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS - 100);
+      // Still waiting before the default-engine watchdog
+      jest.advanceTimersByTime(1100);
       await flush();
       expect(done).not.toHaveBeenCalled();
 
-      // Finishes right at 1.5s without calling speechSynthesis.speak or cloud API
+      // The silent default engine is canceled at 1.2s.
       jest.advanceTimersByTime(100);
       await pending;
       await flush();
 
-      expect(platform.speak).not.toHaveBeenCalled();
+      expect(platform.speak).toHaveBeenCalledTimes(1);
+      expect(platform.speak.mock.calls[0][0]).toMatchObject({ lang: 'zh-CN' });
+      expect(platform.speak.mock.calls[0][0].voice).toBeUndefined();
       expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
       expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
       expect(done).toHaveBeenCalledWith(
@@ -226,7 +442,8 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     await store.dispatch(speechActions.speak('我想去洗手间', done));
     await flush();
 
-    expect(platform.speak).not.toHaveBeenCalled();
+    expect(platform.speak).toHaveBeenCalledTimes(1);
+    expect(platform.speak.mock.calls[0][0].voice).toBeUndefined();
     expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
     expect(done).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -252,7 +469,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     window.addEventListener('tuyujia-speech-succeeded', succeeded);
 
     try {
-      await store.dispatch(speechActions.speak('帮帮我', done));
+      await store.dispatch(speechActions.speak('未知原生超时词', done));
       expect(platform.speak).toHaveBeenCalledTimes(1);
 
       // Hang without onstart/onend/onerror until 2.5s watchdog triggers
@@ -261,13 +478,13 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
 
       expect(platform.cancel).toHaveBeenCalled();
       expect(API.synthesizeCommunicationSpeech).toHaveBeenCalledWith(
-        { text: '帮帮我', rate: 1 },
+        { text: '未知原生超时词', rate: 1 },
         expect.objectContaining({
           timeout: CLOUD_TTS_TIMEOUT_MS,
           signal: expect.any(Object)
         })
       );
-      expect(audio.play).toHaveBeenCalledTimes(1);
+      expect(playClip).toHaveBeenCalledTimes(1);
 
       audio.onended();
       await flush();
@@ -313,7 +530,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     tts.setCloudTtsFallbackEnabled(true);
 
     const nativeDone = jest.fn();
-    await tts.speak('你好', { lang: 'zh-CN', onend: nativeDone });
+    await tts.speak('原生权限测试词', { lang: 'zh-CN', onend: nativeDone });
     const utterance = platform.speak.mock.calls[0][0];
     utterance.onerror({ error: 'not-allowed' });
     await flush();
@@ -332,7 +549,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     API.synthesizeCommunicationSpeech.mockResolvedValueOnce(
       new Blob(['cached-mp3'], { type: 'audio/mpeg' })
     );
-    audio.play.mockRejectedValueOnce(
+    playClip.mockRejectedValueOnce(
       Object.assign(new Error('Autoplay blocked'), { name: 'NotAllowedError' })
     );
 
@@ -541,7 +758,8 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       API.getCommunicationAiHealth.mockResolvedValueOnce(health);
       voices = [enVoice];
       const done = jest.fn();
-      await tts.speak('帮帮我', { lang: 'zh-CN', onend: done });
+      await tts.speak('未知语音健康测试', { lang: 'zh-CN', onend: done });
+      await flush();
       expect(API.getCommunicationAiHealth).toHaveBeenCalledTimes(1);
       expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
       expect(done).toHaveBeenCalledWith(expect.objectContaining({ code: 'cloud_busy' }));
@@ -558,6 +776,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       if (next === 'cached') {
         API.synthesizeCommunicationSpeech.mockResolvedValueOnce(blob);
         await tts.speak('已经缓存', { lang: 'zh-CN', onend: jest.fn() });
+        await flush();
         audio.onended();
         await flush();
       }
@@ -574,7 +793,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       if (next === 'native') {
         voices = [enVoice, zhVoice];
         await tts.speak('新一句', { lang: 'en-US', voiceURI: enVoice.voiceURI, onend: newDone });
-        expect(platform.speak.mock.calls[0][0].voice).toBe(zhVoice);
+        expect(platform.speak.mock.calls.slice(-1)[0][0].voice).toBe(zhVoice);
       } else if (next === 'cached') {
         await tts.speak('已经缓存', { lang: 'zh-CN', onend: newDone });
       } else if (next === 'logout') {
@@ -625,6 +844,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     );
     const done = jest.fn();
     await tts.speak('正在播放', { lang: 'zh-CN', onend: done });
+    await flush();
     expect(audio.paused).toBe(false);
     storeState.app.userData = {};
     tts.syncCloudFallbackSession();
@@ -690,7 +910,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       await flush();
 
       expect(capturedSignal.aborted).toBe(true);
-      expect(audio.play).not.toHaveBeenCalled();
+      expect(playClip).not.toHaveBeenCalled();
       expect(failed).not.toHaveBeenCalled();
       expect(done).toHaveBeenCalledTimes(1);
       expect(done).toHaveBeenCalledWith(
@@ -705,7 +925,7 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
       voices = [zhVoice];
       const nativeDone = jest.fn();
       await store.dispatch(speechActions.speak('本机打断测试', nativeDone));
-      platform.speak.mock.calls[0][0].onerror({ error: 'interrupted' });
+      platform.speak.mock.calls.slice(-1)[0][0].onerror({ error: 'interrupted' });
       await flush();
       expect(API.synthesizeCommunicationSpeech).toHaveBeenCalledTimes(1);
       expect(failed).not.toHaveBeenCalled();

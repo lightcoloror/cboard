@@ -11,6 +11,11 @@ import {
 import { getStore } from '../../store';
 import { ElevenLabsEngine, validateApiKeyFormat } from './engine/elevenlabs';
 import { ELEVEN_LABS } from './SpeechProvider.constants';
+import {
+  planStaticMandarin,
+  playStaticMandarin,
+  unlockStaticMandarin
+} from './staticMandarinSpeech';
 import { createBrowserExpressionAudio } from '../../common/communicationSupport/browserExpressionAudio';
 import { browserTurnInterruptCoordinator as turns } from '../../common/communicationSupport/turnInterruptCoordinator';
 import {
@@ -62,6 +67,27 @@ const cloudSpeechBreaker = createCloudSpeechCircuitBreaker();
 export const speechStatusChannel = createSpeechStatusChannel();
 
 const cloudAudio = createBrowserExpressionAudio(() => audioElement);
+const VOICE_PROBE_DELAYS = [0, 200, 600, 1200];
+const UNBOUND_START_TIMEOUT_MS = 1200;
+const SILENT_DEFAULT_RETRY_MS = 30000;
+const silentDefaultEngines = new WeakMap();
+
+function subscribeVoicesChanged(engine, listener) {
+  if (typeof engine?.addEventListener !== 'function' ||
+      typeof engine.removeEventListener !== 'function') return () => {};
+  try {
+    engine.addEventListener('voiceschanged', listener);
+  } catch (_) {
+    return () => {};
+  }
+  return () => {
+    try {
+      engine.removeEventListener('voiceschanged', listener);
+    } catch (_) {
+      // Some native engines release their listeners with the voice list.
+    }
+  };
+}
 
 export function getSpeechAccount(userData) {
   const token = userData?.authToken;
@@ -322,11 +348,11 @@ initAzureSynthesizer();
 
 export function selectLocalVoiceFallback(voices, lang) {
   const local = voices.filter(
-    voice => voice.localService !== false && voice.voiceURI && voice.lang
+    voice => voice.localService !== false && (voice.voiceURI || voice.name)
   );
   const language = (lang || 'zh').split(/[-_]/)[0].toLowerCase();
   const sameLanguage = local.filter(
-    voice => voice.lang.split(/[-_]/)[0].toLowerCase() === language
+    voice => (voice.lang || '').split(/[-_]/)[0].toLowerCase() === language
   );
   return (
     sameLanguage.find(voice => voice.lang === lang) ||
@@ -421,76 +447,57 @@ const tts = {
   },
   observePlatformVoices(onVoicesChanged) {
     const engine = window.speechSynthesis;
-    if (
-      typeof engine?.addEventListener !== 'function' ||
-      typeof engine.removeEventListener !== 'function'
-    )
-      return undefined;
-    const listener = () => {
+    if (typeof engine?.getVoices !== 'function' || !onVoicesChanged) return undefined;
+    let previous;
+    const poll = () => {
       const voices = this._getPlatformVoices(engine);
+      const key = JSON.stringify(voices.map(voice => [
+        voice.voiceURI, voice.lang, voice.name, voice.default, voice.localService
+      ]));
+      if (key === previous) return;
+      previous = key;
       if (voices.length) onVoicesChanged(voices);
     };
-    try {
-      engine.addEventListener('voiceschanged', listener);
-    } catch (_) {
-      return undefined;
-    }
+    const unsubscribe = subscribeVoicesChanged(engine, poll);
+    const timers = VOICE_PROBE_DELAYS.map(delay => setTimeout(poll, delay));
     return () => {
-      try {
-        engine.removeEventListener('voiceschanged', listener);
-      } catch (_) {
-        // Some platform engines have already released their listeners.
-      }
+      timers.forEach(clearTimeout);
+      unsubscribe();
     };
   },
 
   async getPlatformVoicesAsync(
     timeoutMs = LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS,
-    request
+    request,
+    usable = voices => voices.length > 0
   ) {
     const engine = window.speechSynthesis;
-    const initialVoices = this._getPlatformVoices(engine);
-    if (
-      initialVoices.length ||
-      typeof engine?.addEventListener !== 'function' ||
-      typeof engine.removeEventListener !== 'function'
-    ) {
-      return initialVoices;
-    }
-
-    const boundedTimeout =
-      Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0
-        ? Number(timeoutMs)
-        : LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS;
+    const initial = this._getPlatformVoices(engine);
+    if (usable(initial) || typeof engine?.getVoices !== 'function') return initial;
+    const deadline = Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? timeoutMs
+      : LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS;
 
     return new Promise(resolve => {
       let settled = false;
       const finish = voices => {
         if (settled) return;
         settled = true;
-        clearTimeout(timeout);
-        try {
-          engine.removeEventListener('voiceschanged', handleVoicesChanged);
-        } catch (_) {
-          // Native listener cleanup must not block discovery.
-        }
+        timers.forEach(clearTimeout);
+        unsubscribe();
         resolve(voices);
       };
-      const handleVoicesChanged = () => {
-        const voices = this._getPlatformVoices();
-        if (voices.length) finish(voices);
+      const poll = () => {
+        const voices = this._getPlatformVoices(engine);
+        if (usable(voices)) finish(voices);
       };
-      const timeout = setTimeout(
-        () => finish(this._getPlatformVoices()),
-        boundedTimeout
-      );
-      try {
-        engine.addEventListener('voiceschanged', handleVoicesChanged);
-        request?.onCleanup(() => finish([]));
-        handleVoicesChanged();
-      } catch (_) {
-        finish(this._getPlatformVoices());
-      }
+      const timers = VOICE_PROBE_DELAYS.filter(delay => delay > 0 && delay < deadline)
+        .map(delay => setTimeout(poll, delay));
+      timers.push(setTimeout(() => finish(this._getPlatformVoices(engine)), deadline));
+      let unsubscribe = () => {};
+      unsubscribe = subscribeVoicesChanged(engine, poll);
+      if (settled) unsubscribe();
+      request?.onCleanup(() => finish([]));
     });
   },
 
@@ -723,97 +730,148 @@ const tts = {
     }
   },
 
-  async speakLocal(text, options, request) {
-    const {
-      voiceURI,
-      lang,
-      pitch,
-      rate,
-      volume,
-      onend,
-      onLocalVoices
-    } = options;
-    if (this.isSupported() && !this._getPlatformVoices().length) {
-      await this.getPlatformVoicesAsync(LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS, request);
-    }
+  async _attemptStaticOrCloud(text, options, request, localReason) {
     if (!request.isCurrent()) return;
-    if (!this.isSupported()) {
-      await this._attemptCloudFallbackOrFail(text, options, request, {
-        localReason: 'unsupported'
-      });
+    if (!options.staticPlan) {
+      if (localReason === 'autoplay_blocked') {
+        options.onend({
+          error: true,
+          ...buildSpeechFailureDetail(SPEECH_FAILURE_CODES.AUTOPLAY_BLOCKED, {
+            source: 'local', reason: localReason
+          })
+        });
+        return;
+      }
+      return this._attemptCloudFallbackOrFail(text, options, request, { localReason });
+    }
+
+    const result = await playStaticMandarin(
+      options.staticPlan, options.staticContext, options, request
+    ).catch(() => ({ ok: false, reason: 'playback' }));
+    if (!request.isCurrent()) return;
+    if (result.ok) {
+      request.meta = { source: 'static', cached: false };
+      options.onend();
       return;
     }
+    if (result.reason === 'stopped') {
+      options.onend({ error: true, reason: 'stopped' });
+      return;
+    }
+    const code = result.reason === 'autoplay_blocked'
+      ? SPEECH_FAILURE_CODES.AUTOPLAY_BLOCKED
+      : SPEECH_FAILURE_CODES.NO_VOICE_PACK;
+    const detail = buildSpeechFailureDetail(code, {
+      source: 'static',
+      reason: result.reason,
+      isAuthenticated: Boolean(currentAccount().authToken),
+      cloudTtsFallbackEnabled: hasCloudConsent()
+    });
+    options.onend({
+      error: true,
+      ...detail,
+      ...(code === SPEECH_FAILURE_CODES.NO_VOICE_PACK && {
+        message: '离线语音暂时播不出来，先直接给对方看大字。',
+        hint: '可以再点一次「播报」。',
+        canRetry: true
+      }),
+      suggestLargeText: true,
+      suggestLogin: false,
+      suggestEnableCloud: false
+    });
+  },
+
+  async speakLocal(text, options, request) {
+    const { voiceURI, lang, pitch, rate, volume, onend, onLocalVoices } = options;
+    const fallback = reason => this._attemptStaticOrCloud(text, options, request, reason);
+    if (!this.isSupported()) return fallback('unsupported');
 
     const engine = window.speechSynthesis;
-    const voices = this._getPlatformVoices(engine);
+    const chinese = hasChineseContent(text, lang);
+    const usable = voices => getUsableLocalVoices(voices, { lang, text });
+    let voices = this._getPlatformVoices(engine);
+    if (!usable(voices).length) {
+      // Recheck the current voice list before bypassing the recently silent engine.
+      if (chinese && silentDefaultEngines.get(engine) > Date.now())
+        return fallback('no_voice_pack');
+      const discovery = this.getPlatformVoicesAsync(
+        LOCAL_VOICE_FAST_CHECK_TIMEOUT_MS, request, found => usable(found).length > 0
+      );
+      if (chinese) {
+        // Probe the real utterance immediately while the voice list loads.
+        // A late list is available for the next utterance.
+        if (onLocalVoices) discovery.then(found => {
+          if (found.length && request.isCurrent()) onLocalVoices(found);
+        });
+      } else {
+        voices = await discovery;
+      }
+    }
+    if (!request.isCurrent()) return;
     if (voices.length) onLocalVoices?.(voices);
 
-    const usableVoices = getUsableLocalVoices(voices, { lang, text });
-    const preferredLang =
-      hasChineseContent(text, lang) && !isChineseLanguage(lang) ? 'zh-CN' : lang;
-    const localVoice = usableVoices.find(voice => voice.voiceURI === voiceURI) ||
+    const usableVoices = usable(voices);
+    const preferredLang = chinese && !isChineseLanguage(lang) ? 'zh-CN' : lang;
+    const localVoice = (voiceURI && usableVoices.find(voice => voice.voiceURI === voiceURI)) ||
       selectLocalVoiceFallback(usableVoices, preferredLang);
-    if (!localVoice) {
-      await this._attemptCloudFallbackOrFail(text, options, request, {
-        localReason: 'no_voice_pack'
-      });
-      return;
-    }
+    if (!localVoice && !chinese) return fallback('no_voice_pack');
+    if (localVoice && chinese) silentDefaultEngines.delete(engine);
 
     const msg = new window.SpeechSynthesisUtterance(text);
     if (localVoice) msg.voice = localVoice;
-    msg.lang = localVoice?.lang || lang || 'zh-CN';
+    msg.lang = localVoice?.lang && (!chinese || isChineseLanguage(localVoice.lang))
+      ? localVoice.lang : preferredLang || 'zh-CN';
+    if (!localVoice) msg.lang = 'zh-CN';
     msg.pitch = pitch;
     msg.rate = rate;
     msg.volume = volume;
 
     let localSettled = false;
-    let startWatchdogId = null;
-    const clearStartWatchdog = () => {
-      if (startWatchdogId !== null) {
-        clearTimeout(startWatchdogId);
-        startWatchdogId = null;
-      }
-    };
-    request.onCleanup(() => {
+    let started = false;
+    let startWatchdogId;
+    const detach = () => {
       localSettled = true;
-      clearStartWatchdog();
+      clearTimeout(startWatchdogId);
       msg.onstart = msg.onend = msg.onerror = null;
-    });
+    };
+    const recover = reason => {
+      if (localSettled || !request.isCurrent()) return;
+      if (!localVoice && !started)
+        silentDefaultEngines.set(engine, Date.now() + SILENT_DEFAULT_RETRY_MS);
+      detach();
+      try {
+        engine.cancel?.();
+      } catch (_) {
+        // Continue fallback when native cancellation throws.
+      }
+      return fallback(reason);
+    };
+    request.onCleanup(detach);
 
     msg.onstart = () => {
-      clearStartWatchdog();
+      if (localSettled || !request.isCurrent()) return;
+      started = true;
+      clearTimeout(startWatchdogId);
     };
     msg.onend = () => {
-      if (localSettled) return;
-      localSettled = true;
-      clearStartWatchdog();
+      if (localSettled || !request.isCurrent()) return;
+      if (!localVoice && !started) {
+        recover('no_voice_pack');
+        return;
+      }
+      detach();
       request.meta = { source: 'local', cached: false };
       onend();
     };
     msg.onerror = err => {
       if (localSettled || !request.isCurrent()) return;
-      localSettled = true;
-      clearStartWatchdog();
       const classified = classifyNativeSpeechError(err);
-      if (classified.action === 'stopped') {
+      if (classified.action === 'stopped' && (localVoice || started)) {
+        detach();
         onend({ error: true, reason: 'stopped' });
-        return;
+      } else {
+        recover(classified.action === 'stopped' ? 'no_voice_pack' : classified.reason);
       }
-      if (classified.action === 'fail_immediately') {
-        const { authToken } = currentAccount();
-        const detail = buildSpeechFailureDetail(classified.code, {
-          isAuthenticated: Boolean(authToken),
-          cloudTtsFallbackEnabled: hasCloudConsent(),
-          source: 'local',
-          reason: classified.reason
-        });
-        onend({ error: true, ...detail });
-        return;
-      }
-      this._attemptCloudFallbackOrFail(text, options, request, {
-        localReason: classified.reason || 'playback'
-      });
     };
 
     if (IS_BROWSING_FROM_SAFARI || IS_BROWSING_FROM_APPLE_TOUCH)
@@ -821,28 +879,12 @@ const tts = {
     synth = engine;
 
     startWatchdogId = setTimeout(() => {
-      if (localSettled || !request.isCurrent()) return;
-      localSettled = true;
-      startWatchdogId = null;
-      try {
-        engine.cancel?.();
-      } catch (_) {
-        // Ignore native cancel errors while recovering from a silent hang.
-      }
-      this._attemptCloudFallbackOrFail(text, options, request, {
-        localReason: 'timeout'
-      });
-    }, LOCAL_SPEECH_START_WATCHDOG_MS);
-
+      recover(localVoice ? 'timeout' : 'no_voice_pack');
+    }, localVoice ? LOCAL_SPEECH_START_WATCHDOG_MS : UNBOUND_START_TIMEOUT_MS);
     try {
       engine.speak(msg);
     } catch (_) {
-      if (localSettled || !request.isCurrent()) return;
-      localSettled = true;
-      clearStartWatchdog();
-      await this._attemptCloudFallbackOrFail(text, options, request, {
-        localReason: 'playback'
-      });
+      await recover('playback');
     }
   },
 
@@ -852,8 +894,8 @@ const tts = {
       elevenLabsResult,
       platformResult
     ] = await Promise.allSettled([
-      this.fetchAzureVoices(),
-      this.fetchElevenLabsVoices(),
+      hasCloudConsent() ? this.fetchAzureVoices() : [],
+      hasCloudConsent() ? this.fetchElevenLabsVoices() : [],
       this.getPlatformVoicesAsync()
     ]);
 
@@ -993,10 +1035,14 @@ const tts = {
       this.cancel();
     }
     activePlaybackOwner = playbackOwner;
+    const staticPlan = planStaticMandarin(text);
+    const staticContext = staticPlan ? unlockStaticMandarin() : null;
     initAppleUserAgent();
     const request = createSpeechRequest(options.onend);
     try {
-      await this._speak(text, { ...options, onend: request.finish }, request);
+      await this._speak(text, {
+        ...options, staticPlan, staticContext, onend: request.finish
+      }, request);
     } catch (_) {
       request.finish({ error: true, reason: 'synthesis' });
     }
@@ -1012,7 +1058,9 @@ const tts = {
       onend,
       onLocalVoices
     } = speakOptions;
-    const voice = this.getVoiceByVoiceURI(voiceURI);
+    // Mandarin always uses the account-scoped fallback endpoint after offline playback.
+    const voice = !hasChineseContent(text, lang) && hasCloudConsent()
+      ? this.getVoiceByVoiceURI(voiceURI) : null;
 
     if (voice && voice.voiceSource === ELEVEN_LABS) {
       initAppleUserAgent();
