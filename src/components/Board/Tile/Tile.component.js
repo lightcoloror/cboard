@@ -114,6 +114,7 @@ const Tile = props => {
         {...touchPressHandlers}
         onClick={onClick}
         data-board-touch-release={touchRelease ? '' : undefined}
+        onContextMenu={touchRelease ? event => event.preventDefault() : undefined}
         onTouchStart={touchRelease ? undefined : trackTouch}
         onTouchMove={event => {
           if (event.touches.length !== 1 || !isTap(event.touches[0])) cancelTouch();

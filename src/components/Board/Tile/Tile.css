@@ -16,6 +16,11 @@
   outline: 0;
 }
 
+.Tile[data-board-touch-release] {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
 .CheckCircle {
   color: #1976d2;
   border-radius: 50%;

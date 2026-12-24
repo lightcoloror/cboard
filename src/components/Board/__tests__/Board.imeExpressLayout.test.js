@@ -722,6 +722,43 @@ describe('Board accessibility settings', () => {
     }
   });
 
+  test.each([250, 450])('shares the %i ms window between Zone C suggestions and grid cards', ms => {
+    const changeOutput = jest.fn();
+    const onTileClick = jest.fn();
+    const wrapper = render({ changeOutput, onTileClick, boards: [board], output: [] });
+    const water = () => wrapper.find('.Board__zoneCItem')
+      .filterWhere(button => button.find('span').text() === '水')
+      .simulate('click');
+    const gridClick = index => gridChildren(wrapper)[index].props.children.props.onClick({
+      stopPropagation: jest.fn()
+    });
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    try {
+      water();
+      water();
+      expect(changeOutput).toHaveBeenCalledTimes(2);
+      changeOutput.mockClear();
+
+      setAccessibility(wrapper, 'tapDedupMs', ms);
+      water();
+      clock.mockReturnValue(1000 + ms - 1);
+      water();
+      gridClick(0);
+      gridClick(2);
+      expect(changeOutput.mock.calls.map(([[tile]]) => tile.id)).toEqual(['water']);
+      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual(['help']);
+
+      clock.mockReturnValue(1000 + ms);
+      gridClick(0);
+      water();
+      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual(['help', 'water']);
+      expect(changeOutput).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+      wrapper.unmount();
+    }
+  });
+
   test('persists the drawer settings and restores the left-handed layout on remount', () => {
     const wrapper = render();
     setAccessibility(wrapper, 'tapDedupMs', 450);
@@ -851,6 +888,40 @@ describe('Board accessibility settings', () => {
     } finally {
       clock.mockRestore();
       document.elementFromPoint = originalHitTest;
+      wrapper.unmount();
+    }
+  });
+
+  test('release mode ignores upward tap jitter and still hands larger drags to the top bar', () => {
+    const wrapper = render({ isLocked: true });
+    setAccessibility(wrapper, 'touchRelease', true);
+    const instance = wrapper.instance();
+    const scroller = { scrollTop: 0, scrollHeight: 400, clientHeight: 200 };
+    jest.spyOn(instance, 'getActiveDScroller').mockReturnValue(scroller);
+    const dragTopbar = jest.spyOn(instance, 'updateTopbarDrag');
+    const origin = document.createElement('button');
+    origin.dataset.boardTouchRelease = '';
+    const eventAt = clientY => ({
+      target: origin,
+      touches: [{ identifier: 1, clientX: 5, clientY }],
+      cancelable: true,
+      preventDefault: jest.fn()
+    });
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const grid = wrapper.find('#BoardTilesContainer');
+    try {
+      grid.prop('onTouchStart')(eventAt(30));
+      const jitter = eventAt(21);
+      instance.moveBoardSwipe(jitter);
+      expect(jitter.preventDefault).not.toHaveBeenCalled();
+      expect(dragTopbar).not.toHaveBeenCalled();
+
+      const swipe = eventAt(10);
+      instance.moveBoardSwipe(swipe);
+      expect(swipe.preventDefault).toHaveBeenCalledTimes(1);
+      expect(dragTopbar).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
       wrapper.unmount();
     }
   });

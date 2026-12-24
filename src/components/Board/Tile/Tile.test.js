@@ -116,3 +116,16 @@ it('highlights a touch before click and clears it on release or cancellation', (
   expect(onClick).toHaveBeenCalledTimes(1);
   wrapper.unmount();
 });
+
+it('suppresses the context menu only in release mode', () => {
+  const wrapper = mount(<Tile />);
+  const openContextMenu = () => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    wrapper.find('button').getDOMNode().dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(openContextMenu()).toBe(false);
+  wrapper.setProps({ touchRelease: true });
+  expect(openContextMenu()).toBe(true);
+  wrapper.unmount();
+});

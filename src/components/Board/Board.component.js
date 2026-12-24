@@ -1272,6 +1272,9 @@ export class Board extends Component {
 
   handleAddTileToOutput = tile => {
     if (!tile) return;
+    const boardId = tile.boardId || this.props.board?.id || 'root';
+    if (this.shouldDropDuplicateTileTap(boardId, tile.id)) return;
+
     const resolved = {
       ...tile,
       label:
@@ -1280,7 +1283,6 @@ export class Board extends Component {
         tile.vocalization ||
         ''
     };
-    const boardId = tile.boardId || this.props.board?.id || 'root';
     this.handlePictogramUsed(boardId, resolved.id);
     this.setCoreMode('express', false);
     if (this.props.changeOutput) {
@@ -1680,7 +1682,8 @@ export class Board extends Component {
       return false;
     }
     const held = Date.now() - gesture.startedAt >= RELEASE_HOLD_MS;
-    if (!held && isReleaseTap(gesture, point)) return false;
+    // Small movements still count as a tap. Leave native scrolling available.
+    if (!held && isReleaseTap(gesture, point)) return true;
     if (!held || !event.cancelable) {
       this.clearTileRelease();
       return false;
@@ -1723,19 +1726,22 @@ export class Board extends Component {
     this.cancelBoardSwipe();
   };
 
+  shouldDropDuplicateTileTap = (boardId, tileId) => {
+    const { tapDedupMs } = this.state.boardAccessibility;
+    if (!tapDedupMs || this.props.isSelecting || this.props.isSaving || !tileId) return false;
+    const now = Date.now();
+    const key = JSON.stringify([boardId, tileId]);
+    for (const [id, timestamp] of this.recentTileActivations) {
+      if (now - timestamp >= tapDedupMs) this.recentTileActivations.delete(id);
+    }
+    if (this.recentTileActivations.has(key)) return true;
+    this.recentTileActivations.set(key, now);
+    return false;
+  };
+
   handleTileClick = tile => {
     const { board, onTileClick, isSelecting } = this.props;
-
-    const { tapDedupMs } = this.state.boardAccessibility;
-    if (tapDedupMs && !isSelecting && !this.props.isSaving) {
-      const now = Date.now();
-      const key = JSON.stringify([board.id, tile.id]);
-      for (const [id, timestamp] of this.recentTileActivations) {
-        if (now - timestamp >= tapDedupMs) this.recentTileActivations.delete(id);
-      }
-      if (this.recentTileActivations.has(key)) return;
-      this.recentTileActivations.set(key, now);
-    }
+    if (this.shouldDropDuplicateTileTap(board.id, tile.id)) return;
 
     if (tile.loadBoard && !isSelecting) {
       const scroller = this.getBoardScroller();

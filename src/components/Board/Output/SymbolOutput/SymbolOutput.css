@@ -378,7 +378,7 @@ svg.Output__icon__lg {
   place-items: center;
 }
 
-/* B2 5-Key Row: 360px -> 66x48px each; 375px -> 69x48px each, zero clipping */
+/* B2 five-key row with extra clearance between emergency and playback. */
 .SymbolOutput--ime .SymbolOutput__b2Actions {
   height: 56px;
   min-height: 56px;
@@ -540,10 +540,6 @@ svg.Output__icon__lg {
 .SymbolOutput__popBtn--del {
   background: #b91c1c;
   border-color: #ef4444;
-}
-
-.SymbolOutput--ime .SymbolOutput__b2Actions--leftHanded > :first-child {
-  width: 100%;
 }
 
 .ExpressImeSheet--leftHanded .ExpressImeSheetItem {
