@@ -73,6 +73,7 @@ function assertAllPatientControlsIconPairedAndClean(rootNode) {
 describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.matchMedia =
       window.matchMedia ||
       function matchMediaStub() {
@@ -415,6 +416,17 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
 
     assertAllPatientControlsIconPairedAndClean(document.body);
     wrapper.unmount();
+  });
+
+  test('routing back after starting a new phrase does not present a cold-start draft prompt', () => {
+    const props = { intl: intlMock, board: { id: 'root', tiles: [] }, output: [] };
+    const original = shallow(<Board {...props} />);
+    original.setProps({ output: [{ id: 'water', label: '水' }] });
+    original.unmount();
+    const returned = shallow(<Board {...props} />);
+    expect(returned.state('draftModalOpen')).toBe(false);
+    expect(returned.state('pendingDraftRecord').snapshot.pipeline.outputSnapshot[0].label).toBe('水');
+    returned.unmount();
   });
 
   test('cold mount with unfinished draft opens one-time lightweight DraftRecoveryModal (0px permanent bar)', () => {

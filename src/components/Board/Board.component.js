@@ -87,7 +87,23 @@ import {
 const AUXILIARY_SWIPE_THRESHOLD = 12;
 const BOARD_TOP_TOLERANCE = 1;
 const CORE_MODE_STORAGE_KEY = 'tuyujia-last-tab';
-const promptedDrafts = new Set();
+const checkedDraftScopes = new Set();
+const draftDocumentId = String(
+  typeof performance === 'undefined' ? Date.now() : performance.timeOrigin || Date.now()
+);
+
+function claimDraftStartupCheck(scope) {
+  try {
+    const key = `tuyujia-draft-startup:${scope}`;
+    if (window.sessionStorage.getItem(key) === draftDocumentId) return false;
+    window.sessionStorage.setItem(key, draftDocumentId);
+    return true;
+  } catch (_) {
+    if (checkedDraftScopes.has(scope)) return false;
+    checkedDraftScopes.add(scope);
+    return true;
+  }
+}
 const AUTO_READ_DEFAULT_SECONDS = 5;
 
 const STARTER_SAVED_PHRASES = [
@@ -473,11 +489,10 @@ export class Board extends Component {
       if (!this.draftService || typeof this.draftService.load !== 'function') {
         return;
       }
+      const checkStartup = claimDraftStartupCheck(getCommunicationStorageScopeKey());
       const loaded = this.draftService.load();
       if (hasResumableExpressionDraft(loaded)) {
-        const scope = getCommunicationStorageScopeKey();
-        const show = !(this.props.output || []).length && !promptedDrafts.has(scope);
-        if (show) promptedDrafts.add(scope);
+        const show = checkStartup && !(this.props.output || []).length;
         this.setState({
           pendingDraftRecord: loaded,
           draftModalOpen: show,
