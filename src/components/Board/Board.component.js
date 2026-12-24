@@ -45,6 +45,13 @@ import CandidateSentencesDialog, {
 } from './CandidateSentencesDialog';
 import BoardMenuDrawer from './BoardMenuDrawer';
 import {
+  isBeginnerCoreTile,
+  isReleaseTap,
+  loadBoardAccessibility,
+  RELEASE_HOLD_MS,
+  saveBoardAccessibility
+} from './boardAccessibility';
+import {
   applyWaitingServiceWorker,
   subscribeWaitingServiceWorker
 } from '../../registerServiceWorker';
@@ -308,6 +315,7 @@ export class Board extends Component {
       dTab: 'keyboard',
       phraseContext: '全部',
       menuDrawerOpen: false,
+      boardAccessibility: loadBoardAccessibility(),
       hasWaitingUpdate: false,
       updateInProgress: false,
       updateFailed: false,
@@ -351,6 +359,7 @@ export class Board extends Component {
         Array.isArray(props.output) && props.output.length > 0
     };
 
+    this.recentTileActivations = new Map();
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
     this.phrasesScrollerRef = React.createRef();
@@ -506,6 +515,7 @@ export class Board extends Component {
 
   componentWillUnmount() {
     this.boardRootRef.current?.removeEventListener('touchmove', this.moveBoardSwipe);
+    this.clearTileRelease();
     this.clearTouchScroll();
     this.stopWaitingUpdates?.();
     this.stopWaitingUpdates = null;
@@ -909,6 +919,7 @@ export class Board extends Component {
   };
 
   moveBoardSwipe = event => {
+    if (this.tileRelease && this.moveTileRelease(event)) return;
     const { touches } = event;
     const swipe = this.boardSwipe;
     if (!swipe) return;
@@ -1609,8 +1620,122 @@ export class Board extends Component {
     }
   };
 
+  updateBoardAccessibility = (key, value) => {
+    this.clearTileRelease();
+    this.recentTileActivations.clear();
+    this.setState(({ boardAccessibility }) => ({
+      boardAccessibility: { ...boardAccessibility, [key]: value }
+    }), () => saveBoardAccessibility(this.state.boardAccessibility));
+  };
+
+  isBeginnerMaskActive = () => {
+    const { board, communicator, isSelecting, isSaving } = this.props;
+    return this.state.boardAccessibility.beginnerMask &&
+      !isSelecting && !isSaving && board.id === (communicator?.rootBoard || 'root');
+  };
+
+  usesTileRelease = () =>
+    this.state.boardAccessibility.touchRelease &&
+    !this.props.isSelecting && !this.props.isSaving;
+
+  getReleaseTile = point => {
+    if (!point) return null;
+    const hit = document.elementFromPoint(point.clientX, point.clientY);
+    const tile = hit?.closest('button[data-board-touch-release]');
+    return tile && !tile.disabled && this.boardContainerRef.current?.contains(tile)
+      ? tile
+      : null;
+  };
+
+  clearTileRelease = () => {
+    this.tileRelease?.target?.classList.remove('Board__releaseTarget');
+    this.tileRelease = null;
+  };
+
+  startTileTouch = event => {
+    const previous = this.tileRelease;
+    this.clearTileRelease();
+    const origin = event.target.closest?.('button[data-board-touch-release]');
+    if (origin && event.touches.length === 1 && !previous) {
+      const { identifier, clientX, clientY } = event.touches[0];
+      const scroller = this.getActiveDScroller();
+      this.tileRelease = {
+        identifier, clientX, clientY, origin,
+        boardId: this.props.board.id,
+        startedAt: Date.now(),
+        scroller,
+        scrollTop: scroller?.scrollTop
+      };
+    }
+    this.startBoardSwipe(event);
+  };
+
+  moveTileRelease = event => {
+    const gesture = this.tileRelease;
+    if (!gesture) return false;
+    const point = event.touches[0];
+    if (event.touches.length !== 1 || point.identifier !== gesture.identifier ||
+        this.isAnyOverlayLocked() || gesture.scroller?.scrollTop !== gesture.scrollTop) {
+      this.clearTileRelease();
+      return false;
+    }
+    const held = Date.now() - gesture.startedAt >= RELEASE_HOLD_MS;
+    if (!held && isReleaseTap(gesture, point)) return false;
+    if (!held || !event.cancelable) {
+      this.clearTileRelease();
+      return false;
+    }
+
+    // Claim a deliberate hold before moving. A normal swipe still scrolls.
+    event.preventDefault();
+    this.cancelBoardSwipe();
+    gesture.exploring = true;
+    gesture.target?.classList.remove('Board__releaseTarget');
+    gesture.target = this.getReleaseTile(point);
+    gesture.target?.classList.add('Board__releaseTarget');
+    return true;
+  };
+
+  finishTileTouch = event => {
+    const gesture = this.tileRelease;
+    this.clearTileRelease();
+    const origin = event.target.closest?.('button[data-board-touch-release]');
+    if (origin && event.cancelable) {
+      // The board owns touch activation, including rejected gestures.
+      event.preventDefault();
+      const point = event.changedTouches[0];
+      if (gesture && origin === gesture.origin && event.touches.length === 0 &&
+          point?.identifier === gesture.identifier && !this.isAnyOverlayLocked() &&
+          gesture.boardId === this.props.board.id &&
+          gesture.scroller?.scrollTop === gesture.scrollTop) {
+        const target = this.getReleaseTile(point);
+        if (target && (gesture.exploring ||
+            (target === origin && isReleaseTap(gesture, point)))) {
+          target.click();
+        }
+      }
+    }
+    this.endBoardSwipe();
+  };
+
+  cancelTileTouch = () => {
+    this.clearTileRelease();
+    this.cancelBoardSwipe();
+  };
+
   handleTileClick = tile => {
     const { board, onTileClick, isSelecting } = this.props;
+
+    const { tapDedupMs } = this.state.boardAccessibility;
+    if (tapDedupMs && !isSelecting && !this.props.isSaving) {
+      const now = Date.now();
+      const key = JSON.stringify([board.id, tile.id]);
+      for (const [id, timestamp] of this.recentTileActivations) {
+        if (now - timestamp >= tapDedupMs) this.recentTileActivations.delete(id);
+      }
+      if (this.recentTileActivations.has(key)) return;
+      this.recentTileActivations.set(key, now);
+    }
 
     if (tile.loadBoard && !isSelecting) {
       const scroller = this.getBoardScroller();
@@ -1800,7 +1925,7 @@ export class Board extends Component {
     });
   };
 
-  renderTiles(tiles) {
+  renderTiles(tiles, beginnerMask = false) {
     const {
       isSelecting,
       isSaving,
@@ -1813,6 +1938,11 @@ export class Board extends Component {
         ...tileToRender,
         label: resolveTileLabel(tileToRender, this.props.intl)
       };
+      if (beginnerMask && !isBeginnerCoreTile(tile, tile.label)) {
+        return (
+          <div key={tile.id} className="Board__vocabularyPlaceholder" aria-hidden="true" />
+        );
+      }
       const displayTile =
         applyPersonalImagePreferencesToItems(
           [tile],
@@ -1828,6 +1958,7 @@ export class Board extends Component {
             backgroundColor={tile.backgroundColor}
             borderColor={tile.borderColor}
             variant={variant}
+            touchRelease={this.usesTileRelease()}
             onClick={e => {
               e.stopPropagation();
               this.handleTileClick(tile);
@@ -1864,6 +1995,9 @@ export class Board extends Component {
       ...tileToRender,
       label: resolveTileLabel(tileToRender, this.props.intl)
     };
+    if (this.isBeginnerMaskActive() && !isBeginnerCoreTile(tile, tile.label)) {
+      return <div className="Board__vocabularyPlaceholder" aria-hidden="true" />;
+    }
     const displayTile =
       applyPersonalImagePreferencesToItems(
         [tile],
@@ -1885,6 +2019,7 @@ export class Board extends Component {
         backgroundColor={tile.backgroundColor}
         borderColor={tile.borderColor}
         variant={variant}
+        touchRelease={this.usesTileRelease()}
         onClick={e => {
           e.stopPropagation();
           this.handleTileClick(tile);
@@ -2121,7 +2256,9 @@ export class Board extends Component {
       board,
       activePictogramSortMode
     );
-    const tiles = this.renderTiles(displayBoardTiles);
+    const { leftHanded, touchRelease } = this.state.boardAccessibility;
+    const beginnerMask = this.isBeginnerMaskActive();
+    const tiles = this.renderTiles(displayBoardTiles, beginnerMask);
     const displayCols =
       DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const patientBrowsing = this.isPatientBrowsing();
@@ -2145,10 +2282,11 @@ export class Board extends Component {
       navigationSettings.navigationButtonsStyle ===
         NAVIGATION_BUTTONS_STYLE_SIDES;
 
-    const {
-      tiles: zoneCSuggestions,
-      contextActive: zoneCContextActive
-    } = this.buildZoneCSuggestionState(displayBoardTiles);
+    const { tiles: suggestions, contextActive: zoneCContextActive } =
+      this.buildZoneCSuggestionState(displayBoardTiles);
+    const zoneCSuggestions = beginnerMask
+      ? suggestions.filter(tile => isBeginnerCoreTile(tile, tile.label))
+      : suggestions;
     const hasSelectedOutput = Array.isArray(output) && output.length > 0;
     const activeGalleryName = this.getActiveGalleryName();
     const isSpeakingNow = Boolean(
@@ -2199,7 +2337,8 @@ export class Board extends Component {
             'Board--auxiliaryCollapsed': auxiliaryCollapsed,
             'Board--overlayOpen': this.isAnyOverlayLocked(),
             'Board--receiveMode': isReceiveMode,
-            'Board--expressMode': !isReceiveMode
+            'Board--expressMode': !isReceiveMode,
+            'Board--leftHanded': leftHanded
           })}
         >
           <BoardTour
@@ -2349,6 +2488,7 @@ export class Board extends Component {
             >
               <OutputContainer
                 imeLayout
+                leftHanded={leftHanded}
                 isScannerActive={Boolean(this.props.scannerSettings.active)}
                 onDeactivateScanner={() => {
                   if (deactivateScanner) deactivateScanner();
@@ -2535,9 +2675,9 @@ export class Board extends Component {
                   onKeyDownCapture={this.handleDZoneKeyDown}
                   onScroll={this.handleDZoneScroll}
                   onWheel={this.handleDZoneWheel}
-                  onTouchStart={this.startBoardSwipe}
-                  onTouchEnd={this.endBoardSwipe}
-                  onTouchCancel={this.cancelBoardSwipe}
+                  onTouchStart={touchRelease ? this.startTileTouch : this.startBoardSwipe}
+                  onTouchEnd={touchRelease ? this.finishTileTouch : this.endBoardSwipe}
+                  onTouchCancel={touchRelease ? this.cancelTileTouch : this.cancelBoardSwipe}
                   ref={this.boardContainerRef}
                 >
 
@@ -2652,6 +2792,8 @@ export class Board extends Component {
 
           {/* Secondary Overlays (0px main-screen footprint when closed) */}
           <BoardMenuDrawer
+            accessibility={this.state.boardAccessibility}
+            onAccessibilityChange={this.updateBoardAccessibility}
             open={this.state.menuDrawerOpen}
             hasWaitingUpdate={this.state.hasWaitingUpdate && !this.isAnyOverlayLocked(false)}
             updateInProgress={this.state.updateInProgress}

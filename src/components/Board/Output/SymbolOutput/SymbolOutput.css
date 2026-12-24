@@ -541,3 +541,12 @@ svg.Output__icon__lg {
   background: #b91c1c;
   border-color: #ef4444;
 }
+
+.SymbolOutput--ime .SymbolOutput__b2Actions--leftHanded > :first-child {
+  width: 100%;
+}
+
+.ExpressImeSheet--leftHanded .ExpressImeSheetItem {
+  text-align: left;
+  justify-content: flex-start;
+}

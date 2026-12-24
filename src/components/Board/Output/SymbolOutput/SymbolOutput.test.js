@@ -185,3 +185,14 @@ describe('SymbolOutput tests', () => {
     activeWrapper.unmount();
   });
 });
+
+test('left-handed B2 keeps playback and emergency on the left and mirrors secondary actions', () => {
+  const wrapper = mount(<SymbolOutput imeLayout symbols={[]} />);
+  const labels = () => wrapper.find('.SymbolOutput__b2Btn').map(button => button.text());
+  expect(labels()).toEqual(['求助', '播报', '给TA看', '删一个', '更多']);
+  expect(wrapper.find('.SymbolOutput__b2Actions--leftHanded')).toHaveLength(0);
+  wrapper.setProps({ leftHanded: true });
+  expect(wrapper.find('.SymbolOutput__b2Actions--leftHanded')).toHaveLength(1);
+  expect(labels()).toEqual(['播报', '求助', '更多', '删一个', '给TA看']);
+  wrapper.unmount();
+});

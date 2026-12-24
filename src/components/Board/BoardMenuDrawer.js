@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import BoardMotionDialog from './BoardMotionDialog';
+import { DEFAULT_BOARD_ACCESSIBILITY } from './boardAccessibility';
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
@@ -42,6 +43,8 @@ export default function BoardMenuDrawer({
   onOpenAccessibility,
   onOpenManagement,
   onOpenGuide,
+  accessibility,
+  onAccessibilityChange,
   demoMode
 }) {
   const [activeTool, setActiveTool] = useState(null);
@@ -50,6 +53,8 @@ export default function BoardMenuDrawer({
     if (activeTool) lastTool.current = activeTool;
   }, [activeTool]);
   const visibleTool = activeTool || lastTool.current;
+  const { tapDedupMs, touchRelease, leftHanded, beginnerMask } = accessibility;
+  const handClass = leftHanded ? ' ExpressImeMenu--leftHanded' : '';
 
   function closeAll() {
     setActiveTool(null);
@@ -80,7 +85,7 @@ export default function BoardMenuDrawer({
         className="ExpressImeDrawerDialog"
         PaperProps={{ className: 'ExpressImeDrawerPaper' }}
       >
-        <div className="ExpressImeDrawerLayout">
+        <div className={`ExpressImeDrawerLayout${handClass}`}>
           <div
             className="ExpressImeDrawer"
             role="region"
@@ -225,6 +230,47 @@ export default function BoardMenuDrawer({
             </Link>
 
             <h3>无障碍与运行控制</h3>
+            <fieldset className="BoardAccessibilitySettings">
+              <legend>图卡操作与新手模式</legend>
+              <label className="BoardAccessibilitySettings__row">
+                <span>防手抖重复点按</span>
+                <select
+                  value={tapDedupMs}
+                  onChange={event => onAccessibilityChange('tapDedupMs', Number(event.target.value))}
+                >
+                  <option value={0}>关闭</option>
+                  <option value={250}>轻度（250 ms）</option>
+                  <option value={450}>重度（450 ms）</option>
+                </select>
+              </label>
+              <label className="BoardAccessibilitySettings__row">
+                <input
+                  type="checkbox"
+                  checked={touchRelease}
+                  onChange={event => onAccessibilityChange('touchRelease', event.target.checked)}
+                />
+                <span>抬手才选中</span>
+              </label>
+              {touchRelease && (
+                <small>按住片刻再滑向目标图卡，抬手选中。直接滑动可滚动图板。</small>
+              )}
+              <label className="BoardAccessibilitySettings__row">
+                <input
+                  type="checkbox"
+                  checked={leftHanded}
+                  onChange={event => onAccessibilityChange('leftHanded', event.target.checked)}
+                />
+                <span>右偏瘫左手单手模式</span>
+              </label>
+              <label className="BoardAccessibilitySettings__row">
+                <input
+                  type="checkbox"
+                  checked={beginnerMask}
+                  onChange={event => onAccessibilityChange('beginnerMask', event.target.checked)}
+                />
+                <span>新手精简（关闭即全显）</span>
+              </label>
+            </fieldset>
             <button
               type="button"
               className="ExpressImeDrawerRow"
@@ -381,7 +427,7 @@ export default function BoardMenuDrawer({
         aria-label="辅助工具与设置"
         className="ExpressImeOverlayDialog"
       >
-        <div className="ExpressImeCandPage">
+        <div className={`ExpressImeCandPage${handClass}`}>
           <header className="ExpressImeFullscreen__head">
             <button
               type="button"
@@ -594,6 +640,13 @@ BoardMenuDrawer.propTypes = {
   onOpenAccessibility: PropTypes.func,
   onOpenManagement: PropTypes.func,
   onOpenGuide: PropTypes.func,
+  accessibility: PropTypes.shape({
+    tapDedupMs: PropTypes.number,
+    touchRelease: PropTypes.bool,
+    leftHanded: PropTypes.bool,
+    beginnerMask: PropTypes.bool
+  }),
+  onAccessibilityChange: PropTypes.func,
   demoMode: PropTypes.bool
 };
 
@@ -625,5 +678,7 @@ BoardMenuDrawer.defaultProps = {
   onOpenAccessibility: null,
   onOpenManagement: null,
   onOpenGuide: null,
+  accessibility: DEFAULT_BOARD_ACCESSIBILITY,
+  onAccessibilityChange: () => {},
   demoMode: false
 };

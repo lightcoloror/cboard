@@ -85,7 +85,8 @@ class SymbolOutput extends PureComponent {
         label: PropTypes.oneOfType([PropTypes.string, PropTypes.node])
       })
     ),
-    imeLayout: PropTypes.bool
+    imeLayout: PropTypes.bool,
+    leftHanded: PropTypes.bool
   };
 
   static defaultProps = {
@@ -365,6 +366,7 @@ class SymbolOutput extends PureComponent {
   renderImeLayout() {
     const {
       imeLayout,
+      leftHanded,
       intl,
       symbols,
       isSpeaking,
@@ -412,6 +414,97 @@ class SymbolOutput extends PureComponent {
       : isSpeaking
       ? '停止播报'
       : '播报当前句';
+
+    const actions = {
+      emergency: (
+        <Scannable key="emergency">
+          <button
+            type="button"
+            className="SymbolOutput__b2Btn SymbolOutput__b2Btn--sos"
+            aria-label="紧急求助"
+            onClick={() => onOpenEmergency && onOpenEmergency()}
+          >
+            <ExpressImeIcon kind="sosBell" size={22} />
+            <span>求助</span>
+          </button>
+        </Scannable>
+      ),
+      playback: (
+        <Scannable key="playback">
+          <button
+            type="button"
+            className={classNames(
+              'SymbolOutput__b2Btn',
+              activeStop
+                ? 'SymbolOutput__b2Btn--speaking'
+                : 'SymbolOutput__b2Btn--speak'
+            )}
+            aria-pressed={activeStop}
+            aria-label={speakAriaLabel}
+            disabled={!activeStop && isEmpty}
+            onClick={() => {
+              if (isScannerActive && onDeactivateScanner) {
+                onDeactivateScanner();
+              } else if (isSpeaking && onStop) {
+                onStop();
+              } else if (onPlay && !isEmpty) {
+                onPlay();
+              }
+            }}
+          >
+            <ExpressImeIcon kind={activeStop ? 'stop' : 'speak'} size={22} />
+            <span>{activeStop ? '停止' : '播报'}</span>
+          </button>
+        </Scannable>
+      ),
+      show: (
+        <Scannable key="show">
+          <button
+            type="button"
+            className="SymbolOutput__b2Btn SymbolOutput__b2Btn--show"
+            aria-label="全屏给对方看"
+            disabled={isEmpty}
+            onClick={() => !isEmpty && onOpenFullShow && onOpenFullShow()}
+          >
+            <ExpressImeIcon kind="fullShow" size={22} />
+            <span>给TA看</span>
+          </button>
+        </Scannable>
+      ),
+      backspace: (
+        <Scannable key="backspace">
+          <button
+            type="button"
+            className="SymbolOutput__b2Btn SymbolOutput__b2Btn--backspace"
+            aria-label="删一个"
+            disabled={isEmpty}
+            onClick={() =>
+              !isEmpty && onBackspaceClick && onBackspaceClick()
+            }
+          >
+            <ExpressImeIcon kind="backspace" size={22} />
+            <span>删一个</span>
+          </button>
+        </Scannable>
+      ),
+      more: (
+        <Scannable key="more">
+          <button
+            type="button"
+            className="SymbolOutput__b2Btn SymbolOutput__b2Btn--more"
+            aria-label="更多句子操作"
+            onClick={() => this.setState({ moreSheetOpen: true })}
+          >
+            <ExpressImeIcon kind="moreDots" size={22} />
+            <span>更多</span>
+          </button>
+        </Scannable>
+      )
+    };
+    // Keep playback and emergency nearest the thumb. Mirror the secondary controls.
+    const actionOrder = leftHanded
+      ? ['playback', 'emergency', 'more', 'backspace', 'show']
+      : ['emergency', 'playback', 'show', 'backspace', 'more'];
 
     return (
       <div className="SymbolOutput SymbolOutput--ime">
@@ -555,88 +648,13 @@ class SymbolOutput extends PureComponent {
 
         {/* B2: Permanent 56px Sticky 5-Key Row (all >= 48px high, 0 clipping at 360px/375px) */}
         <div
-          className="SymbolOutput__b2Actions SymbolOutput__actions"
+          className={classNames('SymbolOutput__b2Actions', 'SymbolOutput__actions', {
+            'SymbolOutput__b2Actions--leftHanded': leftHanded
+          })}
           role="toolbar"
           aria-label="固定五键操作行"
         >
-          <Scannable>
-            <button
-              type="button"
-              className="SymbolOutput__b2Btn SymbolOutput__b2Btn--sos"
-              aria-label="紧急求助"
-              onClick={() => onOpenEmergency && onOpenEmergency()}
-            >
-              <ExpressImeIcon kind="sosBell" size={22} />
-              <span>求助</span>
-            </button>
-          </Scannable>
-
-          <Scannable>
-            <button
-              type="button"
-              className={classNames(
-                'SymbolOutput__b2Btn',
-                activeStop
-                  ? 'SymbolOutput__b2Btn--speaking'
-                  : 'SymbolOutput__b2Btn--speak'
-              )}
-              aria-pressed={activeStop}
-              aria-label={speakAriaLabel}
-              disabled={!activeStop && isEmpty}
-              onClick={() => {
-                if (isScannerActive && onDeactivateScanner) {
-                  onDeactivateScanner();
-                } else if (isSpeaking && onStop) {
-                  onStop();
-                } else if (onPlay && !isEmpty) {
-                  onPlay();
-                }
-              }}
-            >
-              <ExpressImeIcon kind={activeStop ? 'stop' : 'speak'} size={22} />
-              <span>{activeStop ? '停止' : '播报'}</span>
-            </button>
-          </Scannable>
-
-          <Scannable>
-            <button
-              type="button"
-              className="SymbolOutput__b2Btn SymbolOutput__b2Btn--show"
-              aria-label="全屏给对方看"
-              disabled={isEmpty}
-              onClick={() => !isEmpty && onOpenFullShow && onOpenFullShow()}
-            >
-              <ExpressImeIcon kind="fullShow" size={22} />
-              <span>给TA看</span>
-            </button>
-          </Scannable>
-
-          <Scannable>
-            <button
-              type="button"
-              className="SymbolOutput__b2Btn SymbolOutput__b2Btn--backspace"
-              aria-label="删一个"
-              disabled={isEmpty}
-              onClick={() =>
-                !isEmpty && onBackspaceClick && onBackspaceClick()
-              }
-            >
-              <ExpressImeIcon kind="backspace" size={22} />
-              <span>删一个</span>
-            </button>
-          </Scannable>
-
-          <Scannable>
-            <button
-              type="button"
-              className="SymbolOutput__b2Btn SymbolOutput__b2Btn--more"
-              aria-label="更多句子操作"
-              onClick={() => this.setState({ moreSheetOpen: true })}
-            >
-              <ExpressImeIcon kind="moreDots" size={22} />
-              <span>更多</span>
-            </button>
-          </Scannable>
+          {actionOrder.map(action => actions[action])}
         </div>
 
         {/* Non-occluding Inline Reorder Bar BELOW B2 (zero overlap on B2 5 keys!) */}
@@ -696,7 +714,9 @@ class SymbolOutput extends PureComponent {
           aria-label="更多句子操作"
           className="ExpressImeSheetDialog"
         >
-          <div className="ExpressImeSheet">
+          <div className={classNames('ExpressImeSheet', {
+            'ExpressImeSheet--leftHanded': leftHanded
+          })}>
             <div className="ExpressImeSheet__handle" aria-hidden="true" />
             <button
               type="button"

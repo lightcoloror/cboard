@@ -1828,3 +1828,51 @@
   border: 1px solid #f4d0a6;
   color: #92400e;
 }
+
+.BoardAccessibilitySettings {
+  min-width: 0;
+  border: 1px solid #e3ebe9;
+  border-radius: 10px;
+  padding: 4px 10px;
+}
+
+.BoardAccessibilitySettings__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.BoardAccessibilitySettings__row select {
+  min-height: 44px;
+  font: inherit;
+}
+
+.BoardAccessibilitySettings__row input {
+  width: 20px;
+  height: 20px;
+}
+
+.Board__vocabularyPlaceholder {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+button.Board__releaseTarget .TileShape::before {
+  outline: 3px solid #146152;
+  outline-offset: 1px;
+}
+
+.ExpressImeMenu--leftHanded .ExpressImeDrawer__head {
+  flex-direction: row-reverse;
+}
+
+.ExpressImeMenu--leftHanded .ExpressImeFullscreen__head {
+  justify-content: flex-start;
+}
+
+.ExpressImeMenu--leftHanded .ExpressImeFullscreen__head .ExpressImeTopSpacer {
+  display: none;
+}
