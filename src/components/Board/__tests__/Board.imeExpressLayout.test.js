@@ -180,10 +180,11 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     wrapper.unmount();
   });
 
-  test('Zone A collapses on downward scroll/wheel, stays collapsed on mid-scroll return, and expands via top cue or top pull', () => {
+  test('desktop scrolling keeps smooth endpoints and the default gallery has no second topbar control', () => {
     const wrapper = shallow(
       <Board
         intl={intlMock}
+        isLocked
         initialCoreMode="express"
         board={{
           id: 'root',
@@ -192,7 +193,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
         }}
       />
     );
-    wrapper.setState({ compactViewport: true });
+    wrapper.setState({ compactViewport: false });
     const scroller = { scrollTop: 0, scrollHeight: 600, clientHeight: 300, focus: jest.fn() };
     wrapper.instance().boardContainerRef.current = scroller;
 
@@ -211,31 +212,29 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     tiles().simulate('wheel', { deltaY: -30 });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
 
-    const touch = y => ({ touches: [{ identifier: 1, clientX: 60, clientY: y }] });
-    wrapper.instance().startBoardSwipe(touch(80));
-    scroller.scrollTop = 0;
-    wrapper.instance().moveBoardSwipe(touch(145));
-    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
-    wrapper.instance().endBoardSwipe();
-
     // Returning to top (scrollTop <= 1) alone does NOT pop open Zone A until user pulls/wheels up or taps cue
     scroller.scrollTop = 0;
     tiles().simulate('scroll', { currentTarget: scroller });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
 
-    // The top-edge cue can be tapped or pulled while the gallery is still mid-scroll.
+    // The only expansion control sits above Zone A, with a grip and chevron.
     scroller.scrollTop = 48;
     const topCue = () => wrapper.find('.Board').children('.Board__expandTopCue');
-    expect(topCue().find(ExpressImeIcon).prop('kind')).toBe('pullDown');
+    expect(topCue()).toHaveLength(1);
+    const grip = topCue().find(ExpressImeIcon).dive();
+    expect(grip.find('path').prop('d')).toBe('M6 8h12m-10 5 4 4 4-4');
+    const galleryBar = wrapper.find('.Board__zoneDSwitchWrap');
+    expect(galleryBar.children()).toHaveLength(1);
+    expect(galleryBar.childAt(0).type()).toBe(AsymmetricModeSwitch);
     topCue().simulate('click');
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
     expect(scroller.scrollTop).toBe(48);
 
-    wrapper.setState({ boardAuxiliaryCollapsed: true });
-    topCue().simulate('touchStart', touch(4));
-    topCue().simulate('touchMove', touch(21));
+    tiles().simulate('wheel', { deltaY: 70 });
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
+    scroller.scrollTop = 0;
+    tiles().simulate('wheel', { deltaY: -30 });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
-    expect(scroller.scrollTop).toBe(48);
     scroller.scrollHeight = 300;
     tiles().simulate('wheel', { deltaY: 70 });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);

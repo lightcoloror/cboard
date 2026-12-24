@@ -50,10 +50,17 @@ it('keeps one grid scroller mounted and locks it while the communication overlay
 });
 
 describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', isFixed => {
-  let wrapper, scroller, tiles;
+  let wrapper, scroller, tiles, root;
   const touch = (clientY, clientX = 100, identifier = 0) => ({
     touches: [{ identifier, clientX, clientY }]
   });
+  const progress = () => root.style.getPropertyValue('--topbar-progress');
+  const collapsed = () => wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed');
+  const cue = () => wrapper.find('.Board__expandTopCue');
+  const scrollTo = scrollTop => {
+    scroller.scrollTop = scrollTop;
+    wrapper.instance().handleDZoneScroll({ currentTarget: scroller });
+  };
 
   beforeEach(() => {
     wrapper = shallow(
@@ -66,43 +73,83 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     wrapper.setState({ compactViewport: true });
     scroller = { scrollTop: 0, scrollHeight: 560, clientHeight: 330 };
     const instance = wrapper.instance();
+    root = document.createElement('div');
+    instance.boardRootRef.current = root;
     (isFixed ? instance.fixedBoardContainerRef : instance.boardContainerRef).current = scroller;
     tiles = () => wrapper.find('#BoardTilesContainer');
   });
 
   afterEach(() => wrapper.unmount());
 
-  it('starts collapsing on an upward touch before the grid has moved, keeping the core mounted', () => {
+  it('tracks upward touch pixel for pixel and commits only on release, keeping the core mounted', () => {
     const gridRef = tiles().getElement().ref;
     tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(141));
-    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(false);
-    tiles().simulate('touchMove', touch(138));
-    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
+    tiles().simulate('touchMove', touch(136));
+    expect(progress()).toBe('0.25');
+    expect(root.getAttribute('data-topbar-motion')).toBe('drag');
+    scrollTo(14);
+    expect(progress()).toBe('0.25');
+    tiles().simulate('touchMove', touch(122));
+    expect(progress()).toBe('0.5');
+    expect(collapsed()).toBe(false);
+    tiles().simulate('touchEnd');
+    expect(collapsed()).toBe(true);
+    expect(root.getAttribute('data-topbar-motion')).toBe('snap');
+    expect(progress()).toBe('');
     expect(wrapper.find('.Board__auxiliaryContent').every('[inert]')).toBe(true);
     expect(wrapper.find('.Board__output')).toHaveLength(1);
     expect(wrapper.find('.CommunicationSupportPanel__suggestionDock')).toHaveLength(1);
     expect(tiles().getElement().ref).toBe(gridRef);
-    expect(scroller.scrollTop).toBe(0);
   });
 
-  it('requires a new downward gesture after returning to the top', () => {
+  it('reverses the progress and rebounds below 45%, including during touch momentum', () => {
+    tiles().simulate('touchStart', touch(150));
+    tiles().simulate('touchMove', touch(110));
+    expect(Number(progress())).toBeCloseTo(40 / 56);
+    tiles().simulate('touchMove', touch(125));
+    expect(Number(progress())).toBeCloseTo(25 / 56);
+    tiles().simulate('touchEnd');
+    scrollTo(48);
+    expect(collapsed()).toBe(false);
+    expect(progress()).toBe('');
+    expect(root.getAttribute('data-topbar-motion')).toBe('snap');
+  });
+
+  it('stays collapsed mid-scroll and uses the remainder of the same pull after reaching the top', () => {
     wrapper.setState({ boardAuxiliaryCollapsed: true });
     scroller.scrollTop = 90;
     tiles().simulate('touchStart', touch(150));
     tiles().simulate('touchMove', touch(220));
-    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
-    scroller.scrollTop = 0;
+    scrollTo(20);
+    expect(progress()).toBe('');
+    expect(collapsed()).toBe(true);
     tiles().simulate('touchMove', touch(240));
-    tiles().simulate('touchMove', touch(250));
-    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
-    tiles().simulate('touchMove', touch(280));
-    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
+    scrollTo(0);
+    expect(progress()).toBe('');
+    tiles().simulate('touchMove', touch(268));
+    expect(progress()).toBe('0.5');
+    expect(collapsed()).toBe(true);
     tiles().simulate('touchEnd');
-    tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(170));
-    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(false);
+    expect(collapsed()).toBe(false);
     expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('pulls the top-edge cue at mid-scroll and consumes the click from a short drag', () => {
+    wrapper.setState({ boardAuxiliaryCollapsed: true });
+    scroller.scrollTop = 90;
+    cue().simulate('touchStart', touch(4));
+    cue().simulate('touchMove', touch(18));
+    expect(progress()).toBe('0.75');
+    cue().simulate('touchEnd');
+    cue().simulate('click', { detail: 1 });
+    expect(collapsed()).toBe(true);
+    cue().simulate('touchStart', touch(4));
+    cue().simulate('touchMove', touch(32));
+    expect(progress()).toBe('0.5');
+    expect(collapsed()).toBe(true);
+    cue().simulate('touchEnd');
+    expect(collapsed()).toBe(false);
+    expect(scroller.scrollTop).toBe(90);
   });
 
   it('ignores horizontal and cancelled gestures, and opens on a new top pull', () => {
@@ -110,13 +157,18 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     tiles().simulate('touchStart', touch(150));
     tiles().simulate('touchMove', touch(153, 118));
     tiles().simulate('touchMove', touch(185, 119));
+    expect(progress()).toBe('');
     tiles().simulate('touchStart', touch(150));
+    tiles().simulate('touchMove', touch(185));
+    expect(Number(progress())).toBeCloseTo(1 - 35 / 56);
     tiles().simulate('touchCancel');
     tiles().simulate('touchMove', touch(185));
-    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
+    expect(collapsed()).toBe(true);
+    expect(progress()).toBe('');
     tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(166));
-    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(false);
+    tiles().simulate('touchMove', touch(173));
+    tiles().simulate('touchEnd');
+    expect(collapsed()).toBe(false);
   });
 });
 

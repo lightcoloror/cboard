@@ -4,6 +4,8 @@
 
 .Board {
   --board-motion: 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  --topbar-motion: var(--board-motion);
+  --topbar-progress: 0;
   position: relative;
   height: 100vh;
   height: 100dvh;
@@ -70,47 +72,51 @@
 /* ==========================================================================
    L1: Zone A Collapsible Single-Row Top Bar (56px -> 0px with inert)
    ========================================================================== */
-.Board__zoneA {
-  display: grid;
-  grid-template-rows: 1fr;
-  flex: 0 0 auto;
-  width: 100%;
-  z-index: 8;
-  background: #f8fbfa;
-  border-bottom: 1px solid #d5dfdc;
-  transition: grid-template-rows var(--board-motion), border-color var(--board-motion);
+.Board--auxiliaryCollapsed {
+  --topbar-progress: 1;
 }
 
-.Board--auxiliaryCollapsed .Board__zoneA {
-  grid-template-rows: 0fr;
-  border-bottom-color: transparent;
+.Board[data-topbar-motion='drag'] {
+  --topbar-motion: 0ms;
+}
+
+.Board[data-topbar-motion='snap'] {
+  --topbar-motion: 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.Board__zoneA {
+  flex: 0 0 auto;
+  height: calc(var(--topbar-height) * (1 - var(--topbar-progress)));
+  width: 100%;
+  z-index: 8;
+  overflow: hidden;
+  transition: height var(--topbar-motion);
 }
 
 .Board__zoneA > .Board__auxiliaryContent {
-  min-height: 0;
-  overflow: hidden;
-  transition: opacity var(--board-motion), transform var(--board-motion);
-}
-
-.Board--auxiliaryCollapsed .Board__auxiliaryContent {
-  opacity: 0;
-  transform: translateY(-16px);
+  opacity: calc(1 - var(--topbar-progress));
+  transform: translateY(calc(-32px * var(--topbar-progress)));
+  transition: opacity var(--topbar-motion), transform var(--topbar-motion);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .Board__zoneA,
   .Board__zoneA > .Board__auxiliaryContent,
-  .Board__expandTopCue,
+  .Board__expandTopCue {
+    transition: none;
+  }
+
   .ExpressImeSwitch__seg {
     --board-motion: 0ms;
   }
 }
 
 .Board__zoneABar {
-  height: 56px;
-  min-height: 56px;
+  height: var(--topbar-height);
   padding: 3px 6px;
   box-sizing: border-box;
+  background: #f8fbfa;
+  box-shadow: inset 0 -1px #d5dfdc;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -507,13 +513,14 @@
 
 .Board__expandTopCue {
   align-self: center;
-  flex: 0 0 20px;
+  flex: 0 0 calc(20px * var(--topbar-progress));
   width: 96px;
   min-height: 0;
   overflow: hidden;
-  opacity: 1;
-  transition: flex-basis var(--board-motion), opacity var(--board-motion),
-    transform var(--board-motion);
+  opacity: var(--topbar-progress);
+  transform: translateY(calc(-8px * (1 - var(--topbar-progress))));
+  transition: flex-basis var(--topbar-motion), opacity var(--topbar-motion),
+    transform var(--topbar-motion);
   padding: 0;
   border: 0;
   border-radius: 0 0 8px 8px;
@@ -526,9 +533,6 @@
 }
 
 .Board__expandTopCue:disabled {
-  flex-basis: 0;
-  opacity: 0;
-  transform: translateY(-8px);
   pointer-events: none;
 }
 
@@ -588,7 +592,8 @@
 }
 
 .Board--patientBrowsing .Board__tiles,
-.Board--patientBrowsing .Board__tiles--fixed > div {
+.Board--patientBrowsing .Board__tiles--fixed > div,
+.Board__phrasesScroll {
   overflow-anchor: none;
   overscroll-behavior-y: none;
 }
