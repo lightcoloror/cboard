@@ -1470,6 +1470,7 @@
         {
           "id": "tyj-feel-cold",
           "label": "冷",
+          "english": "feel cold",
           "vocalization": "我觉得冷",
           "standaloneVocalization": true,
           "image": "/symbols/tuyujia/feel-cold.svg",
@@ -5012,6 +5013,7 @@
         {
           "id": "tyj-here-hurts",
           "label": "疼",
+          "english": "hurt",
           "vocalization": "我这里疼",
           "standaloneVocalization": true,
           "image": "/symbols/arasaac/picinterpreter-care/2367.png",

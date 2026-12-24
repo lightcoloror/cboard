@@ -138,6 +138,10 @@
     },
     "category": "pronouns"
   },
+  "/symbols/tuyujia/feel-cold.svg": {
+    "visualDescription": "蓝衣人物皱眉交叉双臂，身体两侧有蓝色折线。",
+    "sha256": "3c28d7f191a83e8b9dd4736c3016cbb2b08412c7aa5bcffcba704094689fd3f4"
+  },
   "/symbols/tuyujia/open-box.png": {
     "zh": "打开盒子",
     "en": "open the box",

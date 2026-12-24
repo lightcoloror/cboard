@@ -16,6 +16,8 @@ export const DEFAULT_DEVICE_PRIVATE_PICTOGRAM_LICENSE =
 export const AI_GENERATED_PICTOGRAM_LICENSE =
   'AI 生成内容，仅限当前设备使用；使用受模型服务条款约束';
 
+const TUYUJIA_BUNDLED_VECTOR_IDS = ['hold-phone', 'say-it-again', 'hand-to-me', 'feel-cold'];
+
 function normalizeString(value) {
   return String(value || '').trim();
 }
@@ -52,7 +54,8 @@ export function normalizePictogramAttribution(value) {
   const hasSafeSourceUrl = isDevicePrivate
     ? sourceUrl.startsWith('device-private://')
     : Boolean(normalizeHttpsUrl(sourceUrl)) ||
-      (provider === 'tuyujia' && ['fill-up', 'hold-phone', 'say-it-again', 'hand-to-me'].includes(originalId) &&
+      (provider === 'tuyujia' &&
+        (originalId === 'fill-up' || TUYUJIA_BUNDLED_VECTOR_IDS.includes(originalId)) &&
         sourceUrl === `/symbols/tuyujia/${originalId}.svg`);
 
   if (
@@ -156,24 +159,11 @@ function buildBundledAttribution(value) {
   if (!originalId || !image) return null;
 
   // These shipped project assets are distinct from device-private AI cards.
-  if (lowerImage === '/symbols/tuyujia/hold-phone.svg') {
+  const vectorId = TUYUJIA_BUNDLED_VECTOR_IDS.find(id => lowerImage === `/symbols/tuyujia/${id}.svg`);
+  if (vectorId) {
     return normalizePictogramAttribution({
-      provider: 'tuyujia', originalId: 'hold-phone', name: '图语家 · 矢量图卡',
-      sourceUrl: '/symbols/tuyujia/hold-phone.svg',
-      author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
-    });
-  }
-  if (lowerImage === '/symbols/tuyujia/say-it-again.svg') {
-    return normalizePictogramAttribution({
-      provider: 'tuyujia', originalId: 'say-it-again', name: '图语家 · 矢量图卡',
-      sourceUrl: '/symbols/tuyujia/say-it-again.svg',
-      author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
-    });
-  }
-  if (lowerImage === '/symbols/tuyujia/hand-to-me.svg') {
-    return normalizePictogramAttribution({
-      provider: 'tuyujia', originalId: 'hand-to-me', name: '图语家 · 矢量图卡',
-      sourceUrl: '/symbols/tuyujia/hand-to-me.svg',
+      provider: 'tuyujia', originalId: vectorId, name: '图语家 · 矢量图卡',
+      sourceUrl: `/symbols/tuyujia/${vectorId}.svg`,
       author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
     });
   }
