@@ -32,7 +32,54 @@ import {
 } from '../../i18n';
 import tts, { selectLocalVoiceFallback } from './tts';
 import { interruptSpeechQueues } from './speechInterruption';
+import {
+  SPEECH_FAILURE_CODES,
+  normalizeSpeechFailureEvent,
+  resolveCloudTtsFallbackEnabled,
+  persistCloudTtsFallbackEnabled
+} from './speechFallbackPolicy';
 import { showNotification } from '../../components/Notifications/Notifications.actions';
+
+export { SPEECH_FAILURE_CODES };
+
+export function getLastSpeechStatus() {
+  return typeof tts.getLastSpeechStatus === 'function'
+    ? tts.getLastSpeechStatus()
+    : { status: 'idle', detail: null, source: null, cached: false, timestamp: 0 };
+}
+
+export function subscribeSpeechStatus(listener) {
+  return typeof tts.subscribeSpeechStatus === 'function'
+    ? tts.subscribeSpeechStatus(listener)
+    : () => {};
+}
+
+export function isCloudTtsFallbackEnabled(options) {
+  return resolveCloudTtsFallbackEnabled(options);
+}
+
+export function setCloudTtsFallbackEnabled(enabled, options) {
+  return persistCloudTtsFallbackEnabled(enabled, options);
+}
+
+export function clearCloudFallbackSession() {
+  if (typeof tts.clearCloudFallbackSession === 'function') {
+    tts.clearCloudFallbackSession();
+  }
+}
+
+function dispatchSpeechEvent(name, detail) {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') {
+    return;
+  }
+  if (typeof window.CustomEvent === 'function') {
+    window.dispatchEvent(new window.CustomEvent(name, { detail }));
+    return;
+  }
+  const event = new Event(name);
+  event.detail = detail;
+  window.dispatchEvent(event);
+}
 
 export function requestVoices() {
   return {
@@ -358,9 +405,14 @@ export function cancelSpeech() {
 
 export function speak(text, onend = () => {}, overrides = {}) {
   return (dispatch, getState) => {
-    const { playbackOwner, ...speechOverrides } = overrides;
+    const { playbackOwner, onSpeechStatus, ...speechOverrides } = overrides;
     interruptSpeechQueues(playbackOwner);
-    const options = getState().speech.options;
+    const state = getState();
+    const options = state.speech.options;
+    const isAuthenticated = Boolean(
+      typeof state.app?.userData?.authToken === 'string' &&
+        state.app.userData.authToken.trim()
+    );
     let finished = false;
     const request = {
       canceled: false,
@@ -370,21 +422,41 @@ export function speak(text, onend = () => {}, overrides = {}) {
         pendingSpeech.delete(request);
         // End before the callback: it may synchronously start the next frame.
         if (!request.canceled && !pendingSpeech.size) dispatch(endSpeech());
-        if (
-          !request.canceled &&
-          event?.reason !== 'stopped' &&
-          typeof window !== 'undefined'
-        ) {
-          window.dispatchEvent(
-            new Event(
-              event?.error
-                ? 'tuyujia-speech-failed'
-                : 'tuyujia-speech-succeeded'
-            )
-          );
+        let deliveredEvent = event;
+        if (!request.canceled && event?.reason !== 'stopped') {
+          if (event?.error) {
+            const detail = normalizeSpeechFailureEvent(event, {
+              isAuthenticated,
+              cloudTtsFallbackEnabled: resolveCloudTtsFallbackEnabled({
+                override: speechOverrides.cloudTtsFallbackEnabled
+              })
+            });
+            deliveredEvent = { ...event, ...detail };
+            dispatchSpeechEvent('tuyujia-speech-failed', detail);
+            try {
+              onSpeechStatus?.({ status: 'failed', detail });
+            } catch (_) {
+              console.error('Speech status callback failed');
+            }
+          } else {
+            const meta =
+              typeof tts.getLastSpeechMeta === 'function'
+                ? tts.getLastSpeechMeta()
+                : { source: 'local', cached: false, timestamp: Date.now() };
+            dispatchSpeechEvent('tuyujia-speech-succeeded', meta);
+            try {
+              onSpeechStatus?.({
+                status: 'succeeded',
+                detail: null,
+                ...meta
+              });
+            } catch (_) {
+              console.error('Speech status callback failed');
+            }
+          }
         }
         try {
-          onend(event);
+          onend(deliveredEvent);
         } catch (_) {
           console.error('Speech completion callback failed');
         }

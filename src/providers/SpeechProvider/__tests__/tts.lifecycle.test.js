@@ -315,7 +315,7 @@ describe('existing CBoard speech engine lifecycle', () => {
     }
   });
 
-  test('uses the local browser default when the requested language is missing', async () => {
+  test('uses the local browser default when a non-Chinese requested language is missing', async () => {
     const english = {
       voiceURI: 'en',
       lang: 'en-US',
@@ -323,7 +323,7 @@ describe('existing CBoard speech engine lifecycle', () => {
       localService: true
     };
     voices = [english];
-    await tts.speak('测试', { lang: 'zh-CN', onend: jest.fn() });
+    await tts.speak('bonjour', { lang: 'fr-FR', onend: jest.fn() });
     const utterance = platform.speak.mock.calls[0][0];
     expect(utterance.voice).toBe(english);
     utterance.onend();

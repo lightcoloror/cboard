@@ -19,7 +19,8 @@ export class SpeechProvider extends Component {
     children: PropTypes.node.isRequired,
     ttsEngine: PropTypes.object,
     setTtsEngine: PropTypes.func,
-    syncLocalVoices: PropTypes.func
+    syncLocalVoices: PropTypes.func,
+    authToken: PropTypes.string
   };
 
   async componentDidMount() {
@@ -72,8 +73,15 @@ export class SpeechProvider extends Component {
     setCurrentVoiceSource();
   }
 
+  componentDidUpdate(prevProps) {
+    if (prevProps.authToken !== this.props.authToken) {
+      tts.clearCloudFallbackSession?.();
+    }
+  }
+
   componentWillUnmount() {
     this.stopWatchingPlatformVoices?.();
+    tts.clearCloudFallbackSession?.();
   }
 
   render() {
@@ -85,7 +93,8 @@ export class SpeechProvider extends Component {
 
 const mapStateToProps = state => ({
   ttsEngine: state.speech.ttsEngine,
-  elevenLabsApiKey: state.speech.elevenLabsApiKey
+  elevenLabsApiKey: state.speech.elevenLabsApiKey,
+  authToken: state.app?.userData?.authToken || null
 });
 
 const mapDispatchToProps = {
