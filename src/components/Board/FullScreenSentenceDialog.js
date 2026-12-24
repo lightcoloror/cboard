@@ -51,6 +51,7 @@ export default function FullScreenSentenceDialog({
   confirmedCandidateId,
   isSpeaking,
   onClose,
+  onEmergency,
   onSpeak,
   onStop,
   onConfirmCandidate,
@@ -126,6 +127,13 @@ export default function FullScreenSentenceDialog({
             </button>
           ) : (
             <span className="ExpressImeTopSpacer" aria-hidden="true" />
+          )}
+          {onEmergency && (
+            <button type="button" className="ExpressImeTopBtn ExpressImeTopBtn--sos"
+              aria-label="紧急求助" onClick={onEmergency}>
+              <ExpressImeIcon kind="sosBell" size={20} />
+              <span>求助</span>
+            </button>
           )}
         </header>
 
@@ -255,7 +263,7 @@ export default function FullScreenSentenceDialog({
                   ? 'ExpressImeModalBtn ExpressImeModalBtn--danger'
                   : 'ExpressImeModalBtn ExpressImeModalBtn--primary'
               }
-              disabled={!activeText && !isSpeaking}
+              disabled={!isSpeaking && (!activeText || (isCandidateMode && !isCandidateLocked))}
               onClick={() => {
                 if (isSpeaking) {
                   if (onStop) onStop();
@@ -284,7 +292,7 @@ export default function FullScreenSentenceDialog({
                 <ExpressImeIcon kind="check" size={20} />
                 <span>{isCandidateLocked ? '已确认' : '就是这句'}</span>
               </button>
-            ) : (
+            ) : null}
               <button
                 type="button"
                 className="ExpressImeModalBtn ExpressImeModalBtn--clarify"
@@ -293,7 +301,6 @@ export default function FullScreenSentenceDialog({
                 <ExpressImeIcon kind="clarifyDual" size={20} />
                 <span>一起澄清</span>
               </button>
-            )}
           </div>
         </footer>
       </div>
@@ -311,6 +318,7 @@ FullScreenSentenceDialog.propTypes = {
   initialIndex: PropTypes.number,
   confirmedCandidateId: PropTypes.string,
   isSpeaking: PropTypes.bool,
+  onEmergency: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onSpeak: PropTypes.func,
   onStop: PropTypes.func,

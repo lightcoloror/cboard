@@ -388,6 +388,7 @@ export default function CandidateSentencesDialog({
   savedScrollTop,
   onScrollPositionChange,
   onClose,
+  onEmergency,
   onRefreshBatch,
   onToggleAutoRead,
   onStartAutoCountdown,
@@ -450,6 +451,13 @@ export default function CandidateSentencesDialog({
             <ExpressImeIcon kind="refresh" size={18} />
             <span>换一批</span>
           </button>
+          {onEmergency && (
+            <button type="button" className="ExpressImeTopBtn ExpressImeTopBtn--sos"
+              aria-label="紧急求助" onClick={onEmergency}>
+              <ExpressImeIcon kind="sosBell" size={20} />
+              <span>求助</span>
+            </button>
+          )}
         </header>
 
         <div
@@ -778,6 +786,7 @@ CandidateSentencesDialog.propTypes = {
   totalCountdownSec: PropTypes.number,
   savedScrollTop: PropTypes.number,
   onScrollPositionChange: PropTypes.func,
+  onEmergency: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onRefreshBatch: PropTypes.func.isRequired,
   onToggleAutoRead: PropTypes.func.isRequired,

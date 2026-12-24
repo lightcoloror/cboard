@@ -130,6 +130,7 @@ export default function DualClarificationDialog({
   onCancelSpeech,
   onPatientConfirm,
   onPatientOverturn,
+  onEmergency,
   onClose
 }) {
   const [flipped, setFlipped] = useState(false);
@@ -642,6 +643,13 @@ export default function DualClarificationDialog({
             <PatientVisualIcon kind="flip" size={18} />
             <span>面对面</span>
           </button>
+          {onEmergency && (
+            <button type="button" className="DualClarification__headBtn ExpressImeTopBtn--sos"
+              aria-label="紧急求助" onClick={onEmergency}>
+              <PatientVisualIcon kind="sos" size={20} />
+              <span>求助</span>
+            </button>
+          )}
         </header>
 
         {/* Safe Non-Occluding Status Banner (never overlaps topbar or bottom partner bar) */}
@@ -1091,6 +1099,7 @@ DualClarificationDialog.propTypes = {
   onCancelSpeech: PropTypes.func,
   onPatientConfirm: PropTypes.func,
   onPatientOverturn: PropTypes.func,
+  onEmergency: PropTypes.func,
   onClose: PropTypes.func.isRequired
 };
 

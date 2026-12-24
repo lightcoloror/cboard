@@ -808,6 +808,12 @@
   gap: 5px;
 }
 
+.ExpressImeTopBtn--sos,
+.DualClarification__headBtn.ExpressImeTopBtn--sos {
+  background: #b91c1c;
+  color: #fff;
+}
+
 .ExpressImeTopBtn--accent {
   border-color: #b7d2eb;
   background: #edf4fb;
@@ -852,8 +858,8 @@
   gap: 6px;
   font-size: 16px;
   font-weight: 900;
-  white-space: nowrap;
   min-width: 0;
+  line-height: 1.1;
 }
 
 .ExpressImeFullscreen__body {

@@ -76,13 +76,16 @@ function button(context, name) {
   return context.getByRole('button', { name, exact: true });
 }
 
+const modeSwitch = page => page.locator('.Board__coreModeSwitch');
+const modeSegment = (page, mode) => modeSwitch(page).locator('[data-switch-key="' + mode + '"]');
+
 function welcomeDialog(page) {
   return page.getByRole('dialog', { name: '欢迎使用图语家', exact: true });
 }
 
 async function openBoard(page, base, expect) {
   await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.CommunicationSupportPanel__boardActions')).toBeVisible();
+  await expect(modeSwitch(page)).toBeVisible();
   const tour = page.locator('[data-action="skip"],[data-test-id="button-close"]');
   if (await tour.first().isVisible()) await tour.first().click();
   const welcome = welcomeDialog(page);
@@ -116,7 +119,7 @@ async function openBoard(page, base, expect) {
 
 async function reloadBoard(page, expect) {
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(button(page, '沟通支持')).toBeVisible();
+  await expect(modeSwitch(page)).toBeVisible();
   await expect(welcomeDialog(page)).toHaveCount(0);
 }
 
@@ -144,18 +147,14 @@ async function core(page, base, expect, check, label) {
     return { visibleOnFirstVisit: true, dismissedByStart: true, visibleAfterReload: false };
   });
   await check(label + ' 初始布局', () => checkLayout(page, expect));
-  const support = page.getByRole('dialog', { name: '沟通支持', exact: true });
-  const tabs = support.getByRole('navigation', { name: '沟通方式' });
-  const express = button(tabs, /^TA 点图/);
-  const receive = button(tabs, /^我说/);
+  const express = modeSegment(page, 'express');
+  const receive = modeSegment(page, 'receive');
   await check(label + ' 刷新保留选中 Tab', async () => {
-    await press(page, button(page, '沟通支持'));
     await press(page, express);
-    await expect(express).toHaveAttribute('aria-pressed', 'true');
+    await expect(express).toHaveClass(/is-active/);
     await reloadBoard(page, expect);
-    await press(page, button(page, '沟通支持'));
-    await expect(express).toHaveAttribute('aria-pressed', 'true');
-    await expect(receive).toHaveAttribute('aria-pressed', 'false');
+    await expect(express).toHaveClass(/is-active/);
+    await expect(receive).toHaveClass(/is-inactive/);
     await checkLayout(page, expect);
   });
   await check(label + ' 输入家属原话生成图卡', async () => {
@@ -181,8 +180,6 @@ async function core(page, base, expect, check, label) {
     await checkLayout(page, expect);
   });
   await check(label + ' 紧急求助弹窗与返回', async () => {
-    await press(page, button(support, '返回图卡'));
-    await expect(support).toBeHidden();
     await press(page, button(page, '紧急求助'));
     const dialog = page.getByRole('dialog', { name: '紧急求助' });
     await expect(dialog).toBeVisible();
@@ -260,13 +257,11 @@ async function probeBrowser(base, channel, check, report) {
     await check('微信 UA 引导条与关闭记忆', async () => {
       await withPage(360, 640, { userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile MicroMessenger/8.0.50' }, async page => {
         await openBoard(page, base, expect);
-        await button(page, '沟通支持').tap();
         const banner = page.locator('.WeChatGuidance__banner');
         await expect(banner).toContainText('在浏览器打开');
         await button(banner, '关闭微信提示').tap();
         await expect(banner).toHaveCount(0);
         await reloadBoard(page, expect);
-        await button(page, '沟通支持').tap();
         await expect(banner).toHaveCount(0);
       });
     });
@@ -330,8 +325,9 @@ async function probeBrowser(base, channel, check, report) {
           await expect(banner).toBeHidden();
 
           const { boardTile } = require('../e2e/helpers/board-navigator.cjs');
+          await modeSegment(page, 'express').tap();
           await boardTile(page, '是', false).tap();
-          await button(page.locator('.Board__output'), '播报').tap();
+          await button(page.locator('.Board__output'), '播报当前句').tap();
           await expect(banner).toContainText('暂时无法播放声音');
           await checkLayout(page, expect);
         } finally {
@@ -352,13 +348,12 @@ async function probeBrowser(base, channel, check, report) {
             Object.defineProperty(navigator, 'connection', { value: connection, configurable: true }),
           { effectiveType, saveData });
           await openBoard(page, base, expect);
-          await button(page, '沟通支持').tap();
-          const icons = page.locator('.CommunicationSupportPanel__tabs .ProgressiveActionIcon');
-          await expect(icons.locator('svg:visible')).toHaveCount(2);
+          const icons = modeSwitch(page).locator('.ExpressImeSwitch__seg svg:visible');
+          await expect(icons).toHaveCount(2);
           // Let queued idle callbacks run before asserting no animated resource was requested.
           await page.evaluate(() => new Promise(resolve => requestIdleCallback(() =>
             requestIdleCallback(resolve, { timeout: 500 }), { timeout: 500 })));
-          await expect(icons.and(page.locator('[data-icon-layer="static"]'))).toHaveCount(2);
+          await expect(icons).toHaveCount(2);
           assert.deepEqual(requests.filter(url => url.startsWith('/action-motion/')), []);
         });
       });

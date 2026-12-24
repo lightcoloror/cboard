@@ -2283,6 +2283,7 @@ export class Board extends Component {
             confirmedCandidateId={this.state.confirmedCandidateId}
             isSpeaking={isSpeakingNow}
             onClose={this.handleCloseFullShow}
+            onEmergency={this.handleOpenEmergency}
             onSpeak={this.speakText}
             onStop={() => this.stopAllSpeech(false)}
             onConfirmCandidate={this.handleConfirmCandidateByPatient}
@@ -2305,6 +2306,7 @@ export class Board extends Component {
               this.setState({ candidateSavedScrollTop: scrollTop })
             }
             onClose={this.handleCloseCandidates}
+            onEmergency={this.handleOpenEmergency}
             onRefreshBatch={this.handleRefreshCandidateBatch}
             onToggleAutoRead={this.handleToggleAutoRead}
             onStartAutoCountdown={this.startAutoCountdown}

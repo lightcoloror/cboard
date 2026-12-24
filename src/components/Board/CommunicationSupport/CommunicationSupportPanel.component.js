@@ -705,11 +705,11 @@ function CommunicationSupportWorkspace({
   const dualClarifyOpen = Boolean(dualClarifyState);
   useEffect(
     () => {
-      if (!showReceiver && !clarificationOpen && !dualClarifyOpen && speechIsListening) {
+      if (speechIsListening && (emergencyActive || (!showReceiver && !clarificationOpen && !dualClarifyOpen))) {
         stopSpeechListening();
       }
     },
-    [showReceiver, clarificationOpen, dualClarifyOpen, speechIsListening, stopSpeechListening]
+    [emergencyActive, showReceiver, clarificationOpen, dualClarifyOpen, speechIsListening, stopSpeechListening]
   );
 
   useEffect(
@@ -2365,7 +2365,7 @@ function CommunicationSupportWorkspace({
           {workspace}
         </CommunicationWorkspaceDrawer>
       </> : <>
-        {receiverActive == null && (simplified ? simplifiedHeader : legacyHeader)}
+        {receiverActive == null ? (simplified ? simplifiedHeader : legacyHeader) : <WeChatBanner />}
         {workspace}
       </>}
       <CommunicationNetworkStatusNotice />
@@ -2390,6 +2390,7 @@ function CommunicationSupportWorkspace({
         onCancelSpeech={onCancelSpeech}
         onPatientConfirm={handleDualClarifyConfirm}
         onPatientOverturn={handleDualClarifyOverturn}
+        onEmergency={onOpenEmergency}
         onClose={closeDualClarification}
       />
       {!demoMode && (
