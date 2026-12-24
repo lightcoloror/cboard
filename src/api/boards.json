@@ -21,7 +21,9 @@
           "labelKey": "symbol.descriptiveState.no",
           "image": "/symbols/mulberry/no.svg",
           "id": "SkBQMRqpX5t-",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "vocalization": "不要",
+          "standaloneVocalization": true
         },
         {
           "label": "要",
@@ -82,14 +84,15 @@
         },
         {
           "label": "我痛",
-          "vocalization": "我痛",
+          "vocalization": "我这里疼",
           "image": "/symbols/arasaac/picinterpreter-care/2367.png",
           "id": "pi-home-pain",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "痛,疼,疼痛",
           "communicationCategory": "medical",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367"
+          "pictogramOriginalId": "2367",
+          "standaloneVocalization": true
         },
         {
           "label": "我不舒服",
@@ -391,7 +394,9 @@
           "labelKey": "symbol.descriptiveState.no",
           "image": "/symbols/mulberry/no.svg",
           "id": "HyfSGC9Tm9Y-",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "vocalization": "不要",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.communicationConversation.hello",
@@ -470,14 +475,15 @@
         },
         {
           "label": "我痛",
-          "vocalization": "我痛",
+          "vocalization": "我这里疼",
           "image": "/symbols/arasaac/picinterpreter-care/2367.png",
           "id": "pi-quick-pain",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "痛,疼,疼痛",
           "communicationCategory": "medical",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367"
+          "pictogramOriginalId": "2367",
+          "standaloneVocalization": true
         },
         {
           "label": "我不舒服",
@@ -1439,7 +1445,9 @@
           "labelKey": "cboard.symbol.hot",
           "image": "/symbols/mulberry/hot_person.svg",
           "id": "SyS0fA96XqtW",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "vocalization": "我觉得热",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-object-heat",
@@ -1458,6 +1466,17 @@
           "image": "/symbols/mulberry/relax_3_,_to.svg",
           "id": "ByvCMCqaQctW",
           "backgroundColor": "rgb(255, 241, 118)"
+        },
+        {
+          "id": "tyj-feel-cold",
+          "label": "冷",
+          "vocalization": "我觉得冷",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/feel-cold.svg",
+          "communicationSynonyms": "觉得冷,怕冷,发冷",
+          "communicationCategory": "medical",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "feel-cold"
         }
       ],
       "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763531_9b1b336c1684_emotions.png"
@@ -3005,7 +3024,9 @@
           "id": "S182XA56XcYW",
           "backgroundColor": "rgb(255, 241, 118)",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "12085"
+          "pictogramOriginalId": "12085",
+          "vocalization": "请等一下",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.peopleActions.toTake",
@@ -4869,13 +4890,17 @@
           "labelKey": "symbol.healthcareMedicalConditions.backAche",
           "image": "/symbols/mulberry/back_ache.svg",
           "id": "SJi2N0cT7ctb",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "vocalization": "我背痛",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.headache",
           "image": "/symbols/mulberry/headache.svg",
           "id": "rkn2EAqpQ5tW",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "vocalization": "我头痛",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.stomachAche",
@@ -4889,7 +4914,9 @@
           "labelKey": "symbol.healthcareMedicalConditions.toothache",
           "image": "/symbols/mulberry/toothache.svg",
           "id": "Sk024C9aXctb",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "vocalization": "我牙痛",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalItems.inhaler",
@@ -4981,6 +5008,17 @@
           "image": "/symbols/mulberry/hearing_aid_1.svg",
           "communicationSynonyms": "",
           "communicationCategory": "objects"
+        },
+        {
+          "id": "tyj-here-hurts",
+          "label": "疼",
+          "vocalization": "我这里疼",
+          "standaloneVocalization": true,
+          "image": "/symbols/arasaac/picinterpreter-care/2367.png",
+          "communicationSynonyms": "疼痛,痛,这里疼",
+          "communicationCategory": "medical",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "2367"
         }
       ],
       "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763557_9b1b336c1684_medical.png"
@@ -6156,12 +6194,13 @@
         {
           "label": "不",
           "labelKey": "symbol.descriptiveState.no",
-          "vocalization": "不",
+          "vocalization": "不要",
           "image": "/symbols/mulberry/no.svg",
           "id": "pi-core-no",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "没,否",
-          "communicationCategory": "core"
+          "communicationCategory": "core",
+          "standaloneVocalization": true
         },
         {
           "label": "有",
@@ -6329,7 +6368,8 @@
           "communicationSynonyms": "稍等,等等",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "36914"
+          "pictogramOriginalId": "36914",
+          "standaloneVocalization": true
         },
         {
           "label": "我说不出话",
@@ -6409,14 +6449,15 @@
         },
         {
           "label": "我痛",
-          "vocalization": "我痛",
+          "vocalization": "我这里疼",
           "image": "/symbols/arasaac/picinterpreter-care/2367.png",
           "id": "pi-home-pain",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "痛,疼,疼痛",
           "communicationCategory": "medical",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367"
+          "pictogramOriginalId": "2367",
+          "standaloneVocalization": true
         },
         {
           "label": "我不舒服",
@@ -6508,14 +6549,15 @@
         },
         {
           "label": "我痛",
-          "vocalization": "我痛",
+          "vocalization": "我这里疼",
           "image": "/symbols/arasaac/picinterpreter-care/2367.png",
           "id": "pi-quick-pain",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "痛,疼,疼痛",
           "communicationCategory": "medical",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367"
+          "pictogramOriginalId": "2367",
+          "standaloneVocalization": true
         },
         {
           "label": "我不舒服",
@@ -6855,12 +6897,13 @@
         {
           "label": "不",
           "labelKey": "symbol.descriptiveState.no",
-          "vocalization": "不",
+          "vocalization": "不要",
           "image": "/symbols/mulberry/no.svg",
           "id": "pi-core-no",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "没,否",
-          "communicationCategory": "core"
+          "communicationCategory": "core",
+          "standaloneVocalization": true
         },
         {
           "label": "有",
@@ -7016,7 +7059,8 @@
           "communicationSynonyms": "稍等,等等",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "36914"
+          "pictogramOriginalId": "36914",
+          "standaloneVocalization": true
         },
         {
           "label": "我说不出话",

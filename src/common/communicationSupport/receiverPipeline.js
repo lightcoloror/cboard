@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import { HIGH_RISK_FIELDS } from './explicitConfirmationStateMachine';
 import {
   applyCommunicationContextGuards,
@@ -48,9 +49,11 @@ function getReceiverItemDisplayLabel(item) {
     return '';
   }
 
+  const tile = item.tile.tile;
   return (
     item.tile.displayLabel ||
-    (item.tile.tile && (item.tile.tile.label || item.tile.tile.vocalization)) ||
+    tile?.label ||
+    getCommunicationMatchingVocalization(tile) ||
     ''
   );
 }
@@ -281,7 +284,7 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
         !isAutomaticCommunicationCandidateAllowed(
           item.lookupToken || token,
           tile.displayLabel,
-          tile.tile.vocalization || tile.displayLabel,
+          getCommunicationMatchingVocalization(tile.tile) || tile.displayLabel,
           tile.tile
         ))
     ) {
@@ -383,7 +386,7 @@ export function insertReceiverReviewItem(
   const displayLabel =
     candidate.displayLabel ||
     candidate.tile.label ||
-    candidate.tile.vocalization ||
+    getCommunicationMatchingVocalization(candidate.tile) ||
     '';
   const insertedItem = {
     id: itemId,

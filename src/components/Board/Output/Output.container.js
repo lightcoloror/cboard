@@ -44,6 +44,7 @@ export class OutputContainer extends Component {
      */
     intl: intlShape,
     clickOutput: PropTypes.func.isRequired,
+    leftHanded: PropTypes.bool,
     /**
      * Array of symbols
      */
@@ -464,6 +465,7 @@ export class OutputContainer extends Component {
       increaseOutputButtons,
       isSpeaking,
       imeLayout,
+      leftHanded,
       isScannerActive,
       onDeactivateScanner,
       onOpenEmergency,
@@ -481,6 +483,7 @@ export class OutputContainer extends Component {
     return (
       <SymbolOutput
         imeLayout={imeLayout}
+        leftHanded={leftHanded}
         isSpeaking={Boolean(isSpeaking || this.state.isPlaybackActive)}
         isScannerActive={isScannerActive}
         onDeactivateScanner={onDeactivateScanner}

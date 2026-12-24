@@ -36,6 +36,7 @@ export function boardDTOToCboardBoard(board, sourceBoard = {}) {
       label: tile.label,
       labelKey: tile.keyPath,
       vocalization: tile.vocalization,
+      ...(tile.standaloneVocalization ? { standaloneVocalization: true } : {}),
       image: tile.image,
       sound: tile.sound,
       backgroundColor: tile.backgroundColor,

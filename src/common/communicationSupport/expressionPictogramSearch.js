@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import isEqual from 'lodash/isEqual';
 import { DEFAULT_BOARDS } from '../../helpers';
 import { buildCommunicationTileCatalog } from './symbolMatching';
@@ -90,7 +91,7 @@ function findBestCatalogMatch(item, query) {
       ...(item.labels || []),
       item.displayLabel,
       item.tile && item.tile.label,
-      item.tile && item.tile.vocalization
+      getCommunicationMatchingVocalization(item.tile)
     ]).map(term => ({ ...term, source: 'label' })),
     ...uniqueNormalizedTerms(item.synonyms).map(term => ({
       ...term,

@@ -32,7 +32,8 @@ const propTypes = {
    * Should be unique among siblings.
    */
   id: PropTypes.string,
-  onClick: PropTypes.func
+  onClick: PropTypes.func,
+  touchRelease: PropTypes.bool
 };
 
 const defaultProps = {};
@@ -46,6 +47,7 @@ const Tile = props => {
     variant,
     id,
     onClick,
+    touchRelease,
     ...other
   } = props;
 
@@ -111,12 +113,14 @@ const Tile = props => {
         key={id}
         {...touchPressHandlers}
         onClick={onClick}
-        onTouchStart={trackTouch}
+        data-board-touch-release={touchRelease ? '' : undefined}
+        onContextMenu={touchRelease ? event => event.preventDefault() : undefined}
+        onTouchStart={touchRelease ? undefined : trackTouch}
         onTouchMove={event => {
           if (event.touches.length !== 1 || !isTap(event.touches[0])) cancelTouch();
         }}
         onTouchCancel={cancelTouch}
-        onTouchEnd={activateTouch}
+        onTouchEnd={touchRelease ? undefined : activateTouch}
         onPointerCancel={event => {
           touchPressHandlers.onPointerCancel(event);
           cancelTouch();

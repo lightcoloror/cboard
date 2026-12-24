@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import {
   findChineseCommunicationEntry,
   isAutomaticCommunicationCandidateAllowed
@@ -71,12 +72,13 @@ export function hasEquivalentReceiverPicture(token, picture) {
   if (isPictogramSemanticMatchAllowed(token, tile.pictogramSemantics))
     return true;
 
-  const label = picture.displayLabel || tile.label || tile.vocalization;
+  const matchingVocalization = getCommunicationMatchingVocalization(tile);
+  const label = picture.displayLabel || tile.label || matchingVocalization;
   if (
     !isAutomaticCommunicationCandidateAllowed(
       token,
       label,
-      tile.vocalization || label,
+      matchingVocalization || label,
       tile
     )
   )

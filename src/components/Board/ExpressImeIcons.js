@@ -274,6 +274,32 @@ export default function ExpressImeIcon({ kind, className, size }) {
           />
         </svg>
       );
+    case 'floorHolder':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 36 28"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M5 15V7a1.4 1.4 0 0 1 2.8 0v5-8a1.4 1.4 0 0 1 2.8 0v8-8a1.4 1.4 0 0 1 2.8 0v8-6a1.4 1.4 0 0 1 2.8 0v11l1.7-2.6a1.5 1.5 0 0 1 2.5 1.7l-2.6 5.2a6 6 0 0 1-5.3 3.2h-2A5.5 5.5 0 0 1 5 19v-4Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <path d="M22 12h3l4-3v12l-4-3h-3z" fill="currentColor" />
+          <path
+            d="M31.5 12a4.4 4.4 0 0 1 0 6m2-8a7.5 7.5 0 0 1 0 10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
     case 'speak':
       return (
         <svg

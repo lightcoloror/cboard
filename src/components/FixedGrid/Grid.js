@@ -118,27 +118,18 @@ function Grid(props) {
 
       const pressedArrow = findPressedArrow(event);
       if (!pressedArrow) return;
-      setFocusPosition(pressedArrow);
-
-      const currentId = `${focusPosition.x}-${focusPosition.y}`;
-      const currentTile = document.getElementById(currentId);
-
-      if (currentTile) {
-        const isAvailableTile = () => {
-          if (currentTile?.firstChild) {
-            currentTile.firstChild.querySelector('button').focus();
-            return true;
-          }
-          return false;
-        };
-
-        if (isAvailableTile()) return;
+      const limit = pressedArrow.left || pressedArrow.right
+        ? other.columns
+        : pages.length * other.rows;
+      for (let step = 0; step < limit; step++) {
+        setFocusPosition(pressedArrow);
+        const currentId = `${focusPosition.x}-${focusPosition.y}`;
+        const button = document.getElementById(currentId)?.querySelector('button');
+        if (button && !button.disabled) {
+          button.focus();
+          return;
+        }
       }
-      manageArrows({
-        code: keycode,
-        preventDefault: event.preventDefault,
-        repeat: false
-      });
     };
 
     const manageTabs = () => {

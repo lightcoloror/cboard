@@ -2,16 +2,10 @@ import {
   DEFAULT_SELECTED_TILE_AUTO_READ_DELAY_SECONDS,
   SELECTED_TILE_AUTO_READ_DELAYS
 } from './communicationPreferences';
+import { getTileSpeechText } from './expressionPlayback';
 
 function normalizeText(value) {
   return value === undefined || value === null ? '' : String(value).trim();
-}
-
-function getTileSpeechText(tile) {
-  if (!tile || typeof tile !== 'object') return '';
-  const action = normalizeText(tile.action);
-  if (action.startsWith('+')) return action.slice(1).trim();
-  return normalizeText(tile.vocalization || tile.label);
 }
 
 function getTileIdentity(tile) {
@@ -66,7 +60,7 @@ export function buildSelectedTileAutoReadPlan(output, options = {}) {
     ) {
       return null;
     }
-    const text = getTileSpeechText(tile);
+    const text = getTileSpeechText(tile, output.length > 1);
     if (!text) return null;
     segments.push({ text, tile });
   }

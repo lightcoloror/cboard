@@ -3,7 +3,13 @@ import { mount, shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 
+import boardsFixture from '../../../api/boards.json';
+import zhMessages from '../../../translations/zh-CN.communication';
+import { createExpressionPlaybackFrames } from '../../../common/communicationSupport/expressionPlayback';
 import Board from '../Board.component';
+import defaultBoards from '../../../api/boards.json';
+import Grid from '../../Grid';
+import FixedGrid from '../../FixedGrid';
 import AsymmetricModeSwitch from '../AsymmetricModeSwitch';
 import CandidateSentencesDialog, {
   buildCandidateSentenceBatch,
@@ -88,6 +94,72 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
         };
       };
     jest.useRealTimers();
+  });
+
+  test('the Zone C floor holder speaks once and preserves the selected cards', () => {
+    const output = Object.freeze([
+      Object.freeze({ id: 'i', label: '我' }),
+      Object.freeze({ id: 'pain', label: '疼' })
+    ]);
+    const speak = jest.fn();
+    const changeOutput = jest.fn();
+    const wrapper = shallow(
+      <Board intl={intlMock} board={{ id: 'root', tiles: [] }}
+        output={output} speak={speak} changeOutput={changeOutput} />
+    );
+    wrapper.setState({ coreMode: 'express' });
+
+    const button = wrapper.find('.Board__zoneC').find('button.Board__floorHolder');
+    expect(button.find(ExpressImeIcon).prop('kind')).toBe('floorHolder');
+    expect(button.find('span')).toHaveLength(0);
+    button.simulate('click');
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledWith('等一下，我在找图，请别急', expect.any(Function), {
+      preferStatic: true
+    });
+    expect(changeOutput).not.toHaveBeenCalled();
+    expect(wrapper.instance().props.output.map(tile => tile.id)).toEqual(['i', 'pain']);
+    wrapper.unmount();
+  });
+
+  test.each([
+    [['SkBQMRqpX5t-', 'tyj-feel-cold'], ['不', '冷'], '我 不 冷', '我，不，冷'],
+    [['pi-home-pain'], ['我痛'], '我 疼', '我，疼']
+  ])('preserves composition when Zone C adds %j', (tileIds, labels, sentence, autoText) => {
+    jest.useFakeTimers();
+    const stockTiles = boardsFixture.advanced.flatMap(board => board.tiles);
+    const board = {
+      id: 'root',
+      name: '常用词',
+      tiles: tileIds.map(id => stockTiles.find(tile => tile.id === id))
+    };
+    const changeOutput = jest.fn();
+    const speak = jest.fn();
+    const intl = { messages: zhMessages, formatMessage: ({ id }) => zhMessages[id] || id };
+    const wrapper = shallow(
+      <Board intl={intl} board={board} output={[{ id: 'i', label: '我' }]}
+        speak={speak} changeOutput={changeOutput} />
+    );
+    wrapper.setState({ coreMode: 'express' });
+
+    for (const label of labels) {
+      const button = wrapper.find('button.Board__zoneCItem').filterWhere(
+        item => item.find('span').text() === label
+      );
+      expect(button).toHaveLength(1);
+      button.simulate('click');
+      wrapper.setProps({ output: changeOutput.mock.calls.slice(-1)[0][0] });
+    }
+
+    const output = wrapper.instance().props.output;
+    expect(output.slice(1).map(tile => tile.standaloneVocalization)).toEqual(
+      labels.map(() => true)
+    );
+    expect(createExpressionPlaybackFrames(output)).toEqual([{ type: 'speech', text: sentence }]);
+    wrapper.instance().startAutoCountdown();
+    jest.advanceTimersByTime(5000);
+    expect(speak).toHaveBeenCalledWith(autoText, expect.any(Function));
+    wrapper.unmount();
   });
 
   test('defaults to receive mode on first visit, hides patient zones B/C/D, and persists mode changes', () => {
@@ -631,5 +703,295 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     );
     assertAllPatientControlsIconPairedAndClean(document.body);
     show.unmount();
+  });
+});
+
+describe('Board accessibility settings', () => {
+  const tiles = [
+    { id: 'water', label: '水' },
+    { id: 'sports', label: '运动' },
+    { id: 'help', label: '帮助' }
+  ];
+  const board = { id: 'root', tiles };
+  const render = props => shallow(
+    <Board intl={intlMock} initialCoreMode="express" board={board} {...props} />
+  );
+  const setAccessibility = (wrapper, key, value) =>
+    wrapper.find(BoardMenuDrawer).prop('onAccessibilityChange')(key, value);
+  const gridChildren = wrapper => wrapper.find(Grid).prop('children');
+  const keys = children => children.map(child => child.key);
+
+  beforeEach(() => localStorage.clear());
+
+  test('starts with the original grid, touch handlers and layout', () => {
+    const wrapper = render();
+    expect(wrapper.find(BoardMenuDrawer).prop('accessibility')).toEqual({
+      tapDedupMs: 0,
+      touchRelease: false,
+      leftHanded: false,
+      beginnerMask: false
+    });
+    expect(wrapper.find('.Board--leftHanded')).toHaveLength(0);
+    expect(keys(gridChildren(wrapper))).toEqual(tiles.map(tile => tile.id));
+    expect(gridChildren(wrapper).every(cell => !cell.props.children.props.touchRelease)).toBe(true);
+    expect(wrapper.find('#BoardTilesContainer').prop('onTouchEnd')).toBe(
+      wrapper.instance().endBoardSwipe
+    );
+    wrapper.unmount();
+  });
+
+  test('the drawer exposes the three settings with keyboard-operable controls', () => {
+    const onAccessibilityChange = jest.fn();
+    const drawer = mount(
+      <MemoryRouter>
+        <BoardMenuDrawer
+          open
+          onClose={jest.fn()}
+          onSelectGallery={jest.fn()}
+          onAccessibilityChange={onAccessibilityChange}
+        />
+      </MemoryRouter>
+    );
+    const settings = drawer.find('fieldset.BoardAccessibilitySettings');
+    const levels = settings.find('select');
+    expect(levels.prop('value')).toBe(0);
+    expect(levels.find('option').map(option => option.prop('value'))).toEqual([0, 250, 450]);
+    levels.simulate('change', { target: { value: '250' } });
+    const switches = settings.find('input[type="checkbox"]');
+    expect(switches.map(input => input.prop('checked'))).toEqual([false, false, false]);
+    switches.forEach(input => input.simulate('change', { target: { checked: true } }));
+    expect(onAccessibilityChange.mock.calls).toEqual([
+      ['tapDedupMs', 250], ['touchRelease', true], ['leftHanded', true], ['beginnerMask', true]
+    ]);
+    drawer.unmount();
+  });
+
+  test.each([250, 450])('drops repeat hits on the same tile for %i ms', ms => {
+    const onTileClick = jest.fn();
+    const wrapper = render({ onTileClick });
+    const activate = wrapper.instance().handleTileClick;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    try {
+      activate(tiles[0]);
+      activate(tiles[0]);
+      expect(onTileClick).toHaveBeenCalledTimes(2);
+      onTileClick.mockClear();
+      setAccessibility(wrapper, 'tapDedupMs', ms);
+      activate(tiles[0]);
+      clock.mockReturnValue(1000 + ms - 1);
+      activate(tiles[0]);
+      activate(tiles[2]);
+      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual(['water', 'help']);
+      clock.mockReturnValue(1000 + ms);
+      activate(tiles[0]);
+      expect(onTileClick).toHaveBeenCalledTimes(3);
+    } finally {
+      clock.mockRestore();
+      wrapper.unmount();
+    }
+  });
+
+  test.each([250, 450])('shares the %i ms window between Zone C suggestions and grid cards', ms => {
+    const changeOutput = jest.fn();
+    const onTileClick = jest.fn();
+    const wrapper = render({ changeOutput, onTileClick, boards: [board], output: [] });
+    const water = () => wrapper.find('.Board__zoneCItem')
+      .filterWhere(button => button.find('span').text() === '水')
+      .simulate('click');
+    const gridClick = index => gridChildren(wrapper)[index].props.children.props.onClick({
+      stopPropagation: jest.fn()
+    });
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    try {
+      water();
+      water();
+      expect(changeOutput).toHaveBeenCalledTimes(2);
+      changeOutput.mockClear();
+
+      setAccessibility(wrapper, 'tapDedupMs', ms);
+      water();
+      clock.mockReturnValue(1000 + ms - 1);
+      water();
+      gridClick(0);
+      gridClick(2);
+      expect(changeOutput.mock.calls.map(([[tile]]) => tile.id)).toEqual(['water']);
+      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual(['help']);
+
+      clock.mockReturnValue(1000 + ms);
+      gridClick(0);
+      water();
+      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual(['help', 'water']);
+      expect(changeOutput).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+      wrapper.unmount();
+    }
+  });
+
+  test('persists the drawer settings and restores the left-handed layout on remount', () => {
+    const wrapper = render();
+    setAccessibility(wrapper, 'tapDedupMs', 450);
+    setAccessibility(wrapper, 'touchRelease', true);
+    setAccessibility(wrapper, 'leftHanded', true);
+    setAccessibility(wrapper, 'beginnerMask', true);
+    wrapper.unmount();
+
+    const restored = render();
+    expect(restored.find('.Board--leftHanded')).toHaveLength(1);
+    expect(restored.find('MockOutputContainer').prop('leftHanded')).toBe(true);
+    expect(restored.find(BoardMenuDrawer).prop('accessibility')).toEqual({
+      tapDedupMs: 450,
+      touchRelease: true,
+      leftHanded: true,
+      beginnerMask: true
+    });
+    setAccessibility(restored, 'leftHanded', false);
+    expect(restored.find('.Board--leftHanded')).toHaveLength(0);
+    restored.unmount();
+  });
+
+  test('the shipped root keeps 16 slots visible, including the needed word-group entries', () => {
+    const builtin = defaultBoards.advanced.find(item => item.id === 'root');
+    const wrapper = render({ board: builtin });
+    const original = gridChildren(wrapper);
+    setAccessibility(wrapper, 'beginnerMask', true);
+    const masked = gridChildren(wrapper);
+    expect(keys(masked)).toEqual(keys(original));
+    const visible = masked.filter(cell => !cell.props['aria-hidden']);
+    expect(visible).toHaveLength(16);
+    const linkedBoards = builtin.tiles
+      .filter(tile => visible.some(cell => cell.key === tile.id))
+      .map(tile => tile.loadBoard);
+    expect(linkedBoards).toEqual(expect.arrayContaining([
+      'pi-core-words-v1', 'pi-repair-v1', 'HJmKTw2vT-', 'SywlK6Phv6Z'
+    ]));
+    wrapper.unmount();
+  });
+
+  test('masks only root cards, preserving every responsive and fixed grid slot', () => {
+    const wrapper = render();
+    const originalKeys = keys(gridChildren(wrapper));
+    setAccessibility(wrapper, 'beginnerMask', true);
+    const cells = gridChildren(wrapper);
+    expect(keys(cells)).toEqual(originalKeys);
+    expect(cells[0].props.children.props.children[0].props.label).toBe('水');
+    expect(cells[1].props).toMatchObject({
+      className: 'Board__vocabularyPlaceholder',
+      'aria-hidden': 'true'
+    });
+    expect(cells[1].props.children).toBeUndefined();
+    expect(cells[2].props.children.props.children[0].props.label).toBe('帮助');
+
+    const fixedBoard = {
+      ...board,
+      isFixed: true,
+      grid: { rows: 1, columns: 3, order: [['water', 'sports', 'help']] }
+    };
+    wrapper.setProps({ board: fixedBoard });
+    const fixed = wrapper.find(FixedGrid);
+    expect(fixed.prop('order')).toEqual(fixedBoard.grid.order);
+    expect(fixed.prop('items')).toEqual(tiles);
+    expect(fixed.prop('renderItem')(tiles[1]).props.className).toBe('Board__vocabularyPlaceholder');
+    expect(fixed.prop('renderItem')(tiles[2]).props.id).toBe('help');
+
+    wrapper.setProps({ board: { ...board, id: 'child' } });
+    expect(gridChildren(wrapper)[1].props.children).toBeDefined();
+    wrapper.setProps({ board });
+    setAccessibility(wrapper, 'beginnerMask', false);
+    expect(keys(gridChildren(wrapper))).toEqual(originalKeys);
+    expect(gridChildren(wrapper)[1].props.children).toBeDefined();
+    wrapper.unmount();
+  });
+
+  test('release mode activates only the held slide target and rejects fast drags', () => {
+    const wrapper = render();
+    setAccessibility(wrapper, 'touchRelease', true);
+    const instance = wrapper.instance();
+    const area = document.createElement('div');
+    const origin = document.createElement('button');
+    const target = document.createElement('button');
+    origin.dataset.boardTouchRelease = '';
+    target.dataset.boardTouchRelease = '';
+    area.append(origin, target);
+    instance.boardContainerRef.current = area;
+    const activateOrigin = jest.fn();
+    const activateTarget = jest.fn();
+    origin.addEventListener('click', activateOrigin);
+    target.addEventListener('click', activateTarget);
+    const originalHitTest = document.elementFromPoint;
+    document.elementFromPoint = () => target;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const point = { identifier: 1, clientX: 5, clientY: 10 };
+    const end = { ...point, clientX: 100 };
+    const event = (touches, changedTouches = []) => ({
+      target: origin, touches, changedTouches, cancelable: true, preventDefault: jest.fn()
+    });
+    const grid = wrapper.find('#BoardTilesContainer');
+
+    try {
+      grid.prop('onTouchStart')(event([point]));
+      clock.mockReturnValue(1220);
+      const heldMove = event([end]);
+      instance.moveBoardSwipe(heldMove);
+      expect(heldMove.preventDefault).toHaveBeenCalledTimes(1);
+      expect(target.classList.contains('Board__releaseTarget')).toBe(true);
+      expect(activateTarget).not.toHaveBeenCalled();
+      const release = event([], [end]);
+      grid.prop('onTouchEnd')(release);
+      expect(release.preventDefault).toHaveBeenCalledTimes(1);
+      expect(activateOrigin).not.toHaveBeenCalled();
+      expect(activateTarget).toHaveBeenCalledTimes(1);
+      expect(target.classList.contains('Board__releaseTarget')).toBe(false);
+
+      grid.prop('onTouchStart')(event([point]));
+      const drag = event([end]);
+      instance.moveBoardSwipe(drag);
+      expect(drag.preventDefault).not.toHaveBeenCalled();
+      grid.prop('onTouchEnd')(event([], [end]));
+      expect(activateTarget).toHaveBeenCalledTimes(1);
+
+      grid.prop('onTouchStart')(event([point]));
+      grid.prop('onTouchCancel')();
+      grid.prop('onTouchEnd')(event([], [point]));
+      expect(activateTarget).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+      document.elementFromPoint = originalHitTest;
+      wrapper.unmount();
+    }
+  });
+
+  test('release mode ignores upward tap jitter and still hands larger drags to the top bar', () => {
+    const wrapper = render({ isLocked: true });
+    setAccessibility(wrapper, 'touchRelease', true);
+    const instance = wrapper.instance();
+    const scroller = { scrollTop: 0, scrollHeight: 400, clientHeight: 200 };
+    jest.spyOn(instance, 'getActiveDScroller').mockReturnValue(scroller);
+    const dragTopbar = jest.spyOn(instance, 'updateTopbarDrag');
+    const origin = document.createElement('button');
+    origin.dataset.boardTouchRelease = '';
+    const eventAt = clientY => ({
+      target: origin,
+      touches: [{ identifier: 1, clientX: 5, clientY }],
+      cancelable: true,
+      preventDefault: jest.fn()
+    });
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const grid = wrapper.find('#BoardTilesContainer');
+    try {
+      grid.prop('onTouchStart')(eventAt(30));
+      const jitter = eventAt(21);
+      instance.moveBoardSwipe(jitter);
+      expect(jitter.preventDefault).not.toHaveBeenCalled();
+      expect(dragTopbar).not.toHaveBeenCalled();
+
+      const swipe = eventAt(10);
+      instance.moveBoardSwipe(swipe);
+      expect(swipe.preventDefault).toHaveBeenCalledTimes(1);
+      expect(dragTopbar).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+      wrapper.unmount();
+    }
   });
 });

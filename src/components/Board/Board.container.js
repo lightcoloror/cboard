@@ -78,6 +78,7 @@ import {
 import LoadingIcon from '../UI/LoadingIcon';
 import PinDialog from '../UI/PinDialog';
 import { resolveTileLabel } from '../../helpers';
+import { getTileSpeechText } from '../../common/communicationSupport/expressionPlayback';
 import {
   getCommunicationStorageScopeKey,
   loadPersonalImageRuntime
@@ -1243,8 +1244,8 @@ export class BoardContainer extends Component {
     } = this.props;
     const hasAction = tile.action && tile.action.startsWith('+');
 
-    const say = (boardId = this.props.board?.id) => {
-      const toSpeak = !hasAction ? tile.vocalization || tile.label : null;
+    const say = (boardId = this.props.board?.id, inSequence = false) => {
+      const toSpeak = !hasAction ? getTileSpeechText(tile, inSequence) : null;
       if (tile.sound) {
         this.playAudio(tile.sound, toSpeak, boardId);
       } else {
@@ -1272,7 +1273,10 @@ export class BoardContainer extends Component {
     } else {
       clickSymbol(tile.label);
       if (!navigationSettings.quietBuilderMode) {
-        say();
+        const inSequence = this.props.output.some(
+          item => getTileSpeechText(item) || item?.sound
+        );
+        say(undefined, inSequence);
       }
       if (isLiveMode) {
         const liveTile = {

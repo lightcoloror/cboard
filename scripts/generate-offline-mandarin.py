@@ -51,12 +51,18 @@ def extract():
     messages.update(load_json(ROOT / "src/translations/zh-CN.aac-review.json"))
     core = set()
     for board_id, limit in BOARDS.items():
+        tiles = boards[board_id]["tiles"]
         labels = (
-            tile.get("vocalization") or tile.get("label") or messages.get(tile.get("labelKey"), "")
-            for tile in boards[board_id]["tiles"]
+            (tile.get("vocalization") if not tile.get("standaloneVocalization") else None)
+            or tile.get("label") or messages.get(tile.get("labelKey"), "")
+            for tile in tiles
         )
         chinese = [normalize(label) for label in labels if re.search(r"[\u3400-\u9fff]", label)]
         core.update(chinese[:limit])
+        for tile in tiles:
+            if tile.get("standaloneVocalization"):
+                label = tile.get("label") or messages[tile["labelKey"]]
+                core.update(map(normalize, (label, tile["vocalization"])))
     if not 150 <= len(core) <= 260:
         raise ValueError(f"Core vocabulary outside 150–260 entries: {len(core)}")
 
@@ -68,28 +74,45 @@ def extract():
     starters = re.findall(r"\['[^']+', '[^']+', '([^']+)'\]", starters_list)
     if len(set(emergency)) != 8 or not starters:
         raise ValueError("Could not extract all S02 phrases or the built-in phrase starters")
-    return sorted(core), emergency, starters
+    floor_holder = load_json(support / "floorHolder.json")["text"]
+    return sorted(core), emergency, starters, floor_holder
 
 
 def main():
-    core, emergency, starters = extract()
+    core, emergency, starters, floor_holder = extract()
     entries = {
         text: hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] + ".mp3"
-        for text in sorted(set(core + emergency + starters))
+        for text in sorted(set(core + emergency + starters + [normalize(floor_holder)]))
     }
     if len(entries) != len(set(entries.values())):
         raise ValueError("Asset filename collision")
 
     pack = ROOT / "public/audio/zh-CN"
+    format_info = {
+        "version": 1, "lang": "zh-CN", "voice": VOICE, "rate": -1,
+        "sampleRate": 24000, "channels": 1, "bitRate": 32000,
+    }
     with TemporaryDirectory(prefix="cboard-mandarin-") as temp:
         stage = Path(temp)
         jobs = stage / "jobs.json"
-        write_json(jobs, entries)
-        subprocess.run([
-            "powershell.exe", "-NoProfile", "-File", str(ROOT / "scripts/synthesize-offline-mandarin.ps1"),
-            "-Jobs", str(jobs), "-VoiceName", VOICE,
-        ], check=True)
-        for filename in entries.values():
+        previous_manifest = pack / "manifest.json"
+        previous = load_json(previous_manifest) if previous_manifest.exists() else {}
+        same_format = all(previous.get(key) == value for key, value in format_info.items())
+        previous_entries = previous.get("entries", {}) if same_format else {}
+        pending = {}
+        for text, filename in entries.items():
+            existing = pack / filename
+            if previous_entries.get(text) == filename and existing.is_file() and existing.stat().st_size >= 700:
+                shutil.copyfile(existing, stage / filename)
+            else:
+                pending[text] = filename
+        if pending:
+            write_json(jobs, pending)
+            subprocess.run([
+                "powershell.exe", "-NoProfile", "-File", str(ROOT / "scripts/synthesize-offline-mandarin.ps1"),
+                "-Jobs", str(jobs), "-VoiceName", VOICE,
+            ], check=True)
+        for filename in pending.values():
             mp3 = stage / filename
             subprocess.run([
                 "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(mp3.with_suffix(".wav")),
@@ -101,9 +124,9 @@ def main():
                 raise ValueError(f"Unexpectedly short clip: {filename}")
 
         manifest = {
-            "version": 1, "lang": "zh-CN", "voice": VOICE, "rate": -1,
-            "sampleRate": 24000, "channels": 1, "bitRate": 32000,
-            "coreCount": len(core), "emergency": emergency, "starters": starters, "entries": entries,
+            **format_info,
+            "coreCount": len(core), "emergency": emergency, "starters": starters,
+            "floorHolder": normalize(floor_holder), "entries": entries,
         }
         write_json(stage / "manifest.json", manifest)
         file_names = {*entries.values(), "manifest.json"}
@@ -120,7 +143,8 @@ def main():
         # The bundled lookup makes clip selection synchronous on the first gesture.
         write_json(ROOT / "src/providers/SpeechProvider/staticMandarinEntries.json", entries)
         print(f"{len(entries)} clips ({len(core)} board entries, {len(emergency)} S02, "
-              f"{len(starters)} starters), {total} bytes including the manifest")
+              f"{len(starters)} starters, floor holder), {total} bytes including the manifest; "
+              f"{len(pending)} synthesized")
 
 
 if __name__ == "__main__":

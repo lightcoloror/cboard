@@ -985,6 +985,9 @@ export class TileEditor extends Component {
   };
 
   handleVocalizationChange = event => {
+    if (this.currentTileProp('standaloneVocalization')) {
+      this.updateTileProperty('standaloneVocalization', false);
+    }
     this.updateTileProperty('vocalization', event.target.value);
   };
   handleCommunicationSynonymsChange = event => {

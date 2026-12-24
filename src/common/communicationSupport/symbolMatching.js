@@ -5,6 +5,7 @@ import {
   isReviewedBackAcheTile
 } from './chineseLexicon';
 import {
+  getCommunicationMatchingVocalization,
   resolveCommunicationBoardName,
   resolveCommunicationTileLabel
 } from './resolvers';
@@ -180,14 +181,15 @@ function normalizeTile(tile, board, intl) {
   const conceptProfile = tile.label
     ? null
     : getCboardCommunicationConceptProfile(tile.labelKey, tile.image);
+  const matchingVocalization = getCommunicationMatchingVocalization(tile);
   const displayLabel = conceptProfile
     ? conceptProfile.label
-    : resolvedLabel || tile.label || tile.vocalization;
+    : resolvedLabel || tile.label || matchingVocalization;
   const labels = uniqueStrings([
     conceptProfile?.label,
     resolvedLabel,
     tile.label,
-    tile.vocalization,
+    matchingVocalization,
     displayLabel === '背痛' && isReviewedBackAcheTile(tile) ? '腰背痛' : ''
   ]);
   const synonyms = uniqueStrings([
@@ -261,7 +263,8 @@ function scoreCandidate(token, candidate, lexiconEntry) {
     !isAutomaticCommunicationCandidateAllowed(
       token,
       candidate.tile.displayLabel,
-      candidate.tile.tile.vocalization || candidate.tile.displayLabel,
+      getCommunicationMatchingVocalization(candidate.tile.tile) ||
+        candidate.tile.displayLabel,
       candidate.tile.tile
     )
   ) {
@@ -946,6 +949,7 @@ export function matchCommunicationConceptsToTiles(
 }
 
 export function createCommunicationOutputFromMatches(matches, options = {}) {
+  const receiverOutput = options.preserveAutomaticSource === true;
   return (matches || [])
     .filter(
       item =>
@@ -961,16 +965,16 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
           textOnly: true
         };
       }
-      const displayLabel =
-        item.tile.displayLabel ||
-        item.tile.tile.label ||
-        item.tile.tile.vocalization;
+      const rawTile = item.tile.tile;
+      const matchingVocalization = getCommunicationMatchingVocalization(rawTile);
+      const displayLabel = item.tile.displayLabel || rawTile.label || matchingVocalization;
+      const vocalization = receiverOutput ? matchingVocalization : rawTile.vocalization;
       const attribution = getPictogramAttribution(item.tile);
       // Receiving words and choosing a picture are separate operations. Only
       // an explicit manual replacement may change the received utterance.
       // Expression-board callers keep their existing tile utterances.
       const preserveSource =
-        options.preserveAutomaticSource === true &&
+        receiverOutput &&
         item.matchType !== 'manual' &&
         item.source !== 'manual' &&
         item.source !== 'corrected' &&
@@ -983,9 +987,10 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
         mediaType: item.tile.tile.mediaType,
         video: item.tile.tile.video,
         label: preserveSource ? item.token : displayLabel,
-        vocalization: preserveSource
-          ? item.token
-          : item.tile.tile.vocalization || displayLabel,
+        vocalization: preserveSource ? item.token : vocalization || displayLabel,
+        ...(!receiverOutput && rawTile.standaloneVocalization === true
+          ? { standaloneVocalization: true }
+          : {}),
         keyPath: item.tile.tile.keyPath,
         backgroundColor: item.tile.tile.backgroundColor,
         ...(isPrivatePerson(item.tile) ? { personId: item.tile.id } : {}),

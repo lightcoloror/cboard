@@ -20,7 +20,9 @@ import notificationsReducer from './components/Notifications/Notifications.reduc
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
 import {
+  defaultsBeforeSpokenVocabulary,
   migrateDefaultBodyLink,
+  migrateDefaultSpokenVocabulary,
   migrateDefaultMedicalLink,
   migrateConfirmedPictureChoices,
   migrateReviewedPictures,
@@ -146,6 +148,8 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
+const previousAdvancedDefaults = defaultsBeforeSpokenVocabulary(DEFAULT_BOARDS.advanced);
+
 export const boardMigrations = {
   0: state => {
     return {
@@ -163,35 +167,36 @@ export const boardMigrations = {
       syncMeta: state.board?.syncMeta ?? {}
     }
   }),
-  2: state => migrateReviewedDefaultGallery(state, DEFAULT_BOARDS.advanced),
-  3: state => migrateDefaultNurse(state, DEFAULT_BOARDS.advanced),
-  4: state => migrateDefaultNurse(state, DEFAULT_BOARDS.advanced),
-  5: state => migrateDownstairsAndColdDrink(state, DEFAULT_BOARDS.advanced),
+  2: state => migrateReviewedDefaultGallery(state, previousAdvancedDefaults),
+  3: state => migrateDefaultNurse(state, previousAdvancedDefaults),
+  4: state => migrateDefaultNurse(state, previousAdvancedDefaults),
+  5: state => migrateDownstairsAndColdDrink(state, previousAdvancedDefaults),
   6: state =>
     migrateReviewedPictures(state, [
-      ...DEFAULT_BOARDS.advanced,
+      ...previousAdvancedDefaults,
       ...DEFAULT_BOARDS.picSeePal
     ]),
   7: state =>
     migrateReviewedPictures(
       state,
-      [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal],
+      [...previousAdvancedDefaults, ...DEFAULT_BOARDS.picSeePal],
       7
     ),
   8: state =>
     migrateReviewedPictures(
       state,
-      [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal],
+      [...previousAdvancedDefaults, ...DEFAULT_BOARDS.picSeePal],
       8
     ),
   9: state =>
     migrateConfirmedPictureChoices(state, [
-      ...DEFAULT_BOARDS.advanced,
+      ...previousAdvancedDefaults,
       ...DEFAULT_BOARDS.picSeePal
     ]),
-  10: state => migrateDefaultMedicalLink(state, DEFAULT_BOARDS.advanced),
-  11: state => migrateReviewedPictures(state, DEFAULT_BOARDS.advanced, 11),
-  12: state => migrateDefaultBodyLink(state, DEFAULT_BOARDS.advanced)
+  10: state => migrateDefaultMedicalLink(state, previousAdvancedDefaults),
+  11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
+  12: state => migrateDefaultBodyLink(state, previousAdvancedDefaults),
+  13: state => migrateDefaultSpokenVocabulary(state, DEFAULT_BOARDS.advanced)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -217,7 +222,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 12,
+    version: 13,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };
