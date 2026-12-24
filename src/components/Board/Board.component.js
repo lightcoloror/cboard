@@ -32,6 +32,8 @@ import { NAVIGATION_BUTTONS_STYLE_SIDES } from '../Settings/Navigation/Navigatio
 import CommunicationSupportFeature from './CommunicationSupport';
 import ActionPictogramIcon from './CommunicationSupport/ActionPictogramIcon';
 import EmergencyCommunicationDialog from './CommunicationSupport/EmergencyCommunicationDialog.component';
+import floorHolder from '../../common/communicationSupport/floorHolder.json';
+import { getTileSpeechText } from '../../common/communicationSupport/expressionPlayback';
 import CommunicationAccessibilityDialog from './CommunicationSupport/CommunicationAccessibilityDialog.component';
 import { WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
 
@@ -605,7 +607,8 @@ export class Board extends Component {
           id: item.id || item.label,
           label: item.label,
           image: item.image || '',
-          vocalization: item.vocalization || ''
+          vocalization: item.vocalization || '',
+          ...(item.standaloneVocalization ? { standaloneVocalization: true } : {})
         })),
         candidateSentences: sentence ? [sentence] : [],
         selectedIndex: null
@@ -637,7 +640,8 @@ export class Board extends Component {
       const current = output[index];
       return current && card.id === (current.id || current.label) &&
         card.label === current.label && (card.image || '') === (current.image || '') &&
-        (card.vocalization || '') === (current.vocalization || '');
+        (card.vocalization || '') === (current.vocalization || '') &&
+        Boolean(card.standaloneVocalization) === Boolean(current.standaloneVocalization);
     });
     if (cards.length && !alreadyRestored) this.props.changeOutput(cards);
     this.setCoreMode('express', false);
@@ -1143,7 +1147,7 @@ export class Board extends Component {
     }));
   };
 
-  speakText = (text, onEnd) => {
+  speakText = (text, onEnd, speechOptions) => {
     const clean = String(text || '').trim();
     if (!clean) return;
     clearTimeout(this.localSpeakTimer);
@@ -1156,15 +1160,22 @@ export class Board extends Component {
     this.localSpeakTimer = timer;
     try {
       if (typeof this.props.speak === 'function') {
-        this.props.speak(clean, event => {
+        const handleEnd = event => {
           if (this.localSpeakTimer === timer) {
             clearTimeout(timer);
             finish();
           }
           if (typeof onEnd === 'function') onEnd(event);
-        });
+        };
+        if (speechOptions) this.props.speak(clean, handleEnd, speechOptions);
+        else this.props.speak(clean, handleEnd);
       }
     } catch (_) {}
+  };
+
+  speakFloorHolder = () => {
+    this.cancelAutoCountdown();
+    this.speakText(floorHolder.text, undefined, { preferStatic: true });
   };
 
   stopAllSpeech = (silent = false) => {
@@ -1381,8 +1392,9 @@ export class Board extends Component {
 
       clearInterval(this.autoCountdownTimer);
       this.autoCountdownTimer = null;
-      const literalCardsText = (this.props.output || [])
-        .map(item => item && (item.vocalization || item.label))
+      const cards = this.props.output || [];
+      const literalCardsText = cards
+        .map(item => getTileSpeechText(item, cards.length > 1))
         .filter(Boolean)
         .join('，');
       if (literalCardsText) {
@@ -2385,6 +2397,15 @@ export class Board extends Component {
             className="Board__zoneC CommunicationSupportPanel__suggestionDock"
             aria-label="候选与联想图卡"
           >
+            <button
+              type="button"
+              className="Board__floorHolder"
+              aria-label={floorHolder.text}
+              title={floorHolder.text}
+              onClick={this.speakFloorHolder}
+            >
+              <ExpressImeIcon kind="floorHolder" size={34} />
+            </button>
             {hasSelectedOutput ? (
               <button
                 type="button"

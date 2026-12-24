@@ -1,6 +1,7 @@
 import { createMigrate } from 'redux-persist';
 import { boardMigrations, createPersistenceContext } from '../../reducers';
 import {
+  defaultsBeforeSpokenVocabulary,
   migrateReviewedDefaultGallery,
   REVIEWED_GALLERY_BOARD_ID
 } from './defaultGalleryMigration';
@@ -9,7 +10,7 @@ import boards from '../../api/boards.json';
 import core from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const defaults = boards.advanced;
+const defaults = defaultsBeforeSpokenVocabulary(boards.advanced);
 const supplement = defaults.find(
   board => board.id === REVIEWED_GALLERY_BOARD_ID
 );
@@ -113,14 +114,28 @@ test('a deleted or user-edited supplemental board is not resurrected or overwrit
   expect(migrateReviewedDefaultGallery({}, defaults)).toEqual({});
 });
 
-test('the root persistence migration uses version 12 and a repeat reload does not duplicate cards', async () => {
+test('version 13 updates stock speech and preserves edited or deleted tiles', () => {
+  const root = boards.advanced.find(board => board.id === 'root');
+  const newNo = root.tiles.find(tile => tile.id === 'SkBQMRqpX5t-');
+  const { vocalization, standaloneVocalization, ...originalNo } = newNo;
+  const state = legacy();
+  state._persist.version = 12;
+  state.board.boards = [{ ...root, tiles: [originalNo] }];
+  expect(boardMigrations[13](state).board.boards[0].tiles[0]).toEqual(newNo);
+  state.board.boards[0].tiles = [{ ...originalNo, vocalization: '我不同意' }];
+  expect(boardMigrations[13](state)).toBe(state);
+  state.board.boards[0].tiles = [];
+  expect(boardMigrations[13](state)).toBe(state);
+});
+
+test('the root persistence migration uses version 13 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(12);
+  expect(rootConfig.version).toBe(13);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);

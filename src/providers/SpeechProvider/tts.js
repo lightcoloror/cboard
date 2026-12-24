@@ -1058,6 +1058,10 @@ const tts = {
       onend,
       onLocalVoices
     } = speakOptions;
+    if (speakOptions.preferStatic && speakOptions.staticPlan) {
+      return this._attemptStaticOrCloud(text, speakOptions, request);
+    }
+
     // Mandarin always uses the account-scoped fallback endpoint after offline playback.
     const voice = !hasChineseContent(text, lang) && hasCloudConsent()
       ? this.getVoiceByVoiceURI(voiceURI) : null;

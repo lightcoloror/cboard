@@ -78,6 +78,7 @@ import {
 import LoadingIcon from '../UI/LoadingIcon';
 import PinDialog from '../UI/PinDialog';
 import { resolveTileLabel } from '../../helpers';
+import { getTileSpeechText } from '../../common/communicationSupport/expressionPlayback';
 import {
   getCommunicationStorageScopeKey,
   loadPersonalImageRuntime
@@ -1244,7 +1245,7 @@ export class BoardContainer extends Component {
     const hasAction = tile.action && tile.action.startsWith('+');
 
     const say = (boardId = this.props.board?.id) => {
-      const toSpeak = !hasAction ? tile.vocalization || tile.label : null;
+      const toSpeak = !hasAction ? getTileSpeechText(tile) : null;
       if (tile.sound) {
         this.playAudio(tile.sound, toSpeak, boardId);
       } else {

@@ -90,6 +90,32 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     jest.useRealTimers();
   });
 
+  test('the Zone C floor holder speaks once and preserves the selected cards', () => {
+    const output = Object.freeze([
+      Object.freeze({ id: 'i', label: '我' }),
+      Object.freeze({ id: 'pain', label: '疼' })
+    ]);
+    const speak = jest.fn();
+    const changeOutput = jest.fn();
+    const wrapper = shallow(
+      <Board intl={intlMock} board={{ id: 'root', tiles: [] }}
+        output={output} speak={speak} changeOutput={changeOutput} />
+    );
+    wrapper.setState({ coreMode: 'express' });
+
+    const button = wrapper.find('.Board__zoneC').find('button.Board__floorHolder');
+    expect(button.find(ExpressImeIcon).prop('kind')).toBe('floorHolder');
+    expect(button.find('span')).toHaveLength(0);
+    button.simulate('click');
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledWith('等一下，我在找图，请别急', expect.any(Function), {
+      preferStatic: true
+    });
+    expect(changeOutput).not.toHaveBeenCalled();
+    expect(wrapper.instance().props.output.map(tile => tile.id)).toEqual(['i', 'pain']);
+    wrapper.unmount();
+  });
+
   test('defaults to receive mode on first visit, hides patient zones B/C/D, and persists mode changes', () => {
     const wrapper = shallow(
       <Board

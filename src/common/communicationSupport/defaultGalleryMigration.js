@@ -8,6 +8,70 @@ const LINK_ID = 'tuyujia-reviewed-common-link';
 const copy = value => JSON.parse(JSON.stringify(value));
 const MEDICAL_LINK_ID = 'tuyujia-home-medical';
 
+const PREVIOUS_VOCALIZATIONS = {
+  'pi-home-pain': '我痛',
+  'pi-quick-pain': '我痛',
+  'pi-core-no': '不',
+  'pi-repair-wait': '请等一下'
+};
+const NEW_CARE_TILE_IDS = new Set(['tyj-feel-cold', 'tyj-here-hurts']);
+
+function priorSpokenTile(tile) {
+  const { standaloneVocalization, vocalization, ...previous } = tile;
+  if (!standaloneVocalization) return tile;
+  if (PREVIOUS_VOCALIZATIONS[tile.id]) previous.vocalization = PREVIOUS_VOCALIZATIONS[tile.id];
+  return previous;
+}
+
+// Older migrations match their original stock tile layouts.
+export function defaultsBeforeSpokenVocabulary(defaults) {
+  return defaults.map(board => ({
+    ...board,
+    tiles: board.tiles.filter(tile => !NEW_CARE_TILE_IDS.has(tile.id)).map(priorSpokenTile)
+  }));
+}
+
+export function migrateDefaultSpokenVocabulary(state, defaults) {
+  if (!Array.isArray(state?.board?.boards)) return state;
+  let changed = false;
+  const boards = state.board.boards.map(board => {
+    if (state.board.syncMeta?.[board.id]?.isDeleted) return board;
+    const template = defaults.find(item => item.id === board.id);
+    if (!template || board.email !== template.email || !Array.isArray(board.tiles)) return board;
+
+    const revisedTiles = new Map();
+    const newTiles = [];
+    for (const tile of template.tiles) {
+      if (NEW_CARE_TILE_IDS.has(tile.id)) {
+        newTiles.push(tile);
+      } else if (tile.standaloneVocalization) {
+        revisedTiles.set(tile.id, {
+          previous: priorSpokenTile(tile),
+          vocalization: tile.vocalization
+        });
+      }
+    }
+
+    let tilesChanged = false;
+    const tiles = board.tiles.map(tile => {
+      const revision = revisedTiles.get(tile.id);
+      if (!revision || !isEqual(tile, revision.previous)) return tile;
+      tilesChanged = true;
+      return { ...tile, vocalization: revision.vocalization, standaloneVocalization: true };
+    });
+    // Append new cards only on unmodified, non-fixed stock boards.
+    if (newTiles.length && !board.grid && !board.isFixed &&
+        isEqual(tiles, template.tiles.filter(tile => !NEW_CARE_TILE_IDS.has(tile.id)))) {
+      tiles.push(...newTiles.map(copy));
+      tilesChanged = true;
+    }
+    if (!tilesChanged) return board;
+    changed = true;
+    return { ...board, tiles };
+  });
+  return changed ? { ...state, board: { ...state.board, boards } } : state;
+}
+
 export function migrateReviewedDefaultGallery(state, defaultBoards) {
   if (!state?.board || !Array.isArray(state.board.boards)) return state;
   const template = defaultBoards.find(

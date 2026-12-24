@@ -193,6 +193,23 @@ describe('R-002 speech fast-check, 4-cause failure prompts, and controlled cloud
     expect(API.getCommunicationAiHealth).not.toHaveBeenCalled();
   });
 
+  test('plays the exact floor holder clip offline before probing a silent native engine', async () => {
+    const { text } = require('../../../common/communicationSupport/floorHolder.json');
+    const entries = require('../staticMandarinEntries.json');
+    setNavigatorOnline(false);
+    const done = jest.fn();
+    const pending = tts.speak(text, { onend: done, preferStatic: true });
+    await flush();
+    expect(platform.speak).not.toHaveBeenCalled();
+    expect(audio.src).toContain('/audio/zh-CN/' + entries[text.normalize('NFKC')]);
+    expect(playClip).toHaveBeenCalledTimes(1);
+    audio.onended();
+    await pending;
+    expect(done).toHaveBeenCalledWith(undefined);
+    expect(tts.getLastSpeechMeta()).toMatchObject({ source: 'static' });
+    expect(API.synthesizeCommunicationSpeech).not.toHaveBeenCalled();
+  });
+
   test('a silent default engine is canceled at 1.2s, then the exact S02 clip plays offline', async () => {
     const entries = require('../staticMandarinEntries.json');
     platform.speak.mockImplementationOnce(() => {});

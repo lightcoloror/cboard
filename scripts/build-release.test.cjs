@@ -16,7 +16,13 @@ test('the bundled Mandarin index matches the complete pack and stays within 3.5 
   const files = ['manifest.json', ...Object.values(index)].sort();
   assert.deepEqual(fs.readdirSync(packPath).sort(), files);
   assert(files.reduce((bytes, file) => bytes + fs.statSync(path.join(packPath, file)).size, 0) <= 3_500_000);
-  for (const text of [...pack.emergency, ...pack.starters]) assert(index[text]);
+  const { text } = require('../src/common/communicationSupport/floorHolder.json');
+  assert.equal(pack.floorHolder, text.normalize('NFKC'));
+  for (const phrase of [
+    ...pack.emergency, ...pack.starters, pack.floorHolder,
+    '不要', '我这里疼', '请等一下', '我觉得冷', '我觉得热',
+    '我背痛', '我头痛', '我牙痛'
+  ]) assert(index[phrase], `missing static clip for ${phrase}`);
 });
 
 test('packages both channels without caching version manifests, excludes foreign locales, and includes offline gap assets', async t => {
