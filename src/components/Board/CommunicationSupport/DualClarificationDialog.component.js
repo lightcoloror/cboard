@@ -1,62 +1,125 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import {
   buildCommunicationTileCatalog,
   matchTextToCommunicationTiles
 } from '../../../common/communicationSupport/symbolMatching';
+import { isReceiverPunctuation } from '../../../common/communicationSupport/receiverContract';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import PatientVisualIcon from './PatientVisualIcons';
 
-function parsePartnerContrastTerms(raw) {
-  const cleaned = String(raw || '')
-    .replace(/[？?！!。；;]/g, ' ')
+export const MAX_CLARIFY_INPUT_LENGTH = 80;
+
+const EXPLICIT_CONTRAST_SEPARATOR_RE = /\s*(?:还是|或者说|或者|或|vs|VS|\/|／|、|,|，|；|;|\|)\s*/;
+const NEGATION_OR_QUALIFIER_RE = /(?:不要|不想|不能|不是|没有|没|别|不|唔|冇|非|无|[零一二两三四五六七八九十百千0-9]+[个杯块片碗口次只张瓶份双])/u;
+
+let fallbackSessionCounter = 0;
+
+function stripLeadingQuestionFrame(part) {
+  const trimmed = String(part || '').trim();
+  if (!trimmed) return '';
+  // Preserve negation/qualifier prefixes instead of stripping meaning.
+  if (trimmed.length > 2 && /^(?:你是|你要|你想)/.test(trimmed)) {
+    return trimmed.replace(/^(?:你是|你要|你想)/, '').trim();
+  }
+  return trimmed;
+}
+
+export function parsePartnerContrastTerms(raw) {
+  const rawText = String(raw || '').trim();
+  if (!rawText) {
+    return { error: 'empty', terms: [] };
+  }
+  if (Array.from(rawText).length > MAX_CLARIFY_INPUT_LENGTH) {
+    return { error: 'too_long', terms: [] };
+  }
+
+  const cleaned = rawText
+    .replace(/[？?！!。]+/g, ' ')
     .trim()
     .replace(/[吗呢吧]+$/g, '')
     .trim();
-  if (!cleaned) return [];
-  const parts = cleaned
-    .split(/\s*(?:还是|或者说|或者|或|vs|VS|\/|／|、|,|，|\s+)\s*/)
-    .map(part =>
-      part.length > 2
-        ? part.replace(/^(?:你是|你要|你想|你|是)/, '').trim()
-        : part.trim()
-    )
+  if (!cleaned) {
+    return { error: 'empty', terms: [] };
+  }
+
+  // Prefer explicit contrast separators so spaces inside a single phrase are not torn apart.
+  let rawParts = cleaned
+    .split(EXPLICIT_CONTRAST_SEPARATOR_RE)
+    .map(stripLeadingQuestionFrame)
     .filter(Boolean);
+
+  if (rawParts.length <= 1 && /\s+/.test(cleaned)) {
+    rawParts = cleaned
+      .split(/\s+/)
+      .map(stripLeadingQuestionFrame)
+      .filter(Boolean);
+  }
+
   const unique = [];
-  parts.forEach(term => {
+  rawParts.forEach(term => {
     if (!unique.includes(term)) unique.push(term);
   });
-  return unique.slice(0, 3);
+
+  if (unique.length < 2) {
+    return { error: 'too_few', terms: unique };
+  }
+  if (unique.length > 3) {
+    return { error: 'too_many', terms: unique };
+  }
+
+  return { error: null, terms: unique };
 }
 
-function resolveOptionVisual(term, boards, intl, catalog) {
-  const direct = catalog.find(
+export function resolveOptionVisual(term, boards, intl, catalog) {
+  const cleanTerm = String(term || '').trim();
+  const direct = (catalog || []).find(
     item =>
       item?.tile?.image &&
-      (item.displayLabel === term ||
-        (item.labels || []).includes(term) ||
-        (item.synonyms || []).includes(term))
+      (item.displayLabel === cleanTerm ||
+        (item.labels || []).includes(cleanTerm) ||
+        (item.synonyms || []).includes(cleanTerm))
   );
   if (direct) {
-    return { image: direct.tile.image, label: term };
+    return { image: direct.tile.image, label: cleanTerm, needsPicture: false };
   }
+
+  // Do not turn a negated, quantified, or multi-concept phrase into a single misleading picture.
+  if (NEGATION_OR_QUALIFIER_RE.test(cleanTerm)) {
+    return { image: '', label: cleanTerm, needsPicture: true };
+  }
+
   try {
-    const matched = matchTextToCommunicationTiles(term, boards || [], { intl });
-    const firstWithImage = (matched?.matches || []).find(
-      item => item?.tile && !item.tile.textOnly && item.tile.tile?.image
+    const matched = matchTextToCommunicationTiles(cleanTerm, boards || [], {
+      intl
+    });
+    const meaningful = (matched?.matches || []).filter(
+      item => item && !isReceiverPunctuation(item.token)
     );
-    if (firstWithImage) {
-      return { image: firstWithImage.tile.tile.image, label: term };
+    if (
+      meaningful.length === 1 &&
+      meaningful[0].token === cleanTerm &&
+      meaningful[0].tile &&
+      !meaningful[0].tile.textOnly &&
+      meaningful[0].tile.tile?.image
+    ) {
+      return {
+        image: meaningful[0].tile.tile.image,
+        label: cleanTerm,
+        needsPicture: false
+      };
     }
   } catch (_) {
-    // Fallback to universal text-card SVG below.
+    // Fallback to explicit text-card + pending-picture badge below.
   }
-  return { image: '', label: term };
+  return { image: '', label: cleanTerm, needsPicture: true };
 }
 
 export default function DualClarificationDialog({
   open,
+  sessionId,
+  source = 'express',
   originalItems,
   originalSentence,
   initialStuckIndices,
@@ -66,6 +129,7 @@ export default function DualClarificationDialog({
   onSpeak,
   onCancelSpeech,
   onPatientConfirm,
+  onPatientOverturn,
   onClose
 }) {
   const [flipped, setFlipped] = useState(false);
@@ -84,31 +148,80 @@ export default function DualClarificationDialog({
   const partnerInputRef = useRef(null);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
+  const isComposingRef = useRef(false);
+  const sessionTokenRef = useRef(0);
+  const activeSessionIdRef = useRef('');
+  const confirmationIdRef = useRef('');
+  const confirmedActiveRef = useRef(false);
+  const voiceOwnedRef = useRef(false);
+  const isOpenRef = useRef(false);
+  const lastSessionKeyRef = useRef(null);
 
   const catalog = useMemo(
     () => buildCommunicationTileCatalog(boards || [], intl),
     [boards, intl]
   );
 
+  // Preserve original sourceIndex before filtering empty labels so preMarked never drifts.
   const normalizedOriginal = useMemo(
     () =>
       (Array.isArray(originalItems) ? originalItems : [])
-        .filter(item => item && String(item.label || '').trim())
         .map((item, idx) => ({
-          id: item.id || `orig-${idx}`,
-          label: String(item.label || '').trim(),
-          image: item.textOnly ? '' : item.image || ''
-        })),
+          sourceIndex: idx,
+          id: item?.id || `orig-${idx}`,
+          label: String(item?.label || '').trim(),
+          image: item?.textOnly ? '' : item?.image || ''
+        }))
+        .filter(item => item.label),
     [originalItems]
   );
 
+  const stopLocalAudioAndVoice = useCallback(() => {
+    sessionTokenRef.current += 1;
+    if (typeof onCancelSpeech === 'function') {
+      onCancelSpeech();
+    }
+    if (voiceOwnedRef.current || speech?.isListening) {
+      if (typeof speech?.abortListening === 'function') {
+        speech.abortListening();
+      } else if (typeof speech?.stopListening === 'function') {
+        speech.stopListening();
+      }
+      voiceOwnedRef.current = false;
+    }
+  }, [onCancelSpeech, speech]);
+
   useEffect(() => {
-    if (!open) return;
+    isOpenRef.current = Boolean(open);
+    if (!open) {
+      if (lastSessionKeyRef.current !== null) {
+        stopLocalAudioAndVoice();
+        lastSessionKeyRef.current = null;
+      }
+      return;
+    }
+    const nextSessionKey = sessionId || '__opened__';
+    if (lastSessionKeyRef.current === nextSessionKey) {
+      return;
+    }
+    lastSessionKeyRef.current = nextSessionKey;
+    sessionTokenRef.current += 1;
+    const resolvedSessionId =
+      sessionId || `session-${++fallbackSessionCounter}`;
+    activeSessionIdRef.current = resolvedSessionId;
+    confirmationIdRef.current = `dual-clarify-${resolvedSessionId}`;
+    confirmedActiveRef.current = false;
+    voiceOwnedRef.current = false;
+    isComposingRef.current = false;
+
     setFlipped(false);
+    const validSourceIndices = new Set(
+      normalizedOriginal.map(item => item.sourceIndex)
+    );
     const validStuck = (Array.isArray(initialStuckIndices)
       ? initialStuckIndices
       : []
-    ).filter(idx => idx >= 0 && idx < normalizedOriginal.length);
+    ).filter(idx => validSourceIndices.has(idx));
     setStuckIndices(validStuck);
     setPartnerInput('');
     setOptions([]);
@@ -117,12 +230,29 @@ export default function DualClarificationDialog({
     setConfirmedItem(null);
     setNotice('');
     if (mainRef.current) mainRef.current.scrollTop = 0;
-  }, [open, initialStuckIndices, normalizedOriginal.length]);
+  }, [open, sessionId, initialStuckIndices, normalizedOriginal, stopLocalAudioAndVoice]);
 
-  function syncFlipPager() {
+  useEffect(() => {
+    return () => {
+      isOpenRef.current = false;
+      sessionTokenRef.current += 1;
+      if (voiceOwnedRef.current) {
+        if (typeof speech?.abortListening === 'function') {
+          speech.abortListening();
+        } else if (typeof speech?.stopListening === 'function') {
+          speech.stopListening();
+        }
+        voiceOwnedRef.current = false;
+      }
+    };
+  }, [speech]);
+
+  const syncFlipPager = useCallback(() => {
     const el = mainRef.current;
     if (!el || !flipped) {
       setShowFlipPager(false);
+      setCanPageUp(false);
+      setCanPageDown(false);
       return;
     }
     const overflow = el.scrollHeight > el.clientHeight + 4;
@@ -130,22 +260,60 @@ export default function DualClarificationDialog({
     if (overflow) {
       setCanPageUp(el.scrollTop > 2);
       setCanPageDown(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+    } else {
+      setCanPageUp(false);
+      setCanPageDown(false);
+    }
+  }, [flipped]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    syncFlipPager();
+    const el = mainRef.current;
+    let observer = null;
+    if (el && typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(() => syncFlipPager());
+      observer.observe(el);
+    }
+    const handleResize = () => syncFlipPager();
+    window.addEventListener('resize', handleResize);
+    return () => {
+      if (observer) observer.disconnect();
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [open, flipped, options.length, stuckIndices.length, status, notice, syncFlipPager]);
+
+  function revokeActiveConfirmation(reason) {
+    if (!confirmedActiveRef.current && status !== 'confirmed' && !confirmedItem) {
+      return;
+    }
+    confirmedActiveRef.current = false;
+    setConfirmedItem(null);
+    if (typeof onPatientOverturn === 'function') {
+      onPatientOverturn({
+        confirmationId: confirmationIdRef.current,
+        sessionId: activeSessionIdRef.current,
+        source,
+        reason
+      });
     }
   }
 
-  useEffect(() => {
-    if (!open) return;
-    syncFlipPager();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, flipped, options.length, stuckIndices.length, status]);
+  function handleRequestClose() {
+    stopLocalAudioAndVoice();
+    onClose?.();
+  }
 
-  function handleToggleStuck(index) {
+  function handleToggleStuck(sourceIndex) {
     setStuckIndices(current => {
-      const exists = current.includes(index);
+      const exists = current.includes(sourceIndex);
       const next = exists
-        ? current.filter(val => val !== index)
-        : [...current, index];
-      const label = normalizedOriginal[index]?.label || '';
+        ? current.filter(val => val !== sourceIndex)
+        : [...current, sourceIndex];
+      const target = normalizedOriginal.find(
+        item => item.sourceIndex === sourceIndex
+      );
+      const label = target?.label || '';
       setNotice(
         exists
           ? `已取消标记「${label}」`
@@ -153,54 +321,60 @@ export default function DualClarificationDialog({
       );
       return next;
     });
-    if (status === 'confirmed') {
+    if (status === 'confirmed' || confirmedActiveRef.current) {
+      revokeActiveConfirmation('mark_stuck');
       setStatus('waiting');
-      setConfirmedItem(null);
     }
   }
 
   function handlePartnerGenerate(rawText) {
-    const terms = parsePartnerContrastTerms(
-      rawText !== undefined ? rawText : partnerInput
-    );
-    if (!terms.length) {
-      setNotice('请输入 2 到 3 个对比词，例如「热水 还是 温水」。');
+    const candidateText = rawText !== undefined ? rawText : partnerInput;
+    const parsed = parsePartnerContrastTerms(candidateText);
+    if (parsed.error === 'too_long') {
+      setNotice(
+        `输入太长（最多 ${MAX_CLARIFY_INPUT_LENGTH} 字），请精简为 2 到 3 个对比词，原文已保留。`
+      );
       return;
     }
-    const built = terms.map((term, idx) => {
+    if (parsed.error === 'too_many') {
+      setNotice('一次最多放 3 个对比选项，请精简后再出图（原文已保留）。');
+      return;
+    }
+    if (parsed.error || parsed.terms.length < 2) {
+      setNotice('请输入 2 到 3 个不同的对比词，例如「热水 还是 温水」。');
+      return;
+    }
+
+    if (status === 'confirmed' || confirmedActiveRef.current) {
+      revokeActiveConfirmation('regenerate_options');
+    }
+
+    const built = parsed.terms.map((term, idx) => {
       const visual = resolveOptionVisual(term, boards, intl, catalog);
       return {
         id: `cl-opt-${idx}-${term}`,
         label: visual.label,
         image: visual.image,
+        needsPicture: Boolean(visual.needsPicture),
         isOther: false
       };
     });
-    if (built.length <= 2) {
-      built.push({
-        id: 'cl-opt-other',
-        label: '换一个',
-        image: '',
-        isOther: true
-      });
-    }
     setOptions(built);
     setPickedIndex(null);
     setStatus('waiting');
     setConfirmedItem(null);
-    setNotice('已出对比大图，请由 TA 本人指选并点「就是这个」确认。');
+    setNotice(
+      built.some(item => item.needsPicture)
+        ? '已出对比选项（部分语义暂为待补图文字卡），请由 TA 本人指选并点「就是这个」确认。'
+        : '已出对比大图，请由 TA 本人指选并点「就是这个」确认。'
+    );
   }
 
   function handleSelectOption(index) {
     const opt = options[index];
-    if (!opt) return;
-    if (opt.isOther) {
-      setPickedIndex(null);
-      setStatus('needOther');
-      setConfirmedItem(null);
-      setNotice('TA 想换别的，请在底部给新的一组对比图。');
-      partnerInputRef.current?.focus();
-      return;
+    if (!opt || opt.isOther) return;
+    if (status === 'confirmed' || confirmedActiveRef.current) {
+      revokeActiveConfirmation('reselect_option');
     }
     // Selecting a card ONLY stages the choice; patient must tap "就是这个" to lock confirmation.
     setPickedIndex(index);
@@ -209,22 +383,38 @@ export default function DualClarificationDialog({
     setNotice(`TA 指到了「${opt.label}」，请再点绿色「就是这个」锁定确认。`);
   }
 
+  const pickedOption =
+    pickedIndex !== null && options[pickedIndex] && !options[pickedIndex].isOther
+      ? options[pickedIndex]
+      : null;
+
   function handleConfirmYes() {
-    const picked = pickedIndex !== null ? options[pickedIndex] : null;
-    let target = null;
-    if (picked && !picked.isOther) {
-      target = { label: picked.label, image: picked.image };
-    } else if (normalizedOriginal.length > 0) {
-      target = {
-        label:
-          originalSentence ||
-          normalizedOriginal.map(item => item.label).join(' · '),
-        image: normalizedOriginal[0].image
-      };
-    } else {
-      setNotice('请先在底部输入对比词出图，或先选一张图卡。');
+    if (!pickedOption) {
+      setNotice('请先让 TA 点选上方 1 张对比图卡，再点绿色「就是这个」确认。');
       return;
     }
+    const target = {
+      confirmationId: confirmationIdRef.current,
+      sessionId: activeSessionIdRef.current,
+      source,
+      label: pickedOption.label,
+      image: pickedOption.image,
+      pickedItem: {
+        id: pickedOption.id,
+        label: pickedOption.label,
+        image: pickedOption.image,
+        textOnly: !pickedOption.image
+      },
+      originalSentence: String(originalSentence || ''),
+      originalItems: normalizedOriginal.map(item => ({
+        id: item.id,
+        label: item.label,
+        image: item.image,
+        textOnly: !item.image
+      })),
+      stuckIndices: stuckIndices.slice()
+    };
+    confirmedActiveRef.current = true;
     setConfirmedItem(target);
     setStatus('confirmed');
     setNotice(`TA 本人已锁定确认：「${target.label}」（随时可点「改口」）`);
@@ -235,6 +425,9 @@ export default function DualClarificationDialog({
 
   function handleRejectNo() {
     if (typeof onCancelSpeech === 'function') onCancelSpeech();
+    if (status === 'confirmed' || confirmedActiveRef.current) {
+      revokeActiveConfirmation('rejected');
+    }
     setPickedIndex(null);
     setStatus('rejected');
     setConfirmedItem(null);
@@ -242,6 +435,10 @@ export default function DualClarificationDialog({
   }
 
   function handleSwapOther() {
+    if (typeof onCancelSpeech === 'function') onCancelSpeech();
+    if (status === 'confirmed' || confirmedActiveRef.current) {
+      revokeActiveConfirmation('swap_other');
+    }
     setPickedIndex(null);
     setOptions([]);
     setStatus('needOther');
@@ -267,9 +464,11 @@ export default function DualClarificationDialog({
   }
 
   function handleOverturn() {
+    if (typeof onCancelSpeech === 'function') onCancelSpeech();
+    revokeActiveConfirmation('overturn');
     setStatus('waiting');
     setConfirmedItem(null);
-    setNotice('已改口撤回锁定，可重新指选或换一组图卡。');
+    setNotice('已改口撤回锁定与确认记录，可重新指选或换一组图卡。');
   }
 
   function handlePartnerVoice() {
@@ -279,24 +478,40 @@ export default function DualClarificationDialog({
       return;
     }
     if (speech.isListening) {
+      voiceOwnedRef.current = false;
       speech.stopListening?.();
       return;
     }
+    const capturedToken = sessionTokenRef.current;
+    voiceOwnedRef.current = true;
     speech.startListening?.(
       finalText => {
+        voiceOwnedRef.current = false;
+        if (capturedToken !== sessionTokenRef.current || !isOpenRef.current) {
+          return false;
+        }
         const text = String(finalText || '').trim();
-        if (!text) return;
+        if (!text) return undefined;
         setPartnerInput(text);
         handlePartnerGenerate(text);
+        return undefined;
       },
       { language: 'zh-CN' }
     );
   }
 
   function handleToggleFlip() {
+    const el = mainRef.current;
+    const prevMax = el ? Math.max(0, el.scrollHeight - el.clientHeight) : 0;
+    const prevRatio = el && prevMax > 0 ? el.scrollTop / prevMax : 0;
+    dragRef.current = null;
+    suppressClickRef.current = false;
     setFlipped(prev => {
       const next = !prev;
-      if (mainRef.current) mainRef.current.scrollTop = 0;
+      if (el) {
+        const nextMax = Math.max(0, el.scrollHeight - el.clientHeight);
+        el.scrollTop = Math.round(prevRatio * nextMax);
+      }
       setNotice(
         next
           ? '已开启面对面翻转（对面正向阅读，滑动方向已自动对齐）'
@@ -308,9 +523,11 @@ export default function DualClarificationDialog({
 
   function handleWheel(event) {
     if (!flipped || !mainRef.current) return;
-    if (mainRef.current.scrollHeight <= mainRef.current.clientHeight + 2) return;
+    const el = mainRef.current;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    if (maxScroll <= 2) return;
     event.preventDefault();
-    mainRef.current.scrollTop -= event.deltaY;
+    el.scrollTop = Math.min(maxScroll, Math.max(0, el.scrollTop - event.deltaY));
     syncFlipPager();
   }
 
@@ -322,29 +539,53 @@ export default function DualClarificationDialog({
       id: event.pointerId,
       startY: event.clientY,
       startScroll: mainRef.current.scrollTop,
-      moved: false
+      moved: false,
+      captured: false
     };
   }
 
   function handlePointerMove(event) {
     const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId || !flipped || !mainRef.current) {
+    const el = mainRef.current;
+    if (!drag || drag.id !== event.pointerId || !flipped || !el) {
       return;
     }
     const dy = event.clientY - drag.startY;
     if (!drag.moved && Math.abs(dy) > 6) {
       drag.moved = true;
+      if (!drag.captured && typeof event.currentTarget?.setPointerCapture === 'function') {
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.captured = true;
+        } catch (_) {
+          // Synthetic events without active pointers can skip capture safely.
+        }
+      }
     }
     if (drag.moved) {
-      mainRef.current.scrollTop = drag.startScroll + dy;
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      el.scrollTop = Math.min(maxScroll, Math.max(0, drag.startScroll + dy));
       syncFlipPager();
     }
   }
 
   function handlePointerEnd(event) {
     const drag = dragRef.current;
-    if (!drag || (event && event.pointerId !== drag.id)) return;
+    if (!drag || (event && event.pointerId !== undefined && event.pointerId !== drag.id)) {
+      return;
+    }
+    if (drag.captured && typeof event?.currentTarget?.releasePointerCapture === 'function') {
+      try {
+        event.currentTarget.releasePointerCapture(drag.id);
+      } catch (_) {
+        // Already released.
+      }
+    }
     suppressClickRef.current = drag.moved;
+    dragRef.current = null;
+  }
+
+  function handleLostPointerCapture() {
     dragRef.current = null;
   }
 
@@ -357,8 +598,10 @@ export default function DualClarificationDialog({
   }
 
   const stuckLabels = stuckIndices
-    .map(idx => normalizedOriginal[idx]?.label)
+    .map(idx => normalizedOriginal.find(item => item.sourceIndex === idx)?.label)
     .filter(Boolean);
+
+  const partnerInputLength = Array.from(partnerInput.trim()).length;
 
   if (!open) return null;
 
@@ -366,7 +609,7 @@ export default function DualClarificationDialog({
     <Dialog
       fullScreen
       open={open}
-      onClose={onClose}
+      onClose={handleRequestClose}
       PaperProps={{
         className: 'DualClarification__paper',
         style: { backgroundColor: '#f4f7f6', opacity: 1 }
@@ -379,7 +622,7 @@ export default function DualClarificationDialog({
           <button
             type="button"
             className="DualClarification__headBtn"
-            onClick={onClose}
+            onClick={handleRequestClose}
             aria-label="返回原页面"
           >
             <PatientVisualIcon kind="back" size={18} />
@@ -422,7 +665,7 @@ export default function DualClarificationDialog({
           </div>
         )}
 
-        {/* Single Vertical Scroll Container (rotates as a whole in 180° mode so scroll direction stays natural) */}
+        {/* Single Vertical Scroll Container (rotates as a whole in 180° mode; single scroll owner) */}
         <div
           ref={mainRef}
           className={`DualClarification__main${flipped ? ' is-flipped' : ''}`}
@@ -433,45 +676,9 @@ export default function DualClarificationDialog({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
+          onLostPointerCapture={handleLostPointerCapture}
           onClickCapture={handleMainClickCapture}
         >
-          {flipped && showFlipPager && (
-            <div className="DualClarification__flipPager">
-              <button
-                type="button"
-                className="DualClarification__pagerBtn"
-                disabled={!canPageUp}
-                onClick={() => {
-                  if (!mainRef.current) return;
-                  mainRef.current.scrollTop = Math.max(
-                    0,
-                    mainRef.current.scrollTop - 180
-                  );
-                  syncFlipPager();
-                }}
-              >
-                <PatientVisualIcon kind="chevronUp" size={18} />
-                <span>看上面</span>
-              </button>
-              <button
-                type="button"
-                className="DualClarification__pagerBtn"
-                disabled={!canPageDown}
-                onClick={() => {
-                  if (!mainRef.current) return;
-                  mainRef.current.scrollTop = Math.min(
-                    mainRef.current.scrollHeight,
-                    mainRef.current.scrollTop + 180
-                  );
-                  syncFlipPager();
-                }}
-              >
-                <PatientVisualIcon kind="chevronDown" size={18} />
-                <span>看下面</span>
-              </button>
-            </div>
-          )}
-
           {/* Segment 1: Original Sentence Picture Sequence (Locked, Tap to Mark "卡这里") */}
           <section
             className="DualClarification__section"
@@ -489,18 +696,18 @@ export default function DualClarificationDialog({
                 role="list"
                 aria-label="原句大图卡序列"
               >
-                {normalizedOriginal.map((item, idx) => {
-                  const isStuck = stuckIndices.includes(idx);
+                {normalizedOriginal.map(item => {
+                  const isStuck = stuckIndices.includes(item.sourceIndex);
                   return (
                     <button
-                      key={`${item.id}-${idx}`}
+                      key={`${item.id}-${item.sourceIndex}`}
                       type="button"
                       role="listitem"
                       className={`DualClarification__origCard${
                         isStuck ? ' is-stuck' : ''
                       }`}
                       aria-pressed={isStuck}
-                      onClick={() => handleToggleStuck(idx)}
+                      onClick={() => handleToggleStuck(item.sourceIndex)}
                     >
                       {isStuck && (
                         <span className="DualClarification__stuckBadge">
@@ -577,9 +784,9 @@ export default function DualClarificationDialog({
                     ? 'TA 标出不对'
                     : status === 'needOther'
                     ? '请家属换一组'
-                    : pickedIndex !== null && options[pickedIndex]
-                    ? `已指「${options[pickedIndex].label}」· 点「就是这个」确认`
-                    : '等 TA 点确认'}
+                    : pickedOption
+                    ? `已指「${pickedOption.label}」· 点「就是这个」确认`
+                    : '先点 1 张图卡，再点确认'}
                 </span>
               </span>
             </div>
@@ -628,7 +835,7 @@ export default function DualClarificationDialog({
               </div>
             )}
 
-            {/* 2–3 Big Contrast Picture Cards */}
+            {/* 2–3 Real Contrast Picture Cards (no fake "换一个" filler card) */}
             {options.length > 0 ? (
               <div
                 className={`DualClarification__contrastGrid${
@@ -644,8 +851,8 @@ export default function DualClarificationDialog({
                       key={opt.id}
                       type="button"
                       className={`DualClarification__optCard${
-                        opt.isOther ? ' DualClarification__optCard--other' : ''
-                      }${picked ? ' is-picked' : ''}`}
+                        picked ? ' is-picked' : ''
+                      }${opt.needsPicture ? ' is-pending-picture' : ''}`}
                       aria-pressed={picked}
                       onClick={() => handleSelectOption(idx)}
                     >
@@ -657,9 +864,7 @@ export default function DualClarificationDialog({
                           <PatientVisualIcon kind="yes" size={14} />
                         </span>
                       )}
-                      {opt.isOther ? (
-                        <PatientVisualIcon kind="swap" size={40} />
-                      ) : opt.image ? (
+                      {opt.image ? (
                         <LocalSnapshotImage
                           src={opt.image}
                           allowPackaged
@@ -670,6 +875,12 @@ export default function DualClarificationDialog({
                         <PatientVisualIcon kind="textCard" size={40} />
                       )}
                       <span>{opt.label}</span>
+                      {opt.needsPicture && (
+                        <span className="DualClarification__pendingPicBadge">
+                          <PatientVisualIcon kind="warn" size={12} />
+                          <span>待补图</span>
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -690,7 +901,12 @@ export default function DualClarificationDialog({
               <button
                 type="button"
                 className="DualClarification__keyBtn DualClarification__keyBtn--yes"
-                disabled={status === 'confirmed'}
+                disabled={status === 'confirmed' || !pickedOption}
+                aria-label={
+                  pickedOption
+                    ? `就是这个：${pickedOption.label}`
+                    : '就是这个（请先选图卡）'
+                }
                 onClick={handleConfirmYes}
               >
                 <PatientVisualIcon kind="yes" size={26} />
@@ -743,6 +959,52 @@ export default function DualClarificationDialog({
           </section>
         </div>
 
+        {/* External Flip Pager: sits OUTSIDE scroll container so toggling never changes scrollHeight */}
+        {flipped && showFlipPager && (
+          <div
+            className="DualClarification__flipPager DualClarification__flipPager--external"
+            role="group"
+            aria-label="面对面翻页辅助"
+          >
+            <button
+              type="button"
+              className="DualClarification__pagerBtn"
+              disabled={!canPageUp}
+              onClick={() => {
+                if (!mainRef.current) return;
+                mainRef.current.scrollTop = Math.max(
+                  0,
+                  mainRef.current.scrollTop - 180
+                );
+                syncFlipPager();
+              }}
+            >
+              <PatientVisualIcon kind="chevronUp" size={18} />
+              <span>看上面</span>
+            </button>
+            <button
+              type="button"
+              className="DualClarification__pagerBtn"
+              disabled={!canPageDown}
+              onClick={() => {
+                if (!mainRef.current) return;
+                const maxScroll = Math.max(
+                  0,
+                  mainRef.current.scrollHeight - mainRef.current.clientHeight
+                );
+                mainRef.current.scrollTop = Math.min(
+                  maxScroll,
+                  mainRef.current.scrollTop + 180
+                );
+                syncFlipPager();
+              }}
+            >
+              <PatientVisualIcon kind="chevronDown" size={18} />
+              <span>看下面</span>
+            </button>
+          </div>
+        )}
+
         {/* Segment 3: Compact Bottom Caregiver Assist Area (zero canned phrases, zero patient keyboard) */}
         <footer
           className="DualClarification__partnerBar"
@@ -751,6 +1013,14 @@ export default function DualClarificationDialog({
           <div className="DualClarification__partnerHead">
             <PatientVisualIcon kind="clarify" size={16} />
             <span>家属给 2–3 个对比图（仅出选项，由 TA 本人点确认）</span>
+            {partnerInputLength > MAX_CLARIFY_INPUT_LENGTH && (
+              <span
+                className="DualClarification__partnerLimitWarn"
+                data-testid="dual-clarify-char-count"
+              >
+                {partnerInputLength} / {MAX_CLARIFY_INPUT_LENGTH}
+              </span>
+            )}
           </div>
           <div className="DualClarification__partnerRow">
             <button
@@ -773,9 +1043,20 @@ export default function DualClarificationDialog({
               value={partnerInput}
               placeholder="说或输：热水 还是 温水"
               aria-label="输入二选一或三选一对比词"
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                isComposingRef.current = false;
+              }}
               onChange={event => setPartnerInput(event.target.value)}
               onKeyDown={event => {
-                if (event.key === 'Enter') {
+                if (
+                  event.key === 'Enter' &&
+                  !isComposingRef.current &&
+                  !event.nativeEvent?.isComposing &&
+                  event.keyCode !== 229
+                ) {
                   event.preventDefault();
                   handlePartnerGenerate();
                 }
@@ -798,6 +1079,8 @@ export default function DualClarificationDialog({
 
 DualClarificationDialog.propTypes = {
   open: PropTypes.bool,
+  sessionId: PropTypes.string,
+  source: PropTypes.string,
   originalItems: PropTypes.arrayOf(PropTypes.object),
   originalSentence: PropTypes.string,
   initialStuckIndices: PropTypes.arrayOf(PropTypes.number),
@@ -807,11 +1090,14 @@ DualClarificationDialog.propTypes = {
   onSpeak: PropTypes.func,
   onCancelSpeech: PropTypes.func,
   onPatientConfirm: PropTypes.func,
+  onPatientOverturn: PropTypes.func,
   onClose: PropTypes.func.isRequired
 };
 
 DualClarificationDialog.defaultProps = {
   open: false,
+  sessionId: '',
+  source: 'express',
   originalItems: [],
   originalSentence: '',
   initialStuckIndices: [],
@@ -820,5 +1106,6 @@ DualClarificationDialog.defaultProps = {
   speech: null,
   onSpeak: null,
   onCancelSpeech: null,
-  onPatientConfirm: null
+  onPatientConfirm: null,
+  onPatientOverturn: null
 };

@@ -26,6 +26,8 @@ export default function CommunicationPlaybackDialog({
   item,
   candidates,
   referenceText,
+  initialCandidateView,
+  onCandidateViewRestored,
   isSpeaking,
   statusLabel,
   replayLabel,
@@ -34,6 +36,7 @@ export default function CommunicationPlaybackDialog({
   onStop,
   onChooseCandidate,
   onNeitherCandidate,
+  onOpenDualClarify,
   onClose
 }) {
   const output = item && Array.isArray(item.output) ? item.output : [];
@@ -41,6 +44,7 @@ export default function CommunicationPlaybackDialog({
   const candidatePreview = Boolean(candidates?.length);
   const [paged, setPaged] = useState(false);
   const [pageIndex, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
   const index = Math.min(pageIndex, Math.max(0, (candidates?.length || 0) - 1));
   const trackRef = useRef(null);
   const wasCandidatePreviewRef = useRef(false);
@@ -48,14 +52,32 @@ export default function CommunicationPlaybackDialog({
   useEffect(() => {
     if (open) {
       wasCandidatePreviewRef.current = candidatePreview;
+      if (candidatePreview && initialCandidateView) {
+        setPaged(Boolean(initialCandidateView.paged));
+        setIndex(
+          Number.isInteger(initialCandidateView.pageIndex)
+            ? initialCandidateView.pageIndex
+            : 0
+        );
+        if (
+          trackRef.current &&
+          Number.isFinite(initialCandidateView.scrollLeft)
+        ) {
+          trackRef.current.scrollLeft = initialCandidateView.scrollLeft;
+        }
+        onCandidateViewRestored?.();
+      }
     } else if (!candidatePreview && !item) {
       wasCandidatePreviewRef.current = false;
+    }
+    if (!open) {
+      setFlipped(false);
     }
     if (!open || !candidatePreview) {
       setPaged(false);
       setIndex(0);
     }
-  }, [open, candidatePreview, item]);
+  }, [open, candidatePreview, item, initialCandidateView, onCandidateViewRestored]);
 
   function changeMode(nextPaged) {
     if (trackRef.current) trackRef.current.scrollLeft = 0;
@@ -84,7 +106,13 @@ export default function CommunicationPlaybackDialog({
           >
             返回表达
           </Button>
-          <h2 id="communication-candidate-preview-title">全屏查看候选句</h2>
+          <h2
+            id="communication-candidate-preview-title"
+            className="CommunicationSupportPanel__iconStatus"
+          >
+            <PatientVisualIcon kind="eye" size={22} />
+            <span>全屏查看候选句</span>
+          </h2>
         </header>
         {referenceText && <p className="CommunicationSupportPanel__candidatePreviewReference">
           <PatientVisualIcon kind="lock" size={16} />
@@ -128,7 +156,10 @@ export default function CommunicationPlaybackDialog({
                 )}
                 <p>{text}</p>
                 {pictureOption?.needsAssistance && <>
-                  <small>图序需家属辅助解释</small>
+                  <small className="CommunicationSupportPanel__iconStatus">
+                    <PatientVisualIcon kind="warn" size={15} />
+                    <span>图序需家属辅助解释</span>
+                  </small>
                   {onChooseCandidate && !requiresPictures && <Button aria-label={`家属辅助选择：${text}`}
                     onClick={() => onChooseCandidate(index)}>家属辅助选择</Button>}
                 </>}
@@ -136,14 +167,20 @@ export default function CommunicationPlaybackDialog({
             </li>
           ))}
         </ol>
-        {(onNeitherCandidate || (paged && candidates.length > 1)) &&
+        {(onNeitherCandidate || onOpenDualClarify || (paged && candidates.length > 1)) &&
           <footer className="CommunicationSupportPanel__candidatePreviewFooter">
             {paged && candidates.length > 1 && <div className="CommunicationSupportPanel__candidatePreviewNav">
               <Button variant="outlined" onClick={() => moveTo(index - 1)} disabled={index === 0}>
                 <PatientVisualIcon kind="back" size={16} />
                 <span>上一句</span>
               </Button>
-              <span className="CommunicationSupportPanel__candidatePreviewPagePos" aria-live="polite">{index + 1} / {candidates.length}</span>
+              <span
+                className="CommunicationSupportPanel__candidatePreviewPagePos CommunicationSupportPanel__iconStatus"
+                aria-live="polite"
+              >
+                <PatientVisualIcon kind="cardsPair" size={16} />
+                <span>{index + 1} / {candidates.length}</span>
+              </span>
               <Button variant="outlined" onClick={() => moveTo(index + 1)} disabled={index >= candidates.length - 1}>
                 <span>下一句</span>
                 <PatientVisualIcon kind="chevronDown" size={16} />
@@ -153,6 +190,22 @@ export default function CommunicationPlaybackDialog({
               {onNeitherCandidate && <PatientActionButton action={PATIENT_ACTION_IDS.notUnderstood}
                 label="都不是／继续澄清" ariaLabel="都不是／继续澄清"
                 variant="outlined" color="primary" onClick={onNeitherCandidate} />}
+              {onOpenDualClarify && (
+                <button
+                  type="button"
+                  className="CommunicationSupportPanel__clarifyLaunchBtn"
+                  onClick={() =>
+                    onOpenDualClarify({
+                      paged,
+                      pageIndex: index,
+                      scrollLeft: trackRef.current?.scrollLeft || 0
+                    })
+                  }
+                >
+                  <PatientVisualIcon kind="clarify" size={18} />
+                  <span>进「一起澄清」专页</span>
+                </button>
+              )}
             </div>
           </footer>
         }
@@ -168,16 +221,31 @@ export default function CommunicationPlaybackDialog({
       aria-labelledby="communication-playback-sentence"
     >
       <DialogContent className="CommunicationSupportPanel__playbackScreen">
-        <Button
-          color="primary"
-          variant="contained"
-          startIcon={<PatientVisualIcon kind="back" size={18} />}
-          onClick={onClose}
-          style={{ alignSelf: 'flex-start', minWidth: 48, minHeight: 48 }}
+        <div className="CommunicationSupportPanel__playbackTopBar">
+          <Button
+            color="primary"
+            variant="contained"
+            startIcon={<PatientVisualIcon kind="back" size={18} />}
+            onClick={onClose}
+            style={{ minWidth: 48, minHeight: 48 }}
+          >
+            {doneLabel}
+          </Button>
+          <button
+            type="button"
+            className={`CommunicationSupportPanel__displayFlipBtn${flipped ? ' is-active' : ''}`}
+            aria-pressed={flipped}
+            aria-label="面对面翻转展示"
+            onClick={() => setFlipped(prev => !prev)}
+          >
+            <PatientVisualIcon kind="flip" size={18} />
+            <span>{flipped ? '恢复同向' : '翻给对面看'}</span>
+          </button>
+        </div>
+        <div
+          className={`CommunicationSupportPanel__playbackCard${flipped ? ' is-flipped' : ''}`}
+          data-flipped={flipped ? 'true' : 'false'}
         >
-          {doneLabel}
-        </Button>
-        <div className="CommunicationSupportPanel__playbackCard">
           {output.length > 0 && (
             <div className="CommunicationSupportPanel__playbackImages">
               {output.map((outputItem, index) => (
@@ -252,6 +320,8 @@ CommunicationPlaybackDialog.propTypes = {
     requiresPictures: PropTypes.bool
   })),
   referenceText: PropTypes.string,
+  initialCandidateView: PropTypes.object,
+  onCandidateViewRestored: PropTypes.func,
   isSpeaking: PropTypes.bool,
   statusLabel: PropTypes.string.isRequired,
   replayLabel: PropTypes.string.isRequired,
@@ -260,6 +330,7 @@ CommunicationPlaybackDialog.propTypes = {
   onStop: PropTypes.func,
   onChooseCandidate: PropTypes.func,
   onNeitherCandidate: PropTypes.func,
+  onOpenDualClarify: PropTypes.func,
   onClose: PropTypes.func.isRequired
 };
 
@@ -267,6 +338,9 @@ CommunicationPlaybackDialog.defaultProps = {
   open: false,
   item: null,
   candidates: null,
+  initialCandidateView: null,
+  onCandidateViewRestored: null,
   isSpeaking: false,
-  onStop: null
+  onStop: null,
+  onOpenDualClarify: null
 };

@@ -21,6 +21,7 @@ export default function EmergencyCommunicationDialog({
   const [selected, setSelected] = useState(null);
   const [hasSystemVoice, setHasSystemVoice] = useState(false);
   const [stoppedNotice, setStoppedNotice] = useState(false);
+  const [failedImages, setFailedImages] = useState({});
 
   useEffect(() => {
     if (!open) return undefined;
@@ -42,10 +43,17 @@ export default function EmergencyCommunicationDialog({
       if (!open) {
         setSelected(null);
         setStoppedNotice(false);
+        setFailedImages({});
       }
     },
     [open]
   );
+
+  function markImageFailed(id) {
+    setFailedImages(current =>
+      current[id] ? current : { ...current, [id]: true }
+    );
+  }
 
   function selectPhrase(phrase) {
     const fallback = buildEmergencyCommunicationFallback(phrase.id);
@@ -134,9 +142,18 @@ export default function EmergencyCommunicationDialog({
                 className="CommunicationSupportPanel__emergencyDisplayPictogram"
                 src={selected.image}
                 alt=""
+                hidden={Boolean(failedImages[`display-${selected.id}`])}
                 onError={event => {
-                  event.currentTarget.hidden = true;
+                  if (event?.currentTarget) event.currentTarget.hidden = true;
+                  markImageFailed(`display-${selected.id}`);
                 }}
+              />
+            )}
+            {(!selected.image || failedImages[`display-${selected.id}`]) && (
+              <PatientVisualIcon
+                kind="sos"
+                size={44}
+                className="CommunicationSupportPanel__emergencyFallbackIcon"
               />
             )}
             <span>{selected.text}</span>
@@ -153,14 +170,25 @@ export default function EmergencyCommunicationDialog({
               aria-label={`${hasSystemVoice ? "朗读" : "显示"}紧急短句：${phrase.text}`}
               onClick={() => selectPhrase(phrase)}
             >
-              <img
-                className="CommunicationSupportPanel__emergencyPictogram"
-                src={phrase.image}
-                alt=""
-                onError={event => {
-                  event.currentTarget.hidden = true;
-                }}
-              />
+              {phrase.image && (
+                <img
+                  className="CommunicationSupportPanel__emergencyPictogram"
+                  src={phrase.image}
+                  alt=""
+                  hidden={Boolean(failedImages[phrase.id])}
+                  onError={event => {
+                    if (event?.currentTarget) event.currentTarget.hidden = true;
+                    markImageFailed(phrase.id);
+                  }}
+                />
+              )}
+              {(!phrase.image || failedImages[phrase.id]) && (
+                <PatientVisualIcon
+                  kind="sos"
+                  size={34}
+                  className="CommunicationSupportPanel__emergencyFallbackIcon"
+                />
+              )}
               <span className="CommunicationSupportPanel__emergencyPhraseLabel">
                 {phrase.label}
               </span>

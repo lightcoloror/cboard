@@ -698,13 +698,14 @@ function CommunicationSupportWorkspace({
     try { window.localStorage.setItem('tuyujia-last-tab', mode); } catch (_) {}
   }
 
+  const dualClarifyOpen = Boolean(dualClarifyState);
   useEffect(
     () => {
-      if (!showReceiver && !clarificationOpen && speechIsListening) {
+      if (!showReceiver && !clarificationOpen && !dualClarifyOpen && speechIsListening) {
         stopSpeechListening();
       }
     },
-    [showReceiver, clarificationOpen, speechIsListening, stopSpeechListening]
+    [showReceiver, clarificationOpen, dualClarifyOpen, speechIsListening, stopSpeechListening]
   );
 
   useEffect(
@@ -944,39 +945,134 @@ function CommunicationSupportWorkspace({
     source = 'express',
     items = null,
     sentence = '',
-    preMarked = []
+    preMarked = [],
+    onReturn = null
   } = {}) {
     onCancelSpeech();
-    const resolvedItems = Array.isArray(items) && items.length
-      ? items
+    if (speechIsListening) stopSpeechListening();
+    const isReceiveSource = source === 'receive' || source === 'rxDisplay';
+    const resolvedItems = Array.isArray(items)
+      ? items.slice()
+      : isReceiveSource
+      ? []
       : output.slice();
     const resolvedSentence =
-      sentence ||
+      String(sentence || '').trim() ||
       resolvedItems.map(item => item?.label).filter(Boolean).join(' · ');
+    const returnFocusEl =
+      typeof document !== 'undefined' && document.activeElement
+        ? document.activeElement
+        : null;
+    const returnScrollY =
+      typeof window !== 'undefined' && Number.isFinite(window.scrollY)
+        ? window.scrollY
+        : 0;
     setDualClarifyState({
+      sessionId: shortid.generate(),
       source,
       items: resolvedItems,
       sentence: resolvedSentence,
-      preMarked: Array.isArray(preMarked) ? preMarked : []
+      preMarked: Array.isArray(preMarked) ? preMarked.slice() : [],
+      onReturn: typeof onReturn === 'function' ? onReturn : null,
+      returnFocusEl,
+      returnScrollY
     });
   }
 
   function closeDualClarification() {
+    onCancelSpeech();
     if (speechIsListening) stopSpeechListening();
+    const pending = dualClarifyState;
     setDualClarifyState(null);
+    if (pending && typeof pending.onReturn === 'function') {
+      pending.onReturn();
+    }
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.scrollTo === 'function' &&
+      Number.isFinite(pending?.returnScrollY)
+    ) {
+      try {
+        window.scrollTo(0, pending.returnScrollY);
+      } catch (_) {
+        // JSDOM or restricted viewport can ignore scrollTo.
+      }
+    }
+    if (
+      pending?.returnFocusEl &&
+      typeof pending.returnFocusEl.focus === 'function' &&
+      (typeof document === 'undefined' ||
+        document.contains(pending.returnFocusEl))
+    ) {
+      try {
+        pending.returnFocusEl.focus();
+      } catch (_) {
+        // Ignore unfocusable element.
+      }
+    }
   }
 
   function handleDualClarifyConfirm(confirmed) {
     if (!confirmed || !confirmed.label) return;
-    handleAppendExpressionHistory({
-      contractVersion: 1,
-      direction: 'express',
-      recordStatus: 'confirmed',
-      sessionId: conversationSession ? conversationSession.id : '',
-      sentence: confirmed.label,
-      labels: [confirmed.label],
-      output: dualClarifyState?.items || []
-    });
+    const confirmationId =
+      String(confirmed.confirmationId || '').trim() ||
+      `dual-clarify-${shortid.generate()}`;
+    const isReceiveSource =
+      confirmed.source === 'receive' || confirmed.source === 'rxDisplay';
+    const pickedOutput = confirmed.pickedItem
+      ? [confirmed.pickedItem]
+      : [
+          {
+            id: confirmationId,
+            label: confirmed.label,
+            image: confirmed.image || '',
+            textOnly: !confirmed.image
+          }
+        ];
+    const current = loadCommunicationHistory().filter(
+      item => item.id !== confirmationId
+    );
+    const entry = isReceiveSource
+      ? {
+          id: confirmationId,
+          contractVersion: 1,
+          direction: 'receive',
+          recordStatus: 'confirmed',
+          sessionId: conversationSession ? conversationSession.id : '',
+          inputText: confirmed.originalSentence || confirmed.label,
+          sentence: confirmed.label,
+          labels: [confirmed.label],
+          output: pickedOutput,
+          confirmedAt: Date.now()
+        }
+      : {
+          id: confirmationId,
+          contractVersion: 1,
+          direction: 'express',
+          recordStatus: 'confirmed',
+          sessionId: conversationSession ? conversationSession.id : '',
+          sentence: confirmed.label,
+          labels: [confirmed.label],
+          output: pickedOutput,
+          confirmedAt: Date.now()
+        };
+    overwriteCommunicationHistory(current);
+    if (isReceiveSource) {
+      handleAppendReceiveHistory(entry);
+    } else {
+      handleAppendExpressionHistory(entry);
+    }
+  }
+
+  function handleDualClarifyOverturn(payload) {
+    const confirmationId = String(payload?.confirmationId || '').trim();
+    if (!confirmationId) return;
+    const current = loadCommunicationHistory();
+    const next = current.filter(item => item.id !== confirmationId);
+    if (next.length !== current.length) {
+      overwriteCommunicationHistory(next);
+      refreshHistory();
+    }
   }
 
   function openClarification(event) {
@@ -1955,6 +2051,7 @@ function CommunicationSupportWorkspace({
             }
             onApplyOutput={onApplyOutput}
             onContinueClarification={clarificationOpen || !conversationSession?.id ? undefined : openClarification}
+            onOpenDualClarify={openDualClarification}
             onPictogramUsed={onPictogramUsed}
             onSpeak={onSpeak}
             onCancelSpeech={onCancelSpeech}
@@ -2269,6 +2366,8 @@ function CommunicationSupportWorkspace({
       />
       <DualClarificationDialog
         open={Boolean(dualClarifyState)}
+        sessionId={dualClarifyState?.sessionId || ''}
+        source={dualClarifyState?.source || 'express'}
         originalItems={dualClarifyState?.items || []}
         originalSentence={dualClarifyState?.sentence || ''}
         initialStuckIndices={dualClarifyState?.preMarked || []}
@@ -2278,6 +2377,7 @@ function CommunicationSupportWorkspace({
         onSpeak={onSpeak}
         onCancelSpeech={onCancelSpeech}
         onPatientConfirm={handleDualClarifyConfirm}
+        onPatientOverturn={handleDualClarifyOverturn}
         onClose={closeDualClarification}
       />
       {!demoMode && (

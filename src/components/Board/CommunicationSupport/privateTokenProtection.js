@@ -1,21 +1,37 @@
-import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
+import {
+  applyCommunicationContextGuards,
+  buildCommunicationTileCatalog,
+  createTextCommunicationCatalogItem,
+  matchTextToCommunicationTiles
+} from '../../../common/communicationSupport/symbolMatching';
 import { getReceiverShareImageKind } from '../../../common/communicationSupport/receiverSharePrivacy';
-import { isPrivatePerson } from '../../../common/communicationSupport/personalPeople';
+import {
+  getPersonalPersonTerms,
+  isPrivatePerson
+} from '../../../common/communicationSupport/personalPeople';
+import {
+  projectReceiverSource,
+  receiverStructuralToken
+} from '../../../common/communicationSupport/receiverSource';
+import {
+  receiverConstructionSegments,
+  receiverQualifierPicture
+} from '../../../common/communicationSupport/receiverQualifiers';
+import {
+  applyMissingTokenResolutions,
+  filterMissingTokenResolutionsByCorrectionMemory
+} from '../../../common/communicationSupport/missingTokens';
+import {
+  buildReceiverOutputPreview,
+  buildReceiverReviewItems,
+  createReceiverReviewId,
+  getReceiverMissingTokens
+} from '../../../common/communicationSupport/receiverPipeline';
 
-const DEFAULT_PRIVATE_KINSHIP_TERMS = [
-  '全家福',
-  '爸爸',
-  '妈妈',
-  '爷爷',
-  '奶奶',
-  '外公',
-  '外婆',
-  '老伴',
-  '儿子',
-  '女儿',
-  '家人'
-];
-
+/**
+ * Collect ONLY real private terms actually backed by private tiles in `boards`.
+ * Never inject unbacked default kinship terms that could split real words (e.g. 老伴 vs 伴侣).
+ */
 export function collectProtectedPrivateTerms(boards, intl) {
   const catalog = buildCommunicationTileCatalog(boards || [], intl);
   const terms = new Set();
@@ -26,41 +42,276 @@ export function collectProtectedPrivateTerms(boards, intl) {
       [item.displayLabel, ...(item.labels || []), ...(item.synonyms || [])].forEach(
         label => {
           const clean = String(label || '').trim();
-          if (clean.length >= 2) terms.add(clean);
+          if (clean.length >= 1) terms.add(clean);
         }
       );
     }
   });
 
-  DEFAULT_PRIVATE_KINSHIP_TERMS.forEach(term => {
+  return Array.from(terms).sort(
+    (a, b) => Array.from(b).length - Array.from(a).length
+  );
+}
+
+function resolveReviewItemSpans(sourcePoints, reviewItems) {
+  if (!Array.isArray(reviewItems) || !reviewItems.length) return null;
+
+  // Prefer authoritative Unicode code-point sourceSpans from receiverPipeline when valid.
+  const canUseSourceSpans = reviewItems.every((item, idx) => {
+    const span = item?.sourceSpan;
     if (
-      catalog.some(item => {
-        const shareKind = item?.tile ? getReceiverShareImageKind(item.tile) : 'none';
-        const isPrivate = isPrivatePerson(item) || shareKind === 'private';
-        return (
-          isPrivate &&
-          (item.displayLabel === term ||
-            (item.labels || []).includes(term) ||
-            (item.synonyms || []).includes(term))
-        );
-      })
+      !span ||
+      !Number.isInteger(span.start) ||
+      !Number.isInteger(span.end) ||
+      span.start < 0 ||
+      span.end > sourcePoints.length ||
+      span.end < span.start
     ) {
-      terms.add(term);
+      return false;
     }
+    if (idx > 0 && span.start < reviewItems[idx - 1].sourceSpan.end) {
+      return false;
+    }
+    return true;
   });
 
-  // Always protect core family kinship terms from being torn apart inside unknown spans
-  // (e.g., "看爸爸独角兽" -> never tear "爸爸" into "看爸"+"爸独角兽").
-  DEFAULT_PRIVATE_KINSHIP_TERMS.forEach(term => terms.add(term));
+  if (canUseSourceSpans) {
+    return reviewItems.map((item, index) => ({
+      item,
+      token: String(item.token || ''),
+      index,
+      start: item.sourceSpan.start,
+      end: item.sourceSpan.end,
+      matched: Boolean(item.tile && !item.tile.textOnly)
+    }));
+  }
 
-  return Array.from(terms).sort((a, b) => b.length - a.length);
+  // Fallback: align tokens sequentially against code points, tolerating whitespace gaps.
+  const ranges = [];
+  let cursor = 0;
+  for (let index = 0; index < reviewItems.length; index += 1) {
+    const item = reviewItems[index];
+    const token = String(item?.token || '');
+    const tokenPoints = Array.from(token);
+    if (!tokenPoints.length) {
+      ranges.push({
+        item,
+        token,
+        index,
+        start: cursor,
+        end: cursor,
+        matched: Boolean(item?.tile && !item?.tile?.textOnly)
+      });
+      continue;
+    }
+    let found = -1;
+    for (let pos = cursor; pos <= sourcePoints.length - tokenPoints.length; pos += 1) {
+      let ok = true;
+      for (let j = 0; j < tokenPoints.length; j += 1) {
+        if (sourcePoints[pos + j] !== tokenPoints[j]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        // Only skip pure whitespace between tokens so alignment never drifts across sentences.
+        const skipped = sourcePoints.slice(cursor, pos).join('');
+        if (/^\s*$/u.test(skipped)) {
+          found = pos;
+        }
+        break;
+      }
+    }
+    if (found < 0) return null;
+    ranges.push({
+      item,
+      token,
+      index,
+      start: found,
+      end: found + tokenPoints.length,
+      matched: Boolean(item?.tile && !item?.tile?.textOnly)
+    });
+    cursor = found + tokenPoints.length;
+  }
+
+  return ranges;
+}
+
+function findUnprotectedPrivateRanges(sourcePoints, tokenRanges, privateTerms) {
+  const termEntries = privateTerms.map(term => ({
+    term,
+    points: Array.from(term)
+  }));
+
+  const protectedRanges = [];
+  let cursor = 0;
+  while (cursor < sourcePoints.length) {
+    const matched = termEntries.find(entry => {
+      if (cursor + entry.points.length > sourcePoints.length) return false;
+      for (let j = 0; j < entry.points.length; j += 1) {
+        if (sourcePoints[cursor + j] !== entry.points[j]) return false;
+      }
+      return true;
+    });
+    if (matched) {
+      protectedRanges.push({
+        start: cursor,
+        end: cursor + matched.points.length,
+        term: matched.term
+      });
+      cursor += matched.points.length;
+    } else {
+      cursor += 1;
+    }
+  }
+
+  if (!protectedRanges.length) return [];
+
+  // Keep only occurrences that were genuinely torn across tokens or swallowed in an unmatched span.
+  // Never tear apart a longer already-matched real word.
+  return protectedRanges.filter(range => {
+    const exactToken = tokenRanges.find(
+      tr => tr.start === range.start && tr.end === range.end
+    );
+    if (exactToken) return false;
+
+    const enclosingMatched = tokenRanges.find(
+      tr =>
+        tr.matched &&
+        tr.start <= range.start &&
+        tr.end >= range.end &&
+        tr.end - tr.start > range.end - range.start
+    );
+    if (enclosingMatched) return false;
+
+    // Ensure at least one token actually overlaps this private occurrence.
+    return tokenRanges.some(
+      tr => tr.end > range.start && tr.start < range.end
+    );
+  });
+}
+
+function matchProjectedSlice(sliceText, sliceStartOffset, fullSourceText, boards, options) {
+  const names = getPersonalPersonTerms(
+    buildCommunicationTileCatalog(boards || [], options?.intl)
+  );
+  const projected = projectReceiverSource(sliceText, names);
+  const preSegmented = receiverConstructionSegments(projected.matchedText);
+  const matchOptions = preSegmented
+    ? { ...options, preSegmented, preserveSegments: true }
+    : options;
+  const result = matchTextToCommunicationTiles(
+    projected.matchedText,
+    boards || [],
+    matchOptions
+  );
+
+  const matches = [];
+  for (const item of result.matches || []) {
+    const span = item.sourceSpan;
+    if (
+      !span ||
+      projected.bounds[span.start] == null ||
+      projected.bounds[span.end] == null
+    ) {
+      const fallback = matchTextToCommunicationTiles(
+        sliceText,
+        boards || [],
+        options
+      );
+      return (fallback.matches || []).map(match => ({
+        ...match,
+        ...(match.sourceSpan
+          ? {
+              sourceSpan: {
+                ...match.sourceSpan,
+                start: sliceStartOffset + match.sourceSpan.start,
+                end: sliceStartOffset + match.sourceSpan.end
+              }
+            }
+          : {})
+      }));
+    }
+    const localStart = projected.bounds[span.start];
+    const localEnd = projected.bounds[span.end];
+    const globalStart = sliceStartOffset + localStart;
+    const globalEnd = sliceStartOffset + localEnd;
+    const token = projected.points.slice(localStart, localEnd).join('');
+    const structural = receiverStructuralToken(
+      fullSourceText,
+      token,
+      globalStart
+    );
+    const qualifier =
+      !structural &&
+      !item.personalReference &&
+      !['manual', 'corrected'].includes(item.source) &&
+      receiverQualifierPicture(item.token, projected.matchedText);
+    const tile = structural
+      ? createTextCommunicationCatalogItem(
+          token,
+          'receiver-relation-' + globalStart
+        )
+      : qualifier || item.tile;
+    matches.push({
+      ...item,
+      token,
+      tile,
+      ...(structural
+        ? { matchType: 'exact' }
+        : qualifier
+        ? { matchType: 'exact' }
+        : {}),
+      ...(item.token !== token ? { lookupToken: item.token } : {}),
+      sourceSpan: {
+        ...span,
+        start: globalStart,
+        end: globalEnd,
+        offsetUnit: 'unicode-code-point'
+      }
+    });
+  }
+  return matches;
+}
+
+function matchExactPrivateSlice(term, startOffset, endOffset, boards, options) {
+  const result = matchTextToCommunicationTiles(term, boards || [], {
+    ...options,
+    preSegmented: [term],
+    preserveSegments: true
+  });
+  const first = (result.matches || [])[0];
+  if (!first) {
+    return [
+      {
+        token: term,
+        tile: null,
+        matchType: 'unmatched',
+        sourceSpan: {
+          start: startOffset,
+          end: endOffset,
+          offsetUnit: 'unicode-code-point'
+        }
+      }
+    ];
+  }
+  return [
+    {
+      ...first,
+      token: term,
+      sourceSpan: {
+        ...(first.sourceSpan || {}),
+        start: startOffset,
+        end: endOffset,
+        offsetUnit: 'unicode-code-point'
+      }
+    }
+  ];
 }
 
 /**
- * Lookahead protection for private / family terms inside receiver segments.
- * Only intervenes when an intact private term in the input text was swallowed
- * or torn apart across unmatched/merged tokens (e.g. "看爸爸独角兽" -> "看" / "爸爸" / "独角兽").
- * Leaves normal well-segmented utterances untouched.
+ * Lookahead protection returning re-sliced segments for callers that only need segment lists.
+ * Returns null when no real private term was torn or swallowed.
  */
 export function buildPrivateProtectedSegments(text, reviewItems, boards, intl) {
   const source = String(text || '');
@@ -75,115 +326,279 @@ export function buildPrivateProtectedSegments(text, reviewItems, boards, intl) {
     return null;
   }
 
-  const existingTokens = reviewItems.map(item => String(item.token || ''));
-  const rebuilt = existingTokens.join('');
-  if (rebuilt !== source) {
+  const sourcePoints = Array.from(source);
+  const tokenRanges = resolveReviewItemSpans(sourcePoints, reviewItems);
+  if (!tokenRanges) {
     return null;
   }
 
-  // Check whether every occurrence of a private term already appears intact as a standalone token.
-  let needsProtection = false;
-  const protectedRanges = [];
-  let cursor = 0;
-
-  while (cursor < source.length) {
-    const matchedTerm = privateTerms.find(term => source.startsWith(term, cursor));
-    if (matchedTerm) {
-      protectedRanges.push({ start: cursor, end: cursor + matchedTerm.length, term: matchedTerm });
-      cursor += matchedTerm.length;
-    } else {
-      cursor += 1;
-    }
-  }
-
-  if (!protectedRanges.length) {
+  const unprotected = findUnprotectedPrivateRanges(
+    sourcePoints,
+    tokenRanges,
+    privateTerms
+  );
+  if (!unprotected.length) {
     return null;
   }
 
-  // Build token ranges from current reviewItems
-  const tokenRanges = [];
-  let offset = 0;
-  existingTokens.forEach((token, index) => {
-    tokenRanges.push({
-      token,
-      index,
-      start: offset,
-      end: offset + token.length,
-      matched: Boolean(reviewItems[index]?.tile && !reviewItems[index]?.tile?.textOnly)
-    });
-    offset += token.length;
-  });
-
-  for (let i = 0; i < protectedRanges.length; i += 1) {
-    const range = protectedRanges[i];
-    const exactToken = tokenRanges.find(
-      tr => tr.start === range.start && tr.end === range.end
-    );
-    if (!exactToken) {
-      needsProtection = true;
-      break;
-    }
-  }
-
-  if (!needsProtection) {
-    return null;
-  }
-
-  // Re-slice only the token boundaries overlapping any torn/swallowed private range
-  // while preserving intact non-overlapping tokens around them.
   const nextSegments = [];
-  let pos = 0;
+  let idx = 0;
+  while (idx < tokenRanges.length) {
+    const tr = tokenRanges[idx];
+    const overlapping = unprotected.filter(
+      range => range.end > tr.start && range.start < tr.end
+    );
+    if (!overlapping.length) {
+      if (tr.token) nextSegments.push(tr.token);
+      idx += 1;
+      continue;
+    }
 
-  for (let i = 0; i < protectedRanges.length; i += 1) {
-    const range = protectedRanges[i];
-    if (range.start > pos) {
-      const prefix = source.slice(pos, range.start);
-      // Keep original sub-tokens that fall cleanly inside [pos, range.start]
-      let subPos = pos;
-      tokenRanges.forEach(tr => {
-        if (tr.end <= pos || tr.start >= range.start) return;
-        const sliceStart = Math.max(tr.start, pos);
-        const sliceEnd = Math.min(tr.end, range.start);
-        if (sliceStart > subPos) {
-          nextSegments.push(source.slice(subPos, sliceStart));
+    // Expand to contiguous group of tokens overlapping any of these unprotected ranges.
+    let groupEndIdx = idx;
+    let groupStart = tr.start;
+    let groupEnd = tr.end;
+    let groupRanges = unprotected.filter(
+      range => range.end > groupStart && range.start < groupEnd
+    );
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const r of groupRanges) {
+        if (r.start < groupStart) groupStart = r.start;
+        if (r.end > groupEnd) groupEnd = r.end;
+      }
+      while (
+        groupEndIdx + 1 < tokenRanges.length &&
+        tokenRanges[groupEndIdx + 1].start < groupEnd
+      ) {
+        groupEndIdx += 1;
+        if (tokenRanges[groupEndIdx].end > groupEnd) {
+          groupEnd = tokenRanges[groupEndIdx].end;
+          expanded = true;
         }
-        const piece = source.slice(sliceStart, sliceEnd);
-        if (piece) nextSegments.push(piece);
-        subPos = sliceEnd;
+      }
+      const nextGroupRanges = unprotected.filter(
+        range => range.end > groupStart && range.start < groupEnd
+      );
+      if (nextGroupRanges.length > groupRanges.length) {
+        groupRanges = nextGroupRanges;
+        expanded = true;
+      }
+    }
+
+    let cursor = groupStart;
+    groupRanges
+      .slice()
+      .sort((a, b) => a.start - b.start)
+      .forEach(range => {
+        if (range.start > cursor) {
+          const prefix = sourcePoints.slice(cursor, range.start).join('');
+          if (prefix) nextSegments.push(prefix);
+        }
+        nextSegments.push(range.term);
+        cursor = range.end;
       });
-      if (subPos < range.start) {
-        const tail = prefix.slice(subPos - pos);
-        if (tail) nextSegments.push(tail);
-      }
+    if (cursor < groupEnd) {
+      const tail = sourcePoints.slice(cursor, groupEnd).join('');
+      if (tail) nextSegments.push(tail);
     }
-    nextSegments.push(range.term);
-    pos = range.end;
+
+    idx = groupEndIdx + 1;
   }
 
-  if (pos < source.length) {
-    let subPos = pos;
-    tokenRanges.forEach(tr => {
-      if (tr.end <= pos) return;
-      const sliceStart = Math.max(tr.start, pos);
-      const sliceEnd = tr.end;
-      if (sliceStart > subPos) {
-        nextSegments.push(source.slice(subPos, sliceStart));
-      }
-      const piece = source.slice(sliceStart, sliceEnd);
-      if (piece) nextSegments.push(piece);
-      subPos = sliceEnd;
-    });
-    if (subPos < source.length) {
-      nextSegments.push(source.slice(subPos));
-    }
-  }
-
+  const existingTokens = reviewItems.map(item => String(item.token || ''));
   const cleaned = nextSegments.filter(Boolean);
   if (
     cleaned.length === existingTokens.length &&
-    cleaned.every((seg, idx) => seg === existingTokens[idx])
+    cleaned.every((seg, i) => seg === existingTokens[i])
   ) {
     return null;
   }
   return cleaned;
+}
+
+/**
+ * Surgically protects real private terms in an existing `buildReceiverLoopState` result.
+ * Untouched spans keep their exact original projection, negation normalization, structural
+ * markers, and qualifiers; affected spans re-run through `projectReceiverSource` around
+ * the protected private term.
+ */
+export function applyPrivateTokenProtection(baseResult, text, boards, options = {}) {
+  const source = String(baseResult?.inputText || text || '');
+  const reviewItems = Array.isArray(baseResult?.reviewItems)
+    ? baseResult.reviewItems
+    : [];
+  if (!source.trim() || !reviewItems.length) {
+    return null;
+  }
+
+  const privateTerms = collectProtectedPrivateTerms(boards, options.intl).filter(
+    term => source.includes(term)
+  );
+  if (!privateTerms.length) {
+    return null;
+  }
+
+  const sourcePoints = Array.from(source);
+  const tokenRanges = resolveReviewItemSpans(sourcePoints, reviewItems);
+  if (!tokenRanges) {
+    return null;
+  }
+
+  const unprotected = findUnprotectedPrivateRanges(
+    sourcePoints,
+    tokenRanges,
+    privateTerms
+  );
+  if (!unprotected.length) {
+    return null;
+  }
+
+  const createId =
+    typeof options.createId === 'function'
+      ? options.createId
+      : createReceiverReviewId;
+
+  const mergedReviewItems = [];
+  const mergedMatches = [];
+  let idx = 0;
+
+  while (idx < tokenRanges.length) {
+    const tr = tokenRanges[idx];
+    const overlapping = unprotected.filter(
+      range => range.end > tr.start && range.start < tr.end
+    );
+    if (!overlapping.length) {
+      mergedReviewItems.push(tr.item);
+      if (baseResult?.matches?.[idx]) {
+        mergedMatches.push(baseResult.matches[idx]);
+      } else {
+        mergedMatches.push({
+          token: tr.item.token,
+          tile: tr.item.tile,
+          matchType: tr.item.matchType,
+          ...(tr.item.lookupToken ? { lookupToken: tr.item.lookupToken } : {}),
+          ...(tr.item.sourceSpan ? { sourceSpan: tr.item.sourceSpan } : {})
+        });
+      }
+      idx += 1;
+      continue;
+    }
+
+    let groupEndIdx = idx;
+    let groupStart = tr.start;
+    let groupEnd = tr.end;
+    let groupRanges = unprotected.filter(
+      range => range.end > groupStart && range.start < groupEnd
+    );
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const r of groupRanges) {
+        if (r.start < groupStart) groupStart = r.start;
+        if (r.end > groupEnd) groupEnd = r.end;
+      }
+      while (
+        groupEndIdx + 1 < tokenRanges.length &&
+        tokenRanges[groupEndIdx + 1].start < groupEnd
+      ) {
+        groupEndIdx += 1;
+        if (tokenRanges[groupEndIdx].end > groupEnd) {
+          groupEnd = tokenRanges[groupEndIdx].end;
+          expanded = true;
+        }
+      }
+      const nextGroupRanges = unprotected.filter(
+        range => range.end > groupStart && range.start < groupEnd
+      );
+      if (nextGroupRanges.length > groupRanges.length) {
+        groupRanges = nextGroupRanges;
+        expanded = true;
+      }
+    }
+
+    const groupMatches = [];
+    let cursor = groupStart;
+    groupRanges
+      .slice()
+      .sort((a, b) => a.start - b.start)
+      .forEach(range => {
+        if (range.start > cursor) {
+          const prefixText = sourcePoints.slice(cursor, range.start).join('');
+          if (prefixText) {
+            groupMatches.push(
+              ...matchProjectedSlice(
+                prefixText,
+                cursor,
+                source,
+                boards,
+                options
+              )
+            );
+          }
+        }
+        groupMatches.push(
+          ...matchExactPrivateSlice(
+            range.term,
+            range.start,
+            range.end,
+            boards,
+            options
+          )
+        );
+        cursor = range.end;
+      });
+    if (cursor < groupEnd) {
+      const tailText = sourcePoints.slice(cursor, groupEnd).join('');
+      if (tailText) {
+        groupMatches.push(
+          ...matchProjectedSlice(tailText, cursor, source, boards, options)
+        );
+      }
+    }
+
+    mergedMatches.push(...groupMatches);
+    mergedReviewItems.push(...buildReceiverReviewItems(groupMatches, createId));
+    idx = groupEndIdx + 1;
+  }
+
+  const missingTokenRecords = Array.isArray(options.missingTokenRecords)
+    ? options.missingTokenRecords
+    : [];
+  const applicableMissingTokenRecords = filterMissingTokenResolutionsByCorrectionMemory(
+    missingTokenRecords,
+    options.correctionMemory
+  );
+  const catalog = missingTokenRecords.length
+    ? buildCommunicationTileCatalog(boards || [], options.intl)
+    : [];
+  const finalReviewItems = missingTokenRecords.length
+    ? applyCommunicationContextGuards(
+        applyMissingTokenResolutions(
+          mergedReviewItems,
+          applicableMissingTokenRecords,
+          catalog,
+          source
+        ),
+        catalog
+      )
+    : mergedReviewItems;
+  const matchedCount = finalReviewItems.filter(item => item.tile).length;
+
+  return {
+    ...baseResult,
+    inputText: source,
+    matches: mergedMatches,
+    reviewItems: finalReviewItems,
+    segmentation: {
+      ...(baseResult?.segmentation || {}),
+      segments: finalReviewItems.map(item => item.token)
+    },
+    missingTokens: getReceiverMissingTokens(finalReviewItems),
+    outputPreview: buildReceiverOutputPreview(finalReviewItems),
+    matchRate: finalReviewItems.length
+      ? matchedCount / finalReviewItems.length
+      : baseResult?.matchRate || 0
+  };
 }

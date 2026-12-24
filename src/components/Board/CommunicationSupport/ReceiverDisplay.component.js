@@ -51,6 +51,9 @@ export default function ReceiverDisplay({
   sequence = [],
   startSegmented = false,
   readOnly = false,
+  hideShare = false,
+  initialViewState = null,
+  onRestoreConsumed,
   historyNotice,
   historyActions,
   answer,
@@ -86,6 +89,7 @@ export default function ReceiverDisplay({
   const [pictureIndex, setPictureIndex] = useState(0);
   const [repairMode, setRepairMode] = useState(null);
   const [marked, setMarked] = useState([]);
+  const [flipped, setFlipped] = useState(false);
   const pictures = visibleItems.filter(({ item }) => item.image && !item.textOnly);
   const displayedItems = displayMode === 'single' ? pictures.slice(pictureIndex, pictureIndex + 1) : visibleItems;
   const sourceText = String(speechText || '');
@@ -111,6 +115,7 @@ export default function ReceiverDisplay({
     validateClauseIr(speechText, clauseIr).ok;
   const showSpatial = supportsSpatial && displayMode === 'spatial';
   const trackRef = useRef(null);
+  const screenRef = useRef(null);
   const dragRef = useRef(null);
   const [isSharing, setIsSharing] = useState(false);
   const [sharePreview, setSharePreview] = useState(null);
@@ -144,11 +149,50 @@ export default function ReceiverDisplay({
     () => {
       closedRef.current = !open;
       invalidateShare();
-      setSegmentIndex(startSegmented && reading.canSegment ? 0 : null);
-      setDisplayMode('all');
-      setPictureIndex(0);
-      setRepairMode(null);
-      setMarked([]);
+      if (open && initialViewState) {
+        setSegmentIndex(
+          initialViewState.segmentIndex !== undefined
+            ? initialViewState.segmentIndex
+            : startSegmented && reading.canSegment
+            ? 0
+            : null
+        );
+        setDisplayMode(initialViewState.displayMode || 'all');
+        setPictureIndex(
+          Number.isInteger(initialViewState.pictureIndex)
+            ? initialViewState.pictureIndex
+            : 0
+        );
+        setRepairMode(initialViewState.repairMode || null);
+        setMarked(
+          Array.isArray(initialViewState.marked)
+            ? initialViewState.marked.slice()
+            : []
+        );
+        setFlipped(Boolean(initialViewState.flipped));
+        if (
+          trackRef.current &&
+          Number.isFinite(initialViewState.scrollLeft)
+        ) {
+          trackRef.current.scrollLeft = initialViewState.scrollLeft;
+        }
+        if (
+          screenRef.current &&
+          Number.isFinite(initialViewState.screenScrollTop)
+        ) {
+          screenRef.current.scrollTop = initialViewState.screenScrollTop;
+        }
+        if (typeof onRestoreConsumed === 'function') {
+          onRestoreConsumed();
+        }
+      } else {
+        setSegmentIndex(startSegmented && reading.canSegment ? 0 : null);
+        setDisplayMode('all');
+        setPictureIndex(0);
+        setRepairMode(null);
+        setMarked([]);
+        setFlipped(false);
+      }
       setSharePreview(null);
       setPrivateSelections([]);
       setIsSharing(false);
@@ -377,8 +421,24 @@ export default function ReceiverDisplay({
       titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
       buttons={topButtons}>
       <FullScreenDialogContent className="CommunicationSupportPanel__displayScreen">
+        <div
+          ref={screenRef}
+          className="CommunicationSupportPanel__displayScreenInner"
+        >
         <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">
-          <p className="CommunicationSupportPanel__originalText">{speechText}</p>
+          <div className="CommunicationSupportPanel__readingHead">
+            <p className="CommunicationSupportPanel__originalText">{speechText}</p>
+            <button
+              type="button"
+              className={`CommunicationSupportPanel__displayFlipBtn${flipped ? ' is-active' : ''}`}
+              aria-pressed={flipped}
+              aria-label="面对面翻转展示"
+              onClick={() => setFlipped(prev => !prev)}
+            >
+              <PatientVisualIcon kind="flip" size={18} />
+              <span>{flipped ? '恢复同向' : '翻给对面看'}</span>
+            </button>
+          </div>
           {historyNotice && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={18} /><span>{historyNotice}</span></p>}
           {historyActions && <div className="CommunicationSupportPanel__actions">{historyActions}</div>}
           {meaning.requiresAssistance && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴辅助解释：{meaning.unresolvedMeaningItems.map(item => item.token).join('、')}。文字是原话参照，不表示已经理解。</span></p>}
@@ -396,9 +456,17 @@ export default function ReceiverDisplay({
             ariaLabel={segment ? '返回完整原句和图片' : '按原文分段阅读'}
             disabled={!segment && !reading.canSegment}
             onClick={() => changeReading(segment ? null : 0)} />
-          {!reading.canSegment && <p role="status">{reading.reason}</p>}
+          {!reading.canSegment && (
+            <p role="status" className="CommunicationSupportPanel__iconStatus">
+              <PatientVisualIcon kind="info" size={16} />
+              <span>{reading.reason}</span>
+            </p>
+          )}
           {segment && <div className="CommunicationSupportPanel__actions">
-            <p aria-live="polite">第 {segmentIndex + 1} / {reading.segments.length} 段：{segment.text}</p>
+            <p aria-live="polite" className="CommunicationSupportPanel__iconStatus">
+              <PatientVisualIcon kind="cardsPair" size={16} />
+              <span>第 {segmentIndex + 1} / {reading.segments.length} 段：{segment.text}</span>
+            </p>
             <PatientActionButton action={PATIENT_ACTION_IDS.moveLeft} label="上一段" ariaLabel="上一段"
               disabled={segmentIndex === 0} onClick={() => changeReading(segmentIndex - 1)} />
             <PatientActionButton action={PATIENT_ACTION_IDS.moveRight} label="下一段" ariaLabel="下一段"
@@ -449,7 +517,17 @@ export default function ReceiverDisplay({
                   source: 'rxDisplay',
                   items,
                   sentence: speechText,
-                  preMarked: marked
+                  preMarked: marked.slice(),
+                  viewSnapshot: {
+                    displayMode,
+                    pictureIndex,
+                    segmentIndex,
+                    repairMode,
+                    marked: marked.slice(),
+                    flipped,
+                    scrollLeft: trackRef.current?.scrollLeft || 0,
+                    screenScrollTop: screenRef.current?.scrollTop || 0
+                  }
                 });
               }}
             >
@@ -464,7 +542,12 @@ export default function ReceiverDisplay({
           <PatientActionButton action={PATIENT_ACTION_IDS.back} label="返回原句" ariaLabel="返回原句"
             onClick={() => { setRepairMode(null); setMarked([]); }} />
         </div>}
-        {!previewIsCurrent && (showSpatial ? <ClauseBoardRenderer clauseIr={clauseIr} items={clauseItems} /> : <div
+        {!previewIsCurrent && (
+          <div
+            className={`CommunicationSupportPanel__displayFlipSurface${flipped ? ' is-flipped' : ''}`}
+            data-flipped={flipped ? 'true' : 'false'}
+          >
+            {showSpatial ? <ClauseBoardRenderer clauseIr={clauseIr} items={clauseItems} /> : <div
           className={`CommunicationSupportPanel__displayOverlay CommunicationSupportPanel__displayOverlay--${displayMode}`}
           role="list"
           aria-label={sequenceLabel}
@@ -530,7 +613,9 @@ export default function ReceiverDisplay({
               {retraction?.previous === index && <span className="CommunicationSupportPanel__withdrawalLabel"><PatientVisualIcon kind="overturn" size={14} /><span>已撤回</span></span>}
             </div>
           ))}
-        </div>)}
+        </div>}
+          </div>
+        )}
         {questionKind === 'check' && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴先核对否定的是哪一项，再请本人作答。</span></p>}
         {!retraction && /[，,]不[，,]要/u.test(speechText) &&
           <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴核对这次「不」指哪一张图。</span></p>}
@@ -545,7 +630,10 @@ export default function ReceiverDisplay({
           }} />}
         {!repairMode && attributedItems.length > 0 && (
           <details className="CommunicationSupportPanel__displayAttribution">
-            <summary>{attributionLabel}</summary>
+            <summary className="CommunicationSupportPanel__iconStatus">
+              <PatientVisualIcon kind="info" size={16} />
+              <span>{attributionLabel}</span>
+            </summary>
             <ul>
               {attributedItems.map(item => (
                 <li key={item.key}>
@@ -555,7 +643,7 @@ export default function ReceiverDisplay({
             </ul>
           </details>
         )}
-        {!repairMode && displayMode !== 'single' && onShare && !answer?.rejected && (
+        {!hideShare && !repairMode && displayMode !== 'single' && onShare && !answer?.rejected && (
           <section className="CommunicationSupportPanel__displayShare">
             <PatientActionButton
               action={PATIENT_ACTION_IDS.share}
@@ -616,7 +704,10 @@ export default function ReceiverDisplay({
                   })}
                 </ol>
                 {projectedItems.some((item, index) => !item.image && items[index].image) && (
-                  <p role="status">部分图片将隐藏。若只看文字认不清，请先返回核对。</p>
+                  <p role="status" className="CommunicationSupportPanel__iconStatus">
+                    <PatientVisualIcon kind="warn" size={16} />
+                    <span>部分图片将隐藏。若只看文字认不清，请先返回核对。</span>
+                  </p>
                 )}
                 <div className="CommunicationSupportPanel__actions">
                   <PatientActionButton
@@ -647,7 +738,12 @@ export default function ReceiverDisplay({
                 </div>
               </section>
             )}
-            {shareNotice && <p role="status">{shareNotice}</p>}
+            {shareNotice && (
+              <p role="status" className="CommunicationSupportPanel__iconStatus">
+                <PatientVisualIcon kind="info" size={16} />
+                <span>{shareNotice}</span>
+              </p>
+            )}
           </section>
         )}
         {!repairMode && !readOnly && <section
@@ -688,6 +784,7 @@ export default function ReceiverDisplay({
           </div>
         </section>}
         {speechFailed && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="silentScreen" size={20} /><span>暂时无法播放声音，可让身边的人看图 <a className="CommunicationSupportPanel__soundLink" href="/settings/speech"><VolumeUpIcon aria-hidden="true" />声音设置</a><WeChatSpeechHint /></span></p>}
+        </div>
       </FullScreenDialogContent>
     </FullScreenDialog>
   );
@@ -695,6 +792,9 @@ export default function ReceiverDisplay({
 
 ReceiverDisplay.propTypes = {
   readOnly: PropTypes.bool,
+  hideShare: PropTypes.bool,
+  initialViewState: PropTypes.object,
+  onRestoreConsumed: PropTypes.func,
   historyNotice: PropTypes.string,
   historyActions: PropTypes.node,
   answer: PropTypes.object,

@@ -356,6 +356,7 @@ export default function ExpressionLoopPanel({
   savedPhrases,
   onApplyOutput,
   onContinueClarification,
+  onOpenDualClarify,
   onPictogramUsed,
   onSpeak,
   onCancelSpeech,
@@ -680,6 +681,7 @@ export default function ExpressionLoopPanel({
   const candidatesRejectedRef = useRef(candidatesRejected);
   const [playbackPhrase, setPlaybackPhrase] = useState(null);
   const [candidatePreviewOpen, setCandidatePreviewOpen] = useState(false);
+  const [candidatePreviewRestore, setCandidatePreviewRestore] = useState(null);
   // Never carry an attribution choice into another view, revision or mount.
   React.useLayoutEffect(() => {
     setSourcePrompt(null);
@@ -3762,6 +3764,8 @@ export default function ExpressionLoopPanel({
         open={Boolean(previewCandidates.length || playbackPhrase)}
         item={playbackPhrase}
         candidates={previewCandidates}
+        initialCandidateView={candidatePreviewRestore}
+        onCandidateViewRestored={() => setCandidatePreviewRestore(null)}
         referenceText={
           previewOffset && previewCandidates.length
             ? loopState.candidateSentences[0]
@@ -3769,13 +3773,34 @@ export default function ExpressionLoopPanel({
         }
         onChooseCandidate={(index, pictureButton) => {
           setCandidatePreviewOpen(false);
+          setCandidatePreviewRestore(null);
           handlePlayOne(index + previewOffset, false, pictureButton);
         }}
         onNeitherCandidate={
           canContinueClarification
             ? () => {
                 setCandidatePreviewOpen(false);
+                setCandidatePreviewRestore(null);
                 handleNeitherCandidate();
+              }
+            : undefined
+        }
+        onOpenDualClarify={
+          typeof onOpenDualClarify === 'function' && previewCandidates.length
+            ? viewSnapshot => {
+                setCandidatePreviewOpen(false);
+                onOpenDualClarify({
+                  source: 'expressCandidate',
+                  items: output.slice(),
+                  sentence:
+                    loopState.candidateSentences[0] ||
+                    output.map(item => item?.label).filter(Boolean).join(' · '),
+                  preMarked: [],
+                  onReturn: () => {
+                    setCandidatePreviewRestore(viewSnapshot || null);
+                    setCandidatePreviewOpen(true);
+                  }
+                });
               }
             : undefined
         }
@@ -3805,6 +3830,7 @@ ExpressionLoopPanel.propTypes = {
   savedPhrases: PropTypes.arrayOf(PropTypes.object),
   onApplyOutput: PropTypes.func.isRequired,
   onContinueClarification: PropTypes.func,
+  onOpenDualClarify: PropTypes.func,
   onPictogramUsed: PropTypes.func.isRequired,
   onSpeak: PropTypes.func.isRequired,
   onCancelSpeech: PropTypes.func.isRequired,

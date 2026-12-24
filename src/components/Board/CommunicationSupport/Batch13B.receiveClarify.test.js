@@ -1,13 +1,25 @@
 import React from 'react';
 import { mount } from 'enzyme';
 import { act } from 'react-dom/test-utils';
-import DualClarificationDialog from './DualClarificationDialog.component';
+import DualClarificationDialog, {
+  parsePartnerContrastTerms,
+  resolveOptionVisual
+} from './DualClarificationDialog.component';
 import ReceiverDisplay from './ReceiverDisplay.component';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
+import CommunicationSupportPanel from './CommunicationSupportPanel.component';
 import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.component';
 import CommunicationPlaybackDialog from './CommunicationPlaybackDialog.component';
-import { buildPrivateProtectedSegments } from './privateTokenProtection';
+import {
+  applyPrivateTokenProtection,
+  buildPrivateProtectedSegments
+} from './privateTokenProtection';
 import { buildReceiverLoopState } from '../../../common/communicationSupport/receiverPipeline';
+import {
+  loadCommunicationHistory,
+  overwriteCommunicationHistory
+} from '../../../common/communicationSupport/localData';
+import { useCommunicationSpeechRecognition } from '../../../common/communicationSupport/communicationSpeech';
 
 jest.mock('../../UI/BackButton', () => () => null);
 jest.mock('../Symbol', () => {
@@ -19,6 +31,9 @@ jest.mock('../Symbol', () => {
     );
   };
 });
+jest.mock('../../../common/communicationSupport/communicationSpeech', () => ({
+  useCommunicationSpeechRecognition: jest.fn()
+}));
 
 const PRIVATE_PHOTO_DATA_URI =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -48,160 +63,509 @@ const SAMPLE_BOARDS = [
         id: 'water-hot',
         label: '热水',
         image: '/symbols/mulberry/hot_drink.svg'
+      },
+      {
+        id: 'water-plain',
+        label: '水',
+        image: '/symbols/mulberry/water.svg'
+      },
+      {
+        id: 'dont-want',
+        label: '不要',
+        image: '/symbols/mulberry/no.svg'
+      },
+      {
+        id: 'partner-word',
+        label: '伴侣',
+        image: '/symbols/mulberry/partner.svg'
       }
     ]
   }
 ];
 
-describe('Batch 13B: Receiver workspace, private token lookahead, DualClarification and S02 regression guard', () => {
-  test('protects private kinship word 爸爸 from being torn apart inside unknown spans and masks it by default in share preview', async () => {
-    const protectedCheck = (utterance) => {
-      const base = buildReceiverLoopState(utterance, SAMPLE_BOARDS, {});
-      const guardedSegments = buildPrivateProtectedSegments(
-        base.inputText,
-        base.reviewItems,
+function createMockSpeech(overrides = {}) {
+  return {
+    isAvailable: true,
+    isListening: false,
+    interimText: '',
+    error: '',
+    startListening: jest.fn(),
+    stopListening: jest.fn(),
+    abortListening: jest.fn(),
+    ...overrides
+  };
+}
+
+describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarification and S02', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    overwriteCommunicationHistory([]);
+    useCommunicationSpeechRecognition.mockReturnValue(createMockSpeech());
+  });
+
+  test('P1-06: protects ONLY real private tiles and preserves projection & negation normalization on surgical re-slice', () => {
+    // 1. Without a real private "老伴" tile, "陪老伴侣独角兽，唔要水" must NOT split "伴侣" and must keep "唔要"->"不要"
+    const noSpouseBase = buildReceiverLoopState(
+      '陪老伴侣独角兽，唔要水',
+      SAMPLE_BOARDS,
+      {}
+    );
+    expect(
+      applyPrivateTokenProtection(
+        noSpouseBase,
+        '陪老伴侣独角兽，唔要水',
         SAMPLE_BOARDS,
-        null
-      );
-      const finalState = guardedSegments
-        ? buildReceiverLoopState(utterance, SAMPLE_BOARDS, {
-            preSegmented: guardedSegments
-          })
-        : base;
-      const dadMatch = finalState.reviewItems.find(item => item.token === '爸爸');
-      expect(dadMatch).toBeDefined();
-      expect(dadMatch.tile).toBeTruthy();
-      expect(dadMatch.tile.tile.image).toBe(PRIVATE_PHOTO_DATA_URI);
-      return finalState;
+        {}
+      )
+    ).toBeNull();
+    expect(noSpouseBase.reviewItems.some(item => item.token === '伴侣')).toBe(
+      true
+    );
+    expect(noSpouseBase.reviewItems.some(item => item.token === '老伴')).toBe(
+      false
+    );
+    const negationItem = noSpouseBase.reviewItems.find(
+      item => item.token === '唔要'
+    );
+    expect(negationItem).toBeDefined();
+    expect(negationItem.lookupToken).toBe('不要');
+
+    // 2. Forced torn private token "爸爸" in "  看爸爸独角兽，唔要水。再看爸爸" repairs BOTH while keeping "唔要"->"不要" and punctuation
+    const utterance = '  看爸爸独角兽，唔要水。再看爸爸';
+    const base = buildReceiverLoopState(utterance, SAMPLE_BOARDS, {});
+    const origNeg = base.reviewItems.find(item => item.token === '唔要');
+    expect(origNeg.lookupToken).toBe('不要');
+
+    const tornBase = {
+      ...base,
+      reviewItems: [
+        {
+          id: 't1',
+          token: '看爸',
+          tile: null,
+          matchType: 'unmatched',
+          sourceSpan: { start: 2, end: 4, offsetUnit: 'unicode-code-point' }
+        },
+        {
+          id: 't2',
+          token: '爸独角兽',
+          tile: null,
+          matchType: 'unmatched',
+          sourceSpan: { start: 4, end: 8, offsetUnit: 'unicode-code-point' }
+        },
+        ...base.reviewItems.filter(item => item.sourceSpan?.start >= 8)
+      ]
     };
 
-    protectedCheck('看爸爸独角兽');
-    protectedCheck('找爸爸独角兽');
-    const state = protectedCheck('陪爸爸独角兽');
+    const repaired = applyPrivateTokenProtection(
+      tornBase,
+      utterance,
+      SAMPLE_BOARDS,
+      {}
+    );
+    expect(repaired).not.toBeNull();
+    const dadTokens = repaired.reviewItems.filter(item => item.token === '爸爸');
+    expect(dadTokens).toHaveLength(2);
+    dadTokens.forEach(item => {
+      expect(item.tile?.tile?.image).toBe(PRIVATE_PHOTO_DATA_URI);
+    });
+    // Negation projection ("唔要" -> "不要") and punctuation MUST survive surgical repair
+    const keptNeg = repaired.reviewItems.find(item => item.token === '唔要');
+    expect(keptNeg).toBeDefined();
+    expect(keptNeg.lookupToken).toBe('不要');
+    expect(repaired.reviewItems.some(item => item.token === '，')).toBe(true);
+    expect(repaired.reviewItems.some(item => item.token === '。')).toBe(true);
 
-    // Verify private photo is hidden by default in ReceiverDisplay share preview
-    // and share list uses dedicated non-collapsing lead + nowrap label structure (fixes P2-01)
-    const dadOutput = state.outputPreview.find(item => item.label === '爸爸');
-    expect(dadOutput).toBeDefined();
-    const items = [
-      dadOutput,
-      { id: 'txt-1', label: '独角兽', image: '', textOnly: true }
+    // 3. Single-char private tile "木" repairs when swallowed in unmatched span without splitting matched "木头"
+    const singleCharBoards = [
+      {
+        id: 'single-private',
+        name: '私图',
+        tiles: [
+          {
+            id: 'device_private_mu',
+            label: '木',
+            source: 'device-private',
+            image: PRIVATE_PHOTO_DATA_URI
+          },
+          { id: 'wood-tile', label: '木头', image: '/symbols/mulberry/wood.svg' }
+        ]
+      }
     ];
+    const tornSingle = buildPrivateProtectedSegments(
+      '看木独角兽',
+      [
+        { token: '看木独角兽', tile: null, matchType: 'unmatched' }
+      ],
+      singleCharBoards,
+      null
+    );
+    expect(tornSingle).toEqual(['看', '木', '独角兽']);
+    const matchedWood = buildPrivateProtectedSegments(
+      '木头',
+      [
+        {
+          token: '木头',
+          tile: { tile: { image: '/symbols/mulberry/wood.svg' } },
+          matchType: 'exact'
+        }
+      ],
+      singleCharBoards,
+      null
+    );
+    expect(matchedWood).toBeNull();
+  });
+
+  test('P1-01 & P1-04 & P1-05: DualClarification blocks unpicked confirm, withdraws history on overturn, guards IME/options/negation, and handles 180-deg flip safely', () => {
+    const onPatientConfirm = jest.fn();
+    const onPatientOverturn = jest.fn();
+    const onSpeak = jest.fn();
+    const onCancelSpeech = jest.fn();
+    const onClose = jest.fn();
+
+    // Verify parsePartnerContrastTerms & resolveOptionVisual edge cases (P1-04)
+    expect(parsePartnerContrastTerms('热水')).toEqual({
+      error: 'too_few',
+      terms: ['热水']
+    });
+    expect(parsePartnerContrastTerms('热水 还是 热水')).toEqual({
+      error: 'too_few',
+      terms: ['热水']
+    });
+    expect(parsePartnerContrastTerms('热水 / 温水 / 冷水 / 冰水').error).toBe(
+      'too_many'
+    );
+    expect(parsePartnerContrastTerms('热'.repeat(81)).error).toBe('too_long');
+    // Explicit separator preserves internal whitespace inside an option
+    expect(parsePartnerContrastTerms('不 喝水 还是 温水')).toEqual({
+      error: null,
+      terms: ['不 喝水', '温水']
+    });
+    // Negated phrase must NOT steal the positive "热水" picture
+    const negVisual = resolveOptionVisual('不要热水', SAMPLE_BOARDS, null, []);
+    expect(negVisual.image).toBe('');
+    expect(negVisual.needsPicture).toBe(true);
+
     const wrapper = mount(
-      <ReceiverDisplay
+      <DualClarificationDialog
         open
-        title="大字给 TA 看"
-        items={items}
-        speechText={state.inputText}
-        feedbackQuestion="你明白了吗？"
-        understoodLabel="明白了"
-        notUnderstoodLabel="没明白"
-        repeatRequestedLabel="再说一次"
-        onClose={jest.fn()}
-        onFeedback={jest.fn()}
-        onReplay={jest.fn()}
-        onShare={jest.fn(() => Promise.resolve({ ok: true }))}
+        sessionId="sess-p1"
+        source="rxDisplay"
+        originalItems={[
+          { id: 'empty-0', label: '' },
+          { id: 'want', label: '要', image: '/symbols/mulberry/want.svg' },
+          { id: 'water', label: '水', image: '' }
+        ]}
+        originalSentence="要水"
+        initialStuckIndices={[2]}
+        boards={SAMPLE_BOARDS}
+        onSpeak={onSpeak}
+        onCancelSpeech={onCancelSpeech}
+        onPatientConfirm={onPatientConfirm}
+        onPatientOverturn={onPatientOverturn}
+        onClose={onClose}
       />
     );
     try {
-      // Unmatched item renders SVG text-card placeholder instead of bare text
-      expect(
-        wrapper.find('.CommunicationSupportPanel__textReference svg').length
-      ).toBeGreaterThan(0);
+      // Zero internal engineering codes visible in UI
+      expect(wrapper.text()).not.toMatch(
+        /\b(S0[1-9]|N3[0-9]|R-0\d{2}|G0[1-9]|H[0-2]\d|X[0-2]\d)\b/
+      );
 
-      // Open share preview
+      // P1-02: original sourceIndex=2 ("水") stays marked even though index=0 had empty label
+      const origCards = wrapper.find('.DualClarification__origCard');
+      expect(origCards).toHaveLength(2);
+      expect(origCards.at(0).hasClass('is-stuck')).toBe(false);
+      expect(origCards.at(1).hasClass('is-stuck')).toBe(true);
+      expect(origCards.at(1).find('.DualClarification__stuckBadge').text()).toBe(
+        '卡这里'
+      );
+
+      // P1-01: "就是这个" is disabled before selecting a contrast option and NEVER falls back to original sentence
+      expect(
+        wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')
+      ).toBe(true);
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+
+      // P1-04: IME composition Enter must NOT submit early
+      wrapper.find('.DualClarification__partnerInput').simulate('compositionStart');
+      wrapper.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: '热水 还是 不要热水' }
+      });
+      wrapper.find('.DualClarification__partnerInput').simulate('keyDown', {
+        key: 'Enter',
+        preventDefault: jest.fn()
+      });
+      wrapper.update();
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(0);
+
+      // After compositionEnd, Enter generates 2 real contrast cards (no fake "换一个" filler card)
+      wrapper.find('.DualClarification__partnerInput').simulate('compositionEnd');
+      wrapper.find('.DualClarification__partnerInput').simulate('keyDown', {
+        key: 'Enter',
+        preventDefault: jest.fn()
+      });
+      wrapper.update();
+      const optCards = wrapper.find('.DualClarification__optCard');
+      expect(optCards).toHaveLength(2);
+      // Second option ("不要热水") displays visible 待补图 badge instead of wrong picture
+      expect(
+        optCards.at(1).find('.DualClarification__pendingPicBadge').text()
+      ).toContain('待补图');
+
+      // Still cannot confirm before picking a contrast card
+      expect(
+        wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')
+      ).toBe(true);
+
+      // Picking card #0 enables confirm without auto-confirming
+      optCards.at(0).simulate('click');
+      wrapper.update();
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+      expect(
+        wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')
+      ).toBe(false);
+
+      // Confirm passes confirmationId + source + pickedItem + original snapshot
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
+      expect(onPatientConfirm).toHaveBeenCalledTimes(1);
+      expect(onPatientConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          confirmationId: 'dual-clarify-sess-p1',
+          source: 'rxDisplay',
+          label: '热水',
+          originalSentence: '要水'
+        })
+      );
+
+      // P1-01: Overturn ("改口") notifies parent with same confirmationId to withdraw history
+      wrapper.find('.DualClarification__overturnBtn').simulate('click');
+      wrapper.update();
+      expect(onPatientOverturn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          confirmationId: 'dual-clarify-sess-p1',
+          reason: 'overturn'
+        })
+      );
+
+      // P1-05: 180° flip externalizes pager outside scroll container and handles pointer capture
+      const mainDom = wrapper.find('.DualClarification__main').getDOMNode();
+      Object.defineProperty(mainDom, 'scrollHeight', {
+        configurable: true,
+        value: 900
+      });
+      Object.defineProperty(mainDom, 'clientHeight', {
+        configurable: true,
+        value: 400
+      });
+      mainDom.scrollTop = 100;
+      const setPointerCapture = jest.fn();
+      const releasePointerCapture = jest.fn();
+      mainDom.setPointerCapture = setPointerCapture;
+      mainDom.releasePointerCapture = releasePointerCapture;
+
+      wrapper.find('button[aria-label="面对面翻转患者视图"]').simulate('click');
+      wrapper.update();
+      expect(wrapper.find('.DualClarification__main').hasClass('is-flipped')).toBe(
+        true
+      );
+      // External pager is NOT nested inside .DualClarification__main
+      expect(
+        wrapper.find('.DualClarification__main .DualClarification__flipPager')
+      ).toHaveLength(0);
+      expect(
+        wrapper.find('.DualClarification__flipPager--external')
+      ).toHaveLength(1);
+      // Scroll anchor preserved on flip
+      expect(mainDom.scrollTop).toBe(100);
+
+      // Pointer drag captures and releases cleanly
+      wrapper.find('.DualClarification__main').simulate('pointerDown', {
+        pointerId: 7,
+        clientY: 200
+      });
+      wrapper.find('.DualClarification__main').simulate('pointerMove', {
+        pointerId: 7,
+        clientY: 240,
+        currentTarget: mainDom
+      });
+      expect(setPointerCapture).toHaveBeenCalledWith(7);
+      expect(mainDom.scrollTop).toBe(140);
+      wrapper.find('.DualClarification__main').simulate('pointerUp', {
+        pointerId: 7,
+        currentTarget: mainDom
+      });
+      expect(releasePointerCapture).toHaveBeenCalledWith(7);
+
+      // P1-03: Closing cancels active TTS replay
+      wrapper.find('button[aria-label="返回原页面"]').simulate('click');
+      expect(onCancelSpeech).toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      // P1-03: Late ASR result arriving after DualClarification closes is discarded
+      let capturedSpeechCb = null;
+      const lateSpeech = createMockSpeech({
+        startListening: jest.fn(cb => {
+          capturedSpeechCb = cb;
+        })
+      });
+      const voiceWrapper = mount(
+        <DualClarificationDialog
+          open
+          sessionId="sess-voice"
+          source="express"
+          originalItems={[]}
+          originalSentence=""
+          boards={SAMPLE_BOARDS}
+          speech={lateSpeech}
+          onSpeak={jest.fn()}
+          onCancelSpeech={jest.fn()}
+          onClose={jest.fn()}
+        />
+      );
+      try {
+        voiceWrapper.find('.DualClarification__partnerMic').simulate('click');
+        expect(typeof capturedSpeechCb).toBe('function');
+        voiceWrapper.setProps({ open: false });
+        voiceWrapper.update();
+        expect(capturedSpeechCb('热水 还是 温水')).toBe(false);
+      } finally {
+        voiceWrapper.unmount();
+      }
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('P1-01 & P1-02 & P1-03 integration: CommunicationSupportPanel keeps speech alive in express DualClarify, withdraws history on overturn, and never leaks express output to empty receive', () => {
+    const mockSpeech = createMockSpeech({ isListening: true });
+    useCommunicationSpeechRecognition.mockReturnValue(mockSpeech);
+    const onCancelSpeech = jest.fn();
+
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        boards={SAMPLE_BOARDS}
+        output={[{ id: 'water-warm', label: '温水', image: '/symbols/mulberry/water.svg' }]}
+        pictogramOrdering={{}}
+        onPictogramUsed={jest.fn()}
+        onChangeSpeechRate={jest.fn()}
+        onChangeDisplaySettings={jest.fn()}
+        onApplyOutput={jest.fn()}
+        onJumpBoard={jest.fn()}
+        onSpeak={jest.fn()}
+        onCancelSpeech={onCancelSpeech}
+        initialMode="express"
+        initiallyExpanded
+      />
+    );
+    try {
+      // Open DualClarification directly from express toolbar while speech is listening
+      mockSpeech.abortListening.mockClear();
+      mockSpeech.stopListening.mockClear();
       wrapper
-        .find('button[aria-label="分享整句"]')
+        .find('button')
+        .filterWhere(n => n.text().includes('双人全屏澄清'))
         .first()
         .simulate('click');
       wrapper.update();
 
-      expect(wrapper.find('.CommunicationSupportPanel__shareItem')).toHaveLength(2);
-      expect(
-        wrapper.find('.CommunicationSupportPanel__shareItemLead .PatientVisualIcon').length
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        wrapper.find('.CommunicationSupportPanel__shareItemLabel').map(n => n.text())
-      ).toEqual(['爸爸', '独角兽']);
-      expect(wrapper.find('.CommunicationSupportPanel__privatePlaceholder').text()).toContain(
-        '私图隐藏'
-      );
-      // Private thumbnail image must NOT be exposed before explicit consent checkbox is checked
-      expect(
-        wrapper.find('.CommunicationSupportPanel__shareItemLead img')
-      ).toHaveLength(0);
-
-      // Explicit per-card opt-in reveals the private image for this share only
-      wrapper
-        .find('.CommunicationSupportPanel__privateConsent input[type="checkbox"]')
-        .simulate('change', { target: { checked: true } });
+      // P1-03: After opening DualClarification, parent effect must NOT abort caregiver voice while DualClarification is open
+      mockSpeech.abortListening.mockClear();
+      mockSpeech.stopListening.mockClear();
+      wrapper.setProps({ output: [{ id: 'water-warm', label: '温水', image: '/symbols/mulberry/water.svg' }] });
       wrapper.update();
-      expect(
-        wrapper.find('.CommunicationSupportPanel__shareItemLead img')
-      ).toHaveLength(1);
-    } finally {
-      wrapper.unmount();
-    }
-  });
+      expect(mockSpeech.abortListening).not.toHaveBeenCalled();
+      expect(mockSpeech.stopListening).not.toHaveBeenCalled();
 
-  test('receiver workspace keeps sticky SOS button, zero canned examples, no 80-char truncation, and blocks over-80 matching', () => {
-    const onEmergency = jest.fn();
-    const onCancelSpeech = jest.fn();
-    const wrapper = mount(
-      <ReceiverLoopPanel
-        simplified
-        boards={SAMPLE_BOARDS}
-        onApplyOutput={jest.fn()}
-        onJumpBoard={jest.fn()}
-        onCancelSpeech={onCancelSpeech}
-        onEmergency={onEmergency}
-        onOpenClarify={jest.fn()}
-      />
-    );
-    try {
-      // Sticky SOS button visible on default receive workspace
-      const sosBtn = wrapper.find('[data-testid="receiver-sticky-sos"]');
-      expect(sosBtn).toHaveLength(1);
-      expect(sosBtn.find('svg').exists()).toBe(true);
-      sosBtn.simulate('click');
-      expect(onCancelSpeech).toHaveBeenCalledTimes(1);
-      expect(onEmergency).toHaveBeenCalledTimes(1);
+      // Generate options -> pick -> confirm -> writes 1 express confirmation
+      const dialog = wrapper.find(DualClarificationDialog);
+      expect(dialog.prop('open')).toBe(true);
+      dialog.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: '热水 还是 温水' }
+      });
+      dialog.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.update();
+      wrapper.find('.DualClarification__optCard').at(1).simulate('click');
+      wrapper.update();
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
 
-      // Zero canned example buttons in normal receive mode
-      expect(wrapper.find('.CommunicationSupportPanel__example')).toHaveLength(0);
+      const afterConfirm = loadCommunicationHistory();
+      expect(afterConfirm).toHaveLength(1);
+      expect(afterConfirm[0].direction).toBe('express');
+      expect(afterConfirm[0].sentence).toBe('温水');
+      expect(afterConfirm[0].output).toHaveLength(1);
+      expect(afterConfirm[0].output[0].label).toBe('温水');
 
-      // No silent maxlength truncation on receiver input
-      const textarea = wrapper.find('textarea#receiver-input');
-      expect(textarea.prop('maxLength')).toBeUndefined();
+      // P1-01: Clicking "改口" removes the written confirmation from history!
+      wrapper.find('.DualClarification__overturnBtn').simulate('click');
+      wrapper.update();
+      expect(loadCommunicationHistory()).toHaveLength(0);
 
-      // Typing 85 chars retains full text, shows over-limit count and plain-language warning
-      const overText = '喝'.repeat(85);
+      // P1-03: Closing stops speech & cancels TTS
+      onCancelSpeech.mockClear();
+      wrapper.find('button[aria-label="返回原页面"]').simulate('click');
+      wrapper.update();
+      expect(onCancelSpeech).toHaveBeenCalled();
+      expect(mockSpeech.abortListening).toHaveBeenCalled();
+
+      // P1-02: Explicit empty receive payload must NEVER fall back to express output ("温水")
+      wrapper
+        .find('PatientActionButton')
+        .filterWhere(n => n.prop('action') === 'receive')
+        .first()
+        .find('button')
+        .first()
+        .simulate('click');
+      wrapper.update();
+      const receiverPanel = wrapper.find(ReceiverLoopPanel).first();
       act(() => {
-        wrapper
-          .find('ForwardRef(TextField)#receiver-input')
-          .first()
-          .prop('onChange')({ target: { value: overText } });
+        receiverPanel.prop('onOpenClarify')({
+          source: 'receive',
+          items: [],
+          sentence: '',
+          preMarked: []
+        });
       });
       wrapper.update();
-      expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(overText);
-      expect(wrapper.find('[data-testid="receiver-char-count"]').text()).toBe('85 / 80');
-      expect(wrapper.find('[data-testid="receiver-char-count"]').hasClass('is-over')).toBe(true);
-      expect(wrapper.text()).toContain('一次说一句，更方便 TA 看图');
+      const emptyReceiveDialog = wrapper.find(DualClarificationDialog);
+      expect(emptyReceiveDialog.prop('open')).toBe(true);
+      expect(emptyReceiveDialog.prop('originalItems')).toEqual([]);
+      expect(emptyReceiveDialog.prop('originalSentence')).toBe('');
+      wrapper.find('button[aria-label="返回原页面"]').simulate('click');
+      wrapper.update();
     } finally {
       wrapper.unmount();
     }
   });
 
-  test('ReceiverDisplay exposes one-tap entry to DualClarification with pre-marked cards and keeps correct view-mode icons', () => {
-    const onOpenClarify = jest.fn();
-    const onEmergency = jest.fn();
+  test('P1-02 & Benchmark #2 & #3 & P1-07: ReceiverDisplay restores repair/marked/mode/scroll after returning from DualClarify, adds 180-deg flip, hides Share when hideShare=true, and pairs icons on all statuses', () => {
     const items = [
-      { id: 'look', label: '看', image: '/symbols/mulberry/look.svg' },
+      {
+        id: 'look',
+        label: '看',
+        image: '/symbols/mulberry/look.svg',
+        attribution: {
+          provider: 'opensymbols',
+          originalId: 'mulberry:look',
+          name: 'OpenSymbols / mulberry',
+          license: 'CC BY-SA 2.0 UK',
+          licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/uk/',
+          author: 'Mulberry Symbols',
+          authorUrl: 'https://mulberrysymbols.org/',
+          sourceUrl: 'https://www.opensymbols.org/symbols/mulberry/look',
+          repoKey: 'mulberry'
+        }
+      },
       { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
     ];
+    let capturedClarify = null;
     const wrapper = mount(
       <ReceiverDisplay
         open
+        hideShare
         title="大字给 TA 看"
         items={items}
         speechText="看水"
@@ -213,152 +577,209 @@ describe('Batch 13B: Receiver workspace, private token lookahead, DualClarificat
         onFeedback={jest.fn()}
         onRepairScope={jest.fn()}
         onReplay={jest.fn()}
-        onEmergency={onEmergency}
-        onOpenClarify={onOpenClarify}
+        onShare={jest.fn(() => Promise.resolve({ ok: true }))}
+        onOpenClarify={payload => {
+          capturedClarify = payload;
+        }}
       />
     );
     try {
-      // View mode buttons both have icons
-      const modeButtons = wrapper.find('.CommunicationSupportPanel__displayModes button');
-      modeButtons.forEach(btn => {
-        expect(btn.find('svg').length).toBeGreaterThan(0);
-      });
+      // Benchmark #3: Share entry is completely absent from patient full-screen when hideShare=true
+      expect(wrapper.find('.CommunicationSupportPanel__displayShare')).toHaveLength(0);
+      expect(wrapper.find('button[aria-label="分享整句"]')).toHaveLength(0);
 
-      // Emergency button present in top actions
-      wrapper.find('.CommunicationSupportPanel__rxSosBtn').simulate('click');
-      expect(onEmergency).toHaveBeenCalledTimes(1);
+      // P1-07: Non-segmentable status and attribution summary BOTH have SVG icons
+      expect(
+        wrapper.find('.CommunicationSupportPanel__reading p[role="status"] svg').length
+      ).toBeGreaterThan(0);
+      expect(
+        wrapper.find('.CommunicationSupportPanel__displayAttribution summary svg').length
+      ).toBeGreaterThan(0);
 
-      // Mark 2nd card as not understood and launch DualClarification carrying preMarked=[1]
+      // Benchmark #2: 180-degree flip button toggles flip on display surface
+      const flipBtn = wrapper.find('button[aria-label="面对面翻转展示"]');
+      expect(flipBtn).toHaveLength(1);
+      expect(flipBtn.prop('aria-pressed')).toBe(false);
+      flipBtn.simulate('click');
+      wrapper.update();
+      expect(
+        wrapper.find('.CommunicationSupportPanel__displayFlipSurface').hasClass('is-flipped')
+      ).toBe(true);
+
+      // Mark 2nd card and open DualClarify -> captures viewSnapshot
       wrapper.find('button[aria-label="没明白"]').simulate('click');
       wrapper
         .find('button')
         .filterWhere(n => n.text() === '挑出不懂的图')
         .simulate('click');
-      wrapper
-        .find('button[aria-label="第 2 张：水 没看懂"]')
-        .simulate('click');
+      wrapper.find('button[aria-label="第 2 张：水 没看懂"]').simulate('click');
       wrapper.update();
+      wrapper.find('.CommunicationSupportPanel__clarifyLaunchBtn').simulate('click');
 
-      const clarifyBtn = wrapper.find('.CommunicationSupportPanel__clarifyLaunchBtn');
-      expect(clarifyBtn.text()).toContain('带这 1 张进「一起澄清」专页');
-      clarifyBtn.simulate('click');
-      expect(onOpenClarify).toHaveBeenCalledWith(
+      expect(capturedClarify).toEqual(
         expect.objectContaining({
           source: 'rxDisplay',
           sentence: '看水',
-          preMarked: [1]
+          preMarked: [1],
+          viewSnapshot: expect.objectContaining({
+            repairMode: 'local',
+            marked: [1],
+            flipped: true
+          })
         })
       );
+
+      // P1-02: Suspending & returning with initialViewState restores local repair mode, marked=[1], and flip!
+      wrapper.setProps({ open: false });
+      wrapper.update();
+      wrapper.setProps({
+        open: true,
+        initialViewState: capturedClarify.viewSnapshot
+      });
+      wrapper.update();
+      expect(
+        wrapper.find('button[aria-label="第 2 张：水 没看懂"]').prop('aria-pressed')
+      ).toBe(true);
+      expect(
+        wrapper.find('.CommunicationSupportPanel__displayFlipSurface').hasClass('is-flipped')
+      ).toBe(true);
     } finally {
       wrapper.unmount();
     }
   });
 
-  test('DualClarificationDialog supports face-to-face flip with natural scroll compensation, stuck marking, patient-only confirmation, and overturn', () => {
-    const onPatientConfirm = jest.fn();
-    const onSpeak = jest.fn();
-    const onClose = jest.fn();
+  test('Benchmark #1 & #3 & P1-04: ReceiverLoopPanel puts Hero Voice Button first with 1-row input, blocks 81-char matching (allows 80), defers IME match, and hosts caregiver-only private share preview', async () => {
+    jest.useFakeTimers();
+    const onEmergency = jest.fn();
+    const onCancelSpeech = jest.fn();
+    const onShareReceiver = jest.fn(() =>
+      Promise.resolve({ ok: true, message: '分享完成' })
+    );
+    const speech = createMockSpeech();
     const wrapper = mount(
-      <DualClarificationDialog
-        open
-        originalItems={[
-          { id: 'want', label: '要', image: '/symbols/mulberry/want.svg' },
-          { id: 'water', label: '水', image: '' }
-        ]}
-        originalSentence="要水"
-        initialStuckIndices={[1]}
+      <ReceiverLoopPanel
+        simplified
         boards={SAMPLE_BOARDS}
-        onSpeak={onSpeak}
-        onCancelSpeech={jest.fn()}
-        onPatientConfirm={onPatientConfirm}
-        onClose={onClose}
+        speech={speech}
+        onApplyOutput={jest.fn()}
+        onJumpBoard={jest.fn()}
+        onCancelSpeech={onCancelSpeech}
+        onEmergency={onEmergency}
+        onShareReceiver={onShareReceiver}
+        onOpenClarify={jest.fn()}
       />
     );
     try {
-      // Zero internal engineering codes visible in UI
-      expect(wrapper.text()).not.toMatch(/\b(S0[1-9]|N3[0-9]|R-0\d{2}|G0[1-9]|H[0-2]\d|X[0-2]\d)\b/);
+      // Benchmark #1: Hero voice button is rendered FIRST above 1-row input, no redundant "改用打字", no "虚词自动保留" jargon
+      const heroVoice = wrapper.find('button.CommunicationSupportPanel__voiceButton--hero');
+      expect(heroVoice).toHaveLength(1);
+      expect(heroVoice.text()).toContain('按一下，对着说');
+      expect(wrapper.find('.CommunicationSupportPanel__typingButton')).toHaveLength(0);
+      expect(wrapper.text()).not.toContain('虚词自动保留');
+      expect(wrapper.find('[data-testid="receiver-sticky-sos"]')).toHaveLength(1);
+      expect(wrapper.find('.CommunicationSupportPanel__example')).toHaveLength(0);
 
-      // Pre-marked stuck badge renders with icon + text
-      expect(wrapper.find('.DualClarification__stuckBadge').text()).toBe('卡这里');
-      expect(wrapper.find('.DualClarification__stuckBadge svg').exists()).toBe(true);
-
-      // Toggle face-to-face 180-degree flip
-      const flipBtn = wrapper.find('button[aria-label="面对面翻转患者视图"]');
-      expect(flipBtn.prop('aria-pressed')).toBe(false);
-      flipBtn.simulate('click');
+      // P1-04: 81 chars retains full text AND clicking match does NOT trigger review results
+      const text81 = '水'.repeat(81);
+      act(() => {
+        wrapper
+          .find('ForwardRef(TextField)#receiver-input')
+          .first()
+          .prop('onChange')({ target: { value: text81 } });
+      });
       wrapper.update();
+      expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(text81);
+      expect(wrapper.find('[data-testid="receiver-char-count"]').text()).toBe('81 / 80');
+      act(() => {
+        wrapper
+          .find('button.CommunicationSupportPanel__matchButton')
+          .first()
+          .simulate('click');
+        jest.runAllTimers();
+      });
+      wrapper.update();
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(0);
+
+      // P1-04: 80 chars succeeds and enters review
+      const text80 = '水'.repeat(80);
+      act(() => {
+        wrapper
+          .find('ForwardRef(TextField)#receiver-input')
+          .first()
+          .prop('onChange')({ target: { value: text80 } });
+      });
+      wrapper.update();
+      expect(wrapper.find('[data-testid="receiver-char-count"]').text()).toBe('80 / 80');
+      await act(async () => {
+        wrapper
+          .find('button.CommunicationSupportPanel__matchButton')
+          .first()
+          .simulate('click');
+        jest.runAllTimers();
+        await Promise.resolve();
+      });
+      wrapper.update();
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(1);
+
+      // P1-04: IME composition defers match until compositionEnd with committed text
+      act(() => {
+        wrapper
+          .find('ForwardRef(TextField)#receiver-input')
+          .first()
+          .prop('onChange')({ target: { value: '看爸爸' } });
+      });
+      wrapper.update();
+      const inputProps = wrapper
+        .find('ForwardRef(TextField)#receiver-input')
+        .first()
+        .prop('inputProps');
+      act(() => {
+        inputProps.onCompositionStart();
+        wrapper
+          .find('button.CommunicationSupportPanel__matchButton')
+          .first()
+          .simulate('click');
+        jest.runAllTimers();
+      });
+      wrapper.update();
+      // Still idle because IME is composing
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(0);
+
+      await act(async () => {
+        inputProps.onCompositionEnd({ currentTarget: { value: '看爸爸' } });
+        jest.runAllTimers();
+        await Promise.resolve();
+      });
+      wrapper.update();
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(1);
+
+      // Benchmark #3: Caregiver share preview lives in ReceiverLoopPanel review area with default-hidden private image
+      wrapper.find('button[aria-label="分享整句"]').first().simulate('click');
+      wrapper.update();
+      expect(wrapper.find('.CommunicationSupportPanel__caregiverShare')).toHaveLength(1);
+      expect(wrapper.find('.CommunicationSupportPanel__privatePlaceholder').text()).toContain(
+        '私图隐藏'
+      );
       expect(
-        wrapper.find('button[aria-label="面对面翻转患者视图"]').prop('aria-pressed')
-      ).toBe(true);
-      expect(wrapper.find('.DualClarification__main').hasClass('is-flipped')).toBe(true);
-
-      // Verify flipped wheel scroll compensates 180-deg rotation instead of reversing
-      const mainDom = wrapper.find('.DualClarification__main').getDOMNode();
-      Object.defineProperty(mainDom, 'scrollHeight', { configurable: true, value: 900 });
-      Object.defineProperty(mainDom, 'clientHeight', { configurable: true, value: 400 });
-      mainDom.scrollTop = 120;
-      wrapper.find('.DualClarification__main').simulate('wheel', {
-        deltaY: 40,
-        preventDefault: jest.fn()
-      });
-      expect(mainDom.scrollTop).toBe(80);
-
-      // Caregiver inputs "热水 还是 温水" -> generates contrast cards WITHOUT locking confirmation
-      wrapper.find('.DualClarification__partnerInput').simulate('change', {
-        target: { value: '热水 还是 温水' }
-      });
-      wrapper.find('.DualClarification__partnerSend').simulate('click');
-      wrapper.update();
-
-      const optCards = wrapper.find('.DualClarification__optCard');
-      expect(optCards).toHaveLength(3); // 热水, 温水, 换一个
-      expect(onPatientConfirm).not.toHaveBeenCalled();
-      expect(wrapper.find('[data-testid="dual-clarify-confirmed"]')).toHaveLength(0);
-
-      // Patient tapping "温水" stages pick only (partner / initial tap never auto-locks)
-      optCards.at(1).simulate('click');
-      wrapper.update();
-      expect(onPatientConfirm).not.toHaveBeenCalled();
-      expect(wrapper.find('[data-testid="dual-clarify-confirmed"]')).toHaveLength(0);
-
-      // Only patient tapping "就是这个" locks confirmation
-      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
-      wrapper.update();
-      expect(onPatientConfirm).toHaveBeenCalledTimes(1);
-      expect(onPatientConfirm).toHaveBeenCalledWith(
-        expect.objectContaining({ label: '温水' })
-      );
-      expect(wrapper.find('[data-testid="dual-clarify-confirmed"]').text()).toContain(
-        'TA 本人已确认：温水'
-      );
-
-      // Explicit overturn ("改口") unlocks confirmation cleanly
-      wrapper.find('.DualClarification__overturnBtn').simulate('click');
-      wrapper.update();
-      expect(wrapper.find('[data-testid="dual-clarify-confirmed"]')).toHaveLength(0);
-
-      // Gesture strip is pure non-button legend (prevents mis-taps)
-      expect(wrapper.find('.DualClarification__gestureStrip button')).toHaveLength(0);
-      expect(wrapper.find('.DualClarification__gestureChip svg')).toHaveLength(3);
-
-      // Back button closes cleanly
-      wrapper.find('button[aria-label="返回原页面"]').simulate('click');
-      expect(onClose).toHaveBeenCalledTimes(1);
+        wrapper.find('.CommunicationSupportPanel__caregiverShare img[src^="data:image/"]')
+      ).toHaveLength(0);
+      // And ReceiverDisplay passed hideShare=true so elderly full-screen has zero share UI
+      expect(wrapper.find(ReceiverDisplay).first().prop('hideShare')).toBe(true);
     } finally {
       wrapper.unmount();
+      jest.useRealTimers();
     }
   });
 
-  test('EmergencyCommunicationDialog renders pictogram beside selected large text and safe non-overlapping stop banner', () => {
+  test('P1-07: EmergencyCommunicationDialog renders visible SVG fallback when emergency pictogram fails to load', () => {
     const original = window.speechSynthesis;
     window.speechSynthesis = { getVoices: () => [{ lang: 'zh-CN' }] };
-    const onStop = jest.fn();
     const wrapper = mount(
       <EmergencyCommunicationDialog
         open
         onClose={jest.fn()}
         onSpeak={jest.fn()}
-        onStop={onStop}
+        onStop={jest.fn()}
         onConfirm={jest.fn()}
       />
     );
@@ -366,48 +787,96 @@ describe('Batch 13B: Receiver workspace, private token lookahead, DualClarificat
       wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
       wrapper.update();
 
-      const display = wrapper.find('.CommunicationSupportPanel__emergencyDisplay');
-      expect(display.text()).toBe('帮帮我');
-      expect(display.find('img.CommunicationSupportPanel__emergencyDisplayPictogram')).toHaveLength(1);
-
-      // Clicking stop renders in-flow safe toast banner (never positioned over red card)
-      wrapper.find('button[aria-label="停止播报"]').first().simulate('click');
+      // Trigger onError on both the big display image and the grid tile image
+      wrapper
+        .find('img.CommunicationSupportPanel__emergencyDisplayPictogram')
+        .simulate('error');
+      wrapper
+        .find('[data-emergency-phrase="help"] img.CommunicationSupportPanel__emergencyPictogram')
+        .first()
+        .simulate('error');
       wrapper.update();
-      expect(onStop).toHaveBeenCalledTimes(1);
-      expect(wrapper.find('.CommunicationSupportPanel__emergencySafeToast').exists()).toBe(true);
-      expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
+
+      expect(
+        wrapper.find(
+          '.CommunicationSupportPanel__emergencyDisplay svg.CommunicationSupportPanel__emergencyFallbackIcon'
+        )
+      ).toHaveLength(1);
+      expect(
+        wrapper.find(
+          '[data-emergency-phrase="help"] svg.CommunicationSupportPanel__emergencyFallbackIcon'
+        )
+      ).toHaveLength(1);
     } finally {
       wrapper.unmount();
       window.speechSynthesis = original;
     }
   });
 
-  test('CommunicationPlaybackDialog turns replay into red stop button when speaking with onStop and keeps icon-paired paged footer', () => {
-    const onStop = jest.fn();
+  test('P1-07 & P1-02 & P2-01: CommunicationPlaybackDialog renders icons on candidate header/page counter, supports 180-deg flip, and restores candidate view after DualClarify', () => {
+    const onOpenDualClarify = jest.fn();
+    const candidates = [
+      { text: '我想喝热水。' },
+      { text: '我想喝温水。' }
+    ];
     const wrapper = mount(
+      <CommunicationPlaybackDialog
+        open
+        candidates={candidates}
+        initialCandidateView={{ paged: true, pageIndex: 1, scrollLeft: 0 }}
+        isSpeaking={false}
+        statusLabel="就绪"
+        replayLabel="播报整句"
+        doneLabel="返回"
+        onReplay={jest.fn()}
+        onOpenDualClarify={onOpenDualClarify}
+        onClose={jest.fn()}
+      />
+    );
+    try {
+      expect(
+        wrapper.find('#communication-candidate-preview-title svg').length
+      ).toBeGreaterThan(0);
+      expect(
+        wrapper.find('.CommunicationSupportPanel__candidatePreviewPagePos svg').length
+      ).toBeGreaterThan(0);
+      expect(
+        wrapper.find('.CommunicationSupportPanel__candidatePreviewPagePos').text()
+      ).toContain('2 / 2');
+
+      wrapper.find('.CommunicationSupportPanel__clarifyLaunchBtn').simulate('click');
+      expect(onOpenDualClarify).toHaveBeenCalledWith(
+        expect.objectContaining({ paged: true, pageIndex: 1 })
+      );
+    } finally {
+      wrapper.unmount();
+    }
+
+    // Playback mode 180-deg flip
+    const playback = mount(
       <CommunicationPlaybackDialog
         open
         item={{
           sentence: '我想喝温水。',
           output: [{ id: 'water', label: '温水', image: '' }]
         }}
-        isSpeaking
-        statusLabel="正在播报"
+        isSpeaking={false}
+        statusLabel="就绪"
         replayLabel="播报整句"
         doneLabel="返回"
         onReplay={jest.fn()}
-        onStop={onStop}
+        onStop={jest.fn()}
         onClose={jest.fn()}
       />
     );
     try {
-      expect(wrapper.find('.CommunicationSupportPanel__playbackMissing svg').exists()).toBe(true);
-      const stopBtn = wrapper.find('button.CommunicationSupportPanel__playbackStopBtn');
-      expect(stopBtn).toHaveLength(1);
-      stopBtn.simulate('click');
-      expect(onStop).toHaveBeenCalledTimes(1);
+      playback.find('button[aria-label="面对面翻转展示"]').simulate('click');
+      playback.update();
+      expect(
+        playback.find('.CommunicationSupportPanel__playbackCard').hasClass('is-flipped')
+      ).toBe(true);
     } finally {
-      wrapper.unmount();
+      playback.unmount();
     }
   });
 });

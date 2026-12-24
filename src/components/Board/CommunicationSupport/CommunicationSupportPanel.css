@@ -1730,7 +1730,8 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   z-index: 2;
   inset: 0;
   width: 100%;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   border: 2px dashed #0f4c81;
   border-radius: inherit;
   background: transparent;
@@ -3603,17 +3604,21 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 
 .DualClarification__main.is-flipped {
   transform: rotate(180deg);
+  touch-action: none;
 }
 
 .DualClarification__flipPager {
-  position: sticky;
-  top: 0;
-  z-index: 6;
+  flex: 0 0 auto;
   background: #f4f7f6;
-  padding: 2px 0 4px;
+  padding: 4px 10px 6px;
+  border-top: 1px solid #d5dfdc;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.DualClarification__flipPager--external {
+  transform: rotate(180deg);
 }
 
 .DualClarification__pagerBtn {
@@ -4052,4 +4057,128 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   gap: 4px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.DualClarification__pendingPicBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #fff7ed;
+  border: 1px solid #f4d0a6;
+  color: #9a3412;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.DualClarification__partnerLimitWarn {
+  margin-inline-start: auto;
+  color: #b91c1c;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 48px touch target guarantee for FullScreenDialog back button */
+.MuiDialog-paperFullScreen .MuiToolbar-root > button {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+/* Benchmark #1: Receiver Hero Voice Button + 1-Row Input Bar */
+.CommunicationSupportPanel__rxHeroVoiceWrap {
+  margin-bottom: 10px;
+}
+
+.CommunicationSupportPanel__voiceButton--hero {
+  width: 100%;
+  min-height: 74px !important;
+  border-radius: 16px !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  box-shadow: 0 4px 12px rgba(18, 73, 122, 0.22) !important;
+}
+
+.CommunicationSupportPanel__rxInputRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.CommunicationSupportPanel__rxInlineClear {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd9d5;
+  background: #ffffff;
+  color: #3e544f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__receiverFullscreenCta {
+  min-height: 52px !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+}
+
+/* Benchmark #2: 180-degree Face-to-Face Flip for ReceiverDisplay & PlaybackDialog */
+.CommunicationSupportPanel__readingHead,
+.CommunicationSupportPanel__playbackTopBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.CommunicationSupportPanel__displayFlipBtn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #b7d2eb;
+  background: #edf4fb;
+  color: #12497a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__displayFlipBtn.is-active {
+  background: #12497a;
+  border-color: #12497a;
+  color: #ffffff;
+}
+
+.CommunicationSupportPanel__displayFlipSurface,
+.CommunicationSupportPanel__playbackCard {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.CommunicationSupportPanel__displayFlipSurface.is-flipped,
+.CommunicationSupportPanel__playbackCard.is-flipped {
+  transform: rotate(180deg);
+}
+
+.CommunicationSupportPanel__emergencyFallbackIcon {
+  flex: 0 0 auto;
+  color: #b91c1c;
+}
+
+.CommunicationSupportPanel__caregiverShare {
+  margin-top: 8px;
 }

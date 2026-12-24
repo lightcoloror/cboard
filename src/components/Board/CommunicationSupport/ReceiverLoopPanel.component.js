@@ -26,6 +26,8 @@ import PhotoLibraryIcon from '@material-ui/icons/PhotoLibrary';
 import TuneIcon from '@material-ui/icons/Tune';
 import FullscreenIcon from '@material-ui/icons/Fullscreen';
 import ImageIcon from '@material-ui/icons/Image';
+import GetAppIcon from '@material-ui/icons/GetApp';
+import ClearIcon from '@material-ui/icons/Clear';
 import Dialog from '@material-ui/core/Dialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogContent from '@material-ui/core/DialogContent';
@@ -66,7 +68,12 @@ import {
 } from '../../../common/communicationSupport/receiverContract';
 import PatientActionButton from './PatientActionButton.component';
 import PatientVisualIcon from './PatientVisualIcons';
-import { buildPrivateProtectedSegments } from './privateTokenProtection';
+import { applyPrivateTokenProtection } from './privateTokenProtection';
+import {
+  createReceiverSharePermission,
+  getReceiverShareImageKind,
+  projectReceiverShareItems
+} from '../../../common/communicationSupport/receiverSharePrivacy';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ReceiverDisplay from './ReceiverDisplay.component';
 import MissingTokenQueue from './MissingTokenQueue.component';
@@ -798,6 +805,16 @@ export default function ReceiverLoopPanel({
   }
   const [showPartnerGuidance, setShowPartnerGuidance] = useState(true);
   const [startSegmented, setStartSegmented] = useState(false);
+  const [clarifySuspendedDisplay, setClarifySuspendedDisplay] = useState(false);
+  const [displayRestoreSnapshot, setDisplayRestoreSnapshot] = useState(null);
+  const [careSharePreview, setCareSharePreview] = useState(null);
+  const [carePrivateSelections, setCarePrivateSelections] = useState([]);
+  const [isCareSharing, setIsCareSharing] = useState(false);
+  const [careShareNotice, setCareShareNotice] = useState('');
+  const careShareGenRef = useRef(0);
+  const careSharePendingRef = useRef(false);
+  const inputComposingRef = useRef(false);
+  const pendingComposeMatchRef = useRef(null);
   const displayOpeningRef = useRef(false);
   const [segmentationDraft, setSegmentationDraft] = useState(() =>
     restoredReceiverState
@@ -1146,20 +1163,9 @@ export default function ReceiverLoopPanel({
         ? await liveContextOperation.run(text, boards, options)
         : buildReceiverLoopState(text, boards, options);
     if (!result || !isCurrent()) return;
-    const protectedSegments = buildPrivateProtectedSegments(
-      result.inputText || text,
-      result.reviewItems,
-      boards,
-      intl
-    );
-    if (protectedSegments) {
-      const guarded = buildReceiverLoopState(text, boards, {
-        ...options,
-        preSegmented: protectedSegments
-      });
-      if (guarded && isCurrent()) {
-        result = guarded;
-      }
+    const guarded = applyPrivateTokenProtection(result, text, boards, options);
+    if (guarded && isCurrent()) {
+      result = guarded;
     }
     // Matching is a user action. Cache only its selected bundled public assets,
     // never private references or a whole library, before the local-only viewer.
@@ -1326,6 +1332,10 @@ export default function ReceiverLoopPanel({
       !preparationMode && !clarificationMode && event?.detail === 0
         ? event.currentTarget
         : null;
+    if (inputComposingRef.current) {
+      pendingComposeMatchRef.current = { keyboardMatchButton };
+      return;
+    }
     scheduleReviewForText(inputText, keyboardMatchButton);
   }
 
@@ -1610,6 +1620,8 @@ export default function ReceiverLoopPanel({
 
   function handleCloseDisplay() {
     displayOpeningRef.current = false;
+    setClarifySuspendedDisplay(false);
+    setDisplayRestoreSnapshot(null);
     displayConfirmation.send('WITHDRAW_CONFIRMATION');
     if (onCancelSpeech) {
       onCancelSpeech();
@@ -1677,6 +1689,107 @@ export default function ReceiverLoopPanel({
       return { ok: false, message: '请确认完整原句后再分享。' };
     }
     return onShareReceiver(items, { ...options, isCurrent });
+  }
+
+  function invalidateCaregiverShare() {
+    careShareGenRef.current += 1;
+    careSharePendingRef.current = false;
+    setCareSharePreview(null);
+    setCarePrivateSelections([]);
+    setIsCareSharing(false);
+  }
+
+  useEffect(() => {
+    invalidateCaregiverShare();
+    setCareShareNotice('');
+    return () => {
+      careShareGenRef.current += 1;
+      careSharePendingRef.current = false;
+    };
+  }, [inputText, reviewItems, receivePhase]);
+
+  function isCaregiverShareCurrent(preview) {
+    return Boolean(
+      preview &&
+        mountedRef.current &&
+        receivePhase === 'review' &&
+        preview.speechText === inputText &&
+        preview.generation === careShareGenRef.current &&
+        equals(preview.items, receiveOutputPreview)
+    );
+  }
+
+  const carePreviewCurrent = isCaregiverShareCurrent(careSharePreview);
+  const careProjectedItems = carePreviewCurrent
+    ? projectReceiverShareItems(receiveOutputPreview, carePrivateSelections)
+    : [];
+
+  function openCaregiverSharePreview() {
+    if (!receiveOutputPreview.length || careSharePendingRef.current) return;
+    invalidateCaregiverShare();
+    setCareShareNotice('');
+    setCareSharePreview({
+      items: receiveOutputPreview,
+      speechText: inputText,
+      generation: careShareGenRef.current
+    });
+  }
+
+  async function handleCaregiverShare(destination) {
+    if (
+      typeof onShareReceiver !== 'function' ||
+      careSharePendingRef.current ||
+      !carePreviewCurrent
+    ) {
+      return;
+    }
+    if (!canShareExpression(inputText)) {
+      setCareShareNotice('请确认完整原句后再分享。');
+      return;
+    }
+    const itemsSnapshot = receiveOutputPreview;
+    const previewSnapshot = careSharePreview;
+    const request = confirmDisplayOriginal(reviewItems);
+    if (!request) {
+      setCareShareNotice('请确认完整原句后再分享。');
+      return;
+    }
+    let attemptActive = true;
+    const isCurrent = () =>
+      attemptActive &&
+      isCaregiverShareCurrent(previewSnapshot) &&
+      assertCanExecuteConfirmedOutput(displayConfirmation.current(), request)
+        .allowed;
+    careSharePendingRef.current = true;
+    setIsCareSharing(true);
+    setCareShareNotice('正在生成可分享图片…');
+    try {
+      const permission = carePrivateSelections.length
+        ? createReceiverSharePermission(
+            itemsSnapshot,
+            carePrivateSelections,
+            destination,
+            isCurrent
+          )
+        : undefined;
+      const result = await onShareReceiver(itemsSnapshot, {
+        speechText: inputText,
+        isCurrent,
+        destination,
+        permission
+      });
+      if (!isCurrent()) return;
+      setCareShareNotice(result?.message || '未能分享图片。可重试或下载。');
+      if (result?.ok || result?.cancelled) invalidateCaregiverShare();
+    } catch (_) {
+      if (isCurrent()) setCareShareNotice('未能分享图片。可重试或下载。');
+    } finally {
+      if (isCurrent()) {
+        careSharePendingRef.current = false;
+        setIsCareSharing(false);
+      }
+      attemptActive = false;
+    }
   }
 
   function handleFeedbackPersistenceFailure(feedback) {
@@ -2756,11 +2869,8 @@ export default function ReceiverLoopPanel({
         {!preparationMode && !clarificationMode && (
           <div className="CommunicationSupportPanel__rxStickyHead">
             <div className="CommunicationSupportPanel__rxStickyTitle">
-              <PatientVisualIcon kind="mic" size={22} />
-              <div>
-                <strong>我说，出图给他看</strong>
-                <small>说话或打字，转成清晰大图给 TA 看</small>
-              </div>
+              <PatientVisualIcon kind="mic" size={20} />
+              <span>说一句话，出大图给 TA 看</span>
             </div>
             {typeof onEmergency === 'function' && (
               <button
@@ -2779,12 +2889,14 @@ export default function ReceiverLoopPanel({
             )}
           </div>
         )}
-        <div className="CommunicationSupportPanel__sectionHeader">
-          <h4>{copy.receiveSectionTitle}</h4>
-          <span className="CommunicationSupportPanel__hint">
-            {copy.receiveHint}
-          </span>
-        </div>
+        {(!simplified || preparationMode || clarificationMode) && (
+          <div className="CommunicationSupportPanel__sectionHeader">
+            <h4>{copy.receiveSectionTitle}</h4>
+            <span className="CommunicationSupportPanel__hint">
+              {copy.receiveHint}
+            </span>
+          </div>
+        )}
         {!simplified && !aiAvailable && aiUnavailableReason && (
           <p role="status">{aiUnavailableReason}</p>
         )}
@@ -2918,32 +3030,201 @@ export default function ReceiverLoopPanel({
             </div>
           </section>
         )}
-        <TextField
-          id="receiver-input"
-          fullWidth
-          label="家属原话"
-          inputRef={receiverInputRef}
-          multiline
-          minRows={2}
-          maxRows={4}
-          value={isListening ? speechState.interimText || inputText : inputText}
-          variant="outlined"
-          placeholder={isListening ? copy.listening : copy.receivePlaceholder}
-          onChange={event => {
-            if (!isListening) {
-              handleInputTextChange(event.target.value);
-            }
-          }}
-          InputProps={{ readOnly: isListening || Boolean(repairTargets) }}
-        />
+        {!preparationMode &&
+          !repairTargets &&
+          speechState &&
+          speechState.isAvailable && (
+            <div className="CommunicationSupportPanel__rxHeroVoiceWrap">
+              <Button
+                className="CommunicationSupportPanel__voiceButton CommunicationSupportPanel__voiceButton--hero"
+                startIcon={
+                  <ProgressiveActionIcon
+                    kind={isListening ? 'stop' : 'voice'}
+                    size={36}
+                    animatedSrc={
+                      isListening ? undefined : '/action-motion/voice.svg'
+                    }
+                  />
+                }
+                color={isListening ? 'secondary' : 'primary'}
+                variant="contained"
+                onPointerDown={() => {
+                  if (!isListening) speechState.pressToRecord?.();
+                }}
+                onClick={() => {
+                  if (isListening) {
+                    speechState.stopListening();
+                    return;
+                  }
+
+                  const speechGeneration = invalidatePendingMatch();
+                  const speechScope = getCommunicationStorageScopeKey();
+                  dialectGenerationRef.current += 1;
+                  if (!simplified) {
+                    setInputText('');
+                    setDialectSourceText('');
+                    setAsrSuggestions([]);
+                    setCorrectionOriginText('');
+                    setInputNotice('');
+                    setReviewItems([]);
+                    setReceivePhase('idle');
+                  }
+                  speechState.startListening(
+                    (finalText, metadata) => {
+                      if (
+                        matchGenerationRef.current !== speechGeneration ||
+                        speechScope !== getCommunicationStorageScopeKey()
+                      ) {
+                        return false;
+                      }
+
+                      const svMeta =
+                        metadata?.senseVoiceMeta ||
+                        (typeof window !== 'undefined'
+                          ? window.__tuyujiaLastSenseVoiceMeta || null
+                          : null);
+                      setAsrSuggestions(
+                        buildAsrCorrectionSuggestions(
+                          finalText,
+                          svMeta,
+                          localBoardHotwords
+                        )
+                      );
+                      setCorrectionOriginText('');
+                      setOcrSourceText('');
+
+                      const draft =
+                        Array.from(finalText.trim()).length >
+                        MAX_RECEIVER_TEXT_LENGTH
+                          ? { text: finalText, kind: 'original' }
+                          : buildVoiceTranscriptDraft(finalText);
+                      if (draft.kind === 'review') {
+                        handleInputTextChange(finalText, {
+                          preserveCorrectionOrigin: true
+                        });
+                        setAsrSuggestions(
+                          buildAsrCorrectionSuggestions(
+                            finalText,
+                            svMeta,
+                            localBoardHotwords
+                          )
+                        );
+                        setDialectSourceText('');
+                        setInputNotice(copy.voiceTranscriptNeedsReview);
+                        return;
+                      }
+
+                      if (draft.kind === 'repair' || draft.kind === 'dialect') {
+                        const notice =
+                          draft.kind === 'dialect'
+                            ? `已自动将粤语「${finalText}」转为图卡词，可核对或点「${copy.dialectRestoreSource}」`
+                            : `已整理识别文字「${finalText}」，可核对或点「${copy.dialectRestoreSource}」`;
+                        applyDialectDraft(
+                          { sourceText: finalText, normalizedText: draft.text },
+                          notice
+                        );
+                      } else {
+                        setDialectSourceText('');
+                        handleInputTextChange(finalText);
+                        setAsrSuggestions(
+                          buildAsrCorrectionSuggestions(
+                            finalText,
+                            svMeta,
+                            localBoardHotwords
+                          )
+                        );
+                      }
+                      scheduleReviewForText(draft.text, null, metadata?.concepts);
+                    },
+                    {
+                      language: isSenseVoiceSpeech ? 'auto' : 'zh-CN',
+                      ...(isSenseVoiceSpeech && { omniEligible: true }),
+                      processLocally:
+                        !isSenseVoiceSpeech && preferOnDeviceSpeech,
+                      ...(weakVoiceSafeMode && { weakVoiceSafeMode: true })
+                    }
+                  );
+                }}
+              >
+                {isListening
+                  ? copy.stopRecording
+                  : simplified
+                  ? '按一下，对着说'
+                  : copy.voiceInput}
+              </Button>
+            </div>
+          )}
+        <div className="CommunicationSupportPanel__rxInputRow">
+          <TextField
+            id="receiver-input"
+            fullWidth
+            label="家属原话"
+            inputRef={receiverInputRef}
+            multiline
+            minRows={1}
+            maxRows={3}
+            value={isListening ? speechState.interimText || inputText : inputText}
+            variant="outlined"
+            placeholder={isListening ? copy.listening : copy.receivePlaceholder}
+            onChange={event => {
+              if (!isListening) {
+                handleInputTextChange(event.target.value);
+              }
+            }}
+            inputProps={{
+              onCompositionStart: () => {
+                inputComposingRef.current = true;
+              },
+              onCompositionEnd: event => {
+                inputComposingRef.current = false;
+                const committed = event?.currentTarget?.value;
+                if (pendingComposeMatchRef.current) {
+                  const pending = pendingComposeMatchRef.current;
+                  pendingComposeMatchRef.current = null;
+                  const finalValue =
+                    typeof committed === 'string' ? committed : inputText;
+                  if (typeof committed === 'string' && committed !== inputText) {
+                    handleInputTextChange(committed);
+                  }
+                  scheduleReviewForText(
+                    finalValue,
+                    pending.keyboardMatchButton
+                  );
+                }
+              }
+            }}
+            InputProps={{ readOnly: isListening || Boolean(repairTargets) }}
+          />
+          {!preparationMode &&
+            !clarificationMode &&
+            !isListening &&
+            !repairTargets &&
+            inputText && (
+              <button
+                type="button"
+                className="CommunicationSupportPanel__rxInlineClear"
+                aria-label="清空原话"
+                onClick={handleResetReceive}
+              >
+                <ClearIcon aria-hidden="true" />
+              </button>
+            )}
+        </div>
         {!preparationMode && !clarificationMode && (
           <div className="CommunicationSupportPanel__rxMetaRow">
             <span className="CommunicationSupportPanel__iconStatus">
-              <PatientVisualIcon kind="info" size={16} />
+              <PatientVisualIcon
+                kind={
+                  Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
+                    ? 'warn'
+                    : 'info'
+                }
+                size={16}
+              />
               <span>
                 {Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
                   ? '一次说一句，更方便 TA 看图'
-                  : '一次说一句，虚词自动保留在原句'}
+                  : '说完自动出图，也可直接打字'}
               </span>
             </span>
             <span
@@ -3034,122 +3315,6 @@ export default function ReceiverLoopPanel({
           </Button>
           {!preparationMode && (
             <>
-              {speechState && speechState.isAvailable && (
-                <Button
-                  className="CommunicationSupportPanel__voiceButton"
-                  startIcon={
-                    <ProgressiveActionIcon
-                      kind={isListening ? 'stop' : 'voice'}
-                      size={38}
-                      animatedSrc={
-                        isListening ? undefined : '/action-motion/voice.svg'
-                      }
-                    />
-                  }
-                  color="primary"
-                  variant="outlined"
-                  onPointerDown={() => {
-                    if (!isListening) speechState.pressToRecord?.();
-                  }}
-                  onClick={() => {
-                    if (isListening) {
-                      speechState.stopListening();
-                      return;
-                    }
-
-                    const speechGeneration = invalidatePendingMatch();
-                    const speechScope = getCommunicationStorageScopeKey();
-                    dialectGenerationRef.current += 1;
-                    if (!simplified) {
-                      setInputText('');
-                      setDialectSourceText('');
-                      setAsrSuggestions([]);
-                      setCorrectionOriginText('');
-                      setInputNotice('');
-                      setReviewItems([]);
-                      setReceivePhase('idle');
-                    }
-                    speechState.startListening(
-                      (finalText, metadata) => {
-                        if (matchGenerationRef.current !== speechGeneration ||
-                            speechScope !== getCommunicationStorageScopeKey()) {
-                          return false;
-                        }
-
-                        const svMeta =
-                          metadata?.senseVoiceMeta ||
-                          (typeof window !== 'undefined'
-                            ? window.__tuyujiaLastSenseVoiceMeta || null
-                            : null);
-                        setAsrSuggestions(
-                          buildAsrCorrectionSuggestions(
-                            finalText,
-                            svMeta,
-                            localBoardHotwords
-                          )
-                        );
-                        setCorrectionOriginText('');
-                        setOcrSourceText('');
-
-                        const draft =
-                          Array.from(finalText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
-                            ? { text: finalText, kind: 'original' }
-                            : buildVoiceTranscriptDraft(finalText);
-                        if (draft.kind === 'review') {
-                          handleInputTextChange(finalText, {
-                            preserveCorrectionOrigin: true
-                          });
-                          setAsrSuggestions(
-                            buildAsrCorrectionSuggestions(
-                              finalText,
-                              svMeta,
-                              localBoardHotwords
-                            )
-                          );
-                          setDialectSourceText('');
-                          setInputNotice(copy.voiceTranscriptNeedsReview);
-                          return;
-                        }
-
-                        if (draft.kind === 'repair' || draft.kind === 'dialect') {
-                          const notice =
-                            draft.kind === 'dialect'
-                              ? `已自动将粤语「${finalText}」转为图卡词，可核对或点「${copy.dialectRestoreSource}」`
-                              : `已整理识别文字「${finalText}」，可核对或点「${copy.dialectRestoreSource}」`;
-                          applyDialectDraft(
-                            { sourceText: finalText, normalizedText: draft.text },
-                            notice
-                          );
-                        } else {
-                          setDialectSourceText('');
-                          handleInputTextChange(finalText);
-                          setAsrSuggestions(
-                            buildAsrCorrectionSuggestions(
-                              finalText,
-                              svMeta,
-                              localBoardHotwords
-                            )
-                          );
-                        }
-                        scheduleReviewForText(draft.text, null, metadata?.concepts);
-                      },
-                      {
-                        language: isSenseVoiceSpeech ? 'auto' : 'zh-CN',
-                        ...(isSenseVoiceSpeech && { omniEligible: true }),
-                        processLocally:
-                          !isSenseVoiceSpeech && preferOnDeviceSpeech,
-                        ...(weakVoiceSafeMode && { weakVoiceSafeMode: true })
-                      }
-                    );
-                  }}
-                >
-                  {isListening
-                    ? copy.stopRecording
-                    : simplified
-                    ? '说话，转成图片'
-                    : copy.voiceInput}
-                </Button>
-              )}
               {(speechState?.audioRecoveryAvailable ||
                 ['audio_queued', 'audio_queue_paused'].includes(
                   speechState?.recognitionStatus
@@ -3163,21 +3328,6 @@ export default function ReceiverLoopPanel({
                     重试同步录音
                   </Button>
                 )}
-              {simplified && (
-                <Button
-                  className="CommunicationSupportPanel__typingButton"
-                  startIcon={
-                    <ProgressiveActionIcon
-                      kind="keyboard"
-                      size={24}
-                      animatedSrc="/action-motion/keyboard.svg"
-                    />
-                  }
-                  onClick={() => receiverInputRef.current?.focus()}
-                >
-                  改用打字
-                </Button>
-              )}
               {dialectAudioRecognitionAvailable &&
                 typeof onRecognizeDialectAudio === 'function' && (
                   <Button
@@ -3500,37 +3650,196 @@ export default function ReceiverLoopPanel({
               </span>
             </div>
             {!preparationMode && !clarificationMode && (
-              <div className="CommunicationSupportPanel__receiverDisplayActions">
-                <Button
-                  className="CommunicationSupportPanel__receiverMainAction"
-                  color="primary"
-                  variant="outlined"
-                  startIcon={<ActionPictogramIcon kind="fullscreen" size={24} />}
-                  ref={receiverFullscreenRef}
-                  disabled={!reviewItems.length}
-                  onClick={() => handleOpenDisplay()}
-                >
-                  {copy.fullscreen}
-                </Button>
-                {typeof onOpenClarify === 'function' && (
-                  <button
-                    type="button"
-                    className="CommunicationSupportPanel__clarifyLaunchBtn"
+              <>
+                <div className="CommunicationSupportPanel__receiverDisplayActions">
+                  <Button
+                    className="CommunicationSupportPanel__receiverMainAction CommunicationSupportPanel__receiverFullscreenCta"
+                    color="primary"
+                    variant="contained"
+                    startIcon={<ActionPictogramIcon kind="fullscreen" size={24} />}
+                    ref={receiverFullscreenRef}
                     disabled={!reviewItems.length}
-                    onClick={() =>
-                      onOpenClarify({
-                        source: 'receive',
-                        items: receiveOutputPreview,
-                        sentence: inputText,
-                        preMarked: []
-                      })
-                    }
+                    onClick={() => handleOpenDisplay()}
                   >
-                    <PatientVisualIcon kind="clarify" size={20} />
-                    <span>有歧义？进「一起澄清」专页</span>
-                  </button>
-                )}
-              </div>
+                    {copy.fullscreen}
+                  </Button>
+                  {typeof onOpenClarify === 'function' && (
+                    <button
+                      type="button"
+                      className="CommunicationSupportPanel__clarifyLaunchBtn"
+                      disabled={!reviewItems.length}
+                      onClick={() =>
+                        onOpenClarify({
+                          source: 'receive',
+                          items: receiveOutputPreview,
+                          sentence: inputText,
+                          preMarked: []
+                        })
+                      }
+                    >
+                      <PatientVisualIcon kind="clarify" size={20} />
+                      <span>有歧义？进「一起澄清」专页</span>
+                    </button>
+                  )}
+                  {typeof onShareReceiver === 'function' &&
+                    receiveOutputPreview.length > 0 && (
+                      <PatientActionButton
+                        action={PATIENT_ACTION_IDS.share}
+                        color="primary"
+                        variant="outlined"
+                        onClick={openCaregiverSharePreview}
+                        disabled={isCareSharing || !receiveOutputPreview.length}
+                        label="分享整句"
+                        ariaLabel="分享整句"
+                      />
+                    )}
+                </div>
+                {typeof onShareReceiver === 'function' &&
+                  (carePreviewCurrent || careShareNotice) && (
+                    <section
+                      className="CommunicationSupportPanel__displayShare CommunicationSupportPanel__caregiverShare"
+                      aria-label="家属分享与导出预览"
+                    >
+                      {carePreviewCurrent && (
+                        <section
+                          className="CommunicationSupportPanel__sharePreview"
+                          aria-label="分享和下载预览"
+                        >
+                          <PatientActionButton
+                            action={PATIENT_ACTION_IDS.back}
+                            label="收起分享预览"
+                            ariaLabel="收起分享预览"
+                            onClick={invalidateCaregiverShare}
+                          />
+                          <p>{inputText}</p>
+                          <ol className="CommunicationSupportPanel__shareList">
+                            {receiveOutputPreview.map((item, index) => {
+                              const projected = careProjectedItems[index];
+                              const kind = getReceiverShareImageKind(item);
+                              const selected = carePrivateSelections.includes(
+                                index
+                              );
+                              return (
+                                <li
+                                  key={`${item.id || item.label}-care-preview-${index}`}
+                                  className="CommunicationSupportPanel__shareItem"
+                                >
+                                  <span className="CommunicationSupportPanel__shareItemLead">
+                                    {projected?.image ? (
+                                      <img
+                                        src={projected.image}
+                                        alt=""
+                                        width="44"
+                                        height="44"
+                                      />
+                                    ) : kind === 'private' ? (
+                                      <PatientVisualIcon
+                                        kind="lock"
+                                        size={24}
+                                        className="CommunicationSupportPanel__shareItemSvg"
+                                      />
+                                    ) : (
+                                      <PatientVisualIcon
+                                        kind="textCard"
+                                        size={24}
+                                        className="CommunicationSupportPanel__shareItemSvg"
+                                      />
+                                    )}
+                                    <span className="CommunicationSupportPanel__shareItemLabel">
+                                      {item.label}
+                                    </span>
+                                  </span>
+                                  {kind === 'private' && !selected && (
+                                    <span className="CommunicationSupportPanel__privatePlaceholder">
+                                      <PatientVisualIcon kind="lock" size={14} />
+                                      <span>私图隐藏</span>
+                                    </span>
+                                  )}
+                                  {kind === 'private' && (
+                                    <label className="CommunicationSupportPanel__privateConsent">
+                                      <input
+                                        type="checkbox"
+                                        checked={selected}
+                                        onChange={() =>
+                                          setCarePrivateSelections(curr =>
+                                            curr.includes(index)
+                                              ? curr.filter(v => v !== index)
+                                              : [...curr, index]
+                                          )
+                                        }
+                                        disabled={isCareSharing}
+                                      />
+                                      <span>
+                                        本次带上<em>这张私图</em>
+                                      </span>
+                                    </label>
+                                  )}
+                                  {kind === 'hidden' && (
+                                    <span className="CommunicationSupportPanel__iconStatus">
+                                      <PatientVisualIcon kind="lock" size={14} />
+                                      <span>（图片许可待核对）</span>
+                                    </span>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ol>
+                          {careProjectedItems.some(
+                            (item, index) =>
+                              !item?.image &&
+                              receiveOutputPreview[index]?.image
+                          ) && (
+                            <p
+                              role="status"
+                              className="CommunicationSupportPanel__iconStatus"
+                            >
+                              <PatientVisualIcon kind="warn" size={16} />
+                              <span>
+                                部分图片将隐藏。若只看文字认不清，请先返回核对。
+                              </span>
+                            </p>
+                          )}
+                          <div className="CommunicationSupportPanel__actions">
+                            <PatientActionButton
+                              action={PATIENT_ACTION_IDS.share}
+                              disabled={isCareSharing}
+                              label="确认本次分享"
+                              ariaLabel="确认本次分享"
+                              onClick={() => handleCaregiverShare('share')}
+                            />
+                            <PatientActionButton
+                              action={PATIENT_ACTION_IDS.save}
+                              actionIcon={GetAppIcon}
+                              disabled={isCareSharing}
+                              label="确认本次下载"
+                              ariaLabel="确认本次下载"
+                              onClick={() => handleCaregiverShare('download')}
+                            />
+                            <PatientActionButton
+                              action={PATIENT_ACTION_IDS.clear}
+                              actionIcon={ClearIcon}
+                              label="取消本次"
+                              ariaLabel="取消本次"
+                              onClick={() => {
+                                invalidateCaregiverShare();
+                                setCareShareNotice('已取消本次操作。');
+                              }}
+                            />
+                          </div>
+                        </section>
+                      )}
+                      {careShareNotice && (
+                        <p
+                          role="status"
+                          className="CommunicationSupportPanel__iconStatus"
+                        >
+                          <PatientVisualIcon kind="info" size={16} />
+                          <span>{careShareNotice}</span>
+                        </p>
+                      )}
+                    </section>
+                  )}
+              </>
             )}
             <TransferCue text={inputText} />
             {!repairTargets && meaning.requiresAssistance && (
@@ -4117,7 +4426,10 @@ export default function ReceiverLoopPanel({
       </Dialog>
 
       <ReceiverDisplay
-        open={showDisplay}
+        open={showDisplay && !clarifySuspendedDisplay}
+        hideShare
+        initialViewState={displayRestoreSnapshot}
+        onRestoreConsumed={() => setDisplayRestoreSnapshot(null)}
         title={copy.fullscreenTitle}
         items={receiveOutputPreview}
         feedbackQuestion={copy.feedbackQuestion}
@@ -4138,8 +4450,14 @@ export default function ReceiverLoopPanel({
         onOpenClarify={
           typeof onOpenClarify === 'function'
             ? payload => {
-                setShowDisplay(false);
-                onOpenClarify(payload);
+                setClarifySuspendedDisplay(true);
+                onOpenClarify({
+                  ...payload,
+                  onReturn: () => {
+                    setDisplayRestoreSnapshot(payload?.viewSnapshot || null);
+                    setClarifySuspendedDisplay(false);
+                  }
+                });
               }
             : null
         }
