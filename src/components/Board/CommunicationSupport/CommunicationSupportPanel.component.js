@@ -2287,6 +2287,7 @@ function CommunicationSupportWorkspace({
               speech={speech}
               onSpeak={onSpeak}
               onCancelSpeech={onCancelSpeech}
+              externalEmergencyEntry={Boolean(onOpenEmergency)}
               onEmergency={onOpenEmergency || (() => {
                 onCancelSpeech();
                 setShowEmergency(true);

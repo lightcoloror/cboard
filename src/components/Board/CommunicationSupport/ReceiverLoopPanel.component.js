@@ -691,6 +691,7 @@ export default function ReceiverLoopPanel({
   onSpeak,
   onCancelSpeech,
   onEmergency,
+  externalEmergencyEntry,
   onOpenClarify,
   aiAvailable,
   aiUnavailableReason,
@@ -2872,7 +2873,7 @@ export default function ReceiverLoopPanel({
               <PatientVisualIcon kind="mic" size={20} />
               <span>说一句话，出大图给 TA 看</span>
             </div>
-            {typeof onEmergency === 'function' && (
+            {!externalEmergencyEntry && typeof onEmergency === 'function' && (
               <button
                 type="button"
                 data-testid="receiver-sticky-sos"
@@ -4585,6 +4586,7 @@ ReceiverLoopPanel.propTypes = {
   historyItems: PropTypes.arrayOf(PropTypes.object),
   onSpeak: PropTypes.func,
   onCancelSpeech: PropTypes.func,
+  externalEmergencyEntry: PropTypes.bool,
   onEmergency: PropTypes.func,
   onOpenClarify: PropTypes.func,
   speech: PropTypes.shape({

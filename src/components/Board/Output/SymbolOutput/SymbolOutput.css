@@ -312,6 +312,7 @@ svg.Output__icon__lg {
   align-items: center;
   gap: 6px;
   user-select: none;
+  touch-action: pan-y;
   transition: border-color 120ms, background 120ms;
 }
 

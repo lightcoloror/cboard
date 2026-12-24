@@ -1692,6 +1692,12 @@ export class Board extends Component {
       DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const patientBrowsing = this.isPatientBrowsing();
     const isReceiveMode = this.state.coreMode === 'receive';
+    const toast = this.state.toastMessage && (
+      <div className="Board__toast" role="status" aria-live="polite">
+        <ExpressImeIcon kind={this.state.toastKind} size={18} />
+        <span>{this.state.toastMessage}</span>
+      </div>
+    );
     const auxiliaryCollapsed =
       patientBrowsing && !isReceiveMode && this.state.boardAuxiliaryCollapsed;
 
@@ -1857,6 +1863,7 @@ export class Board extends Component {
                 <span>求助</span>
               </button>
             </div>
+            {toast}
             {this.props.renderReceiveWorkspace ? (
               this.props.renderReceiveWorkspace({
                 onOpenEmergency: this.handleOpenEmergency,
@@ -1988,6 +1995,7 @@ export class Board extends Component {
               />
             </div>
 
+            {toast}
             {/* Caregiver board editing bar appears ONLY when unlocked/editing (0px in patient browsing!) */}
             {(!isLocked || isSelecting) && (
               <div className="Board__editingBar">
@@ -2193,21 +2201,6 @@ export class Board extends Component {
               )}
             </div>
           </section>
-
-          {/* Safe-slot non-occluding icon-paired Toast (never covers B2 5-keys!) */}
-          {this.state.toastMessage && (
-            <div
-              className={classNames('Board__toast', {
-                'Board__toast--receive': isReceiveMode,
-                'Board__toast--collapsed': auxiliaryCollapsed
-              })}
-              role="status"
-              aria-live="polite"
-            >
-              <ExpressImeIcon kind={this.state.toastKind} size={18} />
-              <span>{this.state.toastMessage}</span>
-            </div>
-          )}
 
           {/* Secondary Overlays (0px main-screen footprint when closed) */}
           <BoardMenuDrawer

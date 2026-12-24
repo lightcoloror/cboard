@@ -149,9 +149,59 @@ class SymbolOutput extends PureComponent {
 
   handleTokenSelect = (index, event) => {
     if (event) event.stopPropagation();
+    if (event?.detail && this.ignoreDragClick) {
+      this.ignoreDragClick = false;
+      return;
+    }
     this.setState(prev => ({
       selectedIndex: prev.selectedIndex === index ? null : index
     }));
+  };
+
+  startTokenTouch = (event, index) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    this.ignoreDragClick = false;
+    this.tokenTouch = {
+      index,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      symbols: this.props.symbols
+    };
+  };
+
+  getTouchedToken = event => {
+    const target = document.elementFromPoint(event.clientX, event.clientY)
+      ?.closest('.SymbolOutput__imeToken');
+    if (!target || !event.currentTarget.parentElement.contains(target)) return null;
+    return Number(target.dataset.tokenIndex);
+  };
+
+  moveTokenTouch = event => {
+    const touch = this.tokenTouch;
+    if (!touch || event.pointerId !== touch.pointerId) return;
+    const dx = Math.abs(event.clientX - touch.x);
+    if (!touch.dragging && (dx < 12 || dx <= Math.abs(event.clientY - touch.y))) return;
+    touch.dragging = true;
+    this.setState({
+      dragIndex: touch.index,
+      dragOverIndex: this.getTouchedToken(event)
+    });
+  };
+
+  endTokenTouch = event => {
+    const touch = this.tokenTouch;
+    if (!touch || event.pointerId !== touch.pointerId) return;
+    this.tokenTouch = null;
+    if (!touch.dragging) return;
+    this.ignoreDragClick = true;
+    this.setState({ dragIndex: null, dragOverIndex: null });
+    if (event.type === 'pointercancel' || touch.symbols !== this.props.symbols) return;
+    const to = this.getTouchedToken(event);
+    if (Number.isInteger(to) && to !== touch.index && this.props.onMoveSymbol) {
+      this.props.onMoveSymbol(touch.index, to);
+      this.setState({ selectedIndex: to });
+    }
   };
 
   handleTokenMove = offset => {
@@ -393,6 +443,11 @@ class SymbolOutput extends PureComponent {
                     type="button"
                     key={index}
                     draggable
+                    data-token-index={index}
+                    onPointerDown={event => this.startTokenTouch(event, index)}
+                    onPointerMove={this.moveTokenTouch}
+                    onPointerUp={this.endTokenTouch}
+                    onPointerCancel={this.endTokenTouch}
                     aria-pressed={selectedIndex === index}
                     data-just-added={
                       this.state.addedIndex === index || undefined
