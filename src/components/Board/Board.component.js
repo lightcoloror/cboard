@@ -44,6 +44,10 @@ import CandidateSentencesDialog, {
   synthesizeNaturalBaseSentence
 } from './CandidateSentencesDialog';
 import BoardMenuDrawer from './BoardMenuDrawer';
+import {
+  applyWaitingServiceWorker,
+  subscribeWaitingServiceWorker
+} from '../../registerServiceWorker';
 
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
 import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
@@ -287,6 +291,9 @@ export class Board extends Component {
       dTab: 'keyboard',
       phraseContext: '全部',
       menuDrawerOpen: false,
+      hasWaitingUpdate: false,
+      updateInProgress: false,
+      updateFailed: false,
       fullShowOpen: false,
       fullShowMode: 'seq',
       fullShowIndex: 0,
@@ -368,6 +375,9 @@ export class Board extends Component {
 
     this.refreshLocalStores();
     this.initializeDraftRecovery();
+    this.stopWaitingUpdates = subscribeWaitingServiceWorker(({ hasWaitingUpdate }) => {
+      this.setState({ hasWaitingUpdate, updateFailed: false });
+    });
   }
 
   componentDidUpdate(previousProps, previousState) {
@@ -438,6 +448,8 @@ export class Board extends Component {
   }
 
   componentWillUnmount() {
+    this.stopWaitingUpdates?.();
+    this.stopWaitingUpdates = null;
     clearTimeout(this.toastTimer);
     clearTimeout(this.localSpeakTimer);
     if (this.autoCountdownTimer) {
@@ -515,49 +527,52 @@ export class Board extends Component {
         }
         return;
       }
-      const sentence = synthesizeNaturalBaseSentence(list);
-      const saved = this.draftService.save({
-        pipeline: {
-          contractVersion: 1,
-          outputSnapshot: list.map(item => ({
-            id: item.id || item.label,
-            label: item.label,
-            image: item.image || '',
-            vocalization: item.vocalization || ''
-          })),
-          candidateSentences: sentence ? [sentence] : [],
-          selectedIndex: null
-        },
-        rejected: false,
-        candidateFeedbackEntries: []
-      });
+      const saved = this.saveExpressionDraft(list);
       if (this.state.hasDeferredDraft) {
         this.setState({ pendingDraftRecord: saved });
       }
     } catch (_) {}
   };
 
+  saveExpressionDraft = list => {
+    const sentence = synthesizeNaturalBaseSentence(list);
+    return this.draftService.save({
+      pipeline: {
+        contractVersion: 1,
+        outputSnapshot: list.map(item => ({
+          id: item.id || item.label,
+          label: item.label,
+          image: item.image || '',
+          vocalization: item.vocalization || ''
+        })),
+        candidateSentences: sentence ? [sentence] : [],
+        selectedIndex: null
+      },
+      rejected: false,
+      candidateFeedbackEntries: []
+    });
+  };
+
   handleDraftContinue = () => {
     const record = this.state.pendingDraftRecord;
-    const cards = record?.snapshot?.pipeline?.outputSnapshot || [];
+    if (!record || !this.state.draftModalOpen) return;
+    const { outputSnapshot, candidateSentences, selectedIndex } = record.snapshot.pipeline;
+    const sentence = candidateSentences[selectedIndex ?? 0];
+    const cards = outputSnapshot.length || !sentence
+      ? outputSnapshot
+      : [{ id: record.id, label: sentence, vocalization: sentence }];
+    if (!this.props.changeOutput) {
+      this.setState({ draftModalOpen: false, hasDeferredDraft: true });
+      return;
+    }
     this.setState({
       draftModalOpen: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false
     });
-    if (cards.length && this.props.changeOutput) {
-      this.props.changeOutput(cards);
-    }
+    if (cards.length) this.props.changeOutput(cards);
     this.setCoreMode('express', false);
     this.showToast('已恢复未完成表达', 'check');
-  };
-
-  handleDraftDefer = () => {
-    this.setState({
-      draftModalOpen: false,
-      hasDeferredDraft: Boolean(this.state.pendingDraftRecord)
-    });
-    this.showToast('已收进草稿箱，主屏保持清爽', 'info');
   };
 
   handleDraftDiscard = () => {
@@ -640,10 +655,10 @@ export class Board extends Component {
     !this.props.isSelecting &&
     !this.props.isSaving;
 
-  isAnyOverlayLocked = () =>
+  isAnyOverlayLocked = (includeMenu = true) =>
     Boolean(
       this.state.communicationOverlayOpen ||
-        this.state.menuDrawerOpen ||
+        (includeMenu && this.state.menuDrawerOpen) ||
         this.state.fullShowOpen ||
         this.state.candidatesOpen ||
         this.state.emergencyOpen ||
@@ -651,6 +666,45 @@ export class Board extends Component {
         this.state.draftModalOpen ||
         this.state.managementOpen
     );
+
+  canApplyBoardUpdate = () =>
+    Boolean(this.stopWaitingUpdates && this.state.menuDrawerOpen && !this.isAnyOverlayLocked(false));
+
+  handleSafeUpdate = async () => {
+    if (!this.canApplyBoardUpdate() || this.state.updateInProgress) return;
+    this.setState({ updateInProgress: true, updateFailed: false });
+    let savedOutput;
+    let result;
+    try {
+      result = await applyWaitingServiceWorker({
+        beforeActivate: () => {
+          if (!this.canApplyBoardUpdate()) throw new Error('Update menu closed');
+          savedOutput = this.props.output;
+          if (savedOutput?.length && savedOutput !== this.confirmedDraftOutput) {
+            this.saveExpressionDraft(savedOutput);
+          }
+        },
+        reload: true,
+        reloadPage: () => {
+          if (this.canApplyBoardUpdate() && this.props.output === savedOutput) {
+            window.location.reload();
+          }
+        }
+      });
+    } catch (_) {
+      result = { applied: false };
+    } finally {
+      if (this.stopWaitingUpdates) {
+        this.setState({
+          updateInProgress: false,
+          updateFailed: !result?.applied && result?.reason !== 'no-waiting-worker',
+          ...(result?.applied || result?.reason === 'no-waiting-worker'
+            ? { hasWaitingUpdate: false }
+            : {})
+        });
+      }
+    }
+  };
 
   getBoardScroller = () =>
     (this.props.board?.isFixed
@@ -719,7 +773,7 @@ export class Board extends Component {
     }
   };
 
-  startBoardSwipe = ({ touches }) => {
+  startBoardSwipe = ({ touches }, fromTopCue = false) => {
     this.endBoardSwipe();
     if (
       !this.isPatientBrowsing() ||
@@ -731,8 +785,8 @@ export class Board extends Component {
       return;
     }
     const { identifier, clientX, clientY } = touches[0];
-    this.boardSwipe = { identifier, clientX, clientY, pullOrigin: null };
-    if ((this.getActiveDScroller()?.scrollTop ?? 0) <= BOARD_TOP_TOLERANCE) {
+    this.boardSwipe = { identifier, clientX, clientY, fromTopCue, pullOrigin: null };
+    if (fromTopCue || (this.getActiveDScroller()?.scrollTop ?? 0) <= BOARD_TOP_TOLERANCE) {
       this.boardSwipe.pullOrigin = clientY;
     }
   };
@@ -768,14 +822,19 @@ export class Board extends Component {
     }
 
     if (swipe.pullOrigin === null) return;
-    if ((this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE) {
+    if (!swipe.fromTopCue &&
+        (this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE) {
       swipe.pullOrigin = null;
       return;
     }
     swipe.pullOrigin = Math.min(swipe.pullOrigin, clientY);
     if (clientY - swipe.pullOrigin < AUXILIARY_SWIPE_THRESHOLD) return;
     this.endBoardSwipe();
-    this.setZoneACollapsed(false);
+    if (swipe.fromTopCue) {
+      this.expandZoneAFromCue();
+    } else {
+      this.setZoneACollapsed(false);
+    }
   };
 
   endBoardSwipe = () => {
@@ -1528,6 +1587,13 @@ export class Board extends Component {
     );
   };
 
+  expandZoneAFromCue = () => {
+    if (this.isAnyOverlayLocked()) return;
+    this.setState({ boardAuxiliaryCollapsed: false }, () => {
+      this.zoneAContentRef.current?.querySelector('#btnBoardMenu')?.focus({ preventScroll: true });
+    });
+  };
+
   renderExpandTopCue(auxiliaryCollapsed) {
     if (!auxiliaryCollapsed) return null;
     return (
@@ -1535,10 +1601,13 @@ export class Board extends Component {
         type="button"
         className="Board__expandTopCue"
         aria-label="展开顶栏（菜单 / 我说出图）"
-        onClick={() => this.setZoneACollapsed(false)}
+        onClick={this.expandZoneAFromCue}
+        onTouchStart={event => this.startBoardSwipe(event, true)}
+        onTouchMove={this.moveBoardSwipe}
+        onTouchEnd={this.endBoardSwipe}
+        onTouchCancel={this.endBoardSwipe}
       >
-        <ExpressImeIcon kind="pullDown" size={20} />
-
+        <ExpressImeIcon kind="pullDown" size={12} />
       </button>
     );
   }
@@ -1814,6 +1883,7 @@ export class Board extends Component {
           />
 
           {/* L1: Zone A Single-Row Collapsible Top Bar (48x48 Menu + 84%/16% Dual-Mode Switch) */}
+          {this.renderExpandTopCue(auxiliaryCollapsed)}
           <div className="Board__auxiliary Board__zoneA Board__communicationSupport">
             <div
               ref={this.zoneAContentRef}
@@ -1826,13 +1896,16 @@ export class Board extends Component {
                   type="button"
                   id="btnBoardMenu"
                   className="Board__menuBtn"
-                  aria-label="更多菜单"
+                  aria-label={this.state.hasWaitingUpdate ? '更多菜单，有新版本' : '更多菜单'}
                   onClick={() => {
                     this.refreshLocalStores();
                     this.setState({ menuDrawerOpen: true });
                   }}
                 >
                   <ExpressImeIcon kind="menu" size={24} />
+                  {this.state.hasWaitingUpdate && (
+                    <span className="Board__menuUpdateDot" aria-hidden="true" />
+                  )}
                 </button>
                 <AsymmetricModeSwitch
                   id="boardCoreModeSwitch"
@@ -2010,7 +2083,6 @@ export class Board extends Component {
             aria-label="图库键盘与常用句"
           >
             <div className="Board__zoneDSwitchWrap" ref={this.dModeSwitchRef}>
-              {this.renderExpandTopCue(auxiliaryCollapsed)}
               <AsymmetricModeSwitch
                 id="boardDZoneSwitch"
                 className="Board__dModeSwitch"
@@ -2239,6 +2311,10 @@ export class Board extends Component {
           {/* Secondary Overlays (0px main-screen footprint when closed) */}
           <BoardMenuDrawer
             open={this.state.menuDrawerOpen}
+            hasWaitingUpdate={this.state.hasWaitingUpdate && !this.isAnyOverlayLocked(false)}
+            updateInProgress={this.state.updateInProgress}
+            updateFailed={this.state.updateFailed}
+            onSafeUpdate={this.handleSafeUpdate}
             onClose={() => this.setState({ menuDrawerOpen: false })}
             galleries={this.getAvailableGalleries()}
             activeGalleryId={this.getAvailableGalleries().find(item => item.boardId === board?.id)?.id}
@@ -2355,7 +2431,6 @@ export class Board extends Component {
             draftCards={draftSnapshot?.outputSnapshot || []}
             draftSentence={draftSnapshot?.candidateSentences?.[0] || ''}
             onContinue={this.handleDraftContinue}
-            onDeferToBox={this.handleDraftDefer}
             onDiscard={this.handleDraftDiscard}
           />
 

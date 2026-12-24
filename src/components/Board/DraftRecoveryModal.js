@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import ExpressImeIcon from './ExpressImeIcons';
+
+const RECOVERY_SECONDS = 5;
 
 /**
  * Exit & Reopen One-Time Lightweight Draft Recovery Modal.
@@ -12,9 +14,23 @@ export default function DraftRecoveryModal({
   draftCards,
   draftSentence,
   onContinue,
-  onDeferToBox,
   onDiscard
 }) {
+  const [seconds, setSeconds] = useState(RECOVERY_SECONDS);
+  useEffect(() => {
+    if (!open) return undefined;
+    setSeconds(RECOVERY_SECONDS);
+    const deadline = Date.now() + RECOVERY_SECONDS * 1000;
+    const tick = setInterval(() => {
+      setSeconds(Math.max(1, Math.ceil((deadline - Date.now()) / 1000)));
+    }, 1000);
+    const expiry = setTimeout(onContinue, RECOVERY_SECONDS * 1000);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(expiry);
+    };
+  }, [open, onContinue]);
+
   if (!open) return null;
 
   const cards = Array.isArray(draftCards) ? draftCards : [];
@@ -28,7 +44,7 @@ export default function DraftRecoveryModal({
   return (
     <Dialog
       open={open}
-      onClose={onDeferToBox}
+      onClose={onContinue}
       aria-labelledby="draft-recovery-title"
       className="ExpressImeModalDialog"
     >
@@ -37,7 +53,7 @@ export default function DraftRecoveryModal({
           <ExpressImeIcon kind="inbox" size={38} />
           <div>
             <h2 id="draft-recovery-title">有 1 份未完成的表达</h2>
-            <p>平时不占主屏，关闭仍保存在草稿箱</p>
+            <p>5 秒后自动继续这句</p>
           </div>
         </div>
 
@@ -77,29 +93,22 @@ export default function DraftRecoveryModal({
           <button
             type="button"
             id="express-ime-draft-continue"
-            className="ExpressImeModalBtn ExpressImeModalBtn--primary"
+            className="ExpressImeModalBtn ExpressImeDraftContinue"
+            style={{ '--draft-countdown-duration': RECOVERY_SECONDS + 's' }}
             onClick={onContinue}
           >
             <ExpressImeIcon kind="play" size={20} />
-            <span>继续上次表达</span>
-          </button>
-          <button
-            type="button"
-            id="express-ime-draft-later"
-            className="ExpressImeModalBtn"
-            onClick={onDeferToBox}
-          >
-            <ExpressImeIcon kind="inbox" size={20} />
-            <span>放草稿箱，先看新页面</span>
+            <span>{'继续这句（' + seconds + 's）'}</span>
+            <span className="ExpressImeDraftContinue__progress" aria-hidden="true" />
           </button>
           <button
             type="button"
             id="express-ime-draft-discard"
-            className="ExpressImeModalBtn ExpressImeModalBtn--dangerGhost"
+            className="ExpressImeModalBtn"
             onClick={onDiscard}
           >
             <ExpressImeIcon kind="trash" size={20} />
-            <span>丢弃并开始新表达</span>
+            <span>清空重来</span>
           </button>
         </div>
       </div>
@@ -112,7 +121,6 @@ DraftRecoveryModal.propTypes = {
   draftCards: PropTypes.arrayOf(PropTypes.object),
   draftSentence: PropTypes.string,
   onContinue: PropTypes.func.isRequired,
-  onDeferToBox: PropTypes.func.isRequired,
   onDiscard: PropTypes.func.isRequired
 };
 

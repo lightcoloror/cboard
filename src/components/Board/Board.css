@@ -108,6 +108,7 @@
 }
 
 .Board__menuBtn {
+  position: relative;
   flex: 0 0 48px;
   width: 48px;
   height: 48px;
@@ -121,6 +122,18 @@
   display: grid;
   place-items: center;
   touch-action: manipulation;
+}
+
+.Board__menuUpdateDot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #ffffff;
+  border-radius: 50%;
+  background: #bd2828;
+  pointer-events: none;
 }
 
 /* ==========================================================================
@@ -484,24 +497,22 @@
 }
 
 .Board__expandTopCue {
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  margin-inline-end: 4px;
+  position: absolute;
+  top: env(safe-area-inset-top, 0px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  width: 64px;
+  height: 14px;
   padding: 0;
-  box-sizing: border-box;
-  border-radius: 12px;
-  border: 1.5px dashed #8cc4b6;
-  background: #edf7f4;
-  color: #146152;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
+  border: 0;
+  border-radius: 0 0 8px 8px;
+  background: #e7efec;
+  color: #345c52;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  touch-action: none;
 }
 
 .BoardSideButtonsContainer {
@@ -1041,6 +1052,35 @@
   border-color: #c5d1ce !important;
 }
 
+.ExpressImeDraftContinue {
+  position: relative;
+  overflow: hidden;
+  background: #e1f4e8;
+  border-color: #79b993;
+  color: #135c32;
+}
+
+.ExpressImeDraftContinue__progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: #2e8b55;
+  transform-origin: left;
+  animation: express-ime-draft-countdown var(--draft-countdown-duration) linear forwards;
+}
+
+@keyframes express-ime-draft-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ExpressImeDraftContinue__progress {
+    animation-timing-function: steps(5, end);
+  }
+}
+
 .ExpressImeModalBtn--primary {
   background: #146152;
   border-color: #146152;
@@ -1563,6 +1603,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.ExpressImeDrawer__safeUpdate {
+  background: #edf6f3;
+  border-color: #a7c7bc;
+  color: #145343;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
 }
 
 .ExpressImeDrawer__brand {

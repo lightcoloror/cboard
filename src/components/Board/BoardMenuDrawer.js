@@ -15,6 +15,10 @@ import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSea
 export default function BoardMenuDrawer({
   open,
   onClose,
+  hasWaitingUpdate,
+  updateInProgress,
+  updateFailed,
+  onSafeUpdate,
   galleries,
   activeGalleryId,
   onSelectGallery,
@@ -92,6 +96,26 @@ export default function BoardMenuDrawer({
                 <span>关闭</span>
               </button>
             </div>
+
+            {open && !activeTool && hasWaitingUpdate && (
+              <>
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn ExpressImeDrawer__safeUpdate"
+                  onClick={onSafeUpdate}
+                  disabled={updateInProgress}
+                >
+                  <ExpressImeIcon kind="refresh" size={20} />
+                  <span>{updateInProgress ? '正在安全更新…' : '发现新版本，点此安全更新'}</span>
+                </button>
+                {updateFailed && (
+                  <p className="ExpressImeHintLine" role="status">
+                    <ExpressImeIcon kind="warn" size={18} />
+                    <span>更新未完成，稍后可重试</span>
+                  </p>
+                )}
+              </>
+            )}
 
             <h3>切换当前图库</h3>
             <div
@@ -534,6 +558,10 @@ export default function BoardMenuDrawer({
 BoardMenuDrawer.propTypes = {
   open: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
+  hasWaitingUpdate: PropTypes.bool,
+  updateInProgress: PropTypes.bool,
+  updateFailed: PropTypes.bool,
+  onSafeUpdate: PropTypes.func,
   galleries: PropTypes.arrayOf(PropTypes.object),
   activeGalleryId: PropTypes.string,
   onSelectGallery: PropTypes.func.isRequired,
@@ -562,6 +590,10 @@ BoardMenuDrawer.propTypes = {
 
 BoardMenuDrawer.defaultProps = {
   open: false,
+  hasWaitingUpdate: false,
+  updateInProgress: false,
+  updateFailed: false,
+  onSafeUpdate: null,
   galleries: [],
   activeGalleryId: '',
   boards: [],

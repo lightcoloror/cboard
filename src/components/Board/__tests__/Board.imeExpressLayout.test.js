@@ -13,6 +13,8 @@ import FullScreenSentenceDialog from '../FullScreenSentenceDialog';
 import DraftRecoveryModal from '../DraftRecoveryModal';
 import BoardMenuDrawer from '../BoardMenuDrawer';
 import BoardTour from '../BoardTour/BoardTour';
+import ExpressImeIcon from '../ExpressImeIcons';
+import * as serviceWorker from '../../../registerServiceWorker';
 import { createLocalExpressionDraft } from '../../../common/communicationSupport/localData';
 
 jest.mock('react-intl', () => {
@@ -221,9 +223,19 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     tiles().simulate('scroll', { currentTarget: scroller });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
 
-    // Tapping top expand cue re-expands Zone A
-    wrapper.find('.Board__expandTopCue').simulate('click');
+    // The top-edge cue can be tapped or pulled while the gallery is still mid-scroll.
+    scroller.scrollTop = 48;
+    const topCue = () => wrapper.find('.Board').children('.Board__expandTopCue');
+    expect(topCue().find(ExpressImeIcon).prop('kind')).toBe('pullDown');
+    topCue().simulate('click');
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
+    expect(scroller.scrollTop).toBe(48);
+
+    wrapper.setState({ boardAuxiliaryCollapsed: true });
+    topCue().simulate('touchStart', touch(4));
+    topCue().simulate('touchMove', touch(21));
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
+    expect(scroller.scrollTop).toBe(48);
     scroller.scrollHeight = 300;
     tiles().simulate('wheel', { deltaY: 70 });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
@@ -445,13 +457,18 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     returned.unmount();
   });
 
-  test('cold mount with unfinished draft opens one-time lightweight DraftRecoveryModal (0px permanent bar)', () => {
-    const seeder = createLocalExpressionDraft();
-    seeder.load();
-    seeder.save({
+  test('shows the real draft picture, uses a trash icon, and resumes the same cards after 5 seconds', () => {
+    jest.useFakeTimers('modern');
+    const draftService = createLocalExpressionDraft();
+    const cards = [
+      { id: 'w1', label: '我要', image: '/want.svg' },
+      { id: 'w2', label: '喝水', image: '/water.svg' }
+    ];
+    draftService.load();
+    draftService.save({
       pipeline: {
         contractVersion: 1,
-        outputSnapshot: [{ id: 'w1', label: '我要喝水', image: '/water.svg' }],
+        outputSnapshot: cards,
         candidateSentences: ['我要喝水。'],
         selectedIndex: null
       },
@@ -470,38 +487,87 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       </MemoryRouter>
     );
 
-    expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(true);
+    const continueButton = () => wrapper.find('button#express-ime-draft-continue');
+    expect(continueButton().text()).toContain('继续这句（5s）');
+    expect(wrapper.find('.ExpressImeDraftSeq img').map(img => img.prop('src')))
+      .toEqual(['/want.svg', '/water.svg']);
+    expect(wrapper.find('button#express-ime-draft-discard').find(ExpressImeIcon).prop('kind'))
+      .toBe('trash');
+    expect(wrapper.find('.ExpressImeModalBtns button')).toHaveLength(2);
     assertAllPatientControlsIconPairedAndClean(document.body);
 
-    // Defer to draft box -> closes modal, 0px permanent main-screen banner
-    act(() => {
-      wrapper.find('button#express-ime-draft-later').simulate('click');
-    });
+    act(() => jest.advanceTimersByTime(4999));
     wrapper.update();
+    expect(continueButton().text()).toContain('继续这句（1s）');
+    expect(changeOutput).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(1));
+    wrapper.update();
+
     expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
-    expect(
-      wrapper.find('.CommunicationSupportPanel__draftRestore').exists()
-    ).toBe(false);
-
-    // Returning from a settings route in the same page session does not re-prompt.
-    const returned = shallow(<Board intl={intlMock} board={{ id: 'root', tiles: [] }} />);
-    expect(returned.state('draftModalOpen')).toBe(false);
-    expect(returned.state('hasDeferredDraft')).toBe(true);
-    returned.unmount();
-
-    // Reopen from menu and continue draft
-    act(() => {
-      wrapper.find('Board').instance().setState({ draftModalOpen: true });
-    });
-    wrapper.update();
-    act(() => {
-      wrapper.find('button#express-ime-draft-continue').simulate('click');
-    });
-    expect(changeOutput).toHaveBeenCalledWith([
-      expect.objectContaining({ id: 'w1', label: '我要喝水' })
-    ]);
-
+    expect(changeOutput).toHaveBeenCalledTimes(1);
+    expect(changeOutput).toHaveBeenCalledWith(cards);
+    expect(draftService.load().snapshot.pipeline.outputSnapshot).toEqual(cards);
     wrapper.unmount();
+    jest.useRealTimers();
+  });
+
+  test('a waiting worker only marks the menu and activation requires a successful draft save', async () => {
+    const output = [{ id: 'w2', label: '喝水', image: '/water.svg' }];
+    const wrapper = shallow(
+      <Board intl={intlMock} output={output} initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }} />
+    );
+    const apply = jest.spyOn(serviceWorker, 'applyWaitingServiceWorker')
+      .mockImplementation(async ({ beforeActivate, reload }) => {
+        expect(reload).toBe(true);
+        try {
+          await beforeActivate();
+        } catch (_) {
+          return { applied: false, reason: 'before-activate-failed' };
+        }
+        expect(createLocalExpressionDraft().load().snapshot.pipeline.outputSnapshot)
+          .toEqual([expect.objectContaining(output[0])]);
+        return { applied: true };
+      });
+    try {
+      window.dispatchEvent(new CustomEvent(serviceWorker.SW_WAITING_UPDATE_EVENT, {
+        detail: { hasWaitingUpdate: true }
+      }));
+
+      expect(wrapper.find('#btnBoardMenu .Board__menuUpdateDot')).toHaveLength(1);
+      expect(wrapper.instance().props.output).toBe(output);
+      expect(wrapper.find(BoardMenuDrawer).prop('open')).toBe(false);
+      expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
+      expect(wrapper.state('toastMessage')).toBeFalsy();
+      expect(apply).not.toHaveBeenCalled();
+
+      wrapper.find('#btnBoardMenu').simulate('click');
+      const drawer = () => wrapper.find(BoardMenuDrawer);
+      const safeUpdate = () => drawer().prop('onSafeUpdate')();
+      expect(drawer().dive().find('.ExpressImeDrawer__safeUpdate').text())
+        .toContain('发现新版本，点此安全更新');
+
+      wrapper.setState({ fullShowOpen: true, emergencyOpen: true, clarificationRequest: {} });
+      expect(drawer().prop('hasWaitingUpdate')).toBe(false);
+      await safeUpdate();
+      expect(apply).not.toHaveBeenCalled();
+      wrapper.setState({ fullShowOpen: false, emergencyOpen: false, clarificationRequest: null });
+
+      jest.spyOn(wrapper.instance().draftService, 'save').mockImplementationOnce(() => {
+        throw new Error('Storage unavailable');
+      });
+      await safeUpdate();
+      expect(drawer().prop('updateFailed')).toBe(true);
+      expect(wrapper.find('.Board__menuUpdateDot')).toHaveLength(1);
+      expect(wrapper.instance().props.output).toBe(output);
+
+      await safeUpdate();
+      expect(apply).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('.Board__menuUpdateDot')).toHaveLength(0);
+    } finally {
+      apply.mockRestore();
+      wrapper.unmount();
+    }
   });
 
   test('audits BoardTour 3-path welcome, BoardMenuDrawer, and FullScreenSentenceDialog for Redline #1 icons & zero issue codes', () => {

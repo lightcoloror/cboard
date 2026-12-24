@@ -26,6 +26,7 @@ import {
 import { appInsights } from '../../appInsights';
 import { isDemoMode } from '../../demoMode';
 import { legacyServicesEnabled } from '../../legacyServices';
+import history from '../../history';
 
 // Module-scoped so the sync throttle survives AppContainer remounts but still
 // resets on a real app launch.
@@ -216,7 +217,12 @@ export class AppContainer extends Component {
   handleCvaResume = () => this.handleDataRefresh('App resumed');
 
   handleNewContentAvailable = () => {
-    if (process.env.REACT_APP_RELEASE_COMMIT) return;
+    const { pathname } = history.location;
+    if (
+      process.env.REACT_APP_RELEASE_COMMIT ||
+      pathname === '/' ||
+      /^\/(board|care|demo)(\/|$)/.test(pathname)
+    ) return;
     const { intl, showNotification } = this.props;
     showNotification(
       intl.formatMessage(messages.newContentAvailable),

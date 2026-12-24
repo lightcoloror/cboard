@@ -1,5 +1,6 @@
 import { AppContainer, resetSyncThrottle } from '../App.container';
 import { setDemoModeOverride } from '../../../demoMode';
+import history from '../../../history';
 import React from 'react';
 import { shallow } from 'enzyme';
 
@@ -123,15 +124,25 @@ describe('AppContainer service worker notifications', () => {
     return instance;
   };
 
-  it('offers a refresh action when a new PWA version is ready', () => {
+  it('does not interrupt the communication board when another tab activates an update', () => {
     const instance = buildInstance();
-
     instance.handleNewContentAvailable();
+    expect(instance.props.showNotification).not.toHaveBeenCalled();
+  });
 
-    expect(instance.props.showNotification).toHaveBeenCalledWith(
-      'New content is available; please refresh.',
-      'refresh'
-    );
+  it('offers the legacy refresh action outside the communication board', () => {
+    const original = history.location.pathname;
+    history.replace('/settings');
+    try {
+      const instance = buildInstance();
+      instance.handleNewContentAvailable();
+      expect(instance.props.showNotification).toHaveBeenCalledWith(
+        'New content is available; please refresh.',
+        'refresh'
+      );
+    } finally {
+      history.replace(original);
+    }
   });
 
   it('leaves refresh decisions to the version page in a channel build', () => {
