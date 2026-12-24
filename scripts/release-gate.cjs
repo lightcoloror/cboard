@@ -17,6 +17,8 @@ const sizes = {
   stable: [[360, 640], [390, 844], [768, 1024], [1024, 768], [1280, 800]]
 };
 const motionNames = ['express', 'generate', 'keyboard', 'receive', 'voice'];
+const mandarinClip = /\/audio\/zh-CN\/[^/]+\.mp3$/;
+const staticSpeechFailure = '离线语音暂时播不出来，先直接给对方看大字。';
 const betaTests = [
   'src/constants.api.test.js',
   'src/providers/SpeechProvider/__tests__/tts.lifecycle.test.js',
@@ -295,10 +297,11 @@ async function probeBrowser(base, channel, check, report) {
         await speak.tap();
         await expect.poll(() => page.evaluate(() => window.gateSpeechCompletions)).toBe(1);
         await expect(banner).toHaveCount(0);
+        await page.route(mandarinClip, route => route.fulfill({ status: 404 }));
         await page.evaluate(() => { window.gateSpeechFails = true; });
         await speak.tap();
-        await expect(banner).toContainText('手机暂时没能读出声音');
-        await expect(dialog.getByRole('status').filter({ hasText: '手机暂时没能读出声音' })).toBeVisible();
+        await expect(banner).toContainText(staticSpeechFailure);
+        await expect(dialog.getByRole('status').filter({ hasText: staticSpeechFailure })).toBeVisible();
         await page.evaluate(() => { window.gateSpeechFails = false; });
         await speak.tap();
         await expect.poll(() => page.evaluate(() => window.gateSpeechCompletions)).toBe(2);
@@ -308,9 +311,19 @@ async function probeBrowser(base, channel, check, report) {
       return { speechBackend: 'browser Web Speech API fixture', successfulCompletions: 2 };
     });
 
-    await check('无语音合成时紧急短句与句栏提示可见，访客零云朗读请求', async () => {
+    await check('无语音合成时离线朗读、急救与句栏失败提示可见，访客零云朗读请求', async () => {
       await withPage(360, 640, {}, async (page, errors, requests) => {
-        await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true });
+          window.gateStaticCompletions = 0;
+          const start = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function (...args) {
+            if (this.buffer?.duration > 0.05) {
+              this.addEventListener('ended', () => { window.gateStaticCompletions++; }, { once: true });
+            }
+            return start.apply(this, args);
+          };
+        });
         try {
           await openBoard(page, base, expect);
           assert.equal(await page.evaluate(() => window.speechSynthesis === undefined), true);
@@ -318,10 +331,17 @@ async function probeBrowser(base, channel, check, report) {
           await expect(banner).toHaveCount(0);
           await button(page, '紧急求助').tap();
           const dialog = page.getByRole('dialog', { name: '紧急求助' });
-          await button(dialog, '显示并朗读紧急短句：帮帮我').tap();
+          const speak = button(dialog, '显示并朗读紧急短句：帮帮我');
+          const clipResponse = page.waitForResponse(response =>
+            mandarinClip.test(new URL(response.url()).pathname) && response.ok());
+          await Promise.all([clipResponse, speak.tap()]);
+          await expect.poll(() => page.evaluate(() => window.gateStaticCompletions)).toBe(1);
+          await expect(banner).toHaveCount(0);
           const largeText = dialog.getByRole('status').filter({ hasText: /^帮帮我$/ });
           await expect(largeText).toBeVisible();
-          await expect(dialog.getByText(/手机没有可用的朗读声音/)).toBeVisible();
+          await page.route(mandarinClip, route => route.fulfill({ status: 404 }));
+          await speak.tap();
+          await expect(dialog.getByText(staticSpeechFailure)).toBeVisible();
           const stop = button(dialog, '停止播报');
           await expect(stop).toBeEnabled();
           await stop.tap();
@@ -333,7 +353,7 @@ async function probeBrowser(base, channel, check, report) {
           await modeSegment(page, 'express').tap();
           await boardTile(page, '是', false).tap();
           await button(page.locator('.Board__output'), '播报当前句').tap();
-          await expect(banner).toContainText('手机没有可用的朗读声音');
+          await expect(banner).toContainText(staticSpeechFailure);
           await checkLayout(page, expect);
           assert.deepEqual(requests.filter(url => /\/gpt\/communication\/(?:health|speech)(?:\/|$)/.test(url)), []);
         } finally {
