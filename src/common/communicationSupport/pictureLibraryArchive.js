@@ -459,7 +459,7 @@ function filterOrderingForScope(orderingState, scope, preferences) {
     }
   });
   return {
-    schemaVersion: orderingState.schemaVersion,
+    schemaVersion: 1,
     manualOrderByBoard: {},
     usageByTileKey
   };
@@ -925,7 +925,27 @@ function mergeOrdering(existing, imported, strategy) {
       : {
           ...archive.usageByTileKey,
           ...local.usageByTileKey
-        }
+        },
+    transitions: {
+      bigrams: importedWins
+        ? {
+            ...(local.transitions && local.transitions.bigrams),
+            ...(archive.transitions && archive.transitions.bigrams)
+          }
+        : {
+            ...(archive.transitions && archive.transitions.bigrams),
+            ...(local.transitions && local.transitions.bigrams)
+          },
+      trigrams: importedWins
+        ? {
+            ...(local.transitions && local.transitions.trigrams),
+            ...(archive.transitions && archive.transitions.trigrams)
+          }
+        : {
+            ...(archive.transitions && archive.transitions.trigrams),
+            ...(local.transitions && local.transitions.trigrams)
+          }
+    }
   });
 }
 

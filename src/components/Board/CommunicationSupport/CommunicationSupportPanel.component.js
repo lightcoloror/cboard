@@ -66,6 +66,7 @@ import {
   removeExpressionCandidateFeedbackDraft,
   removePersonalImagePreference,
   resetConversationSession,
+  subscribeConversationChanges,
   setConversationScene,
   reviewMissingToken,
   saveExpressionCandidateFeedbackDraft,
@@ -495,6 +496,7 @@ function CommunicationSupportWorkspace({
   speechSettings,
   displaySettings,
   pictogramOrdering,
+  predictionConversationContext,
   onPictogramUsed,
   onRevertPictogramUsage,
   onRefreshPictogramOrdering,
@@ -586,6 +588,10 @@ function CommunicationSupportWorkspace({
   const [showCaregiverTools, setShowCaregiverTools] = useState(false);
   const [savedPhrases, setSavedPhrases] = useState([]);
   const [historyItems, setHistoryItems] = useState([]);
+  const [conversationRevision, setConversationRevision] = useState(0);
+  useEffect(() => subscribeConversationChanges(
+    () => setConversationRevision(revision => revision + 1)
+  ), []);
   const [missingTokenRecords, setMissingTokenRecords] = useState([]);
   const [receiverCorrections, setReceiverCorrections] = useState(
     loadReceiverCorrections
@@ -1721,14 +1727,6 @@ function CommunicationSupportWorkspace({
     setShowOnboarding(true);
   }
 
-  function getConversationContext() {
-    try {
-      return loadConversationContext({ maxTurns: 6 });
-    } catch (error) {
-      return { turns: [] };
-    }
-  }
-
   function toggleExpressionPanel() {
     if (isExpanded) {
       if (clarificationOpen) closeClarification();
@@ -1778,7 +1776,13 @@ function CommunicationSupportWorkspace({
         })
     : [];
 
-  const expressionContext = getConversationContext();
+  const expressionContext = useMemo(() => {
+    try {
+      return loadConversationContext({ maxTurns: 6 });
+    } catch (_) {
+      return { turns: [] };
+    }
+  }, [scopeKey, historyItems, conversationSession, conversationRevision]);
   const simplifiedHeader = <>
         <div className="CommunicationSupportPanel__collapsibleHeader">
           <div><WeChatBanner /></div>
@@ -2072,6 +2076,7 @@ function CommunicationSupportWorkspace({
             pictogramOrdering={pictogramOrdering}
             savedPhrases={[...savedPhrases, ...careSharedPhrases]}
             conversationContext={expressionContext}
+            predictionConversationContext={predictionConversationContext}
             aiAvailable={textAi.available}
             aiUnavailableReason={textAi.message}
             aiContextKey={getExpressionAiContextKey()}
@@ -2528,6 +2533,7 @@ CommunicationSupportPanel.propTypes = {
   speechSettings: PropTypes.object,
   displaySettings: PropTypes.object,
   pictogramOrdering: PropTypes.object.isRequired,
+  predictionConversationContext: PropTypes.object,
   onPictogramUsed: PropTypes.func.isRequired,
   onRevertPictogramUsage: PropTypes.func,
   onRefreshPictogramOrdering: PropTypes.func,

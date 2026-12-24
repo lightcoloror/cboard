@@ -61,7 +61,14 @@ import {
   resolveCommunicationBoardName,
   resolveCommunicationTileLabel
 } from '../../common/communicationSupport/resolvers';
-import { buildExpressionPictogramSuggestions } from '../../common/communicationSupport/pictogramSuggestions';
+import {
+  buildExpressionPictogramSuggestions,
+  buildFallbackPictogramSuggestions
+} from '../../common/communicationSupport/pictogramSuggestions';
+import {
+  RECEIVER_CONTEXT_TTL_MS,
+  resolveActiveReceiveTurn
+} from '../../common/communicationSupport/receiverContextReranker';
 import { hasResumableExpressionDraft } from '../../common/communicationSupport/expressionDraft';
 import {
   addCommunicationSavedPhrase,
@@ -79,13 +86,17 @@ import {
   getCommunicationStorageScopeKey,
   loadCommunicationPreferences,
   loadCommunicationSavedPhrases,
+  loadConversationContext,
   loadPictogramOrdering,
   loadRemotePreparedBoardsState,
   overwriteCommunicationSavedPhrases,
+  recordConfirmedPictogramSequence,
   recordPictogramUsage,
   rejectRemotePreparedBoard,
+  revertPictogramUsage,
   saveCommunicationPreferences,
-  skipRemotePreparedBoard
+  skipRemotePreparedBoard,
+  subscribeConversationChanges
 } from '../../common/communicationSupport/localData';
 
 const AUXILIARY_SWIPE_THRESHOLD = 12;
@@ -333,6 +344,7 @@ export class Board extends Component {
       titleDialogValue: props.board && props.board.name ? props.board.name : '',
       pictogramSortMode: preferences.pictogramSortMode,
       pictogramOrdering: initialOrdering,
+      predictionConversationContext: null,
       displayPictogramOrdering: createDisplayOrderingSnapshot(initialOrdering),
       orderingRoundLocked:
         Array.isArray(props.output) && props.output.length > 0
@@ -351,6 +363,19 @@ export class Board extends Component {
     this.candidateSavedScrollTop = 0;
     this.dModeSwitchRef = React.createRef();
     this.confirmedDraftOutput = null;
+    this.cachedBoardDtosListRef = null;
+    this.cachedBoardDtosPrimaryRef = null;
+    this.cachedBoardDtosMessagesRef = null;
+    this.cachedBoardDtos = null;
+    this.cachedZoneCDtosRef = null;
+    this.cachedZoneCOrderingRef = null;
+    this.cachedZoneCSignature = '';
+    this.cachedZoneCContext = null;
+    this.predictionQuestionTimer = null;
+    this.predictionScope = null;
+    this.retiredPredictionTurn = null;
+    this.cachedZoneCState = null;
+    this.lastCommittedSequenceSignature = '';
   }
 
   componentDidMount() {
@@ -379,6 +404,10 @@ export class Board extends Component {
     }
     this.updateCompactViewport();
 
+    this.unsubscribeConversationChanges = subscribeConversationChanges(
+      () => this.refreshPredictionQuestion()
+    );
+    this.refreshPredictionQuestion();
     this.refreshLocalStores();
     this.initializeDraftRecovery();
     this.stopWaitingUpdates = subscribeWaitingServiceWorker(({ hasWaitingUpdate }) => {
@@ -413,6 +442,15 @@ export class Board extends Component {
       : 0;
 
     if (previousProps.output !== this.props.output) {
+      if (nextOutputLength === 0) {
+        this.lastCommittedSequenceSignature = '';
+      } else if (
+        this.lastCommittedSequenceSignature &&
+        this.buildCommittedSequenceSignature(this.props.output) !==
+          this.lastCommittedSequenceSignature
+      ) {
+        this.lastCommittedSequenceSignature = '';
+      }
       this.persistActiveExpressionDraft(this.props.output);
       if (
         this.state.candidatesOpen &&
@@ -433,6 +471,15 @@ export class Board extends Component {
     const sortModeChanged =
       previousState.pictogramSortMode !== this.state.pictogramSortMode;
     const roundEnded = prevOutputLength > 0 && nextOutputLength === 0;
+    const nextOutput = this.props.output;
+    const resetToLiveInput = previousProps.output !== nextOutput &&
+      prevOutputLength > 0 && nextOutputLength === 1 &&
+      nextOutput[0]?.type === 'live' && !nextOutput[0].label;
+    if (this.predictionScope !== getCommunicationStorageScopeKey()) {
+      this.refreshPredictionQuestion();
+    } else if (roundEnded || resetToLiveInput || previousProps.board?.id !== this.props.board?.id) {
+      this.refreshPredictionQuestion(true);
+    }
     const orderingUpdatedBeforeRound =
       !this.state.orderingRoundLocked &&
       nextOutputLength === 0 &&
@@ -456,6 +503,8 @@ export class Board extends Component {
     this.clearTouchScroll();
     this.stopWaitingUpdates?.();
     this.stopWaitingUpdates = null;
+    this.unsubscribeConversationChanges?.();
+    clearTimeout(this.predictionQuestionTimer);
     clearTimeout(this.toastTimer);
     clearTimeout(this.localSpeakTimer);
     if (this.autoCountdownTimer) {
@@ -608,6 +657,9 @@ export class Board extends Component {
   setCoreMode = (nextMode, announce = true) => {
     if (nextMode !== 'express' && nextMode !== 'receive') return;
     if (this.state.coreMode === nextMode) return;
+    if (nextMode === 'express') {
+      this.cachedZoneCSignature = '';
+    }
     persistCoreMode(nextMode);
     this.setState(
       {
@@ -952,6 +1004,112 @@ export class Board extends Component {
     return pictogramOrdering;
   };
 
+  handlePictogramReverted = (boardId, tileId) => {
+    if (!tileId) return null;
+    try {
+      const pictogramOrdering = revertPictogramUsage(
+        boardId || this.props.board?.id || 'root',
+        tileId
+      );
+      this.setState({ pictogramOrdering });
+      return pictogramOrdering;
+    } catch (_) {
+      return null;
+    }
+  };
+
+  retirePredictionQuestion = (context = this.state.predictionConversationContext) => {
+    clearTimeout(this.predictionQuestionTimer);
+    if (context) {
+      const { id, createdAt } = context.turns[0];
+      const retired = this.retiredPredictionTurn;
+      if (retired?.sessionId !== context.sessionId || createdAt > retired.createdAt) {
+        this.retiredPredictionTurn = { sessionId: context.sessionId, createdAt, ids: new Set([id]) };
+      } else if (createdAt === retired.createdAt) {
+        retired.ids.add(id);
+      }
+    }
+    if (this.state.predictionConversationContext) {
+      this.setState({ predictionConversationContext: null });
+    }
+  };
+
+  refreshPredictionQuestion = (retireCurrent = false) => {
+    const scope = getCommunicationStorageScopeKey();
+    const scopeChanged = scope !== this.predictionScope;
+    if (scopeChanged) {
+      this.predictionScope = scope;
+      this.retiredPredictionTurn = null;
+    }
+
+    let context;
+    try {
+      context = loadConversationContext({ maxTurns: 4 });
+    } catch (_) {
+      this.retirePredictionQuestion(scopeChanged ? null : undefined);
+      return;
+    }
+
+    const turn = resolveActiveReceiveTurn(context);
+    const previous = this.state.predictionConversationContext;
+    const previousTurn = previous?.turns[0];
+    if (retireCurrent) {
+      // The latest receive can already be saved while its notification is queued.
+      this.retirePredictionQuestion(turn ? { sessionId: context.sessionId, turns: [turn] } : previous);
+      return;
+    }
+
+    if (previous && (scopeChanged || !turn || previous.sessionId !== context.sessionId ||
+        previousTurn.id !== turn.id)) {
+      this.retirePredictionQuestion(scopeChanged ? null : previous);
+    }
+
+    const retired = this.retiredPredictionTurn;
+    if (!turn || (retired?.sessionId === context.sessionId &&
+        (retired.ids.has(turn.id) || turn.createdAt < retired.createdAt))) return;
+
+    if (!scopeChanged && previous?.sessionId === context.sessionId &&
+        previousTurn.id === turn.id && previousTurn.text === turn.text &&
+        previousTurn.createdAt === turn.createdAt) return;
+
+    clearTimeout(this.predictionQuestionTimer);
+    this.predictionQuestionTimer = setTimeout(
+      this.retirePredictionQuestion,
+      Math.max(0, turn.createdAt + RECEIVER_CONTEXT_TTL_MS + 1 - Date.now())
+    );
+    this.setState({
+      predictionConversationContext: {
+        sessionId: context.sessionId,
+        turns: [{ ...turn, direction: 'receive' }]
+      }
+    });
+  };
+
+  buildCommittedSequenceSignature = tiles =>
+    (Array.isArray(tiles) ? tiles : [])
+      .filter(item => item && (item.id || item.label))
+      .map(
+        item => `${item.boardId || ''}:${item.id || ''}:${item.label || ''}`
+      )
+      .join('|');
+
+  commitConfirmedOutputSequence = tiles => {
+    const list = Array.isArray(tiles) ? tiles : [];
+    if (list.length < 2) return null;
+    const signature = this.buildCommittedSequenceSignature(list);
+    if (!signature || signature === this.lastCommittedSequenceSignature) {
+      return null;
+    }
+    this.lastCommittedSequenceSignature = signature;
+    try {
+      const pictogramOrdering = recordConfirmedPictogramSequence(list);
+      this.setState({ pictogramOrdering });
+      return pictogramOrdering;
+    } catch (_) {
+      return null;
+    }
+  };
+
   handleRefreshPictogramDisplayOrder = () => {
     this.setState(prevState => ({
       displayPictogramOrdering: createDisplayOrderingSnapshot(
@@ -1159,6 +1317,7 @@ export class Board extends Component {
           expectedPhrases: current
         });
       }
+      this.commitConfirmedOutputSequence(tokens);
       this.refreshLocalStores();
       this.showToast('已收藏到「常用句」', 'check');
     } catch (_) {
@@ -1202,7 +1361,10 @@ export class Board extends Component {
         .map(item => item && (item.vocalization || item.label))
         .filter(Boolean)
         .join('，');
-      if (literalCardsText) this.speakText(literalCardsText);
+      if (literalCardsText) {
+        this.commitConfirmedOutputSequence(this.props.output);
+        this.speakText(literalCardsText);
+      }
     }, 1000);
   };
 
@@ -1316,6 +1478,8 @@ export class Board extends Component {
       this.showToast('本句未保存，请重新确认', 'warn');
       return;
     }
+    this.commitConfirmedOutputSequence(this.props.output);
+    this.cachedZoneCSignature = '';
     this.setState({ confirmedCandidateId: cur.id, candidatesRejected: false });
     this.confirmedDraftOutput = this.props.output;
     try {
@@ -1470,43 +1634,103 @@ export class Board extends Component {
     );
   }
 
-  buildZoneCSuggestions(displayBoardTiles) {
+  getCachedBoardDTOs(boardList, primaryBoard, intl) {
+    const messagesRef = intl && intl.messages;
+    if (
+      this.cachedBoardDtos &&
+      this.cachedBoardDtosListRef === boardList &&
+      this.cachedBoardDtosPrimaryRef === primaryBoard &&
+      this.cachedBoardDtosMessagesRef === messagesRef
+    ) {
+      return this.cachedBoardDtos;
+    }
+    const dtos = boardList.map(b =>
+      createBoardDTO(b, {
+        resolveName: src => resolveCommunicationBoardName(src, intl),
+        resolveTileLabel: src => resolveCommunicationTileLabel(src, intl)
+      })
+    );
+    this.cachedBoardDtosListRef = boardList;
+    this.cachedBoardDtosPrimaryRef = primaryBoard;
+    this.cachedBoardDtosMessagesRef = messagesRef;
+    this.cachedBoardDtos = dtos;
+    return dtos;
+  }
+
+  buildZoneCSuggestionState(displayBoardTiles) {
     const { boards, board, output, intl } = this.props;
-    const boardList =
-      Array.isArray(boards) && boards.length
-        ? boards
-        : board
-        ? [board]
-        : [];
+    const hasBoardsArray = Array.isArray(boards) && boards.length > 0;
+    const boardList = hasBoardsArray ? boards : board ? [board] : [];
+    const conversationContext = this.state.coreMode === 'receive'
+      ? null
+      : this.state.predictionConversationContext;
+    const now = Date.now();
+    const activeContext = resolveActiveReceiveTurn(conversationContext, now)
+      ? conversationContext
+      : null;
+    const cacheKey = `${board?.id || ''}|${this.buildCommittedSequenceSignature(output)}`;
+    const buildFallback = () => ({
+      tiles: buildFallbackPictogramSuggestions({
+        id: board?.id || 'root',
+        dtoType: 'BoardDTO',
+        layout: { tileIds: (displayBoardTiles || []).map(tile => tile.id) },
+        tiles: (displayBoardTiles || []).map(tile => ({
+          ...tile,
+          boardId: board?.id || 'root',
+          label: resolveCommunicationTileLabel(tile, intl)
+        }))
+      }, output),
+      contextActive: false
+    });
     try {
-      const dtos = boardList.map(b =>
-        createBoardDTO(b, {
-          resolveName: src => resolveCommunicationBoardName(src, intl),
-          resolveTileLabel: src => resolveCommunicationTileLabel(src, intl)
-        })
+      const dtos = this.getCachedBoardDTOs(
+        hasBoardsArray ? boards : null,
+        board || null,
+        intl
       );
+      if (
+        this.cachedZoneCState &&
+        this.cachedZoneCDtosRef === dtos &&
+        this.cachedZoneCOrderingRef === this.state.pictogramOrdering &&
+        this.cachedZoneCSignature === cacheKey &&
+        this.cachedZoneCContext === activeContext
+      ) {
+        return this.cachedZoneCState;
+      }
+
       const result = buildExpressionPictogramSuggestions(
         dtos,
         output || [],
         this.state.pictogramOrdering,
         {
           activeBoardId: board?.id,
-          limit: 8
+          limit: 8,
+          conversationContext: activeContext,
+          now
         }
       );
-      if (result && Array.isArray(result.tiles) && result.tiles.length > 0) {
-        return result.tiles;
+      // Keep the cold-start strip when there is no prefix or partner reply.
+      // Empty results after hard filtering are authoritative.
+      const nextState = result.tiles.length || output?.length || result.contextActive
+        ? { tiles: result.tiles, contextActive: Boolean(result.contextActive) }
+        : buildFallback();
+      this.cachedZoneCDtosRef = dtos;
+      this.cachedZoneCOrderingRef = this.state.pictogramOrdering;
+      this.cachedZoneCSignature = cacheKey;
+      this.cachedZoneCContext = activeContext;
+      this.cachedZoneCState = nextState;
+      return nextState;
+    } catch (_) {
+      try {
+        return buildFallback();
+      } catch (_) {
+        return { tiles: [], contextActive: false };
       }
-    } catch (_) {}
+    }
+  }
 
-    return (displayBoardTiles || [])
-      .filter(tile => tile && !tile.loadBoard)
-      .slice(0, 6)
-      .map(tile => ({
-        ...tile,
-        boardId: board?.id || 'root',
-        label: resolveTileLabel(tile, intl)
-      }));
+  buildZoneCSuggestions(displayBoardTiles) {
+    return this.buildZoneCSuggestionState(displayBoardTiles).tiles;
   }
 
   handleTileFocus = tileId => {
@@ -1899,7 +2123,10 @@ export class Board extends Component {
       navigationSettings.navigationButtonsStyle ===
         NAVIGATION_BUTTONS_STYLE_SIDES;
 
-    const zoneCSuggestions = this.buildZoneCSuggestions(displayBoardTiles);
+    const {
+      tiles: zoneCSuggestions,
+      contextActive: zoneCContextActive
+    } = this.buildZoneCSuggestionState(displayBoardTiles);
     const hasSelectedOutput = Array.isArray(output) && output.length > 0;
     const activeGalleryName = this.getActiveGalleryName();
     const isSpeakingNow = Boolean(
@@ -2078,6 +2305,7 @@ export class Board extends Component {
                 outputBarVisible={!this.props.displaySettings.hideOutputActive}
                 demoMode={this.props.demoMode}
                 pictogramOrdering={this.state.pictogramOrdering}
+                predictionConversationContext={this.state.predictionConversationContext}
                 onPictogramUsed={this.handlePictogramUsed}
                 onRefreshPictogramOrdering={
                   this.handleRefreshPictogramDisplayOrder
@@ -2113,6 +2341,16 @@ export class Board extends Component {
                 onSavePhrase={() =>
                   this.handleSaveCurrentSentenceToPhrases()
                 }
+                onSentencePlayed={playedTiles =>
+                  this.commitConfirmedOutputSequence(playedTiles || output)
+                }
+                onSymbolRemoved={removed =>
+                  removed &&
+                  this.handlePictogramReverted(
+                    removed.boardId || board?.id || 'root',
+                    removed.id
+                  )
+                }
                 onSwitchToReceive={() => this.setCoreMode('receive', true)}
                 onNotify={this.showToast}
               />
@@ -2138,7 +2376,7 @@ export class Board extends Component {
             ) : (
               <span className="Board__zoneCTag">
                 <ExpressImeIcon kind="star" size={16} />
-                <span>高频</span>
+                <span>{zoneCContextActive ? '回应' : '高频'}</span>
               </span>
             )}
             {zoneCSuggestions.map((item, idx) => (
@@ -2470,7 +2708,12 @@ export class Board extends Component {
             isSpeaking={isSpeakingNow}
             onClose={this.handleCloseFullShow}
             onEmergency={this.handleOpenEmergency}
-            onSpeak={this.speakText}
+            onSpeak={text => {
+              if (!this.state.viewedPhrase) {
+                this.commitConfirmedOutputSequence(output);
+              }
+              this.speakText(text);
+            }}
             onStop={() => this.stopAllSpeech(false)}
             onConfirmCandidate={this.handleConfirmCandidateByPatient}
             onOpenClarification={this.state.viewedPhrase ? undefined : this.handleOpenClarification}
@@ -2503,7 +2746,12 @@ export class Board extends Component {
             onSaveConfirmedPhrase={item =>
               this.handleSaveCurrentSentenceToPhrases(item.text, item.tokens)
             }
-            onSpeakConfirmed={item => this.speakText(item.text)}
+            onSpeakConfirmed={item => {
+              this.commitConfirmedOutputSequence(
+                (item && item.tokens) || output
+              );
+              this.speakText(item.text);
+            }}
             onRejectAll={this.handleRejectAllCandidates}
             onUndoReject={this.handleUndoRejectCandidates}
             onEscalateClarify={() => this.handleOpenClarification('candidates')}

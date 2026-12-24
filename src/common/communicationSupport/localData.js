@@ -28,6 +28,7 @@ const demoCommunicationStorage = createMemoryKeyValueStorage();
 export function resetDemoCommunicationStorage() {
   clearSavedPhraseUndoSession();
   demoCommunicationStorage.clear();
+  notifyConversationChange();
 }
 
 function createDefaultStoragePort() {
@@ -57,9 +58,31 @@ function createDefaultStoragePort() {
   });
 }
 
+const conversationListeners = new Set();
+let conversationChangePending = false;
+
+function notifyConversationChange() {
+  if (conversationChangePending || !conversationListeners.size) return;
+  conversationChangePending = true;
+  Promise.resolve().then(() => {
+    conversationChangePending = false;
+    conversationListeners.forEach(listener => listener());
+  });
+}
+
+export function subscribeConversationChanges(listener) {
+  conversationListeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    conversationListeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
 function createDefaultStore() {
   return createCommunicationLocalDataStore({
-    storage: createDefaultStoragePort()
+    storage: createDefaultStoragePort(),
+    onConversationChange: notifyConversationChange
   });
 }
 
@@ -178,6 +201,13 @@ export function recordPictogramUsage(boardId, tileId, now) {
 
 export function revertPictogramUsage(boardId, tileId) {
   return createDefaultPictogramOrderingStore().revertUsage(boardId, tileId);
+}
+
+export function recordConfirmedPictogramSequence(tiles, now) {
+  return createDefaultPictogramOrderingStore().recordConfirmedSequence(
+    tiles,
+    now
+  );
 }
 
 export function loadRemotePreparedBoardsState() {

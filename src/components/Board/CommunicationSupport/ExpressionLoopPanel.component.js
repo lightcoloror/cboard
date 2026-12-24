@@ -369,6 +369,7 @@ export default function ExpressionLoopPanel({
   onUseSavedPhrase,
   onShareExpression,
   conversationContext,
+  predictionConversationContext = conversationContext,
   aiAvailable,
   aiUnavailableReason,
   aiContextKey,
@@ -492,9 +493,10 @@ export default function ExpressionLoopPanel({
     () =>
       buildExpressionPictogramSuggestions(boards, output, pictogramOrdering, {
         activeBoardId,
-        limit: 6
+        limit: 6,
+        conversationContext: predictionConversationContext
       }),
-    [activeBoardId, boards, output, pictogramOrdering]
+    [activeBoardId, boards, predictionConversationContext, output, pictogramOrdering]
   );
   const [loopState, setLoopState] = useState(() => initialLoopStateRef.current);
   const [showPictureTools, setShowPictureTools] = useState(false);
@@ -3865,6 +3867,7 @@ ExpressionLoopPanel.propTypes = {
   onUseSavedPhrase: PropTypes.func,
   onShareExpression: PropTypes.func,
   conversationContext: PropTypes.object,
+  predictionConversationContext: PropTypes.object,
   aiAvailable: PropTypes.bool,
   aiUnavailableReason: PropTypes.string,
   aiContextKey: PropTypes.string,

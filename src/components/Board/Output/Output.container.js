@@ -162,11 +162,19 @@ export class OutputContainer extends Component {
       !this.props.output[0].label
     )
       return;
+    const removedSymbol = this.props.output[index];
     const output = [...this.props.output];
     output.splice(index, 1);
     this.applyDeletion(
       isLiveMode && !output.length ? [this.createEmptyLiveTile()] : output
     );
+    if (
+      removedSymbol &&
+      removedSymbol.type !== 'live' &&
+      typeof this.props.onSymbolRemoved === 'function'
+    ) {
+      this.props.onSymbolRemoved(removedSymbol);
+    }
   }
 
   applyDeletion(nextOutput) {
@@ -257,6 +265,14 @@ export class OutputContainer extends Component {
 
   async play(liveText = '') {
     this.stopPlayback();
+    if (
+      !liveText &&
+      Array.isArray(this.props.output) &&
+      this.props.output.length > 0 &&
+      typeof this.props.onSentencePlayed === 'function'
+    ) {
+      this.props.onSentencePlayed(this.props.output);
+    }
     const generation = this.playbackGeneration;
     this.playbackExpectedOutput = this.props.output;
     this.playbackActive = true;
