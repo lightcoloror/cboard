@@ -1874,6 +1874,17 @@ export default function ReceiverLoopPanel({
     return true;
   }
 
+  function applyClarifiedReceiver(record) {
+    const restored = restoreReceiverLoopState(record, boards, { intl });
+    if (!applyRestoredReceiver(restored, record)) return false;
+    displayConfirmation.send('WITHDRAW_CONFIRMATION');
+    clearRepair();
+    setDisplayRecordId(record.id);
+    displayAnswerRef.current = null;
+    setDisplayAnswer(null);
+    return true;
+  }
+
   function restoreRepairOriginal() {
     if (!repairSource) return false;
     return applyRestoredReceiver(
@@ -3676,7 +3687,8 @@ export default function ReceiverLoopPanel({
                           source: 'receive',
                           items: receiveOutputPreview,
                           sentence: inputText,
-                          preMarked: []
+                          preMarked: [],
+                          onReturn: applyClarifiedReceiver
                         })
                       }
                     >
@@ -4456,8 +4468,12 @@ export default function ReceiverLoopPanel({
                 setClarifySuspendedDisplay(true);
                 onOpenClarify({
                   ...payload,
-                  onReturn: () => {
-                    setDisplayRestoreSnapshot(payload?.viewSnapshot || null);
+                  onReturn: result => {
+                    const applied = applyClarifiedReceiver(result);
+                    const snapshot = payload?.viewSnapshot;
+                    setDisplayRestoreSnapshot(applied && snapshot
+                      ? { displayMode: snapshot.displayMode, flipped: snapshot.flipped }
+                      : snapshot || null);
                     setClarifySuspendedDisplay(false);
                   }
                 });
