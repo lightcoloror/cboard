@@ -197,6 +197,7 @@ svg.Output__icon__lg {
    Batch 13A: L2 Zone B Permanent Output Bar (B1 64px + B2 56px 5-Key Row)
    ========================================================================== */
 .SymbolOutput--ime {
+  position: relative;
   height: auto;
   flex-direction: column;
   background: #ffffff;
@@ -311,8 +312,9 @@ svg.Output__icon__lg {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  touch-action: pan-x;
+  -webkit-touch-callout: none;
   user-select: none;
-  touch-action: pan-y;
   transition: border-color 120ms, background 120ms;
 }
 
@@ -460,10 +462,13 @@ svg.Output__icon__lg {
   color: #12497a;
 }
 
-/* Non-occluding inline reorder bar BELOW B2 */
+/* Use the suggestion strip's footprint while sentence reordering is active. */
 .SymbolOutput__tokenPopover {
-  position: relative;
-  margin: 0 6px 6px;
+  position: absolute;
+  top: 100%;
+  inset-inline: 6px;
+  box-sizing: border-box;
+  height: 58px;
   padding: 5px 8px;
   border-radius: 12px;
   background: #10201d;

@@ -1684,6 +1684,12 @@ export class BoardContainer extends Component {
     this.replaceBoardLocation(`/board/${boardId}`);
   }
 
+  onSwitchGallery = boardId => {
+    if (!this.props.boards.some(board => board.id === boardId)) return;
+    this.props.switchBoard(boardId);
+    this.replaceBoardLocation(`/board/${boardId}`);
+  };
+
   onRequestPreviousBoard = () => {
     this.props.previousBoard();
     this.scrollToTop();
@@ -2087,6 +2093,7 @@ export class BoardContainer extends Component {
           communicator={this.props.communicator}
           communicators={this.props.communicators}
           switchBoard={this.props.switchBoard}
+          onSwitchGallery={this.onSwitchGallery}
           changeOutput={this.props.changeOutput}
           cancelSpeech={this.props.cancelSpeech}
           isSpeaking={this.props.isSpeaking}

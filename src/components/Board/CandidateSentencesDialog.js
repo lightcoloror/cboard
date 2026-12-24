@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import ExpressImeIcon from './ExpressImeIcons';
@@ -386,7 +386,7 @@ export default function CandidateSentencesDialog({
   autoReadEnabled,
   countdownSec,
   totalCountdownSec,
-  savedScrollTop,
+  getSavedScrollTop,
   onScrollPositionChange,
   onClose,
   onEmergency,
@@ -404,13 +404,9 @@ export default function CandidateSentencesDialog({
   onUndoReject,
   onEscalateClarify
 }) {
-  const scrollRef = useRef(null);
-
-  useEffect(() => {
-    if (open && scrollRef.current) {
-      scrollRef.current.scrollTop = savedScrollTop || 0;
-    }
-  }, [open, savedScrollTop]);
+  const restoreScrollOnMount = useCallback(node => {
+    if (node) node.scrollTop = getSavedScrollTop?.() || 0;
+  }, [getSavedScrollTop]);
 
   if (!open) return null;
 
@@ -463,7 +459,7 @@ export default function CandidateSentencesDialog({
         </header>
 
         <div
-          ref={scrollRef}
+          ref={restoreScrollOnMount}
           className="ExpressImeCandMain"
           onScroll={event => {
             if (onScrollPositionChange) {
@@ -787,7 +783,7 @@ CandidateSentencesDialog.propTypes = {
   autoReadEnabled: PropTypes.bool,
   countdownSec: PropTypes.number,
   totalCountdownSec: PropTypes.number,
-  savedScrollTop: PropTypes.number,
+  getSavedScrollTop: PropTypes.func,
   onScrollPositionChange: PropTypes.func,
   onEmergency: PropTypes.func,
   onClose: PropTypes.func.isRequired,
@@ -818,6 +814,6 @@ CandidateSentencesDialog.defaultProps = {
   autoReadEnabled: false,
   countdownSec: 0,
   totalCountdownSec: 5,
-  savedScrollTop: 0,
+
   onScrollPositionChange: null
 };

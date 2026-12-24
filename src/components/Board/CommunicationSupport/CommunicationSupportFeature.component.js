@@ -20,6 +20,9 @@ export default function CommunicationSupportFeature({
   onModeChange,
   onOpenGuide,
   receiverActive,
+  managementRequested,
+  onCloseManagement,
+  onManagedPhraseAction,
   clarificationRequest,
   onOpenEmergency,
   emergencyActive
@@ -35,6 +38,9 @@ export default function CommunicationSupportFeature({
         onModeChange={onModeChange}
         onOpenGuide={onOpenGuide}
         receiverActive={receiverActive}
+        managementRequested={managementRequested}
+        onCloseManagement={onCloseManagement}
+        onManagedPhraseAction={onManagedPhraseAction}
         clarificationRequest={clarificationRequest}
         onOpenEmergency={onOpenEmergency}
         emergencyActive={emergencyActive}
@@ -68,6 +74,9 @@ CommunicationSupportFeature.propTypes = {
   suggestionDock: PropTypes.object,
   onOverlayChange: PropTypes.func,
   receiverActive: PropTypes.bool,
+  managementRequested: PropTypes.bool,
+  onCloseManagement: PropTypes.func,
+  onManagedPhraseAction: PropTypes.func,
   clarificationRequest: PropTypes.object,
   onOpenEmergency: PropTypes.func,
   emergencyActive: PropTypes.bool,

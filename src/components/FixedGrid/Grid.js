@@ -27,6 +27,7 @@ function Grid(props) {
     style,
     setIsScroll,
     fixedRef,
+    onScroll,
     isBigScrollBtns,
     isNavigationButtonsOnTheSide,
     ...other
@@ -219,6 +220,8 @@ function Grid(props) {
       style={style}
       onKeyDown={handleOnKeyDown}
       ref={props.fixedRef}
+      tabIndex={-1}
+      onScroll={onScroll}
     >
       {pages.length > 0 ? (
         pages.map((pageItems, i) => (
@@ -238,6 +241,7 @@ function Grid(props) {
 }
 
 Grid.propTypes = {
+  onScroll: PropTypes.func,
   /**
    * Number of columns.
    */

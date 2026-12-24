@@ -260,6 +260,24 @@ describe('CommunicationSupportPanel receiver flow', () => {
     initiallyExpanded: true
   };
 
+  test('integrated receive and management share one host without starting the legacy draft writer', () => {
+    localData.createLocalExpressionDraft.mockClear();
+    const wrapper = mount(<CommunicationSupportPanel {...props} simplified receiverActive={false}
+      output={mockedOutput} managementRequested />);
+    const receiverField = () => wrapper.find('#receiver-input').filterWhere(node => node.type() === 'textarea');
+    try {
+      expect(wrapper.find('#communication-expression-panel')).toHaveLength(0);
+      expect(receiverField()).toHaveLength(0);
+      expect(localData.createLocalExpressionDraft).not.toHaveBeenCalled();
+      expect(wrapper.find('CommunicationManagementDialog').prop('open')).toBe(true);
+      wrapper.setProps({ receiverActive: true });
+      expect(receiverField()).toHaveLength(1);
+      expect(wrapper.find('#communication-expression-panel')).toHaveLength(0);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('menu text clicks do not reach a body scanner handler registered before the drawer', () => {
     const scannerClick = jest.fn(event => event.preventDefault());
     const openGuide = jest.fn();

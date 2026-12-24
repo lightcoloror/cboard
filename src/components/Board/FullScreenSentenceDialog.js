@@ -293,6 +293,7 @@ export default function FullScreenSentenceDialog({
                 <span>{isCandidateLocked ? '已确认' : '就是这句'}</span>
               </button>
             ) : null}
+            {onOpenClarification && (
               <button
                 type="button"
                 className="ExpressImeModalBtn ExpressImeModalBtn--clarify"
@@ -301,6 +302,7 @@ export default function FullScreenSentenceDialog({
                 <ExpressImeIcon kind="clarifyDual" size={20} />
                 <span>一起澄清</span>
               </button>
+            )}
           </div>
         </footer>
       </div>

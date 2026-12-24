@@ -190,7 +190,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       />
     );
     wrapper.setState({ compactViewport: true });
-    const scroller = { scrollTop: 0, focus: jest.fn() };
+    const scroller = { scrollTop: 0, scrollHeight: 600, clientHeight: 300, focus: jest.fn() };
     wrapper.instance().boardContainerRef.current = scroller;
 
     const tiles = () => wrapper.find('#BoardTilesContainer');
@@ -208,6 +208,13 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     tiles().simulate('wheel', { deltaY: -30 });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
 
+    const touch = y => ({ touches: [{ identifier: 1, clientX: 60, clientY: y }] });
+    wrapper.instance().startBoardSwipe(touch(80));
+    scroller.scrollTop = 0;
+    wrapper.instance().moveBoardSwipe(touch(145));
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
+    wrapper.instance().endBoardSwipe();
+
     // Returning to top (scrollTop <= 1) alone does NOT pop open Zone A until user pulls/wheels up or taps cue
     scroller.scrollTop = 0;
     tiles().simulate('scroll', { currentTarget: scroller });
@@ -215,6 +222,9 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
 
     // Tapping top expand cue re-expands Zone A
     wrapper.find('.Board__expandTopCue').simulate('click');
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
+    scroller.scrollHeight = 300;
+    tiles().simulate('wheel', { deltaY: 70 });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
     wrapper.unmount();
   });
@@ -268,6 +278,8 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       name: '爸爸常用图库'
     });
     expect(switchBoard).toHaveBeenCalledWith('dad-board');
+    expect(wrapper.find('#boardDZoneSwitch').prop('leftOption').label).toBe('默认图库');
+    wrapper.setProps({ board: boards[1] });
     expect(
       wrapper.find('#boardDZoneSwitch').prop('leftOption').label
     ).toBe('爸爸常用图库');
@@ -374,7 +386,9 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
 
     // Suspend to paged fullscreen and clarify, then return restoring exact batch, confirmation & scrollTop
     act(() => {
-      boardInstance.setState({ candidateSavedScrollTop: 84 });
+      const renderState = boardInstance.state;
+      boardInstance.saveCandidateScrollTop(84);
+      expect(boardInstance.state).toBe(renderState);
       boardInstance.handleShowCandidatePaged(0);
     });
     expect(boardInstance.state.candidatesOpen).toBe(false);
@@ -384,7 +398,8 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     });
     expect(boardInstance.state.candidatesOpen).toBe(true);
     expect(boardInstance.state.confirmedCandidateId).toBe(firstCand.id);
-    expect(boardInstance.state.candidateSavedScrollTop).toBe(84);
+    expect(boardInstance.getCandidateSavedScrollTop()).toBe(84);
+    expect(createLocalExpressionDraft().load().status).toBe('cleared');
 
     act(() => {
       boardInstance.handleOverturnCandidate();
@@ -439,6 +454,12 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     expect(
       wrapper.find('.CommunicationSupportPanel__draftRestore').exists()
     ).toBe(false);
+
+    // Returning from a settings route in the same page session does not re-prompt.
+    const returned = shallow(<Board intl={intlMock} board={{ id: 'root', tiles: [] }} />);
+    expect(returned.state('draftModalOpen')).toBe(false);
+    expect(returned.state('hasDeferredDraft')).toBe(true);
+    returned.unmount();
 
     // Reopen from menu and continue draft
     act(() => {

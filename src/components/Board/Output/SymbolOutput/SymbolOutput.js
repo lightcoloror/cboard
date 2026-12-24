@@ -109,6 +109,7 @@ class SymbolOutput extends PureComponent {
   };
 
   componentDidMount() {
+    this.bindTokenTouchMove();
     this.scrollToLastSymbol();
     if (this.props.imeLayout && typeof document !== 'undefined') {
       document.addEventListener('click', this.handleDocumentClick);
@@ -116,6 +117,8 @@ class SymbolOutput extends PureComponent {
   }
 
   componentDidUpdate(prevProps) {
+    this.bindTokenTouchMove();
+    if (prevProps.symbols !== this.props.symbols) this.cancelTokenTouch();
     const { symbols, imeLayout } = this.props;
     if (prevProps.symbols.length < symbols.length) this.scrollToLastSymbol();
     if (!prevProps.imeLayout && imeLayout && typeof document !== 'undefined') {
@@ -130,6 +133,8 @@ class SymbolOutput extends PureComponent {
   }
 
   componentWillUnmount() {
+    clearTimeout(this.tokenHoldTimer);
+    this.tokenScrollNode?.removeEventListener('touchmove', this.moveTokenTouch);
     if (typeof document !== 'undefined') {
       document.removeEventListener('click', this.handleDocumentClick);
     }
@@ -149,71 +154,90 @@ class SymbolOutput extends PureComponent {
 
   handleTokenSelect = (index, event) => {
     if (event) event.stopPropagation();
-    if (event?.detail && this.ignoreDragClick) {
-      this.ignoreDragClick = false;
-      return;
-    }
     this.setState(prev => ({
       selectedIndex: prev.selectedIndex === index ? null : index
     }));
   };
 
-  startTokenTouch = (event, index) => {
-    if (event.pointerType !== 'touch' || !event.isPrimary) return;
-    this.ignoreDragClick = false;
-    this.tokenTouch = {
-      index,
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      symbols: this.props.symbols
-    };
+  bindTokenTouchMove = () => {
+    const element = this.props.imeLayout ? this.scrollContainerRef.current : null;
+    if (this.tokenScrollNode === element) return;
+    this.tokenScrollNode?.removeEventListener('touchmove', this.moveTokenTouch);
+    this.tokenScrollNode = element;
+    element?.addEventListener('touchmove', this.moveTokenTouch, { passive: false });
   };
 
-  getTouchedToken = event => {
-    const target = document.elementFromPoint(event.clientX, event.clientY)
-      ?.closest('.SymbolOutput__imeToken');
-    if (!target || !event.currentTarget.parentElement.contains(target)) return null;
-    return Number(target.dataset.tokenIndex);
+  startTokenTouch = (event, index) => {
+    this.cancelTokenTouch();
+    if (event.touches.length !== 1) return;
+    const { identifier, clientX, clientY } = event.touches[0];
+    const drag = { index, identifier, clientX, clientY, to: index, active: false };
+    this.tokenTouch = drag;
+    this.tokenHoldTimer = setTimeout(() => {
+      if (this.tokenTouch !== drag) return;
+      drag.active = true;
+      this.setState({ dragIndex: index, dragOverIndex: index });
+    }, 280);
   };
 
   moveTokenTouch = event => {
-    const touch = this.tokenTouch;
-    if (!touch || event.pointerId !== touch.pointerId) return;
-    const dx = Math.abs(event.clientX - touch.x);
-    if (!touch.dragging && (dx < 12 || dx <= Math.abs(event.clientY - touch.y))) return;
-    touch.dragging = true;
-    this.setState({
-      dragIndex: touch.index,
-      dragOverIndex: this.getTouchedToken(event)
-    });
+    const drag = this.tokenTouch;
+    const point = event.touches[0];
+    if (!drag) return;
+    if (event.touches.length !== 1 || point.identifier !== drag.identifier) {
+      this.cancelTokenTouch();
+      return;
+    }
+    if (!drag.active) {
+      if (Math.hypot(point.clientX - drag.clientX, point.clientY - drag.clientY) >= 8) {
+        this.cancelTokenTouch();
+      }
+      return;
+    }
+    if (!event.cancelable) {
+      this.cancelTokenTouch();
+      return;
+    }
+    event.preventDefault();
+    const target = document.elementFromPoint(point.clientX, point.clientY)
+      ?.closest('.SymbolOutput__imeToken');
+    const index = target && this.tokenScrollNode?.contains(target)
+      ? Number(target.dataset.tokenIndex)
+      : null;
+    drag.to = index;
+    if (index !== this.state.dragOverIndex) this.setState({ dragOverIndex: index });
   };
 
   endTokenTouch = event => {
-    const touch = this.tokenTouch;
-    if (!touch || event.pointerId !== touch.pointerId) return;
-    this.tokenTouch = null;
-    if (!touch.dragging) return;
-    this.ignoreDragClick = true;
-    this.setState({ dragIndex: null, dragOverIndex: null });
-    if (event.type === 'pointercancel' || touch.symbols !== this.props.symbols) return;
-    const to = this.getTouchedToken(event);
-    if (Number.isInteger(to) && to !== touch.index && this.props.onMoveSymbol) {
-      this.props.onMoveSymbol(touch.index, to);
-      this.setState({ selectedIndex: to });
+    const drag = this.tokenTouch;
+    this.cancelTokenTouch();
+    if (!drag?.active) return;
+    if (event.cancelable) event.preventDefault();
+    if (event.cancelable && Number.isInteger(drag.to) && drag.to !== drag.index &&
+        this.props.onMoveSymbol) {
+      this.props.onMoveSymbol(drag.index, drag.to);
+      this.setState({ selectedIndex: drag.to });
     }
   };
 
+  cancelTokenTouch = () => {
+    clearTimeout(this.tokenHoldTimer);
+    const drag = this.tokenTouch;
+    this.tokenTouch = null;
+    if (drag?.active) this.resetTokenDrag();
+  };
+
+  resetTokenDrag = () => this.setState({ dragIndex: null, dragOverIndex: null });
+
   handleTokenMove = offset => {
     const { selectedIndex } = this.state;
-    const { symbols, onMoveSymbol, onNotify } = this.props;
+    const { symbols, onMoveSymbol } = this.props;
     if (!Number.isInteger(selectedIndex)) return;
     const targetIndex = selectedIndex + offset;
     if (targetIndex < 0 || targetIndex >= symbols.length) return;
     if (onMoveSymbol) {
       onMoveSymbol(selectedIndex, targetIndex);
       this.setState({ selectedIndex: targetIndex });
-      if (onNotify) onNotify('已调整句内图卡顺序', 'ok');
     }
   };
 
@@ -248,7 +272,7 @@ class SymbolOutput extends PureComponent {
       } catch (_) {}
     }
     if (onNotify) {
-      onNotify('已复制当前句，可通过系统分享发送', 'ok');
+      onNotify('已复制当前句，可通过系统分享发送', 'check');
     }
   };
 
@@ -444,10 +468,12 @@ class SymbolOutput extends PureComponent {
                     key={index}
                     draggable
                     data-token-index={index}
-                    onPointerDown={event => this.startTokenTouch(event, index)}
-                    onPointerMove={this.moveTokenTouch}
-                    onPointerUp={this.endTokenTouch}
-                    onPointerCancel={this.endTokenTouch}
+                    onTouchStart={event => this.startTokenTouch(event, index)}
+                    onTouchEnd={this.endTokenTouch}
+                    onTouchCancel={this.cancelTokenTouch}
+                    onContextMenu={event => {
+                      if (this.tokenTouch) event.preventDefault();
+                    }}
                     aria-pressed={selectedIndex === index}
                     data-just-added={
                       this.state.addedIndex === index || undefined

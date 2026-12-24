@@ -516,6 +516,9 @@ function CommunicationSupportWorkspace({
   suggestionDock = null,
   onOverlayChange,
   receiverActive,
+  managementRequested,
+  onCloseManagement,
+  onManagedPhraseAction,
   clarificationRequest,
   onOpenEmergency,
   emergencyActive,
@@ -525,6 +528,7 @@ function CommunicationSupportWorkspace({
   onCarePersonalImagesChanged,
   careDataVersion
 }) {
+  const boardControlsModes = receiverActive != null;
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
   const scopeKey = getCommunicationStorageScopeKey();
   const panelMounted = useRef(true);
@@ -535,7 +539,7 @@ function CommunicationSupportWorkspace({
     setHasPendingExpressionRecovery
   ] = useState(false);
   const expressionDraftService = useMemo(() => {
-    if (typeof createLocalExpressionDraft !== 'function') return null;
+    if (boardControlsModes || typeof createLocalExpressionDraft !== 'function') return null;
     try { return createLocalExpressionDraft(); }
     catch (error) {
       const unavailable = () => { throw error; };
@@ -545,7 +549,7 @@ function CommunicationSupportWorkspace({
   },
     // Scope switches and explicit privacy cleanup must discard in-memory heads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scopeKey, expressionDraftEpoch]);
+    [scopeKey, expressionDraftEpoch, boardControlsModes]);
   const textAi = getCareTextAiAvailability({ isLogged, accountId, careMode });
   const getExpressionAiContextKey = () => {
     let selection = null, funding = null;
@@ -612,6 +616,9 @@ function CommunicationSupportWorkspace({
   const [showEmergency, setShowEmergency] = useState(false);
   const [dualClarifyState, setDualClarifyState] = useState(null);
   const [showManagement, setShowManagement] = useState(false);
+  useEffect(() => {
+    if (managementRequested) setShowManagement(true);
+  }, [managementRequested]);
   const [showPreparation, setShowPreparation] = useState(false);
   const [preparationRequest, setPreparationRequest] = useState(null);
   const [preparedSelection, setPreparedSelection] = useState(null);
@@ -1860,7 +1867,7 @@ function CommunicationSupportWorkspace({
         )}
       </div>
 
-      <div className={simplified ? 'CommunicationSupportPanel__collapsibleHeader CommunicationSupportPanel__collapsibleExpression' : undefined}>
+      {!boardControlsModes && <div className={simplified ? 'CommunicationSupportPanel__collapsibleHeader CommunicationSupportPanel__collapsibleExpression' : undefined}>
         <div id="communication-expression-panel" hidden={!isExpanded || showReceiver || (simplified && !boardWorkspace && !output.length && !hasPendingExpressionRecovery)}>
           <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
@@ -2158,7 +2165,7 @@ function CommunicationSupportWorkspace({
           </section>}
           </div>
         </div>
-        </div>
+        </div>}
       <CommunicationReceiverDialog
         inline={simplified}
         open={showReceiver}
@@ -2167,7 +2174,7 @@ function CommunicationSupportWorkspace({
         subtitle={copy.receiverDialogSubtitle}
         closeLabel={copy.returnToBoard}
       >
-        {(showReceiver || simplified) && (
+        {(showReceiver || (simplified && !boardControlsModes)) && (
           <div>
             {!simplified && <CommunicationNetworkStatusNotice />}
             <div className="CommunicationSupportPanel__receiverToolbar" hidden={simplified}>
@@ -2399,13 +2406,20 @@ function CommunicationSupportWorkspace({
           key={`management-${scopeKey}`}
           onSavedPhraseAction={(item, mode) => {
             setShowManagement(false);
+            if (onManagedPhraseAction) {
+              onManagedPhraseAction(item, mode);
+              return;
+            }
             setIsExpanded(true);
             setSavedPhraseRequest({ item, mode, requestId: shortid.generate(), scopeKey });
           }}
           preparedSelection={preparedSelection}
           onPrepareSavedPhrase={request => { setPreparationRequest(request || null); setShowManagement(false); setShowPreparation(true); }}
           open={showManagement}
-          onClose={() => setShowManagement(false)}
+          onClose={() => {
+            setShowManagement(false);
+            onCloseManagement?.();
+          }}
           boards={communicationBoards}
           editableBoards={boards}
           intl={intl}
@@ -2507,6 +2521,9 @@ CommunicationSupportPanel.propTypes = {
   suggestionDock: PropTypes.object,
   onOverlayChange: PropTypes.func,
   receiverActive: PropTypes.bool,
+  managementRequested: PropTypes.bool,
+  onCloseManagement: PropTypes.func,
+  onManagedPhraseAction: PropTypes.func,
   clarificationRequest: PropTypes.object,
   onOpenEmergency: PropTypes.func,
   emergencyActive: PropTypes.bool,
