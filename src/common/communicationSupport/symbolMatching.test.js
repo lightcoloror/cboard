@@ -48,6 +48,34 @@ function withoutIntlSegmenter(run) {
   }
 }
 describe('communication symbol matching with cboard defaults', () => {
+  test('keeps standalone speech out of matching and automatic missing-token repair', () => {
+    const tile = {
+      id: 'short-no',
+      label: '不',
+      vocalization: '不要',
+      standaloneVocalization: true,
+      image: '/symbols/mulberry/no.svg'
+    };
+    const catalog = buildCommunicationTileCatalog([{ id: 'core', tiles: [tile] }]);
+    expect(catalog[0].labels).toEqual(['不']);
+    expect(catalog[0].tile.vocalization).toBe('不要');
+
+    const records = [{ id: 'missing-no', normalizedToken: '不要', status: 'new' }];
+    expect(findSafeLocalMissingTokenResolutions(records, catalog)).toEqual([]);
+
+    const match = { tile: catalog[0], token: '不', matchType: 'manual' };
+    const [receiverCard] = createCommunicationOutputFromMatches([match], {
+      preserveAutomaticSource: true
+    });
+    expect(receiverCard.vocalization).toBe('不');
+    const [expressCard] = createCommunicationOutputFromMatches([match]);
+    expect(expressCard).toMatchObject({
+      label: '不',
+      vocalization: '不要',
+      standaloneVocalization: true
+    });
+  });
+
   test('matches the replaced and added action and food cards by their spoken meanings', () => {
     const active = [...boards, ...picSeePal];
     for (const [text, image] of [

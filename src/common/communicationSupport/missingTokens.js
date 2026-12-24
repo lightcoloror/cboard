@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import {
   DEVICE_PRIVATE_RUNTIME_PICTOGRAM_PROVIDER,
   buildRuntimeCommunicationCatalogItem,
@@ -128,11 +129,12 @@ export function findSafeLocalMissingTokenResolutions(records, catalog) {
     const matchingCandidates = candidates.filter(candidate => {
       const tile = candidate && candidate.tile;
       if (!tile || !tile.id || !tile.image) return false;
+      const matchingVocalization = getCommunicationMatchingVocalization(tile);
       if (
         !isAutomaticCommunicationCandidateAllowed(
           normalizedToken,
           candidate.displayLabel || tile.label,
-          tile.vocalization || candidate.displayLabel || tile.label,
+          matchingVocalization || candidate.displayLabel || tile.label,
           tile
         )
       )
@@ -147,7 +149,7 @@ export function findSafeLocalMissingTokenResolutions(records, catalog) {
         ...(candidate.labels || []),
         candidate.displayLabel,
         tile.label,
-        tile.vocalization
+        matchingVocalization
       ].map(normalizeMissingTokenText);
       const synonyms = (candidate.synonyms || []).map(
         normalizeMissingTokenText
@@ -183,7 +185,7 @@ export function findSafeLocalMissingTokenResolutions(records, catalog) {
       ...(candidate.labels || []),
       candidate.displayLabel,
       candidate.tile.label,
-      candidate.tile.vocalization
+      getCommunicationMatchingVocalization(candidate.tile)
     ].map(normalizeMissingTokenText);
 
     return [
@@ -538,7 +540,7 @@ export function applyMissingTokenResolutions(reviewItems, records, catalog, sour
       !isAutomaticCommunicationCandidateAllowed(
         normalizeMissingTokenText(item.token),
         candidate.displayLabel || (candidate.tile && candidate.tile.label),
-        (candidate.tile && candidate.tile.vocalization) ||
+        getCommunicationMatchingVocalization(candidate.tile) ||
           candidate.displayLabel ||
           (candidate.tile && candidate.tile.label),
         candidate.tile || {}

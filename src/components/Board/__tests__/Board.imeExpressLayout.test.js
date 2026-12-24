@@ -3,6 +3,9 @@ import { mount, shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 
+import boardsFixture from '../../../api/boards.json';
+import zhMessages from '../../../translations/zh-CN.communication';
+import { createExpressionPlaybackFrames } from '../../../common/communicationSupport/expressionPlayback';
 import Board from '../Board.component';
 import AsymmetricModeSwitch from '../AsymmetricModeSwitch';
 import CandidateSentencesDialog, {
@@ -113,6 +116,46 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     });
     expect(changeOutput).not.toHaveBeenCalled();
     expect(wrapper.instance().props.output.map(tile => tile.id)).toEqual(['i', 'pain']);
+    wrapper.unmount();
+  });
+
+  test.each([
+    [['SkBQMRqpX5t-', 'tyj-feel-cold'], ['不', '冷'], '我 不 冷', '我，不，冷'],
+    [['pi-home-pain'], ['我痛'], '我 疼', '我，疼']
+  ])('preserves composition when Zone C adds %j', (tileIds, labels, sentence, autoText) => {
+    jest.useFakeTimers();
+    const stockTiles = boardsFixture.advanced.flatMap(board => board.tiles);
+    const board = {
+      id: 'root',
+      name: '常用词',
+      tiles: tileIds.map(id => stockTiles.find(tile => tile.id === id))
+    };
+    const changeOutput = jest.fn();
+    const speak = jest.fn();
+    const intl = { messages: zhMessages, formatMessage: ({ id }) => zhMessages[id] || id };
+    const wrapper = shallow(
+      <Board intl={intl} board={board} output={[{ id: 'i', label: '我' }]}
+        speak={speak} changeOutput={changeOutput} />
+    );
+    wrapper.setState({ coreMode: 'express' });
+
+    for (const label of labels) {
+      const button = wrapper.find('button.Board__zoneCItem').filterWhere(
+        item => item.find('span').text() === label
+      );
+      expect(button).toHaveLength(1);
+      button.simulate('click');
+      wrapper.setProps({ output: changeOutput.mock.calls.slice(-1)[0][0] });
+    }
+
+    const output = wrapper.instance().props.output;
+    expect(output.slice(1).map(tile => tile.standaloneVocalization)).toEqual(
+      labels.map(() => true)
+    );
+    expect(createExpressionPlaybackFrames(output)).toEqual([{ type: 'speech', text: sentence }]);
+    wrapper.instance().startAutoCountdown();
+    jest.advanceTimersByTime(5000);
+    expect(speak).toHaveBeenCalledWith(autoText, expect.any(Function));
     wrapper.unmount();
   });
 

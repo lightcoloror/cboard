@@ -13,7 +13,7 @@ export function getTileSpeechText(tile, inSequence = false) {
   if (action.startsWith('+')) return action.slice(1).trim();
 
   const label = normalizeText(tile.label);
-  if (tile.standaloneVocalization && label) {
+  if (tile.standaloneVocalization === true && label) {
     // Localized stock labels can also be displayed in a non-Chinese locale.
     if (!/[\u3400-\u9fff]/.test(label)) return label;
     if (inSequence) return label === '我痛' ? '疼' : label;

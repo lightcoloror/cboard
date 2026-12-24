@@ -122,11 +122,11 @@ export function createTileDTO(source, options = {}) {
   const metadata = getCommunicationTileMetadata(tile);
   const conceptProfile = getCboardCommunicationConceptProfile(tile.labelKey, tile.image);
   const pictogramAttribution = getPictogramAttribution(tile);
-  const resolvedLabel = resolveText(tile, options.resolveLabel, [
-    'label',
-    'vocalization',
-    'labelKey'
-  ]);
+  const standaloneVocalization = tile.standaloneVocalization === true;
+  const fallbackLabelKeys = standaloneVocalization
+    ? ['label', 'labelKey']
+    : ['label', 'vocalization', 'labelKey'];
+  const resolvedLabel = resolveText(tile, options.resolveLabel, fallbackLabelKeys);
   const preferConceptProfileLabel = Boolean(
     conceptProfile &&
       Array.isArray(options.conceptProfileLabelKeys) &&
@@ -146,9 +146,11 @@ export function createTileDTO(source, options = {}) {
     boardId: requireText(options.boardId || tile.boardId, 'TileDTO.boardId'),
     label: requireText(label, 'TileDTO.label'),
     vocalization:
-      preferConceptProfileLabel || synchronizeVocalization
+      !standaloneVocalization &&
+      (preferConceptProfileLabel || synchronizeVocalization)
         ? label
         : normalizeText(tile.vocalization) || label,
+    ...(standaloneVocalization ? { standaloneVocalization: true } : {}),
     image: normalizeText(tile.image),
     mediaType: normalizeTileMediaType(tile.mediaType, tile.image, tile.video),
     video: normalizeText(tile.video),
@@ -246,6 +248,8 @@ export function isTileDTO(value) {
       isNonEmptyString(value.boardId) &&
       isNonEmptyString(value.label) &&
       typeof value.vocalization === 'string' &&
+      (!Object.prototype.hasOwnProperty.call(value, 'standaloneVocalization') ||
+        typeof value.standaloneVocalization === 'boolean') &&
       typeof value.image === 'string' &&
       (!Object.prototype.hasOwnProperty.call(value, 'mediaType') ||
         ['image', 'gif', 'video'].includes(value.mediaType)) &&

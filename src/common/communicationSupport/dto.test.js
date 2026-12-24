@@ -98,6 +98,22 @@ describe('communication support DTO v1', () => {
     expect(tile.communication.relatedTerms).toEqual([]);
   });
 
+  test('preserves standalone speech through a TileDTO round trip', () => {
+    const tile = createTileDTO(
+      { id: 'no', label: '不', vocalization: '不要', standaloneVocalization: true },
+      { boardId: 'root' }
+    );
+
+    expect(assertTileDTO(JSON.parse(JSON.stringify(tile)))).toMatchObject({
+      label: '不',
+      vocalization: '不要',
+      standaloneVocalization: true
+    });
+    expect(() => assertTileDTO({ ...tile, standaloneVocalization: 'true' })).toThrow(
+      'Invalid or unsupported TileDTO'
+    );
+  });
+
   test('accepts legacy TileDTO v1 snapshots without a sound field', () => {
     const tile = createTileDTO(
       { id: 'water', label: '水' },

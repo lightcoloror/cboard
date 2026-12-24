@@ -45,6 +45,28 @@ const createState = (boards, syncMeta = {}) => ({
 });
 
 describe('Board.container', () => {
+  test.each([
+    [[], '不要'],
+    [[{ id: 'i', label: '我' }], '不']
+  ])('uses the appropriate tile feedback for output %j', (output, text) => {
+    const speak = jest.fn();
+    const changeOutput = jest.fn();
+    const board = new BoardContainer({
+      clickSymbol: jest.fn(),
+      intl: { messages: {} },
+      navigationSettings: {},
+      output,
+      speak,
+      changeOutput
+    });
+    const tile = { id: 'no', label: '不', vocalization: '不要', standaloneVocalization: true };
+
+    board.handleTileClick(tile);
+
+    expect(speak).toHaveBeenCalledWith(text);
+    expect(changeOutput).toHaveBeenCalledWith([...output, tile]);
+  });
+
   describe('mapStateToProps', () => {
     describe('active board handling', () => {
       it('returns undefined for active board that is soft-deleted', () => {
