@@ -15,7 +15,7 @@ function createMemoryStorage(initial = {}) {
 }
 
 describe('pictogram ordering store', () => {
-  test('persists manual order, usage, and confirmed co-occurrence transitions in schema v2', () => {
+  test('persists manual order, usage, and confirmed co-occurrence transitions in schema v3', () => {
     const storage = createMemoryStorage();
     const store = createPictogramOrderingStore(storage);
     const tiles = [{ id: 'water', label: '水' }, { id: 'rice', label: '米饭' }];
@@ -28,7 +28,7 @@ describe('pictogram ordering store', () => {
     );
 
     expect(store.load()).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       manualOrderByBoard: { food: ['rice', 'water'] },
       usageByTileKey: {
         'food:water': { count: 1, lastUsedAt: 123 }
@@ -54,7 +54,7 @@ describe('pictogram ordering store', () => {
     );
 
     expect(store.load()).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       manualOrderByBoard: { root: ['yes', 'no'] },
       usageByTileKey: { 'root:yes': { count: 5, lastUsedAt: 999 } },
       transitions: {
@@ -72,7 +72,7 @@ describe('pictogram ordering store', () => {
     );
 
     expect(store.load()).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       manualOrderByBoard: {},
       usageByTileKey: {},
       transitions: {

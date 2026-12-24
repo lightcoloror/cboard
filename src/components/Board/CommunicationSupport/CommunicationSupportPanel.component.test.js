@@ -143,6 +143,7 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   loadCommunicationPreferences: jest.fn(),
   loadCommunicationSavedPhrases: jest.fn(),
   loadConversationContext: jest.fn(),
+  subscribeConversationChanges: jest.fn(() => () => {}),
   loadExpressionCandidateFeedbackDrafts: jest.fn(),
   loadMissingTokens: jest.fn(),
   loadPersonalImagePreferences: jest.fn(),

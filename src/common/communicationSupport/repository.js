@@ -464,6 +464,7 @@ export function createCommunicationRepository({
   storage,
   now = Date.now,
   createId,
+  onConversationChange,
   maxItems = DEFAULT_COMMUNICATION_ITEM_LIMIT,
   maxMissingTokens = DEFAULT_MISSING_TOKEN_LIMIT,
   maxPersonalImagePreferences = DEFAULT_PERSONAL_IMAGE_PREFERENCE_LIMIT
@@ -628,15 +629,18 @@ export function createCommunicationRepository({
         );
       }
       writeConversationSession(resolved.session);
+      if (onConversationChange) onConversationChange();
     }
 
     return resolved.session;
   }
 
   function resetConversationSession() {
-    return writeConversationSession(
+    const session = writeConversationSession(
       createConversationSession({ now, createId: createRepositoryId })
     );
+    if (onConversationChange) onConversationChange();
+    return session;
   }
 
   function touchConversationSessionId(sessionId) {
@@ -802,6 +806,7 @@ export function createCommunicationRepository({
       LEGACY_COMMUNICATION_STORAGE_KEYS.history,
       normalized
     );
+    if (onConversationChange) onConversationChange();
     const ids = new Set(normalized.map(item => item.id));
     const receiver = readRequiredShape(COMMUNICATION_STORAGE_KEYS.receiverRecords, [], Array.isArray);
     if (Array.isArray(receiver))
@@ -914,7 +919,9 @@ export function createCommunicationRepository({
     const resolvedSessionId =
       String(sessionId || '').trim() || activeSession.id;
 
-    return buildConversationContext(loadCommunicationHistory(), {
+    // History is newest-first, including entries saved in the same millisecond.
+    // The context builder sorts chronologically and preserves equal-time order.
+    return buildConversationContext(loadCommunicationHistory().reverse(), {
       sessionId: resolvedSessionId,
       scene:
         resolvedSessionId === activeSession.id ? activeSession.scene : null,

@@ -1,5 +1,7 @@
 import React from 'react';
 import { shallow } from 'enzyme';
+import * as suggestionEngine from './pictogramSuggestions';
+import * as localData from './localData';
 import boardsFixture from '../../api/boards.json';
 import zhMessages from '../../translations/zh-CN.communication';
 import {
@@ -13,7 +15,8 @@ import { createBoardDTO } from './dto';
 import { createDevicePrivatePictogramAttribution } from './pictogramAttribution';
 import {
   appendCommunicationHistory,
-  loadPictogramOrdering
+  loadPictogramOrdering,
+  resetConversationSession
 } from './localData';
 import { Board } from '../../components/Board/Board.component';
 
@@ -852,47 +855,212 @@ describe('expression pictogram suggestions', () => {
       expect(topicSwitched.contextActive).toBe(false);
     });
 
-    test('executes full 4-layer 944-tile ranking in < 2ms average offline', () => {
-      const meTile = findBundledTile(bundledBoards, '我', 'pi-core-words-v1');
-      const wantTile = findBundledTile(bundledBoards, '要', 'root');
-      const drinkTile = findBundledTile(bundledBoards, '喝', 'HJmKTw2vT-');
-      const dontWantTile = findBundledTile(bundledBoards, '不要', 'root');
-      const stomachTile = findBundledTile(bundledBoards, '肚子', 'rJ3FTw2D6b');
+    test('ranks the bundled catalog in < 2ms average with learned transitions and an active question', () => {
+      const me = findBundledTile(bundledBoards, '我', 'pi-core-words-v1');
+      const want = findBundledTile(bundledBoards, '要', 'root');
+      const drink = findBundledTile(bundledBoards, '喝', 'HJmKTw2vT-');
+      const water = findBundledTile(bundledBoards, '水');
       const now = 1766560000000;
-      const rxCtx = {
+      const context = {
         sessionId: 'perf',
-        turns: [
-          {
-            id: 'rx-perf',
-            direction: 'receive',
-            text: '要吃药还是喝水？',
-            createdAt: now - 5000
-          }
-        ]
+        turns: [{
+          id: 'rx-perf',
+          direction: 'receive',
+          text: '要吃药还是喝水？',
+          createdAt: now - 5000
+        }]
       };
+      const prefix = [me, want, drink];
+      const learned = recordConfirmedSequence({}, [...prefix, water], now);
+      expect(Object.keys(learned.transitions.trigrams)).toHaveLength(2);
+      const rank = () => buildExpressionPictogramSuggestions(
+        bundledBoards, prefix, learned,
+        { activeBoardId: 'root', limit: 8, conversationContext: context, now }
+      );
 
-      // Warm up JIT once
-      buildExpressionPictogramSuggestions(bundledBoards, [meTile, wantTile], {}, { limit: 8 });
-
-      const iterations = 25;
-      const start =
-        typeof performance !== 'undefined' && performance.now
-          ? performance.now()
-          : Date.now();
-      for (let i = 0; i < iterations; i += 1) {
-        buildExpressionPictogramSuggestions(bundledBoards, [meTile, wantTile], {}, { limit: 8, now });
-        buildExpressionPictogramSuggestions(bundledBoards, [drinkTile], {}, { limit: 8, now });
-        buildExpressionPictogramSuggestions(bundledBoards, [dontWantTile], {}, { limit: 8, now });
-        buildExpressionPictogramSuggestions(bundledBoards, [stomachTile], {}, { limit: 8, now });
-        buildExpressionPictogramSuggestions(bundledBoards, [], {}, { limit: 8, conversationContext: rxCtx, now });
+      const coldBoards = JSON.parse(JSON.stringify(bundledBoards));
+      const coldStart = performance.now();
+      buildExpressionPictogramSuggestions(coldBoards, prefix, learned, {
+        activeBoardId: 'root', limit: 8, conversationContext: context, now
+      });
+      const coldMs = performance.now() - coldStart;
+      for (let i = 0; i < 50; i += 1) rank();
+      expect(rank().contextActive).toBe(true);
+      const elapsed = [];
+      for (let i = 0; i < 150; i += 1) {
+        const start = performance.now();
+        rank();
+        elapsed.push(performance.now() - start);
       }
-      const end =
-        typeof performance !== 'undefined' && performance.now
-          ? performance.now()
-          : Date.now();
-      const avgMs = (end - start) / (iterations * 5);
+      const average = elapsed.reduce((sum, ms) => sum + ms, 0) / elapsed.length;
+      const p95 = elapsed.slice().sort((left, right) => left - right)[142];
+      console.info(`Learned ranking: mean ${average.toFixed(3)} ms, p95 ${p95.toFixed(3)} ms, cold catalog ${coldMs.toFixed(3)} ms`);
+      expect(average).toBeLessThan(2);
+    });
 
-      expect(avgMs).toBeLessThan(2);
+    test('reuses learned suggestions during Board renders without ranking or history reads', async () => {
+      window.localStorage.clear();
+      const wrapper = mountSuggestionBoard();
+      const read = jest.spyOn(localData, 'loadConversationContext');
+      const rank = jest.spyOn(suggestionEngine, 'buildExpressionPictogramSuggestions');
+      try {
+        appendCommunicationHistory({
+          direction: 'receive', recordStatus: 'confirmed',
+          inputText: '要吃药还是喝水？', labels: ['吃药', '喝水']
+        });
+        await Promise.resolve();
+        const prefix = [
+          findBundledTile(bundledBoards, '我', 'pi-core-words-v1'),
+          findBundledTile(bundledBoards, '要', 'root'),
+          findBundledTile(bundledBoards, '喝', 'HJmKTw2vT-')
+        ];
+        const water = findBundledTile(bundledBoards, '水');
+        wrapper.instance().commitConfirmedOutputSequence([...prefix, water]);
+        wrapper.setProps({ output: prefix });
+        expect(wrapper.instance().buildZoneCSuggestionState([]).contextActive).toBe(true);
+        expect(read).toHaveBeenCalled();
+        expect(rank).toHaveBeenCalled();
+        read.mockClear();
+        rank.mockClear();
+        const start = performance.now();
+        for (let i = 0; i < 20; i += 1) wrapper.instance().forceUpdate();
+        const average = (performance.now() - start) / 20;
+        console.info(`React shallow Board rerender: ${average.toFixed(3)} ms average`);
+        expect(read).not.toHaveBeenCalled();
+        expect(rank).not.toHaveBeenCalled();
+      } finally {
+        wrapper.unmount();
+        read.mockRestore();
+        rank.mockRestore();
+        window.localStorage.clear();
+      }
+    });
+
+    function mountSuggestionBoard(board = boardsFixture.advanced.find(item => item.id === 'root'), output = []) {
+      return shallow(
+        <Board
+          intl={{ messages: zhMessages, formatMessage: ({ id }) => zhMessages[id] || id }}
+          initialCoreMode="express"
+          board={board}
+          boards={boardsFixture.advanced}
+          output={output}
+          onTileClick={jest.fn()}
+          onAddRemoveColumn={() => {}}
+          onAddRemoveRow={() => {}}
+          disableTour={() => {}}
+        />
+      );
+    }
+
+    test('keeps a hard-filtered empty result and applies identical guardrails if ranking throws', () => {
+      const no = createTile('custom-no', 'core', { label: '不要' });
+      const yes = createTile('custom-yes', 'core', { label: '要' });
+      const drink = createTile('custom-drink', 'actions', { label: '喝' });
+      const board = { ...boardsFixture.advanced.find(item => item.id === 'root'),
+        id: 'custom', tiles: [no, yes] };
+      const wrapper = mountSuggestionBoard(board, [no]);
+      wrapper.setProps({ boards: [board] });
+      expect(wrapper.find('.Board__zoneCItem')).toHaveLength(0);
+      expect(wrapper.instance().buildZoneCSuggestions([no, yes])).toEqual([]);
+
+      const engine = jest.spyOn(suggestionEngine, 'buildExpressionPictogramSuggestions')
+        .mockImplementation(() => { throw new Error('test ranking failure'); });
+      try {
+        wrapper.setProps({ output: [{ ...no, boardId: 'custom' }] });
+        expect(wrapper.instance().buildZoneCSuggestions([no, yes, drink])
+          .map(tile => tile.id)).toEqual(['custom-drink']);
+      } finally {
+        engine.mockRestore();
+        wrapper.unmount();
+      }
+    });
+
+    test('retires shared partner context on clear, board switch, answer, reset and idle TTL', async () => {
+      window.localStorage.clear();
+      jest.useFakeTimers('modern');
+      const read = jest.spyOn(localData, 'loadConversationContext');
+      const ask = () => appendCommunicationHistory({
+        direction: 'receive',
+        recordStatus: 'confirmed',
+        inputText: '要吃药还是喝水？',
+        labels: ['吃药', '喝水']
+      });
+      const wrapper = mountSuggestionBoard();
+      const tag = () => wrapper.find('.Board__zoneCTag').text();
+      const sharedContext = () => wrapper.find('CommunicationSupportFeature')
+        .prop('predictionConversationContext');
+      const pick = { id: 'pi-home-want', boardId: 'root', label: '要' };
+      try {
+        ask();
+        await Promise.resolve();
+        expect(tag()).toContain('回应');
+        expect(sharedContext().turns).toHaveLength(1);
+        read.mockClear();
+        wrapper.instance().forceUpdate();
+        expect(read).not.toHaveBeenCalled();
+
+        wrapper.setProps({ output: [pick] });
+        wrapper.setProps({ output: [] });
+        expect(tag()).toContain('高频');
+        expect(sharedContext()).toBeNull();
+        window.dispatchEvent(new Event('storage'));
+        expect(tag()).toContain('高频');
+
+        jest.advanceTimersByTime(1);
+        ask();
+        await Promise.resolve();
+        expect(tag()).toContain('回应');
+        wrapper.setProps({ board: boardsFixture.advanced.find(item => item.id === 'rJ3FTw2D6b') });
+        expect(sharedContext()).toBeNull();
+        wrapper.setProps({ board: boardsFixture.advanced.find(item => item.id === 'root') });
+        expect(tag()).toContain('高频');
+
+        jest.advanceTimersByTime(1);
+        wrapper.setProps({ output: [pick] });
+        ask();
+        wrapper.setProps({ output: [] });
+        await Promise.resolve();
+        expect(tag()).toContain('高频');
+
+        jest.advanceTimersByTime(1);
+        ask();
+        await Promise.resolve();
+        expect(tag()).toContain('回应');
+        appendCommunicationHistory({
+          direction: 'express', recordStatus: 'confirmed', sentence: '我要喝水。', labels: ['喝水']
+        });
+        await Promise.resolve();
+        expect(sharedContext()).toBeNull();
+
+        jest.advanceTimersByTime(1);
+        ask();
+        await Promise.resolve();
+        expect(tag()).toContain('回应');
+        wrapper.setProps({ output: [pick] });
+        wrapper.setProps({ output: [{ type: 'live', id: 'live-input', label: '' }] });
+        expect(sharedContext()).toBeNull();
+        wrapper.setProps({ output: [] });
+
+        jest.advanceTimersByTime(1);
+        ask();
+        await Promise.resolve();
+        resetConversationSession();
+        await Promise.resolve();
+        expect(sharedContext()).toBeNull();
+
+        jest.advanceTimersByTime(1);
+        ask();
+        await Promise.resolve();
+        expect(tag()).toContain('回应');
+        jest.advanceTimersByTime(RECEIVER_CONTEXT_TTL_MS + 1);
+        expect(tag()).toContain('高频');
+        expect(sharedContext()).toBeNull();
+      } finally {
+        wrapper.unmount();
+        read.mockRestore();
+        jest.useRealTimers();
+        window.localStorage.clear();
+      }
     });
 
     test('Board Zone C shows "回应" on active partner question and records transitions only on commit (not tap, backspace, or reject)', () => {
@@ -977,6 +1145,7 @@ describe('expression pictogram suggestions', () => {
       // After patient confirmed reply, clearing output retires the answered question back to "高频"
       wrapper.setProps({ output: [] });
       expect(wrapper.find('.Board__zoneCTag').text()).toContain('高频');
+      wrapper.unmount();
       window.localStorage.clear();
     });
   });

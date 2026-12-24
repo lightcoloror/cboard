@@ -205,55 +205,24 @@ function findBestCatalogItemForTerm(
   const key = normalizeKey(term);
   if (!key) return null;
 
-  // 1. Exact label match
-  let candidates = eligibleCatalog.filter(
-    item =>
-      !usedEntities.has(item.entityKey) &&
-      normalizeKey(item.label) === key &&
-      !item.excludeKeys.includes(key)
-  );
-  if (candidates.length) {
-    return (
-      (preferredBoardId &&
-        candidates.find(item => item.boardId === preferredBoardId)) ||
-      candidates[0]
-    );
-  }
-
-  // 2. Synonym exact match
-  candidates = eligibleCatalog.filter(
-    item =>
-      !usedEntities.has(item.entityKey) &&
-      item.synonymKeys.includes(key) &&
-      !item.excludeKeys.includes(key)
-  );
-  if (candidates.length) {
-    return (
-      (preferredBoardId &&
-        candidates.find(item => item.boardId === preferredBoardId)) ||
-      candidates[0]
-    );
-  }
-
-  // 3. Complete-need phrase card containing a >=2 char option phrase (e.g. "喝水" -> "我要喝水")
-  if (allowSubstringPhrase && key.length >= 2) {
-    candidates = eligibleCatalog.filter(
-      item =>
-        !usedEntities.has(item.entityKey) &&
-        item.role === PREDICTION_ROLES.complete_need &&
-        normalizeKey(item.label).includes(key) &&
-        !item.excludeKeys.includes(key)
-    );
-    if (candidates.length) {
-      return (
-        (preferredBoardId &&
-          candidates.find(item => item.boardId === preferredBoardId)) ||
-        candidates[0]
-      );
+  let best = null;
+  let bestScore = 0;
+  for (const item of eligibleCatalog) {
+    const label = item.labelKeyNorm;
+    let score = 0;
+    if (label === key) score = 6;
+    else if (item.synonymKeys.includes(key)) score = 4;
+    else if (allowSubstringPhrase && key.length >= 2 &&
+        item.role === PREDICTION_ROLES.complete_need && label.includes(key)) score = 2;
+    if (!score || usedEntities.has(item.entityKey) || item.excludeKeys.includes(key)) continue;
+    if (preferredBoardId && item.boardId === preferredBoardId) score += 1;
+    if (score === 7) return item;
+    if (score > bestScore) {
+      best = item;
+      bestScore = score;
     }
   }
-
-  return null;
+  return best;
 }
 
 function matchTopicsInSentence(

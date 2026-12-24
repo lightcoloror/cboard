@@ -183,6 +183,39 @@ describe('pictogram ordering', () => {
     expect(decayedScore).toBeLessThan(twiceScore);
   });
 
+  test('keeps the entire negated sequence out of affirmative learning', () => {
+    const me = { id: 'me', label: '我' };
+    const today = { id: 'today', label: '今天' };
+    const no = { id: 'no', label: '不要', semanticRecord: { conceptId: 'custom-42' } };
+    const drink = { id: 'drink', label: '喝' };
+    const water = { id: 'water', label: '水' };
+    const dirty = { count: 3, lastUsedAt: 1000 };
+    const state = recordConfirmedSequence({
+      schemaVersion: 2,
+      transitions: {
+        bigrams: {
+          'pos:label:我->concept:custom-42': dirty,
+          'pos:label:我->label:今天': dirty,
+          'neg:label:喝->label:水': dirty
+        },
+        trigrams: { 'pos:label:我|label:今天->concept:custom-42': dirty }
+      }
+    }, [me, today, no, drink, water], 2000);
+
+    expect(Object.keys(state.transitions.bigrams)).toEqual([
+      'neg:label:喝->label:水',
+      'neg:concept:custom-42->label:喝'
+    ]);
+    expect(Object.keys(state.transitions.trigrams)).toEqual([
+      'neg:label:今天|concept:custom-42->label:喝',
+      'neg:concept:custom-42|label:喝->label:水'
+    ]);
+    expect(getTransitionCooccurrenceScore(state, [me, today], no)).toBe(0);
+    expect(getTransitionCooccurrenceScore(state, [me, today], drink)).toBe(0);
+    expect(getTransitionCooccurrenceScore(state, [me, today, no, drink], water))
+      .toBeGreaterThan(0);
+  });
+
   test('never records private person tiles or contradictory cross-polarity edges and enforces capacity bounds', () => {
     const privatePerson = {
       id: 'p1',

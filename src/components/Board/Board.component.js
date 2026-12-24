@@ -57,7 +57,14 @@ import {
   resolveCommunicationBoardName,
   resolveCommunicationTileLabel
 } from '../../common/communicationSupport/resolvers';
-import { buildExpressionPictogramSuggestions } from '../../common/communicationSupport/pictogramSuggestions';
+import {
+  buildExpressionPictogramSuggestions,
+  buildFallbackPictogramSuggestions
+} from '../../common/communicationSupport/pictogramSuggestions';
+import {
+  RECEIVER_CONTEXT_TTL_MS,
+  resolveActiveReceiveTurn
+} from '../../common/communicationSupport/receiverContextReranker';
 import { hasResumableExpressionDraft } from '../../common/communicationSupport/expressionDraft';
 import {
   addCommunicationSavedPhrase,
@@ -84,7 +91,8 @@ import {
   rejectRemotePreparedBoard,
   revertPictogramUsage,
   saveCommunicationPreferences,
-  skipRemotePreparedBoard
+  skipRemotePreparedBoard,
+  subscribeConversationChanges
 } from '../../common/communicationSupport/localData';
 
 const AUXILIARY_SWIPE_THRESHOLD = 12;
@@ -324,6 +332,7 @@ export class Board extends Component {
       titleDialogValue: props.board && props.board.name ? props.board.name : '',
       pictogramSortMode: preferences.pictogramSortMode,
       pictogramOrdering: initialOrdering,
+      predictionConversationContext: null,
       displayPictogramOrdering: createDisplayOrderingSnapshot(initialOrdering),
       orderingRoundLocked:
         Array.isArray(props.output) && props.output.length > 0
@@ -348,6 +357,10 @@ export class Board extends Component {
     this.cachedZoneCDtosRef = null;
     this.cachedZoneCOrderingRef = null;
     this.cachedZoneCSignature = '';
+    this.cachedZoneCContext = null;
+    this.predictionQuestionTimer = null;
+    this.predictionScope = null;
+    this.retiredPredictionTurn = null;
     this.cachedZoneCState = null;
     this.lastCommittedSequenceSignature = '';
   }
@@ -378,6 +391,10 @@ export class Board extends Component {
     }
     this.updateCompactViewport();
 
+    this.unsubscribeConversationChanges = subscribeConversationChanges(
+      () => this.refreshPredictionQuestion()
+    );
+    this.refreshPredictionQuestion();
     this.refreshLocalStores();
     this.initializeDraftRecovery();
   }
@@ -439,6 +456,15 @@ export class Board extends Component {
     const sortModeChanged =
       previousState.pictogramSortMode !== this.state.pictogramSortMode;
     const roundEnded = prevOutputLength > 0 && nextOutputLength === 0;
+    const nextOutput = this.props.output;
+    const resetToLiveInput = previousProps.output !== nextOutput &&
+      prevOutputLength > 0 && nextOutputLength === 1 &&
+      nextOutput[0]?.type === 'live' && !nextOutput[0].label;
+    if (this.predictionScope !== getCommunicationStorageScopeKey()) {
+      this.refreshPredictionQuestion();
+    } else if (roundEnded || resetToLiveInput || previousProps.board?.id !== this.props.board?.id) {
+      this.refreshPredictionQuestion(true);
+    }
     const orderingUpdatedBeforeRound =
       !this.state.orderingRoundLocked &&
       nextOutputLength === 0 &&
@@ -459,6 +485,8 @@ export class Board extends Component {
   }
 
   componentWillUnmount() {
+    this.unsubscribeConversationChanges?.();
+    clearTimeout(this.predictionQuestionTimer);
     clearTimeout(this.toastTimer);
     clearTimeout(this.localSpeakTimer);
     if (this.autoCountdownTimer) {
@@ -853,14 +881,71 @@ export class Board extends Component {
     }
   };
 
-  readLatestConversationContext = () => {
-    try {
-      return typeof loadConversationContext === 'function'
-        ? loadConversationContext({ maxTurns: 4 })
-        : null;
-    } catch (_) {
-      return null;
+  retirePredictionQuestion = (context = this.state.predictionConversationContext) => {
+    clearTimeout(this.predictionQuestionTimer);
+    if (context) {
+      const { id, createdAt } = context.turns[0];
+      const retired = this.retiredPredictionTurn;
+      if (retired?.sessionId !== context.sessionId || createdAt > retired.createdAt) {
+        this.retiredPredictionTurn = { sessionId: context.sessionId, createdAt, ids: new Set([id]) };
+      } else if (createdAt === retired.createdAt) {
+        retired.ids.add(id);
+      }
     }
+    if (this.state.predictionConversationContext) {
+      this.setState({ predictionConversationContext: null });
+    }
+  };
+
+  refreshPredictionQuestion = (retireCurrent = false) => {
+    const scope = getCommunicationStorageScopeKey();
+    const scopeChanged = scope !== this.predictionScope;
+    if (scopeChanged) {
+      this.predictionScope = scope;
+      this.retiredPredictionTurn = null;
+    }
+
+    let context;
+    try {
+      context = loadConversationContext({ maxTurns: 4 });
+    } catch (_) {
+      this.retirePredictionQuestion(scopeChanged ? null : undefined);
+      return;
+    }
+
+    const turn = resolveActiveReceiveTurn(context);
+    const previous = this.state.predictionConversationContext;
+    const previousTurn = previous?.turns[0];
+    if (retireCurrent) {
+      // The latest receive can already be saved while its notification is queued.
+      this.retirePredictionQuestion(turn ? { sessionId: context.sessionId, turns: [turn] } : previous);
+      return;
+    }
+
+    if (previous && (scopeChanged || !turn || previous.sessionId !== context.sessionId ||
+        previousTurn.id !== turn.id)) {
+      this.retirePredictionQuestion(scopeChanged ? null : previous);
+    }
+
+    const retired = this.retiredPredictionTurn;
+    if (!turn || (retired?.sessionId === context.sessionId &&
+        (retired.ids.has(turn.id) || turn.createdAt < retired.createdAt))) return;
+
+    if (!scopeChanged && previous?.sessionId === context.sessionId &&
+        previousTurn.id === turn.id && previousTurn.text === turn.text &&
+        previousTurn.createdAt === turn.createdAt) return;
+
+    clearTimeout(this.predictionQuestionTimer);
+    this.predictionQuestionTimer = setTimeout(
+      this.retirePredictionQuestion,
+      Math.max(0, turn.createdAt + RECEIVER_CONTEXT_TTL_MS + 1 - Date.now())
+    );
+    this.setState({
+      predictionConversationContext: {
+        sessionId: context.sessionId,
+        turns: [{ ...turn, direction: 'receive' }]
+      }
+    });
   };
 
   buildCommittedSequenceSignature = tiles =>
@@ -1439,33 +1524,39 @@ export class Board extends Component {
     const { boards, board, output, intl } = this.props;
     const hasBoardsArray = Array.isArray(boards) && boards.length > 0;
     const boardList = hasBoardsArray ? boards : board ? [board] : [];
+    const conversationContext = this.state.coreMode === 'receive'
+      ? null
+      : this.state.predictionConversationContext;
+    const now = Date.now();
+    const activeContext = resolveActiveReceiveTurn(conversationContext, now)
+      ? conversationContext
+      : null;
+    const cacheKey = `${board?.id || ''}|${this.buildCommittedSequenceSignature(output)}`;
+    const buildFallback = () => ({
+      tiles: buildFallbackPictogramSuggestions({
+        id: board?.id || 'root',
+        dtoType: 'BoardDTO',
+        layout: { tileIds: (displayBoardTiles || []).map(tile => tile.id) },
+        tiles: (displayBoardTiles || []).map(tile => ({
+          ...tile,
+          boardId: board?.id || 'root',
+          label: resolveCommunicationTileLabel(tile, intl)
+        }))
+      }, output),
+      contextActive: false
+    });
     try {
       const dtos = this.getCachedBoardDTOs(
         hasBoardsArray ? boards : null,
         board || null,
         intl
       );
-      const conversationContext =
-        this.state.coreMode === 'receive'
-          ? null
-          : this.readLatestConversationContext();
-      const turns =
-        conversationContext && Array.isArray(conversationContext.turns)
-          ? conversationContext.turns
-          : [];
-      const lastTurn = turns.length ? turns[turns.length - 1] : null;
-      const turnSignature = lastTurn
-        ? `${lastTurn.id || ''}:${lastTurn.direction || ''}:${lastTurn.createdAt || 0}:${lastTurn.text || ''}`
-        : '';
-      const outputSignature = this.buildCommittedSequenceSignature(output);
-      const ttlBucket = lastTurn ? Math.floor(Date.now() / 15000) : 0;
-      const cacheKey = `${board?.id || ''}|${outputSignature}|${turnSignature}|${ttlBucket}`;
-
       if (
         this.cachedZoneCState &&
         this.cachedZoneCDtosRef === dtos &&
         this.cachedZoneCOrderingRef === this.state.pictogramOrdering &&
-        this.cachedZoneCSignature === cacheKey
+        this.cachedZoneCSignature === cacheKey &&
+        this.cachedZoneCContext === activeContext
       ) {
         return this.cachedZoneCState;
       }
@@ -1477,33 +1568,28 @@ export class Board extends Component {
         {
           activeBoardId: board?.id,
           limit: 8,
-          conversationContext
+          conversationContext: activeContext,
+          now
         }
       );
-      if (result && Array.isArray(result.tiles) && result.tiles.length > 0) {
-        const nextState = {
-          tiles: result.tiles,
-          contextActive: Boolean(result.contextActive)
-        };
-        this.cachedZoneCDtosRef = dtos;
-        this.cachedZoneCOrderingRef = this.state.pictogramOrdering;
-        this.cachedZoneCSignature = cacheKey;
-        this.cachedZoneCState = nextState;
-        return nextState;
+      // Keep the cold-start strip when there is no prefix or partner reply.
+      // Empty results after hard filtering are authoritative.
+      const nextState = result.tiles.length || output?.length || result.contextActive
+        ? { tiles: result.tiles, contextActive: Boolean(result.contextActive) }
+        : buildFallback();
+      this.cachedZoneCDtosRef = dtos;
+      this.cachedZoneCOrderingRef = this.state.pictogramOrdering;
+      this.cachedZoneCSignature = cacheKey;
+      this.cachedZoneCContext = activeContext;
+      this.cachedZoneCState = nextState;
+      return nextState;
+    } catch (_) {
+      try {
+        return buildFallback();
+      } catch (_) {
+        return { tiles: [], contextActive: false };
       }
-    } catch (_) {}
-
-    return {
-      tiles: (displayBoardTiles || [])
-        .filter(tile => tile && !tile.loadBoard)
-        .slice(0, 6)
-        .map(tile => ({
-          ...tile,
-          boardId: board?.id || 'root',
-          label: resolveTileLabel(tile, intl)
-        })),
-      contextActive: false
-    };
+    }
   }
 
   buildZoneCSuggestions(displayBoardTiles) {
@@ -2064,6 +2150,7 @@ export class Board extends Component {
                 outputBarVisible={!this.props.displaySettings.hideOutputActive}
                 demoMode={this.props.demoMode}
                 pictogramOrdering={this.state.pictogramOrdering}
+                predictionConversationContext={this.state.predictionConversationContext}
                 onPictogramUsed={this.handlePictogramUsed}
                 onRefreshPictogramOrdering={
                   this.handleRefreshPictogramDisplayOrder

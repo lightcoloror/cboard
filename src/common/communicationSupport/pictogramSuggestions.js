@@ -2,7 +2,8 @@ import { getBoardDTOTilesInDisplayOrder } from './dto';
 import {
   TRANSITION_HALF_LIFE_MS,
   getPictogramTileKey,
-  getTransitionCooccurrenceScore,
+  getTransitionCandidateKeys,
+  prepareTransitionCooccurrenceScorer,
   isPersonalPersonPictogramTile,
   normalizePictogramOrderingState
 } from './pictogramOrdering';
@@ -185,6 +186,7 @@ function getBoardCatalogEntries(board) {
       excludeKeys: excludeTokens.map(normalizeKey).filter(Boolean),
       key: getPictogramTileKey(boardId, tile.id),
       entityKey: getSuggestionEntityKey(tile, boardId),
+      transitionKeys: getTransitionCandidateKeys(tile, boardId),
       localIndex: tileIndex
     });
   }
@@ -371,6 +373,31 @@ function dedupeCatalogItems(items) {
   });
 }
 
+function filterSuggestionCandidates(catalog, selected, selectedEntityKeys, seqCtx) {
+  const selectedIds = new Set(
+    selected.map(tile => normalizeText(tile && tile.id)).filter(Boolean)
+  );
+  return catalog.filter(
+    item =>
+      !item.isPrivatePerson &&
+      !selectedIds.has(item.tile.id) &&
+      !selectedEntityKeys.has(item.entityKey) &&
+      computeSlotPenalty(seqCtx, item) === 0
+  );
+}
+
+export function buildFallbackPictogramSuggestions(board, selectedTiles) {
+  const catalog = getBoardCatalogEntries(board);
+  const selected = Array.isArray(selectedTiles) ? selectedTiles : [];
+  const sequence = buildSelectedSequenceItems(catalog, selected, board.id);
+  return filterSuggestionCandidates(
+    catalog,
+    selected,
+    new Set(sequence.map(item => item.entityKey).filter(Boolean)),
+    analyzeSequenceContext(sequence)
+  ).slice(0, DEFAULT_SUGGESTION_LIMIT).map(item => item.tile);
+}
+
 export function buildExpressionPictogramSuggestions(
   boards,
   selectedTiles,
@@ -499,19 +526,14 @@ export function buildExpressionPictogramSuggestions(
   const lastSelected = selectedItems[selectedItems.length - 1];
   const category = lastSelected ? lastSelected.category : '';
 
-  const selectedIds = new Set(
-    selected.map(item => normalizeText(item && item.id)).filter(Boolean)
-  );
   const selectedEntityKeys = new Set(
     selectedItems.map(item => item.entityKey).filter(Boolean)
   );
-
-  // Pre-filter already selected tiles and Layer 1 hard-penalized conflicts
-  const validCandidates = nonPrivateCatalog.filter(
-    item =>
-      !selectedIds.has(item.tile.id) &&
-      !selectedEntityKeys.has(item.entityKey) &&
-      computeSlotPenalty(seqCtx, item) === 0
+  const validCandidates = filterSuggestionCandidates(
+    nonPrivateCatalog,
+    selected,
+    selectedEntityKeys,
+    seqCtx
   );
 
   if (!validCandidates.length) {
@@ -544,11 +566,10 @@ export function buildExpressionPictogramSuggestions(
     }
   );
 
-  const rawSelectedTiles = selectedItems.map(entry => entry.tile);
-  const hasAnyUserTransitions = Boolean(
-    normalizedOrdering.transitions &&
-      (Object.keys(normalizedOrdering.transitions.bigrams).length > 0 ||
-        Object.keys(normalizedOrdering.transitions.trigrams).length > 0)
+  const scoreUserTransition = prepareTransitionCooccurrenceScorer(
+    normalizedOrdering,
+    selectedItems.map(entry => entry.tile),
+    { now: effectiveNow }
   );
   const bestByEntity = new Map();
 
@@ -569,16 +590,8 @@ export function buildExpressionPictogramSuggestions(
       continue;
     }
 
-    const userScore = hasAnyUserTransitions
-      ? getTransitionCooccurrenceScore(
-          normalizedOrdering,
-          rawSelectedTiles,
-          item.tile,
-          {
-            now: effectiveNow,
-            boardId: item.boardId
-          }
-        )
+    const userScore = scoreUserTransition
+      ? scoreUserTransition(item.transitionKeys, item.role)
       : 0;
 
     const rawSlotScore = computeSlotTransitionScore(seqCtx, item);

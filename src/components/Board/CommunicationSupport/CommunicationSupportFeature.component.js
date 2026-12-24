@@ -14,6 +14,7 @@ export default function CommunicationSupportFeature({
   suggestionDock,
   onOverlayChange,
   pictogramOrdering,
+  predictionConversationContext,
   onPictogramUsed,
   onRefreshPictogramOrdering,
   navigationMenu,
@@ -50,6 +51,7 @@ export default function CommunicationSupportFeature({
         suggestionDock={suggestionDock}
         onOverlayChange={onOverlayChange}
         pictogramOrdering={pictogramOrdering}
+        predictionConversationContext={predictionConversationContext}
         onPictogramUsed={onPictogramUsed}
         onRefreshPictogramOrdering={onRefreshPictogramOrdering}
       />
@@ -81,6 +83,7 @@ CommunicationSupportFeature.propTypes = {
   onOpenEmergency: PropTypes.func,
   emergencyActive: PropTypes.bool,
   pictogramOrdering: PropTypes.object,
+  predictionConversationContext: PropTypes.object,
   onPictogramUsed: PropTypes.func,
   onRefreshPictogramOrdering: PropTypes.func
 };

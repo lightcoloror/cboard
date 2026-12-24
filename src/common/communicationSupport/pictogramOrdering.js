@@ -6,7 +6,7 @@ import {
   isNegationTile
 } from './predictionSlots';
 
-export const PICTOGRAM_ORDERING_SCHEMA_VERSION = 2;
+export const PICTOGRAM_ORDERING_SCHEMA_VERSION = 3;
 export const DEFAULT_PICTOGRAM_SORT_MODE = 'manual';
 export const PICTOGRAM_SORT_MODES = Object.freeze([
   DEFAULT_PICTOGRAM_SORT_MODE,
@@ -110,7 +110,8 @@ export function getTransitionEntityKey(tile, boardId = '') {
   return '';
 }
 
-function getTransitionCandidateKeys(tile, boardId = '') {
+export function getTransitionCandidateKeys(tile, boardId = '') {
+  if (isPersonalPersonPictogramTile(tile)) return [];
   const keys = [];
   const primary = getTransitionEntityKey(tile, boardId);
   if (primary) keys.push(primary);
@@ -135,7 +136,11 @@ function isSafeTransitionKey(rawKey) {
   }
   const match = TRANSITION_KEY_PATTERN.exec(key);
   if (!match) return false;
-  const [, , lhs, rhs] = match;
+  const [, polarity, lhs, rhs] = match;
+  if (polarity === 'pos' && [...lhs.split('|'), rhs].some(entity => {
+    const separator = entity.indexOf(':');
+    return separator !== -1 && isNegationTile({ label: entity.slice(separator + 1) });
+  })) return false;
   if (
     lhs.includes('person:') ||
     lhs.includes('person-tile:') ||
@@ -158,14 +163,14 @@ function computeDecayedCount(record, referenceNow) {
   return count * Math.pow(0.5, elapsed / TRANSITION_HALF_LIFE_MS);
 }
 
-function normalizeTransitionMap(rawMap, maxEntries, referenceNow = 0) {
+function normalizeTransitionMap(rawMap, maxEntries, referenceNow = 0, dropLegacyPositive = false) {
   if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) {
     return {};
   }
   const entries = [];
   Object.keys(rawMap).forEach(rawKey => {
     const key = normalizeText(rawKey);
-    if (!isSafeTransitionKey(key)) return;
+    if ((dropLegacyPositive && key.startsWith('pos:')) || !isSafeTransitionKey(key)) return;
     const record = rawMap[rawKey];
     const count = normalizeUsageCount(record && record.count);
     if (!count) return;
@@ -245,6 +250,8 @@ export function normalizePictogramOrderingState(value) {
     input.transitions && typeof input.transitions === 'object'
       ? input.transitions
       : {};
+  // V2 positive keys can hide negation behind opaque custom concept IDs.
+  const dropLegacyPositive = input.schemaVersion === 2;
   const manualOrderByBoard = {};
   const usageByTileKey = {};
 
@@ -276,11 +283,15 @@ export function normalizePictogramOrderingState(value) {
     transitions: {
       bigrams: normalizeTransitionMap(
         rawTransitions.bigrams,
-        MAX_TRANSITION_BIGRAMS
+        MAX_TRANSITION_BIGRAMS,
+        0,
+        dropLegacyPositive
       ),
       trigrams: normalizeTransitionMap(
         rawTransitions.trigrams,
-        MAX_TRANSITION_TRIGRAMS
+        MAX_TRANSITION_TRIGRAMS,
+        0,
+        dropLegacyPositive
       )
     }
   };
@@ -453,8 +464,6 @@ export function recordConfirmedSequence(state, tiles, now = Date.now()) {
         !(tile.type === 'live' && !normalizeText(tile.label))
     )
     .map(tile => ({
-      tile,
-      isPrivatePerson: isPersonalPersonPictogramTile(tile),
       entityKey: getTransitionEntityKey(tile, tile.boardId),
       role: inferPictogramRole(tile, tile.boardId),
       isNegation: isNegationTile(tile, tile.boardId),
@@ -469,25 +478,21 @@ export function recordConfirmedSequence(state, tiles, now = Date.now()) {
   const nextTrigrams = { ...normalized.transitions.trigrams };
   let changed = false;
 
-  let prefixHasNegation = validEntries[0].isNegation;
+  // A negated confirmation cannot teach the affirmative model, even before
+  // the negation anchor. Learn continuations only once the anchor is selected.
+  const negationIndex = validEntries.findIndex(entry => entry.isNegation);
+  const polarity = negationIndex === -1 ? 'pos' : 'neg';
   let prefixHasModal = validEntries[0].role === PREDICTION_ROLES.modal;
 
-  for (let i = 1; i < validEntries.length; i += 1) {
+  for (let i = Math.max(1, negationIndex + 1); i < validEntries.length; i += 1) {
     const prev = validEntries[i - 1];
     const curr = validEntries[i];
-    const polarity = prefixHasNegation ? 'neg' : 'pos';
-
-    const skipForPrivacy =
-      prev.isPrivatePerson ||
-      curr.isPrivatePerson ||
-      !prev.entityKey ||
-      !curr.entityKey;
+    const skipForPrivacy = !prev.entityKey || !curr.entityKey;
     const skipSelfLoop = prev.entityKey === curr.entityKey;
     const skipContradiction =
-      (prefixHasNegation && curr.isAffirmativeConflict) ||
-      (!prefixHasNegation &&
-        prefixHasModal &&
-        (curr.isNegation || curr.role === PREDICTION_ROLES.subject));
+      polarity === 'neg'
+        ? curr.isAffirmativeConflict
+        : prefixHasModal && curr.role === PREDICTION_ROLES.subject;
 
     if (!skipForPrivacy && !skipSelfLoop && !skipContradiction) {
       const bigramKey = `${polarity}:${prev.entityKey}->${curr.entityKey}`;
@@ -504,7 +509,6 @@ export function recordConfirmedSequence(state, tiles, now = Date.now()) {
       if (i >= 2) {
         const prev2 = validEntries[i - 2];
         if (
-          !prev2.isPrivatePerson &&
           prev2.entityKey &&
           prev2.entityKey !== prev.entityKey
         ) {
@@ -521,7 +525,6 @@ export function recordConfirmedSequence(state, tiles, now = Date.now()) {
       }
     }
 
-    if (curr.isNegation) prefixHasNegation = true;
     if (curr.role === PREDICTION_ROLES.modal) prefixHasModal = true;
   }
 
@@ -553,80 +556,77 @@ function scoreTransitionRecord(record, referenceNow) {
   return record.count < 2 ? capped * 0.5 : capped;
 }
 
+function collectTransitionScores(records, prefixes, now) {
+  const scores = new Map();
+  if (!prefixes.size) return scores;
+  Object.keys(records || {}).forEach(key => {
+    const separator = key.indexOf('->');
+    if (!prefixes.has(key.slice(0, separator))) return;
+    const candidateKey = key.slice(separator + 2);
+    const score = scoreTransitionRecord(records[key], now);
+    if (score > (scores.get(candidateKey) || 0)) scores.set(candidateKey, score);
+  });
+  return scores;
+}
+
+export function prepareTransitionCooccurrenceScorer(state, selectedTiles, options = {}) {
+  const transitions = state && state.transitions;
+  if (!transitions || !Array.isArray(selectedTiles) || !selectedTiles.length ||
+      (!Object.keys(transitions.bigrams || {}).length &&
+        !Object.keys(transitions.trigrams || {}).length)) return null;
+
+  const lastTile = selectedTiles[selectedTiles.length - 1];
+  const lastKeys = getTransitionCandidateKeys(lastTile, lastTile && lastTile.boardId);
+  if (!lastKeys.length) return null;
+  const previousTile = selectedTiles[selectedTiles.length - 2];
+  const previousKeys = getTransitionCandidateKeys(
+    previousTile,
+    previousTile && previousTile.boardId
+  );
+  const polarity = selectedTiles.some(tile => isNegationTile(tile)) ? 'neg' : 'pos';
+  const now = normalizeTimestamp(options.now);
+  const bigrams = collectTransitionScores(
+    transitions.bigrams,
+    new Set(lastKeys.map(key => `${polarity}:${key}`)),
+    now
+  );
+  const trigramPrefixes = new Set();
+  previousKeys.forEach(previous => {
+    lastKeys.forEach(last => trigramPrefixes.add(`${polarity}:${previous}|${last}`));
+  });
+  const trigrams = collectTransitionScores(transitions.trigrams, trigramPrefixes, now);
+  if (!bigrams.size && !trigrams.size) return null;
+
+  return (candidateKeys, candidateRole) => {
+    if (polarity === 'pos' && candidateRole === PREDICTION_ROLES.negation) return 0;
+    let bigram = 0;
+    let trigram = 0;
+    for (const key of candidateKeys) {
+      bigram = Math.max(bigram, bigrams.get(key) || 0);
+      trigram = Math.max(trigram, trigrams.get(key) || 0);
+    }
+    if (selectedTiles.length < 2) return bigram;
+    if (trigram && bigram) {
+      return Math.min(1, Math.max(trigram, 0.7 * trigram + 0.45 * bigram));
+    }
+    return trigram || bigram * 0.85;
+  };
+}
+
 export function getTransitionCooccurrenceScore(
   state,
   selectedTiles,
   candidateTile,
   options = {}
 ) {
-  const transitions = state && state.transitions;
-  if (!transitions || !Array.isArray(selectedTiles) || !selectedTiles.length) {
-    return 0;
-  }
-  if (!candidateTile || isPersonalPersonPictogramTile(candidateTile)) {
-    return 0;
-  }
-
-  const candKeys = getTransitionCandidateKeys(
-    candidateTile,
-    options.boardId || candidateTile.boardId
+  if (!candidateTile) return 0;
+  const score = prepareTransitionCooccurrenceScorer(state, selectedTiles, options);
+  if (!score) return 0;
+  const boardId = options.boardId || candidateTile.boardId;
+  return score(
+    getTransitionCandidateKeys(candidateTile, boardId),
+    inferPictogramRole(candidateTile, boardId)
   );
-  if (!candKeys.length) return 0;
-
-  const hasNegation = selectedTiles.some(t => isNegationTile(t, t && t.boardId));
-  const polarity = hasNegation ? 'neg' : 'pos';
-  const referenceNow = normalizeTimestamp(options.now);
-
-  const lastTile = selectedTiles[selectedTiles.length - 1];
-  const prev1Keys = getTransitionCandidateKeys(
-    lastTile,
-    lastTile && lastTile.boardId
-  );
-  if (!prev1Keys.length) return 0;
-
-  let bestBigram = 0;
-  const bigrams = transitions.bigrams || {};
-  for (let i = 0; i < prev1Keys.length; i += 1) {
-    for (let j = 0; j < candKeys.length; j += 1) {
-      const rec = bigrams[`${polarity}:${prev1Keys[i]}->${candKeys[j]}`];
-      if (rec) {
-        const s = scoreTransitionRecord(rec, referenceNow);
-        if (s > bestBigram) bestBigram = s;
-      }
-    }
-  }
-
-  if (selectedTiles.length < 2) {
-    return bestBigram;
-  }
-
-  let bestTrigram = 0;
-  const prev2Tile = selectedTiles[selectedTiles.length - 2];
-  const prev2Keys = getTransitionCandidateKeys(
-    prev2Tile,
-    prev2Tile && prev2Tile.boardId
-  );
-  const trigrams = transitions.trigrams || {};
-  for (let p2 = 0; p2 < prev2Keys.length; p2 += 1) {
-    for (let p1 = 0; p1 < prev1Keys.length; p1 += 1) {
-      for (let c = 0; c < candKeys.length; c += 1) {
-        const rec =
-          trigrams[
-            `${polarity}:${prev2Keys[p2]}|${prev1Keys[p1]}->${candKeys[c]}`
-          ];
-        if (rec) {
-          const s = scoreTransitionRecord(rec, referenceNow);
-          if (s > bestTrigram) bestTrigram = s;
-        }
-      }
-    }
-  }
-
-  if (bestTrigram > 0 && bestBigram > 0) {
-    return Math.min(1, Math.max(bestTrigram, 0.7 * bestTrigram + 0.45 * bestBigram));
-  }
-  if (bestTrigram > 0) return bestTrigram;
-  return bestBigram * 0.85;
 }
 
 export function createDisplayOrderingSnapshot(state) {
