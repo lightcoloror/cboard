@@ -456,7 +456,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     returned.unmount();
   });
 
-  test('shows the real draft picture, uses a trash icon, and resumes the same cards after 5 seconds', () => {
+  test.each([false, true])('shows draft pictures and auto-continues at 5 seconds (rehydrated: %s)', rehydrated => {
     jest.useFakeTimers('modern');
     const draftService = createLocalExpressionDraft();
     const cards = [
@@ -476,11 +476,13 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     });
 
     const changeOutput = jest.fn();
+    const liveOutput = rehydrated ? cards.map(card => ({ ...card, sound: '/local.mp3' })) : [];
     const wrapper = mount(
       <MemoryRouter>
         <Board
           intl={intlMock}
           board={{ id: 'root', name: '默认图库', tiles: [] }}
+          output={liveOutput}
           changeOutput={changeOutput}
         />
       </MemoryRouter>
@@ -503,8 +505,13 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     wrapper.update();
 
     expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
-    expect(changeOutput).toHaveBeenCalledTimes(1);
-    expect(changeOutput).toHaveBeenCalledWith(cards);
+    if (rehydrated) {
+      expect(changeOutput).not.toHaveBeenCalled();
+      expect(wrapper.find(Board).prop('output')).toBe(liveOutput);
+    } else {
+      expect(changeOutput).toHaveBeenCalledTimes(1);
+      expect(changeOutput).toHaveBeenCalledWith(cards);
+    }
     expect(draftService.load().snapshot.pipeline.outputSnapshot).toEqual(cards);
     wrapper.unmount();
     jest.useRealTimers();

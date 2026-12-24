@@ -54,6 +54,11 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
   const touch = (clientY, clientX = 100, identifier = 0) => ({
     touches: [{ identifier, clientX, clientY }]
   });
+  const move = (clientY, clientX = 100) => {
+    const event = { ...touch(clientY, clientX), cancelable: true, preventDefault: jest.fn() };
+    wrapper.instance().moveBoardSwipe(event);
+    return event.preventDefault;
+  };
   const progress = () => root.style.getPropertyValue('--topbar-progress');
   const collapsed = () => wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed');
   const cue = () => wrapper.find('.Board__expandTopCue');
@@ -84,13 +89,19 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
   it('tracks upward touch pixel for pixel and commits only on release, keeping the core mounted', () => {
     const gridRef = tiles().getElement().ref;
     tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(136));
+    expect(move(147)).not.toHaveBeenCalled();
+    expect(progress()).toBe('');
+    expect(move(136)).toHaveBeenCalledTimes(1);
     expect(progress()).toBe('0.25');
     expect(root.getAttribute('data-topbar-motion')).toBe('drag');
     scrollTo(14);
     expect(progress()).toBe('0.25');
-    tiles().simulate('touchMove', touch(122));
+    expect(move(122)).toHaveBeenCalledTimes(1);
     expect(progress()).toBe('0.5');
+    expect(scroller.scrollTop).toBe(0);
+    move(88);
+    expect(progress()).toBe('1');
+    expect(scroller.scrollTop).toBe(6);
     expect(collapsed()).toBe(false);
     tiles().simulate('touchEnd');
     expect(collapsed()).toBe(true);
@@ -104,9 +115,9 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
 
   it('reverses the progress and rebounds below 45%, including during touch momentum', () => {
     tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(110));
+    move(110);
     expect(Number(progress())).toBeCloseTo(40 / 56);
-    tiles().simulate('touchMove', touch(125));
+    move(125);
     expect(Number(progress())).toBeCloseTo(25 / 56);
     tiles().simulate('touchEnd');
     scrollTo(48);
@@ -119,14 +130,14 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     wrapper.setState({ boardAuxiliaryCollapsed: true });
     scroller.scrollTop = 90;
     tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(220));
+    expect(move(220)).not.toHaveBeenCalled();
     scrollTo(20);
     expect(progress()).toBe('');
     expect(collapsed()).toBe(true);
-    tiles().simulate('touchMove', touch(240));
+    move(240);
     scrollTo(0);
     expect(progress()).toBe('');
-    tiles().simulate('touchMove', touch(268));
+    move(268);
     expect(progress()).toBe('0.5');
     expect(collapsed()).toBe(true);
     tiles().simulate('touchEnd');
@@ -134,17 +145,25 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     expect(scroller.scrollTop).toBe(0);
   });
 
+  it('leaves non-cancelable native scrolling alone', () => {
+    tiles().simulate('touchStart', touch(150));
+    const preventDefault = jest.fn();
+    wrapper.instance().moveBoardSwipe({ ...touch(132), cancelable: false, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(progress()).toBe('');
+  });
+
   it('pulls the top-edge cue at mid-scroll and consumes the click from a short drag', () => {
     wrapper.setState({ boardAuxiliaryCollapsed: true });
     scroller.scrollTop = 90;
     cue().simulate('touchStart', touch(4));
-    cue().simulate('touchMove', touch(18));
+    move(18);
     expect(progress()).toBe('0.75');
     cue().simulate('touchEnd');
     cue().simulate('click', { detail: 1 });
     expect(collapsed()).toBe(true);
     cue().simulate('touchStart', touch(4));
-    cue().simulate('touchMove', touch(32));
+    move(32);
     expect(progress()).toBe('0.5');
     expect(collapsed()).toBe(true);
     cue().simulate('touchEnd');
@@ -155,18 +174,18 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
   it('ignores horizontal and cancelled gestures, and opens on a new top pull', () => {
     wrapper.setState({ boardAuxiliaryCollapsed: true });
     tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(153, 118));
-    tiles().simulate('touchMove', touch(185, 119));
+    move(153, 118);
+    move(185, 119);
     expect(progress()).toBe('');
     tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(185));
+    move(185);
     expect(Number(progress())).toBeCloseTo(1 - 35 / 56);
     tiles().simulate('touchCancel');
-    tiles().simulate('touchMove', touch(185));
+    move(185);
     expect(collapsed()).toBe(true);
     expect(progress()).toBe('');
     tiles().simulate('touchStart', touch(150));
-    tiles().simulate('touchMove', touch(173));
+    move(173);
     tiles().simulate('touchEnd');
     expect(collapsed()).toBe(false);
   });

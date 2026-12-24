@@ -101,6 +101,7 @@ import {
 
 const AUXILIARY_SWIPE_THRESHOLD = 12;
 const BOARD_TOP_TOLERANCE = 1;
+const BOARD_TOUCH_SLOP = 6;
 const BOARD_TOPBAR_HEIGHT = 56;
 const TOPBAR_CLOSE_THRESHOLD = 0.45;
 const TOPBAR_OPEN_THRESHOLD = 0.4;
@@ -403,6 +404,10 @@ export class Board extends Component {
       this.compactViewport?.addListener?.(this.updateCompactViewport);
     }
     this.updateCompactViewport();
+    // React's touchmove is passive in Chrome. Claim vertical collapse before native pan.
+    this.boardRootRef.current?.addEventListener('touchmove', this.moveBoardSwipe, {
+      passive: false
+    });
 
     this.unsubscribeConversationChanges = subscribeConversationChanges(
       () => this.refreshPredictionQuestion()
@@ -500,6 +505,7 @@ export class Board extends Component {
   }
 
   componentWillUnmount() {
+    this.boardRootRef.current?.removeEventListener('touchmove', this.moveBoardSwipe);
     this.clearTouchScroll();
     this.stopWaitingUpdates?.();
     this.stopWaitingUpdates = null;
@@ -559,7 +565,8 @@ export class Board extends Component {
       const checkStartup = claimDraftStartupCheck(getCommunicationStorageScopeKey());
       const loaded = this.draftService.load();
       if (hasResumableExpressionDraft(loaded)) {
-        const show = checkStartup && !(this.props.output || []).length;
+        // Redux rehydrates the visible cards before Board mounts on a refresh.
+        const show = checkStartup;
         this.setState({
           pendingDraftRecord: loaded,
           draftModalOpen: show,
@@ -625,7 +632,14 @@ export class Board extends Component {
       pendingDraftRecord: null,
       hasDeferredDraft: false
     });
-    if (cards.length) this.props.changeOutput(cards);
+    const output = this.props.output || [];
+    const alreadyRestored = cards.length === output.length && cards.every((card, index) => {
+      const current = output[index];
+      return current && card.id === (current.id || current.label) &&
+        card.label === current.label && (card.image || '') === (current.image || '') &&
+        (card.vocalization || '') === (current.vocalization || '');
+    });
+    if (cards.length && !alreadyRestored) this.props.changeOutput(cards);
     this.setCoreMode('express', false);
     this.showToast('已恢复未完成表达', 'check');
   };
@@ -888,12 +902,14 @@ export class Board extends Component {
       fromTopCue,
       wasCollapsed: this.state.boardAuxiliaryCollapsed,
       canClose: this.canScrollDZone(),
+      initialScrollTop: scrollTop,
       pullOrigin: fromTopCue || scrollTop <= BOARD_TOP_TOLERANCE ? clientY : null,
       progress: null
     };
   };
 
-  moveBoardSwipe = ({ touches }) => {
+  moveBoardSwipe = event => {
+    const { touches } = event;
     const swipe = this.boardSwipe;
     if (!swipe) return;
     if (
@@ -919,8 +935,16 @@ export class Board extends Component {
     }
 
     if (!swipe.wasCollapsed) {
-      if (!swipe.canClose || (swipe.progress === null && deltaY >= 0)) return;
-      this.updateTopbarDrag(-deltaY / BOARD_TOPBAR_HEIGHT);
+      if (!swipe.canClose || (swipe.progress === null &&
+          (deltaY > -BOARD_TOUCH_SLOP || !event.cancelable))) return;
+      event.preventDefault();
+      const upwardTravel = -deltaY;
+      this.updateTopbarDrag(upwardTravel / BOARD_TOPBAR_HEIGHT);
+      // Consume the top bar's travel first, then continue the same drag in the gallery.
+      const scroller = this.getActiveDScroller();
+      if (scroller) {
+        scroller.scrollTop = swipe.initialScrollTop + Math.max(0, upwardTravel - BOARD_TOPBAR_HEIGHT);
+      }
     } else if (!swipe.fromTopCue &&
         (this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE) {
       swipe.pullOrigin = null;
@@ -1907,7 +1931,6 @@ export class Board extends Component {
         aria-label="展开顶栏（菜单 / 我说出图）"
         onClick={this.expandZoneAFromCue}
         onTouchStart={event => this.startBoardSwipe(event, true)}
-        onTouchMove={this.moveBoardSwipe}
         onTouchEnd={this.endBoardSwipe}
         onTouchCancel={this.cancelBoardSwipe}
       >
@@ -1940,7 +1963,6 @@ export class Board extends Component {
         onWheel={this.handleDZoneWheel}
         onKeyDownCapture={this.handleDZoneKeyDown}
         onTouchStart={this.startBoardSwipe}
-        onTouchMove={this.moveBoardSwipe}
         onTouchEnd={this.endBoardSwipe}
         onTouchCancel={this.cancelBoardSwipe}
       >
@@ -2514,7 +2536,6 @@ export class Board extends Component {
                   onScroll={this.handleDZoneScroll}
                   onWheel={this.handleDZoneWheel}
                   onTouchStart={this.startBoardSwipe}
-                  onTouchMove={this.moveBoardSwipe}
                   onTouchEnd={this.endBoardSwipe}
                   onTouchCancel={this.cancelBoardSwipe}
                   ref={this.boardContainerRef}

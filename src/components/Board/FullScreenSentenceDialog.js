@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
+import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 
 function CardVisual({ item, big }) {
@@ -84,6 +85,7 @@ export default function FullScreenSentenceDialog({
 
   return (
     <Dialog
+      {...instantBoardDialog}
       fullScreen
       open={!suspended}
       keepMounted

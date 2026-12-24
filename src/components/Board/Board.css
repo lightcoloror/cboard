@@ -1590,7 +1590,7 @@
 
 /* Side Drawer ("☰ 更多与设置") */
 .ExpressImeDrawerPaper {
-  background: rgba(12, 24, 21, 0.56) !important;
+  background: #283d37 !important;
 }
 
 .ExpressImeDrawerLayout {
@@ -1827,32 +1827,4 @@
   background: #fff7ed;
   border: 1px solid #f4d0a6;
   color: #92400e;
-}
-
-/* Fade is managed by Dialog so its content stays mounted through exit. */
-.BoardMotionDialog .MuiDialog-paper,
-.ExpressImeDrawerDialog .ExpressImeDrawer {
-  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.BoardMotionDialog .MuiDialog-paper {
-  transform: translateY(16px);
-}
-
-.ExpressImeDrawerDialog .ExpressImeDrawer {
-  transform: translateX(-100%);
-}
-
-.ExpressImeDrawerDialog .MuiDialog-paper,
-.BoardMotionDialog .BoardMotionDialog__entered .MuiDialog-paper,
-.ExpressImeDrawerDialog .BoardMotionDialog__entered .ExpressImeDrawer {
-  transform: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .BoardMotionDialog .MuiDialog-paper,
-  .ExpressImeDrawerDialog .ExpressImeDrawer {
-    transition: none;
-    transform: none;
-  }
 }

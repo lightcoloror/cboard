@@ -13,6 +13,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
+import { instantBoardDialog } from '../BoardMotionDialog';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
@@ -847,6 +848,7 @@ export default function CommunicationManagementDialog({
 
   return (
     <Dialog
+      {...instantBoardDialog}
       fullScreen
       open={open}
       onClose={onClose}
@@ -1520,7 +1522,7 @@ export default function CommunicationManagementDialog({
         )}
       </DialogContent>
       {pictureRecord && (
-        <Dialog fullScreen open onClose={() => setPictureReview(null)}
+        <Dialog {...instantBoardDialog} fullScreen open onClose={() => setPictureReview(null)}
           aria-labelledby="communication-confirmed-history-title">
           <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={() => setPictureReview(null)} style={{ minHeight: 44 }}>返回历史</Button><DialogTitle id="communication-confirmed-history-title" style={{ padding: 0 }}>已确认图序回看</DialogTitle></div>
           <DialogContent className="CommunicationSupportPanel__playbackScreen">

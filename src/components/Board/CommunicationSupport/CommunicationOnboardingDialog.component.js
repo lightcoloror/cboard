@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
+import { instantBoardDialog } from '../BoardMotionDialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
@@ -12,6 +13,7 @@ export default function CommunicationOnboardingDialog({ open, onComplete }) {
 
   return (
     <Dialog
+      {...instantBoardDialog}
       fullScreen
       open={open}
       aria-labelledby="communication-onboarding-title"

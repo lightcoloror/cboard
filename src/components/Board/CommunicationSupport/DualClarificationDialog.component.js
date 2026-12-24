@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
+import { instantBoardDialog } from '../BoardMotionDialog';
 import {
   buildCommunicationTileCatalog,
   createCommunicationOutputFromMatches,
@@ -630,6 +631,7 @@ export default function DualClarificationDialog({
 
   return (
     <Dialog
+      {...instantBoardDialog}
       fullScreen
       open={open}
       onClose={handleRequestClose}

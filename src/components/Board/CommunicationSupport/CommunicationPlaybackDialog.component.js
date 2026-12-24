@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
+import { instantBoardDialog } from '../BoardMotionDialog';
 import DialogContent from '@material-ui/core/DialogContent';
 import CandidatePictograms from './CandidatePictograms.component';
 import PatientActionButton from './PatientActionButton.component';
@@ -94,7 +95,7 @@ export default function CommunicationPlaybackDialog({
   }
 
   if (candidatePreview || (!open && wasCandidatePreviewRef.current)) return (
-    <Dialog fullScreen open={open} onClose={onClose} aria-labelledby="communication-candidate-preview-title">
+    <Dialog {...instantBoardDialog} fullScreen open={open} onClose={onClose} aria-labelledby="communication-candidate-preview-title">
       <DialogContent className="CommunicationSupportPanel__candidatePreview">
         <header className="CommunicationSupportPanel__candidatePreviewHeader">
           <Button
@@ -215,6 +216,7 @@ export default function CommunicationPlaybackDialog({
 
   return (
     <Dialog
+      {...instantBoardDialog}
       fullScreen
       open={open}
       onClose={onClose}

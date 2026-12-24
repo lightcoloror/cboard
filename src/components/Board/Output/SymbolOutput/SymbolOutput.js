@@ -4,7 +4,7 @@ import classNames from 'classnames';
 
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
-import BoardMotionDialog from '../../BoardMotionDialog';
+import BoardMotionDialog, { instantBoardDialog } from '../../BoardMotionDialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import ClearIcon from '@material-ui/icons/Clear';
@@ -282,6 +282,7 @@ class SymbolOutput extends PureComponent {
     if (imeLayout) {
       return (
         <Dialog
+          {...instantBoardDialog}
           open={this.state.confirmClear}
           onClose={this.closeClearConfirmation}
           aria-labelledby="output-clear-confirmation-title"
@@ -328,6 +329,7 @@ class SymbolOutput extends PureComponent {
 
     return (
       <Dialog
+        {...instantBoardDialog}
         open={this.state.confirmClear}
         onClose={this.closeClearConfirmation}
         aria-labelledby="output-clear-confirmation-title"

@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
+import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 import { generateCommunicationCandidateSentences } from '../../common/communicationSupport/phraseSuggestions';
 
@@ -418,6 +419,7 @@ export default function CandidateSentencesDialog({
 
   return (
     <Dialog
+      {...instantBoardDialog}
       fullScreen
       open={!suspended}
       keepMounted
