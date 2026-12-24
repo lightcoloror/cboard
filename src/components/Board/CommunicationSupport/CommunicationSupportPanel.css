@@ -3590,6 +3590,36 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   color: #12497a;
 }
 
+@media (max-width: 420px) {
+  .DualClarification__head {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .DualClarification__headBtn,
+  .DualClarification__flipBtn {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    min-width: 48px;
+    padding: 0 6px;
+  }
+
+  .DualClarification__title {
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  .DualClarification__title > svg {
+    flex-shrink: 0;
+  }
+
+  .DualClarification__title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 .DualClarification__flipBtn.is-active {
   background: #12497a;
   border-color: #12497a;

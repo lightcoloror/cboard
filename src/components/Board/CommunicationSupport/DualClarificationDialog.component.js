@@ -16,6 +16,7 @@ export const MAX_CLARIFY_INPUT_LENGTH = 80;
 
 const EXPLICIT_CONTRAST_SEPARATOR_RE = /\s*(?:还是|或者说|或者|或|vs|VS|\/|／|、|,|，|；|;|\|)\s*/;
 const EXPLICIT_SENTENCE_SEPARATOR_RE = /\s*(?:还是|或者说|或者|vs|VS|\/|／|\|)\s*/;
+const SENTENCE_BOUNDARY_RE = /[？?！!。]+/;
 const CONTRAST_PUNCTUATION_RE = /^[、,，；;]+|[、,，；;]+$/g;
 const NEGATION_OR_QUALIFIER_RE = /(?:不要|不想|不能|不是|没有|没|别|不|唔|冇|非|无|[零一二两三四五六七八九十百千0-9]+[个杯块片碗口次只张瓶份双])/u;
 
@@ -40,7 +41,7 @@ export function parsePartnerContrastTerms(raw, wholeSentence = false) {
     return { error: 'too_long', terms: [] };
   }
 
-  const cleaned = rawText
+  const cleaned = wholeSentence ? rawText : rawText
     .replace(/[？?！!。]+/g, ' ')
     .trim()
     .replace(/[吗呢吧]+$/g, '')
@@ -49,16 +50,24 @@ export function parsePartnerContrastTerms(raw, wholeSentence = false) {
     return { error: 'empty', terms: [] };
   }
 
-  // Prefer explicit contrast separators so spaces inside a single phrase are not torn apart.
-  const separator = wholeSentence && EXPLICIT_SENTENCE_SEPARATOR_RE.test(cleaned)
-    ? EXPLICIT_SENTENCE_SEPARATOR_RE
-    : EXPLICIT_CONTRAST_SEPARATOR_RE;
-  let rawParts = cleaned
-    .split(separator)
-    .map(part => wholeSentence
-      ? part.trim().replace(CONTRAST_PUNCTUATION_RE, '').trim()
-      : stripLeadingQuestionFrame(part))
-    .filter(Boolean);
+  let rawParts;
+  if (wholeSentence) {
+    const sentences = cleaned.split(SENTENCE_BOUNDARY_RE).filter(part => part.trim());
+    const parts = EXPLICIT_SENTENCE_SEPARATOR_RE.test(cleaned)
+      ? cleaned.split(EXPLICIT_SENTENCE_SEPARATOR_RE)
+      : sentences.length > 1 ? sentences : cleaned.split(EXPLICIT_CONTRAST_SEPARATOR_RE);
+    rawParts = parts.map(part => part
+      .trim()
+      .replace(CONTRAST_PUNCTUATION_RE, '')
+      .replace(/[？?！!。\s]+$/g, '')
+      .replace(/[吗呢吧]+$/g, '')
+      .trim()
+    ).filter(Boolean);
+  } else {
+    rawParts = cleaned.split(EXPLICIT_CONTRAST_SEPARATOR_RE)
+      .map(stripLeadingQuestionFrame)
+      .filter(Boolean);
+  }
 
   if (!wholeSentence && rawParts.length <= 1 && /\s+/.test(cleaned)) {
     rawParts = cleaned
@@ -180,6 +189,7 @@ export default function DualClarificationDialog({
   const mainRef = useRef(null);
   const patientSectionRef = useRef(null);
   const confirmationKeysRef = useRef(null);
+  const overturnRef = useRef(null);
   const beforeFlipScrollRef = useRef(null);
   const partnerInputRef = useRef(null);
   const dragRef = useRef(null);
@@ -309,7 +319,7 @@ export default function DualClarificationDialog({
       if (observer) observer.disconnect();
       window.removeEventListener('resize', schedulePagerUpdate);
     };
-  }, [open, flipped, options.length, stuckIndex, status, notice, syncFlipPager]);
+  }, [open, flipped, options, stuckIndex, status, notice, syncFlipPager]);
 
   useLayoutEffect(() => {
     const main = mainRef.current;
@@ -318,16 +328,19 @@ export default function DualClarificationDialog({
     if (!open || !main || !patientSection || !keys) return;
     if (flipped) {
       // Both offsets use the scroll container and are independent of its rotation.
-      main.scrollTop = Math.max(
-        0,
+      const keysScrollTop = Math.max(
         patientSection.offsetTop - 8,
         keys.offsetTop + keys.offsetHeight - main.clientHeight + 8
       );
+      const overturn = overturnRef.current;
+      main.scrollTop = Math.max(0, overturn
+        ? Math.min(keysScrollTop, overturn.offsetTop - 8)
+        : keysScrollTop);
     } else if (beforeFlipScrollRef.current !== null) {
       main.scrollTop = beforeFlipScrollRef.current;
       beforeFlipScrollRef.current = null;
     }
-  }, [open, flipped, showFlipPager, options.length]);
+  }, [open, flipped, showFlipPager, options, status]);
 
   function revokeActiveConfirmation(reason) {
     if (!confirmedActiveRef.current && status !== 'confirmed' && !confirmedItem) {
@@ -433,7 +446,7 @@ export default function DualClarificationDialog({
       label: pickedOption.label,
       sentence: wholeSentence
         ? pickedOption.label
-        : output.map(item => item?.vocalization || item?.label).filter(Boolean).join(' '),
+        : output.map(item => item?.label).filter(Boolean).join(' '),
       output,
       originalSentence: String(originalSentence || ''),
       originalItems,
@@ -820,49 +833,6 @@ export default function DualClarificationDialog({
               </span>
             </div>
 
-            {/* Locked Confirmation Banner + Explicit Overturn Button */}
-            {status === 'confirmed' && confirmedItem && (
-              <div
-                className="DualClarification__confirmedBox"
-                data-testid="dual-clarify-confirmed"
-              >
-                <div className="DualClarification__confirmedTop">
-                  <PatientVisualIcon kind="yes" size={36} />
-                  <div>
-                    <strong>TA 本人已确认：{confirmedItem.sentence}</strong>
-                    <small>点「改口」可撤回确认</small>
-                  </div>
-                </div>
-                <div className="DualClarification__sequence" aria-label="确认后的图卡序列">
-                  {confirmedItem.output.filter(item => item?.label).map((item, index) => (
-                    <span key={index} className="DualClarification__sequenceItem">
-                      <ClarificationCardPicture item={item} className="DualClarification__sequenceImg" />
-                      <span>{item.label}</span>
-                    </span>
-                  ))}
-                </div>
-                <div className="DualClarification__confirmedActs">
-                  <button
-                    type="button"
-                    className="DualClarification__speakBtn"
-                    onClick={() => onSpeak?.(confirmedItem.sentence)}
-                  >
-                    <PatientVisualIcon kind="speak" size={20} />
-                    <span>朗读确认</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="DualClarification__overturnBtn"
-                    aria-label="改口重来"
-                    onClick={handleOverturn}
-                  >
-                    <PatientVisualIcon kind="overturn" size={20} />
-                    <span>改口</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
             {/* 2–3 Real Contrast Picture Cards (no fake "换一个" filler card) */}
             {options.length > 0 ? (
               <div
@@ -921,6 +891,52 @@ export default function DualClarificationDialog({
               <div className="DualClarification__emptyHint">
                 <PatientVisualIcon kind="info" size={24} />
                 <span>家属说或输入后，TA 可以在这里看图选择</span>
+              </div>
+            )}
+
+            {/* Locked Confirmation Banner + Explicit Overturn Button */}
+            {status === 'confirmed' && confirmedItem && (
+              <div
+                className="DualClarification__confirmedBox"
+                data-testid="dual-clarify-confirmed"
+              >
+                <div className="DualClarification__confirmedTop">
+                  <PatientVisualIcon kind="yes" size={36} />
+                  <div>
+                    <strong>TA 本人已确认：{confirmedItem.sentence}</strong>
+                    <small>点「改口」可撤回确认</small>
+                  </div>
+                </div>
+                <div className="DualClarification__sequence" aria-label="确认后的图卡序列">
+                  {confirmedItem.output.filter(item => item?.label).map((item, index) => (
+                    <span key={index} className="DualClarification__sequenceItem">
+                      <ClarificationCardPicture item={item} className="DualClarification__sequenceImg" />
+                      <span>{item.label}</span>
+                    </span>
+                  ))}
+                </div>
+                <div className="DualClarification__confirmedActs">
+                  <button
+                    type="button"
+                    className="DualClarification__speakBtn"
+                    onClick={() => onSpeak?.(confirmedItem.stuckIndices.length
+                      ? confirmedItem.output.map(item => item?.vocalization || item?.label).filter(Boolean).join(' ')
+                      : confirmedItem.sentence)}
+                  >
+                    <PatientVisualIcon kind="speak" size={20} />
+                    <span>朗读确认</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="DualClarification__overturnBtn"
+                    ref={overturnRef}
+                    aria-label="改口重来"
+                    onClick={handleOverturn}
+                  >
+                    <PatientVisualIcon kind="overturn" size={20} />
+                    <span>改口</span>
+                  </button>
+                </div>
               </div>
             )}
 

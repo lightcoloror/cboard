@@ -11,7 +11,7 @@ import { receiverDraftContentSignature } from '../../../common/communicationSupp
 import { createLiveReceiverOperation } from '../../../common/communicationSupport/liveReceiverContext';
 import PendingAudioResults from '../../../common/communicationSupport/PendingAudioResults';
 import TransferCue from './TransferCue.component';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import PropTypes from 'prop-types';
 import { equals } from 'ramda';
@@ -808,6 +808,16 @@ export default function ReceiverLoopPanel({
   const [startSegmented, setStartSegmented] = useState(false);
   const [clarifySuspendedDisplay, setClarifySuspendedDisplay] = useState(false);
   const [displayRestoreSnapshot, setDisplayRestoreSnapshot] = useState(null);
+  const clarifiedDisplayRef = useRef(null);
+  useLayoutEffect(() => {
+    const clarification = clarifiedDisplayRef.current;
+    if (showDisplay && !clarifySuspendedDisplay &&
+        clarification?.pendingConfirmation && clarification.id === displayRecordId) {
+      // The confirmation scope and snapshot now refer to the restored record.
+      clarification.pendingConfirmation = false;
+      confirmDisplayOriginal();
+    }
+  });
   const [careSharePreview, setCareSharePreview] = useState(null);
   const [carePrivateSelections, setCarePrivateSelections] = useState([]);
   const [isCareSharing, setIsCareSharing] = useState(false);
@@ -1623,6 +1633,7 @@ export default function ReceiverLoopPanel({
     displayOpeningRef.current = false;
     setClarifySuspendedDisplay(false);
     setDisplayRestoreSnapshot(null);
+    clarifiedDisplayRef.current = null;
     displayConfirmation.send('WITHDRAW_CONFIRMATION');
     if (onCancelSpeech) {
       onCancelSpeech();
@@ -1637,7 +1648,8 @@ export default function ReceiverLoopPanel({
       trigger: 'explicit'
     }
   ) {
-    const text = inputText.trim();
+    const clarification = clarifiedDisplayRef.current;
+    const text = (clarification?.id === displayRecordId ? clarification.text : inputText).trim();
     if (
       !text ||
       !onSpeak ||
@@ -4470,6 +4482,18 @@ export default function ReceiverLoopPanel({
                   ...payload,
                   onReturn: result => {
                     const applied = applyClarifiedReceiver(result);
+                    if (applied) {
+                      const usesVocalization = result.output.some(item =>
+                        item.vocalization && item.vocalization !== item.label
+                      );
+                      clarifiedDisplayRef.current = {
+                        id: result.id,
+                        text: usesVocalization
+                          ? result.output.map(item => item.vocalization || item.label).filter(Boolean).join(' ')
+                          : result.inputText,
+                        pendingConfirmation: true
+                      };
+                    }
                     const snapshot = payload?.viewSnapshot;
                     setDisplayRestoreSnapshot(applied && snapshot
                       ? { displayMode: snapshot.displayMode, flipped: snapshot.flipped }

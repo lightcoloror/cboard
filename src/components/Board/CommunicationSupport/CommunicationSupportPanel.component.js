@@ -1009,7 +1009,22 @@ function CommunicationSupportWorkspace({
     if (result?.direction === 'receive') {
       try {
         const records = loadReceiverRecords();
-        overwriteReceiverRecords([result, ...records.filter(record => record.id !== result.id)]);
+        const sameSession = record =>
+          record.patientId === result.patientId &&
+          record.workspaceId === result.workspaceId &&
+          record.sessionId === result.sessionId;
+        const remaining = records.filter(record => record.id !== result.id &&
+          !(record.recordStatus === 'draft' && sameSession(record)));
+        overwriteReceiverRecords([result, ...remaining]);
+        try {
+          // A draft shadows any resume pointer, including one carried from an earlier session.
+          const scope = { sessionId: result.sessionId };
+          const resumed = loadResumableReceiverRecord(scope);
+          if (resumed) discardResumableReceiverRecord(resumed.id, { ...scope, expected: resumed });
+        } catch (error) {
+          overwriteReceiverRecords(records);
+          throw error;
+        }
       } catch (_) {
         return false;
       }
@@ -1065,7 +1080,9 @@ function CommunicationSupportWorkspace({
       const { patientId, workspaceId } = personalImageRuntime.identity;
       entry.patientId = patientId;
       entry.workspaceId = workspaceId;
-      entry.inputText = confirmed.sentence;
+      entry.inputText = confirmed.stuckIndices?.length
+        ? entry.labels.join(' ')
+        : confirmed.sentence;
       entry.pictogramSequence = entry.output.flatMap((item, index) => {
         if (!item?.label) return [];
         const textOnly = item.textOnly || !item.image;
