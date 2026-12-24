@@ -278,8 +278,8 @@ export default function DualClarificationDialog({
     const observer = el && typeof ResizeObserver === 'function'
       ? new ResizeObserver(schedulePagerUpdate)
       : null;
+    syncFlipPager();
     if (observer) observer.observe(el);
-    schedulePagerUpdate();
     window.addEventListener('resize', schedulePagerUpdate);
     return () => {
       cancelAnimationFrame(frame);
