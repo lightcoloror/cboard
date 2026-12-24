@@ -1,0 +1,588 @@
+import React, { useState } from 'react';
+import PropTypes from 'prop-types';
+import Dialog from '@material-ui/core/Dialog';
+import { Link } from 'react-router-dom';
+import ExpressImeIcon from './ExpressImeIcons';
+import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
+
+/**
+ * L1 "☰ 更多与设置" Side Drawer + Secondary Tool Modal.
+ * Consolidates gallery switching, picture search, remote prepared boards,
+ * listen-numbers, scanner control, display accessibility, board editing,
+ * lock/account, 6-tab care management, and advanced settings.
+ * Zero engineering issue codes in any visible label or aria-label.
+ */
+export default function BoardMenuDrawer({
+  open,
+  onClose,
+  galleries,
+  activeGalleryId,
+  onSelectGallery,
+  boards,
+  intl,
+  output,
+  onAddSymbolToOutput,
+  remotePreparedBoards,
+  onSkipRemoteBoard,
+  onRejectRemoteBoard,
+  onPickRemoteTile,
+  hasDeferredDraft,
+  onOpenDeferredDraft,
+  isScannerActive,
+  onDeactivateScanner,
+  isLocked,
+  isSelecting,
+  onToggleLock,
+  onToggleBoardEdit,
+  navigationMenu,
+  onOpenAccessibility,
+  onOpenManagement,
+  onOpenGuide,
+  demoMode
+}) {
+  const [activeTool, setActiveTool] = useState(null);
+
+  function closeAll() {
+    setActiveTool(null);
+    onClose();
+  }
+
+  function openTool(toolKey) {
+    setActiveTool(toolKey);
+  }
+
+  function toggleBrowserFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    } catch (_) {}
+  }
+
+  return (
+    <>
+      <Dialog
+        fullScreen
+        open={open && !activeTool}
+        onClose={closeAll}
+        aria-label="更多功能与设置"
+        className="ExpressImeDrawerDialog"
+        PaperProps={{ className: 'ExpressImeDrawerPaper' }}
+      >
+        <div className="ExpressImeDrawerLayout">
+          <div
+            className="ExpressImeDrawer"
+            role="region"
+            aria-label="更多与设置面板"
+          >
+            <div className="ExpressImeDrawer__head">
+              <strong className="ExpressImeDrawer__brand">
+                <ExpressImeIcon kind="menu" size={20} />
+                <span>更多与设置</span>
+              </strong>
+              <button
+                type="button"
+                className="ExpressImeTopBtn"
+                onClick={closeAll}
+                aria-label="关闭更多菜单"
+              >
+                <ExpressImeIcon kind="close" size={18} />
+                <span>关闭</span>
+              </button>
+            </div>
+
+            <h3>切换当前图库</h3>
+            <div
+              className="ExpressImeGalleryPicker"
+              role="radiogroup"
+              aria-label="选择当前图库"
+            >
+              {galleries.map(g => {
+                const active = g.id === activeGalleryId;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={
+                      active
+                        ? 'ExpressImeGalleryOpt is-active'
+                        : 'ExpressImeGalleryOpt'
+                    }
+                    onClick={() => {
+                      onSelectGallery(g);
+                      closeAll();
+                    }}
+                  >
+                    <span className="ExpressImeGalleryOpt__lead">
+                      <ExpressImeIcon
+                        kind={g.isCustom ? 'home' : 'galleryGrid'}
+                        size={26}
+                      />
+                      <span>
+                        <strong>{g.name}</strong>
+                        <small>{g.description}</small>
+                      </span>
+                    </span>
+                    {active && (
+                      <span className="ExpressImeGalleryBadge">
+                        <ExpressImeIcon kind="check" size={14} />
+                        <span>使用中</span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <h3>表达与备图工具</h3>
+            {hasDeferredDraft && (
+              <button
+                type="button"
+                className="ExpressImeDrawerRow"
+                onClick={() => {
+                  closeAll();
+                  if (onOpenDeferredDraft) onOpenDeferredDraft();
+                }}
+              >
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="inbox" size={20} />
+                  <span>待恢复草稿箱</span>
+                </span>
+                <small>查看未完成句</small>
+              </button>
+            )}
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => openTool('search')}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="search" size={20} />
+                <span>按词搜图入句</span>
+              </span>
+              <small>点选直入句栏</small>
+            </button>
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => openTool('remote')}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="folder" size={20} />
+                <span>家属远程备好图组</span>
+              </span>
+              <small>
+                {remotePreparedBoards.length
+                  ? `${remotePreparedBoards.length} 组可用`
+                  : '不覆盖原图板'}
+              </small>
+            </button>
+            <Link
+              to="/listen-numbers"
+              className="ExpressImeDrawerRow ExpressImeDrawerLink"
+              onClick={closeAll}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="numbers" size={20} />
+                <span>听数字（价格/数量）</span>
+              </span>
+              <small>金额放大播报</small>
+            </Link>
+
+            <h3>无障碍与运行控制</h3>
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => {
+                if (isScannerActive && onDeactivateScanner) {
+                  onDeactivateScanner();
+                  closeAll();
+                } else {
+                  openTool('scanner');
+                }
+              }}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="stop" size={20} />
+                <span>扫描模式与急停</span>
+              </span>
+              <small>{isScannerActive ? '运行中·点此停' : '已关闭'}</small>
+            </button>
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => {
+                closeAll();
+                if (onOpenAccessibility) onOpenAccessibility();
+              }}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="allCards" size={20} />
+                <span>显示与易用性</span>
+              </span>
+              <small>字号对比语速</small>
+            </button>
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => openTool('network')}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="muteToPicture" size={22} />
+                <span>微信/离线与语音状态</span>
+              </span>
+              <small>离线正常可用</small>
+            </button>
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => {
+                toggleBrowserFullscreen();
+                closeAll();
+              }}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="fullShow" size={20} />
+                <span>浏览器窗口全屏</span>
+              </span>
+              <small>整页全屏显示</small>
+            </button>
+
+            <h3>图板编辑与账户安全</h3>
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => {
+                closeAll();
+                if (onToggleBoardEdit) onToggleBoardEdit();
+              }}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="edit" size={20} />
+                <span>图板编辑 / 增删图卡</span>
+              </span>
+              <small>{isSelecting ? '退出编辑' : '读写分离管理'}</small>
+            </button>
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => {
+                if (onToggleLock) onToggleLock();
+              }}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="lock" size={20} />
+                <span>账户与防误触锁定</span>
+              </span>
+              <small>{isLocked ? '已锁定' : '未锁定'}</small>
+            </button>
+
+            {navigationMenu && (
+              <div className="ExpressImeDrawer__navbarBox">
+                {navigationMenu}
+              </div>
+            )}
+
+            <h3>照护资料管理与更多设置</h3>
+            {!demoMode && (
+              <button
+                type="button"
+                className="ExpressImeDrawerRow"
+                onClick={() => {
+                  closeAll();
+                  if (onOpenManagement) onOpenManagement();
+                }}
+              >
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="folder" size={20} />
+                  <span>照护资料与历史管理</span>
+                </span>
+                <small>常用语/私图/备份</small>
+              </button>
+            )}
+            {!demoMode && (
+              <Link
+                to="/settings"
+                className="ExpressImeDrawerRow ExpressImeDrawerLink"
+                onClick={closeAll}
+              >
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="settings" size={20} />
+                  <span>全部系统设置</span>
+                </span>
+                <small>语音/图库/隐私</small>
+              </Link>
+            )}
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => {
+                closeAll();
+                if (onOpenGuide) onOpenGuide();
+              }}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="info" size={20} />
+                <span>使用引导（三步入门）</span>
+              </span>
+              <small>随时重新查看</small>
+            </button>
+          </div>
+          <button
+            type="button"
+            className="ExpressImeDrawerBackdrop"
+            aria-label="关闭侧边菜单遮罩"
+            onClick={closeAll}
+          />
+        </div>
+      </Dialog>
+
+      <Dialog
+        fullScreen
+        open={Boolean(open && activeTool)}
+        onClose={() => setActiveTool(null)}
+        aria-label="辅助工具与设置"
+        className="ExpressImeOverlayDialog"
+      >
+        <div className="ExpressImeCandPage">
+          <header className="ExpressImeFullscreen__head">
+            <button
+              type="button"
+              className="ExpressImeTopBtn"
+              onClick={() => setActiveTool(null)}
+              aria-label="返回更多菜单"
+            >
+              <ExpressImeIcon kind="back" size={18} />
+              <span>返回</span>
+            </button>
+            <strong className="ExpressImeFullscreen__title">
+              <ExpressImeIcon
+                kind={
+                  activeTool === 'search'
+                    ? 'search'
+                    : activeTool === 'remote'
+                    ? 'folder'
+                    : activeTool === 'scanner'
+                    ? 'stop'
+                    : 'muteToPicture'
+                }
+                size={20}
+              />
+              <span>
+                {activeTool === 'search'
+                  ? '按词搜图入句'
+                  : activeTool === 'remote'
+                  ? '家属远程备好图组'
+                  : activeTool === 'scanner'
+                  ? '扫描模式与急停'
+                  : '微信/离线与语音状态'}
+              </span>
+            </strong>
+            <span className="ExpressImeTopSpacer" aria-hidden="true" />
+          </header>
+
+          <div className="ExpressImeCandMain">
+            {activeTool === 'search' && (
+              <div className="ExpressImeToolCard">
+                <p className="ExpressImeHintLine">
+                  <ExpressImeIcon kind="info" size={18} />
+                  <span>本机图库优先匹配；点选图卡可直接加入当前表达句栏。</span>
+                </p>
+                <ExpressionPictureSearch
+                  boards={boards}
+                  intl={intl}
+                  output={output}
+                  onAdd={tile => {
+                    if (onAddSymbolToOutput) onAddSymbolToOutput(tile);
+                    closeAll();
+                  }}
+                />
+              </div>
+            )}
+
+            {activeTool === 'remote' && (
+              <div className="ExpressImeToolCard">
+                <p className="ExpressImeHintLine">
+                  <ExpressImeIcon kind="info" size={18} />
+                  <span>家属远程备好图组不覆盖原有图板，可点选入句、跳过或不用这组。</span>
+                </p>
+                {remotePreparedBoards.length === 0 ? (
+                  <div className="ExpressImeEmptyCard" role="status">
+                    <ExpressImeIcon kind="folder" size={28} />
+                    <span>当前暂无待使用的远程备图组，可在照护资料管理中授权备图。</span>
+                  </div>
+                ) : (
+                  remotePreparedBoards.map(preparedBoard => (
+                    <div
+                      key={preparedBoard.id}
+                      className="ExpressImeToolSection"
+                    >
+                      <strong>{preparedBoard.name}</strong>
+                      <div className="ExpressImeRemoteGrid">
+                        {(preparedBoard.tiles || []).map(tile => (
+                          <button
+                            key={tile.id}
+                            type="button"
+                            className="ExpressImeRemoteTile"
+                            onClick={() => {
+                              onPickRemoteTile(preparedBoard, tile);
+                              closeAll();
+                            }}
+                          >
+                            {tile.image ? (
+                              <img src={tile.image} alt="" />
+                            ) : (
+                              <ExpressImeIcon kind="textCard" size={36} />
+                            )}
+                            <span>{tile.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="ExpressImeConfirmedGrid">
+                        <button
+                          type="button"
+                          className="ExpressImeModalBtn"
+                          onClick={() => onSkipRemoteBoard(preparedBoard.id)}
+                        >
+                          <ExpressImeIcon kind="undo" size={18} />
+                          <span>跳过这组</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="ExpressImeModalBtn ExpressImeModalBtn--wrong"
+                          onClick={() => onRejectRemoteBoard(preparedBoard.id)}
+                        >
+                          <ExpressImeIcon kind="noCircle" size={18} />
+                          <span>不用这组</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {activeTool === 'scanner' && (
+              <div className="ExpressImeToolCard">
+                <p className="ExpressImeHintLine">
+                  <ExpressImeIcon kind="info" size={18} />
+                  <span>
+                    无障碍扫描激活时，主屏第 2 键自动翻红变为「停止」，随时可一按急停。
+                  </span>
+                </p>
+                {isScannerActive && (
+                  <button
+                    type="button"
+                    className="ExpressImeModalBtn ExpressImeModalBtn--danger"
+                    onClick={() => {
+                      if (onDeactivateScanner) onDeactivateScanner();
+                      closeAll();
+                    }}
+                  >
+                    <ExpressImeIcon kind="stop" size={20} />
+                    <span>立即停止自动扫描</span>
+                  </button>
+                )}
+                {!demoMode && (
+                  <Link
+                    to="/settings/scanning"
+                    className="ExpressImeModalBtn ExpressImeDrawerLink"
+                    onClick={closeAll}
+                  >
+                    <ExpressImeIcon kind="settings" size={20} />
+                    <span>前往扫描详细参数设置</span>
+                  </Link>
+                )}
+              </div>
+            )}
+
+            {activeTool === 'network' && (
+              <div className="ExpressImeToolCard">
+                <div className="ExpressImeStatusBanner ExpressImeStatusBanner--ok" role="status">
+                  <ExpressImeIcon kind="check" size={20} />
+                  <span>离线核心词卡、拼句、全屏大字与紧急求助均本机直接可用。</span>
+                </div>
+                <div className="ExpressImeStatusBanner ExpressImeStatusBanner--warn" role="status">
+                  <ExpressImeIcon kind="muteToPicture" size={24} />
+                  <span>
+                    微信内置浏览器或静音环境若语音受限，请直接点「给TA看」亮出大字与大图序列。
+                  </span>
+                </div>
+                {!demoMode && (
+                  <Link
+                    to="/settings/speech"
+                    className="ExpressImeModalBtn ExpressImeDrawerLink"
+                    onClick={closeAll}
+                  >
+                    <ExpressImeIcon kind="speak" size={20} />
+                    <span>打开声音与语音引擎设置</span>
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+BoardMenuDrawer.propTypes = {
+  open: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  galleries: PropTypes.arrayOf(PropTypes.object),
+  activeGalleryId: PropTypes.string,
+  onSelectGallery: PropTypes.func.isRequired,
+  boards: PropTypes.arrayOf(PropTypes.object),
+  intl: PropTypes.object,
+  output: PropTypes.arrayOf(PropTypes.object),
+  onAddSymbolToOutput: PropTypes.func,
+  remotePreparedBoards: PropTypes.arrayOf(PropTypes.object),
+  onSkipRemoteBoard: PropTypes.func,
+  onRejectRemoteBoard: PropTypes.func,
+  onPickRemoteTile: PropTypes.func,
+  hasDeferredDraft: PropTypes.bool,
+  onOpenDeferredDraft: PropTypes.func,
+  isScannerActive: PropTypes.bool,
+  onDeactivateScanner: PropTypes.func,
+  isLocked: PropTypes.bool,
+  isSelecting: PropTypes.bool,
+  onToggleLock: PropTypes.func,
+  onToggleBoardEdit: PropTypes.func,
+  navigationMenu: PropTypes.node,
+  onOpenAccessibility: PropTypes.func,
+  onOpenManagement: PropTypes.func,
+  onOpenGuide: PropTypes.func,
+  demoMode: PropTypes.bool
+};
+
+BoardMenuDrawer.defaultProps = {
+  open: false,
+  galleries: [],
+  activeGalleryId: '',
+  boards: [],
+  intl: null,
+  output: [],
+  onAddSymbolToOutput: null,
+  remotePreparedBoards: [],
+  onSkipRemoteBoard: () => {},
+  onRejectRemoteBoard: () => {},
+  onPickRemoteTile: () => {},
+  hasDeferredDraft: false,
+  onOpenDeferredDraft: null,
+  isScannerActive: false,
+  onDeactivateScanner: null,
+  isLocked: true,
+  isSelecting: false,
+  onToggleLock: null,
+  onToggleBoardEdit: null,
+  navigationMenu: null,
+  onOpenAccessibility: null,
+  onOpenManagement: null,
+  onOpenGuide: null,
+  demoMode: false
+};

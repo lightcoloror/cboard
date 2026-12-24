@@ -90,10 +90,14 @@ export class OutputContainer extends Component {
     intlMessages: null,
     outputScope: undefined,
     undoHistory: [],
-    undoTarget: null
+    undoTarget: null,
+    isPlaybackActive: false
   };
 
+  isMountedFlag = false;
+
   componentDidMount() {
+    this.isMountedFlag = true;
     this.unsubscribeSpeech = subscribeSpeechInterruption(owner => {
       if (this.playbackActive && owner !== this.playbackOwner) {
         // The action already owns provider cancellation/start. Do not cancel
@@ -115,6 +119,7 @@ export class OutputContainer extends Component {
     }
   }
   componentWillUnmount() {
+    this.isMountedFlag = false;
     if (this.unsubscribeSpeech) this.unsubscribeSpeech();
     if (this.playbackActive) this.stopPlayback();
     document.removeEventListener(
@@ -205,7 +210,11 @@ export class OutputContainer extends Component {
 
   stopPlayback = (cancelProvider = true) => {
     this.playbackGeneration += 1;
+    const wasActive = this.playbackActive;
     this.playbackActive = false;
+    if (wasActive && this.isMountedFlag) {
+      this.setState({ isPlaybackActive: false });
+    }
     this.audioPort.stop();
     if (this.finishSpeech) {
       this.finishSpeech({ ok: false, reason: 'stopped', message: '朗读已停止。' });
@@ -251,6 +260,9 @@ export class OutputContainer extends Component {
     const generation = this.playbackGeneration;
     this.playbackExpectedOutput = this.props.output;
     this.playbackActive = true;
+    if (this.isMountedFlag) {
+      this.setState({ isPlaybackActive: true });
+    }
     try {
       return await playExpressionOutput({
         output: liveText ? [{ label: liveText }] : this.state.translatedOutput,
@@ -259,9 +271,39 @@ export class OutputContainer extends Component {
         isCurrent: () => generation === this.playbackGeneration
       });
     } finally {
-      if (generation === this.playbackGeneration) this.playbackActive = false;
+      if (generation === this.playbackGeneration) {
+        this.playbackActive = false;
+        if (this.isMountedFlag) {
+          this.setState({ isPlaybackActive: false });
+        }
+      }
     }
   }
+
+  handleStopPlayback = () => {
+    this.stopPlayback(true);
+  };
+
+  handleMoveSymbol = (fromIndex, toIndex) => {
+    const items = this.props.output;
+    if (
+      !Array.isArray(items) ||
+      !Number.isInteger(fromIndex) ||
+      !Number.isInteger(toIndex) ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= items.length ||
+      toIndex >= items.length ||
+      fromIndex === toIndex
+    ) {
+      return;
+    }
+    this.stopPlayback();
+    const nextOutput = [...items];
+    const [moved] = nextOutput.splice(fromIndex, 1);
+    nextOutput.splice(toIndex, 0, moved);
+    this.applyDeletion(nextOutput);
+  };
 
   handleBackspaceClick = () => {
     this.stopPlayback();
@@ -403,22 +445,47 @@ export class OutputContainer extends Component {
       output,
       navigationSettings,
       isLiveMode,
-      increaseOutputButtons
+      increaseOutputButtons,
+      isSpeaking,
+      imeLayout,
+      isScannerActive,
+      onDeactivateScanner,
+      onOpenEmergency,
+      onOpenFullShow,
+      onOpenCandidates,
+      onOpenClarification,
+      onSavePhrase,
+      onSwitchToReceive,
+      onNotify
     } = this.props;
     const tabIndex = output.length ? '0' : '-1';
+    const canUndo =
+      this.state.undoHistory.length > 0 &&
+      equals(output, this.state.undoTarget);
     return (
       <SymbolOutput
+        imeLayout={imeLayout}
+        isSpeaking={Boolean(isSpeaking || this.state.isPlaybackActive)}
+        isScannerActive={isScannerActive}
+        onDeactivateScanner={onDeactivateScanner}
+        onStop={this.handleStopPlayback}
+        onMoveSymbol={this.handleMoveSymbol}
+        onOpenEmergency={onOpenEmergency}
+        onOpenFullShow={onOpenFullShow}
+        onOpenCandidates={onOpenCandidates}
+        onOpenClarification={onOpenClarification}
+        onSavePhrase={onSavePhrase}
+        onSwitchToReceive={onSwitchToReceive}
+        onNotify={onNotify}
+        undoCount={canUndo ? this.state.undoHistory.length : 0}
         onBackspaceClick={this.handleBackspaceClick}
         onClearClick={this.handleClearClick}
         onUndoDelete={this.handleUndoDelete}
-        canUndoDelete={
-          this.state.undoHistory.length > 0 &&
-          equals(output, this.state.undoTarget)
-        }
+        canUndoDelete={canUndo}
         onCopyClick={this.handleCopyClick}
         onRemoveClick={this.handleRemoveClick}
         onPlay={isLiveMode ? undefined : this.handlePlay}
-        onClick={isLiveMode ? undefined : this.handleOutputClick}
+        onClick={isLiveMode || imeLayout ? undefined : this.handleOutputClick}
         onKeyDown={this.handleOutputKeyDown}
         onSwitchLiveMode={this.handleSwitchLiveMode}
         symbols={this.state.translatedOutput}
@@ -433,10 +500,11 @@ export class OutputContainer extends Component {
   }
 }
 
-const mapStateToProps = ({ board, app, communicator }) => {
+const mapStateToProps = ({ board, app, communicator, speech }, ownProps) => {
   const personalImageRuntime = loadPersonalImageRuntime();
 
   return {
+    ...ownProps,
     output: applyPersonalImagePreferencesToItems(
       board.output,
       personalImageRuntime.preferences,
@@ -449,6 +517,7 @@ const mapStateToProps = ({ board, app, communicator }) => {
       communicator && communicator.activeCommunicatorId
     ]),
     isLiveMode: board.isLiveMode,
+    isSpeaking: Boolean(speech && speech.isSpeaking),
     navigationSettings: app.navigationSettings,
     increaseOutputButtons: app.displaySettings.increaseOutputButtons
   };

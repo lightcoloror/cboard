@@ -3,7 +3,6 @@ import PropTypes from 'prop-types';
 import keycode from 'keycode';
 import classNames from 'classnames';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
-import VolumeUpIcon from '@material-ui/icons/VolumeUp';
 import { Scanner, Scannable } from 'react-scannable';
 import TextField from '@material-ui/core/TextField';
 import Button from '@material-ui/core/Button';
@@ -11,7 +10,7 @@ import Dialog from '@material-ui/core/Dialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
-import Alert from '@material-ui/lab/Alert';
+import { Link } from 'react-router-dom';
 
 import FixedGrid from '../FixedGrid';
 import Grid from '../Grid';
@@ -21,24 +20,32 @@ import Navbar from './Navbar';
 import EditToolbar from './EditToolbar';
 import Tile from './Tile';
 import EmptyBoard from './EmptyBoard';
-import CommunicatorToolbar from '../Communicator/CommunicatorToolbar';
 import { DISPLAY_SIZE_GRID_COLS } from '../Settings/Display/Display.constants';
 import NavigationButtons from '../NavigationButtons';
 import EditGridButtons from '../EditGridButtons';
 import { DEFAULT_ROWS_NUMBER, DEFAULT_COLUMNS_NUMBER } from './Board.constants';
-
-import { Link } from 'react-router-dom';
-
 import messages from './Board.messages';
-
 import './Board.css';
 import BoardTour from './BoardTour/BoardTour';
 import ScrollButtons from '../ScrollButtons';
 import { NAVIGATION_BUTTONS_STYLE_SIDES } from '../Settings/Navigation/Navigation.constants';
-import ImprovePhraseOutput from './ImprovePhraseOutput';
 import CommunicationSupportFeature from './CommunicationSupport';
 import ActionPictogramIcon from './CommunicationSupport/ActionPictogramIcon';
+import EmergencyCommunicationDialog from './CommunicationSupport/EmergencyCommunicationDialog.component';
+import CommunicationAccessibilityDialog from './CommunicationSupport/CommunicationAccessibilityDialog.component';
+import CommunicationManagementDialog from './CommunicationSupport/CommunicationManagementDialog.component';
 import { WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
+
+import ExpressImeIcon from './ExpressImeIcons';
+import AsymmetricModeSwitch from './AsymmetricModeSwitch';
+import FullScreenSentenceDialog from './FullScreenSentenceDialog';
+import DraftRecoveryModal from './DraftRecoveryModal';
+import CandidateSentencesDialog, {
+  buildCandidateSentenceBatch,
+  synthesizeNaturalBaseSentence
+} from './CandidateSentencesDialog';
+import BoardMenuDrawer from './BoardMenuDrawer';
+
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
 import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
 import { applyPersonalImagePreferencesToItems } from '../../common/communicationSupport/personalImagePreferences';
@@ -46,15 +53,123 @@ import {
   createDisplayOrderingSnapshot,
   sortPictogramsForDisplay
 } from '../../common/communicationSupport/pictogramOrdering';
+import { createBoardDTO } from '../../common/communicationSupport/dto';
 import {
+  resolveCommunicationBoardName,
+  resolveCommunicationTileLabel
+} from '../../common/communicationSupport/resolvers';
+import { buildExpressionPictogramSuggestions } from '../../common/communicationSupport/pictogramSuggestions';
+import { hasResumableExpressionDraft } from '../../common/communicationSupport/expressionDraft';
+import {
+  addCommunicationSavedPhrase,
+  filterSavedPhrasesByLifeContext
+} from '../../common/communicationSupport/savedPhraseManagement';
+import {
+  buildRemotePreparedTileOutputItem,
+  getVisibleRemotePreparedBoards,
+  normalizeRemotePreparedBoardsState
+} from '../../common/communicationSupport/remotePreparedBoards';
+import {
+  appendCommunicationHistory,
   COMMUNICATION_PREFERENCES_CHANGED_EVENT,
+  createLocalExpressionDraft,
+  loadCommunicationHistory,
   loadCommunicationPreferences,
+  loadCommunicationSavedPhrases,
   loadPictogramOrdering,
-  recordPictogramUsage
+  loadRemotePreparedBoardsState,
+  overwriteCommunicationSavedPhrases,
+  recordPictogramUsage,
+  rejectRemotePreparedBoard,
+  saveCommunicationPreferences,
+  skipRemotePreparedBoard
 } from '../../common/communicationSupport/localData';
 
 const AUXILIARY_SWIPE_THRESHOLD = 12;
 const BOARD_TOP_TOLERANCE = 1;
+const CORE_MODE_STORAGE_KEY = 'tuyujia-last-tab';
+const GALLERY_NAME_STORAGE_KEY = 'tuyujia-active-gallery-id';
+const AUTO_READ_DEFAULT_SECONDS = 5;
+
+const STARTER_SAVED_PHRASES = [
+  {
+    id: 'starter-water',
+    sentence: '我要喝温水，用吸管。',
+    lifeContext: '日常',
+    output: [
+      {
+        id: 'pi-home-drink-water',
+        label: '我要喝水',
+        image: '/symbols/arasaac/picinterpreter-care/37207.png'
+      }
+    ]
+  },
+  {
+    id: 'starter-toilet',
+    sentence: '我想上厕所，请扶我一下。',
+    lifeContext: '日常',
+    output: [
+      {
+        id: 'pi-home-toilet',
+        label: '我想上厕所',
+        image: '/symbols/arasaac/picinterpreter-care/37331.png'
+      },
+      {
+        id: 'pi-home-help',
+        label: '帮帮我',
+        image: '/symbols/tuyujia/help-me.png'
+      }
+    ]
+  },
+  {
+    id: 'starter-pain',
+    sentence: '这里有点疼，请叫医生。',
+    lifeContext: '就医',
+    output: [
+      {
+        id: 'pi-home-pain',
+        label: '我痛',
+        image: '/symbols/arasaac/picinterpreter-care/2367.png'
+      },
+      {
+        id: 'pi-home-call-doctor',
+        label: '请叫医生',
+        image: '/symbols/arasaac/picinterpreter-care/32085.png'
+      }
+    ]
+  },
+  {
+    id: 'starter-repeat',
+    sentence: '请慢一点说，再说一次。',
+    lifeContext: '通用',
+    output: [
+      {
+        id: 'pi-home-repeat',
+        label: '再说一次',
+        image: '/symbols/tuyujia/say-it-again.svg'
+      }
+    ]
+  }
+];
+
+function readSavedCoreMode(initialCoreMode) {
+  if (initialCoreMode === 'express' || initialCoreMode === 'receive') {
+    return initialCoreMode;
+  }
+  try {
+    return window.localStorage.getItem(CORE_MODE_STORAGE_KEY) === 'express'
+      ? 'express'
+      : 'receive';
+  } catch (_) {
+    return 'receive';
+  }
+}
+
+function persistCoreMode(mode) {
+  try {
+    window.localStorage.setItem(CORE_MODE_STORAGE_KEY, mode);
+  } catch (_) {}
+}
 
 export class Board extends Component {
   static propTypes = {
@@ -63,46 +178,26 @@ export class Board extends Component {
       name: PropTypes.string,
       tiles: PropTypes.arrayOf(PropTypes.object)
     }),
+    boards: PropTypes.arrayOf(PropTypes.object),
+    communicator: PropTypes.object,
+    communicators: PropTypes.arrayOf(PropTypes.object),
+    switchBoard: PropTypes.func,
+    changeOutput: PropTypes.func,
+    cancelSpeech: PropTypes.func,
+    isSpeaking: PropTypes.bool,
     output: PropTypes.arrayOf(PropTypes.object),
-    /**
-     * @ignore
-     */
     className: PropTypes.string,
-    /**
-     *
-     */
     disableBackButton: PropTypes.bool,
-    /**
-     * Callback fired when board tiles are deleted
-     */
     onDeleteClick: PropTypes.func,
     deleteContextKey: PropTypes.string,
-    /**
-     * Callback fired when a board tile is focused
-     */
     onFocusTile: PropTypes.func,
-    /**
-     * Callback fired when a board tile is clicked
-     */
     onTileClick: PropTypes.func,
     onSaveBoardClick: PropTypes.func,
     editBoardTitle: PropTypes.func,
-    /**
-     *
-     */
     onLockNotify: PropTypes.func,
     onScannerActive: PropTypes.func,
-    /**
-     * Callback fired when requesting to load previous board
-     */
     onRequestPreviousBoard: PropTypes.func,
-    /**
-     * Callback fired when requesting to travel and load root board
-     */
     onRequestToRootBoard: PropTypes.func,
-    /**
-     *
-     */
     selectedTileIds: PropTypes.arrayOf(PropTypes.string),
     displaySettings: PropTypes.object,
     navigationSettings: PropTypes.object,
@@ -129,10 +224,19 @@ export class Board extends Component {
     personalImageIdentity: PropTypes.shape({
       patientId: PropTypes.string,
       workspaceId: PropTypes.string
-    })
+    }),
+    initialCoreMode: PropTypes.oneOf(['express', 'receive']),
+    onCoreModeChange: PropTypes.func,
+    onOpenEmergency: PropTypes.func,
+    onOpenClarification: PropTypes.func,
+    renderReceiveWorkspace: PropTypes.func,
+    renderClarificationOverlay: PropTypes.func
   };
 
   static defaultProps = {
+    boards: [],
+    communicator: null,
+    communicators: [],
     displaySettings: {
       uiSize: 'Standard',
       labelPosition: 'Below',
@@ -143,11 +247,18 @@ export class Board extends Component {
     scannerSettings: { active: false, delay: 2000, strategy: 'automatic' },
     selectedTileIds: [],
     output: [],
+    isSpeaking: false,
     emptyVoiceAlert: false,
     userData: {},
     demoMode: false,
     personalImagePreferences: [],
-    personalImageIdentity: { patientId: '', workspaceId: '' }
+    personalImageIdentity: { patientId: '', workspaceId: '' },
+    initialCoreMode: undefined,
+    onCoreModeChange: null,
+    onOpenEmergency: null,
+    onOpenClarification: null,
+    renderReceiveWorkspace: null,
+    renderClarificationOverlay: null
   };
 
   constructor(props) {
@@ -155,7 +266,46 @@ export class Board extends Component {
     const preferences = loadCommunicationPreferences();
     const initialOrdering = loadPictogramOrdering();
 
+    let savedGalleryId = '';
+    try {
+      savedGalleryId =
+        window.localStorage.getItem(GALLERY_NAME_STORAGE_KEY) || '';
+    } catch (_) {}
+
     this.state = {
+      coreMode: readSavedCoreMode(props.initialCoreMode),
+      dTab: 'keyboard',
+      phraseContext: '全部',
+      activeGalleryId: savedGalleryId,
+      customGalleryLabel: '',
+      menuDrawerOpen: false,
+      fullShowOpen: false,
+      fullShowMode: 'seq',
+      fullShowIndex: 0,
+      candidatesOpen: false,
+      candidateBatch: 0,
+      candidateItems: [],
+      confirmedCandidateId: null,
+      candidatesRejected: false,
+      candidateAuditionId: null,
+      candidateSavedScrollTop: 0,
+      autoReadCountdownSec: 0,
+      autoReadEnabled: preferences.selectedTileAutoReadEnabled === true,
+      emergencyOpen: false,
+      clarifyFallbackOpen: false,
+      clarifyReturnSource: null,
+      savedDScrollTop: 0,
+      accessibilityOpen: false,
+      managementOpen: false,
+      draftModalOpen: false,
+      pendingDraftRecord: null,
+      hasDeferredDraft: false,
+      localSpeaking: false,
+      toastMessage: '',
+      toastKind: 'check',
+      savedPhrases: [],
+      remotePreparedState: normalizeRemotePreparedBoardsState(null),
+      preferences,
       openTitleDialog: false,
       welcomeReopen: false,
       communicationOverlayOpen: false,
@@ -173,6 +323,13 @@ export class Board extends Component {
 
     this.boardContainerRef = React.createRef();
     this.fixedBoardContainerRef = React.createRef();
+    this.phrasesScrollerRef = React.createRef();
+    this.zoneAContentRef = React.createRef();
+    this.lastObservedScrollTop = 0;
+    this.toastTimer = null;
+    this.autoCountdownTimer = null;
+    this.localSpeakTimer = null;
+    this.draftService = null;
   }
 
   componentDidMount() {
@@ -181,7 +338,7 @@ export class Board extends Component {
       'tuyujia-speech-succeeded',
       this.handleSpeechSuccess
     );
-    if (this.props.scannerSettings.active) {
+    if (this.props.scannerSettings.active && this.props.onScannerActive) {
       this.props.onScannerActive();
     }
     window.addEventListener(
@@ -192,21 +349,35 @@ export class Board extends Component {
       '(max-width: 639px), (max-width: 950px) and (pointer: coarse)'
     );
     if (this.compactViewport?.addEventListener) {
-      this.compactViewport.addEventListener('change', this.updateCompactViewport);
+      this.compactViewport.addEventListener(
+        'change',
+        this.updateCompactViewport
+      );
     } else {
       this.compactViewport?.addListener?.(this.updateCompactViewport);
     }
     this.updateCompactViewport();
+
+    this.refreshLocalStores();
+    this.initializeDraftRecovery();
   }
 
   componentDidUpdate(previousProps, previousState) {
-    if (previousProps.board.id !== this.props.board.id) {
+    if (
+      previousProps.board &&
+      this.props.board &&
+      previousProps.board.id !== this.props.board.id
+    ) {
       this.endBoardSwipe();
+      this.lastObservedScrollTop = 0;
       const scroller = this.getBoardScroller();
       if (scroller) scroller.scrollTop = 0;
     }
 
-    if (!this.isPatientBrowsing() && this.state.boardAuxiliaryCollapsed) {
+    if (
+      (!this.isPatientBrowsing() || this.state.coreMode === 'receive') &&
+      this.state.boardAuxiliaryCollapsed
+    ) {
       this.endBoardSwipe();
       this.setState({ boardAuxiliaryCollapsed: false });
     }
@@ -217,6 +388,25 @@ export class Board extends Component {
     const nextOutputLength = Array.isArray(this.props.output)
       ? this.props.output.length
       : 0;
+
+    if (previousProps.output !== this.props.output) {
+      this.persistActiveExpressionDraft(this.props.output);
+      if (
+        this.state.candidatesOpen &&
+        nextOutputLength > 0 &&
+        prevOutputLength !== nextOutputLength
+      ) {
+        this.setState({
+          candidateItems: buildCandidateSentenceBatch(
+            this.props.output,
+            this.state.candidateBatch
+          ),
+          confirmedCandidateId: null,
+          candidatesRejected: false
+        });
+      }
+    }
+
     const sortModeChanged =
       previousState.pictogramSortMode !== this.state.pictogramSortMode;
     const roundEnded = prevOutputLength > 0 && nextOutputLength === 0;
@@ -240,6 +430,12 @@ export class Board extends Component {
   }
 
   componentWillUnmount() {
+    clearTimeout(this.toastTimer);
+    clearTimeout(this.localSpeakTimer);
+    if (this.autoCountdownTimer) {
+      clearInterval(this.autoCountdownTimer);
+      this.autoCountdownTimer = null;
+    }
     window.removeEventListener(
       'tuyujia-speech-failed',
       this.handleSpeechFailure
@@ -253,15 +449,176 @@ export class Board extends Component {
       this.handleCommunicationPreferencesChanged
     );
     if (this.compactViewport?.removeEventListener) {
-      this.compactViewport.removeEventListener('change', this.updateCompactViewport);
+      this.compactViewport.removeEventListener(
+        'change',
+        this.updateCompactViewport
+      );
     } else {
       this.compactViewport?.removeListener?.(this.updateCompactViewport);
     }
   }
 
+  refreshLocalStores = () => {
+    try {
+      const savedPhrases = loadCommunicationSavedPhrases();
+      const remotePreparedState =
+        typeof loadRemotePreparedBoardsState === 'function'
+          ? loadRemotePreparedBoardsState()
+          : normalizeRemotePreparedBoardsState(null);
+      this.setState({
+        savedPhrases: Array.isArray(savedPhrases) ? savedPhrases : [],
+        remotePreparedState: normalizeRemotePreparedBoardsState(
+          remotePreparedState
+        )
+      });
+    } catch (_) {}
+  };
+
+  initializeDraftRecovery = () => {
+    try {
+      if (typeof createLocalExpressionDraft !== 'function') return;
+      this.draftService = createLocalExpressionDraft();
+      if (!this.draftService || typeof this.draftService.load !== 'function') {
+        return;
+      }
+      const loaded = this.draftService.load();
+      if (hasResumableExpressionDraft(loaded)) {
+        this.setState({
+          pendingDraftRecord: loaded,
+          draftModalOpen: true,
+          hasDeferredDraft: false
+        });
+      }
+    } catch (_) {}
+  };
+
+  persistActiveExpressionDraft = outputItems => {
+    if (!this.draftService || this.state.draftModalOpen) return;
+    const list = Array.isArray(outputItems)
+      ? outputItems.filter(item => item && typeof item.label === 'string')
+      : [];
+    try {
+      if (!list.length) {
+        if (!this.state.hasDeferredDraft) {
+          this.draftService.discard();
+        }
+        return;
+      }
+      const sentence = synthesizeNaturalBaseSentence(list);
+      this.draftService.save({
+        pipeline: {
+          contractVersion: 1,
+          outputSnapshot: list.map(item => ({
+            id: item.id || item.label,
+            label: item.label,
+            image: item.image || '',
+            vocalization: item.vocalization || ''
+          })),
+          candidateSentences: sentence ? [sentence] : [],
+          selectedIndex: null
+        },
+        rejected: false,
+        candidateFeedbackEntries: []
+      });
+    } catch (_) {}
+  };
+
+  handleDraftContinue = () => {
+    const record = this.state.pendingDraftRecord;
+    const cards = record?.snapshot?.pipeline?.outputSnapshot || [];
+    this.setState({
+      draftModalOpen: false,
+      pendingDraftRecord: null,
+      hasDeferredDraft: false
+    });
+    if (cards.length && this.props.changeOutput) {
+      this.props.changeOutput(cards);
+    }
+    this.setCoreMode('express', false);
+    this.showToast('已恢复未完成表达', 'check');
+  };
+
+  handleDraftDefer = () => {
+    this.setState({
+      draftModalOpen: false,
+      hasDeferredDraft: Boolean(this.state.pendingDraftRecord)
+    });
+    this.showToast('已收进草稿箱，主屏保持清爽', 'info');
+  };
+
+  handleDraftDiscard = () => {
+    try {
+      this.draftService?.discard?.();
+    } catch (_) {}
+    this.setState({
+      draftModalOpen: false,
+      pendingDraftRecord: null,
+      hasDeferredDraft: false
+    });
+    if (this.props.changeOutput && (this.props.output || []).length) {
+      this.props.changeOutput([]);
+    }
+    this.showToast('已丢弃草稿，开始新表达', 'undo');
+  };
+
+  showToast = (message, kind = 'check') => {
+    if (!message) return;
+    clearTimeout(this.toastTimer);
+    this.setState({ toastMessage: message, toastKind: kind });
+    this.toastTimer = setTimeout(() => {
+      this.setState({ toastMessage: '' });
+    }, 2200);
+  };
+
+  setCoreMode = (nextMode, announce = true) => {
+    if (nextMode !== 'express' && nextMode !== 'receive') return;
+    if (this.state.coreMode === nextMode) return;
+    persistCoreMode(nextMode);
+    this.setState(
+      {
+        coreMode: nextMode,
+        ...(nextMode === 'receive' ? { boardAuxiliaryCollapsed: false } : {})
+      },
+      () => {
+        if (this.props.onCoreModeChange) {
+          this.props.onCoreModeChange(nextMode);
+        }
+        if (announce) {
+          this.showToast(
+            nextMode === 'receive'
+              ? '已切至：我说，出图给他看'
+              : '已切至：他点图，帮他说',
+            'check'
+          );
+        }
+      }
+    );
+  };
+
+  setDTab = nextTab => {
+    if (nextTab !== 'keyboard' && nextTab !== 'phrases') return;
+    if (this.state.dTab === nextTab) return;
+    if (nextTab === 'phrases') {
+      this.refreshLocalStores();
+    }
+    this.lastObservedScrollTop = 0;
+    this.setState({ dTab: nextTab }, () => {
+      const scroller = this.getActiveDScroller();
+      if (scroller) scroller.scrollTop = 0;
+      this.showToast(
+        nextTab === 'phrases'
+          ? '已切至：常用句'
+          : `已切至：${this.getActiveGalleryName()}`,
+        'check'
+      );
+    });
+  };
+
   updateCompactViewport = () => {
     const compactViewport = Boolean(this.compactViewport?.matches);
-    if (compactViewport !== this.state.compactViewport) this.setState({ compactViewport });
+    if (compactViewport !== this.state.compactViewport) {
+      this.setState({ compactViewport });
+    }
   };
 
   isPatientBrowsing = () =>
@@ -269,17 +626,88 @@ export class Board extends Component {
     !this.props.isSelecting &&
     !this.props.isSaving;
 
+  isAnyOverlayLocked = () =>
+    Boolean(
+      this.state.communicationOverlayOpen ||
+        this.state.menuDrawerOpen ||
+        this.state.fullShowOpen ||
+        this.state.candidatesOpen ||
+        this.state.emergencyOpen ||
+        this.state.clarifyFallbackOpen ||
+        this.state.draftModalOpen
+    );
+
   getBoardScroller = () =>
-    (this.props.board.isFixed ? this.fixedBoardContainerRef : this.boardContainerRef)
-      .current;
+    (this.props.board?.isFixed
+      ? this.fixedBoardContainerRef
+      : this.boardContainerRef
+    ).current;
+
+  getActiveDScroller = () =>
+    this.state.dTab === 'phrases'
+      ? this.phrasesScrollerRef.current
+      : this.getBoardScroller();
+
+  setZoneACollapsed = collapsed => {
+    if (this.state.coreMode === 'receive' && collapsed) return;
+    if (collapsed && this.zoneAContentRef.current) {
+      if (
+        typeof document !== 'undefined' &&
+        this.zoneAContentRef.current.contains?.(document.activeElement)
+      ) {
+        this.getActiveDScroller()?.focus?.({ preventScroll: true });
+      }
+    }
+    if (this.state.boardAuxiliaryCollapsed === collapsed) return;
+    this.setState({ boardAuxiliaryCollapsed: collapsed });
+  };
+
+  handleDZoneScroll = event => {
+    if (!this.isPatientBrowsing() || this.state.coreMode === 'receive') return;
+    if (this.isAnyOverlayLocked()) return;
+    const st = Number(event?.currentTarget?.scrollTop ?? 0);
+    if (
+      st > this.lastObservedScrollTop + 2 &&
+      st > 6 &&
+      !this.state.boardAuxiliaryCollapsed
+    ) {
+      this.setZoneACollapsed(true);
+    }
+    // Mid-scroll upward return NEVER auto-expands Zone A!
+    this.lastObservedScrollTop = st;
+  };
+
+  handleDZoneWheel = event => {
+    if (!this.isPatientBrowsing() || this.state.coreMode === 'receive') return;
+    if (this.isAnyOverlayLocked()) return;
+    const dy = Number(event?.deltaY ?? 0);
+    const scroller = this.getActiveDScroller();
+    const scrollTop = Number(scroller?.scrollTop ?? 0);
+    if (dy > 4 && !this.state.boardAuxiliaryCollapsed) {
+      this.setZoneACollapsed(true);
+    } else if (
+      dy < -8 &&
+      this.state.boardAuxiliaryCollapsed &&
+      scrollTop <= BOARD_TOP_TOLERANCE
+    ) {
+      this.setZoneACollapsed(false);
+    }
+  };
 
   startBoardSwipe = ({ touches }) => {
     this.endBoardSwipe();
-    if (!this.isPatientBrowsing() || this.state.communicationOverlayOpen ||
-        touches.length !== 1) return;
+    if (
+      !this.isPatientBrowsing() ||
+      this.state.coreMode === 'receive' ||
+      this.isAnyOverlayLocked() ||
+      !touches ||
+      touches.length !== 1
+    ) {
+      return;
+    }
     const { identifier, clientX, clientY } = touches[0];
     this.boardSwipe = { identifier, clientX, clientY, pullOrigin: null };
-    if (this.getBoardScroller()?.scrollTop <= BOARD_TOP_TOLERANCE) {
+    if ((this.getActiveDScroller()?.scrollTop ?? 0) <= BOARD_TOP_TOLERANCE) {
       this.boardSwipe.pullOrigin = clientY;
     }
   };
@@ -287,8 +715,14 @@ export class Board extends Component {
   moveBoardSwipe = ({ touches }) => {
     const swipe = this.boardSwipe;
     if (!swipe) return;
-    if (touches.length !== 1 || touches[0].identifier !== swipe.identifier ||
-        !this.isPatientBrowsing() || this.state.communicationOverlayOpen) {
+    if (
+      !touches ||
+      touches.length !== 1 ||
+      touches[0].identifier !== swipe.identifier ||
+      !this.isPatientBrowsing() ||
+      this.state.coreMode === 'receive' ||
+      this.isAnyOverlayLocked()
+    ) {
       this.endBoardSwipe();
       return;
     }
@@ -304,20 +738,20 @@ export class Board extends Component {
     if (!this.state.boardAuxiliaryCollapsed) {
       if (deltaY > -AUXILIARY_SWIPE_THRESHOLD) return;
       this.endBoardSwipe();
-      this.setState({ boardAuxiliaryCollapsed: true });
+      this.setZoneACollapsed(true);
       return;
     }
 
-    // Start measuring a pull only after the real grid scroller reaches its top.
-    // Scrolling, momentum and a layout-induced clamp alone cannot reopen the bars.
-    if (!(this.getBoardScroller()?.scrollTop <= BOARD_TOP_TOLERANCE)) {
+    // Start measuring a pull only after the real scroller reaches its top.
+    // Mid-scroll upward return NEVER reopens Zone A.
+    if (!((this.getActiveDScroller()?.scrollTop ?? 0) <= BOARD_TOP_TOLERANCE)) {
       swipe.pullOrigin = null;
       return;
     }
     swipe.pullOrigin = Math.min(swipe.pullOrigin ?? clientY, clientY);
     if (clientY - swipe.pullOrigin < AUXILIARY_SWIPE_THRESHOLD) return;
     this.endBoardSwipe();
-    this.setState({ boardAuxiliaryCollapsed: false });
+    this.setZoneACollapsed(false);
   };
 
   endBoardSwipe = () => {
@@ -337,6 +771,8 @@ export class Board extends Component {
     const preferences =
       (event && event.detail) || loadCommunicationPreferences();
     this.setState(prevState => ({
+      preferences,
+      autoReadEnabled: preferences.selectedTileAutoReadEnabled === true,
       pictogramSortMode: preferences.pictogramSortMode,
       ...(prevState.pictogramSortMode !== preferences.pictogramSortMode
         ? {
@@ -365,14 +801,468 @@ export class Board extends Component {
     }));
   };
 
+  speakText = text => {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    clearTimeout(this.localSpeakTimer);
+    this.setState({ localSpeaking: true });
+    const estMs = Math.max(2200, Math.min(6000, Array.from(clean).length * 300));
+    try {
+      if (typeof this.props.speak === 'function') {
+        this.props.speak(clean, () => {
+          clearTimeout(this.localSpeakTimer);
+          this.setState({ localSpeaking: false, candidateAuditionId: null });
+        });
+      }
+    } catch (_) {}
+    this.localSpeakTimer = setTimeout(() => {
+      this.setState({ localSpeaking: false, candidateAuditionId: null });
+    }, estMs);
+  };
+
+  stopAllSpeech = (silent = false) => {
+    clearTimeout(this.localSpeakTimer);
+    if (this.props.cancelSpeech) {
+      this.props.cancelSpeech();
+    } else {
+      try {
+        window.speechSynthesis?.cancel?.();
+      } catch (_) {}
+    }
+    this.setState({ localSpeaking: false, candidateAuditionId: null });
+    if (!silent) {
+      this.showToast('已立即停止播报', 'undo');
+    }
+  };
+
+  getCurrentSentenceText = () => {
+    const list = this.props.output || [];
+    if (!list.length) return '';
+    return synthesizeNaturalBaseSentence(list);
+  };
+
+  getAvailableGalleries = () => {
+    const { boards, communicator, communicators, board, intl } = this.props;
+    const items = [];
+    const seen = new Set();
+
+    const rootBoardId = communicator?.rootBoard || 'root';
+    const rootBoard =
+      (boards || []).find(b => b && b.id === rootBoardId) || board;
+    const defaultName =
+      rootBoard && rootBoard.name && rootBoard.name !== 'Cboard Classic Home'
+        ? resolveBoardName(rootBoard, intl)
+        : '默认图库';
+
+    items.push({
+      id: rootBoard?.id || 'root',
+      boardId: rootBoard?.id || 'root',
+      name: defaultName || '默认图库',
+      description: '标准高频核心词与分类子板',
+      isCustom: false
+    });
+    seen.add(items[0].id);
+
+    (communicators || []).forEach(comm => {
+      if (!comm || !comm.rootBoard || seen.has(comm.rootBoard)) return;
+      seen.add(comm.rootBoard);
+      items.push({
+        id: comm.rootBoard,
+        boardId: comm.rootBoard,
+        name: comm.name || '常用沟通图库',
+        description: '家属配置沟通图板',
+        isCustom: true
+      });
+    });
+
+    const commBoardIds = Array.isArray(communicator?.boards)
+      ? communicator.boards
+      : [];
+    (boards || []).forEach(b => {
+      if (!b || !b.id || seen.has(b.id)) return;
+      const isPersonalOrFeatured =
+        commBoardIds.includes(b.id) && (!b.hidden || b.author !== 'Cboard');
+      if (!isPersonalOrFeatured) return;
+      seen.add(b.id);
+      const resolved = resolveBoardName(b, intl) || b.name || '自定义图库';
+      items.push({
+        id: b.id,
+        boardId: b.id,
+        name: resolved === 'home' ? '默认图库' : resolved,
+        description: `共 ${(b.tiles || []).length} 张图卡`,
+        isCustom: true
+      });
+    });
+
+    return items.slice(0, 8);
+  };
+
+  getActiveGalleryName = () => {
+    if (this.state.customGalleryLabel) return this.state.customGalleryLabel;
+    const galleries = this.getAvailableGalleries();
+    const matched = galleries.find(
+      g =>
+        g.id === this.state.activeGalleryId || g.boardId === this.props.board?.id
+    );
+    if (matched) return matched.name;
+    return galleries[0]?.name || '默认图库';
+  };
+
+  handleSelectGallery = gallery => {
+    if (!gallery) return;
+    try {
+      window.localStorage.setItem(GALLERY_NAME_STORAGE_KEY, gallery.id);
+    } catch (_) {}
+    this.setState({
+      activeGalleryId: gallery.id,
+      customGalleryLabel: gallery.name,
+      dTab: 'keyboard'
+    });
+    this.setCoreMode('express', false);
+    if (this.props.switchBoard && gallery.boardId) {
+      this.props.switchBoard(gallery.boardId);
+    }
+    this.showToast(`当前图库已切换为：${gallery.name}`, 'check');
+  };
+
+  handleAddTileToOutput = tile => {
+    if (!tile) return;
+    const resolved = {
+      ...tile,
+      label:
+        tile.label ||
+        resolveTileLabel(tile, this.props.intl) ||
+        tile.vocalization ||
+        ''
+    };
+    const boardId = tile.boardId || this.props.board?.id || 'root';
+    this.handlePictogramUsed(boardId, resolved.id);
+    this.setCoreMode('express', false);
+    if (this.props.changeOutput) {
+      this.props.changeOutput([...(this.props.output || []), resolved]);
+    } else if (this.props.onTileClick) {
+      this.props.onTileClick(resolved);
+    }
+  };
+
+  handleOpenEmergency = () => {
+    this.cancelAutoCountdown(false);
+    this.stopAllSpeech(true);
+    if (this.props.onOpenEmergency) {
+      this.props.onOpenEmergency();
+      return;
+    }
+    this.setState({ emergencyOpen: true });
+  };
+
+  handleOpenFullShow = () => {
+    if (!(this.props.output || []).length) {
+      this.showToast('请先点选图卡', 'warn');
+      return;
+    }
+    this.setState({
+      fullShowOpen: true,
+      fullShowMode: 'seq',
+      fullShowIndex: 0
+    });
+  };
+
+  handleSaveCurrentSentenceToPhrases = (customSentence, customTokens) => {
+    const tokens = Array.isArray(customTokens)
+      ? customTokens
+      : this.props.output || [];
+    const sentence =
+      customSentence || this.getCurrentSentenceText();
+    if (!tokens.length && !sentence) {
+      this.showToast('当前没有可收藏的句子', 'warn');
+      return;
+    }
+    try {
+      const current = loadCommunicationSavedPhrases();
+      const result = addCommunicationSavedPhrase(current, {
+        sentence,
+        output: tokens,
+        lifeContext: '日常'
+      });
+      if (result.changed) {
+        overwriteCommunicationSavedPhrases(result.items, {
+          expectedPhrases: current
+        });
+      }
+      this.refreshLocalStores();
+      this.showToast('已收藏到「常用句」', 'check');
+    } catch (_) {
+      this.showToast('收藏未成功，请稍后重试', 'warn');
+    }
+  };
+
+  // ==========================================================================
+  // Patient "整理成一句话 / 候选句播报" Full Closed Loop
+  // ==========================================================================
+  cancelAutoCountdown = (announce = false) => {
+    if (this.autoCountdownTimer) {
+      clearInterval(this.autoCountdownTimer);
+      this.autoCountdownTimer = null;
+    }
+    if (this.state.autoReadCountdownSec !== 0) {
+      this.setState({ autoReadCountdownSec: 0 });
+    }
+    if (announce) {
+      this.showToast('已取消自动朗读倒计时，未误播', 'undo');
+    }
+  };
+
+  startAutoCountdown = () => {
+    this.cancelAutoCountdown(false);
+    const list = this.props.output || [];
+    if (!list.length) {
+      this.showToast('请先点选图卡', 'warn');
+      return;
+    }
+    this.setState({ autoReadCountdownSec: AUTO_READ_DEFAULT_SECONDS });
+    this.autoCountdownTimer = setInterval(() => {
+      this.setState(prev => {
+        const next = prev.autoReadCountdownSec - 1;
+        if (next <= 0) {
+          clearInterval(this.autoCountdownTimer);
+          this.autoCountdownTimer = null;
+          // Strictly speak ONLY patient's own selected cards, NEVER unconfirmed candidates!
+          const literalCardsText = (this.props.output || [])
+            .map(item => item && (item.vocalization || item.label))
+            .filter(Boolean)
+            .join('，');
+          if (literalCardsText) {
+            this.speakText(literalCardsText);
+          }
+          return { autoReadCountdownSec: 0 };
+        }
+        return { autoReadCountdownSec: next };
+      });
+    }, 1000);
+  };
+
+  handleOpenCandidates = () => {
+    const list = this.props.output || [];
+    if (!list.length) {
+      this.showToast('请先点选至少 1 张图卡再整理成句', 'warn');
+      return;
+    }
+    const items = buildCandidateSentenceBatch(list, 0);
+    this.setState(
+      {
+        candidatesOpen: true,
+        candidateBatch: 0,
+        candidateItems: items,
+        confirmedCandidateId: null,
+        candidatesRejected: false,
+        candidateAuditionId: null,
+        candidateSavedScrollTop: 0
+      },
+      () => {
+        if (this.state.autoReadEnabled) {
+          this.startAutoCountdown();
+        }
+      }
+    );
+  };
+
+  handleCloseCandidates = () => {
+    this.cancelAutoCountdown(false);
+    this.setState({ candidatesOpen: false });
+  };
+
+  handleRefreshCandidateBatch = () => {
+    this.cancelAutoCountdown(false);
+    const nextBatch = this.state.candidateBatch + 1;
+    this.setState({
+      candidateBatch: nextBatch,
+      candidateItems: buildCandidateSentenceBatch(
+        this.props.output || [],
+        nextBatch
+      ),
+      confirmedCandidateId: null,
+      candidatesRejected: false,
+      candidateAuditionId: null
+    });
+    this.showToast('已换一批自然中文候选句（原选图卡保留）', 'info');
+  };
+
+  handleToggleAutoRead = () => {
+    const nextEnabled = !this.state.autoReadEnabled;
+    if (!nextEnabled) this.cancelAutoCountdown(false);
+    const nextPrefs = {
+      ...this.state.preferences,
+      selectedTileAutoReadEnabled: nextEnabled
+    };
+    try {
+      saveCommunicationPreferences(nextPrefs);
+    } catch (_) {}
+    this.setState({ autoReadEnabled: nextEnabled, preferences: nextPrefs });
+    this.showToast(
+      nextEnabled
+        ? '已开启亲选自动朗读（仅读原选图卡）'
+        : '已关闭亲选自动朗读',
+      'info'
+    );
+  };
+
+  handleAuditionCandidate = candidate => {
+    if (!candidate) return;
+    this.cancelAutoCountdown(false);
+    const currentlySpeaking = Boolean(
+      (this.props.isSpeaking || this.state.localSpeaking) &&
+        this.state.candidateAuditionId === candidate.id
+    );
+    if (currentlySpeaking) {
+      this.stopAllSpeech(false);
+      return;
+    }
+    // Audition ONLY plays audio — NEVER locks or records confirmation!
+    this.setState({ candidateAuditionId: candidate.id });
+    this.speakText(candidate.text);
+  };
+
+  handleConfirmCandidateByPatient = candidateId => {
+    this.cancelAutoCountdown(false);
+    const cur = this.state.candidateItems.find(c => c.id === candidateId);
+    if (!cur) return;
+    this.setState({
+      confirmedCandidateId: cur.id,
+      candidatesRejected: false
+    });
+    try {
+      appendCommunicationHistory({
+        contractVersion: 1,
+        direction: 'express',
+        recordStatus: 'confirmed',
+        sentence: cur.text,
+        labels: (this.props.output || []).map(item => item.label),
+        output: this.props.output || [],
+        confirmationEvidence: {
+          operator: 'self',
+          basis: 'self',
+          proposal: 'local',
+          identityVerified: false
+        }
+      });
+    } catch (_) {}
+    this.showToast(`TA 本人已锁定确认：「${cur.text}」（可随时改口）`, 'check');
+  };
+
+  handleOverturnCandidate = () => {
+    this.setState({ confirmedCandidateId: null });
+    this.showToast('已改口撤回锁定，可重选或进一起澄清', 'undo');
+  };
+
+  handleRejectAllCandidates = () => {
+    this.cancelAutoCountdown(false);
+    this.stopAllSpeech(true);
+    this.setState({
+      candidatesRejected: true,
+      confirmedCandidateId: null
+    });
+    this.showToast('已拒绝这组候选句（原图序保留，可撤销或进一起澄清）', 'warn');
+  };
+
+  handleUndoRejectCandidates = () => {
+    this.setState({ candidatesRejected: false });
+    this.showToast('已撤销拒绝，恢复候选句列表', 'undo');
+  };
+
+  handleShowCandidatePaged = candidateIndex => {
+    this.cancelAutoCountdown(false);
+    this.setState({
+      candidatesOpen: false,
+      fullShowOpen: true,
+      fullShowMode: 'candidate',
+      fullShowIndex: candidateIndex
+    });
+  };
+
+  handleCloseFullShow = () => {
+    const wasCandidate = this.state.fullShowMode === 'candidate';
+    this.setState({
+      fullShowOpen: false,
+      ...(wasCandidate ? { candidatesOpen: true } : {})
+    });
+  };
+
+  handleOpenClarification = (source = 'express') => {
+    this.cancelAutoCountdown(false);
+    this.stopAllSpeech(true);
+    const scroller = this.getActiveDScroller();
+    const savedDScrollTop = Number(scroller?.scrollTop ?? 0);
+
+    if (source === 'candidates') {
+      this.setState({ candidatesOpen: false });
+    } else if (source === 'show') {
+      this.setState({ fullShowOpen: false });
+    }
+
+    const payload = {
+      source,
+      output: this.props.output || [],
+      sentence: this.getCurrentSentenceText(),
+      onReturn: () => this.handleReturnFromClarification(source, savedDScrollTop)
+    };
+
+    if (this.props.onOpenClarification) {
+      this.props.onOpenClarification(payload);
+      return;
+    }
+
+    this.setState({
+      clarifyFallbackOpen: true,
+      clarifyReturnSource: source,
+      savedDScrollTop
+    });
+  };
+
+  handleReturnFromClarification = (
+    source = this.state.clarifyReturnSource,
+    savedScroll = this.state.savedDScrollTop
+  ) => {
+    this.setState(
+      {
+        clarifyFallbackOpen: false,
+        clarifyReturnSource: null,
+        ...(source === 'candidates'
+          ? { candidatesOpen: true }
+          : source === 'show'
+          ? { fullShowOpen: true }
+          : {})
+      },
+      () => {
+        if (source !== 'candidates' && source !== 'show') {
+          const scroller = this.getActiveDScroller();
+          if (scroller) scroller.scrollTop = savedScroll || 0;
+        }
+      }
+    );
+  };
+
+  handleWelcomePath = pathKey => {
+    if (pathKey === 'express') {
+      this.setCoreMode('express', false);
+      this.setState({ dTab: 'keyboard' });
+    } else if (pathKey === 'understand') {
+      if ((this.props.output || []).length > 0) {
+        this.setCoreMode('express', false);
+        this.handleOpenFullShow();
+      } else {
+        this.setCoreMode('receive', false);
+      }
+    } else if (pathKey === 'help') {
+      this.handleOpenEmergency();
+    }
+  };
+
   handleTileClick = tile => {
     const { board, onTileClick, isSelecting } = this.props;
 
     if (tile.loadBoard && !isSelecting) {
-      const boardComponentRef = this.props.board.isFixed
-        ? 'fixedBoardContainerRef'
-        : 'boardContainerRef';
-      this[boardComponentRef].current.scrollTop = 0;
+      const scroller = this.getBoardScroller();
+      if (scroller) scroller.scrollTop = 0;
     }
     if (!tile.loadBoard && !isSelecting) {
       this.handlePictogramUsed(board.id, tile.id);
@@ -381,10 +1271,10 @@ export class Board extends Component {
   };
 
   getManualBoardTiles(board) {
-    const sourceTiles = Array.isArray(board.tiles) ? board.tiles : [];
+    const sourceTiles = Array.isArray(board?.tiles) ? board.tiles : [];
     const byId = new Map(sourceTiles.map(tile => [tile.id, tile]));
     const explicitIds =
-      board.grid && Array.isArray(board.grid.order)
+      board?.grid && Array.isArray(board.grid.order)
         ? board.grid.order.reduce(
             (ids, row) =>
               ids.concat(
@@ -404,7 +1294,7 @@ export class Board extends Component {
       this.getManualBoardTiles(board),
       sortMode,
       this.state.displayPictogramOrdering,
-      board.id
+      board?.id
     );
   }
 
@@ -416,15 +1306,53 @@ export class Board extends Component {
     );
   }
 
+  buildZoneCSuggestions(displayBoardTiles) {
+    const { boards, board, output, intl } = this.props;
+    const boardList =
+      Array.isArray(boards) && boards.length
+        ? boards
+        : board
+        ? [board]
+        : [];
+    try {
+      const dtos = boardList.map(b =>
+        createBoardDTO(b, {
+          resolveName: src => resolveCommunicationBoardName(src, intl),
+          resolveTileLabel: src => resolveCommunicationTileLabel(src, intl)
+        })
+      );
+      const result = buildExpressionPictogramSuggestions(
+        dtos,
+        output || [],
+        this.state.pictogramOrdering,
+        {
+          activeBoardId: board?.id,
+          limit: 8
+        }
+      );
+      if (result && Array.isArray(result.tiles) && result.tiles.length > 0) {
+        return result.tiles;
+      }
+    } catch (_) {}
+
+    return (displayBoardTiles || [])
+      .filter(tile => tile && !tile.loadBoard)
+      .slice(0, 6)
+      .map(tile => ({
+        ...tile,
+        boardId: board?.id || 'root',
+        label: resolveTileLabel(tile, intl)
+      }));
+  }
+
   handleTileFocus = tileId => {
     const { onFocusTile, board } = this.props;
-    onFocusTile(tileId, board.id);
+    if (onFocusTile) onFocusTile(tileId, board.id);
   };
 
   handleBoardKeyUp = event => {
     const { onRequestPreviousBoard } = this.props;
-
-    if (event.keyCode === keycode('esc')) {
+    if (event.keyCode === keycode('esc') && onRequestPreviousBoard) {
       onRequestPreviousBoard();
     }
   };
@@ -573,11 +1501,161 @@ export class Board extends Component {
     );
   };
 
+  renderExpandTopCue(auxiliaryCollapsed) {
+    if (!auxiliaryCollapsed) return null;
+    return (
+      <button
+        type="button"
+        className="Board__expandTopCue"
+        onClick={() => this.setZoneACollapsed(false)}
+      >
+        <ExpressImeIcon kind="pullDown" size={20} />
+        <span>下拉或点此展开顶栏（菜单 / 我说出图）</span>
+      </button>
+    );
+  }
+
+  renderSavedPhrasesPane(auxiliaryCollapsed) {
+    const rawSaved = this.state.savedPhrases || [];
+    const allPhrases = rawSaved.length > 0 ? rawSaved : STARTER_SAVED_PHRASES;
+    const contextOptions = [
+      { key: '全部', icon: 'allCards' },
+      { key: '日常', icon: 'home' },
+      { key: '就医', icon: 'medical' },
+      { key: '通用', icon: 'savedPhrases' }
+    ];
+    const activeCtx = this.state.phraseContext || '全部';
+    const filtered =
+      activeCtx === '全部'
+        ? allPhrases
+        : filterSavedPhrasesByLifeContext(allPhrases, activeCtx);
+
+    return (
+      <div
+        className="Board__phrasesScroll"
+        ref={this.phrasesScrollerRef}
+        tabIndex={0}
+        onScroll={this.handleDZoneScroll}
+        onWheel={this.handleDZoneWheel}
+        onTouchStart={this.startBoardSwipe}
+        onTouchMove={this.moveBoardSwipe}
+        onTouchEnd={this.endBoardSwipe}
+        onTouchCancel={this.endBoardSwipe}
+      >
+        {this.renderExpandTopCue(auxiliaryCollapsed)}
+        <div
+          className="Board__phraseFilters"
+          role="group"
+          aria-label="常用句情境筛选"
+        >
+          {contextOptions.map(ctx => (
+            <button
+              key={ctx.key}
+              type="button"
+              className={classNames('Board__phraseFilterBtn', {
+                'is-active': activeCtx === ctx.key
+              })}
+              aria-pressed={activeCtx === ctx.key}
+              onClick={() => this.setState({ phraseContext: ctx.key })}
+            >
+              <ExpressImeIcon kind={ctx.icon} size={16} />
+              <span>{ctx.key}</span>
+            </button>
+          ))}
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="ExpressImeEmptyCard" role="status">
+            <ExpressImeIcon kind="star" size={28} />
+            <span>该情境下暂无常用句，可在选好句子后点「更多 → 收藏到常用句」。</span>
+          </div>
+        ) : (
+          filtered.map((phraseItem, pIdx) => {
+            const tokens = Array.isArray(phraseItem.output)
+              ? phraseItem.output
+              : [];
+            return (
+              <div
+                key={phraseItem.id || `${phraseItem.sentence}-${pIdx}`}
+                className="Board__phraseCard"
+              >
+                <div className="Board__phraseMain">
+                  {tokens.length > 0 && (
+                    <div
+                      className="Board__phraseSeq"
+                      aria-label="图卡序列预览"
+                    >
+                      {tokens.slice(0, 4).map((tk, tIdx) => (
+                        <React.Fragment key={`${tk.id || tk.label}-${tIdx}`}>
+                          {tIdx > 0 && (
+                            <span
+                              className="ExpressImeSeqArrow"
+                              aria-hidden="true"
+                            >
+                              →
+                            </span>
+                          )}
+                          <span className="Board__phraseSeqChip">
+                            {tk.image ? (
+                              <img src={tk.image} alt="" />
+                            ) : (
+                              <ExpressImeIcon kind="textCard" size={18} />
+                            )}
+                            <span>{tk.label}</span>
+                          </span>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  )}
+                  <div className="Board__phraseText">{phraseItem.sentence}</div>
+                  <div className="Board__phraseMeta">
+                    <ExpressImeIcon kind="star" size={14} />
+                    <span>
+                      {`${phraseItem.lifeContext || '日常'} · 永久保存`}
+                    </span>
+                  </div>
+                </div>
+                <div className="Board__phraseActs">
+                  <button
+                    type="button"
+                    className="Board__phraseActBtn"
+                    onClick={() => {
+                      const nextTokens = tokens.length
+                        ? tokens.map(t => ({ ...t }))
+                        : [{ id: phraseItem.id || 'phrase', label: phraseItem.sentence, image: '' }];
+                      if (this.props.changeOutput) {
+                        this.props.changeOutput(nextTokens);
+                      }
+                      this.showToast('已填入输出句栏', 'check');
+                    }}
+                  >
+                    <ExpressImeIcon kind="upIn" size={16} />
+                    <span>上屏</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="Board__phraseActBtn Board__phraseActBtn--play"
+                    onClick={() => this.speakText(phraseItem.sentence)}
+                  >
+                    <ExpressImeIcon kind="speak" size={16} />
+                    <span>播报</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    );
+  }
+
   render() {
     const {
       board,
+      boards,
       intl,
       userData,
+      output,
       disableBackButton,
       isLocked,
       isSaving,
@@ -599,7 +1677,6 @@ export class Board extends Component {
       navigationSettings,
       deactivateScanner,
       publishBoard,
-      offlineVoiceAlert,
       onAddRemoveRow,
       onAddRemoveColumn,
       onTileDrop,
@@ -611,9 +1688,7 @@ export class Board extends Component {
       onPasteTiles,
       setIsScroll,
       isScroll,
-      totalRows,
-      improvedPhrase,
-      speak
+      totalRows
     } = this.props;
 
     const activePictogramSortMode = isSelecting
@@ -624,18 +1699,58 @@ export class Board extends Component {
       activePictogramSortMode
     );
     const tiles = this.renderTiles(displayBoardTiles);
-    const displayCols = DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
+    const displayCols =
+      DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const patientBrowsing = this.isPatientBrowsing();
-    const auxiliaryCollapsed = patientBrowsing && this.state.boardAuxiliaryCollapsed;
-    // Keep the first two communication choices side by side on a phone.
-    const cols = patientBrowsing && displayCols?.xxs === 1
-      ? { ...displayCols, xs: 2, xxs: 2 }
-      : displayCols;
-    const isLoggedIn = !!userData.email;
+    const isReceiveMode = this.state.coreMode === 'receive';
+    const auxiliaryCollapsed =
+      patientBrowsing && !isReceiveMode && this.state.boardAuxiliaryCollapsed;
+
+    // Keep the first two communication choices ("是" / "不") side by side on a phone.
+    const cols =
+      patientBrowsing && displayCols?.xxs === 1
+        ? { ...displayCols, xs: 2, xxs: 2 }
+        : displayCols;
+    const isLoggedIn = Boolean(userData && userData.email);
     const isNavigationButtonsOnTheSide =
       navigationSettings.navigationButtonsStyle === undefined ||
       navigationSettings.navigationButtonsStyle ===
         NAVIGATION_BUTTONS_STYLE_SIDES;
+
+    const zoneCSuggestions = this.buildZoneCSuggestions(displayBoardTiles);
+    const hasSelectedOutput = Array.isArray(output) && output.length > 0;
+    const activeGalleryName = this.getActiveGalleryName();
+    const isSpeakingNow = Boolean(
+      this.props.isSpeaking || this.state.localSpeaking
+    );
+    const visibleRemoteBoards = getVisibleRemotePreparedBoards(
+      this.state.remotePreparedState,
+      {
+        existingBoardIds: (boards || []).map(b => b && b.id).filter(Boolean)
+      }
+    );
+
+    const navbarElement = (
+      <Navbar
+        compact
+        className="Board__navbar"
+        disabled={disableBackButton || isSelecting || isSaving}
+        isLocked={isLocked}
+        isScannerActive={this.props.scannerSettings.active}
+        onBackClick={onRequestPreviousBoard}
+        onLockClick={onLockClick}
+        onDeactivateScannerClick={deactivateScanner}
+        onLockNotify={onLockNotify}
+        title={resolveBoardName(board, intl)}
+        board={board}
+        userData={userData}
+        publishBoard={publishBoard}
+        showNotification={this.props.showNotification}
+        demoMode={this.props.demoMode}
+      />
+    );
+
+    const draftSnapshot = this.state.pendingDraftRecord?.snapshot?.pipeline;
 
     return (
       <Scanner
@@ -649,7 +1764,9 @@ export class Board extends Component {
             'is-locked': this.props.isLocked,
             'Board--patientBrowsing': patientBrowsing,
             'Board--auxiliaryCollapsed': auxiliaryCollapsed,
-            'Board--overlayOpen': this.state.communicationOverlayOpen
+            'Board--overlayOpen': this.isAnyOverlayLocked(),
+            'Board--receiveMode': isReceiveMode,
+            'Board--expressMode': !isReceiveMode
           })}
         >
           <BoardTour
@@ -660,268 +1777,743 @@ export class Board extends Component {
             intl={intl}
             reopen={this.state.welcomeReopen}
             onClose={() => this.setState({ welcomeReopen: false })}
+            onSelectPath={this.handleWelcomePath}
           />
-          <div className="Board__auxiliary Board__communicationSupport">
-            <div className="Board__auxiliaryContent" inert={auxiliaryCollapsed ? '' : undefined}>
-                <CommunicationSupportFeature
-                  variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
-                  outputBarVisible={!this.props.displaySettings.hideOutputActive}
-                  boardWorkspace
-                  suggestionDock={this.state.suggestionDock}
-                  demoMode={this.props.demoMode}
-                  pictogramOrdering={this.state.pictogramOrdering}
-                  onPictogramUsed={this.handlePictogramUsed}
-                  onRefreshPictogramOrdering={
-                    this.handleRefreshPictogramDisplayOrder
-                  }
-                  onOverlayChange={this.handleCommunicationOverlayChange}
-                  onOpenGuide={() => this.setState({ welcomeReopen: true })}
-                  navigationMenu={
-                    <Navbar
-                      compact
-                      className="Board__navbar"
-                      disabled={disableBackButton || isSelecting || isSaving}
-                      isLocked={isLocked}
-                      isScannerActive={this.props.scannerSettings.active}
-                      onBackClick={onRequestPreviousBoard}
-                      onLockClick={onLockClick}
-                      onDeactivateScannerClick={deactivateScanner}
-                      onLockNotify={onLockNotify}
-                      title={resolveBoardName(board, intl)}
-                      board={board}
-                      userData={userData}
-                      publishBoard={publishBoard}
-                      showNotification={this.props.showNotification}
-                      demoMode={this.props.demoMode}
-                    />
-                  }
+
+          {/* L1: Zone A Single-Row Collapsible Top Bar (48x48 Menu + 84%/16% Dual-Mode Switch) */}
+          <div className="Board__auxiliary Board__zoneA Board__communicationSupport">
+            <div
+              ref={this.zoneAContentRef}
+              className="Board__auxiliaryContent"
+              inert={auxiliaryCollapsed ? '' : undefined}
+              aria-hidden={auxiliaryCollapsed ? 'true' : undefined}
+            >
+              <header className="Board__zoneABar">
+                <button
+                  type="button"
+                  id="btnBoardMenu"
+                  className="Board__menuBtn"
+                  aria-label="更多菜单"
+                  onClick={() => {
+                    this.refreshLocalStores();
+                    this.setState({ menuDrawerOpen: true });
+                  }}
+                >
+                  <ExpressImeIcon kind="menu" size={24} />
+                </button>
+                <AsymmetricModeSwitch
+                  id="boardCoreModeSwitch"
+                  className="Board__coreModeSwitch"
+                  ariaLabel="双核心模式切换：点击或左右滑动切换他点图帮他说与我说出图给他看"
+                  value={this.state.coreMode}
+                  leftOption={{
+                    key: 'express',
+                    label: '他点图，帮他说',
+                    ariaLabel: '他点图，帮他说',
+                    activeIcon: 'expressFlow',
+                    inactiveIcon: 'expressCompact',
+                    className: 'ExpressImeSwitch__seg--express'
+                  }}
+                  rightOption={{
+                    key: 'receive',
+                    label: '我说，出图给他看',
+                    ariaLabel: '我说，出图给他看',
+                    activeIcon: 'receiveFlow',
+                    inactiveIcon: 'receiveCompact',
+                    className: 'ExpressImeSwitch__seg--receive'
+                  }}
+                  onChange={nextMode => this.setCoreMode(nextMode, true)}
                 />
-              {this.state.speechFailed && (
-                <div className="Board__speechNotice" role="status">
-                  暂时无法播放声音，可让身边的人看图{' '}
-                  <Link
-                    className="CommunicationSupportPanel__soundLink"
-                    to="/settings/speech"
-                  >
-                    <ActionPictogramIcon kind="sound" size={24} />
-                    声音设置
-                  </Link>
-                  <WeChatSpeechHint />
-                </div>
-              )}
+              </header>
             </div>
           </div>
 
+          {/* Speech fallback notice with intuitive muted-speaker -> look-at-picture SVG */}
+          {this.state.speechFailed && (
+            <div className="Board__speechNotice" role="status">
+              <ExpressImeIcon kind="muteToPicture" size={26} />
+              <span>暂时无法播放声音，可让身边的人看图</span>
+              <Link
+                className="CommunicationSupportPanel__soundLink"
+                to="/settings/speech"
+              >
+                <ActionPictogramIcon kind="sound" size={22} />
+                <span>声音设置</span>
+              </Link>
+              <WeChatSpeechHint />
+            </div>
+          )}
+
+          {/* Receive Workspace ("我说，出图给他看"): Isolated from B/C/D patient zones */}
+          <section
+            className="Board__receiveStage"
+            hidden={isReceiveMode ? undefined : true}
+            aria-label="我说，出图给他看工作区"
+          >
+            <div className="Board__receiveStickyHead">
+              <div className="Board__receiveHeadLead">
+                <ExpressImeIcon kind="receiveCompact" size={28} />
+                <div>
+                  <strong>我说，出图给他看</strong>
+                  <small>说话或打字，自动转成清晰大图给 TA 看</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="Board__receiveSosBtn"
+                aria-label="紧急求助"
+                onClick={this.handleOpenEmergency}
+              >
+                <ExpressImeIcon kind="sosBell" size={22} />
+                <span>求助</span>
+              </button>
+            </div>
+            {this.props.renderReceiveWorkspace ? (
+              this.props.renderReceiveWorkspace({
+                onOpenEmergency: this.handleOpenEmergency,
+                onOpenClarification: this.handleOpenClarification,
+                onSwitchMode: this.setCoreMode
+              })
+            ) : (
+              <CommunicationSupportFeature
+                variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
+                outputBarVisible={!this.props.displaySettings.hideOutputActive}
+                suggestionDock={this.state.suggestionDock}
+                demoMode={this.props.demoMode}
+                pictogramOrdering={this.state.pictogramOrdering}
+                onPictogramUsed={this.handlePictogramUsed}
+                onRefreshPictogramOrdering={
+                  this.handleRefreshPictogramDisplayOrder
+                }
+                onOverlayChange={this.handleCommunicationOverlayChange}
+                onOpenGuide={() => this.setState({ welcomeReopen: true })}
+                navigationMenu={navbarElement}
+              />
+            )}
+          </section>
+
+          {/* L2: Zone B Permanent Output Bar (B1 64px + B2 56px 5-Key Sticky Row) */}
           <Scannable>
             <div
-              className={classNames('Board__output', {
+              hidden={isReceiveMode ? true : undefined}
+              className={classNames('Board__output', 'Board__zoneB', {
                 hidden: this.props.displaySettings.hideOutputActive
               })}
             >
-              <OutputContainer />
+              <OutputContainer
+                imeLayout
+                isScannerActive={Boolean(this.props.scannerSettings.active)}
+                onDeactivateScanner={() => {
+                  if (deactivateScanner) deactivateScanner();
+                  this.showToast('已立即停止自动扫描', 'undo');
+                }}
+                onOpenEmergency={this.handleOpenEmergency}
+                onOpenFullShow={this.handleOpenFullShow}
+                onOpenCandidates={this.handleOpenCandidates}
+                onOpenClarification={src =>
+                  this.handleOpenClarification(src || 'more')
+                }
+                onSavePhrase={() =>
+                  this.handleSaveCurrentSentenceToPhrases()
+                }
+                onSwitchToReceive={() => this.setCoreMode('receive', true)}
+                onNotify={this.showToast}
+              />
             </div>
           </Scannable>
 
+          {/* L3: Zone C Permanent 58px Horizontal Suggestion & "整理成句" Strip */}
           <div
-            className="CommunicationSupportPanel__suggestionDock"
+            hidden={isReceiveMode ? true : undefined}
+            className="Board__zoneC CommunicationSupportPanel__suggestionDock"
             ref={this.setSuggestionDock}
-          />
-
-          <div className="Board__auxiliary">
-            <div className="Board__auxiliaryContent" inert={auxiliaryCollapsed ? '' : undefined}>
-              {offlineVoiceAlert && (
-                <Alert
-                  variant="filled"
-                  severity="warning"
-                  action={
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      style={{ color: 'white', borderColor: 'white' }}
-                      component={Link}
-                      to="/settings/speech"
-                    >
-                      {intl.formatMessage(messages.offlineChangeVoice)}
-                    </Button>
-                  }
-                >
-                  {intl.formatMessage(messages.offlineVoiceAlert)}
-                </Alert>
-              )}
-
-              <CommunicatorToolbar
-                className="Board__communicator-toolbar"
-                isSelecting={isSelecting || isSaving}
-              />
-
-              <EditToolbar
-                board={board}
-                onBoardTitleClick={this.handleBoardTitleClick}
-                className="Board__edit-toolbar"
-                isSelectAll={isSelectAll}
-                isSelecting={isSelecting}
-                isSaving={isSaving}
-                isLoggedIn={isLoggedIn}
-                onAddClick={onAddClick}
-                isFixedBoard={isFixedBoard}
-                onDeleteClick={onDeleteClick}
-                deleteContextKey={this.props.deleteContextKey}
-                onEditClick={onEditClick}
-                onSaveBoardClick={onSaveBoardClick}
-                onSelectAllToggle={onSelectAllToggle}
-                onSelectClick={onSelectClick}
-                selectedItemsCount={selectedTileIds.length}
-                onBoardTypeChange={onBoardTypeChange}
-                onCopyTiles={onCopyTiles}
-                onPasteTiles={onPasteTiles}
-                copiedTiles={this.props.copiedTiles}
-              />
-              {this.props.galleryUndoControl}
-              {!disableBackButton && (
-                <div className="Board__subboardNavigation">
-                  <button
-                    type="button"
-                    className="Board__subboardBack"
-                    disabled={isSelecting || isSaving}
-                    onClick={onRequestPreviousBoard}
-                  >
-                    ← 返回
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="BoardSideButtonsContainer">
-            {navigationSettings.caBackButtonActive && (
-              <NavigationButtons
-                active={
-                  navigationSettings.caBackButtonActive &&
-                  !isSelecting &&
-                  (!isSaving || isNavigationButtonsOnTheSide) &&
-                  !this.props.scannerSettings.active
-                }
-                navHistory={this.props.navHistory}
-                previousBoard={onRequestPreviousBoard}
-                toRootBoard={onRequestToRootBoard}
-                isSaving={isSaving}
-                isNavigationButtonsOnTheSide={isNavigationButtonsOnTheSide}
-              />
-            )}
-            <Scannable>
-              <div
-                id="BoardTilesContainer"
-                className={classNames('Board__tiles', {
-                  'Board__tiles--fixed': board.isFixed,
-                  ScrollButtonsOnTheSides:
-                    navigationSettings.bigScrollButtonsActive &&
-                    isNavigationButtonsOnTheSide
-                })}
-                onKeyUp={this.handleBoardKeyUp}
-                onTouchStart={this.startBoardSwipe}
-                onTouchMove={this.moveBoardSwipe}
-                onTouchEnd={this.endBoardSwipe}
-                onTouchCancel={this.endBoardSwipe}
-                ref={this.boardContainerRef}
+            aria-label="候选与联想图卡"
+          >
+            {hasSelectedOutput ? (
+              <button
+                type="button"
+                id="btnOrganizeSentence"
+                className="Board__zoneCOrganizeBtn"
+                onClick={this.handleOpenCandidates}
               >
-                {!board.isFixed &&
-                  (tiles.length ? (
-                    <Grid
-                      board={board}
-                      edit={isSelecting && !isSaving}
-                      cols={cols}
-                      rowSizingHeight={this.isPatientBrowsing() ? 450 : undefined}
-                      onLayoutChange={onLayoutChange}
+                <ExpressImeIcon kind="spark" size={20} />
+                <span>整理成句</span>
+              </button>
+            ) : (
+              <span className="Board__zoneCTag">
+                <ExpressImeIcon kind="star" size={16} />
+                <span>高频</span>
+              </span>
+            )}
+            {zoneCSuggestions.map((item, idx) => (
+              <button
+                type="button"
+                key={`${item.boardId || 'b'}:${item.id || item.label}:${idx}`}
+                className="Board__zoneCItem"
+                onClick={() => this.handleAddTileToOutput(item)}
+              >
+                {item.image ? (
+                  <img src={item.image} alt="" />
+                ) : (
+                  <ExpressImeIcon kind="textCard" size={24} />
+                )}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* L4: Zone D Sole Main Vertical Keyboard / Saved Phrases Scroller (0px bottom bar!) */}
+          <section
+            hidden={isReceiveMode ? true : undefined}
+            className="Board__zoneD"
+            aria-label="图库键盘与常用句"
+          >
+            <div className="Board__zoneDSwitchWrap">
+              <AsymmetricModeSwitch
+                id="boardDZoneSwitch"
+                className="Board__dModeSwitch"
+                ariaLabel="切换图库与常用句：点击或左右滑动"
+                value={this.state.dTab}
+                leftOption={{
+                  key: 'keyboard',
+                  label: activeGalleryName,
+                  ariaLabel: activeGalleryName,
+                  activeIcon: 'galleryGrid',
+                  inactiveIcon: 'galleryGrid',
+                  className: 'ExpressImeSwitch__seg--gallery'
+                }}
+                rightOption={{
+                  key: 'phrases',
+                  label: '常用句',
+                  ariaLabel: '常用句',
+                  activeIcon: 'savedPhrases',
+                  inactiveIcon: 'savedPhrases',
+                  className: 'ExpressImeSwitch__seg--phrases'
+                }}
+                onChange={this.setDTab}
+              />
+            </div>
+
+            {/* Caregiver board editing bar appears ONLY when unlocked/editing (0px in patient browsing!) */}
+            {(!isLocked || isSelecting) && (
+              <div className="Board__editingBar">
+                <EditToolbar
+                  board={board}
+                  onBoardTitleClick={this.handleBoardTitleClick}
+                  className="Board__edit-toolbar"
+                  isSelectAll={isSelectAll}
+                  isSelecting={isSelecting}
+                  isSaving={isSaving}
+                  isLoggedIn={isLoggedIn}
+                  onAddClick={onAddClick}
+                  isFixedBoard={isFixedBoard}
+                  onDeleteClick={onDeleteClick}
+                  deleteContextKey={this.props.deleteContextKey}
+                  onEditClick={onEditClick}
+                  onSaveBoardClick={onSaveBoardClick}
+                  onSelectAllToggle={onSelectAllToggle}
+                  onSelectClick={onSelectClick}
+                  selectedItemsCount={selectedTileIds.length}
+                  onBoardTypeChange={onBoardTypeChange}
+                  onCopyTiles={onCopyTiles}
+                  onPasteTiles={onPasteTiles}
+                  copiedTiles={this.props.copiedTiles}
+                />
+                {this.props.galleryUndoControl}
+              </div>
+            )}
+
+            {/* Top-left Subboard Back Bar (ONLY on subboards in keyboard tab; hidden on root board) */}
+            {!disableBackButton && this.state.dTab === 'keyboard' && (
+              <div className="Board__subboardNavigation">
+                <button
+                  type="button"
+                  className="Board__subboardBack"
+                  disabled={isSelecting || isSaving}
+                  onClick={onRequestPreviousBoard}
+                >
+                  <ExpressImeIcon kind="back" size={18} />
+                  <span>返回上一级</span>
+                </button>
+                <span className="Board__subboardTitle">
+                  <ExpressImeIcon kind="folder" size={18} />
+                  <strong>{resolveBoardName(board, intl)}</strong>
+                </span>
+              </div>
+            )}
+
+            {this.state.dTab === 'phrases' &&
+              this.renderSavedPhrasesPane(auxiliaryCollapsed)}
+
+            <div
+              className="BoardSideButtonsContainer"
+              hidden={this.state.dTab !== 'keyboard' ? true : undefined}
+            >
+              {navigationSettings.caBackButtonActive && (
+                <NavigationButtons
+                  active={
+                    navigationSettings.caBackButtonActive &&
+                    !isSelecting &&
+                    (!isSaving || isNavigationButtonsOnTheSide) &&
+                    !this.props.scannerSettings.active
+                  }
+                  navHistory={this.props.navHistory}
+                  previousBoard={onRequestPreviousBoard}
+                  toRootBoard={onRequestToRootBoard}
+                  isSaving={isSaving}
+                  isNavigationButtonsOnTheSide={isNavigationButtonsOnTheSide}
+                />
+              )}
+              <Scannable>
+                <div
+                  id="BoardTilesContainer"
+                  className={classNames('Board__tiles', {
+                    'Board__tiles--fixed': board.isFixed,
+                    ScrollButtonsOnTheSides:
+                      navigationSettings.bigScrollButtonsActive &&
+                      isNavigationButtonsOnTheSide
+                  })}
+                  onKeyUp={this.handleBoardKeyUp}
+                  onScroll={this.handleDZoneScroll}
+                  onWheel={this.handleDZoneWheel}
+                  onTouchStart={this.startBoardSwipe}
+                  onTouchMove={this.moveBoardSwipe}
+                  onTouchEnd={this.endBoardSwipe}
+                  onTouchCancel={this.endBoardSwipe}
+                  ref={this.boardContainerRef}
+                >
+                  {this.renderExpandTopCue(auxiliaryCollapsed)}
+
+                  {!board.isFixed &&
+                    (tiles.length ? (
+                      <Grid
+                        board={board}
+                        edit={isSelecting && !isSaving}
+                        cols={cols}
+                        rowSizingHeight={
+                          this.isPatientBrowsing() ? 450 : undefined
+                        }
+                        onLayoutChange={onLayoutChange}
+                        setIsScroll={setIsScroll}
+                        isBigScrollBtns={
+                          navigationSettings.bigScrollButtonsActive
+                        }
+                      >
+                        {tiles}
+                      </Grid>
+                    ) : (
+                      <EmptyBoard />
+                    ))}
+
+                  {board.isFixed && (
+                    <FixedGrid
+                      className="Board__fixedPage"
+                      order={
+                        activePictogramSortMode === 'popularity'
+                          ? this.buildFixedGridOrder(
+                              displayBoardTiles,
+                              board.grid
+                                ? board.grid.rows
+                                : DEFAULT_ROWS_NUMBER,
+                              board.grid
+                                ? board.grid.columns
+                                : DEFAULT_COLUMNS_NUMBER
+                            )
+                          : board.grid
+                          ? board.grid.order
+                          : []
+                      }
+                      items={
+                        activePictogramSortMode === 'popularity'
+                          ? displayBoardTiles
+                          : board.tiles
+                      }
+                      columns={
+                        board.grid
+                          ? board.grid.columns
+                          : DEFAULT_COLUMNS_NUMBER
+                      }
+                      rows={
+                        board.grid ? board.grid.rows : DEFAULT_ROWS_NUMBER
+                      }
+                      dragAndDropEnabled={isSelecting}
+                      renderItem={this.renderTileFixedBoard}
+                      onItemDrop={onTileDrop}
+                      fixedRef={this.fixedBoardContainerRef}
                       setIsScroll={setIsScroll}
                       isBigScrollBtns={
                         navigationSettings.bigScrollButtonsActive
                       }
-                    >
-                      {tiles}
-                    </Grid>
-                  ) : (
-                    <EmptyBoard />
-                  ))}
+                      isNavigationButtonsOnTheSide={
+                        isNavigationButtonsOnTheSide
+                      }
+                    />
+                  )}
 
-                {board.isFixed && (
-                  <FixedGrid
-                    className="Board__fixedPage"
-                    order={
-                      activePictogramSortMode === 'popularity'
-                        ? this.buildFixedGridOrder(
-                            displayBoardTiles,
-                            board.grid ? board.grid.rows : DEFAULT_ROWS_NUMBER,
-                            board.grid
-                              ? board.grid.columns
-                              : DEFAULT_COLUMNS_NUMBER
-                          )
-                        : board.grid
-                        ? board.grid.order
-                        : []
-                    }
-                    items={
-                      activePictogramSortMode === 'popularity'
-                        ? displayBoardTiles
-                        : board.tiles
+                  <EditGridButtons
+                    active={
+                      isFixedBoard && isSelecting && !isSaving ? true : false
                     }
                     columns={
                       board.grid ? board.grid.columns : DEFAULT_COLUMNS_NUMBER
                     }
                     rows={board.grid ? board.grid.rows : DEFAULT_ROWS_NUMBER}
-                    dragAndDropEnabled={isSelecting}
-                    renderItem={this.renderTileFixedBoard}
-                    onItemDrop={onTileDrop}
-                    fixedRef={this.fixedBoardContainerRef}
-                    setIsScroll={setIsScroll}
-                    isBigScrollBtns={navigationSettings.bigScrollButtonsActive}
-                    isNavigationButtonsOnTheSide={isNavigationButtonsOnTheSide}
+                    onAddRemoveRow={onAddRemoveRow}
+                    onAddRemoveColumn={onAddRemoveColumn}
+                    moveColsButtonToLeft={
+                      navigationSettings.bigScrollButtonsActive &&
+                      isNavigationButtonsOnTheSide
+                    }
                   />
-                )}
 
-                <EditGridButtons
+                  {tiles.length > 0 && (
+                    <div className="Board__gridBottomHint">
+                      <ExpressImeIcon kind="pullDown" size={18} />
+                      <span>
+                        已到底部 · 回到第 1 行向下拽或点顶部提示条展开顶栏
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </Scannable>
+
+              {navigationSettings.bigScrollButtonsActive && (
+                <ScrollButtons
                   active={
-                    isFixedBoard && isSelecting && !isSaving ? true : false
-                  }
-                  columns={
-                    board.grid ? board.grid.columns : DEFAULT_COLUMNS_NUMBER
-                  }
-                  rows={board.grid ? board.grid.rows : DEFAULT_ROWS_NUMBER}
-                  onAddRemoveRow={onAddRemoveRow}
-                  onAddRemoveColumn={onAddRemoveColumn}
-                  moveColsButtonToLeft={
                     navigationSettings.bigScrollButtonsActive &&
-                    isNavigationButtonsOnTheSide
+                    (!isSaving || isNavigationButtonsOnTheSide) &&
+                    !this.props.scannerSettings.active &&
+                    (isScroll || isNavigationButtonsOnTheSide)
                   }
+                  isScroll={isScroll}
+                  isSaving={isSaving}
+                  boardContainer={
+                    board.isFixed
+                      ? this.fixedBoardContainerRef
+                      : this.boardContainerRef
+                  }
+                  totalRows={totalRows}
+                  boardId={board.id}
+                  isNavigationButtonsOnTheSide={isNavigationButtonsOnTheSide}
                 />
-              </div>
-            </Scannable>
+              )}
+            </div>
+          </section>
 
-            {navigationSettings.bigScrollButtonsActive && (
-              <ScrollButtons
-                active={
-                  navigationSettings.bigScrollButtonsActive &&
-                  (!isSaving || isNavigationButtonsOnTheSide) &&
-                  !this.props.scannerSettings.active &&
-                  (isScroll || isNavigationButtonsOnTheSide)
-                }
-                isScroll={isScroll}
-                isSaving={isSaving}
-                boardContainer={
-                  board.isFixed
-                    ? this.fixedBoardContainerRef
-                    : this.boardContainerRef
-                }
-                totalRows={totalRows}
-                boardId={board.id}
-                isNavigationButtonsOnTheSide={isNavigationButtonsOnTheSide}
-              />
-            )}
-          </div>
-          {navigationSettings.improvePhraseActive && (
-            <ImprovePhraseOutput
-              improvedPhrase={improvedPhrase}
-              speak={speak}
+          {/* Safe-slot non-occluding icon-paired Toast (never covers B2 5-keys!) */}
+          {this.state.toastMessage && (
+            <div
+              className={classNames('Board__toast', {
+                'Board__toast--receive': isReceiveMode,
+                'Board__toast--collapsed': auxiliaryCollapsed
+              })}
+              role="status"
+              aria-live="polite"
+            >
+              <ExpressImeIcon kind={this.state.toastKind} size={18} />
+              <span>{this.state.toastMessage}</span>
+            </div>
+          )}
+
+          {/* Secondary Overlays (0px main-screen footprint when closed) */}
+          <BoardMenuDrawer
+            open={this.state.menuDrawerOpen}
+            onClose={() => this.setState({ menuDrawerOpen: false })}
+            galleries={this.getAvailableGalleries()}
+            activeGalleryId={this.state.activeGalleryId || board?.id}
+            onSelectGallery={this.handleSelectGallery}
+            boards={boards && boards.length ? boards : [board]}
+            intl={intl}
+            output={output}
+            onAddSymbolToOutput={this.handleAddTileToOutput}
+            remotePreparedBoards={visibleRemoteBoards}
+            onSkipRemoteBoard={boardId => {
+              try {
+                skipRemotePreparedBoard(boardId);
+                this.refreshLocalStores();
+                this.showToast('已跳过本组备图', 'info');
+              } catch (_) {}
+            }}
+            onRejectRemoteBoard={boardId => {
+              try {
+                rejectRemotePreparedBoard(boardId);
+                this.refreshLocalStores();
+                this.showToast('已标记不用这组，原图板不受影响', 'warn');
+              } catch (_) {}
+            }}
+            onPickRemoteTile={(preparedBoard, tile) => {
+              const item = buildRemotePreparedTileOutputItem(
+                preparedBoard,
+                tile
+              );
+              if (item && this.props.changeOutput) {
+                this.setCoreMode('express', false);
+                this.props.changeOutput([...(output || []), item]);
+                this.showToast(`已从远程备图选入：「${tile.label}」`, 'check');
+              }
+            }}
+            hasDeferredDraft={this.state.hasDeferredDraft}
+            onOpenDeferredDraft={() => this.setState({ draftModalOpen: true })}
+            isScannerActive={Boolean(this.props.scannerSettings.active)}
+            onDeactivateScanner={() => {
+              if (deactivateScanner) deactivateScanner();
+              this.showToast('已立即停止自动扫描', 'undo');
+            }}
+            isLocked={isLocked}
+            isSelecting={isSelecting}
+            onToggleLock={onLockClick}
+            onToggleBoardEdit={() => {
+              if (isLocked && onLockClick) onLockClick();
+              if (onSelectClick) onSelectClick();
+            }}
+            navigationMenu={navbarElement}
+            onOpenAccessibility={() =>
+              this.setState({ accessibilityOpen: true })
+            }
+            onOpenManagement={() => {
+              this.refreshLocalStores();
+              this.setState({ managementOpen: true });
+            }}
+            onOpenGuide={() => this.setState({ welcomeReopen: true })}
+            demoMode={this.props.demoMode}
+          />
+
+          <FullScreenSentenceDialog
+            open={this.state.fullShowOpen}
+            mode={this.state.fullShowMode}
+            symbols={output}
+            sentence={this.getCurrentSentenceText()}
+            candidates={this.state.candidateItems}
+            initialIndex={this.state.fullShowIndex}
+            confirmedCandidateId={this.state.confirmedCandidateId}
+            isSpeaking={isSpeakingNow}
+            onClose={this.handleCloseFullShow}
+            onSpeak={this.speakText}
+            onStop={() => this.stopAllSpeech(false)}
+            onConfirmCandidate={this.handleConfirmCandidateByPatient}
+            onOpenClarification={this.handleOpenClarification}
+          />
+
+          <CandidateSentencesDialog
+            open={this.state.candidatesOpen}
+            symbols={output}
+            candidates={this.state.candidateItems}
+            confirmedId={this.state.confirmedCandidateId}
+            rejected={this.state.candidatesRejected}
+            auditionId={this.state.candidateAuditionId}
+            isSpeaking={isSpeakingNow}
+            autoReadEnabled={this.state.autoReadEnabled}
+            countdownSec={this.state.autoReadCountdownSec}
+            totalCountdownSec={AUTO_READ_DEFAULT_SECONDS}
+            savedScrollTop={this.state.candidateSavedScrollTop}
+            onScrollPositionChange={scrollTop =>
+              this.setState({ candidateSavedScrollTop: scrollTop })
+            }
+            onClose={this.handleCloseCandidates}
+            onRefreshBatch={this.handleRefreshCandidateBatch}
+            onToggleAutoRead={this.handleToggleAutoRead}
+            onStartAutoCountdown={this.startAutoCountdown}
+            onCancelAutoCountdown={() => this.cancelAutoCountdown(true)}
+            onAuditionCandidate={this.handleAuditionCandidate}
+            onConfirmCandidate={this.handleConfirmCandidateByPatient}
+            onOverturnConfirmation={this.handleOverturnCandidate}
+            onShowCandidatePaged={this.handleShowCandidatePaged}
+            onSaveConfirmedPhrase={item =>
+              this.handleSaveCurrentSentenceToPhrases(item.text, item.tokens)
+            }
+            onSpeakConfirmed={item => this.speakText(item.text)}
+            onRejectAll={this.handleRejectAllCandidates}
+            onUndoReject={this.handleUndoRejectCandidates}
+            onEscalateClarify={() => this.handleOpenClarification('candidates')}
+          />
+
+          <DraftRecoveryModal
+            open={this.state.draftModalOpen}
+            draftCards={draftSnapshot?.outputSnapshot || []}
+            draftSentence={draftSnapshot?.candidateSentences?.[0] || ''}
+            onContinue={this.handleDraftContinue}
+            onDeferToBox={this.handleDraftDefer}
+            onDiscard={this.handleDraftDiscard}
+          />
+
+          {this.state.emergencyOpen && (
+            <EmergencyCommunicationDialog
+              open={this.state.emergencyOpen}
+              onClose={() => this.setState({ emergencyOpen: false })}
+              onSpeak={this.speakText}
+              onStop={() => this.stopAllSpeech(false)}
+              onConfirm={entry => {
+                try {
+                  appendCommunicationHistory(entry);
+                } catch (_) {}
+              }}
             />
           )}
+
+          {this.state.accessibilityOpen && (
+            <CommunicationAccessibilityDialog
+              open={this.state.accessibilityOpen}
+              onClose={() => this.setState({ accessibilityOpen: false })}
+              onReplayOnboarding={() =>
+                this.setState({
+                  accessibilityOpen: false,
+                  welcomeReopen: true
+                })
+              }
+              boards={boards && boards.length ? boards : [board]}
+              intl={intl}
+              value={this.state.preferences}
+              onChange={nextPrefs => {
+                try {
+                  saveCommunicationPreferences(nextPrefs);
+                } catch (_) {}
+                this.setState({
+                  preferences: nextPrefs,
+                  autoReadEnabled:
+                    nextPrefs.selectedTileAutoReadEnabled === true
+                });
+              }}
+            />
+          )}
+
+          {this.state.managementOpen && !this.props.demoMode && (
+            <CommunicationManagementDialog
+              open={this.state.managementOpen}
+              onClose={() => {
+                this.refreshLocalStores();
+                this.setState({ managementOpen: false });
+              }}
+              boards={boards && boards.length ? boards : [board]}
+              editableBoards={boards && boards.length ? boards : [board]}
+              intl={intl}
+              savedPhrases={this.state.savedPhrases}
+              historyItems={loadCommunicationHistory()}
+              personalImagePreferences={this.props.personalImagePreferences}
+              personalImageError=""
+              correctionMemory={{ rules: [], tombstones: [] }}
+              receiverCorrections={[]}
+              onSavedPhrasesChange={items => {
+                try {
+                  overwriteCommunicationSavedPhrases(items, {
+                    expectedPhrases: this.state.savedPhrases
+                  });
+                  this.refreshLocalStores();
+                } catch (_) {}
+              }}
+              onSaveHistoryPhrase={entry =>
+                this.handleSaveCurrentSentenceToPhrases(
+                  entry.sentence,
+                  entry.output
+                )
+              }
+              onSavedPhrasesCommitted={() => {
+                this.refreshLocalStores();
+                return this.state.savedPhrases;
+              }}
+              onSavedPhraseContextChange={items => {
+                try {
+                  overwriteCommunicationSavedPhrases(items, {
+                    expectedPhrases: this.state.savedPhrases
+                  });
+                  this.refreshLocalStores();
+                } catch (_) {}
+              }}
+              onHistoryChange={() => {}}
+              onPersonalImageSave={() => {}}
+              onPersonalImageRemove={() => {}}
+              onCuratedBoardSave={() => {}}
+              onCreatePersonalBoard={() => {}}
+              onForgetCorrectionMemory={() => false}
+              onApproveCorrection={() => false}
+              onRevokeCorrection={() => false}
+              onReceiverCorrection={() => null}
+              onExportDeviceData={() => {}}
+              onClearPrivatePictograms={() => {}}
+              onClearAllLocalData={() => {}}
+              remotePreparedState={this.state.remotePreparedState}
+              onGrantRemotePreparedBoard={() => {}}
+              onRevokeRemotePreparedBoard={() => {}}
+              onApplyOutput={nextOutput =>
+                this.props.changeOutput && this.props.changeOutput(nextOutput)
+              }
+              onSpeak={this.speakText}
+            />
+          )}
+
+          {/* Stream 13B Clarification Handoff Slot (customizable via renderClarificationOverlay) */}
+          {this.props.renderClarificationOverlay
+            ? this.props.renderClarificationOverlay({
+                open: this.state.clarifyFallbackOpen,
+                source: this.state.clarifyReturnSource,
+                output: output || [],
+                sentence: this.getCurrentSentenceText(),
+                onClose: () => this.handleReturnFromClarification()
+              })
+            : this.state.clarifyFallbackOpen && (
+                <Dialog
+                  fullScreen
+                  open={this.state.clarifyFallbackOpen}
+                  onClose={() => this.handleReturnFromClarification()}
+                  aria-label="一起澄清双人协同专页"
+                  className="ExpressImeOverlayDialog"
+                >
+                  <div className="ExpressImeCandPage">
+                    <header className="ExpressImeFullscreen__head">
+                      <button
+                        type="button"
+                        className="ExpressImeTopBtn"
+                        onClick={() => this.handleReturnFromClarification()}
+                        aria-label="返回"
+                      >
+                        <ExpressImeIcon kind="back" size={18} />
+                        <span>返回</span>
+                      </button>
+                      <strong className="ExpressImeFullscreen__title">
+                        <ExpressImeIcon kind="clarifyDual" size={20} />
+                        <span>一起澄清</span>
+                      </strong>
+                      <span
+                        className="ExpressImeTopSpacer"
+                        aria-hidden="true"
+                      />
+                    </header>
+                    <div className="ExpressImeCandMain">
+                      <div
+                        className="ExpressImeCandOrigStrip"
+                        aria-label="当前待澄清原句区"
+                      >
+                        <span className="ExpressImeSecTitle">
+                          <ExpressImeIcon kind="lock" size={16} />
+                          <span>原句图卡已完整锁定保留</span>
+                        </span>
+                        <div className="ExpressImeCandOrigChips">
+                          {(output || []).length > 0 ? (
+                            (output || []).map((tk, idx) => (
+                              <span
+                                key={`${tk.id || tk.label}-${idx}`}
+                                className="ExpressImeOrigChip"
+                              >
+                                {tk.image ? (
+                                  <img src={tk.image} alt="" />
+                                ) : (
+                                  <ExpressImeIcon kind="textCard" size={22} />
+                                )}
+                                <span>{tk.label}</span>
+                              </span>
+                            ))
+                          ) : (
+                            <span className="ExpressImeHintLine">
+                              <ExpressImeIcon kind="info" size={18} />
+                              <span>当前尚未选择原句图卡</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </Dialog>
+              )}
+
           <Dialog
             open={this.state.openTitleDialog}
             aria-labelledby="board-dialog-title"
@@ -945,14 +2537,16 @@ export class Board extends Component {
             </DialogContent>
             <DialogActions>
               <Button onClick={this.handleBoardTitleClose} color="primary">
-                {intl.formatMessage(messages.boardEditTitleCancel)}
+                <ExpressImeIcon kind="close" size={18} />
+                <span>{intl.formatMessage(messages.boardEditTitleCancel)}</span>
               </Button>
               <Button
                 onClick={this.handleBoardTitleSubmit}
                 color="primary"
                 variant="contained"
               >
-                {intl.formatMessage(messages.boardEditTitleAccept)}
+                <ExpressImeIcon kind="check" size={18} />
+                <span>{intl.formatMessage(messages.boardEditTitleAccept)}</span>
               </Button>
             </DialogActions>
           </Dialog>

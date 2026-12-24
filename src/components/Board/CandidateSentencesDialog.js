@@ -1,0 +1,810 @@
+import React, { useEffect, useRef } from 'react';
+import PropTypes from 'prop-types';
+import Dialog from '@material-ui/core/Dialog';
+import ExpressImeIcon from './ExpressImeIcons';
+import { generateCommunicationCandidateSentences } from '../../common/communicationSupport/phraseSuggestions';
+
+const NEGATION_SET = new Set([
+  '不',
+  '不要',
+  '不是',
+  '不用',
+  '没有',
+  '没',
+  '不对',
+  '别',
+  '不是这个'
+]);
+const MODAL_ONLY_SET = new Set([
+  '要',
+  '想',
+  '想要',
+  '需要',
+  '是',
+  '对了',
+  '我',
+  '现在',
+  '现在要'
+]);
+const FUNCTION_WORDS = new Set(['在', '的', '了', '着']);
+
+function normalizeNegationCore(seq) {
+  const nonNegTokens = seq.filter(
+    t => !NEGATION_SET.has(t.label) && !/^(不要|不是|不|没有|没)/.test(t.label || '')
+  );
+  const substantive = nonNegTokens.filter(t => !MODAL_ONLY_SET.has(t.label));
+  const sourceList = substantive.length > 0 ? substantive : nonNegTokens;
+
+  const cleanedParts = [];
+  const previewTokens = [];
+  sourceList.forEach(t => {
+    let core = String(t.label || '').trim();
+    if (!core || FUNCTION_WORDS.has(core)) return;
+    const stripped = core
+      .replace(
+        /^(?:我现在|现在|请你|请先|请帮我|请|我要|我想|我需要|想要|需要|想|要|我)+/,
+        ''
+      )
+      .trim();
+    if (stripped) core = stripped;
+    if (
+      !core ||
+      NEGATION_SET.has(core) ||
+      (substantive.length > 0 && MODAL_ONLY_SET.has(core))
+    ) {
+      return;
+    }
+    if (cleanedParts.some(existing => existing.includes(core))) return;
+    const subsumedIdx = cleanedParts.findIndex(existing =>
+      core.includes(existing)
+    );
+    if (subsumedIdx >= 0) {
+      cleanedParts[subsumedIdx] = core;
+      previewTokens[subsumedIdx] = { label: core, image: t.image };
+    } else {
+      cleanedParts.push(core);
+      previewTokens.push({ label: core, image: t.image });
+    }
+  });
+
+  if (
+    cleanedParts.length === 2 &&
+    cleanedParts[0] === '喝水' &&
+    /水$/.test(cleanedParts[1])
+  ) {
+    return {
+      target: '喝' + cleanedParts[1],
+      isStative: false,
+      tokens: [{ label: '喝' + cleanedParts[1], image: previewTokens[1]?.image }]
+    };
+  }
+
+  const joined = cleanedParts.join('、') || '这个';
+  const stativeRe = /^(痛|疼|不舒服|难受|饿|饿了|累|冷|太冷|热|太热|头疼|胸闷|肚子疼|头晕|想吐|害怕)$/;
+  const isStative = cleanedParts.length === 1 && stativeRe.test(cleanedParts[0]);
+  const stativeClean = isStative
+    ? cleanedParts[0].replace(/了$/, '').replace(/^太/, '')
+    : joined;
+  return {
+    target: isStative ? stativeClean : joined,
+    isStative,
+    tokens: previewTokens.length
+      ? previewTokens.slice(0, 3)
+      : [{ label: '这个', image: '' }]
+  };
+}
+
+/**
+ * Deduplicate full-sentence card prefixes (e.g. "我 + 要 + 我想上厕所" -> "我想上厕所。")
+ * while preserving original negation & semantic differences.
+ */
+export function synthesizeNaturalBaseSentence(seq) {
+  const items = (Array.isArray(seq) ? seq : []).filter(
+    item => item && typeof item.label === 'string' && item.label.trim()
+  );
+  if (!items.length) return '';
+  const labels = items
+    .map(item => item.label.trim())
+    .filter(label => !FUNCTION_WORDS.has(label));
+  if (!labels.length) return items.map(item => item.label.trim()).join('');
+
+  const generated = generateCommunicationCandidateSentences(labels, 3);
+  if (Array.isArray(generated) && generated[0]) {
+    const first = generated[0];
+    // Extra guard for prefix duplication on full-phrase cards ("我 + 要 + 我想上厕所")
+    const deduped = first
+      .replace(/^(?:我)+(我要|我想|我需要|我不|我痛|我饿)/, '$1')
+      .replace(/^(?:我)?(?:要|想|想要|需要)+(我要|我想|我需要)/, '$1');
+    return deduped;
+  }
+  return labels.join('') + '。';
+}
+
+export function buildCandidateSentenceBatch(seq, batch = 0) {
+  const items = (Array.isArray(seq) ? seq : []).filter(
+    item => item && typeof item.label === 'string' && item.label.trim()
+  );
+  if (!items.length) return [];
+
+  const labels = items.map(t => t.label.trim());
+  const joined = labels.join(' ');
+  const hasNeg = items.some(
+    t =>
+      NEGATION_SET.has(t.label.trim()) ||
+      /^(不|不要|不是|没|没有)/.test(t.label.trim())
+  );
+  const coreTokens = items
+    .filter(t => !FUNCTION_WORDS.has(t.label.trim()))
+    .slice(0, 4)
+    .map(t => ({ id: t.id, label: t.label.trim(), image: t.image }));
+
+  if (hasNeg) {
+    const negCard = items.find(t => /^(不|不要|不是|没)/.test(t.label.trim()));
+    const negInfo = normalizeNegationCore(items);
+    const target = negInfo.target;
+    const negTokens = [
+      { label: negCard?.label || '不', image: negCard?.image || '' },
+      ...negInfo.tokens
+    ];
+    if (negInfo.isStative) {
+      return batch % 2 === 0
+        ? [
+            {
+              id: `cand-${batch}-1`,
+              text: `我现在不${target}，不用担心。`,
+              tag: '保留否定原意',
+              tokens: negTokens
+            },
+            {
+              id: `cand-${batch}-2`,
+              text: `不是${target}，我是别的地方需要帮忙。`,
+              tag: '排除纠偏',
+              tokens: negTokens
+            },
+            {
+              id: `cand-${batch}-3`,
+              text: `刚才那个不对，我并不是${target}。`,
+              tag: '澄清否认',
+              tokens: negTokens
+            }
+          ]
+        : [
+            {
+              id: `cand-${batch}-1`,
+              text: `我已经不${target}了，先休息一下。`,
+              tag: '状态说明',
+              tokens: negTokens
+            },
+            {
+              id: `cand-${batch}-2`,
+              text: `不是说${target}，请换个问题问我。`,
+              tag: '换个说法',
+              tokens: negTokens
+            }
+          ];
+    }
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: `我现在不要${target}，谢谢。`,
+            tag: '保留否定原意',
+            tokens: negTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: `先不用${target}，等会儿再说。`,
+            tag: '温和婉拒',
+            tokens: negTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: `不是${target}，我想要别的。`,
+            tag: '排除纠偏',
+            tokens: negTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: `不需要${target}，请先停一下。`,
+            tag: '简短清晰',
+            tokens: negTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: `这个不对，我不想${target}。`,
+            tag: '直接否定',
+            tokens: negTokens
+          }
+        ];
+  }
+
+  if (/水|喝|渴/.test(joined)) {
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: '我现在想喝一点温水，可以帮我倒一杯吗？',
+            tag: '自然完整句',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: '请把水递给我，最好用吸管喝。',
+            tag: '带辅助动作',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: '我口渴了，现在要喝水。',
+            tag: '简短直说',
+            tokens: coreTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: '麻烦帮我倒半杯不烫的温水。',
+            tag: '温水细化',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: '我想喝点水润润喉咙。',
+            tag: '温和口吻',
+            tokens: coreTokens
+          }
+        ];
+  }
+
+  if (/痛|疼|不舒服|胸闷|头晕/.test(joined)) {
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: '我现在这里不舒服，请帮我叫医生看看。',
+            tag: '就医求助',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: '身体有点疼，麻烦先扶我休息一下。',
+            tag: '先缓一缓',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: '我很难受，请先别动，帮帮我。',
+            tag: '立即暂停',
+            tokens: coreTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: '请慢一点，我指给你看哪里疼。',
+            tag: '配合指认',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: '请帮我联系家人，我现在不太舒服。',
+            tag: '通知家人',
+            tokens: coreTokens
+          }
+        ];
+  }
+
+  if (/厕所|洗手间/.test(joined)) {
+    const base = synthesizeNaturalBaseSentence(items).replace(/[。！？]+$/, '');
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: `${base || '我想上厕所'}，请扶我过去。`,
+            tag: '日常高频',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: '麻烦等我一下，我要去趟洗手间。',
+            tag: '礼貌完整',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: '我急着去厕所，请现在帮我。',
+            tag: '加急表达',
+            tokens: coreTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: `${base || '我想上厕所'}。`,
+            tag: '简短直接',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: '请帮我准备去洗手间。',
+            tag: '配合准备',
+            tokens: coreTokens
+          }
+        ];
+  }
+
+  const base = synthesizeNaturalBaseSentence(items).replace(/[。！？]+$/, '');
+  const cleanJoined = coreTokens.map(t => t.label).join('、');
+  return batch % 2 === 0
+    ? [
+        {
+          id: `cand-${batch}-1`,
+          text: `${base}。`,
+          tag: '自然整理',
+          tokens: coreTokens
+        },
+        {
+          id: `cand-${batch}-2`,
+          text: `麻烦帮我一下：${base}。`,
+          tag: '礼貌完整',
+          tokens: coreTokens
+        },
+        {
+          id: `cand-${batch}-3`,
+          text: `我需要「${cleanJoined}」，可以吗？`,
+          tag: '确认问句',
+          tokens: coreTokens
+        }
+      ]
+    : [
+        {
+          id: `cand-${batch}-1`,
+          text: `我现在想表达：${base}。`,
+          tag: '清晰直接',
+          tokens: coreTokens
+        },
+        {
+          id: `cand-${batch}-2`,
+          text: `请看看我选的「${cleanJoined}」。`,
+          tag: '配合看图',
+          tokens: coreTokens
+        }
+      ];
+}
+
+export default function CandidateSentencesDialog({
+  open,
+  symbols,
+  candidates,
+  confirmedId,
+  rejected,
+  auditionId,
+  isSpeaking,
+  autoReadEnabled,
+  countdownSec,
+  totalCountdownSec,
+  savedScrollTop,
+  onScrollPositionChange,
+  onClose,
+  onRefreshBatch,
+  onToggleAutoRead,
+  onStartAutoCountdown,
+  onCancelAutoCountdown,
+  onAuditionCandidate,
+  onConfirmCandidate,
+  onOverturnConfirmation,
+  onShowCandidatePaged,
+  onSaveConfirmedPhrase,
+  onSpeakConfirmed,
+  onRejectAll,
+  onUndoReject,
+  onEscalateClarify
+}) {
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    if (open && scrollRef.current) {
+      scrollRef.current.scrollTop = savedScrollTop || 0;
+    }
+  }, [open, savedScrollTop]);
+
+  if (!open) return null;
+
+  const lockedItem = candidates.find(item => item.id === confirmedId) || null;
+  const pct =
+    totalCountdownSec > 0
+      ? Math.max(0, Math.round((countdownSec / totalCountdownSec) * 100))
+      : 0;
+
+  return (
+    <Dialog
+      fullScreen
+      open={open}
+      onClose={onClose}
+      aria-label="整理成一句话与候选句播报"
+      className="ExpressImeOverlayDialog"
+    >
+      <div className="ExpressImeCandPage">
+        <header className="ExpressImeFullscreen__head">
+          <button
+            type="button"
+            className="ExpressImeTopBtn"
+            onClick={onClose}
+            aria-label="返回"
+          >
+            <ExpressImeIcon kind="back" size={18} />
+            <span>返回</span>
+          </button>
+          <strong className="ExpressImeFullscreen__title">
+            <ExpressImeIcon kind="spark" size={20} />
+            <span>整理成一句话</span>
+          </strong>
+          <button
+            type="button"
+            className="ExpressImeTopBtn ExpressImeTopBtn--accent"
+            onClick={onRefreshBatch}
+            aria-label="换一批候选句"
+          >
+            <ExpressImeIcon kind="refresh" size={18} />
+            <span>换一批</span>
+          </button>
+        </header>
+
+        <div
+          ref={scrollRef}
+          className="ExpressImeCandMain"
+          onScroll={event => {
+            if (onScrollPositionChange) {
+              onScrollPositionChange(event.currentTarget.scrollTop);
+            }
+          }}
+        >
+          <div className="ExpressImeCandOrigStrip" aria-label="本人原选图卡序列">
+            <span className="ExpressImeSecTitle">
+              <ExpressImeIcon kind="lock" size={16} />
+              <span>本人原选图卡（原意锁定保留）</span>
+            </span>
+            <div className="ExpressImeCandOrigChips">
+              {symbols.map((tk, idx) => (
+                <React.Fragment key={`${tk.id || tk.label}-${idx}`}>
+                  {idx > 0 && (
+                    <span
+                      className="ExpressImeSeqArrow"
+                      aria-hidden="true"
+                    >
+                      →
+                    </span>
+                  )}
+                  <span className="ExpressImeOrigChip">
+                    {tk.image ? (
+                      <img src={tk.image} alt="" />
+                    ) : (
+                      <ExpressImeIcon kind="textCard" size={22} />
+                    )}
+                    <span>{tk.label}</span>
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+
+          <section
+            className="ExpressImeAutoReadBox"
+            aria-label="亲选图卡自动朗读设置"
+          >
+            <div className="ExpressImeSecTitle ExpressImeSecTitle--blue">
+              <ExpressImeIcon kind="clock" size={18} />
+              <span>亲选图卡自动朗读（默认关闭 · 只读本人选的卡）</span>
+            </div>
+            <div className="ExpressImeAutoReadBtns">
+              <button
+                type="button"
+                className="ExpressImeAutoReadToggle"
+                aria-pressed={Boolean(autoReadEnabled)}
+                onClick={onToggleAutoRead}
+              >
+                <ExpressImeIcon kind="speak" size={18} />
+                <span>
+                  {autoReadEnabled ? '自动朗读：已开启' : '自动朗读：已关闭'}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="ExpressImeAutoReadToggle"
+                onClick={onStartAutoCountdown}
+              >
+                <ExpressImeIcon kind="play" size={18} />
+                <span>{`${totalCountdownSec} 秒倒计时朗读`}</span>
+              </button>
+            </div>
+
+            {countdownSec > 0 && (
+              <div
+                className="ExpressImeCountdownBar"
+                role="status"
+                aria-live="polite"
+              >
+                <div className="ExpressImeCountdownInfo">
+                  <span className="ExpressImeCountdownText">
+                    <ExpressImeIcon kind="clock" size={16} />
+                    <span>
+                      {`${countdownSec} 秒后朗读本人亲选图卡（不读未确认候选句）`}
+                    </span>
+                  </span>
+                  <div className="ExpressImeCountdownTrack" aria-hidden="true">
+                    <div
+                      className="ExpressImeCountdownFill"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ExpressImeCountdownStop"
+                  onClick={onCancelAutoCountdown}
+                  aria-label="取消自动朗读倒计时"
+                >
+                  <ExpressImeIcon kind="stop" size={18} />
+                  <span>取消</span>
+                </button>
+              </div>
+            )}
+          </section>
+
+          {lockedItem && (
+            <section
+              className="ExpressImeConfirmedBox"
+              aria-label="已锁定确认句"
+            >
+              <div className="ExpressImeConfirmedTop" role="status">
+                <ExpressImeIcon kind="check" size={34} />
+                <div>
+                  <strong>{`TA 已锁定：${lockedItem.text}`}</strong>
+                  <small>
+                    仅本人点击锁定 · 随时可重播、全屏给TA看、收藏或改口
+                  </small>
+                </div>
+              </div>
+              <div className="ExpressImeConfirmedGrid">
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn ExpressImeModalBtn--primary"
+                  onClick={() => onSpeakConfirmed(lockedItem)}
+                >
+                  <ExpressImeIcon kind="speak" size={20} />
+                  <span>播报这句</span>
+                </button>
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn ExpressImeModalBtn--clarify"
+                  onClick={() => {
+                    const idx = candidates.findIndex(
+                      c => c.id === lockedItem.id
+                    );
+                    onShowCandidatePaged(Math.max(0, idx));
+                  }}
+                >
+                  <ExpressImeIcon kind="fullShow" size={20} />
+                  <span>全屏给TA看</span>
+                </button>
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn"
+                  onClick={() => onSaveConfirmedPhrase(lockedItem)}
+                >
+                  <ExpressImeIcon kind="star" size={20} />
+                  <span>收藏常用句</span>
+                </button>
+                <button
+                  type="button"
+                  className="ExpressImeOverturnBtn"
+                  onClick={onOverturnConfirmation}
+                >
+                  <ExpressImeIcon kind="undo" size={20} />
+                  <span>改口 / 撤回</span>
+                </button>
+              </div>
+            </section>
+          )}
+
+          {rejected ? (
+            <section
+              className="ExpressImeRejectedBox"
+              aria-label="已拒绝本组候选"
+            >
+              <strong className="ExpressImeHintLine" role="status">
+                <ExpressImeIcon kind="noCircle" size={20} />
+                <span>已拒绝这组候选句（原选图卡完整保留）</span>
+              </strong>
+              <div className="ExpressImeConfirmedGrid">
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn"
+                  onClick={onUndoReject}
+                >
+                  <ExpressImeIcon kind="undo" size={20} />
+                  <span>撤销拒绝</span>
+                </button>
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn ExpressImeModalBtn--clarify"
+                  onClick={onEscalateClarify}
+                >
+                  <ExpressImeIcon kind="clarifyDual" size={20} />
+                  <span>一起澄清</span>
+                </button>
+              </div>
+            </section>
+          ) : (
+            <>
+              <div
+                className="ExpressImeCandList"
+                aria-label="自然中文候选句列表"
+              >
+                {candidates.map((item, idx) => {
+                  const isLocked = confirmedId === item.id;
+                  const isAuditioning = isSpeaking && auditionId === item.id;
+                  return (
+                    <article
+                      key={item.id}
+                      className={
+                        isLocked
+                          ? 'ExpressImeCandCard is-confirmed'
+                          : 'ExpressImeCandCard'
+                      }
+                    >
+                      <div className="ExpressImeCandOrigChips">
+                        {(item.tokens || []).map((tk, tIdx) => (
+                          <React.Fragment key={`${tk.label}-${tIdx}`}>
+                            {tIdx > 0 && (
+                              <span
+                                className="ExpressImeSeqArrow"
+                                aria-hidden="true"
+                              >
+                                →
+                              </span>
+                            )}
+                            <span className="ExpressImeOrigChip">
+                              {tk.image ? (
+                                <img src={tk.image} alt="" />
+                              ) : (
+                                <ExpressImeIcon kind="textCard" size={20} />
+                              )}
+                              <span>{tk.label}</span>
+                            </span>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                      <div className="ExpressImeCandText">{item.text}</div>
+                      <div className="ExpressImeCandMeta">
+                        <ExpressImeIcon
+                          kind={isLocked ? 'check' : 'clock'}
+                          size={15}
+                        />
+                        <span>
+                          {`候选 ${idx + 1} · ${item.tag} · ${
+                            isLocked
+                              ? 'TA 本人已确认'
+                              : '试听不锁定，点「就是这句」才确认'
+                          }`}
+                        </span>
+                      </div>
+                      <div className="ExpressImeCandActs">
+                        <button
+                          type="button"
+                          className={
+                            isAuditioning
+                              ? 'ExpressImeCandAct ExpressImeCandAct--speaking'
+                              : 'ExpressImeCandAct'
+                          }
+                          onClick={() => onAuditionCandidate(item)}
+                        >
+                          <ExpressImeIcon
+                            kind={isAuditioning ? 'stop' : 'speak'}
+                            size={20}
+                          />
+                          <span>{isAuditioning ? '停止' : '试听'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="ExpressImeCandAct ExpressImeCandAct--yes"
+                          disabled={isLocked}
+                          onClick={() => onConfirmCandidate(item.id)}
+                        >
+                          <ExpressImeIcon kind="check" size={20} />
+                          <span>{isLocked ? '已确认' : '就是这句'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="ExpressImeCandAct ExpressImeCandAct--show"
+                          onClick={() => onShowCandidatePaged(idx)}
+                        >
+                          <ExpressImeIcon kind="pagedSentence" size={20} />
+                          <span>逐句看</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="ExpressImeConfirmedGrid">
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn ExpressImeModalBtn--wrong"
+                  onClick={onRejectAll}
+                >
+                  <ExpressImeIcon kind="noCircle" size={20} />
+                  <span>都不是（拒绝）</span>
+                </button>
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn"
+                  onClick={onRefreshBatch}
+                >
+                  <ExpressImeIcon kind="refresh" size={20} />
+                  <span>换一批说法</span>
+                </button>
+              </div>
+            </>
+          )}
+
+          <button
+            type="button"
+            className="ExpressImeModalBtn ExpressImeModalBtn--clarifyPrimary"
+            onClick={onEscalateClarify}
+          >
+            <ExpressImeIcon kind="clarifyDual" size={20} />
+            <span>还是不对？进「一起澄清」双人专页</span>
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+CandidateSentencesDialog.propTypes = {
+  open: PropTypes.bool,
+  symbols: PropTypes.arrayOf(PropTypes.object),
+  candidates: PropTypes.arrayOf(PropTypes.object),
+  confirmedId: PropTypes.string,
+  rejected: PropTypes.bool,
+  auditionId: PropTypes.string,
+  isSpeaking: PropTypes.bool,
+  autoReadEnabled: PropTypes.bool,
+  countdownSec: PropTypes.number,
+  totalCountdownSec: PropTypes.number,
+  savedScrollTop: PropTypes.number,
+  onScrollPositionChange: PropTypes.func,
+  onClose: PropTypes.func.isRequired,
+  onRefreshBatch: PropTypes.func.isRequired,
+  onToggleAutoRead: PropTypes.func.isRequired,
+  onStartAutoCountdown: PropTypes.func.isRequired,
+  onCancelAutoCountdown: PropTypes.func.isRequired,
+  onAuditionCandidate: PropTypes.func.isRequired,
+  onConfirmCandidate: PropTypes.func.isRequired,
+  onOverturnConfirmation: PropTypes.func.isRequired,
+  onShowCandidatePaged: PropTypes.func.isRequired,
+  onSaveConfirmedPhrase: PropTypes.func.isRequired,
+  onSpeakConfirmed: PropTypes.func.isRequired,
+  onRejectAll: PropTypes.func.isRequired,
+  onUndoReject: PropTypes.func.isRequired,
+  onEscalateClarify: PropTypes.func.isRequired
+};
+
+CandidateSentencesDialog.defaultProps = {
+  open: false,
+  symbols: [],
+  candidates: [],
+  confirmedId: null,
+  rejected: false,
+  auditionId: null,
+  isSpeaking: false,
+  autoReadEnabled: false,
+  countdownSec: 0,
+  totalCountdownSec: 5,
+  savedScrollTop: 0,
+  onScrollPositionChange: null
+};

@@ -10,6 +10,7 @@ import './Symbol.css';
 import { Typography } from '@material-ui/core';
 import { getArasaacDB } from '../../../idb/arasaac/arasaacdb';
 import LocalSnapshotImage from '../CommunicationSupport/LocalSnapshotImage.component';
+import ExpressImeIcon from '../ExpressImeIcons';
 
 const propTypes = {
   /**
@@ -195,9 +196,12 @@ function Symbol(props) {
             alt={typeof label === 'string' ? label : ''}
             fallback={
               <span className="Symbol__fallback" role="status">
-                {typeof label === 'string' && label
-                  ? `${label} · 本机图片暂不可用，请重新检查或选择图片`
-                  : '本机图片暂不可用，请重新检查或选择图片'}
+                <ExpressImeIcon kind="textCard" size={24} />
+                <span>
+                  {typeof label === 'string' && label
+                    ? `${label} · 本机图片暂不可用，请重新检查或选择图片`
+                    : '本机图片暂不可用，请重新检查或选择图片'}
+                </span>
               </span>
             }
           />
@@ -209,9 +213,12 @@ function Symbol(props) {
         )}
         {!shouldRenderVideo && !localOnly && (!src || failedSource === src) && (
           <span className="Symbol__fallback" role="status">
-            {typeof label === 'string' && label
-              ? `${label} · 图片暂不可用，可在编辑中重新选择或保留文字`
-              : '图片暂不可用，可在编辑中重新选择或保留文字'}
+            <ExpressImeIcon kind="textCard" size={24} />
+            <span>
+              {typeof label === 'string' && label
+                ? `${label} · 图片暂不可用，可在编辑中重新选择或保留文字`
+                : '图片暂不可用，可在编辑中重新选择或保留文字'}
+            </span>
           </span>
         )}
       </div>

@@ -161,8 +161,6 @@ svg.Output__icon__lg {
   width: 50px;
 }
 
-/* Prevent the big buttons on small screens */
-
 @media (min-width: 480px) {
   label.Live__switch_lg {
     height: 95%;
@@ -193,4 +191,341 @@ svg.Output__icon__lg {
     height: 32px;
     width: 32px;
   }
+}
+
+/* ==========================================================================
+   Batch 13A: L2 Zone B Permanent Output Bar (B1 64px + B2 56px 5-Key Row)
+   ========================================================================== */
+.SymbolOutput--ime {
+  height: auto;
+  flex-direction: column;
+  background: #ffffff;
+  color: #122320;
+}
+
+.SymbolOutput__b1Empty {
+  height: 64px;
+  min-height: 64px;
+  padding: 5px 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbfa 100%);
+  border-bottom: 1px solid #eef2f1;
+}
+
+.SymbolOutput__b1EmptyMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.SymbolOutput__b1EmptySeq {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: #e3f2ee;
+  border: 1px solid #b8dcd2;
+  color: #146152;
+}
+
+.SymbolOutput__b1EmptySeq .ExpressImeIcon__flow svg {
+  width: 19px;
+  height: 19px;
+}
+
+.SymbolOutput__b1EmptyText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12px;
+  color: #3e544f;
+  line-height: 1.25;
+}
+
+.SymbolOutput__b1EmptyText strong {
+  font-size: 13px;
+  color: #122320;
+}
+
+.SymbolOutput__emptyReceiveBtn {
+  flex: 0 0 auto;
+  min-width: 66px;
+  min-height: 48px;
+  height: 48px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  border: 1.5px solid #b7d2eb;
+  background: #edf4fb;
+  color: #12497a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.SymbolOutput__emptyReceiveBtn .ExpressImeIcon__flow svg {
+  width: 16px;
+  height: 16px;
+}
+
+.SymbolOutput--ime > .Scroll__container {
+  flex: 0 0 64px;
+  height: 64px;
+  min-height: 64px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fcfefe;
+  border-bottom: 1px solid #eef2f1;
+}
+
+.SymbolOutput__imeToken {
+  position: relative;
+  flex: 0 0 auto;
+  height: 52px;
+  min-height: 52px;
+  min-width: 72px;
+  width: max-content;
+  padding: 4px 10px 4px 8px;
+  border-radius: 12px;
+  border: 2px solid #cbd9d5;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+  transition: border-color 120ms, background 120ms;
+}
+
+.SymbolOutput__imeToken.is-selected {
+  border-color: #146152;
+  background: #e3f2ee;
+}
+
+.SymbolOutput__imeToken.is-dragging {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+.SymbolOutput__imeToken.is-drag-over {
+  border-color: #0f4c81;
+  box-shadow: 0 0 0 2px rgba(15, 76, 129, 0.22);
+}
+
+.SymbolOutput__imeToken .Symbol {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  height: 100%;
+  width: auto;
+}
+
+.SymbolOutput__imeToken .Symbol__image-container {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+}
+
+.SymbolOutput__imeToken .Symbol__image {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.SymbolOutput__imeToken .Symbol .Symbol__label {
+  width: auto;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.SymbolOutput__tokenIndex {
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  background: #146152;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+/* B2 5-Key Row: 360px -> 66x48px each; 375px -> 69x48px each, zero clipping */
+.SymbolOutput--ime .SymbolOutput__b2Actions {
+  height: 56px;
+  min-height: 56px;
+  width: 100%;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  border-inline-start: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+  background: #ffffff;
+}
+
+.SymbolOutput--ime .SymbolOutput__b2Actions > div {
+  min-width: 0;
+  width: 100%;
+}
+
+.SymbolOutput__b2Btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  height: 48px;
+  padding: 3px 2px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid #d5dfdc;
+  background: #f4f7f6;
+  color: #122320;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.05;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  touch-action: manipulation;
+}
+
+.SymbolOutput__b2Btn:disabled {
+  cursor: not-allowed;
+  background: #e7edeb !important;
+  color: #5f746f !important;
+  border-color: #c5d1ce !important;
+  box-shadow: none !important;
+}
+
+.SymbolOutput__b2Btn--sos {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.24);
+}
+
+.SymbolOutput__b2Btn--speak {
+  background: #146152;
+  border-color: #146152;
+  color: #ffffff;
+}
+
+.SymbolOutput__b2Btn--speaking {
+  background: #b91c1c;
+  border-color: #7f1d1d;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55),
+    0 2px 8px rgba(185, 28, 28, 0.34);
+}
+
+.SymbolOutput__b2Btn--show {
+  background: #edf4fb;
+  border-color: #b7d2eb;
+  color: #12497a;
+}
+
+/* Non-occluding inline reorder bar BELOW B2 */
+.SymbolOutput__tokenPopover {
+  position: relative;
+  margin: 0 6px 6px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: #10201d;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  box-shadow: 0 6px 16px rgba(16, 32, 29, 0.18);
+  z-index: 7;
+}
+
+.SymbolOutput__tokenPopInfo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.SymbolOutput__tokenPopInfo img {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 1px;
+}
+
+.SymbolOutput__tokenPopBtns {
+  display: flex;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.SymbolOutput__popBtn {
+  min-width: 56px;
+  min-height: 48px;
+  height: 48px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.SymbolOutput__popBtn:disabled {
+  cursor: not-allowed;
+  background: #233632 !important;
+  color: #93aba5 !important;
+  border-color: #3a524d !important;
+}
+
+.SymbolOutput__popBtn--del {
+  background: #b91c1c;
+  border-color: #ef4444;
 }

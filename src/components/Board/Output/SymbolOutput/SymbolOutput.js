@@ -1,5 +1,6 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
+import classNames from 'classnames';
 
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
@@ -15,6 +16,7 @@ import UndoIcon from '@material-ui/icons/Undo';
 import { Scannable } from 'react-scannable';
 
 import Symbol from '../../Symbol';
+import ExpressImeIcon from '../../ExpressImeIcons';
 import BackspaceButton from './BackspaceButton';
 import ClearButton from './ClearButton';
 import messages from '../../Board.messages';
@@ -30,18 +32,29 @@ class SymbolOutput extends PureComponent {
     this.state = {
       openPhraseShareDialog: false,
       confirmClear: false,
+      moreSheetOpen: false,
+      selectedIndex: null,
+      dragIndex: null,
+      dragOverIndex: null,
       previousSymbols: props.symbols
     };
   }
 
-  static getDerivedStateFromProps({ symbols }, { previousSymbols }) {
+  static getDerivedStateFromProps({ symbols }, { previousSymbols, selectedIndex }) {
     if (symbols === previousSymbols) return null;
     const last = symbols[symbols.length - 1];
+    const nextSelected =
+      Number.isInteger(selectedIndex) && selectedIndex < symbols.length
+        ? selectedIndex
+        : null;
     return {
       previousSymbols: symbols,
       confirmClear: false,
+      selectedIndex: nextSelected,
+      dragIndex: null,
+      dragOverIndex: null,
       addedIndex:
-        symbols.length > previousSymbols.length && last.type !== 'live'
+        symbols.length > previousSymbols.length && last && last.type !== 'live'
           ? symbols.length - 1
           : undefined
     };
@@ -60,29 +73,24 @@ class SymbolOutput extends PureComponent {
   confirmClear = onClearClick => {
     if (!this.state.confirmClear || !this.props.symbols.length) return;
     this.closeClearConfirmation();
+    this.setState({ selectedIndex: null });
     onClearClick();
   };
 
   static propTypes = {
-    /**
-     * Symbols to output
-     */
     symbols: PropTypes.arrayOf(
       PropTypes.shape({
-        /**
-         * Image to display
-         */
         image: PropTypes.string,
-        /**
-         * Label to display
-         */
         label: PropTypes.oneOfType([PropTypes.string, PropTypes.node])
       })
-    )
+    ),
+    imeLayout: PropTypes.bool
   };
 
   static defaultProps = {
-    symbols: []
+    symbols: [],
+    imeLayout: false,
+    navigationSettings: {}
   };
 
   scrollToLastSymbol = () => {
@@ -102,31 +110,656 @@ class SymbolOutput extends PureComponent {
 
   componentDidMount() {
     this.scrollToLastSymbol();
+    if (this.props.imeLayout && typeof document !== 'undefined') {
+      document.addEventListener('click', this.handleDocumentClick);
+    }
   }
 
   componentDidUpdate(prevProps) {
-    const { symbols } = this.props;
+    const { symbols, imeLayout } = this.props;
     if (prevProps.symbols.length < symbols.length) this.scrollToLastSymbol();
+    if (!prevProps.imeLayout && imeLayout && typeof document !== 'undefined') {
+      document.addEventListener('click', this.handleDocumentClick);
+    } else if (
+      prevProps.imeLayout &&
+      !imeLayout &&
+      typeof document !== 'undefined'
+    ) {
+      document.removeEventListener('click', this.handleDocumentClick);
+    }
+  }
+
+  componentWillUnmount() {
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('click', this.handleDocumentClick);
+    }
+  }
+
+  handleDocumentClick = event => {
+    if (this.state.selectedIndex === null) return;
+    const target = event.target;
+    if (
+      target?.closest?.('.SymbolOutput__tokenPopover') ||
+      target?.closest?.('.SymbolOutput__imeToken')
+    ) {
+      return;
+    }
+    this.setState({ selectedIndex: null });
+  };
+
+  handleTokenSelect = (index, event) => {
+    if (event) event.stopPropagation();
+    this.setState(prev => ({
+      selectedIndex: prev.selectedIndex === index ? null : index
+    }));
+  };
+
+  handleTokenMove = offset => {
+    const { selectedIndex } = this.state;
+    const { symbols, onMoveSymbol, onNotify } = this.props;
+    if (!Number.isInteger(selectedIndex)) return;
+    const targetIndex = selectedIndex + offset;
+    if (targetIndex < 0 || targetIndex >= symbols.length) return;
+    if (onMoveSymbol) {
+      onMoveSymbol(selectedIndex, targetIndex);
+      this.setState({ selectedIndex: targetIndex });
+      if (onNotify) onNotify('已调整句内图卡顺序', 'ok');
+    }
+  };
+
+  handleTokenDelete = () => {
+    const { selectedIndex } = this.state;
+    const { symbols, onRemoveClick, onNotify } = this.props;
+    if (!Number.isInteger(selectedIndex) || !symbols[selectedIndex]) return;
+    const removedLabel = symbols[selectedIndex].label || '';
+    const handler = onRemoveClick && onRemoveClick(selectedIndex);
+    this.setState({ selectedIndex: null });
+    if (handler) handler();
+    if (onNotify) {
+      onNotify(
+        removedLabel
+          ? `已删除「${removedLabel}」，可点更多→撤销恢复`
+          : '已删除词卡，可点更多→撤销恢复',
+        'undo'
+      );
+    }
+  };
+
+  handleImeShare = async () => {
+    const { onCopyClick, phrase, onNotify } = this.props;
+    this.setState({ moreSheetOpen: false });
+    if (!this.props.symbols.length) return;
+    if (onCopyClick) {
+      await onCopyClick();
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && phrase) {
+      try {
+        await navigator.share({ text: phrase });
+      } catch (_) {}
+    }
+    if (onNotify) {
+      onNotify('已复制当前句，可通过系统分享发送', 'ok');
+    }
+  };
+
+  renderClearDialog(onClearClick) {
+    const { intl, imeLayout } = this.props;
+    if (imeLayout) {
+      return (
+        <Dialog
+          open={this.state.confirmClear}
+          onClose={this.closeClearConfirmation}
+          aria-labelledby="output-clear-confirmation-title"
+          className="ExpressImeModalDialog"
+        >
+          <div className="ExpressImeModalCard">
+            <div className="ExpressImeModalHero ExpressImeModalHero--danger">
+              <ExpressImeIcon kind="trash" size={34} />
+              <div>
+                <h2 id="output-clear-confirmation-title">清空整句话吗？</h2>
+                <p className="ExpressImeHintLine">
+                  <ExpressImeIcon kind="undo" size={16} />
+                  <span>清空后仍可点「更多 → 撤销」恢复</span>
+                </p>
+              </div>
+            </div>
+            <div className="ExpressImeModalBtns">
+              <Scannable>
+                <button
+                  type="button"
+                  autoFocus
+                  className="ExpressImeModalBtn ExpressImeModalBtn--primary"
+                  onClick={this.closeClearConfirmation}
+                >
+                  <ExpressImeIcon kind="check" size={20} />
+                  <span>保留这句话</span>
+                </button>
+              </Scannable>
+              <Scannable>
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn ExpressImeModalBtn--danger"
+                  onClick={() => this.confirmClear(onClearClick)}
+                >
+                  <ExpressImeIcon kind="trash" size={20} />
+                  <span>确认清空</span>
+                </button>
+              </Scannable>
+            </div>
+          </div>
+        </Dialog>
+      );
+    }
+
+    return (
+      <Dialog
+        open={this.state.confirmClear}
+        onClose={this.closeClearConfirmation}
+        aria-labelledby="output-clear-confirmation-title"
+      >
+        <DialogTitle id="output-clear-confirmation-title">
+          {intl.formatMessage(messages.outputClearQuestion)}
+        </DialogTitle>
+        <DialogActions>
+          <Scannable>
+            <Button
+              autoFocus
+              onClick={this.closeClearConfirmation}
+              style={{ minHeight: 48 }}
+            >
+              {intl.formatMessage(messages.outputKeepSentence)}
+            </Button>
+          </Scannable>
+          <Scannable>
+            <Button
+              color="secondary"
+              variant="contained"
+              onClick={() => this.confirmClear(onClearClick)}
+              style={{ minHeight: 48 }}
+            >
+              {intl.formatMessage(messages.outputConfirmClear)}
+            </Button>
+          </Scannable>
+        </DialogActions>
+      </Dialog>
+    );
+  }
+
+  renderImeLayout() {
+    const {
+      imeLayout,
+      intl,
+      symbols,
+      isSpeaking,
+      isScannerActive,
+      onDeactivateScanner,
+      onPlay,
+      onStop,
+      onBackspaceClick,
+      onClearClick,
+      onUndoDelete,
+      canUndoDelete,
+      undoCount,
+      onMoveSymbol,
+      onOpenEmergency,
+      onOpenFullShow,
+      onOpenCandidates,
+      onOpenClarification,
+      onSavePhrase,
+      onSwitchToReceive,
+      onNotify,
+      onCopyClick,
+      onRemoveClick,
+      onSwitchLiveMode,
+      onWriteSymbol,
+      navigationSettings,
+      isLiveMode,
+      increaseOutputButtons,
+      phrase,
+      ...other
+    } = this.props;
+
+    const hasMeaningfulSymbols =
+      symbols.length > 0 &&
+      !(symbols.length === 1 && symbols[0].type === 'live' && !symbols[0].label);
+    const isEmpty = !symbols.length || !hasMeaningfulSymbols;
+    const activeStop = Boolean(isSpeaking || isScannerActive);
+    const { selectedIndex, dragIndex, dragOverIndex, moreSheetOpen } = this.state;
+    const selectedSymbol =
+      Number.isInteger(selectedIndex) && symbols[selectedIndex]
+        ? symbols[selectedIndex]
+        : null;
+
+    const speakAriaLabel = isScannerActive
+      ? '停止扫描'
+      : isSpeaking
+      ? '停止播报'
+      : '播报当前句';
+
+    return (
+      <div className="SymbolOutput SymbolOutput--ime">
+        {/* B1: Fixed 64px Sequence Display or Gentle Visual Empty Guide */}
+        {isEmpty && symbols.length === 0 ? (
+          <div className="SymbolOutput__b1Empty">
+            <div className="SymbolOutput__b1EmptyMain">
+              <span className="SymbolOutput__b1EmptySeq" aria-hidden="true">
+                <ExpressImeIcon kind="expressFlow" />
+              </span>
+              <div className="SymbolOutput__b1EmptyText">
+                <strong>点下方图卡拼句子</strong>
+                <span>选好后可播报或全屏看</span>
+              </div>
+            </div>
+            {onSwitchToReceive && (
+              <button
+                type="button"
+                className="SymbolOutput__emptyReceiveBtn"
+                onClick={onSwitchToReceive}
+              >
+                <ExpressImeIcon kind="receiveFlow" />
+                <span>我说出图</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <Scroll
+            scrollContainerReference={this.scrollContainerRef}
+            className="SymbolOutput__b1Scroll"
+            {...other}
+          >
+            {symbols.map(
+              ({ image, label, type, keyPath, mediaType, video }, index) =>
+                type === 'live' ? (
+                  <div
+                    className="LiveSymbolOutput__value"
+                    key={index}
+                  >
+                    <Symbol
+                      className="SymbolOutput__symbol"
+                      image={image}
+                      mediaType={mediaType}
+                      video={video}
+                      videoAutoPlay={mediaType === 'video'}
+                      keyPath={keyPath}
+                      label={label}
+                      type={type}
+                      labelpos="Below"
+                      onWrite={onWriteSymbol ? onWriteSymbol(index) : undefined}
+                      intl={intl}
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    key={index}
+                    draggable
+                    aria-pressed={selectedIndex === index}
+                    data-just-added={
+                      this.state.addedIndex === index || undefined
+                    }
+                    className={classNames(
+                      'SymbolOutput__value',
+                      'SymbolOutput__imeToken',
+                      {
+                        'is-selected': selectedIndex === index,
+                        'is-dragging': dragIndex === index,
+                        'is-drag-over':
+                          dragOverIndex === index && dragIndex !== index
+                      }
+                    )}
+                    onClick={e => this.handleTokenSelect(index, e)}
+                    onDragStart={e => {
+                      this.setState({ dragIndex: index });
+                      if (e.dataTransfer) {
+                        e.dataTransfer.effectAllowed = 'move';
+                      }
+                    }}
+                    onDragOver={e => {
+                      e.preventDefault();
+                      if (
+                        this.state.dragIndex !== null &&
+                        this.state.dragIndex !== index
+                      ) {
+                        this.setState({ dragOverIndex: index });
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (this.state.dragOverIndex === index) {
+                        this.setState({ dragOverIndex: null });
+                      }
+                    }}
+                    onDrop={e => {
+                      e.preventDefault();
+                      const from = this.state.dragIndex;
+                      this.setState({ dragIndex: null, dragOverIndex: null });
+                      if (
+                        Number.isInteger(from) &&
+                        from !== index &&
+                        onMoveSymbol
+                      ) {
+                        onMoveSymbol(from, index);
+                        this.setState({ selectedIndex: index });
+                      }
+                    }}
+                    onDragEnd={() =>
+                      this.setState({ dragIndex: null, dragOverIndex: null })
+                    }
+                  >
+                    <span
+                      className="SymbolOutput__tokenIndex"
+                      aria-hidden="true"
+                    >
+                      {index + 1}
+                    </span>
+                    <Symbol
+                      className="SymbolOutput__symbol"
+                      image={image}
+                      mediaType={mediaType}
+                      video={video}
+                      videoAutoPlay={mediaType === 'video'}
+                      keyPath={keyPath}
+                      label={label}
+                      type={type}
+                      labelpos="Below"
+                      intl={intl}
+                    />
+                  </button>
+                )
+            )}
+          </Scroll>
+        )}
+
+        {/* B2: Permanent 56px Sticky 5-Key Row (all >= 48px high, 0 clipping at 360px/375px) */}
+        <div
+          className="SymbolOutput__b2Actions SymbolOutput__actions"
+          role="toolbar"
+          aria-label="固定五键操作行"
+        >
+          <Scannable>
+            <button
+              type="button"
+              className="SymbolOutput__b2Btn SymbolOutput__b2Btn--sos"
+              aria-label="紧急求助"
+              onClick={() => onOpenEmergency && onOpenEmergency()}
+            >
+              <ExpressImeIcon kind="sosBell" size={22} />
+              <span>求助</span>
+            </button>
+          </Scannable>
+
+          <Scannable>
+            <button
+              type="button"
+              className={classNames(
+                'SymbolOutput__b2Btn',
+                activeStop
+                  ? 'SymbolOutput__b2Btn--speaking'
+                  : 'SymbolOutput__b2Btn--speak'
+              )}
+              aria-pressed={activeStop}
+              aria-label={speakAriaLabel}
+              disabled={!activeStop && isEmpty}
+              onClick={() => {
+                if (isScannerActive && onDeactivateScanner) {
+                  onDeactivateScanner();
+                } else if (isSpeaking && onStop) {
+                  onStop();
+                } else if (onPlay && !isEmpty) {
+                  onPlay();
+                }
+              }}
+            >
+              <ExpressImeIcon kind={activeStop ? 'stop' : 'speak'} size={22} />
+              <span>{activeStop ? '停止' : '播报'}</span>
+            </button>
+          </Scannable>
+
+          <Scannable>
+            <button
+              type="button"
+              className="SymbolOutput__b2Btn SymbolOutput__b2Btn--show"
+              aria-label="全屏给对方看"
+              disabled={isEmpty}
+              onClick={() => !isEmpty && onOpenFullShow && onOpenFullShow()}
+            >
+              <ExpressImeIcon kind="fullShow" size={22} />
+              <span>给TA看</span>
+            </button>
+          </Scannable>
+
+          <Scannable>
+            <button
+              type="button"
+              className="SymbolOutput__b2Btn SymbolOutput__b2Btn--backspace"
+              aria-label="删一个"
+              disabled={isEmpty}
+              onClick={() =>
+                !isEmpty && onBackspaceClick && onBackspaceClick()
+              }
+            >
+              <ExpressImeIcon kind="backspace" size={22} />
+              <span>删一个</span>
+            </button>
+          </Scannable>
+
+          <Scannable>
+            <button
+              type="button"
+              className="SymbolOutput__b2Btn SymbolOutput__b2Btn--more"
+              aria-label="更多句子操作"
+              onClick={() => this.setState({ moreSheetOpen: true })}
+            >
+              <ExpressImeIcon kind="moreDots" size={22} />
+              <span>更多</span>
+            </button>
+          </Scannable>
+        </div>
+
+        {/* Non-occluding Inline Reorder Bar BELOW B2 (zero overlap on B2 5 keys!) */}
+        {selectedSymbol && (
+          <div
+            className="SymbolOutput__tokenPopover"
+            role="region"
+            aria-label="句内图卡调整顺序"
+            onClick={e => e.stopPropagation()}
+          >
+            <span className="SymbolOutput__tokenPopInfo">
+              {selectedSymbol.image ? (
+                <img src={selectedSymbol.image} alt="" />
+              ) : (
+                <ExpressImeIcon kind="textCard" size={24} />
+              )}
+              <span>{selectedSymbol.label}</span>
+            </span>
+            <div className="SymbolOutput__tokenPopBtns">
+              <button
+                type="button"
+                className="SymbolOutput__popBtn"
+                aria-label="左移此卡"
+                disabled={selectedIndex === 0}
+                onClick={() => this.handleTokenMove(-1)}
+              >
+                <ExpressImeIcon kind="back" size={16} />
+                <span>左移</span>
+              </button>
+              <button
+                type="button"
+                className="SymbolOutput__popBtn"
+                aria-label="右移此卡"
+                disabled={selectedIndex >= symbols.length - 1}
+                onClick={() => this.handleTokenMove(1)}
+              >
+                <ExpressImeIcon kind="forward" size={16} />
+                <span>右移</span>
+              </button>
+              <button
+                type="button"
+                className="SymbolOutput__popBtn SymbolOutput__popBtn--del"
+                aria-label="删除此卡"
+                onClick={this.handleTokenDelete}
+              >
+                <ExpressImeIcon kind="close" size={16} />
+                <span>删除</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* "⋯ 更多" Sentence Actions Bottom Sheet */}
+        <Dialog
+          open={moreSheetOpen}
+          onClose={() => this.setState({ moreSheetOpen: false })}
+          aria-label="更多句子操作"
+          className="ExpressImeSheetDialog"
+        >
+          <div className="ExpressImeSheet">
+            <div className="ExpressImeSheet__handle" aria-hidden="true" />
+            <button
+              type="button"
+              className="ExpressImeSheetItem ExpressImeSheetItem--highlight"
+              disabled={isEmpty}
+              onClick={() => {
+                this.setState({ moreSheetOpen: false });
+                if (onOpenCandidates) onOpenCandidates();
+              }}
+            >
+              <span className="ExpressImeSheetItem__lead">
+                <ExpressImeIcon kind="spark" size={22} />
+                <span>整理成一句话（候选句播报）</span>
+              </span>
+              <small>2–3 句选播</small>
+            </button>
+
+            <button
+              type="button"
+              className="ExpressImeSheetItem"
+              onClick={() => {
+                this.setState({ moreSheetOpen: false });
+                if (onOpenClarification) onOpenClarification('more');
+              }}
+            >
+              <span className="ExpressImeSheetItem__lead">
+                <ExpressImeIcon kind="clarifyDual" size={22} />
+                <span>一起澄清（双人协同专页）</span>
+              </span>
+              <small>全屏协同</small>
+            </button>
+
+            <button
+              type="button"
+              className="ExpressImeSheetItem"
+              disabled={isEmpty}
+              onClick={() => {
+                this.setState({ moreSheetOpen: false });
+                if (onSavePhrase) onSavePhrase();
+              }}
+            >
+              <span className="ExpressImeSheetItem__lead">
+                <ExpressImeIcon kind="star" size={22} />
+                <span>收藏到常用句</span>
+              </span>
+              <small>永久保存</small>
+            </button>
+
+            <button
+              type="button"
+              className="ExpressImeSheetItem"
+              disabled={isEmpty}
+              onClick={this.handleImeShare}
+            >
+              <span className="ExpressImeSheetItem__lead">
+                <ExpressImeIcon kind="shareUp" size={22} />
+                <span>复制 / 分享此句</span>
+              </span>
+              <small>复制与系统分享</small>
+            </button>
+
+            <button
+              type="button"
+              className="ExpressImeSheetItem"
+              disabled={!canUndoDelete}
+              onClick={() => {
+                this.setState({ moreSheetOpen: false });
+                if (onUndoDelete) onUndoDelete();
+              }}
+            >
+              <span className="ExpressImeSheetItem__lead">
+                <ExpressImeIcon kind="undo" size={22} />
+                <span>撤销上一次删除</span>
+              </span>
+              <small>
+                {canUndoDelete
+                  ? `可恢复 ${undoCount || 1} 次`
+                  : '暂无可撤销'}
+              </small>
+            </button>
+
+            <button
+              type="button"
+              className="ExpressImeSheetItem ExpressImeSheetItem--danger"
+              disabled={isEmpty}
+              onClick={() =>
+                this.setState({ moreSheetOpen: false, confirmClear: true })
+              }
+            >
+              <span className="ExpressImeSheetItem__lead">
+                <ExpressImeIcon kind="trash" size={22} />
+                <span>清空整句话…</span>
+              </span>
+              <small>二次确认</small>
+            </button>
+
+            <button
+              type="button"
+              className="ExpressImeModalBtn"
+              onClick={() => this.setState({ moreSheetOpen: false })}
+            >
+              <ExpressImeIcon kind="close" size={20} />
+              <span>取消</span>
+            </button>
+          </div>
+        </Dialog>
+
+        {this.renderClearDialog(onClearClick)}
+      </div>
+    );
   }
 
   render() {
+    if (this.props.imeLayout) {
+      return this.renderImeLayout();
+    }
+
     const {
+      imeLayout,
       intl,
+      isSpeaking,
+      isScannerActive,
+      onDeactivateScanner,
+      onStop,
+      onMoveSymbol,
+      onOpenEmergency,
+      onOpenFullShow,
+      onOpenCandidates,
+      onOpenClarification,
+      onSavePhrase,
+      onSwitchToReceive,
+      onNotify,
+      undoCount,
       onBackspaceClick,
       onClearClick,
       onPlay,
       onUndoDelete,
       canUndoDelete,
-      getPhraseToShare,
       onCopyClick,
       onRemoveClick,
       onSwitchLiveMode,
       onWriteSymbol,
       symbols,
       navigationSettings,
-      phrase,
       isLiveMode,
       increaseOutputButtons,
+      phrase,
       ...other
     } = this.props;
 
@@ -181,8 +814,12 @@ class SymbolOutput extends PureComponent {
                     size="small"
                     aria-label={
                       typeof label === 'string' && label.trim()
-                        ? intl.formatMessage(messages.outputRemoveCard, { label: label.trim() })
-                        : intl.formatMessage(messages.outputRemoveCardAt, { position: index + 1 })
+                        ? intl.formatMessage(messages.outputRemoveCard, {
+                            label: label.trim()
+                          })
+                        : intl.formatMessage(messages.outputRemoveCardAt, {
+                            position: index + 1
+                          })
                     }
                     onClick={onRemoveClick(index)}
                     disabled={!navigationSettings.removeOutputActive}
@@ -200,11 +837,21 @@ class SymbolOutput extends PureComponent {
             <Scannable>
               <IconButton
                 aria-label={playLabel}
-                className={increaseOutputButtons ? 'Output__button__lg' : 'Output__button__sm'}
+                className={
+                  increaseOutputButtons
+                    ? 'Output__button__lg'
+                    : 'Output__button__sm'
+                }
                 color="inherit"
                 onClick={onPlay}
               >
-                <VolumeUpIcon className={increaseOutputButtons ? 'Output__icon__lg' : 'Output__icon__sm'} />
+                <VolumeUpIcon
+                  className={
+                    increaseOutputButtons
+                      ? 'Output__icon__lg'
+                      : 'Output__icon__sm'
+                  }
+                />
                 <span className="SymbolOutput__actionLabel">{playLabel}</span>
               </IconButton>
             </Scannable>
@@ -298,25 +945,7 @@ class SymbolOutput extends PureComponent {
             />
           </div>
         </div>
-        <Dialog open={this.state.confirmClear} onClose={this.closeClearConfirmation}
-          aria-labelledby="output-clear-confirmation-title">
-          <DialogTitle id="output-clear-confirmation-title">
-            {intl.formatMessage(messages.outputClearQuestion)}
-          </DialogTitle>
-          <DialogActions>
-            <Scannable>
-              <Button autoFocus onClick={this.closeClearConfirmation} style={{ minHeight: 48 }}>
-                {intl.formatMessage(messages.outputKeepSentence)}
-              </Button>
-            </Scannable>
-            <Scannable>
-              <Button color="secondary" variant="contained" onClick={() => this.confirmClear(onClearClick)}
-                style={{ minHeight: 48 }}>
-                {intl.formatMessage(messages.outputConfirmClear)}
-              </Button>
-            </Scannable>
-          </DialogActions>
-        </Dialog>
+        {this.renderClearDialog(onClearClick)}
       </div>
     );
   }

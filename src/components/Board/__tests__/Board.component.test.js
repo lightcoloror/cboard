@@ -56,7 +56,13 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
   });
 
   beforeEach(() => {
-    wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', isFixed, tiles: [] }} />);
+    wrapper = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={{ id: 'root', isFixed, tiles: [] }}
+      />
+    );
     wrapper.setState({ compactViewport: true });
     scroller = { scrollTop: 0 };
     const instance = wrapper.instance();
@@ -368,13 +374,23 @@ it('shows direct back navigation only on a subboard and invokes the previous boa
     board: { id: 'child', name: '分类', tiles: [] }
   });
   expect(wrapper.find('.Board__subboardBack').text()).toContain('返回');
+  expect(
+    wrapper.find('.Board__subboardBack').find('ExpressImeIcon').prop('kind')
+  ).toBe('back');
   const navigationRow = wrapper.find('.Board__subboardNavigation');
-  const auxiliaryRow = navigationRow.closest('.Board__auxiliary');
-  expect(auxiliaryRow.parent().hasClass('Board')).toBe(true);
-  const boardRows = wrapper.find('.Board').children().map(node => node);
-  const navigationIndex = boardRows.findIndex(node => node.find('.Board__subboardNavigation').exists());
-  expect(boardRows[navigationIndex + 1].find('#BoardTilesContainer')).toHaveLength(1);
-  expect(wrapper.find('#BoardTilesContainer').find('.Board__subboardBack')).toHaveLength(0);
+  const zoneD = navigationRow.closest('.Board__zoneD');
+  expect(zoneD.exists()).toBe(true);
+  expect(zoneD.parent().hasClass('Board')).toBe(true);
+  const zoneDRows = zoneD.children().map(node => node);
+  const navigationIndex = zoneDRows.findIndex(node =>
+    node.hasClass('Board__subboardNavigation')
+  );
+  expect(
+    zoneDRows[navigationIndex + 1].find('#BoardTilesContainer')
+  ).toHaveLength(1);
+  expect(
+    wrapper.find('#BoardTilesContainer').find('.Board__subboardBack')
+  ).toHaveLength(0);
   wrapper.find('.Board__subboardBack').simulate('click');
   expect(onRequestPreviousBoard).toHaveBeenCalledTimes(1);
   wrapper.setProps({ disableBackButton: true });

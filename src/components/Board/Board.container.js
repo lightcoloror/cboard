@@ -2083,6 +2083,13 @@ export class BoardContainer extends Component {
       <Fragment>
         <Board
           board={board}
+          boards={this.props.boards}
+          communicator={this.props.communicator}
+          communicators={this.props.communicators}
+          switchBoard={this.props.switchBoard}
+          changeOutput={this.props.changeOutput}
+          cancelSpeech={this.props.cancelSpeech}
+          isSpeaking={this.props.isSpeaking}
           output={this.props.output}
           intl={this.props.intl}
           scannerSettings={this.props.scannerSettings}
@@ -2334,9 +2341,11 @@ export const mapStateToProps = state => {
   const personalImageRuntime = loadPersonalImageRuntime();
   return {
     communicator: currentCommunicator,
+    communicators: communicator.communicators || [],
     board: getVisibleBoards(state).find(board => board.id === activeBoardId),
     boards: getVisibleBoards(state),
     output: board.output,
+    isSpeaking: Boolean(speech && speech.isSpeaking),
     playbackScope: JSON.stringify([
       getCommunicationStorageScopeKey(),
       userData && (userData.id || userData._id || userData.email),

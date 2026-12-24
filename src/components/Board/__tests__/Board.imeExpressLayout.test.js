@@ -1,0 +1,508 @@
+import React from 'react';
+import { mount, shallow } from 'enzyme';
+import { act } from 'react-dom/test-utils';
+import { MemoryRouter } from 'react-router-dom';
+
+import Board from '../Board.component';
+import AsymmetricModeSwitch from '../AsymmetricModeSwitch';
+import CandidateSentencesDialog, {
+  buildCandidateSentenceBatch,
+  synthesizeNaturalBaseSentence
+} from '../CandidateSentencesDialog';
+import FullScreenSentenceDialog from '../FullScreenSentenceDialog';
+import DraftRecoveryModal from '../DraftRecoveryModal';
+import BoardMenuDrawer from '../BoardMenuDrawer';
+import BoardTour from '../BoardTour/BoardTour';
+import { createLocalExpressionDraft } from '../../../common/communicationSupport/localData';
+
+jest.mock('react-intl', () => {
+  const React = require('react');
+  return {
+    ...jest.requireActual('react-intl'),
+    defineMessages: messages => messages,
+    FormattedMessage: ({ defaultMessage, id }) =>
+      React.createElement('span', null, defaultMessage || id || ''),
+    injectIntl: Component => props =>
+      React.createElement(Component, {
+        ...props,
+        intl: {
+          messages: {},
+          formatMessage: message =>
+            (message && (message.defaultMessage || message.id)) || ''
+        }
+      })
+  };
+});
+
+jest.mock('../CommunicationSupport', () =>
+  function CommunicationSupportFeature() {
+    return null;
+  }
+);
+jest.mock('../Output', () => function MockOutputContainer() {
+  return <div className="MockOutputContainer" />;
+});
+
+const intlMock = {
+  messages: {},
+  formatMessage: msg => msg.defaultMessage || msg.id || ''
+};
+
+const ISSUE_CODE_RE = /\b(?:S0[1-9]|N3[0-9]|R-0[0-2][0-9]|H[0-2][0-9]|X[0-2][0-9]|G0[1-4]|I0[1-7])\b/;
+
+function assertAllPatientControlsIconPairedAndClean(rootNode) {
+  const buttons = Array.from(rootNode.querySelectorAll('button'));
+  buttons.forEach(btn => {
+    if (btn.classList.contains('ExpressImeDrawerBackdrop')) return;
+    const hasGraphic = Boolean(btn.querySelector('svg, img'));
+    expect(hasGraphic).toBe(true);
+    expect(ISSUE_CODE_RE.test(btn.textContent || '')).toBe(false);
+    expect(ISSUE_CODE_RE.test(btn.getAttribute('aria-label') || '')).toBe(
+      false
+    );
+  });
+
+  const statuses = Array.from(rootNode.querySelectorAll('[role="status"]'));
+  statuses.forEach(st => {
+    const hasGraphic = Boolean(st.querySelector('svg, img'));
+    expect(hasGraphic).toBe(true);
+    expect(ISSUE_CODE_RE.test(st.textContent || '')).toBe(false);
+  });
+}
+
+describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.matchMedia =
+      window.matchMedia ||
+      function matchMediaStub() {
+        return {
+          matches: false,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {}
+        };
+      };
+    jest.useRealTimers();
+  });
+
+  test('defaults to receive mode on first visit, hides patient zones B/C/D, and persists mode changes', () => {
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        board={{
+          id: 'root',
+          name: '默认图库',
+          tiles: [{ id: 'yes', label: '是' }, { id: 'no', label: '不' }]
+        }}
+      />
+    );
+
+    expect(wrapper.state('coreMode')).toBe('receive');
+    expect(wrapper.find('.Board__receiveStage').prop('hidden')).toBeUndefined();
+    expect(wrapper.find('.Board__zoneB').prop('hidden')).toBe(true);
+    expect(wrapper.find('.Board__zoneC').prop('hidden')).toBe(true);
+    expect(wrapper.find('.Board__zoneD').prop('hidden')).toBe(true);
+
+    // Zone A never collapses while in receive mode
+    wrapper.setState({ compactViewport: true });
+    wrapper.instance().setZoneACollapsed(true);
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
+
+    // Switch to express mode and verify persistence + role isolation flip
+    wrapper.find('#boardCoreModeSwitch').prop('onChange')('express');
+    expect(wrapper.state('coreMode')).toBe('express');
+    expect(window.localStorage.getItem('tuyujia-last-tab')).toBe('express');
+    expect(wrapper.find('.Board__receiveStage').prop('hidden')).toBe(true);
+    expect(wrapper.find('.Board__zoneB').prop('hidden')).toBeUndefined();
+    expect(wrapper.find('.Board__zoneC').prop('hidden')).toBeUndefined();
+    expect(wrapper.find('.Board__zoneD').prop('hidden')).toBeUndefined();
+
+    // No 56px bottom safety bar exists anywhere
+    expect(wrapper.find('footer.zone-e').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test('AsymmetricModeSwitch enforces 84%/16% zero-text inactive side and 3-way switching', () => {
+    const onChange = jest.fn();
+    const wrapper = mount(
+      <AsymmetricModeSwitch
+        id="testSwitch"
+        ariaLabel="双核心模式切换"
+        value="express"
+        leftOption={{
+          key: 'express',
+          label: '他点图，帮他说',
+          activeIcon: 'expressFlow',
+          inactiveIcon: 'expressCompact'
+        }}
+        rightOption={{
+          key: 'receive',
+          label: '我说，出图给他看',
+          activeIcon: 'receiveFlow',
+          inactiveIcon: 'receiveCompact'
+        }}
+        onChange={onChange}
+      />
+    );
+
+    const activeSeg = wrapper.find('.ExpressImeSwitch__seg.is-active');
+    const inactiveSeg = wrapper.find('.ExpressImeSwitch__seg.is-inactive');
+    expect(activeSeg.text()).toContain('他点图，帮他说');
+    // Redline #1 exception: collapsed 16% inactive segment has icon ONLY and ZERO text!
+    expect(inactiveSeg.find('svg').exists()).toBe(true);
+    expect(inactiveSeg.text().replace(/→/g, '').trim()).toBe('');
+
+    // 1. Click whole track toggles
+    wrapper.find('div#testSwitch').simulate('click');
+    expect(onChange).toHaveBeenLastCalledWith('receive');
+
+    // 2. Click 16% segment switches directly
+    onChange.mockClear();
+    inactiveSeg.simulate('click');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith('receive');
+
+    // 3. Horizontal swipe >= 24px switches without double-toggling on synthetic click
+    onChange.mockClear();
+    const track = wrapper.find('div#testSwitch');
+    track.simulate('pointerDown', { clientX: 40, clientY: 20, pointerId: 1 });
+    track.simulate('pointerMove', { clientX: 72, clientY: 22, pointerId: 1 });
+    track.simulate('pointerUp', { pointerId: 1 });
+    track.simulate('click');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith('receive');
+
+    wrapper.unmount();
+  });
+
+  test('Zone A collapses on downward scroll/wheel, stays collapsed on mid-scroll return, and expands via top cue or top pull', () => {
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={{
+          id: 'root',
+          name: '默认图库',
+          tiles: [{ id: 'yes', label: '是' }, { id: 'no', label: '不' }]
+        }}
+      />
+    );
+    wrapper.setState({ compactViewport: true });
+    const scroller = { scrollTop: 0, focus: jest.fn() };
+    wrapper.instance().boardContainerRef.current = scroller;
+
+    const tiles = () => wrapper.find('#BoardTilesContainer');
+
+    // Downward scroll collapses Zone A and renders top expand cue + inert
+    scroller.scrollTop = 48;
+    tiles().simulate('scroll', { currentTarget: scroller });
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
+    expect(wrapper.find('.Board__auxiliaryContent').prop('inert')).toBe('');
+    expect(wrapper.find('.Board__expandTopCue').exists()).toBe(true);
+
+    // Mid-scroll upward return NEVER re-expands Zone A
+    scroller.scrollTop = 18;
+    tiles().simulate('scroll', { currentTarget: scroller });
+    tiles().simulate('wheel', { deltaY: -30 });
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
+
+    // Returning to top (scrollTop <= 1) alone does NOT pop open Zone A until user pulls/wheels up or taps cue
+    scroller.scrollTop = 0;
+    tiles().simulate('scroll', { currentTarget: scroller });
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
+
+    // Tapping top expand cue re-expands Zone A
+    wrapper.find('.Board__expandTopCue').simulate('click');
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
+    wrapper.unmount();
+  });
+
+  test('Zone C lights up 48px "整理成句" button only when >= 1 card is selected, and syncs gallery name in Zone D', () => {
+    const switchBoard = jest.fn();
+    const changeOutput = jest.fn();
+    const boards = [
+      {
+        id: 'root',
+        name: '默认图库',
+        tiles: [{ id: 'water', label: '我要喝水', image: '/water.svg' }]
+      },
+      {
+        id: 'dad-board',
+        name: '爸爸常用图库',
+        author: 'Family',
+        hidden: false,
+        tiles: [{ id: 'warm', label: '喝温水', image: '/warm.svg' }]
+      }
+    ];
+
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={boards[0]}
+        boards={boards}
+        communicator={{ rootBoard: 'root', boards: ['root', 'dad-board'] }}
+        switchBoard={switchBoard}
+        changeOutput={changeOutput}
+        output={[]}
+      />
+    );
+
+    // Empty output: shows [⭐ 高频], hides [✨ 整理成句]
+    expect(wrapper.find('#btnOrganizeSentence').exists()).toBe(false);
+    expect(wrapper.find('.Board__zoneCTag').text()).toContain('高频');
+
+    // Select >= 1 card: leftmost lights up [✨ 整理成句]
+    wrapper.setProps({
+      output: [{ id: 'water', label: '我要喝水', image: '/water.svg' }]
+    });
+    expect(wrapper.find('#btnOrganizeSentence').exists()).toBe(true);
+    expect(wrapper.find('#btnOrganizeSentence').text()).toContain('整理成句');
+
+    // Switch gallery via menu handler -> updates Zone D 84% switch bar label & switches board
+    wrapper.instance().handleSelectGallery({
+      id: 'dad-board',
+      boardId: 'dad-board',
+      name: '爸爸常用图库'
+    });
+    expect(switchBoard).toHaveBeenCalledWith('dad-board');
+    expect(
+      wrapper.find('#boardDZoneSwitch').prop('leftOption').label
+    ).toBe('爸爸常用图库');
+
+    // Switch Zone D to Saved Phrases tab and tap "上屏"
+    wrapper.find('#boardDZoneSwitch').prop('onChange')('phrases');
+    expect(wrapper.find('.Board__phrasesScroll').exists()).toBe(true);
+    wrapper
+      .find('.Board__phraseActBtn')
+      .first()
+      .simulate('click');
+    expect(changeOutput).toHaveBeenCalled();
+
+    wrapper.unmount();
+  });
+
+  test('CandidateSentencesDialog enforces patient-only confirmation, prefix deduplication, negation preservation, and S05 auto-read guard', () => {
+    jest.useFakeTimers();
+
+    // R-006 prefix deduplication: "我 + 要 + 我想上厕所" -> "我想上厕所。"
+    expect(
+      synthesizeNaturalBaseSentence([
+        { label: '我' },
+        { label: '要' },
+        { label: '我想上厕所' }
+      ])
+    ).toBe('我想上厕所。');
+
+    // G02 negation preservation: "要 + 我要喝水 + 不" keeps negation and deduplicates core
+    const negBatch = buildCandidateSentenceBatch(
+      [{ label: '要' }, { label: '我要喝水' }, { label: '不' }],
+      0
+    );
+    expect(negBatch[0].text).toContain('不要');
+    expect(negBatch[0].text).not.toContain('不要要');
+
+    const speak = jest.fn();
+    const cancelSpeech = jest.fn();
+    const selectedCards = [
+      { id: 'want', label: '要', image: '/want.svg' },
+      { id: 'water', label: '我要喝水', image: '/water.svg' }
+    ];
+
+    const wrapper = mount(
+      <MemoryRouter>
+        <Board
+          intl={intlMock}
+          initialCoreMode="express"
+          board={{ id: 'root', name: '默认图库', tiles: selectedCards }}
+          output={selectedCards}
+          speak={speak}
+          cancelSpeech={cancelSpeech}
+        />
+      </MemoryRouter>
+    );
+
+    const boardInstance = wrapper.find('Board').instance();
+    act(() => {
+      boardInstance.handleOpenCandidates();
+    });
+    wrapper.update();
+
+    expect(wrapper.find(CandidateSentencesDialog).prop('open')).toBe(true);
+    // Default auto-read is OFF -> advancing timers must NOT speak anything
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(speak).not.toHaveBeenCalled();
+
+    // Start 5s auto-read countdown and cancel in 1 tap -> 0 speech
+    act(() => {
+      boardInstance.startAutoCountdown();
+    });
+    wrapper.update();
+    expect(boardInstance.state.autoReadCountdownSec).toBe(5);
+    act(() => {
+      boardInstance.cancelAutoCountdown(true);
+      jest.advanceTimersByTime(6000);
+    });
+    expect(speak).not.toHaveBeenCalled();
+
+    // Let 5s auto-read finish -> speaks ONLY patient's own selected cards, NEVER unconfirmed candidate!
+    act(() => {
+      boardInstance.startAutoCountdown();
+      jest.advanceTimersByTime(5000);
+    });
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak.mock.calls[0][0]).toBe('要，我要喝水');
+
+    // Auditioning a candidate NEVER locks confirmation
+    speak.mockClear();
+    const firstCand = boardInstance.state.candidateItems[0];
+    act(() => {
+      boardInstance.handleAuditionCandidate(firstCand);
+    });
+    expect(speak).toHaveBeenCalledWith(firstCand.text, expect.any(Function));
+    expect(boardInstance.state.confirmedCandidateId).toBeNull();
+
+    // Only explicit patient confirmation locks, and overturn unlocks
+    act(() => {
+      boardInstance.handleConfirmCandidateByPatient(firstCand.id);
+    });
+    expect(boardInstance.state.confirmedCandidateId).toBe(firstCand.id);
+
+    // Suspend to paged fullscreen and clarify, then return restoring exact batch, confirmation & scrollTop
+    act(() => {
+      boardInstance.setState({ candidateSavedScrollTop: 84 });
+      boardInstance.handleShowCandidatePaged(0);
+    });
+    expect(boardInstance.state.candidatesOpen).toBe(false);
+    expect(boardInstance.state.fullShowOpen).toBe(true);
+    act(() => {
+      boardInstance.handleCloseFullShow();
+    });
+    expect(boardInstance.state.candidatesOpen).toBe(true);
+    expect(boardInstance.state.confirmedCandidateId).toBe(firstCand.id);
+    expect(boardInstance.state.candidateSavedScrollTop).toBe(84);
+
+    act(() => {
+      boardInstance.handleOverturnCandidate();
+    });
+    expect(boardInstance.state.confirmedCandidateId).toBeNull();
+
+    // Whole-group rejection preserves original selected cards
+    act(() => {
+      boardInstance.handleRejectAllCandidates();
+    });
+    expect(boardInstance.state.candidatesRejected).toBe(true);
+    expect(wrapper.find('Board').prop('output')).toEqual(selectedCards);
+
+    assertAllPatientControlsIconPairedAndClean(document.body);
+    wrapper.unmount();
+  });
+
+  test('cold mount with unfinished draft opens one-time lightweight DraftRecoveryModal (0px permanent bar)', () => {
+    const seeder = createLocalExpressionDraft();
+    seeder.load();
+    seeder.save({
+      pipeline: {
+        contractVersion: 1,
+        outputSnapshot: [{ id: 'w1', label: '我要喝水', image: '/water.svg' }],
+        candidateSentences: ['我要喝水。'],
+        selectedIndex: null
+      },
+      rejected: false,
+      candidateFeedbackEntries: []
+    });
+
+    const changeOutput = jest.fn();
+    const wrapper = mount(
+      <MemoryRouter>
+        <Board
+          intl={intlMock}
+          board={{ id: 'root', name: '默认图库', tiles: [] }}
+          changeOutput={changeOutput}
+        />
+      </MemoryRouter>
+    );
+
+    expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(true);
+    assertAllPatientControlsIconPairedAndClean(document.body);
+
+    // Defer to draft box -> closes modal, 0px permanent main-screen banner
+    act(() => {
+      wrapper.find('button#express-ime-draft-later').simulate('click');
+    });
+    wrapper.update();
+    expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
+    expect(
+      wrapper.find('.CommunicationSupportPanel__draftRestore').exists()
+    ).toBe(false);
+
+    // Reopen from menu and continue draft
+    act(() => {
+      wrapper.find('Board').instance().setState({ draftModalOpen: true });
+    });
+    wrapper.update();
+    act(() => {
+      wrapper.find('button#express-ime-draft-continue').simulate('click');
+    });
+    expect(changeOutput).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'w1', label: '我要喝水' })
+    ]);
+
+    wrapper.unmount();
+  });
+
+  test('audits BoardTour 3-path welcome, BoardMenuDrawer, and FullScreenSentenceDialog for Redline #1 icons & zero issue codes', () => {
+    const selectPath = jest.fn();
+    const tour = mount(
+      <BoardTour isRootBoardTourEnabled disableTour={jest.fn()} onSelectPath={selectPath} />
+    );
+    expect(tour.find('.TuyujiaWelcome__pathBtn')).toHaveLength(3);
+    assertAllPatientControlsIconPairedAndClean(document.body);
+    tour
+      .find('.TuyujiaWelcome__pathBtn')
+      .at(2)
+      .simulate('click');
+    expect(selectPath).toHaveBeenCalledWith('help');
+    tour.unmount();
+
+    const drawer = mount(
+      <MemoryRouter>
+        <BoardMenuDrawer
+          open
+          onClose={jest.fn()}
+          galleries={[
+            {
+              id: 'root',
+              boardId: 'root',
+              name: '默认图库',
+              description: '标准高频图卡'
+            }
+          ]}
+          activeGalleryId="root"
+          onSelectGallery={jest.fn()}
+        />
+      </MemoryRouter>
+    );
+    assertAllPatientControlsIconPairedAndClean(document.body);
+    drawer.unmount();
+
+    const show = mount(
+      <FullScreenSentenceDialog
+        open
+        mode="seq"
+        symbols={[
+          { id: '1', label: '要', image: '' },
+          { id: '2', label: '温水', image: '' }
+        ]}
+        sentence="我要温水。"
+        onClose={jest.fn()}
+      />
+    );
+    assertAllPatientControlsIconPairedAndClean(document.body);
+    show.unmount();
+  });
+});
