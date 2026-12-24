@@ -5,6 +5,7 @@ import Dialog from '@material-ui/core/Dialog';
 import DialogContent from '@material-ui/core/DialogContent';
 import CandidatePictograms from './CandidatePictograms.component';
 import PatientActionButton from './PatientActionButton.component';
+import PatientVisualIcon from './PatientVisualIcons';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 
 function PlaybackImage({ item }) {
@@ -12,7 +13,12 @@ function PlaybackImage({ item }) {
   return item.image && !failed
     ? <img className="CommunicationSupportPanel__playbackImage" src={item.image}
         alt="" onError={() => setFailed(true)} />
-    : <div className="CommunicationSupportPanel__playbackMissing">图片不可用，保留文字</div>;
+    : (
+        <div className="CommunicationSupportPanel__playbackMissing">
+          <PatientVisualIcon kind="textCard" size={40} />
+          <span>图片不可用，保留文字</span>
+        </div>
+      );
 }
 
 export default function CommunicationPlaybackDialog({
@@ -25,6 +31,7 @@ export default function CommunicationPlaybackDialog({
   replayLabel,
   doneLabel,
   onReplay,
+  onStop,
   onChooseCandidate,
   onNeitherCandidate,
   onClose
@@ -68,16 +75,31 @@ export default function CommunicationPlaybackDialog({
     <Dialog fullScreen open={open} onClose={onClose} aria-labelledby="communication-candidate-preview-title">
       <DialogContent className="CommunicationSupportPanel__candidatePreview">
         <header className="CommunicationSupportPanel__candidatePreviewHeader">
-          <Button color="primary" variant="outlined" onClick={onClose} style={{ minWidth: 44, minHeight: 44 }}>← 返回表达</Button>
+          <Button
+            color="primary"
+            variant="outlined"
+            startIcon={<PatientVisualIcon kind="back" size={18} />}
+            onClick={onClose}
+            style={{ minWidth: 48, minHeight: 48 }}
+          >
+            返回表达
+          </Button>
           <h2 id="communication-candidate-preview-title">全屏查看候选句</h2>
         </header>
         {referenceText && <p className="CommunicationSupportPanel__candidatePreviewReference">
-          原图词 · {referenceText}
+          <PatientVisualIcon kind="lock" size={16} />
+          <span>原图词 · {referenceText}</span>
         </p>}
         {candidates.length > 1 && (
           <div className="CommunicationSupportPanel__displayModes" role="group" aria-label="候选句展示方式">
-            <button type="button" aria-pressed={!paged} onClick={() => changeMode(false)}>一起看</button>
-            <button type="button" aria-pressed={paged} onClick={() => changeMode(true)}>逐句看</button>
+            <button type="button" aria-pressed={!paged} onClick={() => changeMode(false)}>
+              <PatientVisualIcon kind="gridAll" size={18} />
+              <span>一起看</span>
+            </button>
+            <button type="button" aria-pressed={paged} onClick={() => changeMode(true)}>
+              <PatientVisualIcon kind="singleZoom" size={18} />
+              <span>逐句看</span>
+            </button>
           </div>
         )}
         <ol className={'CommunicationSupportPanel__candidatePreviewList' +
@@ -117,13 +139,21 @@ export default function CommunicationPlaybackDialog({
         {(onNeitherCandidate || (paged && candidates.length > 1)) &&
           <footer className="CommunicationSupportPanel__candidatePreviewFooter">
             {paged && candidates.length > 1 && <div className="CommunicationSupportPanel__candidatePreviewNav">
-              <Button onClick={() => moveTo(index - 1)} disabled={index === 0}>上一句</Button>
-              <span aria-live="polite">{index + 1} / {candidates.length}</span>
-              <Button onClick={() => moveTo(index + 1)} disabled={index >= candidates.length - 1}>下一句</Button>
+              <Button variant="outlined" onClick={() => moveTo(index - 1)} disabled={index === 0}>
+                <PatientVisualIcon kind="back" size={16} />
+                <span>上一句</span>
+              </Button>
+              <span className="CommunicationSupportPanel__candidatePreviewPagePos" aria-live="polite">{index + 1} / {candidates.length}</span>
+              <Button variant="outlined" onClick={() => moveTo(index + 1)} disabled={index >= candidates.length - 1}>
+                <span>下一句</span>
+                <PatientVisualIcon kind="chevronDown" size={16} />
+              </Button>
             </div>}
-            {onNeitherCandidate && <PatientActionButton action={PATIENT_ACTION_IDS.notUnderstood}
-              label="都不是／继续澄清" ariaLabel="都不是／继续澄清"
-              variant="outlined" color="primary" onClick={onNeitherCandidate} />}
+            <div className="CommunicationSupportPanel__candidatePreviewFootActions">
+              {onNeitherCandidate && <PatientActionButton action={PATIENT_ACTION_IDS.notUnderstood}
+                label="都不是／继续澄清" ariaLabel="都不是／继续澄清"
+                variant="outlined" color="primary" onClick={onNeitherCandidate} />}
+            </div>
           </footer>
         }
       </DialogContent>
@@ -138,7 +168,15 @@ export default function CommunicationPlaybackDialog({
       aria-labelledby="communication-playback-sentence"
     >
       <DialogContent className="CommunicationSupportPanel__playbackScreen">
-        <Button color="primary" variant="contained" onClick={onClose} style={{ alignSelf: 'flex-start', minWidth: 44, minHeight: 44 }}>← {doneLabel}</Button>
+        <Button
+          color="primary"
+          variant="contained"
+          startIcon={<PatientVisualIcon kind="back" size={18} />}
+          onClick={onClose}
+          style={{ alignSelf: 'flex-start', minWidth: 48, minHeight: 48 }}
+        >
+          {doneLabel}
+        </Button>
         <div className="CommunicationSupportPanel__playbackCard">
           {output.length > 0 && (
             <div className="CommunicationSupportPanel__playbackImages">
@@ -166,17 +204,33 @@ export default function CommunicationPlaybackDialog({
             role="status"
             aria-live="polite"
           >
-            {statusLabel}
+            <PatientVisualIcon kind={isSpeaking ? 'speak' : 'info'} size={18} />
+            <span>{statusLabel}</span>
           </div>
           <div className="CommunicationSupportPanel__playbackActions">
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={isSpeaking}
-              onClick={onReplay}
-            >
-              {replayLabel}
-            </Button>
+            {isSpeaking && typeof onStop === 'function' ? (
+              <Button
+                className="CommunicationSupportPanel__playbackStopBtn"
+                color="secondary"
+                variant="contained"
+                startIcon={<PatientVisualIcon kind="stop" size={18} />}
+                onClick={onStop}
+                style={{ minWidth: 48, minHeight: 48 }}
+              >
+                停止
+              </Button>
+            ) : (
+              <Button
+                color="primary"
+                variant="outlined"
+                startIcon={<PatientVisualIcon kind="speak" size={18} />}
+                disabled={isSpeaking}
+                onClick={onReplay}
+                style={{ minWidth: 48, minHeight: 48 }}
+              >
+                {replayLabel}
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>
@@ -203,6 +257,7 @@ CommunicationPlaybackDialog.propTypes = {
   replayLabel: PropTypes.string.isRequired,
   doneLabel: PropTypes.string.isRequired,
   onReplay: PropTypes.func.isRequired,
+  onStop: PropTypes.func,
   onChooseCandidate: PropTypes.func,
   onNeitherCandidate: PropTypes.func,
   onClose: PropTypes.func.isRequired
@@ -212,5 +267,6 @@ CommunicationPlaybackDialog.defaultProps = {
   open: false,
   item: null,
   candidates: null,
-  isSpeaking: false
+  isSpeaking: false,
+  onStop: null
 };

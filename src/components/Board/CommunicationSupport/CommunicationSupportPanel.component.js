@@ -130,7 +130,9 @@ import CommunicationManagementDialog from './CommunicationManagementDialog.compo
 import CommunicationOnboardingDialog from './CommunicationOnboardingDialog.component';
 import CommunicationWorkspaceDrawer from './CommunicationWorkspaceDrawer.component';
 import CommunicationReceiverDialog from './CommunicationReceiverDialog.component';
+import DualClarificationDialog from './DualClarificationDialog.component';
 import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.component';
+import PatientVisualIcon from './PatientVisualIcons';
 import { touchPressHandlers } from '../touchPressHandlers';
 import CommunicationNetworkStatusNotice from './CommunicationNetworkStatusNotice.component';
 import PatientActionButton from './PatientActionButton.component';
@@ -150,7 +152,20 @@ function ClarificationPictures({ items, label }) {
     <ol className="CommunicationSupportPanel__clarificationPictures" aria-label={label}>
       {items.map((item, index) => (
         <li key={`${item.id || item.label}-${index}`}>
-          {item.image && <LocalSnapshotImage src={item.image} allowPackaged fallback={<span>图片暂不可用</span>} />}
+          {item.image ? (
+            <LocalSnapshotImage
+              src={item.image}
+              allowPackaged
+              fallback={
+                <span className="CommunicationSupportPanel__iconStatus">
+                  <PatientVisualIcon kind="brokenImage" size={28} />
+                  <span>图片暂不可用</span>
+                </span>
+              }
+            />
+          ) : (
+            <PatientVisualIcon kind="textCard" size={32} />
+          )}
           <span>{item.label}</span>
         </li>
       ))}
@@ -203,7 +218,7 @@ function ClarificationReply({
       <p>{reply.inputText}</p>
       {separator > 0 && before.length && after.length ? <>
         <ClarificationPictures items={before} label="回问的第一个选项" />
-        <p>还是</p>
+        <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="swap" size={18} /><span>还是</span></p>
         <ClarificationPictures items={after} label="回问的第二个选项" />
       </> : <ClarificationPictures items={reply.output} label="给患者看的回问图序" />}
       {choices.canConfirmByPictures && choices.mode === 'choice' && (
@@ -274,8 +289,9 @@ function ClarificationReply({
       )}
       {!choices.canConfirmByPictures && (
         <div className="CommunicationSupportPanel__clarificationResponses">
-          <p role="status">
-            这句回问缺少关键动作或对象图片，患者仅看图可能无法判断，请补充有图说法或通过左侧图卡核对。
+          <p role="status" className="CommunicationSupportPanel__iconStatus">
+            <PatientVisualIcon kind="warn" size={18} />
+            <span>这句回问缺少关键动作或对象图片，患者仅看图可能无法判断，请补充有图说法或通过左侧图卡核对。</span>
           </p>
           <PatientActionButton
             action={PATIENT_ACTION_IDS.notUnderstood}
@@ -290,13 +306,15 @@ function ClarificationReply({
         </div>
       )}
       {pictureNotice && (
-        <p className="CommunicationSupportPanel__resultMeta" role="status">
-          {pictureNotice}
+        <p className="CommunicationSupportPanel__resultMeta CommunicationSupportPanel__iconStatus" role="status">
+          <PatientVisualIcon kind="warn" size={16} />
+          <span>{pictureNotice}</span>
         </p>
       )}
       {rejected && (
-        <p className="CommunicationSupportPanel__resultMeta" role="status">
-          患者表示不是这个意思或无法判断，原图已保留；请继续补图或换个说法。
+        <p className="CommunicationSupportPanel__resultMeta CommunicationSupportPanel__iconStatus" role="status">
+          <PatientVisualIcon kind="warn" size={16} />
+          <span>患者表示不是这个意思或无法判断，原图已保留；请继续补图或换个说法。</span>
         </p>
       )}
     </div>
@@ -588,6 +606,7 @@ function CommunicationSupportWorkspace({
     false
   );
   const [showEmergency, setShowEmergency] = useState(false);
+  const [dualClarifyState, setDualClarifyState] = useState(null);
   const [showManagement, setShowManagement] = useState(false);
   const [showPreparation, setShowPreparation] = useState(false);
   const [preparationRequest, setPreparationRequest] = useState(null);
@@ -665,7 +684,7 @@ function CommunicationSupportWorkspace({
     if (simplified && onModeChange) onModeChange(showReceiver ? 'receive' : 'express');
   }, [simplified, showReceiver, onModeChange]);
 
-  const overlayOpen = workspaceOpen || showEmergency || showManagement ||
+  const overlayOpen = workspaceOpen || showEmergency || Boolean(dualClarifyState) || showManagement ||
     showAccessibility || showPreparation || showOnboarding;
   useEffect(() => {
     onOverlayChange?.(overlayOpen);
@@ -919,6 +938,45 @@ function CommunicationSupportWorkspace({
   function handleAppendReceiveHistory(entry) {
     appendCommunicationHistory(entry);
     refreshHistory();
+  }
+
+  function openDualClarification({
+    source = 'express',
+    items = null,
+    sentence = '',
+    preMarked = []
+  } = {}) {
+    onCancelSpeech();
+    const resolvedItems = Array.isArray(items) && items.length
+      ? items
+      : output.slice();
+    const resolvedSentence =
+      sentence ||
+      resolvedItems.map(item => item?.label).filter(Boolean).join(' · ');
+    setDualClarifyState({
+      source,
+      items: resolvedItems,
+      sentence: resolvedSentence,
+      preMarked: Array.isArray(preMarked) ? preMarked : []
+    });
+  }
+
+  function closeDualClarification() {
+    if (speechIsListening) stopSpeechListening();
+    setDualClarifyState(null);
+  }
+
+  function handleDualClarifyConfirm(confirmed) {
+    if (!confirmed || !confirmed.label) return;
+    handleAppendExpressionHistory({
+      contractVersion: 1,
+      direction: 'express',
+      recordStatus: 'confirmed',
+      sessionId: conversationSession ? conversationSession.id : '',
+      sentence: confirmed.label,
+      labels: [confirmed.label],
+      output: dualClarifyState?.items || []
+    });
   }
 
   function openClarification(event) {
@@ -1698,9 +1756,67 @@ function CommunicationSupportWorkspace({
         <div id="communication-expression-panel" hidden={!isExpanded || showReceiver || (simplified && !boardWorkspace && !output.length && !hasPendingExpressionRecovery)}>
           <div className="CommunicationSupportPanel__toolbar" hidden={simplified && !clarificationOpen && !output.length}>
             <strong>{copy.expressTab}</strong>
-            {clarificationOpen ? <Button variant="outlined" color="primary" onClick={closeClarification}>返回普通表达</Button> :
-              output.length > 0 && <Button color="primary" onClick={openClarification}
-                disabled={!conversationSession?.id}>一起澄清</Button>}
+            {clarificationOpen ? (
+              <div className="CommunicationSupportPanel__toolbarActions">
+                <Button
+                  variant="outlined"
+                  color="primary"
+                  startIcon={<PatientVisualIcon kind="back" size={18} />}
+                  onClick={closeClarification}
+                  style={{ minHeight: 48 }}
+                >
+                  返回普通表达
+                </Button>
+                <button
+                  type="button"
+                  className="CommunicationSupportPanel__clarifyLaunchBtn"
+                  onClick={() =>
+                    openDualClarification({
+                      source: 'express',
+                      items: clarification?.original || output,
+                      sentence: (clarification?.original || output)
+                        .map(item => item?.label)
+                        .filter(Boolean)
+                        .join(' · ')
+                    })
+                  }
+                >
+                  <PatientVisualIcon kind="clarify" size={18} />
+                  <span>全屏双人澄清</span>
+                </button>
+              </div>
+            ) : (
+              output.length > 0 && (
+                <div className="CommunicationSupportPanel__toolbarActions">
+                  <Button
+                    color="primary"
+                    startIcon={<PatientVisualIcon kind="clarify" size={18} />}
+                    onClick={openClarification}
+                    disabled={!conversationSession?.id}
+                    style={{ minHeight: 48 }}
+                  >
+                    一起澄清
+                  </Button>
+                  <button
+                    type="button"
+                    className="CommunicationSupportPanel__clarifyLaunchBtn"
+                    onClick={() =>
+                      openDualClarification({
+                        source: 'express',
+                        items: output,
+                        sentence: output
+                          .map(item => item?.label)
+                          .filter(Boolean)
+                          .join(' · ')
+                      })
+                    }
+                  >
+                    <PatientVisualIcon kind="clarify" size={18} />
+                    <span>双人全屏澄清</span>
+                  </button>
+                </div>
+              )
+            )}
           </div>
           {isExpanded && sessionNotice && (
             <p className="CommunicationSupportPanel__sessionNotice">
@@ -2062,6 +2178,11 @@ function CommunicationSupportWorkspace({
               speech={speech}
               onSpeak={onSpeak}
               onCancelSpeech={onCancelSpeech}
+              onEmergency={() => {
+                onCancelSpeech();
+                setShowEmergency(true);
+              }}
+              onOpenClarify={openDualClarification}
               aiAvailable={textAi.available}
               aiUnavailableReason={textAi.message}
               onAiResegment={(request, options) =>
@@ -2123,8 +2244,10 @@ function CommunicationSupportWorkspace({
               setShowEmergency(true);
             }} label="紧急求助" ariaLabel="紧急求助" />
           <Button aria-haspopup="dialog" disabled={!output.length || !conversationSession?.id}
-            disableRipple onClick={openClarification}>一起澄清</Button>
-          <Button aria-haspopup="dialog" disableRipple onClick={openWorkspace}>沟通支持</Button>
+            startIcon={<PatientVisualIcon kind="clarify" size={18} />}
+            disableRipple onClick={openClarification} style={{ minHeight: 48 }}>一起澄清</Button>
+          <Button aria-haspopup="dialog" startIcon={<PatientVisualIcon kind="cardsPair" size={18} />}
+            disableRipple onClick={openWorkspace} style={{ minHeight: 48 }}>沟通支持</Button>
         </nav>
         <CommunicationWorkspaceDrawer open={workspaceOpen} onClose={closeWorkspace}
           title={clarificationOpen ? '一起澄清' : '沟通支持'} panelClass={panelClass}
@@ -2143,6 +2266,19 @@ function CommunicationSupportWorkspace({
         onSpeak={onSpeak}
         onStop={onCancelSpeech}
         onConfirm={handleEmergencyConfirm}
+      />
+      <DualClarificationDialog
+        open={Boolean(dualClarifyState)}
+        originalItems={dualClarifyState?.items || []}
+        originalSentence={dualClarifyState?.sentence || ''}
+        initialStuckIndices={dualClarifyState?.preMarked || []}
+        boards={communicationBoards}
+        intl={intl}
+        speech={speech}
+        onSpeak={onSpeak}
+        onCancelSpeech={onCancelSpeech}
+        onPatientConfirm={handleDualClarifyConfirm}
+        onClose={closeDualClarification}
       />
       {!demoMode && (
         <CommunicationManagementDialog

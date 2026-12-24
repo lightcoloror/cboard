@@ -2660,6 +2660,7 @@ export default function ExpressionLoopPanel({
           replayLabel="播报整句"
           doneLabel="返回"
           onReplay={handleReplaySavedPhrase}
+          onStop={onCancelSpeech}
           onClose={handleCloseSavedPhrasePlayback}
         />
       </div>
@@ -3783,6 +3784,7 @@ export default function ExpressionLoopPanel({
         replayLabel="播报整句"
         doneLabel="返回"
         onReplay={handleReplaySavedPhrase}
+        onStop={onCancelSpeech}
         onClose={
           previewCandidates.length
             ? () => setCandidatePreviewOpen(false)

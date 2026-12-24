@@ -65,6 +65,8 @@ import {
   receiverReviewMatchesSource
 } from '../../../common/communicationSupport/receiverContract';
 import PatientActionButton from './PatientActionButton.component';
+import PatientVisualIcon from './PatientVisualIcons';
+import { buildPrivateProtectedSegments } from './privateTokenProtection';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ReceiverDisplay from './ReceiverDisplay.component';
 import MissingTokenQueue from './MissingTokenQueue.component';
@@ -473,7 +475,8 @@ function MatchRow({
           data-tile-id={hasMatch && !match.tile.textOnly ? match.tile.id : undefined}>
           {hasMatch && match.tile.textOnly ? (
             <span className="CommunicationSupportPanel__textReference">
-              {match.token}
+              <PatientVisualIcon kind="textCard" size={28} />
+              <span>{match.token}</span>
             </span>
           ) : hasMatch ? (
             <Symbol
@@ -486,10 +489,14 @@ function MatchRow({
             />
           ) : grammarText ? (
             <span className="CommunicationSupportPanel__textReference">
-              {match.token}
+              <PatientVisualIcon kind="textCard" size={28} />
+              <span>{match.token}</span>
             </span>
           ) : (
-            <div className="CommunicationSupportPanel__missingPreview">?</div>
+            <div className="CommunicationSupportPanel__missingPreview">
+              <PatientVisualIcon kind="textCard" size={28} />
+              <span>{match.token}</span>
+            </div>
           )}
         </div>
         <div className="CommunicationSupportPanel__matchText">
@@ -676,6 +683,8 @@ export default function ReceiverLoopPanel({
   speech,
   onSpeak,
   onCancelSpeech,
+  onEmergency,
+  onOpenClarify,
   aiAvailable,
   aiUnavailableReason,
   onAiResegment,
@@ -1132,11 +1141,26 @@ export default function ReceiverLoopPanel({
       epoch === currentImageOperationEpoch() &&
       equals(boards, matchBoardsRef.current);
     const options = { intl, missingTokenRecords, correctionMemory, isCurrent };
-    const result =
+    let result =
       !speechConcepts?.length && !preparationMode && typeof onInferContext === 'function'
         ? await liveContextOperation.run(text, boards, options)
         : buildReceiverLoopState(text, boards, options);
     if (!result || !isCurrent()) return;
+    const protectedSegments = buildPrivateProtectedSegments(
+      result.inputText || text,
+      result.reviewItems,
+      boards,
+      intl
+    );
+    if (protectedSegments) {
+      const guarded = buildReceiverLoopState(text, boards, {
+        ...options,
+        preSegmented: protectedSegments
+      });
+      if (guarded && isCurrent()) {
+        result = guarded;
+      }
+    }
     // Matching is a user action. Cache only its selected bundled public assets,
     // never private references or a whole library, before the local-only viewer.
     if (typeof window !== 'undefined' && window.caches) {
@@ -2729,6 +2753,32 @@ export default function ReceiverLoopPanel({
         </DialogActions>
       </Dialog>
       <div className="CommunicationSupportPanel__section">
+        {!preparationMode && !clarificationMode && (
+          <div className="CommunicationSupportPanel__rxStickyHead">
+            <div className="CommunicationSupportPanel__rxStickyTitle">
+              <PatientVisualIcon kind="mic" size={22} />
+              <div>
+                <strong>我说，出图给他看</strong>
+                <small>说话或打字，转成清晰大图给 TA 看</small>
+              </div>
+            </div>
+            {typeof onEmergency === 'function' && (
+              <button
+                type="button"
+                data-testid="receiver-sticky-sos"
+                className="CommunicationSupportPanel__rxSosBtn"
+                aria-label="紧急求助"
+                onClick={() => {
+                  if (onCancelSpeech) onCancelSpeech();
+                  onEmergency();
+                }}
+              >
+                <PatientVisualIcon kind="sos" size={20} />
+                <span>求助</span>
+              </button>
+            )}
+          </div>
+        )}
         <div className="CommunicationSupportPanel__sectionHeader">
           <h4>{copy.receiveSectionTitle}</h4>
           <span className="CommunicationSupportPanel__hint">
@@ -2886,6 +2936,28 @@ export default function ReceiverLoopPanel({
           }}
           InputProps={{ readOnly: isListening || Boolean(repairTargets) }}
         />
+        {!preparationMode && !clarificationMode && (
+          <div className="CommunicationSupportPanel__rxMetaRow">
+            <span className="CommunicationSupportPanel__iconStatus">
+              <PatientVisualIcon kind="info" size={16} />
+              <span>
+                {Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
+                  ? '一次说一句，更方便 TA 看图'
+                  : '一次说一句，虚词自动保留在原句'}
+              </span>
+            </span>
+            <span
+              data-testid="receiver-char-count"
+              className={`CommunicationSupportPanel__rxCharCount${
+                Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
+                  ? ' is-over'
+                  : ''
+              }`}
+            >
+              {Array.from(inputText.trim()).length} / {MAX_RECEIVER_TEXT_LENGTH}
+            </span>
+          </div>
+        )}
         {isListening && (
           <div
             className="CommunicationSupportPanel__audioLevel"
@@ -3428,17 +3500,37 @@ export default function ReceiverLoopPanel({
               </span>
             </div>
             {!preparationMode && !clarificationMode && (
-              <Button
-                className="CommunicationSupportPanel__receiverMainAction"
-                color="primary"
-                variant="outlined"
-                startIcon={<ActionPictogramIcon kind="fullscreen" size={24} />}
-                ref={receiverFullscreenRef}
-                disabled={!reviewItems.length}
-                onClick={() => handleOpenDisplay()}
-              >
-                {copy.fullscreen}
-              </Button>
+              <div className="CommunicationSupportPanel__receiverDisplayActions">
+                <Button
+                  className="CommunicationSupportPanel__receiverMainAction"
+                  color="primary"
+                  variant="outlined"
+                  startIcon={<ActionPictogramIcon kind="fullscreen" size={24} />}
+                  ref={receiverFullscreenRef}
+                  disabled={!reviewItems.length}
+                  onClick={() => handleOpenDisplay()}
+                >
+                  {copy.fullscreen}
+                </Button>
+                {typeof onOpenClarify === 'function' && (
+                  <button
+                    type="button"
+                    className="CommunicationSupportPanel__clarifyLaunchBtn"
+                    disabled={!reviewItems.length}
+                    onClick={() =>
+                      onOpenClarify({
+                        source: 'receive',
+                        items: receiveOutputPreview,
+                        sentence: inputText,
+                        preMarked: []
+                      })
+                    }
+                  >
+                    <PatientVisualIcon kind="clarify" size={20} />
+                    <span>有歧义？进「一起澄清」专页</span>
+                  </button>
+                )}
+              </div>
             )}
             <TransferCue text={inputText} />
             {!repairTargets && meaning.requiresAssistance && (
@@ -4042,6 +4134,15 @@ export default function ReceiverLoopPanel({
         answer={displayAnswer}
         onAnswer={onRecordAnswer ? handleReceiverAnswer : null}
         onStop={onCancelSpeech}
+        onEmergency={onEmergency}
+        onOpenClarify={
+          typeof onOpenClarify === 'function'
+            ? payload => {
+                setShowDisplay(false);
+                onOpenClarify(payload);
+              }
+            : null
+        }
         onClose={handleCloseDisplay}
         onFeedback={handlePatientFeedback}
         onRepairScope={handleScopedRepair}
@@ -4166,6 +4267,8 @@ ReceiverLoopPanel.propTypes = {
   historyItems: PropTypes.arrayOf(PropTypes.object),
   onSpeak: PropTypes.func,
   onCancelSpeech: PropTypes.func,
+  onEmergency: PropTypes.func,
+  onOpenClarify: PropTypes.func,
   speech: PropTypes.shape({
     isAvailable: PropTypes.bool,
     isSenseVoice: PropTypes.bool,
@@ -4229,6 +4332,8 @@ ReceiverLoopPanel.defaultProps = {
   historyItems: [],
   onSpeak: null,
   onCancelSpeech: null,
+  onEmergency: null,
+  onOpenClarify: null,
   speech: null,
   aiAvailable: false,
   aiUnavailableReason: '',

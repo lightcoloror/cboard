@@ -9,6 +9,7 @@ import {
 } from '../../../common/communicationSupport/emergencyCommunication';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
+import PatientVisualIcon from './PatientVisualIcons';
 
 export default function EmergencyCommunicationDialog({
   open,
@@ -19,6 +20,7 @@ export default function EmergencyCommunicationDialog({
 }) {
   const [selected, setSelected] = useState(null);
   const [hasSystemVoice, setHasSystemVoice] = useState(false);
+  const [stoppedNotice, setStoppedNotice] = useState(false);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -37,7 +39,10 @@ export default function EmergencyCommunicationDialog({
 
   useEffect(
     () => {
-      if (!open) setSelected(null);
+      if (!open) {
+        setSelected(null);
+        setStoppedNotice(false);
+      }
     },
     [open]
   );
@@ -46,6 +51,7 @@ export default function EmergencyCommunicationDialog({
     const fallback = buildEmergencyCommunicationFallback(phrase.id);
     if (!fallback) return;
     setSelected(phrase);
+    setStoppedNotice(false);
     if (hasSystemVoice) onSpeak(fallback.text);
     onConfirm({
       contractVersion: 1,
@@ -76,8 +82,13 @@ export default function EmergencyCommunicationDialog({
         }}
       >
         <PatientActionButton action={PATIENT_ACTION_IDS.back} color="primary" variant="contained"
-          onClick={onClose} label="返回" ariaLabel="返回沟通" style={{ minWidth: 44, minHeight: 44 }} />
-        <DialogTitle id="communication-emergency-title" style={{ padding: 0 }}>紧急求助</DialogTitle>
+          onClick={onClose} label="返回" ariaLabel="返回沟通" style={{ minWidth: 48, minHeight: 48 }} />
+        <DialogTitle id="communication-emergency-title" style={{ padding: 0 }}>
+          <span className="CommunicationSupportPanel__iconStatus">
+            <PatientVisualIcon kind="sos" size={22} />
+            <span>紧急求助</span>
+          </span>
+        </DialogTitle>
         <PatientActionButton
           action={PATIENT_ACTION_IDS.stop}
           className="CommunicationSupportPanel__emergencyStop"
@@ -85,7 +96,10 @@ export default function EmergencyCommunicationDialog({
           variant="outlined"
           disabled={!hasSystemVoice || typeof onStop !== 'function'}
           onClick={() => {
-            if (typeof onStop === 'function') onStop();
+            if (typeof onStop === 'function') {
+              onStop();
+              setStoppedNotice(true);
+            }
           }}
           label="停止播报"
           ariaLabel="停止播报"
@@ -96,17 +110,36 @@ export default function EmergencyCommunicationDialog({
         <p className={hasSystemVoice
           ? 'CommunicationSupportPanel__emergencyHint'
           : 'CommunicationSupportPanel__emergencyHint CommunicationSupportPanel__emergencyHint--silent'}>
-          {hasSystemVoice
-            ? '点击一句立即朗读；文字会同时放大显示，便于无法听清时直接查看。'
-            : '当前设备无可用语音，请直接向对方展示大字'}
+          <PatientVisualIcon kind={hasSystemVoice ? 'speak' : 'silentScreen'} size={22} />
+          <span>
+            {hasSystemVoice
+              ? '点击一句立即朗读；文字会同时放大显示，便于无法听清时直接查看。'
+              : '当前设备无可用语音，请直接向对方展示大字'}
+          </span>
         </p>
+        {stoppedNotice && (
+          <div className="CommunicationSupportPanel__emergencySafeToast" aria-live="polite">
+            <PatientVisualIcon kind="stop" size={18} />
+            <span>已立即停止播报，急救大字保持显示</span>
+          </div>
+        )}
         {selected && (
           <div
             className="CommunicationSupportPanel__emergencyDisplay"
             role="status"
             aria-live="assertive"
           >
-            {selected.text}
+            {selected.image && (
+              <img
+                className="CommunicationSupportPanel__emergencyDisplayPictogram"
+                src={selected.image}
+                alt=""
+                onError={event => {
+                  event.currentTarget.hidden = true;
+                }}
+              />
+            )}
+            <span>{selected.text}</span>
           </div>
         )}
         <div className="CommunicationSupportPanel__emergencyGrid">

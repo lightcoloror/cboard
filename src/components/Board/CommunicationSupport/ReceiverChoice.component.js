@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import PatientActionButton from './PatientActionButton.component';
+import PatientVisualIcon from './PatientVisualIcons';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 
 export default function ReceiverChoice({ groups, saved, readOnly, onSave }) {
@@ -21,16 +22,25 @@ export default function ReceiverChoice({ groups, saved, readOnly, onSave }) {
     <section className="CommunicationSupportPanel__pictureAnswers" aria-label="看图作答">
       {saved?.rejected ? (
         <>
-          <p role="status">已停止这组作答</p>
+          <p role="status" className="CommunicationSupportPanel__iconStatus">
+            <PatientVisualIcon kind="stop" size={18} />
+            <span>已停止这组作答</span>
+          </p>
           {!readOnly && <PatientActionButton action={PATIENT_ACTION_IDS.undo}
             label="撤销拒绝" ariaLabel="撤销拒绝" onClick={() => save({ answers: {} })} />}
         </>
       ) : (
         <>
-          {!readOnly && <p>请本人指选并确认。伙伴可按本人明确的指认协助操作。</p>}
+          {!readOnly && (
+            <p className="CommunicationSupportPanel__iconStatus">
+              <PatientVisualIcon kind="gesturePoint" size={18} />
+              <span>请本人指选并确认。伙伴可按本人明确的指认协助操作。</span>
+            </p>
+          )}
           {groups.map(group => {
             const value = Object.prototype.hasOwnProperty.call(pending, group.id)
               ? pending[group.id] : answers[group.id];
+            const isPending = Boolean(value && Object.prototype.hasOwnProperty.call(pending, group.id));
             return (
               <div key={group.id} role="group" aria-label={group.label}>
                 <div className="CommunicationSupportPanel__answerOptions">
@@ -46,7 +56,10 @@ export default function ReceiverChoice({ groups, saved, readOnly, onSave }) {
                     </button>
                   ))}
                 </div>
-                <p role="status">{value ? (Object.prototype.hasOwnProperty.call(pending, group.id) ? '待确认' : '已确认') : '未作答'}</p>
+                <p role="status" className="CommunicationSupportPanel__iconStatus">
+                  <PatientVisualIcon kind={value ? (isPending ? 'info' : 'yes') : 'questionBadge'} size={16} />
+                  <span>{value ? (isPending ? '待确认' : '已确认') : '未作答'}</span>
+                </p>
                 {!readOnly && value && <PatientActionButton action={PATIENT_ACTION_IDS.clear}
                   label="取消这项回答" ariaLabel="取消这项回答"
                   onClick={() => setPending(current => ({ ...current, [group.id]: null }))} />}
@@ -69,7 +82,12 @@ export default function ReceiverChoice({ groups, saved, readOnly, onSave }) {
           )}
         </>
       )}
-      {saveFailed && <p role="alert">作答状态未能保存，请重试。</p>}
+      {saveFailed && (
+        <p role="alert" className="CommunicationSupportPanel__iconStatus">
+          <PatientVisualIcon kind="warn" size={18} />
+          <span>作答状态未能保存，请重试。</span>
+        </p>
+      )}
     </section>
   );
 }

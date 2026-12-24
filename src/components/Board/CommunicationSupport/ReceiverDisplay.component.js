@@ -26,6 +26,7 @@ import { RECEIVER_PATIENT_FEEDBACK } from '../../../common/communicationSupport/
 import { formatPictogramAttribution } from '../../../common/communicationSupport/pictogramAttribution';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
+import PatientVisualIcon from './PatientVisualIcons';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import ReceiverChoice from './ReceiverChoice.component';
 import ClauseBoardRenderer from './ClauseBoardRenderer.component';
@@ -55,6 +56,8 @@ export default function ReceiverDisplay({
   answer,
   onAnswer,
   onStop,
+  onEmergency,
+  onOpenClarify,
   onClose,
   onFeedback,
   onRepairScope,
@@ -339,10 +342,9 @@ export default function ReceiverDisplay({
     }
   }
 
-  return (
-    <FullScreenDialog open={open} onClose={handleClose} title={title}
-      titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
-      buttons={!readOnly && onStop ? (
+  const topButtons = !readOnly && (onStop || onEmergency) ? (
+    <div className="CommunicationSupportPanel__receiverTopActions">
+      {onStop && (
         <PatientActionButton
           action={PATIENT_ACTION_IDS.stop}
           className="CommunicationSupportPanel__receiverStop"
@@ -352,13 +354,34 @@ export default function ReceiverDisplay({
           ariaLabel="停止播报"
           onClick={onStop}
         />
-      ) : undefined}>
+      )}
+      {onEmergency && (
+        <button
+          type="button"
+          className="CommunicationSupportPanel__rxSosBtn"
+          aria-label="紧急求助"
+          onClick={() => {
+            if (onStop) onStop();
+            onEmergency();
+          }}
+        >
+          <PatientVisualIcon kind="sos" size={20} />
+          <span>求助</span>
+        </button>
+      )}
+    </div>
+  ) : undefined;
+
+  return (
+    <FullScreenDialog open={open} onClose={handleClose} title={title}
+      titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
+      buttons={topButtons}>
       <FullScreenDialogContent className="CommunicationSupportPanel__displayScreen">
         <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">
           <p className="CommunicationSupportPanel__originalText">{speechText}</p>
-          {historyNotice && <p role="status">{historyNotice}</p>}
+          {historyNotice && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={18} /><span>{historyNotice}</span></p>}
           {historyActions && <div className="CommunicationSupportPanel__actions">{historyActions}</div>}
-          {meaning.requiresAssistance && <p role="status">请伙伴辅助解释：{meaning.unresolvedMeaningItems.map(item => item.token).join('、')}。文字是原话参照，不表示已经理解。</p>}
+          {meaning.requiresAssistance && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴辅助解释：{meaning.unresolvedMeaningItems.map(item => item.token).join('、')}。文字是原话参照，不表示已经理解。</span></p>}
           {!repairMode && displayMode !== 'single' && onConfirmPlayback && !answer?.rejected && (
             <PatientActionButton
               action={PATIENT_ACTION_IDS.confirm}
@@ -384,12 +407,12 @@ export default function ReceiverDisplay({
         </section>
         {!repairMode && !readOnly && !segment && !showSpatial && <TransferCue text={speechText} />}
         {!repairMode && <div className="CommunicationSupportPanel__displayModes" role="group" aria-label="图序展示方式">
-          <button type="button" aria-pressed={displayMode === 'all'} onClick={() => changeDisplayMode('all')}><AppsIcon aria-hidden="true" /><span>完整图序</span></button>
+          <button type="button" aria-pressed={displayMode === 'all'} onClick={() => changeDisplayMode('all')}><PatientVisualIcon kind="gridAll" size={20} /><span>完整图序</span></button>
           <button type="button" aria-pressed={displayMode === 'scroll'} onClick={() => changeDisplayMode('scroll')}><SwapHorizIcon aria-hidden="true" /><span>拖动查看</span></button>
           <button type="button" aria-pressed={displayMode === 'single'} disabled={!pictures.length}
-            onClick={() => changeDisplayMode('single')}><FilterCenterFocusIcon aria-hidden="true" /><span>逐张放大</span></button>
+            onClick={() => changeDisplayMode('single')}><PatientVisualIcon kind="singleZoom" size={20} /><span>逐张放大</span></button>
           {supportsSpatial && <button type="button" aria-pressed={showSpatial}
-            onClick={() => changeDisplayMode('spatial')}>结构分步</button>}
+            onClick={() => changeDisplayMode('spatial')}><PatientVisualIcon kind="structure" size={20} /><span>结构分步</span></button>}
         </div>}
         {displayMode === 'single' && <div className="CommunicationSupportPanel__actions" role="group" aria-label="逐张看图">
           <PatientActionButton action={PATIENT_ACTION_IDS.moveLeft} label="上一张" ariaLabel="上一张"
@@ -416,6 +439,28 @@ export default function ReceiverDisplay({
           </> : <PatientActionButton action={PATIENT_ACTION_IDS.confirm}
             label="确认标记" ariaLabel="确认标记" disabled={!marked.length}
             onClick={event => submitRepair(event, marked)} />}
+          {onOpenClarify && (
+            <button
+              type="button"
+              className="CommunicationSupportPanel__clarifyLaunchBtn"
+              onClick={() => {
+                if (onStop) onStop();
+                onOpenClarify({
+                  source: 'rxDisplay',
+                  items,
+                  sentence: speechText,
+                  preMarked: marked
+                });
+              }}
+            >
+              <PatientVisualIcon kind="clarify" size={20} />
+              <span>
+                {repairMode === 'local' && marked.length > 0
+                  ? `带这 ${marked.length} 张进「一起澄清」专页`
+                  : '进「一起澄清」双人专页'}
+              </span>
+            </button>
+          )}
           <PatientActionButton action={PATIENT_ACTION_IDS.back} label="返回原句" ariaLabel="返回原句"
             onClick={() => { setRepairMode(null); setMarked([]); }} />
         </div>}
@@ -442,12 +487,20 @@ export default function ReceiverDisplay({
               role="listitem"
               key={(item.id || item.label) + '-' + index}
             >
-              {item.textOnly ? <div className="CommunicationSupportPanel__textReference"><strong>{item.label}</strong><p>尚未图示，请伙伴解释</p></div> : readOnly ? (
+              {item.textOnly ? (
+                <div className="CommunicationSupportPanel__textReference">
+                  <PatientVisualIcon kind="textCard" size={44} className="CommunicationSupportPanel__textCardSvg" />
+                  <strong>{item.label}</strong>
+                  <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={15} /><span>尚未图示，请伙伴解释</span></p>
+                </div>
+              ) : readOnly ? (
                 <div className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display Symbol">
                   <LocalSnapshotImage src={item.image} allowPackaged className="Symbol__image"
                     caption={<span className="Symbol__label">{item.label}</span>}
                     fallback={<div className="CommunicationSupportPanel__textReference">
-                      <strong>{item.originalToken || item.label}</strong><p>本机图片暂不可读，请核对原词</p>
+                      <PatientVisualIcon kind="brokenImage" size={44} className="CommunicationSupportPanel__textCardSvg" />
+                      <strong>{item.originalToken || item.label}</strong>
+                      <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={15} /><span>本机图片暂不可读，请核对原词</span></p>
                     </div>} />
                 </div>
               ) : <Symbol localOnly
@@ -466,16 +519,21 @@ export default function ReceiverDisplay({
                   aria-pressed={marked.includes(index)}
                   onClick={() => setMarked(current => current.includes(index)
                     ? current.filter(value => value !== index) : [...current, index])}>
-                  {marked.includes(index) && <CheckCircleOutlineIcon aria-hidden="true" />}
+                  {marked.includes(index) && (
+                    <span className="CommunicationSupportPanel__markBadge">
+                      <CheckCircleOutlineIcon aria-hidden="true" />
+                      <span>不懂</span>
+                    </span>
+                  )}
                 </button>
               )}
-              {retraction?.previous === index && <span className="CommunicationSupportPanel__withdrawalLabel">已撤回</span>}
+              {retraction?.previous === index && <span className="CommunicationSupportPanel__withdrawalLabel"><PatientVisualIcon kind="overturn" size={14} /><span>已撤回</span></span>}
             </div>
           ))}
         </div>)}
-        {questionKind === 'check' && <p role="status">请伙伴先核对否定的是哪一项，再请本人作答。</p>}
+        {questionKind === 'check' && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴先核对否定的是哪一项，再请本人作答。</span></p>}
         {!retraction && /[，,]不[，,]要/u.test(speechText) &&
-          <p role="status">请伙伴核对这次「不」指哪一张图。</p>}
+          <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴核对这次「不」指哪一张图。</span></p>}
         {open && !repairMode && displayMode !== 'single' && (readOnly || onAnswer) && <ReceiverChoice key={speechText}
           groups={groups} saved={answer} readOnly={readOnly}
           onSave={value => {
@@ -513,19 +571,28 @@ export default function ReceiverDisplay({
                 <PatientActionButton action={PATIENT_ACTION_IDS.back}
                   label="返回看原句" ariaLabel="返回看原句" onClick={closeSharePreview} />
                 <p>{speechText}</p>
-                <ol>
+                <ol className="CommunicationSupportPanel__shareList">
                   {items.map((item, index) => {
                     const projected = projectedItems[index];
                     const kind = getReceiverShareImageKind(item);
                     const selected = privateSelections.includes(index);
                     return (
-                      <li key={`${item.id || item.label}-preview-${index}`}>
-                        {projected.image && (
-                          <img src={projected.image} alt="" width="56" height="56" />
-                        )}
-                        <span>{item.label}</span>
+                      <li key={`${item.id || item.label}-preview-${index}`} className="CommunicationSupportPanel__shareItem">
+                        <span className="CommunicationSupportPanel__shareItemLead">
+                          {projected.image ? (
+                            <img src={projected.image} alt="" width="44" height="44" />
+                          ) : kind === 'private' ? (
+                            <PatientVisualIcon kind="lock" size={24} className="CommunicationSupportPanel__shareItemSvg" />
+                          ) : (
+                            <PatientVisualIcon kind="textCard" size={24} className="CommunicationSupportPanel__shareItemSvg" />
+                          )}
+                          <span className="CommunicationSupportPanel__shareItemLabel">{item.label}</span>
+                        </span>
                         {kind === 'private' && !selected && (
-                          <span className="CommunicationSupportPanel__privatePlaceholder">私图隐藏</span>
+                          <span className="CommunicationSupportPanel__privatePlaceholder">
+                            <PatientVisualIcon kind="lock" size={14} />
+                            <span>私图隐藏</span>
+                          </span>
                         )}
                         {kind === 'private' && (
                           <label className="CommunicationSupportPanel__privateConsent">
@@ -538,7 +605,12 @@ export default function ReceiverDisplay({
                             <span>本次带上<em>这张私图</em></span>
                           </label>
                         )}
-                        {kind === 'hidden' && <span>（图片许可待核对）</span>}
+                        {kind === 'hidden' && (
+                          <span className="CommunicationSupportPanel__iconStatus">
+                            <PatientVisualIcon kind="lock" size={14} />
+                            <span>（图片许可待核对）</span>
+                          </span>
+                        )}
                       </li>
                     );
                   })}
@@ -583,7 +655,8 @@ export default function ReceiverDisplay({
           aria-label={feedbackQuestion}
         >
           <p className="CommunicationSupportPanel__displayFeedbackQuestion">
-            {feedbackQuestion}
+            <PatientVisualIcon kind="eye" size={22} />
+            <span>{feedbackQuestion}</span>
           </p>
           <div className="CommunicationSupportPanel__displayFeedbackActions">
             <PatientActionButton
@@ -614,7 +687,7 @@ export default function ReceiverDisplay({
             />
           </div>
         </section>}
-        {speechFailed && <p role="status">暂时无法播放声音，可让身边的人看图 <a className="CommunicationSupportPanel__soundLink" href="/settings/speech"><VolumeUpIcon aria-hidden="true" />声音设置</a><WeChatSpeechHint /></p>}
+        {speechFailed && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="silentScreen" size={20} /><span>暂时无法播放声音，可让身边的人看图 <a className="CommunicationSupportPanel__soundLink" href="/settings/speech"><VolumeUpIcon aria-hidden="true" />声音设置</a><WeChatSpeechHint /></span></p>}
       </FullScreenDialogContent>
     </FullScreenDialog>
   );
@@ -647,6 +720,8 @@ ReceiverDisplay.propTypes = {
   sequence: PropTypes.array,
   startSegmented: PropTypes.bool,
   onStop: PropTypes.func,
+  onEmergency: PropTypes.func,
+  onOpenClarify: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onFeedback: PropTypes.func.isRequired,
   onRepairScope: PropTypes.func,
