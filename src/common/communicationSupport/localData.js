@@ -180,6 +180,13 @@ export function revertPictogramUsage(boardId, tileId) {
   return createDefaultPictogramOrderingStore().revertUsage(boardId, tileId);
 }
 
+export function recordConfirmedPictogramSequence(tiles, now) {
+  return createDefaultPictogramOrderingStore().recordConfirmedSequence(
+    tiles,
+    now
+  );
+}
+
 export function loadRemotePreparedBoardsState() {
   return createDefaultRemotePreparedBoardsStore().load();
 }

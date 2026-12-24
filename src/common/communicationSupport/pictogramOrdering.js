@@ -1,15 +1,33 @@
-export const PICTOGRAM_ORDERING_SCHEMA_VERSION = 1;
+import { DEVICE_PRIVATE_PICTOGRAM_PROVIDER } from './pictogramAttribution';
+import {
+  PREDICTION_ROLES,
+  inferPictogramRole,
+  isAffirmativeConflictTile,
+  isNegationTile
+} from './predictionSlots';
+
+export const PICTOGRAM_ORDERING_SCHEMA_VERSION = 2;
 export const DEFAULT_PICTOGRAM_SORT_MODE = 'manual';
 export const PICTOGRAM_SORT_MODES = Object.freeze([
   DEFAULT_PICTOGRAM_SORT_MODE,
   'popularity'
 ]);
 
+export const MAX_TRANSITION_BIGRAMS = 400;
+export const MAX_TRANSITION_TRIGRAMS = 200;
+export const TRANSITION_HALF_LIFE_MS = 14 * 24 * 60 * 60 * 1000;
+
 const MAX_BOARD_COUNT = 200;
 const MAX_TILE_COUNT = 5000;
+const MAX_TRANSITION_KEY_LENGTH = 240;
+const TRANSITION_KEY_PATTERN = /^(pos|neg):([^\s]+)->([^\s]+)$/;
 
 function normalizeText(value) {
   return value === undefined || value === null ? '' : String(value).trim();
+}
+
+function normalizeKey(value) {
+  return normalizeText(value).toLowerCase();
 }
 
 function normalizeTimestamp(value) {
@@ -40,6 +58,144 @@ function normalizeIdList(value, limit = MAX_TILE_COUNT) {
 
 function isNavigationTile(tile) {
   return Boolean(normalizeText(tile && (tile.loadBoardId || tile.loadBoard)));
+}
+
+export function isPersonalPersonPictogramTile(tile) {
+  if (!tile || typeof tile !== 'object') return false;
+  if (normalizeText(tile.personId)) return true;
+  if (
+    tile.pictogramAttribution &&
+    normalizeKey(tile.pictogramAttribution.provider) ===
+      DEVICE_PRIVATE_PICTOGRAM_PROVIDER
+  ) {
+    return true;
+  }
+  if (
+    tile.communication &&
+    normalizeKey(tile.communication.semanticDomain) === 'people'
+  ) {
+    return true;
+  }
+  if (
+    tile.semanticRecord &&
+    normalizeKey(tile.semanticRecord.semanticDomain) === 'people'
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function getTransitionEntityKey(tile, boardId = '') {
+  if (!tile || typeof tile !== 'object') return '';
+  if (isPersonalPersonPictogramTile(tile)) return '';
+
+  const conceptId = normalizeText(
+    tile.semanticRecord && tile.semanticRecord.conceptId
+  );
+  if (conceptId) return `concept:${normalizeKey(conceptId)}`;
+
+  const keyPath = normalizeKey(tile.keyPath || tile.labelKey);
+  if (keyPath) return `key:${keyPath}`;
+
+  const label = normalizeKey(tile.label);
+  if (label) return `label:${label}`;
+
+  const tileId = normalizeText(tile.id);
+  const resolvedBoardId = normalizeText(boardId || tile.boardId);
+  if (tileId) {
+    return resolvedBoardId
+      ? `tile:${resolvedBoardId}:${tileId}`
+      : `tile:${tileId}`;
+  }
+  return '';
+}
+
+function getTransitionCandidateKeys(tile, boardId = '') {
+  const keys = [];
+  const primary = getTransitionEntityKey(tile, boardId);
+  if (primary) keys.push(primary);
+  const label = normalizeKey(tile && tile.label);
+  if (label) {
+    const labelKey = `label:${label}`;
+    if (!keys.includes(labelKey)) keys.push(labelKey);
+  }
+  return keys;
+}
+
+function isSafeTransitionKey(rawKey) {
+  const key = normalizeText(rawKey);
+  if (
+    !key ||
+    key.length > MAX_TRANSITION_KEY_LENGTH ||
+    key === '__proto__' ||
+    key === 'constructor' ||
+    key === 'prototype'
+  ) {
+    return false;
+  }
+  const match = TRANSITION_KEY_PATTERN.exec(key);
+  if (!match) return false;
+  const [, , lhs, rhs] = match;
+  if (
+    lhs.includes('person:') ||
+    lhs.includes('person-tile:') ||
+    rhs.includes('person:') ||
+    rhs.includes('person-tile:')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function computeDecayedCount(record, referenceNow) {
+  const count = normalizeUsageCount(record && record.count);
+  if (!count) return 0;
+  const lastUsedAt = normalizeTimestamp(record && record.lastUsedAt);
+  if (!lastUsedAt || !referenceNow || referenceNow <= lastUsedAt) {
+    return count;
+  }
+  const elapsed = Math.max(0, referenceNow - lastUsedAt);
+  return count * Math.pow(0.5, elapsed / TRANSITION_HALF_LIFE_MS);
+}
+
+function normalizeTransitionMap(rawMap, maxEntries, referenceNow = 0) {
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) {
+    return {};
+  }
+  const entries = [];
+  Object.keys(rawMap).forEach(rawKey => {
+    const key = normalizeText(rawKey);
+    if (!isSafeTransitionKey(key)) return;
+    const record = rawMap[rawKey];
+    const count = normalizeUsageCount(record && record.count);
+    if (!count) return;
+    const lastUsedAt = normalizeTimestamp(record && record.lastUsedAt);
+    entries.push([key, { count, lastUsedAt }]);
+  });
+
+  if (entries.length > maxEntries) {
+    const effectiveNow =
+      referenceNow ||
+      entries.reduce((maxTs, [, rec]) => Math.max(maxTs, rec.lastUsedAt), 0);
+    entries.sort((left, right) => {
+      const scoreDiff =
+        computeDecayedCount(right[1], effectiveNow) -
+        computeDecayedCount(left[1], effectiveNow);
+      if (Math.abs(scoreDiff) > 1e-9) return scoreDiff;
+      return (
+        right[1].lastUsedAt - left[1].lastUsedAt ||
+        right[1].count - left[1].count ||
+        left[0].localeCompare(right[0])
+      );
+    });
+    entries.length = maxEntries;
+  }
+
+  const out = {};
+  entries.forEach(([key, value]) => {
+    out[key] = value;
+  });
+  return out;
 }
 
 function normalizeBoardTileIds(tiles, savedOrder) {
@@ -85,6 +241,10 @@ export function normalizePictogramOrderingState(value) {
     input.usageByTileKey && typeof input.usageByTileKey === 'object'
       ? input.usageByTileKey
       : {};
+  const rawTransitions =
+    input.transitions && typeof input.transitions === 'object'
+      ? input.transitions
+      : {};
   const manualOrderByBoard = {};
   const usageByTileKey = {};
 
@@ -112,7 +272,17 @@ export function normalizePictogramOrderingState(value) {
   return {
     schemaVersion: PICTOGRAM_ORDERING_SCHEMA_VERSION,
     manualOrderByBoard,
-    usageByTileKey
+    usageByTileKey,
+    transitions: {
+      bigrams: normalizeTransitionMap(
+        rawTransitions.bigrams,
+        MAX_TRANSITION_BIGRAMS
+      ),
+      trigrams: normalizeTransitionMap(
+        rawTransitions.trigrams,
+        MAX_TRANSITION_TRIGRAMS
+      )
+    }
   };
 }
 
@@ -263,6 +433,200 @@ export function revertPictogramUsage(state, boardId, tileId) {
     ...normalized,
     usageByTileKey: nextUsageByTileKey
   };
+}
+
+// Layer 3: Commit-only personal co-occurrence learning with negation polarity
+// isolation ("pos:" vs "neg:"), privacy filtering, and bounded eviction.
+export function recordConfirmedSequence(state, tiles, now = Date.now()) {
+  const normalized = normalizePictogramOrderingState(state);
+  if (!Array.isArray(tiles) || tiles.length < 2) {
+    return normalized;
+  }
+
+  const timestamp = normalizeTimestamp(now) || Date.now();
+  const validEntries = tiles
+    .filter(
+      tile =>
+        tile &&
+        typeof tile === 'object' &&
+        !isNavigationTile(tile) &&
+        !(tile.type === 'live' && !normalizeText(tile.label))
+    )
+    .map(tile => ({
+      tile,
+      isPrivatePerson: isPersonalPersonPictogramTile(tile),
+      entityKey: getTransitionEntityKey(tile, tile.boardId),
+      role: inferPictogramRole(tile, tile.boardId),
+      isNegation: isNegationTile(tile, tile.boardId),
+      isAffirmativeConflict: isAffirmativeConflictTile(tile, tile.boardId)
+    }));
+
+  if (validEntries.length < 2) {
+    return normalized;
+  }
+
+  const nextBigrams = { ...normalized.transitions.bigrams };
+  const nextTrigrams = { ...normalized.transitions.trigrams };
+  let changed = false;
+
+  let prefixHasNegation = validEntries[0].isNegation;
+  let prefixHasModal = validEntries[0].role === PREDICTION_ROLES.modal;
+
+  for (let i = 1; i < validEntries.length; i += 1) {
+    const prev = validEntries[i - 1];
+    const curr = validEntries[i];
+    const polarity = prefixHasNegation ? 'neg' : 'pos';
+
+    const skipForPrivacy =
+      prev.isPrivatePerson ||
+      curr.isPrivatePerson ||
+      !prev.entityKey ||
+      !curr.entityKey;
+    const skipSelfLoop = prev.entityKey === curr.entityKey;
+    const skipContradiction =
+      (prefixHasNegation && curr.isAffirmativeConflict) ||
+      (!prefixHasNegation &&
+        prefixHasModal &&
+        (curr.isNegation || curr.role === PREDICTION_ROLES.subject));
+
+    if (!skipForPrivacy && !skipSelfLoop && !skipContradiction) {
+      const bigramKey = `${polarity}:${prev.entityKey}->${curr.entityKey}`;
+      const existingBigram = nextBigrams[bigramKey];
+      nextBigrams[bigramKey] = {
+        count: Math.min(
+          Number.MAX_SAFE_INTEGER,
+          (existingBigram ? existingBigram.count : 0) + 1
+        ),
+        lastUsedAt: timestamp
+      };
+      changed = true;
+
+      if (i >= 2) {
+        const prev2 = validEntries[i - 2];
+        if (
+          !prev2.isPrivatePerson &&
+          prev2.entityKey &&
+          prev2.entityKey !== prev.entityKey
+        ) {
+          const trigramKey = `${polarity}:${prev2.entityKey}|${prev.entityKey}->${curr.entityKey}`;
+          const existingTrigram = nextTrigrams[trigramKey];
+          nextTrigrams[trigramKey] = {
+            count: Math.min(
+              Number.MAX_SAFE_INTEGER,
+              (existingTrigram ? existingTrigram.count : 0) + 1
+            ),
+            lastUsedAt: timestamp
+          };
+        }
+      }
+    }
+
+    if (curr.isNegation) prefixHasNegation = true;
+    if (curr.role === PREDICTION_ROLES.modal) prefixHasModal = true;
+  }
+
+  if (!changed) return normalized;
+
+  return {
+    ...normalized,
+    transitions: {
+      bigrams: normalizeTransitionMap(
+        nextBigrams,
+        MAX_TRANSITION_BIGRAMS,
+        timestamp
+      ),
+      trigrams: normalizeTransitionMap(
+        nextTrigrams,
+        MAX_TRANSITION_TRIGRAMS,
+        timestamp
+      )
+    }
+  };
+}
+
+function scoreTransitionRecord(record, referenceNow) {
+  if (!record || !record.count) return 0;
+  const decayed = computeDecayedCount(record, referenceNow);
+  if (decayed <= 0) return 0;
+  const capped = Math.min(1, Math.log(1 + decayed) / Math.log(1 + 10));
+  // Cold-start guard: single occurrence is halved to resist isolated noise
+  return record.count < 2 ? capped * 0.5 : capped;
+}
+
+export function getTransitionCooccurrenceScore(
+  state,
+  selectedTiles,
+  candidateTile,
+  options = {}
+) {
+  const transitions = state && state.transitions;
+  if (!transitions || !Array.isArray(selectedTiles) || !selectedTiles.length) {
+    return 0;
+  }
+  if (!candidateTile || isPersonalPersonPictogramTile(candidateTile)) {
+    return 0;
+  }
+
+  const candKeys = getTransitionCandidateKeys(
+    candidateTile,
+    options.boardId || candidateTile.boardId
+  );
+  if (!candKeys.length) return 0;
+
+  const hasNegation = selectedTiles.some(t => isNegationTile(t, t && t.boardId));
+  const polarity = hasNegation ? 'neg' : 'pos';
+  const referenceNow = normalizeTimestamp(options.now);
+
+  const lastTile = selectedTiles[selectedTiles.length - 1];
+  const prev1Keys = getTransitionCandidateKeys(
+    lastTile,
+    lastTile && lastTile.boardId
+  );
+  if (!prev1Keys.length) return 0;
+
+  let bestBigram = 0;
+  const bigrams = transitions.bigrams || {};
+  for (let i = 0; i < prev1Keys.length; i += 1) {
+    for (let j = 0; j < candKeys.length; j += 1) {
+      const rec = bigrams[`${polarity}:${prev1Keys[i]}->${candKeys[j]}`];
+      if (rec) {
+        const s = scoreTransitionRecord(rec, referenceNow);
+        if (s > bestBigram) bestBigram = s;
+      }
+    }
+  }
+
+  if (selectedTiles.length < 2) {
+    return bestBigram;
+  }
+
+  let bestTrigram = 0;
+  const prev2Tile = selectedTiles[selectedTiles.length - 2];
+  const prev2Keys = getTransitionCandidateKeys(
+    prev2Tile,
+    prev2Tile && prev2Tile.boardId
+  );
+  const trigrams = transitions.trigrams || {};
+  for (let p2 = 0; p2 < prev2Keys.length; p2 += 1) {
+    for (let p1 = 0; p1 < prev1Keys.length; p1 += 1) {
+      for (let c = 0; c < candKeys.length; c += 1) {
+        const rec =
+          trigrams[
+            `${polarity}:${prev2Keys[p2]}|${prev1Keys[p1]}->${candKeys[c]}`
+          ];
+        if (rec) {
+          const s = scoreTransitionRecord(rec, referenceNow);
+          if (s > bestTrigram) bestTrigram = s;
+        }
+      }
+    }
+  }
+
+  if (bestTrigram > 0 && bestBigram > 0) {
+    return Math.min(1, Math.max(bestTrigram, 0.7 * bestTrigram + 0.45 * bestBigram));
+  }
+  if (bestTrigram > 0) return bestTrigram;
+  return bestBigram * 0.85;
 }
 
 export function createDisplayOrderingSnapshot(state) {

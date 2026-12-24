@@ -1501,8 +1501,9 @@ describe('H26 / S05 first-card suggestions and default-off timed auto-read', () 
     const labels = suggestionStrip
       .find('button.CommunicationSupportPanel__pictogramSuggestion')
       .map(node => node.text());
-    expect(labels.slice(0, 4)).toEqual(['水', '茶', '牛奶', '不要']);
-    expect(labels.filter(label => label === '我想')).toHaveLength(1);
+    expect(labels.slice(0, 3)).toEqual(['水', '茶', '牛奶']);
+    expect(labels).not.toContain('不要');
+    expect(labels).not.toContain('我想');
 
     // Displaying candidates never inserts, counts usage, or speaks.
     expect(onApplyOutput).not.toHaveBeenCalled();

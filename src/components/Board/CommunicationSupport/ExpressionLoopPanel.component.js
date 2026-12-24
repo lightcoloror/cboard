@@ -492,9 +492,10 @@ export default function ExpressionLoopPanel({
     () =>
       buildExpressionPictogramSuggestions(boards, output, pictogramOrdering, {
         activeBoardId,
-        limit: 6
+        limit: 6,
+        conversationContext
       }),
-    [activeBoardId, boards, output, pictogramOrdering]
+    [activeBoardId, boards, conversationContext, output, pictogramOrdering]
   );
   const [loopState, setLoopState] = useState(() => initialLoopStateRef.current);
   const [showPictureTools, setShowPictureTools] = useState(false);
