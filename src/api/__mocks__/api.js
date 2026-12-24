@@ -68,6 +68,10 @@ class API {
     });
   }
 
+  synthesizeCommunicationSpeech() {
+    return Promise.resolve(new Blob(['synthetic-mp3'], { type: 'audio/mpeg' }));
+  }
+
   getMyBoards({
     page = 1,
     limit = 10,

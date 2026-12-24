@@ -1840,7 +1840,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
       .first()
       .simulate('click');
 
-    expect(props.onSpeak).toHaveBeenCalledWith('帮帮我');
+    expect(props.onSpeak).toHaveBeenCalledWith('帮帮我', expect.any(Function));
     expect(localData.appendCommunicationHistory).toHaveBeenCalledWith(
       expect.objectContaining({
         direction: 'express',

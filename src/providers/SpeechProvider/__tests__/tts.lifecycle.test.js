@@ -315,7 +315,7 @@ describe('existing CBoard speech engine lifecycle', () => {
     }
   });
 
-  test('uses the local browser default when the requested language is missing', async () => {
+  test('uses the local browser default when a non-Chinese requested language is missing', async () => {
     const english = {
       voiceURI: 'en',
       lang: 'en-US',
@@ -323,7 +323,7 @@ describe('existing CBoard speech engine lifecycle', () => {
       localService: true
     };
     voices = [english];
-    await tts.speak('测试', { lang: 'zh-CN', onend: jest.fn() });
+    await tts.speak('bonjour', { lang: 'fr-FR', onend: jest.fn() });
     const utterance = platform.speak.mock.calls[0][0];
     expect(utterance.voice).toBe(english);
     utterance.onend();
@@ -364,8 +364,10 @@ describe('existing CBoard speech engine lifecycle', () => {
     });
     const utterance = platform.speak.mock.calls[0][0];
     expect(utterance.onerror).toEqual(expect.any(Function));
+    const lateEnd = utterance.onend;
     utterance.onerror({ error: 'audio-busy' });
-    utterance.onend();
+    expect(utterance.onend).toBe(null);
+    lateEnd();
     expect(done).toHaveBeenCalledTimes(1);
     expect(done.mock.calls[0][0]).toMatchObject({ error: true });
   });
@@ -404,7 +406,8 @@ describe('existing CBoard speech engine lifecycle', () => {
       onend: done
     });
     const utterance = platform.speak.mock.calls[0][0];
-    platform.cancel.mockImplementationOnce(() => utterance.onend());
+    const lateEnd = utterance.onend;
+    platform.cancel.mockImplementationOnce(() => lateEnd());
     tts.cancel();
     expect(done).toHaveBeenCalledTimes(1);
     expect(done).toHaveBeenCalledWith(
@@ -452,13 +455,16 @@ describe('existing CBoard speech engine lifecycle', () => {
   test('cloud media error settles once and the next queued clip can play', async () => {
     const first = jest.fn(),
       second = jest.fn();
+    const playbackOwner = {};
     await tts.speak('synthetic first', {
       voiceURI: cloud.voiceURI,
+      playbackOwner,
       onend: first
     });
     sdk.speakTextAsync.mock.calls[0][1](completed());
     await tts.speak('synthetic second', {
       voiceURI: cloud.voiceURI,
+      playbackOwner,
       onend: second
     });
     sdk.speakTextAsync.mock.calls[1][1](completed());

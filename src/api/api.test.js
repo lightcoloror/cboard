@@ -1451,3 +1451,124 @@ test('communication AI and speech get the current turn only on the configured AP
     playback.mockRestore();
   }
 });
+
+describe('API.synthesizeCommunicationSpeech', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  test.each([{}, { authToken: '   ' }])('blocks guests with zero network calls (%j)', async userData => {
+    const store = getStore();
+    const originalUserData = store.getState().app.userData;
+    const postSpy = jest.spyOn(API.axiosInstance, 'post');
+    const getSpy = jest.spyOn(API.axiosInstance, 'get');
+    store.getState().app.userData = userData;
+
+    try {
+      await expect(API.getCommunicationAiHealth()).rejects.toThrow('Need to be authenticated');
+      expect(getSpy).not.toHaveBeenCalled();
+      await expect(
+        API.synthesizeCommunicationSpeech({ text: '我想喝水', rate: 1 })
+      ).rejects.toThrow('Need to be authenticated to perform this request');
+      expect(postSpy).not.toHaveBeenCalled();
+    } finally {
+      store.getState().app.userData = originalUserData;
+    }
+  });
+
+  test('posts sanitized payload with Bearer token, blob responseType, 6s timeout and AbortSignal', async () => {
+    const store = getStore();
+    const originalUserData = store.getState().app.userData;
+    const mp3Blob = new Blob(['synthetic-mp3'], { type: 'audio/mpeg' });
+    const postSpy = jest
+      .spyOn(API.axiosInstance, 'post')
+      .mockResolvedValueOnce({ status: 200, data: mp3Blob });
+    store.getState().app.userData = { authToken: 'synthetic-jwt-token' };
+    const controller = new AbortController();
+
+    try {
+      const longText = '水'.repeat(340);
+      const result = await API.synthesizeCommunicationSpeech(
+        {
+          text: ` ${longText} `,
+          rate: 3.5,
+          voice: ' zh_female_vv ',
+          extraField: 'should-be-dropped'
+        },
+        { signal: controller.signal }
+      );
+
+      expect(result).toBe(mp3Blob);
+      expect(postSpy).toHaveBeenCalledWith(
+        '/gpt/communication/speech',
+        {
+          text: '水'.repeat(300),
+          rate: 2,
+          voice: 'zh_female_vv'
+        },
+        expect.objectContaining({
+          headers: {
+            Authorization: 'Bearer synthetic-jwt-token',
+            Accept: 'audio/mpeg'
+          },
+          responseType: 'blob',
+          timeout: 6000,
+          signal: expect.any(Object)
+        })
+      );
+    } finally {
+      store.getState().app.userData = originalUserData;
+    }
+  });
+
+  test('rejects a non-MP3 Blob response', async () => {
+    const user = getStore().getState().app;
+    const original = user.userData;
+    user.userData = { authToken: 'synthetic-jwt-token' };
+    jest.spyOn(API.axiosInstance, 'post').mockResolvedValueOnce({
+      data: new Blob(['{}'], { type: 'application/json' })
+    });
+    try {
+      await expect(API.synthesizeCommunicationSpeech({ text: '合成测试' })).rejects.toThrow('Invalid communication speech audio response');
+    } finally {
+      user.userData = original;
+    }
+  });
+
+  test('aborts immediately when signal is aborted and hard-times out at 6s', async () => {
+    jest.useFakeTimers();
+    const store = getStore();
+    const originalUserData = store.getState().app.userData;
+    store.getState().app.userData = { authToken: 'synthetic-jwt-token' };
+
+    try {
+      const alreadyAborted = new AbortController();
+      alreadyAborted.abort();
+      const postSpy = jest.spyOn(API.axiosInstance, 'post');
+      await expect(
+        API.synthesizeCommunicationSpeech(
+          { text: '已取消' },
+          { signal: alreadyAborted.signal }
+        )
+      ).rejects.toMatchObject({ name: 'AbortError' });
+      expect(postSpy).not.toHaveBeenCalled();
+
+      let innerSignal = null;
+      postSpy.mockImplementationOnce((_url, _body, config) => {
+        innerSignal = config.signal;
+        return new Promise(() => {});
+      });
+
+      const pending = API.synthesizeCommunicationSpeech({ text: '超时测试' });
+      jest.advanceTimersByTime(6000);
+      await expect(pending).rejects.toMatchObject({
+        code: 'AI_REQUEST_TIMEOUT',
+        isTimeout: true
+      });
+      expect(innerSignal.aborted).toBe(true);
+    } finally {
+      store.getState().app.userData = originalUserData;
+    }
+  });
+});

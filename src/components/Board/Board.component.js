@@ -785,7 +785,8 @@ export class Board extends Component {
   handleCommunicationOverlayChange = communicationOverlayOpen =>
     this.setState({ communicationOverlayOpen });
 
-  handleSpeechFailure = () => this.setState({ speechFailed: true });
+  handleSpeechFailure = event =>
+    this.setState({ speechFailed: event.detail?.message ? event.detail : true });
 
   handleSpeechSuccess = () => this.setState({ speechFailed: false });
 
@@ -823,23 +824,28 @@ export class Board extends Component {
     }));
   };
 
-  speakText = text => {
+  speakText = (text, onEnd) => {
     const clean = String(text || '').trim();
     if (!clean) return;
     clearTimeout(this.localSpeakTimer);
     this.setState({ localSpeaking: true });
     const estMs = Math.max(2200, Math.min(6000, Array.from(clean).length * 300));
+    const finish = () => {
+      this.setState({ localSpeaking: false, candidateAuditionId: null });
+    };
+    const timer = setTimeout(finish, estMs);
+    this.localSpeakTimer = timer;
     try {
       if (typeof this.props.speak === 'function') {
-        this.props.speak(clean, () => {
-          clearTimeout(this.localSpeakTimer);
-          this.setState({ localSpeaking: false, candidateAuditionId: null });
+        this.props.speak(clean, event => {
+          if (this.localSpeakTimer === timer) {
+            clearTimeout(timer);
+            finish();
+          }
+          if (typeof onEnd === 'function') onEnd(event);
         });
       }
     } catch (_) {}
-    this.localSpeakTimer = setTimeout(() => {
-      this.setState({ localSpeaking: false, candidateAuditionId: null });
-    }, estMs);
   };
 
   stopAllSpeech = (silent = false) => {
@@ -1859,13 +1865,14 @@ export class Board extends Component {
           {this.state.speechFailed && (
             <div className="Board__speechNotice" role="status">
               <ExpressImeIcon kind="muteToPicture" size={26} />
-              <span>暂时无法播放声音，可让身边的人看图</span>
+              <span>{this.state.speechFailed.message || '暂时无法播放声音，可让身边的人看图'}</span>
+              {this.state.speechFailed.suggestLogin && <span>{this.state.speechFailed.hint}</span>}
               <Link
                 className="CommunicationSupportPanel__soundLink"
                 to="/settings/speech"
               >
                 <ActionPictogramIcon kind="sound" size={22} />
-                <span>声音设置</span>
+                <span>{this.state.speechFailed.suggestEnableCloud ? '开启云端朗读' : '声音设置'}</span>
               </Link>
               <WeChatSpeechHint />
             </div>

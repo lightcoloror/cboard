@@ -276,6 +276,7 @@ async function probeBrowser(base, channel, check, report) {
           engine.getVoices = () => [voice];
           engine.cancel = () => {};
           engine.speak = utterance => setTimeout(() => {
+            utterance.onstart?.();
             if (window.gateSpeechFails) {
               utterance.onerror({ error: 'audio-busy' });
             } else {
@@ -289,47 +290,52 @@ async function probeBrowser(base, channel, check, report) {
         await openBoard(page, base, expect);
         await button(page, '紧急求助').tap();
         const dialog = page.getByRole('dialog', { name: '紧急求助' });
-        const speak = dialog.getByRole('button', { name: /^朗读紧急短句/ }).first();
+        const speak = dialog.getByRole('button', { name: /^显示并朗读紧急短句/ }).first();
         const banner = page.locator('.Board__speechNotice');
         await speak.tap();
         await expect.poll(() => page.evaluate(() => window.gateSpeechCompletions)).toBe(1);
-        await expect(page.getByText(/暂时无法播放声音/)).toHaveCount(0);
+        await expect(banner).toHaveCount(0);
         await page.evaluate(() => { window.gateSpeechFails = true; });
         await speak.tap();
-        await expect(banner).toContainText('暂时无法播放声音');
+        await expect(banner).toContainText('手机暂时没能读出声音');
+        await expect(dialog.getByRole('status').filter({ hasText: '手机暂时没能读出声音' })).toBeVisible();
         await page.evaluate(() => { window.gateSpeechFails = false; });
         await speak.tap();
         await expect.poll(() => page.evaluate(() => window.gateSpeechCompletions)).toBe(2);
-        await expect(page.getByText(/暂时无法播放声音/)).toHaveCount(0);
+        await expect(banner).toHaveCount(0);
         assert.deepEqual(errors, []);
       });
       return { speechBackend: 'browser Web Speech API fixture', successfulCompletions: 2 };
     });
 
-    await check('无语音合成时紧急短句可展示，句栏播报给出安静提示且无 pageerror', async () => {
-      await withPage(360, 640, {}, async (page, errors) => {
+    await check('无语音合成时紧急短句与句栏提示可见，访客零云朗读请求', async () => {
+      await withPage(360, 640, {}, async (page, errors, requests) => {
         await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
         try {
           await openBoard(page, base, expect);
           assert.equal(await page.evaluate(() => window.speechSynthesis === undefined), true);
-          await expect(page.locator('.Board__speechNotice')).toBeHidden();
+          const banner = page.locator('.Board__speechNotice');
+          await expect(banner).toHaveCount(0);
           await button(page, '紧急求助').tap();
           const dialog = page.getByRole('dialog', { name: '紧急求助' });
-          await expect(dialog.getByText('当前设备无可用语音，请直接向对方展示大字')).toBeVisible();
-          await expect(button(dialog, '停止播报')).toBeDisabled();
-          await expect(dialog.getByRole('button', { name: /^朗读紧急短句/ })).toHaveCount(0);
-          await button(dialog, '显示紧急短句：帮帮我').tap();
-          await expect(dialog.getByRole('status')).toHaveText('帮帮我');
+          await button(dialog, '显示并朗读紧急短句：帮帮我').tap();
+          const largeText = dialog.getByRole('status').filter({ hasText: /^帮帮我$/ });
+          await expect(largeText).toBeVisible();
+          await expect(dialog.getByText(/手机没有可用的朗读声音/)).toBeVisible();
+          const stop = button(dialog, '停止播报');
+          await expect(stop).toBeEnabled();
+          await stop.tap();
+          await expect(dialog.getByText('已立即停止播报，急救大字保持显示')).toBeVisible();
+          await expect(largeText).toBeVisible();
           await button(dialog, '返回沟通').tap();
-          const banner = page.locator('.Board__speechNotice');
-          await expect(banner).toBeHidden();
 
           const { boardTile } = require('../e2e/helpers/board-navigator.cjs');
           await modeSegment(page, 'express').tap();
           await boardTile(page, '是', false).tap();
           await button(page.locator('.Board__output'), '播报当前句').tap();
-          await expect(banner).toContainText('暂时无法播放声音');
+          await expect(banner).toContainText('手机没有可用的朗读声音');
           await checkLayout(page, expect);
+          assert.deepEqual(requests.filter(url => /\/gpt\/communication\/(?:health|speech)(?:\/|$)/.test(url)), []);
         } finally {
           assert.deepEqual(errors, [], '无 speechSynthesis 场景发生 pageerror');
         }

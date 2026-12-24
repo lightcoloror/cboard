@@ -67,16 +67,17 @@ export function createBrowserExpressionAudio(createAudio = () => new Audio()) {
             60000
           );
           const playing = audio.play();
-          if (playing?.catch)
-            playing.catch(() =>
-              finish({
-                ok: false,
-                reason: 'playback',
-                message: '录音无法播放。'
-              })
-            );
-        } catch (_) {
-          finish({ ok: false, reason: 'playback', message: '录音无法播放。' });
+          if (playing?.catch) playing.catch(failPlayback);
+        } catch (error) {
+          failPlayback(error);
+        }
+
+        function failPlayback(error) {
+          finish({
+            ok: false,
+            reason: error?.name === 'NotAllowedError' ? 'autoplay_blocked' : 'playback',
+            message: '录音无法播放。'
+          });
         }
       });
     }

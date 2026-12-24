@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 
 import tts from './tts';
+import { getStore } from '../../store';
 import {
   getVoices,
   syncLocalVoices,
@@ -19,7 +20,8 @@ export class SpeechProvider extends Component {
     children: PropTypes.node.isRequired,
     ttsEngine: PropTypes.object,
     setTtsEngine: PropTypes.func,
-    syncLocalVoices: PropTypes.func
+    syncLocalVoices: PropTypes.func,
+    authToken: PropTypes.string
   };
 
   async componentDidMount() {
@@ -38,6 +40,10 @@ export class SpeechProvider extends Component {
       tts.initElevenLabsInstance(elevenLabsApiKey);
     }
 
+    tts.syncCloudFallbackSession?.();
+    this.stopWatchingSpeechAccount = getStore()?.subscribe?.(() =>
+      tts.syncCloudFallbackSession?.()
+    );
     this.stopWatchingPlatformVoices = tts.observePlatformVoices(
       this.props.syncLocalVoices
     );
@@ -72,8 +78,16 @@ export class SpeechProvider extends Component {
     setCurrentVoiceSource();
   }
 
+  componentDidUpdate(prevProps) {
+    if (prevProps.authToken !== this.props.authToken) {
+      tts.syncCloudFallbackSession?.();
+    }
+  }
+
   componentWillUnmount() {
+    this.stopWatchingSpeechAccount?.();
     this.stopWatchingPlatformVoices?.();
+    tts.clearCloudFallbackSession?.();
   }
 
   render() {
@@ -85,7 +99,8 @@ export class SpeechProvider extends Component {
 
 const mapStateToProps = state => ({
   ttsEngine: state.speech.ttsEngine,
-  elevenLabsApiKey: state.speech.elevenLabsApiKey
+  elevenLabsApiKey: state.speech.elevenLabsApiKey,
+  authToken: state.app?.userData?.authToken || null
 });
 
 const mapDispatchToProps = {

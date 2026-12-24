@@ -837,16 +837,132 @@ class API {
     };
   }
 
-  async getCommunicationAiHealth() {
+  async getCommunicationAiHealth({ signal, timeout } = {}) {
     const authToken = getAuthToken();
-    if (!(authToken && authToken.length)) {
+    if (typeof authToken !== 'string' || !authToken.trim()) {
       throw new Error('Need to be authenticated to perform this request');
     }
 
-    const { data } = await this.axiosInstance.get('/gpt/communication/health', {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
+    const config = { headers: { Authorization: `Bearer ${authToken}` } };
+    if (signal) config.signal = signal;
+    if (timeout) config.timeout = resolveCommunicationRequestTimeout(timeout, 6000);
+    const request = this.axiosInstance.get('/gpt/communication/health', config);
+    const { data } = config.timeout
+      ? await raceWithCommunicationRequestTimeout(request, config.timeout)
+      : await request;
     return data;
+  }
+
+  async synthesizeCommunicationSpeech(request = {}, options = {}) {
+    const authToken = getAuthToken();
+    if (typeof authToken !== 'string' || !authToken.trim()) {
+      throw new Error('Need to be authenticated to perform this request');
+    }
+
+    const rawText = String((request && request.text) || '').trim();
+    if (!rawText) {
+      throw new Error('Need text to perform this request');
+    }
+    const payload = {
+      text: rawText.slice(0, 300)
+    };
+    const rate = Number(request && request.rate);
+    if (Number.isFinite(rate)) {
+      payload.rate = Math.round(Math.max(0.5, Math.min(2, rate)) * 10) / 10;
+    }
+    const voice =
+      typeof (request && request.voice) === 'string'
+        ? request.voice.trim().slice(0, 80)
+        : '';
+    if (voice) {
+      payload.voice = voice;
+    }
+
+    const boundedTimeout = resolveCommunicationRequestTimeout(
+      options.timeout,
+      6000
+    );
+    const controller =
+      typeof AbortController === 'function' ? new AbortController() : null;
+    const externalSignal = options.signal;
+    const onExternalAbort = () => {
+      try {
+        controller?.abort();
+      } catch (_) {
+        // Ignore abort propagation failures.
+      }
+    };
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        const abortError = new Error('Communication speech request aborted');
+        abortError.name = 'AbortError';
+        abortError.code = 'ERR_CANCELED';
+        throw abortError;
+      }
+      externalSignal.addEventListener?.('abort', onExternalAbort, {
+        once: true
+      });
+    }
+
+    const requestConfig = {
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+        Accept: 'audio/mpeg'
+      },
+      responseType: 'blob',
+      timeout: boundedTimeout,
+      assertRequestCurrent: () => {
+        if (getAuthToken() !== authToken || options.isCurrent?.() === false) {
+          throw Object.assign(new Error('Communication speech request superseded'), {
+            name: 'AbortError',
+            code: 'ERR_CANCELED'
+          });
+        }
+      }
+    };
+    if (controller) {
+      requestConfig.signal = controller.signal;
+    } else if (externalSignal) {
+      requestConfig.signal = externalSignal;
+    }
+
+    try {
+      const response = await raceWithCommunicationRequestTimeout(
+        this.axiosInstance.post(
+          '/gpt/communication/speech',
+          payload,
+          requestConfig
+        ),
+        boundedTimeout,
+        {
+          onTimeout: () => {
+            try {
+              controller?.abort();
+            } catch (_) {
+              // Ignore abort cleanup failures on timeout.
+            }
+          }
+        }
+      );
+      const data = response && response.data;
+      const blob =
+        data instanceof Blob
+          ? data
+          : data instanceof ArrayBuffer || ArrayBuffer.isView(data)
+            ? new Blob([data], { type: 'audio/mpeg' })
+            : null;
+      if (!blob || blob.type !== 'audio/mpeg' || !blob.size || blob.size > 8 * 1024 * 1024) {
+        throw new Error('Invalid communication speech audio response');
+      }
+      return blob;
+    } finally {
+      if (
+        externalSignal &&
+        typeof externalSignal.removeEventListener === 'function'
+      ) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    }
   }
 
   async getCommunicationAiUsage() {

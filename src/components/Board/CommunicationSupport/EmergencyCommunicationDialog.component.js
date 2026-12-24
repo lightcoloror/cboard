@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import DialogContent from '@material-ui/core/DialogContent';
@@ -19,35 +19,30 @@ export default function EmergencyCommunicationDialog({
   onConfirm
 }) {
   const [selected, setSelected] = useState(null);
-  const [hasSystemVoice, setHasSystemVoice] = useState(false);
   const [stoppedNotice, setStoppedNotice] = useState(false);
   const [failedImages, setFailedImages] = useState({});
+  const [speechFailure, setSpeechFailure] = useState(null);
+  const speechRun = useRef(0);
 
   useEffect(() => {
-    if (!open) return undefined;
-    const engine = window.speechSynthesis;
-    function updateVoices() {
-      try {
-        setHasSystemVoice(Boolean(engine?.getVoices?.()?.length));
-      } catch (_) {
-        setHasSystemVoice(false);
-      }
+    if (!open) {
+      setSelected(null);
+      setSpeechFailure(null);
+      setStoppedNotice(false);
+      setFailedImages({});
     }
-    updateVoices();
-    engine?.addEventListener?.('voiceschanged', updateVoices);
-    return () => engine?.removeEventListener?.('voiceschanged', updateVoices);
+    return () => { speechRun.current += 1; };
   }, [open]);
 
-  useEffect(
-    () => {
-      if (!open) {
-        setSelected(null);
-        setStoppedNotice(false);
-        setFailedImages({});
-      }
-    },
-    [open]
-  );
+  function stopSpeech() {
+    speechRun.current += 1;
+    onStop?.();
+  }
+
+  function closeDialog() {
+    if (selected) stopSpeech();
+    onClose();
+  }
 
   function markImageFailed(id) {
     setFailedImages(current =>
@@ -60,7 +55,13 @@ export default function EmergencyCommunicationDialog({
     if (!fallback) return;
     setSelected(phrase);
     setStoppedNotice(false);
-    if (hasSystemVoice) onSpeak(fallback.text);
+    const run = ++speechRun.current;
+    setSpeechFailure(null);
+    onSpeak(fallback.text, event => {
+      if (speechRun.current === run && event?.error && event.reason !== 'stopped') {
+        setSpeechFailure(event);
+      }
+    });
     onConfirm({
       contractVersion: 1,
       direction: 'express',
@@ -76,7 +77,7 @@ export default function EmergencyCommunicationDialog({
       PaperProps={{ style: { backgroundColor: '#ffffff', opacity: 1 } }}
       BackdropProps={{ style: { backgroundColor: '#283d37', opacity: 1 } }}
       open={open}
-      onClose={onClose}
+      onClose={closeDialog}
       aria-labelledby="communication-emergency-title"
     >
       <div
@@ -90,7 +91,7 @@ export default function EmergencyCommunicationDialog({
         }}
       >
         <PatientActionButton action={PATIENT_ACTION_IDS.back} color="primary" variant="contained"
-          onClick={onClose} label="返回" ariaLabel="返回沟通" style={{ minWidth: 48, minHeight: 48 }} />
+          onClick={closeDialog} label="返回" ariaLabel="返回沟通" style={{ minWidth: 48, minHeight: 48 }} />
         <DialogTitle id="communication-emergency-title" style={{ padding: 0 }}>
           <span className="CommunicationSupportPanel__iconStatus">
             <PatientVisualIcon kind="sos" size={22} />
@@ -102,12 +103,11 @@ export default function EmergencyCommunicationDialog({
           className="CommunicationSupportPanel__emergencyStop"
           color="secondary"
           variant="outlined"
-          disabled={!hasSystemVoice || typeof onStop !== 'function'}
+          disabled={typeof onStop !== 'function'}
           onClick={() => {
-            if (typeof onStop === 'function') {
-              onStop();
-              setStoppedNotice(true);
-            }
+            stopSpeech();
+            setSpeechFailure(null);
+            setStoppedNotice(true);
           }}
           label="停止播报"
           ariaLabel="停止播报"
@@ -115,21 +115,25 @@ export default function EmergencyCommunicationDialog({
         />
       </div>
       <DialogContent className="CommunicationSupportPanel__emergencyScreen">
-        <p className={hasSystemVoice
-          ? 'CommunicationSupportPanel__emergencyHint'
-          : 'CommunicationSupportPanel__emergencyHint CommunicationSupportPanel__emergencyHint--silent'}>
-          <PatientVisualIcon kind={hasSystemVoice ? 'speak' : 'silentScreen'} size={22} />
-          <span>
-            {hasSystemVoice
-              ? '点击一句立即朗读；文字会同时放大显示，便于无法听清时直接查看。'
-              : '当前设备无可用语音，请直接向对方展示大字'}
-          </span>
+        <p className="CommunicationSupportPanel__emergencyHint">
+          <PatientVisualIcon kind="speak" size={22} />
+          <span>点击一句即可放大并尝试朗读。如果听不到，请直接向对方展示大字。</span>
         </p>
         {stoppedNotice && (
           <div className="CommunicationSupportPanel__emergencySafeToast" aria-live="polite">
             <PatientVisualIcon kind="stop" size={18} />
             <span>已立即停止播报，急救大字保持显示</span>
           </div>
+        )}
+        {speechFailure && (
+          <p role="status" className="CommunicationSupportPanel__emergencyHint CommunicationSupportPanel__emergencyHint--silent">
+            <PatientVisualIcon kind="silentScreen" size={22} />
+            <span>
+              {speechFailure.message || '暂时无法播放声音，请直接向对方展示大字。'}{' '}
+              {speechFailure.suggestLogin && speechFailure.hint}
+              {speechFailure.suggestEnableCloud && <a href="/settings/speech">开启云端朗读</a>}
+            </span>
+          </p>
         )}
         {selected && (
           <div
@@ -167,7 +171,7 @@ export default function EmergencyCommunicationDialog({
               }`}
               key={phrase.id}
               data-emergency-phrase={phrase.id}
-              aria-label={`${hasSystemVoice ? "朗读" : "显示"}紧急短句：${phrase.text}`}
+              aria-label={`显示并朗读紧急短句：${phrase.text}`}
               onClick={() => selectPhrase(phrase)}
             >
               {phrase.image && (
@@ -192,12 +196,6 @@ export default function EmergencyCommunicationDialog({
               <span className="CommunicationSupportPanel__emergencyPhraseLabel">
                 {phrase.label}
               </span>
-              {hasSystemVoice && <span
-                className="CommunicationSupportPanel__emergencyPhraseSound"
-                aria-hidden="true"
-              >
-                ▶
-              </span>}
             </button>
           ))}
         </div>
