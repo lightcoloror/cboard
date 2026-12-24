@@ -282,7 +282,8 @@ svg.Output__icon__lg {
   height: 16px;
 }
 
-.SymbolOutput--ime > .Scroll__container {
+.SymbolOutput__b1Scroll {
+  touch-action: pan-x;
   flex: 0 0 64px;
   height: 64px;
   min-height: 64px;
