@@ -376,6 +376,7 @@ export function buildCandidateSentenceBatch(seq, batch = 0) {
 
 export default function CandidateSentencesDialog({
   open,
+  suspended,
   symbols,
   candidates,
   confirmedId,
@@ -422,7 +423,8 @@ export default function CandidateSentencesDialog({
   return (
     <Dialog
       fullScreen
-      open={open}
+      open={!suspended}
+      keepMounted
       onClose={onClose}
       aria-labelledby="expression-candidates-title"
       className="ExpressImeOverlayDialog"
@@ -775,6 +777,7 @@ export default function CandidateSentencesDialog({
 
 CandidateSentencesDialog.propTypes = {
   open: PropTypes.bool,
+  suspended: PropTypes.bool,
   symbols: PropTypes.arrayOf(PropTypes.object),
   candidates: PropTypes.arrayOf(PropTypes.object),
   confirmedId: PropTypes.string,
@@ -805,6 +808,7 @@ CandidateSentencesDialog.propTypes = {
 
 CandidateSentencesDialog.defaultProps = {
   open: false,
+  suspended: false,
   symbols: [],
   candidates: [],
   confirmedId: null,

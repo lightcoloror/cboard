@@ -1192,10 +1192,6 @@ export class Board extends Component {
     const scroller = this.getActiveDScroller();
     const savedDScrollTop = Number(scroller?.scrollTop ?? 0);
 
-    if (source === 'candidates') {
-      this.setState({ candidatesOpen: false });
-    }
-
     const payload = {
       source,
       items: [...(this.props.output || [])],
@@ -1218,8 +1214,7 @@ export class Board extends Component {
   handleReturnFromClarification = (source, savedScroll) => {
     this.setState(
       {
-        clarificationRequest: null,
-        ...(source === 'candidates' ? { candidatesOpen: true } : {})
+        clarificationRequest: null
       },
       () => {
         if (source !== 'candidates' && source !== 'show') {
@@ -2285,6 +2280,7 @@ export class Board extends Component {
 
           <CandidateSentencesDialog
             open={this.state.candidatesOpen}
+            suspended={this.state.clarificationRequest?.source === 'candidates'}
             symbols={output}
             candidates={this.state.candidateItems}
             confirmedId={this.state.confirmedCandidateId}
@@ -2329,7 +2325,10 @@ export class Board extends Component {
           {this.state.emergencyOpen && (
             <EmergencyCommunicationDialog
               open={this.state.emergencyOpen}
-              onClose={() => this.setState({ emergencyOpen: false })}
+              onClose={() => {
+                this.stopAllSpeech(false);
+                this.setState({ emergencyOpen: false });
+              }}
               onSpeak={this.speakText}
               onStop={() => this.stopAllSpeech(false)}
               onConfirm={entry => {

@@ -268,19 +268,23 @@ export default function DualClarificationDialog({
   }, [flipped]);
 
   useEffect(() => {
-    if (!open) return undefined;
-    syncFlipPager();
+    if (!open || !flipped) return undefined;
+    let frame;
+    const schedulePagerUpdate = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(syncFlipPager);
+    };
     const el = mainRef.current;
-    let observer = null;
-    if (el && typeof ResizeObserver === 'function') {
-      observer = new ResizeObserver(() => syncFlipPager());
-      observer.observe(el);
-    }
-    const handleResize = () => syncFlipPager();
-    window.addEventListener('resize', handleResize);
+    const observer = el && typeof ResizeObserver === 'function'
+      ? new ResizeObserver(schedulePagerUpdate)
+      : null;
+    if (observer) observer.observe(el);
+    schedulePagerUpdate();
+    window.addEventListener('resize', schedulePagerUpdate);
     return () => {
+      cancelAnimationFrame(frame);
       if (observer) observer.disconnect();
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', schedulePagerUpdate);
     };
   }, [open, flipped, options.length, stuckIndices.length, status, notice, syncFlipPager]);
 
