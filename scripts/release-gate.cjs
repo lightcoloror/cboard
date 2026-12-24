@@ -348,12 +348,15 @@ async function probeBrowser(base, channel, check, report) {
             Object.defineProperty(navigator, 'connection', { value: connection, configurable: true }),
           { effectiveType, saveData });
           await openBoard(page, base, expect);
-          const icons = modeSwitch(page).locator('.ExpressImeSwitch__seg svg:visible');
-          await expect(icons).toHaveCount(2);
+          const segments = modeSwitch(page).locator('.ExpressImeSwitch__seg');
+          await expect(segments).toHaveCount(2);
+          for (const segment of await segments.all()) {
+            await expect(segment.locator('svg:visible').first()).toBeVisible();
+          }
           // Let queued idle callbacks run before asserting no animated resource was requested.
           await page.evaluate(() => new Promise(resolve => requestIdleCallback(() =>
             requestIdleCallback(resolve, { timeout: 500 }), { timeout: 500 })));
-          await expect(icons).toHaveCount(2);
+          await expect(segments.locator('img, video')).toHaveCount(0);
           assert.deepEqual(requests.filter(url => url.startsWith('/action-motion/')), []);
         });
       });
