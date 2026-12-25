@@ -5,9 +5,15 @@ import CommunicationManagementDialog from './CommunicationManagementDialog.compo
 import CommunicationSupportPanel from './CommunicationSupportPanel.component';
 import StuckWordsPanel from './StuckWordsPanel.component';
 import {
+  STUCK_WORDS_MEDICAL_DISCLAIMER,
   loadStuckWordsState,
   recordStuckWord
 } from '../../../common/communicationSupport/stuckWordsTracker';
+import {
+  loadConfirmedExplanations,
+  loadScopedPersonalImagePreferences,
+  loadShortcutEntries
+} from '../../../common/communicationSupport/stuckWordResolutions';
 import { useCommunicationSpeechRecognition } from '../../../common/communicationSupport/communicationSpeech';
 
 jest.mock('../../UI/BackButton', () => () => null);
@@ -334,5 +340,245 @@ describe('StuckWordsPanel caregiver management tab and zero main-screen exposure
       '本机存储空间已满或受限，本次更改未能保存'
     );
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test('CW-T03: displays non-diagnostic plain-Chinese disclaimer without medical diagnosis or risk tier labels', () => {
+    const now = 1766649600000;
+    recordStuckWord({ word: '吸痰', source: 'missing_picture', now });
+    recordStuckWord({ word: '吸痰', source: 'missing_picture', now: now + 10 });
+
+    const wrapper = mount(<StuckWordsPanel now={now + 20} />);
+    wrappers.push(wrapper);
+
+    const text = wrapper.text();
+    expect(text).toContain(STUCK_WORDS_MEDICAL_DISCLAIMER);
+    const bodyWithoutDisclaimer = text.replace(
+      STUCK_WORDS_MEDICAL_DISCLAIMER,
+      ''
+    );
+    expect(bodyWithoutDisclaimer).not.toMatch(
+      /诊断|失语分型|布洛卡|韦尼克|高风险等级|病情恶化/
+    );
+  });
+
+  test('CW-T07: canceling any of the 4 closed-loop action forms produces zero side effects', () => {
+    const now = 1766649600000;
+    const identity = { patientId: 'p-cancel', workspaceId: 'ws-cancel' };
+    recordStuckWord({
+      word: '翻身',
+      source: 'clarify_mark',
+      identity,
+      now
+    });
+
+    const beforeStorage = {};
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      beforeStorage[k] = window.localStorage.getItem(k);
+    }
+
+    const wrapper = mount(
+      <StuckWordsPanel
+        identity={identity}
+        confirmedExplanationCandidate={{
+          text: '帮我左侧翻身',
+          confirmationStatus: 'explicitly_confirmed'
+        }}
+        now={now}
+      />
+    );
+    wrappers.push(wrapper);
+
+    // Expand closed-loop drawer (collapsed by default)
+    expect(
+      wrapper.find('.CommunicationSupportPanel__stuckWordsDrawer').exists()
+    ).toBe(false);
+    act(() => {
+      wrapper
+        .find('button.CommunicationSupportPanel__stuckWordsManageBtn')
+        .simulate('click');
+    });
+    wrapper.update();
+    expect(
+      wrapper.find('.CommunicationSupportPanel__stuckWordsDrawer').exists()
+    ).toBe(true);
+
+    ['补个人图', '换个人主图', '存已确认解释', '设快捷入口'].forEach(label => {
+      act(() => {
+        wrapper
+          .find('button.CommunicationSupportPanel__stuckWordsActionBtn')
+          .filterWhere(n => n.text() === label)
+          .simulate('click');
+      });
+      wrapper.update();
+      act(() => {
+        wrapper
+          .find('button.CommunicationSupportPanel__stuckWordsCancelBtn')
+          .simulate('click');
+      });
+      wrapper.update();
+    });
+
+    const afterStorage = {};
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      afterStorage[k] = window.localStorage.getItem(k);
+    }
+    expect(afterStorage).toEqual(beforeStorage);
+    expect(loadScopedPersonalImagePreferences({ identity })).toEqual([]);
+    expect(loadConfirmedExplanations({ identity })).toEqual([]);
+    expect(loadShortcutEntries({ identity })).toEqual([]);
+    expect(loadStuckWordsState({ identity, now }).resolutions).toEqual([]);
+  });
+
+  test('CW-T05 & CW-T06 UI: blocks unconfirmed explanation and saves shortcut/explanation cleanly when confirmed', () => {
+    const now = 1766649600000;
+    const identity = { patientId: 'p-ui', workspaceId: 'ws-ui' };
+    const boards = [
+      { id: 'b-1', tiles: [{ id: 't-1', label: '喝水' }, { id: 't-2', label: '吸痰' }] }
+    ];
+    const boardBefore = JSON.parse(JSON.stringify(boards));
+    recordStuckWord({ word: '吸痰', source: 'clarify_mark', identity, now });
+
+    // Unconfirmed candidate -> blocked in UI
+    const unconfirmedWrapper = mount(
+      <StuckWordsPanel
+        identity={identity}
+        boards={boards}
+        confirmedExplanationCandidate={{
+          text: '伙伴猜测的解释',
+          confirmationStatus: 'unconfirmed'
+        }}
+        now={now}
+      />
+    );
+    wrappers.push(unconfirmedWrapper);
+
+    act(() => {
+      unconfirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsManageBtn')
+        .simulate('click');
+    });
+    unconfirmedWrapper.update();
+    act(() => {
+      unconfirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsActionBtn')
+        .filterWhere(n => n.text() === '存已确认解释')
+        .simulate('click');
+    });
+    unconfirmedWrapper.update();
+    act(() => {
+      unconfirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsSaveBtn')
+        .simulate('click');
+    });
+    unconfirmedWrapper.update();
+    expect(unconfirmedWrapper.text()).toContain(
+      '只有本人明确确认过的内容才能保存为已确认解释'
+    );
+    expect(loadConfirmedExplanations({ identity })).toEqual([]);
+
+    // Confirmed candidate + shortcut pin -> succeeds without mutating boards
+    const confirmedWrapper = mount(
+      <StuckWordsPanel
+        identity={identity}
+        boards={boards}
+        confirmedExplanationCandidate={{
+          text: '需要吸痰器帮忙',
+          confirmationStatus: 'explicitly_confirmed'
+        }}
+        now={now}
+      />
+    );
+    wrappers.push(confirmedWrapper);
+
+    act(() => {
+      confirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsManageBtn')
+        .simulate('click');
+    });
+    confirmedWrapper.update();
+    act(() => {
+      confirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsActionBtn')
+        .filterWhere(n => n.text() === '设快捷入口')
+        .simulate('click');
+    });
+    confirmedWrapper.update();
+    act(() => {
+      confirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsSaveBtn')
+        .simulate('click');
+    });
+    confirmedWrapper.update();
+    expect(loadShortcutEntries({ identity })).toHaveLength(1);
+    expect(boards).toEqual(boardBefore);
+
+    // Filter chips work
+    act(() => {
+      confirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsReasonBtn')
+        .filterWhere(n => n.text() === '找不到已有图')
+        .simulate('click');
+    });
+    confirmedWrapper.update();
+    act(() => {
+      confirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsFilterChip')
+        .filterWhere(n => n.text() === '缺图')
+        .simulate('click');
+    });
+    confirmedWrapper.update();
+    expect(confirmedWrapper.text()).toContain('暂无标记为「缺图」的卡壳词');
+    act(() => {
+      confirmedWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsFilterChip')
+        .filterWhere(n => n.text() === '找不到已有图')
+        .simulate('click');
+    });
+    confirmedWrapper.update();
+    expect(confirmedWrapper.text()).toContain('吸痰');
+  });
+
+  test('CW-T10 UI: reason annotation under QuotaExceededError shows plain-Chinese error without faking success', () => {
+    const now = 1766649600000;
+    const quotaStorage = {
+      getItem: jest.fn(() =>
+        JSON.stringify({
+          schemaVersion: 2,
+          enabled: true,
+          events: [{ word: '翻身', source: 'clarify_mark', ts: now, reason: null }],
+          resolutions: []
+        })
+      ),
+      setItem: jest.fn(() => {
+        const err = new Error('QuotaExceededError');
+        err.name = 'QuotaExceededError';
+        throw err;
+      })
+    };
+
+    const wrapper = mount(<StuckWordsPanel storage={quotaStorage} now={now} />);
+    wrappers.push(wrapper);
+
+    act(() => {
+      wrapper
+        .find('button.CommunicationSupportPanel__stuckWordsManageBtn')
+        .simulate('click');
+    });
+    wrapper.update();
+    act(() => {
+      wrapper
+        .find('button.CommunicationSupportPanel__stuckWordsReasonBtn')
+        .filterWhere(n => n.text() === '缺图')
+        .simulate('click');
+    });
+    wrapper.update();
+
+    expect(wrapper.text()).toContain(
+      '本机存储空间已满或受限，本次更改未能保存'
+    );
+    expect(wrapper.text()).not.toContain('已标记「翻身」的原因');
+    expect(wrapper.text()).not.toContain('QuotaExceededError');
   });
 });

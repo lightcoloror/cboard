@@ -1,15 +1,35 @@
 import {
   MAX_STORED_EVENTS,
+  STUCK_WORDS_SCHEMA_VERSION,
   STUCK_WORDS_STORAGE_KEY,
   STUCK_WORDS_WINDOW_MS,
+  STUCK_WORD_REASONS,
   clearStuckWords,
+  getActiveStuckWordResolutions,
+  getStuckWordReasonCounts,
+  getStuckWordReasonMap,
   getTopStuckWords,
   loadStuckWordsState,
   pruneStuckWordEvents,
   recordStuckWord,
+  recordStuckWordResolution,
+  revertStuckWordResolution,
   sanitizeStuckWord,
+  setStuckWordReason,
   setStuckWordsEnabled
 } from './stuckWordsTracker';
+import {
+  CONFIRMED_EXPLANATIONS_STORAGE_KEY,
+  STUCK_WORD_SHORTCUTS_STORAGE_KEY,
+  loadConfirmedExplanations,
+  loadScopedPersonalImagePreferences,
+  loadShortcutEntries,
+  pinShortcutEntry,
+  saveConfirmedExplanation,
+  saveStuckWordPersonalImage
+} from './stuckWordResolutions';
+import { setDemoModeOverride } from '../../demoMode';
+import { resetDemoCommunicationStorage } from './localData';
 
 describe('stuckWordsTracker pure local 7-day rolling statistics', () => {
   const BASE_NOW = 1766649600000;
@@ -235,11 +255,14 @@ describe('stuckWordsTracker pure local 7-day rolling statistics', () => {
     expect(Object.keys(parsed).sort()).toEqual([
       'enabled',
       'events',
+      'resolutions',
       'schemaVersion'
     ]);
+    expect(parsed.schemaVersion).toBe(STUCK_WORDS_SCHEMA_VERSION);
     expect(parsed.events).toEqual([
-      { word: '翻身', source: 'clarify_mark', ts: BASE_NOW }
+      { word: '翻身', source: 'clarify_mark', ts: BASE_NOW, reason: null }
     ]);
+    expect(parsed.resolutions).toEqual([]);
     expect(rawJson).not.toContain('rawText');
     expect(rawJson).not.toContain('sentence');
     expect(rawJson).not.toContain('patientId');
@@ -379,6 +402,508 @@ describe('stuckWordsTracker pure local 7-day rolling statistics', () => {
     ).toEqual(
       expect.objectContaining({
         recorded: false,
+        persisted: false,
+        reason: 'storage_error'
+      })
+    );
+  });
+
+  test('CW-T01: loads legacy v1 payload seamlessly and upgrades to v2 without losing events', () => {
+    window.localStorage.setItem(
+      STUCK_WORDS_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        enabled: true,
+        events: [
+          { word: '翻身', source: 'clarify_mark', ts: BASE_NOW - 2000 },
+          { word: '吸痰', source: 'missing_picture', ts: BASE_NOW - 1000 }
+        ]
+      })
+    );
+
+    const migrated = loadStuckWordsState({ now: BASE_NOW });
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.enabled).toBe(true);
+    expect(migrated.events).toEqual([
+      {
+        word: '翻身',
+        source: 'clarify_mark',
+        ts: BASE_NOW - 2000,
+        reason: null
+      },
+      {
+        word: '吸痰',
+        source: 'missing_picture',
+        ts: BASE_NOW - 1000,
+        reason: null
+      }
+    ]);
+    expect(migrated.resolutions).toEqual([]);
+    expect(getTopStuckWords(migrated, { now: BASE_NOW })).toHaveLength(2);
+  });
+
+  test('CW-T02: annotates and filters all 4 reasons and rejects invalid reason strings', () => {
+    const words = ['吸痰', '遥控器', '肥皂', '明天'];
+    words.forEach((word, idx) => {
+      recordStuckWord({
+        word,
+        source: idx === 0 ? 'missing_picture' : 'clarify_mark',
+        now: BASE_NOW - 1000 * (idx + 1)
+      });
+    });
+
+    STUCK_WORD_REASONS.forEach((reason, idx) => {
+      const res = setStuckWordReason({
+        word: words[idx],
+        reason,
+        now: BASE_NOW
+      });
+      expect(res.updated).toBe(true);
+      expect(res.persisted).toBe(true);
+      expect(getTopStuckWords({ reason, now: BASE_NOW }).map(i => i.word)).toEqual([
+        words[idx]
+      ]);
+    });
+
+    const invalid = setStuckWordReason({
+      word: '吸痰',
+      reason: 'medical_aphasia_type',
+      now: BASE_NOW
+    });
+    expect(invalid).toEqual(
+      expect.objectContaining({
+        updated: false,
+        persisted: false,
+        reason: 'invalid_reason'
+      })
+    );
+    expect(getStuckWordReasonMap({ now: BASE_NOW }).get('吸痰')).toBe(
+      'missing_asset'
+    );
+    expect(
+      getStuckWordReasonCounts(loadStuckWordsState({ now: BASE_NOW }), {
+        now: BASE_NOW
+      })
+    ).toEqual({
+      missing_asset: 1,
+      hard_to_find: 1,
+      ambiguous_picture: 1,
+      unclear_meaning: 1,
+      unannotated: 0
+    });
+  });
+
+  test('CW-T04: saves add_personal_photo and replace_primary_image scoped to device-private without mutating boards', () => {
+    const identity = { patientId: 'p-1', workspaceId: 'w-1' };
+    const boardSnapshot = {
+      id: 'b-home',
+      tiles: [
+        { id: 't-1', label: '喝水', image: '/default/water.png' },
+        { id: 't-2', label: '翻身', image: '/default/turn.png' }
+      ]
+    };
+    const beforeBoard = JSON.parse(JSON.stringify(boardSnapshot));
+
+    recordStuckWord({
+      word: '翻身',
+      source: 'missing_picture',
+      identity,
+      now: BASE_NOW
+    });
+
+    const addRes = saveStuckWordPersonalImage({
+      mode: 'add_personal_photo',
+      word: '翻身',
+      reason: 'missing_asset',
+      tileId: 't-2',
+      boardId: 'b-home',
+      labelSnapshot: '翻身',
+      image: 'data:image/png;base64,AAA',
+      identity,
+      now: BASE_NOW
+    });
+    expect(addRes.saved).toBe(true);
+    expect(addRes.persisted).toBe(true);
+    expect(addRes.preference.scope).toBe('device-private');
+
+    const replaceRes = saveStuckWordPersonalImage({
+      mode: 'replace_primary_image',
+      word: '翻身',
+      reason: 'ambiguous_picture',
+      tileId: 't-2',
+      boardId: 'b-home',
+      labelSnapshot: '翻身',
+      image: 'data:image/png;base64,BBB',
+      identity,
+      now: BASE_NOW + 100
+    });
+    expect(replaceRes.saved).toBe(true);
+    expect(replaceRes.persisted).toBe(true);
+
+    const prefs = loadScopedPersonalImagePreferences({ identity });
+    expect(prefs).toHaveLength(1);
+    expect(prefs[0].image).toBe('data:image/png;base64,BBB');
+    expect(prefs[0].scope).toBe('device-private');
+
+    // Other identity cannot read these personal images
+    expect(
+      loadScopedPersonalImagePreferences({
+        identity: { patientId: 'p-2', workspaceId: 'w-1' }
+      })
+    ).toEqual([]);
+
+    // Original board untouched
+    expect(boardSnapshot).toEqual(beforeBoard);
+  });
+
+  test('CW-T05: saveConfirmedExplanation strictly requires explicitly_confirmed status', () => {
+    const identity = { patientId: 'p-1', workspaceId: 'w-1' };
+    recordStuckWord({
+      word: '明天',
+      source: 'clarify_mark',
+      identity,
+      now: BASE_NOW
+    });
+
+    ['unconfirmed', 'waiting', 'focused', 'rejected', 'abstain', undefined].forEach(
+      badStatus => {
+        const denied = saveConfirmedExplanation({
+          word: '明天',
+          reason: 'unclear_meaning',
+          explanation: '是明天下午去医院',
+          confirmationStatus: badStatus,
+          identity,
+          now: BASE_NOW
+        });
+        expect(denied).toEqual(
+          expect.objectContaining({
+            saved: false,
+            persisted: false,
+            reason: 'unconfirmed_explanation'
+          })
+        );
+      }
+    );
+
+    expect(
+      recordStuckWordResolution({
+        word: '明天',
+        action: 'save_confirmed_explanation',
+        refId: 'exp_fake',
+        confirmationStatus: 'waiting',
+        identity,
+        now: BASE_NOW
+      })
+    ).toEqual(
+      expect.objectContaining({
+        recorded: false,
+        persisted: false,
+        reason: 'unconfirmed_explanation'
+      })
+    );
+
+    expect(loadConfirmedExplanations({ identity })).toEqual([]);
+    expect(
+      getActiveStuckWordResolutions(loadStuckWordsState({ identity, now: BASE_NOW }))
+    ).toEqual([]);
+
+    const saved = saveConfirmedExplanation({
+      word: '明天',
+      reason: 'unclear_meaning',
+      explanation: '明天下午女儿陪我去复查',
+      confirmationStatus: 'explicitly_confirmed',
+      tileId: 't-tmr',
+      boardId: 'b-time',
+      identity,
+      now: BASE_NOW
+    });
+    expect(saved.saved).toBe(true);
+    expect(saved.persisted).toBe(true);
+    expect(loadConfirmedExplanations({ identity })).toHaveLength(1);
+
+    const state = loadStuckWordsState({ identity, now: BASE_NOW });
+    expect(state.resolutions).toHaveLength(1);
+    expect(state.resolutions[0].refId).toBe(saved.refId);
+    // Raw explanation text must NOT be leaked inside stuckWordsTracker state
+    expect(JSON.stringify(state)).not.toContain('明天下午女儿陪我去复查');
+  });
+
+  test('CW-T06: pinShortcutEntry appends deduplicated reference without moving original board tiles', () => {
+    const identity = { patientId: 'p-1', workspaceId: 'w-1' };
+    const boards = [
+      {
+        id: 'root',
+        tiles: [
+          { id: 't-a', label: '喝水' },
+          { id: 't-b', label: '上厕所' },
+          { id: 't-c', label: '吸痰' }
+        ]
+      }
+    ];
+    const snapshot = JSON.parse(JSON.stringify(boards));
+
+    const first = pinShortcutEntry({
+      word: '吸痰',
+      reason: 'hard_to_find',
+      tileId: 't-c',
+      boardId: 'root',
+      label: '吸痰',
+      identity,
+      now: BASE_NOW
+    });
+    expect(first.pinned).toBe(true);
+    expect(first.duplicate).toBe(false);
+
+    const second = pinShortcutEntry({
+      word: '吸痰',
+      reason: 'hard_to_find',
+      tileId: 't-c',
+      boardId: 'root',
+      label: '吸痰',
+      identity,
+      now: BASE_NOW + 50
+    });
+    expect(second.pinned).toBe(true);
+    expect(second.duplicate).toBe(true);
+
+    const shortcuts = loadShortcutEntries({ identity });
+    expect(shortcuts).toHaveLength(1);
+    expect(shortcuts[0].tileId).toBe('t-c');
+    expect(boards).toEqual(snapshot);
+  });
+
+  test('CW-T08: clearStuckWords clears events while preserving personal images, shortcuts, and resolutions unless opted in', () => {
+    const identity = { patientId: 'p-1', workspaceId: 'w-1' };
+    recordStuckWord({
+      word: '翻身',
+      source: 'clarify_mark',
+      identity,
+      now: BASE_NOW
+    });
+    saveStuckWordPersonalImage({
+      mode: 'add_personal_photo',
+      word: '翻身',
+      tileId: 't-turn',
+      boardId: 'b-1',
+      image: 'data:image/png;base64,CCC',
+      identity,
+      now: BASE_NOW
+    });
+    pinShortcutEntry({
+      word: '翻身',
+      tileId: 't-turn',
+      boardId: 'b-1',
+      label: '翻身',
+      identity,
+      now: BASE_NOW
+    });
+
+    // Clear stats only (default)
+    const clearedStatsOnly = clearStuckWords({ identity, now: BASE_NOW });
+    expect(clearedStatsOnly.cleared).toBe(true);
+    expect(clearedStatsOnly.state.events).toEqual([]);
+    expect(clearedStatsOnly.state.resolutions).toHaveLength(2);
+    expect(loadScopedPersonalImagePreferences({ identity })).toHaveLength(1);
+    expect(loadShortcutEntries({ identity })).toHaveLength(1);
+
+    // Clear including resolutions: personal image & shortcut still preserved
+    const clearedWithRes = clearStuckWords({
+      identity,
+      now: BASE_NOW,
+      includeResolutions: true
+    });
+    expect(clearedWithRes.state.resolutions).toEqual([]);
+    expect(loadScopedPersonalImagePreferences({ identity })).toHaveLength(1);
+    expect(loadShortcutEntries({ identity })).toHaveLength(1);
+
+    // Revert flow
+    const rec = recordStuckWordResolution({
+      word: '翻身',
+      action: 'pin_shortcut_entry',
+      refId: 'sc_test1',
+      identity,
+      now: BASE_NOW
+    });
+    expect(rec.recorded).toBe(true);
+    const rev = revertStuckWordResolution({
+      word: '翻身',
+      action: 'pin_shortcut_entry',
+      refId: 'sc_test1',
+      identity,
+      now: BASE_NOW
+    });
+    expect(rev.reverted).toBe(true);
+    expect(getActiveStuckWordResolutions(rev.state, { word: '翻身' })).toEqual(
+      []
+    );
+  });
+
+  test('CW-T09: isolates two synthetic profiles (p-a vs p-b) and isolates demoMode memory storage', () => {
+    const profileA = { patientId: 'p-a', workspaceId: 'ws-syn' };
+    const profileB = { patientId: 'p-b', workspaceId: 'ws-syn' };
+
+    recordStuckWord({
+      word: '翻身',
+      source: 'clarify_mark',
+      identity: profileA,
+      now: BASE_NOW
+    });
+    setStuckWordReason({
+      word: '翻身',
+      reason: 'hard_to_find',
+      identity: profileA,
+      now: BASE_NOW
+    });
+    pinShortcutEntry({
+      word: '翻身',
+      tileId: 't-a',
+      boardId: 'b-a',
+      identity: profileA,
+      now: BASE_NOW
+    });
+    saveConfirmedExplanation({
+      word: '翻身',
+      explanation: '帮我左侧翻身',
+      confirmationStatus: 'explicitly_confirmed',
+      identity: profileA,
+      now: BASE_NOW
+    });
+
+    recordStuckWord({
+      word: '温水',
+      source: 'missing_picture',
+      identity: profileB,
+      now: BASE_NOW
+    });
+
+    expect(
+      getTopStuckWords({ identity: profileA, now: BASE_NOW }).map(i => i.word)
+    ).toEqual(['翻身']);
+    expect(
+      getTopStuckWords({ identity: profileB, now: BASE_NOW }).map(i => i.word)
+    ).toEqual(['温水']);
+    expect(loadShortcutEntries({ identity: profileB })).toEqual([]);
+    expect(loadConfirmedExplanations({ identity: profileB })).toEqual([]);
+    expect(
+      loadStuckWordsState({ identity: profileB, now: BASE_NOW }).resolutions
+    ).toEqual([]);
+
+    // demoMode must use isolated in-memory storage and never pollute real localStorage
+    const beforeLocalKeys = Object.keys(window.localStorage);
+    try {
+      setDemoModeOverride(true);
+      resetDemoCommunicationStorage();
+      recordStuckWord({
+        word: '演示词',
+        source: 'clarify_mark',
+        now: BASE_NOW
+      });
+      expect(getTopStuckWords({ now: BASE_NOW }).map(i => i.word)).toEqual([
+        '演示词'
+      ]);
+      expect(Object.keys(window.localStorage)).toEqual(beforeLocalKeys);
+      expect(
+        window.localStorage.getItem(CONFIRMED_EXPLANATIONS_STORAGE_KEY)
+      ).toBeNull();
+      expect(
+        window.localStorage.getItem(STUCK_WORD_SHORTCUTS_STORAGE_KEY)
+      ).toBeNull();
+    } finally {
+      resetDemoCommunicationStorage();
+      setDemoModeOverride(null);
+    }
+  });
+
+  test('CW-T10: refuses false success when setItem returns false or throws QuotaExceededError on reason/resolution writes', () => {
+    const seeded = JSON.stringify({
+      schemaVersion: 2,
+      enabled: true,
+      events: [{ word: '翻身', source: 'clarify_mark', ts: BASE_NOW, reason: null }],
+      resolutions: []
+    });
+    const falsePort = {
+      getItem: jest.fn(() => seeded),
+      setItem: jest.fn(() => false)
+    };
+    const identity = { patientId: 'p-err', workspaceId: 'ws-err' };
+
+    expect(
+      setStuckWordReason({
+        word: '翻身',
+        reason: 'missing_asset',
+        storage: falsePort,
+        now: BASE_NOW
+      })
+    ).toEqual(
+      expect.objectContaining({
+        updated: false,
+        persisted: false,
+        reason: 'storage_error'
+      })
+    );
+
+    expect(
+      recordStuckWordResolution({
+        word: '翻身',
+        action: 'pin_shortcut_entry',
+        refId: 'sc_1',
+        storage: falsePort,
+        now: BASE_NOW
+      })
+    ).toEqual(
+      expect.objectContaining({
+        recorded: false,
+        persisted: false,
+        reason: 'storage_error'
+      })
+    );
+
+    expect(
+      saveStuckWordPersonalImage({
+        mode: 'add_personal_photo',
+        word: '翻身',
+        tileId: 't-1',
+        boardId: 'b-1',
+        image: 'data:image/png;base64,DDD',
+        identity,
+        storage: falsePort,
+        now: BASE_NOW
+      })
+    ).toEqual(
+      expect.objectContaining({
+        saved: false,
+        persisted: false,
+        reason: 'storage_error'
+      })
+    );
+
+    expect(
+      saveConfirmedExplanation({
+        word: '翻身',
+        explanation: '帮我翻身',
+        confirmationStatus: 'explicitly_confirmed',
+        storage: falsePort,
+        now: BASE_NOW
+      })
+    ).toEqual(
+      expect.objectContaining({
+        saved: false,
+        persisted: false,
+        reason: 'storage_error'
+      })
+    );
+
+    expect(
+      pinShortcutEntry({
+        word: '翻身',
+        tileId: 't-1',
+        boardId: 'b-1',
+        storage: falsePort,
+        now: BASE_NOW
+      })
+    ).toEqual(
+      expect.objectContaining({
+        pinned: false,
         persisted: false,
         reason: 'storage_error'
       })

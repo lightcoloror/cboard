@@ -1414,7 +1414,13 @@ export default function CommunicationManagementDialog({
             )}
           </div>
         ) : activeTab === 'stuck-words' ? (
-          <StuckWordsPanel revision={stuckWordsRevision} />
+          <StuckWordsPanel
+            revision={stuckWordsRevision}
+            boards={boards}
+            intl={intl}
+            personalImagePreferences={personalImagePreferences}
+            onPersonalImageSave={onPersonalImageSave}
+          />
         ) : (
           <div>
             <p className="CommunicationSupportPanel__managementHint">
