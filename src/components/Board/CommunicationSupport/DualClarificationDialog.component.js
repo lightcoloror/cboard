@@ -20,10 +20,26 @@ import {
   buildReceiverOutputPreview
 } from '../../../common/communicationSupport/receiverPipeline';
 import { isReceiverPunctuation } from '../../../common/communicationSupport/receiverContract';
+import {
+  EXPLANATION_MODE_IDS,
+  canExecuteClarificationConfirmation,
+  createClarificationModeSession,
+  deriveItemsFromSentence,
+  getFocusedModeCandidate,
+  isNegationSlotLabel,
+  reduceClarificationModeSession
+} from '../../../common/communicationSupport/clarificationModes';
+import {
+  assertCanExecuteConfirmedOutput,
+  createExplicitConfirmationState,
+  reduceExplicitConfirmation
+} from '../../../common/communicationSupport/explicitConfirmationStateMachine';
+import ExplanationModeSwitcher from './ExplanationModeSwitcher.component';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import PatientVisualIcon from './PatientVisualIcons';
 
 export const MAX_CLARIFY_INPUT_LENGTH = 80;
+export const CLARIFY_IDLE_GUIDANCE_MS = 60000;
 
 const EXPLICIT_CONTRAST_SEPARATOR_RE = /\s*(?:还是|或者说|或者|或|vs|VS|\/|／|、|,|，|；|;|\|)\s*/;
 const EXPLICIT_SENTENCE_SEPARATOR_RE = /\s*(?:还是|或者说|或者|vs|VS|\/|／|\|)\s*/;
@@ -198,7 +214,10 @@ export default function DualClarificationDialog({
   originalItems,
   originalSentence,
   initialStuckIndices,
+  initialExplanationMode = EXPLANATION_MODE_IDS.sequenceStrip,
   boards,
+  personalImagePreferences,
+  identity,
   intl,
   speech,
   onSpeak,
@@ -214,6 +233,7 @@ export default function DualClarificationDialog({
   const [partnerInput, setPartnerInput] = useState('');
   const [options, setOptions] = useState([]);
   const [pickedIndex, setPickedIndex] = useState(null);
+  const [modeSession, setModeSession] = useState(null);
   const [status, setStatus] = useState('waiting');
   const [confirmedItem, setConfirmedItem] = useState(null);
   const [notice, setNotice] = useState('');
@@ -259,6 +279,50 @@ export default function DualClarificationDialog({
         }))
         .filter(item => item.label),
     [originalItems]
+  );
+
+  const derivedSentenceItems = useMemo(
+    () =>
+      normalizedOriginal.length === 0 && String(originalSentence || '').trim()
+        ? deriveItemsFromSentence(originalSentence)
+        : [],
+    [normalizedOriginal.length, originalSentence]
+  );
+
+  const effectiveOriginalItems =
+    normalizedOriginal.length > 0 ? normalizedOriginal : derivedSentenceItems;
+
+  const buildModeSessionForStuck = useCallback(
+    (targetStuckIndex, preferredMode = initialExplanationMode) => {
+      if (targetStuckIndex === null || targetStuckIndex === undefined) {
+        return null;
+      }
+      return createClarificationModeSession({
+        turnId: `${confirmationIdRef.current ||
+          'dual-clarify'}-slot-${targetStuckIndex}`,
+        initialMode: preferredMode,
+        originalSentence,
+        originalItems:
+          Array.isArray(originalItems) && originalItems.length > 0
+            ? originalItems
+            : derivedSentenceItems,
+        stuckIndex: targetStuckIndex,
+        boards,
+        catalog,
+        personalImagePreferences,
+        identity
+      });
+    },
+    [
+      boards,
+      catalog,
+      derivedSentenceItems,
+      identity,
+      initialExplanationMode,
+      originalItems,
+      originalSentence,
+      personalImagePreferences
+    ]
   );
 
   useLayoutEffect(() => {
@@ -311,9 +375,15 @@ export default function DualClarificationDialog({
         ? initialStuckIndices
         : [];
       const validMarked = [...new Set(marked)].filter(index =>
-        normalizedOriginal.some(item => item.sourceIndex === index)
+        effectiveOriginalItems.some(item => item.sourceIndex === index)
       );
-      setStuckIndex(validMarked.length === 1 ? validMarked[0] : null);
+      const nextStuckIndex = validMarked.length === 1 ? validMarked[0] : null;
+      setStuckIndex(nextStuckIndex);
+      setModeSession(
+        nextStuckIndex !== null
+          ? buildModeSessionForStuck(nextStuckIndex, initialExplanationMode)
+          : null
+      );
       setPartnerInput('');
       setOptions([]);
       setPickedIndex(null);
@@ -327,9 +397,89 @@ export default function DualClarificationDialog({
       open,
       sessionId,
       initialStuckIndices,
-      normalizedOriginal,
+      initialExplanationMode,
+      effectiveOriginalItems,
+      buildModeSessionForStuck,
       stopLocalAudioAndVoice
     ]
+  );
+
+  // Sync scoped private photo / identity updates without ever auto-confirming.
+  const prevScopeSignatureRef = useRef(null);
+  useEffect(
+    () => {
+      if (!open || stuckIndex === null) {
+        prevScopeSignatureRef.current = null;
+        return;
+      }
+      const sig = JSON.stringify([
+        identity?.patientId || '',
+        identity?.workspaceId || '',
+        Array.isArray(personalImagePreferences)
+          ? personalImagePreferences.map(pref => [
+              pref?.patientId || '',
+              pref?.workspaceId || '',
+              pref?.boardId || '',
+              pref?.tileId || '',
+              pref?.image || '',
+              pref?.updatedAt || 0
+            ])
+          : []
+      ]);
+      if (prevScopeSignatureRef.current === null) {
+        prevScopeSignatureRef.current = sig;
+        return;
+      }
+      if (prevScopeSignatureRef.current !== sig) {
+        prevScopeSignatureRef.current = sig;
+        if (confirmedActiveRef.current) {
+          confirmedActiveRef.current = false;
+          setConfirmedItem(null);
+          setStatus('waiting');
+          onPatientOverturn?.({
+            confirmationId: confirmationIdRef.current,
+            sessionId: activeSessionIdRef.current,
+            source,
+            reason: 'scope_change'
+          });
+        }
+        setPickedIndex(null);
+        setModeSession(curr =>
+          buildModeSessionForStuck(
+            stuckIndex,
+            curr?.mode || initialExplanationMode
+          )
+        );
+      }
+    },
+    [
+      open,
+      stuckIndex,
+      identity,
+      personalImagePreferences,
+      initialExplanationMode,
+      buildModeSessionForStuck,
+      onPatientOverturn,
+      source
+    ]
+  );
+
+  // Gentle idle guidance timer: timeout NEVER auto-selects or auto-confirms (CM-T07).
+  useEffect(
+    () => {
+      if (!open || status !== 'waiting') return undefined;
+      const timerId = setTimeout(() => {
+        if (!isOpenRef.current || confirmedActiveRef.current) return;
+        setModeSession(curr =>
+          curr
+            ? reduceClarificationModeSession(curr, { type: 'TIMEOUT_ELAPSED' })
+            : curr
+        );
+        setNotice('还没想好没关系，可以换一种方式或先停一下。');
+      }, CLARIFY_IDLE_GUIDANCE_MS);
+      return () => clearTimeout(timerId);
+    },
+    [open, status, stuckIndex, modeSession?.mode]
   );
 
   useLayoutEffect(
@@ -440,6 +590,22 @@ export default function DualClarificationDialog({
     }
   }
 
+  function handleStopSpeech() {
+    stopLocalAudioAndVoice();
+    if (
+      typeof window !== 'undefined' &&
+      window.speechSynthesis &&
+      typeof window.speechSynthesis.cancel === 'function'
+    ) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {
+        // Offline or restricted Web Speech environments must never throw.
+      }
+    }
+    setNotice('已停止播报，当前原句与核对进度保持不变。');
+  }
+
   function handleRequestClose() {
     isOpenRef.current = false;
     stopLocalAudioAndVoice();
@@ -455,11 +621,16 @@ export default function DualClarificationDialog({
     stopLocalAudioAndVoice();
     revokeActiveConfirmation(reason);
     setStuckIndex(nextIndex);
+    setModeSession(
+      nextIndex !== null
+        ? buildModeSessionForStuck(nextIndex, initialExplanationMode)
+        : null
+    );
     setOptions([]);
     setPickedIndex(null);
     setPartnerInput('');
     setStatus('waiting');
-    const target = normalizedOriginal.find(
+    const target = effectiveOriginalItems.find(
       item => item.sourceIndex === nextIndex
     );
     setNotice(
@@ -469,10 +640,91 @@ export default function DualClarificationDialog({
     );
   }
 
+  function handleSwitchExplanationMode(modeId) {
+    stopLocalAudioAndVoice();
+    if (status === 'confirmed' || confirmedActiveRef.current) {
+      revokeActiveConfirmation('mode_switch');
+    }
+    setPickedIndex(null);
+    setModeSession(curr =>
+      curr
+        ? reduceClarificationModeSession(curr, {
+            type: 'SWITCH_EXPLANATION_MODE',
+            modeId
+          })
+        : curr
+    );
+    setStatus('waiting');
+    setNotice('已切换解释方式，先前选择已清空，请本人点选后再点「就是这个」。');
+  }
+
+  function handleStillUnclear() {
+    stopLocalAudioAndVoice();
+    if (status === 'confirmed' || confirmedActiveRef.current) {
+      revokeActiveConfirmation('still_unclear');
+    }
+    setPickedIndex(null);
+    setModeSession(curr =>
+      curr
+        ? reduceClarificationModeSession(curr, {
+            type: 'STILL_UNCLEAR'
+          })
+        : curr
+    );
+    setStatus('waiting');
+    setNotice('还没明白没关系，原句已完整保留，已换一种解释方式。');
+  }
+
+  function handleFocusModeCandidate(candidateId) {
+    if (confirmedActiveRef.current) return;
+    invalidateVoice();
+    setPickedIndex(null);
+    const next = modeSession
+      ? reduceClarificationModeSession(modeSession, {
+          type: 'FOCUS_MODE_CANDIDATE',
+          candidateId
+        })
+      : null;
+    setModeSession(next);
+    setStatus('waiting');
+    const focused = getFocusedModeCandidate(next);
+    if (focused) {
+      setNotice(`TA 指到了「${focused.label}」，请再点「就是这个」。`);
+    }
+  }
+
+  function handleSelectCalendarPart({ day, period }) {
+    if (confirmedActiveRef.current) return;
+    invalidateVoice();
+    setPickedIndex(null);
+    const next = modeSession
+      ? reduceClarificationModeSession(modeSession, {
+          type: 'SELECT_CALENDAR_PART',
+          day,
+          period
+        })
+      : null;
+    setModeSession(next);
+    setStatus('waiting');
+    if (next?.temporalComparison?.hint) {
+      setNotice(next.temporalComparison.hint);
+    }
+  }
+
   function handlePartnerGenerate(candidateText = partnerInput) {
     if (confirmedActiveRef.current || isComposingRef.current) return;
     invalidateVoice();
     const parsed = parsePartnerContrastTerms(candidateText, wholeSentence);
+    if (!wholeSentence && parsed.terms.length > 0) {
+      setModeSession(curr =>
+        curr
+          ? reduceClarificationModeSession(curr, {
+              type: 'RECORD_PARTNER_GUESS',
+              terms: parsed.terms
+            })
+          : curr
+      );
+    }
     const expected = wholeSentence ? '两个完整的猜测' : '2 到 3 个不同的对比词';
     if (parsed.error) {
       setOptions([]);
@@ -527,41 +779,132 @@ export default function DualClarificationDialog({
   function handleSelectOption(index) {
     if (!options[index] || confirmedActiveRef.current) return;
     invalidateVoice();
+    setModeSession(curr =>
+      curr
+        ? reduceClarificationModeSession(curr, { type: 'CLEAR_MODE_FOCUS' })
+        : curr
+    );
     setPickedIndex(index);
     setStatus('waiting');
     setNotice(`TA 指到了「${options[index].label}」，请再点「就是这个」。`);
   }
 
   const pickedOption = options[pickedIndex];
+  const focusedModeCandidate = !pickedOption
+    ? getFocusedModeCandidate(modeSession)
+    : null;
+  const activePendingChoice = pickedOption || focusedModeCandidate;
 
   function handleConfirmYes() {
-    if (!pickedOption || confirmedActiveRef.current) return;
+    if (!activePendingChoice || confirmedActiveRef.current) return;
     stopLocalAudioAndVoice();
-    const output = wholeSentence
-      ? pickedOption.items
-      : originalItems.map((item, index) =>
-          index === stuckIndex ? pickedOption.items[0] : item
-        );
+
+    if (pickedOption) {
+      // Gate partner contrast selection through explicitConfirmationStateMachine as well.
+      const contrastGateInit = createExplicitConfirmationState({
+        turnId: confirmationIdRef.current || 'contrast-turn',
+        snapshot: {
+          candidates: [
+            {
+              id: pickedOption.id,
+              text: pickedOption.label,
+              presentedFields: []
+            }
+          ],
+          requiredFields: []
+        }
+      });
+      const contrastFocused = reduceExplicitConfirmation(contrastGateInit, {
+        type: 'FOCUS_CANDIDATE',
+        turnId: contrastGateInit.turnId,
+        revision: contrastGateInit.revision,
+        eventId: `${pickedOption.id}-focus`,
+        candidateId: pickedOption.id
+      });
+      const contrastConfirmed = reduceExplicitConfirmation(contrastFocused, {
+        type: 'EXPLICIT_CONFIRM',
+        turnId: contrastFocused.turnId,
+        revision: contrastFocused.revision,
+        eventId: `${pickedOption.id}-confirm`,
+        candidateId: pickedOption.id,
+        confirmedAt: Date.now()
+      });
+      const gateResult = assertCanExecuteConfirmedOutput(contrastConfirmed, {
+        ...(contrastConfirmed.confirmation || {}),
+        trigger: 'explicit'
+      });
+      if (!gateResult.allowed) return;
+
+      const baseItems =
+        Array.isArray(originalItems) && originalItems.length > 0
+          ? originalItems
+          : derivedSentenceItems;
+      const output = wholeSentence
+        ? pickedOption.items
+        : baseItems.map((item, index) =>
+            index === stuckIndex ? pickedOption.items[0] : item
+          );
+      const target = {
+        confirmationId: confirmationIdRef.current,
+        sessionId: activeSessionIdRef.current,
+        source,
+        label: pickedOption.label,
+        sentence: wholeSentence
+          ? pickedOption.label
+          : output
+              .map(item => item?.label)
+              .filter(Boolean)
+              .join(' '),
+        output,
+        originalSentence: String(originalSentence || ''),
+        originalItems,
+        stuckIndices: wholeSentence ? [] : [stuckIndex]
+      };
+      if (onPatientConfirm?.(target) === false) {
+        setNotice('确认未保存，请再点一次「就是这个」。');
+        return;
+      }
+      confirmedActiveRef.current = true;
+      setConfirmedItem(target);
+      setStatus('confirmed');
+      setNotice('TA 本人已锁定确认，随时可点「改口」。');
+      return;
+    }
+
+    // Mode candidate explicit confirmation gated by clarificationModes + explicitConfirmationStateMachine
+    if (!modeSession || !focusedModeCandidate) return;
+    const confirmedModeSession = reduceClarificationModeSession(modeSession, {
+      type: 'EXPLICIT_CONFIRM_MODE',
+      trigger: 'explicit',
+      confirmedAt: Date.now()
+    });
+    const gateCheck = canExecuteClarificationConfirmation(
+      confirmedModeSession,
+      { trigger: 'explicit' }
+    );
+    if (!gateCheck.allowed) {
+      setNotice('确认未通过安全核对，请重新点选后再试。');
+      return;
+    }
+
     const target = {
       confirmationId: confirmationIdRef.current,
       sessionId: activeSessionIdRef.current,
       source,
-      label: pickedOption.label,
-      sentence: wholeSentence
-        ? pickedOption.label
-        : output
-            .map(item => item?.label)
-            .filter(Boolean)
-            .join(' '),
-      output,
+      label: focusedModeCandidate.label,
+      sentence: focusedModeCandidate.sentence,
+      output: [...focusedModeCandidate.output],
       originalSentence: String(originalSentence || ''),
       originalItems,
-      stuckIndices: wholeSentence ? [] : [stuckIndex]
+      stuckIndices: wholeSentence ? [] : [stuckIndex],
+      explanationMode: confirmedModeSession.mode,
+      confirmationReceipt: confirmedModeSession.lastConfirmReceipt
     };
     if (onPatientConfirm?.(target) === false) {
       setNotice('确认未保存，请再点一次「就是这个」。');
       return;
     }
+    setModeSession(confirmedModeSession);
     confirmedActiveRef.current = true;
     setConfirmedItem(target);
     setStatus('confirmed');
@@ -573,6 +916,11 @@ export default function DualClarificationDialog({
     if (status === 'confirmed' || confirmedActiveRef.current) {
       revokeActiveConfirmation('rejected');
     }
+    setModeSession(curr =>
+      curr
+        ? reduceClarificationModeSession(curr, { type: 'REJECT_EXPLANATION' })
+        : curr
+    );
     setPickedIndex(null);
     setOptions([]);
     setStatus('rejected');
@@ -585,6 +933,9 @@ export default function DualClarificationDialog({
     if (status === 'confirmed' || confirmedActiveRef.current) {
       revokeActiveConfirmation('swap_other');
     }
+    setModeSession(curr =>
+      curr ? reduceClarificationModeSession(curr, { type: 'SWAP_OTHER' }) : curr
+    );
     setPickedIndex(null);
     setOptions([]);
     setStatus('needOther');
@@ -598,18 +949,25 @@ export default function DualClarificationDialog({
     const speakContent = optLabels.length
       ? `是${optLabels.join('，还是')}？`
       : originalSentence ||
-        normalizedOriginal.map(item => item.label).join(' ');
+        effectiveOriginalItems.map(item => item.label).join(' ');
     if (speakContent && typeof onSpeak === 'function') {
       onSpeak(speakContent);
       setNotice(`正在再说一次：${speakContent}`);
     } else {
-      setNotice('当前暂无可朗读内容，请先输入对比词。');
+      setNotice('当前暂无可朗读内容，请直接看图或文字核对。');
     }
   }
 
   function handleOverturn() {
     stopLocalAudioAndVoice();
     revokeActiveConfirmation('overturn');
+    setModeSession(curr =>
+      curr
+        ? reduceClarificationModeSession(curr, {
+            type: 'OVERTURN_CONFIRMATION'
+          })
+        : curr
+    );
     setStatus('waiting');
     setPickedIndex(null);
     setNotice('已改口撤回锁定与确认记录，可重新指选或换一组图卡。');
@@ -650,6 +1008,11 @@ export default function DualClarificationDialog({
     }
     dragRef.current = null;
     suppressClickRef.current = false;
+    setModeSession(curr =>
+      curr
+        ? reduceClarificationModeSession(curr, { type: 'TOGGLE_FLIP' })
+        : curr
+    );
     setFlipped(!flipped);
   }
 
@@ -742,7 +1105,7 @@ export default function DualClarificationDialog({
     }
   }
 
-  const stuckLabel = normalizedOriginal.find(
+  const stuckLabel = effectiveOriginalItems.find(
     item => item.sourceIndex === stuckIndex
   )?.label;
   const routeHint = wholeSentence
@@ -787,6 +1150,17 @@ export default function DualClarificationDialog({
             <PatientVisualIcon kind="clarify" size={24} />
             <span>一起澄清</span>
           </h2>
+          <button
+            type="button"
+            className="DualClarification__headBtn DualClarification__stopBtn"
+            data-testid="dual-clarify-stop-speech"
+            aria-label="停止播报"
+            style={{ minWidth: 48, minHeight: 48 }}
+            onClick={handleStopSpeech}
+          >
+            <PatientVisualIcon kind="stop" size={18} />
+            <span>停播</span>
+          </button>
           <button
             type="button"
             className={`DualClarification__flipBtn${
@@ -907,6 +1281,37 @@ export default function DualClarificationDialog({
                   );
                 })}
               </div>
+            ) : derivedSentenceItems.length > 0 ? (
+              <div
+                className="DualClarification__derivedSlots"
+                role="group"
+                aria-label="原句拆解片段选择"
+              >
+                {derivedSentenceItems.map(item => {
+                  const isStuck = stuckIndex === item.sourceIndex;
+                  const isNegSlot = isNegationSlotLabel(item.label);
+                  return (
+                    <button
+                      key={`${item.id}-${item.sourceIndex}`}
+                      type="button"
+                      data-derived-slot={item.label}
+                      className={`DualClarification__derivedSlotBtn${
+                        isStuck ? ' is-stuck' : ''
+                      }`}
+                      aria-pressed={isStuck}
+                      disabled={isNegSlot}
+                      onClick={() =>
+                        changeStuckTarget(
+                          isStuck ? null : item.sourceIndex,
+                          'mark_stuck'
+                        )
+                      }
+                    >
+                      {isStuck ? `卡这里：${item.label}` : item.label}
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
               <div className="DualClarification__emptyHint">
                 <PatientVisualIcon kind="info" size={24} />
@@ -971,12 +1376,24 @@ export default function DualClarificationDialog({
                     ? 'TA 标出不对'
                     : status === 'needOther'
                     ? '请家属换一组'
-                    : pickedOption
-                    ? `已指「${pickedOption.label}」· 点「就是这个」确认`
+                    : activePendingChoice
+                    ? `已指「${activePendingChoice.label}」· 点「就是这个」确认`
                     : '先点 1 张图卡，再点确认'}
                 </span>
               </span>
             </div>
+
+            {!wholeSentence && modeSession && (
+              <ExplanationModeSwitcher
+                session={modeSession}
+                disabled={status === 'confirmed'}
+                onSwitchMode={handleSwitchExplanationMode}
+                onFocusCandidate={handleFocusModeCandidate}
+                onSelectCalendarPart={handleSelectCalendarPart}
+                onChangeStuckIndex={changeStuckTarget}
+                onStillUnclear={handleStillUnclear}
+              />
+            )}
 
             {/* 2–3 Real Contrast Picture Cards (no fake "换一个" filler card) */}
             {options.length > 0 ? (
@@ -1123,10 +1540,10 @@ export default function DualClarificationDialog({
               <button
                 type="button"
                 className="DualClarification__keyBtn DualClarification__keyBtn--yes"
-                disabled={status === 'confirmed' || !pickedOption}
+                disabled={status === 'confirmed' || !activePendingChoice}
                 aria-label={
-                  pickedOption
-                    ? `就是这个：${pickedOption.label}`
+                  activePendingChoice
+                    ? `就是这个：${activePendingChoice.label}`
                     : '就是这个（请先选图卡）'
                 }
                 onClick={handleConfirmYes}
@@ -1321,7 +1738,13 @@ DualClarificationDialog.propTypes = {
   originalItems: PropTypes.arrayOf(PropTypes.object),
   originalSentence: PropTypes.string,
   initialStuckIndices: PropTypes.arrayOf(PropTypes.number),
+  initialExplanationMode: PropTypes.string,
   boards: PropTypes.arrayOf(PropTypes.object),
+  personalImagePreferences: PropTypes.arrayOf(PropTypes.object),
+  identity: PropTypes.shape({
+    patientId: PropTypes.string,
+    workspaceId: PropTypes.string
+  }),
   intl: PropTypes.object,
   speech: PropTypes.object,
   onSpeak: PropTypes.func,
@@ -1339,7 +1762,10 @@ DualClarificationDialog.defaultProps = {
   originalItems: [],
   originalSentence: '',
   initialStuckIndices: [],
+  initialExplanationMode: EXPLANATION_MODE_IDS.sequenceStrip,
   boards: [],
+  personalImagePreferences: [],
+  identity: null,
   intl: null,
   speech: null,
   onSpeak: null,

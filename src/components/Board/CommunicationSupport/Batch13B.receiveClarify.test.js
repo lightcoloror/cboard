@@ -169,12 +169,26 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       });
     }
     const onEmergency = jest.fn();
+    const onCancelSpeech = jest.fn();
     const wrapper = mount(
-      <DualClarificationDialog open onEmergency={onEmergency} />
+      <DualClarificationDialog
+        open
+        onEmergency={onEmergency}
+        onCancelSpeech={onCancelSpeech}
+        onClose={jest.fn()}
+      />
     );
     try {
       const header = wrapper.find('.DualClarification__head');
-      expect(header.find('button')).toHaveLength(3);
+      expect(header.find('button')).toHaveLength(4);
+      const stopBtn = header.find('button[aria-label="停止播报"]');
+      expect(stopBtn.exists()).toBe(true);
+      expect(stopBtn.prop('style')).toMatchObject({
+        minWidth: 48,
+        minHeight: 48
+      });
+      stopBtn.simulate('click');
+      expect(onCancelSpeech).toHaveBeenCalledTimes(1);
       header.find('button[aria-label="紧急求助"]').simulate('click');
       expect(onEmergency).toHaveBeenCalledTimes(1);
     } finally {

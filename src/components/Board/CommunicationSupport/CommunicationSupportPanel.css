@@ -4606,3 +4606,403 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 .CommunicationSupportPanel__caregiverShare {
   margin-top: 8px;
 }
+
+/* Wave 13C: Independent >=48px Stop-Speech button in DualClarification topbar & 5-mode ExplanationModeSwitcher */
+.DualClarification__stopBtn {
+  min-width: 48px;
+  min-height: 48px;
+  border-color: #f0bcbc;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+@media (max-width: 520px) {
+  .DualClarification__headBtn,
+  .DualClarification__flipBtn {
+    min-width: 48px;
+    padding: 0 7px;
+  }
+}
+
+.ExplanationModeSwitcher {
+  border-radius: 14px;
+  border: 1.5px solid #b8dcd2;
+  background: #f8fcfb;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ExplanationModeSwitcher__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ExplanationModeSwitcher__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #146152;
+}
+
+.ExplanationModeSwitcher__meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #3e544f;
+}
+
+.ExplanationModeSwitcher__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ExplanationModeSwitcher__tabBtn {
+  flex: 1 1 calc(33.333% - 6px);
+  min-width: 96px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: 11px;
+  border: 1.5px solid #cbd9d5;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.ExplanationModeSwitcher__tabBtn.is-active {
+  border-color: #146152;
+  background: #146152;
+  color: #ffffff;
+}
+
+.ExplanationModeSwitcher__panel {
+  border-radius: 12px;
+  border: 1px solid #d5dfdc;
+  background: #ffffff;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ExplanationModeSwitcher__helper {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #3e544f;
+  line-height: 1.4;
+}
+
+.ExplanationModeSwitcher__seqGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+.ExplanationModeSwitcher__seqCard {
+  border-radius: 11px;
+  border: 1.5px solid #cbd9d5;
+  background: #fbfdfd;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ExplanationModeSwitcher__seqCard.is-stuck {
+  border-color: #d97706;
+  background: #fffbeb;
+}
+
+.ExplanationModeSwitcher__seqCard.is-understood {
+  border-color: #8cc4b6;
+  background: #f2faf7;
+}
+
+.ExplanationModeSwitcher__seqCard.is-negation {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.ExplanationModeSwitcher__seqTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ExplanationModeSwitcher__seqRole {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.ExplanationModeSwitcher__seqBadge {
+  padding: 2px 6px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ExplanationModeSwitcher__seqBadge.is-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.ExplanationModeSwitcher__seqBadge.is-ok {
+  background: #e3f2ee;
+  color: #146152;
+}
+
+.ExplanationModeSwitcher__seqBadge.is-neg {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.ExplanationModeSwitcher__seqText {
+  font-size: 15px;
+  font-weight: 900;
+  color: #122320;
+}
+
+.ExplanationModeSwitcher__seqSwitchBtn {
+  min-width: 48px;
+  min-height: 48px;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid #cbd9d5;
+  background: #ffffff;
+  color: #12497a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ExplanationModeSwitcher__candidateBtn,
+.ExplanationModeSwitcher__unclearBtn,
+.ExplanationModeSwitcher__fallbackBtn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 2px solid #b8dcd2;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.ExplanationModeSwitcher__candidateBtn.is-focused,
+.ExplanationModeSwitcher__calBtn.is-focused,
+.ExplanationModeSwitcher__relCard.is-focused,
+.ExplanationModeSwitcher__photoCard.is-focused {
+  border-color: #146152;
+  background: #e3f2ee;
+  color: #146152;
+  box-shadow: 0 0 0 3px rgba(20, 97, 82, 0.18);
+}
+
+.ExplanationModeSwitcher__calDays {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ExplanationModeSwitcher__calPeriods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ExplanationModeSwitcher__calBtn,
+.ExplanationModeSwitcher__relCard,
+.ExplanationModeSwitcher__photoCard {
+  min-width: 48px;
+  min-height: 64px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 2px solid #cbd9d5;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.ExplanationModeSwitcher__calBtn.is-partner-guess,
+.ExplanationModeSwitcher__relCard.is-partner-guess {
+  border-style: dashed;
+  border-color: #2563eb;
+  background: #edf4fb;
+  color: #12497a;
+}
+
+.ExplanationModeSwitcher__calBtn small,
+.ExplanationModeSwitcher__relCard small,
+.ExplanationModeSwitcher__photoCard small {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.ExplanationModeSwitcher__compareBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.ExplanationModeSwitcher__compareBox.is-warning {
+  background: #fff7ed;
+  border-color: #f4d0a6;
+  color: #9a3412;
+}
+
+.ExplanationModeSwitcher__emptyPhoto {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1.5px dashed #cbd5e1;
+}
+
+.ExplanationModeSwitcher__emptyPhotoBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ExplanationModeSwitcher__emptyPhotoBody p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.ExplanationModeSwitcher__fallbackActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ExplanationModeSwitcher__photoGrid,
+.ExplanationModeSwitcher__relGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.ExplanationModeSwitcher__photoImg {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.ExplanationModeSwitcher__demoList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ExplanationModeSwitcher__demoStep {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.ExplanationModeSwitcher__demoNum {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  background: #146152;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ExplanationModeSwitcher__footer {
+  display: flex;
+  justify-content: stretch;
+}
+
+.ExplanationModeSwitcher__unclearBtn {
+  width: 100%;
+  border-color: #d97706;
+  background: #fff7ed;
+  color: #92400e;
+}
+
+.DualClarification__derivedSlots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.DualClarification__derivedSlotBtn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd9d5;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.DualClarification__derivedSlotBtn.is-stuck {
+  border-color: #b91c1c;
+  background: #fff1f2;
+  color: #991b1b;
+}
