@@ -1,6 +1,58 @@
 // The conservative AI candidate guard is shared by Web/Taro and the standalone API.
 // These introduce the selected expression, not a new fact or speech act.
 const EXPRESSION_FRAMES = ['我的意思是：', '我想表达的是：'];
+const NEGATION_CARD_EXACT_RE = /^(?:不|不要|不想|不用|不能|不可以|不是|不对|不是这个|不要再|我不喜欢|没|没有|别|勿|未|无|唔|唔要|唔想|冇|咪)$/u;
+const NEGATION_CARD_PHRASE_RE = /^(?:(?:我|你|他|她|我们|你们|他们)?(?:不(?!好意思)|没(?!关系)|未|无|别|勿|唔|冇|咪).+|找不到|找不到了|不见了)$/u;
+const NEGATION_POLARITY_TEXT_RE = /不(?!好意思)|没(?!关系)|别|勿|未|无|唔|冇|咪/u;
+
+export function isNegationExpressionLabel(label) {
+  const text = String(label || '').trim();
+  if (!text) return false;
+  return (
+    NEGATION_CARD_EXACT_RE.test(text) || NEGATION_CARD_PHRASE_RE.test(text)
+  );
+}
+
+export function hasNegationPolarityText(text) {
+  return NEGATION_POLARITY_TEXT_RE.test(String(text || '').trim());
+}
+
+export function enforceNegationPolarityGuard(labels, choiceResult) {
+  if (!choiceResult || !Array.isArray(labels) || !labels.length) {
+    return choiceResult;
+  }
+  const normalizedLabels = labels
+    .map(label => String(label || '').trim())
+    .filter(Boolean);
+  if (!normalizedLabels.some(isNegationExpressionLabel)) {
+    return choiceResult;
+  }
+
+  const rawJoined = normalizedLabels.join('');
+  const literalFallback = /[。.!！?？]$/.test(rawJoined)
+    ? rawJoined
+    : `${rawJoined}。`;
+  const safeLocal = hasNegationPolarityText(choiceResult.localSentence)
+    ? choiceResult.localSentence
+    : literalFallback;
+  const rawCandidates = Array.isArray(choiceResult.candidates)
+    ? choiceResult.candidates
+    : [];
+  const safeCandidates = rawCandidates.filter(hasNegationPolarityText);
+
+  if (
+    safeLocal === choiceResult.localSentence &&
+    safeCandidates.length === rawCandidates.length
+  ) {
+    return choiceResult;
+  }
+
+  return {
+    ...choiceResult,
+    localSentence: safeLocal,
+    candidates: safeCandidates.length ? safeCandidates : [safeLocal]
+  };
+}
 
 function normalizeExpressionText(value) {
   return String(value || '')
@@ -62,7 +114,20 @@ function isExpressionPersonLabel(label) {
   return person.test(label) || /^⟦P\d+⟧$/.test(label);
 }
 const transferable = /^(杯子|水杯|茶杯|杯|勺子|碗|盘子|书|眼镜|钥匙|手机|耳机|毛巾|瓶子|牙刷|纸巾|纸|笔)$/;
+const phoneNoun = /^(手机|手機|智能手机|智能手機|iPhone)$/iu;
 const desire = /^(想|要|想要|需要)$/;
+
+export function isVerblessSubjectObjectPair(labels) {
+  if (!Array.isArray(labels) || labels.length !== 2) return false;
+  const [subject, object] = labels.map(item => String(item || '').trim());
+  return (
+    subject === '我' &&
+    (drinkable.test(object) ||
+      edible.test(object) ||
+      transferable.test(object) ||
+      phoneNoun.test(object))
+  );
+}
 const duration = /^(?:一会儿?|片刻|[一二两三四五六七八九十几\d]+(?:秒|分钟|小时))$/u;
 const actionBeforeDuration = new Map([['聊天', '聊']]);
 
@@ -372,7 +437,7 @@ export function buildPartnerExpressionChoices(output, findEntry) {
     unresolvedPossession ||
     desire.test(last) ||
     last === '不';
-  return {
+  return enforceNegationPolarityGuard(labels, {
     localSentence,
     candidates: suggestions.length
       ? suggestions
@@ -381,5 +446,5 @@ export function buildPartnerExpressionChoices(output, findEntry) {
       : [],
     needsPartnerChoice: suggestions.length > 0 || incomplete,
     ...(sequence?.choices ? { keepLocalChoices: true } : {})
-  };
+  });
 }

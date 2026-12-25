@@ -12,10 +12,15 @@ import {
   isReceiverPunctuation
 } from './receiverContract';
 import { buildCommunicationTileCatalog } from './symbolMatching';
+import {
+  enforceNegationPolarityGuard,
+  isNegationExpressionLabel
+} from './phraseSuggestions';
 
 export const EXPRESSION_CLARIFICATION_FOLLOWUP = 'clarification-followup';
 
 const DRINKABLE = /^(水|温水|开水|温开水|凉水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/u;
+const ANY_DRINKABLE_WORDS = /^(水|温水|开水|温开水|凉水|冷水|冰水|热水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/u;
 const EDIBLE = /^(鸡蛋|苹果|香蕉|面包|米饭|面条|饼干|馒头|包子|橙子|葡萄|鱼|肉|蔬菜|水果)$/u;
 const TRANSFERABLE = /^(杯子|水杯|茶杯|勺子|碗|盘子|书|眼镜|钥匙|手机|耳机|毛巾|瓶子|牙刷|纸巾|笔)$/u;
 const SPILL_WORDS = /^(洒了|洒|洒出来)$/u;
@@ -128,9 +133,10 @@ export function resolveSupplementedExpressionChoices(output) {
   const labels = normalizeExpressionOutput(output).map(getEffectiveLabel);
   if (labels.length < 2 || labels.length > 5) return null;
 
+  const hasExplicitNegation = labels.some(isNegationExpressionLabel);
   const nonSpeaker = labels[0] === '我' ? labels.slice(1) : labels;
-  if (nonSpeaker.length === 2) {
-    const drink = nonSpeaker.find(label => DRINKABLE.test(label));
+  if (nonSpeaker.length === 2 && !hasExplicitNegation) {
+    const drink = nonSpeaker.find(label => ANY_DRINKABLE_WORDS.test(label));
     const spill = nonSpeaker.find(label => SPILL_WORDS.test(label));
     if (drink && spill && drink !== spill) {
       const sentence = `${drink}洒了。`;
@@ -142,7 +148,15 @@ export function resolveSupplementedExpressionChoices(output) {
     }
 
     const coldWater = nonSpeaker.find(label => COLD_WATER_WORDS.test(label));
-    if (coldWater && (nonSpeaker.includes('水') || labels[0] === '我')) {
+    if (
+      coldWater &&
+      nonSpeaker.every(
+        label =>
+          label === '水' ||
+          DESIRE_WORDS.test(label) ||
+          COLD_WATER_WORDS.test(label)
+      )
+    ) {
       return {
         localSentence: '我要冷水。',
         candidates: ['我要冷水。'],
@@ -151,7 +165,15 @@ export function resolveSupplementedExpressionChoices(output) {
     }
 
     const hotWater = nonSpeaker.find(label => HOT_WATER_WORDS.test(label));
-    if (hotWater && (nonSpeaker.includes('水') || labels[0] === '我')) {
+    if (
+      hotWater &&
+      nonSpeaker.every(
+        label =>
+          label === '水' ||
+          DESIRE_WORDS.test(label) ||
+          HOT_WATER_WORDS.test(label)
+      )
+    ) {
       return {
         localSentence: '我要热水。',
         candidates: ['我要热水。'],
@@ -168,14 +190,6 @@ export function resolveSupplementedExpressionChoices(output) {
         needsPartnerChoice: false
       };
     }
-    if (item && nonSpeaker.some(label => CANNOT_FIND_WORDS.test(label))) {
-      const sentence = `我找不到${item}。`;
-      return {
-        localSentence: sentence,
-        candidates: [sentence],
-        needsPartnerChoice: false
-      };
-    }
     if (item && nonSpeaker.includes('哪里')) {
       const sentence = `我的${item}在哪里？`;
       return {
@@ -186,48 +200,81 @@ export function resolveSupplementedExpressionChoices(output) {
     }
   }
 
-  if (labels[0] === '我') {
-    const rest = labels.slice(1);
-    const hasCold = rest.some(label => COLD_WATER_WORDS.test(label));
+  if (nonSpeaker.length === 2) {
+    const item = nonSpeaker.find(label => TRANSFERABLE.test(label));
     if (
-      hasCold &&
-      rest.every(
-        label =>
-          label === '水' || label === '要' || COLD_WATER_WORDS.test(label)
-      )
+      item &&
+      nonSpeaker.some(label => CANNOT_FIND_WORDS.test(label)) &&
+      nonSpeaker.every(label => label === item || CANNOT_FIND_WORDS.test(label))
     ) {
-      return {
-        localSentence: '我要冷水。',
-        candidates: ['我要冷水。'],
-        needsPartnerChoice: false
-      };
-    }
-    const hasHot = rest.some(label => HOT_WATER_WORDS.test(label));
-    if (
-      hasHot &&
-      rest.every(
-        label => label === '水' || label === '要' || HOT_WATER_WORDS.test(label)
-      )
-    ) {
-      return {
-        localSentence: '我要热水。',
-        candidates: ['我要热水。'],
-        needsPartnerChoice: false
-      };
-    }
-
-    // A full 不要 gives an explicit refusal. Only a bare 不 before a
-    // food or drink needs the refusal-versus-ownership clarification below.
-    if (labels.length === 3 && rest[0] === '不要') {
-      const sentence = `我不要${rest[1]}。`;
-      return {
+      const sentence = `我找不到${item}。`;
+      return enforceNegationPolarityGuard(labels, {
         localSentence: sentence,
         candidates: [sentence],
         needsPartnerChoice: false
-      };
+      });
+    }
+  }
+
+  if (labels[0] === '我') {
+    const rest = labels.slice(1);
+
+    // A full 不要 gives an explicit refusal and must precede any temperature
+    // or affirmative action template. Only a bare 不 before a food or drink
+    // needs the refusal-versus-ownership clarification below.
+    if (labels.length === 3 && rest[0] === '不要') {
+      const sentence = `我不要${rest[1]}。`;
+      return enforceNegationPolarityGuard(labels, {
+        localSentence: sentence,
+        candidates: [sentence],
+        needsPartnerChoice: false
+      });
+    }
+    if (
+      labels.length === 3 &&
+      rest[1] === '不要' &&
+      !isNegationExpressionLabel(rest[0])
+    ) {
+      const sentence = `我不要${rest[0]}。`;
+      return enforceNegationPolarityGuard(labels, {
+        localSentence: sentence,
+        candidates: [sentence],
+        needsPartnerChoice: false
+      });
     }
 
-    const drinkObj = rest.find(label => DRINKABLE.test(label));
+    if (!hasExplicitNegation) {
+      const hasCold = rest.some(label => COLD_WATER_WORDS.test(label));
+      if (
+        hasCold &&
+        rest.every(
+          label =>
+            label === '水' || label === '要' || COLD_WATER_WORDS.test(label)
+        )
+      ) {
+        return {
+          localSentence: '我要冷水。',
+          candidates: ['我要冷水。'],
+          needsPartnerChoice: false
+        };
+      }
+      const hasHot = rest.some(label => HOT_WATER_WORDS.test(label));
+      if (
+        hasHot &&
+        rest.every(
+          label =>
+            label === '水' || label === '要' || HOT_WATER_WORDS.test(label)
+        )
+      ) {
+        return {
+          localSentence: '我要热水。',
+          candidates: ['我要热水。'],
+          needsPartnerChoice: false
+        };
+      }
+    }
+
+    const drinkObj = rest.find(label => ANY_DRINKABLE_WORDS.test(label));
     const hasNegDrink =
       drinkObj &&
       rest.some(label => NEGATION_WORDS.test(label)) &&
@@ -241,14 +288,16 @@ export function resolveSupplementedExpressionChoices(output) {
       );
     if (
       hasNegDrink &&
-      ![`不喝${drinkObj}`, `不想喝${drinkObj}`].includes(rest.join(''))
+      ![`不喝${drinkObj}`, `不想喝${drinkObj}`, `不要喝${drinkObj}`].includes(
+        rest.join('')
+      )
     ) {
       const sentence = `我不想喝${drinkObj}。`;
-      return {
+      return enforceNegationPolarityGuard(labels, {
         localSentence: sentence,
         candidates: [sentence],
         needsPartnerChoice: false
-      };
+      });
     }
 
     const transferObj = rest.find(label => TRANSFERABLE.test(label));
@@ -264,11 +313,11 @@ export function resolveSupplementedExpressionChoices(output) {
         );
       if (hasFindAndNeg) {
         const sentence = `我找不到${transferObj}。`;
-        return {
+        return enforceNegationPolarityGuard(labels, {
           localSentence: sentence,
           candidates: [sentence],
           needsPartnerChoice: false
-        };
+        });
       }
     }
 
@@ -289,17 +338,17 @@ export function resolveSupplementedExpressionChoices(output) {
       allowedEatingTokens &&
       !isLegacyDirectNegation
     ) {
-      return {
+      return enforceNegationPolarityGuard(labels, {
         localSentence: '我不想吃饭。',
         candidates: ['我不想吃饭。'],
         needsPartnerChoice: false
-      };
+      });
     }
 
     if (labels.length === 3) {
       const negIndex = rest.findIndex(label => NEGATION_WORDS.test(label));
       const itemIndex = rest.findIndex(
-        label => EDIBLE.test(label) || DRINKABLE.test(label)
+        label => EDIBLE.test(label) || ANY_DRINKABLE_WORDS.test(label)
       );
       if (negIndex >= 0 && itemIndex >= 0 && negIndex !== itemIndex) {
         const object = rest[itemIndex];
@@ -307,18 +356,18 @@ export function resolveSupplementedExpressionChoices(output) {
         if (EDIBLE.test(object)) {
           const rejectSentence =
             object === '米饭' ? '我不想吃饭。' : `我不想吃${object}。`;
-          return {
+          return enforceNegationPolarityGuard(labels, {
             localSentence: literal,
             candidates: [rejectSentence, `那不是我的${object}。`],
             needsPartnerChoice: true
-          };
+          });
         }
-        if (DRINKABLE.test(object)) {
-          return {
+        if (ANY_DRINKABLE_WORDS.test(object)) {
+          return enforceNegationPolarityGuard(labels, {
             localSentence: literal,
             candidates: [`我不想喝${object}。`, `那不是我的${object}。`],
             needsPartnerChoice: true
-          };
+          });
         }
       }
     }

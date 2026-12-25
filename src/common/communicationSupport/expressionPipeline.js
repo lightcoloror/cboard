@@ -2,7 +2,9 @@ import {
   buildExpressionClarificationChoices,
   buildLocalActionSequence,
   buildPartnerExpressionChoices,
+  enforceNegationPolarityGuard,
   generateCommunicationCandidateSentences,
+  isVerblessSubjectObjectPair,
   preservesExpressionMeaning
 } from './phraseSuggestions';
 import { normalizeExpressionCandidates } from './candidateFeedback';
@@ -16,7 +18,11 @@ import {
 
 import { HIGH_RISK_FIELDS } from './explicitConfirmationStateMachine';
 
-export { EXPRESSION_CLARIFICATION_FOLLOWUP, buildExpressionOutputSignature };
+export {
+  EXPRESSION_CLARIFICATION_FOLLOWUP,
+  buildExpressionOutputSignature,
+  isVerblessSubjectObjectPair
+};
 
 export const EXPRESSION_PIPELINE_CONTRACT_VERSION = 1;
 export const DEFAULT_EXPRESSION_CANDIDATE_COUNT = 3;
@@ -142,9 +148,22 @@ export function buildPartnerExpressionLoopState(
     /^(手机|手機|智能手机|智能手機|iPhone)$/iu.test(cards[1].label) &&
     cards.every(card => card.image && !card.textOnly)
   ) {
-    const action = (id, label, image) => ({ id, label, vocalization: label, image });
-    const hold = action('tyj-phone-hold', '拿', '/symbols/tuyujia/hold-phone.svg');
-    const call = action('tyj-phone-call', '打电话', '/symbols/mulberry/telephone_mobile_,_to.svg');
+    const action = (id, label, image) => ({
+      id,
+      label,
+      vocalization: label,
+      image
+    });
+    const hold = action(
+      'tyj-phone-hold',
+      '拿',
+      '/symbols/tuyujia/hold-phone.svg'
+    );
+    const call = action(
+      'tyj-phone-call',
+      '打电话',
+      '/symbols/mulberry/telephone_mobile_,_to.svg'
+    );
     const candidateSentences = ['我拿手机。', '我打电话。'];
     return {
       ...state,
@@ -164,12 +183,20 @@ export function buildPartnerExpressionLoopState(
   const supplemented = resolveSupplementedExpressionChoices(
     state.outputSnapshot
   );
-  const { localSentence, candidates, needsPartnerChoice, keepLocalChoices } =
+  const labels = state.outputSnapshot.map(item => item.label);
+  const {
+    localSentence,
+    candidates,
+    needsPartnerChoice,
+    keepLocalChoices
+  } = enforceNegationPolarityGuard(
+    labels,
     supplemented ||
-    buildPartnerExpressionChoices(
-      state.outputSnapshot,
-      findChineseCommunicationEntry
-    );
+      buildPartnerExpressionChoices(
+        state.outputSnapshot,
+        findChineseCommunicationEntry
+      )
+  );
   return {
     ...state,
     originalSentence: localSentence,
@@ -289,6 +316,28 @@ export function getSelectedExpressionSentence(state) {
   );
 }
 
+/**
+ * Returns a safe display sentence that never promotes an unconfirmed
+ * affirmative guess (such as C02/C04/C07 verbless [我, 名词] candidates)
+ * before explicit partner/patient selection.
+ */
+export function resolveNeutralExpressionDisplaySentence(state) {
+  assertContractVersion(state && state.contractVersion);
+  if (state.needsPartnerChoice && !state.partnerSelected) {
+    const neutral = String(state.originalSentence || '').trim();
+    if (neutral) return neutral;
+    return (state.outputSnapshot || [])
+      .map(item => String(item?.label || '').trim())
+      .filter(Boolean)
+      .join('、');
+  }
+  return (
+    getSelectedExpressionSentence(state) ||
+    (state.candidateSentences && state.candidateSentences[0]) ||
+    String(state.originalSentence || '').trim()
+  );
+}
+
 export function buildExpressionSavedPhraseEntry(state) {
   const sentence = getSelectedExpressionSentence(state);
   const output = normalizeExpressionOutput(state.outputSnapshot);
@@ -388,7 +437,7 @@ export function buildExpressionConfirmationSnapshot(state) {
           ((state.candidateProvider === 'partner' &&
             state.originalSentence === text) ||
             (state.candidateProvider === EXPRESSION_NEGATION_REVIEW &&
-            state.confirmedPictures?.length) ||
+              state.confirmedPictures?.length) ||
             state.candidateProvider === 'clarification-reply' ||
             state.candidateProvider === EXPRESSION_CLARIFICATION_FOLLOWUP))
           ? HIGH_RISK_FIELDS

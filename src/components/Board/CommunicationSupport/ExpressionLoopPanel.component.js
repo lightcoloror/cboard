@@ -1,4 +1,7 @@
-import { declaredConfirmation, expressionProposal } from '../../../common/communicationSupport/confirmationEvidence';
+import {
+  declaredConfirmation,
+  expressionProposal
+} from '../../../common/communicationSupport/confirmationEvidence';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import { preservesExpressionMeaning } from '../../../common/communicationSupport/phraseSuggestions';
@@ -75,9 +78,7 @@ import {
   buildExpressionConfirmationSnapshot,
   selectExpressionCandidate
 } from '../../../common/communicationSupport/expressionPipeline';
-import {
-  resolveFollowupReviewedOutput
-} from '../../../common/communicationSupport/clarificationFollowups';
+import { resolveFollowupReviewedOutput } from '../../../common/communicationSupport/clarificationFollowups';
 import {
   PICTOGRAM_SUGGESTION_MODES,
   buildExpressionPictogramSuggestions
@@ -496,18 +497,29 @@ export default function ExpressionLoopPanel({
         limit: 6,
         conversationContext: predictionConversationContext
       }),
-    [activeBoardId, boards, predictionConversationContext, output, pictogramOrdering]
+    [
+      activeBoardId,
+      boards,
+      predictionConversationContext,
+      output,
+      pictogramOrdering
+    ]
   );
   const [loopState, setLoopState] = useState(() => initialLoopStateRef.current);
   const [showPictureTools, setShowPictureTools] = useState(false);
   const [showSentenceTools, setShowSentenceTools] = useState(false);
-  const [showPictogramSuggestions, setShowPictogramSuggestions] = useState(true);
+  const [showPictogramSuggestions, setShowPictogramSuggestions] = useState(
+    true
+  );
   const suggestionListRef = useRef(null);
-  useEffect(() => {
-    if (!suggestionDock) return;
-    if (suggestionListRef.current) suggestionListRef.current.scrollLeft = 0;
-    setShowPictogramSuggestions(true);
-  }, [suggestionDock, outputSignature]);
+  useEffect(
+    () => {
+      if (!suggestionDock) return;
+      if (suggestionListRef.current) suggestionListRef.current.scrollLeft = 0;
+      setShowPictogramSuggestions(true);
+    },
+    [suggestionDock, outputSignature]
+  );
   const [stopHasFocus, setStopHasFocus] = useState(false);
   const [autoReadState, setAutoReadState] = useState({
     status: SELECTED_TILE_AUTO_READ_STATUS.idle,
@@ -629,7 +641,13 @@ export default function ExpressionLoopPanel({
   const confirmation = useExplicitConfirmation(
     conversationSessionId,
     buildExpressionConfirmationSnapshot(loopState),
-    JSON.stringify([outputSnapshotKey, active, clarificationActive, aiContextKey, restoreChoice])
+    JSON.stringify([
+      outputSnapshotKey,
+      active,
+      clarificationActive,
+      aiContextKey,
+      restoreChoice
+    ])
   );
   const isConfirmed =
     confirmation.state.status === CONFIRMATION_STATUS.explicitlyConfirmed;
@@ -650,9 +668,10 @@ export default function ExpressionLoopPanel({
       const viewport = workspace.getBoundingClientRect();
       const group = element.getBoundingClientRect();
       const firstChoice = element.querySelector('[data-confirm-source]');
-      const top = group.height <= workspace.clientHeight - 16
-        ? group.top
-        : firstChoice.getBoundingClientRect().top;
+      const top =
+        group.height <= workspace.clientHeight - 16
+          ? group.top
+          : firstChoice.getBoundingClientRect().top;
       if (group.top < viewport.top || group.bottom > viewport.bottom - 8) {
         workspace.scrollTop += top - viewport.top - 8;
       }
@@ -686,23 +705,26 @@ export default function ExpressionLoopPanel({
   const [candidatePreviewOpen, setCandidatePreviewOpen] = useState(false);
   const [candidatePreviewRestore, setCandidatePreviewRestore] = useState(null);
   // Never carry an attribution choice into another view, revision or mount.
-  React.useLayoutEffect(() => {
-    setSourcePrompt(null);
-    return () => {
-      sourcePromptRef.current = null;
-    };
-  }, [
-    confirmation.state,
-    loopState,
-    active,
-    candidatePreviewOpen,
-    showSentenceTools,
-    showPictureTools,
-    candidatesRejected,
-    isPreparingPicture,
-    restoreChoice,
-    conversationSessionId
-  ]);
+  React.useLayoutEffect(
+    () => {
+      setSourcePrompt(null);
+      return () => {
+        sourcePromptRef.current = null;
+      };
+    },
+    [
+      confirmation.state,
+      loopState,
+      active,
+      candidatePreviewOpen,
+      showSentenceTools,
+      showPictureTools,
+      candidatesRejected,
+      isPreparingPicture,
+      restoreChoice,
+      conversationSessionId
+    ]
+  );
   useEffect(
     () => {
       setCandidatePreviewOpen(false);
@@ -972,9 +994,12 @@ export default function ExpressionLoopPanel({
   );
 
   // Opening clarification is not consent to replace a rejected group.
-  useEffect(() => {
-    if (clarificationActive) setShowSentenceTools(true);
-  }, [clarificationActive]);
+  useEffect(
+    () => {
+      if (clarificationActive) setShowSentenceTools(true);
+    },
+    [clarificationActive]
+  );
 
   useEffect(
     () => {
@@ -1173,16 +1198,20 @@ export default function ExpressionLoopPanel({
     } catch (error) {
       setInitialDraft(null);
       setDraftSaveFailed(true);
-      setDraftNotice(`上次表达暂时无法读取：${error.message}。原存储未被改写。`);
+      setDraftNotice(
+        `上次表达暂时无法读取：${error.message}。原存储未被改写。`
+      );
       return;
     }
     if (JSON.stringify(current) !== JSON.stringify(initialDraft)) {
       const resumable = current?.status === 'draft' ? current : null;
       setInitialDraft(resumable);
       setPendingAiRecovery(resumable?.snapshot.pendingAi || null);
-      setDraftNotice(resumable
-        ? '上次表达已在另一页面更新，请核对后选择是否继续。'
-        : '上次表达已结束，可以开始新表达。');
+      setDraftNotice(
+        resumable
+          ? '上次表达已在另一页面更新，请核对后选择是否继续。'
+          : '上次表达已结束，可以开始新表达。'
+      );
       return;
     }
     const snapshot = current.snapshot;
@@ -1421,7 +1450,9 @@ export default function ExpressionLoopPanel({
                   setSavedPlaybackNotice('播报已停止，原句和图片仍保留。');
                 }
                 setCandidatePhase(
-                  loopStateRef.current.candidateSentences.length ? 'done' : 'idle'
+                  loopStateRef.current.candidateSentences.length
+                    ? 'done'
+                    : 'idle'
                 );
               } else if (event?.message && event?.code) {
                 setSpeechFailureDetail(event);
@@ -1623,8 +1654,13 @@ export default function ExpressionLoopPanel({
       setCandidateFeedbackNotice(copy.rejectionUndoFailed);
       return;
     }
-    const feedback = normalizeExpressionCandidates([], loopStateRef.current.candidateSentences);
-    if (!persistDraft({ rejected: false, candidateFeedbackEntries: feedback })) {
+    const feedback = normalizeExpressionCandidates(
+      [],
+      loopStateRef.current.candidateSentences
+    );
+    if (
+      !persistDraft({ rejected: false, candidateFeedbackEntries: feedback })
+    ) {
       setCandidateFeedbackNotice(copy.rejectionUndoFailed);
       return;
     }
@@ -1844,7 +1880,9 @@ export default function ExpressionLoopPanel({
         field => !candidate.presentedFields.includes(field)
       )
     ) {
-      setExpressionConfirmError('当前图序和说法的意思尚未核对，请修改图卡或补充原句。');
+      setExpressionConfirmError(
+        '当前图序和说法的意思尚未核对，请修改图卡或补充原句。'
+      );
       return;
     }
     cancelPendingAi();
@@ -1896,7 +1934,9 @@ export default function ExpressionLoopPanel({
         field => !candidate.presentedFields.includes(field)
       )
     ) {
-      setExpressionConfirmError('当前图序和说法的意思尚未核对，请修改图卡或补充原句。');
+      setExpressionConfirmError(
+        '当前图序和说法的意思尚未核对，请修改图卡或补充原句。'
+      );
       return;
     }
     if (
@@ -2604,7 +2644,9 @@ export default function ExpressionLoopPanel({
     const snapshot = initialDraft?.snapshot;
     const sentence =
       (!snapshot?.rejected &&
-        snapshot?.pipeline?.candidateSentences?.[snapshot.pipeline.selectedIndex]) ||
+        snapshot?.pipeline?.candidateSentences?.[
+          snapshot.pipeline.selectedIndex
+        ]) ||
       snapshot?.pipeline?.outputSnapshot?.map(item => item.label).join(' / ');
     return (
       <div
@@ -2711,7 +2753,9 @@ export default function ExpressionLoopPanel({
       !repairSource
   );
   const canRepairClosed =
-    closedTurn && canRepairLatest && signedHere.id &&
+    closedTurn &&
+    canRepairLatest &&
+    signedHere.id &&
     latestConfirmedExpression.id === signedHere.id;
   const showRepairAction = closedTurn
     ? canRepairClosed
@@ -2744,8 +2788,7 @@ export default function ExpressionLoopPanel({
     proposedSentence === output.map(card => card.label).join('') + '。'
       ? output.map(card => ({ token: card.label, image: card.image }))
       : undefined;
-  const sourceChoices =
-    sourcePrompt &&
+  const sourceChoices = sourcePrompt &&
     sourcePrompt.state === confirmation.state &&
     sourcePrompt.pipeline === loopState &&
     active &&
@@ -2828,6 +2871,9 @@ export default function ExpressionLoopPanel({
     if (isFollowupClarification) return '澄清备选';
     if (isClarificationReply) return '回问确认';
     if (loopState.candidateSentences.length < 2) return undefined;
+    if (loopState.needsPartnerChoice && !loopState.partnerSelected) {
+      return '可能意思 · 待澄清';
+    }
     return expressionProposal(loopState, index) === 'local'
       ? '整理成一句话'
       : '候选句';
@@ -2883,35 +2929,33 @@ export default function ExpressionLoopPanel({
       data-testid="expression-pictogram-suggestions"
       role="group"
       aria-label={
-        pictogramSuggestions.mode ===
-        PICTOGRAM_SUGGESTION_MODES.recent
+        pictogramSuggestions.mode === PICTOGRAM_SUGGESTION_MODES.recent
           ? copy.recentPictograms
           : copy.nextPictograms
       }
     >
-      {!dockedSuggestions && <div className="CommunicationSupportPanel__suggestionHeader">
-        <strong>
-          {pictogramSuggestions.mode ===
-          PICTOGRAM_SUGGESTION_MODES.recent
-            ? copy.recentPictograms
-            : copy.nextPictograms}
-        </strong>
-        <span>{copy.pictogramSuggestionsHint}</span>
-        <Button
-          size="small"
-          className="CommunicationSupportPanel__suggestionToggle"
-          data-auto-read-control="true"
-          aria-expanded={showPictogramSuggestions}
-          aria-controls="expression-pictogram-suggestion-list"
-          onClick={() =>
-            setShowPictogramSuggestions(current => !current)
-          }
-        >
-          {showPictogramSuggestions
-            ? copy.collapseSuggestions
-            : copy.expandSuggestions}
-        </Button>
-      </div>}
+      {!dockedSuggestions && (
+        <div className="CommunicationSupportPanel__suggestionHeader">
+          <strong>
+            {pictogramSuggestions.mode === PICTOGRAM_SUGGESTION_MODES.recent
+              ? copy.recentPictograms
+              : copy.nextPictograms}
+          </strong>
+          <span>{copy.pictogramSuggestionsHint}</span>
+          <Button
+            size="small"
+            className="CommunicationSupportPanel__suggestionToggle"
+            data-auto-read-control="true"
+            aria-expanded={showPictogramSuggestions}
+            aria-controls="expression-pictogram-suggestion-list"
+            onClick={() => setShowPictogramSuggestions(current => !current)}
+          >
+            {showPictogramSuggestions
+              ? copy.collapseSuggestions
+              : copy.expandSuggestions}
+          </Button>
+        </div>
+      )}
       {(dockedSuggestions || showPictogramSuggestions) && (
         <div
           id="expression-pictogram-suggestion-list"
@@ -2997,7 +3041,7 @@ export default function ExpressionLoopPanel({
             {showPictureTools ? '收起图卡工具' : '编辑图卡'}
           </Button>
           {dockedSuggestions
-            ? (active && createPortal(suggestionStrip, suggestionDock))
+            ? active && createPortal(suggestionStrip, suggestionDock)
             : suggestionStrip}
           {showPictureTools && output.length > 1 && (
             <ExpressionSequenceSort
@@ -3238,7 +3282,9 @@ export default function ExpressionLoopPanel({
                 <Button
                   size="small"
                   color="primary"
-                  variant={selectedTileAutoReadEnabled ? 'contained' : 'outlined'}
+                  variant={
+                    selectedTileAutoReadEnabled ? 'contained' : 'outlined'
+                  }
                   aria-pressed={Boolean(selectedTileAutoReadEnabled)}
                   data-auto-read-control="true"
                   onClick={() => {
@@ -3484,13 +3530,17 @@ export default function ExpressionLoopPanel({
             {!speechAvailable && (
               <div className="CommunicationSupportPanel__missing" role="status">
                 {speechFailureDetail?.message || copy.speechUnavailable}{' '}
-                {speechFailureDetail?.suggestLogin && <span>{speechFailureDetail.hint}{' '}</span>}
+                {speechFailureDetail?.suggestLogin && (
+                  <span>{speechFailureDetail.hint} </span>
+                )}
                 <a
                   className="CommunicationSupportPanel__soundLink"
                   href="/settings/speech"
                 >
                   <ActionPictogramIcon kind="sound" size={24} />
-                  {speechFailureDetail?.suggestEnableCloud ? '开启云端朗读' : '声音设置'}
+                  {speechFailureDetail?.suggestEnableCloud
+                    ? '开启云端朗读'
+                    : '声音设置'}
                 </a>
                 <WeChatSpeechHint />
               </div>
@@ -3792,6 +3842,14 @@ export default function ExpressionLoopPanel({
         referenceText={
           previewOffset && previewCandidates.length
             ? loopState.candidateSentences[0]
+            : loopState.needsPartnerChoice &&
+              !loopState.partnerSelected &&
+              !isFollowupClarification &&
+              !isClarificationReply &&
+              !isNegationReview &&
+              previewCandidates.length > 1 &&
+              loopState.originalSentence
+            ? loopState.originalSentence
             : undefined
         }
         onChooseCandidate={(index, pictureButton) => {
@@ -3816,8 +3874,13 @@ export default function ExpressionLoopPanel({
                   source: 'expressCandidate',
                   items: output.slice(),
                   sentence:
-                    loopState.candidateSentences[0] ||
-                    output.map(item => item?.label).filter(Boolean).join(' · '),
+                    (loopState.needsPartnerChoice && !loopState.partnerSelected
+                      ? loopState.originalSentence
+                      : loopState.candidateSentences[0]) ||
+                    output
+                      .map(item => item?.label)
+                      .filter(Boolean)
+                      .join(' · '),
                   preMarked: [],
                   onReturn: result => {
                     if (result) return;
