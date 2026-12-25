@@ -95,12 +95,16 @@ import {
 } from '../../common/communicationSupport/remotePreparedBoards';
 import {
   appendCommunicationHistory,
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
   COMMUNICATION_PREFERENCES_CHANGED_EVENT,
   createLocalExpressionDraft,
   getCommunicationStorageScopeKey,
+  hasStoredCommunicationMethodPreferences,
+  loadCommunicationMethodPreferences,
   loadCommunicationPreferences,
   loadCommunicationSavedPhrases,
   loadConversationContext,
+  loadPersonalImageRuntime,
   loadPictogramOrdering,
   loadRemotePreparedBoardsState,
   overwriteCommunicationSavedPhrases,
@@ -110,8 +114,10 @@ import {
   revertPictogramUsage,
   saveCommunicationPreferences,
   skipRemotePreparedBoard,
-  subscribeConversationChanges
+  subscribeConversationChanges,
+  updateCommunicationMethodPreferences
 } from '../../common/communicationSupport/localData';
+import { resolveItemsWithRealPhotoPreference } from '../../common/communicationSupport/communicationMethodPreferences';
 
 const AUXILIARY_SWIPE_THRESHOLD = 12;
 const BOARD_TOP_TOLERANCE = 1;
@@ -253,6 +259,7 @@ export class Board extends Component {
     navigationSettings: PropTypes.object,
     scannerSettings: PropTypes.object,
     userData: PropTypes.object,
+    activateScanner: PropTypes.func,
     deactivateScanner: PropTypes.func,
     navHistory: PropTypes.arrayOf(PropTypes.string),
     emptyVoiceAlert: PropTypes.bool,
@@ -315,6 +322,8 @@ export class Board extends Component {
   constructor(props) {
     super(props);
     const preferences = loadCommunicationPreferences();
+    const commMethodPrefs = loadCommunicationMethodPreferences();
+    const commMethodHasStored = hasStoredCommunicationMethodPreferences();
     const initialOrdering = loadPictogramOrdering();
 
     this.state = {
@@ -323,6 +332,8 @@ export class Board extends Component {
       phraseContext: '全部',
       menuDrawerOpen: false,
       boardAccessibility: loadBoardAccessibility(),
+      commMethodPrefs,
+      commMethodHasStored,
       hasWaitingUpdate: false,
       updateInProgress: false,
       updateFailed: false,
@@ -404,12 +415,20 @@ export class Board extends Component {
       'tuyujia-speech-succeeded',
       this.handleSpeechSuccess
     );
-    if (this.props.scannerSettings.active && this.props.onScannerActive) {
+    this.syncScannerWithMethodPreferences(
+      this.state.commMethodPrefs,
+      this.state.commMethodHasStored
+    );
+    if (this.isEffectiveScannerActive() && this.props.onScannerActive) {
       this.props.onScannerActive();
     }
     window.addEventListener(
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
+    );
+    window.addEventListener(
+      COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+      this.handleCommunicationMethodPreferencesChanged
     );
     this.compactViewport = window.matchMedia?.(
       '(max-width: 639px), (max-width: 950px) and (pointer: coarse)'
@@ -486,7 +505,12 @@ export class Board extends Component {
         this.setState({
           candidateItems: buildCandidateSentenceBatch(
             this.props.output,
-            this.state.candidateBatch
+            this.state.candidateBatch,
+            {
+              fewerCandidates: Boolean(
+                this.state.commMethodPrefs?.fewerCandidates
+              )
+            }
           ),
           confirmedCandidateId: null,
           candidatesRejected: false
@@ -554,6 +578,10 @@ export class Board extends Component {
     window.removeEventListener(
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       this.handleCommunicationPreferencesChanged
+    );
+    window.removeEventListener(
+      COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+      this.handleCommunicationMethodPreferencesChanged
     );
     if (this.compactViewport?.removeEventListener) {
       this.compactViewport.removeEventListener(
@@ -1090,6 +1118,156 @@ export class Board extends Component {
     }));
   };
 
+  isEffectiveScannerActive = (
+    prefs = this.state.commMethodPrefs,
+    hasStored = this.state.commMethodHasStored
+  ) => {
+    if (prefs && prefs.inputMode === 'scan') {
+      return true;
+    }
+    if (hasStored && prefs && prefs.inputMode === 'direct') {
+      return false;
+    }
+    return Boolean(this.props.scannerSettings && this.props.scannerSettings.active);
+  };
+
+  syncScannerWithMethodPreferences = (nextPrefs, hasStored) => {
+    if (!nextPrefs) return;
+    if (nextPrefs.inputMode === 'scan') {
+      if (!this.props.scannerSettings?.active && this.props.activateScanner) {
+        this.props.activateScanner();
+      }
+      if (this.props.onScannerActive) {
+        this.props.onScannerActive();
+      }
+      return;
+    }
+    if (
+      hasStored &&
+      nextPrefs.inputMode === 'direct' &&
+      this.props.scannerSettings?.active &&
+      this.props.deactivateScanner
+    ) {
+      this.props.deactivateScanner();
+    }
+  };
+
+  handleCommunicationMethodPreferencesChanged = event => {
+    const detail = (event && event.detail) || null;
+    const nextPrefs =
+      (detail && detail.preferences) || loadCommunicationMethodPreferences();
+    const nextHasStored =
+      detail && typeof detail.hasStoredRecord === 'boolean'
+        ? detail.hasStoredRecord
+        : hasStoredCommunicationMethodPreferences();
+
+    this.syncScannerWithMethodPreferences(nextPrefs, nextHasStored);
+    this.setState(prevState => {
+      const nextState = {
+        commMethodPrefs: nextPrefs,
+        commMethodHasStored: nextHasStored
+      };
+      if (
+        prevState.candidatesOpen &&
+        Array.isArray(this.props.output) &&
+        this.props.output.length > 0 &&
+        Boolean(prevState.commMethodPrefs?.fewerCandidates) !==
+          Boolean(nextPrefs.fewerCandidates)
+      ) {
+        const rebuilt = buildCandidateSentenceBatch(
+          this.props.output,
+          prevState.candidateBatch,
+          { fewerCandidates: Boolean(nextPrefs.fewerCandidates) }
+        );
+        if (prevState.confirmedCandidateId) {
+          const lockedExisting = prevState.candidateItems.find(
+            item => item.id === prevState.confirmedCandidateId
+          );
+          if (
+            lockedExisting &&
+            !rebuilt.some(item => item.id === lockedExisting.id)
+          ) {
+            rebuilt[0] = lockedExisting;
+          }
+        }
+        nextState.candidateItems = rebuilt;
+      }
+      return nextState;
+    });
+  };
+
+  handleDeactivateScanner = (announce = false) => {
+    if (this.props.deactivateScanner) {
+      this.props.deactivateScanner();
+    }
+    if (this.state.commMethodPrefs?.inputMode === 'scan') {
+      const updated = updateCommunicationMethodPreferences(
+        { inputMode: 'direct' },
+        { silent: true }
+      );
+      this.setState({
+        commMethodPrefs:
+          updated.value ||
+          loadCommunicationMethodPreferences(),
+        commMethodHasStored: true
+      });
+    }
+    if (announce) {
+      this.showToast('已立即停止自动扫描', 'undo');
+    }
+  };
+
+  projectRealPhotosForItems = (items, boardId = '') => {
+    if (!Array.isArray(items) || !items.length) return Array.isArray(items) ? items : [];
+    if (!this.state.commMethodPrefs?.preferRealPhotos) return items;
+    const propPrefs = Array.isArray(this.props.personalImagePreferences)
+      ? this.props.personalImagePreferences
+      : [];
+    const propIdentity = this.props.personalImageIdentity;
+    let runtime = null;
+    if (!propPrefs.length) {
+      try {
+        runtime = loadPersonalImageRuntime();
+      } catch (_) {
+        runtime = null;
+      }
+    }
+    const effectivePrefs = propPrefs.length
+      ? propPrefs
+      : (runtime && runtime.preferences) || [];
+    const effectiveIdentity =
+      propIdentity && propIdentity.patientId && propIdentity.workspaceId
+        ? propIdentity
+        : (runtime && runtime.identity) || propIdentity;
+    const boardSourceList =
+      Array.isArray(this.props.boards) && this.props.boards.length
+        ? this.props.boards
+        : this.props.board
+        ? [this.props.board]
+        : [];
+    return resolveItemsWithRealPhotoPreference(items, {
+      preferRealPhotos: true,
+      personalImagePreferences: effectivePrefs,
+      personalImageIdentity: effectiveIdentity,
+      boards: boardSourceList,
+      boardId
+    });
+  };
+
+  projectCandidateItemsForDisplay = candidates => {
+    if (!Array.isArray(candidates) || !this.state.commMethodPrefs?.preferRealPhotos) {
+      return Array.isArray(candidates) ? candidates : [];
+    }
+    return candidates.map(cand => {
+      if (!cand || !Array.isArray(cand.tokens)) return cand;
+      const nextTokens = this.projectRealPhotosForItems(
+        cand.tokens,
+        this.props.board?.id
+      );
+      return nextTokens === cand.tokens ? cand : { ...cand, tokens: nextTokens };
+    });
+  };
+
   handlePictogramUsed = (boardId, tileId) => {
     const pictogramOrdering = recordPictogramUsage(boardId, tileId);
     this.setState({ pictogramOrdering, orderingRoundLocked: true });
@@ -1485,7 +1663,9 @@ export class Board extends Component {
       this.showToast('请先点选至少 1 张图卡再整理成句', 'warn');
       return;
     }
-    const items = buildCandidateSentenceBatch(list, 0);
+    const items = buildCandidateSentenceBatch(list, 0, {
+      fewerCandidates: Boolean(this.state.commMethodPrefs?.fewerCandidates)
+    });
     this.candidateSavedScrollTop = 0;
     this.setState(
       {
@@ -1516,7 +1696,10 @@ export class Board extends Component {
       candidateBatch: nextBatch,
       candidateItems: buildCandidateSentenceBatch(
         this.props.output || [],
-        nextBatch
+        nextBatch,
+        {
+          fewerCandidates: Boolean(this.state.commMethodPrefs?.fewerCandidates)
+        }
       ),
       confirmedCandidateId: null,
       candidatesRejected: false,
@@ -2017,12 +2200,17 @@ export class Board extends Component {
           <div key={tile.id} className="Board__vocabularyPlaceholder" aria-hidden="true" />
         );
       }
-      const displayTile =
+      const baseDisplayTile =
         applyPersonalImagePreferencesToItems(
           [tile],
           this.props.personalImagePreferences,
           this.props.personalImageIdentity
         )[0] || tile;
+      const displayTile =
+        this.projectRealPhotosForItems(
+          [baseDisplayTile],
+          this.props.board?.id
+        )[0] || baseDisplayTile;
       const isSelected = selectedTileIds.includes(tile.id);
       const variant = Boolean(tile.loadBoard) ? 'folder' : 'button';
 
@@ -2203,9 +2391,13 @@ export class Board extends Component {
           </div>
         ) : (
           filtered.map((phraseItem, pIdx) => {
-            const tokens = Array.isArray(phraseItem.output)
+            const rawTokens = Array.isArray(phraseItem.output)
               ? phraseItem.output
               : [];
+            const tokens = this.projectRealPhotosForItems(
+              rawTokens,
+              this.props.board?.id
+            );
             return (
               <div
                 key={phraseItem.id || `${phraseItem.sentence}-${pIdx}`}
@@ -2358,9 +2550,24 @@ export class Board extends Component {
 
     const { tiles: suggestions, contextActive: zoneCContextActive } =
       this.buildZoneCSuggestionState(displayBoardTiles);
-    const zoneCSuggestions = beginnerMask
+    const filteredSuggestions = beginnerMask
       ? suggestions.filter(tile => isBeginnerCoreTile(tile, tile.label))
       : suggestions;
+    const zoneCSuggestions = this.projectRealPhotosForItems(
+      filteredSuggestions,
+      board?.id
+    );
+    const effectiveScannerActive = this.isEffectiveScannerActive();
+    const displayOutputSymbols = this.projectRealPhotosForItems(
+      output || [],
+      board?.id
+    );
+    const displayCandidates = this.projectCandidateItemsForDisplay(
+      this.state.candidateItems
+    );
+    const displayViewedSymbols = this.state.viewedPhrase?.output
+      ? this.projectRealPhotosForItems(this.state.viewedPhrase.output, board?.id)
+      : displayOutputSymbols;
     const hasSelectedOutput = Array.isArray(output) && output.length > 0;
     const activeGalleryName = this.getActiveGalleryName();
     const isSpeakingNow = Boolean(
@@ -2379,10 +2586,10 @@ export class Board extends Component {
         className="Board__navbar"
         disabled={disableBackButton || isSelecting || isSaving}
         isLocked={isLocked}
-        isScannerActive={this.props.scannerSettings.active}
+        isScannerActive={effectiveScannerActive}
         onBackClick={onRequestPreviousBoard}
         onLockClick={onLockClick}
-        onDeactivateScannerClick={deactivateScanner}
+        onDeactivateScannerClick={() => this.handleDeactivateScanner(false)}
         onLockNotify={onLockNotify}
         title={resolveBoardName(board, intl)}
         board={board}
@@ -2397,10 +2604,10 @@ export class Board extends Component {
 
     return (
       <Scanner
-        active={this.props.scannerSettings.active}
+        active={effectiveScannerActive}
         iterationInterval={this.props.scannerSettings.delay}
         strategy={this.props.scannerSettings.strategy}
-        onDeactivation={deactivateScanner}
+        onDeactivation={() => this.handleDeactivateScanner(false)}
       >
         <div
           ref={this.boardRootRef}
@@ -2576,11 +2783,8 @@ export class Board extends Component {
               <OutputContainer
                 imeLayout
                 leftHanded={leftHanded}
-                isScannerActive={Boolean(this.props.scannerSettings.active)}
-                onDeactivateScanner={() => {
-                  if (deactivateScanner) deactivateScanner();
-                  this.showToast('已立即停止自动扫描', 'undo');
-                }}
+                isScannerActive={effectiveScannerActive}
+                onDeactivateScanner={() => this.handleDeactivateScanner(true)}
                 onOpenEmergency={this.handleOpenEmergency}
                 onOpenFullShow={this.handleOpenFullShow}
                 onOpenCandidates={this.handleOpenCandidates}
@@ -2749,7 +2953,7 @@ export class Board extends Component {
                     navigationSettings.caBackButtonActive &&
                     !isSelecting &&
                     (!isSaving || isNavigationButtonsOnTheSide) &&
-                    !this.props.scannerSettings.active
+                    !effectiveScannerActive
                   }
                   navHistory={this.props.navHistory}
                   previousBoard={onRequestPreviousBoard}
@@ -2869,7 +3073,7 @@ export class Board extends Component {
                   active={
                     navigationSettings.bigScrollButtonsActive &&
                     (!isSaving || isNavigationButtonsOnTheSide) &&
-                    !this.props.scannerSettings.active &&
+                    !effectiveScannerActive &&
                     (isScroll || isNavigationButtonsOnTheSide)
                   }
                   isScroll={isScroll}
@@ -2932,11 +3136,8 @@ export class Board extends Component {
             }}
             hasDeferredDraft={this.state.hasDeferredDraft}
             onOpenDeferredDraft={() => this.setState({ draftModalOpen: true })}
-            isScannerActive={Boolean(this.props.scannerSettings.active)}
-            onDeactivateScanner={() => {
-              if (deactivateScanner) deactivateScanner();
-              this.showToast('已立即停止自动扫描', 'undo');
-            }}
+            isScannerActive={effectiveScannerActive}
+            onDeactivateScanner={() => this.handleDeactivateScanner(true)}
             isLocked={isLocked}
             isSelecting={isSelecting}
             onToggleLock={onLockClick}
@@ -2964,12 +3165,15 @@ export class Board extends Component {
             open={this.state.fullShowOpen}
             suspended={this.state.clarificationRequest?.source === 'show'}
             mode={this.state.fullShowMode}
-            symbols={this.state.viewedPhrase?.output || output}
+            symbols={displayViewedSymbols}
             sentence={this.state.viewedPhrase?.sentence || this.getCurrentSentenceText()}
-            candidates={this.state.candidateItems}
+            candidates={displayCandidates}
             initialIndex={this.state.fullShowIndex}
             confirmedCandidateId={this.state.confirmedCandidateId}
             isSpeaking={isSpeakingNow}
+            shortPhraseSegmentation={Boolean(
+              this.state.commMethodPrefs?.shortPhraseSegmentation
+            )}
             onClose={this.handleCloseFullShow}
             onEmergency={this.handleOpenEmergency}
             onSpeak={text => {
@@ -2986,13 +3190,16 @@ export class Board extends Component {
           <CandidateSentencesDialog
             open={this.state.candidatesOpen}
             suspended={this.state.clarificationRequest?.source === 'candidates'}
-            symbols={output}
-            candidates={this.state.candidateItems}
+            symbols={displayOutputSymbols}
+            candidates={displayCandidates}
             confirmedId={this.state.confirmedCandidateId}
             rejected={this.state.candidatesRejected}
             auditionId={this.state.candidateAuditionId}
             isSpeaking={isSpeakingNow}
             autoReadEnabled={this.state.autoReadEnabled}
+            shortPhraseSegmentation={Boolean(
+              this.state.commMethodPrefs?.shortPhraseSegmentation
+            )}
             countdownSec={this.state.autoReadCountdownSec}
             totalCountdownSec={AUTO_READ_DEFAULT_SECONDS}
             getSavedScrollTop={this.getCandidateSavedScrollTop}

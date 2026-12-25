@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
+import { segmentTextIntoShortPhrases } from '../../common/communicationSupport/communicationMethodPreferences';
 
 function CardVisual({ item, big }) {
   const [failed, setFailed] = useState(false);
@@ -51,6 +52,7 @@ export default function FullScreenSentenceDialog({
   initialIndex,
   confirmedCandidateId,
   isSpeaking,
+  shortPhraseSegmentation,
   onClose,
   onEmergency,
   onSpeak,
@@ -82,6 +84,21 @@ export default function FullScreenSentenceDialog({
   const activeText = isCandidateMode
     ? currentCandidate?.text || ''
     : sentence || symbols.map(item => item.label).join(' · ');
+
+  const renderSentenceContent = textValue => {
+    if (!shortPhraseSegmentation) return textValue;
+    const split = segmentTextIntoShortPhrases(textValue);
+    if (!split.isSegmented) return textValue;
+    return split.segments.map((seg, sIdx) => (
+      <span
+        key={`seg-${sIdx}`}
+        className="ExpressImeShortSegment"
+        data-short-segment="true"
+      >
+        {seg}
+      </span>
+    ));
+  };
 
   return (
     <Dialog
@@ -167,8 +184,13 @@ export default function FullScreenSentenceDialog({
                   </span>
                 </span>
               </div>
-              <div className="ExpressImeShowSentence ExpressImeShowSentence--cand">
-                {currentCandidate.text}
+              <div
+                className="ExpressImeShowSentence ExpressImeShowSentence--cand"
+                data-short-segmented={
+                  shortPhraseSegmentation ? 'true' : undefined
+                }
+              >
+                {renderSentenceContent(currentCandidate.text)}
               </div>
               <div className="ExpressImeShowCards">
                 {(currentCandidate.tokens || symbols).map((tk, idx) => (
@@ -216,7 +238,14 @@ export default function FullScreenSentenceDialog({
             </>
           ) : (
             <>
-              <div className="ExpressImeShowSentence">{activeText}</div>
+              <div
+                className="ExpressImeShowSentence"
+                data-short-segmented={
+                  shortPhraseSegmentation ? 'true' : undefined
+                }
+              >
+                {renderSentenceContent(activeText)}
+              </div>
               <div className="ExpressImeShowCards">
                 {symbols.map((item, idx) => (
                   <div
@@ -322,6 +351,7 @@ FullScreenSentenceDialog.propTypes = {
   initialIndex: PropTypes.number,
   confirmedCandidateId: PropTypes.string,
   isSpeaking: PropTypes.bool,
+  shortPhraseSegmentation: PropTypes.bool,
   onEmergency: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onSpeak: PropTypes.func,
@@ -340,6 +370,7 @@ FullScreenSentenceDialog.defaultProps = {
   initialIndex: 0,
   confirmedCandidateId: null,
   isSpeaking: false,
+  shortPhraseSegmentation: false,
   onSpeak: null,
   onStop: null,
   onConfirmCandidate: null,

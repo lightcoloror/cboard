@@ -6,6 +6,7 @@ import { isScreenWakeLockSupported } from '../../common/communicationSupport/scr
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
+import CommunicationMethodPreferencesSection from './CommunicationSupport/CommunicationMethodPreferencesSection.component';
 
 /**
  * L1 "☰ 更多与设置" Side Drawer + Secondary Tool Modal.
@@ -47,6 +48,7 @@ export default function BoardMenuDrawer({
   onOpenGuide,
   accessibility,
   onAccessibilityChange,
+  onMethodPreferencesChange,
   demoMode
 }) {
   const [activeTool, setActiveTool] = useState(null);
@@ -254,6 +256,11 @@ export default function BoardMenuDrawer({
               </span>
               <small>金额放大播报</small>
             </Link>
+
+            <h3>沟通偏好（按需选用）</h3>
+            <CommunicationMethodPreferencesSection
+              onPreferencesChange={onMethodPreferencesChange}
+            />
 
             <h3>无障碍与运行控制</h3>
             <fieldset className="BoardAccessibilitySettings">
@@ -696,6 +703,7 @@ BoardMenuDrawer.propTypes = {
     keepScreenAwake: PropTypes.bool
   }),
   onAccessibilityChange: PropTypes.func,
+  onMethodPreferencesChange: PropTypes.func,
   demoMode: PropTypes.bool
 };
 
@@ -730,5 +738,6 @@ BoardMenuDrawer.defaultProps = {
   onOpenGuide: null,
   accessibility: DEFAULT_BOARD_ACCESSIBILITY,
   onAccessibilityChange: () => {},
+  onMethodPreferencesChange: null,
   demoMode: false
 };

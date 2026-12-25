@@ -1,5 +1,9 @@
 import { getCommunicationStorageScopeKey } from '../../../common/communicationSupport/localData';
 import {
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+  loadCommunicationMethodPreferences
+} from '../../../common/communicationSupport/communicationMethodPreferences';
+import {
   assertCanExecuteConfirmedOutput,
   CONFIRMATION_STATUS,
   confirmDirectOutput,
@@ -662,6 +666,7 @@ MatchRow.propTypes = {
 export default function ReceiverLoopPanel({
   preparationMode = false,
   simplified = false,
+  shortPhraseSegmentation,
   externalSaveError = '',
   onConfirmPreparedPhrase,
   onClarificationReply,
@@ -805,6 +810,31 @@ export default function ReceiverLoopPanel({
     setRepairEditing(false);
   }
   const [showPartnerGuidance, setShowPartnerGuidance] = useState(true);
+  const [storedShortPhrasePref, setStoredShortPhrasePref] = useState(
+    () => loadCommunicationMethodPreferences().shortPhraseSegmentation === true
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const syncMethodPref = () => {
+      setStoredShortPhrasePref(
+        loadCommunicationMethodPreferences().shortPhraseSegmentation === true
+      );
+    };
+    window.addEventListener(
+      COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+      syncMethodPref
+    );
+    return () => {
+      window.removeEventListener(
+        COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+        syncMethodPref
+      );
+    };
+  }, []);
+  const effectiveShortPhraseSegmentation =
+    typeof shortPhraseSegmentation === 'boolean'
+      ? shortPhraseSegmentation
+      : storedShortPhrasePref;
   const [startSegmented, setStartSegmented] = useState(false);
   const [clarifySuspendedDisplay, setClarifySuspendedDisplay] = useState(false);
   const [displayRestoreSnapshot, setDisplayRestoreSnapshot] = useState(null);
@@ -1482,7 +1512,7 @@ export default function ReceiverLoopPanel({
       if (onCancelSpeech) onCancelSpeech();
       return;
     }
-    setStartSegmented(false);
+    setStartSegmented(Boolean(effectiveShortPhraseSegmentation));
     if (displayItems.some(item => !item.tile)) {
       setReviewNotice('请先处理未匹配词，避免输出时遗漏原意。');
       return;
@@ -1905,7 +1935,10 @@ export default function ReceiverLoopPanel({
     );
   }
 
-  function showHistoryRecord(record, startSegmented = false) {
+  function showHistoryRecord(
+    record,
+    startSegmented = Boolean(effectiveShortPhraseSegmentation)
+  ) {
     const playback = buildReceiverHistoryPlayback(
       getEffectiveReceiverHistoryEntry(record, receiverHistoryCorrections),
       record
@@ -4601,6 +4634,8 @@ export default function ReceiverLoopPanel({
 
 ReceiverLoopPanel.propTypes = {
   preparationMode: PropTypes.bool,
+  simplified: PropTypes.bool,
+  shortPhraseSegmentation: PropTypes.bool,
   externalSaveError: PropTypes.string,
   onConfirmPreparedPhrase: PropTypes.func,
   onClarificationReply: PropTypes.func,

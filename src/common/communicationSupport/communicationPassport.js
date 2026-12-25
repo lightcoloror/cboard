@@ -1,4 +1,5 @@
 import { getCommunicationStorageScopeKey } from './localData';
+import { getCommunicationMethodPassportTips } from './communicationMethodPreferences';
 
 export const PASSPORT_STORAGE_PREFIX = 'tuyujia-communication-passport:';
 
@@ -307,10 +308,16 @@ export function hasOptionalEmergencyInfo(passport) {
  * Builds spoken text strictly from universal de-identified communication tips.
  * NEVER includes optionalEmergency contactLabel / contactNumber / careCaution.
  */
-export function buildCommunicationPassportSpokenText(passport) {
+export function buildCommunicationPassportSpokenText(
+  passport,
+  methodPreferences = null
+) {
   const normalized = normalizeCommunicationPassport(passport);
   const enabledSet = new Set(normalized.enabledTipIds);
   const activeTips = PASSPORT_PRESET_TIPS.filter(tip => enabledSet.has(tip.id));
+  const methodTips = methodPreferences
+    ? getCommunicationMethodPassportTips(methodPreferences)
+    : [];
   const firstIncludesIntro =
     activeTips.length > 0 && activeTips[0].id === 'speak-slowly';
   const parts = [];
@@ -318,6 +325,9 @@ export function buildCommunicationPassportSpokenText(passport) {
     parts.push(`${normalized.headline}。${normalized.subheadline}。`);
   }
   activeTips.forEach(tip => {
+    if (tip.spokenText) parts.push(tip.spokenText);
+  });
+  methodTips.forEach(tip => {
     if (tip.spokenText) parts.push(tip.spokenText);
   });
   return parts.join('');

@@ -4,6 +4,10 @@ import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 import { generateCommunicationCandidateSentences } from '../../common/communicationSupport/phraseSuggestions';
+import {
+  applyFewerCandidatesPreference,
+  segmentTextIntoShortPhrases
+} from '../../common/communicationSupport/communicationMethodPreferences';
 
 const NEGATION_SET = new Set([
   '不',
@@ -133,7 +137,14 @@ export function synthesizeNaturalBaseSentence(seq) {
   return labels.join('') + '。';
 }
 
-export function buildCandidateSentenceBatch(seq, batch = 0) {
+export function buildCandidateSentenceBatch(seq, batch = 0, options = {}) {
+  const rawBatch = buildRawCandidateSentenceBatch(seq, batch);
+  return applyFewerCandidatesPreference(rawBatch, {
+    fewerCandidates: Boolean(options && options.fewerCandidates)
+  });
+}
+
+function buildRawCandidateSentenceBatch(seq, batch = 0) {
   const items = (Array.isArray(seq) ? seq : []).filter(
     item => item && typeof item.label === 'string' && item.label.trim()
   );
@@ -456,6 +467,7 @@ export default function CandidateSentencesDialog({
   auditionId,
   isSpeaking,
   autoReadEnabled,
+  shortPhraseSegmentation,
   countdownSec,
   totalCountdownSec,
   getSavedScrollTop,
@@ -756,7 +768,27 @@ export default function CandidateSentencesDialog({
                           </React.Fragment>
                         ))}
                       </div>
-                      <div className="ExpressImeCandText">{item.text}</div>
+                      <div
+                        className="ExpressImeCandText"
+                        data-short-segmented={
+                          shortPhraseSegmentation ? 'true' : undefined
+                        }
+                      >
+                        {(() => {
+                          if (!shortPhraseSegmentation) return item.text;
+                          const split = segmentTextIntoShortPhrases(item.text);
+                          if (!split.isSegmented) return item.text;
+                          return split.segments.map((seg, sIdx) => (
+                            <span
+                              key={`${item.id}-seg-${sIdx}`}
+                              className="ExpressImeShortSegment"
+                              data-short-segment="true"
+                            >
+                              {seg}
+                            </span>
+                          ));
+                        })()}
+                      </div>
                       <div className="ExpressImeCandMeta">
                         <ExpressImeIcon
                           kind={isLocked ? 'check' : 'clock'}
@@ -854,6 +886,7 @@ CandidateSentencesDialog.propTypes = {
   auditionId: PropTypes.string,
   isSpeaking: PropTypes.bool,
   autoReadEnabled: PropTypes.bool,
+  shortPhraseSegmentation: PropTypes.bool,
   countdownSec: PropTypes.number,
   totalCountdownSec: PropTypes.number,
   getSavedScrollTop: PropTypes.func,
@@ -885,6 +918,7 @@ CandidateSentencesDialog.defaultProps = {
   auditionId: null,
   isSpeaking: false,
   autoReadEnabled: false,
+  shortPhraseSegmentation: false,
   countdownSec: 0,
   totalCountdownSec: 5,
 

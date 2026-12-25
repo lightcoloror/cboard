@@ -1906,6 +1906,181 @@
   height: 20px;
 }
 
+.CommunicationMethodPrefsSection {
+  min-width: 0;
+  border: 1.5px solid #76828a;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 0 0 10px;
+  background: #f4f5f2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.CommunicationMethodPrefsSection legend {
+  font-weight: 800;
+  padding: 0 6px;
+  color: #111111;
+}
+
+.CommunicationMethodPrefsSection__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #1f2933;
+}
+
+.CommunicationMethodPrefsSection__profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.CommunicationMethodPrefsSection__profileBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #76828a;
+  background: #ffffff;
+  color: #111111;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.CommunicationMethodPrefsSection__profileBtn.is-active {
+  background: #dcf2e1;
+  border-color: #146152;
+  color: #0b3b31;
+}
+
+.CommunicationMethodPrefsSection__list,
+.CommunicationMethodPrefsSection__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.CommunicationMethodPrefsSection__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5d3;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.CommunicationMethodPrefsSection__row input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.CommunicationMethodPrefsSection__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+
+.CommunicationMethodPrefsSection__copy strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #111111;
+}
+
+.CommunicationMethodPrefsSection__copy small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #334155;
+}
+
+.CommunicationMethodPrefsSection__modeBtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #76828a;
+  background: #ffffff;
+  color: #111111;
+  font: inherit;
+  cursor: pointer;
+}
+
+.CommunicationMethodPrefsSection__modeBtn.is-active {
+  background: #e2eefb;
+  border-color: #1a4f8a;
+}
+
+.CommunicationMethodPrefsSection__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.CommunicationMethodPrefsSection__resetBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #76828a;
+  background: #ffffff;
+  color: #111111;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.CommunicationMethodPrefsSection__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #dcf2e1;
+  border: 1px solid #146152;
+  color: #0b3b31;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.CommunicationMethodPrefsSection__status.is-warn {
+  background: #fde8d0;
+  border-color: #92400e;
+  color: #7c2d12;
+}
+
+.ExpressImeCandText[data-short-segmented='true'],
+.ExpressImeShowSentence[data-short-segmented='true'] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ExpressImeShortSegment {
+  display: block;
+}
+
 .Board__vocabularyPlaceholder {
   visibility: hidden;
   pointer-events: none;

@@ -14,6 +14,12 @@ import {
   loadCommunicationPassport,
   saveCommunicationPassport
 } from '../../../common/communicationSupport/communicationPassport';
+import {
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+  getCommunicationMethodPassportTips,
+  loadCommunicationMethodPreferences
+} from '../../../common/communicationSupport/communicationMethodPreferences';
+import CommunicationMethodPreferencesSection from './CommunicationMethodPreferencesSection.component';
 import './CommunicationPassportDialog.css';
 
 export function CommunicationPassportSettingsSection({ onSaved }) {
@@ -90,6 +96,8 @@ export function CommunicationPassportSettingsSection({ onSaved }) {
       <p className="CommunicationSupportPanel__managementHint">
         仅保存在当前设备本机存储，绝不上传网络、不进入在线澄清或公开图板。可选联系信息在展示页默认隐藏，离开或切后台自动重新上锁。
       </p>
+
+      <CommunicationMethodPreferencesSection />
 
       {errorMsg && (
         <div className="CommunicationPassportSettings__error" role="alert">
@@ -195,6 +203,7 @@ export default function CommunicationPassportDialog({
   isSpeaking,
   speechFailed,
   passportOverride,
+  methodPreferencesOverride,
   onClose,
   onEmergency,
   onSpeak,
@@ -203,6 +212,9 @@ export default function CommunicationPassportDialog({
 }) {
   const [passport, setPassport] = useState(() =>
     passportOverride || loadCommunicationPassport()
+  );
+  const [methodPreferences, setMethodPreferences] = useState(() =>
+    methodPreferencesOverride || loadCommunicationMethodPreferences()
   );
   // Transient in-memory state ONLY: never persisted to localStorage
   const [emergencyRevealed, setEmergencyRevealed] = useState(false);
@@ -251,8 +263,30 @@ export default function CommunicationPassportDialog({
     setLocalMuteHint(false);
     if (open) {
       setPassport(passportOverride || loadCommunicationPassport());
+      setMethodPreferences(
+        methodPreferencesOverride || loadCommunicationMethodPreferences()
+      );
     }
-  }, [open, passportOverride, relockSensitiveView]);
+  }, [open, passportOverride, methodPreferencesOverride, relockSensitiveView]);
+
+  useEffect(() => {
+    if (!open || methodPreferencesOverride || typeof window === 'undefined') {
+      return undefined;
+    }
+    const handlePrefsSync = () => {
+      setMethodPreferences(loadCommunicationMethodPreferences());
+    };
+    window.addEventListener(
+      COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+      handlePrefsSync
+    );
+    return () => {
+      window.removeEventListener(
+        COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+        handlePrefsSync
+      );
+    };
+  }, [open, methodPreferencesOverride]);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return undefined;
@@ -319,7 +353,10 @@ export default function CommunicationPassportDialog({
       return;
     }
 
-    const text = buildCommunicationPassportSpokenText(passport);
+    const text = buildCommunicationPassportSpokenText(
+      passport,
+      methodPreferences
+    );
     if (!text) return;
 
     if (typeof onSpeak === 'function') {
@@ -363,7 +400,9 @@ export default function CommunicationPassportDialog({
   if (!open) return null;
 
   const enabledSet = new Set(passport.enabledTipIds);
-  const visibleTips = PASSPORT_PRESET_TIPS.filter(tip => enabledSet.has(tip.id));
+  const visibleTips = PASSPORT_PRESET_TIPS.filter(tip =>
+    enabledSet.has(tip.id)
+  ).concat(getCommunicationMethodPassportTips(methodPreferences));
   const hasEmergency = hasOptionalEmergencyInfo(passport);
   const emergency = passport.optionalEmergency || {};
   const showMuteBanner = Boolean(speechFailed || localMuteHint);
@@ -629,6 +668,7 @@ CommunicationPassportDialog.propTypes = {
   isSpeaking: PropTypes.bool,
   speechFailed: PropTypes.bool,
   passportOverride: PropTypes.object,
+  methodPreferencesOverride: PropTypes.object,
   onClose: PropTypes.func.isRequired,
   onEmergency: PropTypes.func,
   onSpeak: PropTypes.func,
@@ -642,6 +682,7 @@ CommunicationPassportDialog.defaultProps = {
   isSpeaking: false,
   speechFailed: false,
   passportOverride: null,
+  methodPreferencesOverride: null,
   onEmergency: null,
   onSpeak: null,
   onStop: null,

@@ -2,6 +2,7 @@ import localForage from 'localforage';
 import { invalidateImageOperations } from './imageOperationEpoch';
 import { clearSavedPhraseUndoSession } from './savedPhraseUse';
 import { clearCommunicationPassport } from './communicationPassport';
+import { clearAllCommunicationMethodPreferences } from './communicationMethodPreferences';
 
 function resolveStorage(value) {
   try {
@@ -43,6 +44,10 @@ export function createBrowserLocalDeviceDataPort({
         await indexedDbStorage.clear();
         const resolvedLocal = resolveStorage(localStorage);
         clearCommunicationPassport({ storage: resolvedLocal, allScopes: true });
+        clearAllCommunicationMethodPreferences({
+          storage: resolvedLocal,
+          allScopes: true
+        });
         clearStorage(resolvedLocal);
         clearStorage(resolveStorage(sessionStorage));
         if (reloadAfterClear && typeof reload === 'function') reload();
