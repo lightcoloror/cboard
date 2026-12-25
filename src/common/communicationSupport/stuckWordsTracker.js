@@ -109,15 +109,54 @@ export function resolveStuckWordsScopeKey({ scopeKey, identity } = {}) {
   return undefined;
 }
 
-export function buildScopedStorageKey(baseKey, scopeKey, storage, identity) {
-  const explicitScope = resolveStuckWordsScopeKey({ scopeKey, identity });
-  if (
-    explicitScope === undefined &&
-    storage &&
-    typeof storage.getScopeKey === 'function'
-  ) {
-    return baseKey;
+function readPortScopeKey(storage) {
+  if (!storage || typeof storage.getScopeKey !== 'function') {
+    return '';
   }
+  try {
+    const value = storage.getScopeKey();
+    return typeof value === 'string' ? value.trim() : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function matchesPortIdentity(portScope, identity) {
+  if (!portScope || !identity || typeof identity !== 'object') return false;
+  const workspaceId =
+    typeof identity.workspaceId === 'string'
+      ? identity.workspaceId.trim()
+      : '';
+  const patientId =
+    typeof identity.patientId === 'string' ? identity.patientId.trim() : '';
+  if (!workspaceId && !patientId) return false;
+  const suffix = `:${encodeURIComponent(
+    workspaceId || 'unselected'
+  )}:${encodeURIComponent(patientId || 'unselected')}:`;
+  return portScope.endsWith(suffix);
+}
+
+export function buildScopedStorageKey(baseKey, scopeKey, storage, identity) {
+  const portScope = readPortScopeKey(storage);
+  const hasActivePortScope = Boolean(portScope && portScope !== 'local');
+  const explicitScope = resolveStuckWordsScopeKey({ scopeKey, identity });
+
+  // Care scoped storage ports already prepend "communication-v2:<acc>:<fam>:<prof>:".
+  // Avoid stacking a second "communication-v2:" prefix when writing through them.
+  if (hasActivePortScope) {
+    if (
+      explicitScope === undefined ||
+      explicitScope === portScope ||
+      explicitScope === portScope.replace(/:$/, '') ||
+      (typeof explicitScope === 'string' &&
+        explicitScope.startsWith('communication-v2:')) ||
+      (scopeKey === undefined && matchesPortIdentity(portScope, identity))
+    ) {
+      return baseKey;
+    }
+    return `scope:${encodeURIComponent(explicitScope)}:${baseKey}`;
+  }
+
   const effectiveScope =
     explicitScope !== undefined ? explicitScope : resolveDefaultScopeKey();
   if (!effectiveScope || effectiveScope === 'local') {
@@ -812,9 +851,13 @@ export function getTopStuckWords(stateOrOptions, maybeOptions = {}) {
     ? options.reason
     : null;
   const rawEvents = Array.isArray(state) ? state : state.events;
-  const activeEvents = pruneStuckWordEvents(rawEvents, referenceNow).filter(
-    event => (!filterReason ? true : event.reason === filterReason)
-  );
+  const prunedEvents = pruneStuckWordEvents(rawEvents, referenceNow);
+  const reasonMap = filterReason
+    ? getStuckWordReasonMap(prunedEvents, { now: referenceNow })
+    : null;
+  const activeEvents = filterReason
+    ? prunedEvents.filter(event => reasonMap.get(event.word) === filterReason)
+    : prunedEvents;
   const buckets = new Map();
 
   activeEvents.forEach(event => {

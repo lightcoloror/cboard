@@ -4,10 +4,12 @@ import {
   STUCK_WORDS_STORAGE_KEY,
   STUCK_WORDS_WINDOW_MS,
   STUCK_WORD_REASONS,
+  buildScopedStorageKey,
   clearStuckWords,
   getActiveStuckWordResolutions,
   getStuckWordReasonCounts,
   getStuckWordReasonMap,
+  getStuckWordsScopedKey,
   getTopStuckWords,
   loadStuckWordsState,
   pruneStuckWordEvents,
@@ -20,7 +22,9 @@ import {
 } from './stuckWordsTracker';
 import {
   CONFIRMED_EXPLANATIONS_STORAGE_KEY,
+  PERSONAL_IMAGE_PREFERENCES_STORAGE_KEY,
   STUCK_WORD_SHORTCUTS_STORAGE_KEY,
+  isSafeLocalPersonalImageUrl,
   loadConfirmedExplanations,
   loadScopedPersonalImagePreferences,
   loadShortcutEntries,
@@ -28,6 +32,8 @@ import {
   saveConfirmedExplanation,
   saveStuckWordPersonalImage
 } from './stuckWordResolutions';
+import { createScopedCommunicationStorage } from './scopedCommunicationStorage';
+import { createCommunicationRepository } from './repository';
 import { setDemoModeOverride } from '../../demoMode';
 import { resetDemoCommunicationStorage } from './localData';
 
@@ -908,5 +914,361 @@ describe('stuckWordsTracker pure local 7-day rolling statistics', () => {
         reason: 'storage_error'
       })
     );
+  });
+
+  test('P1-04-1: aligns personal image key with repository.js and prevents Care double prefixing', () => {
+    const identityA = { patientId: 'prof-a', workspaceId: 'fam-1' };
+    const identityB = { patientId: 'prof-b', workspaceId: 'fam-1' };
+
+    const saveA = saveStuckWordPersonalImage({
+      mode: 'add_personal_photo',
+      word: '翻身',
+      tileId: 't-turn',
+      boardId: 'b-home',
+      image: 'data:image/png;base64,AAAA',
+      identity: identityA,
+      preferences: [],
+      now: BASE_NOW
+    });
+    expect(saveA.persisted).toBe(true);
+
+    // Must live at the exact bare key used by repository.js
+    const rawBare = window.localStorage.getItem(
+      PERSONAL_IMAGE_PREFERENCES_STORAGE_KEY
+    );
+    expect(rawBare).not.toBeNull();
+    const parsedBare = JSON.parse(rawBare);
+    expect(parsedBare).toHaveLength(1);
+    expect(parsedBare[0].patientId).toBe('prof-a');
+
+    // Empty preferences prop must NOT overwrite profile A when saving profile B
+    const saveB = saveStuckWordPersonalImage({
+      mode: 'add_personal_photo',
+      word: '喝水',
+      tileId: 't-water',
+      boardId: 'b-home',
+      image: 'data:image/png;base64,BBBB',
+      identity: identityB,
+      preferences: [],
+      now: BASE_NOW + 10
+    });
+    expect(saveB.persisted).toBe(true);
+    expect(loadScopedPersonalImagePreferences({ identity: identityA })).toHaveLength(1);
+    expect(loadScopedPersonalImagePreferences({ identity: identityB })).toHaveLength(1);
+
+    // Repository reads the exact same key and respects identity scoping
+    const backing = new Map();
+    const memStorage = {
+      getItem: k => (backing.has(k) ? backing.get(k) : null),
+      setItem: (k, v) => {
+        backing.set(k, String(v));
+      },
+      removeItem: k => {
+        backing.delete(k);
+      }
+    };
+    const carePort = createScopedCommunicationStorage(memStorage, () => ({
+      accountId: 'acc1',
+      familyId: 'fam1',
+      profileId: 'prof1'
+    }));
+
+    expect(getStuckWordsScopedKey(undefined, carePort)).toBe(
+      STUCK_WORDS_STORAGE_KEY
+    );
+    expect(
+      getStuckWordsScopedKey(undefined, carePort, {
+        workspaceId: 'fam1',
+        patientId: 'prof1'
+      })
+    ).toBe(STUCK_WORDS_STORAGE_KEY);
+    expect(
+      getStuckWordsScopedKey('communication-v2:acc1:fam1:prof1:', carePort)
+    ).toBe(STUCK_WORDS_STORAGE_KEY);
+    const otherIdentityKey = buildScopedStorageKey(
+      STUCK_WORDS_STORAGE_KEY,
+      undefined,
+      carePort,
+      { workspaceId: 'fam1', patientId: 'prof2' }
+    );
+    expect(otherIdentityKey.startsWith('communication-v2:')).toBe(false);
+
+    const savedInCare = saveStuckWordPersonalImage({
+      mode: 'add_personal_photo',
+      word: '吸痰',
+      tileId: 't-suction',
+      boardId: 'b-care',
+      image: 'data:image/png;base64,CCCC',
+      identity: { workspaceId: 'fam1', patientId: 'prof1' },
+      storage: carePort,
+      now: BASE_NOW
+    });
+    expect(savedInCare.persisted).toBe(true);
+
+    const allKeys = Array.from(backing.keys());
+    expect(allKeys.length).toBeGreaterThan(0);
+    allKeys.forEach(key => {
+      const prefixMatches = key.match(/communication-v2:/g) || [];
+      expect(prefixMatches).toHaveLength(1);
+    });
+
+    const repo = createCommunicationRepository({ storage: carePort });
+    expect(repo.loadPersonalImagePreferences()).toHaveLength(1);
+    expect(repo.loadPersonalImagePreferences()[0].tileId).toBe('t-suction');
+  });
+
+  test('P1-04-3: rolls back first-step writes when recording resolution fails under quota error', () => {
+    const identity = { patientId: 'p-rb', workspaceId: 'ws-rb' };
+    const createPartialFailStorage = initial => {
+      const map = new Map(Object.entries(initial || {}));
+      const port = {
+        getItem: k => (map.has(k) ? map.get(k) : null),
+        setItem: (k, v) => {
+          if (k.includes(STUCK_WORDS_STORAGE_KEY)) {
+            const err = new Error('QuotaExceededError');
+            err.name = 'QuotaExceededError';
+            throw err;
+          }
+          map.set(k, String(v));
+        },
+        removeItem: k => {
+          map.delete(k);
+        },
+        _dump: () => Object.fromEntries(map.entries())
+      };
+      return port;
+    };
+
+    // 1) Direct personal image write rolls back to absent
+    const imgStorage = createPartialFailStorage();
+    const imgRes = saveStuckWordPersonalImage({
+      mode: 'add_personal_photo',
+      word: '翻身',
+      tileId: 't-1',
+      boardId: 'b-1',
+      image: 'data:image/png;base64,AAAA',
+      identity,
+      storage: imgStorage,
+      now: BASE_NOW
+    });
+    expect(imgRes).toEqual(
+      expect.objectContaining({
+        saved: false,
+        persisted: false,
+        reason: 'storage_error',
+        rolledBack: true,
+        imageSaved: false
+      })
+    );
+    expect(imgStorage.getItem(PERSONAL_IMAGE_PREFERENCES_STORAGE_KEY)).toBeNull();
+
+    // 2) Callback personal image write invokes rollback callback
+    const rollbackSpy = jest.fn(() => true);
+    const cbRes = saveStuckWordPersonalImage({
+      mode: 'add_personal_photo',
+      word: '翻身',
+      tileId: 't-2',
+      boardId: 'b-1',
+      image: 'data:image/png;base64,BBBB',
+      onSavePreference: jest.fn(() => true),
+      onRollbackPreference: rollbackSpy,
+      storage: imgStorage,
+      now: BASE_NOW
+    });
+    expect(cbRes).toEqual(
+      expect.objectContaining({
+        saved: false,
+        persisted: false,
+        reason: 'storage_error',
+        rolledBack: true,
+        imageSaved: false
+      })
+    );
+    expect(rollbackSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tileId: 't-2',
+        boardId: 'b-1',
+        localOnly: true
+      })
+    );
+
+    // 3) Confirmed explanation write rolls back
+    const expStorage = createPartialFailStorage();
+    const expRes = saveConfirmedExplanation({
+      word: '明天',
+      explanation: '明天下午复查',
+      confirmationStatus: 'explicitly_confirmed',
+      storage: expStorage,
+      now: BASE_NOW
+    });
+    expect(expRes).toEqual(
+      expect.objectContaining({
+        saved: false,
+        persisted: false,
+        reason: 'storage_error',
+        rolledBack: true
+      })
+    );
+    expect(expStorage.getItem(CONFIRMED_EXPLANATIONS_STORAGE_KEY)).toBeNull();
+
+    // 4) Shortcut write rolls back when newly added, preserves when duplicate
+    const scStorage = createPartialFailStorage();
+    const scRes = pinShortcutEntry({
+      word: '吸痰',
+      tileId: 't-sc',
+      boardId: 'b-1',
+      storage: scStorage,
+      now: BASE_NOW
+    });
+    expect(scRes).toEqual(
+      expect.objectContaining({
+        pinned: false,
+        persisted: false,
+        reason: 'storage_error',
+        rolledBack: true
+      })
+    );
+    expect(scStorage.getItem(STUCK_WORD_SHORTCUTS_STORAGE_KEY)).toBeNull();
+
+    const existingShortcut = JSON.stringify([
+      {
+        id: 'sc_keep',
+        tileId: 't-keep',
+        boardId: 'b-1',
+        label: '翻身',
+        pinnedAt: BASE_NOW - 100
+      }
+    ]);
+    const dupStorage = createPartialFailStorage({
+      [STUCK_WORD_SHORTCUTS_STORAGE_KEY]: existingShortcut
+    });
+    const dupRes = pinShortcutEntry({
+      word: '翻身',
+      tileId: 't-keep',
+      boardId: 'b-1',
+      storage: dupStorage,
+      now: BASE_NOW
+    });
+    expect(dupRes.persisted).toBe(false);
+    expect(dupStorage.getItem(STUCK_WORD_SHORTCUTS_STORAGE_KEY)).toBe(
+      existingShortcut
+    );
+  });
+
+  test('P1-04-4: enforces image URL protocol allowlist and blocks javascript/http/https/svg-data', () => {
+    const identity = { patientId: 'p-sec', workspaceId: 'ws-sec' };
+    const blockedUrls = [
+      'javascript:alert(1)',
+      'JAVASCRIPT:alert(1)',
+      'java\nscript:alert(1)',
+      'vbscript:msgbox(1)',
+      'http://example.com/a.png',
+      'https://example.com/a.png',
+      '//example.com/a.png',
+      'data:text/html,<script>alert(1)</script>',
+      'data:image/svg+xml;base64,PHN2Zz4=',
+      'file:///etc/passwd',
+      'blob:https://example.com/123',
+      '/../secret.png',
+      '/symbols/a\\b.png'
+    ];
+    blockedUrls.forEach(badUrl => {
+      expect(isSafeLocalPersonalImageUrl(badUrl)).toBe(false);
+      const res = saveStuckWordPersonalImage({
+        mode: 'add_personal_photo',
+        word: '翻身',
+        tileId: 't-1',
+        boardId: 'b-1',
+        image: badUrl,
+        identity,
+        now: BASE_NOW
+      });
+      expect(res).toEqual({
+        saved: false,
+        persisted: false,
+        reason: 'invalid_image'
+      });
+    });
+
+    expect(loadScopedPersonalImagePreferences({ identity })).toEqual([]);
+    expect(
+      isSafeLocalPersonalImageUrl('data:image/png;base64,iVBORw0KGgo=')
+    ).toBe(true);
+    expect(
+      isSafeLocalPersonalImageUrl('data:image/jpeg;base64,/9j/4AAQ')
+    ).toBe(true);
+    expect(
+      isSafeLocalPersonalImageUrl('/symbols/mulberry/water.svg')
+    ).toBe(true);
+  });
+
+  test('P1-04-5: filters top stuck words by word-level effective reason without undercounting or badge mismatch', () => {
+    const state = {
+      schemaVersion: 2,
+      enabled: true,
+      events: [
+        // 翻身: day 1 marked missing_asset, day 2 recurring event with null reason
+        {
+          word: '翻身',
+          source: 'missing_picture',
+          ts: BASE_NOW - 5000,
+          reason: 'missing_asset'
+        },
+        {
+          word: '翻身',
+          source: 'clarify_mark',
+          ts: BASE_NOW - 4000,
+          reason: null
+        },
+        // 遥控器: day 1 missing_asset, day 2 updated to hard_to_find
+        {
+          word: '遥控器',
+          source: 'clarify_mark',
+          ts: BASE_NOW - 3000,
+          reason: 'missing_asset'
+        },
+        {
+          word: '遥控器',
+          source: 'clarify_mark',
+          ts: BASE_NOW - 2000,
+          reason: 'hard_to_find'
+        }
+      ],
+      resolutions: []
+    };
+
+    const missingFiltered = getTopStuckWords(state, {
+      reason: 'missing_asset',
+      now: BASE_NOW
+    });
+    expect(missingFiltered).toEqual([
+      expect.objectContaining({
+        word: '翻身',
+        count: 2,
+        clarifyCount: 1,
+        missingPictureCount: 1
+      })
+    ]);
+
+    const hardFiltered = getTopStuckWords(state, {
+      reason: 'hard_to_find',
+      now: BASE_NOW
+    });
+    expect(hardFiltered).toEqual([
+      expect.objectContaining({
+        word: '遥控器',
+        count: 2,
+        clarifyCount: 2,
+        missingPictureCount: 0
+      })
+    ]);
+
+    const reasonMap = getStuckWordReasonMap(state, { now: BASE_NOW });
+    missingFiltered.forEach(item => {
+      expect(reasonMap.get(item.word)).toBe('missing_asset');
+    });
+    hardFiltered.forEach(item => {
+      expect(reasonMap.get(item.word)).toBe('hard_to_find');
+    });
   });
 });

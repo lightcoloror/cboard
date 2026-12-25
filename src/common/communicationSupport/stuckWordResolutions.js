@@ -26,6 +26,37 @@ export const MAX_CONFIRMED_EXPLANATION_LENGTH = 120;
 export const MAX_SHORTCUT_ENTRIES = 50;
 
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/g;
+const HAS_CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/;
+const SAFE_DATA_IMAGE_URL_RE = /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_LOCAL_IMAGE_PATH_RE = /^\/(?!\/)[A-Za-z0-9._\-/]+\.(?:png|jpe?g|gif|webp|svg)$/i;
+
+export function isSafeLocalPersonalImageUrl(raw) {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed || HAS_CONTROL_CHARS_RE.test(trimmed)) return false;
+  if (SAFE_DATA_IMAGE_URL_RE.test(trimmed)) return true;
+  if (
+    trimmed.includes('..') ||
+    trimmed.includes('\\') ||
+    trimmed.includes(':')
+  ) {
+    return false;
+  }
+  return SAFE_LOCAL_IMAGE_PATH_RE.test(trimmed);
+}
+
+function resolvePersonalImageStorageKey(scopeKey, port) {
+  if (typeof scopeKey === 'string' && scopeKey.trim()) {
+    return buildScopedStorageKey(
+      PERSONAL_IMAGE_PREFERENCES_STORAGE_KEY,
+      scopeKey,
+      port
+    );
+  }
+  // Match repository.js: keep the bare key and let the storage port apply Care
+  // scope prefixing while identity isolation lives inside each preference entry.
+  return PERSONAL_IMAGE_PREFERENCES_STORAGE_KEY;
+}
 
 function normalizeText(value) {
   return value === undefined || value === null ? '' : String(value).trim();
@@ -63,6 +94,39 @@ function writeJsonSafe(port, key, value) {
   }
 }
 
+function readRawSafe(port, key) {
+  if (!port || typeof port.getItem !== 'function') {
+    return { readable: false, raw: null };
+  }
+  try {
+    return { readable: true, raw: port.getItem(key) };
+  } catch (_) {
+    return { readable: false, raw: null };
+  }
+}
+
+function restoreRawSafe(port, key, snapshot) {
+  if (!port || !snapshot || !snapshot.readable) return false;
+  try {
+    if (snapshot.raw === null || snapshot.raw === undefined) {
+      if (typeof port.removeItem === 'function') {
+        const result = port.removeItem(key);
+        return result !== false;
+      }
+      if (typeof port.setItem === 'function') {
+        const result = port.setItem(key, JSON.stringify([]));
+        return result !== false;
+      }
+      return false;
+    }
+    if (typeof port.setItem !== 'function') return false;
+    const result = port.setItem(key, snapshot.raw);
+    return result !== false;
+  } catch (_) {
+    return false;
+  }
+}
+
 function readJsonArraySafe(port, key) {
   if (!port || typeof port.getItem !== 'function') return [];
   try {
@@ -81,12 +145,7 @@ export function loadScopedPersonalImagePreferences({
   identity
 } = {}) {
   const port = resolveStoragePort(storage);
-  const key = buildScopedStorageKey(
-    PERSONAL_IMAGE_PREFERENCES_STORAGE_KEY,
-    scopeKey,
-    port,
-    identity
-  );
+  const key = resolvePersonalImageStorageKey(scopeKey, port);
   const all = normalizePersonalImagePreferences(readJsonArraySafe(port, key));
   if (identity && identity.patientId && identity.workspaceId) {
     return getPersonalImagePreferencesForIdentity(all, identity);
@@ -106,6 +165,7 @@ export function saveStuckWordPersonalImage({
   actor = 'approved_partner',
   preferences,
   onSavePreference,
+  onRollbackPreference,
   storage,
   scopeKey,
   now = Date.now()
@@ -136,6 +196,9 @@ export function saveStuckWordPersonalImage({
   if (!normalizedTileId || !normalizedImage) {
     return { saved: false, persisted: false, reason: 'missing_fields' };
   }
+  if (!isSafeLocalPersonalImageUrl(normalizedImage)) {
+    return { saved: false, persisted: false, reason: 'invalid_image' };
+  }
 
   const referenceNow = Number.isFinite(now) ? now : Date.now();
   const entry = {
@@ -153,16 +216,52 @@ export function saveStuckWordPersonalImage({
 
   let preferenceSaved = false;
   let nextPreferences = null;
+  let rollbackPreference = null;
+  const usedCallback = typeof onSavePreference === 'function';
 
-  if (typeof onSavePreference === 'function') {
+  if (usedCallback) {
+    const existingList = Array.isArray(preferences) ? preferences : [];
+    const previousEntry =
+      existingList.find(
+        item =>
+          item &&
+          normalizeText(item.tileId) === normalizedTileId &&
+          normalizeText(item.boardId) === normalizedBoardId
+      ) || null;
     try {
-      preferenceSaved = Boolean(onSavePreference(entry));
+      preferenceSaved = Boolean(
+        onSavePreference(entry, { localOnly: true })
+      );
     } catch (_) {
       preferenceSaved = false;
     }
     if (!preferenceSaved) {
       return { saved: false, persisted: false, reason: 'storage_error' };
     }
+    rollbackPreference = () => {
+      if (typeof onRollbackPreference === 'function') {
+        try {
+          return Boolean(
+            onRollbackPreference({
+              tileId: normalizedTileId,
+              boardId: normalizedBoardId,
+              previousEntry,
+              localOnly: true
+            })
+          );
+        } catch (_) {
+          return false;
+        }
+      }
+      if (previousEntry) {
+        try {
+          return Boolean(onSavePreference(previousEntry, { localOnly: true }));
+        } catch (_) {
+          return false;
+        }
+      }
+      return false;
+    };
   } else {
     const patientId = normalizeText(identity && identity.patientId);
     const workspaceId = normalizeText(identity && identity.workspaceId);
@@ -170,15 +269,15 @@ export function saveStuckWordPersonalImage({
       return { saved: false, persisted: false, reason: 'missing_identity' };
     }
     const port = resolveStoragePort(storage);
-    const prefKey = buildScopedStorageKey(
-      PERSONAL_IMAGE_PREFERENCES_STORAGE_KEY,
-      scopeKey,
-      port,
-      identity
-    );
-    const basePreferences = Array.isArray(preferences)
-      ? preferences
-      : readJsonArraySafe(port, prefKey);
+    const prefKey = resolvePersonalImageStorageKey(scopeKey, port);
+    const rawBefore = readRawSafe(port, prefKey);
+    const storedPreferences = readJsonArraySafe(port, prefKey);
+    const basePreferences =
+      storedPreferences.length > 0
+        ? storedPreferences
+        : Array.isArray(preferences)
+        ? preferences
+        : [];
     try {
       nextPreferences = upsertPersonalImagePreference(basePreferences, entry, {
         identity: { patientId, workspaceId },
@@ -191,6 +290,7 @@ export function saveStuckWordPersonalImage({
     if (!preferenceSaved) {
       return { saved: false, persisted: false, reason: 'storage_error' };
     }
+    rollbackPreference = () => restoreRawSafe(port, prefKey, rawBefore);
   }
 
   const refId = createDeterministicRefId(
@@ -210,11 +310,13 @@ export function saveStuckWordPersonalImage({
     now: referenceNow
   });
   if (!resResult.persisted) {
+    const rolledBack = rollbackPreference ? rollbackPreference() : false;
     return {
       saved: false,
       persisted: false,
       reason: resResult.reason || 'storage_error',
-      imageSaved: preferenceSaved,
+      rolledBack,
+      imageSaved: !rolledBack && preferenceSaved,
       refId
     };
   }
@@ -318,6 +420,7 @@ export function saveConfirmedExplanation({
     port,
     identity
   );
+  const rawBefore = readRawSafe(port, key);
   const existing = loadConfirmedExplanations({ storage: port, scopeKey, identity });
   const nextList = [...existing.filter(item => item.id !== refId), record].slice(
     -MAX_CONFIRMED_EXPLANATIONS
@@ -340,10 +443,12 @@ export function saveConfirmedExplanation({
     now: referenceNow
   });
   if (!resResult.persisted) {
+    const rolledBack = restoreRawSafe(port, key, rawBefore);
     return {
       saved: false,
       persisted: false,
       reason: resResult.reason || 'storage_error',
+      rolledBack,
       refId
     };
   }
@@ -419,6 +524,7 @@ export function pinShortcutEntry({
     port,
     identity
   );
+  const rawBefore = readRawSafe(port, key);
   const existing = loadShortcutEntries({ storage: port, scopeKey, identity });
   const duplicate = existing.find(
     item => `${normalizeText(item.boardId)}:${normalizeText(item.tileId)}` === entryKey
@@ -456,10 +562,14 @@ export function pinShortcutEntry({
     now: referenceNow
   });
   if (!resResult.persisted) {
+    const rolledBack = duplicate
+      ? true
+      : restoreRawSafe(port, key, rawBefore);
     return {
       pinned: false,
       persisted: false,
       reason: resResult.reason || 'storage_error',
+      rolledBack,
       refId: entry.id,
       entry
     };

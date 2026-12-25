@@ -1419,7 +1419,14 @@ export default function CommunicationManagementDialog({
             boards={boards}
             intl={intl}
             personalImagePreferences={personalImagePreferences}
-            onPersonalImageSave={onPersonalImageSave}
+            onPersonalImageSave={(entry, options = {}) =>
+              onPersonalImageSave(entry, { ...options, localOnly: true })
+            }
+            onPersonalImageRollback={({ tileId, boardId, previousEntry }) =>
+              previousEntry
+                ? onPersonalImageSave(previousEntry, { localOnly: true })
+                : onPersonalImageRemove(tileId, boardId, { localOnly: true })
+            }
           />
         ) : (
           <div>

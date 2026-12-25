@@ -1567,7 +1567,7 @@ function CommunicationSupportWorkspace({
       const saved = savePersonalImagePreference(entry);
       if (!saved || !guard()) return false;
       refreshPersonalImages();
-      if (careMode && onCarePersonalImagesChanged)
+      if (!options.localOnly && careMode && onCarePersonalImagesChanged)
         onCarePersonalImagesChanged(loadPersonalImagePreferences());
       return true;
     } catch (error) {
@@ -1582,7 +1582,7 @@ function CommunicationSupportWorkspace({
       const removed = removePersonalImagePreference(tileId, { boardId });
       if (!removed || !guard()) return false;
       refreshPersonalImages();
-      if (careMode && onCarePersonalImagesChanged)
+      if (!options.localOnly && careMode && onCarePersonalImagesChanged)
         onCarePersonalImagesChanged(loadPersonalImagePreferences());
       return true;
     } catch (error) {

@@ -64,6 +64,7 @@ export default function StuckWordsPanel({
   intl,
   personalImagePreferences,
   onPersonalImageSave,
+  onPersonalImageRollback,
   confirmedExplanationCandidate,
   now,
   revision,
@@ -266,15 +267,29 @@ export default function StuckWordsPanel({
       preferences: personalImagePreferences,
       onSavePreference:
         typeof onPersonalImageSave === 'function' ? onPersonalImageSave : undefined,
+      onRollbackPreference:
+        typeof onPersonalImageRollback === 'function'
+          ? onPersonalImageRollback
+          : undefined,
       storage,
       scopeKey,
       now: resolveNow()
     });
     if (!result.persisted) {
       if (result.reason === 'storage_error') {
-        showMessage(STORAGE_WRITE_FAILURE_MESSAGE, true);
+        showMessage(
+          result.imageSaved
+            ? '本机图片已保存，但处理记录未能写入（存储空间已满或受限）。'
+            : STORAGE_WRITE_FAILURE_MESSAGE,
+          true
+        );
       } else if (result.reason === 'missing_identity') {
         showMessage('请先选定个人档案后再保存个人图片。', true);
+      } else if (result.reason === 'invalid_image') {
+        showMessage(
+          '仅支持本机图片（data:image/png|jpeg|gif|webp;base64,...）或站内静态图片路径，不允许外部链接或脚本地址。',
+          true
+        );
       } else {
         showMessage('请先填入有效的本机图片内容再保存。', true);
       }
@@ -307,7 +322,12 @@ export default function StuckWordsPanel({
       if (result.reason === 'unconfirmed_explanation') {
         showMessage(UNCONFIRMED_EXPLANATION_MESSAGE, true);
       } else if (result.reason === 'storage_error') {
-        showMessage(STORAGE_WRITE_FAILURE_MESSAGE, true);
+        showMessage(
+          result.rolledBack === false
+            ? '解释已保存，但处理记录未能写入（存储空间已满或受限）。'
+            : STORAGE_WRITE_FAILURE_MESSAGE,
+          true
+        );
       } else {
         showMessage('请填写简短清晰的解释（120字以内）。', true);
       }
@@ -334,7 +354,12 @@ export default function StuckWordsPanel({
     });
     if (!result.persisted) {
       if (result.reason === 'storage_error') {
-        showMessage(STORAGE_WRITE_FAILURE_MESSAGE, true);
+        showMessage(
+          result.rolledBack === false
+            ? '快捷入口已添加，但处理记录未能写入（存储空间已满或受限）。'
+            : STORAGE_WRITE_FAILURE_MESSAGE,
+          true
+        );
       } else {
         showMessage('无法添加快捷入口，请检查目标卡片。', true);
       }
@@ -734,6 +759,7 @@ StuckWordsPanel.propTypes = {
   intl: PropTypes.object,
   personalImagePreferences: PropTypes.arrayOf(PropTypes.object),
   onPersonalImageSave: PropTypes.func,
+  onPersonalImageRollback: PropTypes.func,
   confirmedExplanationCandidate: PropTypes.shape({
     text: PropTypes.string,
     confirmationStatus: PropTypes.string,
@@ -753,6 +779,7 @@ StuckWordsPanel.defaultProps = {
   intl: null,
   personalImagePreferences: [],
   onPersonalImageSave: null,
+  onPersonalImageRollback: null,
   confirmedExplanationCandidate: null,
   now: undefined,
   revision: 0,

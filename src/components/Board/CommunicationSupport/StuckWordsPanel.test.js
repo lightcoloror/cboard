@@ -581,4 +581,199 @@ describe('StuckWordsPanel caregiver management tab and zero main-screen exposure
     expect(wrapper.text()).not.toContain('已标记「翻身」的原因');
     expect(wrapper.text()).not.toContain('QuotaExceededError');
   });
+
+  test('P1-04-2: stuck-words personal image save passes localOnly=true and never triggers careMode cloud sync', () => {
+    const now = Date.now();
+    recordStuckWord({ word: '翻身', source: 'missing_picture', now });
+
+    // 1) CommunicationManagementDialog wraps onPersonalImageSave with localOnly: true
+    const saveSpy = jest.fn(() => true);
+    const removeSpy = jest.fn(() => true);
+    const dialogWrapper = mount(
+      <CommunicationManagementDialog
+        open
+        initialTab="stuck-words"
+        onClose={jest.fn()}
+        savedPhrases={[]}
+        historyItems={[]}
+        onSavedPhrasesChange={jest.fn()}
+        onHistoryChange={jest.fn()}
+        onPersonalImageSave={saveSpy}
+        onPersonalImageRemove={removeSpy}
+        onApplyOutput={jest.fn()}
+        onSpeak={jest.fn()}
+      />
+    );
+    wrappers.push(dialogWrapper);
+
+    act(() => {
+      dialogWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsManageBtn')
+        .simulate('click');
+    });
+    dialogWrapper.update();
+    act(() => {
+      dialogWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsActionBtn')
+        .filterWhere(n => n.text() === '补个人图')
+        .simulate('click');
+    });
+    dialogWrapper.update();
+    act(() => {
+      dialogWrapper
+        .find('input.CommunicationSupportPanel__stuckWordsInput')
+        .simulate('change', {
+          target: { value: 'data:image/png;base64,AAAA' }
+        });
+    });
+    dialogWrapper.update();
+    act(() => {
+      dialogWrapper
+        .find('button.CommunicationSupportPanel__stuckWordsSaveBtn')
+        .simulate('click');
+    });
+    dialogWrapper.update();
+
+    expect(saveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        image: 'data:image/png;base64,AAAA',
+        scope: 'device-private'
+      }),
+      expect.objectContaining({ localOnly: true })
+    );
+
+    // 2) Full CommunicationSupportPanel in careMode must NOT invoke onCarePersonalImagesChanged
+    const onCareChanged = jest.fn();
+    const panelWrapper = mount(
+      <CommunicationSupportPanel
+        boards={[]}
+        output={[]}
+        activeBoardId="root"
+        pictogramOrdering={{}}
+        onPictogramUsed={jest.fn()}
+        onChangeSpeechRate={jest.fn()}
+        onChangeDisplaySettings={jest.fn()}
+        onApplyOutput={jest.fn()}
+        onJumpBoard={jest.fn()}
+        onSpeak={jest.fn()}
+        onCancelSpeech={jest.fn()}
+        careMode
+        onCarePersonalImagesChanged={onCareChanged}
+        managementRequested
+      />
+    );
+    wrappers.push(panelWrapper);
+
+    const dialogNode = panelWrapper.find(CommunicationManagementDialog);
+    expect(dialogNode.exists()).toBe(true);
+    let localOnlySaved = false;
+    act(() => {
+      localOnlySaved = dialogNode.prop('onPersonalImageSave')(
+        {
+          tileId: 't-local',
+          boardId: 'b-local',
+          labelSnapshot: '翻身',
+          image: 'data:image/png;base64,BBBB'
+        },
+        { localOnly: true }
+      );
+    });
+    expect(localOnlySaved).toBe(true);
+    expect(onCareChanged).not.toHaveBeenCalled();
+
+    // Sanity check: non-localOnly careMode save still notifies parent
+    act(() => {
+      dialogNode.prop('onPersonalImageSave')({
+        tileId: 't-sync',
+        boardId: 'b-sync',
+        labelSnapshot: '喝水',
+        image: 'data:image/png;base64,DDDD'
+      });
+    });
+    expect(onCareChanged).toHaveBeenCalledTimes(1);
+  });
+
+  test('P1-04-3 & P1-04-4 UI: rejects unsafe image URLs and invokes rollback when resolution write fails', () => {
+    const now = 1766649600000;
+    const quotaStorage = {
+      getItem: jest.fn(() =>
+        JSON.stringify({
+          schemaVersion: 2,
+          enabled: true,
+          events: [{ word: '翻身', source: 'missing_picture', ts: now, reason: null }],
+          resolutions: []
+        })
+      ),
+      setItem: jest.fn(() => {
+        const err = new Error('QuotaExceededError');
+        err.name = 'QuotaExceededError';
+        throw err;
+      })
+    };
+    const saveSpy = jest.fn(() => true);
+    const rollbackSpy = jest.fn(() => true);
+
+    const wrapper = mount(
+      <StuckWordsPanel
+        storage={quotaStorage}
+        onPersonalImageSave={saveSpy}
+        onPersonalImageRollback={rollbackSpy}
+        now={now}
+      />
+    );
+    wrappers.push(wrapper);
+
+    act(() => {
+      wrapper
+        .find('button.CommunicationSupportPanel__stuckWordsManageBtn')
+        .simulate('click');
+    });
+    wrapper.update();
+    act(() => {
+      wrapper
+        .find('button.CommunicationSupportPanel__stuckWordsActionBtn')
+        .filterWhere(n => n.text() === '补个人图')
+        .simulate('click');
+    });
+    wrapper.update();
+
+    // Unsafe URL blocked before save
+    act(() => {
+      wrapper
+        .find('input.CommunicationSupportPanel__stuckWordsInput')
+        .simulate('change', {
+          target: { value: 'javascript:alert(1)' }
+        });
+    });
+    wrapper.update();
+    act(() => {
+      wrapper
+        .find('button.CommunicationSupportPanel__stuckWordsSaveBtn')
+        .simulate('click');
+    });
+    wrapper.update();
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('不允许外部链接或脚本地址');
+
+    // Valid image + quota error on resolution write -> rolls back and shows error
+    act(() => {
+      wrapper
+        .find('input.CommunicationSupportPanel__stuckWordsInput')
+        .simulate('change', {
+          target: { value: 'data:image/png;base64,CCCC' }
+        });
+    });
+    wrapper.update();
+    act(() => {
+      wrapper
+        .find('button.CommunicationSupportPanel__stuckWordsSaveBtn')
+        .simulate('click');
+    });
+    wrapper.update();
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(rollbackSpy).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).toContain(
+      '本机存储空间已满或受限，本次更改未能保存'
+    );
+  });
 });
