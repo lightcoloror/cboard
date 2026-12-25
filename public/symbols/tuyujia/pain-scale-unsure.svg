@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="tyj-pain-scale-unsure-title">
+  <title id="tyj-pain-scale-unsure-title">说不清</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Clean rounded shoulders at bottom-left -->
+    <path d="M 38 236 C 42 208, 64 196, 98 196 C 132 196, 154 208, 158 236 Z" fill="#CBD5E1" stroke="#172230" stroke-width="7.5"/>
+    <!-- Ears -->
+    <circle cx="28" cy="142" r="13" fill="#FFF7E8" stroke="#172230" stroke-width="8"/>
+    <circle cx="168" cy="142" r="13" fill="#FFF7E8" stroke="#172230" stroke-width="8"/>
+    <!-- Rounded cushion head positioned lower-left -->
+    <rect x="30" y="70" width="136" height="140" rx="63" fill="#FFF7E8" stroke="#172230" stroke-width="8"/>
+    <!-- Asymmetric thinking eyebrows -->
+    <path d="M 55 113 Q 70 117 84 113" fill="none" stroke="#172230" stroke-width="7.5"/>
+    <path d="M 111 108 Q 127 94 142 106" fill="none" stroke="#172230" stroke-width="7.5"/>
+    <!-- Eyes glancing up-right toward thought bubble -->
+    <circle cx="73" cy="131" r="8" fill="#172230"/>
+    <circle cx="127" cy="129" r="8" fill="#172230"/>
+    <!-- Uncertain wavy mouth -->
+    <path d="M 70 166 Q 84 157 98 165 Q 112 173 126 162" fill="none" stroke="#172230" stroke-width="7.5"/>
+    <!-- Trailing thought bubble dots -->
+    <circle cx="155" cy="112" r="7" fill="#FFFDF9" stroke="#172230" stroke-width="5.5"/>
+    <circle cx="168" cy="94" r="10" fill="#FFFDF9" stroke="#172230" stroke-width="6"/>
+    <!-- Large upper-right cloud thought bubble -->
+    <path d="M 164 78 C 147 78, 137 65, 141 50 C 138 33, 152 19, 169 22 C 178 10, 199 8, 213 17 C 229 12, 246 24, 244 41 C 250 55, 243 74, 225 77 C 217 85, 197 86, 187 78 Z" fill="#FFFDF9" stroke="#172230" stroke-width="7.5"/>
+    <!-- Pure geometric vector question mark inside bubble -->
+    <path d="M 181 36 C 181 24, 207 23, 207 38 C 207 47, 194 49, 194 56" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <circle cx="194" cy="69" r="5" fill="#172230"/>
+  </g>
+</svg>

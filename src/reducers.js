@@ -22,6 +22,8 @@ import { DEFAULT_BOARDS } from '../src/helpers';
 import {
   defaultsBeforeSpokenVocabulary,
   migrateDefaultBodyLink,
+  migrateDefaultBodyPainScale,
+  migrateDefaultPastelColorScheme,
   migrateDefaultSpokenVocabulary,
   migrateDefaultMedicalLink,
   migrateConfirmedPictureChoices,
@@ -196,7 +198,12 @@ export const boardMigrations = {
   10: state => migrateDefaultMedicalLink(state, previousAdvancedDefaults),
   11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
   12: state => migrateDefaultBodyLink(state, previousAdvancedDefaults),
-  13: state => migrateDefaultSpokenVocabulary(state, DEFAULT_BOARDS.advanced)
+  13: state => migrateDefaultSpokenVocabulary(state, DEFAULT_BOARDS.advanced),
+  14: state =>
+    migrateDefaultPastelColorScheme(
+      migrateDefaultBodyPainScale(state, DEFAULT_BOARDS.advanced),
+      DEFAULT_BOARDS.advanced
+    )
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -222,7 +229,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 13,
+    version: 14,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };

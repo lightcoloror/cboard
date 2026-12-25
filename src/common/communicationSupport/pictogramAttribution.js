@@ -16,7 +16,19 @@ export const DEFAULT_DEVICE_PRIVATE_PICTOGRAM_LICENSE =
 export const AI_GENERATED_PICTOGRAM_LICENSE =
   'AI 生成内容，仅限当前设备使用；使用受模型服务条款约束';
 
-const TUYUJIA_BUNDLED_VECTOR_IDS = ['hold-phone', 'say-it-again', 'hand-to-me', 'feel-cold'];
+const TUYUJIA_BUNDLED_VECTOR_IDS = [
+  'hold-phone',
+  'say-it-again',
+  'hand-to-me',
+  'feel-cold',
+  'pain-scale-1-none',
+  'pain-scale-2-mild',
+  'pain-scale-3-moderate',
+  'pain-scale-4-severe',
+  'pain-scale-5-extreme',
+  'pain-scale-unsure',
+  'folder-supplement'
+];
 
 function normalizeString(value) {
   return String(value || '').trim();

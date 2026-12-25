@@ -472,6 +472,7 @@ export class OutputContainer extends Component {
       onOpenFullShow,
       onOpenCandidates,
       onOpenClarification,
+      onOpenPassport,
       onSavePhrase,
       onSwitchToReceive,
       onNotify
@@ -493,6 +494,7 @@ export class OutputContainer extends Component {
         onOpenFullShow={onOpenFullShow}
         onOpenCandidates={onOpenCandidates}
         onOpenClarification={onOpenClarification}
+        onOpenPassport={onOpenPassport}
         onSavePhrase={onSavePhrase}
         onSwitchToReceive={onSwitchToReceive}
         onNotify={onNotify}

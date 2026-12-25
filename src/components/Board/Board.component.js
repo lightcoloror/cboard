@@ -32,8 +32,13 @@ import { NAVIGATION_BUTTONS_STYLE_SIDES } from '../Settings/Navigation/Navigatio
 import CommunicationSupportFeature from './CommunicationSupport';
 import ActionPictogramIcon from './CommunicationSupport/ActionPictogramIcon';
 import EmergencyCommunicationDialog from './CommunicationSupport/EmergencyCommunicationDialog.component';
+import CommunicationPassportDialog from './CommunicationSupport/CommunicationPassportDialog.component';
 import floorHolder from '../../common/communicationSupport/floorHolder.json';
 import { getTileSpeechText } from '../../common/communicationSupport/expressionPlayback';
+import {
+  createScreenWakeLockController,
+  shouldHoldCommunicationWakeLock
+} from '../../common/communicationSupport/screenWakeLock';
 import CommunicationAccessibilityDialog from './CommunicationSupport/CommunicationAccessibilityDialog.component';
 import { WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
 
@@ -333,6 +338,7 @@ export class Board extends Component {
       autoReadCountdownSec: 0,
       autoReadEnabled: preferences.selectedTileAutoReadEnabled === true,
       emergencyOpen: false,
+      passportOpen: false,
       clarificationRequest: null,
       savedDScrollTop: 0,
       accessibilityOpen: false,
@@ -429,6 +435,8 @@ export class Board extends Component {
     this.stopWaitingUpdates = subscribeWaitingServiceWorker(({ hasWaitingUpdate }) => {
       this.setState({ hasWaitingUpdate, updateFailed: false });
     });
+    this.wakeLockController = createScreenWakeLockController();
+    this.syncWakeLock();
   }
 
   componentDidUpdate(previousProps, previousState) {
@@ -513,9 +521,12 @@ export class Board extends Component {
           : false
       });
     }
+    this.syncWakeLock();
   }
 
   componentWillUnmount() {
+    this.wakeLockController?.dispose();
+    this.wakeLockController = null;
     this.boardRootRef.current?.removeEventListener('touchmove', this.moveBoardSwipe);
     this.clearTileRelease();
     this.clearTouchScroll();
@@ -749,10 +760,51 @@ export class Board extends Component {
         this.state.fullShowOpen ||
         this.state.candidatesOpen ||
         this.state.emergencyOpen ||
+        this.state.passportOpen ||
         this.state.clarificationRequest ||
         this.state.draftModalOpen ||
         this.state.managementOpen
     );
+
+  syncWakeLock = () => {
+    if (!this.wakeLockController) return;
+    const visibilityState =
+      typeof document !== 'undefined' && typeof document.visibilityState === 'string'
+        ? document.visibilityState
+        : 'visible';
+    const isLocked = this.props.isLocked !== false;
+    const isBoardEditing = Boolean(!isLocked || this.props.isSelecting);
+    const welcomeOpen = Boolean(
+      this.state.welcomeReopen ||
+        (isLocked && this.props.isRootBoardTourEnabled === true)
+    );
+    const desired = shouldHoldCommunicationWakeLock({
+      keepScreenAwakeEnabled:
+        this.state.boardAccessibility?.keepScreenAwake !== false,
+      isBoardMounted: true,
+      visibilityState,
+      coreMode: this.state.coreMode,
+      emergencyOpen: Boolean(this.state.emergencyOpen),
+      clarificationActive: Boolean(this.state.clarificationRequest),
+      passportOpen: Boolean(this.state.passportOpen),
+      managementOpen: Boolean(this.state.managementOpen),
+      accessibilityOpen: Boolean(this.state.accessibilityOpen),
+      isBoardEditing,
+      welcomeOpen
+    });
+    this.wakeLockController.sync(desired);
+  };
+
+  handleOpenPassport = () => {
+    this.cancelAutoCountdown(false);
+    this.stopAllSpeech(true);
+    this.setState({ passportOpen: true });
+  };
+
+  handleClosePassport = () => {
+    this.stopAllSpeech(true);
+    this.setState({ passportOpen: false });
+  };
 
   canApplyBoardUpdate = () =>
     Boolean(this.stopWaitingUpdates && this.state.menuDrawerOpen && !this.isAnyOverlayLocked(false));
@@ -2453,15 +2505,27 @@ export class Board extends Component {
                   <small>说话或打字，自动转成清晰大图给 TA 看</small>
                 </div>
               </div>
-              <button
-                type="button"
-                className="Board__receiveSosBtn"
-                aria-label="紧急求助"
-                onClick={this.handleOpenEmergency}
-              >
-                <ExpressImeIcon kind="sosBell" size={22} />
-                <span>求助</span>
-              </button>
+              <div className="Board__receiveHeadActions">
+                <button
+                  type="button"
+                  className="Board__receivePassportBtn"
+                  style={{ minWidth: 48, minHeight: 48 }}
+                  aria-label="打开沟通名片"
+                  onClick={this.handleOpenPassport}
+                >
+                  <ExpressImeIcon kind="passportCard" size={20} />
+                  <span>沟通名片</span>
+                </button>
+                <button
+                  type="button"
+                  className="Board__receiveSosBtn"
+                  aria-label="紧急求助"
+                  onClick={this.handleOpenEmergency}
+                >
+                  <ExpressImeIcon kind="sosBell" size={22} />
+                  <span>求助</span>
+                </button>
+              </div>
             </div>
             {toast}
             {this.props.renderReceiveWorkspace ? (
@@ -2518,6 +2582,7 @@ export class Board extends Component {
                 onOpenClarification={src =>
                   this.handleOpenClarification(src || 'more')
                 }
+                onOpenPassport={this.handleOpenPassport}
                 onSavePhrase={() =>
                   this.handleSaveCurrentSentenceToPhrases()
                 }
@@ -2882,6 +2947,7 @@ export class Board extends Component {
               this.refreshLocalStores();
               this.setState({ managementOpen: true });
             }}
+            onOpenPassport={this.handleOpenPassport}
             onOpenGuide={() => this.setState({ welcomeReopen: true })}
             demoMode={this.props.demoMode}
           />
@@ -2953,6 +3019,32 @@ export class Board extends Component {
             draftSentence={draftSnapshot?.candidateSentences?.[0] || ''}
             onContinue={this.handleDraftContinue}
             onDiscard={this.handleDraftDiscard}
+          />
+
+          <CommunicationPassportDialog
+            open={this.state.passportOpen}
+            leftHanded={leftHanded}
+            isSpeaking={isSpeakingNow}
+            speechFailed={Boolean(this.state.speechFailed)}
+            onClose={this.handleClosePassport}
+            onEmergency={() => {
+              this.setState({ passportOpen: false });
+              this.handleOpenEmergency();
+            }}
+            onSpeak={this.speakText}
+            onStop={() => this.stopAllSpeech(false)}
+            onOpenManagement={
+              !this.props.demoMode
+                ? () => {
+                    this.stopAllSpeech(true);
+                    this.refreshLocalStores();
+                    this.setState({
+                      passportOpen: false,
+                      managementOpen: true
+                    });
+                  }
+                : null
+            }
           />
 
           {this.state.emergencyOpen && (

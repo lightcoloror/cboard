@@ -262,7 +262,37 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.Board__receiveHeadActions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.Board__receivePassportBtn {
+  flex: 0 0 auto;
+  min-width: 48px;
+  min-height: 48px;
+  height: 48px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1.5px solid #76828a;
+  background: #ffffff;
+  color: #12497a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 
 .Board__receiveHeadLead {

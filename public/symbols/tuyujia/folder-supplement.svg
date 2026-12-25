@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="tyj-folder-supplement-title">
+  <title id="tyj-folder-supplement-title">通用补图</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Back folder tab and pocket -->
+    <path d="M 28 72 C 28 58, 38 48, 52 48 L 102 48 C 110 48, 116 52, 121 59 L 130 72 L 204 72 C 218 72, 228 82, 228 96 L 228 198 C 228 212, 218 222, 204 222 L 52 222 C 38 222, 28 212, 28 198 Z" fill="#C7DAD4" stroke="#172230" stroke-width="8"/>
+    <!-- Picture card emerging from folder -->
+    <rect x="58" y="32" width="124" height="114" rx="14" fill="#FFFDF8" stroke="#172230" stroke-width="7.5"/>
+    <circle cx="92" cy="66" r="14" fill="#FBBF24" stroke="#172230" stroke-width="5.5"/>
+    <path d="M 70 128 L 106 88 L 132 114 L 150 96 L 168 128 Z" fill="#6EE7B7" stroke="#172230" stroke-width="6"/>
+    <!-- Front folder flap -->
+    <path d="M 28 118 C 28 107, 37 98, 48 98 L 208 98 C 219 98, 228 107, 228 118 L 228 198 C 228 212, 218 222, 204 222 L 52 222 C 38 222, 28 212, 28 198 Z" fill="#FFF7E8" stroke="#172230" stroke-width="8"/>
+    <!-- Plus badge for supplemental pictures -->
+    <circle cx="198" cy="184" r="34" fill="#DCF2E1" stroke="#172230" stroke-width="7.5"/>
+    <path d="M 198 166 L 198 202 M 180 184 L 216 184" fill="none" stroke="#172230" stroke-width="8.5"/>
+  </g>
+</svg>

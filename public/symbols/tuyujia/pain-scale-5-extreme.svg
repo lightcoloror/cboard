@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="tyj-pain-scale-5-title">
+  <title id="tyj-pain-scale-5-title">非常疼</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left temple pain throb marks -->
+    <path d="M 14 60 L 29 68 M 20 42 L 33 54" fill="none" stroke="#172230" stroke-width="6.5"/>
+    <!-- Ears -->
+    <circle cx="33" cy="115" r="14" fill="#FFE2DC" stroke="#172230" stroke-width="8"/>
+    <circle cx="187" cy="115" r="14" fill="#FFE2DC" stroke="#172230" stroke-width="8"/>
+    <!-- Rounded cushion head -->
+    <rect x="35" y="34" width="150" height="156" rx="69" fill="#FFE2DC" stroke="#172230" stroke-width="8"/>
+    <!-- Steep agonized eyebrows -->
+    <path d="M 61 72 L 97 92" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <path d="M 159 72 L 123 92" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <!-- Tightly squeezed shut eyes -->
+    <path d="M 63 100 L 94 112 L 63 124" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <path d="M 157 100 L 126 112 L 157 124" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <!-- Wide open crying agony mouth -->
+    <path d="M 80 156 C 85 131, 135 131, 140 156 C 143 170, 134 176, 110 176 C 86 176, 77 170, 80 156 Z" fill="#991B1B" stroke="#172230" stroke-width="7.5"/>
+    <path d="M 90 143 Q 110 139 130 143" fill="none" stroke="#FFFDF9" stroke-width="5"/>
+    <!-- Streaming high-contrast deep blue teardrops down outer cheeks -->
+    <path d="M 62 125 C 48 139, 43 151, 47 161 C 51 169, 64 169, 67 161 C 71 151, 67 139, 62 125 Z" fill="#0284C7" stroke="#172230" stroke-width="5.5"/>
+    <path d="M 158 125 C 153 139, 149 151, 153 161 C 156 169, 169 169, 173 161 C 177 151, 172 139, 158 125 Z" fill="#0284C7" stroke="#172230" stroke-width="5.5"/>
+    <!-- Prominent top-right warning triangle badge -->
+    <path d="M 203 18 Q 210 8 217 18 L 243 65 Q 249 77 236 77 L 184 77 Q 171 77 177 65 Z" fill="#FBBF24" stroke="#172230" stroke-width="7.5"/>
+    <path d="M 210 31 L 210 51" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <circle cx="210" cy="64.5" r="4.8" fill="#172230"/>
+    <!-- Stepped pain meter -->
+    <rect x="45" y="218" width="34" height="16" rx="6" fill="#991B1B" stroke="#172230" stroke-width="5"/>
+    <rect x="89" y="215" width="34" height="19" rx="6" fill="#991B1B" stroke="#172230" stroke-width="5"/>
+    <rect x="133" y="212" width="34" height="22" rx="6" fill="#991B1B" stroke="#172230" stroke-width="5"/>
+    <rect x="177" y="209" width="34" height="25" rx="6" fill="#991B1B" stroke="#172230" stroke-width="5"/>
+  </g>
+</svg>

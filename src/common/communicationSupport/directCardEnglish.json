@@ -50,5 +50,11 @@
   "聊天": "chat",
   "一会儿": "a little while",
   "开心果": "pistachios",
-  "递给我": "hand it to me"
+  "递给我": "hand it to me",
+  "不疼": "no pain",
+  "有一点疼": "mild pain",
+  "有些疼": "moderate pain",
+  "很疼": "severe pain",
+  "非常疼": "extreme pain",
+  "说不清": "hard to tell"
 }

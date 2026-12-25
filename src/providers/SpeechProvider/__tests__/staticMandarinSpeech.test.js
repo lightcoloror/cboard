@@ -66,3 +66,34 @@ test('a watchdog fallback reuses the element primed in the gesture for every cli
     global.fetch = originalFetch;
   }
 });
+
+test('U3-T05 plans offline static Mandarin MP3 clips on disk for all pain-scale phrases and body+pain combinations', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { planStaticMandarin } = require('../staticMandarinSpeech');
+  const publicDir = path.resolve(__dirname, '../../../../public');
+
+  const requiredPhrases = [
+    '不疼',
+    '有一点疼',
+    '有些疼',
+    '很疼',
+    '非常疼',
+    '我说不清有多疼',
+    '说不清',
+    '头 很疼',
+    '肚子 不疼'
+  ];
+
+  for (const phrase of requiredPhrases) {
+    const plan = planStaticMandarin(phrase);
+    expect(Array.isArray(plan)).toBe(true);
+    expect(plan.length).toBeGreaterThanOrEqual(1);
+    for (const clipUrl of plan) {
+      expect(clipUrl).toMatch(/^\/audio\/zh-CN\/[a-z0-9-]+\.mp3$/);
+      const diskPath = path.join(publicDir, clipUrl.replace(/^\//, ''));
+      expect(fs.existsSync(diskPath)).toBe(true);
+      expect(fs.statSync(diskPath).size).toBeGreaterThan(200);
+    }
+  }
+});

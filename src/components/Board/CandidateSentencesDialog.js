@@ -28,6 +28,9 @@ const MODAL_ONLY_SET = new Set([
   '现在要'
 ]);
 const FUNCTION_WORDS = new Set(['在', '的', '了', '着']);
+const COMPOUND_PAIN_SCALE_RE = /^(不疼|不痛|没有疼|有一点疼|有些疼|很疼|非常疼|说不清)$/;
+const COMPOUND_NEGATED_PAIN_RE = /^(不疼|不痛|没有疼)$/;
+const NON_NEGATION_BU_PREFIX_RE = /^(不舒服|我不舒服|不错)$/;
 
 function normalizeNegationCore(seq) {
   const nonNegTokens = seq.filter(
@@ -109,6 +112,15 @@ export function synthesizeNaturalBaseSentence(seq) {
     .filter(label => !FUNCTION_WORDS.has(label));
   if (!labels.length) return items.map(item => item.label.trim()).join('');
 
+  if (
+    labels.length === 2 &&
+    !/^(我|你|他|她)/.test(labels[0]) &&
+    COMPOUND_PAIN_SCALE_RE.test(labels[1])
+  ) {
+    const predicate = labels[1] === '说不清' ? '说不清有多疼' : labels[1];
+    return `我${labels[0]}${predicate}。`;
+  }
+
   const generated = generateCommunicationCandidateSentences(labels, 3);
   if (Array.isArray(generated) && generated[0]) {
     const first = generated[0];
@@ -129,15 +141,74 @@ export function buildCandidateSentenceBatch(seq, batch = 0) {
 
   const labels = items.map(t => t.label.trim());
   const joined = labels.join(' ');
-  const hasNeg = items.some(
-    t =>
-      NEGATION_SET.has(t.label.trim()) ||
-      /^(不|不要|不是|没|没有)/.test(t.label.trim())
+  const compoundNegPain = items.find(t =>
+    COMPOUND_NEGATED_PAIN_RE.test(t.label.trim())
   );
+  const hasBareNeg = items.some(t => {
+    const lbl = t.label.trim();
+    if (NON_NEGATION_BU_PREFIX_RE.test(lbl) || COMPOUND_NEGATED_PAIN_RE.test(lbl)) {
+      return false;
+    }
+    return NEGATION_SET.has(lbl) || /^(不|不要|不是|没|没有)/.test(lbl);
+  });
   const coreTokens = items
     .filter(t => !FUNCTION_WORDS.has(t.label.trim()))
     .slice(0, 4)
     .map(t => ({ id: t.id, label: t.label.trim(), image: t.image }));
+
+  if (compoundNegPain && !hasBareNeg) {
+    const subjectParts = labels.filter(
+      lbl => !COMPOUND_NEGATED_PAIN_RE.test(lbl) && lbl !== '我'
+    );
+    const bodyTarget = subjectParts.join('');
+    const negWord = compoundNegPain.label.trim();
+    const directText = bodyTarget
+      ? `我${bodyTarget}${negWord}。`
+      : `我现在${negWord}。`;
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: directText,
+            tag: '保留否定原意',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: bodyTarget
+              ? `我现在${bodyTarget}${negWord}，不用担心。`
+              : `我现在${negWord}，不用担心。`,
+            tag: '状态说明',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: bodyTarget
+              ? `不是${bodyTarget}疼，我是别的地方需要帮忙。`
+              : '不是疼，我是别的方面需要帮忙。',
+            tag: '排除纠偏',
+            tokens: coreTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: bodyTarget
+              ? `我已经${bodyTarget}${negWord}了，先休息一下。`
+              : `我已经${negWord}了，先休息一下。`,
+            tag: '舒缓报安',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: directText,
+            tag: '简短清晰',
+            tokens: coreTokens
+          }
+        ];
+  }
+
+  const hasNeg = hasBareNeg;
 
   if (hasNeg) {
     const negCard = items.find(t => /^(不|不要|不是|没)/.test(t.label.trim()));

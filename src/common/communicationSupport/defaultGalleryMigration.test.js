@@ -135,7 +135,7 @@ test('the root persistence migration uses version 13 and a repeat reload does no
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(13);
+  expect(rootConfig.version).toBe(14);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -433,4 +433,141 @@ test('version 12 adds the second body entry to unmodified medical defaults only'
     board: { ...before.board, syncMeta: { [body.id]: { isDeleted: true } } }
   };
   expect(boardMigrations[12](deleted)).toBe(deleted);
+});
+
+test('U3-T03 version 14 inserts the 6 pain-scale cards into unmodified legacy body boards only and never mutates custom or deleted body boards', () => {
+  const {
+    PAIN_SCALE_TILE_IDS,
+    migrateDefaultBodyPainScale
+  } = require('./defaultGalleryMigration');
+  const stockBody = boards.advanced.find(board => board.id === 'rJ3FTw2D6b');
+  const preU3LegacyTiles = (() => {
+    const nonPain = stockBody.tiles
+      .filter(tile => !PAIN_SCALE_TILE_IDS.includes(tile.id))
+      .map(tile => ({
+        ...tile,
+        backgroundColor: tile.loadBoard
+          ? 'rgb(187, 222, 251)'
+          : 'rgb(255, 241, 118)'
+      }));
+    // Simulate pre-v14 layout where secondary folder SJaeQA9aQ9K- sat near the end
+    const faceFolder = nonPain.find(tile => tile.id === 'SJaeQA9aQ9K-');
+    const withoutFolder = nonPain.filter(tile => tile.id !== 'SJaeQA9aQ9K-');
+    return [...withoutFolder.slice(0, 25), faceFolder, ...withoutFolder.slice(25)];
+  })();
+
+  const legacyBodyBoard = {
+    ...stockBody,
+    tiles: preU3LegacyTiles
+  };
+  const before = {
+    _persist: { version: 13 },
+    board: { boards: [legacyBodyBoard], syncMeta: {} }
+  };
+
+  const migrated = migrateDefaultBodyPainScale(before, boards.advanced);
+  const updatedTiles = migrated.board.boards[0].tiles;
+  const anchorIndex = updatedTiles.findIndex(tile => tile.id === 'H15lXC96m9Yb');
+  expect(
+    updatedTiles
+      .slice(anchorIndex + 1, anchorIndex + 1 + PAIN_SCALE_TILE_IDS.length)
+      .map(tile => tile.id)
+  ).toEqual([...PAIN_SCALE_TILE_IDS]);
+  // Idempotent on second invocation
+  expect(migrateDefaultBodyPainScale(migrated, boards.advanced)).toBe(migrated);
+
+  // Custom grid / fixed / edited / deleted body boards remain strictly untouched
+  for (const customBody of [
+    { ...legacyBodyBoard, isFixed: true },
+    { ...legacyBodyBoard, grid: { rows: 4, columns: 7, order: [] } },
+    { ...legacyBodyBoard, tiles: preU3LegacyTiles.slice(1) },
+    {
+      ...legacyBodyBoard,
+      tiles: [
+        { ...preU3LegacyTiles[0], label: '我的自定义部位' },
+        ...preU3LegacyTiles.slice(1)
+      ]
+    }
+  ]) {
+    const customState = { board: { boards: [customBody], syncMeta: {} } };
+    expect(migrateDefaultBodyPainScale(customState, boards.advanced)).toBe(
+      customState
+    );
+  }
+
+  const deletedState = {
+    board: {
+      boards: [legacyBodyBoard],
+      syncMeta: { rJ3FTw2D6b: { isDeleted: true } }
+    }
+  };
+  expect(migrateDefaultBodyPainScale(deletedState, boards.advanced)).toBe(
+    deletedState
+  );
+});
+
+test('U6-T06 version 14 upgrades legacy stock colors to pastel + #E3ECE9 folders while preserving custom user colors and personal boards', () => {
+  const stockRoot = boards.advanced.find(board => board.id === 'root');
+  const legacyRootTiles = stockRoot.tiles.map(tile => {
+    if (tile.id === 'HJVQMR9pX5F-') {
+      // Simulate user explicitly assigning a custom purple color to "是"
+      return { ...tile, backgroundColor: '#123456' };
+    }
+    if (tile.id === 'tuyujia-reviewed-common-link') {
+      return {
+        ...tile,
+        image: '/symbols/arasaac/reviewed-common/38057.png',
+        backgroundColor: '#bbdefb'
+      };
+    }
+    return {
+      ...tile,
+      backgroundColor: tile.loadBoard
+        ? 'rgb(187, 222, 251)'
+        : 'rgb(255, 241, 118)'
+    };
+  });
+  const personalTile = {
+    id: 'my-family-photo',
+    label: '老伴',
+    image: 'data:image/png;base64,cHJpdmF0ZQ==',
+    backgroundColor: '#abcdef'
+  };
+  const state = {
+    _persist: { version: 13 },
+    board: {
+      boards: [
+        { ...stockRoot, tiles: [...legacyRootTiles, personalTile] },
+        {
+          id: 'personal-board',
+          name: '家里的图板',
+          tiles: [{ id: 'p1', label: '家门口', backgroundColor: '#fff176' }]
+        }
+      ],
+      syncMeta: {}
+    }
+  };
+
+  const after = boardMigrations[14](state);
+  const migratedRoot = after.board.boards[0];
+  // User custom-colored stock tile preserved untouched
+  expect(
+    migratedRoot.tiles.find(t => t.id === 'HJVQMR9pX5F-').backgroundColor
+  ).toBe('#123456');
+  // Unmodified stock tiles upgraded to U6 pastel & #E3ECE9 + dedicated supplement SVG
+  expect(
+    migratedRoot.tiles.find(t => t.id === 'SkBQMRqpX5t-').backgroundColor
+  ).toBe('#FADAD8');
+  expect(
+    migratedRoot.tiles.find(t => t.id === 'tuyujia-reviewed-common-link')
+  ).toMatchObject({
+    image: '/symbols/tuyujia/folder-supplement.svg',
+    backgroundColor: '#E3ECE9'
+  });
+  // Personal tile and personal board preserved untouched
+  expect(migratedRoot.tiles.find(t => t.id === 'my-family-photo')).toBe(
+    personalTile
+  );
+  expect(after.board.boards[1]).toBe(state.board.boards[1]);
+  expect(boardMigrations[14](after)).toBe(after);
 });

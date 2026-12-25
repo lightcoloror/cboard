@@ -1,6 +1,7 @@
 import localForage from 'localforage';
 import { invalidateImageOperations } from './imageOperationEpoch';
 import { clearSavedPhraseUndoSession } from './savedPhraseUse';
+import { clearCommunicationPassport } from './communicationPassport';
 
 function resolveStorage(value) {
   try {
@@ -40,7 +41,9 @@ export function createBrowserLocalDeviceDataPort({
           throw new TypeError('IndexedDB storage is unavailable');
         }
         await indexedDbStorage.clear();
-        clearStorage(resolveStorage(localStorage));
+        const resolvedLocal = resolveStorage(localStorage);
+        clearCommunicationPassport({ storage: resolvedLocal, allScopes: true });
+        clearStorage(resolvedLocal);
         clearStorage(resolveStorage(sessionStorage));
         if (reloadAfterClear && typeof reload === 'function') reload();
         return {

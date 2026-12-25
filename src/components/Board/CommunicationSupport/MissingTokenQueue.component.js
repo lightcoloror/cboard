@@ -1,5 +1,10 @@
 import { reviewCue, visualHint } from '../../../common/communicationSupport/pictureReviewPolicy';
-import { GENERAL_PICTURE_BOARD_ID, resolvePictureDestination, resolveStoredPictureDestination } from '../../../common/communicationSupport/pictureDestination';
+import {
+  GENERAL_PICTURE_BOARD_ID,
+  resolvePictureDestination,
+  resolveStoredPictureDestination,
+  suggestPictureClassification
+} from '../../../common/communicationSupport/pictureDestination';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getSemanticCandidateHint } from '../../../common/communicationSupport/pictogramSemantics';
 import API, { resolveTrustedApiMediaUrl } from '../../../api';
@@ -564,23 +569,103 @@ export default function MissingTokenQueue({
                         {copy.privateImageScope}
                       </span>
                     )}
-                  {isPending && (
-                    <label className="CommunicationSupportPanel__pictureDestination">
-                      新图片的目标分类
-                      <select
-                        value={destinationFor(record)}
-                        disabled={Boolean(cachingRecordId || generatingRecordId || privateImageRecordId || generatedCandidate)}
-                        onChange={event => {
-                          const id = event.target.value;
-                          setDestinations(current => new Map(current).set(record.id, id));
-                        }}
-                      >
-                        {pictureDestinations.map(option => (
-                          <option key={option.id} value={option.id}>{option.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
+                  {isPending && (() => {
+                    const currentDest = destinationFor(record);
+                    const suggestion = suggestPictureClassification(
+                      record.normalizedToken,
+                      pictureDestinations
+                    );
+                    const chipOptions = Array.from(
+                      new Set([
+                        ...suggestion.candidateBoardIds,
+                        GENERAL_PICTURE_BOARD_ID
+                      ])
+                    )
+                      .map(id =>
+                        pictureDestinations.find(option => option.id === id)
+                      )
+                      .filter(Boolean)
+                      .slice(0, 4);
+                    const selectDisabled = Boolean(
+                      cachingRecordId ||
+                        generatingRecordId ||
+                        privateImageRecordId ||
+                        generatedCandidate
+                    );
+                    return (
+                      <div className="CommunicationSupportPanel__pictureDestinationWrap">
+                        {chipOptions.length > 0 && (
+                          <div
+                            className="CommunicationSupportPanel__destinationChips"
+                            role="group"
+                            aria-label="推荐目标文件夹快捷选择"
+                            style={{
+                              display: 'flex',
+                              gap: 6,
+                              overflowX: 'auto',
+                              marginBottom: 6
+                            }}
+                          >
+                            {chipOptions.map((chip, idx) => {
+                              const active = chip.id === currentDest;
+                              const isPrimary =
+                                idx === 0 &&
+                                chip.id === suggestion.primaryBoardId;
+                              return (
+                                <button
+                                  key={chip.id}
+                                  type="button"
+                                  disabled={selectDisabled}
+                                  aria-pressed={active}
+                                  style={{
+                                    minHeight: 48,
+                                    padding: '6px 12px',
+                                    borderRadius: 999,
+                                    border: active
+                                      ? '1.5px solid #1a4f8a'
+                                      : '1.5px solid #6e8b83',
+                                    background: active ? '#e2eefb' : '#e3ece9',
+                                    color: active ? '#1a4f8a' : '#1f2933',
+                                    fontWeight: 800,
+                                    whiteSpace: 'nowrap',
+                                    cursor: 'pointer'
+                                  }}
+                                  onClick={() =>
+                                    setDestinations(current =>
+                                      new Map(current).set(record.id, chip.id)
+                                    )
+                                  }
+                                >
+                                  {isPrimary
+                                    ? `★ 推荐：${chip.label}`
+                                    : chip.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <label className="CommunicationSupportPanel__pictureDestination">
+                          新图片的目标分类
+                          <select
+                            value={currentDest}
+                            disabled={selectDisabled}
+                            onChange={event => {
+                              const id = event.target.value;
+                              setDestinations(current =>
+                                new Map(current).set(record.id, id)
+                              );
+                            }}
+                          >
+                            {pictureDestinations.map(option => (
+                              <option key={option.id} value={option.id}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    );
+                  })()}
                   {record.status === 'resolved' && resolvedPictogram && (
                     <span className="CommunicationSupportPanel__meta">
                       目标分类：{pictureDestinations.find(option => option.id === resolveStoredPictureDestination(record, pictureDestinations))?.label}

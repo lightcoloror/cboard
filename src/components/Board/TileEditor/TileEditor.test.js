@@ -630,4 +630,77 @@ describe('TileEditor tests', () => {
       })
     );
   });
+
+  test('U6-T05 auto-follows word-class pastel colors on new tiles, locks manual ColorSelect overrides, unlocks on clear, and never auto-mutates existing tiles', () => {
+    const candidateBoards = [
+      { id: 'root', name: '首页', tiles: [] },
+      { id: 'HJmKTw2vT-', name: '饮品', tiles: [] },
+      { id: 'SkmWY6DhwpW', name: '医疗', tiles: [] },
+      { id: 'tuyujia-reviewed-common-v1', name: '通用补图', tiles: [] }
+    ];
+    const createWrapper = shallow(
+      <TileEditorComponent
+        {...props}
+        currentBoardId="root"
+        boards={candidateBoards}
+      />
+    );
+    const instance = createWrapper.instance();
+
+    // Starts with neutral pastel (never glaring yellow or pure white)
+    expect(createWrapper.state('tile').backgroundColor).toBe('#F4F5F2');
+    expect(createWrapper.state('selectedBackgroundColor')).toBe('');
+
+    // Typing labels dynamically updates pastelHex and renders >=48px 1-Tap destination chips
+    instance.handleLabelChange({ target: { value: '温开水' } });
+    createWrapper.update();
+    expect(createWrapper.state('tile').backgroundColor).toBe('#FDE8D0');
+    const chips = createWrapper.find('.TileEditor__destinationChip');
+    expect(chips.length).toBeGreaterThanOrEqual(1);
+    expect(chips.first().prop('style')).toMatchObject({ minHeight: 48 });
+    chips.last().simulate('click');
+    expect(createWrapper.state('destinationSelection')).toBeTruthy();
+
+    instance.handleLabelChange({ target: { value: '测血糖' } });
+    expect(createWrapper.state('tile').backgroundColor).toBe('#DCF2E1');
+
+    // Manual ColorSelect locks user choice across subsequent label edits
+    instance.handleColorChange({ target: { value: '#EDE4FA' } });
+    expect(createWrapper.state('selectedBackgroundColor')).toBe('#EDE4FA');
+    expect(createWrapper.state('tile').backgroundColor).toBe('#EDE4FA');
+    instance.handleLabelChange({ target: { value: '心慌' } });
+    expect(createWrapper.state('tile').backgroundColor).toBe('#EDE4FA');
+
+    // Clearing ColorSelect unlocks back to automatic word-class pastel color
+    instance.handleColorChange({ target: { value: '' } });
+    expect(createWrapper.state('selectedBackgroundColor')).toBe('');
+    expect(createWrapper.state('tile').backgroundColor).toBe('#FADAD8');
+
+    // Switching new tile to folder type assigns folder container #E3ECE9
+    instance.handleTypeChange(null, 'folder');
+    expect(createWrapper.state('tile').backgroundColor).toBe('#E3ECE9');
+
+    // Editing an existing tile never auto-overwrites its saved backgroundColor
+    const editWrapper = shallow(
+      <TileEditorComponent
+        {...props}
+        currentBoardId="root"
+        boards={candidateBoards}
+        editingTiles={[
+          {
+            id: 'existing-card',
+            label: '喝水',
+            type: 'button',
+            backgroundColor: '#FAF3C0'
+          }
+        ]}
+      />
+    );
+    editWrapper
+      .instance()
+      .handleLabelChange({ target: { value: '心慌' } });
+    expect(editWrapper.state('editingTiles')[0].backgroundColor).toBe(
+      '#FAF3C0'
+    );
+  });
 });

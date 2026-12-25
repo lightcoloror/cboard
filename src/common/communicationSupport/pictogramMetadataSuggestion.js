@@ -8,6 +8,7 @@ import {
   DEVICE_PRIVATE_PICTOGRAM_PROVIDER,
   normalizePictogramAttribution
 } from './pictogramAttribution';
+import { suggestPictureClassification } from './pictureDestination';
 
 export const PICTOGRAM_METADATA_SUGGESTION_LIMITS = Object.freeze({
   labelLength: 40,
@@ -132,7 +133,13 @@ export function buildPersonalPictogramTileDTO(value = {}) {
       mediaType: normalizeText(value.mediaType, 20),
       video: normalizeText(value.video, 2000),
       sound: normalizeText(value.sound, 2000),
-      backgroundColor: '#fff176',
+      backgroundColor:
+        normalizeText(value.backgroundColor, 40) ||
+        suggestPictureClassification({
+          label: suggestion.label,
+          synonyms: suggestion.synonyms,
+          category: suggestion.category || 'people'
+        }).pastelHex,
       communicationSynonyms: suggestion.synonyms.join(','),
       communicationCategory: suggestion.category,
       pictogramAttribution: createDevicePrivatePictogramAttribution({

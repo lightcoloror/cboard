@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import BoardMotionDialog from './BoardMotionDialog';
 import { DEFAULT_BOARD_ACCESSIBILITY } from './boardAccessibility';
+import { isScreenWakeLockSupported } from '../../common/communicationSupport/screenWakeLock';
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
@@ -42,6 +43,7 @@ export default function BoardMenuDrawer({
   navigationMenu,
   onOpenAccessibility,
   onOpenManagement,
+  onOpenPassport,
   onOpenGuide,
   accessibility,
   onAccessibilityChange,
@@ -53,7 +55,15 @@ export default function BoardMenuDrawer({
     if (activeTool) lastTool.current = activeTool;
   }, [activeTool]);
   const visibleTool = activeTool || lastTool.current;
-  const { tapDedupMs, touchRelease, leftHanded, beginnerMask } = accessibility;
+  const {
+    tapDedupMs,
+    touchRelease,
+    leftHanded,
+    beginnerMask,
+    keepScreenAwake
+  } = accessibility;
+  const screenAwakeEnabled = keepScreenAwake !== false;
+  const wakeLockSupported = isScreenWakeLockSupported();
   const handClass = leftHanded ? ' ExpressImeMenu--leftHanded' : '';
 
   function closeAll() {
@@ -173,6 +183,22 @@ export default function BoardMenuDrawer({
             </div>
 
             <h3>表达与备图工具</h3>
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              style={{ minHeight: 48 }}
+              disabled={updateInProgress}
+              onClick={() => {
+                closeAll();
+                if (onOpenPassport) onOpenPassport();
+              }}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="passportCard" size={22} />
+                <span>沟通护照（给对方看）</span>
+              </span>
+              <small>交流方式大字名片</small>
+            </button>
             {hasDeferredDraft && (
               <button
                 type="button"
@@ -270,6 +296,27 @@ export default function BoardMenuDrawer({
                 />
                 <span>新手精简（关闭即全显）</span>
               </label>
+              <label
+                className="BoardAccessibilitySettings__row"
+                style={{ minHeight: 48 }}
+              >
+                <input
+                  type="checkbox"
+                  checked={screenAwakeEnabled}
+                  onChange={event =>
+                    onAccessibilityChange('keepScreenAwake', event.target.checked)
+                  }
+                />
+                <ExpressImeIcon kind="screenAwake" size={20} />
+                <span>沟通时屏幕常亮</span>
+              </label>
+              <small role="note">
+                {!screenAwakeEnabled
+                  ? '已关闭，按设备系统设置自动熄屏'
+                  : wakeLockSupported
+                  ? '指图和等对方看屏时不熄屏，离开沟通页自动恢复'
+                  : '当前浏览器暂不支持自动常亮，点图与播报正常可用'}
+              </small>
             </fieldset>
             <button
               type="button"
@@ -639,12 +686,14 @@ BoardMenuDrawer.propTypes = {
   navigationMenu: PropTypes.node,
   onOpenAccessibility: PropTypes.func,
   onOpenManagement: PropTypes.func,
+  onOpenPassport: PropTypes.func,
   onOpenGuide: PropTypes.func,
   accessibility: PropTypes.shape({
     tapDedupMs: PropTypes.number,
     touchRelease: PropTypes.bool,
     leftHanded: PropTypes.bool,
-    beginnerMask: PropTypes.bool
+    beginnerMask: PropTypes.bool,
+    keepScreenAwake: PropTypes.bool
   }),
   onAccessibilityChange: PropTypes.func,
   demoMode: PropTypes.bool
@@ -677,6 +726,7 @@ BoardMenuDrawer.defaultProps = {
   navigationMenu: null,
   onOpenAccessibility: null,
   onOpenManagement: null,
+  onOpenPassport: null,
   onOpenGuide: null,
   accessibility: DEFAULT_BOARD_ACCESSIBILITY,
   onAccessibilityChange: () => {},

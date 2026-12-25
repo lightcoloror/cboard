@@ -384,6 +384,7 @@ class SymbolOutput extends PureComponent {
       onOpenFullShow,
       onOpenCandidates,
       onOpenClarification,
+      onOpenPassport,
       onSavePhrase,
       onSwitchToReceive,
       onNotify,
@@ -752,6 +753,23 @@ class SymbolOutput extends PureComponent {
             <button
               type="button"
               className="ExpressImeSheetItem"
+              style={{ minHeight: 48 }}
+              disabled={false}
+              onClick={() => {
+                this.setState({ moreSheetOpen: false });
+                if (onOpenPassport) onOpenPassport();
+              }}
+            >
+              <span className="ExpressImeSheetItem__lead">
+                <ExpressImeIcon kind="passportCard" size={22} />
+                <span>亮出沟通护照（交流名片）</span>
+              </span>
+              <small>请慢说 / 等我指图</small>
+            </button>
+
+            <button
+              type="button"
+              className="ExpressImeSheetItem"
               disabled={isEmpty}
               onClick={() => {
                 this.setState({ moreSheetOpen: false });
@@ -846,6 +864,7 @@ class SymbolOutput extends PureComponent {
       onOpenFullShow,
       onOpenCandidates,
       onOpenClarification,
+      onOpenPassport,
       onSavePhrase,
       onSwitchToReceive,
       onNotify,

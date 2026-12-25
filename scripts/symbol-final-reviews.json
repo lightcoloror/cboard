@@ -2114,18 +2114,21 @@
     "reviewGroup": "文本语境93",
     "uses": [
       {
-        "boardId": "root",
-        "tileId": "tuyujia-reviewed-common-link",
-        "usage": "navigation",
-        "id": "G01-014-0187",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "reviewed-common-38057",
         "usage": "card",
         "id": "G01-014-0188",
         "decision": "保留原义"
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "root",
+        "tileId": "tuyujia-reviewed-common-link",
+        "usage": "navigation",
+        "id": "G01-014-0187",
+        "decision": "已换专用文件夹图标",
+        "labelIndex": 0
       }
     ]
   },
