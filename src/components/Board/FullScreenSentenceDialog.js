@@ -54,6 +54,7 @@ export default function FullScreenSentenceDialog({
   confirmedCandidateId,
   isSpeaking,
   shortPhraseSegmentation,
+  isScannerActive,
   onClose,
   onEmergency,
   onSpeak,
@@ -110,7 +111,12 @@ export default function FullScreenSentenceDialog({
       onClose={onClose}
       disableEscapeKeyDown
       onKeyDown={event =>
-        handleDialogInput(event, { onBack: onClose, onStop, isSpeaking })
+        handleDialogInput(event, {
+          onBack: onClose,
+          onStop,
+          isSpeaking,
+          isScannerActive
+        })
       }
       aria-labelledby="expression-show-title"
       className="ExpressImeOverlayDialog"
@@ -357,6 +363,7 @@ FullScreenSentenceDialog.propTypes = {
   confirmedCandidateId: PropTypes.string,
   isSpeaking: PropTypes.bool,
   shortPhraseSegmentation: PropTypes.bool,
+  isScannerActive: PropTypes.bool,
   onEmergency: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onSpeak: PropTypes.func,
@@ -376,6 +383,7 @@ FullScreenSentenceDialog.defaultProps = {
   confirmedCandidateId: null,
   isSpeaking: false,
   shortPhraseSegmentation: false,
+  isScannerActive: false,
   onSpeak: null,
   onStop: null,
   onConfirmCandidate: null,

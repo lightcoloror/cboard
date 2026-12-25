@@ -804,6 +804,7 @@ export default function CandidateSentencesDialog({
   clarificationHint = '',
   auditionId,
   isSpeaking,
+  isScannerActive,
   autoReadEnabled,
   shortPhraseSegmentation,
   countdownSec,
@@ -837,6 +838,7 @@ export default function CandidateSentencesDialog({
   const handleDialogKeyDown = event =>
     handleDialogInput(event, {
       isSpeaking,
+      isScannerActive,
       onBack: onClose,
       onStop: onStopSpeech,
       onReject: !confirmedId && !rejected ? onRejectAll : undefined
@@ -1324,6 +1326,7 @@ CandidateSentencesDialog.propTypes = {
   clarificationHint: PropTypes.string,
   auditionId: PropTypes.string,
   isSpeaking: PropTypes.bool,
+  isScannerActive: PropTypes.bool,
   autoReadEnabled: PropTypes.bool,
   shortPhraseSegmentation: PropTypes.bool,
   countdownSec: PropTypes.number,
@@ -1357,6 +1360,7 @@ CandidateSentencesDialog.defaultProps = {
   rejected: false,
   auditionId: null,
   isSpeaking: false,
+  isScannerActive: false,
   autoReadEnabled: false,
   shortPhraseSegmentation: false,
   countdownSec: 0,

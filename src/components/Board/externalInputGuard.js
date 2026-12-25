@@ -128,6 +128,65 @@ export function isSpaceKey(event) {
   return event.key === ' ' || event.code === 'Space' || event.keyCode === 32;
 }
 
+function isHorizontalArrowKey(event) {
+  if (!event) return false;
+  return (
+    event.key === 'ArrowLeft' ||
+    event.key === 'ArrowRight' ||
+    event.code === 'ArrowLeft' ||
+    event.code === 'ArrowRight' ||
+    event.keyCode === 37 ||
+    event.keyCode === 39
+  );
+}
+
+function isNativeSpaceControl(target) {
+  if (!target || typeof target !== 'object') return false;
+  const tag = String(target.tagName || '').toUpperCase();
+  const type = String(target.type || '').toLowerCase();
+  const role =
+    typeof target.getAttribute === 'function'
+      ? target.getAttribute('role')
+      : target.role;
+  if (tag === 'INPUT' && (type === 'checkbox' || type === 'radio')) {
+    return true;
+  }
+  if (tag === 'SUMMARY') return true;
+  if (role === 'switch' || role === 'checkbox' || role === 'radio') {
+    return true;
+  }
+  if (
+    typeof target.closest === 'function' &&
+    target.closest('[role="switch"], [role="checkbox"], [role="radio"]')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isNativeHorizontalArrowControl(target) {
+  if (!target || typeof target !== 'object') return false;
+  const tag = String(target.tagName || '').toUpperCase();
+  const type = String(target.type || '').toLowerCase();
+  const role =
+    typeof target.getAttribute === 'function'
+      ? target.getAttribute('role')
+      : target.role;
+  if (tag === 'INPUT' && (type === 'radio' || type === 'range')) {
+    return true;
+  }
+  if (role === 'switch' || role === 'slider' || role === 'radiogroup') {
+    return true;
+  }
+  if (
+    typeof target.closest === 'function' &&
+    target.closest('[role="switch"], [role="slider"], [role="radiogroup"]')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function matchesBindingList(event, bindings) {
   if (!Array.isArray(bindings) || !bindings.length) return false;
   const key = event.key || '';
@@ -215,7 +274,7 @@ export function resolveExternalInputAction(event, options = {}) {
     return EXTERNAL_INPUT_ACTIONS.SELECT;
   }
 
-  if (allowSpaceNext && isSpaceKey(event)) {
+  if (allowSpaceNext && isSpaceKey(event) && !isNativeSpaceControl(event.target)) {
     return EXTERNAL_INPUT_ACTIONS.NEXT;
   }
 
@@ -279,6 +338,15 @@ export function consumeInput(event) {
 
 export function handleFocusAction(event, container, action) {
   if (action === EXTERNAL_INPUT_ACTIONS.NEXT || action === EXTERNAL_INPUT_ACTIONS.PREV) {
+    if (isSpaceKey(event) && isNativeSpaceControl(event.target)) {
+      return false;
+    }
+    if (
+      isHorizontalArrowKey(event) &&
+      isNativeHorizontalArrowControl(event.target)
+    ) {
+      return false;
+    }
     if (!moveFocusWithinContainer(container, action === EXTERNAL_INPUT_ACTIONS.NEXT ? 1 : -1)) {
       return false;
     }
@@ -297,13 +365,24 @@ export function handleFocusAction(event, container, action) {
   return true;
 }
 
-export function handleDialogInput(event, { onBack, onReject, onStop, isSpeaking } = {}) {
+export function handleDialogInput(
+  event,
+  {
+    onBack,
+    onReject,
+    onStop,
+    isSpeaking,
+    isScannerActive = false,
+    allowSpaceNext = isScannerActive
+  } = {}
+) {
   // React portal events can bubble through a background dialog in the React tree.
   if (!event.currentTarget.contains(event.target)) return;
   const action = resolveExternalInputAction(event, {
     inDialog: true,
     isSpeaking,
-    allowSpaceNext: true
+    isScannerActive: Boolean(isScannerActive),
+    allowSpaceNext: Boolean(allowSpaceNext)
   });
   const handler = {
     back: onBack,
@@ -315,7 +394,7 @@ export function handleDialogInput(event, { onBack, onReject, onStop, isSpeaking 
     handler();
   } else if (event.repeat && !isEditableTarget(event.target)) {
     consumeInput(event);
-  } else {
+  } else if (isScannerActive || allowSpaceNext) {
     const scope = event.currentTarget.querySelector('[role="dialog"]') ||
       event.currentTarget;
     handleFocusAction(event, scope, action);

@@ -20,6 +20,7 @@ export default function BoardMenuDrawer({
   open,
   onClose,
   onStopSpeech,
+  isSpeaking,
   hasWaitingUpdate,
   updateInProgress,
   updateFailed,
@@ -102,7 +103,14 @@ export default function BoardMenuDrawer({
         aria-label="更多功能与设置"
         className="ExpressImeDrawerDialog"
         disableEscapeKeyDown
-        onKeyDown={event => handleDialogInput(event, { onBack: closeAll, onStop: onStopSpeech })}
+        onKeyDown={event =>
+          handleDialogInput(event, {
+            onBack: closeAll,
+            onStop: onStopSpeech,
+            isSpeaking,
+            isScannerActive
+          })
+        }
         PaperProps={{ className: 'ExpressImeDrawerPaper' }}
       >
         <div className={`ExpressImeDrawerLayout${handClass}`}>
@@ -508,6 +516,15 @@ export default function BoardMenuDrawer({
         onClose={() => setActiveTool(null)}
         aria-label="辅助工具与设置"
         className="ExpressImeOverlayDialog"
+        disableEscapeKeyDown
+        onKeyDown={event =>
+          handleDialogInput(event, {
+            onBack: () => setActiveTool(null),
+            onStop: onStopSpeech,
+            isSpeaking,
+            isScannerActive
+          })
+        }
       >
         <div className={`ExpressImeCandPage${handClass}`}>
           <header className="ExpressImeFullscreen__head">
@@ -706,6 +723,7 @@ BoardMenuDrawer.propTypes = {
   open: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onStopSpeech: PropTypes.func,
+  isSpeaking: PropTypes.bool,
   hasWaitingUpdate: PropTypes.bool,
   updateInProgress: PropTypes.bool,
   updateFailed: PropTypes.bool,
@@ -762,6 +780,7 @@ BoardMenuDrawer.defaultProps = {
   onToggleHighContrast: null,
   audioStatus: null,
   onTestSpeech: null,
+  isSpeaking: false,
   hasWaitingUpdate: false,
   updateInProgress: false,
   updateFailed: false,

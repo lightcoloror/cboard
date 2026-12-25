@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import BoardMotionDialog from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
+import { handleDialogInput } from './externalInputGuard';
 
 const RECOVERY_SECONDS = 5;
 
@@ -13,6 +14,9 @@ export default function DraftRecoveryModal({
   open,
   draftCards,
   draftSentence,
+  isSpeaking,
+  isScannerActive,
+  onStop,
   onContinue,
   onDiscard
 }) {
@@ -58,6 +62,15 @@ export default function DraftRecoveryModal({
       onClose={onContinue}
       aria-labelledby="draft-recovery-title"
       className="ExpressImeModalDialog"
+      disableEscapeKeyDown
+      onKeyDown={event =>
+        handleDialogInput(event, {
+          onBack: onContinue,
+          onStop,
+          isSpeaking,
+          isScannerActive
+        })
+      }
     >
       <div className="ExpressImeModalCard">
         <div className="ExpressImeModalHero">
@@ -131,6 +144,9 @@ DraftRecoveryModal.propTypes = {
   open: PropTypes.bool,
   draftCards: PropTypes.arrayOf(PropTypes.object),
   draftSentence: PropTypes.string,
+  isSpeaking: PropTypes.bool,
+  isScannerActive: PropTypes.bool,
+  onStop: PropTypes.func,
   onContinue: PropTypes.func.isRequired,
   onDiscard: PropTypes.func.isRequired
 };
@@ -138,5 +154,8 @@ DraftRecoveryModal.propTypes = {
 DraftRecoveryModal.defaultProps = {
   open: false,
   draftCards: [],
-  draftSentence: ''
+  draftSentence: '',
+  isSpeaking: false,
+  isScannerActive: false,
+  onStop: null
 };

@@ -18,6 +18,7 @@ import {
 
 export default function EmergencyCommunicationDialog({
   open,
+  isScannerActive,
   onClose,
   onSpeak,
   onStop,
@@ -91,6 +92,7 @@ export default function EmergencyCommunicationDialog({
   function handleDialogKeyDown(event) {
     handleDialogInput(event, {
       isSpeaking: Boolean(selected && !stoppedNotice),
+      isScannerActive,
       onBack: closeDialog,
       onStop: () => {
         stopSpeech();
@@ -241,6 +243,7 @@ export default function EmergencyCommunicationDialog({
 
 EmergencyCommunicationDialog.propTypes = {
   open: PropTypes.bool,
+  isScannerActive: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSpeak: PropTypes.func.isRequired,
   onStop: PropTypes.func,
@@ -249,5 +252,6 @@ EmergencyCommunicationDialog.propTypes = {
 
 EmergencyCommunicationDialog.defaultProps = {
   open: false,
+  isScannerActive: false,
   onStop: null
 };

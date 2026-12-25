@@ -2684,29 +2684,50 @@ export class Board extends Component {
     if (!event.cancelable || !this.isBoardScannerActive() ||
         !(event.target instanceof Node) || isEditableTarget(event.target) ||
         hasOpenDialog() || !this.boardRootRef.current?.contains(event.target)) return;
+    const targetElement =
+      event.target instanceof Element ? event.target : event.target.parentElement;
+    if (
+      targetElement?.closest?.(
+        '.SymbolOutput__b2Btn--sos, .SymbolOutput__b2Btn--speaking, .Navbar__deactivateScanner, [data-scanner-passthrough]:not([data-scanner-passthrough="false"])'
+      )
+    ) {
+      return;
+    }
     consumeInput(event);
     this.scannerInputTarget.dispatchEvent(new Event(event.type, { cancelable: true }));
   };
 
   handleExternalInputKeyDown = event => {
     const root = this.boardRootRef.current;
-    if (!root || !(event.target instanceof Node) ||
-        (!root.contains(event.target) && event.target !== document.body)) return;
-    if (this.isAnyOverlayLocked() || isInsideDialog(event.target) || hasOpenDialog()) return;
+    if (!root || !(event.target instanceof Node)) return;
+    const targetInBoard =
+      root.contains(event.target) || event.target === document.body;
+    const targetInDialog = isInsideDialog(event.target);
+    if (!targetInBoard && !targetInDialog) return;
 
+    const overlayLocked =
+      this.isAnyOverlayLocked() || targetInDialog || hasOpenDialog();
     const isScannerActive = this.isBoardScannerActive();
+    const isSwitchNavActive = Boolean(this.props.scannerSettings?.active);
     const isSpeaking = this.props.isSpeaking || this.state.localSpeaking;
     const action = resolveExternalInputAction(event, {
       isScannerActive,
       isSpeaking,
-      allowSpaceNext: isScannerActive || this.state.coreMode === 'receive'
+      inDialog: overlayLocked,
+      allowSpaceNext:
+        !overlayLocked &&
+        (isScannerActive ||
+          (this.state.coreMode === 'receive' && isSwitchNavActive))
     });
 
+    // Global emergency stop (F8 / Pause / MediaStop, or Escape while speaking)
+    // must run before overlay/dialog early returns so unguarded dialogs cannot block it.
     if (action === EXTERNAL_INPUT_ACTIONS.STOP_SPEECH) {
       consumeInput(event);
       this.stopAllSpeech(false);
       return;
     }
+    if (!targetInBoard || overlayLocked) return;
     if (isEditableTarget(event.target)) return;
     if (shouldIgnoreKeyEvent(event)) {
       if (event.repeat) consumeInput(event);
@@ -2764,7 +2785,7 @@ export class Board extends Component {
         return;
       }
     }
-    if (this.state.coreMode === 'receive') {
+    if (this.state.coreMode === 'receive' && isSwitchNavActive) {
       handleFocusAction(event, root, action);
     }
   };
@@ -3905,6 +3926,7 @@ export class Board extends Component {
             onSafeUpdate={this.handleSafeUpdate}
             onClose={() => this.setState({ menuDrawerOpen: false })}
             onStopSpeech={() => this.stopAllSpeech(false)}
+            isSpeaking={isSpeakingNow}
             galleries={this.getAvailableGalleries()}
             activeGalleryId={
               this.getAvailableGalleries().find(
@@ -3984,6 +4006,7 @@ export class Board extends Component {
             shortPhraseSegmentation={Boolean(
               this.state.commMethodPrefs?.shortPhraseSegmentation
             )}
+            isScannerActive={Boolean(this.props.scannerSettings.active)}
             onClose={this.handleCloseFullShow}
             onEmergency={this.handleOpenEmergency}
             onSpeak={text => {
@@ -4011,6 +4034,7 @@ export class Board extends Component {
             clarificationHint={clarificationSignal.hintText}
             auditionId={this.state.candidateAuditionId}
             isSpeaking={isSpeakingNow}
+            isScannerActive={Boolean(this.props.scannerSettings.active)}
             autoReadEnabled={this.state.autoReadEnabled}
             shortPhraseSegmentation={Boolean(
               this.state.commMethodPrefs?.shortPhraseSegmentation
@@ -4051,6 +4075,9 @@ export class Board extends Component {
             open={this.state.draftModalOpen}
             draftCards={draftSnapshot?.outputSnapshot || []}
             draftSentence={draftSnapshot?.candidateSentences?.[0] || ''}
+            isSpeaking={isSpeakingNow}
+            isScannerActive={Boolean(this.props.scannerSettings.active)}
+            onStop={() => this.stopAllSpeech(false)}
             onContinue={this.handleDraftContinue}
             onDiscard={this.handleDraftDiscard}
           />
@@ -4085,6 +4112,7 @@ export class Board extends Component {
           {this.state.emergencyOpen && (
             <EmergencyCommunicationDialog
               open={this.state.emergencyOpen}
+              isScannerActive={Boolean(this.props.scannerSettings.active)}
               onClose={() => {
                 this.stopAllSpeech(false);
                 this.setState({ emergencyOpen: false });

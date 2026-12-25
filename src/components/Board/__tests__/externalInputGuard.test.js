@@ -8,6 +8,8 @@ import ReactDOM from 'react-dom';
 import { DndProvider } from 'react-dnd';
 import { TouchBackend } from 'react-dnd-touch-backend';
 import Board from '../Board.component';
+import BoardMenuDrawer from '../BoardMenuDrawer';
+import DraftRecoveryModal from '../DraftRecoveryModal';
 import SymbolOutput from '../Output/SymbolOutput/SymbolOutput';
 import AsymmetricModeSwitch from '../AsymmetricModeSwitch';
 import { Navbar } from '../Navbar/Navbar';
@@ -19,6 +21,7 @@ import {
   SAFE_SCANNER_MOVE_BACK_KEYCODES,
   SAFE_SCANNER_SELECT_KEYCODES,
   attachExternalInputLifecycle,
+  handleDialogInput,
   isEditableTarget,
   resolveExternalInputAction
 } from '../externalInputGuard';
@@ -706,5 +709,326 @@ describe('TASK05 external input guard (simulated keys only; real BT/USB hardware
       window.matchMedia = matchMedia;
       jest.useRealTimers();
     }
+  });
+
+  describe('Wave 16B-Fix P1 regressions', () => {
+    it('P1-1: preserves native Space and arrow keys outside scanning and on native controls in dialogs and receive mode', () => {
+      const container = document.createElement('div');
+      container.setAttribute('role', 'dialog');
+      const btn = document.createElement('button');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      details.appendChild(summary);
+      const sw = document.createElement('div');
+      sw.setAttribute('role', 'switch');
+      sw.tabIndex = 0;
+      const nextBtn = document.createElement('button');
+      container.append(btn, checkbox, radio, details, sw, nextBtn);
+      document.body.appendChild(container);
+
+      const fireDialogKey = (target, init, options) => {
+        const event = {
+          key: init.key,
+          code: init.code || init.key,
+          keyCode: init.keyCode || 0,
+          repeat: Boolean(init.repeat),
+          isComposing: Boolean(init.isComposing),
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+          target,
+          currentTarget: container,
+          preventDefault: jest.fn(),
+          stopPropagation: jest.fn()
+        };
+        handleDialogInput(event, options);
+        return event;
+      };
+
+      try {
+        // Non-scanning dialog: Space & Arrow keys must NOT be hijacked.
+        btn.focus();
+        expect(fireDialogKey(btn, { key: ' ', code: 'Space', keyCode: 32 }).preventDefault).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(btn);
+        expect(fireDialogKey(btn, { key: 'ArrowRight' }).preventDefault).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(btn);
+        expect(fireDialogKey(checkbox, { key: ' ', code: 'Space', keyCode: 32 }).preventDefault).not.toHaveBeenCalled();
+        expect(fireDialogKey(radio, { key: ' ', code: 'Space', keyCode: 32 }).preventDefault).not.toHaveBeenCalled();
+        expect(fireDialogKey(summary, { key: ' ', code: 'Space', keyCode: 32 }).preventDefault).not.toHaveBeenCalled();
+        expect(fireDialogKey(sw, { key: 'ArrowLeft' }).preventDefault).not.toHaveBeenCalled();
+
+        // Scanning dialog: normal button advances on Space, native controls stay untouched.
+        btn.focus();
+        expect(fireDialogKey(btn, { key: ' ', code: 'Space', keyCode: 32 }, { isScannerActive: true }).preventDefault).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(checkbox);
+        expect(fireDialogKey(checkbox, { key: ' ', code: 'Space', keyCode: 32 }, { isScannerActive: true }).preventDefault).not.toHaveBeenCalled();
+        expect(fireDialogKey(radio, { key: ' ', code: 'Space', keyCode: 32 }, { isScannerActive: true }).preventDefault).not.toHaveBeenCalled();
+        expect(fireDialogKey(summary, { key: ' ', code: 'Space', keyCode: 32 }, { isScannerActive: true }).preventDefault).not.toHaveBeenCalled();
+        expect(fireDialogKey(sw, { key: ' ', code: 'Space', keyCode: 32 }, { isScannerActive: true }).preventDefault).not.toHaveBeenCalled();
+        expect(fireDialogKey(sw, { key: 'ArrowRight' }, { isScannerActive: true }).preventDefault).not.toHaveBeenCalled();
+      } finally {
+        container.remove();
+      }
+
+      // Board in receive mode with scanner OFF must not hijack Space or ArrowRight on AsymmetricModeSwitch.
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const matchMedia = window.matchMedia;
+      window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+      try {
+        act(() => {
+          ReactDOM.render(
+            <MemoryRouter>
+              <DndProvider backend={TouchBackend}>
+                <Board
+                  initialCoreMode="receive"
+                  board={testBoard}
+                  intl={baseIntl}
+                  output={[]}
+                  scannerSettings={{ active: false, delay: 2000, strategy: 'manual' }}
+                  onAddRemoveColumn={jest.fn()}
+                  onAddRemoveRow={jest.fn()}
+                />
+              </DndProvider>
+            </MemoryRouter>,
+            host
+          );
+        });
+        const modeSwitch = host.querySelector('[role="switch"]');
+        expect(modeSwitch).toBeTruthy();
+        modeSwitch.focus();
+        const plainBtn = document.createElement('button');
+        host.querySelector('.Board__expressImeRoot, [class*="Board"]').appendChild(plainBtn);
+        plainBtn.focus();
+
+        const btnArrow = new KeyboardEvent('keydown', {
+          key: 'ArrowRight',
+          code: 'ArrowRight',
+          bubbles: true,
+          cancelable: true
+        });
+        plainBtn.dispatchEvent(btnArrow);
+        expect(btnArrow.defaultPrevented).toBe(false);
+
+        const btnSpace = new KeyboardEvent('keydown', {
+          key: ' ',
+          code: 'Space',
+          keyCode: 32,
+          bubbles: true,
+          cancelable: true
+        });
+        plainBtn.dispatchEvent(btnSpace);
+        expect(btnSpace.defaultPrevented).toBe(false);
+
+        // AsymmetricModeSwitch itself must receive ArrowLeft and Space (not stopped in capture phase).
+        modeSwitch.focus();
+        let switchArrowReached = false;
+        modeSwitch.addEventListener('keydown', () => {
+          switchArrowReached = true;
+        }, { once: true });
+        act(() => {
+          modeSwitch.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'ArrowLeft',
+            code: 'ArrowLeft',
+            bubbles: true,
+            cancelable: true
+          }));
+        });
+        expect(switchArrowReached).toBe(true);
+        expect(modeSwitch.getAttribute('aria-checked')).toBe('false');
+      } finally {
+        act(() => ReactDOM.unmountComponentAtNode(host));
+        host.remove();
+        window.matchMedia = matchMedia;
+      }
+    });
+
+    it('P1-2: triggers STOP_SPEECH before overlay/dialog early return and wires DraftRecoveryModal & BoardMenuDrawer secondary dialog', () => {
+      const cancelSpeech = jest.fn();
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const unguardedDialog = document.createElement('div');
+      unguardedDialog.setAttribute('role', 'dialog');
+      const innerBtn = document.createElement('button');
+      unguardedDialog.appendChild(innerBtn);
+      document.body.appendChild(unguardedDialog);
+      const matchMedia = window.matchMedia;
+      window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+      try {
+        act(() => {
+          ReactDOM.render(
+            <MemoryRouter>
+              <DndProvider backend={TouchBackend}>
+                <Board
+                  initialCoreMode="express"
+                  board={testBoard}
+                  intl={baseIntl}
+                  output={[]}
+                  isSpeaking
+                  cancelSpeech={cancelSpeech}
+                  scannerSettings={{ active: false, delay: 2000, strategy: 'manual' }}
+                  onAddRemoveColumn={jest.fn()}
+                  onAddRemoveRow={jest.fn()}
+                />
+              </DndProvider>
+            </MemoryRouter>,
+            host
+          );
+        });
+
+        // Repeat and IME F8 inside unguarded dialog must NOT trigger stopSpeech.
+        innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8', code: 'F8', repeat: true, bubbles: true, cancelable: true }));
+        innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8', code: 'F8', isComposing: true, bubbles: true, cancelable: true }));
+        innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8', code: 'F8', keyCode: 229, bubbles: true, cancelable: true }));
+        expect(cancelSpeech).not.toHaveBeenCalled();
+
+        // F8, Pause, and MediaStop inside unguarded portaled dialog must trigger stopSpeech.
+        innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8', code: 'F8', bubbles: true, cancelable: true }));
+        innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Pause', code: 'Pause', bubbles: true, cancelable: true }));
+        innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'MediaStop', code: 'MediaStop', bubbles: true, cancelable: true }));
+        expect(cancelSpeech).toHaveBeenCalledTimes(3);
+      } finally {
+        act(() => ReactDOM.unmountComponentAtNode(host));
+        unguardedDialog.remove();
+        host.remove();
+        window.matchMedia = matchMedia;
+      }
+
+      // Verify DraftRecoveryModal & BoardMenuDrawer secondary tool dialog forward F8 to stop handler.
+      const onDraftStop = jest.fn();
+      const draftHost = document.createElement('div');
+      document.body.appendChild(draftHost);
+      try {
+        act(() => {
+          ReactDOM.render(
+            <DraftRecoveryModal
+              open
+              draftCards={[]}
+              draftSentence="喝水"
+              isSpeaking
+              onStop={onDraftStop}
+              onContinue={jest.fn()}
+              onDiscard={jest.fn()}
+            />,
+            draftHost
+          );
+        });
+        const draftBtn = document.getElementById('express-ime-draft-continue');
+        expect(draftBtn).toBeTruthy();
+        draftBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8', code: 'F8', bubbles: true, cancelable: true }));
+        expect(onDraftStop).toHaveBeenCalledTimes(1);
+      } finally {
+        act(() => ReactDOM.unmountComponentAtNode(draftHost));
+        draftHost.remove();
+      }
+
+      const onDrawerStop = jest.fn();
+      const drawerWrapper = shallow(
+        <BoardMenuDrawer
+          open
+          isSpeaking
+          onClose={jest.fn()}
+          onStopSpeech={onDrawerStop}
+          onSelectGallery={jest.fn()}
+        />
+      );
+      const dialogs = drawerWrapper.findWhere(node => typeof node.prop('onKeyDown') === 'function');
+      expect(dialogs).toHaveLength(2);
+      const fakeScope = document.createElement('div');
+      const fakeTarget = document.createElement('button');
+      fakeScope.appendChild(fakeTarget);
+      dialogs.at(1).prop('onKeyDown')({
+        key: 'F8',
+        code: 'F8',
+        target: fakeTarget,
+        currentTarget: fakeScope,
+        preventDefault: jest.fn(),
+        stopPropagation: jest.fn()
+      });
+      expect(onDrawerStop).toHaveBeenCalledTimes(1);
+    });
+
+    it('P1-3: passes direct clicks through on SOS, stop, deactivateScanner, and data-scanner-passthrough controls while scanning', () => {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+      HTMLElement.prototype.scrollIntoView = jest.fn();
+      const matchMedia = window.matchMedia;
+      window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+      const boardRef = React.createRef();
+      try {
+        act(() => {
+          ReactDOM.render(
+            <MemoryRouter>
+              <DndProvider backend={TouchBackend}>
+                <Board
+                  ref={boardRef}
+                  initialCoreMode="express"
+                  board={testBoard}
+                  intl={baseIntl}
+                  output={[]}
+                  scannerSettings={{ active: true, delay: 2000, strategy: 'manual' }}
+                  onAddRemoveColumn={jest.fn()}
+                  onAddRemoveRow={jest.fn()}
+                />
+              </DndProvider>
+            </MemoryRouter>,
+            host
+          );
+        });
+
+        const root = boardRef.current.boardRootRef.current;
+        const dispatchClick = el => {
+          const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+          el.dispatchEvent(ev);
+          return ev;
+        };
+
+        const sosClick = jest.fn();
+        const stopClick = jest.fn();
+        const deactClick = jest.fn();
+        const passClick = jest.fn();
+        const normalClick = jest.fn();
+
+        const sosBtn = document.createElement('button');
+        sosBtn.className = 'SymbolOutput__b2Btn SymbolOutput__b2Btn--sos';
+        sosBtn.addEventListener('click', sosClick);
+        const sosSpan = document.createElement('span');
+        sosBtn.appendChild(sosSpan);
+        const stopBtn = document.createElement('button');
+        stopBtn.className = 'SymbolOutput__b2Btn SymbolOutput__b2Btn--speaking';
+        stopBtn.addEventListener('click', stopClick);
+        const deactBtn = document.createElement('button');
+        deactBtn.className = 'Navbar__deactivateScanner';
+        deactBtn.addEventListener('click', deactClick);
+        const passBtn = document.createElement('button');
+        passBtn.setAttribute('data-scanner-passthrough', 'true');
+        passBtn.addEventListener('click', passClick);
+        const normalBtn = document.createElement('button');
+        normalBtn.addEventListener('click', normalClick);
+        root.append(sosBtn, stopBtn, deactBtn, passBtn, normalBtn);
+
+        expect(dispatchClick(sosSpan).defaultPrevented).toBe(false);
+        expect(sosClick).toHaveBeenCalledTimes(1);
+        expect(dispatchClick(stopBtn).defaultPrevented).toBe(false);
+        expect(stopClick).toHaveBeenCalledTimes(1);
+        expect(dispatchClick(deactBtn).defaultPrevented).toBe(false);
+        expect(deactClick).toHaveBeenCalledTimes(1);
+        expect(dispatchClick(passBtn).defaultPrevented).toBe(false);
+        expect(passClick).toHaveBeenCalledTimes(1);
+        expect(dispatchClick(normalBtn).defaultPrevented).toBe(true);
+        expect(normalClick).not.toHaveBeenCalled();
+      } finally {
+        act(() => ReactDOM.unmountComponentAtNode(host));
+        host.remove();
+        HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+        window.matchMedia = matchMedia;
+      }
+    });
   });
 });
