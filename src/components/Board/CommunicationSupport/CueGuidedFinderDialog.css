@@ -1,0 +1,213 @@
+.CueGuidedFinder__paper {
+  border-radius: 16px;
+  background: #ffffff;
+  color: #1c2430;
+  padding: 16px;
+}
+
+.CueGuidedFinder__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.CueGuidedFinder__title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.CueGuidedFinder__sentenceBanner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f2f6fb;
+  border: 1px solid #d5e2f2;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #1c2b3a;
+}
+
+.CueGuidedFinder__stepBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.CueGuidedFinder__btn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #1c2430;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.CueGuidedFinder__btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #64748b;
+}
+
+.CueGuidedFinder__btn:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.CueGuidedFinder__btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.CueGuidedFinder__stepBtn--active {
+  background: #e0edff;
+  border-color: #1d4ed8;
+  color: #1e3a8a;
+}
+
+.CueGuidedFinder__stepBtn--selected {
+  background: #e6f6ed;
+  border-color: #15803d;
+  color: #14532d;
+}
+
+.CueGuidedFinder__question {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.CueGuidedFinder__optionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.CueGuidedFinder__optionBtn {
+  min-height: 56px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.CueGuidedFinder__optionCount {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #475569;
+}
+
+.CueGuidedFinder__candidateGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.CueGuidedFinder__candidateCard {
+  min-height: 148px;
+  padding: 12px;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+}
+
+.CueGuidedFinder__candidateCard--focused {
+  background: #e0edff;
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.25);
+}
+
+.CueGuidedFinder__candidateImg {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+.CueGuidedFinder__candidateLabel {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.CueGuidedFinder__candidateHint {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #334155;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+
+.CueGuidedFinder__confirmBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #eff6ff;
+  border: 2px solid #93c5fd;
+}
+
+.CueGuidedFinder__primaryBtn {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.CueGuidedFinder__primaryBtn:hover:not(:disabled) {
+  background: #1e40af;
+  border-color: #1e40af;
+}
+
+.CueGuidedFinder__notice {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.CueGuidedFinder__emptyCard {
+  padding: 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px dashed #94a3b8;
+  text-align: center;
+}
+
+.CueGuidedFinder__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-start;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.CueGuidedFinder__returnBtn {
+  margin-left: auto;
+}

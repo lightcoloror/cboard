@@ -1,0 +1,390 @@
+{
+  "schemaVersion": 1,
+  "scope": "pilot-30-50",
+  "items": [
+    {
+      "tileId": "SJgvNRcpQ9KZ",
+      "imageHint": "/symbols/mulberry/remote_control.svg",
+      "locations": ["客厅"],
+      "purposes": ["看电视与通讯"],
+      "related": ["电视", "沙发"],
+      "differenceHint": "按按键换台调音"
+    },
+    {
+      "tileId": "B13UECcaXct-",
+      "imageHint": "/symbols/mulberry/iphone.svg",
+      "locations": ["客厅", "卧室", "外面"],
+      "purposes": ["看电视与通讯", "出门随身"],
+      "related": ["家人", "充电线"],
+      "differenceHint": "打电话发消息"
+    },
+    {
+      "tileId": "rkbI4A9TQcFW",
+      "imageHint": "/symbols/mulberry/computer_2.svg",
+      "locations": ["客厅", "卧室"],
+      "purposes": ["看电视与通讯"],
+      "related": ["桌子", "键盘"],
+      "differenceHint": "大屏台式屏幕"
+    },
+    {
+      "tileId": "BJI8EAq6X5tZ",
+      "imageHint": "/symbols/mulberry/headphones.svg",
+      "locations": ["客厅", "卧室"],
+      "purposes": ["看电视与通讯"],
+      "related": ["手机", "电脑"],
+      "differenceHint": "戴在耳朵上听"
+    },
+    {
+      "tileId": "S1XEHR9aX9Y-",
+      "imageHint": "/symbols/mulberry/lamp.svg",
+      "locations": ["客厅", "卧室"],
+      "purposes": ["休息与照明"],
+      "related": ["桌子", "床"],
+      "differenceHint": "打开屋里变亮"
+    },
+    {
+      "tileId": "H1xmS05pm9tZ",
+      "imageHint": "/symbols/mulberry/chair.svg",
+      "locations": ["客厅", "厨房"],
+      "purposes": ["休息与照明"],
+      "related": ["桌子", "沙发"],
+      "differenceHint": "单人坐的靠背椅"
+    },
+    {
+      "tileId": "r1V7rRcpXcYb",
+      "imageHint": "/symbols/mulberry/coffee_table.svg",
+      "locations": ["客厅"],
+      "purposes": ["休息与照明", "喝水与吃饭"],
+      "related": ["沙发", "水杯"],
+      "differenceHint": "沙发前矮桌子"
+    },
+    {
+      "tileId": "HJY7rC5p79Yb",
+      "imageHint": "/symbols/mulberry/door_2.svg",
+      "locations": ["客厅", "卧室", "卫生间"],
+      "purposes": ["休息与照明", "出门随身"],
+      "related": ["把手", "墙壁"],
+      "differenceHint": "进出房间开关"
+    },
+    {
+      "tileId": "ry9XB05aX9KZ",
+      "imageHint": "/symbols/mulberry/window.svg",
+      "locations": ["客厅", "卧室"],
+      "purposes": ["休息与照明"],
+      "related": ["窗帘", "外面"],
+      "differenceHint": "透气看外面的玻璃"
+    },
+    {
+      "tileId": "HJgNBR9aQqFZ",
+      "imageHint": "/symbols/mulberry/curtains.svg",
+      "locations": ["客厅", "卧室"],
+      "purposes": ["休息与照明"],
+      "related": ["窗户", "床"],
+      "differenceHint": "遮光拉合的布"
+    },
+    {
+      "tileId": "rkfNrCqpQ9tZ",
+      "imageHint": "/symbols/mulberry/blanket.svg",
+      "locations": ["卧室", "客厅"],
+      "purposes": ["休息与照明", "穿戴与保暖"],
+      "related": ["床", "被子"],
+      "differenceHint": "盖在身上保暖"
+    },
+    {
+      "tileId": "ByZEBCqpQ9FZ",
+      "imageHint": "/symbols/mulberry/single_bed.svg",
+      "locations": ["卧室", "医院"],
+      "purposes": ["休息与照明"],
+      "related": ["被子", "枕头"],
+      "differenceHint": "躺下睡觉的床"
+    },
+    {
+      "tileId": "HJryXRc675Yb",
+      "imageHint": "/symbols/mulberry/pyjamas.svg",
+      "locations": ["卧室"],
+      "purposes": ["休息与照明", "穿戴与保暖"],
+      "related": ["床", "被子"],
+      "differenceHint": "睡觉时穿的衣服"
+    },
+    {
+      "tileId": "B1PJXRcTm5tW",
+      "imageHint": "/symbols/mulberry/glasses.svg",
+      "locations": ["卧室", "客厅", "外面"],
+      "purposes": ["看电视与通讯", "出门随身"],
+      "related": ["眼睛", "书"],
+      "differenceHint": "透明镜片看清楚"
+    },
+    {
+      "tileId": "Syd1XRc67cFb",
+      "imageHint": "/symbols/mulberry/sunglasses.svg",
+      "locations": ["外面", "客厅"],
+      "purposes": ["穿戴与保暖", "出门随身"],
+      "related": ["眼睛", "太阳"],
+      "differenceHint": "深色镜片遮太阳"
+    },
+    {
+      "tileId": "SJp0z09TQ5KW",
+      "imageHint": "/symbols/mulberry/jacket.svg",
+      "locations": ["卧室", "外面"],
+      "purposes": ["穿戴与保暖", "出门随身"],
+      "related": ["衣柜", "门"],
+      "differenceHint": "出门外穿保暖"
+    },
+    {
+      "tileId": "HkTJXRc675K-",
+      "imageHint": "/symbols/mulberry/socks.svg",
+      "locations": ["卧室"],
+      "purposes": ["穿戴与保暖"],
+      "related": ["鞋子", "床"],
+      "differenceHint": "套在脚上保暖"
+    },
+    {
+      "tileId": "ryUxXCc6X9K-",
+      "imageHint": "/symbols/mulberry/trainers.svg",
+      "locations": ["客厅", "外面"],
+      "purposes": ["穿戴与保暖", "出门随身"],
+      "related": ["袜子", "门"],
+      "differenceHint": "出门走路穿的鞋"
+    },
+    {
+      "tileId": "S1DeQC5pX5YZ",
+      "imageHint": "/symbols/mulberry/scarf.svg",
+      "locations": ["卧室", "外面"],
+      "purposes": ["穿戴与保暖", "出门随身"],
+      "related": ["外套", "脖子"],
+      "differenceHint": "绕在脖子上挡风"
+    },
+    {
+      "tileId": "BJ9kmR5T79tZ",
+      "imageHint": "/symbols/mulberry/cap.svg",
+      "locations": ["卧室", "外面"],
+      "purposes": ["穿戴与保暖", "出门随身"],
+      "related": ["头", "太阳"],
+      "differenceHint": "戴在头上的帽"
+    },
+    {
+      "tileId": "SJSB4Rqp75Fb",
+      "imageHint": "/symbols/mulberry/mug_2.svg",
+      "locations": ["厨房", "客厅"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["水杯", "水"],
+      "differenceHint": "带把手的马克杯"
+    },
+    {
+      "tileId": "rJEBNRq6QctW",
+      "imageHint": "/symbols/mulberry/glass_,_drinking.svg",
+      "locations": ["厨房", "客厅"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["水杯", "水"],
+      "differenceHint": "透明无把玻璃杯"
+    },
+    {
+      "tileId": "H1F5z09Tm5tb",
+      "imageHint": "/symbols/mulberry/straw.svg",
+      "locations": ["厨房", "医院"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["水杯", "水"],
+      "differenceHint": "细长管吸着喝"
+    },
+    {
+      "tileId": "B1MBN0cpQ5YZ",
+      "imageHint": "/symbols/mulberry/spoon.svg",
+      "locations": ["厨房"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["碗", "汤"],
+      "differenceHint": "舀汤喝粥用"
+    },
+    {
+      "tileId": "BJ_SVRcpQcFZ",
+      "imageHint": "/symbols/mulberry/bowl.svg",
+      "locations": ["厨房"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["勺子", "米饭"],
+      "differenceHint": "深口盛饭和汤"
+    },
+    {
+      "tileId": "ryXBVCcpX5FW",
+      "imageHint": "/symbols/mulberry/plate.svg",
+      "locations": ["厨房"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["桌子", "菜"],
+      "differenceHint": "浅平用来放菜"
+    },
+    {
+      "tileId": "rygrNA96Xqt-",
+      "imageHint": "/symbols/mulberry/fork.svg",
+      "locations": ["厨房"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["盘子", "碗"],
+      "differenceHint": "带齿叉取食物"
+    },
+    {
+      "tileId": "S1orNA967qY-",
+      "imageHint": "/symbols/mulberry/fridge.svg",
+      "locations": ["厨房"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["食物", "水"],
+      "differenceHint": "冷藏保鲜食物"
+    },
+    {
+      "tileId": "r19HE096mqtZ",
+      "imageHint": "/symbols/mulberry/cooker.svg",
+      "locations": ["厨房"],
+      "purposes": ["喝水与吃饭"],
+      "related": ["锅", "菜"],
+      "differenceHint": "点火做饭的灶台"
+    },
+    {
+      "tileId": "r1sESCqTQ9F-",
+      "imageHint": "/symbols/mulberry/paper_towel.svg",
+      "locations": ["厨房"],
+      "purposes": ["洗漱与清洁", "喝水与吃饭"],
+      "related": ["桌子", "水"],
+      "differenceHint": "擦手擦厨房灶台"
+    },
+    {
+      "tileId": "tuyujia-builtin-liquid-soap",
+      "imageHint": "/symbols/mulberry/liquid_soap.svg",
+      "locations": ["卫生间"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["洗手台", "水"],
+      "differenceHint": "按压瓶装液体皂"
+    },
+    {
+      "tileId": "SywVBAcTQ5tW",
+      "imageHint": "/symbols/mulberry/soap.svg",
+      "locations": ["卫生间"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["洗手台", "水"],
+      "differenceHint": "手拿的固体皂块"
+    },
+    {
+      "tileId": "HkSEB0cp75F-",
+      "imageHint": "/symbols/mulberry/toothbrush.svg",
+      "locations": ["卫生间"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["牙膏", "水杯"],
+      "differenceHint": "带毛用来刷牙"
+    },
+    {
+      "tileId": "H1UNrCc6mqKZ",
+      "imageHint": "/symbols/mulberry/toothpaste.svg",
+      "locations": ["卫生间"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["牙刷", "洗手台"],
+      "differenceHint": "挤在牙刷上的膏"
+    },
+    {
+      "tileId": "rJdVBR56mqYZ",
+      "imageHint": "/symbols/mulberry/towel.svg",
+      "locations": ["卫生间"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["水", "洗手台"],
+      "differenceHint": "擦脸擦手的布巾"
+    },
+    {
+      "tileId": "HkY4H0c6Qct-",
+      "imageHint": "/symbols/mulberry/comb.svg",
+      "locations": ["卫生间", "卧室"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["头发", "镜子"],
+      "differenceHint": "梳顺头发用"
+    },
+    {
+      "tileId": "ryaNSAq675YW",
+      "imageHint": "/symbols/mulberry/tissues.svg",
+      "locations": ["卫生间", "客厅", "卧室"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["桌子", "鼻子"],
+      "differenceHint": "盒装抽出来擦拭"
+    },
+    {
+      "tileId": "rJVrBC96m9Kb",
+      "imageHint": "/symbols/mulberry/toilet_roll.svg",
+      "locations": ["卫生间"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["马桶", "洗手台"],
+      "differenceHint": "成卷上厕所专用"
+    },
+    {
+      "tileId": "SkBBBCcamcY-",
+      "imageHint": "/symbols/mulberry/hairdryer.svg",
+      "locations": ["卫生间", "卧室"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["头发", "插头"],
+      "differenceHint": "吹热风干头发"
+    },
+    {
+      "tileId": "Hy0VSAc6m5F-",
+      "imageHint": "/symbols/mulberry/shampoo.svg",
+      "locations": ["卫生间"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["头发", "花洒"],
+      "differenceHint": "洗澡时洗头发用"
+    },
+    {
+      "tileId": "r1mpNRqaX5YZ",
+      "imageHint": "/symbols/mulberry/medicine.svg",
+      "locations": ["医院", "卧室"],
+      "purposes": ["吃药与照护"],
+      "related": ["药盒", "水杯"],
+      "differenceHint": "瓶装液体或通用药"
+    },
+    {
+      "tileId": "HyDTN05pX9KW",
+      "imageHint": "/symbols/mulberry/tablets.svg",
+      "locations": ["医院", "卧室"],
+      "purposes": ["吃药与照护"],
+      "related": ["药盒", "水杯"],
+      "differenceHint": "颗粒状固体药片"
+    },
+    {
+      "tileId": "BkkTVC96QqK-",
+      "imageHint": "/symbols/mulberry/inhaler.svg",
+      "locations": ["医院", "卧室"],
+      "purposes": ["吃药与照护"],
+      "related": ["药盒", "呼吸"],
+      "differenceHint": "对嘴喷雾助呼吸"
+    },
+    {
+      "tileId": "ryxsECq6mqKZ",
+      "imageHint": "/symbols/mulberry/wheelchair.svg",
+      "locations": ["医院", "外面"],
+      "purposes": ["吃药与照护", "出门随身"],
+      "related": ["门", "椅子"],
+      "differenceHint": "带轮子坐着推走"
+    },
+    {
+      "tileId": "BJ_xQCqaQqFZ",
+      "imageHint": "/symbols/mulberry/umbrella.svg",
+      "locations": ["外面", "客厅"],
+      "purposes": ["出门随身"],
+      "related": ["门", "雨"],
+      "differenceHint": "下雨出门撑在头顶"
+    },
+    {
+      "tileId": "SkFeQCcaXqK-",
+      "imageHint": "/symbols/mulberry/watch.svg",
+      "locations": ["卧室", "外面"],
+      "purposes": ["穿戴与保暖", "出门随身"],
+      "related": ["手腕", "时间"],
+      "differenceHint": "戴手腕看几点"
+    },
+    {
+      "tileId": "rkXgQR96X5tZ",
+      "imageHint": "/symbols/mulberry/purse.svg",
+      "locations": ["外面", "客厅"],
+      "purposes": ["出门随身"],
+      "related": ["手机", "门"],
+      "differenceHint": "装随身小东西"
+    },
+    {
+      "tileId": "r19ErRcpQqFW",
+      "imageHint": "/symbols/mulberry/nail_clippers.svg",
+      "locations": ["卫生间", "卧室"],
+      "purposes": ["洗漱与清洁"],
+      "related": ["手指", "桌子"],
+      "differenceHint": "剪短手指脚趾甲"
+    }
+  ]
+}
