@@ -93,6 +93,7 @@ const EXACT_LABEL_ROLE_MAP = Object.freeze({
   // negation
   不要: PREDICTION_ROLES.negation,
   不: PREDICTION_ROLES.negation,
+  不疼: PREDICTION_ROLES.negation,
   不对: PREDICTION_ROLES.negation,
   不是这个: PREDICTION_ROLES.negation,
   我不喜欢: PREDICTION_ROLES.negation,
@@ -251,6 +252,10 @@ const EXACT_LABEL_ROLE_MAP = Object.freeze({
   痛: PREDICTION_ROLES.symptom,
   疼: PREDICTION_ROLES.symptom,
   我这里疼: PREDICTION_ROLES.symptom,
+  有一点疼: PREDICTION_ROLES.symptom,
+  有些疼: PREDICTION_ROLES.symptom,
+  很疼: PREDICTION_ROLES.symptom,
+  非常疼: PREDICTION_ROLES.symptom,
   我不舒服: PREDICTION_ROLES.symptom,
   不舒服: PREDICTION_ROLES.symptom,
   肚子疼: PREDICTION_ROLES.symptom,
@@ -302,6 +307,7 @@ const EXACT_LABEL_ROLE_MAP = Object.freeze({
   一点: PREDICTION_ROLES.pragmatic,
   一会儿: PREDICTION_ROLES.pragmatic,
   和: PREDICTION_ROLES.pragmatic,
+  说不清: PREDICTION_ROLES.pragmatic,
 
   // question
   什么: PREDICTION_ROLES.question,
@@ -1242,6 +1248,10 @@ const GENERIC_BODY_PART_ANCHORS = Object.freeze([
   ['我不舒服'],
   ['痒'],
   ['药'],
+  ['有一点疼'],
+  ['很疼'],
+  ['不疼'],
+  ['说不清'],
   ['吃药'],
   ['请叫医生'],
   ['帮帮我', '帮忙'],
@@ -1351,9 +1361,15 @@ export function computeSlotPenalty(seqCtx, candidate) {
       seqCtx.lastRole === PREDICTION_ROLES.body_part ||
       seqCtx.clauseCompleted
     ) {
+      const allowBodyNoPain =
+        seqCtx.lastRole === PREDICTION_ROLES.body_part &&
+        !seqCtx.hasModal &&
+        !seqCtx.clauseCompleted &&
+        candLabel === '不疼';
       if (
-        candRole === PREDICTION_ROLES.negation ||
-        candRole === PREDICTION_ROLES.modal
+        !allowBodyNoPain &&
+        (candRole === PREDICTION_ROLES.negation ||
+          candRole === PREDICTION_ROLES.modal)
       ) {
         return 100;
       }
@@ -1506,7 +1522,13 @@ export function computeSlotTransitionScore(seqCtx, candidate) {
       return 0;
 
     case PREDICTION_ROLES.body_part:
-      if (candRole === PREDICTION_ROLES.symptom) return 1.0;
+      if (
+        candRole === PREDICTION_ROLES.symptom ||
+        candLabel === '不疼' ||
+        candLabel === '说不清'
+      ) {
+        return 1.0;
+      }
       if (
         candLabel === '请叫医生' ||
         candLabel === '我想上厕所' ||

@@ -68,6 +68,7 @@ import {
 import PersonalImageManager from './PersonalImageManager.component';
 import LifeContextFilter from './LifeContextFilter.component';
 import StuckWordsPanel from './StuckWordsPanel.component';
+import { CommunicationPassportSettingsSection } from './CommunicationPassportDialog.component';
 
 function downloadText(filename, text, type) {
   if (
@@ -139,7 +140,8 @@ export default function CommunicationManagementDialog({
         'correction-memory',
         'device-data',
         'matching-diagnostics',
-        'stuck-words'
+        'stuck-words',
+        'passport'
       ]),
     []
   );
@@ -947,6 +949,13 @@ export default function CommunicationManagementDialog({
           >
             卡壳词（7天）
           </Button>
+          <Button
+            color="primary"
+            variant={activeTab === 'passport' ? 'contained' : 'outlined'}
+            onClick={() => setActiveTab('passport')}
+          >
+            沟通名片设置
+          </Button>
         </div>
 
         {notice && (
@@ -1327,6 +1336,8 @@ export default function CommunicationManagementDialog({
               '已批准历史规则。'
             )}
           </div>
+        ) : activeTab === 'passport' ? (
+          <CommunicationPassportSettingsSection />
         ) : activeTab === 'matching-diagnostics' ? (
           <div className="CommunicationSupportPanel__diagnostics">
             <p className="CommunicationSupportPanel__managementHint">

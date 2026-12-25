@@ -848,7 +848,8 @@ describe('Board accessibility settings', () => {
       tapDedupMs: 0,
       touchRelease: false,
       leftHanded: false,
-      beginnerMask: false
+      beginnerMask: false,
+      keepScreenAwake: true
     });
     expect(wrapper.find('.Board--leftHanded')).toHaveLength(0);
     expect(keys(gridChildren(wrapper))).toEqual(tiles.map(tile => tile.id));
@@ -888,16 +889,18 @@ describe('Board accessibility settings', () => {
     expect(switches.map(input => input.prop('checked'))).toEqual([
       false,
       false,
-      false
+      false,
+      true
     ]);
-    switches.forEach(input =>
-      input.simulate('change', { target: { checked: true } })
+    switches.forEach((input, idx) =>
+      input.simulate('change', { target: { checked: idx < 3 } })
     );
     expect(onAccessibilityChange.mock.calls).toEqual([
       ['tapDedupMs', 250],
       ['touchRelease', true],
       ['leftHanded', true],
-      ['beginnerMask', true]
+      ['beginnerMask', true],
+      ['keepScreenAwake', false]
     ]);
     drawer.unmount();
   });
@@ -1000,7 +1003,8 @@ describe('Board accessibility settings', () => {
       tapDedupMs: 450,
       touchRelease: true,
       leftHanded: true,
-      beginnerMask: true
+      beginnerMask: true,
+      keepScreenAwake: true
     });
     setAccessibility(restored, 'leftHanded', false);
     expect(restored.find('.Board--leftHanded')).toHaveLength(0);
@@ -1850,5 +1854,103 @@ describe('Board accessibility settings', () => {
       clearTimeout(instance.localSpeakTimer);
       board.unmount();
     }
+  });
+
+  test('U2-T06 opens Communication Passport from empty-sentence drawer, More sheet, and receive sticky header without altering the 5-key bar or adding quick example phrases', () => {
+    const SymbolOutputReal = require('../Output/SymbolOutput/SymbolOutput').default;
+    const onOpenPassport = jest.fn();
+    const symbolBar = mount(
+      <SymbolOutputReal
+        imeLayout
+        symbols={[]}
+        onOpenEmergency={jest.fn()}
+        onOpenPassport={onOpenPassport}
+      />
+    );
+    const b2Btns = symbolBar.find('.SymbolOutput__b2Btn');
+    expect(b2Btns.map(btn => btn.text())).toEqual([
+      '求助',
+      '播报',
+      '给TA看',
+      '删一个',
+      '更多'
+    ]);
+    b2Btns.at(4).simulate('click');
+    symbolBar.update();
+    const passportSheetAction = symbolBar
+      .find('button.ExpressImeSheetItem')
+      .filterWhere(node => node.text().includes('亮出沟通护照'));
+    expect(passportSheetAction).toHaveLength(1);
+    expect(passportSheetAction.prop('disabled')).toBe(false);
+    passportSheetAction.simulate('click');
+    expect(onOpenPassport).toHaveBeenCalledTimes(1);
+    symbolBar.unmount();
+
+    // Open from L1 drawer when output is empty
+    const onDrawerPassport = jest.fn();
+    const drawerDom = mount(
+      <MemoryRouter>
+        <BoardMenuDrawer
+          open
+          output={[]}
+          onClose={jest.fn()}
+          onSelectGallery={jest.fn()}
+          onOpenPassport={onDrawerPassport}
+        />
+      </MemoryRouter>
+    );
+    const drawerPassportBtn = drawerDom
+      .find('button.ExpressImeDrawerRow')
+      .filterWhere(node => node.text().includes('沟通护照（给对方看）'));
+    expect(drawerPassportBtn).toHaveLength(1);
+    drawerPassportBtn.simulate('click');
+    expect(onDrawerPassport).toHaveBeenCalledTimes(1);
+    drawerDom.unmount();
+
+    const CommunicationPassportDialog = require('../CommunicationSupport/CommunicationPassportDialog.component').default;
+    const expressWrapper = render({ output: [] });
+    expressWrapper.find(BoardMenuDrawer).prop('onOpenPassport')();
+    expressWrapper.update();
+    expect(expressWrapper.state('passportOpen')).toBe(true);
+    expect(
+      expressWrapper.find(CommunicationPassportDialog).prop('open')
+    ).toBe(true);
+    expressWrapper.find(CommunicationPassportDialog).prop('onClose')();
+    expressWrapper.update();
+    expect(expressWrapper.state('passportOpen')).toBe(false);
+    expressWrapper.unmount();
+
+    const passportDom = mount(
+      <CommunicationPassportDialog
+        open
+        onClose={jest.fn()}
+        onEmergency={jest.fn()}
+        onSpeak={jest.fn()}
+        onStop={jest.fn()}
+      />
+    );
+    assertAllPatientControlsIconPairedAndClean(
+      document.body.querySelector('.CommunicationPassport')
+    );
+    passportDom.unmount();
+
+    // Open from receive mode sticky header without adding any preset example phrases
+    const receiveWrapper = render({ initialCoreMode: 'receive', output: [] });
+    const receivePassportBtn = receiveWrapper.find('.Board__receivePassportBtn');
+    const receiveSosBtn = receiveWrapper.find('.Board__receiveSosBtn');
+    expect(receivePassportBtn).toHaveLength(1);
+    expect(receiveSosBtn).toHaveLength(1);
+    expect(receivePassportBtn.text()).toContain('沟通名片');
+    for (const forbiddenExample of [
+      '现在先吃午饭',
+      '下午两点去康复室',
+      '今天感觉怎么样'
+    ]) {
+      expect(receiveWrapper.text()).not.toContain(forbiddenExample);
+    }
+    receivePassportBtn.simulate('click');
+    receiveWrapper.update();
+    expect(receiveWrapper.state('passportOpen')).toBe(true);
+    receiveWrapper.unmount();
   });
 });

@@ -1164,6 +1164,427 @@ export default function ExpressImeIcon({ kind, className, size }) {
           />
         </svg>
       );
+    case 'screenAwake':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect
+            x="4"
+            y="3"
+            width="16"
+            height="18"
+            rx="2.6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          <circle cx="12" cy="11.5" r="2.6" fill="currentColor" />
+          <path
+            d="M12 6.5v1.4M12 15.1v1.4M7 11.5h1.4M15.6 11.5H17M8.5 8l1 1M14.5 14l1 1M15.5 8l-1 1M9.5 14l-1 1"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case 'passportCard':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect
+            x="2.5"
+            y="4.5"
+            width="19"
+            height="15"
+            rx="3"
+            fill="currentColor"
+            opacity="0.16"
+          />
+          <rect
+            x="2.5"
+            y="4.5"
+            width="19"
+            height="15"
+            rx="3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+          />
+          <circle cx="8.5" cy="10.8" r="2.2" fill="currentColor" />
+          <path
+            d="M5.5 16c.6-1.8 1.8-2.6 3-2.6s2.4.8 3 2.6M13.5 9.5h5M13.5 13.5h4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case 'flipCard':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M20 11a8 8 0 0 0-13.8-5.5L4 7.8M4 3.5v4.5h4.5M4 13a8 8 0 0 0 13.8 5.5L20 16.2M15.5 16h4.5v4.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'passportHero':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 64 64"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M17 30c0-8.8 6.5-15 14.5-15S46 21.2 46 30c0 5.5-2.6 9.2-5.4 11.8-2.2 2-3.4 4.1-3.4 7.2 0 3.4-2.5 6-6 6-3 0-5.4-1.8-6.2-4.6"
+            fill="none"
+            stroke="#1f2933"
+            strokeWidth="3.6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M25.5 30.5c0-4 2.8-7 6.3-7 3.4 0 6.2 2.7 6.2 6.5 0 3-1.4 5.2-3.4 7"
+            fill="none"
+            stroke="#1f2933"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+          <circle
+            cx="47"
+            cy="46"
+            r="11.5"
+            fill="#dcf2e1"
+            stroke="#1b5e3c"
+            strokeWidth="3"
+          />
+          <path
+            d="m41.8 46.2 3.6 3.6 7-7.4"
+            fill="none"
+            stroke="#1b5e3c"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'passportSlow':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <circle
+            cx="24"
+            cy="24"
+            r="17"
+            fill="#ffffff"
+            stroke="#1f2933"
+            strokeWidth="2.8"
+          />
+          <path
+            d="M24 14v10l7 5"
+            fill="none"
+            stroke="#1b5e3c"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'passportOneQuestion':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect
+            x="6"
+            y="8"
+            width="36"
+            height="26"
+            rx="8"
+            fill="#ffffff"
+            stroke="#1f2933"
+            strokeWidth="2.8"
+          />
+          <path
+            d="M16 34l-3 7 9-7"
+            fill="#ffffff"
+            stroke="#1f2933"
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M20 16l3.5-2.2V28"
+            fill="none"
+            stroke="#b45309"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M30 16.5a3.2 3.2 0 0 1 6.2 1c0 2-3 2.6-3 4.5"
+            fill="none"
+            stroke="#1f2933"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          <circle cx="33.2" cy="26.8" r="1.7" fill="#1f2933" />
+        </svg>
+      );
+    case 'passportPointCard':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect
+            x="8"
+            y="6"
+            width="26"
+            height="22"
+            rx="4"
+            fill="#ffffff"
+            stroke="#1f2933"
+            strokeWidth="2.8"
+          />
+          <circle
+            cx="16"
+            cy="14"
+            r="3"
+            fill="#fce4f0"
+            stroke="#9d174d"
+            strokeWidth="2.2"
+          />
+          <path
+            d="M11 24l6-6 5 4 4-3 5 5"
+            fill="none"
+            stroke="#1f2933"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M26 24v12c0 3 2 5 5 5h5c3 0 5-2 5-5v-6a2.5 2.5 0 0 0-5 0v-2a2.5 2.5 0 0 0-5 0v-4a2.5 2.5 0 0 0-5 0Z"
+            fill="#fde8d0"
+            stroke="#1f2933"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'passportConfirm':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M37 22a13 13 0 0 0-22.4-9L11 16.5M11 10v7h7"
+            fill="none"
+            stroke="#5b21b6"
+            strokeWidth="3.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M11 26a13 13 0 0 0 22.4 9L37 31.5M37 38v-7h-7"
+            fill="none"
+            stroke="#1f2933"
+            strokeWidth="3.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="m19 24.5 3.6 3.6 7-7.4"
+            fill="none"
+            stroke="#1b5e3c"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'passportWrite':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect
+            x="8"
+            y="8"
+            width="24"
+            height="32"
+            rx="4"
+            fill="#ffffff"
+            stroke="#1f2933"
+            strokeWidth="2.8"
+          />
+          <path
+            d="M13 17h14M13 25h10"
+            fill="none"
+            stroke="#1f2933"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M28 33l10-14 4 3-10 14-5 1 1-4Z"
+            fill="#faf3c0"
+            stroke="#1f2933"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'passportQuiet':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <circle
+            cx="24"
+            cy="24"
+            r="17"
+            fill="#ffffff"
+            stroke="#1f2933"
+            strokeWidth="2.8"
+          />
+          <path
+            d="M24 14v20M17 19v10M31 20v8"
+            fill="none"
+            stroke="#1a4f8a"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case 'privacyLock':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect
+            x="4"
+            y="11"
+            width="16"
+            height="10"
+            rx="2.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+          />
+          <path
+            d="M8 11V7a4 4 0 0 1 8 0v4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <circle cx="12" cy="16" r="1.5" fill="currentColor" />
+        </svg>
+      );
+    case 'privacyUnlock':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect
+            x="4"
+            y="11"
+            width="16"
+            height="10"
+            rx="2.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+          />
+          <path
+            d="M8 11V7a4 4 0 0 1 7.5-1.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <circle cx="12" cy="16" r="1.5" fill="currentColor" />
+        </svg>
+      );
+    case 'shieldLocal':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M12 21s7-3.6 7-9.5V5.2L12 2.5 5 5.2v6.3C5 17.4 12 21 12 21Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <path
+            d="m9 12 2.1 2.1 4.2-4.4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
     case 'info':
     default:
       return (

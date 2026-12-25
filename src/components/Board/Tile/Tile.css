@@ -67,9 +67,14 @@
   z-index: -1;
 }
 
+.TileShape:not(.TileShape--folder)::before {
+  border: 1px solid #76828a;
+}
+
 .TileShape--folder::before {
   top: 10px;
   border-radius: 0 3px 3px 3px;
+  border: 1.5px solid #6e8b83;
 }
 
 .TileShape--folder::after {
@@ -80,8 +85,19 @@
   position: absolute;
   top: 0;
   left: 0;
+  border: 1.5px solid #6e8b83;
   border-bottom: 0;
   z-index: -1;
+}
+
+.Tile__folderBadge {
+  position: absolute;
+  top: 14px;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .Tile:focus-visible .TileShape::before,

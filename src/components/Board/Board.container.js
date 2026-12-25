@@ -19,7 +19,10 @@ import {
   showNotification,
   hideNotification
 } from '../Notifications/Notifications.actions';
-import { deactivateScanner } from '../../providers/ScannerProvider/ScannerProvider.actions';
+import {
+  activateScanner,
+  deactivateScanner
+} from '../../providers/ScannerProvider/ScannerProvider.actions';
 import {
   speak,
   cancelSpeech
@@ -174,8 +177,9 @@ export class BoardContainer extends Component {
      */
     showNotification: PropTypes.func,
     /**
-     * Deactivate Scanner
+     * Activate / Deactivate Scanner
      */
+    activateScanner: PropTypes.func,
     deactivateScanner: PropTypes.func,
     /**
      * Show display Settings
@@ -2105,6 +2109,7 @@ export class BoardContainer extends Component {
           output={this.props.output}
           intl={this.props.intl}
           scannerSettings={this.props.scannerSettings}
+          activateScanner={this.props.activateScanner}
           deactivateScanner={this.props.deactivateScanner}
           disableBackButton={disableBackButton}
           userData={this.props.userData}
@@ -2412,6 +2417,7 @@ const mapDispatchToProps = {
   cancelSpeech,
   showNotification,
   hideNotification,
+  activateScanner,
   deactivateScanner,
   verifyAndAddBoardCommunicator,
   updateApiObjects,

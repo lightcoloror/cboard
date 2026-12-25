@@ -31,3 +31,38 @@ test('root and medical entries both open the same edited default body board', ()
     expect(boardById(opened, opened.activeBoardId).tiles[0]).toEqual(editedTile);
   }
 });
+
+test('U3-T02 default body board includes 6 pastel pain-scale cards right after H15lXC96m9Yb via both root and medical entries', () => {
+  const { ALLOWED_PASTEL_CARD_HEX_SET } = require('../../../common/communicationSupport/pastelColorGate');
+  const defaults = boardReducer(undefined, {});
+  const boardById = (state, id) => state.boards.find(board => board.id === id);
+  const bodyBoard = boardById(defaults, BODY);
+  const anchorIdx = bodyBoard.tiles.findIndex(tile => tile.id === 'H15lXC96m9Yb');
+  expect(anchorIdx).toBeGreaterThanOrEqual(0);
+
+  const expectedIds = [
+    'tyj-pain-level-1',
+    'tyj-pain-level-2',
+    'tyj-pain-level-3',
+    'tyj-pain-level-4',
+    'tyj-pain-level-5',
+    'tyj-pain-level-unsure'
+  ];
+  const painSlice = bodyBoard.tiles.slice(anchorIdx + 1, anchorIdx + 1 + expectedIds.length);
+  expect(painSlice.map(t => t.id)).toEqual(expectedIds);
+  for (const tile of painSlice) {
+    expect(ALLOWED_PASTEL_CARD_HEX_SET.has(tile.backgroundColor)).toBe(true);
+    expect(tile.image).toMatch(/^\/symbols\/tuyujia\/pain-scale-.*\.svg$/);
+  }
+
+  for (const parent of ['root', MEDICAL]) {
+    const entry = boardById(defaults, parent).tiles.find(t => t.loadBoard === BODY);
+    const opened = boardReducer(defaults, { type: CHANGE_BOARD, boardId: entry.loadBoard });
+    const activeBody = boardById(opened, opened.activeBoardId);
+    expect(
+      activeBody.tiles
+        .filter(t => expectedIds.includes(t.id))
+        .map(t => t.id)
+    ).toEqual(expectedIds);
+  }
+});

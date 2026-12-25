@@ -5,6 +5,20 @@ import { createSavedPhraseImportService } from './savedPhraseManagement';
 import { createSavedPhraseUndoService, clearSavedPhraseUndoSession } from './savedPhraseUse';
 import { createBrowserStoragePort } from './storagePorts';
 import { createCommunicationPreferencesStore } from './communicationPreferencesStore';
+import {
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+  clearAllCommunicationMethodPreferences,
+  getActiveCommunicationMethodProfileId,
+  hasStoredCommunicationMethodPreferences,
+  isCommunicationMethodScannerOwner,
+  listCommunicationMethodProfiles,
+  loadCommunicationMethodPreferences,
+  resetCommunicationMethodPreferences,
+  saveCommunicationMethodPreferences,
+  setCommunicationMethodScannerOwner,
+  switchCommunicationMethodProfile,
+  updateCommunicationMethodPreferences
+} from './communicationMethodPreferences';
 import { createPictogramOrderingStore } from './pictogramOrderingStore';
 import { createRemotePreparedBoardsStore } from './remotePreparedBoardsStore';
 import {
@@ -143,6 +157,21 @@ function createDefaultPictogramOrderingStore() {
 function createDefaultRemotePreparedBoardsStore() {
   return createRemotePreparedBoardsStore(createDefaultStoragePort());
 }
+
+export {
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+  clearAllCommunicationMethodPreferences,
+  getActiveCommunicationMethodProfileId,
+  hasStoredCommunicationMethodPreferences,
+  isCommunicationMethodScannerOwner,
+  listCommunicationMethodProfiles,
+  loadCommunicationMethodPreferences,
+  resetCommunicationMethodPreferences,
+  saveCommunicationMethodPreferences,
+  setCommunicationMethodScannerOwner,
+  switchCommunicationMethodProfile,
+  updateCommunicationMethodPreferences
+};
 
 export const COMMUNICATION_PREFERENCES_CHANGED_EVENT =
   'cboard-communication-preferences-changed';

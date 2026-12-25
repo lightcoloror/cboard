@@ -11,8 +11,17 @@ import IconButton from '../IconButton';
 import Circle from './Circle';
 import messages from './ColorSelect.messages';
 import { HuePicker } from 'react-color';
+import { PASTEL_COLOR_SWATCH_ITEMS } from '../../../common/communicationSupport/pastelColorGate';
+
+const pastelLabelByHex = new Map(
+  PASTEL_COLOR_SWATCH_ITEMS.map(item => [item.hex, item.label])
+);
 
 const colorSchemes = [
+  {
+    name: '淡粉彩词性（推荐）',
+    colors: PASTEL_COLOR_SWATCH_ITEMS.map(item => item.hex)
+  },
   {
     name: 'Cboard',
     colors: ['#bbdefb', '#fff176', '#CE93D8', '#2196F3', '#4CAF50', '#E57373']
@@ -120,6 +129,11 @@ class ColorSelect extends React.Component {
                 key={color}
                 value={color}
                 style={radioItemStyle}
+                inputProps={
+                  pastelLabelByHex.has(color)
+                    ? { 'aria-label': pastelLabelByHex.get(color) }
+                    : undefined
+                }
                 icon={<Circle fill={color} />}
                 checkedIcon={<Circle fill={color} />}
               />

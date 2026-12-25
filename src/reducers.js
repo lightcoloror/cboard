@@ -23,6 +23,8 @@ import {
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateDefaultBodyLink,
+  migrateDefaultBodyPainScale,
+  migrateDefaultPastelColorScheme,
   migrateDefaultSpokenVocabulary,
   migrateDefaultMedicalLink,
   migrateConfirmedPictureChoices,
@@ -201,9 +203,11 @@ export const boardMigrations = {
   11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
   12: state => migrateDefaultBodyLink(state, previousAdvancedDefaults),
   13: state => migrateDefaultSpokenVocabulary(state, defaultsBeforeV15),
-  // Slot 14 is reserved for D1/U6 v14 migrations (68314dd4) so devices already
-  // persisted at v14 still run Wave 10B picture upgrades at v15 without collision.
-  14: state => state,
+  14: state =>
+    migrateDefaultPastelColorScheme(
+      migrateDefaultBodyPainScale(state, defaultsBeforeV15),
+      defaultsBeforeV15
+    ),
   15: state => migrateReviewedPictures(state, DEFAULT_BOARDS.advanced, 15)
 };
 

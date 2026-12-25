@@ -6,9 +6,12 @@ import keycode from 'keycode';
 import shortid from 'shortid';
 import { equals } from 'ramda';
 import {
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
   getCommunicationStorageScopeKey,
+  loadCommunicationMethodPreferences,
   loadPersonalImageRuntime
 } from '../../../common/communicationSupport/localData';
+import { resolveItemsWithRealPhotoPreference } from '../../../common/communicationSupport/communicationMethodPreferences';
 import { applyPersonalImagePreferencesToItems } from '../../../common/communicationSupport/personalImagePreferences';
 import { playExpressionOutput } from '../../../common/communicationSupport/expressionPlaybackCoordinator';
 import { createBrowserExpressionAudio } from '../../../common/communicationSupport/browserExpressionAudio';
@@ -50,6 +53,14 @@ export class OutputContainer extends Component {
     intl: intlShape,
     clickOutput: PropTypes.func.isRequired,
     leftHanded: PropTypes.bool,
+    preferRealPhotos: PropTypes.bool,
+    boards: PropTypes.arrayOf(PropTypes.object),
+    boardId: PropTypes.string,
+    personalImagePreferences: PropTypes.arrayOf(PropTypes.object),
+    personalImageIdentity: PropTypes.shape({
+      patientId: PropTypes.string,
+      workspaceId: PropTypes.string
+    }),
     /**
      * Array of symbols
      */
@@ -97,10 +108,56 @@ export class OutputContainer extends Component {
     outputScope: undefined,
     undoHistory: [],
     undoTarget: null,
-    isPlaybackActive: false
+    isPlaybackActive: false,
+    commMethodPreferRealPhotos: Boolean(
+      loadCommunicationMethodPreferences().preferRealPhotos
+    )
   };
 
   isMountedFlag = false;
+
+  handleCommunicationMethodPreferencesChanged = event => {
+    const nextPrefs =
+      (event && event.detail && event.detail.preferences) ||
+      loadCommunicationMethodPreferences();
+    this.setState({
+      commMethodPreferRealPhotos: Boolean(
+        nextPrefs && nextPrefs.preferRealPhotos
+      )
+    });
+  };
+
+  projectRealPhotosForOutput = items => {
+    if (!Array.isArray(items) || !items.length) {
+      return Array.isArray(items) ? items : [];
+    }
+    const propPrefs = Array.isArray(this.props.personalImagePreferences)
+      ? this.props.personalImagePreferences
+      : [];
+    const propIdentity = this.props.personalImageIdentity;
+    let runtime = null;
+    if (!propPrefs.length) {
+      try {
+        runtime = loadPersonalImageRuntime();
+      } catch (_) {
+        runtime = null;
+      }
+    }
+    const effectivePrefs = propPrefs.length
+      ? propPrefs
+      : (runtime && runtime.preferences) || [];
+    const effectiveIdentity =
+      propIdentity && propIdentity.patientId && propIdentity.workspaceId
+        ? propIdentity
+        : (runtime && runtime.identity) || propIdentity;
+    return resolveItemsWithRealPhotoPreference(items, {
+      preferRealPhotos: true,
+      personalImagePreferences: effectivePrefs,
+      personalImageIdentity: effectiveIdentity,
+      boards: Array.isArray(this.props.boards) ? this.props.boards : [],
+      boardId: this.props.boardId || ''
+    });
+  };
 
   componentDidMount() {
     this.isMountedFlag = true;
@@ -111,6 +168,12 @@ export class OutputContainer extends Component {
         this.stopPlayback(false);
       }
     });
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener(
+        COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+        this.handleCommunicationMethodPreferencesChanged
+      );
+    }
     document.addEventListener('keydown', this.handleRepeatLastSpokenSentence);
   }
   componentDidUpdate(previousProps) {
@@ -128,6 +191,12 @@ export class OutputContainer extends Component {
     this.isMountedFlag = false;
     if (this.unsubscribeSpeech) this.unsubscribeSpeech();
     if (this.playbackActive) this.stopPlayback();
+    if (typeof window !== 'undefined' && window.removeEventListener) {
+      window.removeEventListener(
+        COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+        this.handleCommunicationMethodPreferencesChanged
+      );
+    }
     document.removeEventListener(
       'keydown',
       this.handleRepeatLastSpokenSentence
@@ -498,6 +567,7 @@ export class OutputContainer extends Component {
       onOpenClarification,
       highlightClarification,
       clarificationHint,
+      onOpenPassport,
       onSavePhrase,
       onSwitchToReceive,
       onNotify
@@ -506,6 +576,13 @@ export class OutputContainer extends Component {
     const canUndo =
       this.state.undoHistory.length > 0 &&
       equals(output, this.state.undoTarget);
+    const effectivePreferRealPhotos =
+      typeof this.props.preferRealPhotos === 'boolean'
+        ? this.props.preferRealPhotos
+        : this.state.commMethodPreferRealPhotos;
+    const displaySymbols = effectivePreferRealPhotos
+      ? this.projectRealPhotosForOutput(this.state.translatedOutput)
+      : this.state.translatedOutput;
     return (
       <SymbolOutput
         imeLayout={imeLayout}
@@ -521,6 +598,7 @@ export class OutputContainer extends Component {
         onOpenClarification={onOpenClarification}
         highlightClarification={highlightClarification}
         clarificationHint={clarificationHint}
+        onOpenPassport={onOpenPassport}
         onSavePhrase={onSavePhrase}
         onSwitchToReceive={onSwitchToReceive}
         onNotify={onNotify}
@@ -536,7 +614,7 @@ export class OutputContainer extends Component {
         onClick={isLiveMode || imeLayout ? undefined : this.handleOutputClick}
         onKeyDown={this.handleOutputKeyDown}
         onSwitchLiveMode={this.handleSwitchLiveMode}
-        symbols={this.state.translatedOutput}
+        symbols={displaySymbols}
         isLiveMode={isLiveMode}
         tabIndex={tabIndex}
         navigationSettings={navigationSettings}
@@ -558,6 +636,21 @@ const mapStateToProps = ({ board, app, communicator, speech }, ownProps) => {
       personalImageRuntime.preferences,
       personalImageRuntime.identity
     ),
+    boards: Array.isArray(ownProps.boards)
+      ? ownProps.boards
+      : board && Array.isArray(board.boards)
+      ? board.boards
+      : [],
+    boardId: ownProps.boardId || (board && board.activeBoardId) || '',
+    personalImagePreferences: Array.isArray(ownProps.personalImagePreferences)
+      ? ownProps.personalImagePreferences
+      : personalImageRuntime.preferences,
+    personalImageIdentity:
+      ownProps.personalImageIdentity &&
+      ownProps.personalImageIdentity.patientId &&
+      ownProps.personalImageIdentity.workspaceId
+        ? ownProps.personalImageIdentity
+        : personalImageRuntime.identity,
     outputScope: JSON.stringify([
       getCommunicationStorageScopeKey(),
       app.userData &&

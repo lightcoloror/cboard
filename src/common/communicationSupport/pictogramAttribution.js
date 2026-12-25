@@ -28,7 +28,14 @@ const TUYUJIA_BUNDLED_VECTOR_IDS = [
   'call-doctor',
   'happy',
   'find',
-  'back-ache'
+  'back-ache',
+  'pain-scale-1-none',
+  'pain-scale-2-mild',
+  'pain-scale-3-moderate',
+  'pain-scale-4-severe',
+  'pain-scale-5-extreme',
+  'pain-scale-unsure',
+  'folder-supplement'
 ];
 
 function normalizeString(value) {

@@ -94,4 +94,57 @@ describe('CBoard expression playback core', () => {
       false
     );
   });
+
+  test('U3-T05 handles all 6 pain-scale tiles cleanly across single-card speech, multi-card sequence, and negated pain candidate synthesis', () => {
+    const {
+      buildCandidateSentenceBatch,
+      synthesizeNaturalBaseSentence
+    } = require('../../components/Board/CandidateSentencesDialog');
+
+    const painCases = [
+      ['tyj-pain-level-1', '不疼', '不疼'],
+      ['tyj-pain-level-2', '有一点疼', '有一点疼'],
+      ['tyj-pain-level-3', '有些疼', '有些疼'],
+      ['tyj-pain-level-4', '很疼', '很疼'],
+      ['tyj-pain-level-5', '非常疼', '非常疼'],
+      ['tyj-pain-level-unsure', '说不清', '我说不清有多疼']
+    ];
+
+    for (const [id, expectedLabel, expectedStandaloneSpeech] of painCases) {
+      const tile = stockTile(id);
+      expect(tile.label).toBe(expectedLabel);
+      expect(getTileSpeechText(tile)).toBe(expectedStandaloneSpeech);
+      expect(createExpressionPlaybackFrames([tile])).toEqual([
+        { type: 'speech', text: expectedStandaloneSpeech }
+      ]);
+      expect(
+        planStaticMandarin(expectedStandaloneSpeech).length
+      ).toBeGreaterThanOrEqual(1);
+    }
+
+    const belly = stockTile('HyHZX0cTX5YW'); // 肚子
+    const noPain = stockTile('tyj-pain-level-1'); // 不疼
+    const veryPain = stockTile('tyj-pain-level-4'); // 很疼
+    const unsurePain = stockTile('tyj-pain-level-unsure'); // 说不清
+
+    // Multi-card unsure uses literal label "说不清" instead of standalone full sentence
+    expect(getTileSpeechText(unsurePain, true)).toBe('说不清');
+    expect(createExpressionPlaybackFrames([belly, unsurePain])).toEqual([
+      { type: 'speech', text: '肚子 说不清' }
+    ]);
+
+    // [肚子] + [不疼] strictly preserves negation across playback, auto-read, and candidate synthesis
+    expect(createExpressionPlaybackFrames([belly, noPain])).toEqual([
+      { type: 'speech', text: '肚子 不疼' }
+    ]);
+    expect(
+      buildSelectedTileAutoReadPlan([belly, noPain], { enabled: true }).text
+    ).toBe('肚子 不疼');
+    expect(synthesizeNaturalBaseSentence([belly, noPain])).toBe('我肚子不疼。');
+    const negatedCandidates = buildCandidateSentenceBatch([belly, noPain]);
+    expect(negatedCandidates[0].text).toBe('我肚子不疼。');
+
+    // [肚子] + [很疼] synthesizes positive intense pain without accidental negation
+    expect(synthesizeNaturalBaseSentence([belly, veryPain])).toBe('我肚子很疼。');
+  });
 });

@@ -22,6 +22,7 @@ export default function CommunicationSupportFeature({
   onOpenGuide,
   receiverActive,
   managementRequested,
+  managementInitialTab,
   onCloseManagement,
   onManagedPhraseAction,
   clarificationRequest,
@@ -40,6 +41,7 @@ export default function CommunicationSupportFeature({
         onOpenGuide={onOpenGuide}
         receiverActive={receiverActive}
         managementRequested={managementRequested}
+        managementInitialTab={managementInitialTab}
         onCloseManagement={onCloseManagement}
         onManagedPhraseAction={onManagedPhraseAction}
         clarificationRequest={clarificationRequest}
@@ -77,6 +79,7 @@ CommunicationSupportFeature.propTypes = {
   onOverlayChange: PropTypes.func,
   receiverActive: PropTypes.bool,
   managementRequested: PropTypes.bool,
+  managementInitialTab: PropTypes.string,
   onCloseManagement: PropTypes.func,
   onManagedPhraseAction: PropTypes.func,
   clarificationRequest: PropTypes.object,

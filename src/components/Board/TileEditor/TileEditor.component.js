@@ -64,8 +64,13 @@ import { isLocalBoard } from '../Board.utils';
 import {
   GENERAL_PICTURE_BOARD_ID,
   getPictureDestinationOptions,
-  resolvePictureDestination
+  resolvePictureDestination,
+  suggestPictureClassification
 } from '../../../common/communicationSupport/pictureDestination';
+import {
+  PASTEL_FITZGERALD_COLORS,
+  PASTEL_FOLDER_CONTAINER_HEX
+} from '../../../common/communicationSupport/pastelColorGate';
 const NONE_VALUE = 'none';
 export const MAX_TILE_VIDEO_SIZE_BYTES = 8 * 1024 * 1024;
 export const MAX_TILE_VIDEO_DURATION_SECONDS = 10;
@@ -146,8 +151,8 @@ export class TileEditor extends Component {
     super(props);
 
     this.defaultTileColors = {
-      folder: '#bbdefb',
-      button: '#fff176',
+      folder: PASTEL_FOLDER_CONTAINER_HEX,
+      button: PASTEL_FITZGERALD_COLORS.misc_neutral,
       board: '#999999'
     };
 
@@ -295,6 +300,22 @@ export class TileEditor extends Component {
     };
   }
 
+  inferAutoButtonPastelHex(tile, intl = this.props.intl) {
+    if (!tile || tile.type !== 'button' || tile.loadBoard) {
+      return this.defaultTileColors.button;
+    }
+    const label = tile.labelKey && intl
+      ? intl.formatMessage({ id: tile.labelKey })
+      : tile.label;
+    const metadata = getCommunicationTileMetadata(tile);
+    return suggestPictureClassification({
+      label,
+      synonyms: metadata.synonyms,
+      category: metadata.category,
+      keyPath: tile.keyPath || tile.labelKey
+    }).pastelHex;
+  }
+
   updateNewTile(property, value) {
     return state => {
       let tile = { ...state.tile, [property]: value };
@@ -319,6 +340,19 @@ export class TileEditor extends Component {
           metadata.category = value;
         }
         tile = setCommunicationTileMetadata(tile, metadata);
+      }
+
+      if (
+        !state.selectedBackgroundColor &&
+        tile.type === 'button' &&
+        !tile.loadBoard &&
+        (property === 'label' ||
+          property === 'labelKey' ||
+          property === 'keyPath' ||
+          property === COMMUNICATION_TILE_METADATA_KEYS.category ||
+          property === COMMUNICATION_TILE_METADATA_KEYS.synonyms)
+      ) {
+        tile.backgroundColor = this.inferAutoButtonPastelHex(tile);
       }
 
       return { ...state, tile };
@@ -664,16 +698,32 @@ export class TileEditor extends Component {
       if (!suggestion) {
         throw new Error('Invalid pictogram metadata suggestion');
       }
-      this.setState(state => ({
-        tile:
-          state.tile.type === 'button'
-            ? applyPictogramMetadataSuggestionToTile(state.tile, suggestion)
-            : state.tile,
-        isMetadataSuggestionLoading: false,
-        metadataSuggestionStatus: intl.formatMessage(
-          messages.metadataSuggestionApplied
-        )
-      }));
+      this.setState(state => {
+        if (state.tile.type !== 'button') {
+          return {
+            isMetadataSuggestionLoading: false,
+            metadataSuggestionStatus: intl.formatMessage(
+              messages.metadataSuggestionApplied
+            )
+          };
+        }
+        const suggestedTile = applyPictogramMetadataSuggestionToTile(
+          state.tile,
+          suggestion
+        );
+        if (!state.selectedBackgroundColor && !suggestedTile.loadBoard) {
+          suggestedTile.backgroundColor = this.inferAutoButtonPastelHex(
+            suggestedTile
+          );
+        }
+        return {
+          tile: suggestedTile,
+          isMetadataSuggestionLoading: false,
+          metadataSuggestionStatus: intl.formatMessage(
+            messages.metadataSuggestionApplied
+          )
+        };
+      });
     } catch (error) {
       if (requestId !== this.metadataSuggestionRequestId || !guard()) return;
       const limitScope = getCommunicationEnhancementLimitScope(error);
@@ -1030,17 +1080,20 @@ export class TileEditor extends Component {
     if (type === 'folder') {
       backgroundColor = this.defaultTileColors.folder;
     }
-    const tile = {
+    const nextTile = {
       ...this.state.tile,
       linkedBoard: false,
       backgroundColor,
       loadBoard,
       type
     };
+    if (type === 'button') {
+      nextTile.backgroundColor = this.inferAutoButtonPastelHex(nextTile);
+    }
     this.setState({
-      tile,
+      tile: nextTile,
       linkedBoard: '',
-      selectedBackgroundColor: backgroundColor
+      selectedBackgroundColor: type === 'button' ? '' : backgroundColor
     });
   };
 
@@ -1077,16 +1130,24 @@ export class TileEditor extends Component {
   }
 
   handleColorChange = event => {
-    const color = event?.target?.value || '';
+    const rawColor = event?.target?.value || '';
+    const isEditing = Boolean(this.editingTile());
+    const autoOrDefault = isEditing
+      ? this.getOriginalTileBackground()
+      : this.getDefaultColor();
 
-    this.setState({ selectedBackgroundColor: color });
+    // Clicking Clear in ColorSelect passes defaultColor back; unlock manual override when clearing on a new button tile.
+    const shouldUnlockAuto =
+      !rawColor ||
+      (!isEditing &&
+        Boolean(this.state.selectedBackgroundColor) &&
+        rawColor === autoOrDefault &&
+        this.state.selectedBackgroundColor !== rawColor);
 
-    const backgroundColor =
-      color ||
-      (this.props.editingTiles.length
-        ? this.getOriginalTileBackground()
-        : this.getDefaultColor());
+    const lockedColor = shouldUnlockAuto ? '' : rawColor;
+    this.setState({ selectedBackgroundColor: lockedColor });
 
+    const backgroundColor = lockedColor || autoOrDefault;
     this.updateTileProperty('backgroundColor', backgroundColor);
   };
 
@@ -1095,6 +1156,9 @@ export class TileEditor extends Component {
       return this.defaultTileColors.folder;
     }
     if (this.currentTileProp('type') === 'button') {
+      if (!this.editingTile()) {
+        return this.inferAutoButtonPastelHex(this.state.tile);
+      }
       return this.defaultTileColors.button;
     }
     if (this.currentTileProp('type') === 'board') {
@@ -1219,6 +1283,31 @@ export class TileEditor extends Component {
     const isVideo = tileInView.mediaType === 'video';
     const destinationBoardId = this.pictureDestination();
     const destinationOptions = destinationBoardId ? this.pictureDestinationOptions() : [];
+    const destinationSuggestion =
+      destinationOptions.length > 0
+        ? suggestPictureClassification(
+            {
+              label: currentLabel,
+              synonyms: communicationMetadata.synonyms,
+              category: communicationMetadata.category,
+              keyPath: tileInView.keyPath || tileInView.labelKey
+            },
+            destinationOptions
+          )
+        : null;
+    const quickDestinationChips = destinationSuggestion
+      ? Array.from(
+          new Set([
+            ...destinationSuggestion.candidateBoardIds,
+            ...(destinationOptions.some(o => o.id === GENERAL_PICTURE_BOARD_ID)
+              ? [GENERAL_PICTURE_BOARD_ID]
+              : [])
+          ])
+        )
+          .map(id => destinationOptions.find(option => option.id === id))
+          .filter(Boolean)
+          .slice(0, 4)
+      : [];
 
     const loadBoard = this.currentTileProp('loadBoard');
     const haveLoadBoard = loadBoard?.length > 0;
@@ -1258,23 +1347,70 @@ export class TileEditor extends Component {
                 </Typography>
               )}
               {destinationOptions.length > 0 && (
-                <TextField
-                  select
-                  label="目标分类"
-                  variant="outlined"
-                  margin="dense"
-                  value={destinationBoardId}
-                  disabled={this.state.isSavingTile}
-                  onChange={event => this.setState({ destinationSelection: event.target.value })}
-                  SelectProps={{ native: true }}
-                  id="tile-editor-destination"
-                >
-                  {!destinationOptions.some(option => option.id === destinationBoardId) &&
-                    <option value={destinationBoardId} disabled>原图板已不可用，请重新选择</option>}
-                  {destinationOptions.map(option => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
-                  ))}
-                </TextField>
+                <div className="TileEditor__destinationBox">
+                  {quickDestinationChips.length > 0 && (
+                    <div
+                      className="TileEditor__destinationChips"
+                      role="group"
+                      aria-label="推荐目标文件夹快捷选择"
+                    >
+                      {quickDestinationChips.map((chip, idx) => {
+                        const isSelected = chip.id === destinationBoardId;
+                        const isPrimary =
+                          idx === 0 &&
+                          chip.id === destinationSuggestion?.primaryBoardId;
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            className={
+                              isSelected
+                                ? 'TileEditor__destinationChip is-active'
+                                : 'TileEditor__destinationChip'
+                            }
+                            style={{ minHeight: 48 }}
+                            disabled={this.state.isSavingTile}
+                            aria-pressed={isSelected}
+                            onClick={() =>
+                              this.setState({ destinationSelection: chip.id })
+                            }
+                          >
+                            {isPrimary ? `★ 推荐：${chip.label}` : chip.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <TextField
+                    select
+                    fullWidth
+                    label="目标分类"
+                    variant="outlined"
+                    margin="dense"
+                    value={destinationBoardId}
+                    disabled={this.state.isSavingTile}
+                    onChange={event =>
+                      this.setState({
+                        destinationSelection: event.target.value
+                      })
+                    }
+                    SelectProps={{ native: true }}
+                    id="tile-editor-destination"
+                  >
+                    {!destinationOptions.some(
+                      option => option.id === destinationBoardId
+                    ) && (
+                      <option value={destinationBoardId} disabled>
+                        原图板已不可用，请重新选择
+                      </option>
+                    )}
+                    {destinationOptions.map(option => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </TextField>
+                </div>
               )}
               <div className="TileEditor__row">
                 <div className="TileEditor__main-info">

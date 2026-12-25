@@ -10,6 +10,10 @@ import {
 } from '../../common/communicationSupport/phraseSuggestions';
 import { resolveSupplementedExpressionChoices } from '../../common/communicationSupport/clarificationFollowups';
 import { evaluateClarificationHighlightSignal } from '../../common/communicationSupport/expressionPipeline';
+import {
+  FEWER_CANDIDATES_LIMIT,
+  segmentTextIntoShortPhrases
+} from '../../common/communicationSupport/communicationMethodPreferences';
 
 const MODAL_ONLY_SET = new Set([
   '要',
@@ -30,6 +34,9 @@ const POTENTIAL_COMPLEMENT_VERB_RE = /^(?:找|听|看|睡|说|拿|走|站|坐|�
 const POTENTIAL_RESULT_COMPLEMENT_RE = /^(?:到|见|清|清楚|懂|明白|着|出|出来|动|下|了|开|起|起来|稳|好|上|进|过)$/u;
 const PURE_DRINK_REQUEST_TOKEN_RE = /^(?:我|现在|要|想|想要|需要|请|帮我|在|的|了|着|水|温水|热水|冷水|凉水|开水|温开水|杯水|喝|喝水|口渴|渴|渴了|我渴了|我要喝水|我想喝水)$/u;
 const SPILL_ACTION_RE = /^(?:洒了|洒|洒出来)$/u;
+const COMPOUND_PAIN_SCALE_RE = /^(不疼|不痛|没有疼|有一点疼|有些疼|很疼|非常疼|说不清)$/;
+const COMPOUND_NEGATED_PAIN_RE = /^(不疼|不痛|没有疼)$/;
+const NON_NEGATION_BU_PREFIX_RE = /^(不舒服|我不舒服|不错)$/;
 
 function filterNonComplementFunctionWords(labels) {
   return labels.filter((label, idx) => {
@@ -208,6 +215,15 @@ export function synthesizeNaturalBaseSentence(seq) {
   const labels = filterNonComplementFunctionWords(rawLabels);
   if (!labels.length) return rawLabels.join('');
 
+  if (
+    labels.length === 2 &&
+    !/^(我|你|他|她)/.test(labels[0]) &&
+    COMPOUND_PAIN_SCALE_RE.test(labels[1])
+  ) {
+    const predicate = labels[1] === '说不清' ? '说不清有多疼' : labels[1];
+    return `我${labels[0]}${predicate}。`;
+  }
+
   const generated = generateCommunicationCandidateSentences(labels, 3);
   if (Array.isArray(generated) && generated[0]) {
     const first = generated[0];
@@ -220,7 +236,27 @@ export function synthesizeNaturalBaseSentence(seq) {
   return labels.join('') + '。';
 }
 
-export function buildCandidateSentenceBatch(seq, batch = 0) {
+export function buildCandidateSentenceBatch(seq, batch = 0, options = {}) {
+  const fewerCandidates = Boolean(options && options.fewerCandidates);
+  if (!fewerCandidates) {
+    return buildRawCandidateSentenceBatch(seq, batch);
+  }
+  const normalizedBatch = Math.max(0, Number.isInteger(batch) ? batch : 0);
+  const evenItems = buildRawCandidateSentenceBatch(seq, 0);
+  const oddItems = buildRawCandidateSentenceBatch(seq, 1);
+  const pool = [...evenItems, ...oddItems];
+  if (!pool.length) return [];
+  const pageSize = FEWER_CANDIDATES_LIMIT;
+  const pageCount = Math.ceil(pool.length / pageSize);
+  const pageIndex = normalizedBatch % pageCount;
+  const start = pageIndex * pageSize;
+  return pool.slice(start, start + pageSize).map((item, idx) => ({
+    ...item,
+    id: `cand-${normalizedBatch}-${idx + 1}`
+  }));
+}
+
+function buildRawCandidateSentenceBatch(seq, batch = 0) {
   const items = (Array.isArray(seq) ? seq : []).filter(
     item => item && typeof item.label === 'string' && item.label.trim()
   );
@@ -228,7 +264,16 @@ export function buildCandidateSentenceBatch(seq, batch = 0) {
 
   const labels = items.map(t => t.label.trim());
   const joined = labels.join(' ');
-  const hasNeg = items.some(t => isNegationExpressionLabel(t.label.trim()));
+  const compoundNegPain = items.find(t =>
+    COMPOUND_NEGATED_PAIN_RE.test(t.label.trim())
+  );
+  const hasBareNeg = items.some(t => {
+    const lbl = t.label.trim();
+    if (NON_NEGATION_BU_PREFIX_RE.test(lbl) || COMPOUND_NEGATED_PAIN_RE.test(lbl)) {
+      return false;
+    }
+    return isNegationExpressionLabel(lbl);
+  });
   const coreTokens = items
     .filter((t, idx) => {
       const label = t.label.trim();
@@ -318,6 +363,59 @@ export function buildCandidateSentenceBatch(seq, batch = 0) {
         ];
   }
 
+  if (compoundNegPain && !hasBareNeg) {
+    const subjectParts = labels.filter(
+      lbl => !COMPOUND_NEGATED_PAIN_RE.test(lbl) && lbl !== '我'
+    );
+    const bodyTarget = subjectParts.join('');
+    const negWord = compoundNegPain.label.trim();
+    const directText = bodyTarget
+      ? `我${bodyTarget}${negWord}。`
+      : `我现在${negWord}。`;
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: directText,
+            tag: '保留否定原意',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: bodyTarget
+              ? `我现在${bodyTarget}${negWord}，不用担心。`
+              : `我现在${negWord}，不用担心。`,
+            tag: '状态说明',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: bodyTarget
+              ? `不是${bodyTarget}疼，我是别的地方需要帮忙。`
+              : '不是疼，我是别的方面需要帮忙。',
+            tag: '排除纠偏',
+            tokens: coreTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: bodyTarget
+              ? `我已经${bodyTarget}${negWord}了，先休息一下。`
+              : `我已经${negWord}了，先休息一下。`,
+            tag: '舒缓报安',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: directText,
+            tag: '简短清晰',
+            tokens: coreTokens
+          }
+        ];
+  }
+
+  const hasNeg = hasBareNeg;
   if (hasNeg) {
     const negCard = items.find(t => isNegationExpressionLabel(t.label.trim()));
     const negInfo = normalizeNegationCore(items);
@@ -704,6 +802,7 @@ export default function CandidateSentencesDialog({
   auditionId,
   isSpeaking,
   autoReadEnabled,
+  shortPhraseSegmentation,
   countdownSec,
   totalCountdownSec,
   getSavedScrollTop,
@@ -1061,7 +1160,27 @@ export default function CandidateSentencesDialog({
                           </React.Fragment>
                         ))}
                       </div>
-                      <div className="ExpressImeCandText">{item.text}</div>
+                      <div
+                        className="ExpressImeCandText"
+                        data-short-segmented={
+                          shortPhraseSegmentation ? 'true' : undefined
+                        }
+                      >
+                        {(() => {
+                          if (!shortPhraseSegmentation) return item.text;
+                          const split = segmentTextIntoShortPhrases(item.text);
+                          if (!split.isSegmented) return item.text;
+                          return split.segments.map((seg, sIdx) => (
+                            <span
+                              key={`${item.id}-seg-${sIdx}`}
+                              className="ExpressImeShortSegment"
+                              data-short-segment="true"
+                            >
+                              {seg}
+                            </span>
+                          ));
+                        })()}
+                      </div>
                       <div className="ExpressImeCandMeta">
                         <ExpressImeIcon
                           kind={isLocked ? 'check' : 'clock'}
@@ -1193,6 +1312,7 @@ CandidateSentencesDialog.propTypes = {
   auditionId: PropTypes.string,
   isSpeaking: PropTypes.bool,
   autoReadEnabled: PropTypes.bool,
+  shortPhraseSegmentation: PropTypes.bool,
   countdownSec: PropTypes.number,
   totalCountdownSec: PropTypes.number,
   getSavedScrollTop: PropTypes.func,
@@ -1225,6 +1345,7 @@ CandidateSentencesDialog.defaultProps = {
   auditionId: null,
   isSpeaking: false,
   autoReadEnabled: false,
+  shortPhraseSegmentation: false,
   countdownSec: 0,
   totalCountdownSec: 5,
   onStopSpeech: null,

@@ -107,6 +107,11 @@ import {
 import {
   applyPersonalImagePreferencesToBoards
 } from '../../../common/communicationSupport/personalImagePreferences';
+import {
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+  loadCommunicationMethodPreferences,
+  resolveBoardsWithRealPhotoPreference
+} from '../../../common/communicationSupport/communicationMethodPreferences';
 import { projectVisibleCommunicationBoards } from '../../../common/communicationSupport/communicationPreferences';
 import {
   mergeConfirmedReceiverRecords,
@@ -531,6 +536,7 @@ function CommunicationSupportWorkspace({
   onOverlayChange,
   receiverActive,
   managementRequested,
+  managementInitialTab = 'phrases',
   onCloseManagement,
   onManagedPhraseAction,
   clarificationRequest,
@@ -652,14 +658,44 @@ function CommunicationSupportWorkspace({
       cboardUiSize
     )
   );
+  const [commMethodPrefs, setCommMethodPrefs] = useState(
+    loadCommunicationMethodPreferences
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleCommMethodChange = () => {
+      setCommMethodPrefs(loadCommunicationMethodPreferences());
+    };
+    window.addEventListener(
+      COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+      handleCommMethodChange
+    );
+    return () => {
+      window.removeEventListener(
+        COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+        handleCommMethodChange
+      );
+    };
+  }, []);
   const personalizedBoards = useMemo(
-    () =>
-      applyPersonalImagePreferencesToBoards(
+    () => {
+      const baseBoards = applyPersonalImagePreferencesToBoards(
         boards,
         personalImagePreferences,
         personalImageRuntime.identity
-      ),
-    [boards, personalImagePreferences, personalImageRuntime.identity]
+      );
+      return resolveBoardsWithRealPhotoPreference(baseBoards, {
+        preferRealPhotos: Boolean(commMethodPrefs?.preferRealPhotos),
+        personalImagePreferences,
+        personalImageIdentity: personalImageRuntime.identity
+      });
+    },
+    [
+      boards,
+      personalImagePreferences,
+      personalImageRuntime.identity,
+      commMethodPrefs
+    ]
   );
   const personalPersonTerms = useMemo(
     () =>
@@ -2424,6 +2460,9 @@ function CommunicationSupportWorkspace({
                 conversationSession ? conversationSession.id : 'loading'
               }`}
               simplified={simplified}
+              shortPhraseSegmentation={Boolean(
+                commMethodPrefs?.shortPhraseSegmentation
+              )}
               boards={communicationBoards}
               intl={intl}
               onApplyOutput={onApplyOutput}
@@ -2609,6 +2648,7 @@ function CommunicationSupportWorkspace({
           preparedSelection={preparedSelection}
           onPrepareSavedPhrase={request => { setPreparationRequest(request || null); setShowManagement(false); setShowPreparation(true); }}
           open={showManagement}
+          initialTab={managementRequested ? managementInitialTab : 'phrases'}
           onClose={() => {
             setShowManagement(false);
             onCloseManagement?.();
@@ -2716,6 +2756,7 @@ CommunicationSupportPanel.propTypes = {
   onOverlayChange: PropTypes.func,
   receiverActive: PropTypes.bool,
   managementRequested: PropTypes.bool,
+  managementInitialTab: PropTypes.string,
   onCloseManagement: PropTypes.func,
   onManagedPhraseAction: PropTypes.func,
   clarificationRequest: PropTypes.object,

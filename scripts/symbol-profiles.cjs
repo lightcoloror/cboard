@@ -67,7 +67,17 @@ function attachModelReview(asset, review, finalReview, alternateDigest) {
     .map(s => s.labels);
   const historical = finalReview?.priorUses || [];
   // Retired bindings (full or partial card replacements) keep historical evidence without judging retired slots.
-  const expected = labels.slice(0, actual.length).map((label, i) => signedUses?.[i]?.approvedLabels || label);
+  const trailingStart = Math.max(0, labels.length - historical.length);
+  const retiredLabelIndices = new Set(
+    historical.map((use, idx) =>
+      typeof use.labelIndex === 'number' ? use.labelIndex : trailingStart + idx
+    )
+  );
+  const remainingLabels = labels.filter((_, idx) => !retiredLabelIndices.has(idx));
+  const expected =
+    actual.length === 0 && historical.length
+      ? []
+      : remainingLabels.map((label, i) => signedUses?.[i]?.approvedLabels || label);
   if (!matchesDigest(sha256, asset.sha256, alternateDigest, asset.backgroundEdit?.sourceSha256) || !description ||
       labels.length !== historical.length + actual.length ||
       JSON.stringify(expected) !== JSON.stringify(actual)) {

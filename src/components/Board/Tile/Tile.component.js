@@ -128,6 +128,19 @@ const Tile = props => {
         {...other}
       >
         <div className={tileShapeClassName} style={tileShapeStyles} />
+        {folder && (
+          <svg
+            className="Tile__folderBadge"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              fill="#3D5A52"
+              d="M1.5 3.5A1.5 1.5 0 0 1 3 2h3.3c.4 0 .8.2 1.1.5L8.4 3.7H13A1.5 1.5 0 0 1 14.5 5.2v7.3A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5v-9Z"
+            />
+          </svg>
+        )}
         {children}
       </button>
     </Scannable>

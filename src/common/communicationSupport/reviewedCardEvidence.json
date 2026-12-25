@@ -223,5 +223,33 @@
     "visualDescription": "严格背面朝向的人物双手扶在下腰两侧，下腰部有红色椭圆痛区与闪电星芒，上背与肩部无标记。",
     "category": "medical",
     "sha256": "eb9e2754fa6fbaec6a1ac3421cb3bafa495809a096168daa087eb8b0113a87af"
+  },
+  "/symbols/tuyujia/pain-scale-1-none.svg": {
+    "visualDescription": "圆角方脸配舒展弯眉与宽幅微笑，下方四格阶梯进度槽全空心，透明背景。",
+    "sha256": "8a7afb20ade181ecfae0408ac64e2cf91da756bafa3def5cae4a4789e8fc8237"
+  },
+  "/symbols/tuyujia/pain-scale-2-mild.svg": {
+    "visualDescription": "圆角方脸配轻蹙眉与微抿浅下弯嘴，下方四格阶梯进度槽亮起第一格深琥珀色，透明背景。",
+    "sha256": "57b404d4b58dfd90dee4f2c30150dc5f9f975412fc7bd75fda407a542cf2e478"
+  },
+  "/symbols/tuyujia/pain-scale-3-moderate.svg": {
+    "visualDescription": "圆角方脸配斜压皱眉、双眉心竖纹与撇嘴，下方四格阶梯进度槽亮起前两格深焦橙色，透明背景。",
+    "sha256": "dd2d3d6f077e7241ab50e82a384da416b4ed1728133397ad4ff7524146d17e0d"
+  },
+  "/symbols/tuyujia/pain-scale-4-severe.svg": {
+    "visualDescription": "圆角方脸配紧闭双眼、张口呻吟与两侧太阳穴放射纹，下方四格阶梯进度槽亮起前三格红色，透明背景。",
+    "sha256": "6a4158c991045360fd8bce69ca81fc58397594accca5538eca21c98633572e16"
+  },
+  "/symbols/tuyujia/pain-scale-5-extreme.svg": {
+    "visualDescription": "圆角方脸配紧闭双眼、双颊泪滴、大张口哭喊与右上感叹号警示三角，下方四格阶梯进度槽四格全满深绯红色，透明背景。",
+    "sha256": "78b01b44135b4a0eb25a5fc6e9207b9766429a4ba69fc43853502bdd7998c28c"
+  },
+  "/symbols/tuyujia/pain-scale-unsure.svg": {
+    "visualDescription": "左下圆角方脸半身人物呈高低眉迟疑表情看向右上云朵思考气泡，气泡内含纯几何问号，透明背景。",
+    "sha256": "3dbd8b041004ce30a8e0b4551da8ddced54f4f578df160b83ddd4460b72e010c"
+  },
+  "/symbols/tuyujia/folder-supplement.svg": {
+    "visualDescription": "冷灰青文件夹夹着一张带太阳与山峰的图卡，右下角配薄荷绿圆形加号徽标，透明背景。",
+    "sha256": "122b9d4d4dda273191a82bdba139cbf8a19b090678c31d12d98e50a72837f0a4"
   }
 }
