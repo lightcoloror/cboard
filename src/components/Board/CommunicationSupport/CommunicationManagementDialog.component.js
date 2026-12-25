@@ -94,6 +94,7 @@ export default function CommunicationManagementDialog({
   onPrepareSavedPhrase,
   preparedSelection,
   open,
+  initialTab,
   onClose,
   boards,
   editableBoards,
@@ -129,7 +130,24 @@ export default function CommunicationManagementDialog({
   onApplyOutput,
   onSpeak
 }) {
-  const [activeTab, setActiveTab] = useState('phrases');
+  const validTabs = useMemo(
+    () =>
+      new Set([
+        'phrases',
+        'history',
+        'personal-images',
+        'correction-memory',
+        'device-data',
+        'matching-diagnostics',
+        'stuck-words'
+      ]),
+    []
+  );
+  const resolveTab = nextTab =>
+    validTabs.has(nextTab) ? nextTab : 'phrases';
+  const [activeTab, setActiveTab] = useState(() => resolveTab(initialTab));
+  const wasOpenRef = useRef(false);
+  const lastInitialTabRef = useRef(initialTab);
   const [importPreview, setImportPreview] = useState(null);
   const importService = useRef(null);
   const importEpoch = useRef(0);
@@ -137,12 +155,21 @@ export default function CommunicationManagementDialog({
   const [committedRefresh, setCommittedRefresh] = useState(null);
   React.useEffect(() => () => { dialogMounted.current = false; importEpoch.current += 1; if (importService.current) importService.current.cancel(); }, []);
   React.useEffect(() => {
-    if (open) return;
-    importEpoch.current += 1;
-    if (importService.current) importService.current.cancel();
-    setImportPreview(null);
-    setCommittedRefresh(null);
-  }, [open]);
+    const justOpened = open && !wasOpenRef.current;
+    const initialTabChanged = initialTab !== lastInitialTabRef.current;
+    wasOpenRef.current = Boolean(open);
+    lastInitialTabRef.current = initialTab;
+    if (!open) {
+      importEpoch.current += 1;
+      if (importService.current) importService.current.cancel();
+      setImportPreview(null);
+      setCommittedRefresh(null);
+      return;
+    }
+    if ((justOpened || initialTabChanged) && !preparedSelection) {
+      setActiveTab(resolveTab(initialTab));
+    }
+  }, [open, initialTab, preparedSelection, validTabs]);
   const [lifeContext, setLifeContext] = useState(null);
   const [phraseQuery, setPhraseQuery] = useState('');
   const undoScope = getCommunicationStorageScopeKey();
@@ -1386,6 +1413,8 @@ export default function CommunicationManagementDialog({
               </div>
             )}
           </div>
+        ) : activeTab === 'stuck-words' ? (
+          <StuckWordsPanel revision={stuckWordsRevision} />
         ) : (
           <div>
             <p className="CommunicationSupportPanel__managementHint">
@@ -1529,9 +1558,6 @@ export default function CommunicationManagementDialog({
             </div>
           </div>
         )}
-        {activeTab === 'stuck-words' && (
-          <StuckWordsPanel revision={stuckWordsRevision} />
-        )}
       </DialogContent>
       {pictureRecord && (
         <Dialog {...instantBoardDialog} fullScreen open onClose={() => setPictureReview(null)}
@@ -1553,6 +1579,7 @@ export default function CommunicationManagementDialog({
 
 CommunicationManagementDialog.propTypes = {
   open: PropTypes.bool,
+  initialTab: PropTypes.string,
   onClose: PropTypes.func.isRequired,
   boards: PropTypes.arrayOf(PropTypes.object),
   editableBoards: PropTypes.arrayOf(PropTypes.object),
@@ -1593,6 +1620,7 @@ CommunicationManagementDialog.propTypes = {
 
 CommunicationManagementDialog.defaultProps = {
   open: false,
+  initialTab: 'phrases',
   boards: [],
   editableBoards: [],
   intl: null,

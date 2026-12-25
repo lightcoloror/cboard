@@ -176,6 +176,7 @@ describe('stuckWordsTracker pure local 7-day rolling statistics', () => {
 
     const result = clearStuckWords();
     expect(result.cleared).toBe(true);
+    expect(result.persisted).toBe(true);
 
     const after = loadStuckWordsState({ now: BASE_NOW + 20 });
     expect(after.events).toEqual([]);
@@ -288,7 +289,7 @@ describe('stuckWordsTracker pure local 7-day rolling statistics', () => {
     }
   });
 
-  test('caps event ring buffer at MAX_STORED_EVENTS and survives QuotaExceededError without throwing', () => {
+  test('caps event ring buffer at MAX_STORED_EVENTS and refuses false success on QuotaExceededError', () => {
     const bulk = Array.from({ length: MAX_STORED_EVENTS + 25 }, (_, i) => ({
       word: `词${i}`,
       source: 'clarify_mark',
@@ -298,8 +299,13 @@ describe('stuckWordsTracker pure local 7-day rolling statistics', () => {
     expect(pruned).toHaveLength(MAX_STORED_EVENTS);
     expect(pruned[0].word).toBe('词25');
 
-    const failingStorage = {
-      getItem: jest.fn(() => '{corrupted-json'),
+    const storedPayload = JSON.stringify({
+      schemaVersion: 1,
+      enabled: true,
+      events: [{ word: '翻身', source: 'clarify_mark', ts: BASE_NOW - 1000 }]
+    });
+    const quotaFullStorage = {
+      getItem: jest.fn(() => storedPayload),
       setItem: jest.fn(() => {
         const quotaErr = new Error('Storage quota exceeded');
         quotaErr.name = 'QuotaExceededError';
@@ -307,20 +313,75 @@ describe('stuckWordsTracker pure local 7-day rolling statistics', () => {
       })
     };
 
+    const recordResult = recordStuckWord({
+      word: '吸痰',
+      source: 'missing_picture',
+      storage: quotaFullStorage,
+      now: BASE_NOW
+    });
+    expect(recordResult).toEqual(
+      expect.objectContaining({
+        recorded: false,
+        persisted: false,
+        reason: 'storage_error'
+      })
+    );
+    expect(recordResult.state.events).toHaveLength(1);
+    expect(recordResult.state.events[0].word).toBe('翻身');
+
+    const toggleResult = setStuckWordsEnabled(false, {
+      storage: quotaFullStorage,
+      now: BASE_NOW
+    });
+    expect(toggleResult).toEqual(
+      expect.objectContaining({
+        enabled: true,
+        persisted: false
+      })
+    );
+
+    const clearResult = clearStuckWords({
+      storage: quotaFullStorage,
+      now: BASE_NOW
+    });
+    expect(clearResult).toEqual(
+      expect.objectContaining({
+        cleared: false,
+        persisted: false,
+        reason: 'storage_error'
+      })
+    );
+    expect(clearResult.state.events).toHaveLength(1);
+
+    const corruptedStorage = {
+      getItem: jest.fn(() => '{corrupted-json'),
+      setItem: jest.fn(() => {
+        const quotaErr = new Error('Storage quota exceeded');
+        quotaErr.name = 'QuotaExceededError';
+        throw quotaErr;
+      })
+    };
     expect(() =>
       recordStuckWord({
         word: '翻身',
         source: 'clarify_mark',
-        storage: failingStorage,
+        storage: corruptedStorage,
         now: BASE_NOW
       })
     ).not.toThrow();
-    expect(() =>
-      setStuckWordsEnabled(false, {
-        storage: failingStorage,
+    expect(
+      recordStuckWord({
+        word: '翻身',
+        source: 'clarify_mark',
+        storage: null,
         now: BASE_NOW
       })
-    ).not.toThrow();
-    expect(() => clearStuckWords({ storage: failingStorage })).not.toThrow();
+    ).toEqual(
+      expect.objectContaining({
+        recorded: false,
+        persisted: false,
+        reason: 'storage_error'
+      })
+    );
   });
 });

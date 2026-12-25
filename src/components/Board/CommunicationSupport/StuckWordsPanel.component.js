@@ -7,6 +7,9 @@ import {
   setStuckWordsEnabled
 } from '../../../common/communicationSupport/stuckWordsTracker';
 
+const STORAGE_WRITE_FAILURE_MESSAGE =
+  '本机存储空间已满或受限，本次更改未能保存。';
+
 function formatSourceBreakdown(item) {
   const parts = [];
   if (item.clarifyCount > 0) {
@@ -57,11 +60,20 @@ export default function StuckWordsPanel({
 
   function handleToggleEnabled() {
     const nextEnabled = !trackerState.enabled;
-    const nextState = setStuckWordsEnabled(nextEnabled, {
+    const result = setStuckWordsEnabled(nextEnabled, {
       storage,
       scopeKey,
       now: resolveNow()
     });
+    if (!result.persisted) {
+      setFeedback(STORAGE_WRITE_FAILURE_MESSAGE);
+      return;
+    }
+    const nextState = {
+      schemaVersion: result.schemaVersion,
+      enabled: result.enabled,
+      events: result.events
+    };
     setTrackerState(nextState);
     setFeedback('');
     if (typeof onChange === 'function') {
@@ -71,7 +83,15 @@ export default function StuckWordsPanel({
 
   function handleClearAll() {
     if (!hasEvents) return;
-    const result = clearStuckWords({ storage, scopeKey });
+    const result = clearStuckWords({
+      storage,
+      scopeKey,
+      now: resolveNow()
+    });
+    if (!result.persisted || !result.cleared) {
+      setFeedback(STORAGE_WRITE_FAILURE_MESSAGE);
+      return;
+    }
     setTrackerState(result.state);
     setFeedback('已清空本机卡壳词统计。');
     if (typeof onChange === 'function') {

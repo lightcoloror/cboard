@@ -215,18 +215,18 @@ export function recordStuckWord(wordOrOptions, maybeSource, maybeOptions = {}) {
   });
 
   if (state.enabled !== true) {
-    return { recorded: false, reason: 'disabled', state };
+    return { recorded: false, persisted: false, reason: 'disabled', state };
   }
 
   if (!VALID_STUCK_WORD_SOURCES.includes(params.source)) {
-    return { recorded: false, reason: 'filtered', state };
+    return { recorded: false, persisted: false, reason: 'filtered', state };
   }
 
   const sanitizedWord = sanitizeStuckWord(params.word, {
     blockedWords: params.blockedWords
   });
   if (!sanitizedWord) {
-    return { recorded: false, reason: 'filtered', state };
+    return { recorded: false, persisted: false, reason: 'filtered', state };
   }
 
   const nextEvents = pruneStuckWordEvents(
@@ -245,12 +245,23 @@ export function recordStuckWord(wordOrOptions, maybeSource, maybeOptions = {}) {
     enabled: true,
     events: nextEvents
   };
-  writeStuckWordsState(nextState, {
+  const persisted = writeStuckWordsState(nextState, {
     storage: params.storage,
     scopeKey: params.scopeKey
   });
+  if (!persisted) {
+    return {
+      recorded: false,
+      persisted: false,
+      reason: 'storage_error',
+      word: sanitizedWord,
+      source: params.source,
+      state
+    };
+  }
   return {
     recorded: true,
+    persisted: true,
     word: sanitizedWord,
     source: params.source,
     state: nextState
@@ -334,17 +345,28 @@ export function setStuckWordsEnabled(
     enabled: Boolean(enabled),
     events: current.events
   };
-  writeStuckWordsState(nextState, { storage, scopeKey });
-  return nextState;
+  const persisted = writeStuckWordsState(nextState, { storage, scopeKey });
+  if (!persisted) {
+    return { ...current, persisted: false };
+  }
+  return { ...nextState, persisted: true };
 }
 
-export function clearStuckWords({ storage, scopeKey } = {}) {
-  const current = loadStuckWordsState({ storage, scopeKey });
+export function clearStuckWords({ storage, scopeKey, now = Date.now() } = {}) {
+  const current = loadStuckWordsState({ storage, scopeKey, now });
   const nextState = {
     schemaVersion: STUCK_WORDS_SCHEMA_VERSION,
     enabled: Boolean(current.enabled),
     events: []
   };
-  writeStuckWordsState(nextState, { storage, scopeKey });
-  return { cleared: true, state: nextState };
+  const persisted = writeStuckWordsState(nextState, { storage, scopeKey });
+  if (!persisted) {
+    return {
+      cleared: false,
+      persisted: false,
+      reason: 'storage_error',
+      state: current
+    };
+  }
+  return { cleared: true, persisted: true, state: nextState };
 }
