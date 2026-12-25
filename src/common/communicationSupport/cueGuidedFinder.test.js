@@ -11,8 +11,10 @@ import {
   createCueGuidedFinderState,
   cueGuidedFinderReducer,
   filterCandidatesByCues,
+  getCueOptionPage,
   getCueOptionsForStep,
-  getPilotIndexCoverage
+  getPilotIndexCoverage,
+  isPrivateCueCandidate
 } from './cueGuidedFinder';
 import {
   DEVICE_PRIVATE_PICTOGRAM_PROVIDER,
@@ -564,5 +566,248 @@ describe('cueGuidedFinder (P1-02 GF-T01~T10)', () => {
     expect(allIds).not.toContain('priv-person-1');
     expect(allIds).not.toContain('priv-photo-1');
     expect(boardsWithPrivate).toEqual(boardSnapshot);
+  });
+
+  test('P1-02-1: unattributed local uploads, private URI schemes, device-private scope and partial declarations are excluded', () => {
+    const privateBoards = [
+      {
+        id: 'b-priv-mix',
+        name: '混杂测试板',
+        tiles: [
+          {
+            id: 'unattributed-data-uri',
+            label: '未标注本地上传图',
+            image: 'data:image/png;base64,iVBORw0KGgo=',
+            communicationRelatedTerms: '药盒'
+          },
+          {
+            id: 'unattributed-blob-uri',
+            label: 'Blob私图',
+            image: 'blob:https://local.invalid/123'
+          },
+          {
+            id: 'unattributed-file-uri',
+            label: 'File私图',
+            image: 'file:///sdcard/private.jpg'
+          },
+          {
+            id: 'unattributed-wxfile-uri',
+            label: 'WxFile私图',
+            image: 'wxfile://tmp_private.png'
+          },
+          {
+            id: 'device-private-uri-card',
+            label: '设备私有协议图',
+            image: 'device-private://personal-image/b/c'
+          },
+          {
+            id: 'synthetic-private-uri-card',
+            label: '合成私图',
+            image: 'synthetic-private://card-1'
+          },
+          {
+            id: 'scoped-private-card',
+            label: '作用域私图',
+            image: '/symbols/mulberry/mug_2.svg',
+            scope: 'device-private'
+          },
+          {
+            id: 'partial-provider-private-card',
+            label: '残缺声明私图',
+            image: '/symbols/mulberry/mug_2.svg',
+            attribution: { provider: 'device-private' }
+          },
+          {
+            id: 'public-cached-data-uri',
+            label: '有公开来源缓存图',
+            image: 'data:image/png;base64,cHVibGlj',
+            pictogramAttribution: {
+              provider: 'mulberry',
+              originalId: 'mug_2.svg',
+              name: 'Mulberry',
+              license: 'CC BY-SA 2.0',
+              sourceUrl: 'https://mulberrysymbols.org/'
+            }
+          }
+        ]
+      }
+    ];
+    const index = {
+      schemaVersion: 1,
+      items: privateBoards[0].tiles.map(t => ({
+        tileId: t.id,
+        locations: ['卧室'],
+        purposes: ['吃药与照护'],
+        related: ['药盒']
+      }))
+    };
+
+    const catalog = buildCueGuidedCatalog(privateBoards, intl, index);
+    expect(catalog.map(item => item.id)).toEqual(['public-cached-data-uri']);
+
+    expect(
+      isPrivateCueCandidate({
+        id: 'raw-scope',
+        scope: 'device-private',
+        tile: { id: 'raw-scope', image: '/symbols/mulberry/mug_2.svg' }
+      })
+    ).toBe(true);
+    expect(
+      isPrivateCueCandidate({
+        id: 'raw-data-uri',
+        image: 'data:image/jpeg;base64,YWJj',
+        tile: { id: 'raw-data-uri' }
+      })
+    ).toBe(true);
+    expect(
+      isPrivateCueCandidate({
+        id: 'forged-public-device-private-uri',
+        tile: {
+          id: 'forged-public-device-private-uri',
+          image: 'device-private://personal-image/b/x',
+          pictogramAttribution: {
+            provider: 'mulberry',
+            originalId: 'x',
+            name: 'Mulberry',
+            license: 'CC BY-SA 2.0',
+            sourceUrl: 'https://mulberrysymbols.org/'
+          }
+        }
+      })
+    ).toBe(true);
+  });
+
+  test('P1-02-2: RESET_TO_STEP clears target dimension filter for re-selection and recovers from empty_miss', () => {
+    let state = createCueGuidedFinderState({
+      boards: realBoards,
+      intl,
+      originalSentence: '要找东西'
+    });
+    state = cueGuidedFinderReducer(state, {
+      type: 'SELECT_CUE',
+      dimension: 'location',
+      value: '客厅'
+    });
+    expect(state.filters.location).toBe('客厅');
+    expect(state.step).toBe('purpose');
+
+    // Switch back to location step to change selection.
+    state = cueGuidedFinderReducer(state, {
+      type: 'RESET_TO_STEP',
+      step: 'location'
+    });
+    expect(state.step).toBe('location');
+    expect(state.filters.location).toBeNull();
+    expect(state.status).toBe('browsing');
+    const locValues = getCueOptionsForStep(state.candidatePool, 'location').map(
+      o => o.value
+    );
+    expect(locValues).toContain('厨房');
+    expect(locValues).toContain('卫生间');
+
+    // Undo restores previous selection cleanly.
+    const undone = cueGuidedFinderReducer(state, { type: 'UNDO_STEP' });
+    expect(undone.filters.location).toBe('客厅');
+    expect(undone.step).toBe('purpose');
+
+    // Enter empty_miss by rejecting all remaining cards under location=客厅.
+    let missState = createCueGuidedFinderState({ boards: realBoards, intl });
+    missState = cueGuidedFinderReducer(missState, {
+      type: 'SELECT_CUE',
+      dimension: 'location',
+      value: '客厅'
+    });
+    missState = cueGuidedFinderReducer(missState, {
+      type: 'REJECT_ALL_CANDIDATES',
+      tileIds: missState.candidatePool.map(item => item.id)
+    });
+    expect(missState.step).toBe('not_found');
+    expect(missState.status).toBe('empty_miss');
+
+    // Clicking candidates step while empty stays in not_found.
+    const stayMiss = cueGuidedFinderReducer(missState, {
+      type: 'RESET_TO_STEP',
+      step: 'candidates'
+    });
+    expect(stayMiss.step).toBe('not_found');
+    expect(stayMiss.status).toBe('empty_miss');
+
+    // Clicking location step from not_found resets rejectedTileIds and unblocks re-selection.
+    const recovered = cueGuidedFinderReducer(missState, {
+      type: 'RESET_TO_STEP',
+      step: 'location'
+    });
+    expect(recovered.step).toBe('location');
+    expect(recovered.status).toBe('browsing');
+    expect(recovered.filters.location).toBeNull();
+    expect(recovered.rejectedTileIds).toEqual([]);
+    expect(recovered.candidatePool.length).toBeGreaterThan(0);
+    expect(
+      getCueOptionsForStep(recovered.candidatePool, 'location').map(o => o.value)
+    ).toContain('卫生间');
+  });
+
+  test('P1-02-3: 吃药与照护 stays visible on purpose page 1 and all pilot purposes / related items are reachable via paging', () => {
+    const state = createCueGuidedFinderState({
+      boards: realBoards,
+      intl,
+      initialStep: 'purpose'
+    });
+
+    const page0 = getCueOptionPage(state.candidatePool, 'purpose', { page: 0 });
+    expect(page0.options).toHaveLength(MAX_CUE_OPTIONS_PER_SCREEN);
+    expect(page0.totalOptions).toBeGreaterThanOrEqual(7);
+    expect(page0.pageCount).toBeGreaterThan(1);
+    expect(page0.options.map(o => o.value)).toContain('吃药与照护');
+
+    const collectedPurposes = new Set();
+    for (let p = 0; p < page0.pageCount; p += 1) {
+      getCueOptionPage(state.candidatePool, 'purpose', { page: p }).options.forEach(
+        o => collectedPurposes.add(o.value)
+      );
+    }
+    expect(collectedPurposes.size).toBe(page0.totalOptions);
+    [
+      '出门随身',
+      '洗漱与清洁',
+      '喝水与吃饭',
+      '穿戴与保暖',
+      '休息与照明',
+      '看电视与通讯',
+      '吃药与照护'
+    ].forEach(purpose => {
+      expect(collectedPurposes.has(purpose)).toBe(true);
+    });
+
+    // Also verify pilot-only purpose list (7 items) keeps 吃药与照护 on page 1 and 7th item on page 2.
+    const pilotIds = new Set(cuePilotIndex.items.map(entry => entry.tileId));
+    const pilotOnlyPool = state.candidatePool.filter(item =>
+      pilotIds.has(item.id)
+    );
+    const pilotPage0 = getCueOptionPage(pilotOnlyPool, 'purpose', { page: 0 });
+    expect(pilotPage0.options).toHaveLength(MAX_CUE_OPTIONS_PER_SCREEN);
+    expect(pilotPage0.options.map(o => o.value)).toContain('吃药与照护');
+    const pilotCollected = new Set(pilotPage0.options.map(o => o.value));
+    for (let p = 1; p < pilotPage0.pageCount; p += 1) {
+      getCueOptionPage(pilotOnlyPool, 'purpose', { page: p }).options.forEach(o =>
+        pilotCollected.add(o.value)
+      );
+    }
+    expect(pilotCollected.has('看电视与通讯')).toBe(true);
+
+    // Related items (>6) are all reachable via pagination.
+    const collectedRelated = new Set();
+    const firstRelatedPage = getCueOptionPage(state.candidatePool, 'related', {
+      page: 0
+    });
+    expect(firstRelatedPage.pageCount).toBeGreaterThan(1);
+    for (let p = 0; p < firstRelatedPage.pageCount; p += 1) {
+      getCueOptionPage(state.candidatePool, 'related', { page: p }).options.forEach(
+        o => collectedRelated.add(o.value)
+      );
+    }
+    expect(collectedRelated.size).toBe(firstRelatedPage.totalOptions);
+    expect(collectedRelated.has('药盒')).toBe(true);
+    expect(collectedRelated.has('电视')).toBe(true);
   });
 });

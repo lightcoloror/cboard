@@ -3,7 +3,8 @@ import { buildCommunicationTileCatalog } from './symbolMatching';
 import { getCommunicationTileMetadata } from './tileMetadata';
 import {
   DEVICE_PRIVATE_PICTOGRAM_PROVIDER,
-  getPictogramAttribution
+  getPictogramAttribution,
+  normalizePublicPictogramAttribution
 } from './pictogramAttribution';
 import { isPrivatePerson } from './personalPeople';
 
@@ -36,6 +37,13 @@ const SIMILAR_PAIR_HINTS = Object.freeze({
   'ryaNSAq675YW': '盒装抽出来擦拭',
   'rJVrBC96m9Kb': '成卷上厕所专用'
 });
+
+const PRIORITY_CUE_OPTIONS = Object.freeze({
+  purpose: Object.freeze(['吃药与照护'])
+});
+
+const ALWAYS_PRIVATE_IMAGE_URI_PATTERN = /^(?:device-private|synthetic-private):/i;
+const UNATTRIBUTED_PRIVATE_IMAGE_URI_PATTERN = /^(?:data:|blob:|file:|wxfile:)/i;
 
 const EMPTY_FILTERS = Object.freeze({
   location: null,
@@ -85,12 +93,58 @@ function uniqueNormalized(values) {
   return result;
 }
 
+function hasDevicePrivateScope(target) {
+  return Boolean(
+    target &&
+      typeof target === 'object' &&
+      normalizeToken(target.scope) === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
+  );
+}
+
+function hasDevicePrivateDeclaredProvider(target) {
+  if (!target || typeof target !== 'object') return false;
+  if (
+    normalizeToken(target.pictogramProvider) ===
+    DEVICE_PRIVATE_PICTOGRAM_PROVIDER
+  ) {
+    return true;
+  }
+  return ['pictogramAttribution', 'attribution', 'source'].some(key => {
+    const value = target[key];
+    return Boolean(
+      value &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        normalizeToken(value.provider) === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
+    );
+  });
+}
+
+function isPrivateImageUri(uri, hasPublicAttribution) {
+  const cleaned = cleanText(uri);
+  if (!cleaned) return false;
+  if (ALWAYS_PRIVATE_IMAGE_URI_PATTERN.test(cleaned)) return true;
+  if (UNATTRIBUTED_PRIVATE_IMAGE_URI_PATTERN.test(cleaned)) {
+    return !hasPublicAttribution;
+  }
+  return false;
+}
+
 export function isPrivateCueCandidate(item) {
   if (!item || typeof item !== 'object') return true;
   if (item.semanticDomain === 'people') return true;
   if (item.personalReference) return true;
   if (item.tile && item.tile.personId) return true;
   if (isPrivatePerson(item)) return true;
+  if (hasDevicePrivateScope(item) || hasDevicePrivateScope(item.tile)) {
+    return true;
+  }
+  if (
+    hasDevicePrivateDeclaredProvider(item) ||
+    hasDevicePrivateDeclaredProvider(item.tile)
+  ) {
+    return true;
+  }
   const attribution = getPictogramAttribution(item);
   if (attribution && attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER) {
     return true;
@@ -99,6 +153,16 @@ export function isPrivateCueCandidate(item) {
   if (
     tileAttribution &&
     tileAttribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
+  ) {
+    return true;
+  }
+  const hasPublicAttribution = Boolean(
+    normalizePublicPictogramAttribution(attribution) ||
+      normalizePublicPictogramAttribution(tileAttribution)
+  );
+  if (
+    isPrivateImageUri(item.image, hasPublicAttribution) ||
+    isPrivateImageUri(item.tile && item.tile.image, hasPublicAttribution)
   ) {
     return true;
   }
@@ -270,11 +334,7 @@ export function filterCandidatesByCues(
   });
 }
 
-export function getCueOptionsForStep(
-  candidatePool,
-  dimension,
-  { maxOptions = MAX_CUE_OPTIONS_PER_SCREEN } = {}
-) {
+function getSortedCueOptions(candidatePool, dimension) {
   if (!CUE_STEPS.includes(dimension)) return [];
   const counts = new Map();
   (candidatePool || []).forEach(item => {
@@ -295,13 +355,55 @@ export function getCueOptionsForStep(
       }
     });
   });
+  const priorityList = PRIORITY_CUE_OPTIONS[dimension] || [];
+  const getPriorityRank = label => {
+    const target = normalizeToken(label);
+    const index = priorityList.findIndex(
+      entry => normalizeToken(entry) === target
+    );
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
   return Array.from(counts.values())
     .filter(option => option.count > 0)
     .sort((a, b) => {
+      const rankDiff = getPriorityRank(a.value) - getPriorityRank(b.value);
+      if (rankDiff !== 0) return rankDiff;
       if (b.count !== a.count) return b.count - a.count;
       return a.value.localeCompare(b.value, 'zh-CN');
-    })
-    .slice(0, Math.max(0, maxOptions));
+    });
+}
+
+export function getCueOptionsForStep(
+  candidatePool,
+  dimension,
+  { maxOptions = MAX_CUE_OPTIONS_PER_SCREEN, offset = 0 } = {}
+) {
+  const sorted = getSortedCueOptions(candidatePool, dimension);
+  const safeMax = Math.max(0, maxOptions);
+  const safeOffset = Math.max(0, Number.isFinite(offset) ? Math.floor(offset) : 0);
+  return sorted.slice(safeOffset, safeOffset + safeMax);
+}
+
+export function getCueOptionPage(
+  candidatePool,
+  dimension,
+  { page = 0, maxOptions = MAX_CUE_OPTIONS_PER_SCREEN } = {}
+) {
+  const allOptions = getSortedCueOptions(candidatePool, dimension);
+  const safeMax = Math.max(1, maxOptions);
+  const totalOptions = allOptions.length;
+  const pageCount = totalOptions > 0 ? Math.ceil(totalOptions / safeMax) : 1;
+  const requestedPage = Number.isFinite(page) ? Math.floor(page) : 0;
+  const safePage = Math.min(Math.max(0, requestedPage), pageCount - 1);
+  const start = safePage * safeMax;
+  return {
+    options: allOptions.slice(start, start + safeMax),
+    page: safePage,
+    pageCount,
+    totalOptions,
+    hasPrev: safePage > 0,
+    hasNext: safePage + 1 < pageCount
+  };
 }
 
 function buildFallbackDifferenceHint(item, group) {
@@ -651,13 +753,60 @@ export function cueGuidedFinderReducer(state, action) {
       if (!CUE_STEPS.includes(targetStep) && targetStep !== 'candidates') {
         return state;
       }
+      if (CUE_STEPS.includes(targetStep)) {
+        const nextFilters = {
+          ...state.filters,
+          [targetStep]: null
+        };
+        const nextSkipped = state.skippedSteps.filter(
+          step => step !== targetStep
+        );
+        const shouldResetRejected =
+          state.step === 'not_found' ||
+          state.status === 'empty_miss' ||
+          state.candidatePool.length === 0;
+        const nextRejected = shouldResetRejected ? [] : state.rejectedTileIds;
+        const candidatePool = filterCandidatesByCues(
+          state.allCatalog,
+          nextFilters,
+          nextRejected
+        );
+        return {
+          ...state,
+          history: [...state.history, snapshotHistoryEntry(state)],
+          step: targetStep,
+          filters: nextFilters,
+          skippedSteps: nextSkipped,
+          rejectedTileIds: nextRejected,
+          focusedCandidateId: null,
+          selectedCandidateId: null,
+          candidatePool,
+          status: candidatePool.length === 0 ? 'empty_miss' : 'browsing',
+          lastNotice: '',
+          error: null
+        };
+      }
+      if (state.candidatePool.length === 0) {
+        return {
+          ...state,
+          step: 'not_found',
+          focusedCandidateId: null,
+          selectedCandidateId: null,
+          status: 'empty_miss',
+          error: null
+        };
+      }
       return {
         ...state,
         history: [...state.history, snapshotHistoryEntry(state)],
-        step: targetStep,
+        step: 'candidates',
         focusedCandidateId: null,
         selectedCandidateId: null,
-        status: state.candidatePool.length === 0 ? 'empty_miss' : 'browsing',
+        status: 'browsing',
+        lastNotice:
+          state.candidatePool.length === 1
+            ? '只剩 1 张候选，请本人确认是不是它；不是可点「都不是」。'
+            : '',
         error: null
       };
     }

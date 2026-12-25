@@ -237,4 +237,73 @@ describe('CueGuidedFinderDialog UI (P1-02)', () => {
     expect(css).toMatch(/\.CueGuidedFinder__btn\s*\{[^}]*min-width:\s*48px/s);
     expect(css).toMatch(/\.CueGuidedFinder__btn\s*\{[^}]*min-height:\s*48px/s);
   });
+
+  test('P1-02-1/2/3 UI: hides unattributed local upload, allows step re-selection & recovery from empty_miss, keeps 吃药与照护 reachable with paging', () => {
+    const boardsWithUpload = deepClone(realBoards);
+    boardsWithUpload.push({
+      id: 'local-upload-b',
+      name: '上传测试',
+      tiles: [
+        {
+          id: 'plain-upload-1',
+          label: '秘密上传照片',
+          image: 'data:image/png;base64,iVBORw0KGgo=',
+          communicationCategory: '吃药与照护',
+          communicationRelatedTerms: '药盒'
+        }
+      ]
+    });
+
+    const wrapper = mount(
+      <CueGuidedFinderDialog
+        open
+        boards={boardsWithUpload}
+        intl={intl}
+        initialStep="purpose"
+        onConfirm={jest.fn()}
+      />
+    );
+
+    // P1-02-3: 吃药与照护 visible on purpose page 1, and next page reaches 7th purpose.
+    expect(
+      wrapper.find('button[data-testid="cue-option-purpose-吃药与照护"]')
+    ).toHaveLength(1);
+    expect(
+      wrapper.find('button[data-testid="cue-options-next-btn"]')
+    ).toHaveLength(1);
+    wrapper.find('button[data-testid="cue-options-next-btn"]').simulate('click');
+    expect(
+      wrapper.find('button[data-testid="cue-option-purpose-看电视与通讯"]')
+    ).toHaveLength(1);
+
+    // P1-02-1: unattributed local upload must never appear in candidates.
+    wrapper.find('button[data-testid="cue-options-prev-btn"]').simulate('click');
+    wrapper
+      .find('button[data-testid="cue-option-purpose-吃药与照护"]')
+      .simulate('click');
+    wrapper.find('button[data-testid="cue-step-candidates"]').simulate('click');
+    expect(wrapper.text()).not.toContain('秘密上传照片');
+
+    // P1-02-2: re-select purpose step shows sibling purposes again.
+    wrapper.find('button[data-testid="cue-step-purpose"]').simulate('click');
+    expect(
+      wrapper.find('button[data-testid="cue-option-purpose-洗漱与清洁"]')
+    ).toHaveLength(1);
+
+    // P1-02-2: recover from empty_miss by clicking top step bar.
+    wrapper
+      .find('button[data-testid="cue-option-purpose-吃药与照护"]')
+      .simulate('click');
+    wrapper.find('button[data-testid="cue-step-candidates"]').simulate('click');
+    wrapper.find('button[data-testid="cue-reject-all-btn"]').simulate('click');
+    expect(wrapper.find('[data-testid="cue-finder-empty-miss"]')).toHaveLength(1);
+
+    wrapper.find('button[data-testid="cue-step-location"]').simulate('click');
+    expect(wrapper.find('[data-testid="cue-finder-empty-miss"]')).toHaveLength(0);
+    expect(
+      wrapper.find('button[data-testid="cue-option-location-医院"]')
+    ).toHaveLength(1);
+
+    wrapper.unmount();
+  });
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useReducer, useRef } from 'react';
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from '../BoardMotionDialog';
@@ -14,7 +14,8 @@ import {
   buildCandidateDisplayList,
   createCueGuidedFinderState,
   cueGuidedFinderReducer,
-  getCueOptionsForStep
+  filterCandidatesByCues,
+  getCueOptionPage
 } from '../../../common/communicationSupport/cueGuidedFinder';
 import './CueGuidedFinderDialog.css';
 
@@ -51,15 +52,46 @@ function CueGuidedFinderContent({
     createCueGuidedFinderState
   );
 
-  const currentOptions = useMemo(
+  const [optionPage, setOptionPage] = useState(0);
+  const optionPageResetKey = `${state.step}|${state.filters.location || ''}|${
+    state.filters.purpose || ''
+  }|${state.filters.related || ''}|${state.rejectedTileIds.length}`;
+
+  useEffect(() => {
+    setOptionPage(0);
+  }, [optionPageResetKey]);
+
+  const stepOptionPool = useMemo(
     () =>
       CUE_STEPS.includes(state.step)
-        ? getCueOptionsForStep(state.candidatePool, state.step, {
+        ? filterCandidatesByCues(
+            state.allCatalog,
+            { ...state.filters, [state.step]: null },
+            state.rejectedTileIds
+          )
+        : [],
+    [state.allCatalog, state.filters, state.rejectedTileIds, state.step]
+  );
+
+  const optionPageData = useMemo(
+    () =>
+      CUE_STEPS.includes(state.step)
+        ? getCueOptionPage(stepOptionPool, state.step, {
+            page: optionPage,
             maxOptions: MAX_CUE_OPTIONS_PER_SCREEN
           })
-        : [],
-    [state.candidatePool, state.step]
+        : {
+            options: [],
+            page: 0,
+            pageCount: 1,
+            totalOptions: 0,
+            hasPrev: false,
+            hasNext: false
+          },
+    [optionPage, state.step, stepOptionPool]
   );
+
+  const currentOptions = optionPageData.options;
 
   const displayCandidates = useMemo(
     () =>
@@ -217,28 +249,69 @@ function CueGuidedFinderContent({
             {CUE_STEP_QUESTIONS[state.step]}
           </p>
           {currentOptions.length > 0 ? (
-            <div className="CueGuidedFinder__optionGrid">
-              {currentOptions.map(option => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className="CueGuidedFinder__btn CueGuidedFinder__optionBtn"
-                  data-testid={`cue-option-${state.step}-${option.value}`}
-                  onClick={() =>
-                    dispatch({
-                      type: 'SELECT_CUE',
-                      dimension: state.step,
-                      value: option.value
-                    })
-                  }
+            <>
+              <div className="CueGuidedFinder__optionGrid">
+                {currentOptions.map(option => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className="CueGuidedFinder__btn CueGuidedFinder__optionBtn"
+                    data-testid={`cue-option-${state.step}-${option.value}`}
+                    onClick={() =>
+                      dispatch({
+                        type: 'SELECT_CUE',
+                        dimension: state.step,
+                        value: option.value
+                      })
+                    }
+                  >
+                    <span>{option.value}</span>
+                    <span className="CueGuidedFinder__optionCount">
+                      约 {option.count} 张
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {optionPageData.pageCount > 1 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    marginBottom: 14
+                  }}
                 >
-                  <span>{option.value}</span>
-                  <span className="CueGuidedFinder__optionCount">
-                    约 {option.count} 张
-                  </span>
-                </button>
-              ))}
-            </div>
+                  {optionPageData.hasPrev && (
+                    <button
+                      type="button"
+                      className="CueGuidedFinder__btn"
+                      data-testid="cue-options-prev-btn"
+                      onClick={() =>
+                        setOptionPage(prev => Math.max(0, prev - 1))
+                      }
+                    >
+                      <span>上一批</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="CueGuidedFinder__btn"
+                    data-testid="cue-options-next-btn"
+                    onClick={() =>
+                      setOptionPage(prev =>
+                        (prev + 1) % optionPageData.pageCount
+                      )
+                    }
+                  >
+                    <ExpressImeIcon kind="refresh" size={18} />
+                    <span>
+                      换一批（{optionPageData.page + 1}/
+                      {optionPageData.pageCount}）
+                    </span>
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <div className="CueGuidedFinder__emptyCard" role="status">
               <p>这一步暂时没有匹配的线索，可以直接跳过或换个线索。</p>
