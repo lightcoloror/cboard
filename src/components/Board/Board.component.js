@@ -1715,7 +1715,11 @@ export class Board extends Component {
     }
     this.commitConfirmedOutputSequence(this.props.output);
     this.cachedZoneCSignature = '';
-    this.setState({ confirmedCandidateId: cur.id, candidatesRejected: false });
+    this.setState({
+      confirmedCandidateId: cur.id,
+      candidatesRejected: false,
+      candidateAuditionId: null
+    });
     this.confirmedDraftOutput = this.props.output;
     try {
       this.draftService?.discard();
@@ -3299,6 +3303,9 @@ export class Board extends Component {
               this.commitConfirmedOutputSequence(
                 (item && item.tokens) || output
               );
+              if (this.state.candidateAuditionId) {
+                this.setState({ candidateAuditionId: null });
+              }
               this.speakText(item.text);
             }}
             onStopSpeech={() => this.stopAllSpeech(false)}

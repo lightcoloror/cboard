@@ -1755,4 +1755,100 @@ describe('Board accessibility settings', () => {
     expect(stopSpy).toHaveBeenCalledWith(false);
     board.unmount();
   });
+
+  test('Wave 13M: confirming or speaking confirmed candidate clears candidateAuditionId so 1-tap stop stays active', () => {
+    const symbols = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'water', label: '水', image: '/water.svg' }
+    ];
+    const speak = jest.fn();
+    const cancelSpeech = jest.fn();
+    const board = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }}
+        boards={[{ id: 'root', name: '默认图库', tiles: [] }]}
+        output={symbols}
+        speak={speak}
+        cancelSpeech={cancelSpeech}
+      />
+    );
+    const instance = board.instance();
+    try {
+      instance.handleOpenCandidates();
+      const firstCand = board.state('candidateItems')[0];
+      expect(firstCand).toBeTruthy();
+
+      // 1) Start audition -> auditionId tracks active audition
+      instance.handleAuditionCandidate(firstCand);
+      expect(board.state('localSpeaking')).toBe(true);
+      expect(board.state('candidateAuditionId')).toBe(firstCand.id);
+
+      // 2) Confirm while audition is still playing -> clears candidateAuditionId immediately
+      instance.handleConfirmCandidateByPatient(firstCand.id);
+      expect(board.state('confirmedCandidateId')).toBe(firstCand.id);
+      expect(board.state('candidateAuditionId')).toBeNull();
+      expect(board.state('localSpeaking')).toBe(true);
+
+      let dialogProps = board.find(CandidateSentencesDialog).props();
+      expect(dialogProps.auditionId).toBeNull();
+      expect(dialogProps.isSpeaking).toBe(true);
+
+      const dialog = mount(
+        <CandidateSentencesDialog
+          open
+          symbols={symbols}
+          candidates={dialogProps.candidates}
+          confirmedId={dialogProps.confirmedId}
+          auditionId={dialogProps.auditionId}
+          isSpeaking={dialogProps.isSpeaking}
+          onClose={dialogProps.onClose}
+          onRefreshBatch={dialogProps.onRefreshBatch}
+          onToggleAutoRead={dialogProps.onToggleAutoRead}
+          onStartAutoCountdown={dialogProps.onStartAutoCountdown}
+          onCancelAutoCountdown={dialogProps.onCancelAutoCountdown}
+          onAuditionCandidate={dialogProps.onAuditionCandidate}
+          onConfirmCandidate={dialogProps.onConfirmCandidate}
+          onOverturnConfirmation={dialogProps.onOverturnConfirmation}
+          onShowCandidatePaged={dialogProps.onShowCandidatePaged}
+          onSaveConfirmedPhrase={dialogProps.onSaveConfirmedPhrase}
+          onSpeakConfirmed={dialogProps.onSpeakConfirmed}
+          onStopSpeech={dialogProps.onStopSpeech}
+          onRejectAll={dialogProps.onRejectAll}
+          onUndoReject={dialogProps.onUndoReject}
+          onEscalateClarify={dialogProps.onEscalateClarify}
+        />
+      );
+      try {
+        const stopBarBtn = dialog.find('.ExpressImeSpeechStopBtn');
+        expect(stopBarBtn).toHaveLength(1);
+        expect(
+          dialog.find('.ExpressImeConfirmedGrid .ExpressImeModalBtn--speaking')
+        ).toHaveLength(1);
+
+        stopBarBtn.simulate('click');
+        expect(cancelSpeech).toHaveBeenCalledTimes(1);
+        expect(board.state('localSpeaking')).toBe(false);
+        expect(board.state('candidateAuditionId')).toBeNull();
+      } finally {
+        dialog.unmount();
+      }
+
+      // 3) Defensive check: stale candidateAuditionId is also cleared when onSpeakConfirmed runs
+      speak.mockClear();
+      cancelSpeech.mockClear();
+      board.setState({ candidateAuditionId: firstCand.id, localSpeaking: true });
+      dialogProps = board.find(CandidateSentencesDialog).props();
+      dialogProps.onSpeakConfirmed(firstCand);
+
+      expect(speak).toHaveBeenCalledWith(firstCand.text, expect.any(Function));
+      expect(board.state('candidateAuditionId')).toBeNull();
+      expect(board.state('localSpeaking')).toBe(true);
+      expect(board.find(CandidateSentencesDialog).prop('auditionId')).toBeNull();
+    } finally {
+      clearTimeout(instance.localSpeakTimer);
+      board.unmount();
+    }
+  });
 });
