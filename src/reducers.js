@@ -20,9 +20,11 @@ import notificationsReducer from './components/Notifications/Notifications.reduc
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
 import {
+  defaultsBeforeClinicPack,
   defaultsBeforeSpokenVocabulary,
   migrateDefaultBodyLink,
   migrateDefaultBodyPainScale,
+  migrateDefaultClinicPack,
   migrateDefaultPastelColorScheme,
   migrateDefaultSpokenVocabulary,
   migrateDefaultMedicalLink,
@@ -150,7 +152,12 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
-const previousAdvancedDefaults = defaultsBeforeSpokenVocabulary(DEFAULT_BOARDS.advanced);
+const advancedDefaultsBeforeClinicPack = defaultsBeforeClinicPack(
+  DEFAULT_BOARDS.advanced
+);
+const previousAdvancedDefaults = defaultsBeforeSpokenVocabulary(
+  advancedDefaultsBeforeClinicPack
+);
 
 export const boardMigrations = {
   0: state => {
@@ -198,12 +205,14 @@ export const boardMigrations = {
   10: state => migrateDefaultMedicalLink(state, previousAdvancedDefaults),
   11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
   12: state => migrateDefaultBodyLink(state, previousAdvancedDefaults),
-  13: state => migrateDefaultSpokenVocabulary(state, DEFAULT_BOARDS.advanced),
+  13: state =>
+    migrateDefaultSpokenVocabulary(state, advancedDefaultsBeforeClinicPack),
   14: state =>
     migrateDefaultPastelColorScheme(
-      migrateDefaultBodyPainScale(state, DEFAULT_BOARDS.advanced),
-      DEFAULT_BOARDS.advanced
-    )
+      migrateDefaultBodyPainScale(state, advancedDefaultsBeforeClinicPack),
+      advancedDefaultsBeforeClinicPack
+    ),
+  15: state => migrateDefaultClinicPack(state, DEFAULT_BOARDS.advanced)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -229,7 +238,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 14,
+    version: 15,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };

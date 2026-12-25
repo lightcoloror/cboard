@@ -1,6 +1,7 @@
 import { createMigrate } from 'redux-persist';
 import { boardMigrations, createPersistenceContext } from '../../reducers';
 import {
+  defaultsBeforeClinicPack,
   defaultsBeforeSpokenVocabulary,
   migrateReviewedDefaultGallery,
   REVIEWED_GALLERY_BOARD_ID
@@ -10,7 +11,9 @@ import boards from '../../api/boards.json';
 import core from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const defaults = defaultsBeforeSpokenVocabulary(boards.advanced);
+const defaults = defaultsBeforeSpokenVocabulary(
+  defaultsBeforeClinicPack(boards.advanced)
+);
 const supplement = defaults.find(
   board => board.id === REVIEWED_GALLERY_BOARD_ID
 );
@@ -128,14 +131,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 13 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 15 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(14);
+  expect(rootConfig.version).toBe(15);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -507,7 +510,9 @@ test('U3-T03 version 14 inserts the 6 pain-scale cards into unmodified legacy bo
 });
 
 test('U6-T06 version 14 upgrades legacy stock colors to pastel + #E3ECE9 folders while preserving custom user colors and personal boards', () => {
-  const stockRoot = boards.advanced.find(board => board.id === 'root');
+  const stockRoot = defaultsBeforeClinicPack(boards.advanced).find(
+    board => board.id === 'root'
+  );
   const legacyRootTiles = stockRoot.tiles.map(tile => {
     if (tile.id === 'HJVQMR9pX5F-') {
       // Simulate user explicitly assigning a custom purple color to "是"

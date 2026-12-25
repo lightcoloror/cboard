@@ -30,6 +30,17 @@ const TUYUJIA_BUNDLED_VECTOR_IDS = [
   'folder-supplement'
 ];
 
+const TUYUJIA_CLINIC_VECTOR_IDS = [
+  'clinic-pause',
+  'clinic-dont-understand',
+  'clinic-explain',
+  'clinic-turn-over',
+  'clinic-suction',
+  'clinic-register',
+  'clinic-blood-draw',
+  'clinic-iv-drip'
+];
+
 function normalizeString(value) {
   return String(value || '').trim();
 }
@@ -67,8 +78,10 @@ export function normalizePictogramAttribution(value) {
     ? sourceUrl.startsWith('device-private://')
     : Boolean(normalizeHttpsUrl(sourceUrl)) ||
       (provider === 'tuyujia' &&
-        (originalId === 'fill-up' || TUYUJIA_BUNDLED_VECTOR_IDS.includes(originalId)) &&
-        sourceUrl === `/symbols/tuyujia/${originalId}.svg`);
+        ((originalId === 'fill-up' || TUYUJIA_BUNDLED_VECTOR_IDS.includes(originalId)) &&
+          sourceUrl === `/symbols/tuyujia/${originalId}.svg` ||
+          TUYUJIA_CLINIC_VECTOR_IDS.includes(originalId) &&
+          sourceUrl === `/symbols/tuyujia/clinic/${originalId}.svg`));
 
   if (
     !provider ||
@@ -177,6 +190,20 @@ function buildBundledAttribution(value) {
       provider: 'tuyujia', originalId: vectorId, name: '图语家 · 矢量图卡',
       sourceUrl: `/symbols/tuyujia/${vectorId}.svg`,
       author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
+    });
+  }
+  const clinicVectorId = TUYUJIA_CLINIC_VECTOR_IDS.find(
+    id => lowerImage === `/symbols/tuyujia/clinic/${id}.svg`
+  );
+  if (clinicVectorId) {
+    return normalizePictogramAttribution({
+      provider: 'tuyujia',
+      originalId: clinicVectorId,
+      name: '图语家 · 矢量图卡',
+      sourceUrl: `/symbols/tuyujia/clinic/${clinicVectorId}.svg`,
+      author: '图语家',
+      license: '未单独声明开放许可',
+      repoKey: 'tuyujia'
     });
   }
   if (lowerImage === '/symbols/tuyujia/takeaway-box-commons-70059284.png') {

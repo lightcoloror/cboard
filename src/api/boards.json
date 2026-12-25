@@ -371,6 +371,13 @@
           "image": "/symbols/tuyujia/folder-supplement.svg",
           "loadBoard": "tuyujia-reviewed-common-v1",
           "backgroundColor": "#E3ECE9"
+        },
+        {
+          "id": "tyj-clinic-pack-entry",
+          "label": "复诊与住院",
+          "image": "/symbols/mulberry/stethoscope.svg",
+          "loadBoard": "tyj-clinic-pack-v1",
+          "backgroundColor": "#E3ECE9"
         }
       ],
       "caption": "/symbols/cboard/cboardRoot.png"
@@ -4992,6 +4999,13 @@
           "backgroundColor": "#E3ECE9"
         },
         {
+          "id": "tyj-medical-clinic-entry-v1",
+          "label": "复诊与住院",
+          "image": "/symbols/mulberry/stethoscope.svg",
+          "loadBoard": "tyj-clinic-pack-v1",
+          "backgroundColor": "#E3ECE9"
+        },
+        {
           "labelKey": "cboard.symbol.iAm",
           "image": "/symbols/arasaac/i_am.png",
           "id": "S1_hN09T79KZ",
@@ -7345,6 +7359,206 @@
           "communicationCategory": "actions",
           "pictogramProvider": "tuyujia",
           "pictogramOriginalId": "hand-to-me"
+        }
+      ]
+    },
+    {
+      "id": "tyj-clinic-pack-v1",
+      "name": "复诊与住院",
+      "author": "图语家",
+      "description": "复诊与住院高频快捷场景词卡，仅用于当面主观表达沟通需求",
+      "email": "support@cboard.io",
+      "isPublic": false,
+      "hidden": true,
+      "caption": "/symbols/mulberry/stethoscope.svg",
+      "tiles": [
+        {
+          "id": "tyj-here-hurts",
+          "label": "疼",
+          "english": "hurt",
+          "vocalization": "我这里疼",
+          "standaloneVocalization": true,
+          "image": "/symbols/arasaac/picinterpreter-care/2367.png",
+          "communicationSynonyms": "疼痛,痛,这里疼",
+          "communicationCategory": "medical",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "2367",
+          "backgroundColor": "#FADAD8"
+        },
+        {
+          "label": "不要",
+          "vocalization": "不要",
+          "image": "/symbols/arasaac/picinterpreter-care/11595.png",
+          "id": "pi-home-dont-want",
+          "backgroundColor": "#FADAD8",
+          "communicationSynonyms": "不想,不需要,不用",
+          "communicationCategory": "core",
+          "communicationExcludeTokens": "要不要",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "11595"
+        },
+        {
+          "id": "tyj-clinic-pause",
+          "label": "停一下",
+          "vocalization": "请停一下",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/clinic/clinic-pause.svg",
+          "backgroundColor": "#FADAD8",
+          "communicationCategory": "repair",
+          "communicationSynonyms": "先停下,暂停一下,缓一下",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "clinic-pause"
+        },
+        {
+          "label": "等一下",
+          "vocalization": "请等一下",
+          "image": "/symbols/arasaac/picinterpreter-care/36914.png",
+          "id": "pi-repair-wait",
+          "backgroundColor": "#FCE4F0",
+          "communicationSynonyms": "稍等,等等",
+          "communicationCategory": "repair",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "36914",
+          "standaloneVocalization": true
+        },
+        {
+          "id": "tyj-clinic-dont-understand",
+          "label": "听不懂",
+          "vocalization": "我听不懂",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/clinic/clinic-dont-understand.svg",
+          "backgroundColor": "#FADAD8",
+          "communicationCategory": "repair",
+          "communicationSynonyms": "没听懂,不明白,不懂",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "clinic-dont-understand"
+        },
+        {
+          "id": "tyj-clinic-explain",
+          "label": "请解释",
+          "vocalization": "请解释一下",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/clinic/clinic-explain.svg",
+          "backgroundColor": "#FCE4F0",
+          "communicationCategory": "repair",
+          "communicationSynonyms": "解释一下,讲清楚,什么意思",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "clinic-explain"
+        },
+        {
+          "label": "帮帮我",
+          "vocalization": "帮帮我",
+          "image": "/symbols/tuyujia/help-me.png",
+          "id": "pi-home-help",
+          "backgroundColor": "#FADAD8",
+          "communicationSynonyms": "帮我,帮助,求助",
+          "communicationCategory": "emergency",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "help-me"
+        },
+        {
+          "label": "请叫医生",
+          "vocalization": "请叫医生",
+          "image": "/symbols/arasaac/picinterpreter-care/32085.png",
+          "id": "pi-home-call-doctor",
+          "backgroundColor": "#DCF2E1",
+          "communicationSynonyms": "叫医生,找医生",
+          "communicationCategory": "medical",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "32085"
+        },
+        {
+          "label": "我要喝水",
+          "vocalization": "我要喝水",
+          "image": "/symbols/arasaac/picinterpreter-care/37207.png",
+          "id": "pi-home-drink-water",
+          "backgroundColor": "#DCF2E1",
+          "communicationSynonyms": "喝水,想喝水",
+          "communicationCategory": "daily",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "37207"
+        },
+        {
+          "label": "我想上厕所",
+          "vocalization": "我想上厕所",
+          "image": "/symbols/arasaac/picinterpreter-care/37331.png",
+          "id": "pi-home-toilet",
+          "backgroundColor": "#DCF2E1",
+          "communicationSynonyms": "上厕所,厕所,卫生间,洗手间",
+          "communicationCategory": "daily",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "37331"
+        },
+        {
+          "id": "reviewed-action-30117",
+          "label": "吃药",
+          "vocalization": "吃药",
+          "image": "/symbols/arasaac/reviewed-actions/30117.png",
+          "backgroundColor": "#DCF2E1",
+          "communicationCategory": "actions",
+          "communicationSynonyms": "服药",
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "30117"
+        },
+        {
+          "id": "tyj-clinic-turn-over",
+          "label": "翻身",
+          "vocalization": "帮我翻身",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/clinic/clinic-turn-over.svg",
+          "backgroundColor": "#DCF2E1",
+          "communicationCategory": "actions",
+          "communicationSynonyms": "帮我翻身,翻个身",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "clinic-turn-over"
+        },
+        {
+          "id": "tyj-clinic-suction",
+          "label": "吸痰",
+          "vocalization": "帮我吸痰",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/clinic/clinic-suction.svg",
+          "backgroundColor": "#DCF2E1",
+          "communicationCategory": "medical",
+          "communicationSynonyms": "帮我吸痰,清痰",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "clinic-suction"
+        },
+        {
+          "id": "tyj-clinic-register",
+          "label": "挂号",
+          "vocalization": "我要挂号",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/clinic/clinic-register.svg",
+          "backgroundColor": "#DCF2E1",
+          "communicationCategory": "medical",
+          "communicationSynonyms": "去挂号,复诊挂号",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "clinic-register"
+        },
+        {
+          "id": "tyj-clinic-blood-draw",
+          "label": "抽血",
+          "vocalization": "我要抽血",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/clinic/clinic-blood-draw.svg",
+          "backgroundColor": "#DCF2E1",
+          "communicationCategory": "medical",
+          "communicationSynonyms": "采血,化验抽血",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "clinic-blood-draw"
+        },
+        {
+          "id": "tyj-clinic-iv-drip",
+          "label": "输液",
+          "vocalization": "我要输液",
+          "standaloneVocalization": true,
+          "image": "/symbols/tuyujia/clinic/clinic-iv-drip.svg",
+          "backgroundColor": "#DCF2E1",
+          "communicationCategory": "medical",
+          "communicationSynonyms": "打针,挂水,点滴",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "clinic-iv-drip"
         }
       ]
     }
