@@ -3,19 +3,14 @@ import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
-import { generateCommunicationCandidateSentences } from '../../common/communicationSupport/phraseSuggestions';
+import {
+  buildExpressionClarificationChoices,
+  generateCommunicationCandidateSentences,
+  isNegationExpressionLabel
+} from '../../common/communicationSupport/phraseSuggestions';
+import { resolveSupplementedExpressionChoices } from '../../common/communicationSupport/clarificationFollowups';
+import { evaluateClarificationHighlightSignal } from '../../common/communicationSupport/expressionPipeline';
 
-const NEGATION_SET = new Set([
-  '不',
-  '不要',
-  '不是',
-  '不用',
-  '没有',
-  '没',
-  '不对',
-  '别',
-  '不是这个'
-]);
 const MODAL_ONLY_SET = new Set([
   '要',
   '想',
@@ -28,11 +23,101 @@ const MODAL_ONLY_SET = new Set([
   '现在要'
 ]);
 const FUNCTION_WORDS = new Set(['在', '的', '了', '着']);
+const SUBJECT_PRONOUN_RE = /^(?:我|你|您|他|她|它|咱|我们|你们|他们|她们|咱们)$/u;
+const CANNOT_FIND_CARD_RE = /^(?:找不到|找不到了|不见了)$/u;
+const ABILITY_NEGATION_CARD_RE = /^(?:(?:我)?(?:说不出(?:话|来)?|表达不了|听不(?:懂|清)|看不(?:懂|清|见)|睡不着|拿不动|走不动|吃不下|喝不下|起不来|站不稳|呼吸不顺|喘不过气|透不过气|搵唔到|瞓唔[着著]))$/u;
+const POTENTIAL_COMPLEMENT_VERB_RE = /^(?:找|听|看|睡|说|拿|走|站|坐|起|吃|喝|穿|脱|记|想|打|开)$/u;
+const POTENTIAL_RESULT_COMPLEMENT_RE = /^(?:到|见|清|清楚|懂|明白|着|出|出来|动|下|了|开|起|起来|稳|好|上|进|过)$/u;
+const PURE_DRINK_REQUEST_TOKEN_RE = /^(?:我|现在|要|想|想要|需要|请|帮我|在|的|了|着|水|温水|热水|冷水|凉水|开水|温开水|杯水|喝|喝水|口渴|渴|渴了|我渴了|我要喝水|我想喝水)$/u;
+const SPILL_ACTION_RE = /^(?:洒了|洒|洒出来)$/u;
+
+function filterNonComplementFunctionWords(labels) {
+  return labels.filter((label, idx) => {
+    if (!FUNCTION_WORDS.has(label)) return true;
+    if ((label === '着' || label === '了') && labels[idx - 1] === '不') {
+      return true;
+    }
+    return false;
+  });
+}
+
+function extractPotentialOrAbilityNegationSentence(rawLabels) {
+  const labels = rawLabels
+    .map(label => String(label || '').trim())
+    .filter(Boolean);
+  if (!labels.length) return null;
+
+  const hasSubject = SUBJECT_PRONOUN_RE.test(labels[0]);
+  const subject = hasSubject ? labels[0] : '我';
+  const rest = hasSubject ? labels.slice(1) : labels;
+
+  // 1. [我?, 找不到/不见了, 物品] -> "我找不到眼镜"
+  if (
+    rest.length === 2 &&
+    CANNOT_FIND_CARD_RE.test(rest[0]) &&
+    !isNegationExpressionLabel(rest[1])
+  ) {
+    return {
+      kind: 'cannot-find',
+      subject,
+      object: rest[1],
+      base: `${subject}找不到${rest[1]}`
+    };
+  }
+
+  // 2. [我?, 找, 不, (到)?, 物品] -> "我找不到眼镜" (E20)
+  if (
+    (rest.length === 3 &&
+      rest[0] === '找' &&
+      rest[1] === '不' &&
+      !POTENTIAL_RESULT_COMPLEMENT_RE.test(rest[2]) &&
+      !isNegationExpressionLabel(rest[2])) ||
+    (rest.length === 4 &&
+      rest[0] === '找' &&
+      rest[1] === '不' &&
+      rest[2] === '到' &&
+      !isNegationExpressionLabel(rest[3]))
+  ) {
+    const object = rest[rest.length - 1];
+    return {
+      kind: 'cannot-find',
+      subject,
+      object,
+      base: `${subject}找不到${object}`
+    };
+  }
+
+  // 3. [我?, 动词, 不, 补语, (宾语)?] -> e.g. [我, 听, 不, 清] / [我, 睡, 不, 着]
+  if (
+    (rest.length === 3 || rest.length === 4) &&
+    POTENTIAL_COMPLEMENT_VERB_RE.test(rest[0]) &&
+    rest[1] === '不' &&
+    POTENTIAL_RESULT_COMPLEMENT_RE.test(rest[2]) &&
+    (rest.length === 3 || !isNegationExpressionLabel(rest[3]))
+  ) {
+    const prefix = hasSubject ? labels[0] : '';
+    return {
+      kind: 'ability-negation',
+      base: `${prefix}${rest.join('')}`
+    };
+  }
+
+  // 4. Single/subject + complete ability-negation card (e.g. [我, 听不清], [睡不着])
+  if (rest.length === 1 && ABILITY_NEGATION_CARD_RE.test(rest[0])) {
+    const card = rest[0];
+    const base =
+      hasSubject && !card.startsWith(labels[0]) ? `${labels[0]}${card}` : card;
+    return {
+      kind: 'ability-negation',
+      base
+    };
+  }
+
+  return null;
+}
 
 function normalizeNegationCore(seq) {
-  const nonNegTokens = seq.filter(
-    t => !NEGATION_SET.has(t.label) && !/^(不要|不是|不|没有|没)/.test(t.label || '')
-  );
+  const nonNegTokens = seq.filter(t => !isNegationExpressionLabel(t.label));
   const substantive = nonNegTokens.filter(t => !MODAL_ONLY_SET.has(t.label));
   const sourceList = substantive.length > 0 ? substantive : nonNegTokens;
 
@@ -50,7 +135,7 @@ function normalizeNegationCore(seq) {
     if (stripped) core = stripped;
     if (
       !core ||
-      NEGATION_SET.has(core) ||
+      isNegationExpressionLabel(core) ||
       (substantive.length > 0 && MODAL_ONLY_SET.has(core))
     ) {
       return;
@@ -76,13 +161,16 @@ function normalizeNegationCore(seq) {
     return {
       target: '喝' + cleanedParts[1],
       isStative: false,
-      tokens: [{ label: '喝' + cleanedParts[1], image: previewTokens[1]?.image }]
+      tokens: [
+        { label: '喝' + cleanedParts[1], image: previewTokens[1]?.image }
+      ]
     };
   }
 
   const joined = cleanedParts.join('、') || '这个';
   const stativeRe = /^(痛|疼|不舒服|难受|饿|饿了|累|冷|太冷|热|太热|头疼|胸闷|肚子疼|头晕|想吐|害怕)$/;
-  const isStative = cleanedParts.length === 1 && stativeRe.test(cleanedParts[0]);
+  const isStative =
+    cleanedParts.length === 1 && stativeRe.test(cleanedParts[0]);
   const stativeClean = isStative
     ? cleanedParts[0].replace(/了$/, '').replace(/^太/, '')
     : joined;
@@ -104,10 +192,21 @@ export function synthesizeNaturalBaseSentence(seq) {
     item => item && typeof item.label === 'string' && item.label.trim()
   );
   if (!items.length) return '';
-  const labels = items
-    .map(item => item.label.trim())
-    .filter(label => !FUNCTION_WORDS.has(label));
-  if (!labels.length) return items.map(item => item.label.trim()).join('');
+  const rawLabels = items.map(item => item.label.trim());
+  const potentialNeg = extractPotentialOrAbilityNegationSentence(rawLabels);
+  if (potentialNeg) {
+    return `${potentialNeg.base}。`;
+  }
+  const supplemented = resolveSupplementedExpressionChoices(items);
+  if (
+    supplemented &&
+    !supplemented.needsPartnerChoice &&
+    supplemented.localSentence
+  ) {
+    return supplemented.localSentence;
+  }
+  const labels = filterNonComplementFunctionWords(rawLabels);
+  if (!labels.length) return rawLabels.join('');
 
   const generated = generateCommunicationCandidateSentences(labels, 3);
   if (Array.isArray(generated) && generated[0]) {
@@ -129,18 +228,98 @@ export function buildCandidateSentenceBatch(seq, batch = 0) {
 
   const labels = items.map(t => t.label.trim());
   const joined = labels.join(' ');
-  const hasNeg = items.some(
-    t =>
-      NEGATION_SET.has(t.label.trim()) ||
-      /^(不|不要|不是|没|没有)/.test(t.label.trim())
-  );
+  const hasNeg = items.some(t => isNegationExpressionLabel(t.label.trim()));
   const coreTokens = items
-    .filter(t => !FUNCTION_WORDS.has(t.label.trim()))
+    .filter((t, idx) => {
+      const label = t.label.trim();
+      if (!FUNCTION_WORDS.has(label)) return true;
+      return (label === '着' || label === '了') && labels[idx - 1] === '不';
+    })
     .slice(0, 4)
     .map(t => ({ id: t.id, label: t.label.trim(), image: t.image }));
 
+  const potentialNeg = extractPotentialOrAbilityNegationSentence(labels);
+  if (potentialNeg) {
+    if (potentialNeg.kind === 'cannot-find') {
+      const { object, base } = potentialNeg;
+      return batch % 2 === 0
+        ? [
+            {
+              id: `cand-${batch}-1`,
+              text: `${base}。`,
+              tag: '保留否定原意',
+              tokens: coreTokens
+            },
+            {
+              id: `cand-${batch}-2`,
+              text: `${base}，麻烦帮我找一下。`,
+              tag: '请人帮找',
+              tokens: coreTokens
+            },
+            {
+              id: `cand-${batch}-3`,
+              text: `我没看到${object}，请问放在哪里了？`,
+              tag: '询问位置',
+              tokens: coreTokens
+            }
+          ]
+        : [
+            {
+              id: `cand-${batch}-1`,
+              text: `我的${object}不见了，麻烦帮我看看。`,
+              tag: '请求协助',
+              tokens: coreTokens
+            },
+            {
+              id: `cand-${batch}-2`,
+              text: `现在找不到${object}，请帮我找找。`,
+              tag: '补充说明',
+              tokens: coreTokens
+            }
+          ];
+    }
+
+    const { base } = potentialNeg;
+    const barePredicate = base.replace(/^我/, '');
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: `${base}。`,
+            tag: '保留否定原意',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: `${base}，麻烦帮帮我。`,
+            tag: '请求协助',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: `不好意思，${base}，请慢一点。`,
+            tag: '补充说明',
+            tokens: coreTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: `我现在${barePredicate}，请稍等一下。`,
+            tag: '状态说明',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: `${base}，需要你帮我一下。`,
+            tag: '请求配合',
+            tokens: coreTokens
+          }
+        ];
+  }
+
   if (hasNeg) {
-    const negCard = items.find(t => /^(不|不要|不是|没)/.test(t.label.trim()));
+    const negCard = items.find(t => isNegationExpressionLabel(t.label.trim()));
     const negInfo = normalizeNegationCore(items);
     const target = negInfo.target;
     const negTokens = [
@@ -221,7 +400,144 @@ export function buildCandidateSentenceBatch(seq, batch = 0) {
         ];
   }
 
-  if (/水|喝|渴/.test(joined)) {
+  const highlightSignal = evaluateClarificationHighlightSignal(items);
+  if (highlightSignal.reason === 'verbless-pair') {
+    const cleanJoined = coreTokens.map(t => t.label).join('、');
+    const isPhonePair =
+      labels.length === 2 &&
+      labels[0] === '我' &&
+      /^(?:手机|手機|智能手机|智能手機|iPhone)$/iu.test(labels[1]);
+    const reviewedChoices = isPhonePair
+      ? ['我拿手机。', '我打电话。']
+      : buildExpressionClarificationChoices(labels);
+    const pendingTag = '可能意思 · 待澄清';
+
+    if (reviewedChoices.length >= 2) {
+      return batch % 2 === 0
+        ? [
+            {
+              id: `cand-${batch}-1`,
+              text: reviewedChoices[0],
+              tag: pendingTag,
+              tokens: coreTokens
+            },
+            {
+              id: `cand-${batch}-2`,
+              text: reviewedChoices[1],
+              tag: pendingTag,
+              tokens: coreTokens
+            },
+            {
+              id: `cand-${batch}-3`,
+              text: `请和我一起核对「${cleanJoined}」的意思。`,
+              tag: pendingTag,
+              tokens: coreTokens
+            }
+          ]
+        : [
+            {
+              id: `cand-${batch}-1`,
+              text: reviewedChoices[1],
+              tag: pendingTag,
+              tokens: coreTokens
+            },
+            {
+              id: `cand-${batch}-2`,
+              text: reviewedChoices[0],
+              tag: pendingTag,
+              tokens: coreTokens
+            }
+          ];
+    }
+
+    const firstGuess =
+      labels.length === 2 && labels[0] === '我'
+        ? `我想要${labels[1]}。`
+        : `请看看「${cleanJoined}」。`;
+    const secondGuess =
+      labels.length === 2 && labels[0] === '我'
+        ? `请把${labels[1]}递给我。`
+        : `我想说关于「${cleanJoined}」的事。`;
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: firstGuess,
+            tag: pendingTag,
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: secondGuess,
+            tag: pendingTag,
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: `请和我一起核对「${cleanJoined}」的意思。`,
+            tag: pendingTag,
+            tokens: coreTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: `我指的是「${cleanJoined}」。`,
+            tag: pendingTag,
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: `请看看我选的「${cleanJoined}」。`,
+            tag: pendingTag,
+            tokens: coreTokens
+          }
+        ];
+  }
+
+  if (labels.some(label => SPILL_ACTION_RE.test(label))) {
+    const base = synthesizeNaturalBaseSentence(items).replace(/[。！？]+$/, '');
+    return batch % 2 === 0
+      ? [
+          {
+            id: `cand-${batch}-1`,
+            text: `${base}。`,
+            tag: '自然整理',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: `${base}，麻烦帮我擦一下。`,
+            tag: '请求协助',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-3`,
+            text: `小心，${base}。`,
+            tag: '提醒注意',
+            tokens: coreTokens
+          }
+        ]
+      : [
+          {
+            id: `cand-${batch}-1`,
+            text: `麻烦帮我清理一下，${base}。`,
+            tag: '清理协助',
+            tokens: coreTokens
+          },
+          {
+            id: `cand-${batch}-2`,
+            text: `不好意思，${base}。`,
+            tag: '温和说明',
+            tokens: coreTokens
+          }
+        ];
+  }
+
+  const isPureDrinkRequest =
+    labels.some(label => /水|喝|渴/u.test(label)) &&
+    labels.every(label => PURE_DRINK_REQUEST_TOKEN_RE.test(label));
+  if (isPureDrinkRequest) {
     return batch % 2 === 0
       ? [
           {
@@ -383,6 +699,7 @@ export default function CandidateSentencesDialog({
   confirmedId,
   rejected,
   highlightClarification = false,
+  clarificationReason = null,
   clarificationHint = '',
   auditionId,
   isSpeaking,
@@ -407,9 +724,12 @@ export default function CandidateSentencesDialog({
   onUndoReject,
   onEscalateClarify
 }) {
-  const restoreScrollOnMount = useCallback(node => {
-    if (node) node.scrollTop = getSavedScrollTop?.() || 0;
-  }, [getSavedScrollTop]);
+  const restoreScrollOnMount = useCallback(
+    node => {
+      if (node) node.scrollTop = getSavedScrollTop?.() || 0;
+    },
+    [getSavedScrollTop]
+  );
 
   if (!open) return null;
 
@@ -443,7 +763,10 @@ export default function CandidateSentencesDialog({
             <ExpressImeIcon kind="back" size={18} />
             <span>返回</span>
           </button>
-          <strong id="expression-candidates-title" className="ExpressImeFullscreen__title">
+          <strong
+            id="expression-candidates-title"
+            className="ExpressImeFullscreen__title"
+          >
             <ExpressImeIcon kind="spark" size={20} />
             <span>整理成一句话</span>
           </strong>
@@ -457,8 +780,12 @@ export default function CandidateSentencesDialog({
             <span>换一批</span>
           </button>
           {onEmergency && (
-            <button type="button" className="ExpressImeTopBtn ExpressImeTopBtn--sos"
-              aria-label="紧急求助" onClick={onEmergency}>
+            <button
+              type="button"
+              className="ExpressImeTopBtn ExpressImeTopBtn--sos"
+              aria-label="紧急求助"
+              onClick={onEmergency}
+            >
               <ExpressImeIcon kind="sosBell" size={20} />
               <span>求助</span>
             </button>
@@ -474,7 +801,10 @@ export default function CandidateSentencesDialog({
             }
           }}
         >
-          <div className="ExpressImeCandOrigStrip" aria-label="本人原选图卡序列">
+          <div
+            className="ExpressImeCandOrigStrip"
+            aria-label="本人原选图卡序列"
+          >
             <span className="ExpressImeSecTitle">
               <ExpressImeIcon kind="lock" size={16} />
               <span>本人原选图卡（原意锁定保留）</span>
@@ -483,10 +813,7 @@ export default function CandidateSentencesDialog({
               {symbols.map((tk, idx) => (
                 <React.Fragment key={`${tk.id || tk.label}-${idx}`}>
                   {idx > 0 && (
-                    <span
-                      className="ExpressImeSeqArrow"
-                      aria-hidden="true"
-                    >
+                    <span className="ExpressImeSeqArrow" aria-hidden="true">
                       →
                     </span>
                   )}
@@ -710,7 +1037,28 @@ export default function CandidateSentencesDialog({
                           size={15}
                         />
                         <span>
-                          {`候选 ${idx + 1} · ${item.tag} · ${
+                          {`候选 ${idx + 1} · `}
+                          <strong
+                            className={
+                              (clarificationReason === 'verbless-pair' &&
+                                !isLocked) ||
+                              item.tag === '可能意思 · 待澄清'
+                                ? 'ExpressImeCandTag is-pending-clarify'
+                                : 'ExpressImeCandTag'
+                            }
+                            data-candidate-tag={
+                              clarificationReason === 'verbless-pair' &&
+                              !isLocked
+                                ? '可能意思 · 待澄清'
+                                : item.tag
+                            }
+                          >
+                            {clarificationReason === 'verbless-pair' &&
+                            !isLocked
+                              ? '可能意思 · 待澄清'
+                              : item.tag}
+                          </strong>
+                          {` · ${
                             isLocked
                               ? 'TA 本人已确认'
                               : '试听不锁定，点「就是这句」才确认'
@@ -809,6 +1157,7 @@ CandidateSentencesDialog.propTypes = {
   confirmedId: PropTypes.string,
   rejected: PropTypes.bool,
   highlightClarification: PropTypes.bool,
+  clarificationReason: PropTypes.string,
   clarificationHint: PropTypes.string,
   auditionId: PropTypes.string,
   isSpeaking: PropTypes.bool,

@@ -3591,6 +3591,7 @@ export default function ExpressionLoopPanel({
                   请指图选择，家属可对照下方文字核对。
                   {!clarificationActive &&
                     !isConfirmed &&
+                    !originalWordsPending &&
                     typeof onContinueClarification === 'function' &&
                     evaluateClarificationHighlightSignal(
                       loopState.outputSnapshot,

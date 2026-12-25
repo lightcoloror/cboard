@@ -275,14 +275,23 @@ test('offers distinct phone actions without selecting or replacing the original 
   for (const localOnly of [false, true]) {
     const state = buildPartnerExpressionLoopState(output, { localOnly });
     expect(state.outputSnapshot).toEqual(output);
-    expect(state).toMatchObject({ selectedIndex: null, partnerSelected: false, needsPartnerChoice: true });
+    expect(state).toMatchObject({
+      selectedIndex: null,
+      partnerSelected: false,
+      needsPartnerChoice: true
+    });
     expect(state.candidateSentences).toEqual(['我拿手机。', '我打电话。']);
-    const [hold, call] = state.candidateSentences.map(sentence => state.reviewedOutputsBySentence[sentence]);
+    const [hold, call] = state.candidateSentences.map(
+      sentence => state.reviewedOutputsBySentence[sentence]
+    );
     expect(hold[1].image).not.toBe(call[1].image);
-    for (const [person, , phone] of [hold, call]) expect([person, phone]).toEqual(output);
+    for (const [person, , phone] of [hold, call])
+      expect([person, phone]).toEqual(output);
   }
-  expect(buildPartnerExpressionLoopState([{ ...output[0], label: '你' }, output[1]])
-    .candidateSentences).not.toContain('我打电话。');
+  expect(
+    buildPartnerExpressionLoopState([{ ...output[0], label: '你' }, output[1]])
+      .candidateSentences
+  ).not.toContain('我打电话。');
 });
 
 describe('evaluateClarificationHighlightSignal', () => {
@@ -353,7 +362,14 @@ describe('evaluateClarificationHighlightSignal', () => {
     [['谢谢', '不客气'], ['谢谢，不客气。']],
     [['妈妈', '不要', '吃药'], ['妈妈不要吃药。']],
     [['我', '没有', '水'], ['我没有水。']],
-    [['我', '不', '想', '吃药'], ['我不想吃药。']]
+    [['我', '不', '想', '吃药'], ['我不想吃药。']],
+    [['我', '找', '不', '眼镜'], ['我找不到眼镜。']],
+    [['我', '找不到', '眼镜'], ['我找不到眼镜。']],
+    [['我', '听', '不', '清'], ['我听不清。']],
+    [['我', '睡', '不', '着'], ['我睡不着。']],
+    [['大声喊叫', '医生'], ['请叫医生。']],
+    [['呼喊', '医生'], ['叫医生。']],
+    [['水', '洒了'], ['水洒了。']]
   ])('remains silent on clear expression %j', (labels, candidates) => {
     expect(
       evaluateClarificationHighlightSignal(toCards(labels), candidates)

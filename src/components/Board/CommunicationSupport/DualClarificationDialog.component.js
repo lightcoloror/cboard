@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from '../BoardMotionDialog';
@@ -8,7 +15,10 @@ import {
   createTextCommunicationCatalogItem,
   matchTextToCommunicationTiles
 } from '../../../common/communicationSupport/symbolMatching';
-import { buildReceiverLoopState, buildReceiverOutputPreview } from '../../../common/communicationSupport/receiverPipeline';
+import {
+  buildReceiverLoopState,
+  buildReceiverOutputPreview
+} from '../../../common/communicationSupport/receiverPipeline';
 import { isReceiverPunctuation } from '../../../common/communicationSupport/receiverContract';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import PatientVisualIcon from './PatientVisualIcons';
@@ -42,30 +52,40 @@ export function parsePartnerContrastTerms(raw, wholeSentence = false) {
     return { error: 'too_long', terms: [] };
   }
 
-  const cleaned = wholeSentence ? rawText : rawText
-    .replace(/[？?！!。]+/g, ' ')
-    .trim()
-    .replace(/[吗呢吧]+$/g, '')
-    .trim();
+  const cleaned = wholeSentence
+    ? rawText
+    : rawText
+        .replace(/[？?！!。]+/g, ' ')
+        .trim()
+        .replace(/[吗呢吧]+$/g, '')
+        .trim();
   if (!cleaned) {
     return { error: 'empty', terms: [] };
   }
 
   let rawParts;
   if (wholeSentence) {
-    const sentences = cleaned.split(SENTENCE_BOUNDARY_RE).filter(part => part.trim());
+    const sentences = cleaned
+      .split(SENTENCE_BOUNDARY_RE)
+      .filter(part => part.trim());
     const parts = EXPLICIT_SENTENCE_SEPARATOR_RE.test(cleaned)
       ? cleaned.split(EXPLICIT_SENTENCE_SEPARATOR_RE)
-      : sentences.length > 1 ? sentences : cleaned.split(EXPLICIT_CONTRAST_SEPARATOR_RE);
-    rawParts = parts.map(part => part
-      .trim()
-      .replace(CONTRAST_PUNCTUATION_RE, '')
-      .replace(/[？?！!。\s]+$/g, '')
-      .replace(/[吗呢吧]+$/g, '')
-      .trim()
-    ).filter(Boolean);
+      : sentences.length > 1
+      ? sentences
+      : cleaned.split(EXPLICIT_CONTRAST_SEPARATOR_RE);
+    rawParts = parts
+      .map(part =>
+        part
+          .trim()
+          .replace(CONTRAST_PUNCTUATION_RE, '')
+          .replace(/[？?！!。\s]+$/g, '')
+          .replace(/[吗呢吧]+$/g, '')
+          .trim()
+      )
+      .filter(Boolean);
   } else {
-    rawParts = cleaned.split(EXPLICIT_CONTRAST_SEPARATOR_RE)
+    rawParts = cleaned
+      .split(EXPLICIT_CONTRAST_SEPARATOR_RE)
       .map(stripLeadingQuestionFrame)
       .filter(Boolean);
   }
@@ -142,19 +162,33 @@ export function resolveOptionVisual(term, boards, intl, catalog) {
 
 function buildSentenceContrast(sentence, boards, intl) {
   const { reviewItems } = buildReceiverLoopState(sentence, boards, { intl });
-  const content = reviewItems.filter(item => !isReceiverPunctuation(item.token));
-  return buildReceiverOutputPreview(content.map(item =>
-    item.tile && item.matchType !== 'partial'
-      ? item
-      : { ...item, tile: createTextCommunicationCatalogItem(item.token, item.id) }
-  ));
+  const content = reviewItems.filter(
+    item => !isReceiverPunctuation(item.token)
+  );
+  return buildReceiverOutputPreview(
+    content.map(item =>
+      item.tile && item.matchType !== 'partial'
+        ? item
+        : {
+            ...item,
+            tile: createTextCommunicationCatalogItem(item.token, item.id)
+          }
+    )
+  );
 }
 
 function ClarificationCardPicture({ item, className }) {
   const fallback = <PatientVisualIcon kind="textCard" size={38} />;
   return item.image && !item.textOnly ? (
-    <LocalSnapshotImage src={item.image} allowPackaged className={className} fallback={fallback} />
-  ) : fallback;
+    <LocalSnapshotImage
+      src={item.image}
+      allowPackaged
+      className={className}
+      fallback={fallback}
+    />
+  ) : (
+    fallback
+  );
 }
 
 export default function DualClarificationDialog({
@@ -190,6 +224,7 @@ export default function DualClarificationDialog({
   const mainRef = useRef(null);
   const patientSectionRef = useRef(null);
   const confirmationKeysRef = useRef(null);
+  const confirmedBoxRef = useRef(null);
   const overturnRef = useRef(null);
   const beforeFlipScrollRef = useRef(null);
   const partnerInputRef = useRef(null);
@@ -197,6 +232,7 @@ export default function DualClarificationDialog({
   const suppressClickRef = useRef(false);
   const isComposingRef = useRef(false);
   const sessionTokenRef = useRef(0);
+  const optionBatchSeqRef = useRef(0);
   const activeSessionIdRef = useRef('');
   const confirmationIdRef = useRef('');
   const confirmedActiveRef = useRef(false);
@@ -232,119 +268,164 @@ export default function DualClarificationDialog({
   const invalidateVoice = useCallback((stopSharedSpeech = false) => {
     sessionTokenRef.current += 1;
     const activeSpeech = audioRef.current?.speech;
-    if (voiceOwnedRef.current || (stopSharedSpeech && activeSpeech?.isListening)) {
+    if (
+      voiceOwnedRef.current ||
+      (stopSharedSpeech && activeSpeech?.isListening)
+    ) {
       voiceOwnedRef.current = false;
       if (activeSpeech?.abortListening) activeSpeech.abortListening();
       else activeSpeech?.stopListening?.();
     }
   }, []);
 
-  const stopLocalAudioAndVoice = useCallback(() => {
-    invalidateVoice(true);
-    audioRef.current?.onCancelSpeech?.();
-  }, [invalidateVoice]);
+  const stopLocalAudioAndVoice = useCallback(
+    () => {
+      invalidateVoice(true);
+      audioRef.current?.onCancelSpeech?.();
+    },
+    [invalidateVoice]
+  );
 
-  useLayoutEffect(() => {
-    isOpenRef.current = Boolean(open);
-    if (!open) {
+  useLayoutEffect(
+    () => {
+      isOpenRef.current = Boolean(open);
+      if (!open) {
+        if (lastSessionKeyRef.current !== null) stopLocalAudioAndVoice();
+        lastSessionKeyRef.current = null;
+        return;
+      }
+      const nextSessionKey = sessionId || '__opened__';
+      if (lastSessionKeyRef.current === nextSessionKey) return;
       if (lastSessionKeyRef.current !== null) stopLocalAudioAndVoice();
-      lastSessionKeyRef.current = null;
-      return;
-    }
-    const nextSessionKey = sessionId || '__opened__';
-    if (lastSessionKeyRef.current === nextSessionKey) return;
-    if (lastSessionKeyRef.current !== null) stopLocalAudioAndVoice();
-    lastSessionKeyRef.current = nextSessionKey;
-    const resolvedSessionId = sessionId || `session-${++fallbackSessionCounter}`;
-    activeSessionIdRef.current = resolvedSessionId;
-    confirmationIdRef.current = `dual-clarify-${resolvedSessionId}`;
-    confirmedActiveRef.current = false;
-    isComposingRef.current = false;
+      lastSessionKeyRef.current = nextSessionKey;
+      const resolvedSessionId =
+        sessionId || `session-${++fallbackSessionCounter}`;
+      activeSessionIdRef.current = resolvedSessionId;
+      confirmationIdRef.current = `dual-clarify-${resolvedSessionId}`;
+      confirmedActiveRef.current = false;
+      isComposingRef.current = false;
+      optionBatchSeqRef.current = 0;
 
-    setFlipped(false);
-    const marked = Array.isArray(initialStuckIndices) ? initialStuckIndices : [];
-    const validMarked = [...new Set(marked)].filter(index =>
-      normalizedOriginal.some(item => item.sourceIndex === index)
-    );
-    setStuckIndex(validMarked.length === 1 ? validMarked[0] : null);
-    setPartnerInput('');
-    setOptions([]);
-    setPickedIndex(null);
-    setStatus('waiting');
-    setConfirmedItem(null);
-    setNotice('');
-    beforeFlipScrollRef.current = null;
-    if (mainRef.current) mainRef.current.scrollTop = 0;
-  }, [open, sessionId, initialStuckIndices, normalizedOriginal, stopLocalAudioAndVoice]);
-
-  useLayoutEffect(() => () => {
-    isOpenRef.current = false;
-    if (lastSessionKeyRef.current !== null) stopLocalAudioAndVoice();
-  }, [stopLocalAudioAndVoice]);
-
-  const syncFlipPager = useCallback(() => {
-    const el = mainRef.current;
-    if (!el || !flipped) {
-      setShowFlipPager(false);
-      setCanPageUp(false);
-      setCanPageDown(false);
-      return;
-    }
-    const overflow = el.scrollHeight > el.clientHeight + 4;
-    setShowFlipPager(overflow);
-    if (overflow) {
-      setCanPageUp(el.scrollTop > 2);
-      setCanPageDown(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
-    } else {
-      setCanPageUp(false);
-      setCanPageDown(false);
-    }
-  }, [flipped]);
-
-  useEffect(() => {
-    if (!open || !flipped) return undefined;
-    let frame;
-    const schedulePagerUpdate = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(syncFlipPager);
-    };
-    const el = mainRef.current;
-    const observer = el && typeof ResizeObserver === 'function'
-      ? new ResizeObserver(schedulePagerUpdate)
-      : null;
-    syncFlipPager();
-    if (observer) observer.observe(el);
-    window.addEventListener('resize', schedulePagerUpdate);
-    return () => {
-      cancelAnimationFrame(frame);
-      if (observer) observer.disconnect();
-      window.removeEventListener('resize', schedulePagerUpdate);
-    };
-  }, [open, flipped, options, stuckIndex, status, notice, syncFlipPager]);
-
-  useLayoutEffect(() => {
-    const main = mainRef.current;
-    const patientSection = patientSectionRef.current;
-    const keys = confirmationKeysRef.current;
-    if (!open || !main || !patientSection || !keys) return;
-    if (flipped) {
-      // Both offsets use the scroll container and are independent of its rotation.
-      const keysScrollTop = Math.max(
-        patientSection.offsetTop - 8,
-        keys.offsetTop + keys.offsetHeight - main.clientHeight + 8
+      setFlipped(false);
+      const marked = Array.isArray(initialStuckIndices)
+        ? initialStuckIndices
+        : [];
+      const validMarked = [...new Set(marked)].filter(index =>
+        normalizedOriginal.some(item => item.sourceIndex === index)
       );
-      const overturn = overturnRef.current;
-      main.scrollTop = Math.max(0, overturn
-        ? Math.min(keysScrollTop, overturn.offsetTop - 8)
-        : keysScrollTop);
-    } else if (beforeFlipScrollRef.current !== null) {
-      main.scrollTop = beforeFlipScrollRef.current;
+      setStuckIndex(validMarked.length === 1 ? validMarked[0] : null);
+      setPartnerInput('');
+      setOptions([]);
+      setPickedIndex(null);
+      setStatus('waiting');
+      setConfirmedItem(null);
+      setNotice('');
       beforeFlipScrollRef.current = null;
-    }
-  }, [open, flipped, showFlipPager, options, status]);
+      if (mainRef.current) mainRef.current.scrollTop = 0;
+    },
+    [
+      open,
+      sessionId,
+      initialStuckIndices,
+      normalizedOriginal,
+      stopLocalAudioAndVoice
+    ]
+  );
+
+  useLayoutEffect(
+    () => () => {
+      isOpenRef.current = false;
+      if (lastSessionKeyRef.current !== null) stopLocalAudioAndVoice();
+    },
+    [stopLocalAudioAndVoice]
+  );
+
+  const syncFlipPager = useCallback(
+    () => {
+      const el = mainRef.current;
+      if (!el || !flipped) {
+        setShowFlipPager(false);
+        setCanPageUp(false);
+        setCanPageDown(false);
+        return;
+      }
+      const overflow = el.scrollHeight > el.clientHeight + 4;
+      setShowFlipPager(overflow);
+      if (overflow) {
+        setCanPageUp(el.scrollTop > 2);
+        setCanPageDown(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+      } else {
+        setCanPageUp(false);
+        setCanPageDown(false);
+      }
+    },
+    [flipped]
+  );
+
+  useEffect(
+    () => {
+      if (!open || !flipped) return undefined;
+      let frame;
+      const schedulePagerUpdate = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(syncFlipPager);
+      };
+      const el = mainRef.current;
+      const observer =
+        el && typeof ResizeObserver === 'function'
+          ? new ResizeObserver(schedulePagerUpdate)
+          : null;
+      syncFlipPager();
+      if (observer) observer.observe(el);
+      window.addEventListener('resize', schedulePagerUpdate);
+      return () => {
+        cancelAnimationFrame(frame);
+        if (observer) observer.disconnect();
+        window.removeEventListener('resize', schedulePagerUpdate);
+      };
+    },
+    [open, flipped, options, stuckIndex, status, notice, syncFlipPager]
+  );
+
+  useLayoutEffect(
+    () => {
+      const main = mainRef.current;
+      const patientSection = patientSectionRef.current;
+      const keys = confirmationKeysRef.current;
+      if (!open || !main || !patientSection || !keys) return;
+      if (flipped) {
+        // Both offsets use the scroll container and are independent of its rotation.
+        const keysScrollTop = Math.max(
+          patientSection.offsetTop - 8,
+          keys.offsetTop + keys.offsetHeight - main.clientHeight + 8
+        );
+        const overturn = overturnRef.current;
+        main.scrollTop = Math.max(
+          0,
+          overturn
+            ? Math.min(keysScrollTop, overturn.offsetTop - 8)
+            : keysScrollTop
+        );
+      } else if (beforeFlipScrollRef.current !== null) {
+        main.scrollTop = beforeFlipScrollRef.current;
+        beforeFlipScrollRef.current = null;
+      } else if (status === 'confirmed' && confirmedBoxRef.current) {
+        const box = confirmedBoxRef.current;
+        const safeBottom = box.offsetTop + box.offsetHeight + 20;
+        if (safeBottom > main.scrollTop + main.clientHeight) {
+          main.scrollTop = Math.max(0, safeBottom - main.clientHeight);
+        }
+      }
+    },
+    [open, flipped, showFlipPager, options, status]
+  );
 
   function revokeActiveConfirmation(reason) {
-    if (!confirmedActiveRef.current && status !== 'confirmed' && !confirmedItem) {
+    if (
+      !confirmedActiveRef.current &&
+      status !== 'confirmed' &&
+      !confirmedItem
+    ) {
       return;
     }
     confirmedActiveRef.current = false;
@@ -378,8 +459,14 @@ export default function DualClarificationDialog({
     setPickedIndex(null);
     setPartnerInput('');
     setStatus('waiting');
-    const target = normalizedOriginal.find(item => item.sourceIndex === nextIndex);
-    setNotice(target ? `已标出卡在这里：「${target.label}」` : '请家属说出两个完整的猜测。');
+    const target = normalizedOriginal.find(
+      item => item.sourceIndex === nextIndex
+    );
+    setNotice(
+      target
+        ? `已标出卡在这里：「${target.label}」`
+        : '请家属说出两个完整的猜测。'
+    );
   }
 
   function handlePartnerGenerate(candidateText = partnerInput) {
@@ -391,14 +478,18 @@ export default function DualClarificationDialog({
       setOptions([]);
       setPickedIndex(null);
       setStatus('waiting');
-      setNotice(parsed.error === 'too_long'
-        ? `最多 ${MAX_CLARIFY_INPUT_LENGTH} 字，请精简成${expected}。`
-        : `请用「还是」隔开${expected}。`);
+      setNotice(
+        parsed.error === 'too_long'
+          ? `最多 ${MAX_CLARIFY_INPUT_LENGTH} 字，请精简成${expected}。`
+          : `请用「还是」隔开${expected}。`
+      );
       return;
     }
 
+    const roundSeq = ++optionBatchSeqRef.current;
     const built = parsed.terms.map((term, index) => {
-      const id = `cl-opt-${index}`;
+      const id = `cl-opt-${activeSessionIdRef.current ||
+        's'}-${roundSeq}-${index}`;
       if (wholeSentence) {
         const items = buildSentenceContrast(term, boards || [], intl);
         return {
@@ -408,7 +499,12 @@ export default function DualClarificationDialog({
           needsPicture: items.some(item => !item.image)
         };
       }
-      const { needsPicture, ...visual } = resolveOptionVisual(term, boards, intl, catalog);
+      const { needsPicture, ...visual } = resolveOptionVisual(
+        term,
+        boards,
+        intl,
+        catalog
+      );
       const item = {
         id,
         ...visual,
@@ -421,7 +517,11 @@ export default function DualClarificationDialog({
     setOptions(complete ? built : []);
     setPickedIndex(null);
     setStatus('waiting');
-    setNotice(complete ? '请 TA 本人点选，再点「就是这个」确认。' : `请说出${expected}。`);
+    setNotice(
+      complete
+        ? '请 TA 本人点选，再点「就是这个」确认。'
+        : `请说出${expected}。`
+    );
   }
 
   function handleSelectOption(index) {
@@ -439,7 +539,9 @@ export default function DualClarificationDialog({
     stopLocalAudioAndVoice();
     const output = wholeSentence
       ? pickedOption.items
-      : originalItems.map((item, index) => index === stuckIndex ? pickedOption.items[0] : item);
+      : originalItems.map((item, index) =>
+          index === stuckIndex ? pickedOption.items[0] : item
+        );
     const target = {
       confirmationId: confirmationIdRef.current,
       sessionId: activeSessionIdRef.current,
@@ -447,7 +549,10 @@ export default function DualClarificationDialog({
       label: pickedOption.label,
       sentence: wholeSentence
         ? pickedOption.label
-        : output.map(item => item?.label).filter(Boolean).join(' '),
+        : output
+            .map(item => item?.label)
+            .filter(Boolean)
+            .join(' '),
       output,
       originalSentence: String(originalSentence || ''),
       originalItems,
@@ -489,8 +594,7 @@ export default function DualClarificationDialog({
   }
 
   function handleRepeat() {
-    const optLabels = options
-      .map(opt => opt.label);
+    const optLabels = options.map(opt => opt.label);
     const speakContent = optLabels.length
       ? `是${optLabels.join('，还是')}？`
       : originalSentence ||
@@ -525,15 +629,19 @@ export default function DualClarificationDialog({
     stopLocalAudioAndVoice();
     const capturedToken = sessionTokenRef.current;
     voiceOwnedRef.current = true;
-    speech.startListening(finalText => {
-      if (capturedToken !== sessionTokenRef.current || !isOpenRef.current) return false;
-      voiceOwnedRef.current = false;
-      const text = String(finalText || '').trim();
-      if (!text) return undefined;
-      setPartnerInput(text);
-      handlePartnerGenerate(text);
-      return undefined;
-    }, { language: 'zh-CN' });
+    speech.startListening(
+      finalText => {
+        if (capturedToken !== sessionTokenRef.current || !isOpenRef.current)
+          return false;
+        voiceOwnedRef.current = false;
+        const text = String(finalText || '').trim();
+        if (!text) return undefined;
+        setPartnerInput(text);
+        handlePartnerGenerate(text);
+        return undefined;
+      },
+      { language: 'zh-CN' }
+    );
   }
 
   function handleToggleFlip() {
@@ -551,14 +659,18 @@ export default function DualClarificationDialog({
     const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
     if (maxScroll <= 2) return;
     event.preventDefault();
-    el.scrollTop = Math.min(maxScroll, Math.max(0, el.scrollTop - event.deltaY));
+    el.scrollTop = Math.min(
+      maxScroll,
+      Math.max(0, el.scrollTop - event.deltaY)
+    );
     syncFlipPager();
   }
 
   function handlePointerDown(event) {
     suppressClickRef.current = false;
     if (!flipped || !mainRef.current) return;
-    if (mainRef.current.scrollHeight <= mainRef.current.clientHeight + 2) return;
+    if (mainRef.current.scrollHeight <= mainRef.current.clientHeight + 2)
+      return;
     dragRef.current = {
       id: event.pointerId,
       startY: event.clientY,
@@ -577,7 +689,10 @@ export default function DualClarificationDialog({
     const dy = event.clientY - drag.startY;
     if (!drag.moved && Math.abs(dy) > 6) {
       drag.moved = true;
-      if (!drag.captured && typeof event.currentTarget?.setPointerCapture === 'function') {
+      if (
+        !drag.captured &&
+        typeof event.currentTarget?.setPointerCapture === 'function'
+      ) {
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.captured = true;
@@ -595,10 +710,16 @@ export default function DualClarificationDialog({
 
   function handlePointerEnd(event) {
     const drag = dragRef.current;
-    if (!drag || (event && event.pointerId !== undefined && event.pointerId !== drag.id)) {
+    if (
+      !drag ||
+      (event && event.pointerId !== undefined && event.pointerId !== drag.id)
+    ) {
       return;
     }
-    if (drag.captured && typeof event?.currentTarget?.releasePointerCapture === 'function') {
+    if (
+      drag.captured &&
+      typeof event?.currentTarget?.releasePointerCapture === 'function'
+    ) {
       try {
         event.currentTarget.releasePointerCapture(drag.id);
       } catch (_) {
@@ -621,9 +742,15 @@ export default function DualClarificationDialog({
     }
   }
 
-  const stuckLabel = normalizedOriginal.find(item => item.sourceIndex === stuckIndex)?.label;
-  const routeHint = wholeSentence ? '说两个完整的猜测' : `说 2–3 个词替换「${stuckLabel}」`;
-  const promptExample = wholeSentence ? '想去洗手间，还是想回房间？' : '热水、温水还是冷水？';
+  const stuckLabel = normalizedOriginal.find(
+    item => item.sourceIndex === stuckIndex
+  )?.label;
+  const routeHint = wholeSentence
+    ? '说两个完整的猜测'
+    : `说 2–3 个词替换「${stuckLabel}」`;
+  const promptExample = wholeSentence
+    ? '想去洗手间，还是想回房间？'
+    : '热水、温水还是冷水？';
 
   const partnerInputLength = Array.from(partnerInput.trim()).length;
 
@@ -653,13 +780,18 @@ export default function DualClarificationDialog({
             <PatientVisualIcon kind="back" size={18} />
             <span>返回</span>
           </button>
-          <h2 id="dual-clarification-title" className="DualClarification__title">
+          <h2
+            id="dual-clarification-title"
+            className="DualClarification__title"
+          >
             <PatientVisualIcon kind="clarify" size={24} />
             <span>一起澄清</span>
           </h2>
           <button
             type="button"
-            className={`DualClarification__flipBtn${flipped ? ' is-active' : ''}`}
+            className={`DualClarification__flipBtn${
+              flipped ? ' is-active' : ''
+            }`}
             aria-pressed={flipped}
             aria-label="面对面翻转患者视图"
             onClick={handleToggleFlip}
@@ -668,8 +800,12 @@ export default function DualClarificationDialog({
             <span>面对面</span>
           </button>
           {onEmergency && (
-            <button type="button" className="DualClarification__headBtn ExpressImeTopBtn--sos"
-              aria-label="紧急求助" onClick={onEmergency}>
+            <button
+              type="button"
+              className="DualClarification__headBtn ExpressImeTopBtn--sos"
+              aria-label="紧急求助"
+              onClick={onEmergency}
+            >
               <PatientVisualIcon kind="sos" size={20} />
               <span>求助</span>
             </button>
@@ -739,7 +875,12 @@ export default function DualClarificationDialog({
                         isStuck ? ' is-stuck' : ''
                       }`}
                       aria-pressed={isStuck}
-                      onClick={() => changeStuckTarget(isStuck ? null : item.sourceIndex, 'mark_stuck')}
+                      onClick={() =>
+                        changeStuckTarget(
+                          isStuck ? null : item.sourceIndex,
+                          'mark_stuck'
+                        )
+                      }
                     >
                       {isStuck && (
                         <span className="DualClarification__stuckBadge">
@@ -752,7 +893,9 @@ export default function DualClarificationDialog({
                           src={item.image}
                           allowPackaged
                           className="DualClarification__cardImg"
-                          fallback={<PatientVisualIcon kind="textCard" size={38} />}
+                          fallback={
+                            <PatientVisualIcon kind="textCard" size={38} />
+                          }
                         />
                       ) : (
                         <PatientVisualIcon kind="textCard" size={38} />
@@ -869,14 +1012,23 @@ export default function DualClarificationDialog({
                       {wholeSentence ? (
                         <span className="DualClarification__sequence">
                           {opt.items.map((item, index) => (
-                            <span key={index} className="DualClarification__sequenceItem">
-                              <ClarificationCardPicture item={item} className="DualClarification__sequenceImg" />
+                            <span
+                              key={index}
+                              className="DualClarification__sequenceItem"
+                            >
+                              <ClarificationCardPicture
+                                item={item}
+                                className="DualClarification__sequenceImg"
+                              />
                               <span>{item.label}</span>
                             </span>
                           ))}
                         </span>
                       ) : (
-                        <ClarificationCardPicture item={opt.items[0]} className="DualClarification__optImg" />
+                        <ClarificationCardPicture
+                          item={opt.items[0]}
+                          className="DualClarification__optImg"
+                        />
                       )}
                       <span>{opt.label}</span>
                       {opt.needsPicture && (
@@ -899,6 +1051,7 @@ export default function DualClarificationDialog({
             {/* Locked Confirmation Banner + Explicit Overturn Button */}
             {status === 'confirmed' && confirmedItem && (
               <div
+                ref={confirmedBoxRef}
                 className="DualClarification__confirmedBox"
                 data-testid="dual-clarify-confirmed"
               >
@@ -909,21 +1062,39 @@ export default function DualClarificationDialog({
                     <small>点「改口」可撤回确认</small>
                   </div>
                 </div>
-                <div className="DualClarification__sequence" aria-label="确认后的图卡序列">
-                  {confirmedItem.output.filter(item => item?.label).map((item, index) => (
-                    <span key={index} className="DualClarification__sequenceItem">
-                      <ClarificationCardPicture item={item} className="DualClarification__sequenceImg" />
-                      <span>{item.label}</span>
-                    </span>
-                  ))}
+                <div
+                  className="DualClarification__sequence"
+                  aria-label="确认后的图卡序列"
+                >
+                  {confirmedItem.output
+                    .filter(item => item?.label)
+                    .map((item, index) => (
+                      <span
+                        key={index}
+                        className="DualClarification__sequenceItem"
+                      >
+                        <ClarificationCardPicture
+                          item={item}
+                          className="DualClarification__sequenceImg"
+                        />
+                        <span>{item.label}</span>
+                      </span>
+                    ))}
                 </div>
                 <div className="DualClarification__confirmedActs">
                   <button
                     type="button"
                     className="DualClarification__speakBtn"
-                    onClick={() => onSpeak?.(confirmedItem.stuckIndices.length
-                      ? confirmedItem.output.map(item => item?.vocalization || item?.label).filter(Boolean).join(' ')
-                      : confirmedItem.sentence)}
+                    onClick={() =>
+                      onSpeak?.(
+                        confirmedItem.stuckIndices.length
+                          ? confirmedItem.output
+                              .map(item => item?.vocalization || item?.label)
+                              .filter(Boolean)
+                              .join(' ')
+                          : confirmedItem.sentence
+                      )
+                    }
                   >
                     <PatientVisualIcon kind="speak" size={20} />
                     <span>朗读确认</span>
@@ -1025,7 +1196,8 @@ export default function DualClarificationDialog({
                 if (!mainRef.current) return;
                 mainRef.current.scrollTop = Math.max(
                   0,
-                  mainRef.current.scrollTop - Math.max(48, mainRef.current.clientHeight - 48)
+                  mainRef.current.scrollTop -
+                    Math.max(48, mainRef.current.clientHeight - 48)
                 );
                 syncFlipPager();
               }}
@@ -1045,7 +1217,8 @@ export default function DualClarificationDialog({
                 );
                 mainRef.current.scrollTop = Math.min(
                   maxScroll,
-                  mainRef.current.scrollTop + Math.max(48, mainRef.current.clientHeight - 48)
+                  mainRef.current.scrollTop +
+                    Math.max(48, mainRef.current.clientHeight - 48)
                 );
                 syncFlipPager();
               }}
@@ -1075,14 +1248,23 @@ export default function DualClarificationDialog({
           </div>
           <button
             type="button"
-            className={`DualClarification__partnerMic${speech?.isListening ? ' is-listening' : ''}`}
+            className={`DualClarification__partnerMic${
+              speech?.isListening ? ' is-listening' : ''
+            }`}
             onClick={handlePartnerVoice}
             disabled={status === 'confirmed'}
           >
-            <PatientVisualIcon kind={speech?.isListening ? 'stop' : 'mic'} size={30} />
-            <span>{speech?.isListening ? '正在听 · 停止' : '按一下，对着说'}</span>
+            <PatientVisualIcon
+              kind={speech?.isListening ? 'stop' : 'mic'}
+              size={30}
+            />
+            <span>
+              {speech?.isListening ? '正在听 · 停止' : '按一下，对着说'}
+            </span>
           </button>
-          {speech?.error && <span role="status">语音暂不可用，可以在下面打字出图。</span>}
+          {speech?.error && (
+            <span role="status">语音暂不可用，可以在下面打字出图。</span>
+          )}
           <div className="DualClarification__partnerRow">
             <input
               ref={partnerInputRef}

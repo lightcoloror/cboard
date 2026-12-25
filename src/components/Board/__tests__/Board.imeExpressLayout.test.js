@@ -43,14 +43,20 @@ jest.mock('react-intl', () => {
   };
 });
 
-jest.mock('../CommunicationSupport', () =>
-  function CommunicationSupportFeature() {
-    return null;
-  }
+jest.mock(
+  '../CommunicationSupport',
+  () =>
+    function CommunicationSupportFeature() {
+      return null;
+    }
 );
-jest.mock('../Output', () => function MockOutputContainer() {
-  return <div className="MockOutputContainer" />;
-});
+jest.mock(
+  '../Output',
+  () =>
+    function MockOutputContainer() {
+      return <div className="MockOutputContainer" />;
+    }
+);
 
 const intlMock = {
   messages: {},
@@ -105,63 +111,90 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     const speak = jest.fn();
     const changeOutput = jest.fn();
     const wrapper = shallow(
-      <Board intl={intlMock} board={{ id: 'root', tiles: [] }}
-        output={output} speak={speak} changeOutput={changeOutput} />
+      <Board
+        intl={intlMock}
+        board={{ id: 'root', tiles: [] }}
+        output={output}
+        speak={speak}
+        changeOutput={changeOutput}
+      />
     );
     wrapper.setState({ coreMode: 'express' });
 
-    const button = wrapper.find('.Board__zoneC').find('button.Board__floorHolder');
+    const button = wrapper
+      .find('.Board__zoneC')
+      .find('button.Board__floorHolder');
     expect(button.find(ExpressImeIcon).prop('kind')).toBe('floorHolder');
     expect(button.find('span')).toHaveLength(0);
     button.simulate('click');
     expect(speak).toHaveBeenCalledTimes(1);
-    expect(speak).toHaveBeenCalledWith('等一下，我在找图，请别急', expect.any(Function), {
-      preferStatic: true
-    });
+    expect(speak).toHaveBeenCalledWith(
+      '等一下，我在找图，请别急',
+      expect.any(Function),
+      {
+        preferStatic: true
+      }
+    );
     expect(changeOutput).not.toHaveBeenCalled();
-    expect(wrapper.instance().props.output.map(tile => tile.id)).toEqual(['i', 'pain']);
+    expect(wrapper.instance().props.output.map(tile => tile.id)).toEqual([
+      'i',
+      'pain'
+    ]);
     wrapper.unmount();
   });
 
   test.each([
     [['SkBQMRqpX5t-', 'tyj-feel-cold'], ['不', '冷'], '我 不 冷', '我，不，冷'],
     [['pi-home-pain'], ['我痛'], '我 疼', '我，疼']
-  ])('preserves composition when Zone C adds %j', (tileIds, labels, sentence, autoText) => {
-    jest.useFakeTimers();
-    const stockTiles = boardsFixture.advanced.flatMap(board => board.tiles);
-    const board = {
-      id: 'root',
-      name: '常用词',
-      tiles: tileIds.map(id => stockTiles.find(tile => tile.id === id))
-    };
-    const changeOutput = jest.fn();
-    const speak = jest.fn();
-    const intl = { messages: zhMessages, formatMessage: ({ id }) => zhMessages[id] || id };
-    const wrapper = shallow(
-      <Board intl={intl} board={board} output={[{ id: 'i', label: '我' }]}
-        speak={speak} changeOutput={changeOutput} />
-    );
-    wrapper.setState({ coreMode: 'express' });
-
-    for (const label of labels) {
-      const button = wrapper.find('button.Board__zoneCItem').filterWhere(
-        item => item.find('span').text() === label
+  ])(
+    'preserves composition when Zone C adds %j',
+    (tileIds, labels, sentence, autoText) => {
+      jest.useFakeTimers();
+      const stockTiles = boardsFixture.advanced.flatMap(board => board.tiles);
+      const board = {
+        id: 'root',
+        name: '常用词',
+        tiles: tileIds.map(id => stockTiles.find(tile => tile.id === id))
+      };
+      const changeOutput = jest.fn();
+      const speak = jest.fn();
+      const intl = {
+        messages: zhMessages,
+        formatMessage: ({ id }) => zhMessages[id] || id
+      };
+      const wrapper = shallow(
+        <Board
+          intl={intl}
+          board={board}
+          output={[{ id: 'i', label: '我' }]}
+          speak={speak}
+          changeOutput={changeOutput}
+        />
       );
-      expect(button).toHaveLength(1);
-      button.simulate('click');
-      wrapper.setProps({ output: changeOutput.mock.calls.slice(-1)[0][0] });
-    }
+      wrapper.setState({ coreMode: 'express' });
 
-    const output = wrapper.instance().props.output;
-    expect(output.slice(1).map(tile => tile.standaloneVocalization)).toEqual(
-      labels.map(() => true)
-    );
-    expect(createExpressionPlaybackFrames(output)).toEqual([{ type: 'speech', text: sentence }]);
-    wrapper.instance().startAutoCountdown();
-    jest.advanceTimersByTime(5000);
-    expect(speak).toHaveBeenCalledWith(autoText, expect.any(Function));
-    wrapper.unmount();
-  });
+      for (const label of labels) {
+        const button = wrapper
+          .find('button.Board__zoneCItem')
+          .filterWhere(item => item.find('span').text() === label);
+        expect(button).toHaveLength(1);
+        button.simulate('click');
+        wrapper.setProps({ output: changeOutput.mock.calls.slice(-1)[0][0] });
+      }
+
+      const output = wrapper.instance().props.output;
+      expect(output.slice(1).map(tile => tile.standaloneVocalization)).toEqual(
+        labels.map(() => true)
+      );
+      expect(createExpressionPlaybackFrames(output)).toEqual([
+        { type: 'speech', text: sentence }
+      ]);
+      wrapper.instance().startAutoCountdown();
+      jest.advanceTimersByTime(5000);
+      expect(speak).toHaveBeenCalledWith(autoText, expect.any(Function));
+      wrapper.unmount();
+    }
+  );
 
   test('defaults to receive mode on first visit, hides patient zones B/C/D, and persists mode changes', () => {
     const wrapper = shallow(
@@ -228,7 +261,12 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     expect(activeSeg.text()).toContain('他点图，帮他说');
     // Redline #1 exception: collapsed 16% inactive segment has icon ONLY and ZERO text!
     expect(inactiveSeg.find('svg').exists()).toBe(true);
-    expect(inactiveSeg.text().replace(/→/g, '').trim()).toBe('');
+    expect(
+      inactiveSeg
+        .text()
+        .replace(/→/g, '')
+        .trim()
+    ).toBe('');
 
     // 1. Click whole track toggles
     wrapper.find('div#testSwitch').simulate('click');
@@ -267,7 +305,12 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       />
     );
     wrapper.setState({ compactViewport: false });
-    const scroller = { scrollTop: 0, scrollHeight: 600, clientHeight: 300, focus: jest.fn() };
+    const scroller = {
+      scrollTop: 0,
+      scrollHeight: 600,
+      clientHeight: 300,
+      focus: jest.fn()
+    };
     wrapper.instance().boardContainerRef.current = scroller;
 
     const tiles = () => wrapper.find('#BoardTilesContainer');
@@ -292,9 +335,12 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
 
     // The only expansion control sits above Zone A, with a grip and chevron.
     scroller.scrollTop = 48;
-    const topCue = () => wrapper.find('.Board').children('.Board__expandTopCue');
+    const topCue = () =>
+      wrapper.find('.Board').children('.Board__expandTopCue');
     expect(topCue()).toHaveLength(1);
-    const grip = topCue().find(ExpressImeIcon).dive();
+    const grip = topCue()
+      .find(ExpressImeIcon)
+      .dive();
     expect(grip.find('path').prop('d')).toBe('M6 8h12m-10 5 4 4 4-4');
     const galleryBar = wrapper.find('.Board__zoneDSwitchWrap');
     expect(galleryBar.children()).toHaveLength(1);
@@ -363,11 +409,13 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       name: '爸爸常用图库'
     });
     expect(switchBoard).toHaveBeenCalledWith('dad-board');
-    expect(wrapper.find('#boardDZoneSwitch').prop('leftOption').label).toBe('默认图库');
+    expect(wrapper.find('#boardDZoneSwitch').prop('leftOption').label).toBe(
+      '默认图库'
+    );
     wrapper.setProps({ board: boards[1] });
-    expect(
-      wrapper.find('#boardDZoneSwitch').prop('leftOption').label
-    ).toBe('爸爸常用图库');
+    expect(wrapper.find('#boardDZoneSwitch').prop('leftOption').label).toBe(
+      '爸爸常用图库'
+    );
 
     // Switch Zone D to Saved Phrases tab and tap "上屏"
     wrapper.find('#boardDZoneSwitch').prop('onChange')('phrases');
@@ -507,11 +555,19 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     const candidates = buildCandidateSentenceBatch(symbols);
     expect(candidates[0].tokens[0].label).toBe('不');
     const wrapper = mount(
-      <CandidateSentencesDialog open symbols={symbols} candidates={candidates}
-        confirmedId={candidates[0].id} />
+      <CandidateSentencesDialog
+        open
+        symbols={symbols}
+        candidates={candidates}
+        confirmedId={candidates[0].id}
+      />
     );
-    const labels = strip => strip.find('.ExpressImeOrigChip > span').map(chip => chip.text());
-    expect(labels(wrapper.find('.ExpressImeCandOrigStrip'))).toEqual(['是', '不']);
+    const labels = strip =>
+      strip.find('.ExpressImeOrigChip > span').map(chip => chip.text());
+    expect(labels(wrapper.find('.ExpressImeCandOrigStrip'))).toEqual([
+      '是',
+      '不'
+    ]);
     expect(wrapper.find('.ExpressImeCandCard').map(labels)).toEqual(
       candidates.map(() => ['是', '不'])
     );
@@ -519,84 +575,109 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
   });
 
   test('routing back after starting a new phrase does not present a cold-start draft prompt', () => {
-    const props = { intl: intlMock, board: { id: 'root', tiles: [] }, output: [] };
+    const props = {
+      intl: intlMock,
+      board: { id: 'root', tiles: [] },
+      output: []
+    };
     const original = shallow(<Board {...props} />);
     original.setProps({ output: [{ id: 'water', label: '水' }] });
     original.unmount();
     const returned = shallow(<Board {...props} />);
     expect(returned.state('draftModalOpen')).toBe(false);
-    expect(returned.state('pendingDraftRecord').snapshot.pipeline.outputSnapshot[0].label).toBe('水');
+    expect(
+      returned.state('pendingDraftRecord').snapshot.pipeline.outputSnapshot[0]
+        .label
+    ).toBe('水');
     returned.unmount();
   });
 
-  test.each([false, true])('shows draft pictures and auto-continues at 5 seconds (rehydrated: %s)', rehydrated => {
-    jest.useFakeTimers('modern');
-    const draftService = createLocalExpressionDraft();
-    const cards = [
-      { id: 'w1', label: '我要', image: '/want.svg' },
-      { id: 'w2', label: '喝水', image: '/water.svg' }
-    ];
-    draftService.load();
-    draftService.save({
-      pipeline: {
-        contractVersion: 1,
-        outputSnapshot: cards,
-        candidateSentences: ['我要喝水。'],
-        selectedIndex: null
-      },
-      rejected: false,
-      candidateFeedbackEntries: []
-    });
+  test.each([false, true])(
+    'shows draft pictures and auto-continues at 5 seconds (rehydrated: %s)',
+    rehydrated => {
+      jest.useFakeTimers('modern');
+      const draftService = createLocalExpressionDraft();
+      const cards = [
+        { id: 'w1', label: '我要', image: '/want.svg' },
+        { id: 'w2', label: '喝水', image: '/water.svg' }
+      ];
+      draftService.load();
+      draftService.save({
+        pipeline: {
+          contractVersion: 1,
+          outputSnapshot: cards,
+          candidateSentences: ['我要喝水。'],
+          selectedIndex: null
+        },
+        rejected: false,
+        candidateFeedbackEntries: []
+      });
 
-    const changeOutput = jest.fn();
-    const liveOutput = rehydrated ? cards.map(card => ({ ...card, sound: '/local.mp3' })) : [];
-    const wrapper = mount(
-      <MemoryRouter>
-        <Board
-          intl={intlMock}
-          board={{ id: 'root', name: '默认图库', tiles: [] }}
-          output={liveOutput}
-          changeOutput={changeOutput}
-        />
-      </MemoryRouter>
-    );
+      const changeOutput = jest.fn();
+      const liveOutput = rehydrated
+        ? cards.map(card => ({ ...card, sound: '/local.mp3' }))
+        : [];
+      const wrapper = mount(
+        <MemoryRouter>
+          <Board
+            intl={intlMock}
+            board={{ id: 'root', name: '默认图库', tiles: [] }}
+            output={liveOutput}
+            changeOutput={changeOutput}
+          />
+        </MemoryRouter>
+      );
 
-    const continueButton = () => wrapper.find('button#express-ime-draft-continue');
-    expect(continueButton().text()).toContain('继续这句（5s）');
-    expect(wrapper.find('.ExpressImeDraftSeq img').map(img => img.prop('src')))
-      .toEqual(['/want.svg', '/water.svg']);
-    expect(wrapper.find('button#express-ime-draft-discard').find(ExpressImeIcon).prop('kind'))
-      .toBe('trash');
-    expect(wrapper.find('.ExpressImeModalBtns button')).toHaveLength(2);
-    assertAllPatientControlsIconPairedAndClean(document.body);
+      const continueButton = () =>
+        wrapper.find('button#express-ime-draft-continue');
+      expect(continueButton().text()).toContain('继续这句（5s）');
+      expect(
+        wrapper.find('.ExpressImeDraftSeq img').map(img => img.prop('src'))
+      ).toEqual(['/want.svg', '/water.svg']);
+      expect(
+        wrapper
+          .find('button#express-ime-draft-discard')
+          .find(ExpressImeIcon)
+          .prop('kind')
+      ).toBe('trash');
+      expect(wrapper.find('.ExpressImeModalBtns button')).toHaveLength(2);
+      assertAllPatientControlsIconPairedAndClean(document.body);
 
-    act(() => jest.advanceTimersByTime(4999));
-    wrapper.update();
-    expect(continueButton().text()).toContain('继续这句（1s）');
-    expect(changeOutput).not.toHaveBeenCalled();
-    act(() => jest.advanceTimersByTime(1));
-    wrapper.update();
-
-    expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
-    if (rehydrated) {
+      act(() => jest.advanceTimersByTime(4999));
+      wrapper.update();
+      expect(continueButton().text()).toContain('继续这句（1s）');
       expect(changeOutput).not.toHaveBeenCalled();
-      expect(wrapper.find(Board).prop('output')).toBe(liveOutput);
-    } else {
-      expect(changeOutput).toHaveBeenCalledTimes(1);
-      expect(changeOutput).toHaveBeenCalledWith(cards);
+      act(() => jest.advanceTimersByTime(1));
+      wrapper.update();
+
+      expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
+      if (rehydrated) {
+        expect(changeOutput).not.toHaveBeenCalled();
+        expect(wrapper.find(Board).prop('output')).toBe(liveOutput);
+      } else {
+        expect(changeOutput).toHaveBeenCalledTimes(1);
+        expect(changeOutput).toHaveBeenCalledWith(cards);
+      }
+      expect(draftService.load().snapshot.pipeline.outputSnapshot).toEqual(
+        cards
+      );
+      wrapper.unmount();
+      jest.useRealTimers();
     }
-    expect(draftService.load().snapshot.pipeline.outputSnapshot).toEqual(cards);
-    wrapper.unmount();
-    jest.useRealTimers();
-  });
+  );
 
   test('a waiting worker only marks the menu and activation requires a successful draft save', async () => {
     const output = [{ id: 'w2', label: '喝水', image: '/water.svg' }];
     const wrapper = shallow(
-      <Board intl={intlMock} output={output} initialCoreMode="express"
-        board={{ id: 'root', name: '默认图库', tiles: [] }} />
+      <Board
+        intl={intlMock}
+        output={output}
+        initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }}
+      />
     );
-    const apply = jest.spyOn(serviceWorker, 'applyWaitingServiceWorker')
+    const apply = jest
+      .spyOn(serviceWorker, 'applyWaitingServiceWorker')
       .mockImplementation(async ({ beforeActivate, reload }) => {
         expect(reload).toBe(true);
         try {
@@ -604,16 +685,21 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
         } catch (_) {
           return { applied: false, reason: 'before-activate-failed' };
         }
-        expect(createLocalExpressionDraft().load().snapshot.pipeline.outputSnapshot)
-          .toEqual([expect.objectContaining(output[0])]);
+        expect(
+          createLocalExpressionDraft().load().snapshot.pipeline.outputSnapshot
+        ).toEqual([expect.objectContaining(output[0])]);
         return { applied: true };
       });
     try {
-      window.dispatchEvent(new CustomEvent(serviceWorker.SW_WAITING_UPDATE_EVENT, {
-        detail: { hasWaitingUpdate: true }
-      }));
+      window.dispatchEvent(
+        new CustomEvent(serviceWorker.SW_WAITING_UPDATE_EVENT, {
+          detail: { hasWaitingUpdate: true }
+        })
+      );
 
-      expect(wrapper.find('#btnBoardMenu .Board__menuUpdateDot')).toHaveLength(1);
+      expect(wrapper.find('#btnBoardMenu .Board__menuUpdateDot')).toHaveLength(
+        1
+      );
       expect(wrapper.instance().props.output).toBe(output);
       expect(wrapper.find(BoardMenuDrawer).prop('open')).toBe(false);
       expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
@@ -623,18 +709,32 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       wrapper.find('#btnBoardMenu').simulate('click');
       const drawer = () => wrapper.find(BoardMenuDrawer);
       const safeUpdate = () => drawer().prop('onSafeUpdate')();
-      expect(drawer().dive().find('.ExpressImeDrawer__safeUpdate').text())
-        .toContain('发现新版本，点此安全更新');
+      expect(
+        drawer()
+          .dive()
+          .find('.ExpressImeDrawer__safeUpdate')
+          .text()
+      ).toContain('发现新版本，点此安全更新');
 
-      wrapper.setState({ fullShowOpen: true, emergencyOpen: true, clarificationRequest: {} });
+      wrapper.setState({
+        fullShowOpen: true,
+        emergencyOpen: true,
+        clarificationRequest: {}
+      });
       expect(drawer().prop('hasWaitingUpdate')).toBe(false);
       await safeUpdate();
       expect(apply).not.toHaveBeenCalled();
-      wrapper.setState({ fullShowOpen: false, emergencyOpen: false, clarificationRequest: null });
-
-      jest.spyOn(wrapper.instance().draftService, 'save').mockImplementationOnce(() => {
-        throw new Error('Storage unavailable');
+      wrapper.setState({
+        fullShowOpen: false,
+        emergencyOpen: false,
+        clarificationRequest: null
       });
+
+      jest
+        .spyOn(wrapper.instance().draftService, 'save')
+        .mockImplementationOnce(() => {
+          throw new Error('Storage unavailable');
+        });
       await safeUpdate();
       expect(drawer().prop('updateFailed')).toBe(true);
       expect(wrapper.find('.Board__menuUpdateDot')).toHaveLength(1);
@@ -645,10 +745,18 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       expect(wrapper.find('.Board__menuUpdateDot')).toHaveLength(0);
 
       wrapper.setState({ hasWaitingUpdate: true });
-      apply.mockResolvedValueOnce({ applied: false, reason: 'no-waiting-worker' });
+      apply.mockResolvedValueOnce({
+        applied: false,
+        reason: 'no-waiting-worker'
+      });
       await safeUpdate();
       expect(wrapper.find('.Board__menuUpdateDot')).toHaveLength(0);
-      expect(drawer().dive().find('[role="status"]').text()).toContain('当前没有待安装的更新');
+      expect(
+        drawer()
+          .dive()
+          .find('[role="status"]')
+          .text()
+      ).toContain('当前没有待安装的更新');
     } finally {
       apply.mockRestore();
       wrapper.unmount();
@@ -658,7 +766,11 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
   test('audits BoardTour 3-path welcome, BoardMenuDrawer, and FullScreenSentenceDialog for Redline #1 icons & zero issue codes', () => {
     const selectPath = jest.fn();
     const tour = mount(
-      <BoardTour isRootBoardTourEnabled disableTour={jest.fn()} onSelectPath={selectPath} />
+      <BoardTour
+        isRootBoardTourEnabled
+        disableTour={jest.fn()}
+        onSelectPath={selectPath}
+      />
     );
     expect(tour.find('.TuyujiaWelcome__pathBtn')).toHaveLength(3);
     assertAllPatientControlsIconPairedAndClean(document.body);
@@ -714,9 +826,15 @@ describe('Board accessibility settings', () => {
     { id: 'help', label: '帮助' }
   ];
   const board = { id: 'root', tiles };
-  const render = props => shallow(
-    <Board intl={intlMock} initialCoreMode="express" board={board} {...props} />
-  );
+  const render = props =>
+    shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={board}
+        {...props}
+      />
+    );
   const setAccessibility = (wrapper, key, value) =>
     wrapper.find(BoardMenuDrawer).prop('onAccessibilityChange')(key, value);
   const gridChildren = wrapper => wrapper.find(Grid).prop('children');
@@ -734,7 +852,11 @@ describe('Board accessibility settings', () => {
     });
     expect(wrapper.find('.Board--leftHanded')).toHaveLength(0);
     expect(keys(gridChildren(wrapper))).toEqual(tiles.map(tile => tile.id));
-    expect(gridChildren(wrapper).every(cell => !cell.props.children.props.touchRelease)).toBe(true);
+    expect(
+      gridChildren(wrapper).every(
+        cell => !cell.props.children.props.touchRelease
+      )
+    ).toBe(true);
     expect(wrapper.find('#BoardTilesContainer').prop('onTouchEnd')).toBe(
       wrapper.instance().endBoardSwipe
     );
@@ -756,13 +878,26 @@ describe('Board accessibility settings', () => {
     const settings = drawer.find('fieldset.BoardAccessibilitySettings');
     const levels = settings.find('select');
     expect(levels.prop('value')).toBe(0);
-    expect(levels.find('option').map(option => option.prop('value'))).toEqual([0, 250, 450]);
+    expect(levels.find('option').map(option => option.prop('value'))).toEqual([
+      0,
+      250,
+      450
+    ]);
     levels.simulate('change', { target: { value: '250' } });
     const switches = settings.find('input[type="checkbox"]');
-    expect(switches.map(input => input.prop('checked'))).toEqual([false, false, false]);
-    switches.forEach(input => input.simulate('change', { target: { checked: true } }));
+    expect(switches.map(input => input.prop('checked'))).toEqual([
+      false,
+      false,
+      false
+    ]);
+    switches.forEach(input =>
+      input.simulate('change', { target: { checked: true } })
+    );
     expect(onAccessibilityChange.mock.calls).toEqual([
-      ['tapDedupMs', 250], ['touchRelease', true], ['leftHanded', true], ['beginnerMask', true]
+      ['tapDedupMs', 250],
+      ['touchRelease', true],
+      ['leftHanded', true],
+      ['beginnerMask', true]
     ]);
     drawer.unmount();
   });
@@ -782,7 +917,10 @@ describe('Board accessibility settings', () => {
       clock.mockReturnValue(1000 + ms - 1);
       activate(tiles[0]);
       activate(tiles[2]);
-      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual(['water', 'help']);
+      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual([
+        'water',
+        'help'
+      ]);
       clock.mockReturnValue(1000 + ms);
       activate(tiles[0]);
       expect(onTileClick).toHaveBeenCalledTimes(3);
@@ -792,42 +930,60 @@ describe('Board accessibility settings', () => {
     }
   });
 
-  test.each([250, 450])('shares the %i ms window between Zone C suggestions and grid cards', ms => {
-    const changeOutput = jest.fn();
-    const onTileClick = jest.fn();
-    const wrapper = render({ changeOutput, onTileClick, boards: [board], output: [] });
-    const water = () => wrapper.find('.Board__zoneCItem')
-      .filterWhere(button => button.find('span').text() === '水')
-      .simulate('click');
-    const gridClick = index => gridChildren(wrapper)[index].props.children.props.onClick({
-      stopPropagation: jest.fn()
-    });
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
-    try {
-      water();
-      water();
-      expect(changeOutput).toHaveBeenCalledTimes(2);
-      changeOutput.mockClear();
+  test.each([250, 450])(
+    'shares the %i ms window between Zone C suggestions and grid cards',
+    ms => {
+      const changeOutput = jest.fn();
+      const onTileClick = jest.fn();
+      const wrapper = render({
+        changeOutput,
+        onTileClick,
+        boards: [board],
+        output: []
+      });
+      const water = () =>
+        wrapper
+          .find('.Board__zoneCItem')
+          .filterWhere(button => button.find('span').text() === '水')
+          .simulate('click');
+      const gridClick = index =>
+        gridChildren(wrapper)[index].props.children.props.onClick({
+          stopPropagation: jest.fn()
+        });
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+      try {
+        water();
+        water();
+        expect(changeOutput).toHaveBeenCalledTimes(2);
+        changeOutput.mockClear();
 
-      setAccessibility(wrapper, 'tapDedupMs', ms);
-      water();
-      clock.mockReturnValue(1000 + ms - 1);
-      water();
-      gridClick(0);
-      gridClick(2);
-      expect(changeOutput.mock.calls.map(([[tile]]) => tile.id)).toEqual(['water']);
-      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual(['help']);
+        setAccessibility(wrapper, 'tapDedupMs', ms);
+        water();
+        clock.mockReturnValue(1000 + ms - 1);
+        water();
+        gridClick(0);
+        gridClick(2);
+        expect(changeOutput.mock.calls.map(([[tile]]) => tile.id)).toEqual([
+          'water'
+        ]);
+        expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual([
+          'help'
+        ]);
 
-      clock.mockReturnValue(1000 + ms);
-      gridClick(0);
-      water();
-      expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual(['help', 'water']);
-      expect(changeOutput).toHaveBeenCalledTimes(1);
-    } finally {
-      clock.mockRestore();
-      wrapper.unmount();
+        clock.mockReturnValue(1000 + ms);
+        gridClick(0);
+        water();
+        expect(onTileClick.mock.calls.map(([tile]) => tile.id)).toEqual([
+          'help',
+          'water'
+        ]);
+        expect(changeOutput).toHaveBeenCalledTimes(1);
+      } finally {
+        clock.mockRestore();
+        wrapper.unmount();
+      }
     }
-  });
+  );
 
   test('persists the drawer settings and restores the left-handed layout on remount', () => {
     const wrapper = render();
@@ -863,9 +1019,14 @@ describe('Board accessibility settings', () => {
     const linkedBoards = builtin.tiles
       .filter(tile => visible.some(cell => cell.key === tile.id))
       .map(tile => tile.loadBoard);
-    expect(linkedBoards).toEqual(expect.arrayContaining([
-      'pi-core-words-v1', 'pi-repair-v1', 'HJmKTw2vT-', 'SywlK6Phv6Z'
-    ]));
+    expect(linkedBoards).toEqual(
+      expect.arrayContaining([
+        'pi-core-words-v1',
+        'pi-repair-v1',
+        'HJmKTw2vT-',
+        'SywlK6Phv6Z'
+      ])
+    );
     wrapper.unmount();
   });
 
@@ -892,7 +1053,9 @@ describe('Board accessibility settings', () => {
     const fixed = wrapper.find(FixedGrid);
     expect(fixed.prop('order')).toEqual(fixedBoard.grid.order);
     expect(fixed.prop('items')).toEqual(tiles);
-    expect(fixed.prop('renderItem')(tiles[1]).props.className).toBe('Board__vocabularyPlaceholder');
+    expect(fixed.prop('renderItem')(tiles[1]).props.className).toBe(
+      'Board__vocabularyPlaceholder'
+    );
     expect(fixed.prop('renderItem')(tiles[2]).props.id).toBe('help');
 
     wrapper.setProps({ board: { ...board, id: 'child' } });
@@ -925,7 +1088,11 @@ describe('Board accessibility settings', () => {
     const point = { identifier: 1, clientX: 5, clientY: 10 };
     const end = { ...point, clientX: 100 };
     const event = (touches, changedTouches = []) => ({
-      target: origin, touches, changedTouches, cancelable: true, preventDefault: jest.fn()
+      target: origin,
+      touches,
+      changedTouches,
+      cancelable: true,
+      preventDefault: jest.fn()
     });
     const grid = wrapper.find('#BoardTilesContainer');
 
@@ -998,7 +1165,11 @@ describe('Board accessibility settings', () => {
 
   test('Wave 10B lightly highlights 一起澄清 across Zone C, B2 More sheet, and CandidateSentencesDialog while keeping B2 5-key geometry unchanged', () => {
     const verblessCards = [
-      { id: 'me', label: '我', image: '/symbols/arasaac/picinterpreter-care/6632.png' },
+      {
+        id: 'me',
+        label: '我',
+        image: '/symbols/arasaac/picinterpreter-care/6632.png'
+      },
       { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
     ];
     const wrapper = shallow(
@@ -1068,7 +1239,9 @@ describe('Board accessibility settings', () => {
         onOpenClarification={onOpenClarification}
       />
     );
-    const b2Buttons = outWrapper.find('.SymbolOutput__b2Actions button.SymbolOutput__b2Btn');
+    const b2Buttons = outWrapper.find(
+      '.SymbolOutput__b2Actions button.SymbolOutput__b2Btn'
+    );
     expect(b2Buttons).toHaveLength(5);
     expect(b2Buttons.map(btn => btn.text())).toEqual([
       '求助',
@@ -1119,11 +1292,15 @@ describe('Board accessibility settings', () => {
       />
     );
     expect(
-      dialogWrapper.find('.ExpressImeClarifyNotice[data-clarify-highlighted="true"]').exists()
+      dialogWrapper
+        .find('.ExpressImeClarifyNotice[data-clarify-highlighted="true"]')
+        .exists()
     ).toBe(true);
     expect(
       dialogWrapper
-        .find('button.ExpressImeModalBtn--clarifyPrimary.is-recommended[data-clarify-highlighted="true"]')
+        .find(
+          'button.ExpressImeModalBtn--clarifyPrimary.is-recommended[data-clarify-highlighted="true"]'
+        )
         .exists()
     ).toBe(true);
     assertAllPatientControlsIconPairedAndClean(document.body);
@@ -1132,7 +1309,9 @@ describe('Board accessibility settings', () => {
     dialogWrapper.update();
     expect(dialogWrapper.find('.ExpressImeClarifyNotice').exists()).toBe(false);
     expect(
-      dialogWrapper.find('button.ExpressImeModalBtn--clarifyPrimary.is-recommended').exists()
+      dialogWrapper
+        .find('button.ExpressImeModalBtn--clarifyPrimary.is-recommended')
+        .exists()
     ).toBe(false);
     dialogWrapper.unmount();
   });
@@ -1144,7 +1323,11 @@ describe('Board accessibility settings', () => {
     ];
     const cleanRefusalCards = [
       { id: 'me', label: '我', image: '/me.svg' },
-      { id: 'dont-want', label: '不要', image: '/symbols/tuyujia/dont-want.svg' },
+      {
+        id: 'dont-want',
+        label: '不要',
+        image: '/symbols/tuyujia/dont-want.svg'
+      },
       { id: 'take-med', label: '吃药', image: '/med.svg' }
     ];
     const verblessRiceCards = [
@@ -1180,7 +1363,9 @@ describe('Board accessibility settings', () => {
     wrapper.setProps({ output: [] });
     wrapper.setProps({ output: cleanRefusalCards });
     expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
-    expect(wrapper.find('MockOutputContainer').prop('highlightClarification')).toBe(false);
+    expect(
+      wrapper.find('MockOutputContainer').prop('highlightClarification')
+    ).toBe(false);
 
     // Also test direct output replacement while dialog is open without closing first
     wrapper.setProps({ output: painCards });
@@ -1222,20 +1407,229 @@ describe('Board accessibility settings', () => {
     });
     expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(true);
     expect(wrapper.find('#btnZoneCClarifyHint').text()).toContain('去一起澄清');
-    expect(wrapper.find('MockOutputContainer').prop('highlightClarification')).toBe(true);
+    expect(
+      wrapper.find('MockOutputContainer').prop('highlightClarification')
+    ).toBe(true);
 
     // Direct switch from confirmed utterance (without clearing to [] first) also resets confirmation and highlights next utterance
     wrapper.instance().handleOpenCandidates();
-    wrapper.instance().handleConfirmCandidateByPatient(
-      wrapper.state('candidateItems')[0].id
-    );
+    wrapper
+      .instance()
+      .handleConfirmCandidateByPatient(wrapper.state('candidateItems')[0].id);
     expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
 
     wrapper.setProps({ output: bareNegMedCards });
     expect(wrapper.state('confirmedCandidateId')).toBeNull();
     expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(true);
     expect(wrapper.find('#btnZoneCClarifyHint').text()).toContain('核对否定');
-    expect(wrapper.find('MockOutputContainer').prop('highlightClarification')).toBe(true);
+    expect(
+      wrapper.find('MockOutputContainer').prop('highlightClarification')
+    ).toBe(true);
+
+    wrapper.unmount();
+  });
+
+  test('Wave 12-Fix: E20 potential-complement negation, non-negation homograph regex, spill vs drink, pending-clarify tags, and clarify return confirmation lock', () => {
+    // 1. E20 [我, 找, 不, 眼镜] and [我, 找不到, 眼镜] -> "我找不到眼镜。" without "不要找、眼镜" or polarity-conflict
+    const e20SplitCards = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'find', label: '找', image: '/symbols/tuyujia/find.svg' },
+      { id: 'no', label: '不', image: '/symbols/mulberry/no.svg' },
+      { id: 'glasses', label: '眼镜', image: '/glasses.svg' }
+    ];
+    const e20MergedCards = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      {
+        id: 'cannot-find',
+        label: '找不到',
+        image: '/symbols/tuyujia/find.svg'
+      },
+      { id: 'glasses', label: '眼镜', image: '/glasses.svg' }
+    ];
+
+    expect(synthesizeNaturalBaseSentence(e20SplitCards)).toBe('我找不到眼镜。');
+    expect(synthesizeNaturalBaseSentence(e20MergedCards)).toBe(
+      '我找不到眼镜。'
+    );
+
+    for (const e20Cards of [e20SplitCards, e20MergedCards]) {
+      const b0 = buildCandidateSentenceBatch(e20Cards, 0);
+      const b1 = buildCandidateSentenceBatch(e20Cards, 1);
+      expect(b0[0].text).toBe('我找不到眼镜。');
+      [...b0, ...b1].forEach(item => {
+        expect(item.text).not.toContain('不要找');
+        expect(item.text).not.toContain('不用找');
+      });
+    }
+
+    // 2. Non-negation homograph phrases [我, 没问题, 喝水] & [谢谢, 不客气] never invert polarity to "不要..."
+    const okDrinkCards = [
+      { id: 'me', label: '我' },
+      { id: 'ok', label: '没问题' },
+      { id: 'drink', label: '喝水' }
+    ];
+    const politeCards = [
+      { id: 'thx', label: '谢谢' },
+      { id: 'yw', label: '不客气' }
+    ];
+    const okDrinkBatch = buildCandidateSentenceBatch(okDrinkCards, 0);
+    expect(okDrinkBatch[0].text).toBe('我没问题喝水。');
+    okDrinkBatch.forEach(item => {
+      expect(item.text).not.toContain('不要喝水');
+      expect(item.text).not.toContain('不用喝水');
+    });
+    const politeBatch = buildCandidateSentenceBatch(politeCards, 0);
+    expect(politeBatch[0].text).toBe('谢谢不客气。');
+    politeBatch.forEach(item => {
+      expect(item.text).not.toContain('不要谢谢');
+    });
+
+    // 3. [水, 洒了] never hallucinates drinking warm water; [我, 米饭] & [我, 水] carry "可能意思 · 待澄清" tag
+    const spillCards = [
+      { id: 'water', label: '水', image: '/water.svg' },
+      { id: 'spill', label: '洒了', image: '/spill.svg' }
+    ];
+    expect(synthesizeNaturalBaseSentence(spillCards)).toBe('水洒了。');
+    const spillBatch = buildCandidateSentenceBatch(spillCards, 0);
+    expect(spillBatch[0].text).toBe('水洒了。');
+    spillBatch.forEach(item => {
+      expect(item.text).not.toContain('温水');
+      expect(item.text).not.toContain('喝');
+    });
+
+    const verblessRice = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'rice', label: '米饭', image: '/rice.svg' }
+    ];
+    const verblessWater = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'water', label: '水', image: '/water.svg' }
+    ];
+    const riceBatch = buildCandidateSentenceBatch(verblessRice, 0);
+    const waterBatch = buildCandidateSentenceBatch(verblessWater, 0);
+    expect(riceBatch.map(c => c.tag)).toEqual([
+      '可能意思 · 待澄清',
+      '可能意思 · 待澄清',
+      '可能意思 · 待澄清'
+    ]);
+    expect(waterBatch.map(c => c.tag)).toEqual([
+      '可能意思 · 待澄清',
+      '可能意思 · 待澄清',
+      '可能意思 · 待澄清'
+    ]);
+    waterBatch.forEach(item => {
+      expect(item.text).not.toContain('温水');
+    });
+
+    const noop = () => {};
+    const mountedDialog = mount(
+      <CandidateSentencesDialog
+        open
+        symbols={verblessRice}
+        candidates={riceBatch}
+        highlightClarification
+        clarificationReason="verbless-pair"
+        clarificationHint="只有人物和物品，建议点「一起澄清」确认动作"
+        onClose={noop}
+        onRefreshBatch={noop}
+        onToggleAutoRead={noop}
+        onStartAutoCountdown={noop}
+        onCancelAutoCountdown={noop}
+        onAuditionCandidate={noop}
+        onConfirmCandidate={noop}
+        onOverturnConfirmation={noop}
+        onShowCandidatePaged={noop}
+        onSaveConfirmedPhrase={noop}
+        onSpeakConfirmed={noop}
+        onRejectAll={noop}
+        onUndoReject={noop}
+        onEscalateClarify={noop}
+      />
+    );
+    expect(
+      mountedDialog
+        .find('.ExpressImeCandTag.is-pending-clarify')
+        .map(n => n.text())
+    ).toEqual(['可能意思 · 待澄清', '可能意思 · 待澄清', '可能意思 · 待澄清']);
+    assertAllPatientControlsIconPairedAndClean(document.body);
+    mountedDialog.unmount();
+
+    // 4. Board synergy: E20 stays unhighlighted; escalating from CandidateSentencesDialog -> confirmed return
+    // closes candidatesOpen (no duplicate modal pop) and locks confirmedDraftOutput (no re-highlight)
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }}
+        boards={[{ id: 'root', name: '默认图库', tiles: [] }]}
+        output={e20SplitCards}
+      />
+    );
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+    wrapper.instance().handleOpenCandidates();
+    expect(
+      wrapper.find(CandidateSentencesDialog).prop('highlightClarification')
+    ).toBe(false);
+    wrapper.instance().handleCloseCandidates();
+
+    // Split "请叫医生" ([大声喊叫, 医生]) does not trigger verbless-pair highlight
+    const splitCallDoctor = [
+      {
+        id: 'Bkk6XAc6m9KZ',
+        label: '大声喊叫',
+        image: '/symbols/tuyujia/shout.png'
+      },
+      {
+        id: 'SJNomR5pXqtb',
+        label: '医生',
+        image: '/symbols/mulberry/doctor_1a.svg'
+      }
+    ];
+    wrapper.setProps({ output: splitCallDoctor });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+    expect(
+      wrapper.find('MockOutputContainer').prop('highlightClarification')
+    ).toBe(false);
+
+    // Start on ambiguous [我, 米饭], open CandidateSentencesDialog, escalate to clarification
+    wrapper.setProps({ output: verblessRice });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(true);
+    wrapper.instance().handleOpenCandidates();
+    expect(wrapper.state('candidatesOpen')).toBe(true);
+    wrapper.instance().handleOpenClarification('candidates');
+    expect(wrapper.find(CandidateSentencesDialog).prop('suspended')).toBe(true);
+
+    // Unconfirmed cancel/back (result = null) resumes CandidateSentencesDialog
+    wrapper.state('clarificationRequest').onReturn(null);
+    expect(wrapper.state('clarificationRequest')).toBeNull();
+    expect(wrapper.state('candidatesOpen')).toBe(true);
+
+    // Escalate again and return WITH confirmed output (e.g. [我还, 没, 吃药] which would otherwise trigger polarity-conflict)
+    wrapper.instance().handleOpenClarification('candidates');
+    const confirmedClarifiedOutput = [
+      { id: 'still', label: '我还', image: '/me.svg' },
+      { id: 'not-yet', label: '没', image: '/no.svg' },
+      { id: 'take-med', label: '吃药', image: '/med.svg' }
+    ];
+    const returnCb = wrapper.state('clarificationRequest').onReturn;
+    // Simulate CommunicationSupportPanel.closeDualClarification: onApplyOutput -> onReturn(result)
+    wrapper.setProps({ output: confirmedClarifiedOutput });
+    returnCb({
+      direction: 'express',
+      sentence: '我还没吃药',
+      output: confirmedClarifiedOutput
+    });
+
+    expect(wrapper.state('candidatesOpen')).toBe(false);
+    expect(wrapper.state('candidateItems')).toEqual([]);
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+    expect(
+      wrapper.find('MockOutputContainer').prop('highlightClarification')
+    ).toBe(false);
+
+    // Editing/switching to a new ambiguous utterance clears the confirmation lock
+    wrapper.setProps({ output: verblessWater });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(true);
 
     wrapper.unmount();
   });

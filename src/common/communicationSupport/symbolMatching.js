@@ -192,16 +192,19 @@ function normalizeTile(tile, board, intl) {
   const displayLabel = conceptProfile
     ? conceptProfile.label
     : resolvedLabel || tile.label || matchingVocalization;
+  const isReviewedBackAche =
+    displayLabel === '背痛' && isReviewedBackAcheTile(tile);
   const labels = uniqueStrings([
     conceptProfile?.label,
     resolvedLabel,
     tile.label,
     matchingVocalization,
-    displayLabel === '背痛' && isReviewedBackAcheTile(tile) ? '腰背痛' : ''
+    isReviewedBackAche ? '腰背痛' : ''
   ]);
   const synonyms = uniqueStrings([
     ...parseHintList(tileMetadata.synonyms),
-    ...((conceptProfile && conceptProfile.synonyms) || [])
+    ...((conceptProfile && conceptProfile.synonyms) || []),
+    ...(isReviewedBackAche ? ['后腰痛', '腰痛', '后背痛'] : [])
   ]);
   const excludeTokens = uniqueStrings([
     ...parseHintList(tileMetadata.excludeTokens),
@@ -564,9 +567,13 @@ export function applyCommunicationContextGuards(
     // A standalone person as the complement of 想 may mean missing them.
     // A following action (想妈妈陪我) leaves the request reading available.
     const next = matches[index + 1];
-    const personEnd = names.find(name => name.start === cursor)?.end ??
-      (next?.tile?.semanticDomain === 'people' ? cursor + next.token.length : null);
-    const ambiguousWant = match.token === '想' &&
+    const personEnd =
+      names.find(name => name.start === cursor)?.end ??
+      (next?.tile?.semanticDomain === 'people'
+        ? cursor + next.token.length
+        : null);
+    const ambiguousWant =
+      match.token === '想' &&
       (match.tile.id === 'pi-home-want' ||
         image === '/symbols/tuyujia/want.svg' ||
         image === '/symbols/mulberry/want_,_to.svg') &&
@@ -777,7 +784,9 @@ export function expandCallPersonSegments(segments, catalog) {
       consumedNext = true;
     }
 
-    if (Object.prototype.hasOwnProperty.call(CALL_PERSON_SPLIT_TARGETS, token)) {
+    if (
+      Object.prototype.hasOwnProperty.call(CALL_PERSON_SPLIT_TARGETS, token)
+    ) {
       const [callToken, personToken] = CALL_PERSON_SPLIT_TARGETS[token];
       const personTile = findPersonTargetCandidate(personToken, catalog);
       if (personTile) {
@@ -1174,9 +1183,14 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
         };
       }
       const rawTile = item.tile.tile;
-      const matchingVocalization = getCommunicationMatchingVocalization(rawTile);
-      const displayLabel = item.tile.displayLabel || rawTile.label || matchingVocalization;
-      const vocalization = receiverOutput ? matchingVocalization : rawTile.vocalization;
+      const matchingVocalization = getCommunicationMatchingVocalization(
+        rawTile
+      );
+      const displayLabel =
+        item.tile.displayLabel || rawTile.label || matchingVocalization;
+      const vocalization = receiverOutput
+        ? matchingVocalization
+        : rawTile.vocalization;
       const attribution = getPictogramAttribution(item.tile);
       // Receiving words and choosing a picture are separate operations. Only
       // an explicit manual replacement may change the received utterance.
@@ -1195,7 +1209,9 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
         mediaType: item.tile.tile.mediaType,
         video: item.tile.tile.video,
         label: preserveSource ? item.token : displayLabel,
-        vocalization: preserveSource ? item.token : vocalization || displayLabel,
+        vocalization: preserveSource
+          ? item.token
+          : vocalization || displayLabel,
         ...(!receiverOutput && rawTile.standaloneVocalization === true
           ? { standaloneVocalization: true }
           : {}),

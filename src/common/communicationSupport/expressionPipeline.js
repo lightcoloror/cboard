@@ -421,7 +421,7 @@ export function buildExpressionConfirmationSnapshot(state) {
     pictures: state.confirmedPictures,
     reviewedOutputsBySentence: state.reviewedOutputsBySentence,
     requiredFields: HIGH_RISK_FIELDS,
-      candidates: state.candidateSentences.map((text, index) => ({
+    candidates: state.candidateSentences.map((text, index) => ({
       id: index,
       text,
       presentedFields:
@@ -449,8 +449,10 @@ export function buildExpressionConfirmationSnapshot(state) {
   };
 }
 
-const COMPLETE_NEGATED_VERB_RE = /^(?:不要|不想|不需要|不用|没有|不是|不喜欢|我不喜欢|唔要|唔想|冇)$/u;
-const EXTRA_PREDICATE_OR_STATE_LABEL_RE = /^(?:吃.+|喝.+|去.+|上厕所|我想上厕所|出门|洗澡|穿衣服|换衣服|看电视|听音乐|打电话|视频通话|发消息|量血压|测血压|坐起来|走走|画画|吃饱|我痛|这里疼|我这里疼|我背痛|我饿了|我不舒服|请叫.+|叫.+|找.+|不好意思|没关系|不客气|不用谢|不用客气|没问题|没有问题|没错|没事|没事儿|不错|不要紧|不碍事|不得不|对不起|对唔住|對唔住|唔好意思|唔该|唔該|唔该晒|唔該晒|唔该你|唔該你|唔使客气|唔使客氣|唔驶客气|唔駛客氣|唔紧要|唔緊要|冇问题|冇問題|冇事|冇嘢|冇相干|是不是|係唔係|系唔系|要不要|要唔要|好不好|可不可以|想不想|想唔想|痛不痛|痛唔痛|渴不渴|渴唔渴|饿不饿|饿唔饿|冷不冷|热不热|好的|好|可以|行|是|对|有|谢谢|谢谢你|谢谢您|你好|再见|早上好|晚上好|请等一下|稍等一下|等一下|等一等|请稍等|请稍等一下|请等一等|帮帮我|请帮帮我|请帮我|请帮忙|帮忙)$/u;
+const COMPLETE_NEGATED_VERB_RE = /^(?:不要|不想|不需要|不用|没有|不是|不喜欢|我不喜欢|唔要|唔想|冇|找不到|找不到了|不见了|听不清|听不懂|看不清|看不懂|睡不着|说不出|说不出话|说不出来|表达不了|拿不动|走不动|吃不下|喝不下|起不来|站不稳|搵唔到|瞓唔[着著])$/u;
+const EXTRA_PREDICATE_OR_STATE_LABEL_RE = /^(?:吃.+|喝.+|去.+|上厕所|我想上厕所|出门|洗澡|穿衣服|换衣服|看电视|听音乐|打电话|视频通话|发消息|量血压|测血压|坐起来|走走|画画|吃饱|我痛|这里疼|我这里疼|我背痛|后腰痛|后背痛|腰痛|腰背痛|我饿了|我不舒服|请叫.+|叫.+|大声喊叫|喊叫|呼喊|呼叫|请叫|叫|找.+|洒了|洒|洒出来|掉了|掉|掉下来|掉落|不好意思|没关系|不客气|不用谢|不用客气|没问题|没有问题|没错|没事|没事儿|不错|不要紧|不碍事|不得不|对不起|对唔住|對唔住|唔好意思|唔该|唔該|唔该晒|唔該晒|唔该你|唔該你|唔使客气|唔使客氣|唔驶客气|唔駛客氣|唔紧要|唔緊要|冇问题|冇問題|冇事|冇嘢|冇相干|是不是|係唔係|系唔系|要不要|要唔要|好不好|可不可以|想不想|想唔想|痛不痛|痛唔痛|渴不渴|渴唔渴|饿不饿|饿唔饿|冷不冷|热不热|好的|好|可以|行|是|对|有|谢谢|谢谢你|谢谢您|你好|再见|早上好|晚上好|请等一下|稍等一下|等一下|等一等|请稍等|请稍等一下|请等一等|帮帮我|请帮帮我|请帮我|请帮忙|帮忙)$/u;
+const POTENTIAL_COMPLEMENT_VERB_RE = /^(?:找|听|看|睡|说|拿|走|站|坐|起|吃|喝|穿|脱|记|想|打|开)$/u;
+const POTENTIAL_RESULT_COMPLEMENT_RE = /^(?:到|见|清|清楚|懂|明白|着|出|出来|动|下|了|开|起|起来|稳|好|上|进|过)$/u;
 
 function isClarificationSubjectLabel(label) {
   const normalized = String(label || '').trim();
@@ -481,6 +483,27 @@ function isClarificationPredicateOrStateLabel(label) {
   return EXTRA_PREDICATE_OR_STATE_LABEL_RE.test(normalized);
 }
 
+function isCleanPotentialComplementNegation(labels, negIndices) {
+  if (negIndices.length !== 1) return false;
+  const negIdx = negIndices[0];
+  if (labels[negIdx] !== '不') return false;
+  const hasLeadingSubject =
+    negIdx === 2 && isClarificationSubjectLabel(labels[0]);
+  if (!hasLeadingSubject && negIdx !== 1) return false;
+  const verb = labels[negIdx - 1];
+  if (!POTENTIAL_COMPLEMENT_VERB_RE.test(verb)) return false;
+  const tail = labels.slice(negIdx + 1);
+  if (!tail.length || tail.length > 2) return false;
+  if (tail.length === 1) {
+    if (POTENTIAL_RESULT_COMPLEMENT_RE.test(tail[0])) return true;
+    return verb === '找' && !isClarificationPredicateOrStateLabel(tail[0]);
+  }
+  return (
+    /^(?:到|见|清|懂|下|动|出|开|起|上)$/u.test(tail[0]) &&
+    !isClarificationPredicateOrStateLabel(tail[1])
+  );
+}
+
 export function evaluateClarificationHighlightSignal(
   output,
   candidateSentences = []
@@ -505,9 +528,7 @@ export function evaluateClarificationHighlightSignal(
   // (c) bare negation sandwiched around nouns or displaced mid-clause (e.g. E05 [我,米饭,不,吃饭] / C03 [我,不,药]).
   const candidateDroppedNeg =
     hasNegCard &&
-    candidates.some(
-      text => !hasNegationPolarityText(text, nonNegationSpans)
-    );
+    candidates.some(text => !hasNegationPolarityText(text, nonNegationSpans));
   const hasDesireCard = labels.some(label =>
     /^(?:要|想|想要|需要)$/u.test(label)
   );
@@ -528,7 +549,8 @@ export function evaluateClarificationHighlightSignal(
     labels.length >= 3 &&
     negIdx > 0 &&
     negIdx < labels.length - 1 &&
-    !isCleanSubjectNegatedPredicate;
+    !isCleanSubjectNegatedPredicate &&
+    !isCleanPotentialComplementNegation(labels, negIndices);
 
   if (
     candidateDroppedNeg ||

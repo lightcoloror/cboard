@@ -128,32 +128,50 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     const fs = require('fs');
     const path = require('path');
     const css = require('postcss').parse(
-      fs.readFileSync(path.join(__dirname, 'CommunicationSupportPanel.css'), 'utf8')
+      fs.readFileSync(
+        path.join(__dirname, 'CommunicationSupportPanel.css'),
+        'utf8'
+      )
     );
     const headerRules = new Map();
     css.walkRules(rule => {
-      if (rule.parent.type === 'root' || rule.parent.params === '(max-width: 420px)') {
-        rule.selectors.filter(selector => /^\.DualClarification__(head|headBtn|flipBtn|title)$/.test(selector))
+      if (
+        rule.parent.type === 'root' ||
+        rule.parent.params === '(max-width: 420px)'
+      ) {
+        rule.selectors
+          .filter(selector =>
+            /^\.DualClarification__(head|headBtn|flipBtn|title)$/.test(selector)
+          )
           .forEach(selector => {
             const declarations = headerRules.get(selector) || {};
-            rule.walkDecls(({ prop, value }) => { declarations[prop] = value; });
+            rule.walkDecls(({ prop, value }) => {
+              declarations[prop] = value;
+            });
             headerRules.set(selector, declarations);
           });
       }
     });
     expect(headerRules.get('.DualClarification__head')).toMatchObject({
-      padding: '4px 6px', gap: '4px'
+      padding: '4px 6px',
+      gap: '4px'
     });
     expect(headerRules.get('.DualClarification__title')).toMatchObject({
-      'min-width': '0', 'font-size': '14px'
+      'min-width': '0',
+      'font-size': '14px'
     });
     for (const button of ['headBtn', 'flipBtn']) {
       expect(headerRules.get(`.DualClarification__${button}`)).toMatchObject({
-        'min-width': '48px', 'min-height': '48px', padding: '0 6px', flex: '0 0 auto'
+        'min-width': '48px',
+        'min-height': '48px',
+        padding: '0 6px',
+        flex: '0 0 auto'
       });
     }
     const onEmergency = jest.fn();
-    const wrapper = mount(<DualClarificationDialog open onEmergency={onEmergency} />);
+    const wrapper = mount(
+      <DualClarificationDialog open onEmergency={onEmergency} />
+    );
     try {
       const header = wrapper.find('.DualClarification__head');
       expect(header.find('button')).toHaveLength(3);
@@ -225,7 +243,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       {}
     );
     expect(repaired).not.toBeNull();
-    const dadTokens = repaired.reviewItems.filter(item => item.token === '爸爸');
+    const dadTokens = repaired.reviewItems.filter(
+      item => item.token === '爸爸'
+    );
     expect(dadTokens).toHaveLength(2);
     dadTokens.forEach(item => {
       expect(item.tile?.tile?.image).toBe(PRIVATE_PHOTO_DATA_URI);
@@ -249,15 +269,17 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
             source: 'device-private',
             image: PRIVATE_PHOTO_DATA_URI
           },
-          { id: 'wood-tile', label: '木头', image: '/symbols/mulberry/wood.svg' }
+          {
+            id: 'wood-tile',
+            label: '木头',
+            image: '/symbols/mulberry/wood.svg'
+          }
         ]
       }
     ];
     const tornSingle = buildPrivateProtectedSegments(
       '看木独角兽',
-      [
-        { token: '看木独角兽', tile: null, matchType: 'unmatched' }
-      ],
+      [{ token: '看木独角兽', tile: null, matchType: 'unmatched' }],
       singleCharBoards,
       null
     );
@@ -303,8 +325,10 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       terms: ['不 喝水', '温水']
     });
     // Negated phrase must NOT steal the positive "热水" picture
-    expect(parsePartnerContrastTerms('你想先喝水，再休息，还是你想睡觉？', true).terms)
-      .toEqual(['你想先喝水，再休息', '你想睡觉']);
+    expect(
+      parsePartnerContrastTerms('你想先喝水，再休息，还是你想睡觉？', true)
+        .terms
+    ).toEqual(['你想先喝水，再休息', '你想睡觉']);
 
     const negVisual = resolveOptionVisual('不要热水', SAMPLE_BOARDS, null, []);
     expect(negVisual.image).toBe('');
@@ -341,9 +365,12 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(origCards).toHaveLength(2);
       expect(origCards.at(0).hasClass('is-stuck')).toBe(false);
       expect(origCards.at(1).hasClass('is-stuck')).toBe(true);
-      expect(origCards.at(1).find('.DualClarification__stuckBadge').text()).toBe(
-        '卡这里'
-      );
+      expect(
+        origCards
+          .at(1)
+          .find('.DualClarification__stuckBadge')
+          .text()
+      ).toBe('卡这里');
 
       // P1-01: "就是这个" is disabled before selecting a contrast option and NEVER falls back to original sentence
       expect(
@@ -353,7 +380,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(onPatientConfirm).not.toHaveBeenCalled();
 
       // P1-04: IME composition Enter must NOT submit early
-      wrapper.find('.DualClarification__partnerInput').simulate('compositionStart');
+      wrapper
+        .find('.DualClarification__partnerInput')
+        .simulate('compositionStart');
       wrapper.find('.DualClarification__partnerInput').simulate('change', {
         target: { value: '热水 还是 不要热水' }
       });
@@ -365,7 +394,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(wrapper.find('.DualClarification__optCard')).toHaveLength(0);
 
       // After compositionEnd, Enter generates 2 real contrast cards (no fake "换一个" filler card)
-      wrapper.find('.DualClarification__partnerInput').simulate('compositionEnd');
+      wrapper
+        .find('.DualClarification__partnerInput')
+        .simulate('compositionEnd');
       wrapper.find('.DualClarification__partnerInput').simulate('keyDown', {
         key: 'Enter',
         preventDefault: jest.fn()
@@ -375,7 +406,10 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(optCards).toHaveLength(2);
       // Second option ("不要热水") displays visible 待补图 badge instead of wrong picture
       expect(
-        optCards.at(1).find('.DualClarification__pendingPicBadge').text()
+        optCards
+          .at(1)
+          .find('.DualClarification__pendingPicBadge')
+          .text()
       ).toContain('待补图');
 
       // Still cannot confirm before picking a contrast card
@@ -424,12 +458,18 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         configurable: true,
         value: 400
       });
-      Object.defineProperty(wrapper.find('.DualClarification__section--patient').getDOMNode(),
-        'offsetTop', { configurable: true, value: 260 });
-      Object.defineProperties(wrapper.find('.DualClarification__fourKeys').getDOMNode(), {
-        offsetTop: { configurable: true, value: 530 },
-        offsetHeight: { configurable: true, value: 124 }
-      });
+      Object.defineProperty(
+        wrapper.find('.DualClarification__section--patient').getDOMNode(),
+        'offsetTop',
+        { configurable: true, value: 260 }
+      );
+      Object.defineProperties(
+        wrapper.find('.DualClarification__fourKeys').getDOMNode(),
+        {
+          offsetTop: { configurable: true, value: 530 },
+          offsetHeight: { configurable: true, value: 124 }
+        }
+      );
       mainDom.scrollTop = 100;
       const setPointerCapture = jest.fn();
       const releasePointerCapture = jest.fn();
@@ -438,9 +478,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
 
       wrapper.find('button[aria-label="面对面翻转患者视图"]').simulate('click');
       wrapper.update();
-      expect(wrapper.find('.DualClarification__main').hasClass('is-flipped')).toBe(
-        true
-      );
+      expect(
+        wrapper.find('.DualClarification__main').hasClass('is-flipped')
+      ).toBe(true);
       // External pager is NOT nested inside .DualClarification__main
       expect(
         wrapper.find('.DualClarification__main .DualClarification__flipPager')
@@ -520,7 +560,13 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     const wrapper = mount(
       <CommunicationSupportPanel
         boards={SAMPLE_BOARDS}
-        output={[{ id: 'water-warm', label: '温水', image: '/symbols/mulberry/water.svg' }]}
+        output={[
+          {
+            id: 'water-warm',
+            label: '温水',
+            image: '/symbols/mulberry/water.svg'
+          }
+        ]}
         pictogramOrdering={{}}
         onPictogramUsed={jest.fn()}
         onChangeSpeechRate={jest.fn()}
@@ -547,7 +593,15 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       // P1-03: After opening DualClarification, parent effect must NOT abort caregiver voice while DualClarification is open
       mockSpeech.abortListening.mockClear();
       mockSpeech.stopListening.mockClear();
-      wrapper.setProps({ output: [{ id: 'water-warm', label: '温水', image: '/symbols/mulberry/water.svg' }] });
+      wrapper.setProps({
+        output: [
+          {
+            id: 'water-warm',
+            label: '温水',
+            image: '/symbols/mulberry/water.svg'
+          }
+        ]
+      });
       wrapper.update();
       expect(mockSpeech.abortListening).not.toHaveBeenCalled();
       expect(mockSpeech.stopListening).not.toHaveBeenCalled();
@@ -560,7 +614,10 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       });
       dialog.find('.DualClarification__partnerSend').simulate('click');
       wrapper.update();
-      wrapper.find('.DualClarification__optCard').at(1).simulate('click');
+      wrapper
+        .find('.DualClarification__optCard')
+        .at(1)
+        .simulate('click');
       wrapper.update();
       wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
       wrapper.update();
@@ -615,12 +672,22 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
   });
 
   test('marked occurrence replaces only that card on return, and 改口 keeps the original expression', () => {
-    const firstWater = { id: 'water-plain', label: '水', image: '/symbols/mulberry/water.svg' };
+    const firstWater = {
+      id: 'water-plain',
+      label: '水',
+      image: '/symbols/mulberry/water.svg'
+    };
     const secondWater = { ...firstWater, vocalization: '水' };
-    const action = { id: 'dont-want', label: '不要', image: '/symbols/mulberry/no.svg' };
+    const action = {
+      id: 'dont-want',
+      label: '不要',
+      image: '/symbols/mulberry/no.svg'
+    };
     const output = [firstWater, action, secondWater];
     const onApplyOutput = jest.fn();
-    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const scrollTo = jest
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => {});
     const wrapper = mount(
       <CommunicationSupportPanel
         boards={SAMPLE_BOARDS}
@@ -638,7 +705,10 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     );
     onApplyOutput.mockClear();
     const click = selector => {
-      wrapper.find(selector).first().simulate('click');
+      wrapper
+        .find(selector)
+        .first()
+        .simulate('click');
       wrapper.update();
     };
     function confirmReplacement() {
@@ -652,10 +722,15 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       click('button.DualClarification__optCard[aria-label="温水"]');
       expect(loadCommunicationHistory()).toHaveLength(0);
       click('.DualClarification__keyBtn--yes');
-      expect(loadCommunicationHistory()[0].output.map(item => item.label))
-        .toEqual(['水', '不要', '温水']);
-      expect(wrapper.find('.DualClarification__partnerSend').prop('disabled')).toBe(true);
-      expect(wrapper.find('.DualClarification__partnerMic').prop('disabled')).toBe(true);
+      expect(
+        loadCommunicationHistory()[0].output.map(item => item.label)
+      ).toEqual(['水', '不要', '温水']);
+      expect(
+        wrapper.find('.DualClarification__partnerSend').prop('disabled')
+      ).toBe(true);
+      expect(
+        wrapper.find('.DualClarification__partnerMic').prop('disabled')
+      ).toBe(true);
     }
 
     try {
@@ -682,7 +757,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
   test('unmarked voice yields two ordered sentence sequences, and route changes discard late voice', () => {
     let voiceResult;
     const speech = createMockSpeech({
-      startListening: jest.fn(callback => { voiceResult = callback; })
+      startListening: jest.fn(callback => {
+        voiceResult = callback;
+      })
     });
     const onPatientConfirm = jest.fn();
     const onPatientOverturn = jest.fn();
@@ -699,12 +776,17 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       />
     );
     const click = selector => {
-      wrapper.find(selector).first().simulate('click');
+      wrapper
+        .find(selector)
+        .first()
+        .simulate('click');
       wrapper.update();
     };
     const speak = text => {
       click('.DualClarification__partnerMic');
-      act(() => { voiceResult(text); });
+      act(() => {
+        voiceResult(text);
+      });
       wrapper.update();
     };
     try {
@@ -712,7 +794,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       const outdated = voiceResult;
       click('.DualClarification__origCard');
       expect(speech.abortListening).toHaveBeenCalled();
-      act(() => { expect(outdated('看温水，还是不要热水？')).toBe(false); });
+      act(() => {
+        expect(outdated('看温水，还是不要热水？')).toBe(false);
+      });
       expect(wrapper.find('.DualClarification__optCard')).toHaveLength(0);
 
       click('.DualClarification__wholeBtn');
@@ -721,8 +805,13 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       speak('看温水吗？不要热水呢？');
       const options = wrapper.find('.DualClarification__optCard');
       expect(options).toHaveLength(2);
-      const sequenceLabels = card => card.find('.DualClarification__sequenceItem')
-        .map(item => item.find('span').last().text());
+      const sequenceLabels = card =>
+        card.find('.DualClarification__sequenceItem').map(item =>
+          item
+            .find('span')
+            .last()
+            .text()
+        );
       expect(sequenceLabels(options.at(0))).toEqual(['看', '温水']);
       expect(sequenceLabels(options.at(1))).toEqual(['不要', '热水']);
       expect(options.at(1).find('img')).toHaveLength(2);
@@ -749,9 +838,12 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       click('button.DualClarification__optCard[aria-label="不要热水"]');
       expect(onPatientConfirm).not.toHaveBeenCalled();
       keysTop = 770;
-      const offsetTop = jest.spyOn(HTMLElement.prototype, 'offsetTop', 'get')
-        .mockImplementation(function () {
-          return this.classList.contains('DualClarification__overturnBtn') ? 530 : 0;
+      const offsetTop = jest
+        .spyOn(HTMLElement.prototype, 'offsetTop', 'get')
+        .mockImplementation(function() {
+          return this.classList.contains('DualClarification__overturnBtn')
+            ? 530
+            : 0;
         });
       try {
         click('.DualClarification__keyBtn--yes');
@@ -759,17 +851,23 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         offsetTop.mockRestore();
       }
       expect(main.scrollTop).toBe(502);
-      expect(onPatientConfirm).toHaveBeenCalledWith(expect.objectContaining({
-        sentence: '不要热水',
-        output: [
-          expect.objectContaining({ label: '不要' }),
-          expect.objectContaining({ label: '热水' })
-        ]
-      }));
+      expect(onPatientConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sentence: '不要热水',
+          output: [
+            expect.objectContaining({ label: '不要' }),
+            expect.objectContaining({ label: '热水' })
+          ]
+        })
+      );
       click('.DualClarification__overturnBtn');
-      expect(onPatientOverturn).toHaveBeenCalledWith(expect.objectContaining({ reason: 'overturn' }));
+      expect(onPatientOverturn).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'overturn' })
+      );
       expect(wrapper.find('.DualClarification__confirmedBox')).toHaveLength(0);
-      expect(wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')).toBe(true);
+      expect(
+        wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')
+      ).toBe(true);
     } finally {
       wrapper.unmount();
     }
@@ -777,10 +875,18 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
 
   test('whole sentence return backfills the receiver review with its own confirmed record', async () => {
     jest.useFakeTimers();
-    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const scrollTo = jest
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => {});
     const onApplyOutput = jest.fn();
-    const oldEntry = buildReceiverHistoryEntry('水', buildReceiverLoopState('水', SAMPLE_BOARDS).reviewItems);
-    const oldConfirmed = confirmReceiverDraft(createReceiverDraft(oldEntry), oldEntry);
+    const oldEntry = buildReceiverHistoryEntry(
+      '水',
+      buildReceiverLoopState('水', SAMPLE_BOARDS).reviewItems
+    );
+    const oldConfirmed = confirmReceiverDraft(
+      createReceiverDraft(oldEntry),
+      oldEntry
+    );
     const wrapper = mount(
       <CommunicationSupportPanel
         boards={SAMPLE_BOARDS}
@@ -798,13 +904,19 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     );
     onApplyOutput.mockClear();
     const click = selector => {
-      wrapper.find(selector).first().simulate('click');
+      wrapper
+        .find(selector)
+        .first()
+        .simulate('click');
       wrapper.update();
     };
 
     try {
       act(() => {
-        wrapper.find('ForwardRef(TextField)#receiver-input').first().prop('onChange')({
+        wrapper
+          .find('ForwardRef(TextField)#receiver-input')
+          .first()
+          .prop('onChange')({
           target: { value: '水' }
         });
       });
@@ -816,10 +928,19 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       wrapper.update();
 
       const oldDraft = loadResumableReceiverRecord();
-      expect(oldDraft).toMatchObject({ recordStatus: 'draft', inputText: '水' });
-      const unrelatedDraft = { ...oldDraft, id: 'other-draft', sessionId: 'other-session' };
+      expect(oldDraft).toMatchObject({
+        recordStatus: 'draft',
+        inputText: '水'
+      });
+      const unrelatedDraft = {
+        ...oldDraft,
+        id: 'other-draft',
+        sessionId: 'other-session'
+      };
       overwriteReceiverRecords([...loadReceiverRecords(), unrelatedDraft]);
-      expect(recordReceiverPatientFeedback(oldConfirmed.id, 'not_understood')).toBeTruthy();
+      expect(
+        recordReceiverPatientFeedback(oldConfirmed.id, 'not_understood')
+      ).toBeTruthy();
 
       function confirmSentence() {
         click('button.CommunicationSupportPanel__clarifyLaunchBtn');
@@ -834,26 +955,50 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       confirmSentence();
       click('.DualClarification__overturnBtn');
       click('button[aria-label="返回原页面"]');
-      expect(wrapper.find('textarea#receiver-input').first().prop('value')).toBe('水');
-      expect(loadCommunicationHistory().map(record => record.id)).toEqual([oldConfirmed.id]);
+      expect(
+        wrapper
+          .find('textarea#receiver-input')
+          .first()
+          .prop('value')
+      ).toBe('水');
+      expect(loadCommunicationHistory().map(record => record.id)).toEqual([
+        oldConfirmed.id
+      ]);
       expect(loadResumableReceiverRecord().id).toBe(oldDraft.id);
 
       confirmSentence();
       click('button[aria-label="返回原页面"]');
-      expect(wrapper.find('textarea#receiver-input').first().prop('value')).toBe('不要热水');
+      expect(
+        wrapper
+          .find('textarea#receiver-input')
+          .first()
+          .prop('value')
+      ).toBe('不要热水');
       const [entry] = loadCommunicationHistory();
       expect(entry).toMatchObject({
         direction: 'receive',
         sentence: '不要热水',
         labels: ['不要', '热水']
       });
-      expect(loadReceiverRecords().find(record => record.id === entry.id).output.map(item => item.label))
-        .toEqual(['不要', '热水']);
+      expect(
+        loadReceiverRecords()
+          .find(record => record.id === entry.id)
+          .output.map(item => item.label)
+      ).toEqual(['不要', '热水']);
       expect(loadResumableReceiverRecord()).toBeNull();
-      expect(loadResumableReceiverRecord({ sessionId: unrelatedDraft.sessionId }).id).toBe(unrelatedDraft.id);
-      expect(loadReceiverRecords().map(record => record.id)).toContain(oldConfirmed.id);
-      expect(wrapper.find(ReceiverDisplay).first().prop('items').map(item => item.label))
-        .toEqual(['不要', '热水']);
+      expect(
+        loadResumableReceiverRecord({ sessionId: unrelatedDraft.sessionId }).id
+      ).toBe(unrelatedDraft.id);
+      expect(loadReceiverRecords().map(record => record.id)).toContain(
+        oldConfirmed.id
+      );
+      expect(
+        wrapper
+          .find(ReceiverDisplay)
+          .first()
+          .prop('items')
+          .map(item => item.label)
+      ).toEqual(['不要', '热水']);
       expect(onApplyOutput).not.toHaveBeenCalled();
     } finally {
       wrapper.unmount();
@@ -867,10 +1012,15 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     const { reviewItems } = buildReceiverLoopState(sourceText, SAMPLE_BOARDS);
     const source = buildReceiverHistoryEntry(sourceText, reviewItems);
     source.output[0] = { ...source.output[0], vocalization: '瞧一瞧' };
-    const sourceRecord = confirmReceiverDraft(createReceiverDraft(source), source);
+    const sourceRecord = confirmReceiverDraft(
+      createReceiverDraft(source),
+      source
+    );
     recordReceiverPatientFeedback(sourceRecord.id, 'not_understood');
     const onSpeak = jest.fn();
-    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const scrollTo = jest
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => {});
     const wrapper = mount(
       <CommunicationSupportPanel
         boards={SAMPLE_BOARDS}
@@ -887,7 +1037,10 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       />
     );
     const click = selector => {
-      wrapper.find(selector).first().simulate('click');
+      wrapper
+        .find(selector)
+        .first()
+        .simulate('click');
       wrapper.update();
     };
     try {
@@ -895,13 +1048,19 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       const display = () => wrapper.find(ReceiverDisplay).first();
       expect(display().prop('open')).toBe(true);
       click('button[aria-label="没明白"]');
-      display().find('button').filterWhere(button => button.text() === '挑出不懂的图')
+      display()
+        .find('button')
+        .filterWhere(button => button.text() === '挑出不懂的图')
         .simulate('click');
       wrapper.update();
       click('button[aria-label="第 2 张：水 没看懂"]');
-      display().find('button.CommunicationSupportPanel__clarifyLaunchBtn').simulate('click');
+      display()
+        .find('button.CommunicationSupportPanel__clarifyLaunchBtn')
+        .simulate('click');
       wrapper.update();
-      expect(wrapper.find(DualClarificationDialog).prop('initialStuckIndices')).toEqual([1]);
+      expect(
+        wrapper.find(DualClarificationDialog).prop('initialStuckIndices')
+      ).toEqual([1]);
       wrapper.find('.DualClarification__partnerInput').simulate('change', {
         target: { value: '温水还是热水' }
       });
@@ -919,8 +1078,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(loadResumableReceiverRecord()).toBeNull();
       const [entry] = loadCommunicationHistory();
       expect(entry.output[0].vocalization).toBe('瞧一瞧');
-      expect(buildReceiverHistoryPlayback(entry).items.map(item => item.image))
-        .toEqual(['/symbols/mulberry/look.svg', '/symbols/mulberry/water.svg']);
+      expect(
+        buildReceiverHistoryPlayback(entry).items.map(item => item.image)
+      ).toEqual(['/symbols/mulberry/look.svg', '/symbols/mulberry/water.svg']);
       click('button[aria-label="再说一次"]');
       expect(onSpeak).toHaveBeenCalledTimes(1);
       expect(onSpeak).toHaveBeenCalledWith('瞧一瞧 温水', expect.any(Function));
@@ -974,15 +1134,20 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     );
     try {
       // Benchmark #3: Share entry is completely absent from patient full-screen when hideShare=true
-      expect(wrapper.find('.CommunicationSupportPanel__displayShare')).toHaveLength(0);
+      expect(
+        wrapper.find('.CommunicationSupportPanel__displayShare')
+      ).toHaveLength(0);
       expect(wrapper.find('button[aria-label="分享整句"]')).toHaveLength(0);
 
       // P1-07: Non-segmentable status and attribution summary BOTH have SVG icons
       expect(
-        wrapper.find('.CommunicationSupportPanel__reading p[role="status"] svg').length
+        wrapper.find('.CommunicationSupportPanel__reading p[role="status"] svg')
+          .length
       ).toBeGreaterThan(0);
       expect(
-        wrapper.find('.CommunicationSupportPanel__displayAttribution summary svg').length
+        wrapper.find(
+          '.CommunicationSupportPanel__displayAttribution summary svg'
+        ).length
       ).toBeGreaterThan(0);
 
       // Benchmark #2: 180-degree flip button toggles flip on display surface
@@ -991,11 +1156,19 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       expect(flipBtn.prop('aria-pressed')).toBe(false);
       flipBtn.simulate('click');
       wrapper.update();
-      const flippedViewport = wrapper.find('div.CommunicationSupportPanel__displayViewport--flipped');
+      const flippedViewport = wrapper.find(
+        'div.CommunicationSupportPanel__displayViewport--flipped'
+      );
       expect(flippedViewport).toHaveLength(1);
-      expect(flippedViewport.find('.CommunicationSupportPanel__originalText')).toHaveLength(1);
-      expect(flippedViewport.find('.CommunicationSupportPanel__displayOverlay')).toHaveLength(1);
-      expect(flippedViewport.find('.CommunicationSupportPanel__displayFeedback')).toHaveLength(1);
+      expect(
+        flippedViewport.find('.CommunicationSupportPanel__originalText')
+      ).toHaveLength(1);
+      expect(
+        flippedViewport.find('.CommunicationSupportPanel__displayOverlay')
+      ).toHaveLength(1);
+      expect(
+        flippedViewport.find('.CommunicationSupportPanel__displayFeedback')
+      ).toHaveLength(1);
 
       // Mark 2nd card and open DualClarify -> captures viewSnapshot
       wrapper.find('button[aria-label="没明白"]').simulate('click');
@@ -1005,7 +1178,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         .simulate('click');
       wrapper.find('button[aria-label="第 2 张：水 没看懂"]').simulate('click');
       wrapper.update();
-      wrapper.find('.CommunicationSupportPanel__clarifyLaunchBtn').simulate('click');
+      wrapper
+        .find('.CommunicationSupportPanel__clarifyLaunchBtn')
+        .simulate('click');
 
       expect(capturedClarify).toEqual(
         expect.objectContaining({
@@ -1029,9 +1204,13 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       });
       wrapper.update();
       expect(
-        wrapper.find('button[aria-label="第 2 张：水 没看懂"]').prop('aria-pressed')
+        wrapper
+          .find('button[aria-label="第 2 张：水 没看懂"]')
+          .prop('aria-pressed')
       ).toBe(true);
-      expect(wrapper.find('div.CommunicationSupportPanel__displayViewport--flipped')).toHaveLength(1);
+      expect(
+        wrapper.find('div.CommunicationSupportPanel__displayViewport--flipped')
+      ).toHaveLength(1);
     } finally {
       wrapper.unmount();
     }
@@ -1060,17 +1239,29 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     );
     try {
       // Benchmark #1: Hero voice button is rendered FIRST above 1-row input, no redundant "改用打字", no "虚词自动保留" jargon
-      const heroVoice = wrapper.find('button.CommunicationSupportPanel__voiceButton--hero');
+      const heroVoice = wrapper.find(
+        'button.CommunicationSupportPanel__voiceButton--hero'
+      );
       expect(heroVoice).toHaveLength(1);
       expect(heroVoice.text()).toContain('按一下，对着说');
-      expect(wrapper.find('.CommunicationSupportPanel__typingButton')).toHaveLength(0);
+      expect(
+        wrapper.find('.CommunicationSupportPanel__typingButton')
+      ).toHaveLength(0);
       expect(wrapper.text()).not.toContain('虚词自动保留');
-      expect(wrapper.find('[data-testid="receiver-sticky-sos"]')).toHaveLength(1);
+      expect(wrapper.find('[data-testid="receiver-sticky-sos"]')).toHaveLength(
+        1
+      );
       wrapper.setProps({ externalEmergencyEntry: true });
-      expect(wrapper.find('[data-testid="receiver-sticky-sos"]')).toHaveLength(0);
-      expect(wrapper.find('.CommunicationSupportPanel__rxStickyHead--inline')).toHaveLength(1);
+      expect(wrapper.find('[data-testid="receiver-sticky-sos"]')).toHaveLength(
+        0
+      );
+      expect(
+        wrapper.find('.CommunicationSupportPanel__rxStickyHead--inline')
+      ).toHaveLength(1);
       wrapper.setProps({ externalEmergencyEntry: false });
-      expect(wrapper.find('.CommunicationSupportPanel__example')).toHaveLength(0);
+      expect(wrapper.find('.CommunicationSupportPanel__example')).toHaveLength(
+        0
+      );
 
       // P1-04: 81 chars retains full text AND clicking match does NOT trigger review results
       const text81 = '水'.repeat(81);
@@ -1081,8 +1272,12 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
           .prop('onChange')({ target: { value: text81 } });
       });
       wrapper.update();
-      expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(text81);
-      expect(wrapper.find('[data-testid="receiver-char-count"]').text()).toBe('81 / 80');
+      expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(
+        text81
+      );
+      expect(wrapper.find('[data-testid="receiver-char-count"]').text()).toBe(
+        '81 / 80'
+      );
       act(() => {
         wrapper
           .find('button.CommunicationSupportPanel__matchButton')
@@ -1091,7 +1286,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         jest.runAllTimers();
       });
       wrapper.update();
-      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(0);
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(
+        0
+      );
 
       // P1-04: 80 chars succeeds and enters review
       const text80 = '水'.repeat(80);
@@ -1102,7 +1299,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
           .prop('onChange')({ target: { value: text80 } });
       });
       wrapper.update();
-      expect(wrapper.find('[data-testid="receiver-char-count"]').text()).toBe('80 / 80');
+      expect(wrapper.find('[data-testid="receiver-char-count"]').text()).toBe(
+        '80 / 80'
+      );
       await act(async () => {
         wrapper
           .find('button.CommunicationSupportPanel__matchButton')
@@ -1112,7 +1311,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         await Promise.resolve();
       });
       wrapper.update();
-      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(1);
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(
+        1
+      );
 
       // P1-04: IME composition defers match until compositionEnd with committed text
       act(() => {
@@ -1136,7 +1337,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       });
       wrapper.update();
       // Still idle because IME is composing
-      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(0);
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(
+        0
+      );
 
       await act(async () => {
         inputProps.onCompositionEnd({ currentTarget: { value: '看爸爸' } });
@@ -1144,20 +1347,34 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         await Promise.resolve();
       });
       wrapper.update();
-      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(1);
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(
+        1
+      );
 
       // Benchmark #3: Caregiver share preview lives in ReceiverLoopPanel review area with default-hidden private image
-      wrapper.find('button[aria-label="分享整句"]').first().simulate('click');
+      wrapper
+        .find('button[aria-label="分享整句"]')
+        .first()
+        .simulate('click');
       wrapper.update();
-      expect(wrapper.find('.CommunicationSupportPanel__caregiverShare')).toHaveLength(1);
-      expect(wrapper.find('.CommunicationSupportPanel__privatePlaceholder').text()).toContain(
-        '私图隐藏'
-      );
       expect(
-        wrapper.find('.CommunicationSupportPanel__caregiverShare img[src^="data:image/"]')
+        wrapper.find('.CommunicationSupportPanel__caregiverShare')
+      ).toHaveLength(1);
+      expect(
+        wrapper.find('.CommunicationSupportPanel__privatePlaceholder').text()
+      ).toContain('私图隐藏');
+      expect(
+        wrapper.find(
+          '.CommunicationSupportPanel__caregiverShare img[src^="data:image/"]'
+        )
       ).toHaveLength(0);
       // And ReceiverDisplay passed hideShare=true so elderly full-screen has zero share UI
-      expect(wrapper.find(ReceiverDisplay).first().prop('hideShare')).toBe(true);
+      expect(
+        wrapper
+          .find(ReceiverDisplay)
+          .first()
+          .prop('hideShare')
+      ).toBe(true);
     } finally {
       wrapper.unmount();
       jest.useRealTimers();
@@ -1177,7 +1394,10 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       />
     );
     try {
-      wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
+      wrapper
+        .find('[data-emergency-phrase="help"]')
+        .first()
+        .simulate('click');
       wrapper.update();
 
       // Trigger onError on both the big display image and the grid tile image
@@ -1185,7 +1405,9 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         .find('img.CommunicationSupportPanel__emergencyDisplayPictogram')
         .simulate('error');
       wrapper
-        .find('[data-emergency-phrase="help"] img.CommunicationSupportPanel__emergencyPictogram')
+        .find(
+          '[data-emergency-phrase="help"] img.CommunicationSupportPanel__emergencyPictogram'
+        )
         .first()
         .simulate('error');
       wrapper.update();
@@ -1208,10 +1430,7 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
 
   test('P1-07 & P1-02 & P2-01: CommunicationPlaybackDialog renders icons on candidate header/page counter, supports 180-deg flip, and restores candidate view after DualClarify', () => {
     const onOpenDualClarify = jest.fn();
-    const candidates = [
-      { text: '我想喝热水。' },
-      { text: '我想喝温水。' }
-    ];
+    const candidates = [{ text: '我想喝热水。' }, { text: '我想喝温水。' }];
     const wrapper = mount(
       <CommunicationPlaybackDialog
         open
@@ -1231,13 +1450,18 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         wrapper.find('#communication-candidate-preview-title svg').length
       ).toBeGreaterThan(0);
       expect(
-        wrapper.find('.CommunicationSupportPanel__candidatePreviewPagePos svg').length
+        wrapper.find('.CommunicationSupportPanel__candidatePreviewPagePos svg')
+          .length
       ).toBeGreaterThan(0);
       expect(
-        wrapper.find('.CommunicationSupportPanel__candidatePreviewPagePos').text()
+        wrapper
+          .find('.CommunicationSupportPanel__candidatePreviewPagePos')
+          .text()
       ).toContain('2 / 2');
 
-      wrapper.find('.CommunicationSupportPanel__clarifyLaunchBtn').simulate('click');
+      wrapper
+        .find('.CommunicationSupportPanel__clarifyLaunchBtn')
+        .simulate('click');
       expect(onOpenDualClarify).toHaveBeenCalledWith(
         expect.objectContaining({ paged: true, pageIndex: 1 })
       );
@@ -1266,10 +1490,129 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       playback.find('button[aria-label="面对面翻转展示"]').simulate('click');
       playback.update();
       expect(
-        playback.find('.CommunicationSupportPanel__playbackCard').hasClass('is-flipped')
+        playback
+          .find('.CommunicationSupportPanel__playbackCard')
+          .hasClass('is-flipped')
       ).toBe(true);
     } finally {
       playback.unmount();
+    }
+  });
+
+  test('Wave 12-Fix: DualClarificationDialog auto-scrolls confirmedBox above bottom partner bar and assigns unique IDs across consecutive text-only slot replacements', () => {
+    useCommunicationSpeechRecognition.mockReturnValue({
+      isAvailable: false,
+      isListening: false,
+      startListening: jest.fn(),
+      stopListening: jest.fn()
+    });
+
+    const originalItems = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'item1', label: '苹果', image: '/apple.svg' },
+      { id: 'item2', label: '水', image: '/water.svg' }
+    ];
+
+    const wrapper = mount(
+      <DualClarificationDialog
+        open
+        sessionId="w12-fix-session"
+        source="express"
+        originalItems={originalItems}
+        originalSentence="我 苹果 水"
+        boards={[]}
+        onPatientConfirm={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    try {
+      const mainNode = wrapper.find('.DualClarification__main').getDOMNode();
+      Object.defineProperty(mainNode, 'clientHeight', {
+        configurable: true,
+        value: 460
+      });
+      mainNode.scrollTop = 0;
+
+      // Round 1: mark slot 1 stuck and replace with unpictured text card "无花果"
+      wrapper
+        .find('.DualClarification__origCard')
+        .at(1)
+        .simulate('click');
+      wrapper
+        .find('.DualClarification__partnerInput')
+        .simulate('change', { target: { value: '无花果 还是 香蕉' } });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.update();
+
+      const firstRoundOptId = wrapper
+        .find('.DualClarification__optCard')
+        .at(0)
+        .key();
+      wrapper
+        .find('.DualClarification__optCard')
+        .at(0)
+        .simulate('click');
+
+      // Mock confirmedBox layout extending below 460px visible height when mounted
+      const origCreateElement = document.createElement.bind(document);
+      const createSpy = jest
+        .spyOn(document, 'createElement')
+        .mockImplementation((tagName, options) => {
+          const el = origCreateElement(tagName, options);
+          if (tagName === 'div') {
+            Object.defineProperty(el, 'offsetTop', {
+              configurable: true,
+              get() {
+                return el.classList &&
+                  el.classList.contains('DualClarification__confirmedBox')
+                  ? 360
+                  : 0;
+              }
+            });
+            Object.defineProperty(el, 'offsetHeight', {
+              configurable: true,
+              get() {
+                return el.classList &&
+                  el.classList.contains('DualClarification__confirmedBox')
+                  ? 170
+                  : 0;
+              }
+            });
+          }
+          return el;
+        });
+
+      try {
+        wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+        wrapper.update();
+      } finally {
+        createSpy.mockRestore();
+      }
+
+      expect(wrapper.find('.DualClarification__confirmedBox')).toHaveLength(1);
+      // safeBottom = 360 + 170 + 20 = 550 > 460 -> scrollTop advances to 90 so confirmedBox clears partnerBar
+      expect(mainNode.scrollTop).toBe(90);
+
+      // Overturn and run Round 2 on slot 2: text-only option IDs must not collide with Round 1
+      wrapper.find('.DualClarification__overturnBtn').simulate('click');
+      wrapper
+        .find('.DualClarification__origCard')
+        .at(2)
+        .simulate('click');
+      wrapper
+        .find('.DualClarification__partnerInput')
+        .simulate('change', { target: { value: '胸痛 还是 背痛' } });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.update();
+
+      const secondRoundOptId = wrapper
+        .find('.DualClarification__optCard')
+        .at(0)
+        .key();
+      expect(secondRoundOptId).not.toBe(firstRoundOptId);
+    } finally {
+      wrapper.unmount();
     }
   });
 });

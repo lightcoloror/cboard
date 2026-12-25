@@ -116,11 +116,21 @@ const BOARD_TOPBAR_HEIGHT = 56;
 const TOPBAR_CLOSE_THRESHOLD = 0.45;
 const TOPBAR_OPEN_THRESHOLD = 0.4;
 const TOUCH_SCROLL_IDLE_MS = 180;
-const BOARD_SCROLL_KEYS = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '];
+const BOARD_SCROLL_KEYS = [
+  'ArrowDown',
+  'ArrowUp',
+  'PageDown',
+  'PageUp',
+  'Home',
+  'End',
+  ' '
+];
 const CORE_MODE_STORAGE_KEY = 'tuyujia-last-tab';
 const checkedDraftScopes = new Set();
 const draftDocumentId = String(
-  typeof performance === 'undefined' ? Date.now() : performance.timeOrigin || Date.now()
+  typeof performance === 'undefined'
+    ? Date.now()
+    : performance.timeOrigin || Date.now()
 );
 
 function claimDraftStartupCheck(scope) {
@@ -219,9 +229,8 @@ function persistCoreMode(mode) {
 
 function getOutputSequenceItemKey(item) {
   if (!item || typeof item !== 'object') return String(item ?? '');
-  return `${item.id ?? ''}\u0000${item.label ?? ''}\u0000${
-    item.vocalization ?? ''
-  }\u0000${item.type ?? ''}`;
+  return `${item.id ?? ''}\u0000${item.label ?? ''}\u0000${item.vocalization ??
+    ''}\u0000${item.type ?? ''}`;
 }
 
 function hasOutputSequenceChanged(prevOutput, nextOutput) {
@@ -440,19 +449,25 @@ export class Board extends Component {
     }
     this.updateCompactViewport();
     // React's touchmove is passive in Chrome. Claim vertical collapse before native pan.
-    this.boardRootRef.current?.addEventListener('touchmove', this.moveBoardSwipe, {
-      passive: false
-    });
+    this.boardRootRef.current?.addEventListener(
+      'touchmove',
+      this.moveBoardSwipe,
+      {
+        passive: false
+      }
+    );
 
-    this.unsubscribeConversationChanges = subscribeConversationChanges(
-      () => this.refreshPredictionQuestion()
+    this.unsubscribeConversationChanges = subscribeConversationChanges(() =>
+      this.refreshPredictionQuestion()
     );
     this.refreshPredictionQuestion();
     this.refreshLocalStores();
     this.initializeDraftRecovery();
-    this.stopWaitingUpdates = subscribeWaitingServiceWorker(({ hasWaitingUpdate }) => {
-      this.setState({ hasWaitingUpdate, updateFailed: false });
-    });
+    this.stopWaitingUpdates = subscribeWaitingServiceWorker(
+      ({ hasWaitingUpdate }) => {
+        this.setState({ hasWaitingUpdate, updateFailed: false });
+      }
+    );
   }
 
   componentDidUpdate(previousProps, previousState) {
@@ -495,15 +510,21 @@ export class Board extends Component {
       ) {
         this.lastCommittedSequenceSignature = '';
       }
-      if (outputSequenceChanged) {
+      if (
+        outputSequenceChanged &&
+        (!this.confirmedDraftOutput ||
+          hasOutputSequenceChanged(
+            this.confirmedDraftOutput,
+            this.props.output
+          ))
+      ) {
         this.confirmedDraftOutput = null;
       }
       this.persistActiveExpressionDraft(this.props.output);
       if (outputSequenceChanged) {
         const candidateSurfaceOpen = Boolean(
           this.state.candidatesOpen ||
-            (this.state.fullShowOpen &&
-              this.state.fullShowMode === 'candidate')
+            (this.state.fullShowOpen && this.state.fullShowMode === 'candidate')
         );
         if (candidateSurfaceOpen && nextOutputLength > 0) {
           this.setState({
@@ -537,12 +558,19 @@ export class Board extends Component {
       previousState.pictogramSortMode !== this.state.pictogramSortMode;
     const roundEnded = prevOutputLength > 0 && nextOutputLength === 0;
     const nextOutput = this.props.output;
-    const resetToLiveInput = previousProps.output !== nextOutput &&
-      prevOutputLength > 0 && nextOutputLength === 1 &&
-      nextOutput[0]?.type === 'live' && !nextOutput[0].label;
+    const resetToLiveInput =
+      previousProps.output !== nextOutput &&
+      prevOutputLength > 0 &&
+      nextOutputLength === 1 &&
+      nextOutput[0]?.type === 'live' &&
+      !nextOutput[0].label;
     if (this.predictionScope !== getCommunicationStorageScopeKey()) {
       this.refreshPredictionQuestion();
-    } else if (roundEnded || resetToLiveInput || previousProps.board?.id !== this.props.board?.id) {
+    } else if (
+      roundEnded ||
+      resetToLiveInput ||
+      previousProps.board?.id !== this.props.board?.id
+    ) {
       this.refreshPredictionQuestion(true);
     }
     const orderingUpdatedBeforeRound =
@@ -565,7 +593,10 @@ export class Board extends Component {
   }
 
   componentWillUnmount() {
-    this.boardRootRef.current?.removeEventListener('touchmove', this.moveBoardSwipe);
+    this.boardRootRef.current?.removeEventListener(
+      'touchmove',
+      this.moveBoardSwipe
+    );
     this.clearTileRelease();
     this.clearTouchScroll();
     this.stopWaitingUpdates?.();
@@ -623,7 +654,9 @@ export class Board extends Component {
       if (!this.draftService || typeof this.draftService.load !== 'function') {
         return;
       }
-      const checkStartup = claimDraftStartupCheck(getCommunicationStorageScopeKey());
+      const checkStartup = claimDraftStartupCheck(
+        getCommunicationStorageScopeKey()
+      );
       const loaded = this.draftService.load();
       if (hasResumableExpressionDraft(loaded)) {
         // Redux rehydrates the visible cards before Board mounts on a refresh.
@@ -638,8 +671,14 @@ export class Board extends Component {
   };
 
   persistActiveExpressionDraft = outputItems => {
-    if (!this.draftService || this.state.draftModalOpen ||
-        outputItems === this.confirmedDraftOutput) return;
+    if (
+      !this.draftService ||
+      this.state.draftModalOpen ||
+      (this.confirmedDraftOutput &&
+        !hasOutputSequenceChanged(this.confirmedDraftOutput, outputItems))
+    ) {
+      return;
+    }
     const list = Array.isArray(outputItems)
       ? outputItems.filter(item => item && typeof item.label === 'string')
       : [];
@@ -667,7 +706,9 @@ export class Board extends Component {
           label: item.label,
           image: item.image || '',
           vocalization: item.vocalization || '',
-          ...(item.standaloneVocalization ? { standaloneVocalization: true } : {})
+          ...(item.standaloneVocalization
+            ? { standaloneVocalization: true }
+            : {})
         })),
         candidateSentences: sentence ? [sentence] : [],
         selectedIndex: null
@@ -680,11 +721,16 @@ export class Board extends Component {
   handleDraftContinue = () => {
     const record = this.state.pendingDraftRecord;
     if (!record || !this.state.draftModalOpen) return;
-    const { outputSnapshot, candidateSentences, selectedIndex } = record.snapshot.pipeline;
+    const {
+      outputSnapshot,
+      candidateSentences,
+      selectedIndex
+    } = record.snapshot.pipeline;
     const sentence = candidateSentences[selectedIndex ?? 0];
-    const cards = outputSnapshot.length || !sentence
-      ? outputSnapshot
-      : [{ id: record.id, label: sentence, vocalization: sentence }];
+    const cards =
+      outputSnapshot.length || !sentence
+        ? outputSnapshot
+        : [{ id: record.id, label: sentence, vocalization: sentence }];
     if (!this.props.changeOutput) {
       this.setState({ draftModalOpen: false, hasDeferredDraft: true });
       return;
@@ -695,13 +741,20 @@ export class Board extends Component {
       hasDeferredDraft: false
     });
     const output = this.props.output || [];
-    const alreadyRestored = cards.length === output.length && cards.every((card, index) => {
-      const current = output[index];
-      return current && card.id === (current.id || current.label) &&
-        card.label === current.label && (card.image || '') === (current.image || '') &&
-        (card.vocalization || '') === (current.vocalization || '') &&
-        Boolean(card.standaloneVocalization) === Boolean(current.standaloneVocalization);
-    });
+    const alreadyRestored =
+      cards.length === output.length &&
+      cards.every((card, index) => {
+        const current = output[index];
+        return (
+          current &&
+          card.id === (current.id || current.label) &&
+          card.label === current.label &&
+          (card.image || '') === (current.image || '') &&
+          (card.vocalization || '') === (current.vocalization || '') &&
+          Boolean(card.standaloneVocalization) ===
+            Boolean(current.standaloneVocalization)
+        );
+      });
     if (cards.length && !alreadyRestored) this.props.changeOutput(cards);
     this.setCoreMode('express', false);
     this.showToast('已恢复未完成表达', 'check');
@@ -804,7 +857,11 @@ export class Board extends Component {
     );
 
   canApplyBoardUpdate = () =>
-    Boolean(this.stopWaitingUpdates && this.state.menuDrawerOpen && !this.isAnyOverlayLocked(false));
+    Boolean(
+      this.stopWaitingUpdates &&
+        this.state.menuDrawerOpen &&
+        !this.isAnyOverlayLocked(false)
+    );
 
   handleSafeUpdate = async () => {
     if (!this.canApplyBoardUpdate() || this.state.updateInProgress) return;
@@ -814,9 +871,13 @@ export class Board extends Component {
     try {
       result = await applyWaitingServiceWorker({
         beforeActivate: () => {
-          if (!this.canApplyBoardUpdate()) throw new Error('Update menu closed');
+          if (!this.canApplyBoardUpdate())
+            throw new Error('Update menu closed');
           savedOutput = this.props.output;
-          if (savedOutput?.length && savedOutput !== this.confirmedDraftOutput) {
+          if (
+            savedOutput?.length &&
+            savedOutput !== this.confirmedDraftOutput
+          ) {
             this.saveExpressionDraft(savedOutput);
           }
         },
@@ -868,9 +929,12 @@ export class Board extends Component {
       ) {
         this.getActiveDScroller()?.focus?.({ preventScroll: true });
         if (this.zoneAContentRef.current.contains(document.activeElement)) {
-          this.dModeSwitchRef.current?.querySelector('[role="switch"]')?.focus({ preventScroll: true });
+          this.dModeSwitchRef.current
+            ?.querySelector('[role="switch"]')
+            ?.focus({ preventScroll: true });
         }
-        if (this.zoneAContentRef.current.contains(document.activeElement)) return;
+        if (this.zoneAContentRef.current.contains(document.activeElement))
+          return;
       }
     }
     if (this.state.boardAuxiliaryCollapsed === collapsed) return;
@@ -880,7 +944,9 @@ export class Board extends Component {
 
   canScrollDZone = () => {
     const scroller = this.getActiveDScroller();
-    return Boolean(scroller && scroller.scrollHeight > scroller.clientHeight + 8);
+    return Boolean(
+      scroller && scroller.scrollHeight > scroller.clientHeight + 8
+    );
   };
 
   handleDZoneScroll = event => {
@@ -890,8 +956,12 @@ export class Board extends Component {
     this.lastObservedScrollTop = st;
     const swipe = this.boardSwipe;
     if (swipe) {
-      if (!swipe.fromTopCue && swipe.wasCollapsed &&
-          previousScrollTop > BOARD_TOP_TOLERANCE && st <= BOARD_TOP_TOLERANCE) {
+      if (
+        !swipe.fromTopCue &&
+        swipe.wasCollapsed &&
+        previousScrollTop > BOARD_TOP_TOLERANCE &&
+        st <= BOARD_TOP_TOLERANCE
+      ) {
         swipe.pullOrigin = swipe.lastY;
       }
       return;
@@ -913,12 +983,21 @@ export class Board extends Component {
   };
 
   handleDZoneWheel = event => {
-    if (!this.canCollapseZoneA() || this.isAnyOverlayLocked() || this.boardSwipe) return;
+    if (
+      !this.canCollapseZoneA() ||
+      this.isAnyOverlayLocked() ||
+      this.boardSwipe
+    )
+      return;
     this.clearTouchScroll();
     const dy = Number(event?.deltaY ?? 0);
     const scroller = this.getActiveDScroller();
     const scrollTop = Number(scroller?.scrollTop ?? 0);
-    if (dy > 4 && this.canScrollDZone() && !this.state.boardAuxiliaryCollapsed) {
+    if (
+      dy > 4 &&
+      this.canScrollDZone() &&
+      !this.state.boardAuxiliaryCollapsed
+    ) {
       this.setZoneACollapsed(true);
     } else if (
       dy < -8 &&
@@ -936,7 +1015,10 @@ export class Board extends Component {
 
   waitForTouchScrollIdle = () => {
     clearTimeout(this.touchScrollTimer);
-    this.touchScrollTimer = setTimeout(this.clearTouchScroll, TOUCH_SCROLL_IDLE_MS);
+    this.touchScrollTimer = setTimeout(
+      this.clearTouchScroll,
+      TOUCH_SCROLL_IDLE_MS
+    );
   };
 
   handleDZoneKeyDown = event => {
@@ -966,7 +1048,8 @@ export class Board extends Component {
       wasCollapsed: this.state.boardAuxiliaryCollapsed,
       canClose: this.canScrollDZone(),
       initialScrollTop: scrollTop,
-      pullOrigin: fromTopCue || scrollTop <= BOARD_TOP_TOLERANCE ? clientY : null,
+      pullOrigin:
+        fromTopCue || scrollTop <= BOARD_TOP_TOLERANCE ? clientY : null,
       progress: null
     };
   };
@@ -999,18 +1082,26 @@ export class Board extends Component {
     }
 
     if (!swipe.wasCollapsed) {
-      if (!swipe.canClose || (swipe.progress === null &&
-          (deltaY > -BOARD_TOUCH_SLOP || !event.cancelable))) return;
+      if (
+        !swipe.canClose ||
+        (swipe.progress === null &&
+          (deltaY > -BOARD_TOUCH_SLOP || !event.cancelable))
+      )
+        return;
       event.preventDefault();
       const upwardTravel = -deltaY;
       this.updateTopbarDrag(upwardTravel / BOARD_TOPBAR_HEIGHT);
       // Consume the top bar's travel first, then continue the same drag in the gallery.
       const scroller = this.getActiveDScroller();
       if (scroller) {
-        scroller.scrollTop = swipe.initialScrollTop + Math.max(0, upwardTravel - BOARD_TOPBAR_HEIGHT);
+        scroller.scrollTop =
+          swipe.initialScrollTop +
+          Math.max(0, upwardTravel - BOARD_TOPBAR_HEIGHT);
       }
-    } else if (!swipe.fromTopCue &&
-        (this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE) {
+    } else if (
+      !swipe.fromTopCue &&
+      (this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE
+    ) {
       swipe.pullOrigin = null;
       if (swipe.progress !== null) this.updateTopbarDrag(1);
     } else {
@@ -1063,7 +1154,9 @@ export class Board extends Component {
     this.setState({ communicationOverlayOpen });
 
   handleSpeechFailure = event =>
-    this.setState({ speechFailed: event.detail?.message ? event.detail : true });
+    this.setState({
+      speechFailed: event.detail?.message ? event.detail : true
+    });
 
   handleSpeechSuccess = () => this.setState({ speechFailed: false });
 
@@ -1106,13 +1199,22 @@ export class Board extends Component {
     }
   };
 
-  retirePredictionQuestion = (context = this.state.predictionConversationContext) => {
+  retirePredictionQuestion = (
+    context = this.state.predictionConversationContext
+  ) => {
     clearTimeout(this.predictionQuestionTimer);
     if (context) {
       const { id, createdAt } = context.turns[0];
       const retired = this.retiredPredictionTurn;
-      if (retired?.sessionId !== context.sessionId || createdAt > retired.createdAt) {
-        this.retiredPredictionTurn = { sessionId: context.sessionId, createdAt, ids: new Set([id]) };
+      if (
+        retired?.sessionId !== context.sessionId ||
+        createdAt > retired.createdAt
+      ) {
+        this.retiredPredictionTurn = {
+          sessionId: context.sessionId,
+          createdAt,
+          ids: new Set([id])
+        };
       } else if (createdAt === retired.createdAt) {
         retired.ids.add(id);
       }
@@ -1143,22 +1245,38 @@ export class Board extends Component {
     const previousTurn = previous?.turns[0];
     if (retireCurrent) {
       // The latest receive can already be saved while its notification is queued.
-      this.retirePredictionQuestion(turn ? { sessionId: context.sessionId, turns: [turn] } : previous);
+      this.retirePredictionQuestion(
+        turn ? { sessionId: context.sessionId, turns: [turn] } : previous
+      );
       return;
     }
 
-    if (previous && (scopeChanged || !turn || previous.sessionId !== context.sessionId ||
-        previousTurn.id !== turn.id)) {
+    if (
+      previous &&
+      (scopeChanged ||
+        !turn ||
+        previous.sessionId !== context.sessionId ||
+        previousTurn.id !== turn.id)
+    ) {
       this.retirePredictionQuestion(scopeChanged ? null : previous);
     }
 
     const retired = this.retiredPredictionTurn;
-    if (!turn || (retired?.sessionId === context.sessionId &&
-        (retired.ids.has(turn.id) || turn.createdAt < retired.createdAt))) return;
+    if (
+      !turn ||
+      (retired?.sessionId === context.sessionId &&
+        (retired.ids.has(turn.id) || turn.createdAt < retired.createdAt))
+    )
+      return;
 
-    if (!scopeChanged && previous?.sessionId === context.sessionId &&
-        previousTurn.id === turn.id && previousTurn.text === turn.text &&
-        previousTurn.createdAt === turn.createdAt) return;
+    if (
+      !scopeChanged &&
+      previous?.sessionId === context.sessionId &&
+      previousTurn.id === turn.id &&
+      previousTurn.text === turn.text &&
+      previousTurn.createdAt === turn.createdAt
+    )
+      return;
 
     clearTimeout(this.predictionQuestionTimer);
     this.predictionQuestionTimer = setTimeout(
@@ -1176,9 +1294,7 @@ export class Board extends Component {
   buildCommittedSequenceSignature = tiles =>
     (Array.isArray(tiles) ? tiles : [])
       .filter(item => item && (item.id || item.label))
-      .map(
-        item => `${item.boardId || ''}:${item.id || ''}:${item.label || ''}`
-      )
+      .map(item => `${item.boardId || ''}:${item.id || ''}:${item.label || ''}`)
       .join('|');
 
   commitConfirmedOutputSequence = tiles => {
@@ -1212,7 +1328,10 @@ export class Board extends Component {
     if (!clean) return;
     clearTimeout(this.localSpeakTimer);
     this.setState({ localSpeaking: true });
-    const estMs = Math.max(2200, Math.min(6000, Array.from(clean).length * 300));
+    const estMs = Math.max(
+      2200,
+      Math.min(6000, Array.from(clean).length * 300)
+    );
     const finish = () => {
       this.setState({ localSpeaking: false, candidateAuditionId: null });
     };
@@ -1317,8 +1436,12 @@ export class Board extends Component {
 
   getActiveGalleryName = () => {
     const { board, intl } = this.props;
-    const gallery = this.getAvailableGalleries().find(item => item.boardId === board?.id);
-    return gallery?.name || (board && resolveBoardName(board, intl)) || '默认图库';
+    const gallery = this.getAvailableGalleries().find(
+      item => item.boardId === board?.id
+    );
+    return (
+      gallery?.name || (board && resolveBoardName(board, intl)) || '默认图库'
+    );
   };
 
   handleSelectGallery = gallery => {
@@ -1361,12 +1484,21 @@ export class Board extends Component {
     this.handleCloseManagement();
     if (mode === 'play') {
       this.speakText(item.sentence);
-    } else if (mode === 'reuse' && this.props.changeOutput && item.output?.length) {
+    } else if (
+      mode === 'reuse' &&
+      this.props.changeOutput &&
+      item.output?.length
+    ) {
       this.props.changeOutput(item.output);
       this.setCoreMode('express', false);
       this.setDTab('keyboard');
     } else {
-      this.setState({ viewedPhrase: item, fullShowOpen: true, fullShowMode: 'seq', fullShowIndex: 0 });
+      this.setState({
+        viewedPhrase: item,
+        fullShowOpen: true,
+        fullShowMode: 'seq',
+        fullShowIndex: 0
+      });
     }
   };
 
@@ -1396,8 +1528,7 @@ export class Board extends Component {
     const tokens = Array.isArray(customTokens)
       ? customTokens
       : this.props.output || [];
-    const sentence =
-      customSentence || this.getCurrentSentenceText();
+    const sentence = customSentence || this.getCurrentSentenceText();
     if (!tokens.length && !sentence) {
       this.showToast('当前没有可收藏的句子', 'warn');
       return;
@@ -1538,9 +1669,7 @@ export class Board extends Component {
     } catch (_) {}
     this.setState({ autoReadEnabled: nextEnabled, preferences: nextPrefs });
     this.showToast(
-      nextEnabled
-        ? '已开启亲选自动朗读（仅读原选图卡）'
-        : '已关闭亲选自动朗读',
+      nextEnabled ? '已开启亲选自动朗读（仅读原选图卡）' : '已关闭亲选自动朗读',
       'info'
     );
   };
@@ -1609,7 +1738,10 @@ export class Board extends Component {
       candidatesRejected: true,
       confirmedCandidateId: null
     });
-    this.showToast('已拒绝这组候选句（原图序保留，可撤销或进一起澄清）', 'warn');
+    this.showToast(
+      '已拒绝这组候选句（原图序保留，可撤销或进一起澄清）',
+      'warn'
+    );
   };
 
   handleUndoRejectCandidates = () => {
@@ -1636,7 +1768,10 @@ export class Board extends Component {
     });
   };
 
-  handleOpenClarification = (source = 'express', sentence = this.getCurrentSentenceText()) => {
+  handleOpenClarification = (
+    source = 'express',
+    sentence = this.getCurrentSentenceText()
+  ) => {
     this.cancelAutoCountdown(false);
     this.stopAllSpeech(true);
     const scroller = this.getActiveDScroller();
@@ -1646,7 +1781,8 @@ export class Board extends Component {
       source,
       items: [...(this.props.output || [])],
       sentence,
-      onReturn: () => this.handleReturnFromClarification(source, savedDScrollTop)
+      onReturn: result =>
+        this.handleReturnFromClarification(source, savedDScrollTop, result)
     };
 
     if (this.props.onOpenClarification) {
@@ -1661,18 +1797,52 @@ export class Board extends Component {
     this.setState({ clarificationRequest: payload });
   };
 
-  handleReturnFromClarification = (source, savedScroll) => {
-    this.setState(
-      {
-        clarificationRequest: null
-      },
-      () => {
-        if (source !== 'candidates' && source !== 'show') {
-          const scroller = this.getActiveDScroller();
-          if (scroller) scroller.scrollTop = savedScroll || 0;
-        }
-      }
+  handleReturnFromClarification = (source, savedScroll, result = null) => {
+    const hasConfirmedExpressResult = Boolean(
+      result &&
+        result.direction !== 'receive' &&
+        Array.isArray(result.output) &&
+        result.output.length > 0
     );
+    const nextState = {
+      clarificationRequest: null
+    };
+
+    if (hasConfirmedExpressResult) {
+      this.confirmedDraftOutput = result.output;
+      this.commitConfirmedOutputSequence(result.output);
+      this.cachedZoneCSignature = '';
+      try {
+        this.draftService?.discard?.();
+        nextState.pendingDraftRecord = null;
+        nextState.hasDeferredDraft = false;
+      } catch (_) {}
+      if (this.state.candidatesOpen || source === 'candidates') {
+        nextState.candidatesOpen = false;
+        nextState.candidateBatch = 0;
+        nextState.candidateItems = [];
+        nextState.confirmedCandidateId = null;
+        nextState.candidatesRejected = false;
+        nextState.candidateAuditionId = null;
+      }
+      if (
+        (this.state.fullShowOpen && this.state.fullShowMode === 'candidate') ||
+        source === 'show'
+      ) {
+        nextState.fullShowOpen = false;
+        nextState.viewedPhrase = null;
+      }
+    }
+
+    this.setState(nextState, () => {
+      if (
+        hasConfirmedExpressResult ||
+        (source !== 'candidates' && source !== 'show')
+      ) {
+        const scroller = this.getActiveDScroller();
+        if (scroller) scroller.scrollTop = savedScroll || 0;
+      }
+    });
   };
 
   handleWelcomePath = pathKey => {
@@ -1694,26 +1864,36 @@ export class Board extends Component {
   updateBoardAccessibility = (key, value) => {
     this.clearTileRelease();
     this.recentTileActivations.clear();
-    this.setState(({ boardAccessibility }) => ({
-      boardAccessibility: { ...boardAccessibility, [key]: value }
-    }), () => saveBoardAccessibility(this.state.boardAccessibility));
+    this.setState(
+      ({ boardAccessibility }) => ({
+        boardAccessibility: { ...boardAccessibility, [key]: value }
+      }),
+      () => saveBoardAccessibility(this.state.boardAccessibility)
+    );
   };
 
   isBeginnerMaskActive = () => {
     const { board, communicator, isSelecting, isSaving } = this.props;
-    return this.state.boardAccessibility.beginnerMask &&
-      !isSelecting && !isSaving && board.id === (communicator?.rootBoard || 'root');
+    return (
+      this.state.boardAccessibility.beginnerMask &&
+      !isSelecting &&
+      !isSaving &&
+      board.id === (communicator?.rootBoard || 'root')
+    );
   };
 
   usesTileRelease = () =>
     this.state.boardAccessibility.touchRelease &&
-    !this.props.isSelecting && !this.props.isSaving;
+    !this.props.isSelecting &&
+    !this.props.isSaving;
 
   getReleaseTile = point => {
     if (!point) return null;
     const hit = document.elementFromPoint(point.clientX, point.clientY);
     const tile = hit?.closest('button[data-board-touch-release]');
-    return tile && !tile.disabled && this.boardContainerRef.current?.contains(tile)
+    return tile &&
+      !tile.disabled &&
+      this.boardContainerRef.current?.contains(tile)
       ? tile
       : null;
   };
@@ -1731,7 +1911,10 @@ export class Board extends Component {
       const { identifier, clientX, clientY } = event.touches[0];
       const scroller = this.getActiveDScroller();
       this.tileRelease = {
-        identifier, clientX, clientY, origin,
+        identifier,
+        clientX,
+        clientY,
+        origin,
         boardId: this.props.board.id,
         startedAt: Date.now(),
         scroller,
@@ -1745,8 +1928,12 @@ export class Board extends Component {
     const gesture = this.tileRelease;
     if (!gesture) return false;
     const point = event.touches[0];
-    if (event.touches.length !== 1 || point.identifier !== gesture.identifier ||
-        this.isAnyOverlayLocked() || gesture.scroller?.scrollTop !== gesture.scrollTop) {
+    if (
+      event.touches.length !== 1 ||
+      point.identifier !== gesture.identifier ||
+      this.isAnyOverlayLocked() ||
+      gesture.scroller?.scrollTop !== gesture.scrollTop
+    ) {
       this.clearTileRelease();
       return false;
     }
@@ -1776,13 +1963,21 @@ export class Board extends Component {
       // The board owns touch activation, including rejected gestures.
       event.preventDefault();
       const point = event.changedTouches[0];
-      if (gesture && origin === gesture.origin && event.touches.length === 0 &&
-          point?.identifier === gesture.identifier && !this.isAnyOverlayLocked() &&
-          gesture.boardId === this.props.board.id &&
-          gesture.scroller?.scrollTop === gesture.scrollTop) {
+      if (
+        gesture &&
+        origin === gesture.origin &&
+        event.touches.length === 0 &&
+        point?.identifier === gesture.identifier &&
+        !this.isAnyOverlayLocked() &&
+        gesture.boardId === this.props.board.id &&
+        gesture.scroller?.scrollTop === gesture.scrollTop
+      ) {
         const target = this.getReleaseTile(point);
-        if (target && (gesture.exploring ||
-            (target === origin && isReleaseTap(gesture, point)))) {
+        if (
+          target &&
+          (gesture.exploring ||
+            (target === origin && isReleaseTap(gesture, point)))
+        ) {
           target.click();
         }
       }
@@ -1797,7 +1992,8 @@ export class Board extends Component {
 
   shouldDropDuplicateTileTap = (boardId, tileId) => {
     const { tapDedupMs } = this.state.boardAccessibility;
-    if (!tapDedupMs || this.props.isSelecting || this.props.isSaving || !tileId) return false;
+    if (!tapDedupMs || this.props.isSelecting || this.props.isSaving || !tileId)
+      return false;
     const now = Date.now();
     const key = JSON.stringify([boardId, tileId]);
     for (const [id, timestamp] of this.recentTileActivations) {
@@ -1885,25 +2081,31 @@ export class Board extends Component {
     const { boards, board, output, intl } = this.props;
     const hasBoardsArray = Array.isArray(boards) && boards.length > 0;
     const boardList = hasBoardsArray ? boards : board ? [board] : [];
-    const conversationContext = this.state.coreMode === 'receive'
-      ? null
-      : this.state.predictionConversationContext;
+    const conversationContext =
+      this.state.coreMode === 'receive'
+        ? null
+        : this.state.predictionConversationContext;
     const now = Date.now();
     const activeContext = resolveActiveReceiveTurn(conversationContext, now)
       ? conversationContext
       : null;
-    const cacheKey = `${board?.id || ''}|${this.buildCommittedSequenceSignature(output)}`;
+    const cacheKey = `${board?.id || ''}|${this.buildCommittedSequenceSignature(
+      output
+    )}`;
     const buildFallback = () => ({
-      tiles: buildFallbackPictogramSuggestions({
-        id: board?.id || 'root',
-        dtoType: 'BoardDTO',
-        layout: { tileIds: (displayBoardTiles || []).map(tile => tile.id) },
-        tiles: (displayBoardTiles || []).map(tile => ({
-          ...tile,
-          boardId: board?.id || 'root',
-          label: resolveCommunicationTileLabel(tile, intl)
-        }))
-      }, output),
+      tiles: buildFallbackPictogramSuggestions(
+        {
+          id: board?.id || 'root',
+          dtoType: 'BoardDTO',
+          layout: { tileIds: (displayBoardTiles || []).map(tile => tile.id) },
+          tiles: (displayBoardTiles || []).map(tile => ({
+            ...tile,
+            boardId: board?.id || 'root',
+            label: resolveCommunicationTileLabel(tile, intl)
+          }))
+        },
+        output
+      ),
       contextActive: false
     });
     try {
@@ -1935,9 +2137,13 @@ export class Board extends Component {
       );
       // Keep the cold-start strip when there is no prefix or partner reply.
       // Empty results after hard filtering are authoritative.
-      const nextState = result.tiles.length || output?.length || result.contextActive
-        ? { tiles: result.tiles, contextActive: Boolean(result.contextActive) }
-        : buildFallback();
+      const nextState =
+        result.tiles.length || output?.length || result.contextActive
+          ? {
+              tiles: result.tiles,
+              contextActive: Boolean(result.contextActive)
+            }
+          : buildFallback();
       this.cachedZoneCDtosRef = dtos;
       this.cachedZoneCOrderingRef = this.state.pictogramOrdering;
       this.cachedZoneCSignature = cacheKey;
@@ -2015,7 +2221,11 @@ export class Board extends Component {
       };
       if (beginnerMask && !isBeginnerCoreTile(tile, tile.label)) {
         return (
-          <div key={tile.id} className="Board__vocabularyPlaceholder" aria-hidden="true" />
+          <div
+            key={tile.id}
+            className="Board__vocabularyPlaceholder"
+            aria-hidden="true"
+          />
         );
       }
       const displayTile =
@@ -2071,7 +2281,9 @@ export class Board extends Component {
       label: resolveTileLabel(tileToRender, this.props.intl)
     };
     if (this.isBeginnerMaskActive() && !isBeginnerCoreTile(tile, tile.label)) {
-      return <div className="Board__vocabularyPlaceholder" aria-hidden="true" />;
+      return (
+        <div className="Board__vocabularyPlaceholder" aria-hidden="true" />
+      );
     }
     const displayTile =
       applyPersonalImagePreferencesToItems(
@@ -2127,7 +2339,9 @@ export class Board extends Component {
     if (this.isAnyOverlayLocked()) return;
     if (event?.detail > 0 && Date.now() < this.ignoreCueClickUntil) return;
     this.setZoneACollapsed(false, false, () => {
-      this.zoneAContentRef.current?.querySelector('#btnBoardMenu')?.focus({ preventScroll: true });
+      this.zoneAContentRef.current
+        ?.querySelector('#btnBoardMenu')
+        ?.focus({ preventScroll: true });
     });
   };
 
@@ -2200,7 +2414,9 @@ export class Board extends Component {
         {filtered.length === 0 ? (
           <div className="ExpressImeEmptyCard" role="status">
             <ExpressImeIcon kind="star" size={28} />
-            <span>该情境下暂无常用句，可在选好句子后点「更多 → 收藏到常用句」。</span>
+            <span>
+              该情境下暂无常用句，可在选好句子后点「更多 → 收藏到常用句」。
+            </span>
           </div>
         ) : (
           filtered.map((phraseItem, pIdx) => {
@@ -2214,10 +2430,7 @@ export class Board extends Component {
               >
                 <div className="Board__phraseMain">
                   {tokens.length > 0 && (
-                    <div
-                      className="Board__phraseSeq"
-                      aria-label="图卡序列预览"
-                    >
+                    <div className="Board__phraseSeq" aria-label="图卡序列预览">
                       {tokens.slice(0, 4).map((tk, tIdx) => (
                         <React.Fragment key={`${tk.id || tk.label}-${tIdx}`}>
                           {tIdx > 0 && (
@@ -2255,7 +2468,13 @@ export class Board extends Component {
                     onClick={() => {
                       const nextTokens = tokens.length
                         ? tokens.map(t => ({ ...t }))
-                        : [{ id: phraseItem.id || 'phrase', label: phraseItem.sentence, image: '' }];
+                        : [
+                            {
+                              id: phraseItem.id || 'phrase',
+                              label: phraseItem.sentence,
+                              image: ''
+                            }
+                          ];
                       if (this.props.changeOutput) {
                         this.props.changeOutput(nextTokens);
                       }
@@ -2344,7 +2563,8 @@ export class Board extends Component {
         <span>{this.state.toastMessage}</span>
       </div>
     );
-    const auxiliaryCollapsed = this.canCollapseZoneA() && this.state.boardAuxiliaryCollapsed;
+    const auxiliaryCollapsed =
+      this.canCollapseZoneA() && this.state.boardAuxiliaryCollapsed;
 
     // Keep the first two communication choices ("是" / "不") side by side on a phone.
     const cols =
@@ -2357,8 +2577,10 @@ export class Board extends Component {
       navigationSettings.navigationButtonsStyle ===
         NAVIGATION_BUTTONS_STYLE_SIDES;
 
-    const { tiles: suggestions, contextActive: zoneCContextActive } =
-      this.buildZoneCSuggestionState(displayBoardTiles);
+    const {
+      tiles: suggestions,
+      contextActive: zoneCContextActive
+    } = this.buildZoneCSuggestionState(displayBoardTiles);
     const zoneCSuggestions = beginnerMask
       ? suggestions.filter(tile => isBeginnerCoreTile(tile, tile.label))
       : suggestions;
@@ -2461,7 +2683,11 @@ export class Board extends Component {
                   type="button"
                   id="btnBoardMenu"
                   className="Board__menuBtn"
-                  aria-label={this.state.hasWaitingUpdate ? '更多菜单，有新版本' : '更多菜单'}
+                  aria-label={
+                    this.state.hasWaitingUpdate
+                      ? '更多菜单，有新版本'
+                      : '更多菜单'
+                  }
                   onClick={() => {
                     this.refreshLocalStores();
                     this.setState({ menuDrawerOpen: true });
@@ -2503,14 +2729,23 @@ export class Board extends Component {
           {this.state.speechFailed && (
             <div className="Board__speechNotice" role="status">
               <ExpressImeIcon kind="muteToPicture" size={26} />
-              <span>{this.state.speechFailed.message || '暂时无法播放声音，可让身边的人看图'}</span>
-              {this.state.speechFailed.suggestLogin && <span>{this.state.speechFailed.hint}</span>}
+              <span>
+                {this.state.speechFailed.message ||
+                  '暂时无法播放声音，可让身边的人看图'}
+              </span>
+              {this.state.speechFailed.suggestLogin && (
+                <span>{this.state.speechFailed.hint}</span>
+              )}
               <Link
                 className="CommunicationSupportPanel__soundLink"
                 to="/settings/speech"
               >
                 <ActionPictogramIcon kind="sound" size={22} />
-                <span>{this.state.speechFailed.suggestEnableCloud ? '开启云端朗读' : '声音设置'}</span>
+                <span>
+                  {this.state.speechFailed.suggestEnableCloud
+                    ? '开启云端朗读'
+                    : '声音设置'}
+                </span>
               </Link>
               <WeChatSpeechHint />
             </div>
@@ -2541,27 +2776,37 @@ export class Board extends Component {
               </button>
             </div>
             {toast}
-            {this.props.renderReceiveWorkspace ? (
-              this.props.renderReceiveWorkspace({
-                onOpenEmergency: this.handleOpenEmergency,
-                onOpenClarification: this.handleOpenClarification,
-                onSwitchMode: this.setCoreMode
-              })
-            ) : null}
-            {(!this.props.renderReceiveWorkspace || this.state.clarificationRequest || this.state.managementOpen) && (
+            {this.props.renderReceiveWorkspace
+              ? this.props.renderReceiveWorkspace({
+                  onOpenEmergency: this.handleOpenEmergency,
+                  onOpenClarification: this.handleOpenClarification,
+                  onSwitchMode: this.setCoreMode
+                })
+              : null}
+            {(!this.props.renderReceiveWorkspace ||
+              this.state.clarificationRequest ||
+              this.state.managementOpen) && (
               <CommunicationSupportFeature
                 variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
-                receiverActive={isReceiveMode && !this.props.renderReceiveWorkspace}
+                receiverActive={
+                  isReceiveMode && !this.props.renderReceiveWorkspace
+                }
                 managementRequested={this.state.managementOpen}
                 onCloseManagement={this.handleCloseManagement}
                 onManagedPhraseAction={this.handleManagedPhraseAction}
-                clarificationRequest={this.props.renderClarificationOverlay ? null : this.state.clarificationRequest}
+                clarificationRequest={
+                  this.props.renderClarificationOverlay
+                    ? null
+                    : this.state.clarificationRequest
+                }
                 onOpenEmergency={this.handleOpenEmergency}
                 emergencyActive={this.state.emergencyOpen}
                 outputBarVisible={!this.props.displaySettings.hideOutputActive}
                 demoMode={this.props.demoMode}
                 pictogramOrdering={this.state.pictogramOrdering}
-                predictionConversationContext={this.state.predictionConversationContext}
+                predictionConversationContext={
+                  this.state.predictionConversationContext
+                }
                 onPictogramUsed={this.handlePictogramUsed}
                 onRefreshPictogramOrdering={
                   this.handleRefreshPictogramDisplayOrder
@@ -2597,9 +2842,7 @@ export class Board extends Component {
                 }
                 highlightClarification={clarificationSignal.shouldHighlight}
                 clarificationHint={clarificationSignal.hintText}
-                onSavePhrase={() =>
-                  this.handleSaveCurrentSentenceToPhrases()
-                }
+                onSavePhrase={() => this.handleSaveCurrentSentenceToPhrases()}
                 onSentencePlayed={playedTiles =>
                   this.commitConfirmedOutputSequence(playedTiles || output)
                 }
@@ -2651,7 +2894,9 @@ export class Board extends Component {
                         clarificationSignal.reason === 'polarity-conflict'
                     })}
                     data-clarify-highlighted="true"
-                    data-clarify-reason={clarificationSignal.reason || undefined}
+                    data-clarify-reason={
+                      clarificationSignal.reason || undefined
+                    }
                     title={clarificationSignal.hintText}
                     onClick={() => this.handleOpenClarification('zone-c-hint')}
                   >
@@ -2768,8 +3013,7 @@ export class Board extends Component {
               </div>
             )}
 
-            {this.state.dTab === 'phrases' &&
-              this.renderSavedPhrasesPane()}
+            {this.state.dTab === 'phrases' && this.renderSavedPhrasesPane()}
 
             <div
               className="BoardSideButtonsContainer"
@@ -2804,12 +3048,17 @@ export class Board extends Component {
                   onKeyDownCapture={this.handleDZoneKeyDown}
                   onScroll={this.handleDZoneScroll}
                   onWheel={this.handleDZoneWheel}
-                  onTouchStart={touchRelease ? this.startTileTouch : this.startBoardSwipe}
-                  onTouchEnd={touchRelease ? this.finishTileTouch : this.endBoardSwipe}
-                  onTouchCancel={touchRelease ? this.cancelTileTouch : this.cancelBoardSwipe}
+                  onTouchStart={
+                    touchRelease ? this.startTileTouch : this.startBoardSwipe
+                  }
+                  onTouchEnd={
+                    touchRelease ? this.finishTileTouch : this.endBoardSwipe
+                  }
+                  onTouchCancel={
+                    touchRelease ? this.cancelTileTouch : this.cancelBoardSwipe
+                  }
                   ref={this.boardContainerRef}
                 >
-
                   {!board.isFixed &&
                     (tiles.length ? (
                       <Grid
@@ -2855,13 +3104,9 @@ export class Board extends Component {
                           : board.tiles
                       }
                       columns={
-                        board.grid
-                          ? board.grid.columns
-                          : DEFAULT_COLUMNS_NUMBER
+                        board.grid ? board.grid.columns : DEFAULT_COLUMNS_NUMBER
                       }
-                      rows={
-                        board.grid ? board.grid.rows : DEFAULT_ROWS_NUMBER
-                      }
+                      rows={board.grid ? board.grid.rows : DEFAULT_ROWS_NUMBER}
                       dragAndDropEnabled={isSelecting}
                       renderItem={this.renderTileFixedBoard}
                       onItemDrop={onTileDrop}
@@ -2892,7 +3137,6 @@ export class Board extends Component {
                       isNavigationButtonsOnTheSide
                     }
                   />
-
                 </div>
               </Scannable>
 
@@ -2924,13 +3168,19 @@ export class Board extends Component {
             accessibility={this.state.boardAccessibility}
             onAccessibilityChange={this.updateBoardAccessibility}
             open={this.state.menuDrawerOpen}
-            hasWaitingUpdate={this.state.hasWaitingUpdate && !this.isAnyOverlayLocked(false)}
+            hasWaitingUpdate={
+              this.state.hasWaitingUpdate && !this.isAnyOverlayLocked(false)
+            }
             updateInProgress={this.state.updateInProgress}
             updateFailed={this.state.updateFailed}
             onSafeUpdate={this.handleSafeUpdate}
             onClose={() => this.setState({ menuDrawerOpen: false })}
             galleries={this.getAvailableGalleries()}
-            activeGalleryId={this.getAvailableGalleries().find(item => item.boardId === board?.id)?.id}
+            activeGalleryId={
+              this.getAvailableGalleries().find(
+                item => item.boardId === board?.id
+              )?.id
+            }
             onSelectGallery={this.handleSelectGallery}
             boards={boards && boards.length ? boards : [board]}
             intl={intl}
@@ -2993,7 +3243,9 @@ export class Board extends Component {
             suspended={this.state.clarificationRequest?.source === 'show'}
             mode={this.state.fullShowMode}
             symbols={this.state.viewedPhrase?.output || output}
-            sentence={this.state.viewedPhrase?.sentence || this.getCurrentSentenceText()}
+            sentence={
+              this.state.viewedPhrase?.sentence || this.getCurrentSentenceText()
+            }
             candidates={this.state.candidateItems}
             initialIndex={this.state.fullShowIndex}
             confirmedCandidateId={this.state.confirmedCandidateId}
@@ -3008,7 +3260,9 @@ export class Board extends Component {
             }}
             onStop={() => this.stopAllSpeech(false)}
             onConfirmCandidate={this.handleConfirmCandidateByPatient}
-            onOpenClarification={this.state.viewedPhrase ? undefined : this.handleOpenClarification}
+            onOpenClarification={
+              this.state.viewedPhrase ? undefined : this.handleOpenClarification
+            }
           />
 
           <CandidateSentencesDialog
@@ -3019,6 +3273,7 @@ export class Board extends Component {
             confirmedId={this.state.confirmedCandidateId}
             rejected={this.state.candidatesRejected}
             highlightClarification={clarificationSignal.shouldHighlight}
+            clarificationReason={clarificationSignal.reason}
             clarificationHint={clarificationSignal.hintText}
             auditionId={this.state.candidateAuditionId}
             isSpeaking={isSpeakingNow}

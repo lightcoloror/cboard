@@ -426,6 +426,8 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   // A generic pain tile cannot carry the body location. Explicit label pairs
   // allow genuine spelling variants without accepting legacy broad synonyms.
   { zh: '腰背痛', synonyms: [], exactOnly: true, category: 'medical' },
+  { zh: '后腰痛', synonyms: [], exactOnly: true, category: 'medical' },
+  { zh: '后背痛', synonyms: [], exactOnly: true, category: 'medical' },
   { zh: '指甲', synonyms: [], exactOnly: true, category: 'medical' },
   {
     zh: '腰痛',
@@ -1161,7 +1163,7 @@ export function isAutomaticCommunicationCandidateAllowed(
     spokenLabel === '背痛'
   ) {
     if (word === '背疼') return false;
-    if (word === '腰背痛') return true;
+    if (['腰背痛', '后腰痛', '腰痛', '后背痛'].includes(word)) return true;
   }
   const entry = findChineseCommunicationEntry(word);
   return (

@@ -8,6 +8,10 @@ import {
   createCommunicationOutputFromMatches,
   matchTextToCommunicationTiles
 } from './symbolMatching';
+import {
+  buildReceiverLoopState,
+  buildReceiverMeaningAssessment
+} from './receiverPipeline';
 
 const boards = boardsFixture.advanced;
 const intl = {
@@ -56,11 +60,15 @@ describe('communication symbol matching with cboard defaults', () => {
       standaloneVocalization: true,
       image: '/symbols/mulberry/no.svg'
     };
-    const catalog = buildCommunicationTileCatalog([{ id: 'core', tiles: [tile] }]);
+    const catalog = buildCommunicationTileCatalog([
+      { id: 'core', tiles: [tile] }
+    ]);
     expect(catalog[0].labels).toEqual(['不']);
     expect(catalog[0].tile.vocalization).toBe('不要');
 
-    const records = [{ id: 'missing-no', normalizedToken: '不要', status: 'new' }];
+    const records = [
+      { id: 'missing-no', normalizedToken: '不要', status: 'new' }
+    ];
     expect(findSafeLocalMissingTokenResolutions(records, catalog)).toEqual([]);
 
     const match = { tile: catalog[0], token: '不', matchType: 'manual' };
@@ -275,7 +283,7 @@ describe('communication symbol matching with cboard defaults', () => {
     expect(result.matches[0].token).toBe(token);
   });
 
-  test.each(['背痛', '腰背痛'])(
+  test.each(['背痛', '腰背痛', '后腰痛', '腰痛', '后背痛'])(
     'uses the reviewed back-ache tile for %s while preserving the source term',
     token => {
       const result = matchTextToCommunicationTiles(token, boards, {
@@ -1201,22 +1209,16 @@ describe('Wave 10B symbolMatching enhancements and anti-regression guards', () =
 
     // Migrated default boards match pain-general.svg and preserve regional pain cards
     expect(
-      findMatch(
-        matchTextToCommunicationTiles('左手疼', boards, { intl }),
-        '疼'
-      )?.tile?.tile.image
+      findMatch(matchTextToCommunicationTiles('左手疼', boards, { intl }), '疼')
+        ?.tile?.tile.image
     ).toBe('/symbols/tuyujia/pain-general.svg');
     expect(
-      findMatch(
-        matchTextToCommunicationTiles('头痛', boards, { intl }),
-        '头痛'
-      )?.tile?.tile.image
+      findMatch(matchTextToCommunicationTiles('头痛', boards, { intl }), '头痛')
+        ?.tile?.tile.image
     ).toBe('/symbols/mulberry/headache.svg');
     expect(
-      findMatch(
-        matchTextToCommunicationTiles('牙痛', boards, { intl }),
-        '牙痛'
-      )?.tile?.tile.image
+      findMatch(matchTextToCommunicationTiles('牙痛', boards, { intl }), '牙痛')
+        ?.tile?.tile.image
     ).toBe('/symbols/mulberry/toothache.svg');
     expect(
       findMatch(
@@ -1302,4 +1304,40 @@ describe('Wave 10B symbolMatching enhancements and anti-regression guards', () =
     const missMom = matchTextToCommunicationTiles('想妈妈', boards, { intl });
     expect(findMatch(missMom, '想')?.tile).toBeNull();
   });
+
+  test.each([
+    ['我后腰痛', '后腰痛'],
+    ['我腰痛', '腰痛'],
+    ['我后背痛', '后背痛'],
+    ['我腰背痛', '腰背痛']
+  ])(
+    'achieves 100%% 2/2 receiver match on %s with back-ache.svg and zero assistance warning',
+    (sentence, painToken) => {
+      const runAssertion = () => {
+        const state = buildReceiverLoopState(sentence, boards, { intl });
+        expect(state.reviewItems.map(item => item.token)).toEqual([
+          '我',
+          painToken
+        ]);
+        expect(state.matchRate).toBe(1);
+        expect(state.missingTokens).toEqual([]);
+        const painItem = state.reviewItems.find(
+          item => item.token === painToken
+        );
+        expect(painItem?.tile?.id).toBe('SJi2N0cT7ctb');
+        expect(painItem?.tile?.tile.image).toBe(
+          '/symbols/tuyujia/back-ache.svg'
+        );
+        const assessment = buildReceiverMeaningAssessment(
+          sentence,
+          state.reviewItems
+        );
+        expect(assessment.requiresAssistance).toBe(false);
+        expect(assessment.unresolvedMeaningItems).toEqual([]);
+      };
+
+      runAssertion();
+      withoutIntlSegmenter(runAssertion);
+    }
+  );
 });
