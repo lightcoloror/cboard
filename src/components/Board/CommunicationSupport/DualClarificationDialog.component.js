@@ -250,6 +250,10 @@ export default function DualClarificationDialog({
   const [confirmedItem, setConfirmedItem] = useState(null);
   const [notice, setNotice] = useState('');
   const [partnerExpanded, setPartnerExpanded] = useState(false);
+  const canAutoCollapsePartner =
+    status === 'confirmed' ||
+    (flipped && (options.length > 0 || Boolean(modeSession)));
+  const shouldCollapsePartner = canAutoCollapsePartner && !partnerExpanded;
   const [showFlipPager, setShowFlipPager] = useState(false);
   const [canPageUp, setCanPageUp] = useState(false);
   const [canPageDown, setCanPageDown] = useState(false);
@@ -1367,10 +1371,6 @@ export default function DualClarificationDialog({
     : '热水、温水还是冷水？';
 
   const partnerInputLength = Array.from(partnerInput.trim()).length;
-  const canAutoCollapsePartner =
-    status === 'confirmed' ||
-    (flipped && (options.length > 0 || Boolean(modeSession)));
-  const shouldCollapsePartner = canAutoCollapsePartner && !partnerExpanded;
 
   if (!open) return null;
 
