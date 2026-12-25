@@ -12,6 +12,11 @@ import {
 import { applyPersonalImagePreferencesToItems } from '../../../common/communicationSupport/personalImagePreferences';
 import { playExpressionOutput } from '../../../common/communicationSupport/expressionPlaybackCoordinator';
 import { createBrowserExpressionAudio } from '../../../common/communicationSupport/browserExpressionAudio';
+import {
+  copyPhraseToClipboard,
+  normalizeSharePhraseText,
+  shareExpressionPhrase
+} from '../../../common/communicationSupport/shareExpressionPhrase';
 import { subscribeSpeechInterruption } from '../../../providers/SpeechProvider/speechInterruption';
 import messages from '../Board.messages';
 import { showNotification } from '../../Notifications/Notifications.actions';
@@ -335,25 +340,44 @@ export class OutputContainer extends Component {
   handlePhraseToShare = () => {
     if (this.props.output.length) {
       const labels = this.props.output.map(symbol => symbol.label);
-      return labels.join(' ');
+      return normalizeSharePhraseText(labels.join(' '));
     }
     return '';
   };
 
   handleCopyClick = async () => {
     const { intl, showNotification } = this.props;
-    const labels = this.props.output.map(symbol => symbol.label);
-    try {
-      if (isAndroid()) {
-        await window.cordova.plugins.clipboard.copy(labels.join(' '));
-      } else {
-        await navigator.clipboard.writeText(labels.join(' '));
+    const text = this.handlePhraseToShare();
+    const copied = text
+      ? await copyPhraseToClipboard(text, { useCordova: isAndroid() })
+      : false;
+    if (copied) {
+      if (typeof showNotification === 'function') {
+        showNotification(intl.formatMessage(messages.copyMessage));
       }
-      showNotification(intl.formatMessage(messages.copyMessage));
-    } catch (err) {
+    } else if (typeof showNotification === 'function') {
       showNotification(intl.formatMessage(messages.failedToCopy));
-      console.log(err.message);
     }
+    return copied;
+  };
+
+  handleSharePhrase = async phraseOverride => {
+    const { onNotify, showNotification } = this.props;
+    const raw =
+      phraseOverride !== undefined
+        ? phraseOverride
+        : this.handlePhraseToShare();
+    const result = await shareExpressionPhrase(raw, {
+      useCordova: isAndroid()
+    });
+    if (result && result.message) {
+      if (typeof onNotify === 'function') {
+        onNotify(result.message, result.ok ? 'check' : 'info');
+      } else if (typeof showNotification === 'function') {
+        showNotification(result.message);
+      }
+    }
+    return result;
   };
 
   handleRemoveClick = index => event => {
@@ -502,6 +526,7 @@ export class OutputContainer extends Component {
         onUndoDelete={this.handleUndoDelete}
         canUndoDelete={canUndo}
         onCopyClick={this.handleCopyClick}
+        onSharePhrase={this.handleSharePhrase}
         onRemoveClick={this.handleRemoveClick}
         onPlay={isLiveMode ? undefined : this.handlePlay}
         onClick={isLiveMode || imeLayout ? undefined : this.handleOutputClick}

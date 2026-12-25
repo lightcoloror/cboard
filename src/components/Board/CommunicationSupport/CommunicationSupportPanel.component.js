@@ -1,4 +1,11 @@
-import { filterPublicPictureTokens } from '../../../common/communicationSupport/personalPeople';
+import {
+  filterPublicPictureTokens,
+  getPersonalPersonTerms
+} from '../../../common/communicationSupport/personalPeople';
+import {
+  recordStuckWord,
+  sanitizeStuckWord
+} from '../../../common/communicationSupport/stuckWordsTracker';
 import { buildCommunicationTileCatalog } from '../../../common/communicationSupport/symbolMatching';
 import { clearSavedPhraseUndoSession } from '../../../common/communicationSupport/savedPhraseUse';
 import { isUnreleasedPictogramSearchResult } from '../../../common/communicationSupport/pictogramSemantics';
@@ -593,6 +600,7 @@ function CommunicationSupportWorkspace({
     () => setConversationRevision(revision => revision + 1)
   ), []);
   const [missingTokenRecords, setMissingTokenRecords] = useState([]);
+  const [stuckWordsRevision, setStuckWordsRevision] = useState(0);
   const [receiverCorrections, setReceiverCorrections] = useState(
     loadReceiverCorrections
   );
@@ -647,6 +655,28 @@ function CommunicationSupportWorkspace({
         personalImageRuntime.identity
       ),
     [boards, personalImagePreferences, personalImageRuntime.identity]
+  );
+  const personalPersonTerms = useMemo(
+    () =>
+      getPersonalPersonTerms(
+        buildCommunicationTileCatalog(personalizedBoards || [], intl)
+      ),
+    [personalizedBoards, intl]
+  );
+  const handleRecordStuckWord = useCallback(
+    (word, source) => {
+      if (demoMode) return { recorded: false, reason: 'demo' };
+      const result = recordStuckWord({
+        word,
+        source,
+        blockedWords: personalPersonTerms
+      });
+      if (result.recorded) {
+        setStuckWordsRevision(prev => prev + 1);
+      }
+      return result;
+    },
+    [demoMode, personalPersonTerms]
   );
   const communicationBoards = useMemo(
     () => {
@@ -1238,6 +1268,21 @@ function CommunicationSupportWorkspace({
   function handleMissingTokens(entry, automatic = false) {
     const next = recordMissingTokens(entry);
     setMissingTokenRecords(next);
+    if (
+      entry &&
+      entry.skipStuckWordStats !== true &&
+      Array.isArray(entry.tokens)
+    ) {
+      const seenWords = new Set();
+      entry.tokens.forEach(rawToken => {
+        const sanitized = sanitizeStuckWord(rawToken, {
+          blockedWords: personalPersonTerms
+        });
+        if (!sanitized || seenWords.has(sanitized)) return;
+        seenWords.add(sanitized);
+        handleRecordStuckWord(sanitized, 'missing_picture');
+      });
+    }
     if (automatic && preferences.onlinePictogramSearchEnabled && !demoMode) {
       const currentTokens = new Set((entry.tokens || []).map(normalizeMissingTokenText));
       const ids = next
@@ -2430,12 +2475,14 @@ function CommunicationSupportWorkspace({
         onCancelSpeech={onCancelSpeech}
         onPatientConfirm={handleDualClarifyConfirm}
         onPatientOverturn={handleDualClarifyOverturn}
+        onRecordStuckWord={handleRecordStuckWord}
         onEmergency={onOpenEmergency}
         onClose={closeDualClarification}
       />
       {!demoMode && (
         <CommunicationManagementDialog
           key={`management-${scopeKey}`}
+          stuckWordsRevision={stuckWordsRevision}
           onSavedPhraseAction={(item, mode) => {
             setShowManagement(false);
             if (onManagedPhraseAction) {

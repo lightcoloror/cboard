@@ -45,10 +45,6 @@ export default defineMessages({
     id: 'cboard.components.Settings.Subscribe.exportToOpenBoardFormat',
     defaultMessage: 'Export to open board format (OBF)'
   },
-  sharePhrases: {
-    id: 'cboard.components.Settings.Subscribe.sharePhrases',
-    defaultMessage: 'Share phrases'
-  },
   privateSupportChannel: {
     id: 'cboard.components.Settings.Subscribe.privateSupportChannel',
     defaultMessage: 'Private support channel'

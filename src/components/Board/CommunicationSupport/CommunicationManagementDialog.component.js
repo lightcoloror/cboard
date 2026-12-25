@@ -67,6 +67,7 @@ import {
 } from '../../../common/communicationSupport/receiverLifecycle';
 import PersonalImageManager from './PersonalImageManager.component';
 import LifeContextFilter from './LifeContextFilter.component';
+import StuckWordsPanel from './StuckWordsPanel.component';
 
 function downloadText(filename, text, type) {
   if (
@@ -103,6 +104,7 @@ export default function CommunicationManagementDialog({
   personalImageError,
   correctionMemory,
   receiverCorrections,
+  stuckWordsRevision,
   candidateFeedbackSyncAvailable,
   onSavedPhrasesChange,
   onSaveHistoryPhrase,
@@ -911,6 +913,13 @@ export default function CommunicationManagementDialog({
           >
             匹配诊断
           </Button>
+          <Button
+            color="primary"
+            variant={activeTab === 'stuck-words' ? 'contained' : 'outlined'}
+            onClick={() => setActiveTab('stuck-words')}
+          >
+            卡壳词（7天）
+          </Button>
         </div>
 
         {notice && (
@@ -1520,6 +1529,9 @@ export default function CommunicationManagementDialog({
             </div>
           </div>
         )}
+        {activeTab === 'stuck-words' && (
+          <StuckWordsPanel revision={stuckWordsRevision} />
+        )}
       </DialogContent>
       {pictureRecord && (
         <Dialog {...instantBoardDialog} fullScreen open onClose={() => setPictureReview(null)}
@@ -1553,6 +1565,7 @@ CommunicationManagementDialog.propTypes = {
     rules: PropTypes.arrayOf(PropTypes.object)
   }),
   receiverCorrections: PropTypes.arrayOf(PropTypes.object),
+  stuckWordsRevision: PropTypes.number,
   candidateFeedbackSyncAvailable: PropTypes.bool,
   onSavedPhraseAction: PropTypes.func,
   onSavedPhrasesChange: PropTypes.func.isRequired,
@@ -1589,6 +1602,7 @@ CommunicationManagementDialog.defaultProps = {
   personalImageError: '',
   correctionMemory: { rules: [] },
   receiverCorrections: [],
+  stuckWordsRevision: 0,
   candidateFeedbackSyncAvailable: false,
   onSavedPhrasesCommitted: () => false,
   onPersonalImageSave: () => false,

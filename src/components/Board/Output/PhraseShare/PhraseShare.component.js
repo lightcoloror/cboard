@@ -1,111 +1,90 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import Dialog from '@material-ui/core/Dialog';
-import DialogContent from '@material-ui/core/DialogContent';
-import DialogTitle from '@material-ui/core/DialogTitle';
-import { FormattedMessage } from 'react-intl';
-import CopyIcon from '@material-ui/icons/FilterNone';
-import ShareIcon from '@material-ui/icons/Share';
-import CloseIcon from '@material-ui/icons/Close';
 import ShareButton from '../SymbolOutput/ShareButton';
-import IconButton from '../../../UI/IconButton';
-import Button from '@material-ui/core/Button';
-import messages from './PhraseShare.messages';
+import { shareExpressionPhrase } from '../../../../common/communicationSupport/shareExpressionPhrase';
 
 import './PhraseShare.css';
-import PremiumFeature from '../../../PremiumFeature';
 
 const PhraseShare = ({
   label,
   phrase,
-  intl,
-  open,
-  fullScreen,
   onShareClick,
-  onShareClose,
-  onCopyPhrase,
+  onNotify,
+  disabled,
   style,
   hidden,
   increaseOutputButtons
 }) => {
-  const [shareFailed, setShareFailed] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const isSharingRef = useRef(false);
 
-  function closeDialog() {
-    setShareFailed(false);
-    onShareClose();
-  }
-
-  async function sharePhrase() {
-    setShareFailed(false);
+  async function handleClick(event) {
+    if (disabled || hidden || isSharingRef.current) return null;
+    isSharingRef.current = true;
     try {
-      await navigator.share({ text: phrase });
-      closeDialog();
-    } catch (error) {
-      if (error.name !== 'AbortError') setShareFailed(true);
+      if (typeof onShareClick === 'function') {
+        return await onShareClick(event);
+      }
+      const result = await shareExpressionPhrase(phrase);
+      setStatusMessage(result.message || '');
+      if (typeof onNotify === 'function' && result.message) {
+        onNotify(result.message, result.ok ? 'check' : 'info');
+      }
+      return result;
+    } finally {
+      isSharingRef.current = false;
     }
   }
+
+  const accessibleLabel =
+    typeof label === 'string' && label.trim() ? label.trim() : '分享短句';
 
   return (
     <React.Fragment>
       <ShareButton
-        label={label}
+        aria-label={accessibleLabel}
         color="inherit"
-        onClick={onShareClick}
+        disabled={disabled}
+        onClick={handleClick}
         style={style}
         hidden={hidden}
         className={
           increaseOutputButtons ? 'Output__button__lg' : 'Output__button__sm'
         }
       />
-      <Dialog
-        open={open}
-        onClose={closeDialog}
-        fullScreen={fullScreen}
-        className="SharePhraseDialog__container"
-      >
-        <DialogTitle className="SharePhraseDialog__title">
-          <FormattedMessage {...messages.title} />
-
-          <IconButton
-            label={intl.formatMessage(messages.close)}
-            onClick={closeDialog}
-          >
-            <CloseIcon />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent className="SharePhraseDialog__content">
-          <PremiumFeature>
-            <div className="SharePhraseDialog__actions">
-              <Button onClick={onCopyPhrase} color="primary" startIcon={<CopyIcon />}>
-                <FormattedMessage {...messages.copyLink} />
-              </Button>
-              {typeof navigator.share === 'function' && (
-                <Button onClick={sharePhrase} color="primary" startIcon={<ShareIcon />}>
-                  <FormattedMessage {...messages.systemShare} />
-                </Button>
-              )}
-            </div>
-            {shareFailed && <p role="status"><FormattedMessage {...messages.shareFailed} /></p>}
-          </PremiumFeature>
-        </DialogContent>
-      </Dialog>
+      {statusMessage ? (
+        <span
+          className="PhraseShare__liveStatus"
+          role="status"
+          aria-live="polite"
+        >
+          {statusMessage}
+        </span>
+      ) : null}
     </React.Fragment>
   );
 };
 
 PhraseShare.defaultProps = {
-  open: false,
+  label: '分享短句',
+  phrase: '',
   disabled: false,
-  onShareClose: () => {},
-  onCopyPhrase: () => {}
+  hidden: false,
+  increaseOutputButtons: false,
+  onShareClick: null,
+  onNotify: null,
+  style: undefined
 };
 
 PhraseShare.propTypes = {
-  open: PropTypes.bool,
-  phrase: PropTypes.string.isRequired,
-  onShareClose: PropTypes.func,
-  onShareClick: PropTypes.func.isRequired,
-  onCopyPhrase: PropTypes.func
+  label: PropTypes.string,
+  phrase: PropTypes.string,
+  disabled: PropTypes.bool,
+  hidden: PropTypes.bool,
+  increaseOutputButtons: PropTypes.bool,
+  onShareClick: PropTypes.func,
+  onNotify: PropTypes.func,
+  style: PropTypes.object
 };
 
 export default PhraseShare;

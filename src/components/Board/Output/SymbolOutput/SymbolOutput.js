@@ -22,6 +22,10 @@ import BackspaceButton from './BackspaceButton';
 import ClearButton from './ClearButton';
 import messages from '../../Board.messages';
 import PhraseShare from '../PhraseShare';
+import {
+  normalizeSharePhraseText,
+  shareExpressionPhrase
+} from '../../../../common/communicationSupport/shareExpressionPhrase';
 import Scroll from './Scroll';
 import './SymbolOutput.css';
 import { injectIntl } from 'react-intl';
@@ -30,8 +34,8 @@ class SymbolOutput extends PureComponent {
   constructor(props) {
     super(props);
     this.scrollContainerRef = React.createRef();
+    this.isSharingPhrase = false;
     this.state = {
-      openPhraseShareDialog: false,
       confirmClear: false,
       moreSheetOpen: false,
       selectedIndex: null,
@@ -60,14 +64,6 @@ class SymbolOutput extends PureComponent {
           : undefined
     };
   }
-
-  onShareClick = () => {
-    this.setState({ openPhraseShareDialog: true });
-  };
-
-  onShareClose = () => {
-    this.setState({ openPhraseShareDialog: false });
-  };
 
   closeClearConfirmation = () => this.setState({ confirmClear: false });
 
@@ -261,21 +257,56 @@ class SymbolOutput extends PureComponent {
     }
   };
 
+  resolvePhraseText = () => {
+    const { phrase, symbols } = this.props;
+    const direct = normalizeSharePhraseText(phrase);
+    if (direct) return direct;
+    return normalizeSharePhraseText(
+      (symbols || [])
+        .map(item => (typeof item?.label === 'string' ? item.label : ''))
+        .join(' ')
+    );
+  };
+
+  runPhraseShare = async () => {
+    if (this.isSharingPhrase) return null;
+    const { onSharePhrase, onNotify } = this.props;
+    const resolvedPhrase = this.resolvePhraseText();
+    this.isSharingPhrase = true;
+    try {
+      if (typeof onSharePhrase === 'function') {
+        return await onSharePhrase(resolvedPhrase);
+      }
+      const result = await shareExpressionPhrase(resolvedPhrase);
+      if (onNotify && result && result.message) {
+        onNotify(result.message, result.ok ? 'check' : 'info');
+      }
+      return result;
+    } finally {
+      this.isSharingPhrase = false;
+    }
+  };
+
+  handleDirectShare = () => {
+    return this.runPhraseShare();
+  };
+
   handleImeShare = async () => {
-    const { onCopyClick, phrase, onNotify } = this.props;
+    if (this.isSharingPhrase) return null;
     this.setState({ moreSheetOpen: false });
-    if (!this.props.symbols.length) return;
-    if (onCopyClick) {
-      await onCopyClick();
+    if (!this.props.symbols.length && !this.resolvePhraseText()) {
+      const emptyMessage = '请先点选词语组成一句话，再点分享。';
+      if (this.props.onNotify) {
+        this.props.onNotify(emptyMessage, 'info');
+      }
+      return {
+        ok: false,
+        mode: 'empty',
+        text: '',
+        message: emptyMessage
+      };
     }
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && phrase) {
-      try {
-        await navigator.share({ text: phrase });
-      } catch (_) {}
-    }
-    if (onNotify) {
-      onNotify('已复制当前句，可通过系统分享发送', 'check');
-    }
+    return this.runPhraseShare();
   };
 
   renderClearDialog(onClearClick) {
@@ -856,6 +887,7 @@ class SymbolOutput extends PureComponent {
       onUndoDelete,
       canUndoDelete,
       onCopyClick,
+      onSharePhrase,
       onRemoveClick,
       onSwitchLiveMode,
       onWriteSymbol,
@@ -993,12 +1025,8 @@ class SymbolOutput extends PureComponent {
           {navigationSettings.shareShowActive && (
             <PhraseShare
               label={intl.formatMessage(messages.share)}
-              intl={this.props.intl}
-              onShareClick={this.onShareClick}
-              onShareClose={this.onShareClose}
-              publishBoard={this.publishBoard}
-              onCopyPhrase={onCopyClick}
-              open={this.state.openPhraseShareDialog}
+              onShareClick={this.handleDirectShare}
+              onNotify={onNotify}
               phrase={this.props.phrase}
               style={copyButtonStyle}
               hidden={!symbols.length}

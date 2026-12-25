@@ -4308,3 +4308,209 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 .CommunicationSupportPanel__caregiverShare {
   margin-top: 8px;
 }
+
+.CommunicationSupportPanel__stuckWordsCard {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 16px;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.CommunicationSupportPanel__stuckWordsHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.CommunicationSupportPanel__stuckWordsBadge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #075985;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.CommunicationSupportPanel__stuckWordsTitle {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__stuckWordsDesc {
+  margin: 0;
+  color: #475569;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__stuckWordsControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.CommunicationSupportPanel__stuckWordsToggle,
+.CommunicationSupportPanel__stuckWordsClearBtn {
+  box-sizing: border-box;
+  min-width: 48px;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__stuckWordsToggle {
+  border: 1.5px solid #94a3b8;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+.CommunicationSupportPanel__stuckWordsToggle.is-enabled {
+  border-color: #0284c7;
+  background: #f0f9ff;
+  color: #0c4a6e;
+}
+
+.CommunicationSupportPanel__stuckWordsClearBtn {
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.CommunicationSupportPanel__stuckWordsClearBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.CommunicationSupportPanel__stuckWordsPausedNotice,
+.CommunicationSupportPanel__stuckWordsFeedback {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__stuckWordsPausedNotice {
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #fcd34d;
+}
+
+.CommunicationSupportPanel__stuckWordsFeedback {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+.CommunicationSupportPanel__stuckWordsList {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.CommunicationSupportPanel__stuckWordsItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.CommunicationSupportPanel__stuckWordsRankWord {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__stuckWordsRank {
+  color: #0369a1;
+  font-weight: 800;
+}
+
+.CommunicationSupportPanel__stuckWordsWord {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__stuckWordsStats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  color: #334155;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__stuckWordsCount {
+  font-weight: 700;
+}
+
+.CommunicationSupportPanel__stuckWordsEmpty {
+  margin: 14px 0 0;
+  padding: 16px 12px 4px;
+  border-top: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.is-dark .CommunicationSupportPanel__stuckWordsCard {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+.is-dark .CommunicationSupportPanel__stuckWordsDesc,
+.is-dark .CommunicationSupportPanel__stuckWordsEmpty,
+.is-dark .CommunicationSupportPanel__stuckWordsStats {
+  color: #cbd5e1;
+}
+
+.is-dark .CommunicationSupportPanel__stuckWordsItem,
+.is-dark .CommunicationSupportPanel__stuckWordsToggle,
+.is-dark .CommunicationSupportPanel__stuckWordsClearBtn {
+  background: #0f172a;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+
+@media (max-width: 480px) {
+  .CommunicationSupportPanel__stuckWordsToggle,
+  .CommunicationSupportPanel__stuckWordsClearBtn {
+    width: 100%;
+  }
+}
