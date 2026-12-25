@@ -250,6 +250,179 @@ describe('Wave 9 E04 P0 negation polarity preservation', () => {
     });
   });
 
+  test.each([
+    '不好意思',
+    '没关系',
+    '不客气',
+    '不用谢',
+    '不用客气',
+    '没问题',
+    '没有问题',
+    '没错',
+    '没事',
+    '不错',
+    '不得不',
+    '对不起',
+    '唔好意思',
+    '唔该',
+    '唔該晒',
+    '冇问题',
+    '冇事',
+    '无花果',
+    '无核小葡萄干',
+    '无障碍厕所',
+    '无菌室',
+    '无糖',
+    '无糖茶',
+    '无聊',
+    '无籽西瓜',
+    '别针',
+    '曲别针',
+    '别人',
+    '别的',
+    '未来',
+    '不丹',
+    '尿不湿',
+    '猫咪',
+    '沉没',
+    '是不是',
+    '要不要',
+    '好不好',
+    '可不可以'
+  ])(
+    'P1-1: does not misclassify polite, affirmative, interrogative or noun card %s as a negation label',
+    label => {
+      expect(isNegationExpressionLabel(label)).toBe(false);
+    }
+  );
+
+  test.each([
+    [['我', '无花果', '不要'], '我不要无花果。'],
+    [['我', '别针', '不要'], '我不要别针。'],
+    [['我', '曲别针', '不要'], '我不要曲别针。'],
+    [['我', '无核小葡萄干', '不要'], '我不要无核小葡萄干。'],
+    [['我', '无障碍厕所', '不要'], '我不要无障碍厕所。'],
+    [['我', '无菌室', '不要'], '我不要无菌室。'],
+    [['我', '无糖茶', '不要'], '我不要无糖茶。'],
+    [['我', '猫咪', '不要'], '我不要猫咪。'],
+    [['我', '未来', '不要'], '我不要未来。'],
+    [['我', '尿不湿', '不要'], '我不要尿不湿。']
+  ])(
+    'P1-1: preserves supplemented refusal reordering for %j -> %s',
+    (labels, expectedSentence) => {
+      expect(resolveSupplementedExpressionChoices(toTiles(labels))).toEqual({
+        localSentence: expectedSentence,
+        candidates: [expectedSentence],
+        needsPartnerChoice: false
+      });
+      const state = buildPartnerExpressionLoopState(toTiles(labels));
+      expect(state.originalSentence).toBe(expectedSentence);
+      expect(state.candidateSentences).toEqual([expectedSentence]);
+    }
+  );
+
+  test('P1-1: does not misfire enforceNegationPolarityGuard on polite/affirmative cards', () => {
+    expect(
+      enforceNegationPolarityGuard(['没问题'], {
+        localSentence: '好的。',
+        candidates: ['好的。'],
+        needsPartnerChoice: false
+      })
+    ).toEqual({
+      localSentence: '好的。',
+      candidates: ['好的。'],
+      needsPartnerChoice: false
+    });
+    expect(
+      enforceNegationPolarityGuard(['不客气'], {
+        localSentence: '好的。',
+        candidates: ['好的。'],
+        needsPartnerChoice: false
+      })
+    ).toEqual({
+      localSentence: '好的。',
+      candidates: ['好的。'],
+      needsPartnerChoice: false
+    });
+    expect(
+      enforceNegationPolarityGuard(['没错'], {
+        localSentence: '是的。',
+        candidates: ['是的。'],
+        needsPartnerChoice: false
+      })
+    ).toEqual({
+      localSentence: '是的。',
+      candidates: ['是的。'],
+      needsPartnerChoice: false
+    });
+  });
+
+  test.each([
+    [['我', '不要', '无花果'], '我要无花果。', '我不要无花果。'],
+    [['我', '不要', '别针'], '我要别针。', '我不要别针。'],
+    [['我', '不要', '曲别针'], '请把曲别针递给我。', '我不要曲别针。'],
+    [['我', '不要', '猫咪'], '我要猫咪。', '我不要猫咪。'],
+    [['我', '不要', '无糖茶'], '我要无糖茶。', '我不要无糖茶。'],
+    [['我', '不要', '未来'], '我要未来。', '我不要未来。'],
+    [['我', '不要', '无障碍厕所'], '我要去无障碍厕所。', '我不要无障碍厕所。'],
+    [['我', '不要', '尿不湿'], '我要尿不湿。', '我不要尿不湿。'],
+    [['我', '不要', '不丹'], '我要去不丹。', '我不要不丹。'],
+    [['我', '不要', '沉没'], '我要沉没。', '我不要沉没。'],
+    [['我', '不要', '无籽西瓜'], '无籽西瓜我要吃。', '我不要无籽西瓜。'],
+    [['我', '不要', '别院'], '我要去别院。', '我不要别院。'],
+    [['我', '不要', '未名湖'], '我要去未名湖。', '我不要未名湖。'],
+    [['我', '不要', '小咪'], '我要找小咪。', '我不要小咪。'],
+    [['我', '不要', '冷水'], '没问题，我要冷水。', '我不要冷水。'],
+    [['我', '不要', '冷水'], '不客气，我要冷水。', '我不要冷水。'],
+    [['我', '无', '无花果'], '我要无花果。', '我无无花果。'],
+    [['我', '别', '别针'], '我要别针。', '我别别针。'],
+    [['我', '未', '未来'], '我要未来。', '我未未来。'],
+    [['我', '咪', '猫咪'], '我要猫咪。', '我咪猫咪。']
+  ])(
+    'P1-2: blocks homograph polarity-bypass candidate %j (%s -> %s)',
+    (labels, flippedAffirmative, expectedFallback) => {
+      expect(hasNegationPolarityText(flippedAffirmative)).toBe(false);
+      expect(
+        enforceNegationPolarityGuard(labels, {
+          localSentence: flippedAffirmative,
+          candidates: [flippedAffirmative],
+          needsPartnerChoice: false
+        })
+      ).toEqual({
+        localSentence: expectedFallback,
+        candidates: [expectedFallback],
+        needsPartnerChoice: false
+      });
+
+      const validNegative = `我不要${labels[labels.length - 1]}。`;
+      expect(
+        enforceNegationPolarityGuard(labels, {
+          localSentence: flippedAffirmative,
+          candidates: [flippedAffirmative, validNegative],
+          needsPartnerChoice: true
+        })
+      ).toEqual({
+        localSentence: expectedFallback,
+        candidates: [validNegative],
+        needsPartnerChoice: true
+      });
+    }
+  );
+
+  test('P1-2: strips arbitrary custom non-negation object spans even when fronted at sentence start', () => {
+    expect(
+      enforceNegationPolarityGuard(['我', '不要', '无名果'], {
+        localSentence: '无名果很好吃。',
+        candidates: ['无名果很好吃。', '无名果已经洗好了。'],
+        needsPartnerChoice: true
+      })
+    ).toEqual({
+      localSentence: '我不要无名果。',
+      candidates: ['我不要无名果。'],
+      needsPartnerChoice: true
+    });
+  });
+
   test('ExpressionLoopPanel renders E04 refusal faithfully and marks C02 verbless candidates as pending clarification', async () => {
     const baseProps = {
       boards: [],

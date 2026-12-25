@@ -1,20 +1,219 @@
 // The conservative AI candidate guard is shared by Web/Taro and the standalone API.
 // These introduce the selected expression, not a new fact or speech act.
 const EXPRESSION_FRAMES = ['我的意思是：', '我想表达的是：'];
-const NEGATION_CARD_EXACT_RE = /^(?:不|不要|不想|不用|不能|不可以|不是|不对|不是这个|不要再|我不喜欢|没|没有|别|勿|未|无|唔|唔要|唔想|冇|咪)$/u;
-const NEGATION_CARD_PHRASE_RE = /^(?:(?:我|你|他|她|我们|你们|他们)?(?:不(?!好意思)|没(?!关系)|未|无|别|勿|唔|冇|咪).+|找不到|找不到了|不见了)$/u;
-const NEGATION_POLARITY_TEXT_RE = /不(?!好意思)|没(?!关系)|别|勿|未|无|唔|冇|咪/u;
+const NEGATION_CHAR_RE = /[不没未无别勿唔冇咪否]/u;
+
+const NON_NEGATION_LITERAL_TERMS = [
+  '不等边三角形',
+  '不给糖就捣蛋',
+  '无核小葡萄干',
+  '乌兹别克斯坦',
+  '无障碍厕所',
+  '无障碍开关',
+  '不好意思',
+  '不用客气',
+  '没有问题',
+  '唔好意思',
+  '唔使客气',
+  '唔使客氣',
+  '唔驶客气',
+  '唔駛客氣',
+  '可不可以',
+  '你是不是',
+  '换尿不湿',
+  '喝得不错',
+  '旗帜不丹',
+  '别针装饰',
+  '不客气',
+  '不用谢',
+  '不要紧',
+  '不碍事',
+  '不得不',
+  '不同的',
+  '尿不湿',
+  '没关系',
+  '没问题',
+  '没事儿',
+  '对不起',
+  '对唔住',
+  '對唔住',
+  '唔该晒',
+  '唔該晒',
+  '唔该你',
+  '唔該你',
+  '唔紧要',
+  '唔緊要',
+  '冇问题',
+  '冇問題',
+  '冇相干',
+  '是不是',
+  '係唔係',
+  '系唔系',
+  '要不要',
+  '要唔要',
+  '好不好',
+  '想不想',
+  '想唔想',
+  '痛不痛',
+  '痛唔痛',
+  '渴不渴',
+  '渴唔渴',
+  '饿不饿',
+  '饿唔饿',
+  '冷不冷',
+  '热不热',
+  '无障碍',
+  '无花果',
+  '无菌室',
+  '无糖茶',
+  '无线电',
+  '无阶级',
+  '无标题',
+  '无广告',
+  '巨无霸',
+  '曲别针',
+  '未成年',
+  '勿忘我',
+  '咪高峰',
+  '不丹',
+  '不同',
+  '沉没',
+  '唔该',
+  '唔該',
+  '冇事',
+  '冇嘢',
+  '无菌',
+  '无糖',
+  '无籽',
+  '无核',
+  '无骨',
+  '无刺',
+  '无框',
+  '无袖',
+  '无线',
+  '无聊',
+  '别针',
+  '别人',
+  '别的',
+  '别处',
+  '别墅',
+  '别致',
+  '别样',
+  '别称',
+  '别名',
+  '别号',
+  '别字',
+  '别离',
+  '别馆',
+  '别院',
+  '别克',
+  '别扭',
+  '特别',
+  '类别',
+  '分别',
+  '区别',
+  '识别',
+  '告别',
+  '道别',
+  '送别',
+  '性别',
+  '个别',
+  '差别',
+  '级别',
+  '判别',
+  '辨别',
+  '未来',
+  '未央',
+  '猫咪',
+  '貓咪',
+  '咪咪',
+  '妈咪',
+  '媽咪',
+  '咪表'
+].sort((left, right) => right.length - left.length);
+
+const NON_NEGATION_CARD_ONLY_TERMS = ['不谢', '不错', '不过', '没错', '没事'];
+
+const NON_NEGATION_CARD_RE = new RegExp(
+  `^(?:${[...NON_NEGATION_LITERAL_TERMS, ...NON_NEGATION_CARD_ONLY_TERMS].join(
+    '|'
+  )})$`,
+  'u'
+);
+
+const NON_NEGATION_TEXT_SPANS_RE = new RegExp(
+  [
+    ...NON_NEGATION_LITERAL_TERMS,
+    '不谢(?!谢)',
+    '不错(?!过)',
+    '没错(?![怪过失误])',
+    '没事(?!做)'
+  ].join('|'),
+  'gu'
+);
+
+const NEGATION_CARD_EXACT_RE = /^(?:不|不要|不想|不用|不能|不可以|不是|不对|不是这个|不要再|我不喜欢|没|没有|别|勿|未|无|否|唔|唔要|唔想|冇|咪)$/u;
+const NEGATION_CARD_PHRASE_RE = /^(?:(?:我|你|您|他|她|我们|你们|他们|我哋|你哋|佢|佢哋)?(?:不(?!(?:好意思|客气|用谢|用客气|谢$|要紧|碍事|错(?!过)|得不|过$|丹|等边|给糖|同$|同的$))|没(?!(?:关系|问题|有问题|错(?![怪过失误])|事儿?$))|冇(?!(?:问题|問題|事$|嘢$|相干))|唔(?!(?:好意思|[该該](?:你|晒)?$|[使驶駛]客[气氣]|[紧緊]要))|(?:无法|无需|无须)|(?:未能|未曾|尚未|还未|仍未)|(?:请)?别(?!(?:针|人|的|处|墅|致|样|称|名|号|字|离|馆|院|克|扭))|(?:请)?勿(?!忘我)|咪(?!(?:咪|表|高峰))).+|找不到|找不到了|不见了|都不|(?:我)?(?:说不出(?:话|来)|表达不了|听不(?:懂|清)|看不(?:懂|清)|睡不着|呼吸不顺|喘不过气|透不过气|精力不足|搵唔到|瞓唔[着著]))$/u;
+const NEGATION_POLARITY_TEXT_RE = /不|没|冇|唔|勿|(?:^|[^是])否(?!则)|无(?=法|需|须|[。！!？?，,\s]|$)|(?:^|[^要想吃喝拿买去找给递用把])无|未(?=能|曾|[。！!？?，,\s]|$)|(?:^|[^要想吃喝拿买去找给递用把])未|别(?=[。！!？?，,\s]|$)|(?:^|[^要把])别|(?:^|[^猫貓妈媽阿小大老白黑黄花要想吃喝拿买去找给递用把抱喂看喜欢])咪/u;
 
 export function isNegationExpressionLabel(label) {
   const text = String(label || '').trim();
-  if (!text) return false;
+  if (!text || NON_NEGATION_CARD_RE.test(text)) return false;
   return (
     NEGATION_CARD_EXACT_RE.test(text) || NEGATION_CARD_PHRASE_RE.test(text)
   );
 }
 
-export function hasNegationPolarityText(text) {
-  return NEGATION_POLARITY_TEXT_RE.test(String(text || '').trim());
+function collectNonNegationObjectSpans(labels) {
+  if (!Array.isArray(labels) || !labels.length) return [];
+  return Array.from(
+    new Set(
+      labels
+        .map(label => String(label || '').trim())
+        .filter(
+          label =>
+            label &&
+            NEGATION_CHAR_RE.test(label) &&
+            !isNegationExpressionLabel(label)
+        )
+    )
+  ).sort((left, right) => right.length - left.length);
+}
+
+function sanitizeNegationPolarityInput(text, nonNegationSpans) {
+  let sanitized = String(text || '').trim();
+  if (!sanitized) return '';
+  if (Array.isArray(nonNegationSpans) && nonNegationSpans.length) {
+    const orderedSpans = Array.from(
+      new Set(
+        nonNegationSpans
+          .map(span => String(span || '').trim())
+          .filter(span => span && NEGATION_CHAR_RE.test(span))
+      )
+    ).sort((left, right) => right.length - left.length);
+    for (const span of orderedSpans) {
+      sanitized = sanitized.split(span).join(' ');
+    }
+  }
+  return sanitized.replace(
+    NON_NEGATION_TEXT_SPANS_RE,
+    (match, offset, source) => {
+      if (
+        match === '没错' &&
+        offset > 0 &&
+        /[我你您他她它]/u.test(source[offset - 1])
+      ) {
+        return match;
+      }
+      return ' ';
+    }
+  );
+}
+
+export function hasNegationPolarityText(text, nonNegationSpans) {
+  const sanitized = sanitizeNegationPolarityInput(text, nonNegationSpans);
+  if (!sanitized) return false;
+  return NEGATION_POLARITY_TEXT_RE.test(sanitized);
 }
 
 export function enforceNegationPolarityGuard(labels, choiceResult) {
@@ -28,17 +227,23 @@ export function enforceNegationPolarityGuard(labels, choiceResult) {
     return choiceResult;
   }
 
+  const nonNegationSpans = collectNonNegationObjectSpans(normalizedLabels);
   const rawJoined = normalizedLabels.join('');
   const literalFallback = /[。.!！?？]$/.test(rawJoined)
     ? rawJoined
     : `${rawJoined}。`;
-  const safeLocal = hasNegationPolarityText(choiceResult.localSentence)
+  const safeLocal = hasNegationPolarityText(
+    choiceResult.localSentence,
+    nonNegationSpans
+  )
     ? choiceResult.localSentence
     : literalFallback;
   const rawCandidates = Array.isArray(choiceResult.candidates)
     ? choiceResult.candidates
     : [];
-  const safeCandidates = rawCandidates.filter(hasNegationPolarityText);
+  const safeCandidates = rawCandidates.filter(candidate =>
+    hasNegationPolarityText(candidate, nonNegationSpans)
+  );
 
   if (
     safeLocal === choiceResult.localSentence &&
