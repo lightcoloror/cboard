@@ -212,7 +212,18 @@ export const boardMigrations = {
       migrateDefaultBodyPainScale(state, advancedDefaultsBeforeClinicPack),
       advancedDefaultsBeforeClinicPack
     ),
-  15: state => migrateDefaultClinicPack(state, DEFAULT_BOARDS.advanced)
+  // Slot 15 is reserved for Wave 10B picture upgrades (a2a734ba) to avoid merge collision.
+  15: state => state,
+  // Runs idempotently at v16 so both v14 installations and a2a734ba@v15 installations
+  // (which skipped placeholder slot 14) receive pain scale, pastel scheme, and clinic pack.
+  16: state =>
+    migrateDefaultClinicPack(
+      migrateDefaultPastelColorScheme(
+        migrateDefaultBodyPainScale(state, DEFAULT_BOARDS.advanced),
+        DEFAULT_BOARDS.advanced
+      ),
+      DEFAULT_BOARDS.advanced
+    )
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -238,7 +249,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 15,
+    version: 16,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };

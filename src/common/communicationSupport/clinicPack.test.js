@@ -9,6 +9,7 @@ import {
   CLINIC_PACK_BOARD_ID,
   CLINIC_PACK_MEDICAL_LINK_ID,
   CLINIC_PACK_ROOT_LINK_ID,
+  PAIN_SCALE_TILE_IDS,
   defaultsBeforeClinicPack,
   defaultsBeforeSpokenVocabulary,
   migrateDefaultClinicPack
@@ -158,6 +159,36 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
       expect(tile.vocalization).not.toBe(tile.label);
     }
 
+    // Wave 10B aligned reused cards strictly use accepted transparent SVGs and retain U6 pastel colors
+    const alignedReused = [
+      ['tyj-here-hurts', 'pain-general', '#FADAD8'],
+      ['pi-home-dont-want', 'dont-want', '#FADAD8'],
+      ['pi-home-call-doctor', 'call-doctor', '#DCF2E1']
+    ];
+    for (const [tileId, assetId, expectedHex] of alignedReused) {
+      const tile = clinicBoard.tiles.find(t => t.id === tileId);
+      const expectedImage = `/symbols/tuyujia/${assetId}.svg`;
+      expect(tile).toMatchObject({
+        image: expectedImage,
+        pictogramProvider: 'tuyujia',
+        pictogramOriginalId: assetId,
+        backgroundColor: expectedHex
+      });
+      const svgPath = path.join(PUBLIC_DIR, 'symbols', 'tuyujia', `${assetId}.svg`);
+      expect(fs.existsSync(svgPath)).toBe(true);
+      const svg = fs.readFileSync(svgPath, 'utf8');
+      expect(svg).toMatch(/viewBox="0 0 128 128"/);
+      expect(svg).not.toMatch(/<script/i);
+      expect(svg).not.toMatch(/<text[\s>]/i);
+      expect(svg).not.toMatch(/<rect[^>]+fill\s*=\s*"(#fff|#ffffff|white)"/i);
+      expect(INTERNAL_CODE_RE.test(svg)).toBe(false);
+      expect(getPictogramAttribution(tile)).toMatchObject({
+        provider: 'tuyujia',
+        originalId: assetId,
+        sourceUrl: expectedImage
+      });
+    }
+
     // Body board pain scale remains untouched
     expect(
       bodyBoard.tiles.filter(t => String(t.id || '').startsWith('tyj-pain-level-'))
@@ -233,7 +264,7 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
     expect(dontUnderstand).toContain('听不懂');
   });
 
-  test('E3-T03 version 15 migration is idempotent across v11/v13/v14, preserves drafts and custom boards, and respects deletions', async () => {
+  test('E3-T03 version 16 migration is idempotent across v12/v13/v14/v15, preserves drafts and custom boards, and respects deletions', async () => {
     const { rootConfig } = createPersistenceContext({
       demoMode: true,
       storage: {
@@ -242,13 +273,14 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
         removeItem: async () => {}
       }
     });
-    expect(rootConfig.version).toBe(15);
+    expect(rootConfig.version).toBe(16);
 
     const preClinic = defaultsBeforeClinicPack(advanced);
     const preSpokenRoot = defaultsBeforeSpokenVocabulary(preClinic).find(
       b => b.id === 'root'
     );
     const preClinicMedical = preClinic.find(b => b.id === 'SkmWY6DhwpW');
+    const preClinicBody = preClinic.find(b => b.id === 'rJ3FTw2D6b');
     const draft = [{ id: 'tyj-here-hurts', label: '疼' }];
     const personalBoard = {
       id: 'personal-1',
@@ -256,20 +288,21 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
       tiles: [{ id: 'p-1', label: '自定义' }]
     };
 
-    // v14 -> v15 upgrade
+    // v14 -> v16 upgrade (already ran v14)
     const v14State = {
       _persist: { version: 14, rehydrated: true },
       board: {
         boards: [
           preClinic.find(b => b.id === 'root'),
           preClinicMedical,
+          preClinicBody,
           personalBoard
         ],
         output: draft,
         syncMeta: {}
       }
     };
-    const migrated14 = await createMigrate(boardMigrations)(v14State, 15);
+    const migrated14 = await createMigrate(boardMigrations)(v14State, 16);
     expect(
       migrated14.board.boards.some(b => b.id === CLINIC_PACK_BOARD_ID)
     ).toBe(true);
@@ -289,8 +322,82 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
     );
     // Strict idempotency
     expect(migrateDefaultClinicPack(migrated14, advanced)).toBe(migrated14);
+    expect(boardMigrations[16](migrated14)).toBe(migrated14);
 
-    // v12 -> v15 with pre-spoken-vocab + legacy colors (exercises v13 -> v14 -> v15 chain)
+    // v15 -> v16 upgrade (simulates a2a734ba@v15 device that skipped placeholder slot 14:
+    // missing tyj-pain-level-1..5 and still using legacy colors)
+    const toLegacyColors = tiles =>
+      tiles.map(t => ({
+        ...t,
+        backgroundColor: t.loadBoard ? 'rgb(187, 222, 251)' : 'rgb(255, 241, 118)'
+      }));
+    const v15BodyBase = toLegacyColors(
+      preClinicBody.tiles.filter(t => !PAIN_SCALE_TILE_IDS.includes(t.id))
+    );
+    const v15State = {
+      _persist: { version: 15, rehydrated: true },
+      board: {
+        boards: [
+          {
+            ...preClinic.find(b => b.id === 'root'),
+            tiles: toLegacyColors(preClinic.find(b => b.id === 'root').tiles)
+          },
+          {
+            ...preClinicMedical,
+            tiles: toLegacyColors(preClinicMedical.tiles)
+          },
+          {
+            ...preClinicBody,
+            tiles: v15BodyBase
+          },
+          personalBoard
+        ],
+        output: draft,
+        syncMeta: {}
+      }
+    };
+    const migrated15 = await createMigrate(boardMigrations)(v15State, 16);
+    expect(
+      migrated15.board.boards.some(b => b.id === CLINIC_PACK_BOARD_ID)
+    ).toBe(true);
+    const migrated15Root = migrated15.board.boards.find(b => b.id === 'root');
+    expect(
+      migrated15Root.tiles.some(t => t.id === CLINIC_PACK_ROOT_LINK_ID)
+    ).toBe(true);
+    expect(
+      migrated15Root.tiles.find(t => t.id === 'SkBQMRqpX5t-').backgroundColor
+    ).toBe('#FADAD8');
+    expect(
+      migrated15.board.boards
+        .find(b => b.id === 'SkmWY6DhwpW')
+        .tiles.some(t => t.id === CLINIC_PACK_MEDICAL_LINK_ID)
+    ).toBe(true);
+    const migrated15Body = migrated15.board.boards.find(b => b.id === 'rJ3FTw2D6b');
+    expect(
+      PAIN_SCALE_TILE_IDS.every(id =>
+        migrated15Body.tiles.some(t => t.id === id)
+      )
+    ).toBe(true);
+    const migrated15Clinic = migrated15.board.boards.find(
+      b => b.id === CLINIC_PACK_BOARD_ID
+    );
+    expect(
+      migrated15Clinic.tiles.find(t => t.id === 'tyj-here-hurts').image
+    ).toBe('/symbols/tuyujia/pain-general.svg');
+    expect(
+      migrated15Clinic.tiles.find(t => t.id === 'pi-home-dont-want').image
+    ).toBe('/symbols/tuyujia/dont-want.svg');
+    expect(
+      migrated15Clinic.tiles.find(t => t.id === 'pi-home-call-doctor').image
+    ).toBe('/symbols/tuyujia/call-doctor.svg');
+    expect(migrated15.board.output).toBe(draft);
+    expect(migrated15.board.boards.find(b => b.id === 'personal-1')).toBe(
+      personalBoard
+    );
+    // Strict idempotency on repeat v16 run
+    expect(boardMigrations[16](migrated15)).toBe(migrated15);
+
+    // v12 -> v16 with pre-spoken-vocab + legacy colors (exercises v13 -> v14 -> v15 -> v16 chain)
     const legacyColorRoot = {
       ...preSpokenRoot,
       tiles: preSpokenRoot.tiles.map(t => ({
@@ -306,7 +413,7 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
         syncMeta: {}
       }
     };
-    const migrated12 = await createMigrate(boardMigrations)(v12State, 15);
+    const migrated12 = await createMigrate(boardMigrations)(v12State, 16);
     expect(
       migrated12.board.boards.some(b => b.id === CLINIC_PACK_BOARD_ID)
     ).toBe(true);
@@ -316,9 +423,9 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
         .tiles.some(t => t.id === CLINIC_PACK_ROOT_LINK_ID)
     ).toBe(true);
     expect(migrated12.board.output).toBe(draft);
-    expect(boardMigrations[15](migrated12)).toBe(migrated12);
+    expect(boardMigrations[16](migrated12)).toBe(migrated12);
 
-    // v13 -> v15 with post-v13 legacy colors
+    // v13 -> v16 with post-v13 legacy colors
     const v13Root = preClinic.find(b => b.id === 'root');
     const v13State = {
       _persist: { version: 13, rehydrated: true },
@@ -337,7 +444,7 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
         syncMeta: {}
       }
     };
-    const migrated13 = await createMigrate(boardMigrations)(v13State, 15);
+    const migrated13 = await createMigrate(boardMigrations)(v13State, 16);
     expect(
       migrated13.board.boards.some(b => b.id === CLINIC_PACK_BOARD_ID)
     ).toBe(true);
@@ -347,7 +454,7 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
         .tiles.some(t => t.id === CLINIC_PACK_ROOT_LINK_ID)
     ).toBe(true);
     expect(migrated13.board.output).toBe(draft);
-    expect(boardMigrations[15](migrated13)).toBe(migrated13);
+    expect(boardMigrations[16](migrated13)).toBe(migrated13);
 
     // Respects syncMeta.isDeleted
     const deletedState = {

@@ -21,6 +21,9 @@ const TUYUJIA_BUNDLED_VECTOR_IDS = [
   'say-it-again',
   'hand-to-me',
   'feel-cold',
+  'dont-want',
+  'pain-general',
+  'call-doctor',
   'pain-scale-1-none',
   'pain-scale-2-mild',
   'pain-scale-3-moderate',
@@ -374,6 +377,16 @@ function buildDeclaredPublicAttribution(value) {
     return buildBundledAttribution({
       id: originalId,
       image: `/symbols/${provider}/${originalId}`
+    });
+  }
+
+  if (
+    provider === 'tuyujia' &&
+    TUYUJIA_BUNDLED_VECTOR_IDS.includes(originalId)
+  ) {
+    return buildBundledAttribution({
+      id: originalId,
+      image: `/symbols/tuyujia/${originalId}.svg`
     });
   }
 

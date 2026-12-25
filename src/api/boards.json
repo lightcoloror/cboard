@@ -7378,24 +7378,24 @@
           "english": "hurt",
           "vocalization": "我这里疼",
           "standaloneVocalization": true,
-          "image": "/symbols/arasaac/picinterpreter-care/2367.png",
+          "image": "/symbols/tuyujia/pain-general.svg",
           "communicationSynonyms": "疼痛,痛,这里疼",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "pain-general",
           "backgroundColor": "#FADAD8"
         },
         {
           "label": "不要",
           "vocalization": "不要",
-          "image": "/symbols/arasaac/picinterpreter-care/11595.png",
+          "image": "/symbols/tuyujia/dont-want.svg",
           "id": "pi-home-dont-want",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "不想,不需要,不用",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "11595"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "dont-want"
         },
         {
           "id": "tyj-clinic-pause",
@@ -7459,13 +7459,13 @@
         {
           "label": "请叫医生",
           "vocalization": "请叫医生",
-          "image": "/symbols/arasaac/picinterpreter-care/32085.png",
+          "image": "/symbols/tuyujia/call-doctor.svg",
           "id": "pi-home-call-doctor",
           "backgroundColor": "#DCF2E1",
           "communicationSynonyms": "叫医生,找医生",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32085"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "call-doctor"
         },
         {
           "label": "我要喝水",
