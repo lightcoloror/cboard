@@ -18,6 +18,7 @@ import {
   getReceiverShareImageKind,
   projectReceiverShareItems
 } from '../../../common/communicationSupport/receiverSharePrivacy';
+import { attachExternalInputLifecycle, handleDialogInput } from '../externalInputGuard';
 import FullScreenDialog, {
   FullScreenDialogContent
 } from '../../UI/FullScreenDialog';
@@ -222,19 +223,19 @@ export default function ReceiverDisplay({
     .filter(item => item.details);
 
   useEffect(() => {
-    const stopWhenHidden = () => {
-      if (document.hidden) {
-        if (onStop) onStop();
+    if (!open) return undefined;
+    return attachExternalInputLifecycle({
+      onSafeSuspend: reason => {
+        onStop?.();
+        if (reason !== 'hidden') return;
         invalidateShare();
         setSharePreview(null);
         setPrivateSelections([]);
         setIsSharing(false);
         setShareNotice('');
       }
-    };
-    document.addEventListener('visibilitychange', stopWhenHidden);
-    return () => document.removeEventListener('visibilitychange', stopWhenHidden);
-  }, [onStop, invalidateShare]);
+    });
+  }, [open, onStop, invalidateShare]);
 
   useEffect(() => {
     const el = screenRef.current;
@@ -366,6 +367,24 @@ export default function ReceiverDisplay({
     onClose();
   }
 
+  function saveReceiverAnswer(value) {
+    if (value.rejected) {
+      closeSharePreview();
+      setShareNotice('');
+    }
+    return onAnswer(value);
+  }
+
+  function handleReceiverInput(event) {
+    const canReject = !readOnly && !repairMode && displayMode !== 'single' &&
+      onAnswer && groups.length > 0 && !answer?.rejected;
+    handleDialogInput(event, {
+      onBack: handleClose,
+      onStop,
+      onReject: canReject ? () => saveReceiverAnswer({ rejected: true }) : undefined
+    });
+  }
+
   function beginRepair(event) {
     if (!onRepairScope) {
       handleFeedback(RECEIVER_PATIENT_FEEDBACK.notUnderstood, event);
@@ -460,7 +479,7 @@ export default function ReceiverDisplay({
   );
 
   return (
-    <FullScreenDialog open={open} onClose={handleClose} title={title}
+    <FullScreenDialog open={open} onClose={handleClose} onDialogKeyDown={handleReceiverInput} title={title}
       titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
       transition="fade" transitionDuration={0}
       contentRef={screenRef}
@@ -652,13 +671,7 @@ export default function ReceiverDisplay({
           <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴核对这次「不」指哪一张图。</span></p>}
         {open && !repairMode && displayMode !== 'single' && (readOnly || onAnswer) && <ReceiverChoice key={speechText}
           groups={groups} saved={answer} readOnly={readOnly}
-          onSave={value => {
-            if (value.rejected) {
-              closeSharePreview();
-              setShareNotice('');
-            }
-            return onAnswer(value);
-          }} />}
+          onSave={saveReceiverAnswer} />}
         {!repairMode && attributedItems.length > 0 && (
           <details className="CommunicationSupportPanel__displayAttribution">
             <summary className="CommunicationSupportPanel__iconStatus">

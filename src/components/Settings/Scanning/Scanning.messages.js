@@ -48,11 +48,11 @@ export default defineMessages({
   scannerManualStrategy: {
     id: 'cboard.components.Settings.Scanning.scannerManualStrategy',
     defaultMessage:
-      'Scanner advances with space bar key, press enter to select an item.'
+      'Space or arrow keys move the scan. Enter selects, Backspace goes back, Delete rejects and F8 stops speech.'
   },
   scannerAutomaticStrategy: {
     id: 'cboard.components.Settings.Scanning.scannerAutomaticStrategy',
     defaultMessage:
-      'Scanner will iterate over elements, press any key to select them.'
+      'The scanner moves automatically. Enter selects, Backspace goes back, Delete rejects and F8 stops speech.'
   }
 });

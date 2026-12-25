@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import ExpressImeIcon from './ExpressImeIcons';
+import { shouldIgnoreKeyEvent } from './externalInputGuard';
 
 const SWIPE_THRESHOLD_PX = 24;
 
@@ -102,6 +103,7 @@ export default function AsymmetricModeSwitch({
   }
 
   function handleKeyDown(event) {
+    if (shouldIgnoreKeyEvent(event)) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       toggle();

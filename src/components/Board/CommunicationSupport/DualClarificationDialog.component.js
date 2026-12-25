@@ -41,6 +41,10 @@ import { recordStuckWord } from '../../../common/communicationSupport/stuckWords
 import ExplanationModeSwitcher from './ExplanationModeSwitcher.component';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import PatientVisualIcon from './PatientVisualIcons';
+import {
+  attachExternalInputLifecycle,
+  handleDialogInput
+} from '../externalInputGuard';
 
 export const MAX_CLARIFY_INPUT_LENGTH = 80;
 export const CLARIFY_IDLE_GUIDANCE_MS = 60000;
@@ -1372,6 +1376,18 @@ export default function DualClarificationDialog({
 
   const partnerInputLength = Array.from(partnerInput.trim()).length;
 
+  useEffect(() => {
+    if (!open) return undefined;
+    return attachExternalInputLifecycle({ onSafeSuspend: stopLocalAudioAndVoice });
+  }, [open, stopLocalAudioAndVoice]);
+
+  const handleDialogKeyDown = event =>
+    handleDialogInput(event, {
+      onBack: handleRequestClose,
+      onReject: status !== 'confirmed' ? handleRejectNo : undefined,
+      onStop: handleStopSpeech
+    });
+
   if (!open) return null;
 
   return (
@@ -1385,6 +1401,8 @@ export default function DualClarificationDialog({
         style: { backgroundColor: '#f4f7f6', opacity: 1 }
       }}
       aria-labelledby="dual-clarification-title"
+      disableEscapeKeyDown
+      onKeyDown={handleDialogKeyDown}
     >
       <div className="DualClarification__root">
         {/* Segment 0: Fixed 56px Topbar */}

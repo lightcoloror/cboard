@@ -22,6 +22,11 @@ import {
 } from '../../../common/communicationSupport/shareExpressionPhrase';
 import { subscribeSpeechInterruption } from '../../../providers/SpeechProvider/speechInterruption';
 import messages from '../Board.messages';
+import {
+  hasOpenDialog,
+  isEditableTarget,
+  shouldIgnoreKeyEvent
+} from '../externalInputGuard';
 import { showNotification } from '../../Notifications/Notifications.actions';
 import { isAndroid } from '../../../cordova-util';
 
@@ -455,12 +460,23 @@ export class OutputContainer extends Component {
   };
 
   handleRepeatLastSpokenSentence = event => {
+    if (
+      event.defaultPrevented ||
+      shouldIgnoreKeyEvent(event) ||
+      isEditableTarget(event.target) ||
+      event.target?.closest?.('.Board--receiveMode') ||
+      hasOpenDialog()
+    ) {
+      return;
+    }
     const Z_KEY_CODE = 90;
     const Y_KEY_CODE = 89;
+    const lowerKey = String(event.key || '').toLowerCase();
+    const isZ = lowerKey === 'z' || event.keyCode === Z_KEY_CODE;
+    const isY = lowerKey === 'y' || event.keyCode === Y_KEY_CODE;
     const { output } = this.props;
     if (
-      ((event.ctrlKey && event.shiftKey && event.keyCode === Z_KEY_CODE) ||
-        (event.ctrlKey && event.keyCode === Y_KEY_CODE)) &&
+      ((event.ctrlKey && event.shiftKey && isZ) || (event.ctrlKey && isY)) &&
       !!output.length
     ) {
       const isLastSpokenSymbol = (element, index) => {

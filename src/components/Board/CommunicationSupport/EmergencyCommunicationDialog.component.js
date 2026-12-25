@@ -11,6 +11,10 @@ import {
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
 import PatientVisualIcon from './PatientVisualIcons';
+import {
+  attachExternalInputLifecycle,
+  handleDialogInput
+} from '../externalInputGuard';
 
 export default function EmergencyCommunicationDialog({
   open,
@@ -26,14 +30,26 @@ export default function EmergencyCommunicationDialog({
   const speechRun = useRef(0);
 
   useEffect(() => {
-    if (!open) {
-      setSelected(null);
-      setSpeechFailure(null);
-      setStoppedNotice(false);
-      setFailedImages({});
-    }
-    return () => { speechRun.current += 1; };
+    if (open) return () => { speechRun.current += 1; };
+    setSelected(null);
+    setSpeechFailure(null);
+    setStoppedNotice(false);
+    setFailedImages({});
+    return () => {
+      speechRun.current += 1;
+    };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !selected || stoppedNotice) return undefined;
+    return attachExternalInputLifecycle({
+      onSafeSuspend: () => {
+        speechRun.current += 1;
+        onStop?.();
+        setStoppedNotice(true);
+      }
+    });
+  }, [open, onStop, selected, stoppedNotice]);
 
   function stopSpeech() {
     speechRun.current += 1;
@@ -72,15 +88,31 @@ export default function EmergencyCommunicationDialog({
     });
   }
 
+  function handleDialogKeyDown(event) {
+    handleDialogInput(event, {
+      isSpeaking: Boolean(selected && !stoppedNotice),
+      onBack: closeDialog,
+      onStop: () => {
+        stopSpeech();
+        setSpeechFailure(null);
+        setStoppedNotice(true);
+      }
+    });
+  }
+
   return (
     <Dialog
       {...instantBoardDialog}
       transitionDuration={0}
       fullScreen
-      PaperProps={{ style: { backgroundColor: '#ffffff', opacity: 1 } }}
+      PaperProps={{
+        style: { backgroundColor: '#ffffff', opacity: 1 }
+      }}
       BackdropProps={{ style: { backgroundColor: '#283d37', opacity: 1 } }}
       open={open}
       onClose={closeDialog}
+      disableEscapeKeyDown
+      onKeyDown={handleDialogKeyDown}
       aria-labelledby="communication-emergency-title"
     >
       <div

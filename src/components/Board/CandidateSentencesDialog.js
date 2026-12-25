@@ -4,6 +4,9 @@ import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 import {
+  handleDialogInput
+} from './externalInputGuard';
+import {
   buildExpressionClarificationChoices,
   generateCommunicationCandidateSentences,
   isNegationExpressionLabel
@@ -831,6 +834,14 @@ export default function CandidateSentencesDialog({
     [getSavedScrollTop]
   );
 
+  const handleDialogKeyDown = event =>
+    handleDialogInput(event, {
+      isSpeaking,
+      onBack: onClose,
+      onStop: onStopSpeech,
+      onReject: !confirmedId && !rejected ? onRejectAll : undefined
+    });
+
   if (!open) return null;
 
   const lockedItem = candidates.find(item => item.id === confirmedId) || null;
@@ -852,6 +863,8 @@ export default function CandidateSentencesDialog({
       onClose={onClose}
       aria-labelledby="expression-candidates-title"
       className="ExpressImeOverlayDialog"
+      disableEscapeKeyDown
+      onKeyDown={handleDialogKeyDown}
     >
       <div className="ExpressImeCandPage">
         <header className="ExpressImeFullscreen__head">

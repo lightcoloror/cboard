@@ -21,6 +21,7 @@ FullScreenDialog.propTypes = {
   title: PropTypes.oneOfType([PropTypes.string, PropTypes.node]),
   titleId: PropTypes.string,
   onClose: PropTypes.func,
+  onDialogKeyDown: PropTypes.func,
   onSubmit: PropTypes.func,
   closeOnSubmit: PropTypes.bool,
   classes: PropTypes.object.isRequired,
@@ -102,6 +103,7 @@ function FullScreenDialog(props) {
     buttons,
     disableSubmit,
     onClose,
+    onDialogKeyDown,
     onSubmit,
     closeOnSubmit,
     transition = transitions.UP,
@@ -123,6 +125,8 @@ function FullScreenDialog(props) {
       TransitionComponent={getTransition(transition)}
       transitionDuration={transitionDuration}
       onClose={onClose}
+      disableEscapeKeyDown={Boolean(onDialogKeyDown)}
+      {...(onDialogKeyDown ? { onKeyDown: onDialogKeyDown } : {})}
     >
       <AppBar className={classes.appBar}>
         <Toolbar disableGutters>

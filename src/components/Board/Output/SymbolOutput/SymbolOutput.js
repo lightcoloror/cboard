@@ -436,18 +436,21 @@ class SymbolOutput extends PureComponent {
       symbols.length > 0 &&
       !(symbols.length === 1 && symbols[0].type === 'live' && !symbols[0].label);
     const isEmpty = !symbols.length || !hasMeaningfulSymbols;
-    const activeStop = Boolean(isSpeaking || isScannerActive);
+    const activeStop = Boolean(isSpeaking || (isScannerActive && isEmpty));
     const { selectedIndex, dragIndex, dragOverIndex, moreSheetOpen } = this.state;
     const selectedSymbol =
       Number.isInteger(selectedIndex) && symbols[selectedIndex]
         ? symbols[selectedIndex]
         : null;
 
-    const speakAriaLabel = isScannerActive
-      ? '停止扫描'
-      : isSpeaking
-      ? '停止播报'
-      : '播报当前句';
+    const speakAriaLabel =
+      isSpeaking && isScannerActive
+        ? '停止播报和扫描'
+        : isSpeaking
+        ? '停止播报'
+        : isScannerActive && isEmpty
+        ? '停止扫描'
+        : '播报当前句';
 
     const actions = {
       emergency: (
@@ -477,10 +480,13 @@ class SymbolOutput extends PureComponent {
             aria-label={speakAriaLabel}
             disabled={!activeStop && isEmpty}
             onClick={() => {
-              if (isScannerActive && onDeactivateScanner) {
-                onDeactivateScanner();
-              } else if (isSpeaking && onStop) {
-                onStop();
+              if (activeStop) {
+                if (isSpeaking && onStop) {
+                  onStop();
+                }
+                if (isScannerActive && onDeactivateScanner) {
+                  onDeactivateScanner();
+                }
               } else if (onPlay && !isEmpty) {
                 onPlay();
               }

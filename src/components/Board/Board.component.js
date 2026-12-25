@@ -1,6 +1,5 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
-import keycode from 'keycode';
 import classNames from 'classnames';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import { Scanner, Scannable } from 'react-scannable';
@@ -44,6 +43,21 @@ import { WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
 
 import ExpressImeIcon from './ExpressImeIcons';
 import AsymmetricModeSwitch from './AsymmetricModeSwitch';
+import {
+  EXTERNAL_INPUT_ACTIONS,
+  SAFE_SCANNER_ADVANCE_KEYCODES,
+  SAFE_SCANNER_MOVE_BACK_KEYCODES,
+  SAFE_SCANNER_SELECT_KEYCODES,
+  attachExternalInputLifecycle,
+  consumeInput,
+  handleFocusAction,
+  hasOpenDialog,
+  isInsideDialog,
+  isEditableTarget,
+  isEscapeKey,
+  resolveExternalInputAction,
+  shouldIgnoreKeyEvent
+} from './externalInputGuard';
 import FullScreenSentenceDialog from './FullScreenSentenceDialog';
 import DraftRecoveryModal from './DraftRecoveryModal';
 import CandidateSentencesDialog, {
@@ -438,6 +452,10 @@ export class Board extends Component {
     this.fixedBoardContainerRef = React.createRef();
     this.phrasesScrollerRef = React.createRef();
     this.boardRootRef = React.createRef();
+    this.scanEscapeCount = 0;
+    this.lastScanEscape = 0;
+    this.scannerRef = React.createRef();
+    this.scannerInputTarget = document.createElement('div');
     this.zoneAContentRef = React.createRef();
     this.lastObservedScrollTop = 0;
     this.toastTimer = null;
@@ -522,6 +540,12 @@ export class Board extends Component {
     );
     this.wakeLockController = createScreenWakeLockController();
     this.syncWakeLock();
+    window.addEventListener('keydown', this.handleExternalInputKeyDown, true);
+    window.addEventListener('click', this.handleScannerPointerInput, true);
+    window.addEventListener('contextmenu', this.handleScannerPointerInput, true);
+    this.stopExternalInputLifecycle = attachExternalInputLifecycle({
+      onSafeSuspend: reason => this.handleSafeExternalSuspend(reason)
+    });
   }
 
   componentDidUpdate(previousProps, previousState) {
@@ -684,6 +708,15 @@ export class Board extends Component {
     this.clearTouchScroll();
     this.stopWaitingUpdates?.();
     this.stopWaitingUpdates = null;
+    this.stopExternalInputLifecycle?.();
+    this.stopExternalInputLifecycle = null;
+    window.removeEventListener(
+      'keydown',
+      this.handleExternalInputKeyDown,
+      true
+    );
+    window.removeEventListener('click', this.handleScannerPointerInput, true);
+    window.removeEventListener('contextmenu', this.handleScannerPointerInput, true);
     this.unsubscribeConversationChanges?.();
     clearTimeout(this.predictionQuestionTimer);
     clearTimeout(this.toastTimer);
@@ -1805,6 +1838,7 @@ export class Board extends Component {
   };
 
   stopAllSpeech = (silent = false) => {
+    this.cancelAutoCountdown(false);
     clearTimeout(this.localSpeakTimer);
     if (this.props.cancelSpeech) {
       this.props.cancelSpeech();
@@ -2191,7 +2225,6 @@ export class Board extends Component {
   };
 
   handleRejectAllCandidates = () => {
-    this.cancelAutoCountdown(false);
     this.stopAllSpeech(true);
     this.setState({
       candidatesRejected: true,
@@ -2627,10 +2660,112 @@ export class Board extends Component {
     if (onFocusTile) onFocusTile(tileId, board.id);
   };
 
-  handleBoardKeyUp = event => {
-    const { onRequestPreviousBoard } = this.props;
-    if (event.keyCode === keycode('esc') && onRequestPreviousBoard) {
-      onRequestPreviousBoard();
+  handleSafeExternalSuspend = reason => {
+    this.scanEscapeCount = 0;
+    this.stopAllSpeech(true);
+    if (this.isEffectiveScannerActive()) {
+      this.handleDeactivateScanner(false);
+      if (
+        reason === 'gamepad-disconnected' ||
+        reason === 'hid-disconnected'
+      ) {
+        this.showToast('检测到外部输入设备断开，已安全停止扫描与播报', 'undo');
+      }
+    }
+  };
+
+  isBoardScannerActive = () =>
+    this.isEffectiveScannerActive() &&
+    !this.isAnyOverlayLocked() &&
+    this.state.coreMode !== 'receive';
+
+  handleScannerPointerInput = event => {
+    // Scanner clicks dispatched on its selected control are non-cancelable.
+    if (!event.cancelable || !this.isBoardScannerActive() ||
+        !(event.target instanceof Node) || isEditableTarget(event.target) ||
+        hasOpenDialog() || !this.boardRootRef.current?.contains(event.target)) return;
+    consumeInput(event);
+    this.scannerInputTarget.dispatchEvent(new Event(event.type, { cancelable: true }));
+  };
+
+  handleExternalInputKeyDown = event => {
+    const root = this.boardRootRef.current;
+    if (!root || !(event.target instanceof Node) ||
+        (!root.contains(event.target) && event.target !== document.body)) return;
+    if (this.isAnyOverlayLocked() || isInsideDialog(event.target) || hasOpenDialog()) return;
+
+    const isScannerActive = this.isBoardScannerActive();
+    const isSpeaking = this.props.isSpeaking || this.state.localSpeaking;
+    const action = resolveExternalInputAction(event, {
+      isScannerActive,
+      isSpeaking,
+      allowSpaceNext: isScannerActive || this.state.coreMode === 'receive'
+    });
+
+    if (action === EXTERNAL_INPUT_ACTIONS.STOP_SPEECH) {
+      consumeInput(event);
+      this.stopAllSpeech(false);
+      return;
+    }
+    if (isEditableTarget(event.target)) return;
+    if (shouldIgnoreKeyEvent(event)) {
+      if (event.repeat) consumeInput(event);
+      return;
+    }
+    if (action === EXTERNAL_INPUT_ACTIONS.BACK) {
+      this.scanEscapeCount = 0;
+      const scanner = this.scannerRef.current;
+      if (isScannerActive && scanner?.state.selectedPath.length) {
+        consumeInput(event);
+        scanner.reset();
+      } else if (this.state.coreMode === 'receive') {
+        consumeInput(event);
+        this.setCoreMode('express', true);
+      } else if (this.props.onRequestPreviousBoard && !this.props.disableBackButton) {
+        consumeInput(event);
+        this.props.onRequestPreviousBoard();
+      }
+      return;
+    }
+
+    // Tab keeps native focus navigation available for controls outside the scan tree.
+    if (event.key === 'Tab') {
+      this.scanEscapeCount = 0;
+      return;
+    }
+    if (isScannerActive) {
+      if (isEscapeKey(event) && !event.ctrlKey && !event.altKey &&
+          !event.metaKey && !event.shiftKey) {
+        consumeInput(event);
+        const now = Date.now();
+        this.scanEscapeCount = now - this.lastScanEscape > 600
+          ? 1
+          : this.scanEscapeCount + 1;
+        this.lastScanEscape = now;
+        if (this.scanEscapeCount === 4) {
+          this.scanEscapeCount = 0;
+          this.handleDeactivateScanner(false);
+        }
+        return;
+      }
+      this.scanEscapeCount = 0;
+      const manual = this.props.scannerSettings.strategy === 'manual';
+      const scannerKeys = manual
+        ? { select: 13, next: 32, prev: 37 }
+        : { select: 13 };
+      const keyCode = scannerKeys[action];
+      if (keyCode) {
+        // Feed the legacy scanner only explicit actions. Its automatic strategy
+        // selects on every key it receives and reads the legacy keyCode field.
+        consumeInput(event);
+        this.scannerInputTarget.dispatchEvent(
+          new KeyboardEvent('keydown', { keyCode, cancelable: true })
+        );
+        return;
+      }
+    }
+    if (this.state.coreMode === 'receive') {
+      handleFocusAction(event, root, action);
     }
   };
 
@@ -2935,36 +3070,40 @@ export class Board extends Component {
                   </div>
                 </div>
                 <div className="Board__phraseActs">
-                  <button
-                    type="button"
-                    className="Board__phraseActBtn"
-                    onClick={() => {
-                      const nextTokens = tokens.length
-                        ? tokens.map(t => ({ ...t }))
-                        : [
-                            {
-                              id: phraseItem.id || 'phrase',
-                              label: phraseItem.sentence,
-                              image: ''
-                            }
-                          ];
-                      if (this.props.changeOutput) {
-                        this.props.changeOutput(nextTokens);
-                      }
-                      this.showToast('已填入输出句栏', 'check');
-                    }}
-                  >
-                    <ExpressImeIcon kind="upIn" size={16} />
-                    <span>上屏</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="Board__phraseActBtn Board__phraseActBtn--play"
-                    onClick={() => this.speakText(phraseItem.sentence)}
-                  >
-                    <ExpressImeIcon kind="speak" size={16} />
-                    <span>播报</span>
-                  </button>
+                  <Scannable>
+                    <button
+                      type="button"
+                      className="Board__phraseActBtn"
+                      onClick={() => {
+                        const nextTokens = tokens.length
+                          ? tokens.map(t => ({ ...t }))
+                          : [
+                              {
+                                id: phraseItem.id || 'phrase',
+                                label: phraseItem.sentence,
+                                image: ''
+                              }
+                            ];
+                        if (this.props.changeOutput) {
+                          this.props.changeOutput(nextTokens);
+                        }
+                        this.showToast('已填入输出句栏', 'check');
+                      }}
+                    >
+                      <ExpressImeIcon kind="upIn" size={16} />
+                      <span>上屏</span>
+                    </button>
+                  </Scannable>
+                  <Scannable>
+                    <button
+                      type="button"
+                      className="Board__phraseActBtn Board__phraseActBtn--play"
+                      onClick={() => this.speakText(phraseItem.sentence)}
+                    >
+                      <ExpressImeIcon kind="speak" size={16} />
+                      <span>播报</span>
+                    </button>
+                  </Scannable>
                 </div>
               </div>
             );
@@ -3134,9 +3273,17 @@ export class Board extends Component {
 
     return (
       <Scanner
-        active={effectiveScannerActive}
+        ref={this.scannerRef}
+        active={Boolean(this.isBoardScannerActive())}
+        target={this.scannerInputTarget}
         iterationInterval={this.props.scannerSettings.delay}
         strategy={this.props.scannerSettings.strategy}
+        advanceKeyCodes={SAFE_SCANNER_ADVANCE_KEYCODES}
+        moveBackKeyCodes={SAFE_SCANNER_MOVE_BACK_KEYCODES}
+        selectKeyCodes={SAFE_SCANNER_SELECT_KEYCODES}
+        autoDeactivateCount={0}
+        selectDebounceTime={0}
+        onSelect={(_, item) => item.node.focus?.()}
         onDeactivation={() => this.handleDeactivateScanner(false)}
       >
         <div
@@ -3174,48 +3321,52 @@ export class Board extends Component {
               aria-hidden={auxiliaryCollapsed ? 'true' : undefined}
             >
               <header className="Board__zoneABar">
-                <button
-                  type="button"
-                  id="btnBoardMenu"
-                  className="Board__menuBtn"
-                  aria-label={
-                    this.state.hasWaitingUpdate
-                      ? '更多菜单，有新版本'
-                      : '更多菜单'
-                  }
-                  onClick={() => {
-                    this.refreshLocalStores();
-                    this.setState({ menuDrawerOpen: true });
-                  }}
-                >
-                  <ExpressImeIcon kind="menu" size={24} />
-                  {this.state.hasWaitingUpdate && (
-                    <span className="Board__menuUpdateDot" aria-hidden="true" />
-                  )}
-                </button>
-                <AsymmetricModeSwitch
-                  id="boardCoreModeSwitch"
-                  className="Board__coreModeSwitch"
-                  ariaLabel="双核心模式切换：点击或左右滑动切换他点图帮他说与我说出图给他看"
-                  value={this.state.coreMode}
-                  leftOption={{
-                    key: 'express',
-                    label: '他点图，帮他说',
-                    ariaLabel: '他点图，帮他说',
-                    activeIcon: 'expressFlow',
-                    inactiveIcon: 'expressCompact',
-                    className: 'ExpressImeSwitch__seg--express'
-                  }}
-                  rightOption={{
-                    key: 'receive',
-                    label: '我说，出图给他看',
-                    ariaLabel: '我说，出图给他看',
-                    activeIcon: 'receiveFlow',
-                    inactiveIcon: 'receiveCompact',
-                    className: 'ExpressImeSwitch__seg--receive'
-                  }}
-                  onChange={nextMode => this.setCoreMode(nextMode, true)}
-                />
+                <Scannable disabled={auxiliaryCollapsed}>
+                  <button
+                    type="button"
+                    id="btnBoardMenu"
+                    className="Board__menuBtn"
+                    aria-label={
+                      this.state.hasWaitingUpdate
+                        ? '更多菜单，有新版本'
+                        : '更多菜单'
+                    }
+                    onClick={() => {
+                      this.refreshLocalStores();
+                      this.setState({ menuDrawerOpen: true });
+                    }}
+                  >
+                    <ExpressImeIcon kind="menu" size={24} />
+                    {this.state.hasWaitingUpdate && (
+                      <span className="Board__menuUpdateDot" aria-hidden="true" />
+                    )}
+                  </button>
+                </Scannable>
+                <Scannable disabled={auxiliaryCollapsed}>
+                  <AsymmetricModeSwitch
+                    id="boardCoreModeSwitch"
+                    className="Board__coreModeSwitch"
+                    ariaLabel="双核心模式切换：点击或左右滑动切换他点图帮他说与我说出图给他看"
+                    value={this.state.coreMode}
+                    leftOption={{
+                      key: 'express',
+                      label: '他点图，帮他说',
+                      ariaLabel: '他点图，帮他说',
+                      activeIcon: 'expressFlow',
+                      inactiveIcon: 'expressCompact',
+                      className: 'ExpressImeSwitch__seg--express'
+                    }}
+                    rightOption={{
+                      key: 'receive',
+                      label: '我说，出图给他看',
+                      ariaLabel: '我说，出图给他看',
+                      activeIcon: 'receiveFlow',
+                      inactiveIcon: 'receiveCompact',
+                      className: 'ExpressImeSwitch__seg--receive'
+                    }}
+                    onChange={nextMode => this.setCoreMode(nextMode, true)}
+                  />
+                </Scannable>
               </header>
             </div>
           </div>
@@ -3357,7 +3508,7 @@ export class Board extends Component {
           </section>
 
           {/* L2: Zone B Permanent Output Bar (B1 64px + B2 56px 5-Key Sticky Row) */}
-          <Scannable>
+          <Scannable disabled={this.props.displaySettings.hideOutputActive}>
             <div
               hidden={isReceiveMode ? true : undefined}
               className={classNames('Board__output', 'Board__zoneB', {
@@ -3419,15 +3570,17 @@ export class Board extends Component {
             </button>
             {hasSelectedOutput ? (
               <>
-                <button
-                  type="button"
-                  id="btnOrganizeSentence"
-                  className="Board__zoneCOrganizeBtn"
-                  onClick={this.handleOpenCandidates}
-                >
-                  <ExpressImeIcon kind="spark" size={20} />
-                  <span>整理成句</span>
-                </button>
+                <Scannable>
+                  <button
+                    type="button"
+                    id="btnOrganizeSentence"
+                    className="Board__zoneCOrganizeBtn"
+                    onClick={this.handleOpenCandidates}
+                  >
+                    <ExpressImeIcon kind="spark" size={20} />
+                    <span>整理成句</span>
+                  </button>
+                </Scannable>
                 {clarificationSignal.shouldHighlight && (
                   <button
                     type="button"
@@ -3482,29 +3635,31 @@ export class Board extends Component {
             aria-label="图库键盘与常用句"
           >
             <div className="Board__zoneDSwitchWrap" ref={this.dModeSwitchRef}>
-              <AsymmetricModeSwitch
-                id="boardDZoneSwitch"
-                className="Board__dModeSwitch"
-                ariaLabel="切换图库与常用句：点击或左右滑动"
-                value={this.state.dTab}
-                leftOption={{
-                  key: 'keyboard',
-                  label: activeGalleryName,
-                  ariaLabel: activeGalleryName,
-                  activeIcon: 'galleryGrid',
-                  inactiveIcon: 'galleryGrid',
-                  className: 'ExpressImeSwitch__seg--gallery'
-                }}
-                rightOption={{
-                  key: 'phrases',
-                  label: '常用句',
-                  ariaLabel: '常用句',
-                  activeIcon: 'savedPhrases',
-                  inactiveIcon: 'savedPhrases',
-                  className: 'ExpressImeSwitch__seg--phrases'
-                }}
-                onChange={this.setDTab}
-              />
+              <Scannable>
+                <AsymmetricModeSwitch
+                  id="boardDZoneSwitch"
+                  className="Board__dModeSwitch"
+                  ariaLabel="切换图库与常用句：点击或左右滑动"
+                  value={this.state.dTab}
+                  leftOption={{
+                    key: 'keyboard',
+                    label: activeGalleryName,
+                    ariaLabel: activeGalleryName,
+                    activeIcon: 'galleryGrid',
+                    inactiveIcon: 'galleryGrid',
+                    className: 'ExpressImeSwitch__seg--gallery'
+                  }}
+                  rightOption={{
+                    key: 'phrases',
+                    label: '常用句',
+                    ariaLabel: '常用句',
+                    activeIcon: 'savedPhrases',
+                    inactiveIcon: 'savedPhrases',
+                    className: 'ExpressImeSwitch__seg--phrases'
+                  }}
+                  onChange={this.setDTab}
+                />
+              </Scannable>
             </div>
 
             {toast}
@@ -3605,7 +3760,7 @@ export class Board extends Component {
                   isNavigationButtonsOnTheSide={isNavigationButtonsOnTheSide}
                 />
               )}
-              <Scannable>
+              <Scannable disabled={this.state.dTab !== 'keyboard'}>
                 <div
                   id="BoardTilesContainer"
                   tabIndex={-1}
@@ -3615,7 +3770,6 @@ export class Board extends Component {
                       navigationSettings.bigScrollButtonsActive &&
                       isNavigationButtonsOnTheSide
                   })}
-                  onKeyUp={this.handleBoardKeyUp}
                   onKeyDownCapture={this.handleDZoneKeyDown}
                   onScroll={this.handleDZoneScroll}
                   onWheel={this.handleDZoneWheel}
@@ -3750,6 +3904,7 @@ export class Board extends Component {
             updateFailed={this.state.updateFailed}
             onSafeUpdate={this.handleSafeUpdate}
             onClose={() => this.setState({ menuDrawerOpen: false })}
+            onStopSpeech={() => this.stopAllSpeech(false)}
             galleries={this.getAvailableGalleries()}
             activeGalleryId={
               this.getAvailableGalleries().find(

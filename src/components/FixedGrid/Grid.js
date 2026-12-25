@@ -3,6 +3,11 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 
 import GridBase from './GridBase';
+import {
+  hasOpenDialog,
+  isEditableTarget,
+  isInsideDialog
+} from '../Board/externalInputGuard';
 import styles from './Grid.module.css';
 
 function chunks(array, size) {
@@ -41,7 +46,7 @@ function Grid(props) {
 
   const gridClassName = classNames(styles.grid, className);
 
-  const findPressedArrow = event => {
+  const findPressedArrow = (event, { prevent = true } = {}) => {
     const code = event.code;
     const right = code === 'ArrowRight';
     const left = code === 'ArrowLeft';
@@ -49,8 +54,8 @@ function Grid(props) {
     const down = code === 'ArrowDown';
 
     if (!(right || left || up || down)) return null;
-    event.preventDefault();
     if (event.repeat) return null;
+    if (prevent) event.preventDefault();
     return { right, left, up, down };
   };
 
@@ -156,11 +161,25 @@ function Grid(props) {
 
   useEffect(() => {
     const manageKeyDown = event => {
-      if (findPressedArrow(event)) {
+      if (
+        event.defaultPrevented ||
+        isEditableTarget(event.target) ||
+        isInsideDialog(event.target) ||
+        hasOpenDialog()
+      ) {
+        return;
+      }
+      const gridEl = fixedRef?.current;
+      if (gridEl && gridEl.closest?.('[hidden], .Board--receiveMode')) {
+        return;
+      }
+      if (event.target !== window && event.target !== document.body &&
+          gridEl && !gridEl.contains(event.target)) return;
+      if (findPressedArrow(event, { prevent: false })) {
         const focusIsNotOnTile = () => {
           const activeElement = document.activeElement;
           const activeElementChildsArray = Array.from(
-            activeElement?.childNodes
+            activeElement?.childNodes || []
           );
           if (
             activeElementChildsArray.find(
@@ -173,8 +192,11 @@ function Grid(props) {
 
         if (focusIsNotOnTile()) {
           const focusFirstTile = () => {
-            const firstTile = document.getElementsByClassName('Tile')[0];
+            const firstTile = gridEl
+              ? gridEl.getElementsByClassName('Tile')[0]
+              : document.getElementsByClassName('Tile')[0];
             if (!firstTile) return;
+            event.preventDefault();
             firstTile.focus();
             setFocusPositionFromFocusedButton(firstTile);
           };
@@ -189,7 +211,7 @@ function Grid(props) {
     return () => {
       window.removeEventListener('keydown', manageKeyDown);
     };
-  }, []);
+  }, [fixedRef]);
 
   useEffect(
     () => {
