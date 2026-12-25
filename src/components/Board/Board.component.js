@@ -3301,6 +3301,7 @@ export class Board extends Component {
               );
               this.speakText(item.text);
             }}
+            onStopSpeech={() => this.stopAllSpeech(false)}
             onRejectAll={this.handleRejectAllCandidates}
             onUndoReject={this.handleUndoRejectCandidates}
             onEscalateClarify={() => this.handleOpenClarification('candidates')}

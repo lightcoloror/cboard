@@ -720,6 +720,7 @@ export default function CandidateSentencesDialog({
   onShowCandidatePaged,
   onSaveConfirmedPhrase,
   onSpeakConfirmed,
+  onStopSpeech,
   onRejectAll,
   onUndoReject,
   onEscalateClarify
@@ -734,6 +735,7 @@ export default function CandidateSentencesDialog({
   if (!open) return null;
 
   const lockedItem = candidates.find(item => item.id === confirmedId) || null;
+  const isSpeakingNonAudition = Boolean(isSpeaking && !auditionId && onStopSpeech);
   const showClarifyRecommendation = Boolean(
     highlightClarification && !confirmedId && !rejected
   );
@@ -791,6 +793,24 @@ export default function CandidateSentencesDialog({
             </button>
           )}
         </header>
+
+        {isSpeakingNonAudition && (
+          <div className="ExpressImeSpeechStopBar" role="status" aria-live="polite">
+            <span className="ExpressImeSpeechStopBar__status">
+              <ExpressImeIcon kind="speak" size={18} />
+              <span>正在播报</span>
+            </span>
+            <button
+              type="button"
+              className="ExpressImeSpeechStopBtn"
+              aria-label="停止播报"
+              onClick={onStopSpeech}
+            >
+              <ExpressImeIcon kind="stop" size={18} />
+              <span>停止播报</span>
+            </button>
+          </div>
+        )}
 
         <div
           ref={restoreScrollOnMount}
@@ -910,11 +930,22 @@ export default function CandidateSentencesDialog({
               <div className="ExpressImeConfirmedGrid">
                 <button
                   type="button"
-                  className="ExpressImeModalBtn ExpressImeModalBtn--primary"
-                  onClick={() => onSpeakConfirmed(lockedItem)}
+                  className={
+                    isSpeakingNonAudition
+                      ? 'ExpressImeModalBtn ExpressImeModalBtn--speaking'
+                      : 'ExpressImeModalBtn ExpressImeModalBtn--primary'
+                  }
+                  onClick={() =>
+                    isSpeakingNonAudition
+                      ? onStopSpeech()
+                      : onSpeakConfirmed(lockedItem)
+                  }
                 >
-                  <ExpressImeIcon kind="speak" size={20} />
-                  <span>播报这句</span>
+                  <ExpressImeIcon
+                    kind={isSpeakingNonAudition ? 'stop' : 'speak'}
+                    size={20}
+                  />
+                  <span>{isSpeakingNonAudition ? '停止播报' : '播报这句'}</span>
                 </button>
                 <button
                   type="button"
@@ -1178,6 +1209,7 @@ CandidateSentencesDialog.propTypes = {
   onShowCandidatePaged: PropTypes.func.isRequired,
   onSaveConfirmedPhrase: PropTypes.func.isRequired,
   onSpeakConfirmed: PropTypes.func.isRequired,
+  onStopSpeech: PropTypes.func,
   onRejectAll: PropTypes.func.isRequired,
   onUndoReject: PropTypes.func.isRequired,
   onEscalateClarify: PropTypes.func.isRequired
@@ -1195,6 +1227,7 @@ CandidateSentencesDialog.defaultProps = {
   autoReadEnabled: false,
   countdownSec: 0,
   totalCountdownSec: 5,
+  onStopSpeech: null,
 
   onScrollPositionChange: null
 };

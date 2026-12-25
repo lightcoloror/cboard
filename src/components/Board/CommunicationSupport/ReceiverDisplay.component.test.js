@@ -318,3 +318,142 @@ test('marks a repeated picture by occurrence and keeps cancel and whole-group re
   expect(submit).toHaveBeenLastCalledWith(null, expect.anything());
   whole.unmount();
 });
+
+test('Wave 13F: keeps flip restore control upright outside scroll viewport, prevents 360px AppBar wrap, and inverts flipped wheel/drag scroll', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const postcss = require('postcss');
+
+  const fsCss = postcss.parse(
+    fs.readFileSync(
+      path.join(__dirname, '../../UI/FullScreenDialog/FullScreenDialog.css'),
+      'utf8'
+    )
+  );
+  const compactToolbarRules = [];
+  const compactTitleRules = [];
+  fsCss.walkRules(rule => {
+    if (rule.parent.params === '(max-width: 420px)') {
+      if (rule.selector.includes('receiver-live-display-title')) {
+        const decls = {};
+        rule.walkDecls(({ prop, value }) => {
+          decls[prop] = value;
+        });
+        if (rule.selector.includes('MuiToolbar-root')) {
+          compactToolbarRules.push(decls);
+        } else if (rule.selector.endsWith('.FullScreenDialog__title')) {
+          compactTitleRules.push(decls);
+        }
+      }
+    }
+  });
+  expect(compactToolbarRules[0]).toMatchObject({ 'flex-wrap': 'nowrap' });
+  expect(compactTitleRules[0]).toMatchObject({
+    flex: '1 1 0',
+    'min-width': '0',
+    overflow: 'hidden'
+  });
+
+  const shallowWrapper = shallow(
+    <ReceiverDisplay
+      open
+      title="给对方看"
+      items={[{ id: 'water', label: '水', image: '/water.svg' }]}
+      feedbackQuestion="明白吗"
+      understoodLabel="明白"
+      notUnderstoodLabel="没明白"
+      repeatRequestedLabel="再说一次"
+      onClose={jest.fn()}
+      onFeedback={jest.fn()}
+      onReplay={jest.fn()}
+    />
+  );
+  expect(shallowWrapper.find(FullScreenDialog).prop('buttons')).toBeUndefined();
+  expect(shallowWrapper.find(FullScreenDialog).prop('subHeader')).toBeTruthy();
+
+  const wrapper = mount(
+    <ReceiverDisplay
+      open
+      title="给对方看"
+      items={[
+        { id: 'me', label: '我', image: '/symbols/me.svg' },
+        { id: 'water', label: '水', image: '/symbols/water.svg' }
+      ]}
+      speechText="我 水"
+      feedbackQuestion="明白吗"
+      understoodLabel="明白"
+      notUnderstoodLabel="没明白"
+      repeatRequestedLabel="再说一次"
+      onClose={jest.fn()}
+      onFeedback={jest.fn()}
+      onReplay={jest.fn()}
+    />
+  );
+  try {
+    const flipBtn = () => wrapper.find('button[aria-label="面对面翻转展示"]');
+    expect(flipBtn().text()).toContain('翻给对面看');
+    // Flip bar lives OUTSIDE the scrollable/rotated viewport
+    expect(
+      wrapper.find('.CommunicationSupportPanel__displayFlipBar').closest('.CommunicationSupportPanel__displayViewport--flipped')
+    ).toHaveLength(0);
+
+    flipBtn().simulate('click');
+    wrapper.update();
+    expect(flipBtn().text()).toContain('恢复同向');
+    expect(flipBtn().hasClass('is-active')).toBe(true);
+    const flippedViewport = wrapper
+      .find('.CommunicationSupportPanel__displayViewport--flipped')
+      .getDOMNode();
+    expect(
+      wrapper.find('.CommunicationSupportPanel__displayFlipBar').getDOMNode().parentElement
+    ).not.toBe(flippedViewport);
+
+    // Inverted vertical wheel scroll in flipped mode
+    Object.defineProperty(flippedViewport, 'scrollHeight', {
+      configurable: true,
+      value: 900
+    });
+    Object.defineProperty(flippedViewport, 'clientHeight', {
+      configurable: true,
+      value: 400
+    });
+    flippedViewport.scrollTop = 100;
+    const wheelEvent = new WheelEvent('wheel', {
+      deltaY: 60,
+      cancelable: true
+    });
+    flippedViewport.dispatchEvent(wheelEvent);
+    expect(wheelEvent.defaultPrevented).toBe(true);
+    expect(flippedViewport.scrollTop).toBe(40);
+
+    // Inverted horizontal drag in scroll mode while flipped
+    wrapper
+      .find('button')
+      .filterWhere(n => n.text() === '拖动查看')
+      .simulate('click');
+    const track = wrapper
+      .find('.CommunicationSupportPanel__displayOverlay--scroll')
+      .getDOMNode();
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 800 });
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 300 });
+    track.scrollLeft = 100;
+    track.setPointerCapture = jest.fn();
+    wrapper
+      .find('.CommunicationSupportPanel__displayOverlay--scroll')
+      .simulate('pointerDown', { pointerId: 3, pointerType: 'mouse', button: 0, clientX: 200 });
+    wrapper
+      .find('.CommunicationSupportPanel__displayOverlay--scroll')
+      .simulate('pointerMove', { pointerId: 3, clientX: 160 });
+    expect(track.scrollLeft).toBe(60);
+
+    // 1-tap restore
+    flipBtn().simulate('click');
+    wrapper.update();
+    expect(flipBtn().text()).toContain('翻给对面看');
+    expect(
+      wrapper.find('.CommunicationSupportPanel__displayViewport--flipped')
+    ).toHaveLength(0);
+  } finally {
+    wrapper.unmount();
+  }
+});

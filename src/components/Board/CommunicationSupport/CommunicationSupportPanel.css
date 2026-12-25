@@ -3718,7 +3718,28 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 .CommunicationSupportPanel__receiverTopActions {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 8px;
+}
+
+@media (max-width: 420px) {
+  .CommunicationSupportPanel__receiverTopActions {
+    gap: 4px;
+  }
+
+  .CommunicationSupportPanel__receiverStop.MuiButton-root {
+    min-width: 48px;
+    min-height: 48px;
+    margin: 4px 0;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+
+  .CommunicationSupportPanel__rxSosBtn {
+    min-width: 60px;
+    padding: 0 8px;
+    gap: 4px;
+  }
 }
 
 .CommunicationSupportPanel__rxMetaRow {
@@ -4180,6 +4201,7 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   position: absolute;
   top: 5px;
   right: 5px;
+  z-index: 2;
   width: 22px;
   height: 22px;
   border-radius: 99px;
@@ -4187,6 +4209,13 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   color: #ffffff;
   display: grid;
   place-items: center;
+}
+
+@media (max-width: 400px) {
+  .DualClarification__optCard {
+    font-size: 14px;
+    padding: 14px 4px 8px;
+  }
 }
 
 .DualClarification__confirmedBox {
@@ -4221,8 +4250,28 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 
 .DualClarification__confirmedActs {
   display: grid;
-  grid-template-columns: 1fr 1.2fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.DualClarification__returnConfirmBtn {
+  grid-column: 1 / -1;
+  min-width: 48px;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 2px solid #0f4d41;
+  background: #146152;
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .DualClarification__speakBtn,
@@ -4244,8 +4293,8 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 
 .DualClarification__speakBtn {
   border: 2px solid #146152;
-  background: #146152;
-  color: #ffffff;
+  background: #ffffff;
+  color: #146152;
 }
 
 .DualClarification__overturnBtn {
@@ -4337,13 +4386,86 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   gap: 6px;
 }
 
-.DualClarification__partnerHead {
+.DualClarification__partnerBar.is-collapsed {
+  padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px));
+}
+
+.DualClarification__partnerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.DualClarification__partnerBody[hidden] {
+  display: none;
+}
+
+.DualClarification__partnerCollapsedRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.DualClarification__partnerToggleBtn,
+.DualClarification__partnerStopBtn {
+  min-width: 48px;
+  min-height: 48px;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.DualClarification__partnerToggleBtn {
+  flex: 1 1 auto;
+  border: 1.5px solid #9ec5df;
+  background: #ffffff;
+  color: #12497a;
+}
+
+.DualClarification__partnerStopBtn {
+  flex: 0 0 auto;
+  border: 1.5px solid #991b1b;
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+.DualClarification__partnerHead {
+  display: flex;
   align-items: center;
   gap: 5px;
   font-size: 12px;
   font-weight: 800;
   color: #12497a;
+}
+
+.DualClarification__partnerCollapseBtn {
+  margin-left: auto;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #9ec5df;
+  background: #ffffff;
+  color: #12497a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .DualClarification__partnerRow {
@@ -4421,13 +4543,13 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 }
 
 @media (max-height: 500px) {
-  .DualClarification__partnerBar {
+  .DualClarification__partnerBody {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
 
   .DualClarification__partnerHead,
-  .DualClarification__partnerBar > [role='status'] {
+  .DualClarification__partnerBody > [role='status'] {
     grid-column: 1 / -1;
   }
 }
@@ -4564,7 +4686,38 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   width: 100%;
 }
 
+.CommunicationSupportPanel__displayFlipBar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  background: #f4f8fc;
+  border-bottom: 1px solid #d7e5f2;
+  box-sizing: border-box;
+}
+
+.CommunicationSupportPanel__displayFlipBar.is-active {
+  background: #e6eff8;
+  border-bottom-color: #9ec5df;
+}
+
+.CommunicationSupportPanel__displayFlipStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #12497a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .CommunicationSupportPanel__displayFlipBtn {
+  flex: 0 0 auto;
   min-width: 48px;
   min-height: 48px;
   padding: 6px 12px;

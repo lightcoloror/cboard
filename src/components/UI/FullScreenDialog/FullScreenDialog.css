@@ -62,3 +62,35 @@
   box-sizing: border-box;
   max-width: 100%;
 }
+
+@media (max-width: 420px) {
+  [aria-labelledby='receiver-live-display-title']
+    [class*='FullScreenDialog-appBar']
+    .MuiToolbar-root,
+  [aria-labelledby='receiver-history-display-title']
+    [class*='FullScreenDialog-appBar']
+    .MuiToolbar-root {
+    flex-wrap: nowrap;
+    padding-right: 6px;
+    gap: 2px;
+  }
+
+  [aria-labelledby='receiver-live-display-title'] .FullScreenDialog__title,
+  [aria-labelledby='receiver-history-display-title'] .FullScreenDialog__title {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  [aria-labelledby='receiver-live-display-title']
+    .FullScreenDialog__title
+    .MuiTypography-root,
+  [aria-labelledby='receiver-history-display-title']
+    .FullScreenDialog__title
+    .MuiTypography-root {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

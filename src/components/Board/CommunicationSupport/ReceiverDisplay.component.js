@@ -236,6 +236,19 @@ export default function ReceiverDisplay({
     return () => document.removeEventListener('visibilitychange', stopWhenHidden);
   }, [onStop, invalidateShare]);
 
+  useEffect(() => {
+    const el = screenRef.current;
+    if (!open || !flipped || !el) return undefined;
+    const handleWheel = event => {
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      if (maxScroll <= 2) return;
+      event.preventDefault();
+      el.scrollTop = Math.min(maxScroll, Math.max(0, el.scrollTop - event.deltaY));
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, [open, flipped]);
+
   function changeReading(index) {
     if (onStop) onStop();
     closeSharePreview();
@@ -268,8 +281,10 @@ export default function ReceiverDisplay({
 
   function moveDrag(event) {
     const drag = dragRef.current;
-    if (drag?.pointerId === event.pointerId)
-      event.currentTarget.scrollLeft = drag.left + drag.x - event.clientX;
+    if (drag?.pointerId === event.pointerId) {
+      const deltaX = drag.x - event.clientX;
+      event.currentTarget.scrollLeft = drag.left + (flipped ? -deltaX : deltaX);
+    }
   }
 
   function isSharePreviewCurrent(preview) {
@@ -421,28 +436,42 @@ export default function ReceiverDisplay({
     </div>
   ) : undefined;
 
+  const flipBar = (
+    <div
+      className={`CommunicationSupportPanel__displayFlipBar${flipped ? ' is-active' : ''}`}
+      role="region"
+      aria-label="面对面翻转控制"
+    >
+      <span className="CommunicationSupportPanel__displayFlipStatus">
+        <PatientVisualIcon kind={flipped ? 'flip' : 'eye'} size={16} />
+        <span>{flipped ? '已倒置给对面看' : '正向展示'}</span>
+      </span>
+      <button
+        type="button"
+        className={`CommunicationSupportPanel__displayFlipBtn${flipped ? ' is-active' : ''}`}
+        aria-pressed={flipped}
+        aria-label="面对面翻转展示"
+        onClick={() => setFlipped(prev => !prev)}
+      >
+        <PatientVisualIcon kind="flip" size={18} />
+        <span>{flipped ? '恢复同向' : '翻给对面看'}</span>
+      </button>
+    </div>
+  );
+
   return (
     <FullScreenDialog open={open} onClose={handleClose} title={title}
       titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
       transition="fade" transitionDuration={0}
       contentRef={screenRef}
       contentClassName={flipped ? 'CommunicationSupportPanel__displayViewport--flipped' : undefined}
+      subHeader={flipBar}
       buttons={topButtons}>
       <FullScreenDialogContent className="CommunicationSupportPanel__displayScreen">
         <div className="CommunicationSupportPanel__displayScreenInner">
         <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">
           <div className="CommunicationSupportPanel__readingHead">
             <p className="CommunicationSupportPanel__originalText">{speechText}</p>
-            <button
-              type="button"
-              className={`CommunicationSupportPanel__displayFlipBtn${flipped ? ' is-active' : ''}`}
-              aria-pressed={flipped}
-              aria-label="面对面翻转展示"
-              onClick={() => setFlipped(prev => !prev)}
-            >
-              <PatientVisualIcon kind="flip" size={18} />
-              <span>{flipped ? '恢复同向' : '翻给对面看'}</span>
-            </button>
           </div>
           {historyNotice && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={18} /><span>{historyNotice}</span></p>}
           {historyActions && <div className="CommunicationSupportPanel__actions">{historyActions}</div>}

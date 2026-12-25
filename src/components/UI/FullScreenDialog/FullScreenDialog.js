@@ -27,6 +27,7 @@ FullScreenDialog.propTypes = {
   className: PropTypes.string,
   contentClassName: PropTypes.string,
   contentRef: PropTypes.object,
+  subHeader: PropTypes.node,
   transitionDuration: PropTypes.number,
   children: PropTypes.node
 };
@@ -107,6 +108,7 @@ function FullScreenDialog(props) {
     transitionDuration,
     contentClassName,
     contentRef,
+    subHeader,
     fullWidth
   } = props;
 
@@ -157,6 +159,7 @@ function FullScreenDialog(props) {
           )}
         </Toolbar>
       </AppBar>
+      {subHeader}
       <div
         ref={contentRef}
         className={[dark ? classes.containerDark : classes.container, contentClassName].filter(Boolean).join(' ')}

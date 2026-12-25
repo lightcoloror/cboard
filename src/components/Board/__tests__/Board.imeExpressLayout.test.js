@@ -1633,4 +1633,126 @@ describe('Board accessibility settings', () => {
 
     wrapper.unmount();
   });
+
+  test('Wave 13F: Board.css truncates ExpressImeFullscreen__title cleanly under 360px and CandidateSentencesDialog exposes 1-tap stop in confirmed playback state', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const postcss = require('postcss');
+    const css = postcss.parse(
+      fs.readFileSync(path.join(__dirname, '..', 'Board.css'), 'utf8')
+    );
+
+    const baseRules = new Map();
+    const compactRules = new Map();
+    css.walkRules(rule => {
+      const targetMap =
+        rule.parent.type === 'root'
+          ? baseRules
+          : rule.parent.params === '(max-width: 420px)'
+          ? compactRules
+          : null;
+      if (!targetMap) return;
+      rule.selectors.forEach(selector => {
+        const decls = targetMap.get(selector) || {};
+        rule.walkDecls(({ prop, value }) => {
+          decls[prop] = value;
+        });
+        targetMap.set(selector, decls);
+      });
+    });
+
+    expect(baseRules.get('.ExpressImeFullscreen__title')).toMatchObject({
+      'min-width': '0',
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis',
+      'white-space': 'nowrap'
+    });
+    expect(baseRules.get('.ExpressImeFullscreen__title > span')).toMatchObject({
+      'min-width': '0',
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis'
+    });
+    expect(compactRules.get('.ExpressImeFullscreen__title')).toMatchObject({
+      flex: '1 1 auto',
+      'min-width': '0',
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis'
+    });
+    expect(
+      compactRules.get('.ExpressImeFullscreen__head .ExpressImeTopBtn')
+    ).toMatchObject({
+      flex: '0 0 auto',
+      'min-width': '48px',
+      padding: '0 6px'
+    });
+
+    const onStopSpeech = jest.fn();
+    const onSpeakConfirmed = jest.fn();
+    const noop = jest.fn();
+    const symbols = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'water', label: '水', image: '/water.svg' }
+    ];
+    const candidates = [
+      { id: 'c1', text: '我想喝水。', tag: '自然口语', tokens: symbols }
+    ];
+    const dialog = mount(
+      <CandidateSentencesDialog
+        open
+        symbols={symbols}
+        candidates={candidates}
+        confirmedId="c1"
+        auditionId={null}
+        isSpeaking
+        onClose={noop}
+        onRefreshBatch={noop}
+        onToggleAutoRead={noop}
+        onStartAutoCountdown={noop}
+        onCancelAutoCountdown={noop}
+        onAuditionCandidate={noop}
+        onConfirmCandidate={noop}
+        onOverturnConfirmation={noop}
+        onShowCandidatePaged={noop}
+        onSaveConfirmedPhrase={noop}
+        onSpeakConfirmed={onSpeakConfirmed}
+        onStopSpeech={onStopSpeech}
+        onRejectAll={noop}
+        onUndoReject={noop}
+        onEscalateClarify={noop}
+      />
+    );
+    try {
+      const stopBarBtn = dialog.find('.ExpressImeSpeechStopBtn');
+      expect(stopBarBtn).toHaveLength(1);
+      expect(stopBarBtn.text()).toContain('停止播报');
+
+      const confirmedSpeakBtn = dialog.find(
+        '.ExpressImeConfirmedGrid .ExpressImeModalBtn--speaking'
+      );
+      expect(confirmedSpeakBtn).toHaveLength(1);
+      expect(confirmedSpeakBtn.text()).toContain('停止播报');
+
+      stopBarBtn.simulate('click');
+      confirmedSpeakBtn.simulate('click');
+      expect(onStopSpeech).toHaveBeenCalledTimes(2);
+      expect(onSpeakConfirmed).not.toHaveBeenCalled();
+      assertAllPatientControlsIconPairedAndClean(document.body);
+    } finally {
+      dialog.unmount();
+    }
+
+    const board = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }}
+        boards={[{ id: 'root', name: '默认图库', tiles: [] }]}
+        output={symbols}
+      />
+    );
+    const stopSpy = jest.spyOn(board.instance(), 'stopAllSpeech');
+    board.find(CandidateSentencesDialog).prop('onStopSpeech')();
+    expect(stopSpy).toHaveBeenCalledWith(false);
+    board.unmount();
+  });
 });

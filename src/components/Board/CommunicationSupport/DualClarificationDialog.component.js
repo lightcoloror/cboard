@@ -217,6 +217,7 @@ export default function DualClarificationDialog({
   const [status, setStatus] = useState('waiting');
   const [confirmedItem, setConfirmedItem] = useState(null);
   const [notice, setNotice] = useState('');
+  const [partnerExpanded, setPartnerExpanded] = useState(false);
   const [showFlipPager, setShowFlipPager] = useState(false);
   const [canPageUp, setCanPageUp] = useState(false);
   const [canPageDown, setCanPageDown] = useState(false);
@@ -320,6 +321,7 @@ export default function DualClarificationDialog({
       setStatus('waiting');
       setConfirmedItem(null);
       setNotice('');
+      setPartnerExpanded(false);
       beforeFlipScrollRef.current = null;
       if (mainRef.current) mainRef.current.scrollTop = 0;
     },
@@ -565,7 +567,8 @@ export default function DualClarificationDialog({
     confirmedActiveRef.current = true;
     setConfirmedItem(target);
     setStatus('confirmed');
-    setNotice('TA 本人已锁定确认，随时可点「改口」。');
+    setPartnerExpanded(false);
+    setNotice('TA 本人已锁定确认，随时可点「用这句返回」或「改口」。');
   }
 
   function handleRejectNo() {
@@ -650,7 +653,11 @@ export default function DualClarificationDialog({
     }
     dragRef.current = null;
     suppressClickRef.current = false;
-    setFlipped(!flipped);
+    const nextFlipped = !flipped;
+    if (nextFlipped && options.length > 0) {
+      setPartnerExpanded(false);
+    }
+    setFlipped(nextFlipped);
   }
 
   function handleWheel(event) {
@@ -753,6 +760,9 @@ export default function DualClarificationDialog({
     : '热水、温水还是冷水？';
 
   const partnerInputLength = Array.from(partnerInput.trim()).length;
+  const shouldCollapsePartner =
+    (status === 'confirmed' || (flipped && options.length > 0)) &&
+    !partnerExpanded;
 
   if (!open) return null;
 
@@ -778,7 +788,7 @@ export default function DualClarificationDialog({
             aria-label="返回原页面"
           >
             <PatientVisualIcon kind="back" size={18} />
-            <span>返回</span>
+            <span>{status === 'confirmed' ? '完成返回' : '返回'}</span>
           </button>
           <h2
             id="dual-clarification-title"
@@ -1084,6 +1094,14 @@ export default function DualClarificationDialog({
                 <div className="DualClarification__confirmedActs">
                   <button
                     type="button"
+                    className="DualClarification__returnConfirmBtn"
+                    onClick={handleRequestClose}
+                  >
+                    <PatientVisualIcon kind="yes" size={20} />
+                    <span>用这句返回</span>
+                  </button>
+                  <button
+                    type="button"
                     className="DualClarification__speakBtn"
                     onClick={() =>
                       onSpeak?.(
@@ -1137,6 +1155,7 @@ export default function DualClarificationDialog({
               <button
                 type="button"
                 className="DualClarification__keyBtn DualClarification__keyBtn--no"
+                disabled={status === 'confirmed'}
                 onClick={handleRejectNo}
               >
                 <PatientVisualIcon kind="no" size={26} />
@@ -1145,6 +1164,7 @@ export default function DualClarificationDialog({
               <button
                 type="button"
                 className="DualClarification__keyBtn DualClarification__keyBtn--other"
+                disabled={status === 'confirmed'}
                 onClick={handleSwapOther}
               >
                 <PatientVisualIcon kind="swap" size={26} />
@@ -1231,82 +1251,129 @@ export default function DualClarificationDialog({
 
         {/* Segment 3: Compact Bottom Caregiver Assist Area (zero canned phrases, zero patient keyboard) */}
         <footer
-          className="DualClarification__partnerBar"
+          className={`DualClarification__partnerBar${
+            shouldCollapsePartner ? ' is-collapsed' : ''
+          }`}
+          data-collapsed={shouldCollapsePartner ? 'true' : 'false'}
           aria-label="家属协助出对比图区"
         >
-          <div className="DualClarification__partnerHead">
-            <PatientVisualIcon kind="clarify" size={16} />
-            <span>家属协助 · {routeHint}</span>
-            {partnerInputLength > MAX_CLARIFY_INPUT_LENGTH && (
-              <span
-                className="DualClarification__partnerLimitWarn"
-                data-testid="dual-clarify-char-count"
+          {shouldCollapsePartner && (
+            <div className="DualClarification__partnerCollapsedRow">
+              <button
+                type="button"
+                className="DualClarification__partnerToggleBtn"
+                aria-expanded="false"
+                onClick={() => setPartnerExpanded(true)}
               >
-                {partnerInputLength} / {MAX_CLARIFY_INPUT_LENGTH}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            className={`DualClarification__partnerMic${
-              speech?.isListening ? ' is-listening' : ''
-            }`}
-            onClick={handlePartnerVoice}
-            disabled={status === 'confirmed'}
-          >
-            <PatientVisualIcon
-              kind={speech?.isListening ? 'stop' : 'mic'}
-              size={30}
-            />
-            <span>
-              {speech?.isListening ? '正在听 · 停止' : '按一下，对着说'}
-            </span>
-          </button>
-          {speech?.error && (
-            <span role="status">语音暂不可用，可以在下面打字出图。</span>
+                <PatientVisualIcon kind="clarify" size={18} />
+                <span>
+                  {status === 'confirmed'
+                    ? '展开家属区'
+                    : '家属换一组 / 输入'}
+                </span>
+              </button>
+              {onCancelSpeech && (
+                <button
+                  type="button"
+                  className="DualClarification__partnerStopBtn"
+                  aria-label="停止语音"
+                  onClick={stopLocalAudioAndVoice}
+                >
+                  <PatientVisualIcon kind="stop" size={18} />
+                  <span>停止语音</span>
+                </button>
+              )}
+            </div>
           )}
-          <div className="DualClarification__partnerRow">
-            <input
-              ref={partnerInputRef}
-              type="text"
-              className="DualClarification__partnerInput"
-              value={partnerInput}
-              placeholder={promptExample}
-              disabled={status === 'confirmed'}
-              aria-label={routeHint}
-              onCompositionStart={() => {
-                isComposingRef.current = true;
-              }}
-              onCompositionEnd={() => {
-                isComposingRef.current = false;
-              }}
-              onChange={event => {
-                invalidateVoice();
-                setPartnerInput(event.target.value);
-                setOptions([]);
-                setPickedIndex(null);
-              }}
-              onKeyDown={event => {
-                if (
-                  event.key === 'Enter' &&
-                  !isComposingRef.current &&
-                  !event.nativeEvent?.isComposing &&
-                  event.keyCode !== 229
-                ) {
-                  event.preventDefault();
-                  handlePartnerGenerate();
-                }
-              }}
-            />
+          <div
+            className="DualClarification__partnerBody"
+            hidden={shouldCollapsePartner}
+          >
+            <div className="DualClarification__partnerHead">
+              <PatientVisualIcon kind="clarify" size={16} />
+              <span>家属协助 · {routeHint}</span>
+              {partnerInputLength > MAX_CLARIFY_INPUT_LENGTH && (
+                <span
+                  className="DualClarification__partnerLimitWarn"
+                  data-testid="dual-clarify-char-count"
+                >
+                  {partnerInputLength} / {MAX_CLARIFY_INPUT_LENGTH}
+                </span>
+              )}
+              {(status === 'confirmed' || (flipped && options.length > 0)) && (
+                <button
+                  type="button"
+                  className="DualClarification__partnerCollapseBtn"
+                  aria-expanded="true"
+                  onClick={() => setPartnerExpanded(false)}
+                >
+                  <PatientVisualIcon kind="chevronDown" size={16} />
+                  <span>收起</span>
+                </button>
+              )}
+            </div>
             <button
               type="button"
-              className="DualClarification__partnerSend"
+              className={`DualClarification__partnerMic${
+                speech?.isListening ? ' is-listening' : ''
+              }`}
+              onClick={handlePartnerVoice}
               disabled={status === 'confirmed'}
-              onClick={() => handlePartnerGenerate()}
             >
-              <PatientVisualIcon kind="cardsPair" size={18} />
-              <span>出图</span>
+              <PatientVisualIcon
+                kind={speech?.isListening ? 'stop' : 'mic'}
+                size={30}
+              />
+              <span>
+                {speech?.isListening ? '正在听 · 停止' : '按一下，对着说'}
+              </span>
             </button>
+            {speech?.error && (
+              <span role="status">语音暂不可用，可以在下面打字出图。</span>
+            )}
+            <div className="DualClarification__partnerRow">
+              <input
+                ref={partnerInputRef}
+                type="text"
+                className="DualClarification__partnerInput"
+                value={partnerInput}
+                placeholder={promptExample}
+                disabled={status === 'confirmed'}
+                aria-label={routeHint}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={() => {
+                  isComposingRef.current = false;
+                }}
+                onChange={event => {
+                  invalidateVoice();
+                  setPartnerInput(event.target.value);
+                  setOptions([]);
+                  setPickedIndex(null);
+                }}
+                onKeyDown={event => {
+                  if (
+                    event.key === 'Enter' &&
+                    !isComposingRef.current &&
+                    !event.nativeEvent?.isComposing &&
+                    event.keyCode !== 229
+                  ) {
+                    event.preventDefault();
+                    handlePartnerGenerate();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="DualClarification__partnerSend"
+                disabled={status === 'confirmed'}
+                onClick={() => handlePartnerGenerate()}
+              >
+                <PatientVisualIcon kind="cardsPair" size={18} />
+                <span>出图</span>
+              </button>
+            </div>
           </div>
         </footer>
       </div>

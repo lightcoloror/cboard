@@ -1615,4 +1615,133 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       wrapper.unmount();
     }
   });
+
+  test('Wave 13F: DualClarificationDialog collapses partner bar in flipped/confirmed modes, provides 用这句返回 primary CTA, and guards confirmed records', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const css = require('postcss').parse(
+      fs.readFileSync(
+        path.join(__dirname, 'CommunicationSupportPanel.css'),
+        'utf8'
+      )
+    );
+    const optTagDecls = {};
+    const optCardCompactDecls = {};
+    css.walkRules(rule => {
+      if (
+        rule.parent.type === 'root' &&
+        rule.selectors.includes('.DualClarification__optTag')
+      ) {
+        rule.walkDecls(({ prop, value }) => {
+          optTagDecls[prop] = value;
+        });
+      }
+      if (
+        rule.parent.params === '(max-width: 400px)' &&
+        rule.selectors.includes('.DualClarification__optCard')
+      ) {
+        rule.walkDecls(({ prop, value }) => {
+          optCardCompactDecls[prop] = value;
+        });
+      }
+    });
+    expect(optTagDecls['z-index']).toBe('2');
+    expect(optCardCompactDecls).toMatchObject({
+      'font-size': '14px',
+      padding: '14px 4px 8px'
+    });
+
+    const onClose = jest.fn();
+    const onCancelSpeech = jest.fn();
+    const onPatientConfirm = jest.fn();
+    const onPatientOverturn = jest.fn();
+    const wrapper = mount(
+      <DualClarificationDialog
+        open
+        sessionId="w13f-clarify"
+        source="express"
+        originalItems={[
+          { id: 'me', label: '我', image: '/me.svg' },
+          { id: 'water', label: '水', image: '/water.svg' }
+        ]}
+        originalSentence="我 水"
+        boards={[]}
+        onCancelSpeech={onCancelSpeech}
+        onPatientConfirm={onPatientConfirm}
+        onPatientOverturn={onPatientOverturn}
+        onClose={onClose}
+      />
+    );
+    try {
+      // Initially expanded
+      expect(
+        wrapper.find('.DualClarification__partnerBar').prop('data-collapsed')
+      ).toBe('false');
+
+      // Generate 2 options and flip -> partner bar collapses to compact single row
+      wrapper
+        .find('.DualClarification__origCard')
+        .at(1)
+        .simulate('click');
+      wrapper
+        .find('.DualClarification__partnerInput')
+        .simulate('change', { target: { value: '温水 还是 热水' } });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.find('button[aria-label="面对面翻转患者视图"]').simulate('click');
+      wrapper.update();
+
+      expect(
+        wrapper.find('.DualClarification__partnerBar').prop('data-collapsed')
+      ).toBe('true');
+      expect(
+        wrapper.find('.DualClarification__partnerBar').hasClass('is-collapsed')
+      ).toBe(true);
+      wrapper.find('.DualClarification__partnerStopBtn').simulate('click');
+      expect(onCancelSpeech).toHaveBeenCalled();
+
+      // Expand & re-collapse works cleanly
+      wrapper.find('.DualClarification__partnerToggleBtn').simulate('click');
+      wrapper.update();
+      expect(
+        wrapper.find('.DualClarification__partnerBar').prop('data-collapsed')
+      ).toBe('false');
+      wrapper.find('.DualClarification__partnerCollapseBtn').simulate('click');
+      wrapper.update();
+      expect(
+        wrapper.find('.DualClarification__partnerBar').prop('data-collapsed')
+      ).toBe('true');
+
+      // Pick option 0 & confirm -> partner bar stays collapsed, top back shows 完成返回,
+      // 不对/换别的 are disabled, and 用这句返回 is prominent and invokes onClose
+      wrapper
+        .find('.DualClarification__optCard')
+        .at(0)
+        .simulate('click');
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
+
+      expect(onPatientConfirm).toHaveBeenCalledTimes(1);
+      expect(
+        wrapper.find('.DualClarification__partnerBar').prop('data-collapsed')
+      ).toBe('true');
+      expect(wrapper.find('button[aria-label="返回原页面"]').text()).toContain(
+        '完成返回'
+      );
+      expect(
+        wrapper.find('.DualClarification__keyBtn--no').prop('disabled')
+      ).toBe(true);
+      expect(
+        wrapper.find('.DualClarification__keyBtn--other').prop('disabled')
+      ).toBe(true);
+
+      const returnBtn = wrapper.find('.DualClarification__returnConfirmBtn');
+      expect(returnBtn).toHaveLength(1);
+      expect(returnBtn.text()).toContain('用这句返回');
+      returnBtn.simulate('click');
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onPatientOverturn).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });
