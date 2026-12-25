@@ -479,4 +479,46 @@ describe('P0 communicationMethodPreferences pure local multi-profile store', () 
       }).preferRealPhotos
     ).toBe(false);
   });
+
+  test('reports degraded consistently when resetting with null storage', () => {
+    const nullStorageReset = resetCommunicationMethodPreferences({
+      storage: null,
+      scopeKey: 'local',
+      profileId: 'profile-a'
+    });
+    expect(nullStorageReset).toMatchObject({
+      ok: false,
+      degraded: true,
+      code: 'STORAGE_UNAVAILABLE'
+    });
+  });
+
+  test('fails closed on missing personalImageIdentity in resolveItemsWithRealPhotoPreference', () => {
+    const items = [
+      { id: 'tile-cup', label: '杯子', image: '/symbols/cup.svg' },
+      {
+        id: 'tile-water',
+        label: '温水',
+        image: '/symbols/water.svg',
+        realPhotoImage: 'data:image/jpeg;base64,ownwater'
+      }
+    ];
+    const otherUserPhotos = [
+      {
+        tileId: 'tile-cup',
+        boardId: 'root',
+        labelSnapshot: '杯子',
+        image: 'data:image/png;base64,otherusercup',
+        patientId: 'p-other',
+        workspaceId: 'w-other'
+      }
+    ];
+    const projected = resolveItemsWithRealPhotoPreference(items, {
+      preferRealPhotos: true,
+      personalImagePreferences: otherUserPhotos,
+      personalImageIdentity: { patientId: '', workspaceId: '' }
+    });
+    expect(projected[0].image).toBe('/symbols/cup.svg');
+    expect(projected[1].image).toBe('data:image/jpeg;base64,ownwater');
+  });
 });

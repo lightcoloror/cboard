@@ -6,6 +6,8 @@ import axios from 'axios';
 import { Scanner } from 'react-scannable';
 
 import Board from '../Board.component';
+import { OutputContainer } from '../Output/Output.container';
+import SymbolOutput from '../Output/SymbolOutput';
 import Grid from '../../Grid';
 import FixedGrid from '../../FixedGrid';
 import Symbol from '../Symbol';
@@ -14,6 +16,7 @@ import CandidateSentencesDialog, {
   buildCandidateSentenceBatch
 } from '../CandidateSentencesDialog';
 import FullScreenSentenceDialog from '../FullScreenSentenceDialog';
+import CommunicationMethodPreferencesSection from '../CommunicationSupport/CommunicationMethodPreferencesSection.component';
 import CommunicationPassportDialog, {
   CommunicationPassportSettingsSection
 } from '../CommunicationSupport/CommunicationPassportDialog.component';
@@ -21,9 +24,11 @@ import ReceiverDisplay from '../CommunicationSupport/ReceiverDisplay.component';
 import {
   FORBIDDEN_MEDICAL_SUBTYPE_RE,
   getActiveCommunicationMethodProfileId,
+  isCommunicationMethodScannerOwner,
   loadCommunicationMethodPreferences,
   resetCommunicationMethodPreferences,
   saveCommunicationMethodPreferences,
+  setCommunicationMethodScannerOwner,
   switchCommunicationMethodProfile
 } from '../../../common/communicationSupport/communicationMethodPreferences';
 
@@ -374,17 +379,16 @@ describe('P0 Communication Method Preferences UI & Dual Synthetic Profile Accept
         .prop('image')
     ).toBe('data:image/png;base64,familiarwaterphoto');
 
-    // Verify FixedGrid slot order is ALSO 100% unchanged under profile-a
+    // Verify FixedGrid slot order is ALSO 100% unchanged AND renders real photo under profile-a
     reopenedBoardA.setProps({ board: fixedBoard });
-    expect(reopenedBoardA.find(FixedGrid).prop('order')).toEqual(
-      expectedFixedOrder
+    const fixedGrid = reopenedBoardA.find(FixedGrid);
+    expect(fixedGrid.prop('order')).toEqual(expectedFixedOrder);
+    expect(fixedGrid.prop('items').map(t => t.id)).toEqual(expectedSlotIds);
+    const fixedRenderItem = fixedGrid.prop('renderItem');
+    const fixedWaterEl = shallow(fixedRenderItem(fixedBoard.tiles[2]));
+    expect(fixedWaterEl.find(Symbol).prop('image')).toBe(
+      'data:image/png;base64,familiarwaterphoto'
     );
-    expect(
-      reopenedBoardA
-        .find(FixedGrid)
-        .prop('items')
-        .map(t => t.id)
-    ).toEqual(expectedSlotIds);
     reopenedBoardA.setProps({ board: responsiveBoard });
 
     // Open candidates under profile-a -> capped to <= 2 items & short-phrase segmentation enabled & real photo projected
@@ -637,5 +641,244 @@ describe('P0 Communication Method Preferences UI & Dual Synthetic Profile Accept
     expect(getPassportText()).not.toContain('长句子请分成短句说');
     expect(getPassportText()).not.toContain('我用开关扫描选图');
     passportWrap.unmount();
+  });
+
+  test('P0-1 regression: switching from scan profile to unsaved profile or resetting scan profile stops scanner without cross-profile bleed, while preserving system scanning', () => {
+    const board = createFamiliarBoardFixture({ isFixed: false });
+    const activateScanner = jest.fn();
+    const deactivateScanner = jest.fn();
+
+    // Scene 0: System /settings/scanning active with no pref owner must stay active
+    const systemScanBoard = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={board}
+        scannerSettings={{ active: true, delay: 2000, strategy: 'automatic' }}
+        activateScanner={activateScanner}
+        deactivateScanner={deactivateScanner}
+        onAddRemoveColumn={() => {}}
+        onAddRemoveRow={() => {}}
+      />
+    );
+    expect(isCommunicationMethodScannerOwner()).toBe(false);
+    expect(systemScanBoard.find(Scanner).prop('active')).toBe(true);
+    expect(deactivateScanner).not.toHaveBeenCalled();
+    systemScanBoard.unmount();
+
+    // Scene A: profile-a enables scan -> switch to UNSAVED profile-b (hasStoredRecord: false)
+    switchCommunicationMethodProfile('profile-a');
+    saveCommunicationMethodPreferences(
+      {
+        preferRealPhotos: false,
+        shortPhraseSegmentation: false,
+        fewerCandidates: false,
+        inputMode: 'scan'
+      },
+      { profileId: 'profile-a' }
+    );
+
+    const boardWrap = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={board}
+        scannerSettings={{ active: true, delay: 2000, strategy: 'automatic' }}
+        activateScanner={activateScanner}
+        deactivateScanner={deactivateScanner}
+        onAddRemoveColumn={() => {}}
+        onAddRemoveRow={() => {}}
+      />
+    );
+    expect(isCommunicationMethodScannerOwner()).toBe(true);
+    expect(boardWrap.find(Scanner).prop('active')).toBe(true);
+
+    // Switch to completely unsaved profile-b
+    switchCommunicationMethodProfile('profile-b');
+    boardWrap.update();
+    expect(boardWrap.state('commMethodHasStored')).toBe(false);
+    expect(deactivateScanner).toHaveBeenCalledTimes(1);
+    expect(boardWrap.find(Scanner).prop('active')).toBe(false);
+    boardWrap.unmount();
+
+    // Simulate reopen on unsaved profile-b with stale persisted Redux scanner.active=true
+    const reopenDeactivate = jest.fn();
+    const reopenedUnsaved = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={board}
+        scannerSettings={{ active: true, delay: 2000, strategy: 'automatic' }}
+        activateScanner={activateScanner}
+        deactivateScanner={reopenDeactivate}
+        onAddRemoveColumn={() => {}}
+        onAddRemoveRow={() => {}}
+      />
+    );
+    expect(reopenDeactivate).toHaveBeenCalledTimes(1);
+    expect(reopenedUnsaved.find(Scanner).prop('active')).toBe(false);
+    // Once Redux confirms scanner inactive, owner flag clears cleanly
+    reopenedUnsaved.setProps({
+      scannerSettings: { active: false, delay: 2000, strategy: 'automatic' }
+    });
+    expect(isCommunicationMethodScannerOwner()).toBe(false);
+    reopenedUnsaved.unmount();
+
+    // Scene B: profile-a active in scan -> resetCommunicationMethodPreferences stops scanner
+    switchCommunicationMethodProfile('profile-a');
+    const resetDeactivate = jest.fn();
+    const resetBoard = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={board}
+        scannerSettings={{ active: true, delay: 2000, strategy: 'automatic' }}
+        activateScanner={activateScanner}
+        deactivateScanner={resetDeactivate}
+        onAddRemoveColumn={() => {}}
+        onAddRemoveRow={() => {}}
+      />
+    );
+    expect(resetBoard.find(Scanner).prop('active')).toBe(true);
+    resetCommunicationMethodPreferences({ profileId: 'profile-a' });
+    resetBoard.update();
+    expect(resetBoard.state('commMethodHasStored')).toBe(false);
+    expect(resetDeactivate).toHaveBeenCalledTimes(1);
+    expect(resetBoard.find(Scanner).prop('active')).toBe(false);
+    resetBoard.unmount();
+  });
+
+  test('P1-2 & P1-3 & P2-2 regressions: OutputContainer projects real photos, emergency scanner stop broadcasts to mounted passport/settings, and fewerCandidates keeps even-batch 3rd sentence reachable', () => {
+    const outputItems = [
+      {
+        id: 'tile-water',
+        label: '喝水',
+        image: '/symbols/water.svg',
+        realPhotoImage: 'data:image/png;base64,familiarwaterphoto'
+      }
+    ];
+
+    // P1-2: OutputContainer projects preferRealPhotos both via prop and live event
+    saveCommunicationMethodPreferences(
+      {
+        preferRealPhotos: false,
+        shortPhraseSegmentation: false,
+        fewerCandidates: false,
+        inputMode: 'direct'
+      },
+      { profileId: 'default' }
+    );
+    const outWrap = shallow(
+      <OutputContainer
+        output={outputItems}
+        outputScope="synthetic:prefs"
+        intl={intlMock}
+        clickOutput={jest.fn()}
+        changeOutput={jest.fn()}
+        cancelSpeech={jest.fn()}
+        speak={jest.fn()}
+      />
+    );
+    expect(outWrap.find(SymbolOutput).prop('symbols')[0].image).toBe(
+      '/symbols/water.svg'
+    );
+    act(() => {
+      saveCommunicationMethodPreferences(
+        {
+          preferRealPhotos: true,
+          shortPhraseSegmentation: false,
+          fewerCandidates: false,
+          inputMode: 'direct'
+        },
+        { profileId: 'default' }
+      );
+    });
+    outWrap.update();
+    expect(outWrap.find(SymbolOutput).prop('symbols')[0].image).toBe(
+      'data:image/png;base64,familiarwaterphoto'
+    );
+    outWrap.setProps({ preferRealPhotos: false });
+    expect(outWrap.find(SymbolOutput).prop('symbols')[0].image).toBe(
+      '/symbols/water.svg'
+    );
+    outWrap.unmount();
+
+    // P1-3: emergency scanner stop broadcasts to mounted passport & settings section
+    switchCommunicationMethodProfile('profile-a');
+    saveCommunicationMethodPreferences(
+      {
+        preferRealPhotos: false,
+        shortPhraseSegmentation: false,
+        fewerCandidates: false,
+        inputMode: 'scan'
+      },
+      { profileId: 'profile-a' }
+    );
+    const passportWrap = mount(
+      <CommunicationPassportDialog open onClose={jest.fn()} />
+    );
+    const sectionWrap = mount(<CommunicationMethodPreferencesSection />);
+    const boardDeactivate = jest.fn();
+    const boardWrap = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={createFamiliarBoardFixture()}
+        scannerSettings={{ active: true, delay: 2000, strategy: 'automatic' }}
+        deactivateScanner={boardDeactivate}
+        onAddRemoveColumn={() => {}}
+        onAddRemoveRow={() => {}}
+      />
+    );
+
+    expect(
+      document.querySelector('.CommunicationPassport')?.textContent || ''
+    ).toContain('我用开关扫描选图');
+    expect(
+      sectionWrap.find('button[data-input-mode="scan"]').prop('aria-checked')
+    ).toBe(true);
+
+    act(() => {
+      boardWrap.instance().handleDeactivateScanner(true);
+    });
+    boardWrap.update();
+    passportWrap.update();
+    sectionWrap.update();
+
+    expect(boardDeactivate).toHaveBeenCalledTimes(1);
+    expect(boardWrap.find(Scanner).prop('active')).toBe(false);
+    expect(
+      document.querySelector('.CommunicationPassport')?.textContent || ''
+    ).not.toContain('我用开关扫描选图');
+    expect(
+      sectionWrap.find('button[data-input-mode="direct"]').prop('aria-checked')
+    ).toBe(true);
+
+    boardWrap.unmount();
+    sectionWrap.unmount();
+    passportWrap.unmount();
+
+    // P2-2: fewerCandidates paginates across even+odd batches so even-batch 3rd sentence is reachable
+    const negOutput = [
+      { id: 'n1', label: '不', image: '/symbols/no.svg' },
+      { id: 'n2', label: '痛', image: '/symbols/pain.svg' }
+    ];
+    const fullEven = buildCandidateSentenceBatch(negOutput, 0, {
+      fewerCandidates: false
+    });
+    expect(fullEven).toHaveLength(3);
+    const page0 = buildCandidateSentenceBatch(negOutput, 0, {
+      fewerCandidates: true
+    });
+    const page1 = buildCandidateSentenceBatch(negOutput, 1, {
+      fewerCandidates: true
+    });
+    expect(page0.length).toBeLessThanOrEqual(2);
+    expect(page1.length).toBeLessThanOrEqual(2);
+    expect(page0[0].text).toBe(fullEven[0].text);
+    const reachableTexts = new Set(
+      [...page0, ...page1].map(item => item.text)
+    );
+    expect(reachableTexts.has(fullEven[2].text)).toBe(true);
   });
 });

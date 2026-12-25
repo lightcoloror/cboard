@@ -5,7 +5,7 @@ import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 import { generateCommunicationCandidateSentences } from '../../common/communicationSupport/phraseSuggestions';
 import {
-  applyFewerCandidatesPreference,
+  FEWER_CANDIDATES_LIMIT,
   segmentTextIntoShortPhrases
 } from '../../common/communicationSupport/communicationMethodPreferences';
 
@@ -138,10 +138,23 @@ export function synthesizeNaturalBaseSentence(seq) {
 }
 
 export function buildCandidateSentenceBatch(seq, batch = 0, options = {}) {
-  const rawBatch = buildRawCandidateSentenceBatch(seq, batch);
-  return applyFewerCandidatesPreference(rawBatch, {
-    fewerCandidates: Boolean(options && options.fewerCandidates)
-  });
+  const fewerCandidates = Boolean(options && options.fewerCandidates);
+  if (!fewerCandidates) {
+    return buildRawCandidateSentenceBatch(seq, batch);
+  }
+  const normalizedBatch = Math.max(0, Number.isInteger(batch) ? batch : 0);
+  const evenItems = buildRawCandidateSentenceBatch(seq, 0);
+  const oddItems = buildRawCandidateSentenceBatch(seq, 1);
+  const pool = [...evenItems, ...oddItems];
+  if (!pool.length) return [];
+  const pageSize = FEWER_CANDIDATES_LIMIT;
+  const pageCount = Math.ceil(pool.length / pageSize);
+  const pageIndex = normalizedBatch % pageCount;
+  const start = pageIndex * pageSize;
+  return pool.slice(start, start + pageSize).map((item, idx) => ({
+    ...item,
+    id: `cand-${normalizedBatch}-${idx + 1}`
+  }));
 }
 
 function buildRawCandidateSentenceBatch(seq, batch = 0) {

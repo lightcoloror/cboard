@@ -10,10 +10,12 @@ import {
   clearAllCommunicationMethodPreferences,
   getActiveCommunicationMethodProfileId,
   hasStoredCommunicationMethodPreferences,
+  isCommunicationMethodScannerOwner,
   listCommunicationMethodProfiles,
   loadCommunicationMethodPreferences,
   resetCommunicationMethodPreferences,
   saveCommunicationMethodPreferences,
+  setCommunicationMethodScannerOwner,
   switchCommunicationMethodProfile,
   updateCommunicationMethodPreferences
 } from './communicationMethodPreferences';
@@ -157,10 +159,12 @@ export {
   clearAllCommunicationMethodPreferences,
   getActiveCommunicationMethodProfileId,
   hasStoredCommunicationMethodPreferences,
+  isCommunicationMethodScannerOwner,
   listCommunicationMethodProfiles,
   loadCommunicationMethodPreferences,
   resetCommunicationMethodPreferences,
   saveCommunicationMethodPreferences,
+  setCommunicationMethodScannerOwner,
   switchCommunicationMethodProfile,
   updateCommunicationMethodPreferences
 };

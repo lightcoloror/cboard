@@ -100,6 +100,7 @@ import {
   createLocalExpressionDraft,
   getCommunicationStorageScopeKey,
   hasStoredCommunicationMethodPreferences,
+  isCommunicationMethodScannerOwner,
   loadCommunicationMethodPreferences,
   loadCommunicationPreferences,
   loadCommunicationSavedPhrases,
@@ -113,6 +114,7 @@ import {
   rejectRemotePreparedBoard,
   revertPictogramUsage,
   saveCommunicationPreferences,
+  setCommunicationMethodScannerOwner,
   skipRemotePreparedBoard,
   subscribeConversationChanges,
   updateCommunicationMethodPreferences
@@ -324,6 +326,10 @@ export class Board extends Component {
     const preferences = loadCommunicationPreferences();
     const commMethodPrefs = loadCommunicationMethodPreferences();
     const commMethodHasStored = hasStoredCommunicationMethodPreferences();
+    const commMethodScannerSuppressed = Boolean(
+      commMethodPrefs.inputMode === 'direct' &&
+        isCommunicationMethodScannerOwner()
+    );
     const initialOrdering = loadPictogramOrdering();
 
     this.state = {
@@ -334,6 +340,7 @@ export class Board extends Component {
       boardAccessibility: loadBoardAccessibility(),
       commMethodPrefs,
       commMethodHasStored,
+      commMethodScannerSuppressed,
       hasWaitingUpdate: false,
       updateInProgress: false,
       updateFailed: false,
@@ -417,7 +424,8 @@ export class Board extends Component {
     );
     this.syncScannerWithMethodPreferences(
       this.state.commMethodPrefs,
-      this.state.commMethodHasStored
+      this.state.commMethodHasStored,
+      { forceDeactivate: this.state.commMethodScannerSuppressed }
     );
     if (this.isEffectiveScannerActive() && this.props.onScannerActive) {
       this.props.onScannerActive();
@@ -477,6 +485,19 @@ export class Board extends Component {
     }
     if (!this.canCollapseZoneA() && this.state.boardAuxiliaryCollapsed) {
       this.setState({ boardAuxiliaryCollapsed: false });
+    }
+
+    if (
+      previousProps.scannerSettings?.active &&
+      !this.props.scannerSettings?.active &&
+      this.state.commMethodPrefs?.inputMode !== 'scan'
+    ) {
+      if (isCommunicationMethodScannerOwner()) {
+        setCommunicationMethodScannerOwner(false);
+      }
+      if (this.state.commMethodScannerSuppressed) {
+        this.setState({ commMethodScannerSuppressed: false });
+      }
     }
 
     const prevOutputLength = Array.isArray(previousProps.output)
@@ -1120,20 +1141,26 @@ export class Board extends Component {
 
   isEffectiveScannerActive = (
     prefs = this.state.commMethodPrefs,
-    hasStored = this.state.commMethodHasStored
+    hasStored = this.state.commMethodHasStored,
+    scannerSuppressed = this.state.commMethodScannerSuppressed
   ) => {
     if (prefs && prefs.inputMode === 'scan') {
       return true;
     }
-    if (hasStored && prefs && prefs.inputMode === 'direct') {
+    if (
+      prefs &&
+      prefs.inputMode === 'direct' &&
+      (hasStored || scannerSuppressed || isCommunicationMethodScannerOwner())
+    ) {
       return false;
     }
     return Boolean(this.props.scannerSettings && this.props.scannerSettings.active);
   };
 
-  syncScannerWithMethodPreferences = (nextPrefs, hasStored) => {
+  syncScannerWithMethodPreferences = (nextPrefs, hasStored, options = {}) => {
     if (!nextPrefs) return;
     if (nextPrefs.inputMode === 'scan') {
+      setCommunicationMethodScannerOwner(true);
       if (!this.props.scannerSettings?.active && this.props.activateScanner) {
         this.props.activateScanner();
       }
@@ -1142,13 +1169,16 @@ export class Board extends Component {
       }
       return;
     }
-    if (
-      hasStored &&
+    const forceDeactivate = Boolean(options.forceDeactivate);
+    const shouldDeactivate =
       nextPrefs.inputMode === 'direct' &&
-      this.props.scannerSettings?.active &&
-      this.props.deactivateScanner
-    ) {
-      this.props.deactivateScanner();
+      (hasStored || forceDeactivate || isCommunicationMethodScannerOwner());
+    if (shouldDeactivate) {
+      if (this.props.scannerSettings?.active && this.props.deactivateScanner) {
+        this.props.deactivateScanner();
+      } else if (!this.props.scannerSettings?.active) {
+        setCommunicationMethodScannerOwner(false);
+      }
     }
   };
 
@@ -1160,12 +1190,32 @@ export class Board extends Component {
       detail && typeof detail.hasStoredRecord === 'boolean'
         ? detail.hasStoredRecord
         : hasStoredCommunicationMethodPreferences();
+    const prevInputMode = this.state.commMethodPrefs?.inputMode;
+    const transitionedToDirect =
+      nextPrefs.inputMode === 'direct' &&
+      Boolean(
+        (detail && (detail.switchedProfile || detail.reset)) ||
+          prevInputMode === 'scan'
+      );
 
-    this.syncScannerWithMethodPreferences(nextPrefs, nextHasStored);
+    if (!this._handlingDeactivateScanner) {
+      this.syncScannerWithMethodPreferences(nextPrefs, nextHasStored, {
+        forceDeactivate: transitionedToDirect
+      });
+    }
     this.setState(prevState => {
       const nextState = {
         commMethodPrefs: nextPrefs,
-        commMethodHasStored: nextHasStored
+        commMethodHasStored: nextHasStored,
+        commMethodScannerSuppressed:
+          nextPrefs.inputMode === 'scan'
+            ? false
+            : Boolean(
+                transitionedToDirect ||
+                  (prevState.commMethodScannerSuppressed &&
+                    this.props.scannerSettings?.active) ||
+                  isCommunicationMethodScannerOwner()
+              )
       };
       if (
         prevState.candidatesOpen &&
@@ -1200,16 +1250,23 @@ export class Board extends Component {
     if (this.props.deactivateScanner) {
       this.props.deactivateScanner();
     }
+    if (!this.props.scannerSettings?.active) {
+      setCommunicationMethodScannerOwner(false);
+    }
     if (this.state.commMethodPrefs?.inputMode === 'scan') {
-      const updated = updateCommunicationMethodPreferences(
-        { inputMode: 'direct' },
-        { silent: true }
-      );
+      let updated;
+      this._handlingDeactivateScanner = true;
+      try {
+        updated = updateCommunicationMethodPreferences({ inputMode: 'direct' });
+      } finally {
+        this._handlingDeactivateScanner = false;
+      }
       this.setState({
         commMethodPrefs:
-          updated.value ||
+          (updated && updated.value) ||
           loadCommunicationMethodPreferences(),
-        commMethodHasStored: true
+        commMethodHasStored: true,
+        commMethodScannerSuppressed: true
       });
     }
     if (announce) {
@@ -2260,12 +2317,17 @@ export class Board extends Component {
     if (this.isBeginnerMaskActive() && !isBeginnerCoreTile(tile, tile.label)) {
       return <div className="Board__vocabularyPlaceholder" aria-hidden="true" />;
     }
-    const displayTile =
+    const baseDisplayTile =
       applyPersonalImagePreferencesToItems(
         [tile],
         this.props.personalImagePreferences,
         this.props.personalImageIdentity
       )[0] || tile;
+    const displayTile =
+      this.projectRealPhotosForItems(
+        [baseDisplayTile],
+        this.props.board?.id
+      )[0] || baseDisplayTile;
     const {
       isSelecting,
       isSaving,
@@ -2784,6 +2846,13 @@ export class Board extends Component {
                 imeLayout
                 leftHanded={leftHanded}
                 isScannerActive={effectiveScannerActive}
+                preferRealPhotos={Boolean(
+                  this.state.commMethodPrefs?.preferRealPhotos
+                )}
+                boards={boards}
+                boardId={board?.id}
+                personalImagePreferences={this.props.personalImagePreferences}
+                personalImageIdentity={this.props.personalImageIdentity}
                 onDeactivateScanner={() => this.handleDeactivateScanner(true)}
                 onOpenEmergency={this.handleOpenEmergency}
                 onOpenFullShow={this.handleOpenFullShow}

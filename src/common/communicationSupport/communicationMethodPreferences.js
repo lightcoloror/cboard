@@ -1,11 +1,13 @@
 import { getCommunicationStorageScopeKey } from './localData';
-import { getPersonalImagePreferencesForIdentity, normalizePersonalImagePreferences } from './personalImagePreferences';
+import { getPersonalImagePreferencesForIdentity } from './personalImagePreferences';
 
 export const COMM_METHOD_PREFS_STORAGE_PREFIX = 'tuyujia-comm-method-prefs:';
 export const COMM_METHOD_ACTIVE_PROFILE_PREFIX =
   'tuyujia-comm-method-active-profile:';
 export const COMM_METHOD_PROFILES_INDEX_PREFIX =
   'tuyujia-comm-method-profiles:';
+export const COMM_METHOD_SCANNER_OWNER_PREFIX =
+  'tuyujia-comm-method-scanner-owner:';
 
 export const COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT =
   'tuyujia-comm-method-preferences-changed';
@@ -202,12 +204,42 @@ function writeStorageRaw(store, key, value) {
   }
 }
 
+export function getCommunicationMethodScannerOwnerStorageKey(scopeKey) {
+  const safeScope = resolveSafeScopeKey(scopeKey);
+  return `${COMM_METHOD_SCANNER_OWNER_PREFIX}${safeScope}`;
+}
+
+export function isCommunicationMethodScannerOwner({
+  storage,
+  scopeKey
+} = {}) {
+  const store = resolveBrowserStorage(storage);
+  return (
+    readStorageRaw(
+      store,
+      getCommunicationMethodScannerOwnerStorageKey(scopeKey)
+    ) === '1'
+  );
+}
+
+export function setCommunicationMethodScannerOwner(
+  owned,
+  { storage, scopeKey } = {}
+) {
+  const store = resolveBrowserStorage(storage);
+  const key = getCommunicationMethodScannerOwnerStorageKey(scopeKey);
+  if (owned) {
+    return writeStorageRaw(store, key, '1');
+  }
+  return removeStorageRaw(store, key);
+}
+
 function removeStorageRaw(store, key) {
   const degradedMap = getDegradedMap(store);
   degradedMap.delete(key);
   if (!store || typeof store.removeItem !== 'function') {
     degradedMap.set(key, null);
-    return Boolean(!store);
+    return false;
   }
   try {
     store.removeItem(key);
@@ -642,13 +674,18 @@ export function clearAllCommunicationMethodPreferences({
         store,
         getCommunicationMethodActiveProfileStorageKey(scopeKey)
       );
+      removeStorageRaw(
+        store,
+        getCommunicationMethodScannerOwnerStorageKey(scopeKey)
+      );
       return;
     }
 
     const prefixes = [
       COMM_METHOD_PREFS_STORAGE_PREFIX,
       COMM_METHOD_ACTIVE_PROFILE_PREFIX,
-      COMM_METHOD_PROFILES_INDEX_PREFIX
+      COMM_METHOD_PROFILES_INDEX_PREFIX,
+      COMM_METHOD_SCANNER_OWNER_PREFIX
     ];
     if (typeof store.length === 'number' && typeof store.key === 'function') {
       const keysToRemove = [];
@@ -736,7 +773,7 @@ export function resolveItemsWithRealPhotoPreference(
         personalImagePreferences,
         personalImageIdentity
       )
-    : normalizePersonalImagePreferences(personalImagePreferences);
+    : [];
 
   const byBoardAndTile = new Map();
   const byTileOnly = new Map();
