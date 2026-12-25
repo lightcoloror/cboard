@@ -217,6 +217,29 @@ function persistCoreMode(mode) {
   } catch (_) {}
 }
 
+function getOutputSequenceItemKey(item) {
+  if (!item || typeof item !== 'object') return String(item ?? '');
+  return `${item.id ?? ''}\u0000${item.label ?? ''}\u0000${
+    item.vocalization ?? ''
+  }\u0000${item.type ?? ''}`;
+}
+
+function hasOutputSequenceChanged(prevOutput, nextOutput) {
+  if (prevOutput === nextOutput) return false;
+  const prevList = Array.isArray(prevOutput) ? prevOutput : [];
+  const nextList = Array.isArray(nextOutput) ? nextOutput : [];
+  if (prevList.length !== nextList.length) return true;
+  for (let i = 0; i < prevList.length; i += 1) {
+    if (
+      getOutputSequenceItemKey(prevList[i]) !==
+      getOutputSequenceItemKey(nextList[i])
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export class Board extends Component {
   static propTypes = {
     board: PropTypes.shape({
@@ -459,6 +482,10 @@ export class Board extends Component {
       : 0;
 
     if (previousProps.output !== this.props.output) {
+      const outputSequenceChanged = hasOutputSequenceChanged(
+        previousProps.output,
+        this.props.output
+      );
       if (nextOutputLength === 0) {
         this.lastCommittedSequenceSignature = '';
       } else if (
@@ -468,20 +495,41 @@ export class Board extends Component {
       ) {
         this.lastCommittedSequenceSignature = '';
       }
+      if (outputSequenceChanged) {
+        this.confirmedDraftOutput = null;
+      }
       this.persistActiveExpressionDraft(this.props.output);
-      if (
-        this.state.candidatesOpen &&
-        nextOutputLength > 0 &&
-        prevOutputLength !== nextOutputLength
-      ) {
-        this.setState({
-          candidateItems: buildCandidateSentenceBatch(
-            this.props.output,
-            this.state.candidateBatch
-          ),
-          confirmedCandidateId: null,
-          candidatesRejected: false
-        });
+      if (outputSequenceChanged) {
+        const candidateSurfaceOpen = Boolean(
+          this.state.candidatesOpen ||
+            (this.state.fullShowOpen &&
+              this.state.fullShowMode === 'candidate')
+        );
+        if (candidateSurfaceOpen && nextOutputLength > 0) {
+          this.setState({
+            candidateBatch: 0,
+            candidateItems: buildCandidateSentenceBatch(this.props.output, 0),
+            confirmedCandidateId: null,
+            candidatesRejected: false,
+            candidateAuditionId: null
+          });
+        } else if (
+          this.state.candidateItems.length > 0 ||
+          this.state.confirmedCandidateId !== null ||
+          this.state.candidatesRejected ||
+          this.state.candidateAuditionId !== null ||
+          this.state.candidateBatch !== 0 ||
+          (this.state.candidatesOpen && nextOutputLength === 0)
+        ) {
+          this.setState({
+            ...(nextOutputLength === 0 ? { candidatesOpen: false } : {}),
+            candidateBatch: 0,
+            candidateItems: [],
+            confirmedCandidateId: null,
+            candidatesRejected: false,
+            candidateAuditionId: null
+          });
+        }
       }
     }
 
@@ -1430,6 +1478,7 @@ export class Board extends Component {
       this.showToast('请先点选至少 1 张图卡再整理成句', 'warn');
       return;
     }
+    this.confirmedDraftOutput = null;
     const items = buildCandidateSentenceBatch(list, 0);
     this.candidateSavedScrollTop = 0;
     this.setState(
@@ -1451,7 +1500,14 @@ export class Board extends Component {
 
   handleCloseCandidates = () => {
     this.cancelAutoCountdown(false);
-    this.setState({ candidatesOpen: false });
+    this.setState({
+      candidatesOpen: false,
+      candidateBatch: 0,
+      candidateItems: [],
+      confirmedCandidateId: null,
+      candidatesRejected: false,
+      candidateAuditionId: null
+    });
   };
 
   handleRefreshCandidateBatch = () => {
@@ -2307,12 +2363,24 @@ export class Board extends Component {
       ? suggestions.filter(tile => isBeginnerCoreTile(tile, tile.label))
       : suggestions;
     const hasSelectedOutput = Array.isArray(output) && output.length > 0;
+    const activeCandidateTexts =
+      this.state.candidatesOpen ||
+      (this.state.fullShowOpen && this.state.fullShowMode === 'candidate')
+        ? (this.state.candidateItems || []).map(c => c && c.text)
+        : [];
     const rawClarificationSignal = evaluateClarificationHighlightSignal(
       output,
-      (this.state.candidateItems || []).map(c => c && c.text)
+      activeCandidateTexts
     );
+    const isCurrentOutputConfirmed =
+      (Boolean(this.state.confirmedCandidateId) &&
+        (!this.confirmedDraftOutput ||
+          !hasOutputSequenceChanged(this.confirmedDraftOutput, output))) ||
+      (Boolean(this.confirmedDraftOutput) &&
+        hasSelectedOutput &&
+        !hasOutputSequenceChanged(this.confirmedDraftOutput, output));
     const clarificationSignal =
-      this.state.confirmedCandidateId || Boolean(this.state.clarificationRequest)
+      isCurrentOutputConfirmed || Boolean(this.state.clarificationRequest)
         ? { shouldHighlight: false, reason: null, hintText: '' }
         : rawClarificationSignal;
     const activeGalleryName = this.getActiveGalleryName();

@@ -253,7 +253,7 @@
     }
   },
   "pi-home-want": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/picinterpreter-care/37160.png",
     "priorFields": {
       "pictogramProvider": "arasaac",
@@ -261,7 +261,7 @@
     }
   },
   "pi-core-want": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/picinterpreter-care/37160.png",
     "priorFields": {
       "pictogramProvider": "arasaac",
@@ -269,7 +269,7 @@
     }
   },
   "pi-home-dont-want": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/picinterpreter-care/11595.png",
     "priorFields": {
       "pictogramProvider": "arasaac",
@@ -277,11 +277,11 @@
     }
   },
   "H15lXC96m9Yb": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/i_am_pain.png"
   },
   "tyj-here-hurts": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
     "priorFields": {
       "pictogramProvider": "arasaac",
@@ -289,7 +289,7 @@
     }
   },
   "pi-home-pain": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
     "priorFields": {
       "pictogramProvider": "arasaac",
@@ -297,7 +297,7 @@
     }
   },
   "pi-quick-pain": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
     "priorFields": {
       "pictogramProvider": "arasaac",
@@ -305,7 +305,7 @@
     }
   },
   "tuyujia-builtin-drop": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/mulberry/fall_off_,_to.svg",
     "priorFields": {
       "pictogramProvider": "mulberry",
@@ -313,7 +313,7 @@
     }
   },
   "pi-home-call-doctor": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/picinterpreter-care/32085.png",
     "priorFields": {
       "pictogramProvider": "arasaac",
@@ -321,7 +321,7 @@
     }
   },
   "pi-quick-call-doctor": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/arasaac/picinterpreter-care/32085.png",
     "priorFields": {
       "pictogramProvider": "arasaac",
@@ -329,15 +329,15 @@
     }
   },
   "SkeRzC96X9Y-": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/mulberry/happy_man.svg"
   },
   "S1QA7CcTQ9YW": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/mulberry/find_,_to.svg"
   },
   "SJi2N0cT7ctb": {
-    "version": 14,
+    "version": 15,
     "previous": "/symbols/mulberry/back_ache.svg"
   }
 }

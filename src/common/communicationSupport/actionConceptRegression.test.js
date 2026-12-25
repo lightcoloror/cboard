@@ -51,6 +51,13 @@ test('an explicitly reviewed split remains available', () => {
   expect(result.segmentation.segments).toEqual(['请', '帮忙']);
 });
 
+const APPROVED_LIBRARY_CALL_SPLITS = new Map([
+  ['请叫医生', ['请叫', '医生']],
+  ['叫医生', ['叫', '医生']],
+  ['请叫家人', ['请叫', '家人']],
+  ['叫家人', ['叫', '家人']]
+]);
+
 test.each(fixtures.cases)(
   'preserves the complete action or symptom: $text',
   ({ text, tokens }) => {
@@ -65,14 +72,19 @@ test.each(fixtures.cases)(
         expect(segmentChineseCommunicationText(text).segments).toEqual(tokens);
         for (const library of [boards.advanced, []]) {
           const state = buildReceiverLoopState(text, library, { intl });
-          expect(state.reviewItems.map(m => m.token)).toEqual(tokens);
+          const expectedTokens = library.length
+            ? tokens.flatMap(
+                token => APPROVED_LIBRARY_CALL_SPLITS.get(token) || [token]
+              )
+            : tokens;
+          expect(state.reviewItems.map(m => m.token)).toEqual(expectedTokens);
           expect(
             state.reviewItems.map(m =>
               Array.from(text)
                 .slice(m.sourceSpan.start, m.sourceSpan.end)
                 .join('')
             )
-          ).toEqual(tokens);
+          ).toEqual(expectedTokens);
           let review = state.reviewItems;
           review
             .filter(m => !m.tile)

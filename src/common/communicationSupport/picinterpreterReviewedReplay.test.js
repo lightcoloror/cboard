@@ -161,7 +161,7 @@ describe('PicInterpreter reviewed scenario replay', () => {
       intl
     });
     const pain = result.matches.find(item => item.token === '疼');
-    expect(pain.tile.tile.image).toBe('/symbols/arasaac/picinterpreter-care/2367.png');
+    expect(pain.tile.tile.image).toBe('/symbols/tuyujia/pain-general.svg');
     const action = result.matches.find(item => item.token === '包扎伤口');
     expect(action.tile).toBeNull();
     expect(getReviewedArasaacIds('包扎伤口').length).toBeGreaterThan(0);

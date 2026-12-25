@@ -164,7 +164,7 @@ export function isNegationExpressionLabel(label) {
   );
 }
 
-function collectNonNegationObjectSpans(labels) {
+export function collectNonNegationObjectSpans(labels) {
   if (!Array.isArray(labels) || !labels.length) return [];
   return Array.from(
     new Set(

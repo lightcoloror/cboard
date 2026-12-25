@@ -341,7 +341,19 @@ describe('evaluateClarificationHighlightSignal', () => {
     [['我', '痛'], ['我痛。']],
     [['我', '不要', '吃药'], ['我不要吃药。']],
     [['不要', '出门'], ['不要出门。']],
-    [['我', '不', '痛'], ['我不痛。']]
+    [['我', '不', '痛'], ['我不痛。']],
+    [['我', '无花果', '不要'], ['我不要无花果。']],
+    [['我', '不要', '无花果'], ['我不要无花果。']],
+    [['我', '要', '无花果'], ['我要无花果。']],
+    [['我', '要', '别针'], ['我要别针。']],
+    [['我', '要', '无糖茶'], ['我要无糖茶。']],
+    [['我', '要', '猫咪'], ['我要猫咪。']],
+    [['我', '要', '尿不湿'], ['我要尿不湿。']],
+    [['我', '没问题'], ['我没问题。']],
+    [['谢谢', '不客气'], ['谢谢，不客气。']],
+    [['妈妈', '不要', '吃药'], ['妈妈不要吃药。']],
+    [['我', '没有', '水'], ['我没有水。']],
+    [['我', '不', '想', '吃药'], ['我不想吃药。']]
   ])('remains silent on clear expression %j', (labels, candidates) => {
     expect(
       evaluateClarificationHighlightSignal(toCards(labels), candidates)
@@ -349,6 +361,36 @@ describe('evaluateClarificationHighlightSignal', () => {
       shouldHighlight: false,
       reason: null,
       hintText: ''
+    });
+  });
+
+  test('detects homograph and custom non-negation object polarity-bypass candidates without misclassifying verbless homograph nouns', () => {
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '无花果']))
+    ).toEqual({
+      shouldHighlight: true,
+      reason: 'verbless-pair',
+      hintText: '只有人物和物品，建议点「一起澄清」确认动作'
+    });
+
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '不要', '无花果']), [
+        '我要无花果。'
+      ])
+    ).toEqual({
+      shouldHighlight: true,
+      reason: 'polarity-conflict',
+      hintText: '图卡含否定，建议先一起澄清核对意思'
+    });
+
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '不要', '无名果']), [
+        '无名果很好吃。'
+      ])
+    ).toEqual({
+      shouldHighlight: true,
+      reason: 'polarity-conflict',
+      hintText: '图卡含否定，建议先一起澄清核对意思'
     });
   });
 });

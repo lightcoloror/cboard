@@ -1136,4 +1136,107 @@ describe('Board accessibility settings', () => {
     ).toBe(false);
     dialogWrapper.unmount();
   });
+
+  test('P1-4: resets candidateItems and confirmedCandidateId on modal close and output changes without cross-utterance highlight bleed', () => {
+    const painCards = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'pain', label: '痛', image: '/symbols/tuyujia/pain-general.svg' }
+    ];
+    const cleanRefusalCards = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'dont-want', label: '不要', image: '/symbols/tuyujia/dont-want.svg' },
+      { id: 'take-med', label: '吃药', image: '/med.svg' }
+    ];
+    const verblessRiceCards = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'rice', label: '米饭', image: '/rice.svg' }
+    ];
+    const bareNegMedCards = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'no', label: '不', image: '/symbols/mulberry/no.svg' },
+      { id: 'med', label: '药', image: '/med-item.svg' }
+    ];
+
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }}
+        boards={[{ id: 'root', name: '默认图库', tiles: [] }]}
+        output={painCards}
+      />
+    );
+
+    // 1. False-positive prevention: open & close candidates on [我, 痛], then clear/switch to [我, 不要, 吃药]
+    wrapper.instance().handleOpenCandidates();
+    expect(wrapper.state('candidatesOpen')).toBe(true);
+    expect(wrapper.state('candidateItems').length).toBeGreaterThan(0);
+
+    wrapper.instance().handleCloseCandidates();
+    expect(wrapper.state('candidatesOpen')).toBe(false);
+    expect(wrapper.state('candidateItems')).toEqual([]);
+    expect(wrapper.state('confirmedCandidateId')).toBeNull();
+
+    wrapper.setProps({ output: [] });
+    wrapper.setProps({ output: cleanRefusalCards });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+    expect(wrapper.find('MockOutputContainer').prop('highlightClarification')).toBe(false);
+
+    // Also test direct output replacement while dialog is open without closing first
+    wrapper.setProps({ output: painCards });
+    wrapper.instance().handleOpenCandidates();
+    expect(wrapper.state('candidateItems')).toEqual(
+      buildCandidateSentenceBatch(painCards, 0)
+    );
+    wrapper.setProps({ output: cleanRefusalCards });
+    expect(wrapper.state('confirmedCandidateId')).toBeNull();
+    expect(wrapper.state('candidateItems')).toEqual(
+      buildCandidateSentenceBatch(cleanRefusalCards, 0)
+    );
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+    wrapper.instance().handleCloseCandidates();
+
+    // 2. False-negative prevention: confirm candidate on [我, 米饭], close modal, clear/switch to next ambiguous utterance
+    wrapper.setProps({ output: verblessRiceCards });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(true);
+
+    wrapper.instance().handleOpenCandidates();
+    const firstCandidateId = wrapper.state('candidateItems')[0].id;
+    wrapper.instance().handleConfirmCandidateByPatient(firstCandidateId);
+    expect(wrapper.state('confirmedCandidateId')).toBe(firstCandidateId);
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+
+    // Closing modal while keeping confirmed [我, 米饭] clears dialog state while preserving current-utterance confirmation
+    wrapper.instance().handleCloseCandidates();
+    expect(wrapper.state('candidateItems')).toEqual([]);
+    expect(wrapper.state('confirmedCandidateId')).toBeNull();
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+
+    // Clearing and entering a new verbless pair [我, 水] or polarity-conflict [我, 不, 药] must immediately highlight again
+    wrapper.setProps({ output: [] });
+    wrapper.setProps({
+      output: [
+        { id: 'me', label: '我', image: '/me.svg' },
+        { id: 'water', label: '水', image: '/water.svg' }
+      ]
+    });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(true);
+    expect(wrapper.find('#btnZoneCClarifyHint').text()).toContain('去一起澄清');
+    expect(wrapper.find('MockOutputContainer').prop('highlightClarification')).toBe(true);
+
+    // Direct switch from confirmed utterance (without clearing to [] first) also resets confirmation and highlights next utterance
+    wrapper.instance().handleOpenCandidates();
+    wrapper.instance().handleConfirmCandidateByPatient(
+      wrapper.state('candidateItems')[0].id
+    );
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+
+    wrapper.setProps({ output: bareNegMedCards });
+    expect(wrapper.state('confirmedCandidateId')).toBeNull();
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(true);
+    expect(wrapper.find('#btnZoneCClarifyHint').text()).toContain('核对否定');
+    expect(wrapper.find('MockOutputContainer').prop('highlightClarification')).toBe(true);
+
+    wrapper.unmount();
+  });
 });

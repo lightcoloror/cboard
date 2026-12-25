@@ -199,8 +199,61 @@ function templateBeforeReview(board, version = 6) {
   return { ...board, tiles };
 }
 
+const STOCK_LEGACY_BUTTON_BACKGROUNDS = new Set([
+  'rgb(255, 241, 118)',
+  '#fff176',
+  'rgb(255, 205, 210)',
+  '#ffcdd2',
+  '#ffffff',
+  ''
+]);
+const STOCK_PASTEL_BUTTON_BACKGROUNDS = new Set([
+  '#fce4f0',
+  '#fadad8',
+  '#dcf2e1',
+  '#e2eefb',
+  '#f4f5f2',
+  '#fde8d0',
+  '#faf3c0',
+  '#ede4fa'
+]);
+
+function normalizeButtonBackgroundKey(bg) {
+  return bg === undefined || bg === null ? '' : String(bg).trim().toLowerCase();
+}
+
+function isStockButtonBackground(bg) {
+  const key = normalizeButtonBackgroundKey(bg);
+  return (
+    STOCK_LEGACY_BUTTON_BACKGROUNDS.has(key) ||
+    STOCK_PASTEL_BUTTON_BACKGROUNDS.has(key)
+  );
+}
+
+function matchesStockTileForPictureReview(original, tile, version) {
+  if (isEqual(original, tile)) return true;
+  if (
+    version < 15 ||
+    !original ||
+    !tile ||
+    Boolean(original.loadBoard) ||
+    Boolean(tile.loadBoard)
+  ) {
+    return false;
+  }
+  if (
+    !isStockButtonBackground(original.backgroundColor) ||
+    !isStockButtonBackground(tile.backgroundColor)
+  ) {
+    return false;
+  }
+  const { backgroundColor: _origBg, ...origRest } = original;
+  const { backgroundColor: _tileBg, ...tileRest } = tile;
+  return isEqual(origRest, tileRest);
+}
+
 export function defaultsBeforeWave10Pictures(defaults) {
-  return defaults.map(board => templateBeforeReview(board, 14));
+  return defaults.map(board => templateBeforeReview(board, 15));
 }
 
 export function migrateReviewedPictures(state, defaults, version = 6) {
@@ -227,13 +280,28 @@ export function migrateReviewedPictures(state, defaults, version = 6) {
     ) {
       return { ...board, tiles: copy(template.tiles) };
     }
-    // Even on rearranged boards only replace a byte-for-byte stock tile.
+    // Even on rearranged boards only replace a byte-for-byte stock tile
+    // (or v14 stock pastel variant when upgrading to v15).
     // Never append to a custom layout, restore a deletion or touch the draft.
     const tiles = board.tiles.map(tile => {
       if (!applies(tile?.id) || !pictureUpdates[tile.id].previous) return tile;
       const original = previous.tiles.find(item => item.id === tile.id);
-      if (!isEqual(original, tile)) return tile;
-      return copy(template.tiles.find(item => item.id === tile.id));
+      if (!matchesStockTileForPictureReview(original, tile, version)) {
+        return tile;
+      }
+      const replacement = copy(template.tiles.find(item => item.id === tile.id));
+      if (
+        version >= 15 &&
+        STOCK_PASTEL_BUTTON_BACKGROUNDS.has(
+          normalizeButtonBackgroundKey(tile.backgroundColor)
+        ) &&
+        !STOCK_PASTEL_BUTTON_BACKGROUNDS.has(
+          normalizeButtonBackgroundKey(replacement.backgroundColor)
+        )
+      ) {
+        replacement.backgroundColor = tile.backgroundColor;
+      }
+      return replacement;
     });
     return tiles.every((tile, i) => tile === board.tiles[i])
       ? board

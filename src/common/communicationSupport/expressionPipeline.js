@@ -2,6 +2,7 @@ import {
   buildExpressionClarificationChoices,
   buildLocalActionSequence,
   buildPartnerExpressionChoices,
+  collectNonNegationObjectSpans,
   enforceNegationPolarityGuard,
   generateCommunicationCandidateSentences,
   hasNegationPolarityText,
@@ -448,8 +449,21 @@ export function buildExpressionConfirmationSnapshot(state) {
   };
 }
 
-const EXPLICIT_REFUSAL_VERB_RE = /^(?:不要|不想|不需要|不用)$/u;
-const EXTRA_PREDICATE_OR_STATE_LABEL_RE = /^(?:吃.+|喝.+|去.+|上厕所|我想上厕所|出门|洗澡|穿衣服|换衣服|看电视|听音乐|打电话|视频通话|发消息|量血压|测血压|坐起来|走走|画画|吃饱|我痛|这里疼|我这里疼|我背痛|我饿了|我不舒服|请叫.+|叫.+|找.+)$/u;
+const COMPLETE_NEGATED_VERB_RE = /^(?:不要|不想|不需要|不用|没有|不是|不喜欢|我不喜欢|唔要|唔想|冇)$/u;
+const EXTRA_PREDICATE_OR_STATE_LABEL_RE = /^(?:吃.+|喝.+|去.+|上厕所|我想上厕所|出门|洗澡|穿衣服|换衣服|看电视|听音乐|打电话|视频通话|发消息|量血压|测血压|坐起来|走走|画画|吃饱|我痛|这里疼|我这里疼|我背痛|我饿了|我不舒服|请叫.+|叫.+|找.+|不好意思|没关系|不客气|不用谢|不用客气|没问题|没有问题|没错|没事|没事儿|不错|不要紧|不碍事|不得不|对不起|对唔住|對唔住|唔好意思|唔该|唔該|唔该晒|唔該晒|唔该你|唔該你|唔使客气|唔使客氣|唔驶客气|唔駛客氣|唔紧要|唔緊要|冇问题|冇問題|冇事|冇嘢|冇相干|是不是|係唔係|系唔系|要不要|要唔要|好不好|可不可以|想不想|想唔想|痛不痛|痛唔痛|渴不渴|渴唔渴|饿不饿|饿唔饿|冷不冷|热不热|好的|好|可以|行|是|对|有|谢谢|谢谢你|谢谢您|你好|再见|早上好|晚上好|请等一下|稍等一下|等一下|等一等|请稍等|请稍等一下|请等一等|帮帮我|请帮帮我|请帮我|请帮忙|帮忙)$/u;
+
+function isClarificationSubjectLabel(label) {
+  const normalized = String(label || '').trim();
+  if (!normalized) return false;
+  if (
+    /^(?:我|你|您|他|她|它|咱|我们|你们|他们|她们|咱们|家人|家里人)$/u.test(
+      normalized
+    )
+  ) {
+    return true;
+  }
+  return findChineseCommunicationEntry(normalized)?.category === 'people';
+}
 
 function isClarificationPredicateOrStateLabel(label) {
   const normalized = String(label || '').trim();
@@ -477,6 +491,7 @@ export function evaluateClarificationHighlightSignal(
   }
 
   const hasNegCard = labels.some(isNegationExpressionLabel);
+  const nonNegationSpans = collectNonNegationObjectSpans(labels);
   const candidates = (Array.isArray(candidateSentences)
     ? candidateSentences
     : []
@@ -489,16 +504,25 @@ export function evaluateClarificationHighlightSignal(
   // (b) conflicting refusal + affirmative desire in the same utterance;
   // (c) bare negation sandwiched around nouns or displaced mid-clause (e.g. E05 [我,米饭,不,吃饭] / C03 [我,不,药]).
   const candidateDroppedNeg =
-    hasNegCard && candidates.some(text => !hasNegationPolarityText(text));
+    hasNegCard &&
+    candidates.some(
+      text => !hasNegationPolarityText(text, nonNegationSpans)
+    );
   const hasDesireCard = labels.some(label =>
     /^(?:要|想|想要|需要)$/u.test(label)
   );
-  const negIdx = labels.findIndex(isNegationExpressionLabel);
+  const negIndices = labels.reduce((acc, label, idx) => {
+    if (isNegationExpressionLabel(label)) acc.push(idx);
+    return acc;
+  }, []);
+  const negIdx = negIndices.length ? negIndices[0] : -1;
   const isCleanSubjectNegatedPredicate =
-    /^(?:我|你|您|他|她|我们|你们|他们)$/u.test(labels[0]) &&
+    negIndices.length === 1 &&
     negIdx === 1 &&
-    (EXPLICIT_REFUSAL_VERB_RE.test(labels[1]) ||
-      isClarificationPredicateOrStateLabel(labels[2]));
+    isClarificationSubjectLabel(labels[0]) &&
+    (COMPLETE_NEGATED_VERB_RE.test(labels[1]) ||
+      isClarificationPredicateOrStateLabel(labels[2]) ||
+      /^(?:要|想|想要|需要|能|可以|会|敢|去|来|在|有|是)$/u.test(labels[2]));
   const sandwichedNeg =
     hasNegCard &&
     labels.length >= 3 &&

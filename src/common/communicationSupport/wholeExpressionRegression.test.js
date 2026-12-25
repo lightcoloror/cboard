@@ -21,17 +21,42 @@ import {
 const intl = { messages, formatMessage: ({ id }) => messages[id] || id };
 
 // Approved compatibility boundaries: snapshots recorded before the reviewed
-// speed/degree split still hold whole 慢点/慢一点 units. Re-express only those
-// exact source units here and keep the fixture JSON untouched; no product split
-// function is called to generate expectations.
+// speed/degree split and Wave 10B call+person split still hold whole units.
+// Re-express only those exact source units here and keep the fixture JSON
+// untouched; no product split function is called to generate expectations.
 const APPROVED_BOUNDARY_SPLITS = new Map([
   ['慢点', ['慢', '点']],
   ['慢一点', ['慢', '一点']]
 ]);
-const applyApprovedBoundaries = expected =>
-  (expected || []).flatMap(
-    token => APPROVED_BOUNDARY_SPLITS.get(token) || [token]
-  );
+const APPROVED_LIBRARY_CALL_SPLITS = new Map([
+  ['请叫医生', ['请叫', '医生']],
+  ['叫医生', ['叫', '医生']],
+  ['请叫家人', ['请叫', '家人']],
+  ['叫家人', ['叫', '家人']]
+]);
+const APPROVED_LIBRARY_CALL_PICTURES = new Map([
+  [
+    '请叫医生',
+    [
+      ['请叫', 'Bkk6XAc6m9KZ'],
+      ['医生', 'SJNomR5pXqtb']
+    ]
+  ],
+  [
+    '叫医生',
+    [
+      ['叫', 'Bkk6XAc6m9KZ'],
+      ['医生', 'SJNomR5pXqtb']
+    ]
+  ]
+]);
+const applyApprovedBoundaries = (expected, hasLibrary = false) =>
+  (expected || []).flatMap(token => {
+    if (hasLibrary && APPROVED_LIBRARY_CALL_SPLITS.has(token)) {
+      return APPROVED_LIBRARY_CALL_SPLITS.get(token);
+    }
+    return APPROVED_BOUNDARY_SPLITS.get(token) || [token];
+  });
 
 test.each([...fixtures.cases, ...dailyCards.cases, ...politeExpressions.cases])(
   'retains the complete AAC expression and source: $text',
@@ -47,7 +72,8 @@ test.each([...fixtures.cases, ...dailyCards.cases, ...politeExpressions.cases])(
         for (const library of [boards.advanced, []]) {
           const state = buildReceiverLoopState(text, library, { intl });
           const expected = applyApprovedBoundaries(
-            (fallback && fallbackTokens) || tokens
+            (fallback && fallbackTokens) || tokens,
+            Boolean(library.length)
           );
           expect(state.reviewItems.map(m => m.token)).toEqual(expected);
           expect(
@@ -58,9 +84,14 @@ test.each([...fixtures.cases, ...dailyCards.cases, ...politeExpressions.cases])(
             )
           ).toEqual(expected);
           if (picture && library.length) {
-            expect(
-              state.reviewItems.find(m => m.token === picture[0]).tile.id
-            ).toBe(picture[1]);
+            const expectedPictures = APPROVED_LIBRARY_CALL_PICTURES.get(
+              picture[0]
+            ) || [picture];
+            expectedPictures.forEach(([expectedToken, expectedId]) => {
+              expect(
+                state.reviewItems.find(m => m.token === expectedToken).tile.id
+              ).toBe(expectedId);
+            });
           }
           let review = state.reviewItems;
           review

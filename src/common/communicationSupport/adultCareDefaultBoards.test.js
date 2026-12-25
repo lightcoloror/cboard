@@ -73,6 +73,14 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     expect(attribution.provider).not.toBe('device-private');
     if (tile.id === 'pi-core-you') {
       expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'you' });
+    } else if (['pi-home-want', 'pi-core-want'].includes(tile.id)) {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'want' });
+    } else if (tile.id === 'pi-home-dont-want') {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'dont-want' });
+    } else if (['pi-home-pain', 'pi-quick-pain'].includes(tile.id)) {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'pain-general' });
+    } else if (['pi-home-call-doctor', 'pi-quick-call-doctor'].includes(tile.id)) {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'call-doctor' });
     } else if (['pi-home-help', 'pi-quick-help'].includes(tile.id)) {
       expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'help-me' });
     } else if (['pi-home-repeat', 'pi-quick-repeat', 'pi-repair-repeat'].includes(tile.id)) {

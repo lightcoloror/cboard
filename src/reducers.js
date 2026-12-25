@@ -149,9 +149,9 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
-const defaultsBeforeV14 = defaultsBeforeWave10Pictures(DEFAULT_BOARDS.advanced);
+const defaultsBeforeV15 = defaultsBeforeWave10Pictures(DEFAULT_BOARDS.advanced);
 const previousAdvancedDefaults = defaultsBeforeSpokenVocabulary(
-  defaultsBeforeV14
+  defaultsBeforeV15
 );
 
 export const boardMigrations = {
@@ -200,8 +200,11 @@ export const boardMigrations = {
   10: state => migrateDefaultMedicalLink(state, previousAdvancedDefaults),
   11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
   12: state => migrateDefaultBodyLink(state, previousAdvancedDefaults),
-  13: state => migrateDefaultSpokenVocabulary(state, defaultsBeforeV14),
-  14: state => migrateReviewedPictures(state, DEFAULT_BOARDS.advanced, 14)
+  13: state => migrateDefaultSpokenVocabulary(state, defaultsBeforeV15),
+  // Slot 14 is reserved for D1/U6 v14 migrations (68314dd4) so devices already
+  // persisted at v14 still run Wave 10B picture upgrades at v15 without collision.
+  14: state => state,
+  15: state => migrateReviewedPictures(state, DEFAULT_BOARDS.advanced, 15)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -227,7 +230,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 14,
+    version: 15,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };

@@ -1,14 +1,18 @@
 import boards from '../../api/boards.json';
-import { migrateDefaultMedicalLink } from './defaultGalleryMigration';
+import {
+  defaultsBeforeWave10Pictures,
+  migrateDefaultMedicalLink
+} from './defaultGalleryMigration';
 
-const stock = boards.advanced.find(board => board.id === 'root');
+const preWave10Advanced = defaultsBeforeWave10Pictures(boards.advanced);
+const stock = preWave10Advanced.find(board => board.id === 'root');
 const link = stock.tiles.find(tile => tile.id === 'tuyujia-home-medical');
 const oldHome = { ...stock, tiles: stock.tiles.filter(tile => tile !== link) };
-const medical = boards.advanced.find(board => board.id === link.loadBoard);
-const migrate = state => migrateDefaultMedicalLink(state, boards.advanced);
+const medical = preWave10Advanced.find(board => board.id === link.loadBoard);
+const migrate = state => migrateDefaultMedicalLink(state, preWave10Advanced);
 
 test('adds the medical link once and shares the existing child board', () => {
-  const body = boards.advanced.find(board => board.id === 'rJ3FTw2D6b');
+  const body = preWave10Advanced.find(board => board.id === 'rJ3FTw2D6b');
   const state = { board: { boards: [oldHome, body, medical] } };
   const updated = migrate(state);
 
