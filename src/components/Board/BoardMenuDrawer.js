@@ -45,6 +45,10 @@ export default function BoardMenuDrawer({
   onOpenGuide,
   accessibility,
   onAccessibilityChange,
+  highContrast,
+  onToggleHighContrast,
+  audioStatus,
+  onTestSpeech,
   demoMode
 }) {
   const [activeTool, setActiveTool] = useState(null);
@@ -230,6 +234,26 @@ export default function BoardMenuDrawer({
             </Link>
 
             <h3>无障碍与运行控制</h3>
+            <button
+              type="button"
+              className={
+                highContrast
+                  ? 'ExpressImeDrawerRow ExpressImeDrawerRow--highContrastActive'
+                  : 'ExpressImeDrawerRow'
+              }
+              aria-pressed={Boolean(highContrast)}
+              onClick={() => onToggleHighContrast && onToggleHighContrast()}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="sunContrast" size={20} />
+                <span>强光 / 高对比大字</span>
+              </span>
+              <small>
+                {highContrast
+                  ? '已开启 · 图卡位置不变'
+                  : '只增强对比度和字号，图卡位置不变'}
+              </small>
+            </button>
             <fieldset className="BoardAccessibilitySettings">
               <legend>图卡操作与新手模式</legend>
               <label className="BoardAccessibilitySettings__row">
@@ -588,9 +612,19 @@ export default function BoardMenuDrawer({
                 <div className="ExpressImeStatusBanner ExpressImeStatusBanner--warn" role="status">
                   <ExpressImeIcon kind="muteToPicture" size={24} />
                   <span>
-                    微信内置浏览器或静音环境若语音受限，请直接点「给TA看」亮出大字与大图序列。
+                    {(audioStatus && audioStatus.headline) ||
+                      '浏览器无法读取手机音量开关，请点此试听'}
+                    。请按侧面音量+键或拨回响铃，试听不会加入句栏。
                   </span>
                 </div>
+                <button
+                  type="button"
+                  className="ExpressImeModalBtn ExpressImeModalBtn--primary"
+                  onClick={() => onTestSpeech && onTestSpeech()}
+                >
+                  <ExpressImeIcon kind="speak" size={20} />
+                  <span>测试播报</span>
+                </button>
                 {!demoMode && (
                   <Link
                     to="/settings/speech"
@@ -647,11 +681,25 @@ BoardMenuDrawer.propTypes = {
     beginnerMask: PropTypes.bool
   }),
   onAccessibilityChange: PropTypes.func,
+  highContrast: PropTypes.bool,
+  onToggleHighContrast: PropTypes.func,
+  audioStatus: PropTypes.shape({
+    systemVolumeState: PropTypes.string,
+    appVolumeState: PropTypes.string,
+    headline: PropTypes.string,
+    guidance: PropTypes.string,
+    shouldShowNotice: PropTypes.bool
+  }),
+  onTestSpeech: PropTypes.func,
   demoMode: PropTypes.bool
 };
 
 BoardMenuDrawer.defaultProps = {
   open: false,
+  highContrast: false,
+  onToggleHighContrast: null,
+  audioStatus: null,
+  onTestSpeech: null,
   hasWaitingUpdate: false,
   updateInProgress: false,
   updateFailed: false,

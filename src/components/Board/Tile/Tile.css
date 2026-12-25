@@ -102,3 +102,28 @@
     border-color: rgba(0, 0, 0, 0.5);
   }
 }
+
+/* Outdoor high-contrast mode: bold borders while keeping pastel/word-class fills */
+.Board--highContrast .TileShape:not(.TileShape--folder)::before,
+.Board--highContrast .TileShape--folder::before {
+  border: 2.5px solid #000000;
+  box-shadow: 0 2px 0 #000000;
+}
+
+.Board--highContrast .TileShape--folder::after {
+  border: 2.5px solid #000000;
+  border-bottom: 0;
+}
+
+.Board--highContrast .Tile:focus-visible .TileShape::before,
+.Board--highContrast .Tile:focus-visible .TileShape--folder::after {
+  outline: 3px solid #0038a8;
+  outline-offset: 2px;
+  border-color: #000000;
+}
+
+.Board--highContrast .Tile:is(:active, [data-touch-pressed]) .TileShape::before,
+.Board--highContrast .Tile:is(:active, [data-touch-pressed]) .TileShape--folder::after {
+  border-color: #000000;
+  box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 5px #000000;
+}

@@ -6,6 +6,14 @@
   --board-motion: 360ms cubic-bezier(0.22, 1, 0.36, 1);
   --topbar-motion: var(--board-motion);
   --topbar-progress: 0;
+  --hc-bg: #ffffff;
+  --hc-ink: #122320;
+  --hc-border: #d5dfdc;
+  --hc-border-w: 1.5px;
+  --hc-focus-ring: #0f4c81;
+  --hc-label-scale: 1;
+  --hc-help-bg: #b91c1c;
+  --hc-help-border: #b91c1c;
   position: relative;
   height: 100vh;
   height: 100dvh;
@@ -811,16 +819,64 @@
 
 .Board__speechNotice {
   flex: 0 0 auto;
-  padding: 6px 10px;
+  padding: 8px 10px;
   color: #344d48;
   background: #fff7ed;
-  border-bottom: 1px solid #f4d0a6;
+  border-bottom: 1.5px solid #f4d0a6;
   font-size: 13px;
   font-weight: 700;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 8px;
+}
+
+.Board__speechNoticeCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.Board__speechNoticeCopy small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5c3704;
+  line-height: 1.35;
+}
+
+.Board__speechNoticeActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+.Board__speechNoticeBtn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1.5px solid #b45309;
+  background: #ffffff;
+  color: #451a03;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  touch-action: manipulation;
+}
+
+.Board__speechNoticeBtn--primary {
+  background: #075985;
+  border-color: #0c4a6e;
+  color: #ffffff;
 }
 
 .Board__loading {
@@ -2060,4 +2116,99 @@ button.Board__releaseTarget .TileShape::before {
 
 .ExpressImeMenu--leftHanded .ExpressImeFullscreen__head .ExpressImeTopSpacer {
   display: none;
+}
+
+/* ==========================================================================
+   Outdoor Sunlight High-Contrast Large-Text Mode (reuses preferences.highContrast)
+   No invert/grayscale/hue-rotate filters; no grid reflow; preserves word-class hues.
+   ========================================================================== */
+.ExpressImeDrawerRow--highContrastActive {
+  background: #000000;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+}
+
+.ExpressImeDrawerRow--highContrastActive small {
+  color: #ffdd00;
+}
+
+.ExpressImeDrawerRow--highContrastActive svg {
+  color: #ffdd00;
+}
+
+.Board--highContrast {
+  --hc-bg: #ffffff;
+  --hc-ink: #000000;
+  --hc-border: #000000;
+  --hc-border-w: 2.5px;
+  --hc-focus-ring: #0038a8;
+  --hc-label-scale: 1.18;
+  --hc-help-bg: #9b1c1c;
+  --hc-help-border: #000000;
+  background: var(--hc-bg);
+  color: var(--hc-ink);
+}
+
+.Board--highContrast .Board__speechNotice {
+  background: #ffffff;
+  color: #000000;
+  border: 2.5px solid #000000;
+  border-left: 6px solid #ffdd00;
+  font-size: 15px;
+}
+
+.Board--highContrast .Board__speechNoticeCopy small {
+  color: #000000;
+  font-size: 14px;
+}
+
+.Board--highContrast .Board__speechNoticeBtn {
+  border: 2.5px solid #000000;
+  background: #ffffff;
+  color: #000000;
+  font-size: 15px;
+}
+
+.Board--highContrast .Board__speechNoticeBtn--primary {
+  background: #003f88;
+  border-color: #000000;
+  color: #ffffff;
+}
+
+.Board--highContrast .Board__menuBtn,
+.Board--highContrast .ExpressImeTopBtn,
+.Board--highContrast .ExpressImeModalBtn,
+.Board--highContrast .Board__zoneCItem {
+  border: 2px solid #000000;
+  color: #000000;
+  background: #ffffff;
+  font-weight: 800;
+  box-shadow: none;
+}
+
+.Board--highContrast .ExpressImeTopBtn--sos,
+.Board--highContrast .DualClarification__headBtn.ExpressImeTopBtn--sos,
+.Board--highContrast .Board__receiveSosBtn {
+  background: var(--hc-help-bg);
+  border: 2.5px solid var(--hc-help-border);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+.Board--highContrast .ExpressImeModalBtn--primary {
+  background: #0b5d2b;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+}
+
+.Board--highContrast .ExpressImeStatusBanner {
+  background: #ffffff;
+  border: 2px solid #000000;
+  color: #000000;
+  font-size: 14px;
+}
+
+.Board--highContrast :focus-visible {
+  outline: 3px solid var(--hc-focus-ring);
+  outline-offset: 2px;
 }

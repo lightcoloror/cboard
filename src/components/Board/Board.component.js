@@ -57,6 +57,17 @@ import {
   applyWaitingServiceWorker,
   subscribeWaitingServiceWorker
 } from '../../registerServiceWorker';
+import {
+  planStaticMandarin,
+  playStaticMandarin,
+  unlockStaticMandarin
+} from '../../providers/SpeechProvider/staticMandarinSpeech';
+import {
+  evaluateHonestAudioStatus,
+  readHostAudioVolume,
+  TEST_AUDIO_PHRASE
+} from '../../common/communicationSupport/audioHonestStatus';
+import { updateCommunicationPreferences } from '../../common/communicationSupport/communicationPreferences';
 
 import { resolveTileLabel, resolveBoardName } from '../../helpers';
 import { COMMUNICATION_SUPPORT_VARIANTS } from '../../common/communicationSupport/legacy';
@@ -327,6 +338,7 @@ export class Board extends Component {
     selectedTileIds: [],
     output: [],
     isSpeaking: false,
+    speechVolume: 1,
     emptyVoiceAlert: false,
     userData: {},
     demoMode: false,
@@ -385,6 +397,7 @@ export class Board extends Component {
       compactViewport: false,
       boardAuxiliaryCollapsed: false,
       speechFailed: false,
+      audioNoticeDismissed: false,
       titleDialogValue: props.board && props.board.name ? props.board.name : '',
       pictogramSortMode: preferences.pictogramSortMode,
       pictogramOrdering: initialOrdering,
@@ -421,6 +434,8 @@ export class Board extends Component {
     this.retiredPredictionTurn = null;
     this.cachedZoneCState = null;
     this.lastCommittedSequenceSignature = '';
+    this.testSpeechCleanup = null;
+    this.testSpeechToken = 0;
   }
 
   componentDidMount() {
@@ -448,6 +463,7 @@ export class Board extends Component {
       this.compactViewport?.addListener?.(this.updateCompactViewport);
     }
     this.updateCompactViewport();
+    this.syncHighContrastBodyClass(Boolean(this.state.preferences?.highContrast));
     // React's touchmove is passive in Chrome. Claim vertical collapse before native pan.
     this.boardRootRef.current?.addEventListener(
       'touchmove',
@@ -471,6 +487,14 @@ export class Board extends Component {
   }
 
   componentDidUpdate(previousProps, previousState) {
+    if (
+      Boolean(previousState.preferences?.highContrast) !==
+      Boolean(this.state.preferences?.highContrast)
+    ) {
+      this.syncHighContrastBodyClass(
+        Boolean(this.state.preferences?.highContrast)
+      );
+    }
     if (
       previousProps.board &&
       this.props.board &&
@@ -605,6 +629,12 @@ export class Board extends Component {
     clearTimeout(this.predictionQuestionTimer);
     clearTimeout(this.toastTimer);
     clearTimeout(this.localSpeakTimer);
+    this.testSpeechToken += 1;
+    if (this.testSpeechCleanup) {
+      this.testSpeechCleanup();
+      this.testSpeechCleanup = null;
+    }
+    this.syncHighContrastBodyClass(false);
     if (this.autoCountdownTimer) {
       clearInterval(this.autoCountdownTimer);
       this.autoCountdownTimer = null;
@@ -1153,12 +1183,116 @@ export class Board extends Component {
   handleCommunicationOverlayChange = communicationOverlayOpen =>
     this.setState({ communicationOverlayOpen });
 
-  handleSpeechFailure = event =>
+  syncHighContrastBodyClass = enabled => {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.body.classList.toggle(
+      'CommunicationSupportHighContrast',
+      Boolean(enabled)
+    );
+  };
+
+  handleToggleHighContrast = () => {
+    const nextEnabled = !this.state.preferences?.highContrast;
+    const nextPrefs = updateCommunicationPreferences(this.state.preferences, {
+      highContrast: nextEnabled
+    });
+    try {
+      saveCommunicationPreferences(nextPrefs);
+    } catch (_) {}
+    this.syncHighContrastBodyClass(nextEnabled);
+    this.setState({ preferences: nextPrefs });
+    this.showToast(
+      nextEnabled
+        ? '已开启强光高对比大字，图卡位置不变'
+        : '已恢复标准显示，图卡位置不变',
+      'info'
+    );
+  };
+
+  handleSpeechFailure = event => {
+    if (event?.detail?.reason === 'stopped') return;
     this.setState({
-      speechFailed: event.detail?.message ? event.detail : true
+      speechFailed: event?.detail?.message ? event.detail : true,
+      audioNoticeDismissed: false
+    });
+  };
+
+  handleSpeechSuccess = () =>
+    this.setState({ speechFailed: false, audioNoticeDismissed: false });
+
+  handleDismissAudioNotice = () =>
+    this.setState({ speechFailed: false, audioNoticeDismissed: true });
+
+  getAudioHonestStatus = () =>
+    evaluateHonestAudioStatus({
+      appVolume: this.props.speechVolume,
+      hostVolume: readHostAudioVolume(),
+      hasUsableVoices: !this.props.emptyVoiceAlert,
+      speechFailed: Boolean(this.state.speechFailed)
     });
 
-  handleSpeechSuccess = () => this.setState({ speechFailed: false });
+  handleTestSpeech = () => {
+    const unlockedContext = unlockStaticMandarin();
+    const plan = planStaticMandarin(TEST_AUDIO_PHRASE);
+    if (!plan || !plan.length) {
+      this.showToast('试听音频暂时不可用，请直接给对方看图', 'warn');
+      return;
+    }
+    this.testSpeechToken += 1;
+    const token = this.testSpeechToken;
+    if (this.testSpeechCleanup) {
+      this.testSpeechCleanup();
+      this.testSpeechCleanup = null;
+    }
+    const cleanups = [];
+    const request = {
+      isCurrent: () => this.testSpeechToken === token,
+      onCleanup: fn => {
+        if (typeof fn === 'function') cleanups.push(fn);
+      }
+    };
+    this.testSpeechCleanup = () => {
+      while (cleanups.length) {
+        try {
+          cleanups.pop()();
+        } catch (_) {}
+      }
+    };
+    const requestedVolume =
+      typeof this.props.speechVolume === 'number' &&
+      Number.isFinite(this.props.speechVolume) &&
+      this.props.speechVolume > 0
+        ? this.props.speechVolume
+        : 1;
+    Promise.resolve(
+      playStaticMandarin(
+        plan,
+        unlockedContext,
+        { rate: 1, volume: requestedVolume },
+        request
+      )
+    )
+      .then(result => {
+        if (this.testSpeechToken !== token) return;
+        this.testSpeechCleanup = null;
+        if (result?.ok) {
+          this.showToast('已试听一声，未加入句栏', 'check');
+        } else if (result?.reason !== 'stopped') {
+          this.showToast(
+            '没有听到声音？请按侧面音量+键或拨回响铃，也可直接看图',
+            'warn'
+          );
+        }
+      })
+      .catch(() => {
+        if (this.testSpeechToken !== token) return;
+        this.testSpeechCleanup = null;
+        this.showToast(
+          '没有听到声音？请按侧面音量+键或拨回响铃，也可直接看图',
+          'warn'
+        );
+      });
+  };
 
   handleCommunicationPreferencesChanged = event => {
     const preferences =
@@ -2642,6 +2776,12 @@ export class Board extends Component {
 
     const draftSnapshot = this.state.pendingDraftRecord?.snapshot?.pipeline;
 
+    const highContrast = Boolean(this.state.preferences?.highContrast);
+    const audioStatus = this.getAudioHonestStatus();
+    const showAudioNotice =
+      Boolean(this.state.speechFailed) ||
+      (audioStatus.shouldShowNotice && !this.state.audioNoticeDismissed);
+
     return (
       <Scanner
         active={this.props.scannerSettings.active}
@@ -2659,7 +2799,8 @@ export class Board extends Component {
             'Board--overlayOpen': this.isAnyOverlayLocked(),
             'Board--receiveMode': isReceiveMode,
             'Board--expressMode': !isReceiveMode,
-            'Board--leftHanded': leftHanded
+            'Board--leftHanded': leftHanded,
+            'Board--highContrast': highContrast
           })}
         >
           <BoardTour
@@ -2730,27 +2871,57 @@ export class Board extends Component {
           </div>
 
           {/* Speech fallback notice with intuitive muted-speaker -> look-at-picture SVG */}
-          {this.state.speechFailed && (
-            <div className="Board__speechNotice" role="status">
+          {showAudioNotice && (
+            <div
+              className="Board__speechNotice"
+              role="status"
+              aria-live="polite"
+            >
               <ExpressImeIcon kind="muteToPicture" size={26} />
-              <span>
-                {this.state.speechFailed.message ||
-                  '暂时无法播放声音，可让身边的人看图'}
-              </span>
-              {this.state.speechFailed.suggestLogin && (
-                <span>{this.state.speechFailed.hint}</span>
-              )}
-              <Link
-                className="CommunicationSupportPanel__soundLink"
-                to="/settings/speech"
-              >
-                <ActionPictogramIcon kind="sound" size={22} />
+              <div className="Board__speechNoticeCopy">
                 <span>
-                  {this.state.speechFailed.suggestEnableCloud
-                    ? '开启云端朗读'
-                    : '声音设置'}
+                  {(this.state.speechFailed &&
+                    this.state.speechFailed.message) ||
+                    audioStatus.headline}
                 </span>
-              </Link>
+                <small>
+                  请按侧面音量+键或拨回响铃，点「试一下声音」不会加入句栏。
+                </small>
+                {this.state.speechFailed &&
+                  this.state.speechFailed.suggestLogin && (
+                    <span>{this.state.speechFailed.hint}</span>
+                  )}
+              </div>
+              <div className="Board__speechNoticeActions">
+                <button
+                  type="button"
+                  className="Board__speechNoticeBtn Board__speechNoticeBtn--primary"
+                  onClick={this.handleTestSpeech}
+                >
+                  <ExpressImeIcon kind="speak" size={20} />
+                  <span>试一下声音</span>
+                </button>
+                <button
+                  type="button"
+                  className="Board__speechNoticeBtn"
+                  onClick={this.handleDismissAudioNotice}
+                >
+                  <ExpressImeIcon kind="check" size={20} />
+                  <span>知道了</span>
+                </button>
+                <Link
+                  className="CommunicationSupportPanel__soundLink"
+                  to="/settings/speech"
+                >
+                  <ActionPictogramIcon kind="sound" size={22} />
+                  <span>
+                    {this.state.speechFailed &&
+                    this.state.speechFailed.suggestEnableCloud
+                      ? '开启云端朗读'
+                      : '声音设置'}
+                  </span>
+                </Link>
+              </div>
               <WeChatSpeechHint />
             </div>
           )}
@@ -3171,6 +3342,10 @@ export class Board extends Component {
           <BoardMenuDrawer
             accessibility={this.state.boardAccessibility}
             onAccessibilityChange={this.updateBoardAccessibility}
+            highContrast={highContrast}
+            onToggleHighContrast={this.handleToggleHighContrast}
+            audioStatus={audioStatus}
+            onTestSpeech={this.handleTestSpeech}
             open={this.state.menuDrawerOpen}
             hasWaitingUpdate={
               this.state.hasWaitingUpdate && !this.isAnyOverlayLocked(false)
