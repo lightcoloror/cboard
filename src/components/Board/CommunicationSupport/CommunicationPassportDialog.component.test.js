@@ -203,4 +203,100 @@ describe('U2 CommunicationPassportDialog UI, zero-DOM lock, flip, and offline ch
       axiosPostSpy.mockRestore();
     }
   });
+
+  test('P2-2: cancels standalone fallback speechSynthesis on close or backgrounding and opens CommunicationManagementDialog directly on passport tab', () => {
+    const CommunicationManagementDialog = require('./CommunicationManagementDialog.component')
+      .default;
+    const origSpeechSynthesis = window.speechSynthesis;
+    const origUtterance = window.SpeechSynthesisUtterance;
+    const cancel = jest.fn();
+    const speak = jest.fn();
+
+    window.speechSynthesis = { cancel, speak, speaking: false, pending: false };
+    window.SpeechSynthesisUtterance = function MockUtterance(text) {
+      this.text = text;
+    };
+
+    try {
+      const onClose = jest.fn();
+      const wrapper = mount(
+        <CommunicationPassportDialog open onClose={onClose} />
+      );
+
+      // Start built-in speechSynthesis fallback (no onSpeak / onStop props)
+      act(() => {
+        wrapper
+          .find('button.CommunicationPassport__speakBtn')
+          .simulate('click');
+      });
+      wrapper.update();
+      expect(speak).toHaveBeenCalledTimes(1);
+      cancel.mockClear();
+
+      // Backgrounding without onStop cancels fallback speechSynthesis
+      const origVisibility = Object.getOwnPropertyDescriptor(
+        document,
+        'visibilityState'
+      );
+      Object.defineProperty(document, 'visibilityState', {
+        value: 'hidden',
+        configurable: true
+      });
+      try {
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+      } finally {
+        if (origVisibility) {
+          Object.defineProperty(document, 'visibilityState', origVisibility);
+        } else {
+          Object.defineProperty(document, 'visibilityState', {
+            value: 'visible',
+            configurable: true
+          });
+        }
+      }
+      expect(cancel).toHaveBeenCalledTimes(1);
+
+      // Speak again, then click Return -> cancels fallback speechSynthesis
+      act(() => {
+        wrapper
+          .find('button.CommunicationPassport__speakBtn')
+          .simulate('click');
+      });
+      cancel.mockClear();
+      act(() => {
+        wrapper
+          .find('button.CommunicationPassport__topBtn--back')
+          .simulate('click');
+      });
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+
+      // Verify CommunicationManagementDialog lands on passport tab both on initial open and reopen
+      const mgmt = mount(
+        <CommunicationManagementDialog
+          open
+          initialTab="phrases"
+          onClose={jest.fn()}
+          onSavedPhrasesChange={jest.fn()}
+          onHistoryChange={jest.fn()}
+          onApplyOutput={jest.fn()}
+          onSpeak={jest.fn()}
+        />
+      );
+      expect(mgmt.text()).not.toContain('保存沟通名片设置');
+
+      mgmt.setProps({ open: false });
+      mgmt.update();
+      mgmt.setProps({ open: true, initialTab: 'passport' });
+      mgmt.update();
+      expect(mgmt.text()).toContain('保存沟通名片设置');
+      mgmt.unmount();
+    } finally {
+      window.speechSynthesis = origSpeechSynthesis;
+      window.SpeechSynthesisUtterance = origUtterance;
+    }
+  });
 });

@@ -238,7 +238,10 @@ export function migrateDownstairsAndColdDrink(state, defaults) {
     const tile = template?.tiles.find(item => item.id === id);
     if (
       !tile ||
-      !isEqual(board.tiles, template.tiles.filter(item => item.id !== id))
+      !areStockTilesModuloColor(
+        board.tiles,
+        template.tiles.filter(item => item.id !== id)
+      )
     )
       return board;
     return { ...board, tiles: [...board.tiles, copy(tile)] };
@@ -284,7 +287,7 @@ export function migrateReviewedPictures(state, defaults, version = 6) {
       version === 6 &&
       !board.grid &&
       !board.isFixed &&
-      isEqual(board.tiles, previous.tiles)
+      areStockTilesModuloColor(board.tiles, previous.tiles)
     ) {
       return { ...board, tiles: copy(template.tiles) };
     }
@@ -293,7 +296,7 @@ export function migrateReviewedPictures(state, defaults, version = 6) {
     const tiles = board.tiles.map(tile => {
       if (!applies(tile?.id) || !pictureUpdates[tile.id].previous) return tile;
       const original = previous.tiles.find(item => item.id === tile.id);
-      if (!isEqual(original, tile)) return tile;
+      if (!isStockTileModuloColor(tile, original)) return tile;
       return copy(template.tiles.find(item => item.id === tile.id));
     });
     return tiles.every((tile, i) => tile === board.tiles[i])
@@ -320,7 +323,10 @@ export function migrateConfirmedPictureChoices(state, defaults) {
     row.map(id => (id === tileId ? null : id))
   );
   const priorGrid = { ...stock.grid, order };
-  if (!isEqual(board.tiles, tiles) || !isEqual(board.grid, priorGrid))
+  if (
+    !areStockTilesModuloColor(board.tiles, tiles) ||
+    !isEqual(board.grid, priorGrid)
+  )
     return migrated;
   return {
     ...migrated,
@@ -359,7 +365,10 @@ export function migrateDefaultMedicalLink(state, defaults) {
         ? { ...tile, communicationSynonyms: '想要,需要' }
         : tile
     );
-    return isEqual(home.tiles, tiles) || isEqual(home.tiles, previousTiles);
+    return (
+      areStockTilesModuloColor(home.tiles, tiles) ||
+      areStockTilesModuloColor(home.tiles, previousTiles)
+    );
   });
   if (!matchesStockBeforeLink) return state;
   return {
@@ -388,7 +397,7 @@ export function migrateDefaultBodyLink(state, defaults) {
   const medical = boards.find(board => board.id === stock.id);
   const previousTiles = stock.tiles.filter(tile => tile.id !== link.id);
   if (!medical || medical.email !== stock.email || medical.grid || medical.isFixed ||
-      !isEqual(medical.tiles, previousTiles)) {
+      !areStockTilesModuloColor(medical.tiles, previousTiles)) {
     return state;
   }
 
@@ -401,6 +410,17 @@ export function migrateDefaultBodyLink(state, defaults) {
       )
     }
   };
+}
+
+function areStockTilesModuloColor(tiles, stockTiles) {
+  return (
+    Array.isArray(tiles) &&
+    Array.isArray(stockTiles) &&
+    tiles.length === stockTiles.length &&
+    tiles.every((tile, index) =>
+      isStockTileModuloColor(tile, stockTiles[index])
+    )
+  );
 }
 
 function isStockTileModuloColor(tile, stockTile) {

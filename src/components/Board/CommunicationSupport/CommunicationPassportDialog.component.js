@@ -210,12 +210,41 @@ export default function CommunicationPassportDialog({
   const [localFallbackSpeaking, setLocalFallbackSpeaking] = useState(false);
   const [localMuteHint, setLocalMuteHint] = useState(false);
   const viewportRef = useRef(null);
+  const fallbackSpeakingRef = useRef(false);
 
   const relockSensitiveView = useCallback(() => {
     setEmergencyRevealed(false);
     setFlipped(false);
     setLocalFallbackSpeaking(false);
-  }, []);
+    if (
+      !onStop &&
+      typeof window !== 'undefined' &&
+      (fallbackSpeakingRef.current ||
+        window.speechSynthesis?.speaking ||
+        window.speechSynthesis?.pending)
+    ) {
+      fallbackSpeakingRef.current = false;
+      try {
+        window.speechSynthesis?.cancel?.();
+      } catch (_) {}
+    }
+  }, [onStop]);
+
+  useEffect(
+    () => () => {
+      if (
+        !onStop &&
+        typeof window !== 'undefined' &&
+        fallbackSpeakingRef.current
+      ) {
+        fallbackSpeakingRef.current = false;
+        try {
+          window.speechSynthesis?.cancel?.();
+        } catch (_) {}
+      }
+    },
+    [onStop]
+  );
 
   useEffect(() => {
     relockSensitiveView();
@@ -278,6 +307,7 @@ export default function CommunicationPassportDialog({
 
   const handleSpeakToggle = () => {
     if (activeSpeaking) {
+      fallbackSpeakingRef.current = false;
       setLocalFallbackSpeaking(false);
       if (onStop) {
         onStop();
@@ -308,16 +338,23 @@ export default function CommunicationPassportDialog({
         const utterance = new window.SpeechSynthesisUtterance(text);
         utterance.lang = 'zh-CN';
         utterance.rate = 0.88;
-        utterance.onend = () => setLocalFallbackSpeaking(false);
+        utterance.onend = () => {
+          fallbackSpeakingRef.current = false;
+          setLocalFallbackSpeaking(false);
+        };
         utterance.onerror = () => {
+          fallbackSpeakingRef.current = false;
           setLocalFallbackSpeaking(false);
           setLocalMuteHint(true);
         };
         setLocalMuteHint(false);
+        fallbackSpeakingRef.current = true;
         setLocalFallbackSpeaking(true);
         window.speechSynthesis.speak(utterance);
         return;
-      } catch (_) {}
+      } catch (_) {
+        fallbackSpeakingRef.current = false;
+      }
     }
 
     setLocalMuteHint(true);
@@ -386,7 +423,11 @@ export default function CommunicationPassportDialog({
                 className="CommunicationPassport__topBtn CommunicationPassport__topBtn--sos"
                 style={{ minWidth: 48, minHeight: 48 }}
                 aria-label="紧急求助"
-                onClick={onEmergency}
+                onClick={() => {
+                  relockSensitiveView();
+                  if (onStop) onStop();
+                  onEmergency();
+                }}
               >
                 <ExpressImeIcon kind="sosBell" size={20} />
                 <span>求助</span>
@@ -548,7 +589,11 @@ export default function CommunicationPassportDialog({
                   type="button"
                   className="CommunicationPassport__manageBtn"
                   style={{ minWidth: 180, minHeight: 48 }}
-                  onClick={onOpenManagement}
+                  onClick={() => {
+                    relockSensitiveView();
+                    if (onStop) onStop();
+                    onOpenManagement();
+                  }}
                 >
                   <ExpressImeIcon kind="settings" size={18} />
                   <span>家属编辑显示项</span>

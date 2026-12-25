@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import {
   CARD_SUBTLE_BORDER_HEX,
   FOLDER_BADGE_ICON_HEX,
@@ -11,6 +13,23 @@ import {
 } from './pastelColorGate';
 
 describe('U6-T01 8+1 Pastel Fitzgerald palette WCAG 2.1 & optical gate', () => {
+  test('Tile.css folder flap ::after uses border-bottom: 0 without hardcoded #e3ece9 seam or interactive cross-cut line', () => {
+    const tileCssPath = path.resolve(
+      __dirname,
+      '../../components/Board/Tile/Tile.css'
+    );
+    const css = fs.readFileSync(tileCssPath, 'utf8');
+    const flapMatch = css.match(
+      /(?:^|\r?\n\r?\n)\.TileShape--folder::after\s*\{([^}]*)\}/
+    );
+    expect(flapMatch).not.toBeNull();
+    const flapBody = flapMatch[1];
+    expect(flapBody).toMatch(/border-bottom:\s*0\s*;/);
+    expect(flapBody).not.toMatch(/border-bottom-color/i);
+    expect(flapBody).not.toMatch(/#e3ece9/i);
+    expect(css).not.toMatch(/border-bottom-color/i);
+  });
+
   test('all 8 word-class pastel colors and folder #E3ECE9 pass contrast >= 14:1 on black, HSL L in [85%, 96.5%], and HSV S <= 25%', () => {
     const entries = Object.entries(PASTEL_FITZGERALD_COLORS);
     expect(entries).toHaveLength(8);

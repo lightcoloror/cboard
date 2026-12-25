@@ -343,6 +343,7 @@ export class Board extends Component {
       savedDScrollTop: 0,
       accessibilityOpen: false,
       managementOpen: false,
+      managementInitialTab: 'phrases',
       draftModalOpen: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false,
@@ -394,6 +395,7 @@ export class Board extends Component {
     this.retiredPredictionTurn = null;
     this.cachedZoneCState = null;
     this.lastCommittedSequenceSignature = '';
+    this.lastDesiredWakeLock = null;
   }
 
   componentDidMount() {
@@ -527,6 +529,7 @@ export class Board extends Component {
   componentWillUnmount() {
     this.wakeLockController?.dispose();
     this.wakeLockController = null;
+    this.lastDesiredWakeLock = null;
     this.boardRootRef.current?.removeEventListener('touchmove', this.moveBoardSwipe);
     this.clearTileRelease();
     this.clearTouchScroll();
@@ -768,10 +771,6 @@ export class Board extends Component {
 
   syncWakeLock = () => {
     if (!this.wakeLockController) return;
-    const visibilityState =
-      typeof document !== 'undefined' && typeof document.visibilityState === 'string'
-        ? document.visibilityState
-        : 'visible';
     const isLocked = this.props.isLocked !== false;
     const isBoardEditing = Boolean(!isLocked || this.props.isSelecting);
     const welcomeOpen = Boolean(
@@ -782,7 +781,7 @@ export class Board extends Component {
       keepScreenAwakeEnabled:
         this.state.boardAccessibility?.keepScreenAwake !== false,
       isBoardMounted: true,
-      visibilityState,
+      visibilityState: 'visible',
       coreMode: this.state.coreMode,
       emergencyOpen: Boolean(this.state.emergencyOpen),
       clarificationActive: Boolean(this.state.clarificationRequest),
@@ -792,6 +791,8 @@ export class Board extends Component {
       isBoardEditing,
       welcomeOpen
     });
+    if (desired === this.lastDesiredWakeLock) return;
+    this.lastDesiredWakeLock = desired;
     this.wakeLockController.sync(desired);
   };
 
@@ -1357,7 +1358,10 @@ export class Board extends Component {
 
   handleCloseManagement = () => {
     this.refreshLocalStores();
-    this.setState({ managementOpen: false });
+    this.setState({
+      managementOpen: false,
+      managementInitialTab: 'phrases'
+    });
   };
 
   handleManagedPhraseAction = (item, mode) => {
@@ -2540,6 +2544,7 @@ export class Board extends Component {
                 variant={COMMUNICATION_SUPPORT_VARIANTS.tuyujia}
                 receiverActive={isReceiveMode && !this.props.renderReceiveWorkspace}
                 managementRequested={this.state.managementOpen}
+                managementInitialTab={this.state.managementInitialTab}
                 onCloseManagement={this.handleCloseManagement}
                 onManagedPhraseAction={this.handleManagedPhraseAction}
                 clarificationRequest={this.props.renderClarificationOverlay ? null : this.state.clarificationRequest}
@@ -2945,7 +2950,10 @@ export class Board extends Component {
             }
             onOpenManagement={() => {
               this.refreshLocalStores();
-              this.setState({ managementOpen: true });
+              this.setState({
+                managementInitialTab: 'phrases',
+                managementOpen: true
+              });
             }}
             onOpenPassport={this.handleOpenPassport}
             onOpenGuide={() => this.setState({ welcomeReopen: true })}
@@ -3040,6 +3048,7 @@ export class Board extends Component {
                     this.refreshLocalStores();
                     this.setState({
                       passportOpen: false,
+                      managementInitialTab: 'passport',
                       managementOpen: true
                     });
                   }

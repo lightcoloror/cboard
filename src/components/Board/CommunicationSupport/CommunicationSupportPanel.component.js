@@ -519,6 +519,7 @@ function CommunicationSupportWorkspace({
   onOverlayChange,
   receiverActive,
   managementRequested,
+  managementInitialTab = 'phrases',
   onCloseManagement,
   onManagedPhraseAction,
   clarificationRequest,
@@ -2448,6 +2449,7 @@ function CommunicationSupportWorkspace({
           preparedSelection={preparedSelection}
           onPrepareSavedPhrase={request => { setPreparationRequest(request || null); setShowManagement(false); setShowPreparation(true); }}
           open={showManagement}
+          initialTab={managementRequested ? managementInitialTab : 'phrases'}
           onClose={() => {
             setShowManagement(false);
             onCloseManagement?.();
@@ -2555,6 +2557,7 @@ CommunicationSupportPanel.propTypes = {
   onOverlayChange: PropTypes.func,
   receiverActive: PropTypes.bool,
   managementRequested: PropTypes.bool,
+  managementInitialTab: PropTypes.string,
   onCloseManagement: PropTypes.func,
   onManagedPhraseAction: PropTypes.func,
   clarificationRequest: PropTypes.object,
