@@ -16,6 +16,7 @@ import CandidateSentencesDialog, {
   synthesizeNaturalBaseSentence
 } from '../CandidateSentencesDialog';
 import FullScreenSentenceDialog from '../FullScreenSentenceDialog';
+import SymbolOutput from '../Output/SymbolOutput/SymbolOutput';
 import DraftRecoveryModal from '../DraftRecoveryModal';
 import BoardMenuDrawer from '../BoardMenuDrawer';
 import BoardTour from '../BoardTour/BoardTour';
@@ -993,5 +994,146 @@ describe('Board accessibility settings', () => {
       clock.mockRestore();
       wrapper.unmount();
     }
+  });
+
+  test('Wave 10B lightly highlights 一起澄清 across Zone C, B2 More sheet, and CandidateSentencesDialog while keeping B2 5-key geometry unchanged', () => {
+    const verblessCards = [
+      { id: 'me', label: '我', image: '/symbols/arasaac/picinterpreter-care/6632.png' },
+      { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' }
+    ];
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }}
+        boards={[{ id: 'root', name: '默认图库', tiles: [] }]}
+        output={verblessCards}
+      />
+    );
+
+    // 1. Zone C shows #btnZoneCClarifyHint for verbless pair and passes highlightClarification
+    const zoneCHint = wrapper.find('#btnZoneCClarifyHint');
+    expect(zoneCHint.exists()).toBe(true);
+    expect(zoneCHint.prop('data-clarify-highlighted')).toBe('true');
+    expect(zoneCHint.text()).toContain('去一起澄清');
+
+    // Polarity conflict shows '核对否定'
+    wrapper.setProps({
+      output: [
+        { id: 'me', label: '我', image: '/me.svg' },
+        { id: 'no', label: '不', image: '/symbols/mulberry/no.svg' },
+        { id: 'med', label: '药', image: '/med.svg' }
+      ]
+    });
+    expect(wrapper.find('#btnZoneCClarifyHint').text()).toContain('核对否定');
+
+    // Clear expression ([我, 痛]) keeps #btnZoneCClarifyHint silent
+    wrapper.setProps({
+      output: [
+        { id: 'me', label: '我', image: '/me.svg' },
+        { id: 'pain', label: '痛', image: '/symbols/tuyujia/pain-general.svg' }
+      ]
+    });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+
+    // Clicking #btnZoneCClarifyHint routes directly to clarification and extinguishes the hint
+    wrapper.setProps({ output: verblessCards });
+    wrapper.find('#btnZoneCClarifyHint').simulate('click');
+    expect(wrapper.state('clarificationRequest')).toEqual(
+      expect.objectContaining({ source: 'zone-c-hint' })
+    );
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+
+    // Reset clarificationRequest and confirm a candidate -> extinguishes highlight; clearing output also extinguishes
+    wrapper.setState({
+      clarificationRequest: null,
+      confirmedCandidateId: 'cand-1'
+    });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+    wrapper.setState({ confirmedCandidateId: null });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(true);
+    wrapper.setProps({ output: [] });
+    expect(wrapper.find('#btnZoneCClarifyHint').exists()).toBe(false);
+    wrapper.unmount();
+
+    // 2. SymbolOutput B2 preserves exact 5 keys and order, adds non-shifting dot on More and highlights Sheet item
+    const onOpenClarification = jest.fn();
+    const outWrapper = mount(
+      <SymbolOutput
+        imeLayout
+        highlightClarification
+        clarificationHint="只有人物和物品，建议点「一起澄清」确认动作"
+        symbols={verblessCards}
+        navigationSettings={{}}
+        onOpenClarification={onOpenClarification}
+      />
+    );
+    const b2Buttons = outWrapper.find('.SymbolOutput__b2Actions button.SymbolOutput__b2Btn');
+    expect(b2Buttons).toHaveLength(5);
+    expect(b2Buttons.map(btn => btn.text())).toEqual([
+      '求助',
+      '播报',
+      '给TA看',
+      '删一个',
+      '更多'
+    ]);
+    const moreBtn = outWrapper.find('button.SymbolOutput__b2Btn--more');
+    expect(moreBtn.prop('data-clarify-hint')).toBe('true');
+    expect(moreBtn.find('.SymbolOutput__moreClarifyDot').exists()).toBe(true);
+
+    moreBtn.simulate('click');
+    outWrapper.update();
+    const sheetClarifyBtn = outWrapper
+      .find('button.ExpressImeSheetItem[data-clarify-highlighted="true"]')
+      .first();
+    expect(sheetClarifyBtn.exists()).toBe(true);
+    expect(sheetClarifyBtn.text()).toContain('建议先核对');
+    sheetClarifyBtn.simulate('click');
+    expect(onOpenClarification).toHaveBeenCalledWith('more');
+    outWrapper.unmount();
+
+    // 3. CandidateSentencesDialog renders non-blocking status notice and extinguishes when confirmedId is locked
+    const candidates = buildCandidateSentenceBatch(verblessCards);
+    const noop = () => {};
+    const dialogWrapper = mount(
+      <CandidateSentencesDialog
+        open
+        symbols={verblessCards}
+        candidates={candidates}
+        highlightClarification
+        clarificationHint="只有人物和物品，建议点「一起澄清」确认动作"
+        onClose={noop}
+        onRefreshBatch={noop}
+        onToggleAutoRead={noop}
+        onStartAutoCountdown={noop}
+        onCancelAutoCountdown={noop}
+        onAuditionCandidate={noop}
+        onConfirmCandidate={noop}
+        onOverturnConfirmation={noop}
+        onShowCandidatePaged={noop}
+        onSaveConfirmedPhrase={noop}
+        onSpeakConfirmed={noop}
+        onRejectAll={noop}
+        onUndoReject={noop}
+        onEscalateClarify={onOpenClarification}
+      />
+    );
+    expect(
+      dialogWrapper.find('.ExpressImeClarifyNotice[data-clarify-highlighted="true"]').exists()
+    ).toBe(true);
+    expect(
+      dialogWrapper
+        .find('button.ExpressImeModalBtn--clarifyPrimary.is-recommended[data-clarify-highlighted="true"]')
+        .exists()
+    ).toBe(true);
+    assertAllPatientControlsIconPairedAndClean(document.body);
+
+    dialogWrapper.setProps({ confirmedId: candidates[0].id });
+    dialogWrapper.update();
+    expect(dialogWrapper.find('.ExpressImeClarifyNotice').exists()).toBe(false);
+    expect(
+      dialogWrapper.find('button.ExpressImeModalBtn--clarifyPrimary.is-recommended').exists()
+    ).toBe(false);
+    dialogWrapper.unmount();
   });
 });

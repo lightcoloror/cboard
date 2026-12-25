@@ -382,6 +382,8 @@ export default function CandidateSentencesDialog({
   candidates,
   confirmedId,
   rejected,
+  highlightClarification = false,
+  clarificationHint = '',
   auditionId,
   isSpeaking,
   autoReadEnabled,
@@ -412,6 +414,9 @@ export default function CandidateSentencesDialog({
   if (!open) return null;
 
   const lockedItem = candidates.find(item => item.id === confirmedId) || null;
+  const showClarifyRecommendation = Boolean(
+    highlightClarification && !confirmedId && !rejected
+  );
   const pct =
     totalCountdownSec > 0
       ? Math.max(0, Math.round((countdownSec / totalCountdownSec) * 100))
@@ -647,6 +652,19 @@ export default function CandidateSentencesDialog({
             </section>
           ) : (
             <>
+              {showClarifyRecommendation && (
+                <div
+                  role="status"
+                  className="ExpressImeClarifyNotice"
+                  data-clarify-highlighted="true"
+                >
+                  <ExpressImeIcon kind="clarifyDual" size={18} />
+                  <span>
+                    {clarificationHint ||
+                      '建议先点下方「一起澄清」核对真实意思'}
+                  </span>
+                </div>
+              )}
               <div
                 className="ExpressImeCandList"
                 aria-label="自然中文候选句列表"
@@ -761,11 +779,21 @@ export default function CandidateSentencesDialog({
 
           <button
             type="button"
-            className="ExpressImeModalBtn ExpressImeModalBtn--clarifyPrimary"
+            className={
+              showClarifyRecommendation
+                ? 'ExpressImeModalBtn ExpressImeModalBtn--clarifyPrimary is-recommended'
+                : 'ExpressImeModalBtn ExpressImeModalBtn--clarifyPrimary'
+            }
+            data-clarify-highlighted={
+              showClarifyRecommendation ? 'true' : undefined
+            }
             onClick={onEscalateClarify}
           >
             <ExpressImeIcon kind="clarifyDual" size={20} />
             <span>还是不对？进「一起澄清」双人专页</span>
+            {showClarifyRecommendation && (
+              <small className="ExpressImeClarifyBadge">建议先核对</small>
+            )}
           </button>
         </div>
       </div>
@@ -780,6 +808,8 @@ CandidateSentencesDialog.propTypes = {
   candidates: PropTypes.arrayOf(PropTypes.object),
   confirmedId: PropTypes.string,
   rejected: PropTypes.bool,
+  highlightClarification: PropTypes.bool,
+  clarificationHint: PropTypes.string,
   auditionId: PropTypes.string,
   isSpeaking: PropTypes.bool,
   autoReadEnabled: PropTypes.bool,

@@ -2618,4 +2618,40 @@ describe('CommunicationSupportPanel receiver flow', () => {
       window.localStorage.removeItem('tuyujia-last-tab');
     }
   });
+
+  test('lightly highlights 一起澄清 on verbless pairs and polarity conflicts without blocking, and extinguishes once clarification opens or output clears', () => {
+    window.localStorage.setItem('tuyujia-last-tab', 'express');
+    const verblessOutput = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'water', label: '水', image: '/water.svg' }
+    ];
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        {...props}
+        simplified
+        initialMode="express"
+        output={verblessOutput}
+      />
+    );
+    wrapper.update();
+    try {
+      const highlightedBtn = wrapper
+        .find('button[data-clarify-highlighted="true"]')
+        .filterWhere(node => node.text() === '一起澄清');
+      expect(highlightedBtn.exists()).toBe(true);
+
+      // Clicking opens clarification directly and immediately extinguishes the highlight
+      highlightedBtn.first().simulate('click');
+      wrapper.update();
+      expect(
+        wrapper
+          .find('button[data-clarify-highlighted="true"]')
+          .filterWhere(node => node.text() === '一起澄清')
+          .exists()
+      ).toBe(false);
+    } finally {
+      wrapper.unmount();
+      window.localStorage.removeItem('tuyujia-last-tab');
+    }
+  });
 });

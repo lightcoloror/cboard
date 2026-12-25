@@ -28,26 +28,26 @@
         {
           "label": "要",
           "vocalization": "要",
-          "image": "/symbols/arasaac/picinterpreter-care/37160.png",
+          "image": "/symbols/tuyujia/want.svg",
           "id": "pi-home-want",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "想,想要,需要",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "37160"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "want"
         },
         {
           "label": "不要",
           "vocalization": "不要",
-          "image": "/symbols/arasaac/picinterpreter-care/11595.png",
+          "image": "/symbols/tuyujia/dont-want.svg",
           "id": "pi-home-dont-want",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "不想,不需要,不用",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "11595"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "dont-want"
         },
         {
           "label": "帮帮我",
@@ -85,13 +85,13 @@
         {
           "label": "我痛",
           "vocalization": "我这里疼",
-          "image": "/symbols/arasaac/picinterpreter-care/2367.png",
+          "image": "/symbols/tuyujia/pain-general.svg",
           "id": "pi-home-pain",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "痛,疼,疼痛",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "pain-general",
           "standaloneVocalization": true
         },
         {
@@ -130,13 +130,13 @@
         {
           "label": "请叫医生",
           "vocalization": "请叫医生",
-          "image": "/symbols/arasaac/picinterpreter-care/32085.png",
+          "image": "/symbols/tuyujia/call-doctor.svg",
           "id": "pi-home-call-doctor",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "叫医生,找医生",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32085"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "call-doctor"
         },
         {
           "label": "请叫家人",
@@ -476,13 +476,13 @@
         {
           "label": "我痛",
           "vocalization": "我这里疼",
-          "image": "/symbols/arasaac/picinterpreter-care/2367.png",
+          "image": "/symbols/tuyujia/pain-general.svg",
           "id": "pi-quick-pain",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "痛,疼,疼痛",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "pain-general",
           "standaloneVocalization": true
         },
         {
@@ -521,13 +521,13 @@
         {
           "label": "请叫医生",
           "vocalization": "请叫医生",
-          "image": "/symbols/arasaac/picinterpreter-care/32085.png",
+          "image": "/symbols/tuyujia/call-doctor.svg",
           "id": "pi-quick-call-doctor",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "叫医生,找医生",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32085"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "call-doctor"
         },
         {
           "label": "请叫家人",
@@ -1409,9 +1409,11 @@
         },
         {
           "labelKey": "cboard.symbol.happy",
-          "image": "/symbols/mulberry/happy_man.svg",
+          "image": "/symbols/tuyujia/happy.svg",
           "id": "SkeRzC96X9Y-",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "happy"
         },
         {
           "labelKey": "cboard.symbol.sad",
@@ -1720,9 +1722,11 @@
       "tiles": [
         {
           "labelKey": "cboard.symbol.iHavePainIn",
-          "image": "/symbols/arasaac/i_am_pain.png",
+          "image": "/symbols/tuyujia/pain-general.svg",
           "id": "H15lXC96m9Yb",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "pain-general"
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.itch",
@@ -3201,9 +3205,11 @@
         },
         {
           "labelKey": "symbol.peopleActions.toFind",
-          "image": "/symbols/mulberry/find_,_to.svg",
+          "image": "/symbols/tuyujia/find.svg",
           "id": "S1QA7CcTQ9YW",
-          "backgroundColor": "rgb(255, 241, 118)"
+          "backgroundColor": "rgb(255, 241, 118)",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "find"
         },
         {
           "labelKey": "symbol.sport.toKickBall",
@@ -3327,12 +3333,12 @@
           "id": "tuyujia-builtin-drop",
           "label": "掉了",
           "vocalization": "掉了",
-          "image": "/symbols/mulberry/fall_off_,_to.svg",
+          "image": "/symbols/tuyujia/drop-item.svg",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationCategory": "actions",
           "communicationSynonyms": "掉,掉下来,掉落",
-          "pictogramProvider": "mulberry",
-          "pictogramOriginalId": "fall_off_,_to.svg"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "drop-item"
         },
         {
           "id": "tuyujia-builtin-cannot-find",
@@ -4889,11 +4895,13 @@
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.backAche",
-          "image": "/symbols/mulberry/back_ache.svg",
+          "image": "/symbols/tuyujia/back-ache.svg",
           "id": "SJi2N0cT7ctb",
           "backgroundColor": "rgb(255, 241, 118)",
           "vocalization": "我背痛",
-          "standaloneVocalization": true
+          "standaloneVocalization": true,
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "back-ache"
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.headache",
@@ -5016,11 +5024,11 @@
           "english": "hurt",
           "vocalization": "我这里疼",
           "standaloneVocalization": true,
-          "image": "/symbols/arasaac/picinterpreter-care/2367.png",
+          "image": "/symbols/tuyujia/pain-general.svg",
           "communicationSynonyms": "疼痛,痛,这里疼",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "pain-general"
         }
       ],
       "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763557_9b1b336c1684_medical.png"
@@ -6173,14 +6181,14 @@
         {
           "label": "要",
           "vocalization": "要",
-          "image": "/symbols/arasaac/picinterpreter-care/37160.png",
+          "image": "/symbols/tuyujia/want.svg",
           "id": "pi-core-want",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "想,想要,需要",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "37160"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "want"
         },
         {
           "label": "罐头",
@@ -6395,26 +6403,26 @@
         {
           "label": "要",
           "vocalization": "要",
-          "image": "/symbols/arasaac/picinterpreter-care/37160.png",
+          "image": "/symbols/tuyujia/want.svg",
           "id": "pi-home-want",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "想,想要,需要",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "37160"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "want"
         },
         {
           "label": "不要",
           "vocalization": "不要",
-          "image": "/symbols/arasaac/picinterpreter-care/11595.png",
+          "image": "/symbols/tuyujia/dont-want.svg",
           "id": "pi-home-dont-want",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "不想,不需要,不用",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "11595"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "dont-want"
         },
         {
           "label": "帮帮我",
@@ -6452,13 +6460,13 @@
         {
           "label": "我痛",
           "vocalization": "我这里疼",
-          "image": "/symbols/arasaac/picinterpreter-care/2367.png",
+          "image": "/symbols/tuyujia/pain-general.svg",
           "id": "pi-home-pain",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "痛,疼,疼痛",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "pain-general",
           "standaloneVocalization": true
         },
         {
@@ -6497,13 +6505,13 @@
         {
           "label": "请叫医生",
           "vocalization": "请叫医生",
-          "image": "/symbols/arasaac/picinterpreter-care/32085.png",
+          "image": "/symbols/tuyujia/call-doctor.svg",
           "id": "pi-home-call-doctor",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "叫医生,找医生",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32085"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "call-doctor"
         },
         {
           "label": "请叫家人",
@@ -6552,13 +6560,13 @@
         {
           "label": "我痛",
           "vocalization": "我这里疼",
-          "image": "/symbols/arasaac/picinterpreter-care/2367.png",
+          "image": "/symbols/tuyujia/pain-general.svg",
           "id": "pi-quick-pain",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "痛,疼,疼痛",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2367",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "pain-general",
           "standaloneVocalization": true
         },
         {
@@ -6597,13 +6605,13 @@
         {
           "label": "请叫医生",
           "vocalization": "请叫医生",
-          "image": "/symbols/arasaac/picinterpreter-care/32085.png",
+          "image": "/symbols/tuyujia/call-doctor.svg",
           "id": "pi-quick-call-doctor",
           "backgroundColor": "rgb(255, 205, 210)",
           "communicationSynonyms": "叫医生,找医生",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "32085"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "call-doctor"
         },
         {
           "label": "请叫家人",
@@ -6876,14 +6884,14 @@
         {
           "label": "要",
           "vocalization": "要",
-          "image": "/symbols/arasaac/picinterpreter-care/37160.png",
+          "image": "/symbols/tuyujia/want.svg",
           "id": "pi-core-want",
           "backgroundColor": "rgb(255, 241, 118)",
           "communicationSynonyms": "想,想要,需要",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "37160"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "want"
         },
         {
           "label": "罐头",

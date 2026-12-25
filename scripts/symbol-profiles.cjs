@@ -22,16 +22,21 @@ const en = require('../src/translations/en-US.json');
 // Assets retained after replacement and library covers have no current tile.
 const retained = {
   'arasaac/arasaac.svg': ['ARASAAC 标志', 'ARASAAC logo', 'library'],
+  'arasaac/i_am_pain.png': ['胸口疼痛', 'chest pain', 'health'],
   'arasaac/toOpen.png': ['打开', 'open', 'actions'],
   'arasaac/toShout.png': ['喊叫', 'shout', 'actions'],
   'arasaac/toWait.png': ['等待', 'wait', 'actions'],
   'arasaac/toWatchTv.png': ['看电视', 'watch TV', 'actions'],
   'arasaac/you.png': ['你', 'you', 'pronouns'],
   'arasaac/takeawayContainer.png': ['瓶罐组合', 'assorted cans and bottles', 'containers'],
+  'arasaac/picinterpreter-care/11595.png': ['不要', 'do not want', 'actions'],
   'arasaac/picinterpreter-care/11752.png': ['挤压红团', 'squeezing a red ball', 'actions'],
+  'arasaac/picinterpreter-care/2367.png': ['我痛', 'I am in pain', 'health'],
   'arasaac/picinterpreter-care/27363.png': ['我不明白你说的话', 'I do not understand what you say', 'repair'],
+  'arasaac/picinterpreter-care/32085.png': ['请叫医生', 'please call a doctor', 'health'],
   'arasaac/picinterpreter-care/32648.png': ['帮忙', 'help', 'actions'],
   'arasaac/picinterpreter-care/35271.png': ['医生和注射器', 'doctor and syringe', 'health'],
+  'arasaac/picinterpreter-care/37160.png': ['要', 'want', 'actions'],
   'arasaac/picinterpreter-care/32528.png': ['轮椅', 'wheelchair', 'health'],
   'arasaac/picinterpreter-care/39668.png': ['害怕', 'afraid', 'emotions'],
   'arasaac/picinterpreter-care/6071.png': ['请安静', 'please be quiet', 'actions'],
@@ -61,8 +66,8 @@ function attachModelReview(asset, review, finalReview, alternateDigest) {
   const actual = asset.senses.filter((_, i) => !finalReview?.uses[i]?.addedAfterReview)
     .map(s => s.labels);
   const historical = finalReview?.priorUses || [];
-  // A fully retired binding keeps its old evidence without judging the new use.
-  const expected = historical.length ? [] : labels.map((label, i) => signedUses?.[i]?.approvedLabels || label);
+  // Retired bindings (full or partial card replacements) keep historical evidence without judging retired slots.
+  const expected = labels.slice(0, actual.length).map((label, i) => signedUses?.[i]?.approvedLabels || label);
   if (!matchesDigest(sha256, asset.sha256, alternateDigest, asset.backgroundEdit?.sourceSha256) || !description ||
       labels.length !== historical.length + actual.length ||
       JSON.stringify(expected) !== JSON.stringify(actual)) {

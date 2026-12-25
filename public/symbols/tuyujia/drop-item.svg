@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="掉了">
+  <title>掉了</title>
+  <!-- Horizontal floor line with subtle bounce ticks -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="16" y1="112" x2="112" y2="112"/>
+    <path d="M36 104 C40 100 44 100 47 103" stroke="#475569" stroke-width="3.2"/>
+    <path d="M81 103 C84 100 88 100 92 104" stroke="#475569" stroke-width="3.2"/>
+  </g>
+  <!-- Open tilted warm hand releasing an object downward (no falling person) -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 18 L44 18 C52 18 59 23 64 29 L74 42 C76 45 73 49 69 48 L60 44 L66 53 C68 56 64 60 60 58 L48 49 L44 57 C42 60 37 59 36 55 L34 45 C29 43 24 38 22 33 L18 33 Z" fill="#F5CFA6"/>
+    <!-- Blue sleeve cuff -->
+    <rect x="12" y="14" width="14" height="24" rx="4" fill="#2B6CB0" stroke-width="4"/>
+  </g>
+  <!-- Vertical dashed drop motion lines + downward arrow -->
+  <g stroke="#B83232" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="88" y1="30" x2="88" y2="62" stroke-dasharray="6 6"/>
+    <polygon points="88,73 78,59 98,59" fill="#B83232" stroke="#1A1A1A" stroke-width="2.8"/>
+    <line x1="48" y1="62" x2="48" y2="75" stroke="#475569" stroke-width="3.4" stroke-dasharray="4 5"/>
+  </g>
+  <!-- Tumbling inanimate amber mug/cup dropping toward floor -->
+  <g transform="rotate(24 66 86)" stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M81 78 C91 78 91 93 81 93" fill="none" stroke-width="4.2"/>
+    <rect x="49" y="71" width="33" height="30" rx="6" fill="#E8A838"/>
+    <rect x="52" y="73" width="27" height="7" rx="3" fill="#F7F1E3" stroke-width="3"/>
+  </g>
+</svg>

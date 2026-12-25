@@ -98,7 +98,7 @@ describe('SymbolSearch tests', () => {
   test.each([
     ['冷水', '冷水', '/symbols/mulberry/cold_drink_2.svg', 'mulberry', 'cold_drink_2.svg'],
     ['不舒服', '我不舒服', '/symbols/arasaac/picinterpreter-care/38481.png', 'arasaac', '38481'],
-    ['叫医生', '请叫医生', '/symbols/arasaac/picinterpreter-care/32085.png', 'arasaac', '32085'],
+    ['叫医生', '请叫医生', '/symbols/tuyujia/call-doctor.svg', 'tuyujia', 'call-doctor'],
     ['叫家人', '请叫家人', '/symbols/arasaac/picinterpreter-care/39610.png', 'arasaac', '39610'],
     ['护士', '护士', '/symbols/jellow/6308.png', 'globalsymbols', '6308'],
     ['再说一遍', '再说一次', '/symbols/tuyujia/say-it-again.svg', 'tuyujia', 'say-it-again'],

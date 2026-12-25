@@ -23,7 +23,7 @@ const cases = [
   ['冷水', 'tuyujia-builtin-cold-water', '/symbols/mulberry/cold_drink_2.svg', '冷水'],
   ['洗脸', 'tuyujia-builtin-wash-face', '/symbols/picom/59359.png', '洗脸'],
   ['不舒服', 'pi-home-uncomfortable', `${care}/38481.png`, '我不舒服'],
-  ['叫医生', 'pi-home-call-doctor', `${care}/32085.png`, '请叫医生'],
+  ['叫医生', 'pi-home-call-doctor', '/symbols/tuyujia/call-doctor.svg', '请叫医生'],
   ['叫家人', 'pi-home-call-family', `${care}/39610.png`, '请叫家人'],
   ['护士', 'S1SiXR9TXcFZ', '/symbols/jellow/6308.png', '护士']
 ];
@@ -50,11 +50,28 @@ function expectCurrentEntrypoints(defaults, term, id, image, vocalization) {
 
   const boards = [...defaults, ...picSeePal];
   const { matches } = matchTextToCommunicationTiles(term, boards, { intl });
-  expect(matches).toHaveLength(1);
-  expect(matches[0].tile.tile).toMatchObject({ id, image });
   const displayOutput = createCommunicationOutputFromMatches(matches, { preserveAutomaticSource: true });
-  expect(displayOutput[0]).toMatchObject({ id, image, vocalization: term });
-  expect(createExpressionPlaybackFrames(displayOutput)[0].text).toBe(term);
+  if (term === '叫医生' || term === '叫家人') {
+    const expectedPersonImage =
+      term === '叫医生'
+        ? '/symbols/mulberry/doctor_1a.svg'
+        : '/symbols/mulberry/family.svg';
+    expect(matches).toHaveLength(2);
+    expect(matches[0].tile.tile.image).toBe('/symbols/mulberry/call_out_,_to.svg');
+    expect(matches[1].tile.tile.image).toBe(expectedPersonImage);
+    expect(displayOutput.map(item => item.vocalization).join('')).toBe(term);
+    expect(
+      createExpressionPlaybackFrames(displayOutput)
+        .map(f => f.text)
+        .join('')
+        .replace(/\s+/g, '')
+    ).toBe(term);
+  } else {
+    expect(matches).toHaveLength(1);
+    expect(matches[0].tile.tile).toMatchObject({ id, image });
+    expect(displayOutput[0]).toMatchObject({ id, image, vocalization: term });
+    expect(createExpressionPlaybackFrames(displayOutput)[0].text).toBe(term);
+  }
 
   const suggestions = searchExpressionPictograms(boards, term, { intl }).matches;
   expect(suggestions[0].tile).toMatchObject({ id, image });

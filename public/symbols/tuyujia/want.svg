@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="要">
+  <title>要</title>
+  <!-- Desired amber object hovering ahead above welcoming cupped hands -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="64" cy="34" r="19" fill="#E8A838"/>
+    <path d="M55 25 C58 21 63 19 68 20" fill="none" stroke="#F7F1E3" stroke-width="4"/>
+  </g>
+  <!-- Two crisp green inward/downward beckoning arrows toward the hands -->
+  <g stroke="#1A1A1A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 44 C36 53 38 61 42 68" fill="none" stroke="#2F855A" stroke-width="4.8"/>
+    <polygon points="45,74 34,68 45,62" fill="#2F855A"/>
+    <path d="M88 44 C92 53 90 61 86 68" fill="none" stroke="#2F855A" stroke-width="4.8"/>
+    <polygon points="83,74 83,62 94,68" fill="#2F855A"/>
+  </g>
+  <!-- Two open warm cupped hands reaching inward ("I want this") -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left hand -->
+    <path d="M16 108 L16 92 C16 82 22 76 29 79 L41 86 C48 89 55 89 61 85 C64 83 66 89 61 94 C54 100 45 103 36 102 L34 108 Z" fill="#F5CFA6"/>
+    <!-- Right hand -->
+    <path d="M112 108 L112 92 C112 82 106 76 99 79 L87 86 C80 89 73 89 67 85 C64 83 62 89 67 94 C74 100 83 103 92 102 L94 108 Z" fill="#F5CFA6"/>
+    <!-- Cuffs -->
+    <rect x="11" y="102" width="28" height="12" rx="4" fill="#2B6CB0" stroke-width="4"/>
+    <rect x="89" y="102" width="28" height="12" rx="4" fill="#2B6CB0" stroke-width="4"/>
+  </g>
+</svg>

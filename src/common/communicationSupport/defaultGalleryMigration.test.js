@@ -1,6 +1,7 @@
 import { createMigrate } from 'redux-persist';
 import { boardMigrations, createPersistenceContext } from '../../reducers';
 import {
+  defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateReviewedDefaultGallery,
   REVIEWED_GALLERY_BOARD_ID
@@ -10,7 +11,9 @@ import boards from '../../api/boards.json';
 import core from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const defaults = defaultsBeforeSpokenVocabulary(boards.advanced);
+const defaults = defaultsBeforeSpokenVocabulary(
+  defaultsBeforeWave10Pictures(boards.advanced)
+);
 const supplement = defaults.find(
   board => board.id === REVIEWED_GALLERY_BOARD_ID
 );
@@ -128,14 +131,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 13 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 14 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(13);
+  expect(rootConfig.version).toBe(14);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -433,4 +436,98 @@ test('version 12 adds the second body entry to unmodified medical defaults only'
     board: { ...before.board, syncMeta: { [body.id]: { isDeleted: true } } }
   };
   expect(boardMigrations[12](deleted)).toBe(deleted);
+});
+
+test('v13 -> v14 and v12 -> v14 upgrade all 13 Wave 10 tile IDs while preserving v13 vocalizations, user edits, deletions and drafts', async () => {
+  const wave10Ids = [
+    'pi-home-want',
+    'pi-core-want',
+    'pi-home-dont-want',
+    'H15lXC96m9Yb',
+    'tyj-here-hurts',
+    'pi-home-pain',
+    'pi-quick-pain',
+    'tuyujia-builtin-drop',
+    'pi-home-call-doctor',
+    'pi-quick-call-doctor',
+    'SkeRzC96X9Y-',
+    'S1QA7CcTQ9YW',
+    'SJi2N0cT7ctb'
+  ];
+  const v13Boards = defaultsBeforeWave10Pictures(boards.advanced);
+  const v12Boards = defaultsBeforeSpokenVocabulary(v13Boards);
+
+  // 1. Direct v13 -> v14 migration across all affected boards
+  const stateV13 = legacy();
+  stateV13._persist.version = 13;
+  stateV13.board.boards = JSON.parse(JSON.stringify(v13Boards));
+  const upgradedFromV13 = await createMigrate(boardMigrations)(stateV13, 14);
+  expect(upgradedFromV13.board.boards).toEqual(boards.advanced);
+  expect(upgradedFromV13.board.output).toBe(stateV13.board.output);
+  expect(boardMigrations[14](upgradedFromV13)).toBe(upgradedFromV13);
+
+  for (const id of wave10Ids) {
+    const matchingTiles = upgradedFromV13.board.boards
+      .flatMap(b => b.tiles)
+      .filter(t => t.id === id);
+    expect(matchingTiles.length).toBeGreaterThan(0);
+    for (const tile of matchingTiles) {
+      expect(tile.image).toMatch(/^\/symbols\/tuyujia\/[\w-]+\.svg$/);
+      expect(tile.pictogramProvider).toBe('tuyujia');
+    }
+  }
+
+  // 2. Full v12 -> v13 -> v14 chain preserves v13 vocalization ('我这里疼') and appends tyj-here-hurts with pain-general.svg
+  const stateV12 = legacy();
+  stateV12._persist.version = 12;
+  stateV12.board.boards = JSON.parse(JSON.stringify(v12Boards));
+  const upgradedFromV12 = await createMigrate(boardMigrations)(stateV12, 14);
+  expect(upgradedFromV12.board.boards).toEqual(boards.advanced);
+  const homePain = upgradedFromV12.board.boards
+    .find(b => b.id === 'root')
+    .tiles.find(t => t.id === 'pi-home-pain');
+  expect(homePain).toMatchObject({
+    image: '/symbols/tuyujia/pain-general.svg',
+    vocalization: '我这里疼',
+    standaloneVocalization: true
+  });
+  const hereHurts = upgradedFromV12.board.boards
+    .find(b => b.id === 'SkmWY6DhwpW')
+    .tiles.find(t => t.id === 'tyj-here-hurts');
+  expect(hereHurts).toMatchObject({
+    image: '/symbols/tuyujia/pain-general.svg',
+    vocalization: '我这里疼',
+    standaloneVocalization: true
+  });
+
+  // 3. User customizations, deleted tiles/boards and drafts remain untouched
+  const customRoot = JSON.parse(
+    JSON.stringify(v13Boards.find(b => b.id === 'root'))
+  );
+  const oldWant = customRoot.tiles.find(t => t.id === 'pi-home-want');
+  for (const tiles of [
+    customRoot.tiles.filter(t => t.id !== 'pi-home-want'),
+    [{ ...oldWant, image: 'local-private://my-want.png' }],
+    [{ ...oldWant, label: '自定义要' }]
+  ]) {
+    const customState = {
+      _persist: { version: 13 },
+      board: {
+        boards: [{ ...customRoot, tiles: tiles.length === 1 ? tiles : [] }],
+        output: [oldWant]
+      }
+    };
+    if (tiles.length === 1) {
+      expect(boardMigrations[14](customState)).toBe(customState);
+      expect(customState.board.output[0]).toBe(oldWant);
+    }
+  }
+  const deletedRootState = {
+    _persist: { version: 13 },
+    board: {
+      boards: [customRoot],
+      syncMeta: { root: { isDeleted: true } }
+    }
+  };
+  expect(boardMigrations[14](deletedRootState)).toBe(deletedRootState);
 });

@@ -101,12 +101,16 @@ test('keeps the corrected legacy drawings and matches the shared core desire pic
   const state = buildReceiverLoopState('我要杯子', boards.advanced, { intl });
   expect(
     state.reviewItems.find(item => item.token === '要').tile.tile.image
-  ).toBe('/symbols/arasaac/picinterpreter-care/37160.png');
+  ).toBe('/symbols/tuyujia/want.svg');
 });
 
 test.each([
   ['自己', '我', '/symbols/arasaac/picinterpreter-care/6632.png'],
-  ['要', '要', '/symbols/mulberry/help_,_to.svg']
+  ['要', '要', '/symbols/mulberry/help_,_to.svg'],
+  ['要', '要', '/symbols/arasaac/picinterpreter-care/37160.png'],
+  ['不要', '不要', '/symbols/arasaac/picinterpreter-care/11595.png'],
+  ['痛', '我痛', '/symbols/arasaac/picinterpreter-care/2367.png'],
+  ['痛', '我痛在', '/symbols/arasaac/i_am_pain.png']
 ])(
   'old automatic backfill and drafts cannot restore %s → %s; explicit confirmation survives',
   (token, label, image) => {

@@ -22,7 +22,7 @@ const LOCAL_CANDIDATE_LINKS = [
   { tokens: ['冷饮', '冷饮料', '冰饮', '冰饮料'], provider: 'globalsymbols', source: '63000', label: '冷饮', relation: 'equivalent', hint: '加冰饮品示意，不指定茶、果汁或冰水' },
   { tokens: ['冷水', '凉水', '冰水'], source: 'cold_drink_2.svg', label: '冷水', relation: 'equivalent', hint: '带雪花标识的冷饮水杯；温度与饮品仍按原句' },
   { tokens: ['热水', '开水'], source: 'hot_drink_2.svg', label: '热水', relation: 'equivalent', hint: '带热气标识的热饮杯；注意防烫并按原句核对' },
-  { tokens: ['掉了', '掉', '掉下来', '掉落'], source: 'fall_off_,_to.svg', label: '掉了', relation: 'equivalent', hint: '物体从高处掉落摔下；具体掉落物品仍按原句' },
+  { tokens: ['掉了', '掉', '掉下来', '掉落'], provider: 'tuyujia', source: 'drop-item', label: '掉了', relation: 'equivalent', hint: '物体从高处掉落摔下；具体掉落物品仍按原句' },
   { tokens: ['找不到', '找不到了', '不见了', '丢了'], source: 'lost.svg', label: '找不到', relation: 'equivalent', hint: '四处寻找但找不到物品；具体物品仍按原句' },
   { tokens: ['递给'], source: 'give_,_to.svg', label: '给', relation: 'equivalent', hint: '手把物品递给另一只手；谁递给谁仍按原句' },
   { tokens: ['饭', '一餐'], source: 'rice.svg', label: '米饭', relation: 'narrower', hint: '具体是米饭；原句也可能指一餐，请确认' },
@@ -45,10 +45,18 @@ export function getLocalPictogramCandidates(token, catalog = [], fallbackCatalog
     if (attribution && attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER) return [];
     const row = links.find(link => {
       const provider = link.provider || 'mulberry';
-      return String(tile.image || '') === (provider === 'arasaac'
-        ? `/symbols/arasaac/reviewed-actions/${link.source}.png`
-        : '/symbols/mulberry/' + link.source) ||
-        (attribution && attribution.provider === provider && attribution.originalId === link.source);
+      const expectedImage =
+        provider === 'arasaac'
+          ? `/symbols/arasaac/reviewed-actions/${link.source}.png`
+          : provider === 'tuyujia'
+          ? `/symbols/tuyujia/${link.source}.svg`
+          : `/symbols/mulberry/${link.source}`;
+      return (
+        String(tile.image || '') === expectedImage ||
+        (attribution &&
+          attribution.provider === provider &&
+          attribution.originalId === link.source)
+      );
     });
     if (!row || seen.has(row.source) || !tile.image) return [];
     seen.add(row.source);

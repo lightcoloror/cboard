@@ -20,6 +20,7 @@ import notificationsReducer from './components/Notifications/Notifications.reduc
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
 import {
+  defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateDefaultBodyLink,
   migrateDefaultSpokenVocabulary,
@@ -148,7 +149,10 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
-const previousAdvancedDefaults = defaultsBeforeSpokenVocabulary(DEFAULT_BOARDS.advanced);
+const defaultsBeforeV14 = defaultsBeforeWave10Pictures(DEFAULT_BOARDS.advanced);
+const previousAdvancedDefaults = defaultsBeforeSpokenVocabulary(
+  defaultsBeforeV14
+);
 
 export const boardMigrations = {
   0: state => {
@@ -196,7 +200,8 @@ export const boardMigrations = {
   10: state => migrateDefaultMedicalLink(state, previousAdvancedDefaults),
   11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
   12: state => migrateDefaultBodyLink(state, previousAdvancedDefaults),
-  13: state => migrateDefaultSpokenVocabulary(state, DEFAULT_BOARDS.advanced)
+  13: state => migrateDefaultSpokenVocabulary(state, defaultsBeforeV14),
+  14: state => migrateReviewedPictures(state, DEFAULT_BOARDS.advanced, 14)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -222,7 +227,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 13,
+    version: 14,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };

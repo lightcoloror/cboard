@@ -16,7 +16,20 @@ export const DEFAULT_DEVICE_PRIVATE_PICTOGRAM_LICENSE =
 export const AI_GENERATED_PICTOGRAM_LICENSE =
   'AI 生成内容，仅限当前设备使用；使用受模型服务条款约束';
 
-const TUYUJIA_BUNDLED_VECTOR_IDS = ['hold-phone', 'say-it-again', 'hand-to-me', 'feel-cold'];
+const TUYUJIA_BUNDLED_VECTOR_IDS = [
+  'hold-phone',
+  'say-it-again',
+  'hand-to-me',
+  'feel-cold',
+  'want',
+  'dont-want',
+  'pain-general',
+  'drop-item',
+  'call-doctor',
+  'happy',
+  'find',
+  'back-ache'
+];
 
 function normalizeString(value) {
   return String(value || '').trim();
@@ -335,6 +348,16 @@ function buildDeclaredPublicAttribution(value) {
     return buildBundledAttribution({
       id: originalId,
       image: `/symbols/${provider}/${originalId}`
+    });
+  }
+
+  if (
+    provider === 'tuyujia' &&
+    TUYUJIA_BUNDLED_VECTOR_IDS.includes(originalId)
+  ) {
+    return buildBundledAttribution({
+      id: originalId,
+      image: `/symbols/tuyujia/${originalId}.svg`
     });
   }
 

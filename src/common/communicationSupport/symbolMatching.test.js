@@ -1054,3 +1054,252 @@ test.each(['打开', '拧开盖子', '开门', '开灯'])(
     );
   }
 );
+
+describe('Wave 10B symbolMatching enhancements and anti-regression guards', () => {
+  const fullCatalogBoards = [...boards, ...picSeePal];
+
+  test.each([
+    ['请叫医生', ['请叫', '医生'], '/symbols/mulberry/doctor_1a.svg'],
+    ['叫医生', ['叫', '医生'], '/symbols/mulberry/doctor_1a.svg'],
+    ['请叫家人', ['请叫', '家人'], '/symbols/mulberry/family.svg'],
+    ['叫家人', ['叫', '家人'], '/symbols/mulberry/family.svg']
+  ])(
+    'splits %s into [呼叫, 目标人] with 100% source fidelity',
+    (text, expectedTokens, expectedPersonImage) => {
+      const result = matchTextToCommunicationTiles(text, fullCatalogBoards, {
+        intl
+      });
+      expect(result.matches.map(m => m.token)).toEqual(expectedTokens);
+      expect(result.matches.map(m => m.token).join('')).toBe(text);
+      expect([
+        '/symbols/mulberry/call_out_,_to.svg',
+        '/symbols/tuyujia/shout.png'
+      ]).toContain(result.matches[0].tile?.tile.image);
+      expect(result.matches[0].tile?.tile.image).not.toMatch(/32085|39610/);
+      expect(result.matches[1].tile?.tile.image).toBe(expectedPersonImage);
+
+      const output = createCommunicationOutputFromMatches(result.matches, {
+        preserveAutomaticSource: true
+      });
+      expect(output).toHaveLength(2);
+      expect(output.map(o => o.vocalization).join('')).toBe(text);
+    }
+  );
+
+  test('does not split self-introduction or existing nurse phrase, and falls back smoothly when target person card is missing', () => {
+    const intro = matchTextToCommunicationTiles('我叫小明', fullCatalogBoards, {
+      intl
+    });
+    expect(
+      intro.matches.some(m =>
+        [
+          '/symbols/mulberry/call_out_,_to.svg',
+          '/symbols/tuyujia/shout.png'
+        ].includes(m.tile?.tile.image)
+      )
+    ).toBe(false);
+
+    const nurse = matchTextToCommunicationTiles('我叫护士', fullCatalogBoards, {
+      intl
+    });
+    expect(nurse.matches.map(m => m.token)).toEqual(['我', '叫', '护士']);
+
+    const customNoDoctorBoard = [
+      {
+        id: 'custom-only-whole-call',
+        tiles: [
+          {
+            id: 'pi-home-call-doctor',
+            label: '请叫医生',
+            vocalization: '请叫医生',
+            communicationSynonyms: '叫医生,找医生',
+            image: '/symbols/tuyujia/call-doctor.svg'
+          },
+          {
+            id: 'Bkk6XAc6m9KZ',
+            label: '喊叫',
+            image: '/symbols/tuyujia/shout.png'
+          }
+        ]
+      }
+    ];
+    const fallback = matchTextToCommunicationTiles(
+      '叫医生',
+      customNoDoctorBoard,
+      { intl }
+    );
+    expect(fallback.matches).toHaveLength(1);
+    expect(fallback.matches[0].tile?.tile.image).toBe(
+      '/symbols/tuyujia/call-doctor.svg'
+    );
+  });
+
+  test('unbinds legacy chest/head-lightning pain images for generic pain while preserving chest pain and regional pain', () => {
+    const legacyPainBoard = [
+      {
+        id: 'legacy-pain',
+        tiles: [
+          {
+            id: 'old-chest',
+            label: '痛',
+            vocalization: '痛',
+            image: '/symbols/arasaac/i_am_pain.png',
+            communicationSynonyms: '疼,疼痛,我痛'
+          },
+          {
+            id: 'old-head-bolt',
+            label: '我痛',
+            vocalization: '我痛',
+            image: '/symbols/arasaac/picinterpreter-care/2367.png',
+            communicationSynonyms: '痛,疼,疼痛,这里疼',
+            pictogramProvider: 'arasaac',
+            pictogramOriginalId: '2367'
+          },
+          {
+            id: 'explicit-chest',
+            label: '胸痛',
+            vocalization: '胸痛',
+            image: '/symbols/arasaac/i_am_pain.png',
+            communicationSynonyms: '胸疼,胸口疼'
+          }
+        ]
+      }
+    ];
+
+    for (const genericText of ['痛', '疼', '我痛', '这里疼']) {
+      const res = matchTextToCommunicationTiles(genericText, legacyPainBoard, {
+        intl,
+        preSegmented: [genericText]
+      });
+      expect(res.matches[0].tile).toBeNull();
+    }
+
+    const leftHandPain = matchTextToCommunicationTiles(
+      '左手疼',
+      [
+        ...legacyPainBoard,
+        {
+          id: 'hands',
+          tiles: [
+            {
+              id: 'lh',
+              label: '左手',
+              image: '/symbols/mulberry/left_hand.svg'
+            }
+          ]
+        }
+      ],
+      { intl }
+    );
+    expect(findMatch(leftHandPain, '疼')?.tile).toBeNull();
+
+    const chestRes = matchTextToCommunicationTiles('胸痛', legacyPainBoard, {
+      intl,
+      preSegmented: ['胸痛']
+    });
+    expect(chestRes.matches[0].tile?.id).toBe('explicit-chest');
+
+    // Migrated default boards match pain-general.svg and preserve regional pain cards
+    expect(
+      findMatch(
+        matchTextToCommunicationTiles('左手疼', boards, { intl }),
+        '疼'
+      )?.tile?.tile.image
+    ).toBe('/symbols/tuyujia/pain-general.svg');
+    expect(
+      findMatch(
+        matchTextToCommunicationTiles('头痛', boards, { intl }),
+        '头痛'
+      )?.tile?.tile.image
+    ).toBe('/symbols/mulberry/headache.svg');
+    expect(
+      findMatch(
+        matchTextToCommunicationTiles('牙痛', boards, { intl }),
+        '牙痛'
+      )?.tile?.tile.image
+    ).toBe('/symbols/mulberry/toothache.svg');
+    expect(
+      findMatch(
+        matchTextToCommunicationTiles('腰背痛', boards, { intl }),
+        '腰背痛'
+      )?.tile?.tile.image
+    ).toBe('/symbols/tuyujia/back-ache.svg');
+  });
+
+  test('blocks legacy 11595/37160 drawings, binds dont-want.svg and want.svg, and keeps bare 不/想妈妈 boundaries intact', () => {
+    const legacyCoreBoard = [
+      {
+        id: 'legacy-core',
+        tiles: [
+          {
+            id: 'old-dont-want',
+            label: '不要',
+            image: '/symbols/arasaac/picinterpreter-care/11595.png',
+            communicationSynonyms: '不想,不需要,不用',
+            pictogramProvider: 'arasaac',
+            pictogramOriginalId: '11595'
+          },
+          {
+            id: 'old-want',
+            label: '要',
+            image: '/symbols/arasaac/picinterpreter-care/37160.png',
+            communicationSynonyms: '想,想要,需要',
+            pictogramProvider: 'arasaac',
+            pictogramOriginalId: '37160'
+          }
+        ]
+      }
+    ];
+
+    expect(
+      findMatch(
+        matchTextToCommunicationTiles('不要出门', legacyCoreBoard, { intl }),
+        '不要'
+      )?.tile
+    ).toBeNull();
+    expect(
+      findMatch(
+        matchTextToCommunicationTiles('我要水', legacyCoreBoard, { intl }),
+        '要'
+      )?.tile
+    ).toBeNull();
+
+    // Default boards bind new transparent vector SVGs cleanly
+    const dontGoOut = matchTextToCommunicationTiles('不要出门', boards, {
+      intl
+    });
+    expect(findMatch(dontGoOut, '不要')?.tile?.tile.image).toBe(
+      '/symbols/tuyujia/dont-want.svg'
+    );
+
+    const noPain = matchTextToCommunicationTiles('我不痛', boards, { intl });
+    expect(findMatch(noPain, '不')?.tile?.tile.image).toBe(
+      '/symbols/mulberry/no.svg'
+    );
+    expect(findMatch(noPain, '痛')?.tile?.tile.image).toBe(
+      '/symbols/tuyujia/pain-general.svg'
+    );
+
+    const dontSleep = matchTextToCommunicationTiles('我不想睡觉', boards, {
+      intl
+    });
+    expect(findMatch(dontSleep, '不')?.tile?.tile.image).toBe(
+      '/symbols/mulberry/no.svg'
+    );
+    expect(findMatch(dontSleep, '想')?.tile?.tile.image).toBe(
+      '/symbols/tuyujia/want.svg'
+    );
+
+    for (const desireTerm of ['要', '想', '想要', '需要']) {
+      const r = matchTextToCommunicationTiles(`我${desireTerm}喝水`, boards, {
+        intl
+      });
+      expect(findMatch(r, desireTerm)?.tile?.tile.image).toBe(
+        '/symbols/tuyujia/want.svg'
+      );
+    }
+
+    const missMom = matchTextToCommunicationTiles('想妈妈', boards, { intl });
+    expect(findMatch(missMom, '想')?.tile).toBeNull();
+  });
+});

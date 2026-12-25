@@ -807,6 +807,7 @@ const SEGMENTATION_GUARD_TERMS = [
   '慢慢',
   // Existing CBoard emergency actions remain whole after guarding 叫/找.
   '叫医生',
+  '请叫家人',
   '叫家人',
   '翻身',
   '调整',
@@ -948,12 +949,117 @@ export function findChineseCommunicationEntry(word) {
   return zhIndex.get(word) || synonymIndex.get(word);
 }
 
+export const GENERIC_PAIN_WORDS = new Set([
+  '痛',
+  '疼',
+  '疼痛',
+  '我痛',
+  '这里疼',
+  '我这里疼'
+]);
+export const LEGACY_REFUSAL_GUARD_WORDS = new Set([
+  '不要',
+  '不想',
+  '不需要',
+  '不用',
+  '不',
+  '别',
+  '没',
+  '没有',
+  '不是'
+]);
+export const LEGACY_WANT_GUARD_WORDS = new Set([
+  '要',
+  '想',
+  '想要',
+  '需要',
+  '需',
+  '我需要'
+]);
+
+function isDevicePrivateTile(tile = {}) {
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  return (
+    String(tile.pictogramProvider || '').toLocaleLowerCase() ===
+      'device-private' ||
+    String(attribution.provider || '').toLocaleLowerCase() === 'device-private'
+  );
+}
+
+export function isChestPainDrawing(tile = {}) {
+  if (!tile || isDevicePrivateTile(tile)) return false;
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  const image = String(tile.image || '');
+  const provider = String(
+    tile.pictogramProvider || attribution.provider || ''
+  ).toLocaleLowerCase();
+  const originalId = String(
+    tile.pictogramOriginalId || attribution.originalId || ''
+  ).toLocaleLowerCase();
+  return (
+    /(?:^|\/)i_am_pain\.png(?:[?#]|$)/i.test(image) ||
+    (provider === 'arasaac' &&
+      (originalId === 'i_am_pain.png' || originalId === 'i_am_pain'))
+  );
+}
+
+export function isHeadLightningPainDrawing(tile = {}) {
+  if (!tile || isDevicePrivateTile(tile)) return false;
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  const image = String(tile.image || '');
+  const provider = String(
+    tile.pictogramProvider || attribution.provider || ''
+  ).toLocaleLowerCase();
+  const originalId = String(
+    tile.pictogramOriginalId || attribution.originalId || ''
+  );
+  return (
+    /(?:^|\/)2367\.png(?:[?#]|$)/i.test(image) ||
+    (provider === 'arasaac' && originalId === '2367')
+  );
+}
+
+export function isDoNotTouchDrawing(tile = {}) {
+  if (!tile || isDevicePrivateTile(tile)) return false;
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  const image = String(tile.image || '');
+  const provider = String(
+    tile.pictogramProvider || attribution.provider || ''
+  ).toLocaleLowerCase();
+  const originalId = String(
+    tile.pictogramOriginalId || attribution.originalId || ''
+  );
+  return (
+    /(?:^|\/)11595\.png(?:[?#]|$)/i.test(image) ||
+    (provider === 'arasaac' && originalId === '11595')
+  );
+}
+
+export function isRedDotWantDrawing(tile = {}) {
+  if (!tile || isDevicePrivateTile(tile)) return false;
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  const image = String(tile.image || '');
+  const provider = String(
+    tile.pictogramProvider || attribution.provider || ''
+  ).toLocaleLowerCase();
+  const originalId = String(
+    tile.pictogramOriginalId || attribution.originalId || ''
+  );
+  return (
+    /(?:^|\/)37160\.png(?:[?#]|$)/i.test(image) ||
+    (provider === 'arasaac' && originalId === '37160')
+  );
+}
+
 export function isReviewedBackAcheTile(tile) {
   return (
     tile.id === 'SJi2N0cT7ctb' &&
     (tile.labelKey || tile.keyPath) ===
       'symbol.healthcareMedicalConditions.backAche' &&
-    tile.image === '/symbols/mulberry/back_ache.svg'
+    [
+      '/symbols/tuyujia/back-ache.svg',
+      '/symbols/mulberry/back_ache.svg'
+    ].includes(tile.image)
   );
 }
 
@@ -1005,6 +1111,15 @@ export function isAutomaticCommunicationCandidateAllowed(
     isHelpingHands &&
     ['要', '想', '想要', '需要', '需', '我需要'].includes(word)
   )
+    return false;
+  if (
+    (isChestPainDrawing(tile) || isHeadLightningPainDrawing(tile)) &&
+    GENERIC_PAIN_WORDS.has(word)
+  )
+    return false;
+  if (isDoNotTouchDrawing(tile) && LEGACY_REFUSAL_GUARD_WORDS.has(word))
+    return false;
+  if (isRedDotWantDrawing(tile) && LEGACY_WANT_GUARD_WORDS.has(word))
     return false;
   const isFirstPerson =
     (tile.pictogramProvider === 'arasaac' &&

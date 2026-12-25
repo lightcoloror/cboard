@@ -4,6 +4,8 @@ import {
   buildPartnerExpressionChoices,
   enforceNegationPolarityGuard,
   generateCommunicationCandidateSentences,
+  hasNegationPolarityText,
+  isNegationExpressionLabel,
   isVerblessSubjectObjectPair,
   preservesExpressionMeaning
 } from './phraseSuggestions';
@@ -418,7 +420,7 @@ export function buildExpressionConfirmationSnapshot(state) {
     pictures: state.confirmedPictures,
     reviewedOutputsBySentence: state.reviewedOutputsBySentence,
     requiredFields: HIGH_RISK_FIELDS,
-    candidates: state.candidateSentences.map((text, index) => ({
+      candidates: state.candidateSentences.map((text, index) => ({
       id: index,
       text,
       presentedFields:
@@ -444,4 +446,90 @@ export function buildExpressionConfirmationSnapshot(state) {
           : []
     }))
   };
+}
+
+const EXPLICIT_REFUSAL_VERB_RE = /^(?:不要|不想|不需要|不用)$/u;
+const EXTRA_PREDICATE_OR_STATE_LABEL_RE = /^(?:吃.+|喝.+|去.+|上厕所|我想上厕所|出门|洗澡|穿衣服|换衣服|看电视|听音乐|打电话|视频通话|发消息|量血压|测血压|坐起来|走走|画画|吃饱|我痛|这里疼|我这里疼|我背痛|我饿了|我不舒服|请叫.+|叫.+|找.+)$/u;
+
+function isClarificationPredicateOrStateLabel(label) {
+  const normalized = String(label || '').trim();
+  if (!normalized) return false;
+  const entry = findChineseCommunicationEntry(normalized);
+  if (entry && ['actions', 'emotions', 'medical'].includes(entry.category)) {
+    return true;
+  }
+  if (
+    entry &&
+    ['objects', 'food', 'people', 'places'].includes(entry.category)
+  ) {
+    return false;
+  }
+  return EXTRA_PREDICATE_OR_STATE_LABEL_RE.test(normalized);
+}
+
+export function evaluateClarificationHighlightSignal(
+  output,
+  candidateSentences = []
+) {
+  const labels = normalizeExpressionOutput(output).map(item => item.label);
+  if (labels.length < 2) {
+    return { shouldHighlight: false, reason: null, hintText: '' };
+  }
+
+  const hasNegCard = labels.some(isNegationExpressionLabel);
+  const candidates = (Array.isArray(candidateSentences)
+    ? candidateSentences
+    : []
+  )
+    .map(text => String(text || '').trim())
+    .filter(Boolean);
+
+  // 1. Polarity conflict (high priority):
+  // (a) selected cards contain negation while any candidate drops negation;
+  // (b) conflicting refusal + affirmative desire in the same utterance;
+  // (c) bare negation sandwiched around nouns or displaced mid-clause (e.g. E05 [我,米饭,不,吃饭] / C03 [我,不,药]).
+  const candidateDroppedNeg =
+    hasNegCard && candidates.some(text => !hasNegationPolarityText(text));
+  const hasDesireCard = labels.some(label =>
+    /^(?:要|想|想要|需要)$/u.test(label)
+  );
+  const negIdx = labels.findIndex(isNegationExpressionLabel);
+  const isCleanSubjectNegatedPredicate =
+    /^(?:我|你|您|他|她|我们|你们|他们)$/u.test(labels[0]) &&
+    negIdx === 1 &&
+    (EXPLICIT_REFUSAL_VERB_RE.test(labels[1]) ||
+      isClarificationPredicateOrStateLabel(labels[2]));
+  const sandwichedNeg =
+    hasNegCard &&
+    labels.length >= 3 &&
+    negIdx > 0 &&
+    negIdx < labels.length - 1 &&
+    !isCleanSubjectNegatedPredicate;
+
+  if (
+    candidateDroppedNeg ||
+    (hasNegCard && hasDesireCard && labels.some(l => l === '不要')) ||
+    sandwichedNeg
+  ) {
+    return {
+      shouldHighlight: true,
+      reason: 'polarity-conflict',
+      hintText: '图卡含否定，建议先一起澄清核对意思'
+    };
+  }
+
+  // 2. Verbless double-noun pair (C01/C02/C04/C07 or any 2-card non-predicate/non-state pair).
+  const isGenericDoubleNoun =
+    labels.length === 2 &&
+    !hasNegCard &&
+    labels.every(label => !isClarificationPredicateOrStateLabel(label));
+  if (isVerblessSubjectObjectPair(labels) || isGenericDoubleNoun) {
+    return {
+      shouldHighlight: true,
+      reason: 'verbless-pair',
+      hintText: '只有人物和物品，建议点「一起澄清」确认动作'
+    };
+  }
+
+  return { shouldHighlight: false, reason: null, hintText: '' };
 }

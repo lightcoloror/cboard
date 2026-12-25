@@ -187,7 +187,7 @@ export function migrateDownstairsAndColdDrink(state, defaults) {
 function templateBeforeReview(board, version = 6) {
   if (!board) return board;
   const tiles = board.tiles.flatMap(tile => {
-    if (tile.id === MEDICAL_LINK_ID) return [];
+    if (version <= 11 && tile.id === MEDICAL_LINK_ID) return [];
     const update = pictureUpdates[tile.id];
     if (!update || (update.version || 6) < version) return [tile];
     if (!update.previous) return [];
@@ -197,6 +197,10 @@ function templateBeforeReview(board, version = 6) {
     return [{ ...original, ...update.priorFields }];
   });
   return { ...board, tiles };
+}
+
+export function defaultsBeforeWave10Pictures(defaults) {
+  return defaults.map(board => templateBeforeReview(board, 14));
 }
 
 export function migrateReviewedPictures(state, defaults, version = 6) {
@@ -214,7 +218,7 @@ export function migrateReviewedPictures(state, defaults, version = 6) {
       pictureUpdates[id] && (pictureUpdates[id].version || 6) === version;
     if (!template || !template.tiles.some(tile => applies(tile.id)))
       return board;
-    const previous = templateBeforeReview(template);
+    const previous = templateBeforeReview(template, version);
     if (
       version === 6 &&
       !board.grid &&

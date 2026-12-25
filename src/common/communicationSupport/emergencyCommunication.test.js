@@ -57,3 +57,16 @@ test.each([['help', 'help-me', '帮帮我'], ['scared', 'afraid', '我害怕']])
     });
   }
 );
+
+test.each([
+  ['pain', 'pain-general', '我很痛'],
+  ['doctor', 'call-doctor', '请叫医生']
+])(
+  'uses the Wave 10 vector emergency picture and unchanged spoken phrase for %s',
+  (id, name, text) => {
+    expect(getEmergencyCommunicationPhrase(id)).toMatchObject({
+      image: '/symbols/tuyujia/' + name + '.svg',
+      text
+    });
+  }
+);

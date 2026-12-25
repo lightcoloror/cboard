@@ -14,7 +14,7 @@ const defaults = [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal];
 const intl = { messages: zh, formatMessage: ({ id }) => zh[id] || id };
 const want = {
   id: 'pi-home-want',
-  image: '/symbols/arasaac/picinterpreter-care/37160.png'
+  image: '/symbols/tuyujia/want.svg'
 };
 
 test.each(['想', '想要', '需要', '要'])('uses the core request picture for %s', term => {
@@ -26,7 +26,7 @@ test.each(['想', '想要', '需要', '要'])('uses the core request picture for
   expect(suggestions[0].tile).toMatchObject(want);
   expect(suggestions.filter(item => item.tile.image === want.image).map(item => item.tile.id)).toEqual([want.id]);
   expect(getPictogramAttribution(boardTile)).toMatchObject({
-    provider: 'arasaac', originalId: '37160', license: expect.any(String)
+    provider: 'tuyujia', originalId: 'want', license: expect.any(String)
   });
 });
 

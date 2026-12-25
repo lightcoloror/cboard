@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="找">
+  <title>找</title>
+  <!-- Forward dashed searching sightlines scanning right toward target (no hands, no downward pick arrow) -->
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="78" y1="36" x2="102" y2="26" stroke="#475569" stroke-width="3.8" stroke-dasharray="5 5"/>
+    <line x1="83" y1="52" x2="106" y2="52" stroke="#475569" stroke-width="3.8" stroke-dasharray="5 5"/>
+    <line x1="78" y1="68" x2="102" y2="78" stroke="#475569" stroke-width="3.8" stroke-dasharray="5 5"/>
+  </g>
+  <!-- Discovery target sparkle on the right being searched for -->
+  <g stroke="#1A1A1A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="109,34 113,44 123,48 113,52 109,62 105,52 95,48 105,44" fill="#E8A838"/>
+  </g>
+  <!-- Bold magnifying glass with ergonomic blue handle and attentive searching eye inside lens -->
+  <g stroke="#1A1A1A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Neck connector -->
+    <line x1="35" y1="75" x2="29" y2="81" stroke-width="6"/>
+    <!-- Angled blue handle -->
+    <path d="M27 79 L35 87 L19 109 C16 113 10 107 13 103 Z" fill="#2B6CB0"/>
+    <!-- Magnifier outer frame & light sky glass lens -->
+    <circle cx="54" cy="52" r="29" fill="#DCEEFB"/>
+    <!-- Crisp searching eye looking rightward through the magnifying lens -->
+    <path d="M36 52 C42 41 66 41 72 52 C66 63 42 63 36 52 Z" fill="#F7F1E3" stroke-width="3.8"/>
+    <circle cx="57" cy="52" r="7.5" fill="#2B6CB0" stroke-width="3.4"/>
+    <circle cx="59" cy="51" r="3" fill="#1A1A1A" stroke="none"/>
+    <!-- Subtle curved glass reflection -->
+    <path d="M37 35 C41 30 47 28 53 28" fill="none" stroke="#F7F1E3" stroke-width="3.4"/>
+  </g>
+</svg>

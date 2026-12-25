@@ -449,6 +449,22 @@ svg.Output__icon__lg {
   color: #ffffff;
 }
 
+.SymbolOutput__b2Btn--more {
+  position: relative;
+}
+
+.SymbolOutput__moreClarifyDot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #c2410c;
+  box-shadow: 0 0 0 1.5px #ffffff;
+  pointer-events: none;
+}
+
 .SymbolOutput__b2Btn--speaking {
   background: #b91c1c;
   border-color: #7f1d1d;

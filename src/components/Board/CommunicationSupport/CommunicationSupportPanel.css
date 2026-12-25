@@ -3501,6 +3501,27 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   cursor: not-allowed;
 }
 
+.CommunicationSupportPanel__clarifyBtn--recommended {
+  border: 2px solid #9a3412 !important;
+  background: #fff7ed !important;
+  color: #9a3412 !important;
+  font-weight: 900 !important;
+  box-shadow: 0 2px 8px rgba(154, 52, 18, 0.14);
+}
+
+.CommunicationSupportPanel__clarifyHintBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1.5px solid #9a3412;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .CommunicationSupportPanel__textCardSvg {
   display: block;
   margin: 0 auto 4px;

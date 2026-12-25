@@ -27,7 +27,10 @@ import {
   getCommunicationSupportSettings
 } from '../../../common/communicationSupport/settingsAdapter';
 import { CONVERSATION_SCENES } from '../../../common/communicationSupport/conversationSession';
-import { buildExpressionOutputSignature } from '../../../common/communicationSupport/expressionPipeline';
+import {
+  buildExpressionOutputSignature,
+  evaluateClarificationHighlightSignal
+} from '../../../common/communicationSupport/expressionPipeline';
 import { browserCommunicationSharePort } from '../../../common/communicationSupport/browserCommunicationShare';
 import {
   appendCommunicationHistory,
@@ -1869,6 +1872,31 @@ function CommunicationSupportWorkspace({
         </div>
       </div>;
 
+  const latestConfirmedExpression = useMemo(
+    () =>
+      historyItems.find(
+        item =>
+          item.direction === 'express' &&
+          item.recordStatus === 'confirmed' &&
+          item.sessionId === conversationSession?.id
+      ),
+    [historyItems, conversationSession]
+  );
+  const isCurrentOutputConfirmed = Boolean(
+    latestConfirmedExpression &&
+      Array.isArray(output) &&
+      output.length > 0 &&
+      buildExpressionOutputSignature(latestConfirmedExpression.output) ===
+        buildExpressionOutputSignature(output)
+  );
+  const clarificationSignal = useMemo(
+    () =>
+      clarificationOpen || Boolean(dualClarifyState) || isCurrentOutputConfirmed
+        ? { shouldHighlight: false, reason: null, hintText: '' }
+        : evaluateClarificationHighlightSignal(output),
+    [output, clarificationOpen, dualClarifyState, isCurrentOutputConfirmed]
+  );
+
   const workspace = <>
       <div
         id="communication-caregiver-tools"
@@ -1936,6 +1964,21 @@ function CommunicationSupportWorkspace({
                 <div className="CommunicationSupportPanel__toolbarActions">
                   <Button
                     color="primary"
+                    className={
+                      clarificationSignal.shouldHighlight && !clarificationOpen
+                        ? 'CommunicationSupportPanel__clarifyBtn--recommended'
+                        : undefined
+                    }
+                    data-clarify-highlighted={
+                      clarificationSignal.shouldHighlight && !clarificationOpen
+                        ? 'true'
+                        : undefined
+                    }
+                    title={
+                      clarificationSignal.shouldHighlight && !clarificationOpen
+                        ? clarificationSignal.hintText
+                        : undefined
+                    }
                     startIcon={<PatientVisualIcon kind="clarify" size={18} />}
                     onClick={openClarification}
                     disabled={!conversationSession?.id}
@@ -1943,6 +1986,15 @@ function CommunicationSupportWorkspace({
                   >
                     一起澄清
                   </Button>
+                  {clarificationSignal.shouldHighlight && !clarificationOpen && (
+                    <span
+                      role="status"
+                      className="CommunicationSupportPanel__clarifyHintBadge"
+                    >
+                      <PatientVisualIcon kind="clarify" size={14} />
+                      <span>建议核对</span>
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="CommunicationSupportPanel__clarifyLaunchBtn"
@@ -2392,9 +2444,31 @@ function CommunicationSupportWorkspace({
               onCancelSpeech();
               setShowEmergency(true);
             }} label="紧急求助" ariaLabel="紧急求助" />
-          <Button aria-haspopup="dialog" disabled={!output.length || !conversationSession?.id}
+          <Button
+            aria-haspopup="dialog"
+            disabled={!output.length || !conversationSession?.id}
+            className={
+              clarificationSignal.shouldHighlight && !clarificationOpen
+                ? 'CommunicationSupportPanel__clarifyBtn--recommended'
+                : undefined
+            }
+            data-clarify-highlighted={
+              clarificationSignal.shouldHighlight && !clarificationOpen
+                ? 'true'
+                : undefined
+            }
+            title={
+              clarificationSignal.shouldHighlight && !clarificationOpen
+                ? clarificationSignal.hintText
+                : undefined
+            }
             startIcon={<PatientVisualIcon kind="clarify" size={18} />}
-            disableRipple onClick={openClarification} style={{ minHeight: 48 }}>一起澄清</Button>
+            disableRipple
+            onClick={openClarification}
+            style={{ minHeight: 48 }}
+          >
+            一起澄清
+          </Button>
           <Button aria-haspopup="dialog" startIcon={<PatientVisualIcon kind="cardsPair" size={18} />}
             disableRipple onClick={openWorkspace} style={{ minHeight: 48 }}>沟通支持</Button>
         </nav>

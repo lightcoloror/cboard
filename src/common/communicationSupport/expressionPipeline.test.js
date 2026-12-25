@@ -9,6 +9,7 @@ import {
   buildExpressionOutputSignature,
   buildExpressionSavedPhraseEntry,
   createExpressionPipelineInput,
+  evaluateClarificationHighlightSignal,
   getSelectedExpressionSentence,
   moveExpressionOutputItem,
   persistExpressionHistoryEntry,
@@ -282,4 +283,72 @@ test('offers distinct phone actions without selecting or replacing the original 
   }
   expect(buildPartnerExpressionLoopState([{ ...output[0], label: '你' }, output[1]])
     .candidateSentences).not.toContain('我打电话。');
+});
+
+describe('evaluateClarificationHighlightSignal', () => {
+  const toCards = labels =>
+    labels.map((label, idx) => ({
+      id: `c-${idx}`,
+      label,
+      image: `/symbols/c-${idx}.svg`
+    }));
+
+  test.each([
+    [['我', '米饭']],
+    [['我', '水']],
+    [['我', '眼镜']],
+    [['我', '手机']]
+  ])('highlights verbless subject-object pair %j', labels => {
+    const signal = evaluateClarificationHighlightSignal(toCards(labels));
+    expect(signal).toEqual({
+      shouldHighlight: true,
+      reason: 'verbless-pair',
+      hintText: '只有人物和物品，建议点「一起澄清」确认动作'
+    });
+  });
+
+  test('highlights polarity conflicts (dropped negation in candidate, sandwiched negation, bare negation + noun)', () => {
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '不要', '冷水']), [
+        '我要冷水。'
+      ])
+    ).toEqual({
+      shouldHighlight: true,
+      reason: 'polarity-conflict',
+      hintText: '图卡含否定，建议先一起澄清核对意思'
+    });
+
+    expect(
+      evaluateClarificationHighlightSignal(
+        toCards(['我', '米饭', '不', '吃饭'])
+      )
+    ).toMatchObject({
+      shouldHighlight: true,
+      reason: 'polarity-conflict'
+    });
+
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '不', '药']))
+    ).toMatchObject({
+      shouldHighlight: true,
+      reason: 'polarity-conflict'
+    });
+  });
+
+  test.each([
+    [['请叫医生'], []],
+    [['水'], []],
+    [['我', '痛'], ['我痛。']],
+    [['我', '不要', '吃药'], ['我不要吃药。']],
+    [['不要', '出门'], ['不要出门。']],
+    [['我', '不', '痛'], ['我不痛。']]
+  ])('remains silent on clear expression %j', (labels, candidates) => {
+    expect(
+      evaluateClarificationHighlightSignal(toCards(labels), candidates)
+    ).toEqual({
+      shouldHighlight: false,
+      reason: null,
+      hintText: ''
+    });
+  });
 });

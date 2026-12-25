@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="腰背痛">
+  <title>腰背痛</title>
+  <!-- Person seen strictly from BEHIND (full back-of-hair head, zero facial features, clean upper back) -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Rear pants / hips anchored below lower back -->
+    <path d="M39 92 H89 L92 116 H67 L64 103 L61 116 H36 Z" fill="#2B6CB0"/>
+    <!-- Subtle waistband pocket seam (rear pants cue) -->
+    <line x1="42" y1="98" x2="55" y2="98" stroke="#1A1A1A" stroke-width="2.6"/>
+    <line x1="73" y1="98" x2="86" y2="98" stroke="#1A1A1A" stroke-width="2.6"/>
+    <!-- Arms curving naturally down and back toward the lower waist -->
+    <path d="M36 51 C24 57 19 71 26 83 C30 89 37 89 42 86 L41 75 C37 76 34 74 34 70 C34 65 36 61 38 59 Z" fill="#F7F1E3"/>
+    <path d="M92 51 C104 57 109 71 102 83 C98 89 91 89 86 86 L87 75 C91 76 94 74 94 70 C94 65 92 61 90 59 Z" fill="#F7F1E3"/>
+    <!-- Back torso & broad shoulders (cream shirt, completely clear of red above waist) -->
+    <path d="M35 51 C35 43 42 39 54 39 H74 C86 39 93 43 93 51 L90 92 H38 Z" fill="#F7F1E3"/>
+    <!-- High rear collar curve + subtle back shirt yoke seam (unmistakably back view) -->
+    <path d="M51 39 C55 43 73 43 77 39" fill="none" stroke-width="3.4"/>
+    <path d="M37 51 C49 54 79 54 91 51" fill="none" stroke="#94A3B8" stroke-width="2.6"/>
+    <!-- Subtle midline spine seam (no pec-like curves!) -->
+    <line x1="64" y1="53" x2="64" y2="66" stroke="#64748B" stroke-width="2.8" stroke-dasharray="3.5 3.5"/>
+    <!-- Hands cradling both sides of the lower back (drawn clearly above sleeves) -->
+    <ellipse cx="42" cy="80" rx="6.5" ry="5.2" fill="#F5CFA6" stroke-width="3.4"/>
+    <ellipse cx="86" cy="80" rx="6.5" ry="5.2" fill="#F5CFA6" stroke-width="3.4"/>
+    <!-- Back of neck -->
+    <rect x="57" y="30" width="14" height="11" rx="3" fill="#F5CFA6" stroke-width="3.6"/>
+    <!-- Ears flanking back of head -->
+    <circle cx="48.5" cy="23" r="4" fill="#F5CFA6" stroke-width="3.2"/>
+    <circle cx="79.5" cy="23" r="4" fill="#F5CFA6" stroke-width="3.2"/>
+    <!-- Solid back-of-head hair dome (ZERO eyes, nose, mouth, or helmet line) -->
+    <path d="M49.5 23 C49.5 13.5 55.8 7 64 7 C72.2 7 78.5 13.5 78.5 23 C78.5 28 76.2 31.8 72.5 33.2 C67.5 34.4 60.5 34.4 55.5 33.2 C51.8 31.8 49.5 28 49.5 23 Z" fill="#334155"/>
+    <!-- Subtle curved hair texture at lower nape -->
+    <path d="M56 29 C59 31.5 69 31.5 72 29" fill="none" stroke="#1E293B" stroke-width="2.6"/>
+  </g>
+  <!-- Bold LOWER BACK (lumbar) red pain zone and lightning bolt (zero marks on upper back!) -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="64" cy="80" rx="15.5" ry="11.5" fill="#FADAD8" stroke="#B83232" stroke-width="3.2" stroke-dasharray="5 3.5"/>
+    <!-- Crisp jagged red pain lightning bolt centered on lower waist -->
+    <polygon points="67,63 55,81 64,81 58,98 75,77 65,77" fill="#B83232" stroke="#1A1A1A" stroke-width="2.6"/>
+    <!-- Flank pain radiation sparks at waist height -->
+    <path d="M17 75 L9 70 M17 83 L9 87" fill="none" stroke="#B83232" stroke-width="3.8"/>
+    <path d="M111 75 L119 70 M111 83 L119 87" fill="none" stroke="#B83232" stroke-width="3.8"/>
+  </g>
+</svg>

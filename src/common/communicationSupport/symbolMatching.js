@@ -1,8 +1,15 @@
 import { getCboardCommunicationConceptProfile } from './cboardConceptProfiles';
 import {
   findChineseCommunicationEntry,
+  GENERIC_PAIN_WORDS,
   isAutomaticCommunicationCandidateAllowed,
-  isReviewedBackAcheTile
+  isChestPainDrawing,
+  isDoNotTouchDrawing,
+  isHeadLightningPainDrawing,
+  isRedDotWantDrawing,
+  isReviewedBackAcheTile,
+  LEGACY_REFUSAL_GUARD_WORDS,
+  LEGACY_WANT_GUARD_WORDS
 } from './chineseLexicon';
 import {
   getCommunicationMatchingVocalization,
@@ -506,7 +513,15 @@ export function applyCommunicationContextGuards(
 ) {
   matches = applyPersonalReferenceGuard(matches, catalog);
   const personalTerms = catalog
-    .filter(item => item.semanticDomain === 'people' && item.tile.label)
+    .filter(
+      item =>
+        item.semanticDomain === 'people' &&
+        item.tile.label &&
+        !Object.prototype.hasOwnProperty.call(
+          CALL_PERSON_SPLIT_TARGETS,
+          item.tile.label
+        )
+    )
     .map(item => item.tile.label)
     .concat(getPersonalPersonTerms(catalog));
   const source = matches.map(item => item.token).join('');
@@ -552,9 +567,27 @@ export function applyCommunicationContextGuards(
     const personEnd = names.find(name => name.start === cursor)?.end ??
       (next?.tile?.semanticDomain === 'people' ? cursor + next.token.length : null);
     const ambiguousWant = match.token === '想' &&
-      (match.tile.id === 'pi-home-want' || image === '/symbols/mulberry/want_,_to.svg') &&
+      (match.tile.id === 'pi-home-want' ||
+        image === '/symbols/tuyujia/want.svg' ||
+        image === '/symbols/mulberry/want_,_to.svg') &&
       personEnd !== null &&
       /^(?:\s*[，。！？；、,!?;]|\s*$)/.test(source.slice(personEnd));
+    const rawTile = match.tile.tile || {};
+    const isAutomaticLegacyCandidate =
+      !['manual', 'corrected'].includes(match.source) &&
+      !['manual', 'online'].includes(match.matchType);
+    const blockedLegacyPain =
+      isAutomaticLegacyCandidate &&
+      GENERIC_PAIN_WORDS.has(match.token) &&
+      (isChestPainDrawing(rawTile) || isHeadLightningPainDrawing(rawTile));
+    const blockedLegacyRefusal =
+      isAutomaticLegacyCandidate &&
+      LEGACY_REFUSAL_GUARD_WORDS.has(match.token) &&
+      isDoNotTouchDrawing(rawTile);
+    const blockedLegacyWant =
+      isAutomaticLegacyCandidate &&
+      LEGACY_WANT_GUARD_WORDS.has(match.token) &&
+      isRedDotWantDrawing(rawTile);
     const personHeatPicture =
       match.tile.id === 'SyS0fA96XqtW' ||
       /(?:^|\/)(?:hot_person\.svg|38329bea3476fac5\.png)$/.test(image);
@@ -598,7 +631,10 @@ export function applyCommunicationContextGuards(
         nameFragment ||
         wrongTemperature ||
         wrongObjectHeat ||
-        wrongHeatingAction)
+        wrongHeatingAction ||
+        blockedLegacyPain ||
+        blockedLegacyRefusal ||
+        blockedLegacyWant)
       ? { ...match, tile: null, matchType: 'none' }
       : match;
   });
@@ -642,12 +678,154 @@ function getExactWholeUnitTokens(catalog) {
   return tokens;
 }
 
+const CALL_PERSON_SPLIT_TARGETS = Object.freeze({
+  请叫医生: ['请叫', '医生'],
+  叫医生: ['叫', '医生'],
+  请叫家人: ['请叫', '家人'],
+  叫家人: ['叫', '家人']
+});
+
+const REFUSAL_CORE_TOKENS = new Set(['不要', '不想', '不需要', '不用']);
+
+function findCallActionCatalogItem(catalog) {
+  const isForbiddenCallComposite = item =>
+    /(?:^|\/)(?:32085|39610)\.png(?:[?#]|$)/i.test(
+      String(item?.tile?.image || '')
+    ) ||
+    ['32085', '39610'].includes(String(item?.tile?.pictogramOriginalId || ''));
+
+  for (const preferredId of ['b9aD6gqYg', 'Bkk6XAc6m9KZ']) {
+    const found = catalog.find(
+      item =>
+        item.id === preferredId &&
+        item.tile &&
+        item.tile.image &&
+        !isPrivatePerson(item) &&
+        !isForbiddenCallComposite(item)
+    );
+    if (found) return found;
+  }
+
+  return (
+    catalog.find(
+      item =>
+        item.tile &&
+        !isPrivatePerson(item) &&
+        !isForbiddenCallComposite(item) &&
+        [
+          '/symbols/mulberry/call_out_,_to.svg',
+          '/symbols/tuyujia/shout.png'
+        ].includes(String(item.tile.image || '').split(/[?#]/)[0])
+    ) || null
+  );
+}
+
+function findPersonTargetCandidate(personToken, catalog) {
+  const registeredNames = getPersonalPersonTerms(catalog);
+  if (registeredNames.includes(personToken)) {
+    const resolved = resolvePersonalReference(personToken, catalog);
+    if (resolved && !resolved.ordinary) {
+      return resolved.resolved || null;
+    }
+  }
+  const lexiconEntry = findChineseCommunicationEntry(personToken);
+  const exact = pickBestCandidate(
+    personToken,
+    mapCandidates(
+      catalog.filter(
+        item => !isPrivatePerson(item) && item.labels.includes(personToken)
+      ),
+      'exact',
+      personToken
+    ),
+    lexiconEntry
+  );
+  if (exact) return exact.tile;
+  const synonym = pickBestCandidate(
+    personToken,
+    mapCandidates(
+      catalog.filter(
+        item => !isPrivatePerson(item) && item.synonyms.includes(personToken)
+      ),
+      'synonym',
+      personToken
+    ),
+    lexiconEntry
+  );
+  return synonym ? synonym.tile : null;
+}
+
+export function expandCallPersonSegments(segments, catalog) {
+  const callTile = findCallActionCatalogItem(catalog);
+  if (!callTile) {
+    return {
+      segments: segments.slice(),
+      callBindings: new Map()
+    };
+  }
+  const expanded = [];
+  const callBindings = new Map();
+
+  for (let index = 0; index < segments.length; index += 1) {
+    let token = segments[index];
+    let consumedNext = false;
+    if (
+      token === '请' &&
+      (segments[index + 1] === '叫医生' || segments[index + 1] === '叫家人')
+    ) {
+      token = '请' + segments[index + 1];
+      consumedNext = true;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(CALL_PERSON_SPLIT_TARGETS, token)) {
+      const [callToken, personToken] = CALL_PERSON_SPLIT_TARGETS[token];
+      const personTile = findPersonTargetCandidate(personToken, catalog);
+      if (personTile) {
+        callBindings.set(expanded.length, callTile);
+        expanded.push(callToken, personToken);
+        if (consumedNext) index += 1;
+        continue;
+      }
+    }
+
+    expanded.push(segments[index]);
+  }
+
+  return { segments: expanded, callBindings };
+}
+
+function findPrivateExactCandidate(token, catalog, lexiconEntry) {
+  const privateItems = catalog.filter(item => {
+    if (isPrivatePerson(item) || !item.labels.includes(token)) return false;
+    const rawTile = item.tile || {};
+    const attribution = getPictogramAttribution(item);
+    return (
+      (attribution &&
+        attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER &&
+        token === rawTile.label) ||
+      (token === rawTile.label && isOrdinaryUploadedPicture(rawTile))
+    );
+  });
+  return privateItems.length
+    ? pickBestCandidate(
+        token,
+        mapCandidates(privateItems, 'exact', token),
+        lexiconEntry
+      )
+    : null;
+}
+
 export function matchTextToCommunicationTiles(text, boards, options = {}) {
   const catalog = buildCommunicationTileCatalog(boards, options.intl);
   const coreWant = catalog.find(
     item =>
       item.displayLabel === '要' &&
-      item.tile.image === '/symbols/arasaac/picinterpreter-care/37160.png'
+      item.tile.image === '/symbols/tuyujia/want.svg'
+  );
+  const coreRefusal = catalog.find(
+    item =>
+      item.displayLabel === '不要' &&
+      item.tile.image === '/symbols/tuyujia/dont-want.svg'
   );
   const registeredNames = getPersonalPersonTerms(catalog);
   // Reuse the existing person/category metadata and labels. User phrases and
@@ -682,17 +860,33 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
       segments.splice(start, count, toiletSentence);
     }
   }
+  const normalizedSegments = options.preserveSegments
+    ? rawSegmentation.segments.slice()
+    : normalizeSegments(rawSegmentation.segments, personalTerms);
+  const callExpansion =
+    !options.preSegmented && !options.preserveSegments
+      ? expandCallPersonSegments(normalizedSegments, catalog)
+      : { segments: normalizedSegments, callBindings: new Map() };
   const segmentation = {
     ...rawSegmentation,
-    segments: options.preserveSegments
-      ? rawSegmentation.segments.slice()
-      : normalizeSegments(rawSegmentation.segments, personalTerms)
+    segments: callExpansion.segments
   };
   const personSpans = findCommunicationPersonSpans(text, registeredNames);
   let mentionCursor = 0;
   let matches = segmentation.segments.map((token, index) => {
     const start = mentionCursor;
     mentionCursor += token.length;
+    const forcedCallTile = callExpansion.callBindings.get(index);
+    if (forcedCallTile) {
+      return {
+        token,
+        tile: forcedCallTile,
+        matchType: 'synonym',
+        ...(forcedCallTile.displayLabel && forcedCallTile.displayLabel !== token
+          ? { lookupToken: forcedCallTile.displayLabel }
+          : {})
+      };
+    }
     const person = resolvePersonalReference(token, catalog, {
       source: text,
       start,
@@ -713,11 +907,25 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
 
     // Keep the original token for review while selecting the shared core picture.
     if (coreWant && lexiconEntry?.zh === '要' && token !== '希望') {
-      matched = pickBestCandidate(
-        token,
-        mapCandidates([coreWant], token === '要' ? 'exact' : 'synonym', '要'),
-        lexiconEntry
-      );
+      matched =
+        findPrivateExactCandidate(token, catalog, lexiconEntry) ||
+        pickBestCandidate(
+          token,
+          mapCandidates([coreWant], token === '要' ? 'exact' : 'synonym', '要'),
+          lexiconEntry
+        );
+    } else if (coreRefusal && REFUSAL_CORE_TOKENS.has(token)) {
+      matched =
+        findPrivateExactCandidate(token, catalog, lexiconEntry) ||
+        pickBestCandidate(
+          token,
+          mapCandidates(
+            [coreRefusal],
+            token === '不要' ? 'exact' : 'synonym',
+            '不要'
+          ),
+          lexiconEntry
+        );
     }
     const exactCandidate =
       matched ||

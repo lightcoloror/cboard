@@ -70,6 +70,7 @@ import {
   buildExpressionLoopStateFromSavedPhrase,
   buildExpressionOutputSignature,
   buildExpressionSavedPhraseEntry,
+  evaluateClarificationHighlightSignal,
   EXPRESSION_CLARIFICATION_FOLLOWUP,
   EXPRESSION_NEGATION_REVIEW,
   moveExpressionOutputItem,
@@ -3586,7 +3587,29 @@ export default function ExpressionLoopPanel({
                 </Button>
               )}
               {loopState.needsPartnerChoice && !hasOnlyOriginalWords && (
-                <p>请指图选择，家属可对照下方文字核对。</p>
+                <p>
+                  请指图选择，家属可对照下方文字核对。
+                  {!clarificationActive &&
+                    !isConfirmed &&
+                    typeof onContinueClarification === 'function' &&
+                    evaluateClarificationHighlightSignal(
+                      loopState.outputSnapshot,
+                      loopState.candidateSentences
+                    ).shouldHighlight && (
+                      <button
+                        type="button"
+                        className="CommunicationSupportPanel__clarifyLaunchBtn CommunicationSupportPanel__clarifyBtn--recommended"
+                        data-clarify-highlighted="true"
+                        onClick={event => {
+                          handlePatientInteraction(event);
+                          onContinueClarification();
+                        }}
+                      >
+                        <GroupIcon fontSize="small" />
+                        <span>一起澄清核对</span>
+                      </button>
+                    )}
+                </p>
               )}
               {isNegationReview && !isConfirmed && (
                 <p role="status">
@@ -3604,6 +3627,22 @@ export default function ExpressionLoopPanel({
                   >
                     <span>{sentence}</span>
                     <small>原图词 · 待澄清</small>
+                    {!clarificationActive &&
+                      !isConfirmed &&
+                      typeof onContinueClarification === 'function' && (
+                        <button
+                          type="button"
+                          className="CommunicationSupportPanel__clarifyLaunchBtn CommunicationSupportPanel__clarifyBtn--recommended"
+                          data-clarify-highlighted="true"
+                          onClick={event => {
+                            handlePatientInteraction(event);
+                            onContinueClarification();
+                          }}
+                        >
+                          <GroupIcon fontSize="small" />
+                          <span>一起澄清核对</span>
+                        </button>
+                      )}
                   </div>
                 ) : (
                   <div

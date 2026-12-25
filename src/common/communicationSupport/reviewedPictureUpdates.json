@@ -251,5 +251,93 @@
       "pictogramProvider": "arasaac",
       "pictogramOriginalId": "32528"
     }
+  },
+  "pi-home-want": {
+    "version": 14,
+    "previous": "/symbols/arasaac/picinterpreter-care/37160.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "37160"
+    }
+  },
+  "pi-core-want": {
+    "version": 14,
+    "previous": "/symbols/arasaac/picinterpreter-care/37160.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "37160"
+    }
+  },
+  "pi-home-dont-want": {
+    "version": 14,
+    "previous": "/symbols/arasaac/picinterpreter-care/11595.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "11595"
+    }
+  },
+  "H15lXC96m9Yb": {
+    "version": 14,
+    "previous": "/symbols/arasaac/i_am_pain.png"
+  },
+  "tyj-here-hurts": {
+    "version": 14,
+    "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "2367"
+    }
+  },
+  "pi-home-pain": {
+    "version": 14,
+    "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "2367"
+    }
+  },
+  "pi-quick-pain": {
+    "version": 14,
+    "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "2367"
+    }
+  },
+  "tuyujia-builtin-drop": {
+    "version": 14,
+    "previous": "/symbols/mulberry/fall_off_,_to.svg",
+    "priorFields": {
+      "pictogramProvider": "mulberry",
+      "pictogramOriginalId": "fall_off_,_to.svg"
+    }
+  },
+  "pi-home-call-doctor": {
+    "version": 14,
+    "previous": "/symbols/arasaac/picinterpreter-care/32085.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32085"
+    }
+  },
+  "pi-quick-call-doctor": {
+    "version": 14,
+    "previous": "/symbols/arasaac/picinterpreter-care/32085.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32085"
+    }
+  },
+  "SkeRzC96X9Y-": {
+    "version": 14,
+    "previous": "/symbols/mulberry/happy_man.svg"
+  },
+  "S1QA7CcTQ9YW": {
+    "version": 14,
+    "previous": "/symbols/mulberry/find_,_to.svg"
+  },
+  "SJi2N0cT7ctb": {
+    "version": 14,
+    "previous": "/symbols/mulberry/back_ache.svg"
   }
 }

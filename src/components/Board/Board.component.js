@@ -79,6 +79,7 @@ import {
   resolveActiveReceiveTurn
 } from '../../common/communicationSupport/receiverContextReranker';
 import { hasResumableExpressionDraft } from '../../common/communicationSupport/expressionDraft';
+import { evaluateClarificationHighlightSignal } from '../../common/communicationSupport/expressionPipeline';
 import {
   addCommunicationSavedPhrase,
   filterSavedPhrasesByLifeContext
@@ -174,12 +175,12 @@ const STARTER_SAVED_PHRASES = [
       {
         id: 'pi-home-pain',
         label: '我痛',
-        image: '/symbols/arasaac/picinterpreter-care/2367.png'
+        image: '/symbols/tuyujia/pain-general.svg'
       },
       {
         id: 'pi-home-call-doctor',
         label: '请叫医生',
-        image: '/symbols/arasaac/picinterpreter-care/32085.png'
+        image: '/symbols/tuyujia/call-doctor.svg'
       }
     ]
   },
@@ -2306,6 +2307,14 @@ export class Board extends Component {
       ? suggestions.filter(tile => isBeginnerCoreTile(tile, tile.label))
       : suggestions;
     const hasSelectedOutput = Array.isArray(output) && output.length > 0;
+    const rawClarificationSignal = evaluateClarificationHighlightSignal(
+      output,
+      (this.state.candidateItems || []).map(c => c && c.text)
+    );
+    const clarificationSignal =
+      this.state.confirmedCandidateId || Boolean(this.state.clarificationRequest)
+        ? { shouldHighlight: false, reason: null, hintText: '' }
+        : rawClarificationSignal;
     const activeGalleryName = this.getActiveGalleryName();
     const isSpeakingNow = Boolean(
       this.props.isSpeaking || this.state.localSpeaking
@@ -2518,6 +2527,8 @@ export class Board extends Component {
                 onOpenClarification={src =>
                   this.handleOpenClarification(src || 'more')
                 }
+                highlightClarification={clarificationSignal.shouldHighlight}
+                clarificationHint={clarificationSignal.hintText}
                 onSavePhrase={() =>
                   this.handleSaveCurrentSentenceToPhrases()
                 }
@@ -2553,15 +2564,38 @@ export class Board extends Component {
               <ExpressImeIcon kind="floorHolder" size={34} />
             </button>
             {hasSelectedOutput ? (
-              <button
-                type="button"
-                id="btnOrganizeSentence"
-                className="Board__zoneCOrganizeBtn"
-                onClick={this.handleOpenCandidates}
-              >
-                <ExpressImeIcon kind="spark" size={20} />
-                <span>整理成句</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  id="btnOrganizeSentence"
+                  className="Board__zoneCOrganizeBtn"
+                  onClick={this.handleOpenCandidates}
+                >
+                  <ExpressImeIcon kind="spark" size={20} />
+                  <span>整理成句</span>
+                </button>
+                {clarificationSignal.shouldHighlight && (
+                  <button
+                    type="button"
+                    id="btnZoneCClarifyHint"
+                    className={classNames('Board__zoneCClarifyHint', {
+                      'Board__zoneCClarifyHint--polarity':
+                        clarificationSignal.reason === 'polarity-conflict'
+                    })}
+                    data-clarify-highlighted="true"
+                    data-clarify-reason={clarificationSignal.reason || undefined}
+                    title={clarificationSignal.hintText}
+                    onClick={() => this.handleOpenClarification('zone-c-hint')}
+                  >
+                    <ExpressImeIcon kind="clarifyDual" size={18} />
+                    <span>
+                      {clarificationSignal.reason === 'polarity-conflict'
+                        ? '核对否定'
+                        : '去一起澄清'}
+                    </span>
+                  </button>
+                )}
+              </>
             ) : (
               <span className="Board__zoneCTag">
                 <ExpressImeIcon kind="star" size={16} />
@@ -2916,6 +2950,8 @@ export class Board extends Component {
             candidates={this.state.candidateItems}
             confirmedId={this.state.confirmedCandidateId}
             rejected={this.state.candidatesRejected}
+            highlightClarification={clarificationSignal.shouldHighlight}
+            clarificationHint={clarificationSignal.hintText}
             auditionId={this.state.candidateAuditionId}
             isSpeaking={isSpeakingNow}
             autoReadEnabled={this.state.autoReadEnabled}

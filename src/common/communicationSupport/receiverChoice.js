@@ -7,7 +7,8 @@ const beverage = {
   茶: { id: 'tea', label: '茶', pictures: [mulberry('tea')] }
 };
 const toilet = mulberry('toilet_,_go_to_the');
-const pain = '/symbols/arasaac/i_am_pain.png';
+const pain = '/symbols/tuyujia/pain-general.svg';
+const legacyPain = '/symbols/arasaac/i_am_pain.png';
 
 export function getReceiverChoiceGroups(inputText, output = []) {
   const kind = receiverQuestionKind(inputText);
@@ -32,17 +33,18 @@ export function getReceiverChoiceGroups(inputText, output = []) {
   if (kind === 'hands') {
     const [, first, leftNegation, second, rightNegation] = handQuestion.exec(inputText.trim());
     const negative = mulberry('no');
+    const activePain = pictures.includes(pain) ? pain : legacyPain;
     const hands = [first, second].map((side, index) => {
       const id = side === '左' ? 'left' : 'right';
       const image = mulberry(id + '_hand');
       const negated = Boolean(index === 0 ? leftNegation : rightNegation);
-      return { id, image, side, expected: [image, ...(negated ? [negative] : []), pain] };
+      return { id, image, side, expected: [image, ...(negated ? [negative] : []), activePain] };
     });
     const expected = hands.flatMap(hand => hand.expected);
     if (pictures.length !== expected.length || pictures.some((image, index) => image !== expected[index])) return [];
     return hands.map(({ id, image, side }) => ({ id, label: side + '手', options: [
-      { id: 'pain', label: side + '手痛', pictures: [image, pain] },
-      { id: 'no-pain', label: side + '手不痛', pictures: [image, pain], crossed: true },
+      { id: 'pain', label: side + '手痛', pictures: [image, activePain] },
+      { id: 'no-pain', label: side + '手不痛', pictures: [image, activePain], crossed: true },
       unclear
     ] }));
   }

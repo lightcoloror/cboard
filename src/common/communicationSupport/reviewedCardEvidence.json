@@ -167,5 +167,61 @@
       "matched": 18
     },
     "category": "actions"
+  },
+  "/symbols/tuyujia/want.svg": {
+    "zh": "要",
+    "en": "want",
+    "visualDescription": "上方琥珀色圆球，两条绿色箭头指向下方两只向内张开承接的手掌。",
+    "category": "core",
+    "sha256": "fce2198c5a4f0d6c3b75eee2b308f8fea556c05879ef55f6cb37b0f0df897f94"
+  },
+  "/symbols/tuyujia/dont-want.svg": {
+    "zh": "不要",
+    "en": "do not want",
+    "visualDescription": "左侧人物微侧转头并向右推出手掌拒绝，右上角有醒目的红底叉号徽标。",
+    "category": "core",
+    "sha256": "15e80d8691397866cd885a505f3c6f499002072766ad9534fc48d989081445f9"
+  },
+  "/symbols/tuyujia/pain-general.svg": {
+    "zh": "我这里疼",
+    "en": "general pain",
+    "visualDescription": "双手自然下垂的中性全身站立人物，外侧手臂旁有红色箭头指向通用痛感星芒，不指向胸口。",
+    "category": "medical",
+    "sha256": "22d7bf6ec35cd59177d0842939ff937923beaa80e28df62df21e38fdcbe2b50e"
+  },
+  "/symbols/tuyujia/drop-item.svg": {
+    "zh": "掉了",
+    "en": "dropped item",
+    "visualDescription": "上方松开的手掌下方有向下虚线箭头，琥珀色杯子倾倒掉落向地面线，无坠落人物。",
+    "category": "actions",
+    "sha256": "765f85a422520fc9751a8e66cb7ea5c53a69a6c1c8eef7c65014c6b05317aba0"
+  },
+  "/symbols/tuyujia/call-doctor.svg": {
+    "zh": "请叫医生",
+    "en": "please call a doctor",
+    "visualDescription": "左侧倾斜红色电话听筒发出三道呼叫声波，右侧单名穿白大褂挂听诊器戴青绿医帽的医生，无红十字与家庭群像。",
+    "category": "medical",
+    "sha256": "510c25f1d98cb3ea6916c5962e2a0bb6d9af77e353914468cf8377c43d21c746"
+  },
+  "/symbols/tuyujia/happy.svg": {
+    "zh": "开心",
+    "en": "happy",
+    "visualDescription": "去肖像化无发色性别指向的暖金色大笑圆脸表情，弯眼红润脸颊与欢快光芒线。",
+    "category": "emotions",
+    "sha256": "7efcae967922ae4b9908e1d705483b087f191650bb100480520a1e3568788d3c"
+  },
+  "/symbols/tuyujia/find.svg": {
+    "zh": "找",
+    "en": "to find",
+    "visualDescription": "蓝色手柄放大镜镜片内有向右注视的眼睛，向右发散虚线寻物视线指向星芒目标，无向下拾取手势。",
+    "category": "actions",
+    "sha256": "e60bdadfa3b048eac02d5979dfbc117876d1a7f056f412f6032b062a8d819400"
+  },
+  "/symbols/tuyujia/back-ache.svg": {
+    "zh": "腰背痛",
+    "en": "lower back ache",
+    "visualDescription": "严格背面朝向的人物双手扶在下腰两侧，下腰部有红色椭圆痛区与闪电星芒，上背与肩部无标记。",
+    "category": "medical",
+    "sha256": "eb9e2754fa6fbaec6a1ac3421cb3bafa495809a096168daa087eb8b0113a87af"
   }
 }

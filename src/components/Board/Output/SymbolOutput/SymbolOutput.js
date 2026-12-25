@@ -395,6 +395,8 @@ class SymbolOutput extends PureComponent {
       isLiveMode,
       increaseOutputButtons,
       phrase,
+      highlightClarification,
+      clarificationHint,
       ...other
     } = this.props;
 
@@ -493,10 +495,19 @@ class SymbolOutput extends PureComponent {
             type="button"
             className="SymbolOutput__b2Btn SymbolOutput__b2Btn--more"
             aria-label="更多句子操作"
+            data-clarify-hint={
+              highlightClarification && !isEmpty ? 'true' : undefined
+            }
             onClick={() => this.setState({ moreSheetOpen: true })}
           >
             <ExpressImeIcon kind="moreDots" size={22} />
             <span>更多</span>
+            {highlightClarification && !isEmpty && (
+              <span
+                className="SymbolOutput__moreClarifyDot"
+                aria-hidden="true"
+              />
+            )}
           </button>
         </Scannable>
       )
@@ -736,7 +747,19 @@ class SymbolOutput extends PureComponent {
 
             <button
               type="button"
-              className="ExpressImeSheetItem"
+              className={classNames('ExpressImeSheetItem', {
+                'ExpressImeSheetItem--highlight': Boolean(
+                  highlightClarification && !isEmpty
+                )
+              })}
+              data-clarify-highlighted={
+                highlightClarification && !isEmpty ? 'true' : undefined
+              }
+              title={
+                highlightClarification && !isEmpty
+                  ? clarificationHint || undefined
+                  : undefined
+              }
               onClick={() => {
                 this.setState({ moreSheetOpen: false });
                 if (onOpenClarification) onOpenClarification('more');
@@ -746,7 +769,9 @@ class SymbolOutput extends PureComponent {
                 <ExpressImeIcon kind="clarifyDual" size={22} />
                 <span>一起澄清（双人协同专页）</span>
               </span>
-              <small>全屏协同</small>
+              <small>
+                {highlightClarification && !isEmpty ? '建议先核对' : '全屏协同'}
+              </small>
             </button>
 
             <button
@@ -864,6 +889,8 @@ class SymbolOutput extends PureComponent {
       isLiveMode,
       increaseOutputButtons,
       phrase,
+      highlightClarification,
+      clarificationHint,
       ...other
     } = this.props;
 
