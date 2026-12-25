@@ -121,3 +121,17 @@
 [dir='rtl'] .Symbol__label {
   direction: rtl;
 }
+
+/* Outdoor high-contrast mode: AAA black enlarged labels without altering images */
+.Board--highContrast .Symbol .Symbol__label {
+  color: #000000;
+  font-weight: 800;
+  font-size: calc(0.95rem * var(--hc-label-scale, 1));
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 600px) {
+  .Board--highContrast .Symbol .Symbol__label {
+    font-size: calc(1.08rem * var(--hc-label-scale, 1));
+  }
+}

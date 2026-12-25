@@ -43,6 +43,7 @@ import {
   appendCommunicationHistory,
   appendReceiverCorrection,
   buildCommunicationCloudSettingsPayload,
+  COMMUNICATION_PREFERENCES_CHANGED_EVENT,
   confirmReceiverDraft,
   clearPrivatePictograms,
   createReceiverDraft,
@@ -82,6 +83,7 @@ import {
   saveExpressionCandidateFeedbackDraft,
   savePersonalImagePreference,
   saveCommunicationPreferences,
+  syncHighContrastBodyClass,
   updateReceiverDraft,
   loadRemotePreparedBoardsState,
   grantRemotePreparedBoardPermission,
@@ -773,20 +775,56 @@ function CommunicationSupportWorkspace({
     [cboardFontSize, cboardSpeechRate, cboardUiSize]
   );
 
+  const highContrastBodyOwnerRef = useRef({});
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.addEventListener !== 'function'
+    ) {
+      return undefined;
+    }
+    const handlePreferencesChanged = event => {
+      const nextPreferences =
+        (event && event.detail) || loadCommunicationPreferences();
+      if (!nextPreferences) return;
+      setPreferences(nextPreferences);
+    };
+    window.addEventListener(
+      COMMUNICATION_PREFERENCES_CHANGED_EVENT,
+      handlePreferencesChanged
+    );
+    return () => {
+      window.removeEventListener(
+        COMMUNICATION_PREFERENCES_CHANGED_EVENT,
+        handlePreferencesChanged
+      );
+    };
+  }, []);
+
   useEffect(
     () => {
       if (typeof document === 'undefined' || !document.body) return undefined;
-      const contrastClass = 'CommunicationSupportHighContrast';
       const gridClass = `CommunicationSupportGrid--${preferences.gridColumns}`;
-      document.body.classList.toggle(contrastClass, preferences.highContrast);
       document.body.classList.add(gridClass);
 
       return () => {
-        document.body.classList.remove(contrastClass);
         document.body.classList.remove(gridClass);
       };
     },
-    [preferences.gridColumns, preferences.highContrast]
+    [preferences.gridColumns]
+  );
+
+  useEffect(
+    () => {
+      const owner = highContrastBodyOwnerRef.current;
+      syncHighContrastBodyClass(owner, Boolean(preferences.highContrast));
+
+      return () => {
+        syncHighContrastBodyClass(owner, false);
+      };
+    },
+    [preferences.highContrast]
   );
 
   const latestSavedRef = useRef([]);

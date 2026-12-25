@@ -562,3 +562,64 @@ svg.Output__icon__lg {
   text-align: left;
   justify-content: flex-start;
 }
+
+/* Outdoor high-contrast mode: AAA sentence bar, bold borders, high-visibility SOS */
+.Board--highContrast .SymbolOutput--ime {
+  background: #ffffff;
+  color: #000000;
+}
+
+.Board--highContrast .SymbolOutput__b1Empty,
+.Board--highContrast .SymbolOutput__b1Scroll {
+  background: #ffffff;
+  border-bottom: 2px solid #000000;
+}
+
+.Board--highContrast .SymbolOutput__imeToken {
+  border: 2.5px solid #000000;
+  background: #ffffff;
+  color: #000000;
+}
+
+.Board--highContrast .SymbolOutput__imeToken.is-selected {
+  border: 3px solid #0b5d2b;
+  background: #e6f4ea;
+  color: #000000;
+}
+
+.Board--highContrast .SymbolOutput__b2Actions {
+  background: #ffffff;
+}
+
+.Board--highContrast .SymbolOutput__b2Btn {
+  border: 2px solid #000000;
+  background: #ffffff;
+  color: #000000;
+  font-size: 13px;
+}
+
+.Board--highContrast .SymbolOutput__b2Btn--sos {
+  background: #9b1c1c;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+.Board--highContrast .SymbolOutput__b2Btn--speak {
+  background: #0b5d2b;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+}
+
+.Board--highContrast .SymbolOutput__b2Btn--speaking {
+  background: #9b1c1c;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+.Board--highContrast .SymbolOutput__b2Btn--show {
+  background: #003f88;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+}

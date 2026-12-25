@@ -2101,6 +2101,7 @@ export class BoardContainer extends Component {
           changeOutput={this.props.changeOutput}
           cancelSpeech={this.props.cancelSpeech}
           isSpeaking={this.props.isSpeaking}
+          speechVolume={this.props.speechVolume}
           output={this.props.output}
           intl={this.props.intl}
           scannerSettings={this.props.scannerSettings}
@@ -2357,6 +2358,11 @@ export const mapStateToProps = state => {
     boards: getVisibleBoards(state),
     output: board.output,
     isSpeaking: Boolean(speech && speech.isSpeaking),
+    speechVolume:
+      typeof speech?.options?.volume === 'number' &&
+      Number.isFinite(speech.options.volume)
+        ? speech.options.volume
+        : 1,
     playbackScope: JSON.stringify([
       getCommunicationStorageScopeKey(),
       userData && (userData.id || userData._id || userData.email),
