@@ -92,6 +92,10 @@ export function getCommunicationStorageScopeKey() {
   return storage.getScopeKey ? storage.getScopeKey() : 'local';
 }
 
+export function getCommunicationStoragePort() {
+  return createDefaultStoragePort();
+}
+
 export function createLocalExpressionDraft() {
   return createExpressionDraftService({ repository: createDefaultStore(), getScopeKey: getCommunicationStorageScopeKey });
 }

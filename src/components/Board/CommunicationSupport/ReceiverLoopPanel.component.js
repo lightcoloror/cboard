@@ -967,7 +967,8 @@ export default function ReceiverLoopPanel({
           onRecordMissingTokens({
             tokens,
             rawText: restoredReceiverState.inputText,
-            scene: 'receiver'
+            scene: 'receiver',
+            skipStuckWordStats: true
           });
         } catch (error) {
           /* A queue write failure must not prevent local review. */

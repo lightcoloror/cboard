@@ -36,6 +36,8 @@ import {
   createExplicitConfirmationState,
   reduceExplicitConfirmation
 } from '../../../common/communicationSupport/explicitConfirmationStateMachine';
+import { getPersonalPersonTerms } from '../../../common/communicationSupport/personalPeople';
+import { recordStuckWord } from '../../../common/communicationSupport/stuckWordsTracker';
 import ExplanationModeSwitcher from './ExplanationModeSwitcher.component';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import PatientVisualIcon from './PatientVisualIcons';
@@ -226,6 +228,7 @@ export default function DualClarificationDialog({
   onCancelSpeech,
   onPatientConfirm,
   onPatientOverturn,
+  onRecordStuckWord,
   onEmergency,
   onClose
 }) {
@@ -271,12 +274,39 @@ export default function DualClarificationDialog({
   const voiceOwnedRef = useRef(false);
   const isOpenRef = useRef(false);
   const lastSessionKeyRef = useRef(null);
+  const recordedStuckIndicesRef = useRef(new Set());
+  const emitStuckWordRef = useRef(null);
   const audioRef = useRef(null);
 
   const catalog = useMemo(
     () => buildCommunicationTileCatalog(boards || [], intl),
     [boards, intl]
   );
+
+  const personalPersonTerms = useMemo(
+    () => getPersonalPersonTerms(catalog),
+    [catalog]
+  );
+
+  const emitStuckWord = useCallback(
+    label => {
+      if (!label) return;
+      if (typeof onRecordStuckWord === 'function') {
+        onRecordStuckWord(label, 'clarify_mark');
+        return;
+      }
+      recordStuckWord({
+        word: label,
+        source: 'clarify_mark',
+        blockedWords: personalPersonTerms
+      });
+    },
+    [onRecordStuckWord, personalPersonTerms]
+  );
+
+  useLayoutEffect(() => {
+    emitStuckWordRef.current = emitStuckWord;
+  });
 
   // Preserve original sourceIndex before filtering empty labels so preMarked never drifts.
   const normalizedOriginal = useMemo(
@@ -468,6 +498,15 @@ export default function DualClarificationDialog({
       const validMarked = [...new Set(marked)].filter(index =>
         effectiveOriginalItems.some(item => item.sourceIndex === index)
       );
+      recordedStuckIndicesRef.current = new Set(validMarked);
+      validMarked.forEach(markedIndex => {
+        const target = effectiveOriginalItems.find(
+          item => item.sourceIndex === markedIndex
+        );
+        if (target && target.label) {
+          emitStuckWordRef.current?.(target.label);
+        }
+      });
       const nextStuckIndex = validMarked.length === 1 ? validMarked[0] : null;
       setStuckIndex(nextStuckIndex);
       setModeSession(
@@ -765,6 +804,16 @@ export default function DualClarificationDialog({
     const target = effectiveOriginalItems.find(
       item => item.sourceIndex === nextIndex
     );
+    if (
+      reason === 'mark_stuck' &&
+      nextIndex !== null &&
+      target &&
+      target.label &&
+      !recordedStuckIndicesRef.current.has(nextIndex)
+    ) {
+      recordedStuckIndicesRef.current.add(nextIndex);
+      emitStuckWord(target.label);
+    }
     setNotice(
       target
         ? `已标出卡在这里：「${target.label}」`
@@ -2015,6 +2064,7 @@ DualClarificationDialog.propTypes = {
   onCancelSpeech: PropTypes.func,
   onPatientConfirm: PropTypes.func,
   onPatientOverturn: PropTypes.func,
+  onRecordStuckWord: PropTypes.func,
   onEmergency: PropTypes.func,
   onClose: PropTypes.func.isRequired
 };
@@ -2035,5 +2085,6 @@ DualClarificationDialog.defaultProps = {
   onSpeak: null,
   onCancelSpeech: null,
   onPatientConfirm: null,
-  onPatientOverturn: null
+  onPatientOverturn: null,
+  onRecordStuckWord: null
 };

@@ -1,27 +1,11 @@
-.SharePhraseDialog__container .SharePhraseDialog__title {
-  border-bottom: 1px solid #ccc;
-  margin-bottom: 18px;
-  padding: 20px 24px 18px;
-  position: relative;
-}
-
-.SharePhraseDialog__container .SharePhraseDialog__title button {
+.PhraseShare__liveStatus {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  color: #000;
-}
-
-.SharePhraseDialog__container .SharePhraseDialog__ToggleStatusButton {
-  top: 0;
-}
-
-.SharePhraseDialog__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.SharePhraseDialog__actions button {
-  min-height: 48px;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
