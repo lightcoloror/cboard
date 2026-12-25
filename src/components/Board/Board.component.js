@@ -988,6 +988,35 @@ export class Board extends Component {
     this.setState({ passportOpen: false });
   };
 
+  hasClinicPainScaleBoard = () => {
+    const boards = Array.isArray(this.props.boards) ? this.props.boards : [];
+    const bodyBoard = boards.find(item => item && item.id === 'rJ3FTw2D6b');
+    if (!bodyBoard || !Array.isArray(bodyBoard.tiles)) return false;
+    const ids = new Set(bodyBoard.tiles.map(tile => tile && tile.id));
+    return [
+      'tyj-pain-level-1',
+      'tyj-pain-level-2',
+      'tyj-pain-level-3',
+      'tyj-pain-level-4',
+      'tyj-pain-level-5'
+    ].every(id => ids.has(id));
+  };
+
+  handleOpenClinicPainScale = () => {
+    if (!this.hasClinicPainScaleBoard()) return;
+    this.cancelAutoCountdown(false);
+    this.stopAllSpeech(true);
+    if (this.props.onTileClick) {
+      this.props.onTileClick({
+        id: 'tyj-clinic-pain-scale-entry',
+        label: '选择有多疼',
+        loadBoard: 'rJ3FTw2D6b'
+      });
+    } else if (this.props.switchBoard) {
+      this.props.switchBoard('rJ3FTw2D6b');
+    }
+  };
+
   canApplyBoardUpdate = () =>
     Boolean(
       this.stopWaitingUpdates &&
@@ -3524,6 +3553,34 @@ export class Board extends Component {
                   <ExpressImeIcon kind="folder" size={18} />
                   <strong>{resolveBoardName(board, intl)}</strong>
                 </span>
+                {board?.id === 'tyj-clinic-pack-v1' && (
+                  <div className="Board__subboardAuxActions">
+                    <button
+                      type="button"
+                      className="Board__subboardAuxBtn"
+                      style={{ minWidth: 48, minHeight: 48 }}
+                      aria-label="打开沟通名片"
+                      disabled={isSelecting || isSaving}
+                      onClick={this.handleOpenPassport}
+                    >
+                      <ExpressImeIcon kind="passportCard" size={18} />
+                      <span>沟通名片</span>
+                    </button>
+                    {this.hasClinicPainScaleBoard() && (
+                      <button
+                        type="button"
+                        className="Board__subboardAuxBtn"
+                        style={{ minWidth: 48, minHeight: 48 }}
+                        aria-label="选择有多疼"
+                        disabled={isSelecting || isSaving}
+                        onClick={this.handleOpenClinicPainScale}
+                      >
+                        <ExpressImeIcon kind="medical" size={18} />
+                        <span>选择有多疼</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 

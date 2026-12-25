@@ -552,15 +552,48 @@
 }
 
 .Board__subboardNavigation {
-  flex: 0 0 56px;
+  flex: 0 0 auto;
   min-height: 56px;
   padding: 4px 8px;
   box-sizing: border-box;
   border-bottom: 1px solid #d5dfdc;
   background: #f8fbfa;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.Board__subboardAuxActions {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.Board__subboardAuxBtn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1.5px solid #2b6457;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #163d34;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.Board__subboardAuxBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .Board__subboardBack {
@@ -2385,6 +2418,7 @@ button.Board__releaseTarget .TileShape::before {
 }
 
 .Board--highContrast .Board__menuBtn,
+.Board--highContrast .Board__subboardAuxBtn,
 .Board--highContrast .ExpressImeTopBtn,
 .CommunicationSupportHighContrast .ExpressImeTopBtn,
 .Board--highContrast .ExpressImeModalBtn,

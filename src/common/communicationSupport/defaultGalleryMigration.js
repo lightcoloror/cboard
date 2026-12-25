@@ -4,6 +4,9 @@ import pictureUpdates from './reviewedPictureUpdates.json';
 // Add a reviewed supplement through redux-persist's existing migration. Never
 // merge a default tile over a user's same-ID tile or rewrite a saved record.
 export const REVIEWED_GALLERY_BOARD_ID = 'tuyujia-reviewed-common-v1';
+export const CLINIC_PACK_BOARD_ID = 'tyj-clinic-pack-v1';
+export const CLINIC_PACK_ROOT_LINK_ID = 'tyj-clinic-pack-entry';
+export const CLINIC_PACK_MEDICAL_LINK_ID = 'tyj-medical-clinic-entry-v1';
 const LINK_ID = 'tuyujia-reviewed-common-link';
 const copy = value => JSON.parse(JSON.stringify(value));
 const MEDICAL_LINK_ID = 'tuyujia-home-medical';
@@ -59,6 +62,25 @@ function priorSpokenTile(tile) {
 }
 
 // Older migrations match their original stock tile layouts.
+export function defaultsBeforeClinicPack(defaults) {
+  if (!Array.isArray(defaults)) return defaults;
+  return defaults
+    .filter(board => board && board.id !== CLINIC_PACK_BOARD_ID)
+    .map(board => {
+      if (board.id !== 'root' && board.id !== 'SkmWY6DhwpW') return board;
+      return {
+        ...board,
+        tiles: Array.isArray(board.tiles)
+          ? board.tiles.filter(
+              tile =>
+                tile?.id !== CLINIC_PACK_ROOT_LINK_ID &&
+                tile?.id !== CLINIC_PACK_MEDICAL_LINK_ID
+            )
+          : board.tiles
+      };
+    });
+}
+
 export function defaultsBeforeSpokenVocabulary(defaults) {
   return defaults.map(board => ({
     ...board,
@@ -637,6 +659,99 @@ export function migrateDefaultPastelColorScheme(state, defaults) {
   });
 
   if (!anyBoardChanged) return state;
+  return {
+    ...state,
+    board: {
+      ...state.board,
+      boards: nextBoards
+    }
+  };
+}
+
+export function migrateDefaultClinicPack(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards) || !Array.isArray(defaults)) return state;
+  const isDeleted = id => Boolean(state.board.syncMeta?.[id]?.isDeleted);
+  if (isDeleted(CLINIC_PACK_BOARD_ID)) return state;
+
+  const clinicTemplate = defaults.find(
+    board => board && board.id === CLINIC_PACK_BOARD_ID
+  );
+  if (!clinicTemplate) return state;
+
+  const stockRoot = defaults.find(board => board && board.id === 'root');
+  const rootLink = stockRoot?.tiles?.find(
+    tile => tile && tile.id === CLINIC_PACK_ROOT_LINK_ID
+  );
+  const rootBaseTiles = stockRoot?.tiles?.filter(
+    tile => tile && tile.id !== CLINIC_PACK_ROOT_LINK_ID
+  );
+
+  const stockMedical = defaults.find(
+    board => board && board.id === 'SkmWY6DhwpW'
+  );
+  const medicalLink = stockMedical?.tiles?.find(
+    tile => tile && tile.id === CLINIC_PACK_MEDICAL_LINK_ID
+  );
+  const medicalBaseTiles = stockMedical?.tiles?.filter(
+    tile => tile && tile.id !== CLINIC_PACK_MEDICAL_LINK_ID
+  );
+
+  let changed = false;
+  let linkedCount = 0;
+  const nextBoards = boards.map(board => {
+    if (!board || !Array.isArray(board.tiles)) return board;
+    if (board.isFixed || board.grid || isDeleted(board.id)) return board;
+
+    if (
+      board.id === 'root' &&
+      stockRoot &&
+      rootLink &&
+      board.email === stockRoot.email &&
+      !board.tiles.some(tile => tile && tile.id === CLINIC_PACK_ROOT_LINK_ID) &&
+      areStockTilesModuloColor(board.tiles, rootBaseTiles)
+    ) {
+      changed = true;
+      linkedCount += 1;
+      return { ...board, tiles: [...board.tiles, copy(rootLink)] };
+    }
+
+    if (
+      board.id === 'SkmWY6DhwpW' &&
+      stockMedical &&
+      medicalLink &&
+      board.email === stockMedical.email &&
+      !board.tiles.some(
+        tile => tile && tile.id === CLINIC_PACK_MEDICAL_LINK_ID
+      ) &&
+      areStockTilesModuloColor(board.tiles, medicalBaseTiles)
+    ) {
+      changed = true;
+      linkedCount += 1;
+      const bodyIdx = board.tiles.findIndex(
+        tile => tile && tile.id === 'tyj-medical-body-entry-v1'
+      );
+      const insertAt = bodyIdx >= 0 ? bodyIdx + 1 : 0;
+      const nextTiles = [
+        ...board.tiles.slice(0, insertAt),
+        copy(medicalLink),
+        ...board.tiles.slice(insertAt)
+      ];
+      return { ...board, tiles: nextTiles };
+    }
+
+    return board;
+  });
+
+  if (
+    linkedCount > 0 &&
+    !boards.some(board => board && board.id === CLINIC_PACK_BOARD_ID)
+  ) {
+    changed = true;
+    nextBoards.push(copy(clinicTemplate));
+  }
+
+  if (!changed) return state;
   return {
     ...state,
     board: {

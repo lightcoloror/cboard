@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="翻身">
+  <title>翻身</title>
+  <!-- Bold curved rollover arrow above the body -->
+  <g fill="none" stroke="#1A1A1A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 35 C52 12 88 12 102 39"/>
+  </g>
+  <polygon points="107,48 91,39 107,32" fill="#1A1A1A" stroke="#1A1A1A" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Bed frame & legs -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="16" y1="98" x2="16" y2="112"/>
+    <line x1="112" y1="98" x2="112" y2="112"/>
+    <rect x="10" y="84" width="108" height="16" rx="5" fill="#B8D9F8"/>
+    <!-- Left pillow -->
+    <rect x="15" y="70" width="29" height="15" rx="7" fill="#F7F1E3" stroke-width="4"/>
+  </g>
+  <!-- Neutral figure rolling from supine toward side-lying -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Bent far leg & knee lifting up to turn -->
+    <path d="M74 71 L86 57 C90 52 96 54 98 60 L106 80 L92 84 L86 71 L76 80 Z" fill="#2B6CB0"/>
+    <!-- Turning torso in soft slate-blue gown -->
+    <path d="M44 74 C45 58 55 51 70 53 C79 54 83 62 82 72 C81 80 73 84 62 84 C51 84 44 80 44 74 Z" fill="#5B9BD5"/>
+    <!-- Leading arm reaching gently across -->
+    <path d="M58 63 C66 64 74 68 79 74" fill="none" stroke-width="4"/>
+    <circle cx="80" cy="75" r="4.5" fill="#F5CFA6" stroke-width="3.2"/>
+    <!-- Round head turning to side -->
+    <circle cx="34" cy="59" r="12.5" fill="#F5CFA6"/>
+    <!-- Simple calm closed eye curve -->
+    <path d="M36 56 C38 58 40 58 42 56" fill="none" stroke-width="2.8"/>
+    <!-- Hair cap accent -->
+    <path d="M22 57 C23 48 31 45 38 47 C32 49 27 53 25 60 Z" fill="#334155" stroke-width="2.8"/>
+  </g>
+</svg>

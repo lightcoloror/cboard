@@ -20,8 +20,8 @@ describe('PicInterpreter adult-care profile on CBoard defaults', () => {
 // 状态：待宿主执行 (Pending Host Execution)
 
 test('keeps the mature CBoard categories and adds two linked care boards', () => {
-  // 1. 图板总数断言：原 46 板 + 1 通用补充板 = 47 板
-  expect(boards).toHaveLength(47);
+  // 1. 图板总数断言：原 46 板 + 1 通用补充板 + 1 复诊与住院板 = 48 板
+  expect(boards).toHaveLength(48);
 
   // 2. 严格保留原成熟类别 3 块图板断言
   expect(getBoard('r1-FTvnvaW').nameKey).toBe('symbol.foodBreadsAndBaking.food');

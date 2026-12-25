@@ -20,10 +20,12 @@ import notificationsReducer from './components/Notifications/Notifications.reduc
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
 import {
+  defaultsBeforeClinicPack,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateDefaultBodyLink,
   migrateDefaultBodyPainScale,
+  migrateDefaultClinicPack,
   migrateDefaultPastelColorScheme,
   migrateDefaultSpokenVocabulary,
   migrateDefaultMedicalLink,
@@ -151,9 +153,14 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
-const defaultsBeforeV15 = defaultsBeforeWave10Pictures(DEFAULT_BOARDS.advanced);
+const advancedDefaultsBeforeClinicPack = defaultsBeforeClinicPack(
+  DEFAULT_BOARDS.advanced
+);
+const defaultsBeforeWave10 = defaultsBeforeWave10Pictures(
+  advancedDefaultsBeforeClinicPack
+);
 const previousAdvancedDefaults = defaultsBeforeSpokenVocabulary(
-  defaultsBeforeV15
+  defaultsBeforeWave10
 );
 
 export const boardMigrations = {
@@ -202,13 +209,24 @@ export const boardMigrations = {
   10: state => migrateDefaultMedicalLink(state, previousAdvancedDefaults),
   11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
   12: state => migrateDefaultBodyLink(state, previousAdvancedDefaults),
-  13: state => migrateDefaultSpokenVocabulary(state, defaultsBeforeV15),
+  13: state => migrateDefaultSpokenVocabulary(state, defaultsBeforeWave10),
   14: state =>
     migrateDefaultPastelColorScheme(
-      migrateDefaultBodyPainScale(state, defaultsBeforeV15),
-      defaultsBeforeV15
+      migrateDefaultBodyPainScale(state, defaultsBeforeWave10),
+      defaultsBeforeWave10
     ),
-  15: state => migrateReviewedPictures(state, DEFAULT_BOARDS.advanced, 15)
+  15: state =>
+    migrateReviewedPictures(state, advancedDefaultsBeforeClinicPack, 15),
+  // Runs idempotently at v16 so both v14/v15 installations and a2a734ba@v15 installations
+  // (which skipped placeholder slot 14) receive pain scale, pastel scheme, and clinic pack.
+  16: state =>
+    migrateDefaultClinicPack(
+      migrateDefaultPastelColorScheme(
+        migrateDefaultBodyPainScale(state, DEFAULT_BOARDS.advanced),
+        DEFAULT_BOARDS.advanced
+      ),
+      DEFAULT_BOARDS.advanced
+    )
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -234,7 +252,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 15,
+    version: 16,
     migrate: createMigrate(boardMigrations, { debug: false }),
     transforms: [boardSyncTransform]
   };

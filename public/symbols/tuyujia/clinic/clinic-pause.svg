@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="停一下">
+  <title>停一下</title>
+  <!-- Open palm stop/pause hand gesture -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 112 L40 94 C31 91 25 83 22 72 L18 59 C17 54 20 50 25 50 C29 50 32 53 34 57 L38 66 L38 30 C38 25 42 21 47 21 C51 21 55 24 55 29 L55 52 L55 22 C55 17 59 13 64 13 C69 13 72 17 72 22 L72 52 L72 28 C72 23 76 19 81 19 C85 19 89 23 89 28 L89 72 C89 88 79 97 72 100 L72 112 Z" fill="#F5CFA6"/>
+    <!-- Inner finger dividers -->
+    <path d="M55 52 L55 60" stroke-width="3.5" fill="none"/>
+    <path d="M72 52 L72 60" stroke-width="3.5" fill="none"/>
+    <path d="M89 54 L89 62" stroke-width="3.5" fill="none"/>
+    <!-- Subtle palm crease -->
+    <path d="M46 80 C54 74 68 74 78 78" stroke-width="3.2" fill="none"/>
+    <!-- Cuff accent -->
+    <path d="M36 108 L76 108 L76 118 L36 118 Z" fill="#2B6CB0" stroke-width="4"/>
+  </g>
+  <!-- Double vertical pause badge (top-right, distinct from octagon stop) -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="96" cy="36" r="24" fill="#F7F1E3"/>
+    <rect x="85" y="23" width="8.5" height="26" rx="3" fill="#B83232" stroke-width="3.2"/>
+    <rect x="98.5" y="23" width="8.5" height="26" rx="3" fill="#B83232" stroke-width="3.2"/>
+  </g>
+</svg>

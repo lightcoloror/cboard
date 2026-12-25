@@ -39,7 +39,15 @@ const SIMILAR_PAIR_HINTS = Object.freeze({
 });
 
 const PRIORITY_CUE_OPTIONS = Object.freeze({
-  purpose: Object.freeze(['吃药与照护'])
+  purpose: Object.freeze([
+    '吃药与照护',
+    '出门随身',
+    '洗漱与清洁',
+    '喝水与吃饭',
+    '穿戴与保暖',
+    '休息与照明',
+    '看电视与通讯'
+  ])
 });
 
 const ALWAYS_PRIVATE_IMAGE_URI_PATTERN = /^(?:device-private|synthetic-private):/i;

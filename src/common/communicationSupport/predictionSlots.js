@@ -99,6 +99,8 @@ const EXACT_LABEL_ROLE_MAP = Object.freeze({
   我不喜欢: PREDICTION_ROLES.negation,
   没有: PREDICTION_ROLES.negation,
   不是: PREDICTION_ROLES.negation,
+  停一下: PREDICTION_ROLES.negation,
+  听不懂: PREDICTION_ROLES.negation,
 
   // verb_drink
   喝: PREDICTION_ROLES.verb_drink,
@@ -128,6 +130,10 @@ const EXACT_LABEL_ROLE_MAP = Object.freeze({
   '（男士）睡觉': PREDICTION_ROLES.verb_care,
   休息: PREDICTION_ROLES.verb_care,
   翻身: PREDICTION_ROLES.verb_care,
+  吸痰: PREDICTION_ROLES.verb_care,
+  挂号: PREDICTION_ROLES.verb_care,
+  抽血: PREDICTION_ROLES.verb_care,
+  输液: PREDICTION_ROLES.verb_care,
   坐: PREDICTION_ROLES.verb_care,
   站起来: PREDICTION_ROLES.verb_care,
   走路: PREDICTION_ROLES.verb_care,
@@ -304,6 +310,7 @@ const EXACT_LABEL_ROLE_MAP = Object.freeze({
   谢谢: PREDICTION_ROLES.pragmatic,
   请: PREDICTION_ROLES.pragmatic,
   停止: PREDICTION_ROLES.pragmatic,
+  请解释: PREDICTION_ROLES.pragmatic,
   一点: PREDICTION_ROLES.pragmatic,
   一会儿: PREDICTION_ROLES.pragmatic,
   和: PREDICTION_ROLES.pragmatic,

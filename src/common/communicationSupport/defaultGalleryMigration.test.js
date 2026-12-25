@@ -1,6 +1,7 @@
 import { createMigrate } from 'redux-persist';
 import { boardMigrations, createPersistenceContext } from '../../reducers';
 import {
+  defaultsBeforeClinicPack,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateReviewedDefaultGallery,
@@ -11,9 +12,9 @@ import boards from '../../api/boards.json';
 import core from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const defaults = defaultsBeforeSpokenVocabulary(
-  defaultsBeforeWave10Pictures(boards.advanced)
-);
+const preClinicDefaults = defaultsBeforeClinicPack(boards.advanced);
+const preWave10Defaults = defaultsBeforeWave10Pictures(preClinicDefaults);
+const defaults = defaultsBeforeSpokenVocabulary(preWave10Defaults);
 const supplement = defaults.find(
   board => board.id === REVIEWED_GALLERY_BOARD_ID
 );
@@ -131,14 +132,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 15 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 16 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(15);
+  expect(rootConfig.version).toBe(16);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -454,17 +455,23 @@ test('v14 -> v15, v13 -> v15, and v12 -> v15 upgrade all 13 Wave 10 tile IDs whi
     'S1QA7CcTQ9YW',
     'SJi2N0cT7ctb'
   ];
-  const v13Boards = defaultsBeforeWave10Pictures(boards.advanced);
+  const v13Boards = preWave10Defaults;
   const v12Boards = defaultsBeforeSpokenVocabulary(v13Boards);
 
-  // 1. Direct v13 -> v15 and v14 -> v15 migration across all affected boards
+  // 1. Direct v13 -> v15 (and -> v16) migration across all affected boards
   const stateV13 = legacy();
   stateV13._persist.version = 13;
   stateV13.board.boards = JSON.parse(JSON.stringify(v13Boards));
   const upgradedFromV13 = await createMigrate(boardMigrations)(stateV13, 15);
-  expect(upgradedFromV13.board.boards).toEqual(boards.advanced);
+  expect(upgradedFromV13.board.boards).toEqual(preClinicDefaults);
   expect(upgradedFromV13.board.output).toBe(stateV13.board.output);
   expect(boardMigrations[15](upgradedFromV13)).toBe(upgradedFromV13);
+  const upgradedFromV13To16 = await createMigrate(boardMigrations)(
+    { ...upgradedFromV13, _persist: { version: 15, rehydrated: true } },
+    16
+  );
+  expect(upgradedFromV13To16.board.boards).toEqual(boards.advanced);
+  expect(boardMigrations[16](upgradedFromV13To16)).toBe(upgradedFromV13To16);
 
   for (const id of wave10Ids) {
     const matchingTiles = upgradedFromV13.board.boards
@@ -530,13 +537,13 @@ test('v14 -> v15, v13 -> v15, and v12 -> v15 upgrade all 13 Wave 10 tile IDs whi
   expect(upgradedBody.tiles.slice(1, 4)).toEqual(painScaleStubs);
   expect(boardMigrations[15](upgradedFromV14)).toBe(upgradedFromV14);
 
-  // 2. Full v12 -> v13 -> v14 -> v15 chain preserves v13 vocalization ('我这里疼') and appends tyj-here-hurts with pain-general.svg
+  // 2. Full v12 -> v13 -> v14 -> v15 -> v16 chain preserves v13 vocalization ('我这里疼') and appends tyj-here-hurts with pain-general.svg
   const stateV12 = legacy();
   stateV12._persist.version = 12;
   stateV12.board.boards = JSON.parse(JSON.stringify(v12Boards));
-  const upgradedFromV12 = await createMigrate(boardMigrations)(stateV12, 15);
+  const upgradedFromV12 = await createMigrate(boardMigrations)(stateV12, 16);
   expect(upgradedFromV12.board.boards).toEqual(boards.advanced);
-  expect(boardMigrations[15](upgradedFromV12)).toBe(upgradedFromV12);
+  expect(boardMigrations[16](upgradedFromV12)).toBe(upgradedFromV12);
   const homePain = upgradedFromV12.board.boards
     .find(b => b.id === 'root')
     .tiles.find(t => t.id === 'pi-home-pain');
@@ -590,7 +597,7 @@ test('U3-T03 version 14 inserts the 6 pain-scale cards into unmodified legacy bo
     PAIN_SCALE_TILE_IDS,
     migrateDefaultBodyPainScale
   } = require('./defaultGalleryMigration');
-  const stockBody = defaultsBeforeWave10Pictures(boards.advanced).find(
+  const stockBody = boards.advanced.find(
     board => board.id === 'rJ3FTw2D6b'
   );
   const preU3LegacyTiles = (() => {
@@ -659,7 +666,7 @@ test('U3-T03 version 14 inserts the 6 pain-scale cards into unmodified legacy bo
 });
 
 test('U6-T06 version 14 upgrades legacy stock colors to pastel + #E3ECE9 folders while preserving custom user colors and personal boards', () => {
-  const stockRoot = defaultsBeforeWave10Pictures(boards.advanced).find(
+  const stockRoot = preWave10Defaults.find(
     board => board.id === 'root'
   );
   const legacyRootTiles = stockRoot.tiles.map(tile => {
@@ -743,7 +750,7 @@ test('P1-2 cross-version jump (v4 and v11 legacy-color installations -> v14) com
   const stockRoot = defaults.find(board => board.id === 'root');
   const stockMedical = defaults.find(board => board.id === 'SkmWY6DhwpW');
   const stockFeelings = defaults.find(board => board.id === 'HkYF6DnP6-');
-  const stockBody = defaultsBeforeWave10Pictures(boards.advanced).find(
+  const stockBody = preWave10Defaults.find(
     board => board.id === 'rJ3FTw2D6b'
   );
   const bodyEntryLink = stockMedical.tiles.find(

@@ -15,7 +15,7 @@ function tileLabel(tile) {
 
 describe('U6-T02 Default 47 boards full pastel color & folder decoupling gate', () => {
   test('all 47 default boards have 0 missing/white/legacy colors, 100% #E3ECE9 folders, and 100% valid 8-pastel word cards', () => {
-    expect(boards).toHaveLength(47);
+    expect(boards).toHaveLength(48);
     let folderCount = 0;
     let cardCount = 0;
 
@@ -45,8 +45,8 @@ describe('U6-T02 Default 47 boards full pastel color & folder decoupling gate', 
       }
     }
 
-    expect(folderCount).toBe(49);
-    expect(cardCount).toBe(952);
+    expect(folderCount).toBe(51);
+    expect(cardCount).toBe(968);
   });
 
   test('enforces distinct polarity colors for affirmative vs modal vs negation on root, quick-chat, and core-words boards', () => {
