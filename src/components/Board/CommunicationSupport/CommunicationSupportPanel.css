@@ -3846,20 +3846,37 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   justify-content: space-between;
   gap: 8px;
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 .DualClarification__title {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   font-size: 16px;
   font-weight: 900;
   white-space: nowrap;
 }
 
+.DualClarification__title > svg {
+  flex-shrink: 0;
+}
+
+.DualClarification__title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .DualClarification__headBtn,
 .DualClarification__flipBtn {
+  box-sizing: border-box;
+  flex: 0 0 auto;
   min-width: 76px;
   min-height: 48px;
   height: 48px;
@@ -3885,10 +3902,28 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   color: #12497a;
 }
 
+@media (max-width: 520px) {
+  .DualClarification__head {
+    padding: 4px 8px;
+    gap: 5px;
+  }
+
+  .DualClarification__headBtn,
+  .DualClarification__flipBtn {
+    min-width: 48px;
+    padding: 0 7px;
+    gap: 4px;
+  }
+
+  .DualClarification__title {
+    font-size: 15px;
+  }
+}
+
 @media (max-width: 420px) {
   .DualClarification__head {
     padding: 4px 6px;
-    gap: 4px;
+    gap: 3px;
   }
 
   .DualClarification__headBtn,
@@ -3896,16 +3931,22 @@ button.CommunicationSupportPanel__pictogramSuggestion {
     box-sizing: border-box;
     flex: 0 0 auto;
     min-width: 48px;
-    padding: 0 6px;
+    min-height: 48px;
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 12px;
   }
 
   .DualClarification__title {
+    flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
     font-size: 14px;
+    gap: 4px;
   }
 
   .DualClarification__title > svg {
-    flex-shrink: 0;
+    display: none;
   }
 
   .DualClarification__title > span {
@@ -4614,14 +4655,6 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   border-color: #f0bcbc;
   background: #fef2f2;
   color: #991b1b;
-}
-
-@media (max-width: 520px) {
-  .DualClarification__headBtn,
-  .DualClarification__flipBtn {
-    min-width: 48px;
-    padding: 0 7px;
-  }
 }
 
 .ExplanationModeSwitcher {

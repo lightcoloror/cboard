@@ -124,7 +124,7 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     });
   });
 
-  test('compact clarification header keeps all three action targets at least 48px', () => {
+  test('compact clarification header prevents media-query inversion, fits 5 items within 360px without overflow, and keeps all four action targets >=48px', () => {
     const fs = require('fs');
     const path = require('path');
     const css = require('postcss').parse(
@@ -133,41 +133,77 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         'utf8'
       )
     );
-    const headerRules = new Map();
+    const headerRulesAt360 = new Map();
+    const matchedMaxWidths = [];
     css.walkRules(rule => {
-      if (
-        rule.parent.type === 'root' ||
-        rule.parent.params === '(max-width: 420px)'
-      ) {
-        rule.selectors
-          .filter(selector =>
-            /^\.DualClarification__(head|headBtn|flipBtn|title)$/.test(selector)
-          )
-          .forEach(selector => {
-            const declarations = headerRules.get(selector) || {};
-            rule.walkDecls(({ prop, value }) => {
-              declarations[prop] = value;
-            });
-            headerRules.set(selector, declarations);
+      const isRoot = rule.parent.type === 'root';
+      const maxMatch =
+        rule.parent.type === 'atrule' &&
+        rule.parent.name === 'media' &&
+        rule.parent.params.match(/^\(max-width:\s*(\d+)px\)$/);
+      const maxWidthPx = maxMatch ? Number(maxMatch[1]) : null;
+      const relevantSelectors = rule.selectors.filter(selector =>
+        /^\.DualClarification__(head|headBtn|flipBtn|stopBtn|title)(\s*>\s*(svg|span))?$/.test(
+          selector
+        )
+      );
+      if (relevantSelectors.length === 0) return;
+
+      if (maxWidthPx !== null) {
+        matchedMaxWidths.push(maxWidthPx);
+      }
+      if (isRoot || (maxWidthPx !== null && 360 <= maxWidthPx)) {
+        relevantSelectors.forEach(selector => {
+          const declarations = { ...(headerRulesAt360.get(selector) || {}) };
+          rule.walkDecls(({ prop, value }) => {
+            declarations[prop] = value;
           });
+          headerRulesAt360.set(selector, declarations);
+        });
       }
     });
-    expect(headerRules.get('.DualClarification__head')).toMatchObject({
+
+    // Guard against media-query cascade inversion (wider max-width must NEVER follow narrower max-width)
+    for (let i = 1; i < matchedMaxWidths.length; i += 1) {
+      expect(matchedMaxWidths[i]).toBeLessThanOrEqual(matchedMaxWidths[i - 1]);
+    }
+
+    expect(headerRulesAt360.get('.DualClarification__head')).toMatchObject({
       padding: '4px 6px',
-      gap: '4px'
+      gap: '3px',
+      overflow: 'hidden',
+      'box-sizing': 'border-box'
     });
-    expect(headerRules.get('.DualClarification__title')).toMatchObject({
+    expect(headerRulesAt360.get('.DualClarification__title')).toMatchObject({
+      flex: '1 1 auto',
       'min-width': '0',
+      overflow: 'hidden',
       'font-size': '14px'
     });
+    expect(
+      headerRulesAt360.get('.DualClarification__title > svg')
+    ).toMatchObject({
+      display: 'none'
+    });
     for (const button of ['headBtn', 'flipBtn']) {
-      expect(headerRules.get(`.DualClarification__${button}`)).toMatchObject({
+      expect(
+        headerRulesAt360.get(`.DualClarification__${button}`)
+      ).toMatchObject({
         'min-width': '48px',
         'min-height': '48px',
-        padding: '0 6px',
-        flex: '0 0 auto'
+        height: '48px',
+        padding: '0 5px',
+        gap: '3px',
+        'font-size': '12px',
+        flex: '0 0 auto',
+        'box-sizing': 'border-box'
       });
     }
+    expect(headerRulesAt360.get('.DualClarification__stopBtn')).toMatchObject({
+      'min-width': '48px',
+      'min-height': '48px'
+    });
+
     const onEmergency = jest.fn();
     const onCancelSpeech = jest.fn();
     const wrapper = mount(
@@ -180,13 +216,56 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
     );
     try {
       const header = wrapper.find('.DualClarification__head');
-      expect(header.find('button')).toHaveLength(4);
+      const buttons = header.find('button');
+      expect(buttons).toHaveLength(4);
       const stopBtn = header.find('button[aria-label="停止播报"]');
       expect(stopBtn.exists()).toBe(true);
       expect(stopBtn.prop('style')).toMatchObject({
         minWidth: 48,
         minHeight: 48
       });
+
+      // Quantitative 360px horizontal budget check across all 5 topbar items
+      const parsePx = val => Number(String(val).replace('px', ''));
+      const headDecl = headerRulesAt360.get('.DualClarification__head');
+      const btnDecl = headerRulesAt360.get('.DualClarification__headBtn');
+      const titleDecl = headerRulesAt360.get('.DualClarification__title');
+      const [, headPadXStr] = headDecl.padding.split(/\s+/);
+      const headPadX = parsePx(headPadXStr) * 2;
+      const headGap = parsePx(headDecl.gap);
+      const [, btnPadXStr] = btnDecl.padding.split(/\s+/);
+      const btnPadX = parsePx(btnPadXStr) * 2;
+      const btnBorderX = parsePx(btnDecl.border.split(/\s+/)[0]) * 2;
+      const btnGap = parsePx(btnDecl.gap);
+      const btnFont = parsePx(btnDecl['font-size']);
+      const btnMinWidth = parsePx(btnDecl['min-width']);
+      const btnMinHeight = parsePx(btnDecl['min-height']);
+      expect(btnMinWidth).toBeGreaterThanOrEqual(48);
+      expect(btnMinHeight).toBeGreaterThanOrEqual(48);
+
+      const buttonWidths = buttons.map(btn => {
+        const svgWidth = Number(btn.find('svg').prop('width') || 18);
+        const charCount = Array.from(btn.text().trim()).length;
+        const natural =
+          btnBorderX + btnPadX + svgWidth + btnGap + charCount * btnFont;
+        return Math.max(btnMinWidth, natural);
+      });
+      buttonWidths.forEach(w => expect(w).toBeGreaterThanOrEqual(48));
+
+      const titleChars = Array.from(
+        header
+          .find('.DualClarification__title')
+          .text()
+          .trim()
+      ).length;
+      const titleNaturalWidth = titleChars * parsePx(titleDecl['font-size']);
+      const totalFiveItemsWidth =
+        headPadX +
+        4 * headGap +
+        buttonWidths.reduce((sum, w) => sum + w, 0) +
+        titleNaturalWidth;
+      expect(totalFiveItemsWidth).toBeLessThanOrEqual(360);
+
       stopBtn.simulate('click');
       expect(onCancelSpeech).toHaveBeenCalledTimes(1);
       header.find('button[aria-label="紧急求助"]').simulate('click');

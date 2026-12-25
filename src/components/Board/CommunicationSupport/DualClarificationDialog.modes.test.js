@@ -672,4 +672,201 @@ describe('Wave 13C: DualClarificationDialog 5 Explanation Modes, Gates & Indepen
       window.speechSynthesis = prevSynth;
     }
   });
+
+  test('Wave 13L P1-A2 (wholeSentence): blocks partner contrast confirmation when negation is dropped ("去医院 还是 回家") and allows only after negation is restored across persistent revisions', () => {
+    const onPatientConfirm = jest.fn();
+    const negItems = [
+      { id: 'n-time', label: '明天下午', image: '' },
+      { id: 'n-neg', label: '不要', image: '/symbols/mulberry/no.svg' },
+      { id: 'n-go', label: '去', image: '' },
+      { id: 'n-hosp', label: '医院', image: '/symbols/mulberry/hospital.svg' }
+    ];
+
+    const wrapper = mount(
+      <DualClarificationDialog
+        open
+        sessionId="ui-w13l-whole-neg"
+        source="receive"
+        originalItems={negItems}
+        originalSentence="明天下午不要去医院"
+        initialStuckIndices={[]}
+        onPatientConfirm={onPatientConfirm}
+        onClose={jest.fn()}
+      />
+    );
+
+    try {
+      // Round 1: Caregiver enters contrast options omitting negation ("去医院 还是 回家")
+      wrapper.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: '去医院 还是 回家' }
+      });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.update();
+
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(2);
+      wrapper
+        .find('.DualClarification__optCard')
+        .at(0)
+        .simulate('click');
+      wrapper.update();
+      expect(
+        wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')
+      ).toBe(false);
+
+      // Explicit confirm MUST be rejected by assertCanExecuteConfirmedOutput (high_risk_fields_incomplete)
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+      expect(
+        wrapper.find('[data-testid="dual-clarify-confirmed"]').exists()
+      ).toBe(false);
+      expect(wrapper.find('.DualClarification__safeNotice').text()).toContain(
+        '否定'
+      );
+      expect(wrapper.text()).not.toMatch(/high_risk_fields_incomplete/);
+
+      // Round 2: Temporal kept but negation still missing ("明天下午去医院 还是 明天下午回家") -> still blocked
+      wrapper.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: '明天下午去医院 还是 明天下午回家' }
+      });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.update();
+      // Updating candidates must clear prior focus until patient explicitly taps again
+      expect(
+        wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')
+      ).toBe(true);
+      wrapper
+        .find('.DualClarification__optCard')
+        .at(0)
+        .simulate('click');
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+
+      // Round 3: Negation preserved ("不要去医院 还是 不要回家") -> 2-step focus + confirm succeeds
+      wrapper.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: '不要去医院 还是 不要回家' }
+      });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.update();
+      expect(
+        wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')
+      ).toBe(true);
+
+      wrapper
+        .find('.DualClarification__optCard')
+        .at(1)
+        .simulate('click');
+      wrapper.update();
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
+
+      expect(onPatientConfirm).toHaveBeenCalledTimes(1);
+      expect(onPatientConfirm).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sentence: '不要回家',
+          confirmationReceipt: expect.objectContaining({
+            turnId: 'dual-clarify-ui-w13l-whole-neg-contrast',
+            snapshotHash: expect.any(String)
+          })
+        })
+      );
+      expect(
+        onPatientConfirm.mock.calls[0][0].confirmationReceipt.revision
+      ).toBeGreaterThan(0);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('Wave 13L P1-A2 (slot replacement & overturn revision): enforces negation, medication, and quantity completeness on contrast replacements and bumps revision on overturn', () => {
+    const onPatientConfirm = jest.fn();
+    const onPatientOverturn = jest.fn();
+    const medItems = [
+      { id: 'm-time', label: '饭后', image: '' },
+      { id: 'm-core', label: '不要吃两片降压药', image: '' }
+    ];
+
+    const wrapper = mount(
+      <DualClarificationDialog
+        open
+        sessionId="ui-w13l-slot-med"
+        source="express"
+        originalItems={medItems}
+        originalSentence="饭后不要吃两片降压药"
+        initialStuckIndices={[1]}
+        onPatientConfirm={onPatientConfirm}
+        onPatientOverturn={onPatientOverturn}
+        onClose={jest.fn()}
+      />
+    );
+
+    const submitAndTryConfirmFirst = text => {
+      wrapper.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: text }
+      });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.update();
+      wrapper
+        .find('.DualClarification__optCard')
+        .at(0)
+        .simulate('click');
+      wrapper.update();
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
+    };
+
+    try {
+      // 1) Missing negation -> blocked
+      submitAndTryConfirmFirst('吃两片降压药 还是 吃两片止痛药');
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+
+      // 2) Missing medication -> blocked
+      submitAndTryConfirmFirst('不要喝两杯水 还是 不要吃两块饼干');
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+
+      // 3) Missing quantity -> blocked
+      submitAndTryConfirmFirst('不要吃降压药 还是 不要吃止痛药');
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+
+      // 4) All required high-risk fields (negation + medication + quantity) preserved -> allowed
+      submitAndTryConfirmFirst('不要吃一片降压药 还是 不要吃两片降压药');
+      expect(onPatientConfirm).toHaveBeenCalledTimes(1);
+      const firstReceipt =
+        onPatientConfirm.mock.calls[0][0].confirmationReceipt;
+      expect(onPatientConfirm).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sentence: '饭后 不要吃一片降压药'
+        })
+      );
+
+      // 5) Overturn withdraws confirmation on persistent state machine and advances revision
+      wrapper.find('.DualClarification__overturnBtn').simulate('click');
+      wrapper.update();
+      expect(onPatientOverturn).toHaveBeenCalledTimes(1);
+      expect(
+        wrapper.find('.DualClarification__keyBtn--yes').prop('disabled')
+      ).toBe(true);
+
+      wrapper
+        .find('.DualClarification__optCard')
+        .at(1)
+        .simulate('click');
+      wrapper.update();
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
+
+      expect(onPatientConfirm).toHaveBeenCalledTimes(2);
+      const secondReceipt =
+        onPatientConfirm.mock.calls[1][0].confirmationReceipt;
+      expect(secondReceipt.revision).toBeGreaterThan(firstReceipt.revision);
+      expect(onPatientConfirm).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sentence: '饭后 不要吃两片降压药'
+        })
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });

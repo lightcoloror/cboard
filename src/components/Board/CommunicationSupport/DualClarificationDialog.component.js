@@ -25,11 +25,13 @@ import {
   canExecuteClarificationConfirmation,
   createClarificationModeSession,
   deriveItemsFromSentence,
+  detectClarificationHighRiskFields,
   getFocusedModeCandidate,
   isNegationSlotLabel,
   reduceClarificationModeSession
 } from '../../../common/communicationSupport/clarificationModes';
 import {
+  HIGH_RISK_FIELDS,
   assertCanExecuteConfirmedOutput,
   createExplicitConfirmationState,
   reduceExplicitConfirmation
@@ -233,6 +235,13 @@ export default function DualClarificationDialog({
   const [partnerInput, setPartnerInput] = useState('');
   const [options, setOptions] = useState([]);
   const [pickedIndex, setPickedIndex] = useState(null);
+  const [contrastGate, setContrastGate] = useState(() =>
+    createExplicitConfirmationState({
+      turnId: 'dual-clarify-contrast-init',
+      clarificationLimit: Number.MAX_SAFE_INTEGER,
+      snapshot: { candidates: [], requiredFields: [] }
+    })
+  );
   const [modeSession, setModeSession] = useState(null);
   const [status, setStatus] = useState('waiting');
   const [confirmedItem, setConfirmedItem] = useState(null);
@@ -253,6 +262,8 @@ export default function DualClarificationDialog({
   const isComposingRef = useRef(false);
   const sessionTokenRef = useRef(0);
   const optionBatchSeqRef = useRef(0);
+  const contrastEventSeqRef = useRef(0);
+  const contrastGateRef = useRef(contrastGate);
   const activeSessionIdRef = useRef('');
   const confirmationIdRef = useRef('');
   const confirmedActiveRef = useRef(false);
@@ -291,6 +302,73 @@ export default function DualClarificationDialog({
 
   const effectiveOriginalItems =
     normalizedOriginal.length > 0 ? normalizedOriginal : derivedSentenceItems;
+
+  const requiredHighRiskFields = useMemo(
+    () =>
+      detectClarificationHighRiskFields(
+        originalSentence,
+        effectiveOriginalItems
+      ).filter(field => HIGH_RISK_FIELDS.includes(field)),
+    [originalSentence, effectiveOriginalItems]
+  );
+
+  const commitContrastGate = useCallback(nextGate => {
+    contrastGateRef.current = nextGate;
+    setContrastGate(nextGate);
+    return nextGate;
+  }, []);
+
+  const nextContrastEventId = useCallback(
+    tag =>
+      `${confirmationIdRef.current ||
+        'dual-clarify'}-contrast-ev-${++contrastEventSeqRef.current}-${tag}`,
+    []
+  );
+
+  const syncContrastCandidates = useCallback(
+    (candidateList, fields = requiredHighRiskFields) => {
+      const currentGate = contrastGateRef.current;
+      return commitContrastGate(
+        reduceExplicitConfirmation(currentGate, {
+          type: 'UPDATE_INPUT_OR_CANDIDATES',
+          turnId: currentGate.turnId,
+          revision: currentGate.revision,
+          eventId: nextContrastEventId('candidates'),
+          snapshot: {
+            candidates: candidateList,
+            requiredFields: fields
+          }
+        })
+      );
+    },
+    [commitContrastGate, nextContrastEventId, requiredHighRiskFields]
+  );
+
+  const clearContrastFocus = useCallback(
+    () => {
+      const currentGate = contrastGateRef.current;
+      if (!currentGate.focusedCandidateId && !currentGate.confirmation) {
+        return currentGate;
+      }
+      return commitContrastGate(
+        reduceExplicitConfirmation(currentGate, {
+          type: 'UPDATE_INPUT_OR_CANDIDATES',
+          turnId: currentGate.turnId,
+          revision: currentGate.revision,
+          eventId: nextContrastEventId('clear-focus'),
+          snapshot: {
+            candidates: currentGate.candidates.map(candidate => ({
+              id: candidate.id,
+              text: candidate.text,
+              presentedFields: candidate.presentedFields
+            })),
+            requiredFields: currentGate.requiredFields
+          }
+        })
+      );
+    },
+    [commitContrastGate, nextContrastEventId]
+  );
 
   const buildModeSessionForStuck = useCallback(
     (targetStuckIndex, preferredMode = initialExplanationMode) => {
@@ -369,6 +447,18 @@ export default function DualClarificationDialog({
       confirmedActiveRef.current = false;
       isComposingRef.current = false;
       optionBatchSeqRef.current = 0;
+      contrastEventSeqRef.current = 0;
+
+      commitContrastGate(
+        createExplicitConfirmationState({
+          turnId: `${confirmationIdRef.current}-contrast`,
+          clarificationLimit: Number.MAX_SAFE_INTEGER,
+          snapshot: {
+            candidates: [],
+            requiredFields: requiredHighRiskFields
+          }
+        })
+      );
 
       setFlipped(false);
       const marked = Array.isArray(initialStuckIndices)
@@ -399,6 +489,8 @@ export default function DualClarificationDialog({
       initialStuckIndices,
       initialExplanationMode,
       effectiveOriginalItems,
+      requiredHighRiskFields,
+      commitContrastGate,
       buildModeSessionForStuck,
       stopLocalAudioAndVoice
     ]
@@ -432,6 +524,19 @@ export default function DualClarificationDialog({
       }
       if (prevScopeSignatureRef.current !== sig) {
         prevScopeSignatureRef.current = sig;
+        if (contrastGateRef.current?.confirmation) {
+          const currentGate = contrastGateRef.current;
+          commitContrastGate(
+            reduceExplicitConfirmation(currentGate, {
+              type: 'WITHDRAW_CONFIRMATION',
+              turnId: currentGate.turnId,
+              revision: currentGate.revision,
+              eventId: nextContrastEventId('withdraw-scope-change')
+            })
+          );
+        } else {
+          clearContrastFocus();
+        }
         if (confirmedActiveRef.current) {
           confirmedActiveRef.current = false;
           setConfirmedItem(null);
@@ -459,6 +564,9 @@ export default function DualClarificationDialog({
       personalImagePreferences,
       initialExplanationMode,
       buildModeSessionForStuck,
+      clearContrastFocus,
+      commitContrastGate,
+      nextContrastEventId,
       onPatientOverturn,
       source
     ]
@@ -571,6 +679,17 @@ export default function DualClarificationDialog({
   );
 
   function revokeActiveConfirmation(reason) {
+    if (contrastGateRef.current?.confirmation) {
+      const currentGate = contrastGateRef.current;
+      commitContrastGate(
+        reduceExplicitConfirmation(currentGate, {
+          type: 'WITHDRAW_CONFIRMATION',
+          turnId: currentGate.turnId,
+          revision: currentGate.revision,
+          eventId: nextContrastEventId(`withdraw-${reason || 'revoke'}`)
+        })
+      );
+    }
     if (
       !confirmedActiveRef.current &&
       status !== 'confirmed' &&
@@ -620,6 +739,7 @@ export default function DualClarificationDialog({
   function changeStuckTarget(nextIndex, reason) {
     stopLocalAudioAndVoice();
     revokeActiveConfirmation(reason);
+    syncContrastCandidates([]);
     setStuckIndex(nextIndex);
     setModeSession(
       nextIndex !== null
@@ -644,6 +764,8 @@ export default function DualClarificationDialog({
     stopLocalAudioAndVoice();
     if (status === 'confirmed' || confirmedActiveRef.current) {
       revokeActiveConfirmation('mode_switch');
+    } else {
+      clearContrastFocus();
     }
     setPickedIndex(null);
     setModeSession(curr =>
@@ -662,6 +784,8 @@ export default function DualClarificationDialog({
     stopLocalAudioAndVoice();
     if (status === 'confirmed' || confirmedActiveRef.current) {
       revokeActiveConfirmation('still_unclear');
+    } else {
+      clearContrastFocus();
     }
     setPickedIndex(null);
     setModeSession(curr =>
@@ -678,6 +802,7 @@ export default function DualClarificationDialog({
   function handleFocusModeCandidate(candidateId) {
     if (confirmedActiveRef.current) return;
     invalidateVoice();
+    clearContrastFocus();
     setPickedIndex(null);
     const next = modeSession
       ? reduceClarificationModeSession(modeSession, {
@@ -696,6 +821,7 @@ export default function DualClarificationDialog({
   function handleSelectCalendarPart({ day, period }) {
     if (confirmedActiveRef.current) return;
     invalidateVoice();
+    clearContrastFocus();
     setPickedIndex(null);
     const next = modeSession
       ? reduceClarificationModeSession(modeSession, {
@@ -727,6 +853,7 @@ export default function DualClarificationDialog({
     }
     const expected = wholeSentence ? '两个完整的猜测' : '2 到 3 个不同的对比词';
     if (parsed.error) {
+      syncContrastCandidates([]);
       setOptions([]);
       setPickedIndex(null);
       setStatus('waiting');
@@ -739,16 +866,22 @@ export default function DualClarificationDialog({
     }
 
     const roundSeq = ++optionBatchSeqRef.current;
+    const baseItems =
+      normalizedOriginal.length > 0 ? originalItems : derivedSentenceItems;
     const built = parsed.terms.map((term, index) => {
       const id = `cl-opt-${activeSessionIdRef.current ||
         's'}-${roundSeq}-${index}`;
       if (wholeSentence) {
         const items = buildSentenceContrast(term, boards || [], intl);
+        const presentedFields = detectClarificationHighRiskFields(term, items);
         return {
           id,
           items,
           label: term,
-          needsPicture: items.some(item => !item.image)
+          needsPicture: items.some(item => !item.image),
+          resolvedOutput: items,
+          resolvedSentence: term,
+          presentedFields
         };
       }
       const { needsPicture, ...visual } = resolveOptionVisual(
@@ -763,10 +896,41 @@ export default function DualClarificationDialog({
         vocalization: term,
         textOnly: !visual.image
       };
-      return { id, items: [item], label: term, needsPicture };
+      const resolvedOutput = baseItems.map((baseItem, idx) => {
+        const sIdx =
+          typeof baseItem?.sourceIndex === 'number'
+            ? baseItem.sourceIndex
+            : idx;
+        return sIdx === stuckIndex ? item : baseItem;
+      });
+      const resolvedSentence = resolvedOutput
+        .map(it => it?.label)
+        .filter(Boolean)
+        .join(' ');
+      const presentedFields = detectClarificationHighRiskFields(
+        resolvedSentence,
+        resolvedOutput
+      );
+      return {
+        id,
+        items: [item],
+        label: term,
+        needsPicture,
+        resolvedOutput,
+        resolvedSentence,
+        presentedFields
+      };
     });
     const complete = built.every(option => option.items.length > 0);
-    setOptions(complete ? built : []);
+    const nextOptions = complete ? built : [];
+    syncContrastCandidates(
+      nextOptions.map(option => ({
+        id: option.id,
+        text: option.resolvedSentence,
+        presentedFields: option.presentedFields
+      }))
+    );
+    setOptions(nextOptions);
     setPickedIndex(null);
     setStatus('waiting');
     setNotice(
@@ -777,19 +941,35 @@ export default function DualClarificationDialog({
   }
 
   function handleSelectOption(index) {
-    if (!options[index] || confirmedActiveRef.current) return;
+    const targetOption = options[index];
+    if (!targetOption || confirmedActiveRef.current) return;
     invalidateVoice();
     setModeSession(curr =>
       curr
         ? reduceClarificationModeSession(curr, { type: 'CLEAR_MODE_FOCUS' })
         : curr
     );
+    const currentGate = contrastGateRef.current;
+    commitContrastGate(
+      reduceExplicitConfirmation(currentGate, {
+        type: 'FOCUS_CANDIDATE',
+        turnId: currentGate.turnId,
+        revision: currentGate.revision,
+        eventId: nextContrastEventId('focus'),
+        candidateId: targetOption.id
+      })
+    );
     setPickedIndex(index);
     setStatus('waiting');
-    setNotice(`TA 指到了「${options[index].label}」，请再点「就是这个」。`);
+    setNotice(`TA 指到了「${targetOption.label}」，请再点「就是这个」。`);
   }
 
-  const pickedOption = options[pickedIndex];
+  const pickedOption =
+    pickedIndex !== null &&
+    options[pickedIndex] &&
+    contrastGate.focusedCandidateId === options[pickedIndex].id
+      ? options[pickedIndex]
+      : null;
   const focusedModeCandidate = !pickedOption
     ? getFocusedModeCandidate(modeSession)
     : null;
@@ -800,70 +980,64 @@ export default function DualClarificationDialog({
     stopLocalAudioAndVoice();
 
     if (pickedOption) {
-      // Gate partner contrast selection through explicitConfirmationStateMachine as well.
-      const contrastGateInit = createExplicitConfirmationState({
-        turnId: confirmationIdRef.current || 'contrast-turn',
-        snapshot: {
-          candidates: [
-            {
-              id: pickedOption.id,
-              text: pickedOption.label,
-              presentedFields: []
-            }
-          ],
-          requiredFields: []
-        }
-      });
-      const contrastFocused = reduceExplicitConfirmation(contrastGateInit, {
-        type: 'FOCUS_CANDIDATE',
-        turnId: contrastGateInit.turnId,
-        revision: contrastGateInit.revision,
-        eventId: `${pickedOption.id}-focus`,
-        candidateId: pickedOption.id
-      });
-      const contrastConfirmed = reduceExplicitConfirmation(contrastFocused, {
+      // Gate partner contrast selection through persistent explicitConfirmationStateMachine
+      // with cross-step revision/snapshotHash and high-risk field completeness checks.
+      const currentGate = contrastGateRef.current;
+      const confirmedGate = reduceExplicitConfirmation(currentGate, {
         type: 'EXPLICIT_CONFIRM',
-        turnId: contrastFocused.turnId,
-        revision: contrastFocused.revision,
-        eventId: `${pickedOption.id}-confirm`,
+        turnId: currentGate.turnId,
+        revision: currentGate.revision,
+        eventId: nextContrastEventId('confirm'),
         candidateId: pickedOption.id,
         confirmedAt: Date.now()
       });
-      const gateResult = assertCanExecuteConfirmedOutput(contrastConfirmed, {
-        ...(contrastConfirmed.confirmation || {}),
+      const gateResult = assertCanExecuteConfirmedOutput(confirmedGate, {
+        ...(confirmedGate.confirmation || {}),
         trigger: 'explicit'
       });
-      if (!gateResult.allowed) return;
+      if (!gateResult.allowed) {
+        setNotice(
+          gateResult.reason === 'high_risk_fields_incomplete'
+            ? '对比选项漏掉了原话中的否定、用药或数量关键信息，请补全后再确认。'
+            : '确认未通过安全核对，请重新点选后再试。'
+        );
+        return;
+      }
 
       const baseItems =
-        Array.isArray(originalItems) && originalItems.length > 0
-          ? originalItems
-          : derivedSentenceItems;
-      const output = wholeSentence
-        ? pickedOption.items
-        : baseItems.map((item, index) =>
-            index === stuckIndex ? pickedOption.items[0] : item
-          );
+        normalizedOriginal.length > 0 ? originalItems : derivedSentenceItems;
+      const output =
+        pickedOption.resolvedOutput ||
+        (wholeSentence
+          ? pickedOption.items
+          : baseItems.map((item, index) =>
+              index === stuckIndex ? pickedOption.items[0] : item
+            ));
+      const sentence =
+        pickedOption.resolvedSentence ||
+        (wholeSentence
+          ? pickedOption.label
+          : output
+              .map(item => item?.label)
+              .filter(Boolean)
+              .join(' '));
       const target = {
         confirmationId: confirmationIdRef.current,
         sessionId: activeSessionIdRef.current,
         source,
         label: pickedOption.label,
-        sentence: wholeSentence
-          ? pickedOption.label
-          : output
-              .map(item => item?.label)
-              .filter(Boolean)
-              .join(' '),
+        sentence,
         output,
         originalSentence: String(originalSentence || ''),
         originalItems,
-        stuckIndices: wholeSentence ? [] : [stuckIndex]
+        stuckIndices: wholeSentence ? [] : [stuckIndex],
+        confirmationReceipt: confirmedGate.confirmation
       };
       if (onPatientConfirm?.(target) === false) {
         setNotice('确认未保存，请再点一次「就是这个」。');
         return;
       }
+      commitContrastGate(confirmedGate);
       confirmedActiveRef.current = true;
       setConfirmedItem(target);
       setStatus('confirmed');
@@ -916,6 +1090,15 @@ export default function DualClarificationDialog({
     if (status === 'confirmed' || confirmedActiveRef.current) {
       revokeActiveConfirmation('rejected');
     }
+    const currentGate = contrastGateRef.current;
+    commitContrastGate(
+      reduceExplicitConfirmation(currentGate, {
+        type: 'REJECT_ALL',
+        turnId: currentGate.turnId,
+        revision: currentGate.revision,
+        eventId: nextContrastEventId('reject-all')
+      })
+    );
     setModeSession(curr =>
       curr
         ? reduceClarificationModeSession(curr, { type: 'REJECT_EXPLANATION' })
@@ -933,6 +1116,7 @@ export default function DualClarificationDialog({
     if (status === 'confirmed' || confirmedActiveRef.current) {
       revokeActiveConfirmation('swap_other');
     }
+    syncContrastCandidates([]);
     setModeSession(curr =>
       curr ? reduceClarificationModeSession(curr, { type: 'SWAP_OTHER' }) : curr
     );
@@ -1699,6 +1883,13 @@ export default function DualClarificationDialog({
               }}
               onChange={event => {
                 invalidateVoice();
+                if (
+                  options.length > 0 ||
+                  pickedIndex !== null ||
+                  contrastGateRef.current.candidates.length > 0
+                ) {
+                  syncContrastCandidates([]);
+                }
                 setPartnerInput(event.target.value);
                 setOptions([]);
                 setPickedIndex(null);
