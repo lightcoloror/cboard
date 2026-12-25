@@ -4,6 +4,7 @@ import BoardMotionDialog from './BoardMotionDialog';
 import { DEFAULT_BOARD_ACCESSIBILITY } from './boardAccessibility';
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
+import { handleDialogInput } from './externalInputGuard';
 import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
 
 /**
@@ -16,6 +17,7 @@ import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSea
 export default function BoardMenuDrawer({
   open,
   onClose,
+  onStopSpeech,
   hasWaitingUpdate,
   updateInProgress,
   updateFailed,
@@ -83,6 +85,8 @@ export default function BoardMenuDrawer({
         onClose={closeAll}
         aria-label="更多功能与设置"
         className="ExpressImeDrawerDialog"
+        disableEscapeKeyDown
+        onKeyDown={event => handleDialogInput(event, { onBack: closeAll, onStop: onStopSpeech })}
         PaperProps={{ className: 'ExpressImeDrawerPaper' }}
       >
         <div className={`ExpressImeDrawerLayout${handClass}`}>
@@ -613,6 +617,7 @@ export default function BoardMenuDrawer({
 BoardMenuDrawer.propTypes = {
   open: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
+  onStopSpeech: PropTypes.func,
   hasWaitingUpdate: PropTypes.bool,
   updateInProgress: PropTypes.bool,
   updateFailed: PropTypes.bool,

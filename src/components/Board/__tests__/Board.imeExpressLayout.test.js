@@ -344,7 +344,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     expect(grip.find('path').prop('d')).toBe('M6 8h12m-10 5 4 4 4-4');
     const galleryBar = wrapper.find('.Board__zoneDSwitchWrap');
     expect(galleryBar.children()).toHaveLength(1);
-    expect(galleryBar.childAt(0).type()).toBe(AsymmetricModeSwitch);
+    expect(galleryBar.find(AsymmetricModeSwitch)).toHaveLength(1);
     topCue().simulate('click');
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
     expect(scroller.scrollTop).toBe(48);

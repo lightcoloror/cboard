@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
+import { handleDialogInput } from './externalInputGuard';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 
@@ -90,6 +91,10 @@ export default function FullScreenSentenceDialog({
       open={!suspended}
       keepMounted
       onClose={onClose}
+      disableEscapeKeyDown
+      onKeyDown={event =>
+        handleDialogInput(event, { onBack: onClose, onStop, isSpeaking })
+      }
       aria-labelledby="expression-show-title"
       className="ExpressImeOverlayDialog"
     >

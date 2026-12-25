@@ -9,8 +9,8 @@ import { createBrowserCommunicationSharePort } from '../../../common/communicati
 
 jest.mock('../../UI/FullScreenDialog', () => ({
   __esModule: true,
-  default: function Dialog({ open, children }) {
-    return open ? <section>{children}</section> : null;
+  default: function Dialog({ open, children, onDialogKeyDown }) {
+    return open ? <section onKeyDown={onDialogKeyDown}>{children}</section> : null;
   },
   FullScreenDialogContent: function Content({ children }) {
     return <div>{children}</div>;
@@ -113,6 +113,31 @@ test('receiver group rejection invalidates a pending share and undo stays silent
   expect(f.wrapper.text()).not.toContain(done.message);
   expect(onShare).toHaveBeenCalledTimes(1);
   expect(f.props.onReplay).not.toHaveBeenCalled();
+});
+
+test('receiver shortcuts reject, stop playback and return without repeating', () => {
+  const onStop = jest.fn();
+  const onAnswer = jest.fn(() => true);
+  const f = fixture({
+    items: [
+      { id: 'water', label: '水', image: '/symbols/mulberry/water.svg' },
+      { id: 'tea', label: '茶', image: '/symbols/mulberry/tea.svg' }
+    ],
+    speechText: '你想喝水还是喝茶？',
+    onAnswer,
+    onStop
+  });
+  const press = (key, repeat = false) => {
+    f.wrapper.find('section').first().simulate('keydown', { key, repeat });
+  };
+  press('Delete', true);
+  expect(onAnswer).not.toHaveBeenCalled();
+  press('Delete');
+  expect(onAnswer).toHaveBeenCalledWith({ rejected: true });
+  press('F8');
+  expect(onStop).toHaveBeenCalledTimes(1);
+  press('Backspace');
+  expect(f.props.onClose).toHaveBeenCalledTimes(1);
 });
 
 test('opening preserves existing entry playback while closing stops it', () => {

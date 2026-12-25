@@ -136,14 +136,19 @@ export class Navbar extends React.Component {
                 this.state.deactivateScannerButton ? 'scanner__focused' : ''
               }
             >
-              <IconButton
-                className="Navbar__deactivateScanner"
-                label="停止扫描"
-                visibleLabel={compact ? "停止扫描" : undefined}
-                onClick={onDeactivateScannerClick}
+              <Scannable
+                onFocus={this.onScannableFocus('deactivateScannerButton')}
+                onBlur={this.onScannableBlur('deactivateScannerButton')}
               >
-                <ScannerDeactivateIcon />
-              </IconButton>
+                <IconButton
+                  className="Navbar__deactivateScanner"
+                  label="停止扫描"
+                  visibleLabel={compact ? "停止扫描" : undefined}
+                  onClick={onDeactivateScannerClick}
+                >
+                  <ScannerDeactivateIcon />
+                </IconButton>
+              </Scannable>
             </div>
           )}
           {!isLocked && !demoMode && (

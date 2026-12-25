@@ -22,6 +22,10 @@ import {
 import { isReceiverPunctuation } from '../../../common/communicationSupport/receiverContract';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import PatientVisualIcon from './PatientVisualIcons';
+import {
+  attachExternalInputLifecycle,
+  handleDialogInput
+} from '../externalInputGuard';
 
 export const MAX_CLARIFY_INPUT_LENGTH = 80;
 
@@ -764,6 +768,22 @@ export default function DualClarificationDialog({
     (status === 'confirmed' || (flipped && options.length > 0)) &&
     !partnerExpanded;
 
+  useEffect(() => {
+    if (!open) return undefined;
+    return attachExternalInputLifecycle({ onSafeSuspend: stopLocalAudioAndVoice });
+  }, [open, stopLocalAudioAndVoice]);
+
+  const stopFromInput = () => {
+    stopLocalAudioAndVoice();
+    setNotice('已立即停止播报');
+  };
+  const handleDialogKeyDown = event =>
+    handleDialogInput(event, {
+      onBack: handleRequestClose,
+      onReject: status !== 'confirmed' ? handleRejectNo : undefined,
+      onStop: stopFromInput
+    });
+
   if (!open) return null;
 
   return (
@@ -777,6 +797,8 @@ export default function DualClarificationDialog({
         style: { backgroundColor: '#f4f7f6', opacity: 1 }
       }}
       aria-labelledby="dual-clarification-title"
+      disableEscapeKeyDown
+      onKeyDown={handleDialogKeyDown}
     >
       <div className="DualClarification__root">
         {/* Segment 0: Fixed 56px Topbar */}
@@ -821,6 +843,29 @@ export default function DualClarificationDialog({
             </button>
           )}
         </header>
+
+        {/* Independent One-Tap Stop Speech Bar (keeps compact 3-button header >= 48px) */}
+        <div
+          className="DualClarification__stopBar"
+          role="region"
+          aria-label="播报急停控制"
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            padding: '4px 12px 0'
+          }}
+        >
+          <button
+            type="button"
+            className="DualClarification__headBtn DualClarification__stopBtn"
+            aria-label="停止播报"
+            style={{ minWidth: 48, minHeight: 48 }}
+            onClick={stopFromInput}
+          >
+            <PatientVisualIcon kind="stop" size={18} />
+            <span>停止播报</span>
+          </button>
+        </div>
 
         {/* Safe Non-Occluding Status Banner (never overlaps topbar or bottom partner bar) */}
         {notice && (
