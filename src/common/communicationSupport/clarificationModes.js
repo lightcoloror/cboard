@@ -437,6 +437,95 @@ export function decomposeSentenceForClarification({
   };
 }
 
+function resolveSlotVisualImage({
+  replacementImage = '',
+  safeReplacementLabel = '',
+  originalSentence = '',
+  currentItem = null,
+  currentLabel = '',
+  effectiveItems = null,
+  stuckIndex = null,
+  catalog = null,
+  boards = null
+} = {}) {
+  const explicitImg = normalizeText(replacementImage);
+  if (explicitImg) return explicitImg;
+
+  if (safeReplacementLabel && safeReplacementLabel === currentLabel) {
+    if (
+      currentItem &&
+      !currentItem.textOnly &&
+      normalizeText(currentItem.image)
+    ) {
+      return normalizeText(currentItem.image);
+    }
+    if (Array.isArray(effectiveItems)) {
+      const effHit = effectiveItems.find(
+        it =>
+          it &&
+          (it.sourceIndex === stuckIndex ||
+            normalizeText(it.label) === safeReplacementLabel) &&
+          !it.textOnly &&
+          normalizeText(it.image)
+      );
+      if (effHit) return normalizeText(effHit.image);
+    }
+  }
+
+  if (Array.isArray(effectiveItems)) {
+    const sameLabelHit = effectiveItems.find(
+      it =>
+        it &&
+        normalizeText(it.label) === safeReplacementLabel &&
+        !it.textOnly &&
+        normalizeText(it.image)
+    );
+    if (sameLabelHit) return normalizeText(sameLabelHit.image);
+  }
+
+  const qualifierVisual = receiverQualifierPicture(
+    safeReplacementLabel,
+    normalizeText(originalSentence) || safeReplacementLabel
+  );
+  const qualifierImg = normalizeText(qualifierVisual?.tile?.image);
+  if (qualifierImg) return qualifierImg;
+
+  if (safeReplacementLabel && !hasActiveNegationText(safeReplacementLabel)) {
+    if (Array.isArray(catalog) && catalog.length > 0) {
+      const direct = catalog.find(
+        item =>
+          item &&
+          !item.textOnly &&
+          normalizeText(item?.tile?.image) &&
+          !EXTERNAL_URL_RE.test(normalizeText(item.tile.image)) &&
+          (normalizeText(item.displayLabel) === safeReplacementLabel ||
+            (Array.isArray(item.labels) &&
+              item.labels.includes(safeReplacementLabel)) ||
+            (Array.isArray(item.synonyms) &&
+              item.synonyms.includes(safeReplacementLabel)))
+      );
+      if (direct) return normalizeText(direct.tile.image);
+    }
+    if (Array.isArray(boards) && boards.length > 0) {
+      for (const board of boards) {
+        const tiles = Array.isArray(board?.tiles) ? board.tiles : [];
+        const hit = tiles.find(
+          tile =>
+            tile &&
+            !tile.loadBoard &&
+            !tile.textOnly &&
+            normalizeText(tile.image) &&
+            !EXTERNAL_URL_RE.test(normalizeText(tile.image)) &&
+            normalizeText(tile.label) === safeReplacementLabel
+        );
+        if (hit) return normalizeText(hit.image);
+      }
+    }
+  }
+
+  return '';
+}
+
 export function applyStuckSlotReplacement({
   originalSentence = '',
   originalItems = [],
@@ -444,7 +533,9 @@ export function applyStuckSlotReplacement({
   stuckIndex = null,
   replacementLabel = '',
   replacementImage = '',
-  replacementId = ''
+  replacementId = '',
+  catalog = null,
+  boards = null
 } = {}) {
   const cleanLabel = normalizeText(replacementLabel);
   const rawBaseItems =
@@ -500,13 +591,17 @@ export function applyStuckSlotReplacement({
     safeReplacementLabel = `${safeReplacementLabel}${currentNegations[0]}`;
   }
 
-  const qualifierVisual = receiverQualifierPicture(
+  const resolvedImg = resolveSlotVisualImage({
+    replacementImage,
     safeReplacementLabel,
-    normalizeText(originalSentence) || safeReplacementLabel
-  );
-  const resolvedImg =
-    normalizeText(replacementImage) ||
-    normalizeText(qualifierVisual?.tile?.image);
+    originalSentence,
+    currentItem,
+    currentLabel,
+    effectiveItems,
+    stuckIndex,
+    catalog,
+    boards
+  });
 
   const replacementItem = {
     id: replacementId || `clarify-mode-${stuckIndex}-${safeReplacementLabel}`,
@@ -844,7 +939,9 @@ function buildModeCandidates({
   personalPhotos,
   relationInfo,
   selectedDay,
-  selectedPeriod
+  selectedPeriod,
+  catalog = null,
+  boards = null
 }) {
   const { effectiveItems, stuckIndex, stuckLabel } = decomposition;
 
@@ -856,7 +953,9 @@ function buildModeCandidates({
       stuckIndex,
       replacementLabel: label,
       replacementImage: image,
-      replacementId: id
+      replacementId: id,
+      catalog,
+      boards
     });
     const presentedFields = detectClarificationHighRiskFields(
       replaced.sentence,
@@ -1051,7 +1150,9 @@ export function createClarificationModeSession({
       personalPhotos: photoResult.photos,
       relationInfo,
       selectedDay: null,
-      selectedPeriod: null
+      selectedPeriod: null,
+      catalog,
+      boards
     })
   );
 
@@ -1186,7 +1287,9 @@ export function reduceClarificationModeSession(session, action = {}) {
         personalPhotos: session.personalPhotos,
         relationInfo,
         selectedDay: null,
-        selectedPeriod: null
+        selectedPeriod: null,
+        catalog: session.contextRef.catalog,
+        boards: session.contextRef.boards
       })
     );
 

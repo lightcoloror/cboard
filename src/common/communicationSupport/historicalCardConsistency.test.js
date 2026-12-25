@@ -20,7 +20,8 @@ const intl = { messages: zh, formatMessage: ({ id }) => zh[id] || id };
 const care = '/symbols/arasaac/picinterpreter-care';
 const cases = [
   ['冷饮', 'tuyujia-builtin-cold-drink', '/symbols/picom/63000.png', '冷饮'],
-  ['冷水', 'tuyujia-builtin-cold-water', '/symbols/mulberry/cold_drink_2.svg', '冷水'],
+  ['冷水', 'tuyujia-builtin-cold-water', '/symbols/tuyujia/cold-water.svg', '冷水'],
+  ['冰水', 'tuyujia-builtin-ice-water', '/symbols/tuyujia/ice-water.svg', '冰水'],
   ['洗脸', 'tuyujia-builtin-wash-face', '/symbols/picom/59359.png', '洗脸'],
   ['不舒服', 'pi-home-uncomfortable', `${care}/38481.png`, '我不舒服'],
   ['叫医生', 'pi-home-call-doctor', '/symbols/tuyujia/call-doctor.svg', '请叫医生'],
@@ -152,7 +153,8 @@ test('v11 changes only exact old stock discomfort cards on their original boards
 
 test.each([
   ['冷饮', '冷饮料', '冰饮', '冰饮料'],
-  ['冷水', '凉水', '冰水'],
+  ['冷水', '凉水', '凉白开', '常温水'],
+  ['冰水', '冰开水', '加冰水'],
   ['不舒服', '我不舒服', '难受']
 ])('uses the confirmed core image for aliases of %s', (term, ...aliases) => {
   const [, id, image] = cases.find(row => row[0] === term);

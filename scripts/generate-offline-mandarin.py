@@ -30,6 +30,12 @@ BOARDS = {
     "SywlK6Phv6Z": 18,  # Common actions
     "SkNbtaP3vaZ": 12,  # Position
     "tuyujia-reviewed-common-v1": 42,
+    "tyj-clinic-pack-v1": None,
+}
+EXTRA_CORE_TILE_IDS = {
+    "tuyujia-builtin-cold-water",
+    "tuyujia-builtin-ice-water",
+    "tuyujia-builtin-hot-water",
 }
 
 
@@ -60,11 +66,15 @@ def extract():
         chinese = [normalize(label) for label in labels if re.search(r"[\u3400-\u9fff]", label)]
         core.update(chinese[:limit])
         for tile in tiles:
+            if tile.get("id") in EXTRA_CORE_TILE_IDS:
+                label = tile.get("label") or messages.get(tile.get("labelKey"), "")
+                if label:
+                    core.add(normalize(label))
             if tile.get("standaloneVocalization"):
                 label = tile.get("label") or messages[tile["labelKey"]]
                 core.update(map(normalize, (label, tile["vocalization"])))
-    if not 150 <= len(core) <= 260:
-        raise ValueError(f"Core vocabulary outside 150–260 entries: {len(core)}")
+    if not 150 <= len(core) <= 320:
+        raise ValueError(f"Core vocabulary outside 150–320 entries: {len(core)}")
 
     support = ROOT / "src/common/communicationSupport"
     emergency_source = (support / "emergencyCommunication.js").read_text(encoding="utf-8")
@@ -75,14 +85,21 @@ def extract():
     if len(set(emergency)) != 8 or not starters:
         raise ValueError("Could not extract all S02 phrases or the built-in phrase starters")
     floor_holder = load_json(support / "floorHolder.json")["text"]
-    return sorted(core), emergency, starters, floor_holder
+    honest_audio_source = (support / "audioHonestStatus.js").read_text(encoding="utf-8")
+    test_audio_match = re.search(r"TEST_AUDIO_PHRASE\s*=\s*'([^']+)'", honest_audio_source)
+    if not test_audio_match:
+        raise ValueError("Could not extract TEST_AUDIO_PHRASE from audioHonestStatus.js")
+    test_audio = test_audio_match.group(1)
+    return sorted(core), emergency, starters, floor_holder, test_audio
 
 
 def main():
-    core, emergency, starters, floor_holder = extract()
+    core, emergency, starters, floor_holder, test_audio = extract()
     entries = {
         text: hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] + ".mp3"
-        for text in sorted(set(core + emergency + starters + [normalize(floor_holder)]))
+        for text in sorted(
+            set(core + emergency + starters + [normalize(floor_holder), normalize(test_audio)])
+        )
     }
     if len(entries) != len(set(entries.values())):
         raise ValueError("Asset filename collision")

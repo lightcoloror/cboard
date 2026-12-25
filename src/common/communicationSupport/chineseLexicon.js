@@ -644,9 +644,16 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   },
   {
     zh: '冷水',
-    synonyms: ['凉水', '冰水'],
+    synonyms: ['凉水', '凉白开', '凉开水', '常温水'],
     exactOnly: true,
-    automaticLabels: ['冷水', '凉水', '冰水'],
+    automaticLabels: ['冷水', '凉水', '凉白开', '凉开水', '常温水'],
+    category: 'food'
+  },
+  {
+    zh: '冰水',
+    synonyms: ['冰开水', '加冰水', '冰镇水'],
+    exactOnly: true,
+    automaticLabels: ['冰水', '冰开水', '加冰水', '冰镇水'],
     category: 'food'
   },
   {
@@ -815,6 +822,11 @@ const SEGMENTATION_GUARD_TERMS = [
   '调整',
   '靠背',
   '温开水',
+  '凉白开',
+  '凉开水',
+  '常温水',
+  '冰开水',
+  '冰水',
   '冷水',
   '热水',
   '温水',

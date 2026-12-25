@@ -276,7 +276,7 @@ describe('E1 honest audio status and offline audition', () => {
     expect(expectedHash).toBe('752c67bd88b2df9d.mp3');
     expect(staticMandarinEntries['听到了吗']).toBe(expectedHash);
     expect(audioManifest.entries['听到了吗']).toBe(expectedHash);
-    expect(audioManifest.coreCount).toBe(257);
+    expect(audioManifest.coreCount).toBe(297);
 
     const audioPath = path.resolve(
       __dirname,

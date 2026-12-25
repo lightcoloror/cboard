@@ -339,5 +339,18 @@
   "SJi2N0cT7ctb": {
     "version": 15,
     "previous": "/symbols/mulberry/back_ache.svg"
+  },
+  "tuyujia-builtin-cold-water": {
+    "version": 16,
+    "previous": "/symbols/mulberry/cold_drink_2.svg",
+    "priorFields": {
+      "communicationSynonyms": "凉水,冰水",
+      "pictogramProvider": "mulberry",
+      "pictogramOriginalId": "cold_drink_2.svg"
+    }
+  },
+  "tuyujia-builtin-ice-water": {
+    "version": 16,
+    "previous": null
   }
 }

@@ -3993,8 +3993,8 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin: 6px 10px 0;
-  padding: 8px 12px;
+  margin: 4px 10px 0;
+  padding: 6px 12px;
   border-radius: 10px;
   background: #10201d;
   color: #ffffff;
@@ -4008,8 +4008,10 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overflow-anchor: none;
   -webkit-overflow-scrolling: touch;
   padding: 10px 10px calc(28px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-top: 12px;
   scroll-padding-bottom: 24px;
   display: flex;
   flex-direction: column;

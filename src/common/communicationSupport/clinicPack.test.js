@@ -602,4 +602,54 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
       global.fetch = originalFetch;
     }
   });
+
+  test('E3-T05 & Wave 8N P0 offline Mandarin MP3 coverage: all 16 E3 clinic cards and 18 Wave 8N P0 standalone cards map to verified local MP3 assets', () => {
+    const entries = require('../../providers/SpeechProvider/staticMandarinEntries.json');
+    const audioDir = path.join(PUBLIC_DIR, 'audio', 'zh-CN');
+
+    for (const tile of clinicBoard.tiles) {
+      const singlePhrase = getTileSpeechText(tile, false);
+      const seqPhrase = getTileSpeechText(tile, true);
+      for (const phrase of [singlePhrase, seqPhrase]) {
+        const mp3 = entries[phrase];
+        expect(mp3).toMatch(/^[a-f0-9]{16}\.mp3$/);
+        const fullAudioPath = path.join(audioDir, mp3);
+        expect(fs.existsSync(fullAudioPath)).toBe(true);
+        expect(fs.statSync(fullAudioPath).size).toBeGreaterThanOrEqual(700);
+      }
+    }
+
+    const wave8nP0Expectations = [
+      ['SkmWY6DhwpW', 'BkkTVC96QqK-', '我需要吸入器'],
+      ['SywlK6Phv6Z', 'Syn2Q0cp7cYb', '我想睡觉'],
+      ['SkmWY6DhwpW', 'HJ6nNR56m9YW', '我肚子疼'],
+      ['SkmWY6DhwpW', 'Byia409aX9Yb', '我想吐'],
+      ['rJ3FTw2D6b', 'Hkog7A5aQ9Y-', '我这里痒'],
+      ['SkmWY6DhwpW', 'SkgpERq6X9tW', '我这里起疹子了'],
+      ['SkmWY6DhwpW', 'SkYaVRqT7ct-', '我这里有伤口'],
+      ['SkmWY6DhwpW', 'r1mpNRqaX5YZ', '我需要吃药'],
+      ['SkmWY6DhwpW', 'HyDTN05pX9KW', '我要吃药片'],
+      ['SkmWY6DhwpW', 'Hkqp4C5pQqYb', '我需要吸氧'],
+      ['SkmWY6DhwpW', 'Bk3pEC5pXqtW', '帮我量体温'],
+      ['SkmWY6DhwpW', 'rkOpEC9pQcKb', '帮我量血压'],
+      ['SkmWY6DhwpW', 'tuyujia-builtin-hearing-aid', '帮我拿助听器'],
+      ['HkYF6DnP6-', 'tuyujia-builtin-object-heat', '这个很烫'],
+      ['SywlK6Phv6Z', 'tuyujia-builtin-roll-over', '帮我翻身'],
+      ['SywlK6Phv6Z', 'reviewed-action-30117', '我想吃药'],
+      ['SywlK6Phv6Z', 'reviewed-action-7298', '帮我倒水'],
+      ['H1iZY6DnvT-', 'tuyujia-builtin-change-clothes', '帮我换衣服']
+    ];
+
+    for (const [boardId, tileId, expectedVocalization] of wave8nP0Expectations) {
+      const targetBoard = advanced.find(b => b.id === boardId);
+      const tile = targetBoard.tiles.find(t => t.id === tileId);
+      expect(tile).toMatchObject({
+        vocalization: expectedVocalization,
+        standaloneVocalization: true
+      });
+      const mp3 = entries[expectedVocalization];
+      expect(mp3).toMatch(/^[a-f0-9]{16}\.mp3$/);
+      expect(fs.statSync(path.join(audioDir, mp3)).size).toBeGreaterThanOrEqual(700);
+    }
+  });
 });

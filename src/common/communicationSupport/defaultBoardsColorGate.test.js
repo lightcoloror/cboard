@@ -46,7 +46,7 @@ describe('U6-T02 Default 47 boards full pastel color & folder decoupling gate', 
     }
 
     expect(folderCount).toBe(51);
-    expect(cardCount).toBe(968);
+    expect(cardCount).toBe(969);
   });
 
   test('enforces distinct polarity colors for affirmative vs modal vs negation on root, quick-chat, and core-words boards', () => {

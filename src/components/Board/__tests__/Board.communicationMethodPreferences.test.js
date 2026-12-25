@@ -456,6 +456,11 @@ describe('P0 Communication Method Preferences UI & Dual Synthetic Profile Accept
       fewerCandidates: true,
       inputMode: 'scan'
     });
+    expect(reopenedBoardA.instance().isEffectiveScannerActive()).toBe(true);
+    // Task 05 pauses background board Scanner while CandidateSentencesDialog overlay is open
+    expect(reopenedBoardA.find(Scanner).prop('active')).toBe(false);
+    reopenedBoardA.instance().handleCloseCandidates();
+    reopenedBoardA.update();
     expect(reopenedBoardA.find(Scanner).prop('active')).toBe(true);
 
     // Emergency scanner stop immediately drops active profile inputMode back to 'direct' without moving any tiles

@@ -1090,12 +1090,23 @@
           "id": "tuyujia-builtin-cold-water",
           "label": "冷水",
           "vocalization": "冷水",
-          "image": "/symbols/mulberry/cold_drink_2.svg",
+          "image": "/symbols/tuyujia/cold-water.svg",
           "backgroundColor": "#FDE8D0",
           "communicationCategory": "drinks",
-          "communicationSynonyms": "凉水,冰水",
-          "pictogramProvider": "mulberry",
-          "pictogramOriginalId": "cold_drink_2.svg"
+          "communicationSynonyms": "凉水,凉白开,凉开水,常温水",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "cold-water"
+        },
+        {
+          "id": "tuyujia-builtin-ice-water",
+          "label": "冰水",
+          "vocalization": "冰水",
+          "image": "/symbols/tuyujia/ice-water.svg",
+          "backgroundColor": "#FDE8D0",
+          "communicationCategory": "drinks",
+          "communicationSynonyms": "冰开水,加冰水,冰镇水",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "ice-water"
         },
         {
           "id": "tuyujia-builtin-hot-water",
@@ -1466,7 +1477,9 @@
           "labelKey": "symbol.descriptiveTemperature.objectHot",
           "image": "/symbols/mulberry/hot.svg",
           "communicationCategory": "description",
-          "backgroundColor": "#E2EEFB"
+          "backgroundColor": "#E2EEFB",
+          "vocalization": "这个很烫",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "cboard.symbol.excited",
@@ -1862,7 +1875,9 @@
           "labelKey": "symbol.healthcareMedicalConditions.itch",
           "image": "/symbols/mulberry/itch.svg",
           "id": "Hkog7A5aQ9Y-",
-          "backgroundColor": "#FADAD8"
+          "backgroundColor": "#FADAD8",
+          "vocalization": "我这里痒",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareBodyParts.head",
@@ -3188,7 +3203,9 @@
           "labelKey": "symbol.peopleActions.toSleepMale",
           "image": "/symbols/mulberry/sleep_male_,_to.svg",
           "id": "Syn2Q0cp7cYb",
-          "backgroundColor": "#DCF2E1"
+          "backgroundColor": "#DCF2E1",
+          "vocalization": "我想睡觉",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.peopleActions.toWakeUp",
@@ -3392,7 +3409,9 @@
           "image": "/symbols/mulberry/roll_over_,_to.svg",
           "communicationSynonyms": "",
           "communicationCategory": "actions",
-          "backgroundColor": "#DCF2E1"
+          "backgroundColor": "#DCF2E1",
+          "vocalization": "帮我翻身",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-open-door",
@@ -3417,13 +3436,14 @@
         {
           "id": "reviewed-action-30117",
           "label": "吃药",
-          "vocalization": "吃药",
+          "vocalization": "我想吃药",
           "image": "/symbols/arasaac/reviewed-actions/30117.png",
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "actions",
           "communicationSynonyms": "服药",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "30117"
+          "pictogramOriginalId": "30117",
+          "standaloneVocalization": true
         },
         {
           "id": "reviewed-action-29714",
@@ -3438,12 +3458,13 @@
         {
           "id": "reviewed-action-7298",
           "label": "倒水",
-          "vocalization": "倒水",
+          "vocalization": "帮我倒水",
           "image": "/symbols/arasaac/reviewed-actions/7298.png",
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "actions",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "7298"
+          "pictogramOriginalId": "7298",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-spill",
@@ -5053,7 +5074,9 @@
           "id": "HJ6nNR56m9YW",
           "backgroundColor": "#FADAD8",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "28766"
+          "pictogramOriginalId": "28766",
+          "vocalization": "我肚子疼",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.toothache",
@@ -5067,13 +5090,17 @@
           "labelKey": "symbol.healthcareMedicalItems.inhaler",
           "image": "/symbols/mulberry/inhaler.svg",
           "id": "BkkTVC96QqK-",
-          "backgroundColor": "#FDE8D0"
+          "backgroundColor": "#FDE8D0",
+          "vocalization": "我需要吸入器",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.rash",
           "image": "/symbols/mulberry/rash.svg",
           "id": "SkgpERq6X9tW",
-          "backgroundColor": "#FADAD8"
+          "backgroundColor": "#FADAD8",
+          "vocalization": "我这里起疹子了",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.operation",
@@ -5091,7 +5118,9 @@
           "labelKey": "symbol.healthcareMedicalItems.medicine",
           "image": "/symbols/mulberry/medicine.svg",
           "id": "r1mpNRqaX5YZ",
-          "backgroundColor": "#FDE8D0"
+          "backgroundColor": "#FDE8D0",
+          "vocalization": "我需要吃药",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalItems.xray",
@@ -5115,37 +5144,49 @@
           "labelKey": "symbol.healthcareMedicalItems.tablets",
           "image": "/symbols/mulberry/tablets.svg",
           "id": "HyDTN05pX9KW",
-          "backgroundColor": "#FDE8D0"
+          "backgroundColor": "#FDE8D0",
+          "vocalization": "我要吃药片",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.bloodPressure",
           "image": "/symbols/mulberry/blood_pressure.svg",
           "id": "rkOpEC9pQcKb",
-          "backgroundColor": "#FADAD8"
+          "backgroundColor": "#FADAD8",
+          "vocalization": "帮我量血压",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.cut",
           "image": "/symbols/mulberry/cut.svg",
           "id": "SkYaVRqT7ct-",
-          "backgroundColor": "#FADAD8"
+          "backgroundColor": "#FADAD8",
+          "vocalization": "我这里有伤口",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalItems.oxygenMask",
           "image": "/symbols/mulberry/oxygen_mask.svg",
           "id": "Hkqp4C5pQqYb",
-          "backgroundColor": "#FDE8D0"
+          "backgroundColor": "#FDE8D0",
+          "vocalization": "我需要吸氧",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalConditions.toVomit",
           "image": "/symbols/mulberry/vomit_,_to.svg",
           "id": "Byia409aX9Yb",
-          "backgroundColor": "#FADAD8"
+          "backgroundColor": "#FADAD8",
+          "vocalization": "我想吐",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareMedicalItems.thermometer",
           "image": "/symbols/mulberry/thermometer.svg",
           "id": "Bk3pEC5pXqtW",
-          "backgroundColor": "#FDE8D0"
+          "backgroundColor": "#FDE8D0",
+          "vocalization": "帮我量体温",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-hearing-aid",
@@ -5153,7 +5194,9 @@
           "image": "/symbols/mulberry/hearing_aid_1.svg",
           "communicationSynonyms": "",
           "communicationCategory": "objects",
-          "backgroundColor": "#FDE8D0"
+          "backgroundColor": "#FDE8D0",
+          "vocalization": "帮我拿助听器",
+          "standaloneVocalization": true
         },
         {
           "id": "tyj-here-hurts",
@@ -6019,7 +6062,9 @@
           "image": "/symbols/mulberry/change_clothes_,_to.svg",
           "communicationSynonyms": "换件衣服",
           "communicationCategory": "actions",
-          "backgroundColor": "#DCF2E1"
+          "backgroundColor": "#DCF2E1",
+          "vocalization": "帮我换衣服",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-wash-face",
@@ -6480,7 +6525,8 @@
           "communicationSynonyms": "慢一点,慢慢说",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "4676"
+          "pictogramOriginalId": "4676",
+          "standaloneVocalization": true
         },
         {
           "label": "写下来",
@@ -6490,7 +6536,8 @@
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2380"
+          "pictogramOriginalId": "2380",
+          "standaloneVocalization": true
         },
         {
           "label": "指给我看",
@@ -6500,7 +6547,8 @@
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "6612"
+          "pictogramOriginalId": "6612",
+          "standaloneVocalization": true
         },
         {
           "label": "给我选项",
@@ -6511,7 +6559,8 @@
           "communicationSynonyms": "让我选择,给我选择",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "14670"
+          "pictogramOriginalId": "14670",
+          "standaloneVocalization": true
         },
         {
           "label": "等一下",
@@ -6799,7 +6848,9 @@
           "labelKey": "symbol.descriptiveTemperature.objectHot",
           "image": "/symbols/mulberry/hot.svg",
           "communicationCategory": "description",
-          "backgroundColor": "#E2EEFB"
+          "backgroundColor": "#E2EEFB",
+          "vocalization": "这个很烫",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-night-candidate",
@@ -6877,7 +6928,9 @@
           "image": "/symbols/mulberry/roll_over_,_to.svg",
           "communicationSynonyms": "",
           "communicationCategory": "actions",
-          "backgroundColor": "#DCF2E1"
+          "backgroundColor": "#DCF2E1",
+          "vocalization": "帮我翻身",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-open-door",
@@ -6902,13 +6955,14 @@
         {
           "id": "reviewed-action-30117",
           "label": "吃药",
-          "vocalization": "吃药",
+          "vocalization": "我想吃药",
           "image": "/symbols/arasaac/reviewed-actions/30117.png",
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "actions",
           "communicationSynonyms": "服药",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "30117"
+          "pictogramOriginalId": "30117",
+          "standaloneVocalization": true
         },
         {
           "id": "reviewed-action-29714",
@@ -6923,12 +6977,13 @@
         {
           "id": "reviewed-action-7298",
           "label": "倒水",
-          "vocalization": "倒水",
+          "vocalization": "帮我倒水",
           "image": "/symbols/arasaac/reviewed-actions/7298.png",
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "actions",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "7298"
+          "pictogramOriginalId": "7298",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-room",
@@ -6952,7 +7007,9 @@
           "image": "/symbols/mulberry/hearing_aid_1.svg",
           "communicationSynonyms": "",
           "communicationCategory": "objects",
-          "backgroundColor": "#FDE8D0"
+          "backgroundColor": "#FDE8D0",
+          "vocalization": "帮我拿助听器",
+          "standaloneVocalization": true
         },
         {
           "labelKey": "symbol.healthcareGroomingItems.liquidSoap",
@@ -6985,7 +7042,9 @@
           "image": "/symbols/mulberry/change_clothes_,_to.svg",
           "communicationSynonyms": "换件衣服",
           "communicationCategory": "actions",
-          "backgroundColor": "#DCF2E1"
+          "backgroundColor": "#DCF2E1",
+          "vocalization": "帮我换衣服",
+          "standaloneVocalization": true
         },
         {
           "id": "tuyujia-builtin-wash-face",
@@ -7195,7 +7254,8 @@
           "communicationSynonyms": "慢一点,慢慢说",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "4676"
+          "pictogramOriginalId": "4676",
+          "standaloneVocalization": true
         },
         {
           "label": "写下来",
@@ -7205,7 +7265,8 @@
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "2380"
+          "pictogramOriginalId": "2380",
+          "standaloneVocalization": true
         },
         {
           "label": "指给我看",
@@ -7215,7 +7276,8 @@
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "6612"
+          "pictogramOriginalId": "6612",
+          "standaloneVocalization": true
         },
         {
           "label": "给我选项",
@@ -7226,7 +7288,8 @@
           "communicationSynonyms": "让我选择,给我选择",
           "communicationCategory": "repair",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "14670"
+          "pictogramOriginalId": "14670",
+          "standaloneVocalization": true
         },
         {
           "label": "等一下",
@@ -7500,13 +7563,14 @@
         {
           "id": "reviewed-action-30117",
           "label": "吃药",
-          "vocalization": "吃药",
+          "vocalization": "我想吃药",
           "image": "/symbols/arasaac/reviewed-actions/30117.png",
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "actions",
           "communicationSynonyms": "服药",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "30117"
+          "pictogramOriginalId": "30117",
+          "standaloneVocalization": true
         },
         {
           "id": "tyj-clinic-turn-over",

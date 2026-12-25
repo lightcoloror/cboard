@@ -42,7 +42,8 @@ const SymbolSets = {
 const additionalBundledTerms = {
   'tuyujia-builtin-downstairs': ['下楼', '下楼梯', '走下楼梯'],
   'tuyujia-builtin-cold-drink': ['冷饮', '冷饮料', '冰饮', '冰饮料'],
-  'tuyujia-builtin-cold-water': ['冷水', '凉水', '冰水'],
+  'tuyujia-builtin-cold-water': ['冷水', '凉水', '凉白开', '凉开水', '常温水'],
+  'tuyujia-builtin-ice-water': ['冰水', '冰开水', '加冰水', '冰镇水'],
   'pi-home-call-doctor': ['请叫医生', '叫医生', '找医生'],
   'pi-home-call-family': ['请叫家人', '叫家人', '找家人'],
   'tuyujia-hand-to-me': ['递给我', '给我', '拿给我', '递过来'],

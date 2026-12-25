@@ -15,7 +15,13 @@ const PREVIOUS_VOCALIZATIONS = {
   'pi-home-pain': '我痛',
   'pi-quick-pain': '我痛',
   'pi-core-no': '不',
-  'pi-repair-wait': '请等一下'
+  'pi-repair-wait': '请等一下',
+  'pi-repair-slowly': '请说慢一点',
+  'pi-repair-write': '请写下来',
+  'pi-repair-point': '请指给我看',
+  'pi-repair-choices': '请给我选项',
+  'reviewed-action-30117': '吃药',
+  'reviewed-action-7298': '倒水'
 };
 const NEW_CARE_TILE_IDS = new Set(['tyj-feel-cold', 'tyj-here-hurts']);
 export const PAIN_SCALE_TILE_IDS = Object.freeze([
@@ -67,16 +73,17 @@ export function defaultsBeforeClinicPack(defaults) {
   return defaults
     .filter(board => board && board.id !== CLINIC_PACK_BOARD_ID)
     .map(board => {
-      if (board.id !== 'root' && board.id !== 'SkmWY6DhwpW') return board;
+      const preV16 = templateBeforeReview(board, 16);
+      if (preV16.id !== 'root' && preV16.id !== 'SkmWY6DhwpW') return preV16;
       return {
-        ...board,
-        tiles: Array.isArray(board.tiles)
-          ? board.tiles.filter(
+        ...preV16,
+        tiles: Array.isArray(preV16.tiles)
+          ? preV16.tiles.filter(
               tile =>
                 tile?.id !== CLINIC_PACK_ROOT_LINK_ID &&
                 tile?.id !== CLINIC_PACK_MEDICAL_LINK_ID
             )
-          : board.tiles
+          : preV16.tiles
       };
     });
 }
@@ -237,7 +244,11 @@ export function migrateDefaultNurse(state, defaults) {
 }
 
 // Only extend untouched stock boards. Preserve custom layouts and deletions.
-export function migrateDownstairsAndColdDrink(state, defaults) {
+export function migrateDownstairsAndColdDrink(
+  state,
+  defaults,
+  currentDefaults = defaults
+) {
   const boards = state?.board?.boards;
   if (!Array.isArray(boards)) return state;
   const additions = new Map([
@@ -257,15 +268,26 @@ export function migrateDownstairsAndColdDrink(state, defaults) {
     const template = templateBeforeReview(
       defaults.find(item => item.id === board.id)
     );
-    const tile = template?.tiles.find(item => item.id === id);
-    if (
-      !tile ||
-      !areStockTilesModuloColor(
+    const currentStock = Array.isArray(currentDefaults)
+      ? currentDefaults.find(item => item.id === board.id)
+      : null;
+    const matchesLegacyV4 =
+      template &&
+      areStockTilesModuloColor(
         board.tiles,
         template.tiles.filter(item => item.id !== id)
-      )
-    )
-      return board;
+      );
+    const matchesCurrentStock =
+      !matchesLegacyV4 &&
+      currentStock &&
+      areStockTilesModuloColor(
+        board.tiles,
+        currentStock.tiles.filter(item => item.id !== id)
+      );
+    const tile = matchesCurrentStock
+      ? currentStock.tiles.find(item => item.id === id)
+      : template?.tiles.find(item => item.id === id);
+    if (!tile || (!matchesLegacyV4 && !matchesCurrentStock)) return board;
     return { ...board, tiles: [...board.tiles, copy(tile)] };
   });
   if (updated.every((board, i) => board === boards[i])) return state;
@@ -664,6 +686,57 @@ export function migrateDefaultPastelColorScheme(state, defaults) {
     board: {
       ...state.board,
       boards: nextBoards
+    }
+  };
+}
+
+export function migrateIceWaterCard(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards) || !Array.isArray(defaults)) return state;
+  const drinksBoardId = 'HJmKTw2vT-';
+  if (state.board.syncMeta?.[drinksBoardId]?.isDeleted) return state;
+
+  const stock = defaults.find(item => item && item.id === drinksBoardId);
+  const board = boards.find(item => item && item.id === drinksBoardId);
+  if (
+    !stock ||
+    !board ||
+    board.grid ||
+    board.isFixed ||
+    board.email !== stock.email ||
+    !Array.isArray(board.tiles) ||
+    board.tiles.some(tile => tile && tile.id === 'tuyujia-builtin-ice-water')
+  ) {
+    return state;
+  }
+
+  const iceTile = stock.tiles.find(
+    tile => tile && tile.id === 'tuyujia-builtin-ice-water'
+  );
+  const stockBaseTiles = stock.tiles.filter(
+    tile => tile && tile.id !== 'tuyujia-builtin-ice-water'
+  );
+  if (!iceTile || !areStockTilesModuloColor(board.tiles, stockBaseTiles)) {
+    return state;
+  }
+
+  const coldIdx = board.tiles.findIndex(
+    tile => tile && tile.id === 'tuyujia-builtin-cold-water'
+  );
+  if (coldIdx < 0) return state;
+
+  const nextTiles = [
+    ...board.tiles.slice(0, coldIdx + 1),
+    copy(iceTile),
+    ...board.tiles.slice(coldIdx + 1)
+  ];
+  return {
+    ...state,
+    board: {
+      ...state.board,
+      boards: boards.map(item =>
+        item === board ? { ...board, tiles: nextTiles } : item
+      )
     }
   };
 }

@@ -19,14 +19,15 @@ import {
 
 export const EXPRESSION_CLARIFICATION_FOLLOWUP = 'clarification-followup';
 
-const DRINKABLE = /^(水|温水|开水|温开水|凉水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/u;
-const ANY_DRINKABLE_WORDS = /^(水|温水|开水|温开水|凉水|冷水|冰水|热水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/u;
+const DRINKABLE = /^(水|温水|开水|温开水|凉水|凉白开|凉开水|常温水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/u;
+const ANY_DRINKABLE_WORDS = /^(水|温水|开水|温开水|凉水|凉白开|凉开水|常温水|冷水|冰水|冰开水|加冰水|冰镇水|热水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/u;
 const EDIBLE = /^(鸡蛋|苹果|香蕉|面包|米饭|面条|饼干|馒头|包子|橙子|葡萄|鱼|肉|蔬菜|水果)$/u;
 const TRANSFERABLE = /^(杯子|水杯|茶杯|勺子|碗|盘子|书|眼镜|钥匙|手机|耳机|毛巾|瓶子|牙刷|纸巾|笔)$/u;
 const SPILL_WORDS = /^(洒了|洒|洒出来)$/u;
 const DROP_WORDS = /^(掉了|掉|掉下来|掉落)$/u;
 const CANNOT_FIND_WORDS = /^(找不到|找不到了|不见了|丢了)$/u;
-const COLD_WATER_WORDS = /^(冷水|凉水|冰水)$/u;
+const COOL_WATER_WORDS = /^(冷水|凉水|凉白开|凉开水|常温水)$/u;
+const ICE_WATER_WORDS = /^(冰水|冰开水|加冰水|冰镇水)$/u;
 const HOT_WATER_WORDS = /^(热水|开水)$/u;
 const NEGATION_WORDS = /^(不|不要)$/u;
 const DESIRE_WORDS = /^(想|要|想要|需要)$/u;
@@ -147,19 +148,38 @@ export function resolveSupplementedExpressionChoices(output) {
       };
     }
 
-    const coldWater = nonSpeaker.find(label => COLD_WATER_WORDS.test(label));
+    const coolWater = nonSpeaker.find(label => COOL_WATER_WORDS.test(label));
     if (
-      coldWater &&
+      coolWater &&
       nonSpeaker.every(
         label =>
           label === '水' ||
           DESIRE_WORDS.test(label) ||
-          COLD_WATER_WORDS.test(label)
+          COOL_WATER_WORDS.test(label)
       )
     ) {
+      const sentence = `我要${coolWater}。`;
       return {
-        localSentence: '我要冷水。',
-        candidates: ['我要冷水。'],
+        localSentence: sentence,
+        candidates: [sentence],
+        needsPartnerChoice: false
+      };
+    }
+
+    const iceWater = nonSpeaker.find(label => ICE_WATER_WORDS.test(label));
+    if (
+      iceWater &&
+      nonSpeaker.every(
+        label =>
+          label === '水' ||
+          DESIRE_WORDS.test(label) ||
+          ICE_WATER_WORDS.test(label)
+      )
+    ) {
+      const sentence = `我要${iceWater}。`;
+      return {
+        localSentence: sentence,
+        candidates: [sentence],
         needsPartnerChoice: false
       };
     }
@@ -244,17 +264,33 @@ export function resolveSupplementedExpressionChoices(output) {
     }
 
     if (!hasExplicitNegation) {
-      const hasCold = rest.some(label => COLD_WATER_WORDS.test(label));
+      const coolTerm = rest.find(label => COOL_WATER_WORDS.test(label));
       if (
-        hasCold &&
+        coolTerm &&
         rest.every(
           label =>
-            label === '水' || label === '要' || COLD_WATER_WORDS.test(label)
+            label === '水' || label === '要' || COOL_WATER_WORDS.test(label)
         )
       ) {
+        const sentence = `我要${coolTerm}。`;
         return {
-          localSentence: '我要冷水。',
-          candidates: ['我要冷水。'],
+          localSentence: sentence,
+          candidates: [sentence],
+          needsPartnerChoice: false
+        };
+      }
+      const iceTerm = rest.find(label => ICE_WATER_WORDS.test(label));
+      if (
+        iceTerm &&
+        rest.every(
+          label =>
+            label === '水' || label === '要' || ICE_WATER_WORDS.test(label)
+        )
+      ) {
+        const sentence = `我要${iceTerm}。`;
+        return {
+          localSentence: sentence,
+          candidates: [sentence],
           needsPartnerChoice: false
         };
       }
@@ -536,6 +572,13 @@ export function getClarificationSupplementTiles(output, boards, intl) {
           ['tuyujia-builtin-cold-water']
         )
       : null;
+    const iceWater = labels.includes('水')
+      ? findCatalogTileByLabels(
+          catalog,
+          ['冰水'],
+          ['tuyujia-builtin-ice-water']
+        )
+      : null;
     const hotWater = labels.includes('水')
       ? findCatalogTileByLabels(
           catalog,
@@ -559,6 +602,15 @@ export function getClarificationSupplementTiles(output, boards, intl) {
         id: `supplement-${tile.id}`,
         label: '冷水',
         pictures: [{ token: '冷水', image: tile.image }],
+        appendTiles: [tile]
+      });
+    }
+    if (iceWater) {
+      const tile = catalogItemToOutputTile(iceWater, '冰水');
+      supplements.push({
+        id: `supplement-${tile.id}`,
+        label: '冰水',
+        pictures: [{ token: '冰水', image: tile.image }],
         appendTiles: [tile]
       });
     }
@@ -748,7 +800,7 @@ export function getClarificationQuestionExamples(output) {
     if (drink === '水') {
       return [
         '水洒了，还是不想喝水？',
-        '你要冷水，还是想喝热水？',
+        '你要凉白开（冷水），还是冰水或热水？',
         '水洒了吗？'
       ];
     }

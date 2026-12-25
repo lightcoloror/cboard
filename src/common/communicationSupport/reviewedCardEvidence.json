@@ -251,5 +251,75 @@
   "/symbols/tuyujia/folder-supplement.svg": {
     "visualDescription": "冷灰青文件夹夹着一张带太阳与山峰的图卡，右下角配薄荷绿圆形加号徽标，透明背景。",
     "sha256": "122b9d4d4dda273191a82bdba139cbf8a19b090678c31d12d98e50a72837f0a4"
+  },
+  "/symbols/tuyujia/cold-water.svg": {
+    "zh": "冷水",
+    "en": "cold water",
+    "visualDescription": "透明玻璃水杯内盛装清澈淡天蓝平水，右侧配蓝色低温刻度计与微凉下箭头，无橙色饮料、无冰块与雪花。",
+    "category": "drinks",
+    "sha256": "ec4083beb82199fc844c7947670ff53b9c39acdafaf0a5ebc74f6184ead526dc"
+  },
+  "/symbols/tuyujia/ice-water.svg": {
+    "zh": "冰水",
+    "en": "ice water",
+    "visualDescription": "透明玻璃水杯内盛装淡蓝冰水并漂浮两颗立体方冰块，杯壁带冷凝水滴，右上角配深蓝六角雪花。",
+    "category": "drinks",
+    "sha256": "1becfcefeaf3d15f7ef2b00a81660e468779f0341f10b16c9ed866cc01107329"
+  },
+  "/symbols/tuyujia/clinic/clinic-pause.svg": {
+    "zh": "停一下",
+    "en": "pause a moment",
+    "visualDescription": "正面张开的暖肤手掌做暂停手势，右上角配双竖杠暂停符号，透明背景。",
+    "category": "repair",
+    "sha256": "dc1848b5b42b6d4057c6731ea9378d570d6bd087676def758a1753f6967b72ae"
+  },
+  "/symbols/tuyujia/clinic/clinic-dont-understand.svg": {
+    "zh": "听不懂",
+    "en": "do not understand",
+    "visualDescription": "侧脸人耳旁声波线穿过禁止斜杠徽标并连接问号气泡，透明背景。",
+    "category": "repair",
+    "sha256": "df95a26f258c8cfba4a70026c21fb221970757eb5c7fe6a3a0138b7de431db7e"
+  },
+  "/symbols/tuyujia/clinic/clinic-explain.svg": {
+    "zh": "请解释",
+    "en": "please explain",
+    "visualDescription": "左侧问号对话气泡指向右侧亮起小灯泡的说明气泡，透明背景。",
+    "category": "repair",
+    "sha256": "bb1ad611ca2a8de84346b54c2c685c88d24f95f08604b110d652e11b28b0d8e3"
+  },
+  "/symbols/tuyujia/clinic/clinic-turn-over.svg": {
+    "zh": "翻身",
+    "en": "turn over",
+    "visualDescription": "病床床垫上简笔人物向侧卧翻动，上方配弧形回转箭头，透明背景。",
+    "category": "medical",
+    "sha256": "4fa781d29d414aaf91ec94b18592140e3d9b21e10d35446548599965d52daf52"
+  },
+  "/symbols/tuyujia/clinic/clinic-suction.svg": {
+    "zh": "吸痰",
+    "en": "suction sputum",
+    "visualDescription": "半坐侧脸人物口鼻前细软吸管连接右侧简化负压瓶，透明背景。",
+    "category": "medical",
+    "sha256": "dc52fa410b2f98f716dc20257f6c5b54e8d3de69e036565f264fe323efc75d20"
+  },
+  "/symbols/tuyujia/clinic/clinic-register.svg": {
+    "zh": "挂号",
+    "en": "clinic registration",
+    "visualDescription": "窗口递出无个人信息的几何横条挂号小票，透明背景。",
+    "category": "medical",
+    "sha256": "ce04796f52de75b402a26a403b3d86e92bf655e6f6c02bf7d497948af5a68e25"
+  },
+  "/symbols/tuyujia/clinic/clinic-blood-draw.svg": {
+    "zh": "抽血",
+    "en": "blood draw",
+    "visualDescription": "放松伸直的前臂上方靠近简化采血针筒与小圆棉球，透明背景。",
+    "category": "medical",
+    "sha256": "dd00a7d8466bb6b0bcba491085004232f9fb8f6047dd99b27248561c172814a7"
+  },
+  "/symbols/tuyujia/clinic/clinic-iv-drip.svg": {
+    "zh": "输液",
+    "en": "IV drip",
+    "visualDescription": "倒悬透明淡蓝输液袋挂在短杆上，经滴壶软管通向手背固定贴，透明背景。",
+    "category": "medical",
+    "sha256": "ddff41b418c07817a7fb573843eac0628a30c6fbd1c42d4b2fb8a85c89473308"
   }
 }

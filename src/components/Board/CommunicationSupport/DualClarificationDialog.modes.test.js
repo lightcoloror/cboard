@@ -869,4 +869,118 @@ describe('Wave 13C: DualClarificationDialog 5 Explanation Modes, Gates & Indepen
       wrapper.unmount();
     }
   });
+
+  test('Wave 16A-R2 Microfix #1 & #2: preserves 女儿 family icon in confirmed sequence, clears stale contrast cards on mode switch, and resets shallow scrollTop=26 on stop-speech notice', () => {
+    const onPatientConfirm = jest.fn();
+    const daughterItems = [
+      {
+        id: 'slot-tomorrow',
+        label: '明天',
+        image: '/symbols/mulberry/tomorrow.svg'
+      },
+      {
+        id: 'slot-afternoon',
+        label: '下午',
+        image: '/symbols/mulberry/afternoon.svg'
+      },
+      {
+        id: 'slot-daughter',
+        label: '女儿',
+        image: '/symbols/mulberry/daughter.svg'
+      },
+      { id: 'slot-me', label: '我', image: '/symbols/mulberry/me.svg' },
+      { id: 'slot-go', label: '去', image: '/symbols/mulberry/go_,_to.svg' }
+    ];
+    const familyBoards = [
+      {
+        id: 'family-board',
+        name: '家人',
+        tiles: [
+          {
+            id: 'fam-daughter',
+            label: '女儿',
+            image: '/symbols/mulberry/daughter.svg'
+          },
+          { id: 'fam-son', label: '儿子', image: '/symbols/mulberry/son.svg' }
+        ]
+      }
+    ];
+
+    const wrapper = mount(
+      <DualClarificationDialog
+        open
+        sessionId="ui-w16a-microfixes"
+        source="receive"
+        originalItems={daughterItems}
+        originalSentence="明天下午女儿我去"
+        initialStuckIndices={[2]}
+        initialExplanationMode={EXPLANATION_MODE_IDS.relationCard}
+        boards={familyBoards}
+        onSpeak={jest.fn()}
+        onCancelSpeech={jest.fn()}
+        onPatientConfirm={onPatientConfirm}
+        onClose={jest.fn()}
+      />
+    );
+
+    try {
+      // Microfix #2: Simulate shallow scrollTop=26 before clicking 停播 -> resets to 0 so lock icon is never clipped
+      const mainNode = wrapper.find('.DualClarification__main').getDOMNode();
+      mainNode.scrollTop = 26;
+      wrapper
+        .find('button[data-testid="dual-clarify-stop-speech"]')
+        .simulate('click');
+      wrapper.update();
+      expect(mainNode.scrollTop).toBe(0);
+
+      // Deep intentional scroll (>80) is preserved on 停播
+      mainNode.scrollTop = 180;
+      wrapper
+        .find('button[data-testid="dual-clarify-stop-speech"]')
+        .simulate('click');
+      wrapper.update();
+      expect(mainNode.scrollTop).toBe(180);
+
+      // Microfix #1: Caregiver enters contrast "儿子 还是 护工" in relation_card, then switches to object_demo_cue
+      wrapper.find('.DualClarification__partnerInput').simulate('change', {
+        target: { value: '儿子 还是 护工' }
+      });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.update();
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(2);
+
+      wrapper.find('button[data-mode-id="object_demo_cue"]').simulate('click');
+      wrapper.update();
+      // Stale partner contrast cards from relation_card are cleared
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(0);
+
+      // Confirming 女儿 in object_demo_cue retains original /symbols/mulberry/daughter.svg (zero textCard fallback)
+      wrapper
+        .find('button[data-testid="mode-candidate-demo"]')
+        .simulate('click');
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      wrapper.update();
+
+      expect(onPatientConfirm).toHaveBeenCalledTimes(1);
+      const confirmedPayload = onPatientConfirm.mock.calls[0][0];
+      const daughterCard = confirmedPayload.output.find(
+        it => it.label === '女儿'
+      );
+      expect(daughterCard).toMatchObject({
+        label: '女儿',
+        image: '/symbols/mulberry/daughter.svg',
+        textOnly: false
+      });
+      const confirmedSeqImgs = wrapper.find(
+        '.DualClarification__confirmedBox img.DualClarification__sequenceImg'
+      );
+      expect(
+        confirmedSeqImgs.someWhere(
+          n => n.prop('src') === '/symbols/mulberry/daughter.svg'
+        )
+      ).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });

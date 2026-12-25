@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="冷水">
+  <title>冷水</title>
+  <!-- Clear drinking glass filled with plain cool water (no juice color, no ice cubes) -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 28 L30 104 C30.6 109.5 35.2 113 40.8 113 L63.2 113 C68.8 113 73.4 109.5 74 104 L82 28 Z" fill="#EEF7FD"/>
+    <!-- Calm clear sky-blue water body -->
+    <path d="M26.5 52 L32 102 C32.4 106 35.8 109 40.8 109 L63.2 109 C68.2 109 71.6 106 72 102 L77.5 52 Z" fill="#8CCDF5" stroke="none"/>
+    <!-- Calm flat water meniscus (room-temp / cooled boiled water) -->
+    <ellipse cx="52" cy="52" rx="25.5" ry="5.5" fill="#BEE3FB" stroke="#2B6CB0" stroke-width="3"/>
+    <!-- Re-stroke glass walls and rim cleanly over water fill -->
+    <path d="M22 28 L30 104 C30.6 109.5 35.2 113 40.8 113 L63.2 113 C68.8 113 73.4 109.5 74 104 L82 28" fill="none"/>
+    <ellipse cx="52" cy="28" rx="30" ry="6.5" fill="#F6FBFF"/>
+    <!-- Glass reflection highlight -->
+    <line x1="35" y1="62" x2="38" y2="97" stroke="#F8FCFF" stroke-width="3.6"/>
+  </g>
+  <!-- Cool-temperature indicator (low blue column + gentle cooling down arrow, zero ice/snowflake) -->
+  <g stroke="#1A1A1A" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M97 26 C93.7 26 91 28.7 91 32 L91 74.5 C87.9 76.7 86 80.3 86 84.5 C86 91.1 90.9 96.5 97 96.5 C103.1 96.5 108 91.1 108 84.5 C108 80.3 106.1 76.7 103 74.5 L103 32 C103 28.7 100.3 26 97 26 Z" fill="#E2EEFB"/>
+    <!-- Low cool-blue mercury level -->
+    <line x1="97" y1="58" x2="97" y2="83" stroke="#2B6CB0" stroke-width="5.2"/>
+    <circle cx="97" cy="84.5" r="5.8" fill="#2B6CB0" stroke="none"/>
+    <!-- Subtle scale ticks (no numbers/text) -->
+    <line x1="106" y1="38" x2="111" y2="38" stroke-width="2.8"/>
+    <line x1="106" y1="50" x2="110" y2="50" stroke-width="2.8"/>
+    <line x1="106" y1="62" x2="111" y2="62" stroke-width="2.8"/>
+  </g>
+  <!-- Gentle blue cooling arrow -->
+  <g stroke="#2B6CB0" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="117" y1="44" x2="117" y2="68"/>
+    <polyline points="112,62 117,68 122,62"/>
+  </g>
+</svg>

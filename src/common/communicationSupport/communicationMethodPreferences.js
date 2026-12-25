@@ -1,5 +1,16 @@
-import { getCommunicationStorageScopeKey } from './localData';
 import { getPersonalImagePreferencesForIdentity } from './personalImagePreferences';
+
+function getCommunicationStorageScopeKey() {
+  try {
+    const localDataModule = require('./localData');
+    return typeof localDataModule?.getCommunicationStorageScopeKey ===
+      'function'
+      ? localDataModule.getCommunicationStorageScopeKey()
+      : 'local';
+  } catch (_) {
+    return 'local';
+  }
+}
 
 export const COMM_METHOD_PREFS_STORAGE_PREFIX = 'tuyujia-comm-method-prefs:';
 export const COMM_METHOD_ACTIVE_PROFILE_PREFIX =

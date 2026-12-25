@@ -45,7 +45,7 @@ describe('Wave 9 E04 P0 negation polarity preservation', () => {
       {
         id: 'tuyujia-builtin-cold-water',
         label: '冷水',
-        image: '/symbols/mulberry/cold_drink_2.svg'
+        image: '/symbols/tuyujia/cold-water.svg'
       }
     ];
 
@@ -495,5 +495,55 @@ describe('Wave 9 E04 P0 negation polarity preservation', () => {
       })
     );
     c02Wrapper.unmount();
+  });
+
+  test('Wave 16A-R2 Microfix #3 (C08): distinguishes 凉白开/冷水 from 冰水 in expression synthesis without conflating temperature intent', () => {
+    expect(
+      resolveSupplementedExpressionChoices([
+        { id: '1', label: '我' },
+        { id: '2', label: '要' },
+        { id: '3', label: '冷水' }
+      ])
+    ).toEqual({
+      localSentence: '我要冷水。',
+      candidates: ['我要冷水。'],
+      needsPartnerChoice: false
+    });
+
+    expect(
+      resolveSupplementedExpressionChoices([
+        { id: '1', label: '我' },
+        { id: '2', label: '要' },
+        { id: '3', label: '凉白开' }
+      ])
+    ).toEqual({
+      localSentence: '我要凉白开。',
+      candidates: ['我要凉白开。'],
+      needsPartnerChoice: false
+    });
+
+    expect(
+      resolveSupplementedExpressionChoices([
+        { id: '1', label: '我' },
+        { id: '2', label: '要' },
+        { id: '3', label: '冰水' }
+      ])
+    ).toEqual({
+      localSentence: '我要冰水。',
+      candidates: ['我要冰水。'],
+      needsPartnerChoice: false
+    });
+
+    expect(
+      resolveSupplementedExpressionChoices([
+        { id: '1', label: '我' },
+        { id: '2', label: '不要' },
+        { id: '3', label: '冰水' }
+      ])
+    ).toEqual({
+      localSentence: '我不要冰水。',
+      candidates: ['我不要冰水。'],
+      needsPartnerChoice: false
+    });
   });
 });

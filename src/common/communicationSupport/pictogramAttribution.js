@@ -35,7 +35,9 @@ const TUYUJIA_BUNDLED_VECTOR_IDS = [
   'pain-scale-4-severe',
   'pain-scale-5-extreme',
   'pain-scale-unsure',
-  'folder-supplement'
+  'folder-supplement',
+  'cold-water',
+  'ice-water'
 ];
 
 const TUYUJIA_CLINIC_VECTOR_IDS = [

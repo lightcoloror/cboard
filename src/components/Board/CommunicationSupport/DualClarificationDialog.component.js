@@ -268,6 +268,7 @@ export default function DualClarificationDialog({
   const confirmedBoxRef = useRef(null);
   const overturnRef = useRef(null);
   const beforeFlipScrollRef = useRef(null);
+  const prevNoticeRef = useRef('');
   const partnerInputRef = useRef(null);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
@@ -737,6 +738,19 @@ export default function DualClarificationDialog({
     [open, flipped, showFlipPager, options, status]
   );
 
+  useLayoutEffect(
+    () => {
+      const wasEmpty = !prevNoticeRef.current;
+      prevNoticeRef.current = String(notice || '');
+      if (!open || !notice || flipped || status === 'confirmed') return;
+      const main = mainRef.current;
+      if (wasEmpty && main && main.scrollTop > 0 && main.scrollTop <= 80) {
+        main.scrollTop = 0;
+      }
+    },
+    [open, notice, flipped, status]
+  );
+
   function revokeActiveConfirmation(reason) {
     if (contrastGateRef.current?.confirmation) {
       const currentGate = contrastGateRef.current;
@@ -780,6 +794,15 @@ export default function DualClarificationDialog({
       } catch (_) {
         // Offline or restricted Web Speech environments must never throw.
       }
+    }
+    if (
+      !flipped &&
+      status !== 'confirmed' &&
+      mainRef.current &&
+      mainRef.current.scrollTop > 0 &&
+      mainRef.current.scrollTop <= 80
+    ) {
+      mainRef.current.scrollTop = 0;
     }
     setNotice('已停止播报，当前原句与核对进度保持不变。');
   }
@@ -833,9 +856,9 @@ export default function DualClarificationDialog({
     stopLocalAudioAndVoice();
     if (status === 'confirmed' || confirmedActiveRef.current) {
       revokeActiveConfirmation('mode_switch');
-    } else {
-      clearContrastFocus();
     }
+    syncContrastCandidates([]);
+    setOptions([]);
     setPickedIndex(null);
     setModeSession(curr =>
       curr
@@ -853,9 +876,9 @@ export default function DualClarificationDialog({
     stopLocalAudioAndVoice();
     if (status === 'confirmed' || confirmedActiveRef.current) {
       revokeActiveConfirmation('still_unclear');
-    } else {
-      clearContrastFocus();
     }
+    syncContrastCandidates([]);
+    setOptions([]);
     setPickedIndex(null);
     setModeSession(curr =>
       curr

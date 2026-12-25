@@ -11,7 +11,7 @@ const pack = require('../public/audio/zh-CN/manifest.json');
 test('the bundled Mandarin index matches the complete pack and stays within 3.5 MB', () => {
   const index = require('../src/providers/SpeechProvider/staticMandarinEntries.json');
   assert.deepEqual(index, pack.entries);
-  assert(pack.coreCount >= 150 && pack.coreCount <= 260);
+  assert(pack.coreCount >= 150 && pack.coreCount <= 320);
   assert.equal(new Set(pack.emergency).size, 8);
   const files = ['manifest.json', ...Object.values(index)].sort();
   assert.deepEqual(fs.readdirSync(packPath).sort(), files);
@@ -20,8 +20,12 @@ test('the bundled Mandarin index matches the complete pack and stays within 3.5 
   assert.equal(pack.floorHolder, text.normalize('NFKC'));
   for (const phrase of [
     ...pack.emergency, ...pack.starters, pack.floorHolder,
-    '不要', '我这里疼', '请等一下', '我觉得冷', '我觉得热',
-    '我背痛', '我头痛', '我牙痛'
+    '听到了吗', '不要', '我这里疼', '请等一下', '我觉得冷', '我觉得热',
+    '我背痛', '我头痛', '我牙痛',
+    '请停一下', '我听不懂', '请解释一下', '帮我翻身', '帮我吸痰',
+    '我要挂号', '我要抽血', '我要输液',
+    '我需要吸入器', '我想睡觉', '我肚子疼', '我想吃药', '帮我倒水',
+    '冷水', '冰水', '热水'
   ]) assert(index[phrase], `missing static clip for ${phrase}`);
 });
 

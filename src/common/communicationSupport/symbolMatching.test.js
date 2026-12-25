@@ -1008,7 +1008,13 @@ test('downstairs and chilled drinks resolve independently of water and reverse m
     );
   }
   expect(findMatch(matchSegments(['冷水']), '冷水').tile.tile.image).toBe(
-    '/symbols/mulberry/cold_drink_2.svg'
+    '/symbols/tuyujia/cold-water.svg'
+  );
+  expect(findMatch(matchSegments(['凉白开']), '凉白开').tile.tile.image).toBe(
+    '/symbols/tuyujia/cold-water.svg'
+  );
+  expect(findMatch(matchSegments(['冰水']), '冰水').tile.tile.image).toBe(
+    '/symbols/tuyujia/ice-water.svg'
   );
 });
 

@@ -28,6 +28,7 @@ import {
   migrateDefaultClinicPack,
   migrateDefaultPastelColorScheme,
   migrateDefaultSpokenVocabulary,
+  migrateIceWaterCard,
   migrateDefaultMedicalLink,
   migrateConfirmedPictureChoices,
   migrateReviewedPictures,
@@ -183,7 +184,12 @@ export const boardMigrations = {
   2: state => migrateReviewedDefaultGallery(state, previousAdvancedDefaults),
   3: state => migrateDefaultNurse(state, previousAdvancedDefaults),
   4: state => migrateDefaultNurse(state, previousAdvancedDefaults),
-  5: state => migrateDownstairsAndColdDrink(state, previousAdvancedDefaults),
+  5: state =>
+    migrateDownstairsAndColdDrink(
+      state,
+      previousAdvancedDefaults,
+      DEFAULT_BOARDS.advanced
+    ),
   6: state =>
     migrateReviewedPictures(state, [
       ...previousAdvancedDefaults,
@@ -218,11 +224,22 @@ export const boardMigrations = {
   15: state =>
     migrateReviewedPictures(state, advancedDefaultsBeforeClinicPack, 15),
   // Runs idempotently at v16 so both v14/v15 installations and a2a734ba@v15 installations
-  // (which skipped placeholder slot 14) receive pain scale, pastel scheme, and clinic pack.
+  // (which skipped placeholder slot 14) receive spoken polish, cold/ice water distinction,
+  // pain scale, pastel scheme, and clinic pack.
   16: state =>
     migrateDefaultClinicPack(
       migrateDefaultPastelColorScheme(
-        migrateDefaultBodyPainScale(state, DEFAULT_BOARDS.advanced),
+        migrateDefaultBodyPainScale(
+          migrateIceWaterCard(
+            migrateReviewedPictures(
+              migrateDefaultSpokenVocabulary(state, DEFAULT_BOARDS.advanced),
+              DEFAULT_BOARDS.advanced,
+              16
+            ),
+            DEFAULT_BOARDS.advanced
+          ),
+          DEFAULT_BOARDS.advanced
+        ),
         DEFAULT_BOARDS.advanced
       ),
       DEFAULT_BOARDS.advanced

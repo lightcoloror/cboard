@@ -1469,6 +1469,14 @@
         "usage": "card",
         "id": "G13-087-0128",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-repair-wait",
+        "usage": "card",
+        "id": "E3-reused-wait",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -1552,6 +1560,14 @@
         "usage": "card",
         "id": "G08-047-0136",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-drink-water",
+        "usage": "card",
+        "id": "E3-reused-drink-water",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -1593,6 +1609,14 @@
         "usage": "card",
         "id": "G08-003-0140",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-toilet",
+        "usage": "card",
+        "id": "E3-reused-toilet",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -1959,6 +1983,14 @@
         "usage": "card",
         "id": "G04-039-0174",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "reviewed-action-30117",
+        "usage": "card",
+        "id": "E3-reused-medicine",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -13208,15 +13240,19 @@
         "usage": "index",
         "id": "G01-013-1005",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "HJmKTw2vT-",
         "tileId": "tuyujia-builtin-cold-water",
         "usage": "card",
         "id": "G01-013-1006",
-        "decision": "保留原义"
+        "decision": "已换图",
+        "labelIndex": 1
       }
-    ]
+    ],
+    "replacementImage": "/symbols/tuyujia/cold-water.svg"
   },
   "/symbols/mulberry/collar_1.svg": {
     "decision": "保留原义",
@@ -53230,6 +53266,22 @@
         "usage": "index",
         "id": "G07-038-3919",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "root",
+        "tileId": "tyj-clinic-pack-entry",
+        "usage": "navigation",
+        "id": "E3-root-clinic-nav",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "SkmWY6DhwpW",
+        "tileId": "tyj-medical-clinic-entry-v1",
+        "usage": "navigation",
+        "id": "E3-medical-clinic-nav",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -61926,6 +61978,14 @@
         "id": "tuyujia/dont-want-tuyujia-reviewed-common-v1-pi-home-dont-want",
         "decision": "用户确认换图",
         "visual": "clear"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-dont-want",
+        "usage": "card",
+        "id": "E3-reused-dont-want",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -61982,6 +62042,14 @@
         "id": "tuyujia/pain-general-tuyujia-reviewed-common-v1-pi-quick-pain",
         "decision": "用户确认换图",
         "visual": "clear"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-here-hurts",
+        "usage": "card",
+        "id": "E3-reused-here-hurts",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -62038,6 +62106,14 @@
         "id": "tuyujia/call-doctor-tuyujia-reviewed-common-v1-pi-quick-call-doctor",
         "decision": "用户确认换图",
         "visual": "clear"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-call-doctor",
+        "usage": "card",
+        "id": "E3-reused-call-doctor",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -62084,6 +62160,156 @@
         "tileId": "SJi2N0cT7ctb",
         "usage": "card",
         "id": "tuyujia/back-ache-SkmWY6DhwpW-SJi2N0cT7ctb",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/cold-water.svg": {
+    "decision": "用户确认换图",
+    "sha256": "ec4083beb82199fc844c7947670ff53b9c39acdafaf0a5ebc74f6184ead526dc",
+    "visualDescription": "透明玻璃水杯内盛装清澈淡天蓝平水，右侧配蓝色低温刻度计与微凉下箭头，无橙色饮料、无冰块与雪花。",
+    "uses": [
+      {
+        "boardId": "HJmKTw2vT-",
+        "tileId": "tuyujia-builtin-cold-water",
+        "usage": "card",
+        "id": "symbols/tuyujia/cold-water.svg-HJmKTw2vT--tuyujia-builtin-cold-water",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/ice-water.svg": {
+    "decision": "用户确认换图",
+    "sha256": "1becfcefeaf3d15f7ef2b00a81660e468779f0341f10b16c9ed866cc01107329",
+    "visualDescription": "透明玻璃水杯内盛装淡蓝冰水并漂浮两颗立体方冰块，杯壁带冷凝水滴，右上角配深蓝六角雪花。",
+    "uses": [
+      {
+        "boardId": "HJmKTw2vT-",
+        "tileId": "tuyujia-builtin-ice-water",
+        "usage": "card",
+        "id": "symbols/tuyujia/ice-water.svg-HJmKTw2vT--tuyujia-builtin-ice-water",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-pause.svg": {
+    "decision": "用户确认换图",
+    "sha256": "dc1848b5b42b6d4057c6731ea9378d570d6bd087676def758a1753f6967b72ae",
+    "visualDescription": "正面张开的暖肤手掌做暂停手势，右上角配双竖杠暂停符号，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-pause",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-pause.svg-tyj-clinic-pack-v1-tyj-clinic-pause",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-dont-understand.svg": {
+    "decision": "用户确认换图",
+    "sha256": "df95a26f258c8cfba4a70026c21fb221970757eb5c7fe6a3a0138b7de431db7e",
+    "visualDescription": "侧脸人耳旁声波线穿过禁止斜杠徽标并连接问号气泡，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-dont-understand",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-dont-understand.svg-tyj-clinic-pack-v1-tyj-clinic-dont-understand",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-explain.svg": {
+    "decision": "用户确认换图",
+    "sha256": "bb1ad611ca2a8de84346b54c2c685c88d24f95f08604b110d652e11b28b0d8e3",
+    "visualDescription": "左侧问号对话气泡指向右侧亮起小灯泡的说明气泡，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-explain",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-explain.svg-tyj-clinic-pack-v1-tyj-clinic-explain",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-turn-over.svg": {
+    "decision": "用户确认换图",
+    "sha256": "4fa781d29d414aaf91ec94b18592140e3d9b21e10d35446548599965d52daf52",
+    "visualDescription": "病床床垫上简笔人物向侧卧翻动，上方配弧形回转箭头，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-turn-over",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-turn-over.svg-tyj-clinic-pack-v1-tyj-clinic-turn-over",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-suction.svg": {
+    "decision": "用户确认换图",
+    "sha256": "dc52fa410b2f98f716dc20257f6c5b54e8d3de69e036565f264fe323efc75d20",
+    "visualDescription": "半坐侧脸人物口鼻前细软吸管连接右侧简化负压瓶，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-suction",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-suction.svg-tyj-clinic-pack-v1-tyj-clinic-suction",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-register.svg": {
+    "decision": "用户确认换图",
+    "sha256": "ce04796f52de75b402a26a403b3d86e92bf655e6f6c02bf7d497948af5a68e25",
+    "visualDescription": "窗口递出无个人信息的几何横条挂号小票，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-register",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-register.svg-tyj-clinic-pack-v1-tyj-clinic-register",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-blood-draw.svg": {
+    "decision": "用户确认换图",
+    "sha256": "dd00a7d8466bb6b0bcba491085004232f9fb8f6047dd99b27248561c172814a7",
+    "visualDescription": "放松伸直的前臂上方靠近简化采血针筒与小圆棉球，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-blood-draw",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-blood-draw.svg-tyj-clinic-pack-v1-tyj-clinic-blood-draw",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-iv-drip.svg": {
+    "decision": "用户确认换图",
+    "sha256": "ddff41b418c07817a7fb573843eac0628a30c6fbd1c42d4b2fb8a85c89473308",
+    "visualDescription": "倒悬透明淡蓝输液袋挂在短杆上，经滴壶软管通向手背固定贴，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-iv-drip",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-iv-drip.svg-tyj-clinic-pack-v1-tyj-clinic-iv-drip",
         "decision": "用户确认换图",
         "visual": "clear"
       }

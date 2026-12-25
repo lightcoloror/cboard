@@ -15,6 +15,7 @@
   "通用补图": "additional pictures",
   "鸡蛋": "egg",
   "冷水": "cold water",
+  "冰水": "ice water",
   "热水": "hot water",
   "冷饮": "cold drink",
   "夜晚": "night",
@@ -56,5 +57,15 @@
   "有些疼": "moderate pain",
   "很疼": "severe pain",
   "非常疼": "extreme pain",
-  "说不清": "hard to tell"
+  "说不清": "hard to tell",
+  "复诊与住院": "follow-up and inpatient",
+  "停一下": "pause a moment",
+  "听不懂": "do not understand",
+  "请解释": "please explain",
+  "翻身": "turn over",
+  "吸痰": "suction sputum",
+  "挂号": "clinic registration",
+  "抽血": "blood draw",
+  "输液": "IV drip",
+  "疼": "pain"
 }
