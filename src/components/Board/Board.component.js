@@ -117,7 +117,8 @@ import {
   revertPictogramUsage,
   saveCommunicationPreferences,
   skipRemotePreparedBoard,
-  subscribeConversationChanges
+  subscribeConversationChanges,
+  syncHighContrastBodyClass
 } from '../../common/communicationSupport/localData';
 
 const AUXILIARY_SWIPE_THRESHOLD = 12;
@@ -1184,11 +1185,7 @@ export class Board extends Component {
     this.setState({ communicationOverlayOpen });
 
   syncHighContrastBodyClass = enabled => {
-    if (typeof document === 'undefined' || !document.body) return;
-    document.body.classList.toggle(
-      'CommunicationSupportHighContrast',
-      Boolean(enabled)
-    );
+    syncHighContrastBodyClass(this, Boolean(enabled));
   };
 
   handleToggleHighContrast = () => {

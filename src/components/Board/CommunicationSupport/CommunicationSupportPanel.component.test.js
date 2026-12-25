@@ -133,6 +133,8 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   mergeReceiverCorrectionRevocations: jest.fn(),
   approveReceiverCorrection: jest.fn(),
   buildCommunicationCloudSettingsPayload: jest.fn(),
+  COMMUNICATION_PREFERENCES_CHANGED_EVENT:
+    'cboard-communication-preferences-changed',
   confirmReceiverDraft: jest.fn(),
   createLocalExpressionDraft: jest.fn(() => null),
   createReceiverDraft: jest.fn(),
@@ -168,6 +170,10 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   saveExpressionCandidateFeedbackDraft: jest.fn(),
   savePersonalImagePreference: jest.fn(),
   saveCommunicationPreferences: jest.fn(),
+  syncHighContrastBodyClass: (owner, enabled) =>
+    jest
+      .requireActual('../../../common/communicationSupport/localData')
+      .syncHighContrastBodyClass(owner, enabled),
   updateReceiverDraft: jest.fn()
 }));
 

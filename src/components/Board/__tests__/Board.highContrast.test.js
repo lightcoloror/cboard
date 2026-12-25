@@ -312,4 +312,77 @@ describe('E2 outdoor high-contrast large-text mode', () => {
     expect(drawerRowCss).not.toBeNull();
     expect(drawerRowCss[1]).toMatch(/min-height:\s*48px/);
   });
+
+  test('E2-J08: Portal dialog high-contrast rules and CSS variables bind to .CommunicationSupportHighContrast without filters', () => {
+    const boardCss = readCssFile('../Board.css');
+    const portalSelectors = [
+      '.ExpressImeTopBtn',
+      '.ExpressImeModalBtn',
+      '.ExpressImeTopBtn--sos',
+      '.DualClarification__headBtn.ExpressImeTopBtn--sos',
+      '.ExpressImeTopBtn--accent',
+      '.ExpressImeModalBtn--primary',
+      '.ExpressImeModalBtn--confirm',
+      '.ExpressImeModalBtn--clarify',
+      '.ExpressImeModalBtn--clarifyPrimary',
+      '.ExpressImeModalBtn--danger',
+      '.ExpressImeModalBtn--dangerGhost',
+      '.ExpressImeModalBtn--wrong',
+      '.ExpressImeModalBtn--speaking',
+      '.ExpressImeStatusBanner',
+      '.ExpressImeStatusBanner--ok',
+      '.ExpressImeStatusBanner--warn',
+      ':focus-visible'
+    ];
+    portalSelectors.forEach(selector => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      expect(boardCss).toMatch(
+        new RegExp(`\\.CommunicationSupportHighContrast\\s+${escaped}[,\\s{]`)
+      );
+    });
+    expect(boardCss).toMatch(
+      /\.Board--highContrast,\s*\.CommunicationSupportHighContrast\s*\{[^}]*--hc-focus-ring:\s*#0038a8;[^}]*--hc-help-bg:\s*#9b1c1c;[^}]*--hc-help-border:\s*#000000;/
+    );
+
+    const bodyHcRegex = /\.CommunicationSupportHighContrast[^{]*\{([^}]*)\}/g;
+    const bodyHcBlocks = [];
+    let match;
+    while ((match = bodyHcRegex.exec(boardCss)) !== null) {
+      bodyHcBlocks.push(match[0]);
+    }
+    expect(bodyHcBlocks.length).toBeGreaterThan(0);
+    const joined = bodyHcBlocks.join('\n');
+    expect(joined).not.toMatch(/invert\s*\(/i);
+    expect(joined).not.toMatch(/grayscale\s*\(/i);
+    expect(joined).not.toMatch(/hue-rotate\s*\(/i);
+    expect(joined).not.toMatch(/contrast\s*\(/i);
+
+    const rootBoard = defaultBoards.advanced.find(item => item.id === 'root');
+    const wrapper = mount(
+      <MemoryRouter>
+        <Board intl={intlMock} board={rootBoard} boards={[rootBoard]} />
+      </MemoryRouter>
+    );
+    wrapper.find(BoardMenuDrawer).prop('onToggleHighContrast')();
+    wrapper.update();
+    const drawer = mount(
+      <MemoryRouter>
+        <BoardMenuDrawer
+          open
+          onClose={jest.fn()}
+          onSelectGallery={jest.fn()}
+          highContrast
+          onToggleHighContrast={jest.fn()}
+        />
+      </MemoryRouter>
+    );
+    const portalBtn = document.body.querySelector('.ExpressImeTopBtn');
+    expect(portalBtn).not.toBeNull();
+    expect(portalBtn.closest('.Board--highContrast')).toBeNull();
+    expect(
+      portalBtn.closest('.CommunicationSupportHighContrast')
+    ).toBe(document.body);
+    drawer.unmount();
+    wrapper.unmount();
+  });
 });

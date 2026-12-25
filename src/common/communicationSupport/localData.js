@@ -143,6 +143,21 @@ function createDefaultRemotePreparedBoardsStore() {
 export const COMMUNICATION_PREFERENCES_CHANGED_EVENT =
   'cboard-communication-preferences-changed';
 
+const highContrastBodyOwners = new Set();
+
+export function syncHighContrastBodyClass(owner, enabled) {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (enabled) {
+    highContrastBodyOwners.add(owner);
+  } else {
+    highContrastBodyOwners.delete(owner);
+  }
+  document.body.classList.toggle(
+    'CommunicationSupportHighContrast',
+    highContrastBodyOwners.size > 0
+  );
+}
+
 export function buildCommunicationSettingsPayload(savedPhrases, history) {
   return buildCommunicationSupportSettings(savedPhrases, history);
 }

@@ -2136,7 +2136,8 @@ button.Board__releaseTarget .TileShape::before {
   color: #ffdd00;
 }
 
-.Board--highContrast {
+.Board--highContrast,
+.CommunicationSupportHighContrast {
   --hc-bg: #ffffff;
   --hc-ink: #000000;
   --hc-border: #000000;
@@ -2145,6 +2146,9 @@ button.Board__releaseTarget .TileShape::before {
   --hc-label-scale: 1.18;
   --hc-help-bg: #9b1c1c;
   --hc-help-border: #000000;
+}
+
+.Board--highContrast {
   background: var(--hc-bg);
   color: var(--hc-ink);
 }
@@ -2177,7 +2181,9 @@ button.Board__releaseTarget .TileShape::before {
 
 .Board--highContrast .Board__menuBtn,
 .Board--highContrast .ExpressImeTopBtn,
+.CommunicationSupportHighContrast .ExpressImeTopBtn,
 .Board--highContrast .ExpressImeModalBtn,
+.CommunicationSupportHighContrast .ExpressImeModalBtn,
 .Board--highContrast .Board__zoneCItem {
   border: 2px solid #000000;
   color: #000000;
@@ -2187,7 +2193,10 @@ button.Board__releaseTarget .TileShape::before {
 }
 
 .Board--highContrast .ExpressImeTopBtn--sos,
+.CommunicationSupportHighContrast .ExpressImeTopBtn--sos,
 .Board--highContrast .DualClarification__headBtn.ExpressImeTopBtn--sos,
+.CommunicationSupportHighContrast
+  .DualClarification__headBtn.ExpressImeTopBtn--sos,
 .Board--highContrast .Board__receiveSosBtn {
   background: var(--hc-help-bg);
   border: 2.5px solid var(--hc-help-border);
@@ -2195,20 +2204,81 @@ button.Board__releaseTarget .TileShape::before {
   box-shadow: inset 0 0 0 2px #ffffff;
 }
 
-.Board--highContrast .ExpressImeModalBtn--primary {
+.Board--highContrast .ExpressImeTopBtn--accent,
+.CommunicationSupportHighContrast .ExpressImeTopBtn--accent {
+  background: #003f88;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+}
+
+.Board--highContrast .ExpressImeModalBtn--primary,
+.CommunicationSupportHighContrast .ExpressImeModalBtn--primary,
+.Board--highContrast .ExpressImeModalBtn--confirm,
+.CommunicationSupportHighContrast .ExpressImeModalBtn--confirm {
   background: #0b5d2b;
   border: 2.5px solid #000000;
   color: #ffffff;
 }
 
-.Board--highContrast .ExpressImeStatusBanner {
+.Board--highContrast .ExpressImeModalBtn--clarify,
+.CommunicationSupportHighContrast .ExpressImeModalBtn--clarify {
+  background: #ffffff;
+  border: 2.5px solid #000000;
+  color: #003f88;
+}
+
+.Board--highContrast .ExpressImeModalBtn--clarifyPrimary,
+.CommunicationSupportHighContrast .ExpressImeModalBtn--clarifyPrimary {
+  background: #003f88;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+}
+
+.Board--highContrast .ExpressImeModalBtn--danger,
+.CommunicationSupportHighContrast .ExpressImeModalBtn--danger {
+  background: #9b1c1c;
+  border: 2.5px solid #000000;
+  color: #ffffff;
+}
+
+.Board--highContrast .ExpressImeModalBtn--dangerGhost,
+.CommunicationSupportHighContrast .ExpressImeModalBtn--dangerGhost,
+.Board--highContrast .ExpressImeModalBtn--wrong,
+.CommunicationSupportHighContrast .ExpressImeModalBtn--wrong {
+  background: #ffffff;
+  border: 2.5px solid #9b1c1c;
+  color: #9b1c1c;
+}
+
+.Board--highContrast .ExpressImeModalBtn--speaking,
+.CommunicationSupportHighContrast .ExpressImeModalBtn--speaking {
+  background: #9b1c1c !important;
+  border: 2.5px solid #000000 !important;
+  color: #ffffff !important;
+}
+
+.Board--highContrast .ExpressImeStatusBanner,
+.CommunicationSupportHighContrast .ExpressImeStatusBanner {
   background: #ffffff;
   border: 2px solid #000000;
   color: #000000;
   font-size: 14px;
 }
 
-.Board--highContrast :focus-visible {
+.Board--highContrast .ExpressImeStatusBanner--ok,
+.CommunicationSupportHighContrast .ExpressImeStatusBanner--ok {
+  border-left: 6px solid #0b5d2b;
+  color: #000000;
+}
+
+.Board--highContrast .ExpressImeStatusBanner--warn,
+.CommunicationSupportHighContrast .ExpressImeStatusBanner--warn {
+  border-left: 6px solid #ffdd00;
+  color: #000000;
+}
+
+.Board--highContrast :focus-visible,
+.CommunicationSupportHighContrast :focus-visible {
   outline: 3px solid var(--hc-focus-ring);
   outline-offset: 2px;
 }
