@@ -7574,6 +7574,7 @@
         },
         {
           "id": "tyj-clinic-turn-over",
+          "labelKey": "symbol.peopleActions.toRollOver",
           "label": "翻身",
           "vocalization": "帮我翻身",
           "standaloneVocalization": true,
