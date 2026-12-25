@@ -2498,6 +2498,8 @@ function CommunicationSupportWorkspace({
         originalSentence={dualClarifyState?.sentence || ''}
         initialStuckIndices={dualClarifyState?.preMarked || []}
         boards={communicationBoards}
+        personalImagePreferences={personalImagePreferences}
+        identity={personalImageRuntime.identity}
         intl={intl}
         speech={speech}
         onSpeak={onSpeak}
