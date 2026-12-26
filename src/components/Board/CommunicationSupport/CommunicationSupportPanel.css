@@ -4039,6 +4039,13 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   gap: 10px;
 }
 
+@media (max-height: 620px) {
+  .DualClarification__main {
+    gap: 4px;
+    padding-top: 4px;
+  }
+}
+
 .DualClarification__main.is-flipped {
   transform: rotate(180deg);
   touch-action: none;

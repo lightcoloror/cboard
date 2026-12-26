@@ -26,11 +26,12 @@ test.each(['打针', '别打针'])('%s is not an IV drip', text => {
   const { matches } = matchTextToCommunicationTiles(text, boards, { intl });
   const injection = matches.find(item => item.token === '打针');
   expect(injection).toBeDefined();
+  expect(buildReceiverOutputPreview(matches).map(item => item.label).join('')).toBe(text);
   expect(injection.tile?.displayLabel).not.toBe('输液');
   expect(injection.tile?.tile.image || '').not.toContain('clinic-iv-drip');
 });
 
-test.each(['没吃药', '不是头疼是牙疼', '吃药了'])('keeps markers for %s', text => {
+test.each(['没吃药', '不是头疼是牙疼', '吃药了', '药吃过了'])('keeps markers for %s', text => {
   const { matches } = matchTextToCommunicationTiles(text, boards, { intl });
   expect(buildReceiverOutputPreview(matches).map(item => item.label).join('')).toBe(text);
   const output = createCommunicationOutputFromMatches(matches);

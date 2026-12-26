@@ -207,6 +207,8 @@ function normalizeTile(tile, board, intl) {
     ...(isReviewedBackAche ? ['后腰痛', '腰痛', '后背痛'] : [])
   ]);
   const excludeTokens = uniqueStrings([
+    // Previously saved stock boards may still carry the broad IV synonym.
+    ...(tile.image?.endsWith('/clinic-iv-drip.svg') ? ['打针'] : []),
     ...parseHintList(tileMetadata.excludeTokens),
     ...((conceptProfile && conceptProfile.excludeTokens) || [])
   ]);
@@ -1174,7 +1176,7 @@ export function matchCommunicationConceptsToTiles(
 // Keep review rows unresolved (and unsendable) while showing meaning-bearing
 // words in the preview. Never assign a picture or credit a dictionary hit.
 export function needsMeaningPlaceholder(item) {
-  return !item.tile && /^(?:没|没有|未|还没|不是|不|别|勿|不要|而是|是|已经|已|了|过|完|完了|停药|停服)$/u.test(item.token);
+  return !item.tile && /^(?:没|没有|未|还没|不是|不|别|勿|不要|而是|是|已经|已|了|过|完|完了|停药|停服|打针)$/u.test(item.token);
 }
 
 export function createCommunicationOutputFromMatches(matches, options = {}) {

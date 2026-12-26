@@ -5,7 +5,7 @@ export const DOSE_RE = /[零一二两三四五六七八九十百千半\d]+(?:[.�
 
 function medicationActions(text) {
   const actions = [];
-  const mentions = /停(?:服|用)(?:降压药|止痛药|药|胰岛素|胶囊)?|停药|降压药|止痛药|药|胰岛素|胶囊/gu;
+  const mentions = /停(?:服|用)(?:降压药|止痛药|药|胰岛素|胶囊)?|停药|降压药|止痛药|药|胰岛素|胶囊|打针|注射/gu;
   let start = 0;
   let match;
   while ((match = mentions.exec(text))) {
@@ -16,7 +16,9 @@ function medicationActions(text) {
     const modifier = prefix.replace(/(?:吃|服用?|用|打|注射|停止|暂停)[^吃服用打停]*$/u, '');
     const refusal = modifier.match(/(?:不要|不想|不能|不可以|不用|没有|禁止|不|没|别|勿|唔要|唔|冇|未).*$/u);
     const polarity = refusal ? refusal[0] : '';
-    const object = match[0].replace(/^停[服用]?/u, '') || '药';
+    const object = /^(打针|注射)$/u.test(match[0])
+      ? '打针'
+      : match[0].replace(/^停[服用]?/u, '') || '药';
     actions.push([stopped, polarity, object]);
     start = mentions.lastIndex;
   }
