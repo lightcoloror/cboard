@@ -370,8 +370,9 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   > .CommunicationSupportPanel__matchButton {
   order: -2;
 }
-.CommunicationSupportPanel__simpleInputActions
-  > .CommunicationSupportPanel__extraButton {
+.CommunicationSupportPanel__content--receiver
+  .CommunicationSupportPanel__simpleInputActions
+  > button.CommunicationSupportPanel__extraButton {
   order: 5;
   min-height: 48px;
 }
