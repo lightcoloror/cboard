@@ -89,10 +89,13 @@ const BOUNDARY_CHARS = new Set([
   '吧'
 ]);
 
+const QUESTION_TERMS = ['是不是', '要不要', '可不可以', '好不好', '能不能', '行不行'];
 const SEGMENTATION_TERMS = Array.from(
   new Set(
     getChineseCommunicationSegmentationTerms().concat(
       getReviewedArasaacSegmentationTerms(),
+      QUESTION_TERMS,
+      ['或者', '空调', '开窗', '关窗'],
       ['今早', '明早', '昨早', '昨晚', '明晚', '今夜', '明夜'],
       Object.keys(SPLIT_COMPOUNDS)
     )
@@ -115,8 +118,6 @@ function createIntlSegmenter() {
     return null;
   }
 }
-
-const QUESTION_TERMS = ['是不是', '要不要', '可不可以', '好不好'];
 
 const PERSON_REFERENT_TERMS = CHINESE_COMMUNICATION_LEXICON.filter(
   entry => entry.category === 'people'

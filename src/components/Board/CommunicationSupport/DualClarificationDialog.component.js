@@ -487,7 +487,10 @@ export default function DualClarificationDialog({
       }
       const nextSessionKey = sessionKey;
       if (lastSessionKeyRef.current === nextSessionKey) return;
-      if (lastSessionKeyRef.current !== null) stopLocalAudioAndVoice();
+      if (lastSessionKeyRef.current !== null) {
+        if (confirmedActiveRef.current) revokeActiveConfirmation('source_changed');
+        stopLocalAudioAndVoice();
+      }
       lastSessionKeyRef.current = nextSessionKey;
       const resolvedSessionId =
         sessionId || `session-${++fallbackSessionCounter}`;

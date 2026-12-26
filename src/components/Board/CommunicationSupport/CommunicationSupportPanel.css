@@ -4003,6 +4003,20 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   }
 }
 
+@media (max-width: 360px) {
+  .DualClarification__head .DualClarification__title {
+    flex: 1 0 4.2em;
+    white-space: nowrap;
+  }
+
+  .DualClarification__head .DualClarification__headBtn,
+  .DualClarification__head .DualClarification__flipBtn {
+    flex-direction: column;
+    padding: 2px;
+    gap: 1px;
+  }
+}
+
 .DualClarification__flipBtn.is-active {
   background: #12497a;
   border-color: #12497a;

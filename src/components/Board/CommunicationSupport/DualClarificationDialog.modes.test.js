@@ -674,6 +674,9 @@ describe('Wave 13C: DualClarificationDialog 5 Explanation Modes, Gates & Indepen
   });
 
   test.each([
+    ['药不要吃', '吃药，不要喝水'], ['把降压药停了', '吃降压药了'],
+    ['少吃半片药', '吃两片药'], ['一天两次吃药', '一天一次吃药'],
+    ['半小时后吃药', '现在吃药'], ['下午三点半吃药', '上午三点半吃药'],
     ['别打针', '别走'], ['停药', '吃药'], ['停服降压药', '服降压药'],
     ['不要吃药', '吃药不喝水'], ['饭后不要吃两片药', '饭后吃两片药不喝水'],
     ['吃5毫克药', '吃药'], ['吃0.5mg药', '吃药喝一杯水'],
@@ -695,6 +698,26 @@ describe('Wave 13C: DualClarificationDialog 5 Explanation Modes, Gates & Indepen
         wrapper.unmount();
       }
     }
+  });
+
+  test('changing the source withdraws a confirmed result before close', () => {
+    const confirm = jest.fn();
+    const overturn = jest.fn();
+    const wrapper = mount(<DualClarificationDialog open sessionId="same" source="express"
+      originalItems={[{ label: '喝水' }]} originalSentence="喝水"
+      onPatientConfirm={confirm} onPatientOverturn={overturn} onClose={jest.fn()} />);
+    try {
+      wrapper.find('.DualClarification__partnerInput').simulate('change', { target: { value: '喝水 还是 回家' } });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.find('.DualClarification__optCard').first().simulate('click');
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      expect(confirm).toHaveBeenCalledTimes(1);
+      act(() => { wrapper.setProps({ originalItems: [{ label: '不要吃药' }], originalSentence: '不要吃药' }); });
+      wrapper.update();
+      wrapper.find('button[aria-label="返回原页面"]').simulate('click');
+      expect(overturn).toHaveBeenCalledTimes(1);
+      expect(overturn).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'same', reason: 'source_changed' }));
+    } finally { wrapper.unmount(); }
   });
 
   test('same session cannot confirm a card after original replacement', () => {
@@ -877,12 +900,14 @@ describe('Wave 13C: DualClarificationDialog 5 Explanation Modes, Gates & Indepen
 
       // 4) All required high-risk fields (negation + medication + quantity) preserved -> allowed
       submitAndTryConfirmFirst('不要吃一片降压药 还是 不要吃两片降压药');
+      expect(onPatientConfirm).not.toHaveBeenCalled();
+      submitAndTryConfirmFirst('不要服两片降压药 还是 不要吃两片降压药');
       expect(onPatientConfirm).toHaveBeenCalledTimes(1);
       const firstReceipt =
         onPatientConfirm.mock.calls[0][0].confirmationReceipt;
       expect(onPatientConfirm).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          sentence: '饭后 不要吃一片降压药'
+          sentence: '饭后 不要服两片降压药'
         })
       );
 

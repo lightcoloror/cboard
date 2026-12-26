@@ -1593,9 +1593,8 @@ export class Board extends Component {
     if (this.props.deactivateScanner) {
       this.props.deactivateScanner();
     }
-    if (!this.props.scannerSettings?.active) {
-      setCommunicationMethodScannerOwner(false);
-    }
+    // active=false can precede a pending start. Release ownership only
+    // on the active -> inactive acknowledgement in componentDidUpdate.
     if (this.state.commMethodPrefs?.inputMode === 'scan') {
       let updated;
       this._handlingDeactivateScanner = true;

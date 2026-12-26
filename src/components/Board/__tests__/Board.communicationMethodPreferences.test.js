@@ -648,7 +648,7 @@ describe('P0 Communication Method Preferences UI & Dual Synthetic Profile Accept
     passportWrap.unmount();
   });
 
-  test('late scanner activation is stopped and stays suppressed across remount', () => {
+  test.each([false, true])('late scanner activation stays suppressed across remount (emergency stop %s)', emergency => {
     switchCommunicationMethodProfile('profile-a');
     saveCommunicationMethodPreferences({ inputMode: 'scan' }, { profileId: 'profile-a' });
     const activateScanner = jest.fn();
@@ -660,9 +660,10 @@ describe('P0 Communication Method Preferences UI & Dual Synthetic Profile Accept
       onAddRemoveColumn={() => {}} onAddRemoveRow={() => {}} />);
     const first = mountBoard(false);
     expect(activateScanner).toHaveBeenCalledTimes(1);
+    if (emergency) first.instance().handleDeactivateScanner(false);
     switchCommunicationMethodProfile('profile-b');
     first.setProps({ scannerSettings: { active: true } });
-    expect(deactivateScanner).toHaveBeenCalledTimes(1);
+    expect(deactivateScanner).toHaveBeenCalledTimes(emergency ? 2 : 1);
     expect(first.find(Scanner).prop('active')).toBe(false);
     first.unmount();
     const second = mountBoard(true);

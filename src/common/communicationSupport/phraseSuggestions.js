@@ -616,6 +616,26 @@ export function renderLocationSentence(labels, personId) {
 
 export function buildPartnerExpressionChoices(output, findEntry) {
   const labels = output.map(item => item.label.trim());
+  // A comma on both sides marks a self-correction. Never fuse 不 with
+  // the following 要 across this boundary or silently pick a temperature.
+  const correction = labels.join('').match(/^(.+?)[，,]不[，,](要.+)$/u);
+  if (correction) {
+    return {
+      localSentence: correction[1] + '，改口：' + correction[2].replace(/[。.]?$/, '。'),
+      candidates: [],
+      needsPartnerChoice: true
+    };
+  }
+  if (labels[0] === '不要' && labels[1] === '不要' && labels.length > 2) {
+    // Repeated refusals may also be a double negative. Display the
+    // refusal once, but require clarification before offering a candidate.
+    const text = labels.slice(1).join('');
+    return {
+      localSentence: /[。.!！?？]$/.test(text) ? text : text + '。',
+      candidates: [],
+      needsPartnerChoice: true
+    };
+  }
   if (output.some(item => item.unresolvedMeaning)) {
     return { localSentence: labels.join(''), candidates: [], needsPartnerChoice: true };
   }
@@ -637,7 +657,8 @@ export function buildPartnerExpressionChoices(output, findEntry) {
       )
       .join('');
   const last = labels[labels.length - 1];
-  const localSentence = !text || /[。.!！?？]$/.test(text) ? text : `${text}。`;
+  const ending = /^(?:吗|能不能|可不可以|好不好|行不行|要不要|是不是)$/.test(last) ? '？' : '。';
+  const localSentence = !text || /[。.!！?？]$/.test(text) ? text : text + ending;
   const unresolvedPossession =
     (labels.length === 1 && standalonePossessive.test(last)) ||
     (labels.length === 2 && isPerson(0) && last === '的');

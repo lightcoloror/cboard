@@ -36,6 +36,8 @@ import {
   isPrivatePerson
 } from './personalPeople';
 
+import { supplementalImage } from './supplementalImages';
+
 const NEGATION_PREFIXES = ['不', '没', '别', '勿', '莫', '未'];
 // Do not let picture availability change grammatical relationships on either
 // side of a boundary. Repairing character fragments remains available elsewhere.
@@ -1090,8 +1092,27 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
   ).map((item, index) =>
     beforeMemory[index].personalReference ? beforeMemory[index] : item
   );
-  // AI-provided boundaries and correction memory must obey the same person
-  // context guard as local segmentation: 帮我 / 的 / 女儿 is not help-me.
+  // The extra vocabulary belongs to the Universal Core board in the
+  // default combined set. A standalone advanced board has a narrower
+  // reviewed inventory and must still surface its missing-picture prompts.
+  const combinedStock = coreWant && coreRefusal &&
+    boards.some(board => board.id === 'jjmlUcQs19');
+  if (combinedStock) {
+    matches = matches.map((item, index) => {
+      if (item.personalReference || item.source === 'corrected' ||
+          item.source === 'manual' || item.matchType === 'manual') return item;
+      const image = supplementalImage(item, index, matches);
+      if (!image) return item;
+      const id = 'tyj-word-' + item.token + '-' + image.split('/').pop();
+      const tile = normalizeTile(
+        { id, image, label: item.token, vocalization: item.token },
+        { id: 'tyj-words', name: '常用词' },
+        options.intl
+      );
+      return { ...item, tile, matchType: 'exact' };
+    });
+  }
+  // Context guards also apply to supplementary and learned pictures.
   matches = applyCommunicationContextGuards(matches, catalog);
   if (matches.map(item => item.token).join('') === text) {
     let cursor = 0;
@@ -1100,6 +1121,7 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
       cursor += Array.from(item.token).length;
       return {
         ...item,
+        ...(combinedStock ? { stockSource: true } : {}),
         sourceSpan: { start, end: cursor, offsetUnit: 'unicode-code-point' }
       };
     });
@@ -1176,7 +1198,7 @@ export function matchCommunicationConceptsToTiles(
 // Keep review rows unresolved (and unsendable) while showing meaning-bearing
 // words in the preview. Never assign a picture or credit a dictionary hit.
 function needsMeaningPlaceholder(item) {
-  return !item.tile && /^(?:没|没有|未|还没|不是|不|别|勿|不要|而是|是|已经|已|了|过|完|完了|停药|停服|打针)$/u.test(item.token);
+  return !item.tile && /^(?:不用|不能|不只|唔|没|没有|未|还没|不是|不|别|勿|不要|而是|是|已经|已|了|过|完|完了|停药|停服|打针)$/u.test(item.token);
 }
 
 export function createCommunicationOutputFromMatches(matches, options = {}) {
@@ -1184,6 +1206,8 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
   return (matches || [])
     .filter(
       item =>
+        (item.stockSource && !item.tile && /[一-鿿0-9℃]/u.test(item.token)) ||
+        (item.stockSource && /[\n\r]/.test(item.token)) ||
         needsMeaningPlaceholder(item) ||
         (item.tile && !(item.tile.textOnly && !String(item.token || '').trim()))
     )
@@ -1199,10 +1223,11 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
         };
       }
       if (item.tile.textOnly) {
+        const label = /[\n\r]/.test(item.token) ? '，' : item.token;
         return {
           id: item.tile.id,
-          label: item.token,
-          vocalization: item.token,
+          label,
+          vocalization: label,
           image: '',
           textOnly: true
         };
@@ -1219,9 +1244,10 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
       const attribution = getPictogramAttribution(item.tile);
       // Receiving words and choosing a picture are separate operations. Only
       // an explicit manual replacement may change the received utterance.
-      // Expression-board callers keep their existing tile utterances.
+      // Preserve typed words on stock boards too: a card's standalone
+      // subject or politeness prefix can conflict with its sentence.
       const preserveSource =
-        receiverOutput &&
+        (receiverOutput || item.stockSource) &&
         item.matchType !== 'manual' &&
         item.source !== 'manual' &&
         item.source !== 'corrected' &&
@@ -1230,6 +1256,8 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
 
       return {
         id: item.tile.id,
+        ...(item.token === '没' && item.tile.id.startsWith('tyj-word-')
+          ? { unresolvedMeaning: true } : {}),
         image: item.tile.tile.image,
         mediaType: item.tile.tile.mediaType,
         video: item.tile.tile.video,
