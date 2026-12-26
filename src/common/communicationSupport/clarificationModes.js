@@ -1,3 +1,4 @@
+import { CLOCK_RE, DOSE_RE } from './medicationScope';
 import {
   CONFIRMATION_STATUS,
   HIGH_RISK_FIELDS,
@@ -92,8 +93,8 @@ const TOMORROW_RE = /(?:明天|明早|明晚)/u;
 const TODAY_RE = /(?:今天|今早|今晚)/u;
 
 const BENIGN_NEGATION_RE = /(?:没关系|没事|没问题|没有问题|不客气|不用谢|不用客气|不好意思|唔好意思|唔该|冇问题|冇事|没错|不错)/gu;
-const NEGATION_TOKEN_RE = /(不要再|不想|不要|不能|不可以|不是|不对|没有|不用|别|勿|暂停|停止|禁止|唔要|唔|冇|没|不)/u;
-const MEDICATION_RE = /(?:吃药|服药|药片|药盒|药水|胶囊|胰岛素|降压药|止痛药|药)/u;
+const NEGATION_TOKEN_RE = /(不要再|不想|不要|不能|不可以|不是|不对|没有|不用|别|勿|停药|停服|停用(?=.*药)|暂停|停止|禁止|唔要|唔|冇|没|不)/u;
+const MEDICATION_RE = /(?:停服|吃药|服药|药片|药盒|药水|胶囊|胰岛素|降压药|止痛药|药)/u;
 const QUANTITY_RE = /(?:[零一二两三四五六七八九十百千半0-9]+\s*(?:个|杯|块|片|粒|丸|碗|口|次|只|张|瓶|份|双|滴|勺|毫升|天))/u;
 
 const RELATION_TERM_RE = /(女儿|儿子|老伴|护工|爸爸|爸|父亲|妈妈|妈|母亲|哥哥|哥|姐姐|姐|弟弟|弟|妹妹|妹|老公|老婆|丈夫|妻子|伴侣|媳妇|儿媳|女婿|爷爷|奶奶|外公|外婆|公公|婆婆|姥姥|姥爷|叔叔|伯伯|舅舅|阿姨|姑姑|姨妈|孙子|孙女|外孙|外孙女|保姆|护士|医生|家人)/u;
@@ -143,10 +144,10 @@ export function detectClarificationHighRiskFields(text, items = []) {
   if (MEDICATION_RE.test(combined)) {
     fields.push('medication');
   }
-  if (QUANTITY_RE.test(combined)) {
+  if (QUANTITY_RE.test(combined) || DOSE_RE.test(combined)) {
     fields.push('quantity');
   }
-  if (COMPOUND_TEMPORAL_RE.test(combined)) {
+  if (COMPOUND_TEMPORAL_RE.test(combined) || CLOCK_RE.test(combined)) {
     fields.push('temporal');
   }
   return fields;

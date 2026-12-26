@@ -105,6 +105,8 @@ export default function EmergencyCommunicationDialog({
   return (
     <Dialog
       {...instantBoardDialog}
+      // Keep transient scanner notifications behind urgent actions.
+      style={{ zIndex: 1500 }}
       transitionDuration={0}
       fullScreen
       PaperProps={{

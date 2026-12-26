@@ -673,6 +673,52 @@ describe('Wave 13C: DualClarificationDialog 5 Explanation Modes, Gates & Indepen
     }
   });
 
+  test.each([
+    ['停药', '吃药'], ['停服降压药', '服降压药'],
+    ['不要吃药', '吃药不喝水'], ['饭后不要吃两片药', '饭后吃两片药不喝水'],
+    ['吃5毫克药', '吃药'], ['吃0.5mg药', '吃药喝一杯水'],
+    ['八点吃药', '吃药'], ['08:30吃药', '饭后吃药']
+  ])('blocks unsafe contrast %s → %s in whole and slot', (source, term) => {
+    for (const indices of [[], [0]]) {
+      const confirm = jest.fn();
+      const wrapper = mount(<DualClarificationDialog open sessionId="risk" source="express"
+        originalItems={[{ label: source }]} originalSentence={source}
+        initialStuckIndices={indices} onPatientConfirm={confirm} onClose={jest.fn()} />);
+      try {
+        wrapper.find('.DualClarification__partnerInput').simulate('change', { target: { value: term + ' 还是 回家' } });
+        wrapper.find('.DualClarification__partnerSend').simulate('click');
+        wrapper.find('.DualClarification__optCard').first().simulate('click');
+        wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+        expect(confirm).not.toHaveBeenCalled();
+        expect(wrapper.find('.DualClarification__safeNotice').text()).toContain('否定');
+      } finally {
+        wrapper.unmount();
+      }
+    }
+  });
+
+  test('same session cannot confirm a card after original replacement', () => {
+    const confirm = jest.fn();
+    const wrapper = mount(<DualClarificationDialog open sessionId="same" source="express"
+      originalItems={[{ label: '喝水' }]} originalSentence="喝水"
+      onPatientConfirm={confirm} onClose={jest.fn()} />);
+    try {
+      wrapper.find('.DualClarification__partnerInput').simulate('change', { target: { value: '喝水 还是 回家' } });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.find('.DualClarification__optCard').first().simulate('click');
+      const staleConfirm = wrapper.find('.DualClarification__keyBtn--yes').prop('onClick');
+      act(() => {
+        wrapper.setProps({ originalItems: [{ label: '不要吃药' }], originalSentence: '不要吃药' });
+      });
+      wrapper.update();
+      expect(wrapper.find('.DualClarification__optCard')).toHaveLength(0);
+      staleConfirm();
+      expect(confirm).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('Wave 13L P1-A2 (wholeSentence): blocks partner contrast confirmation when negation is dropped ("去医院 还是 回家") and allows only after negation is restored across persistent revisions', () => {
     const onPatientConfirm = jest.fn();
     const negItems = [

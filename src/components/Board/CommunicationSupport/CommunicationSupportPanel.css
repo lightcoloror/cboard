@@ -373,6 +373,7 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
 .CommunicationSupportPanel__simpleInputActions
   > .CommunicationSupportPanel__extraButton {
   order: 5;
+  min-height: 48px;
 }
 .CommunicationSupportPanel__simpleInputActions:not(.is-expanded)
   > button:not(.CommunicationSupportPanel__voiceButton):not(.CommunicationSupportPanel__typingButton):not(.CommunicationSupportPanel__matchButton):not(.CommunicationSupportPanel__extraButton) {
@@ -892,6 +893,11 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
 .CommunicationSupportPanel__managementScreen {
   box-sizing: border-box;
   background: #f7f9fb;
+}
+
+.CommunicationSupportPanel__managementTabs > button {
+  min-height: 48px;
+  min-width: 48px;
 }
 
 .CommunicationSupportPanel__managementTabs,

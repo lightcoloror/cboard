@@ -648,6 +648,30 @@ describe('P0 Communication Method Preferences UI & Dual Synthetic Profile Accept
     passportWrap.unmount();
   });
 
+  test('late scanner activation is stopped and stays suppressed across remount', () => {
+    switchCommunicationMethodProfile('profile-a');
+    saveCommunicationMethodPreferences({ inputMode: 'scan' }, { profileId: 'profile-a' });
+    const activateScanner = jest.fn();
+    const deactivateScanner = jest.fn();
+    const mountBoard = active => shallow(<Board intl={intlMock} initialCoreMode="express"
+      board={createFamiliarBoardFixture({ isFixed: false })}
+      scannerSettings={{ active, delay: 2000, strategy: 'automatic' }}
+      activateScanner={activateScanner} deactivateScanner={deactivateScanner}
+      onAddRemoveColumn={() => {}} onAddRemoveRow={() => {}} />);
+    const first = mountBoard(false);
+    expect(activateScanner).toHaveBeenCalledTimes(1);
+    switchCommunicationMethodProfile('profile-b');
+    first.setProps({ scannerSettings: { active: true } });
+    expect(deactivateScanner).toHaveBeenCalledTimes(1);
+    expect(first.find(Scanner).prop('active')).toBe(false);
+    first.unmount();
+    const second = mountBoard(true);
+    expect(second.find(Scanner).prop('active')).toBe(false);
+    second.setProps({ scannerSettings: { active: false } });
+    expect(isCommunicationMethodScannerOwner()).toBe(false);
+    second.unmount();
+  });
+
   test('P0-1 regression: switching from scan profile to unsaved profile or resetting scan profile stops scanner without cross-profile bleed, while preserving system scanning', () => {
     const board = createFamiliarBoardFixture({ isFixed: false });
     const activateScanner = jest.fn();

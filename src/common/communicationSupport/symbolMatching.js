@@ -1171,14 +1171,31 @@ export function matchCommunicationConceptsToTiles(
   };
 }
 
+// Keep review rows unresolved (and unsendable) while showing meaning-bearing
+// words in the preview. Never assign a picture or credit a dictionary hit.
+export function needsMeaningPlaceholder(item) {
+  return !item.tile && /^(?:没|没有|未|还没|不是|不|别|勿|不要|而是|是|已经|已|了|过|完|完了|停药|停服)$/u.test(item.token);
+}
+
 export function createCommunicationOutputFromMatches(matches, options = {}) {
   const receiverOutput = options.preserveAutomaticSource === true;
   return (matches || [])
     .filter(
       item =>
-        item.tile && !(item.tile.textOnly && !String(item.token || '').trim())
+        needsMeaningPlaceholder(item) ||
+        (item.tile && !(item.tile.textOnly && !String(item.token || '').trim()))
     )
-    .map(item => {
+    .map((item, index) => {
+      if (!item.tile) {
+        return {
+          id: item.id || 'unresolved-' + (item.sourceSpan?.start ?? index),
+          label: item.token,
+          vocalization: item.token,
+          image: '',
+          textOnly: true,
+          unresolvedMeaning: true
+        };
+      }
       if (item.tile.textOnly) {
         return {
           id: item.tile.id,

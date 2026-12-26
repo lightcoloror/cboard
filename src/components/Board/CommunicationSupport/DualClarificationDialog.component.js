@@ -7,6 +7,7 @@ import React, {
   useState
 } from 'react';
 import PropTypes from 'prop-types';
+import useMediaQuery from '@material-ui/core/useMediaQuery';
 import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from '../BoardMotionDialog';
 import {
@@ -254,7 +255,9 @@ export default function DualClarificationDialog({
   const [confirmedItem, setConfirmedItem] = useState(null);
   const [notice, setNotice] = useState('');
   const [partnerExpanded, setPartnerExpanded] = useState(false);
+  const compactScreen = useMediaQuery('(max-height: 620px)');
   const canAutoCollapsePartner =
+    compactScreen ||
     status === 'confirmed' ||
     (flipped && (options.length > 0 || Boolean(modeSession)));
   const shouldCollapsePartner = canAutoCollapsePartner && !partnerExpanded;
@@ -343,6 +346,11 @@ export default function DualClarificationDialog({
   const effectiveOriginalItems =
     normalizedOriginal.length > 0 ? normalizedOriginal : derivedSentenceItems;
 
+  const sourceSentence = originalSentence || effectiveOriginalItems.map(item => item.label).join('');
+  const sessionKey = JSON.stringify([
+    sessionId, sourceSentence,
+    effectiveOriginalItems.map(({ sourceIndex, id, label, image }) => [sourceIndex, id, label, image])
+  ]);
   const requiredHighRiskFields = useMemo(
     () =>
       detectClarificationHighRiskFields(
@@ -375,13 +383,14 @@ export default function DualClarificationDialog({
           revision: currentGate.revision,
           eventId: nextContrastEventId('candidates'),
           snapshot: {
+            originalSentence: sourceSentence,
             candidates: candidateList,
             requiredFields: fields
           }
         })
       );
     },
-    [commitContrastGate, nextContrastEventId, requiredHighRiskFields]
+    [commitContrastGate, nextContrastEventId, requiredHighRiskFields, sourceSentence]
   );
 
   const clearContrastFocus = useCallback(
@@ -476,7 +485,7 @@ export default function DualClarificationDialog({
         lastSessionKeyRef.current = null;
         return;
       }
-      const nextSessionKey = sessionId || '__opened__';
+      const nextSessionKey = sessionKey;
       if (lastSessionKeyRef.current === nextSessionKey) return;
       if (lastSessionKeyRef.current !== null) stopLocalAudioAndVoice();
       lastSessionKeyRef.current = nextSessionKey;
@@ -536,6 +545,7 @@ export default function DualClarificationDialog({
     [
       open,
       sessionId,
+      sessionKey,
       initialStuckIndices,
       initialExplanationMode,
       effectiveOriginalItems,
@@ -1068,7 +1078,7 @@ export default function DualClarificationDialog({
   const activePendingChoice = pickedOption || focusedModeCandidate;
 
   function handleConfirmYes() {
-    if (!activePendingChoice || confirmedActiveRef.current) return;
+    if (lastSessionKeyRef.current !== sessionKey || !activePendingChoice || confirmedActiveRef.current) return;
     stopLocalAudioAndVoice();
 
     if (pickedOption) {
@@ -1090,7 +1100,7 @@ export default function DualClarificationDialog({
       if (!gateResult.allowed) {
         setNotice(
           gateResult.reason === 'high_risk_fields_incomplete'
-            ? '对比选项漏掉了原话中的否定、用药或数量关键信息，请补全后再确认。'
+            ? '对比选项漏掉了原话中的否定、用药、数量或时间关键信息，请补全后再确认。'
             : '确认未通过安全核对，请重新点选后再试。'
         );
         return;

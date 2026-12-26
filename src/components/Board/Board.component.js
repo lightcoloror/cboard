@@ -576,6 +576,15 @@ export class Board extends Component {
     }
 
     if (
+      !previousProps.scannerSettings?.active &&
+      this.props.scannerSettings?.active &&
+      this.state.commMethodPrefs?.inputMode === 'direct' &&
+      isCommunicationMethodScannerOwner()
+    ) {
+      this.props.deactivateScanner?.();
+    }
+
+    if (
       previousProps.scannerSettings?.active &&
       !this.props.scannerSettings?.active &&
       this.state.commMethodPrefs?.inputMode !== 'scan'
@@ -1510,9 +1519,9 @@ export class Board extends Component {
     if (shouldDeactivate) {
       if (this.props.scannerSettings?.active && this.props.deactivateScanner) {
         this.props.deactivateScanner();
-      } else if (!this.props.scannerSettings?.active) {
-        setCommunicationMethodScannerOwner(false);
       }
+      // Keep ownership across remounts until Redux acknowledges deactivation.
+      // An activation requested by the previous profile can still arrive.
     }
   };
 

@@ -508,7 +508,11 @@ export function evaluateClarificationHighlightSignal(
   output,
   candidateSentences = []
 ) {
-  const labels = normalizeExpressionOutput(output).map(item => item.label);
+  const normalized = normalizeExpressionOutput(output);
+  if (normalized.some(item => item.unresolvedMeaning)) {
+    return { shouldHighlight: true, reason: 'polarity-conflict', hintText: '原话还有词没配图，请一起核对意思' };
+  }
+  const labels = normalized.map(item => item.label);
   if (labels.length < 2) {
     return { shouldHighlight: false, reason: null, hintText: '' };
   }

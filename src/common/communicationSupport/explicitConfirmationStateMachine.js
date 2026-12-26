@@ -1,3 +1,4 @@
+import { preservesMedicationScope } from './medicationScope';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex } from '@noble/hashes/utils';
 
@@ -27,6 +28,7 @@ function snapshotData(snapshot) {
     presentedFields: Object.freeze([...(candidate.presentedFields || [])])
   }));
   return {
+    originalSentence: snapshot.originalSentence || (typeof snapshot.words === 'string' ? snapshot.words : ''),
     candidates: Object.freeze(candidates),
     requiredFields: Object.freeze([...(snapshot.requiredFields || [])]),
     snapshotHash: computeSnapshotHash({ ...snapshot, candidates })
@@ -129,7 +131,8 @@ export function assertCanExecuteConfirmedOutput(state, request = {}) {
       request.candidateId !== state.selectedCandidateId) return deny('confirmation_mismatch');
   if (request.trigger !== 'explicit') return deny('automatic_output_blocked');
   const candidate = state.candidates.find(item => item.id === request.candidateId);
-  if (!candidate || state.requiredFields.some(field => !candidate.presentedFields.includes(field))) {
+  if (!candidate || !preservesMedicationScope(state.originalSentence, candidate.text) ||
+      state.requiredFields.some(field => !candidate.presentedFields.includes(field))) {
     return deny('high_risk_fields_incomplete');
   }
   return { allowed: true };

@@ -1,3 +1,5 @@
+import { buildPartnerExpressionChoices } from './phraseSuggestions';
+import { evaluateClarificationHighlightSignal } from './expressionPipeline';
 import boardsFixture from '../../api/boards.json';
 import picSeePal from '../../api/corePicSeePal.json';
 import zhMessages from '../../translations/zh-CN.communication';
@@ -9,6 +11,7 @@ import {
   matchTextToCommunicationTiles
 } from './symbolMatching';
 import {
+  buildReceiverOutputPreview,
   buildReceiverLoopState,
   buildReceiverMeaningAssessment
 } from './receiverPipeline';
@@ -18,6 +21,26 @@ const intl = {
   messages: zhMessages,
   formatMessage: ({ id }) => zhMessages[id] || id
 };
+
+test.each(['打针', '别打针'])('%s is not an IV drip', text => {
+  const { matches } = matchTextToCommunicationTiles(text, boards, { intl });
+  const injection = matches.find(item => item.token === '打针');
+  expect(injection).toBeDefined();
+  expect(injection.tile?.displayLabel).not.toBe('输液');
+  expect(injection.tile?.tile.image || '').not.toContain('clinic-iv-drip');
+});
+
+test.each(['没吃药', '不是头疼是牙疼', '吃药了'])('keeps markers for %s', text => {
+  const { matches } = matchTextToCommunicationTiles(text, boards, { intl });
+  expect(buildReceiverOutputPreview(matches).map(item => item.label).join('')).toBe(text);
+  const output = createCommunicationOutputFromMatches(matches);
+  const choices = buildPartnerExpressionChoices(output, () => null);
+  if (text === '没吃药') {
+    expect(choices.candidates).toEqual([]);
+    expect(evaluateClarificationHighlightSignal(output).shouldHighlight).toBe(true);
+  }
+  expect(choices.localSentence).toContain(text.startsWith('不是') ? '不是' : text);
+});
 
 function matchSegments(segments) {
   return matchTextToCommunicationTiles(segments.join(''), boards, {

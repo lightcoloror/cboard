@@ -7646,7 +7646,7 @@
           "image": "/symbols/tuyujia/clinic/clinic-iv-drip.svg",
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "medical",
-          "communicationSynonyms": "打针,挂水,点滴",
+          "communicationSynonyms": "挂水,点滴",
           "pictogramProvider": "tuyujia",
           "pictogramOriginalId": "clinic-iv-drip"
         }

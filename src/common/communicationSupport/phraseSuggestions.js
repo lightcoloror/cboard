@@ -616,6 +616,9 @@ export function renderLocationSentence(labels, personId) {
 
 export function buildPartnerExpressionChoices(output, findEntry) {
   const labels = output.map(item => item.label.trim());
+  if (output.some(item => item.unresolvedMeaning)) {
+    return { localSentence: labels.join(''), candidates: [], needsPartnerChoice: true };
+  }
   const isPerson = index =>
     isExpressionPersonLabel(labels[index]) || Boolean(output[index]?.personId);
   const sequence = buildLocalActionSequence(labels);

@@ -24,6 +24,20 @@ const focus = state => send(state, 'FOCUS_CANDIDATE', { candidateId });
 const confirm = state => send(state, 'EXPLICIT_CONFIRM', { candidateId, confirmedAt: 12 });
 const request = state => ({ ...state.confirmation, trigger: 'explicit' });
 
+test.each([
+  ['不要吃药', '不要回家吃药'],
+  ['不要吃药', '不喝水吃药'],
+  ['不要吃降压药，吃止痛药', '不要吃止痛药，吃降压药'],
+  ['不要停药', '停药'],
+  ['八点吃药', '九点吃药'],
+  ['吃5毫克药', '吃药喝一杯水']
+])('field labels cannot authorize a change of scope from %s to %s', (words, text) => {
+  const state = confirm(focus(initial({ snapshot: {
+    ...snapshot, words, candidates: [{ ...snapshot.candidates[0], text }]
+  } })));
+  expect(gate(state, request(state)).allowed).toBe(false);
+});
+
 test('legacy restore and first focus do not select a candidate or grant output', () => {
   expect(migrateLegacyConfirmationDraft({ selectedIndex: 0, candidateSentences: ['原词'] }))
     .toMatchObject({ status: 'unconfirmed', selectedCandidateId: null, selectedIndex: null, confirmation: null });
