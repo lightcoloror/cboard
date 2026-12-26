@@ -60,13 +60,18 @@ function replayReviewedScenarios() {
   const reviewedTokens = [];
   const unreviewedCounts = {};
 
-  REVIEWED_SCENARIOS.forEach(([, finalText]) => {
+  REVIEWED_SCENARIOS.forEach(([id, finalText]) => {
     const result = matchTextToCommunicationTiles(
       finalText,
       boardsFixture.advanced,
       { intl }
     );
     expect(result.matches.map(match => match.token).join('')).toBe(finalText);
+    if (['daily-10', 'daily-11', 'daily-23', 'daily-32'].includes(id)) {
+      expect(result.matches.find(match => match.token === '了')?.tile?.id).toBe(
+        'pi-core-change-state'
+      );
+    }
 
     result.matches.forEach(match => {
       if (match.tile) return;
@@ -126,8 +131,9 @@ describe('PicInterpreter reviewed scenario replay', () => {
       // daily-37 now resolves 下楼 independently of 散步.
       // daily-27 now resolves 关灯 locally.
       // daily-09 now resolves 冷 with the bundled cold-feeling picture.
-      unmatchedOccurrences: 145,
-      unmatchedUnique: 95,
+      // Four occurrences of 了 now match the tappable core-word card.
+      unmatchedOccurrences: 141,
+      unmatchedUnique: 94,
       // 呼吸困难 is now one protected symptom, not separate 呼吸 / 困难
       // suggestions. Keep the coverage decrease visible; do not invent an alias.
       reviewedOccurrences: 96,
@@ -135,7 +141,7 @@ describe('PicInterpreter reviewed scenario replay', () => {
     });
     expect(
       result.reviewedOccurrences / result.unmatchedOccurrences
-    ).toBeCloseTo(96 / 145, 4);
+    ).toBeCloseTo(96 / 141, 4);
   });
 
   test('daily-08 covers 协助 with the reviewed help picture and preserves the original wording', () => {
@@ -222,7 +228,6 @@ describe('PicInterpreter reviewed scenario replay', () => {
       还是: 1,
       里: 3,
       闷: 1,
-      了: 4,
       出来: 1,
       到: 1,
       前: 1,

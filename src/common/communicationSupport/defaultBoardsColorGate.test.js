@@ -46,7 +46,7 @@ describe('U6-T02 Default 48 boards full pastel color & folder decoupling gate', 
     }
 
     expect(folderCount).toBe(51);
-    expect(cardCount).toBe(971);
+    expect(cardCount).toBe(973);
     const quickChat = boards.find(board => board.id === 'BJgYav2vp-');
     expect(quickChat.tiles).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'quick-call-action', backgroundColor: '#DCF2E1' }),
