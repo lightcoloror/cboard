@@ -41,8 +41,8 @@ function medicationActions(text) {
 }
 
 export function preservesMedicationScope(original, candidate) {
-  const source = String(original || '').replace(/\s/g, '');
-  const target = String(candidate || '').replace(/\s/g, '');
+  const source = String(original || '').replace(/[\r\n]+/g, '，').replace(/\s/g, '');
+  const target = String(candidate || '').replace(/[\r\n]+/g, '，').replace(/\s/g, '');
   if (!source || source === target) return true;
   const actions = medicationActions(source);
   if (actions.length && JSON.stringify(actions) !== JSON.stringify(medicationActions(target))) return false;

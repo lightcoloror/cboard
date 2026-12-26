@@ -1,3 +1,4 @@
+import { isChoiceLink, isClausePause } from './receiverSource';
 import {
   buildExpressionClarificationChoices,
   buildLocalActionSequence,
@@ -513,6 +514,14 @@ export function evaluateClarificationHighlightSignal(
     return { shouldHighlight: true, reason: 'polarity-conflict', hintText: '原话还有词没配图，请一起核对意思' };
   }
   const labels = normalized.map(item => item.label);
+  const sentence = labels.join('');
+  const pause = /[，,、\n]/u.exec(sentence);
+  const hasStop = (pause && pause.index + 1 < sentence.length && isClausePause(sentence.slice(0, pause.index))) ||
+    /[，,、\n](?:不|不对|唔[係系])[，,、\n]./u.test(sentence);
+  if (hasStop || (/[不别唔]/u.test(sentence) && isChoiceLink(sentence)) ||
+      /不要把.+当成|不能代表|掉了.*还是.*找不到|不是.+对吗/u.test(sentence)) {
+    return { shouldHighlight: true, reason: 'polarity-conflict', hintText: '请分别核对前后两部分的意思' };
+  }
   if (labels.length < 2) {
     return { shouldHighlight: false, reason: null, hintText: '' };
   }

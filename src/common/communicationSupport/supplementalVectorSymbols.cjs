@@ -1,5 +1,143 @@
 // Matching-only project vectors shared by the catalog, attribution, and precache.
 module.exports = {
+  'sit-up': {
+    zh: '坐起来',
+    en: 'sit up',
+    category: 'actions',
+    visualDescription: '床上仰卧虚影、弧形上举箭头及撑床坐起的人'
+  },
+  'exit-out': {
+    zh: '出去',
+    en: 'go outside',
+    category: 'actions',
+    visualDescription: '人物跨出门框，箭头指向户外阳光与树木'
+  },
+  'fever': {
+    zh: '发烧',
+    en: 'fever',
+    category: 'medical',
+    visualDescription: '额头泛红、体温计与热浪'
+  },
+  'cough': {
+    zh: '咳嗽',
+    en: 'cough',
+    category: 'medical',
+    visualDescription: '侧脸以手掩口，三束飞沫向外散开'
+  },
+  'medical-check': {
+    zh: '检查',
+    en: 'medical check',
+    category: 'medical',
+    visualDescription: '胸前听诊器和观察夹板'
+  },
+  'pillow': {
+    zh: '枕头',
+    en: 'pillow',
+    category: 'objects',
+    visualDescription: '厚软蓝色枕头，边缘有缝线和凹痕'
+  },
+  'thermos': {
+    zh: '保温杯',
+    en: 'thermos',
+    category: 'containers',
+    visualDescription: '提环、双层金属杯壁和蒸汽'
+  },
+  'send-message': {
+    zh: '发消息',
+    en: 'send message',
+    category: 'actions',
+    visualDescription: '手机屏幕向右飞出对话气泡'
+  },
+  'options-menu': {
+    zh: '选项',
+    en: 'options',
+    category: 'grammar',
+    visualDescription: '弧线下并排三张不同颜色的卡片'
+  },
+  'clause-pause': {
+    zh: '分句停顿',
+    en: 'clause pause',
+    category: 'grammar',
+    visualDescription: '两列短虚线分隔前后分句'
+  },
+  'dizzy': {
+    zh: '头晕',
+    en: 'dizzy',
+    category: 'medical',
+    visualDescription: '闭眼皱眉，头顶螺旋和星星'
+  },
+  'baozi': {
+    zh: '包子',
+    en: 'steamed stuffed buns',
+    category: 'food and drink',
+    visualDescription: '两枚收口有褶的包子和蒸汽'
+  },
+  'mantou': {
+    zh: '馒头',
+    en: 'plain steamed bun',
+    category: 'food and drink',
+    visualDescription: '竹蒸笼上光滑圆顶馒头'
+  },
+  'soy-milk': {
+    zh: '豆浆',
+    en: 'soy milk',
+    category: 'food and drink',
+    visualDescription: '透明矮杯内淡黄豆浆和两粒大豆'
+  },
+  'glasses-case': {
+    zh: '眼镜盒',
+    en: 'glasses case',
+    category: 'objects',
+    visualDescription: '打开的长形眼镜盒露出镜腿和镜片'
+  },
+  'small-amount': {
+    zh: '一点',
+    en: 'small amount',
+    category: 'grammar',
+    visualDescription: '五个等宽格，仅左端一格浅色填充'
+  },
+  'also-plus': {
+    zh: '也',
+    en: 'also',
+    category: 'grammar',
+    visualDescription: '两个同色圆点之间有小加号'
+  },
+  'cant-speak': {
+    zh: '说不出话',
+    en: 'cannot speak',
+    category: 'medical',
+    visualDescription: '手指喉咙，张口前方有碎裂气泡'
+  },
+  'not-right': {
+    zh: '不对',
+    en: 'disagree',
+    category: 'repair',
+    visualDescription: '手掌平推拒绝和单一斜叉'
+  },
+  'point-show': {
+    zh: '指给我看',
+    en: 'point it out',
+    category: 'actions',
+    visualDescription: '伸出食指指向两张卡片中的上方一张'
+  },
+  'later-clock': {
+    zh: '等一下',
+    en: 'later',
+    category: 'time',
+    visualDescription: '钟表高亮四分之一和向右箭头'
+  },
+  'dining-rice': {
+    zh: '吃饭',
+    en: 'eat rice',
+    category: 'food and drink',
+    visualDescription: '蒸汽、米饭碗和一双筷子'
+  },
+  'search-missing': {
+    zh: '找不到',
+    en: 'cannot find',
+    category: 'actions',
+    visualDescription: '放大镜内为虚线空轮廓，右下为手柄'
+  },
   'air-conditioner': {
     zh: '空调',
     en: 'air conditioner',
@@ -22,7 +160,7 @@ module.exports = {
     zh: '了',
     en: 'change of state',
     category: 'grammar',
-    visualDescription: '虚线圆经箭头指向带勾的实心圆'
+    visualDescription: '淡色拖尾圆环和实心蓝灰节点'
   },
   choice: {
     zh: '还是',
@@ -40,7 +178,7 @@ module.exports = {
     zh: '很',
     en: 'degree',
     category: 'grammar',
-    visualDescription: '橙色柱形逐级增高，最高一档为向上箭头'
+    visualDescription: '三格等高横排，前两格暖黄、末格亮橙'
   },
   forbid: {
     zh: '禁止',
@@ -82,7 +220,7 @@ module.exports = {
     zh: '明晚',
     en: 'tomorrow night',
     category: 'time',
-    visualDescription: '日历内有向右箭头和黄色月牙'
+    visualDescription: '双格日历从灰色太阳指向深蓝夜空中的月牙星星'
   },
   'warm-water': {
     zh: '温水',

@@ -289,6 +289,12 @@ function createSwPrecacheConfig(options = {}) {
       ),
       `${currentBuildPrefix}symbols/mulberry/telephone_mobile_,_to.svg`,
       ...[
+        'bring_,_to',
+        'walking_frame',
+        'same',
+        'more',
+        'nail_polish',
+        'cooking_oil',
         'first',
         'next',
         'toilet_,_go_to_the',

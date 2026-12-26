@@ -72,7 +72,7 @@ export default function ReceiverDisplay({
   const reading = buildReceiverReading(speechText, sequence, items);
   const meaning = buildReceiverMeaningAssessment(speechText, items.map((item, index) => ({
     token: sequence[index]?.originalToken || item.label, sourceSpan: sequence[index]?.sourceSpan,
-    tile: item.textOnly ? { textOnly: true } : { tile: item }
+    structural: item.structural, tile: item.textOnly ? { textOnly: true } : { tile: item }
   })));
   const retraction = getReceiverRetraction(speechText, sequence, items);
   const groups = getReceiverChoiceGroups(speechText, items);
@@ -83,7 +83,8 @@ export default function ReceiverDisplay({
     ? [[row.preparedOutputIndex, row]] : []));
   const visibleItems = (segment ? segment.itemIndices : items.map((_, index) => index))
     .map(index => ({ item: items[index], index, row: rowsByPictureIndex.size ? rowsByPictureIndex.get(index) : sequence[index] }))
-    .filter(({ item, row }) => item && !isReceiverPunctuation(row?.originalToken || item.label) &&
+    .filter(({ item, row }) => item && !item.structural &&
+      (item.image === '/symbols/tuyujia/clause-pause.svg' || !isReceiverPunctuation(row?.originalToken || item.label)) &&
       !(item.textOnly && (groups.length || retraction) &&
         receiverStructuralToken(speechText, row?.originalToken || item.label, row?.sourceSpan?.start)));
   const [displayMode, setDisplayMode] = useState('all');
@@ -615,6 +616,7 @@ export default function ReceiverDisplay({
                 ? ' CommunicationSupportPanel__displayItem--replacement' : '') +
                 (item.image?.startsWith('/symbols/mulberry/tuyujia-b1-')
                   ? ' CommunicationSupportPanel__displayItem--relation' : '')}
+              style={item.image === '/symbols/tuyujia/clause-pause.svg' ? { flex: '0 0 4rem', marginInline: '0.5rem' } : undefined}
               data-picture-index={index}
               data-receiver-status={retraction?.previous === index ? 'retracted' : retraction?.next === index ? 'replacement' : undefined}
               role="listitem"

@@ -32,6 +32,16 @@ export function receiverWithdrawal(value) {
     : null;
 }
 
+export function isClausePause(prefix) {
+  return /^(?:别|不要|停|等等|唔好)$|[，,、\n](?:不|不对|唔[係系])$/u.test(prefix.trim());
+}
+
+export function isChoiceLink(text) {
+  return /还是|還是|或者|定[係系]/u.test(text) ||
+    ['drink', 'check'].includes(receiverQuestionKind(text)) ||
+    /(?:水|茶|奶|汁|汤|饭|包|面|果|粥|蛋|肉|鱼|菜|馒头)定(?:吃|喝|饮|水|茶|奶|汁|汤|饭|包|面|果|粥|蛋|肉|鱼|菜|馒头)/u.test(text);
+}
+
 export function receiverStructuralToken(text, token, start) {
   const correction = receiverWithdrawal(text);
   const leading = Array.from(String(text || '').match(/^\s*/u)[0]).length;

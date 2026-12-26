@@ -62071,9 +62071,9 @@
   },
   "/symbols/tuyujia/drop-item.svg": {
     "decision": "用户确认换图",
-    "sha256": "765f85a422520fc9751a8e66cb7ea5c53a69a6c1c8eef7c65014c6b05317aba0",
-    "visualDescription": "上方松开的手掌下方有向下虚线箭头，琥珀色杯子倾倒掉落向地面线，无坠落人物。",
-    "visualNote": "Wave 10B 盲测定向换图：掉了（/symbols/tuyujia/drop-item.svg），透明底粗黑描边纯矢量，无文字或红十字。",
+    "sha256": "868bbc314775c3f1c94ee149b1101c2f0b2b9ac8ce75474338779ebfb6628187",
+    "visualDescription": "桌边虚线下落轨迹、橙色方块及地面撞击波纹",
+    "visualNote": "Wave 20B 矢量重绘，沿用原用途，未进行新版用户盲测。",
     "uses": [
       {
         "boardId": "SywlK6Phv6Z",
@@ -62273,8 +62273,8 @@
   },
   "/symbols/tuyujia/clinic/clinic-suction.svg": {
     "decision": "用户确认换图",
-    "sha256": "dc52fa410b2f98f716dc20257f6c5b54e8d3de69e036565f264fe323efc75d20",
-    "visualDescription": "半坐侧脸人物口鼻前细软吸管连接右侧简化负压瓶，透明背景。",
+    "sha256": "1fe0ae6b7d219f82640805a390149d40137712c3f8567dfdb03d6f26ab1e203b",
+    "visualDescription": "侧脸口腔导管将琥珀色痰液引向刻度收集罐",
     "uses": [
       {
         "boardId": "tyj-clinic-pack-v1",

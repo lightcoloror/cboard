@@ -119,7 +119,7 @@ export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
   const sequenceMatchesOriginal = receiverReviewMatchesSource(inputText, items);
   const meaningful = items.filter(item => !isReceiverPunctuation(item.token) &&
     !(sequenceMatchesOriginal && item.tile?.textOnly &&
-      receiverStructuralToken(inputText, item.token, item.sourceSpan?.start)));
+      (item.structural || receiverStructuralToken(inputText, item.token, item.sourceSpan?.start))));
   const gaps = meaningful
     .filter(
       item => !item.tile || item.tile.textOnly || item.matchType === 'partial'

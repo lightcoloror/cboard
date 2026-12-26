@@ -760,10 +760,7 @@ export function getClarificationSupplementTiles(output, boards, intl) {
       supplements.push({
         id: 'supplement-cannot-find',
         label: '找不到',
-        pictures: [
-          { token: '找', image: findTile.image },
-          { token: '不', image: noTile.image }
-        ],
+        pictures: [{ token: '找不到', image: '/symbols/tuyujia/search-missing.svg' }],
         appendTiles: [findTile, noTile]
       });
     } else if (cannotFindCard) {
@@ -771,7 +768,7 @@ export function getClarificationSupplementTiles(output, boards, intl) {
       supplements.push({
         id: `supplement-${tile.id}`,
         label: '找不到',
-        pictures: [{ token: '找不到', image: tile.image }],
+        pictures: [{ token: '找不到', image: '/symbols/tuyujia/search-missing.svg' }],
         appendTiles: [tile]
       });
     }

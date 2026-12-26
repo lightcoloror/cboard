@@ -36,7 +36,7 @@ import {
   isPrivatePerson
 } from './personalPeople';
 
-import { supplementalImage } from './supplementalImages';
+import { supplementalImage, STRUCTURAL } from './supplementalImages';
 
 const NEGATION_PREFIXES = ['不', '没', '别', '勿', '莫', '未'];
 // Do not let picture availability change grammatical relationships on either
@@ -1100,8 +1100,13 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
   if (combinedStock) {
     matches = matches.map((item, index) => {
       if (item.personalReference || item.source === 'corrected' ||
-          item.source === 'manual' || item.matchType === 'manual') return item;
+          item.source === 'manual' ||
+          (item.matchType === 'manual' && !(item.source === 'text' && isSeparatorToken(item.token)))) return item;
       const image = supplementalImage(item, index, matches);
+      if (image === STRUCTURAL) {
+        const tile = createTextCommunicationCatalogItem(item.token, 'tyj-grammar-' + index);
+        return { ...item, tile, structural: true, matchType: 'exact' };
+      }
       if (!image) return item;
       const id = 'tyj-word-' + item.token + '-' + image.split('/').pop();
       const tile = normalizeTile(
@@ -1226,6 +1231,7 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
         const label = /[\n\r]/.test(item.token) ? '，' : item.token;
         return {
           id: item.tile.id,
+          ...(item.structural ? { structural: true } : {}),
           label,
           vocalization: label,
           image: '',
@@ -1261,7 +1267,7 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
         image: item.tile.tile.image,
         mediaType: item.tile.tile.mediaType,
         video: item.tile.tile.video,
-        label: preserveSource ? item.token : displayLabel,
+        label: preserveSource ? item.token.replace(/[\r\n]+/g, '，') : displayLabel,
         vocalization: preserveSource
           ? item.token
           : vocalization || displayLabel,
