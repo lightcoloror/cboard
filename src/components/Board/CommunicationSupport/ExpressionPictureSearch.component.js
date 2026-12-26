@@ -119,7 +119,7 @@ export default function ExpressionPictureSearch({ boards, intl, output, onAdd, o
     }
   }
 
-  return <details>
+  return <details className="ExpressionPictureSearch">
     <summary>找图或补图</summary>
     <form onSubmit={search}>
       <label htmlFor="expression-picture-query">要找的图卡词</label>

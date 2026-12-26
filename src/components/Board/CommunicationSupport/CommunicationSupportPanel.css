@@ -880,7 +880,7 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
 .CommunicationSupportPanel__managementHead
   .CommunicationSupportPanel__managementBack {
   flex: 0 0 auto;
-  min-height: 44px;
+  min-height: 48px;
   white-space: nowrap;
 }
 
@@ -2199,6 +2199,21 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   color: #405268;
   font-size: 0.875rem;
   line-height: 1.5;
+}
+
+.CommunicationSupportPanel__displayAttribution summary,
+.CommunicationSupportPanel__stuckWordsRevertBtn,
+.ExpressionPictureSearch summary,
+.ExpressionPictureSearch input,
+.ExpressionPictureSearch button {
+  box-sizing: border-box;
+  min-height: 48px;
+  min-width: 48px;
+  max-width: 100%;
+}
+
+.ExpressionPictureSearch summary {
+  line-height: 48px;
 }
 
 .CommunicationSupportPanel__displayAttribution ul {

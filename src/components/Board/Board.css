@@ -633,7 +633,7 @@
 
 .Board__expandTopCue {
   align-self: center;
-  flex: 0 0 calc(20px * var(--topbar-progress));
+  flex: 0 0 calc(48px * var(--topbar-progress));
   width: 96px;
   min-height: 0;
   overflow: hidden;
@@ -2234,8 +2234,8 @@
 }
 
 .CommunicationMethodPrefsSection__row input[type='checkbox'] {
-  width: 22px;
-  height: 22px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
 }
 

@@ -6,6 +6,7 @@ import { isScreenWakeLockSupported } from '../../common/communicationSupport/scr
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import { handleDialogInput } from './externalInputGuard';
+import CueGuidedFinderDialog from './CommunicationSupport/CueGuidedFinderDialog.component';
 import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
 import CommunicationMethodPreferencesSection from './CommunicationSupport/CommunicationMethodPreferencesSection.component';
 
@@ -233,6 +234,17 @@ export default function BoardMenuDrawer({
                 <small>查看未完成句</small>
               </button>
             )}
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              disabled={updateInProgress}
+              onClick={() => openTool('cues')}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="search" size={20} />
+                <span>不知道名字？按线索找图</span>
+              </span>
+            </button>
             <button
               type="button"
               className="ExpressImeDrawerRow"
@@ -510,9 +522,30 @@ export default function BoardMenuDrawer({
         </div>
       </BoardMotionDialog>
 
+      {open && activeTool === 'cues' && (
+        <CueGuidedFinderDialog
+          open
+          boards={boards}
+          intl={intl}
+          originalItems={output}
+          originalSentence={output.map(item => item.label || item.vocalization).join('')}
+          onReturn={closeAll}
+          onConfirm={({ tile, candidate }) => {
+            if (onAddSymbolToOutput) {
+              onAddSymbolToOutput({
+                ...tile,
+                boardId: candidate.boardId || tile.boardId,
+                label: candidate.displayLabel
+              });
+            }
+            closeAll();
+          }}
+        />
+      )}
+
       <BoardMotionDialog
         fullScreen
-        open={Boolean(open && activeTool)}
+        open={Boolean(open && activeTool && activeTool !== 'cues')}
         onClose={() => setActiveTool(null)}
         aria-label="辅助工具与设置"
         className="ExpressImeOverlayDialog"
