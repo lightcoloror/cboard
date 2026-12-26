@@ -109,8 +109,11 @@ test('records the confirmed replacements without transferring earlier image judg
   assert.match(box.source.modifications, /透明 PNG/);
   const shout = lookup('mulberry/call_out_,_to.svg');
   assert.equal(shout.senses[0].usage, 'index');
-  assert.equal(shout.senses[1].tileId, 'b9aD6gqYg');
-  assert.equal(shout.senses[1].review.visual, 'clear');
+  assert.equal(shout.senses[1].tileId, 'quick-call-action');
+  assert.equal(shout.senses[1].labels.zh, '请叫');
+  assert.notEqual(shout.senses[1].review.visual, 'clear');
+  assert.equal(shout.senses[2].tileId, 'b9aD6gqYg');
+  assert.equal(shout.senses[2].review.visual, 'clear');
   const phone = lookup('arasaac/toCallOut.png').senses[0];
   assert.deepEqual(phone.labels, { zh: '打电话', en: 'phone someone' });
   assert.equal(phone.source.originalId, '36306');

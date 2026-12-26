@@ -9490,6 +9490,14 @@
         "decision": "保留原义"
       },
       {
+        "boardId": "BJgYav2vp-",
+        "tileId": "quick-call-action",
+        "usage": "card",
+        "id": "W16D-quick-call-action",
+        "decision": "快捷对话新增复点用途，未独立盲测",
+        "addedAfterReview": true
+      },
+      {
         "boardId": "zxah1D5mr4",
         "tileId": "b9aD6gqYg",
         "usage": "card",
@@ -22369,6 +22377,14 @@
         "usage": "index",
         "id": "G08-071-1653",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "quick-family",
+        "usage": "card",
+        "id": "W16D-quick-family",
+        "decision": "快捷对话新增复点用途，未独立盲测",
+        "addedAfterReview": true
       },
       {
         "boardId": "SkUlYTw3wT-",
