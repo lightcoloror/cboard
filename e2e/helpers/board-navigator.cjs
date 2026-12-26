@@ -3,23 +3,35 @@ const { expect } = require('@playwright/test');
 const check = expect.configure({ timeout: 2500 });
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const welcome = page => page.getByRole('dialog', { name: '欢迎使用图语家' });
-const back = page => button(page, '← 返回');
+const back = page => button(page, '返回上一级').or(button(page, '← 返回'));
 const output = page => page.locator('.Board__output .Symbol__label');
 const results = page => page.locator('.CommunicationSupportPanel__results');
 const input = page => page.locator('#receiver-input');
 const generate = page => page.locator('.CommunicationSupportPanel__matchButton');
+const modeSwitch = page => page.locator('.Board__coreModeSwitch');
 
 async function openBoard(page, { dismissWelcome = true } = {}) {
   await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
-  await check(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+  await check(modeSwitch(page).or(page.locator('.CommunicationSupportPanel__tabs'))).toBeVisible();
   if (!dismissWelcome) return;
   const start = button(welcome(page), '开始使用');
-  if (await start.isVisible()) await start.click();
+  if (await start.isVisible()) {
+    await start.click();
+    await check(welcome(page)).toBeHidden();
+  }
   const oldTour = page.locator('[data-test-id="button-skip"]:visible');
   if (await oldTour.isVisible()) await oldTour.click();
 }
 
 async function mode(page, name) {
+  const segment = modeSwitch(page).locator(`[data-switch-key="${name}"]`);
+  if (await segment.isVisible()) {
+    if (await segment.evaluate(node => node.classList.contains('is-inactive'))) {
+      await segment.click();
+    }
+    await check(segment).toHaveClass(/is-active/);
+    return;
+  }
   const nav = page.getByRole('navigation', { name: '沟通方式' });
   await button(nav, name === 'receive' ? '我说，出图给 TA 看' : 'TA 点图，帮 TA 说').click();
   const onboarding = page.getByRole('dialog', { name: '双向沟通 · 第一次使用' });
@@ -187,6 +199,15 @@ async function tapSequence(page, steps, row) {
     await check(output(page)).toHaveText(expectedOutput);
     row.outputLabels = await output(page).allTextContents();
     if (!expectedOutput.length) return;
+    const composeSentence = button(page, '整理成句');
+    if (await composeSentence.isVisible()) {
+      await composeSentence.click();
+      const dialog = page.getByRole('dialog', { name: '整理成一句话', exact: true });
+      const candidates = dialog.locator('.ExpressImeCandText');
+      await check(candidates.first()).toBeVisible();
+      row.candidates = (await candidates.allTextContents()).map(text => text.trim());
+      return;
+    }
     const candidates = page.locator('button.CommunicationSupportPanel__candidate:visible');
     if (!await candidates.first().isVisible()) {
       const compose = button(page, '生成三个候选句');

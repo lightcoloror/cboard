@@ -764,7 +764,12 @@ function findPersonTargetCandidate(personToken, catalog) {
 
 export function expandCallPersonSegments(segments, catalog) {
   const callTile = findCallActionCatalogItem(catalog);
-  if (!callTile) {
+  const politeCall = catalog.find(item =>
+    item.id === 'quick-call-action' && item.labels.includes('请叫') &&
+    item.tile?.image === '/symbols/mulberry/call_out_,_to.svg' &&
+    !isPrivatePerson(item)
+  );
+  if (!callTile && !politeCall) {
     return {
       segments: segments.slice(),
       callBindings: new Map()
@@ -789,8 +794,9 @@ export function expandCallPersonSegments(segments, catalog) {
     ) {
       const [callToken, personToken] = CALL_PERSON_SPLIT_TARGETS[token];
       const personTile = findPersonTargetCandidate(personToken, catalog);
-      if (personTile) {
-        callBindings.set(expanded.length, callTile);
+      const action = callToken === '请叫' && politeCall ? politeCall : callTile;
+      if (personTile && action) {
+        callBindings.set(expanded.length, action);
         expanded.push(callToken, personToken);
         if (consumedNext) index += 1;
         continue;

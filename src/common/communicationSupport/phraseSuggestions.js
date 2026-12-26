@@ -605,6 +605,15 @@ export function buildLocalActionSequence(labels) {
   };
 }
 
+export function renderLocationSentence(labels, personId) {
+  const [subject, location] = labels;
+  if (labels.length !== 2 || !(personId || isExpressionPersonLabel(subject))) {
+    return '';
+  }
+  if (location === '哪里') return subject + '在哪里？';
+  return standaloneLocation.test(location) ? subject + '在' + location + '。' : '';
+}
+
 export function buildPartnerExpressionChoices(output, findEntry) {
   const labels = output.map(item => item.label.trim());
   const isPerson = index =>
@@ -612,15 +621,7 @@ export function buildPartnerExpressionChoices(output, findEntry) {
   const sequence = buildLocalActionSequence(labels);
   const suggestions =
     sequence?.choices || buildExpressionClarificationChoices(labels, isPerson);
-  const [subject, location] = labels;
-  const locationSentence =
-    labels.length === 2 && isPerson(0)
-      ? location === '哪里'
-        ? subject + '在哪里？'
-        : standaloneLocation.test(location)
-        ? subject + '在' + location
-        : ''
-      : '';
+  const locationSentence = renderLocationSentence(labels, output[0]?.personId);
   const text =
     sequence?.sentence ||
     locationSentence ||

@@ -546,6 +546,19 @@
           "communicationCategory": "people",
           "pictogramProvider": "arasaac",
           "pictogramOriginalId": "39610"
+        },
+        {
+          "id": "quick-call-action",
+          "label": "请叫",
+          "vocalization": "请叫",
+          "image": "/symbols/mulberry/call_out_,_to.svg",
+          "backgroundColor": "#DCF2E1"
+        },
+        {
+          "id": "quick-family",
+          "labelKey": "symbol.peopleRelationship.family",
+          "image": "/symbols/mulberry/family.svg",
+          "backgroundColor": "#FAF3C0"
         }
       ]
     },

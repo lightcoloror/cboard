@@ -38,7 +38,7 @@ const APPROVED_LIBRARY_CALL_PICTURES = new Map([
   [
     '请叫医生',
     [
-      ['请叫', 'Bkk6XAc6m9KZ'],
+      ['请叫', 'quick-call-action'],
       ['医生', 'SJNomR5pXqtb']
     ]
   ],

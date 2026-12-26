@@ -8,6 +8,8 @@ import {
 } from './externalInputGuard';
 import {
   buildExpressionClarificationChoices,
+  buildPartnerExpressionChoices,
+  renderLocationSentence,
   generateCommunicationCandidateSentences,
   isNegationExpressionLabel
 } from '../../common/communicationSupport/phraseSuggestions';
@@ -267,6 +269,26 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
 
   const labels = items.map(t => t.label.trim());
   const joined = labels.join(' ');
+  // Keep the second request outside the scope of the first refusal.
+  const pivot = labels.findIndex((label, index) =>
+    index > 1 && SUBJECT_PRONOUN_RE.test(label) &&
+    /^(要|想|想要|需要)$/u.test(labels[index + 1]) &&
+    index + 2 < labels.length
+  );
+  if (pivot > 0 && labels.slice(0, pivot).some(isNegationExpressionLabel)) {
+    const refusal = labels.slice(0, pivot).join('');
+    const request = labels.slice(pivot).join('');
+    const sentence = refusal + '，' + request + '。';
+    return (batch % 2 === 0
+      ? [sentence, refusal + '。' + request + '。', '请听我说，' + sentence]
+      : ['我想说的是，' + sentence, '请注意，' + sentence]
+    ).map((text, index) => ({
+      id: `cand-${batch}-${index + 1}`,
+      text,
+      tag: '保留两段原意',
+      tokens: items
+    }));
+  }
   const compoundNegPain = items.find(t =>
     COMPOUND_NEGATED_PAIN_RE.test(t.label.trim())
   );
@@ -503,6 +525,19 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
 
   const highlightSignal = evaluateClarificationHighlightSignal(items);
   if (highlightSignal.reason === 'verbless-pair') {
+    // Use the same resolved location grammar as the partner expression loop.
+    const localSentence = renderLocationSentence(labels, items[0].personId);
+    if (localSentence) {
+      return (batch % 2 === 0
+        ? ['', '我想说，', '请听我说，']
+        : ['我想表达的是，', '请注意，']
+      ).map((prefix, index) => ({
+        id: `cand-${batch}-${index + 1}`,
+        text: prefix + localSentence,
+        tag: '地点表达',
+        tokens: coreTokens
+      }));
+    }
     const cleanJoined = coreTokens.map(t => t.label).join('、');
     const isPhonePair =
       labels.length === 2 &&
@@ -681,8 +716,8 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
       ? [
           {
             id: `cand-${batch}-1`,
-            text: '我现在这里不舒服，请帮我叫医生看看。',
-            tag: '就医求助',
+            text: synthesizeNaturalBaseSentence(items),
+            tag: '保留原意',
             tokens: coreTokens
           },
           {
@@ -715,12 +750,12 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
   }
 
   if (/厕所|洗手间/.test(joined)) {
-    const base = synthesizeNaturalBaseSentence(items).replace(/[。！？]+$/, '');
+    const base = buildPartnerExpressionChoices(items).localSentence.replace(/[。！？]+$/, '');
     return batch % 2 === 0
       ? [
           {
             id: `cand-${batch}-1`,
-            text: `${base || '我想上厕所'}，请扶我过去。`,
+            text: `${base}。`,
             tag: '日常高频',
             tokens: coreTokens
           },
@@ -740,8 +775,8 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
       : [
           {
             id: `cand-${batch}-1`,
-            text: `${base || '我想上厕所'}。`,
-            tag: '简短直接',
+            text: `${base}，请扶我过去。`,
+            tag: '请求搀扶',
             tokens: coreTokens
           },
           {
