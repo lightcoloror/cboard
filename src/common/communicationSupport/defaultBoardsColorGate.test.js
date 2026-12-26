@@ -13,8 +13,8 @@ function tileLabel(tile) {
   return tile.label || zhMessages[tile.labelKey] || '';
 }
 
-describe('U6-T02 Default 47 boards full pastel color & folder decoupling gate', () => {
-  test('all 47 default boards have 0 missing/white/legacy colors, 100% #E3ECE9 folders, and 100% valid 8-pastel word cards', () => {
+describe('U6-T02 Default 48 boards full pastel color & folder decoupling gate', () => {
+  test('all 48 default boards have 0 missing/white/legacy colors, 100% #E3ECE9 folders, and 100% valid 8-pastel word cards', () => {
     expect(boards).toHaveLength(48);
     let folderCount = 0;
     let cardCount = 0;
@@ -46,7 +46,12 @@ describe('U6-T02 Default 47 boards full pastel color & folder decoupling gate', 
     }
 
     expect(folderCount).toBe(51);
-    expect(cardCount).toBe(969);
+    expect(cardCount).toBe(971);
+    const quickChat = boards.find(board => board.id === 'BJgYav2vp-');
+    expect(quickChat.tiles).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'quick-call-action', backgroundColor: '#DCF2E1' }),
+      expect.objectContaining({ id: 'quick-family', backgroundColor: '#FAF3C0' })
+    ]));
   });
 
   test('enforces distinct polarity colors for affirmative vs modal vs negation on root, quick-chat, and core-words boards', () => {
