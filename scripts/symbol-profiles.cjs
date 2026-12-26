@@ -190,7 +190,7 @@ function buildProfiles() {
       (tile.loadBoard ? 'navigation' : boardCategory);
     const synonymList = v => Array.isArray(v) ? v : String(v || '').split(/[,，]/);
     const record = createSemanticRecord({
-      visualDescription: tile.visualDescription || asset.visualDescription,
+      visualDescription: asset.visualDescription,
       ...checked, source, category,
       zh: checked.zh || tile.label || indexRule?.zh || hint.label || zh[labelKey],
       en: checked.en || tile.english || direct[tile.label] || indexRule?.en || en[labelKey],
@@ -213,6 +213,13 @@ function buildProfiles() {
   for (const { src, id } of require('../src/api/mulberry-symbols.json')) {
     add({ image: src, labelKey: id, id }, 'mulberry-index');
   }
+  for (const [id, { zh, en, category, visualDescription }] of Object.entries(supplementalVectorSymbols)) {
+    const image = `/symbols/tuyujia/${id}.svg`;
+    const asset = profiles.get(image);
+    if (!asset) throw new Error('Missing bundled image: ' + image);
+    asset.visualDescription = visualDescription;
+    add({ image, id, label: zh, english: en, communicationCategory: category }, 'supplemental');
+  }
   const boards = [...require('../src/api/boards.json').advanced, ...require('../src/api/corePicSeePal.json')];
   for (const board of boards) {
     const category = en[board.nameKey] || board.name;
@@ -220,12 +227,6 @@ function buildProfiles() {
   }
   for (const [file, [label, english, communicationCategory]] of Object.entries(retained)) {
     add({ image: '/symbols/' + file, id: file, label, english, communicationCategory }, 'retained');
-  }
-  for (const [id, { zh, en, category, visualDescription }] of Object.entries(supplementalVectorSymbols)) {
-    add({
-      image: `/symbols/tuyujia/${id}.svg`, id, label: zh, english: en,
-      communicationCategory: category, visualDescription
-    }, 'supplemental');
   }
   for (const asset of profiles.values()) {
     asset.multipleLabels = new Set(asset.senses.map(s => s.labels.zh)).size > 1;

@@ -6488,6 +6488,28 @@
           "id": "pi-core-why",
           "backgroundColor": "#EDE4FA",
           "communicationCategory": "core"
+        },
+        {
+          "id": "pi-core-degree",
+          "label": "很",
+          "english": "very",
+          "vocalization": "很",
+          "image": "/symbols/tuyujia/degree.svg",
+          "backgroundColor": "#EDE4FA",
+          "communicationCategory": "core",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "degree"
+        },
+        {
+          "id": "pi-core-change-state",
+          "label": "了",
+          "english": "change of state",
+          "vocalization": "了",
+          "image": "/symbols/tuyujia/change-state.svg",
+          "backgroundColor": "#EDE4FA",
+          "communicationCategory": "core",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "change-state"
         }
       ]
     },

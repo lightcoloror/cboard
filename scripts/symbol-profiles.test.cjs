@@ -23,8 +23,9 @@ test('every bundled asset has attributed bilingual records, separate from privat
 test('catalogs supplemental vectors with project attribution and no board or review claims', () => {
   for (const [id, { zh, en }] of Object.entries(supplementalVectorSymbols)) {
     const asset = lookup(`tuyujia/${id}.svg`);
-    assert.equal(asset.senses.length, 1);
-    const [sense] = asset.senses;
+    const supplemental = asset.senses.filter(sense => sense.usage === 'supplemental');
+    assert.equal(supplemental.length, 1);
+    const [sense] = supplemental;
     assert.equal(sense.usage, 'supplemental');
     assert.deepEqual(sense.labels, { zh, en });
     assert.equal(sense.source.provider, 'tuyujia');

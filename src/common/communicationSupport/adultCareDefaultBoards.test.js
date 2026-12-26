@@ -138,7 +138,15 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
   test('provides dedicated core-word and repair vocabularies', () => {
     const core = getBoard('pi-core-words-v1');
     // The inspected 她 card is separate from 他; retain the actual source meaning.
-    expect(core.tiles).toHaveLength(16);
+    expect(core.tiles).toHaveLength(18);
+    expect(core.tiles.slice(-2)).toEqual([
+      expect.objectContaining({
+        label: '很', vocalization: '很', image: '/symbols/tuyujia/degree.svg'
+      }),
+      expect.objectContaining({
+        label: '了', vocalization: '了', image: '/symbols/tuyujia/change-state.svg'
+      })
+    ]);
     expect(getLiteralLabels('pi-core-words-v1')).toEqual(
       expect.arrayContaining(['我', '你', '他', '她', '要', '不', '有'])
     );
