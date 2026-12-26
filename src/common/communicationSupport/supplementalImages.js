@@ -8,7 +8,7 @@ function register(words, file, library = 'mulberry') {
   });
 }
 
-register('吗 是不是 要不要 可不可以 好不好 能不能 行不行', 'question', 'tuyujia');
+register('吗 是不是 要不要 可不可以 好不好 能不能 行不行 对不对', 'question', 'tuyujia');
 register('还是 或者 或', 'choice', 'tuyujia');
 register('别 勿 不能 禁止', 'forbid', 'tuyujia');
 register('温水 温开水', 'warm-water', 'tuyujia');

@@ -33,7 +33,7 @@ export function receiverWithdrawal(value) {
 }
 
 export function isClausePause(prefix) {
-  return /^(?:别|不要|停|等等|唔好)$|[，,、\n](?:不|不对|唔[係系])$/u.test(prefix.trim());
+  return /(?:^|[，,、\r\n])\s*(?:别|不要|停|等等|唔好)$|[，,、\r\n]\s*(?:不|不对|唔[係系])$/u.test(prefix.trim());
 }
 
 export function isChoiceLink(text) {

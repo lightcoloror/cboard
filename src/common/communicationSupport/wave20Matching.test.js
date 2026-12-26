@@ -122,6 +122,31 @@ test('scope, grammar and repairs preserve polarity', () => {
   expect(read('系唔系去厕所').images).toEqual(['question.svg', 'go_,_to.svg', 'toilet.svg']);
 });
 
+test.each(['对不对？', '这个对不对？'])('keeps %s as one confirmation question', text => {
+  const { output, images } = read(text);
+  expect(output).toContainEqual(expect.objectContaining({
+    label: '对不对', image: '/symbols/tuyujia/question.svg'
+  }));
+  expect(images).not.toContain('not-right.svg');
+});
+
+test.each([
+  '今天累，停，给我水',
+  '我想喝水，别，给我茶',
+  '我想喝水,不要、给我茶',
+  '我想喝水\n等等\n给我茶',
+  '我想喝水，唔好，给我茶'
+])('recognizes a stop clause after an earlier separator in %s', text => {
+  const { images, shouldHighlight } = read(text);
+  expect(images).toContain('clause-pause.svg');
+  expect(shouldHighlight).toBe(true);
+});
+
+test('keeps embedded negation scoped to its own clause', () => {
+  const { images } = read('我想喝水，你别给我茶');
+  expect(images).not.toContain('clause-pause.svg');
+});
+
 test('separate fall and search followups do not repeat the object', () => {
   const cards = getClarificationSupplementTiles(read('杯子').output, stock, intl);
   const picture = word => cards.find(card => card.label === word).pictures[0].image;

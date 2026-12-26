@@ -89,7 +89,7 @@ const BOUNDARY_CHARS = new Set([
   '吧'
 ]);
 
-const QUESTION_TERMS = ['是不是', '要不要', '可不可以', '好不好', '能不能', '行不行'];
+const QUESTION_TERMS = ['是不是', '要不要', '可不可以', '好不好', '能不能', '行不行', '对不对'];
 const SEGMENTATION_TERMS = Array.from(
   new Set(
     getChineseCommunicationSegmentationTerms().concat(
