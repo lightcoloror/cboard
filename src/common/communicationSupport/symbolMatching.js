@@ -1198,7 +1198,7 @@ export function matchCommunicationConceptsToTiles(
 // Keep review rows unresolved (and unsendable) while showing meaning-bearing
 // words in the preview. Never assign a picture or credit a dictionary hit.
 function needsMeaningPlaceholder(item) {
-  return !item.tile && /^(?:不用|不能|不只|唔|没|没有|未|还没|不是|不|别|勿|不要|而是|是|已经|已|了|过|完|完了|停药|停服|打针)$/u.test(item.token);
+  return !item.tile && /^(?:降压药|止痛药|药水|胰岛素|胶囊|不许|不必|暂停|停用|禁止|冇|不想|不可以|唔要|不用|不能|不只|唔|没|没有|未|还没|不是|不|别|勿|不要|而是|是|已经|已|了|过|完|完了|停药|停服|打针)$/u.test(item.token);
 }
 
 export function createCommunicationOutputFromMatches(matches, options = {}) {

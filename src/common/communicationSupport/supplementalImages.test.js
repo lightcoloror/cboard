@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import boards from '../../api/boards.json';
 import core from '../../api/corePicSeePal.json';
 import zh from '../../translations/zh-CN.communication';
@@ -5,13 +7,29 @@ import { matchTextToCommunicationTiles, createCommunicationOutputFromMatches } f
 import { buildPartnerExpressionChoices } from './phraseSuggestions';
 import { preservesMedicationScope } from './medicationScope';
 
-function convert(text) {
-  const { matches } = matchTextToCommunicationTiles(text, [...boards.advanced, ...core], {
+test.each(['hospital', 'window-open', 'only', 'change-state', 'degree'])('wordless icon %s', name => {
+  const svg = fs.readFileSync(path.join(process.cwd(), 'public/symbols/tuyujia', name + '.svg'), 'utf8');
+  expect(svg).not.toMatch(/<(?:text|tspan|foreignObject)\b/i);
+  if (name === 'hospital') {
+    expect(svg.match(/#[a-f0-9]{6}/gi).every(color =>
+      parseInt(color.slice(1, 3), 16) < parseInt(color.slice(5), 16)
+    )).toBe(true);
+  }
+});
+
+function convert(text, board = [...boards.advanced, ...core]) {
+  const { matches } = matchTextToCommunicationTiles(text, board, {
     intl: { messages: zh, formatMessage: ({ id }) => zh[id] || id }
   });
   const output = createCommunicationOutputFromMatches(matches);
   return { matches, ...buildPartnerExpressionChoices(output, () => null) };
 }
+
+test.each(['不许', '不必', '暂停', '冇', '停用', '禁止'])('standalone board preserves %s', word => {
+  const source = word + (word === '停用' ? '降压药' : '吃药');
+  const result = convert(source, boards.advanced);
+  expect(result.localSentence).toContain(source);
+});
 
 test.each([
   ['不用吃药', '不用吃药。'],

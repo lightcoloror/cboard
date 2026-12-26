@@ -700,6 +700,25 @@ describe('Wave 13C: DualClarificationDialog 5 Explanation Modes, Gates & Indepen
     }
   });
 
+  test('calendar interaction cannot clear the medication guard on refocus', () => {
+    const confirm = jest.fn();
+    const source = '明天把降压药停了';
+    const wrapper = mount(<DualClarificationDialog open sessionId="refocus" source="receive" initialStuckIndices={[0]}
+      originalItems={[{ label: source }]} originalSentence={source}
+      initialExplanationMode={EXPLANATION_MODE_IDS.calendarPicker}
+      onPatientConfirm={confirm} onClose={jest.fn()} />);
+    try {
+      wrapper.find('.DualClarification__partnerInput').simulate('change', { target: { value: '明天吃降压药了 还是 回家' } });
+      wrapper.find('.DualClarification__partnerSend').simulate('click');
+      wrapper.find('.DualClarification__optCard').first().simulate('click');
+      wrapper.find('button[data-cal-day="明天"]').simulate('click');
+      wrapper.find('.DualClarification__optCard').first().simulate('click');
+      wrapper.find('.DualClarification__keyBtn--yes').simulate('click');
+      expect(confirm).not.toHaveBeenCalled();
+      expect(wrapper.find('.DualClarification__safeNotice').text()).toContain('否定');
+    } finally { wrapper.unmount(); }
+  });
+
   test('changing the source withdraws a confirmed result before close', () => {
     const confirm = jest.fn();
     const overturn = jest.fn();

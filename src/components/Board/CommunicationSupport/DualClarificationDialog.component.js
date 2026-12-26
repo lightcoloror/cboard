@@ -406,6 +406,7 @@ export default function DualClarificationDialog({
           revision: currentGate.revision,
           eventId: nextContrastEventId('clear-focus'),
           snapshot: {
+            originalSentence: currentGate.originalSentence,
             candidates: currentGate.candidates.map(candidate => ({
               id: candidate.id,
               text: candidate.text,

@@ -24,7 +24,27 @@ const focus = state => send(state, 'FOCUS_CANDIDATE', { candidateId });
 const confirm = state => send(state, 'EXPLICIT_CONFIRM', { candidateId, confirmedAt: 12 });
 const request = state => ({ ...state.confirmation, trigger: 'explicit' });
 
+test('candidate-only refresh retains the medication source after refocusing', () => {
+  const candidates = [{ ...snapshot.candidates[0], text: '吃降压药了' }];
+  const state = focus(initial({ snapshot: { originalSentence: '把降压药停了', candidates } }));
+  const refreshed = send(state, 'UPDATE_INPUT_OR_CANDIDATES', { snapshot: { candidates } });
+  expect(refreshed.originalSentence).toBe('把降压药停了');
+  const result = confirm(send(refreshed, 'FOCUS_CANDIDATE', { candidateId, eventId: 'again' }));
+  expect(gate(result, request(result)).allowed).toBe(false);
+});
+
 test.each([
+  ...['给', '全', '全部', '今天', '彻底', '医生让'].map(word => ['把降压药' + word + '停了', '吃降压药了']),
+  ...['今天不要', '我不要', '不想', '没有', '不可以', '唔要', '禁止', '唔', '冇']
+    .map(word => ['药' + word + '吃', '吃药，' + word + '喝水']),
+  ['药不要吃', '吃药不要吃饭'],
+  ['药水不要喝', '喝药水，不要吃饭'],
+  ['吃2片药', '吃1片药'], ['吃0.5片药', '吃1.5片药'], ['1天2次吃药', '1天1次吃药'],
+  ['每天吃3粒药', '每天吃1粒药'], ['打10单位胰岛素', '打20单位胰岛素'],
+  ['30分钟后吃药', '5分钟后吃药'], ['30分钟后吃药', '吃药'], ['2小时后吃药', '1小时后吃药'],
+  ['明晚吃药', '今早吃药'], ['后天吃药', '一会儿吃药'],
+  ...['明晚', '明夜', '今早', '昨晚', '后天', '一会儿', '等一下', '马上', '立刻', '刚才', '一刻钟']
+    .map(word => [word + '吃药', '吃药']),
   ['不要吃药', '不要回家吃药'],
   ['不要吃药', '不喝水吃药'],
   ['不要吃降压药，吃止痛药', '不要吃止痛药，吃降压药'],

@@ -105,7 +105,10 @@ export function reduceExplicitConfirmation(state, event) {
       const exhausted = clarificationRounds >= state.clarificationLimit;
       change = {
         ...clearConfirmation(exhausted ? CONFIRMATION_STATUS.abstain : CONFIRMATION_STATUS.unconfirmed),
-        ...snapshotData(event.snapshot),
+        ...snapshotData(event.snapshot.originalSentence === undefined &&
+          typeof event.snapshot.words !== 'string'
+          ? { ...event.snapshot, originalSentence: state.originalSentence }
+          : event.snapshot),
         revision: revision + 1,
         clarificationRounds
       };
