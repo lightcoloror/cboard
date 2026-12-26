@@ -5,6 +5,7 @@ import { matchTextToCommunicationTiles, createCommunicationOutputFromMatches } f
 import { buildPartnerExpressionChoices } from './phraseSuggestions';
 import { evaluateClarificationHighlightSignal } from './expressionPipeline';
 import { getClarificationSupplementTiles } from './clarificationFollowups';
+import { buildReceiverLoopState, buildReceiverOutputPreview } from './receiverPipeline';
 import { preservesMedicationScope } from './medicationScope';
 
 const stock = [...boards.advanced, ...core];
@@ -126,4 +127,11 @@ test('separate fall and search followups do not repeat the object', () => {
   const picture = word => cards.find(card => card.label === word).pictures[0].image;
   expect(picture('掉了')).toMatch(/drop-item\.svg$/);
   expect(picture('找不到')).toMatch(/search-missing\.svg$/);
+});
+
+test('receiver preview retains the pause and reads grammatical words without extra symbols', () => {
+  const preview = text => buildReceiverOutputPreview(buildReceiverLoopState(text, stock, { intl }).reviewItems);
+  expect(preview('别，你给我水')[1].image).toBe('/symbols/tuyujia/clause-pause.svg');
+  expect(preview('有危险')[0]).toEqual(expect.objectContaining({ label: '有', structural: true, textOnly: true }));
+  expect(preview('我想喝水，也想吃面包').find(item => item.label === '也').id).toBe('pi-core-also');
 });

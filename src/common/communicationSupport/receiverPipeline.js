@@ -76,6 +76,7 @@ export function buildReceiverReviewItems(
     token: match.token,
     tile: match.tile,
     matchType: match.matchType,
+    ...(match.structural ? { structural: true } : {}),
     ...(match.personalReference
       ? { personalReference: true, personCandidates: match.personCandidates }
       : {}),
@@ -413,6 +414,7 @@ export function replaceReceiverReviewItem(reviewItems, itemId, candidate) {
     return {
       ...item,
       tile: candidate,
+      ...(item.structural ? { structural: false } : {}),
       personCandidates: [],
       matchType: 'manual',
       source: candidate && candidate.textOnly ? 'text' : 'corrected'

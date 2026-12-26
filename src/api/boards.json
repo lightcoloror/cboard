@@ -6510,6 +6510,17 @@
           "communicationCategory": "core",
           "pictogramProvider": "tuyujia",
           "pictogramOriginalId": "change-state"
+        },
+        {
+          "id": "pi-core-also",
+          "label": "也",
+          "english": "also",
+          "vocalization": "也",
+          "image": "/symbols/tuyujia/also-plus.svg",
+          "backgroundColor": "#EDE4FA",
+          "communicationCategory": "core",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "also-plus"
         }
       ]
     },

@@ -138,8 +138,11 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
   test('provides dedicated core-word and repair vocabularies', () => {
     const core = getBoard('pi-core-words-v1');
     // The inspected 她 card is separate from 他; retain the actual source meaning.
-    expect(core.tiles).toHaveLength(18);
-    expect(core.tiles.slice(-2)).toEqual([
+    expect(core.tiles).toHaveLength(19);
+    expect(core.tiles[18]).toEqual(expect.objectContaining({
+      id: 'pi-core-also', label: '也', vocalization: '也', image: '/symbols/tuyujia/also-plus.svg'
+    }));
+    expect(core.tiles.slice(16, 18)).toEqual([
       expect.objectContaining({
         label: '很', vocalization: '很', image: '/symbols/tuyujia/degree.svg'
       }),
