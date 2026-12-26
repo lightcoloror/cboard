@@ -4,7 +4,6 @@ import {
   applyCommunicationContextGuards,
   buildCommunicationTileCatalog,
   createCommunicationOutputFromMatches,
-  needsMeaningPlaceholder,
   createTextCommunicationCatalogItem,
   matchTextToCommunicationTiles
 } from './symbolMatching';
@@ -507,15 +506,16 @@ export function buildReceiverHistoryEntry(inputText, reviewItems) {
   const safeReviewItems = Array.isArray(reviewItems)
     ? reviewItems.filter(item => item && typeof item === 'object')
     : [];
-  const outputItems = buildReceiverOutputPreview(safeReviewItems);
-  let outputIndex = 0;
+  const outputItems = [];
   const pictogramSequence = safeReviewItems.map(item => {
     const matchType = normalizeReceiverMatchType(item && item.matchType);
     const tile = item && item.tile;
     // Meaning placeholders also consume an output index. Index by the
     // emitted occurrence, not by the review row (or by a repeated tile ID).
-    const emitsOutput = needsMeaningPlaceholder(item) || (tile && !(tile.textOnly && !String(item.token || '').trim()));
-    const preparedOutputIndex = emitsOutput ? outputIndex++ : -1;
+    const prepared = buildReceiverOutputPreview([item]);
+    const emitsOutput = prepared.length > 0;
+    const preparedOutputIndex = outputItems.length;
+    outputItems.push(...prepared);
     const explicitSource = String((item && item.source) || '').trim();
     const attribution = getPictogramAttribution(tile);
     const provider = String((attribution && attribution.provider) || '').trim();
