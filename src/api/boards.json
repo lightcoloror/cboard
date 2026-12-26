@@ -549,6 +549,10 @@
         },
         {
           "id": "quick-call-action",
+          "english": "please call",
+          "communicationCategory": "actions",
+          "pictogramProvider": "mulberry",
+          "pictogramOriginalId": "call_out_,_to.svg",
           "label": "请叫",
           "vocalization": "请叫",
           "image": "/symbols/mulberry/call_out_,_to.svg",
