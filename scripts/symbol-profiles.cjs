@@ -15,6 +15,7 @@ const vocabulary = require(base + 'mulberryVocabulary.json');
 const indexReview = require(base + 'mulberryIndexReview.json');
 const direct = require(base + 'directCardEnglish.json');
 const updates = require(base + 'reviewedPictureUpdates.json');
+const supplementalVectorSymbols = require(base + 'supplementalVectorSymbols.cjs');
 const zh = { ...require('../src/translations/zh-CN.json'),
   ...require('../src/translations/zh-CN.aac-review.json') };
 const en = require('../src/translations/en-US.json');
@@ -189,7 +190,7 @@ function buildProfiles() {
       (tile.loadBoard ? 'navigation' : boardCategory);
     const synonymList = v => Array.isArray(v) ? v : String(v || '').split(/[,，]/);
     const record = createSemanticRecord({
-      visualDescription: asset.visualDescription,
+      visualDescription: tile.visualDescription || asset.visualDescription,
       ...checked, source, category,
       zh: checked.zh || tile.label || indexRule?.zh || hint.label || zh[labelKey],
       en: checked.en || tile.english || direct[tile.label] || indexRule?.en || en[labelKey],
@@ -204,7 +205,8 @@ function buildProfiles() {
     if (!/[\u3400-\u9fff0-9]/.test(record.labels.zh) || !/[a-z]/i.test(record.labels.en) ||
         !source || !record.category) throw new Error('Missing metadata: ' + image + JSON.stringify(record.labels));
     asset.senses.push({ boardId, tileId: id, labelKey, usage: tile.loadBoard ? 'navigation' :
-      isIndex ? 'index' : boardId === 'retained' ? 'retained' : 'card',
+      isIndex ? 'index' : boardId === 'retained' ? 'retained' :
+      boardId === 'supplemental' ? 'supplemental' : 'card',
       ...(tile.vocalization && { vocalization: tile.vocalization }),
       ...(tile.loadBoard && { loadBoardId: tile.loadBoard }), ...record });
   }
@@ -218,6 +220,12 @@ function buildProfiles() {
   }
   for (const [file, [label, english, communicationCategory]] of Object.entries(retained)) {
     add({ image: '/symbols/' + file, id: file, label, english, communicationCategory }, 'retained');
+  }
+  for (const [id, { zh, en, category, visualDescription }] of Object.entries(supplementalVectorSymbols)) {
+    add({
+      image: `/symbols/tuyujia/${id}.svg`, id, label: zh, english: en,
+      communicationCategory: category, visualDescription
+    }, 'supplemental');
   }
   for (const asset of profiles.values()) {
     asset.multipleLabels = new Set(asset.senses.map(s => s.labels.zh)).size > 1;

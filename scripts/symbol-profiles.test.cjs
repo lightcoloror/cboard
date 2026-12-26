@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { buildProfiles, attachModelReview } = require('./symbol-profiles.cjs');
+const supplementalVectorSymbols = require('../src/common/communicationSupport/supplementalVectorSymbols.cjs');
 const data = buildProfiles();
 const lookup = image => data.assets.find(a => a.image === '/symbols/' + image);
 
@@ -16,6 +17,20 @@ test('every bundled asset has attributed bilingual records, separate from privat
       assert.notEqual(record.labels.zh, record.labels.en);
       assert.equal(record.review.missing.includes('visualDescription'), !record.visualDescription);
     }
+  }
+});
+
+test('catalogs supplemental vectors with project attribution and no board or review claims', () => {
+  for (const [id, { zh, en }] of Object.entries(supplementalVectorSymbols)) {
+    const asset = lookup(`tuyujia/${id}.svg`);
+    assert.equal(asset.senses.length, 1);
+    const [sense] = asset.senses;
+    assert.equal(sense.usage, 'supplemental');
+    assert.deepEqual(sense.labels, { zh, en });
+    assert.equal(sense.source.provider, 'tuyujia');
+    assert.equal(sense.source.originalId, id);
+    assert.equal(sense.source.sourceUrl, asset.image);
+    assert.equal(sense.review.visual, 'unchecked');
   }
 });
 

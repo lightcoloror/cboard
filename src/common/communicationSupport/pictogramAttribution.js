@@ -1,3 +1,5 @@
+import supplementalVectorSymbols from './supplementalVectorSymbols.cjs';
+
 const PUBLIC_PICTOGRAM_PROVIDERS = new Set([
   'arasaac',
   'globalsymbols',
@@ -37,7 +39,8 @@ const TUYUJIA_BUNDLED_VECTOR_IDS = [
   'pain-scale-unsure',
   'folder-supplement',
   'cold-water',
-  'ice-water'
+  'ice-water',
+  ...Object.keys(supplementalVectorSymbols)
 ];
 
 const TUYUJIA_CLINIC_VECTOR_IDS = [

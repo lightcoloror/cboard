@@ -7,6 +7,7 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 const packPath = path.join(__dirname, '../public/audio/zh-CN');
 const pack = require('../public/audio/zh-CN/manifest.json');
+const supplementalVectorSymbols = require('../src/common/communicationSupport/supplementalVectorSymbols.cjs');
 
 test('the bundled Mandarin index matches the complete pack and stays within 3.5 MB', () => {
   const index = require('../src/providers/SpeechProvider/staticMandarinEntries.json');
@@ -40,6 +41,10 @@ test('packages both channels without caching version manifests, excludes foreign
     fs.mkdirSync(path.join(buildPath, 'static', 'media'), { recursive: true });
     fs.mkdirSync(path.join(buildPath, 'action-motion'), { recursive: true });
     fs.mkdirSync(path.join(buildPath, 'symbols', 'arasaac'), { recursive: true });
+    fs.mkdirSync(path.join(buildPath, 'symbols', 'tuyujia'), { recursive: true });
+    for (const id of Object.keys(supplementalVectorSymbols)) {
+      fs.writeFileSync(path.join(buildPath, 'symbols', 'tuyujia', `${id}.svg`), '<svg/>');
+    }
     fs.mkdirSync(path.join(buildPath, 'audio/zh-CN'), { recursive: true });
     for (const file of fs.readdirSync(packPath)) {
       fs.copyFileSync(path.join(packPath, file), path.join(buildPath, 'audio/zh-CN', file));
@@ -88,6 +93,9 @@ test('packages both channels without caching version manifests, excludes foreign
       assert(urls.has(`audio/zh-CN/${file}`), `missing ${file}`);
     }
     assert(urls.has('symbols/arasaac/was.png'));
+    for (const id of Object.keys(supplementalVectorSymbols)) {
+      assert(urls.has(`symbols/tuyujia/${id}.svg`), `missing supplemental vector ${id}`);
+    }
     for (const motion of ['express', 'generate', 'keyboard', 'receive', 'voice']) {
       assert(urls.has(`action-motion/${motion}.svg`), `missing ${motion}.svg`);
     }
