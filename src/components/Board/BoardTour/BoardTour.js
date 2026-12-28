@@ -18,13 +18,13 @@ export function GuideControls({ replay, close, blocked }) {
     <div className="BoardTour__controls">
       <Scannable>
         <button type="button" onClick={replay} aria-label="再听一遍">
-          <ExpressImeIcon kind="speak" size={42} />
+          <span className="GuideActionIcon GuideActionIcon--sound"><ActionScene kind="sound" width={42} /></span>
           <span>再听一遍</span>
         </button>
       </Scannable>
       <Scannable>
         <button type="button" onClick={close}>
-          <ExpressImeIcon kind="handStop" size={42} />
+          <span className="GuideActionIcon"><ExpressImeIcon kind="handStop" size={42} /></span>
           <span>先不用了</span>
         </button>
       </Scannable>
@@ -131,17 +131,18 @@ const BoardTour = forwardRef(function BoardTour({
       data-step={stage} data-touching={touching || undefined}>
       <h2 id="board-guide-heading" tabIndex={-1} ref={title} aria-live="polite">
         {failed && <ExpressImeIcon kind="muteToPicture" size={44} />}
-        {failed ? prompts.retry : titles[stage]}
+        {!failed && stage === 'first' && <ActionScene kind="express" width={108} />}
+        <span>{failed ? prompts.retry : titles[stage]}</span>
       </h2>
       {stage === 'demo' && (
-        <div className="BoardTour__example" aria-hidden="true">
+        <div className="BoardTour__example">
           <ActionScene kind="express" width={146} />
         </div>
       )}
       {stage === 'family' && (
         <Scannable>
           <button type="button" className="BoardTour__demo" onClick={() => onStage('demo')}>
-            <ActionScene kind="express" width={128} />示范给他看
+            <ActionScene kind="express" width={128} /><span>示范给他看</span>
           </button>
         </Scannable>
       )}

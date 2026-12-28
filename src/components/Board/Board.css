@@ -2698,18 +2698,30 @@ button.Board__releaseTarget .TileShape::before {
   width: 100%;
   height: 100%;
   flex-direction: column;
+  border-color: transparent;
+  background: transparent;
+  overflow-wrap: anywhere;
 }
-.Board--simpleBar .Board__guideBtn svg { width: 62px; height: 42px; }
-.Board--simpleBar .Board__zoneABar .Board__guideBtn {
-  color: #102f4f;
+.Board--simpleBar .Board__toolbarIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  box-sizing: border-box;
+  border: 2px solid #526f68;
+  border-radius: 12px;
+  background: #f3f7f6;
+}
+.Board--simpleBar .Board__guideBtn svg { width: 48px; height: 40px; }
+.Board--simpleBar .Board__guideBtn { color: #102f4f; }
+.Board--simpleBar .Board__guideBtn .Board__toolbarIcon {
   border-color: #345977;
   background: #e8f4ff;
 }
-.Board--simpleBar .Board__zoneABar .Board__directionBtn {
-  color: #0b3657;
-}
-.Board--simpleBar .Board__zoneABar .Board__alarmBtn {
-  color: #8b1121;
+.Board--simpleBar .Board__directionBtn { color: #0b3657; }
+.Board--simpleBar .Board__directionBtn .Board__toolbarIcon { width: 76px; }
+.Board--simpleBar .Board__alarmBtn { color: #8b1121; }
+.Board--simpleBar .Board__alarmBtn .Board__toolbarIcon {
   background: #fff5f4;
   border-color: #8b1121;
 }
@@ -2767,7 +2779,7 @@ button.Board__releaseTarget .TileShape::before {
 
 @media (max-width: 359px) {
   .Board--simpleBar .Board__zoneABar {
-    grid-template-columns: 56px 1fr 84px 56px;
+    grid-template-columns: 60px 1fr 84px 60px;
     gap: 4px;
     padding-inline: 4px;
   }

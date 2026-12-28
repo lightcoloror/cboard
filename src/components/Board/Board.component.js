@@ -3587,7 +3587,8 @@ export class Board extends Component {
                       this.setState({ menuDrawerOpen: true });
                     }}
                   >
-                    <ExpressImeIcon kind={simpleBar ? 'settings' : 'menu'} size={simpleBar ? 34 : 24} />
+                    {simpleBar ? <span className="Board__toolbarIcon"><ExpressImeIcon kind="settings" size={40} /></span>
+                      : <ExpressImeIcon kind="menu" size={24} />}
                     {simpleBar && <span>设置</span>}
                     {this.state.hasWaitingUpdate && (
                       <span className="Board__menuUpdateDot" aria-hidden="true" />
@@ -3597,7 +3598,7 @@ export class Board extends Component {
                 <Scannable disabled={auxiliaryCollapsed}>
                   <button type="button" id="btnBoardGuide" className="Board__guideBtn"
                     aria-label="怎么用 / 家属 30 秒上手" onClick={this.startGuide}>
-                    <FamilyIcon /><span>怎么用</span>
+                    <span className="Board__toolbarIcon"><FamilyIcon /></span><span>怎么用</span>
                   </button>
                 </Scannable>
                 {simpleBar ? (
@@ -3606,14 +3607,14 @@ export class Board extends Component {
                       <button type="button" className="Board__directionBtn"
                         aria-label={isReceiveMode ? '他点图，帮他说' : '我说，出图给他看'}
                         onClick={() => this.setCoreMode(isReceiveMode ? 'express' : 'receive', false)}>
-                        <ActionScene kind={isReceiveMode ? 'express' : 'voice'} width={78} />
+                        <span className="Board__toolbarIcon"><ActionScene kind={isReceiveMode ? 'express' : 'voice'} width={68} /></span>
                         <span>{isReceiveMode ? '点图说' : '说出图'}</span>
                       </button>
                     </Scannable>
                     <Scannable disabled={auxiliaryCollapsed}>
                       <button type="button" className="Board__alarmBtn" aria-label="紧急求助"
                         data-scanner-passthrough onClick={this.handleOpenEmergency}>
-                        <ExpressImeIcon kind="sosBell" size={36} /><span>求助</span>
+                        <span className="Board__toolbarIcon"><ExpressImeIcon kind="sosBell" size={42} /></span><span>求助</span>
                       </button>
                     </Scannable>
                   </>
@@ -3659,6 +3660,14 @@ export class Board extends Component {
               onStage={this.changeGuide} onClose={this.dismissGuide}
               onSpoken={this.guideSpoken} onSaved={this.guidePhotoSaved}
               onSimple={this.guideSimple} />
+          )}
+          {simpleBar && !guideStage && !isReceiveMode && !isSelecting && !isSaving &&
+            !showAudioNotice && !hasSelectedOutput && !navigationSettings.quietBuilderMode &&
+            this.props.speechVolume > 0 && (
+              <div className="Board__tapSpeechCue">
+                <ActionScene kind="express" width={112} />
+                <span>点图卡，听它说</span>
+              </div>
           )}
           {!isReceiveMode && !showAudioNotice && !simpleBar && !guideStage && <WeChatBanner compact />}
           {this.state.offline && !showAudioNotice && (

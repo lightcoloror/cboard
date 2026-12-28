@@ -45,8 +45,10 @@
 
 .BoardTour__controls {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  justify-content: center;
+  gap: clamp(12px, 5vw, 28px);
+  background: transparent;
 }
 
 .BoardTour button,
@@ -81,8 +83,57 @@
   outline: 4px solid #053871;
   outline-offset: -5px;
 }
-.BoardTour__controls button:first-child {
-  color: var(--guide-green);
+.BoardTour .BoardTour__controls button {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+  background: transparent;
+  border-color: transparent;
+  padding: 2px 4px;
+  overflow-wrap: anywhere;
+}
+
+.GuideActionIcon {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 2px solid #355d56;
+  color: #102b30;
+  background: #fff;
+}
+
+.GuideActionIcon--sound {
+  background: #00483a;
+  border-color: #00483a;
+  color: #fff;
+}
+
+.BoardTour[data-step='first'] h2,
+.Board__tapSpeechCue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #00483a;
+}
+
+.Board__tapSpeechCue {
+  align-self: center;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 4px 8px;
+  padding: 4px 8px;
+  border: 2px solid #00483a;
+  border-radius: 12px;
+  background: #f1f8f5;
+  font-size: max(22px, 1.375rem);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .BoardTour .BoardTour__primary {
@@ -104,6 +155,7 @@
   background: transparent;
   border: none;
   margin-bottom: 5px;
+  color: var(--guide-green);
 }
 
 .BoardTour__visuallyHidden {
@@ -203,7 +255,10 @@
 .BoardTour__example {
   display: flex;
   justify-content: center;
-  margin-bottom: 6px;
+  width: 50%;
+  min-width: 146px;
+  margin: 0 auto 10px 0;
+  color: var(--guide-green);
 }
 .BoardTour .BoardTour__sample {
   position: relative;

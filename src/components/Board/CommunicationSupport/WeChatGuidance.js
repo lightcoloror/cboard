@@ -36,7 +36,7 @@ export async function copyCurrentLink() {
 function CopyLink() {
   const [status, setStatus] = useState('');
   return <><button type="button" className="WeChatGuidance__copy" onClick={async () =>
-    setStatus(await copyCurrentLink() ? '已复制' : '复制失败，请手动复制地址')}><ActionPictogramIcon kind="copy" size={24} />复制链接</button>
+    setStatus(await copyCurrentLink() ? '已复制' : '复制失败，请手动复制地址')}><span className="GuideActionIcon"><ActionPictogramIcon kind="copy" size={40} /></span><span>复制链接</span></button>
     {status && <span role="status">{status === '已复制' ? <CheckCircleIcon aria-hidden="true" /> : <ActionScene kind="stop" width={24} />}{status}</span>}</>;
 }
 
@@ -63,14 +63,14 @@ export function WeChatBanner({ compact = false, narrate = false, volume = 1 }) {
       <div className="WeChatGuidance__buttons">
         {!compact && <CopyLink />}
         {!compact && <button type="button" onClick={() => play(prompts.wechat)}>
-          <ExpressImeIcon kind="speak" size={34} />再听一遍
+          <span className="GuideActionIcon GuideActionIcon--sound"><ActionScene kind="sound" width={42} /></span><span>再听一遍</span>
         </button>}
         <button type="button" className="WeChatGuidance__close" aria-label="关闭微信提示"
           onClick={() => {
             try { sessionStorage.setItem(sessionKey, '1'); } catch (_) { /* still dismiss here */ }
             setDismissed(true);
           }}>
-          <ExpressImeIcon kind="handStop" size={34} />先不用了
+          <span className="GuideActionIcon"><ExpressImeIcon kind="handStop" size={42} /></span><span>先不用了</span>
         </button>
       </div>
     </div>
