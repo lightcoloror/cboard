@@ -279,7 +279,12 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   font-size: 12px;
   line-height: 1.4;
 }
-.WeChatGuidance__banner > span:first-child {
+.WeChatGuidance__steps {
+  flex: 0 0 100%;
+  max-width: 100%;
+  color: #00745b;
+}
+.WeChatGuidance__banner > span:first-of-type {
   flex: 1 1 0%;
   min-width: 0;
 }
@@ -4714,6 +4719,16 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 }
 
 /* Benchmark #1: Receiver Hero Voice Button + 1-Row Input Bar */
+.CommunicationSupportPanel__weakSpeech summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+  min-height: 44px;
+  color: inherit;
+}
+.CommunicationSupportPanel__receiverTools summary svg { vertical-align: middle; margin-right: 6px; }
+
 .CommunicationSupportPanel__rxHeroVoiceWrap {
   margin-bottom: 10px;
 }

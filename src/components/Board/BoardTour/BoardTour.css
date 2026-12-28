@@ -63,52 +63,21 @@
   background: #f4f8fc;
   border-color: #c6d9ea;
 }
+.TuyujiaWelcome__pathBtn--help svg { color: #b51f36; }
 .TuyujiaWelcome__pathBtn--help {
   background: #fef7f7;
   border-color: #f0bcbc;
 }
-.TuyujiaWelcome__pathIcon {
-  position: relative;
-  width: 52px;
-  height: 52px;
-  flex: 0 0 52px;
-  border-radius: 14px;
-  background: #e3f2ee;
-  border: 1.5px solid #9ccbc0;
-  display: grid;
-  place-items: center;
-  color: #146152;
+.TuyujiaWelcome > * { flex-shrink: 0; }
+.TuyujiaWelcome__hero { justify-content: center; text-align: center; padding: 0; border: none; background: transparent; }
+.TuyujiaWelcome__card { display: grid; grid-template-columns: 49% 1fr; }
+.TuyujiaWelcome__card svg { max-width: 100%; justify-self: center; }
+.TuyujiaWelcome__card:first-of-type {
+  color: #00614d;
+  background: #e4f8ee;
+  border: 3px solid #00745b;
 }
-.TuyujiaWelcome__pathIcon--receive {
-  background: #edf4fb;
-  border-color: #b7d2eb;
-  color: #12497a;
-}
-.TuyujiaWelcome__pathIcon--help {
-  background: #fef2f2;
-  border-color: #f0bcbc;
-  color: #b91c1c;
-}
-.TuyujiaWelcome__badge {
-  position: absolute;
-  top: -5px;
-  left: -5px;
-  width: 19px;
-  height: 19px;
-  border-radius: 99px;
-  background: #146152;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 900;
-  display: grid;
-  place-items: center;
-}
-.TuyujiaWelcome__badge--receive {
-  background: #12497a;
-}
-.TuyujiaWelcome__badge--help {
-  background: #b91c1c;
-}
+.TuyujiaWelcome__card:first-of-type strong { font-size: 19px; }
 .TuyujiaWelcome__cardBody {
   display: flex;
   flex-direction: column;
@@ -131,8 +100,8 @@
   margin-top: 2px;
   border: 0;
   border-radius: 12px;
-  background: #146152;
-  color: #fff;
+  background: #edf2f1;
+  color: #21443c;
   font-size: 15px;
   font-weight: 800;
   cursor: pointer;

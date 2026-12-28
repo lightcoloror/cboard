@@ -1,3 +1,4 @@
+import ActionScene from './ActionScene';
 import React from 'react';
 import PropTypes from 'prop-types';
 
@@ -64,163 +65,13 @@ export default function ExpressImeIcon({ kind, className, size }) {
         </svg>
       );
     case 'expressFlow':
-      return (
-        <span className="ExpressImeIcon__flow" aria-hidden="true">
-          <svg viewBox="0 0 32 32" focusable="false">
-            <rect
-              x="3"
-              y="4"
-              width="16"
-              height="16"
-              rx="4"
-              fill="currentColor"
-              opacity="0.22"
-            />
-            <rect
-              x="3"
-              y="4"
-              width="16"
-              height="16"
-              rx="4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-            />
-            <path
-              d="M16 15v9l2.4-1.6L21 27l2.2-1.2-2.6-4.5 3.1-.5z"
-              fill="currentColor"
-            />
-          </svg>
-          <span className="ExpressImeIcon__arrow">→</span>
-          <svg viewBox="0 0 32 32" focusable="false">
-            <path d="M5 12h6l7-6v20l-7-6H5z" fill="currentColor" />
-            <path
-              d="M22 11a7 7 0 010 10M25.5 7.5a12 12 0 010 17"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-          </svg>
-        </span>
-      );
+      return <ActionScene kind="express" width={size || 68} className={className} />;
     case 'receiveCompact':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 32 32"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <rect
-            x="11"
-            y="4"
-            width="10"
-            height="15"
-            rx="5"
-            fill="currentColor"
-          />
-          <path
-            d="M7 15a9 9 0 0018 0M16 24v4M12 28h8"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
+      return <ActionScene kind="receive" width={size || 39} className={className} />;
     case 'receiveFlow':
-      return (
-        <span className="ExpressImeIcon__flow" aria-hidden="true">
-          <svg viewBox="0 0 32 32" focusable="false">
-            <rect
-              x="11"
-              y="4"
-              width="10"
-              height="15"
-              rx="5"
-              fill="currentColor"
-            />
-            <path
-              d="M7 15a9 9 0 0018 0M16 24v4M12 28h8"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="ExpressImeIcon__arrow">→</span>
-          <svg viewBox="0 0 32 32" focusable="false">
-            <rect
-              x="4"
-              y="6"
-              width="24"
-              height="20"
-              rx="4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-            />
-            <circle cx="11" cy="13" r="2.2" fill="currentColor" />
-            <path
-              d="M6 23l6-6 5 5 4-4 5 5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
-      );
+      return <ActionScene kind="receive" width={size || 68} className={className} />;
     case 'galleryGrid':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 28 28"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <rect
-            x="3"
-            y="3"
-            width="10"
-            height="10"
-            rx="2.6"
-            fill="currentColor"
-            opacity="0.92"
-          />
-          <rect
-            x="15"
-            y="3"
-            width="10"
-            height="10"
-            rx="2.6"
-            fill="currentColor"
-            opacity="0.62"
-          />
-          <rect
-            x="3"
-            y="15"
-            width="10"
-            height="10"
-            rx="2.6"
-            fill="currentColor"
-            opacity="0.62"
-          />
-          <rect
-            x="15"
-            y="15"
-            width="10"
-            height="10"
-            rx="2.6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.3"
-          />
-        </svg>
-      );
+      return <ActionScene kind="grid" width={size || 24} className={className} />;
     case 'savedPhrases':
       return (
         <svg
@@ -247,33 +98,7 @@ export default function ExpressImeIcon({ kind, className, size }) {
         </svg>
       );
     case 'sosBell':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path
-            d="M12 3a6 6 0 00-6 6v4l-2 3h16l-2-3V9a6 6 0 00-6-6z"
-            fill="currentColor"
-          />
-          <path
-            d="M10 19a2 2 0 004 0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-          />
-          <path
-            d="M12 7.5v3.5M12 13.4v.4"
-            stroke="#b91c1c"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
+      return <ActionScene kind="help" width={size || 24} className={className} />;
     case 'floorHolder':
       return (
         <svg
@@ -320,31 +145,7 @@ export default function ExpressImeIcon({ kind, className, size }) {
         </svg>
       );
     case 'stop':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="9"
-            fill="currentColor"
-            opacity="0.25"
-          />
-          <rect
-            x="8"
-            y="8"
-            width="8"
-            height="8"
-            rx="1.8"
-            fill="currentColor"
-          />
-        </svg>
-      );
+      return <ActionScene kind="stop" width={size || 24} className={className} />;
     case 'fullShow':
       return (
         <svg
@@ -506,24 +307,7 @@ export default function ExpressImeIcon({ kind, className, size }) {
         </svg>
       );
     case 'undo':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path
-            d="M8 7H4v4M4.8 10A7.5 7.5 0 116 17"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
+      return <ActionScene kind="undo" width={size || 24} className={className} />;
     case 'trash':
       return (
         <svg

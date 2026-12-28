@@ -1,3 +1,4 @@
+import ActionScene from '../../ActionScene';
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
@@ -561,14 +562,14 @@ class SymbolOutput extends PureComponent {
         {isEmpty && canUndoDelete ? (
           <div className="SymbolOutput__b1Empty">
             <button type="button" className="SymbolOutput__undoClear" onClick={onUndoDelete}>
-              撤销清空
+              <ExpressImeIcon kind="undo" size={24} />撤销清空
             </button>
           </div>
         ) : isEmpty && symbols.length === 0 ? (
           <div className="SymbolOutput__b1Empty">
             <div className="SymbolOutput__b1EmptyMain">
               <span className="SymbolOutput__b1EmptySeq" aria-hidden="true">
-                <ExpressImeIcon kind="expressFlow" />
+                <ActionScene kind="express" width={84} />
               </span>
               <div className="SymbolOutput__b1EmptyText">
                 <strong>点下方图卡拼句子</strong>
@@ -581,7 +582,7 @@ class SymbolOutput extends PureComponent {
                 className="SymbolOutput__emptyReceiveBtn"
                 onClick={onSwitchToReceive}
               >
-                <ExpressImeIcon kind="receiveFlow" />
+                <ExpressImeIcon kind="receiveFlow" size={48} />
                 <span>我说出图</span>
               </button>
             )}

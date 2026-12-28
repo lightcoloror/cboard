@@ -1,8 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
-import ActionPictogramIcon from '../CommunicationSupport/ActionPictogramIcon';
-import ExpressImeIcon from '../ExpressImeIcons';
+import ActionScene from '../ActionScene';
 import './BoardTour.css';
 
 export default function BoardTour({
@@ -38,10 +37,9 @@ export default function BoardTour({
         aria-labelledby="tuyujia-welcome-title"
       >
         <div className="TuyujiaWelcome__hero">
-          <ActionPictogramIcon kind="express" size={36} />
           <div>
             <h1 id="tuyujia-welcome-title">欢迎使用图语家</h1>
-            <p className="TuyujiaWelcome__intro">看图直达三条主路径</p>
+            <p className="TuyujiaWelcome__intro">看图直达三条主路径，也可从极简三键开始</p>
           </div>
         </div>
 
@@ -50,10 +48,7 @@ export default function BoardTour({
           className="TuyujiaWelcome__card TuyujiaWelcome__pathBtn"
           onClick={() => handlePath('express')}
         >
-          <span className="TuyujiaWelcome__pathIcon">
-            <span className="TuyujiaWelcome__badge">1</span>
-            <ActionPictogramIcon kind="express" size={32} />
-          </span>
+          <ActionScene kind="express" width={148} />
           <span className="TuyujiaWelcome__cardBody">
             <strong>我想表达</strong>
             <span>点图卡拼句子、播报或句内调序</span>
@@ -62,15 +57,22 @@ export default function BoardTour({
 
         <button
           type="button"
+          className="TuyujiaWelcome__card TuyujiaWelcome__pathBtn TuyujiaWelcome__pathBtn--simple"
+          onClick={() => handlePath('simple')}
+        >
+          <ActionScene kind="simple" width={148} />
+          <span className="TuyujiaWelcome__cardBody">
+            <strong>极简三键上手</strong>
+            <span>去厕所、换姿势、休息</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
           className="TuyujiaWelcome__card TuyujiaWelcome__pathBtn TuyujiaWelcome__pathBtn--receive"
           onClick={() => handlePath('understand')}
         >
-          <span className="TuyujiaWelcome__pathIcon TuyujiaWelcome__pathIcon--receive">
-            <span className="TuyujiaWelcome__badge TuyujiaWelcome__badge--receive">
-              2
-            </span>
-            <ActionPictogramIcon kind="receive" size={32} />
-          </span>
+          <ActionScene kind="receive" width={148} />
           <span className="TuyujiaWelcome__cardBody">
             <strong>我想让对方听懂</strong>
             <span>全屏大字给 TA 看，或「我说，出图给他看」</span>
@@ -82,12 +84,7 @@ export default function BoardTour({
           className="TuyujiaWelcome__card TuyujiaWelcome__pathBtn TuyujiaWelcome__pathBtn--help"
           onClick={() => handlePath('help')}
         >
-          <span className="TuyujiaWelcome__pathIcon TuyujiaWelcome__pathIcon--help">
-            <span className="TuyujiaWelcome__badge TuyujiaWelcome__badge--help">
-              3
-            </span>
-            <ExpressImeIcon kind="sosBell" size={28} />
-          </span>
+          <ActionScene kind="help" width={64} />
           <span className="TuyujiaWelcome__cardBody">
             <strong>我需要帮助</strong>
             <span>主屏上方红色「求助」键随时可按，发声中点红键即停</span>
@@ -99,7 +96,7 @@ export default function BoardTour({
           type="button"
           onClick={close}
         >
-          <ExpressImeIcon kind="check" size={20} />
+          <ActionScene kind="enter" width={36} />
           <span>开始使用</span>
         </button>
       </section>

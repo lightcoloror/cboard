@@ -1,3 +1,4 @@
+import ActionScene from './ActionScene';
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Scannable } from 'react-scannable';
@@ -151,7 +152,7 @@ export default class SimpleExpressionBoard extends React.PureComponent {
               data-scanner-passthrough
               onClick={onEmergency}
             >
-              <ExpressImeIcon kind="sosBell" size={24} />
+              <ExpressImeIcon kind="sosBell" size={36} />
               <span>求助</span>
             </button>
           </Scannable>
@@ -164,7 +165,7 @@ export default class SimpleExpressionBoard extends React.PureComponent {
               aria-label="点卡即播"
               onClick={() => this.setState({ instant: !instant })}
             >
-              <span className="SimpleExpression__track" aria-hidden="true" />
+              <ActionScene kind="express" width={72} />
               <span>点卡即播</span>
             </button>
           </Scannable>
@@ -175,7 +176,7 @@ export default class SimpleExpressionBoard extends React.PureComponent {
               disabled={!selected}
               onClick={() => this.say(selected)}
             >
-              <ExpressImeIcon kind="speak" size={26} />
+              <ExpressImeIcon kind="speak" size={36} />
               <span>说</span>
             </button>
           </Scannable>
@@ -187,10 +188,9 @@ export default class SimpleExpressionBoard extends React.PureComponent {
           className="SimpleExpression__status"
           data-rejected={rejected || undefined}
         >
-          <ExpressImeIcon
-            kind={rejected ? 'stop' : failed ? 'muteToPicture' : selected ? 'check' : 'galleryGrid'}
-            size={22}
-          />
+          {rejected || failed || selected ? (
+            <ExpressImeIcon kind={rejected ? 'stop' : failed ? 'muteToPicture' : 'check'} size={24} />
+          ) : <ActionScene kind="express" width={60} />}
           <span>
             {rejected ? '不对，请停一下' : failed ? '没能出声，请看图' : selected?.sentence || prompt}
           </span>
@@ -234,7 +234,7 @@ export default class SimpleExpressionBoard extends React.PureComponent {
               data-scanner-passthrough
               onClick={this.reject}
             >
-              <ExpressImeIcon kind="stop" size={24} />
+              <ExpressImeIcon kind="stop" size={36} />
               <span>不对／停</span>
             </button>
           </Scannable>
@@ -244,7 +244,7 @@ export default class SimpleExpressionBoard extends React.PureComponent {
               disabled={!history.length}
               onClick={this.undo}
             >
-              <ExpressImeIcon kind="undo" size={24} />
+              <ExpressImeIcon kind="undo" size={36} />
               <span>撤销</span>
             </button>
           </Scannable>
@@ -254,7 +254,7 @@ export default class SimpleExpressionBoard extends React.PureComponent {
               data-scanner-passthrough
               onClick={onFullBoard}
             >
-              <ExpressImeIcon kind="galleryGrid" size={24} />
+              <ExpressImeIcon kind="galleryGrid" size={36} />
               <span>完整图板</span>
             </button>
           </Scannable>

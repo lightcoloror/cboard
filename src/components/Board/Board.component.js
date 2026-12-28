@@ -2376,7 +2376,9 @@ export class Board extends Component {
   };
 
   handleWelcomePath = pathKey => {
-    if (pathKey === 'express') {
+    if (pathKey === 'simple') {
+      this.setSimpleExpression(true);
+    } else if (pathKey === 'express') {
       this.setCoreMode('express', false);
       this.setState({ dTab: 'keyboard' });
     } else if (pathKey === 'understand') {
@@ -3239,7 +3241,13 @@ export class Board extends Component {
     // has been opened, keep it mounted to retain its scroll and B1 undo stack.
     return (
       <>
-        {this.state.fullBoardReady && this.renderFullBoard()}
+        {this.state.fullBoardReady && (
+          // Hide the scanner host too: its viewport height otherwise pushes
+          // the simple board off screen until the next page load.
+          <div className="BoardFullHost" hidden={this.state.simpleExpression}>
+            {this.renderFullBoard()}
+          </div>
+        )}
         {this.state.simpleExpression && (
           <div className="SimpleExpressionHost" ref={this.simpleRootRef}>
             <Scanner {...this.scannerProps(true)}>
@@ -3599,7 +3607,7 @@ export class Board extends Component {
           >
             <div className="Board__receiveStickyHead">
               <div className="Board__receiveHeadLead">
-                <ExpressImeIcon kind="receiveCompact" size={28} />
+                <ExpressImeIcon kind="fullShow" size={28} />
                 <div>
                   <strong>我说，出图给他看</strong>
                   <small>说话或打字，自动转成清晰大图给 TA 看</small>

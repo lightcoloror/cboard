@@ -79,7 +79,8 @@
 
 .TileShape--folder::after {
   content: '';
-  width: 50%;
+  width: 55%;
+  background: #f5bd52;
   height: var(--folder-flap-height);
   border-radius: 0 20px 0 0;
   position: absolute;
@@ -94,8 +95,8 @@
   position: absolute;
   top: 14px;
   right: 6px;
-  width: 14px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
   pointer-events: none;
   z-index: 1;
 }

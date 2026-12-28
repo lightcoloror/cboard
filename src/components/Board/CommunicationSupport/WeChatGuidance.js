@@ -1,3 +1,5 @@
+import ActionScene from '../ActionScene';
+import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import React, { useState } from 'react';
 import ActionPictogramIcon from './ActionPictogramIcon';
 import FileCopyOutlinedIcon from '@material-ui/icons/FileCopyOutlined';
@@ -33,7 +35,7 @@ function CopyLink() {
   const [status, setStatus] = useState('');
   return <><button type="button" className="WeChatGuidance__copy" onClick={async () =>
     setStatus(await copyCurrentLink() ? '已复制' : '复制失败，请手动复制地址')}><ActionPictogramIcon kind="copy" size={24} />复制链接</button>
-    {status && <span role="status">{status}</span>}</>;
+    {status && <span role="status">{status === '已复制' ? <CheckCircleIcon aria-hidden="true" /> : <ActionScene kind="stop" width={24} />}{status}</span>}</>;
 }
 
 export function WeChatBanner({ compact = false }) {
@@ -42,6 +44,7 @@ export function WeChatBanner({ compact = false }) {
   });
   if (!isWeChatBrowser() || dismissed) return null;
   return <div className="WeChatGuidance__banner" role="note">
+    <ActionScene kind="web" width={302} className="WeChatGuidance__steps" />
     {compact ? <span>点右上角「在浏览器打开」，可添加到桌面，缓存后离线使用</span> : <>
     <span>微信内语音功能可能受限，点右上角 ··· → 在浏览器打开（推荐 {browserNames()}），可添加到桌面，缓存后离线使用</span>
     <CopyLink /></>}

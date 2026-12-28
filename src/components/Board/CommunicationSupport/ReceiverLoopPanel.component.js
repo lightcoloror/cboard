@@ -15,6 +15,7 @@ import { receiverDraftContentSignature } from '../../../common/communicationSupp
 import { createLiveReceiverOperation } from '../../../common/communicationSupport/liveReceiverContext';
 import PendingAudioResults from '../../../common/communicationSupport/PendingAudioResults';
 import TransferCue from './TransferCue.component';
+import ActionScene from '../ActionScene';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import PropTypes from 'prop-types';
@@ -31,6 +32,7 @@ import TuneIcon from '@material-ui/icons/Tune';
 import FullscreenIcon from '@material-ui/icons/Fullscreen';
 import ImageIcon from '@material-ui/icons/Image';
 import GetAppIcon from '@material-ui/icons/GetApp';
+import HistoryIcon from '@material-ui/icons/History';
 import ClearIcon from '@material-ui/icons/Clear';
 import Dialog from '@material-ui/core/Dialog';
 import DialogActions from '@material-ui/core/DialogActions';
@@ -2929,7 +2931,7 @@ export default function ReceiverLoopPanel({
             ? 'CommunicationSupportPanel__rxStickyHead CommunicationSupportPanel__rxStickyHead--inline'
             : 'CommunicationSupportPanel__rxStickyHead'}>
             <div className="CommunicationSupportPanel__rxStickyTitle">
-              <PatientVisualIcon kind="mic" size={20} />
+              <PhotoLibraryIcon aria-hidden="true" />
               <span>说一句话，出大图给 TA 看</span>
             </div>
             {!externalEmergencyEntry && typeof onEmergency === 'function' && (
@@ -2961,16 +2963,24 @@ export default function ReceiverLoopPanel({
           <p role="status">{aiUnavailableReason}</p>
         )}
         {!preparationMode && speechState?.isAvailable && isSenseVoiceSpeech && (
-          <FormControlLabel
-            label="说话轻时打开（更容易收音）"
-            control={
-              <Checkbox
-                checked={weakVoiceSafeMode}
-                disabled={isListening}
-                onChange={event => setWeakVoiceSafeMode(event.target.checked)}
-              />
-            }
-          />
+          <details className="CommunicationSupportPanel__weakSpeech">
+            <summary>
+              <ActionScene kind="sound" width={26} />
+              <TuneIcon aria-hidden="true" />
+              收音设置
+              {weakVoiceSafeMode && <PatientVisualIcon kind="yes" size={20} />}
+            </summary>
+            <FormControlLabel
+              label="说话轻时打开（更容易收音）"
+              control={
+                <Checkbox
+                  checked={weakVoiceSafeMode}
+                  disabled={isListening}
+                  onChange={event => setWeakVoiceSafeMode(event.target.checked)}
+                />
+              }
+            />
+          </details>
         )}
         {!preparationMode && speechState && speechState.onDeviceSupported && (
           <div className="CommunicationSupportPanel__environmentNotice CommunicationSupportPanel__onDeviceSpeech">
@@ -3098,13 +3108,7 @@ export default function ReceiverLoopPanel({
               <Button
                 className="CommunicationSupportPanel__voiceButton CommunicationSupportPanel__voiceButton--hero"
                 startIcon={
-                  <ProgressiveActionIcon
-                    kind={isListening ? 'stop' : 'voice'}
-                    size={36}
-                    animatedSrc={
-                      isListening ? undefined : '/action-motion/voice.svg'
-                    }
-                  />
+                  <ActionScene kind={isListening ? 'stop' : 'voice'} width={isListening ? 46 : 116} />
                 }
                 color={isListening ? 'secondary' : 'primary'}
                 variant="contained"
@@ -3253,7 +3257,7 @@ export default function ReceiverLoopPanel({
                 }
               }
             }}
-            InputProps={{ readOnly: isListening || Boolean(repairTargets) }}
+            InputProps={{ startAdornment: <KeyboardIcon aria-hidden="true" />, readOnly: isListening || Boolean(repairTargets) }}
           />
           {!preparationMode &&
             !clarificationMode &&
@@ -3277,7 +3281,7 @@ export default function ReceiverLoopPanel({
                 kind={
                   Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
                     ? 'warn'
-                    : 'info'
+                    : 'textCard'
                 }
                 size={16}
               />
@@ -4231,7 +4235,7 @@ export default function ReceiverLoopPanel({
 
       {!preparationMode && !clarificationMode && (
         <details className="CommunicationSupportPanel__section CommunicationSupportPanel__receiverTools">
-          <summary>{copy.recentHistoryTitle}</summary>
+          <summary><HistoryIcon aria-hidden="true" />{copy.recentHistoryTitle}</summary>
           <p className="CommunicationSupportPanel__hint">{copy.historyHint}</p>
           <div className="CommunicationSupportPanel__savedList">
             {historyItems.length ? (
@@ -4285,7 +4289,7 @@ export default function ReceiverLoopPanel({
           className="CommunicationSupportPanel__section CommunicationSupportPanel__receiverTools"
           ref={missingToolsRef}
         >
-          <summary>缺图维护</summary>
+          <summary><ImageIcon aria-hidden="true" /><TuneIcon aria-hidden="true" />缺图维护</summary>
           {allowAutomaticOnlineSearch && (
             <FormControlLabel
               control={

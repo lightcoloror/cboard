@@ -771,11 +771,15 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
         onSelectPath={selectPath}
       />
     );
-    expect(tour.find('.TuyujiaWelcome__pathBtn')).toHaveLength(3);
+    const paths = tour.find('.TuyujiaWelcome__pathBtn');
+    expect(paths).toHaveLength(4);
+    expect(tour.find('svg text')).toHaveLength(0);
+    paths.at(1).simulate('click');
+    expect(selectPath).toHaveBeenCalledWith('simple');
     assertAllPatientControlsIconPairedAndClean(document.body);
     tour
       .find('.TuyujiaWelcome__pathBtn')
-      .at(2)
+      .at(3)
       .simulate('click');
     expect(selectPath).toHaveBeenCalledWith('help');
     tour.unmount();

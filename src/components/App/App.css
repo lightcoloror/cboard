@@ -13,6 +13,8 @@
   flex: 0 0 auto;
 }
 
+.App__offlineReadyBanner ~ .App__content > .BoardFullHost > .Scanner__Container,
+.App__offlineReadyBanner ~ .App__content > .BoardFullHost > .Scanner__Container > .Board,
 .App__offlineReadyBanner ~ .App__content > .Scanner__Container,
 .App__offlineReadyBanner ~ .App__content > .Scanner__Container > .Board {
   height: 100%;
