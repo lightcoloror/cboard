@@ -114,7 +114,24 @@ async function changeBoard(page, control) {
   await check(page.locator('button.Tile:visible').first()).toBeVisible();
 }
 
-const enter = (page, label) => changeBoard(page, boardTile(page, label, true));
+// Real taps on the same tile are deduplicated for 350 ms by default.
+// Leave one frame of margin on deliberate revisits only. Never disable the
+// accessibility setting or retry a click whose outcome is unknown.
+const recentTaps = new WeakMap();
+async function deliberateTap(page, label, folder, activate) {
+  const times = recentTaps.get(page) || new Map();
+  recentTaps.set(page, times);
+  const key = JSON.stringify([page.url(), folder, label]);
+  if (times.has(key)) {
+    const remaining = 370 - (performance.now() - times.get(key));
+    if (remaining > 0) await page.waitForTimeout(Math.ceil(remaining));
+  }
+  await activate();
+  times.set(key, performance.now());
+}
+
+const enter = (page, label) => deliberateTap(page, label, true,
+  () => changeBoard(page, boardTile(page, label, true)));
 const returnToParent = page => changeBoard(page, back(page));
 
 async function inventory(page, maxDepth, locations, info) {
@@ -169,6 +186,49 @@ function locationFor(locations, label, assetPath) {
   return (assetPath && choices.find(choice => choice.assetPath === assetPath)) || choices[0];
 }
 
+async function openBoardMenu(page) {
+  const menu = page.getByRole('dialog', { name: '更多功能与设置' });
+  if (!await menu.isVisible()) {
+    await page.getByRole('button', { name: /^更多菜单/ }).click();
+    await check(menu).toBeVisible();
+  }
+  return menu;
+}
+
+// The initial patient screen keeps only the actions needed to speak.
+// Exercise the same opt-in entry that a partner sees, preserving the draft.
+async function expandSentenceTools(page) {
+  if (!await page.locator('.Board--simpleBar').isVisible()) return;
+  const menu = await openBoardMenu(page);
+  await menu.getByRole('button', { name: /^展开句子工具/ }).click();
+  await check(menu).toBeHidden();
+  await check(page.locator('.Board--simpleBar')).toHaveCount(0);
+  await check(button(page, '更多句子操作')).toBeVisible();
+}
+
+async function openCandidates(page) {
+  await expandSentenceTools(page);
+  await button(page, '整理成句').click();
+  const dialog = page.getByRole('dialog', { name: '整理成一句话', exact: true });
+  await check(dialog.locator('.ExpressImeCandText').first()).toBeVisible();
+  return dialog;
+}
+
+async function openSentenceActions(page) {
+  if (!await button(page, '更多句子操作').isVisible()) await expandSentenceTools(page);
+  await button(page, '更多句子操作').click();
+  const sheet = page.getByRole('dialog', { name: '更多句子操作' });
+  await check(sheet).toBeVisible();
+  return sheet;
+}
+
+async function clearSentence(page) {
+  const sheet = await openSentenceActions(page);
+  await sheet.getByRole('button', { name: /^清空整句话/ }).click();
+  await button(page, '确认清空').click();
+  await check(output(page)).toHaveCount(0);
+}
+
 async function tapSequence(page, steps, row) {
   await mode(page, 'express');
   await check(back(page)).toBeHidden();
@@ -195,7 +255,7 @@ async function tapSequence(page, steps, row) {
           if (matching >= 0) tile = choices.nth(matching);
         }
         attempt.assetPath = await tile.locator('.Symbol').getAttribute('image');
-        await tile.click();
+        await deliberateTap(page, label, false, () => tile.click());
         attempt.reached = true;
       } catch (error) {
         attempt.error = error.message;
@@ -212,12 +272,12 @@ async function tapSequence(page, steps, row) {
     await check(output(page)).toHaveText(expectedOutput);
     row.outputLabels = await output(page).allTextContents();
     if (!expectedOutput.length) return;
+    await expandSentenceTools(page);
+    await check(output(page)).toHaveText(expectedOutput);
     const composeSentence = button(page, '整理成句');
     if (await composeSentence.isVisible()) {
-      await composeSentence.click();
-      const dialog = page.getByRole('dialog', { name: '整理成一句话', exact: true });
+      const dialog = await openCandidates(page);
       const candidates = dialog.locator('.ExpressImeCandText');
-      await check(candidates.first()).toBeVisible();
       row.candidates = (await candidates.allTextContents()).map(text => text.trim());
       return;
     }
@@ -236,6 +296,7 @@ async function tapSequence(page, steps, row) {
   }
 }
 
-module.exports = { back, boardTile, button, check, enter, generate, input, inventory,
+module.exports = { back, boardTile, button, check, clearSentence, enter, expandSentenceTools,
+  generate, input, inventory, openBoardMenu, openCandidates, openSentenceActions,
   locationFor, mode, openBoard, output, results, returnToParent, showInput, tapSequence,
   textToTiles, welcome };

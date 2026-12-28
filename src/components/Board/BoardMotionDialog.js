@@ -10,10 +10,15 @@ export const instantBoardDialog = {
   transitionDuration: 0
 };
 
-export default function BoardMotionDialog({ className, ...props }) {
+// MUI v4 puts an unhandled aria-label on the presentation wrapper.
+// The paper owns role="dialog" and must receive its accessible name.
+export default function BoardMotionDialog({
+  className, 'aria-label': label, PaperProps, ...props
+}) {
   return (
     <Dialog
       {...props}
+      PaperProps={label ? { ...PaperProps, 'aria-label': label } : PaperProps}
       className={classNames('BoardMotionDialog', className)}
       {...instantBoardDialog}
     />
@@ -21,6 +26,8 @@ export default function BoardMotionDialog({ className, ...props }) {
 }
 
 BoardMotionDialog.propTypes = {
+  'aria-label': PropTypes.string,
+  PaperProps: PropTypes.object,
   className: PropTypes.string
 };
 

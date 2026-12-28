@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const { once } = require('node:events');
 const path = require('node:path');
-const { parseArgs } = require('node:util');
+const { parseArgs, stripVTControlCharacters } = require('node:util');
 const mime = require('mime-types');
 
 const root = path.resolve(__dirname, '..');
@@ -452,10 +452,14 @@ async function main() {
     channel: { type: 'string', default: 'beta' },
     'skip-build': { type: 'boolean' },
     'skip-e2e': { type: 'boolean' },
+    'full-local-e2e': { type: 'boolean' },
     'output-dir': { type: 'string', default: 'release-gate-output' }
   } });
   const { channel } = values;
   assert(Object.hasOwn(sizes, channel), '--channel 必须为 beta 或 stable');
+  const fullLocal = Boolean(values['full-local-e2e']);
+  assert(!fullLocal || (channel === 'stable' && !values['skip-e2e']),
+    '--full-local-e2e 仅用于 stable，不能同时跳过 E2E');
   const out = path.resolve(values['output-dir']);
   const report = {
     channel, startedAt: new Date().toISOString(), skipBuild: Boolean(values['skip-build']),
@@ -526,14 +530,22 @@ async function main() {
         }
       }
       if (channel === 'stable') {
-        const name = '双向沟通 E2E（轨 1）';
+        const name = fullLocal ? '双向沟通 E2E（全量本地串行）' : '双向沟通 E2E（轨 1）';
         if (values['skip-e2e']) report.checks.push({ name, status: 'SKIP', details: '--skip-e2e' });
         else {
           const e2eOut = path.join(out, 'bidirectional-e2e');
           await check(name, async () => {
             try {
-              await runCommand(process.execPath, ['e2e/run-e2e.cjs', '--mode', 'core',
-                '--build-dir', build, '--output-dir', e2eOut]);
+              // The full standalone runner supports an optional remote judge.
+              // The local gate never sends the blind packet outside this machine.
+              const env = { ...process.env };
+              delete env.E2E_JUDGE_URL;
+              delete env.E2E_JUDGE_TOKEN;
+              await runCommand(process.execPath, [
+                'e2e/run-e2e.cjs', '--mode', fullLocal ? 'full' : 'core',
+                ...(fullLocal ? ['--workers', '1'] : []),
+                '--build-dir', build, '--output-dir', e2eOut
+              ], env);
             } catch (error) {
               throw new Error(error.message + '\nE2E 报告：' + e2eOut, { cause: error });
             }
@@ -549,7 +561,7 @@ async function main() {
   report.verdict = report.checks.some(item => item.status === 'FAIL') ? 'NO-GO' : 'GO';
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'release-gate-report.json'), JSON.stringify(report, null, 2) + '\n');
-  const summary = [
+  const summary = stripVTControlCharacters([
     '# 图语家 ' + channel + ' 本地自动门控',
     '', '**' + report.verdict + '**',
     '', '构建通道 **' + (report.artifact?.channel || '未知') + '**',
@@ -557,7 +569,7 @@ async function main() {
     '', ...report.checks.map(item => '- ' + item.status + ' ' + item.name +
       (item.error ? '\n\n  ' + item.error.trim().replace(/\n/g, '\n  ') + '\n' : '')),
     '', '发布前另行核对 ' + report.manualPending.join('、') + '。', ''
-  ].join('\n').replace(/\x1b\[[0-9;]*m/g, '');
+  ].join('\n'));
   fs.writeFileSync(path.join(out, 'release-gate-summary.md'), summary);
   console.log('[release-gate] ' + report.verdict + ' ' + out);
   process.exitCode = report.verdict === 'GO' ? 0 : 1;

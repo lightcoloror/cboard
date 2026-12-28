@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { back, boardTile, button, check, enter, input, mode, openBoard, output, results, textToTiles } =
+const { back, boardTile, button, check, enter, input, mode, openBoard, openCandidates,
+  clearSentence, output, results, returnToParent, textToTiles } =
   require('../helpers/board-navigator.cjs');
 
 const receiver = page => page.getByRole('dialog', { name: '大字给 TA 看' });
@@ -9,7 +10,6 @@ const sequence = dialog => pictureItems(dialog).evaluateAll(items => items.map(i
   item.getAttribute('data-picture-index'),
   item.querySelector('.Symbol')?.getAttribute('image') || null
 ]));
-const patientBoard = page => page.getByRole('region', { name: '患者选图表达' });
 
 async function mockedSpeech(page) {
   await page.addInitScript(() => {
@@ -40,7 +40,8 @@ async function maskText(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   return page.addStyleTag({ content:
     '.CommunicationSupportPanel__displayScreen, .CommunicationSupportPanel__displayScreen *,' +
-    '.CommunicationSupportPanel__candidate { -webkit-text-fill-color: transparent !important; }'
+    '.CommunicationSupportPanel__candidate, .ExpressImeCandPage, .ExpressImeCandPage * ' +
+    '{ -webkit-text-fill-color: transparent !important; }'
   });
 }
 
@@ -76,8 +77,7 @@ async function phone({ page, row, outputDir }) {
   const originalLabels = await output(page).allTextContents();
   const cardSpeech = await page.evaluate(() => window.syntheticSpeech.slice());
   assert.equal(originalLabels.length, 2);
-  const open = button(page, '一起澄清');
-  await open.click();
+  const dialog = await openCandidates(page);
   const hold = button(page, '我拿手机。');
   const call = button(page, '我打电话。');
   const pictures = candidate => candidate.locator('img').evaluateAll(images =>
@@ -100,17 +100,19 @@ async function phone({ page, row, outputDir }) {
   await hold.click();
   await check(hold).toHaveAttribute('aria-pressed', 'true');
   assert.deepEqual(await page.evaluate(() => window.syntheticSpeech), cardSpeech);
-  await button(page, '返回普通表达').click();
+  await button(dialog, '返回').click();
   await check(output(page)).toHaveText(originalLabels);
-  await open.click();
+  await openCandidates(page);
+  await check(hold).toHaveAttribute('aria-pressed', 'false');
+  const confirm = dialog.locator('article').filter({ hasText: '我打电话。' })
+    .getByRole('button', { name: '就是这句' });
+  await check(confirm).toBeDisabled();
   await call.click();
   await check(call).toHaveAttribute('aria-pressed', 'true');
-  const confirm = button(page, '确认此句');
   await check(confirm).toBeEnabled();
   await confirm.click();
-  await button(page, '我确认这句').click();
-  await check(page.getByText('已确认', { exact: true }).first()).toBeVisible();
-  await page.getByRole('button').filter({ hasText: '播报已确认句' }).click();
+  await check(dialog.getByRole('region', { name: '已锁定确认句' })).toContainText('我打电话。');
+  await button(dialog, '播报这句').click();
   await check.poll(() => page.evaluate(() => window.syntheticSpeech.at(-1))).toContain('我打电话');
   row.originalLabels = originalLabels;
   row.visualChoices = [holding[1].src, calling[1].src];
@@ -126,30 +128,28 @@ async function folders({ page, row, outputDir }) {
   await back(page).click();
   await check(page).toHaveURL(root);
   await check(output(page)).toHaveText(['水']);
-  await button(page, '一起澄清').click();
-  const board = patientBoard(page);
-  const textDirectory = board.locator('details').filter({ hasText: '文字目录' });
-  await check(textDirectory).toHaveJSProperty('open', false);
-  const drink = button(board, '选择图卡：饮品');
+  // The picture board itself now owns folder navigation. A second trip
+  // through the same pictures must append, not replace, the first card.
+  const drink = boardTile(page, '饮品', true);
   await check(drink.locator('img')).toBeVisible();
-  await drink.click();
-  await check(button(board, '选择图卡：水')).toBeVisible();
-  await button(board, '选择图卡：水').click();
-  await button(board, '返回上一级图片目录').click();
+  await check(page.getByText('文字目录', { exact: true })).toBeHidden();
+  await enter(page, '饮品');
+  await boardTile(page, '水', false).click();
+  await returnToParent(page);
+  await check(page).toHaveURL(root);
   await check(drink).toBeVisible();
-  await check(textDirectory).toHaveJSProperty('open', false);
-  await drink.click();
-  await button(board, '返回图片目录首页').click();
-  await check(drink).toBeVisible();
-  await check(board).toContainText('已选：水 · 水');
-  await icon(button(board, '撤回最后一张'));
-  await icon(button(board, '清空已选图卡'));
+  await check(output(page)).toHaveText(['水', '水']);
   await page.setViewportSize({ width: 390, height: 844 });
   await drink.scrollIntoViewIfNeeded();
   await screenshot(page, outputDir, 'H07-folders-390');
-  await button(page, '返回普通表达').click();
+  const undo = button(page, '删一个');
+  await icon(undo);
+  await undo.click();
+  await check(output(page)).toHaveText(['水']);
+  await button(page, '撤销删除').click();
   await check(output(page)).toHaveText(['水', '水']);
   row.output = await output(page).allTextContents();
+  await clearSentence(page);
 }
 
 async function magnify({ page, row, outputDir }) {

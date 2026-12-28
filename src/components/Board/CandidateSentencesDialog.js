@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from './BoardMotionDialog';
@@ -8,13 +8,17 @@ import {
 } from './externalInputGuard';
 import {
   buildExpressionClarificationChoices,
+  buildLocalActionSequence,
   buildPartnerExpressionChoices,
   renderLocationSentence,
   generateCommunicationCandidateSentences,
   isNegationExpressionLabel
 } from '../../common/communicationSupport/phraseSuggestions';
 import { resolveSupplementedExpressionChoices } from '../../common/communicationSupport/clarificationFollowups';
-import { evaluateClarificationHighlightSignal } from '../../common/communicationSupport/expressionPipeline';
+import {
+  buildPartnerExpressionLoopState,
+  evaluateClarificationHighlightSignal
+} from '../../common/communicationSupport/expressionPipeline';
 import {
   FEWER_CANDIDATES_LIMIT,
   segmentTextIntoShortPhrases
@@ -261,6 +265,19 @@ export function buildCandidateSentenceBatch(seq, batch = 0, options = {}) {
   }));
 }
 
+// The proposed verb belongs in the comparison only. Saving, playback of
+// selected cards, and history retain the exact input sequence in tokens.
+function pictureAlternatives(items, batch, options) {
+  const ordered = batch % 2 ? [...options].reverse() : options;
+  return ordered.map(([text, pictureChoice], index) => ({
+    id: 'cand-' + batch + '-' + (index + 1),
+    text,
+    tag: '可能意思 · 待澄清',
+    tokens: items,
+    pictureChoice
+  }));
+}
+
 function buildRawCandidateSentenceBatch(seq, batch = 0) {
   const items = (Array.isArray(seq) ? seq : []).filter(
     item => item && typeof item.label === 'string' && item.label.trim()
@@ -269,6 +286,16 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
 
   const labels = items.map(t => t.label.trim());
   const joined = labels.join(' ');
+  if (labels[0] === '停止') {
+    const sequence = buildLocalActionSequence(labels);
+    if (sequence?.choices) {
+      const finish = { label: '做完', image: '/symbols/mulberry/finish.svg' };
+      return pictureAlternatives(items, batch, [
+        [sequence.choices[0], items],
+        [sequence.choices[1], [finish, ...items.slice(1)]]
+      ]);
+    }
+  }
   // Keep the second request outside the scope of the first refusal.
   const pivot = labels.findIndex((label, index) =>
     index > 1 && SUBJECT_PRONOUN_RE.test(label) &&
@@ -543,6 +570,14 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
       labels.length === 2 &&
       labels[0] === '我' &&
       /^(?:手机|手機|智能手机|智能手機|iPhone)$/iu.test(labels[1]);
+    if (isPhonePair) {
+      const { reviewedOutputsBySentence } = buildPartnerExpressionLoopState(
+        items, { localOnly: true }
+      );
+      if (reviewedOutputsBySentence) {
+        return pictureAlternatives(items, batch, Object.entries(reviewedOutputsBySentence));
+      }
+    }
     const reviewedChoices = isPhonePair
       ? ['我拿手机。', '我打电话。']
       : buildExpressionClarificationChoices(labels);
@@ -863,6 +898,11 @@ export default function CandidateSentencesDialog({
   onUndoReject,
   onEscalateClarify
 }) {
+  const [picked, setPicked] = useState(null);
+  useEffect(() => {
+    setPicked(null);
+  }, [open, rejected, confirmedId]);
+
   const restoreScrollOnMount = useCallback(
     node => {
       if (node) node.scrollTop = getSavedScrollTop?.() || 0;
@@ -1179,6 +1219,25 @@ export default function CandidateSentencesDialog({
                 {candidates.map((item, idx) => {
                   const isLocked = confirmedId === item.id;
                   const isAuditioning = isSpeaking && auditionId === item.id;
+                  const chosen = picked === item.id || isLocked;
+                  const pending = !isLocked && (
+                    clarificationReason === 'verbless-pair' || item.tag === '可能意思 · 待澄清'
+                  );
+                  const tag = pending ? '可能意思 · 待澄清'
+                    : isLocked && item.tag === '可能意思 · 待澄清' ? '已确认' : item.tag;
+                  const Strip = item.pictureChoice ? 'button' : 'div';
+                  const pickProps = item.pictureChoice ? {
+                    type: 'button',
+                    'aria-label': item.text,
+                    'aria-pressed': chosen,
+                    disabled: Boolean(confirmedId),
+                    onClick: () => setPicked(item.id)
+                  } : {};
+                  const pictures = item.pictureChoice
+                    ? item.pictureChoice.map(tk => (
+                        (tk.id && symbols.find(card => card.id === tk.id)) || tk
+                      ))
+                    : symbols;
                   return (
                     <article
                       key={item.id}
@@ -1188,8 +1247,13 @@ export default function CandidateSentencesDialog({
                           : 'ExpressImeCandCard'
                       }
                     >
-                      <div className="ExpressImeCandOrigChips">
-                        {symbols.map((tk, tIdx) => (
+                      <Strip
+                        className={item.pictureChoice
+                          ? 'ExpressImeCandOrigChips ExpressImeCandChoice'
+                          : 'ExpressImeCandOrigChips'}
+                        {...pickProps}
+                      >
+                        {pictures.map((tk, tIdx) => (
                           <React.Fragment key={`${tk.label}-${tIdx}`}>
                             {tIdx > 0 && (
                               <span
@@ -1209,7 +1273,10 @@ export default function CandidateSentencesDialog({
                             </span>
                           </React.Fragment>
                         ))}
-                      </div>
+                        {item.pictureChoice && chosen && (
+                          <ExpressImeIcon kind="check" size={26} />
+                        )}
+                      </Strip>
                       <div
                         className="ExpressImeCandText"
                         data-short-segmented={
@@ -1239,28 +1306,18 @@ export default function CandidateSentencesDialog({
                         <span>
                           {`候选 ${idx + 1} · `}
                           <strong
-                            className={
-                              (clarificationReason === 'verbless-pair' &&
-                                !isLocked) ||
-                              item.tag === '可能意思 · 待澄清'
-                                ? 'ExpressImeCandTag is-pending-clarify'
-                                : 'ExpressImeCandTag'
-                            }
-                            data-candidate-tag={
-                              clarificationReason === 'verbless-pair' &&
-                              !isLocked
-                                ? '可能意思 · 待澄清'
-                                : item.tag
-                            }
+                            className={pending
+                              ? 'ExpressImeCandTag is-pending-clarify'
+                              : 'ExpressImeCandTag'}
+                            data-candidate-tag={tag}
                           >
-                            {clarificationReason === 'verbless-pair' &&
-                            !isLocked
-                              ? '可能意思 · 待澄清'
-                              : item.tag}
+                            {tag}
                           </strong>
                           {` · ${
                             isLocked
                               ? 'TA 本人已确认'
+                              : item.pictureChoice && !chosen
+                              ? '先点选上面的图，再确认'
                               : '试听不锁定，点「就是这句」才确认'
                           }`}
                         </span>
@@ -1284,7 +1341,7 @@ export default function CandidateSentencesDialog({
                         <button
                           type="button"
                           className="ExpressImeCandAct ExpressImeCandAct--yes"
-                          disabled={isLocked}
+                          disabled={isLocked || (Boolean(item.pictureChoice) && !chosen)}
                           onClick={() => onConfirmCandidate(item.id)}
                         >
                           <ExpressImeIcon kind="check" size={20} />

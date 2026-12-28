@@ -97,3 +97,35 @@ test('U3-T05 plans offline static Mandarin MP3 clips on disk for all pain-scale 
     }
   }
 });
+
+test('a stuck CacheStorage read cannot block speech or change the settled clip set', async () => {
+  const previous = Object.getOwnPropertyDescriptor(window, 'caches');
+  let release;
+  const late = new Promise(resolve => { release = resolve; });
+  const hit = { status: 200 };
+  const match = jest.fn(url => url === '/slow' ? late : Promise.resolve(hit));
+  jest.useFakeTimers();
+  Object.defineProperty(window, 'caches', { configurable: true, value: { match } });
+  try {
+    const { cachedMandarinClips } = require('../staticMandarinSpeech');
+    let settled;
+    const read = cachedMandarinClips(['/first', '/slow', '/first']).then(clips => {
+      settled = clips;
+    });
+    await Promise.resolve();
+    jest.advanceTimersByTime(300);
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    expect(settled).toEqual(new Map([['/first', hit]]));
+    expect(match).toHaveBeenCalledTimes(2);
+    release({ status: 200 });
+    await read;
+    await Promise.resolve();
+    expect(settled.has('/slow')).toBe(false);
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    release({ status: 200 });
+    jest.useRealTimers();
+    if (previous) Object.defineProperty(window, 'caches', previous);
+    else delete window.caches;
+  }
+});

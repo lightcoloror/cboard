@@ -106,16 +106,26 @@ export function unlockStaticMandarin() {
 // sw-precache uses a revision query. Match only the static dictionary paths,
 // even before a newly installed worker controls this page.
 export async function cachedMandarinClips(plan) {
-  const clips = new Map();
+  // Cache lookup is an optimization. A stuck read must not hold the
+  // first tap or emergency speech indefinitely. Budget the whole plan once.
+  const hits = new Map();
+  let timer;
   try {
-    await Promise.all([...new Set(plan)].map(async url => {
+    const lookups = [...new Set(plan)].map(async url => {
       const response = await window.caches.match(url, { ignoreSearch: true });
-      if (response?.status === 200) clips.set(url, response);
-    }));
+      if (response?.status === 200) hits.set(url, response);
+    });
+    await Promise.race([
+      Promise.all(lookups),
+      new Promise(resolve => { timer = setTimeout(resolve, 200); })
+    ]);
   } catch (_) {
     // Private browsing may deny CacheStorage access.
+  } finally {
+    clearTimeout(timer);
   }
-  return clips;
+  // Late cache results cannot alter a playback request already in progress.
+  return new Map(hits);
 }
 
 function decodeClip(context, url, signal, cached) {

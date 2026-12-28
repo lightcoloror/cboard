@@ -9,6 +9,9 @@ const {
   input,
   mode,
   openBoard,
+  openBoardMenu,
+  openCandidates,
+  clearSentence,
   output,
   results,
   showInput
@@ -94,8 +97,8 @@ async function assertReachableAndClickable(locator, label, minHeight = 44) {
       bottom: rect.bottom,
       width: rect.width,
       height: rect.height,
-      viewportWidth: innerWidth,
-      viewportHeight: innerHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
       hitInside: Boolean(hit && (node.contains(hit) || hit.contains(node)))
     };
   });
@@ -171,29 +174,20 @@ async function h14BrokenImageAndSlowCache({ page, row, outputDir }) {
     page.locator('.Board__output .Symbol__fallback').first()
   ).toContainText('我要喝水 · 图片暂不可用');
 
-  await button(page, '确认或修改').click();
-  const expressionPanel = page.locator('#communication-expression-panel');
-  await check(expressionPanel).toBeVisible();
-  const candidate = expressionPanel
-    .locator('button.CommunicationSupportPanel__candidate')
-    .first();
+  const expressionPanel = await openCandidates(page);
+  const candidate = expressionPanel.locator('article').first();
   await check(candidate).toBeVisible();
-  await candidate.click();
-  const confirmBtn = button(expressionPanel, '确认此句');
+  await check(button(expressionPanel, '播报这句')).toHaveCount(0);
+  const confirmBtn = button(candidate, '就是这句');
   await check(confirmBtn).toBeEnabled();
   await confirmBtn.click();
-  const manualConfirm = page.getByRole('button', { name: '我确认这句', exact: true });
-  if (await manualConfirm.isVisible()) await manualConfirm.click();
-
-  const speakBtn = expressionPanel
-    .getByRole('button')
-    .filter({ hasText: /^(全部重播|播报已确认句)$/ })
-    .first();
+  const speakBtn = button(expressionPanel, '播报这句');
   await check(speakBtn).toBeEnabled();
+  const spokenBefore = await page.evaluate(() => window.syntheticSpeech.length);
   await speakBtn.click();
-  await check
-    .poll(() => page.evaluate(() => window.syntheticSpeech.length))
-    .toBeGreaterThan(0);
+  await check.poll(() => page.evaluate(() => window.syntheticSpeech.length))
+    .toBeGreaterThan(spokenBefore);
+  await button(expressionPanel, '返回').click();
   const expressDurationMs = Math.round(performance.now() - started);
   assert(
     expressDurationMs < 4000,
@@ -205,7 +199,7 @@ async function h14BrokenImageAndSlowCache({ page, row, outputDir }) {
   const emergencyDialog = page.getByRole('dialog', { name: '紧急求助' });
   await check(emergencyDialog).toBeVisible();
   const firstPhrase = emergencyDialog
-    .getByRole('button', { name: /^(朗读|显示)紧急短句/ })
+    .getByRole('button', { name: /^显示并朗读紧急短句/ })
     .first();
   await firstPhrase.click();
   await check(
@@ -218,10 +212,7 @@ async function h14BrokenImageAndSlowCache({ page, row, outputDir }) {
   await button(emergencyDialog, '返回沟通').click();
   await check(emergencyDialog).toBeHidden();
 
-  const outputBar = page.locator('.Board__output');
-  await button(outputBar, '清空').click();
-  await button(page, '确认清空').click();
-  await check(output(page)).toHaveCount(0);
+  await clearSentence(page);
 
   row.h14 = {
     waterAsset,
@@ -246,16 +237,11 @@ async function h16Narrow200Settings({ page, row, outputDir }) {
   await applyFontScale200();
 
   // Part A: 显示与易用性 (CommunicationAccessibilityDialog) at 360px + 200% font size
-  const menu = page.locator('.CommunicationSupportPanel__simpleMenu');
-  await menu.locator('summary').click();
-  await button(menu, '照护工具').click();
-  if (await menu.evaluate(node => node.open)) {
-    await menu.locator('summary').click();
-  }
-  const caregiverTools = page.locator('#communication-caregiver-tools');
+  const menu = await openBoardMenu(page);
+  const caregiverTools = menu.getByRole('region', { name: '更多与设置面板' });
   await check(caregiverTools).toBeVisible();
   await assertNoHorizontalOverflow(caregiverTools, '360px 200% 照护工具栏');
-  const openA11yBtn = button(caregiverTools, '显示与易用性');
+  const openA11yBtn = caregiverTools.getByRole('button', { name: /^显示与易用性/ });
   await assertReachableAndClickable(openA11yBtn, '显示与易用性入口');
   await openA11yBtn.click();
 
@@ -317,9 +303,7 @@ async function h16Narrow200Settings({ page, row, outputDir }) {
 
   // Part B: /settings, /settings/display & /settings/communication-support at 360px + 200% font size
   await applyFontScale200();
-  if (!(await menu.evaluate(node => node.open))) {
-    await menu.locator('summary').click();
-  }
+  await openBoardMenu(page);
   const unlockBtn = button(menu, '解锁');
   for (let i = 0; i < 4; i += 1) {
     await unlockBtn.click();
@@ -333,10 +317,8 @@ async function h16Narrow200Settings({ page, row, outputDir }) {
     await check(unlockDialog).toBeHidden();
   }
 
-  if (!(await menu.evaluate(node => node.open))) {
-    await menu.locator('summary').click();
-  }
-  await menu.getByText('设置', { exact: true }).click();
+  await check(menu).toBeVisible();
+  await menu.getByRole('link', { name: /^全部系统设置/ }).click();
   await check(page).toHaveURL(/\/settings$/);
   await applyFontScale200();
 
