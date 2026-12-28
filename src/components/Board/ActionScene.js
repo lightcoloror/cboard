@@ -34,6 +34,8 @@ function Next() {
 
 function Scene({ kind }) {
   switch (kind) {
+    case 'tap':
+      return <Tap />;
     case 'express':
       return <><Tap /><Next /><g transform="translate(96 0)"><Sound /></g></>;
     case 'simple':

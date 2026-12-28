@@ -238,6 +238,15 @@
   flex: 0 0 25px;
 }
 
+.Board__coreModeSwitch .ExpressImeSwitch__icon { flex-basis: auto; }
+.Board__coreModeSwitch .is-active .ExpressImeSwitch__icon {
+  max-width: 35%;
+  padding: 2px 4px;
+  border-radius: 8px;
+  background: #fff;
+  color: #174e48;
+}
+
 .ExpressImeSwitch__label {
   font-size: 12px;
   font-weight: 800;

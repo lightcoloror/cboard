@@ -27,11 +27,8 @@
 .TuyujiaWelcome__hero {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  background: #f4f7f6;
-  border: 1px solid #d5dfdc;
+  justify-content: center;
+  text-align: center;
 }
 .TuyujiaWelcome h1 {
   margin: 0;
@@ -44,7 +41,8 @@
   font-size: 13px;
 }
 .TuyujiaWelcome__card {
-  display: flex;
+  display: grid;
+  grid-template-columns: 49% 1fr;
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -69,8 +67,6 @@
   border-color: #f0bcbc;
 }
 .TuyujiaWelcome > * { flex-shrink: 0; }
-.TuyujiaWelcome__hero { justify-content: center; text-align: center; padding: 0; border: none; background: transparent; }
-.TuyujiaWelcome__card { display: grid; grid-template-columns: 49% 1fr; }
 .TuyujiaWelcome__card svg { max-width: 100%; justify-self: center; }
 .TuyujiaWelcome__card:first-of-type {
   color: #00614d;
@@ -109,6 +105,15 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
+}
+@media (min-height: 760px) {
+  .TuyujiaWelcome__card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+    gap: 4px;
+    text-align: center;
+  }
+  .TuyujiaWelcome__card:first-of-type svg { transform: scale(1.1); }
 }
 @media (max-height: 640px) {
   .TuyujiaWelcome {

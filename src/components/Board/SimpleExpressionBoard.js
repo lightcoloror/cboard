@@ -190,7 +190,7 @@ export default class SimpleExpressionBoard extends React.PureComponent {
         >
           {rejected || failed || selected ? (
             <ExpressImeIcon kind={rejected ? 'stop' : failed ? 'muteToPicture' : 'check'} size={24} />
-          ) : <ActionScene kind="express" width={60} />}
+          ) : <ActionScene kind="tap" width={28} />}
           <span>
             {rejected ? '不对，请停一下' : failed ? '没能出声，请看图' : selected?.sentence || prompt}
           </span>

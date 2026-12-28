@@ -2,7 +2,6 @@ import ActionScene from '../ActionScene';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import React, { useState } from 'react';
 import ActionPictogramIcon from './ActionPictogramIcon';
-import FileCopyOutlinedIcon from '@material-ui/icons/FileCopyOutlined';
 import CloseIcon from '@material-ui/icons/Close';
 import { isWeChatWebView } from '../../../common/communicationSupport/browserSpeech';
 
