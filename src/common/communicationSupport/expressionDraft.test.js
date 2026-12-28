@@ -37,6 +37,84 @@ function fixture() {
   return { data, storage, repo, make, tick: () => { time += 31 * 60 * 1000; }, switchScope: () => { scope = 'account-b'; } };
 }
 
+function feedbackFixture() {
+  const f = fixture();
+  const service = f.make();
+  const sessionId = f.repo.getActiveConversationSession().id;
+  const pipeline = selectExpressionCandidate(buildExpressionLoopState([{ id: 'water', label: '水' }]), 0);
+  const candidates = pipeline.candidateSentences.map(sentence => ({ sentence, feedback: 'up' }));
+  const rating = { sessionId, outputSignature: pipeline.outputSignature, candidates };
+  service.save({ pipeline, candidateFeedbackEntries: candidates });
+  const saved = f.repo.saveExpressionCandidateFeedbackDraft(rating);
+  const entry = confirmedEntry(pipeline, { sessionId, candidates });
+  return { ...f, saved, rating, entry, service };
+}
+
+test('confirmation after reopen consumes only the rating committed to this session and sequence', () => {
+  const { make, repo, entry, saved, rating } = feedbackFixture();
+  const otherSession = repo.saveExpressionCandidateFeedbackDraft({ ...rating, sessionId: 'other' });
+  const otherSequence = repo.saveExpressionCandidateFeedbackDraft({ ...rating, outputSignature: 'other' });
+  const resumed = make();
+  resumed.load();
+  const committed = resumed.confirm(entry);
+  expect(committed.id).not.toBe(saved.id);
+  expect(committed.candidates).toEqual(rating.candidates);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([otherSequence, otherSession]);
+  const newer = repo.saveExpressionCandidateFeedbackDraft(rating);
+  expect(resumed.confirm(entry)).toEqual(committed);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([newer, otherSequence, otherSession]);
+  expect(repo.loadCommunicationHistory()).toEqual([committed]);
+});
+
+test('confirmation preserves a concurrent rating, rejected sequence and unverified history writes', () => {
+  for (const change of [
+    { rejected: true },
+    { candidates: [{ sentence: '水。', feedback: 'down' }] },
+    { candidates: [{ sentence: '另一个说法。', feedback: 'up' }] }
+  ]) {
+    const { service, repo, rating, entry } = feedbackFixture();
+    const concurrent = repo.saveExpressionCandidateFeedbackDraft({ ...rating, ...change });
+    service.confirm(entry);
+    expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([concurrent]);
+  }
+  const { service, repo, saved, entry } = feedbackFixture();
+  jest.spyOn(repo, 'appendCommunicationHistory').mockImplementationOnce(() => null);
+  expect(() => service.confirm(entry)).toThrow('确认记录未能保存');
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([saved]);
+  service.confirm(entry);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
+  expect(repo.loadCommunicationHistory()).toHaveLength(1);
+});
+
+test('a failed feedback cleanup can be retried without duplicating a confirmed expression', () => {
+  const { repo, service, storage, saved, entry } = feedbackFixture();
+  const write = storage.setItem;
+  const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
+  storage.setItem = (name, value) => name === key || write(name, value);
+  expect(() => service.confirm(entry)).toThrow('本机保存后核对失败');
+  const history = repo.loadCommunicationHistory();
+  expect(history).toHaveLength(1);
+  expect(history[0].candidates).toEqual(saved.candidates);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([saved]);
+  storage.setItem = write;
+  expect(service.confirm(entry)).toEqual(history[0]);
+  expect(repo.loadCommunicationHistory()).toEqual(history);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
+});
+
+test('an ambiguous or newer rating is retained even for identical candidate text', () => {
+  for (const duplicate of [false, true]) {
+    const { service, data, saved, entry } = feedbackFixture();
+    const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
+    const rows = duplicate
+      ? [saved, { ...saved, id: 'another-id' }]
+      : [{ ...saved, updatedAt: saved.updatedAt + 1000 }];
+    data.set(key, JSON.stringify(rows));
+    service.confirm(entry);
+    expect(JSON.parse(data.get(key))).toEqual(rows);
+  }
+});
+
 test('keeps the selected direction pictures and original cards across draft and history reopen', () => {
   const f = fixture();
   const original = ['妈妈', '爸爸', '杯子'].map((label, index) => ({ id: String(index), label }));

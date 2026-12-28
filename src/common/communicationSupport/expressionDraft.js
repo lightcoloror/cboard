@@ -264,15 +264,18 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
       throw failure('这次表达已经确认，不能覆盖原记录。');
     if (!existing && previous.status === 'confirmed')
       throw failure('原确认记录已被清理，不会重新创建。');
+    let verified = existing;
     if (!existing) {
       repository.appendCommunicationHistory({ ...finalEntry, id, recordStatus: 'confirmed' });
-      const verified = repository.loadCommunicationHistory().find(item => item.id === id);
+      verified = repository.loadCommunicationHistory().find(item => item.id === id);
       if (!verified || !equal(historyContent(verified), historyContent(finalEntry)))
         throw failure('确认记录未能保存，请重试。', 'EXPRESSION_DRAFT_STORAGE_FAILED');
     }
     // A failed cleanup leaves the stable draft ID in place. Retry reads actual
     // history rather than appending, changing timestamps or resurrecting data.
-    if (head.status !== 'confirmed')
+    if (head.status !== 'confirmed') {
+      assertScope();
+      repository.consumeConfirmedFeedback(verified, pipeline.outputSignature);
       write({
         ...previous,
         status: 'confirmed',
@@ -284,6 +287,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
         revision: previous.revision + 1,
         updatedAt: now()
       });
+    }
     return repository.loadCommunicationHistory().find(item => item.id === id);
   };
   return { load, save, discard, confirm, getCurrent: () => headView ? clone(headView) : null,

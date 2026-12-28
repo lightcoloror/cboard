@@ -719,7 +719,23 @@ function CareHome({ intl }) {
             onSpeak={(text, done, playbackOutput = output) =>
               runtime
                 .speakExpression(text, playbackOutput, speechSettings.rate)
-                .then(() => done && done())
+                // Receiver and emergency controls use a callback and do not
+                // await the promise. Report cancellation separately from failure.
+                .then(
+                  () => done?.(),
+                  error => {
+                    const event =
+                      error?.name === 'AbortError'
+                        ? { error: true, reason: 'stopped' }
+                        : {
+                            error: true,
+                            reason: 'provider',
+                            message: '播报失败，请使用文字与图片表达。'
+                          };
+                    done?.(event);
+                    return event;
+                  }
+                )
             }
             onCancelSpeech={runtime.cancelSpeech}
           />

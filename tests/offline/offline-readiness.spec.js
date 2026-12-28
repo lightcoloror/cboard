@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import {
   activate,
   blockRemoteHttpRequests,
-  completeCommunicationOnboarding,
-  dismissBoardTour
+  expectBundledPicture,
+  openFreshOfflineReceiver
 } from './helpers/communicationSupport';
 
 test('first visit reports ready only after takeover, then closes and reopens offline without an online reload', async ({
@@ -22,7 +22,6 @@ test('first visit reports ready only after takeover, then closes and reopens off
     await route.continue();
   });
   await page.goto('/board/root', { waitUntil: 'load' });
-  await dismissBoardTour(page, touch);
   const status = page.locator('.App__offlineStatus');
   await expect(status).toHaveAttribute('data-offline-status', 'preparing');
   expect(
@@ -56,7 +55,7 @@ test('first visit reports ready only after takeover, then closes and reopens off
       return (
         content.bottom <= banner.top + 1 &&
         banner.bottom <= footer.top + 1 &&
-        footer.bottom <= innerHeight + 1
+        footer.bottom <= window.innerHeight + 1
       );
     })
   ).toBe(true);
@@ -76,7 +75,6 @@ test('first visit reports ready only after takeover, then closes and reopens off
       fetch('/not-pre-cached-network-proof').then(() => false, () => true)
     )
   ).toBe(true);
-  await dismissBoardTour(reopened, touch);
   await expect
     .poll(() =>
       reopened
@@ -84,14 +82,9 @@ test('first visit reports ready only after takeover, then closes and reopens off
         .evaluate(img => img.complete && img.naturalWidth > 0)
     )
     .toBe(true);
-  await activate(
-    reopened.getByRole('button', { name: '接收理解', exact: true }),
-    touch
-  );
-  await completeCommunicationOnboarding(reopened, touch);
-  const receiver = reopened.getByRole('dialog', { name: '接收理解' });
+  const receiver = await openFreshOfflineReceiver(reopened, touch);
   const input = receiver.getByRole('textbox', {
-    name: '例如：想喝水、想要苹果、头疼'
+    name: '家属原话'
   });
   await input.fill('我今晚不回家吃饭');
   await activate(
@@ -116,7 +109,7 @@ test('first visit reports ready only after takeover, then closes and reopens off
     const picture = receiver
       .locator('.CommunicationSupportPanel__matchRow img')
       .first();
-    await expect(picture).toHaveAttribute('src', `/symbols/mulberry/${file}`);
+    await expectBundledPicture(picture, file);
     await expect
       .poll(() => picture.evaluate(img => img.complete && img.naturalWidth > 0))
       .toBe(true);

@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { persistAuthenticatedUser } = require('../../tests/offline/helpers/authentication.js');
+const {
+  persistAuthenticatedUser
+} = require('../../tests/offline/helpers/authentication.js');
 const {
   boardTile,
   button,
@@ -15,6 +17,8 @@ const {
   returnToParent,
   showInput
 } = require('../helpers/board-navigator.cjs');
+
+const care = require('../helpers/care-communication.cjs');
 
 const PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -106,6 +110,7 @@ async function assertNoHorizontalOverflow(locator, label) {
       overflowPx: node.scrollWidth - node.clientWidth
     }))
   );
+  assert(measured.length > 0, label + ' 没有被测节点');
   const offenders = measured.filter(item => item.overflowPx > 1);
   assert.deepEqual(
     offenders,
@@ -130,8 +135,8 @@ async function assertReachableAndClickable(locator, label, minHeight = 44) {
       bottom: rect.bottom,
       width: rect.width,
       height: rect.height,
-      viewportWidth: innerWidth,
-      viewportHeight: innerHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
       hitInside: Boolean(hit && (node.contains(hit) || hit.contains(node)))
     };
   });
@@ -141,39 +146,61 @@ async function assertReachableAndClickable(locator, label, minHeight = 44) {
   );
   assert(
     info.left >= -1 && info.right <= info.viewportWidth + 1,
-    `${label} 横向越界: left=${info.left}, right=${info.right}, vw=${info.viewportWidth}`
+    `${label} 横向越界: left=${info.left}, right=${info.right}, vw=${
+      info.viewportWidth
+    }`
   );
   assert(info.hitInside, `${label} 中心点被遮挡`);
   return info;
 }
 
 async function readLocalCommunicationState(page) {
-  return page.evaluate(() => {
-    const keys = Object.keys(localStorage);
-    const historyKey =
-      keys.find(k => k === 'cboard_communication_history') ||
-      keys.find(k => k.startsWith('cboard_communication_history:'));
-    const draftKey =
-      keys.find(k => k === 'cboard_communication_expression_draft_v1') ||
-      keys.find(k => k.startsWith('cboard_communication_expression_draft_v1:'));
-    const history = historyKey
-      ? JSON.parse(localStorage.getItem(historyKey) || '[]')
-      : [];
-    const rawDraft = draftKey
-      ? JSON.parse(localStorage.getItem(draftKey) || 'null')
-      : null;
-    const draft =
-      rawDraft && rawDraft.status
-        ? rawDraft
-        : rawDraft && typeof rawDraft === 'object'
-        ? Object.values(rawDraft)[0] || null
-        : null;
+  return page.evaluate(offlineScope => {
+    const account = 'playwright-private-picture-user';
+    const profile = JSON.parse(
+      localStorage.getItem('care-selection-v1:' + account)
+    );
+    const scope = profile
+      ? 'communication-v2:' +
+        account +
+        ':' +
+        profile.familyId +
+        ':' +
+        profile.id +
+        ':'
+      : offlineScope;
+    const history = JSON.parse(
+      localStorage.getItem(scope + 'cboard_communication_history')
+    );
+    const rawDraft = JSON.parse(
+      localStorage.getItem(scope + 'cboard_communication_expression_draft_v1')
+    );
+    if (!Array.isArray(history) || !rawDraft)
+      throw Error('Missing scoped Care records');
+    const workspaceId = localStorage.getItem(
+      scope + 'cboard_communication_workspace_id'
+    );
+    const patientId = localStorage.getItem(
+      scope + 'cboard_communication_patient_id'
+    );
+    const draft = rawDraft[JSON.stringify([workspaceId, patientId])];
+    if (
+      !workspaceId ||
+      !patientId ||
+      !draft?.id ||
+      !draft.status ||
+      !draft.snapshot
+    ) {
+      throw Error('Missing draft for active workspace and patient');
+    }
     return {
       history,
-      expressHistory: history.filter(item => item && item.direction === 'express'),
+      expressHistory: history.filter(
+        item => item && item.direction === 'express'
+      ),
       draft
     };
-  });
+  }, care.offlineScope);
 }
 
 async function n33N36N39NarrowAttributionZoomClosedTurn({
@@ -194,6 +221,8 @@ async function n33N36N39NarrowAttributionZoomClosedTurn({
   await boardTile(page, '去洗澡', false).click();
   await returnToParent(page);
   await check(output(page)).toHaveText(['我', '去洗澡']);
+  await care.openOfflineCare(page);
+  await care.selectCards(page, [['核心词', '我'], ['活动', '去洗澡']]);
 
   const expressionPanel = page.locator('#communication-expression-panel');
   await check(expressionPanel).toBeVisible();
@@ -240,7 +269,7 @@ async function n33N36N39NarrowAttributionZoomClosedTurn({
     path: path.join(outputDir, 'N36-single-literal-zoom-360.png'),
     animations: 'disabled'
   });
-  await button(previewDialog, '← 返回表达').click();
+  await button(previewDialog, '返回表达').click();
   await check(previewDialog).toBeHidden();
 
   // 2. N33 & N36: 360px 4-button confirmation attribution UI + GroupIcon+CheckIcon + no PanTool
@@ -311,10 +340,26 @@ async function n33N36N39NarrowAttributionZoomClosedTurn({
   assert.equal(gestureCheck.text, '手势同意');
   assert.equal(gestureCheck.ariaLabel, '约定手势同意');
   assert.equal(gestureCheck.svgCount, 2);
-  assert.equal(gestureCheck.hasGroupIcon, true, '手势同意首个图标须为 GroupIcon');
-  assert.equal(gestureCheck.hasCheckIcon, true, '手势同意第二个图标须为 CheckIcon');
-  assert.equal(gestureCheck.hasPanToolInButton, false, '手势同意严禁包含 PanTool');
-  assert.equal(gestureCheck.hasPanToolInPage, false, '页面不应出现 PanTool 图标');
+  assert.equal(
+    gestureCheck.hasGroupIcon,
+    true,
+    '手势同意首个图标须为 GroupIcon'
+  );
+  assert.equal(
+    gestureCheck.hasCheckIcon,
+    true,
+    '手势同意第二个图标须为 CheckIcon'
+  );
+  assert.equal(
+    gestureCheck.hasPanToolInButton,
+    false,
+    '手势同意严禁包含 PanTool'
+  );
+  assert.equal(
+    gestureCheck.hasPanToolInPage,
+    false,
+    '页面不应出现 PanTool 图标'
+  );
 
   // Verify dark-mode and high-contrast readability on .ExpressionSources
   const darkColors = await page.evaluate(() => {
@@ -368,26 +413,22 @@ async function n33N36N39NarrowAttributionZoomClosedTurn({
     identityVerified: false
   });
   const confirmedDraftId = afterConfirm.draft?.id;
+  assert(confirmedDraftId && confirmedRecord.id);
   assert.equal(afterConfirm.draft?.status, 'confirmed');
 
   // 3. N39: 3 view switchbacks -> history stays 1, shows "上句已确认", confirm disabled, "改口" opens fresh repair draft
   const switchRounds = ['tab-1', 'tab-2', 'management-dialog-3'];
   for (const kind of switchRounds) {
     if (kind.startsWith('tab-')) {
-      await mode(page, 'receive');
-      await check(input(page).or(button(page, '改用打字')).first()).toBeVisible();
-      await mode(page, 'express');
+      await care.receive(page);
+      await check(input(page)).toBeVisible();
+      await care.express(page);
     } else {
-      const menu = page.locator('.CommunicationSupportPanel__simpleMenu');
-      await menu.locator('summary').click();
-      await button(menu, '照护工具').click();
-      if (await menu.evaluate(node => node.open)) {
-        await menu.locator('summary').click();
-      }
+      await button(page, '照护工具').click();
       const caregiverTools = page.locator('#communication-caregiver-tools');
       await check(caregiverTools).toBeVisible();
       await button(caregiverTools, '常用语与历史').click();
-      const mgmtDialog = page.getByRole('dialog').last();
+      const mgmtDialog = page.getByRole('dialog', { name: '照护与数据管理' });
       await check(mgmtDialog).toBeVisible();
       await button(mgmtDialog, '返回沟通').click();
       await check(mgmtDialog).toBeHidden();
@@ -410,7 +451,11 @@ async function n33N36N39NarrowAttributionZoomClosedTurn({
         actionStates
       };
     });
-    assert.equal(closedDom.candidatesHidden, true, `${kind} 切回后候选区未隐藏`);
+    assert.equal(
+      closedDom.candidatesHidden,
+      true,
+      `${kind} 切回后候选区未隐藏`
+    );
     assert.deepEqual(closedDom.actionStates, {
       confirm: true,
       replay: true,
@@ -450,7 +495,10 @@ async function n33N36N39NarrowAttributionZoomClosedTurn({
   assert.equal(repairState.expressHistory.length, 1);
   assert.equal(repairState.draft?.status, 'draft');
   assert.notEqual(repairState.draft?.id, confirmedDraftId);
-  assert.equal(repairState.draft?.snapshot?.repairSource?.id, confirmedRecord.id);
+  assert.equal(
+    repairState.draft?.snapshot?.repairSource?.id,
+    confirmedRecord.id
+  );
   assert.equal(
     repairState.draft?.snapshot?.repairSource?.sentence,
     '我去洗澡。'
@@ -467,6 +515,20 @@ async function n33N36N39NarrowAttributionZoomClosedTurn({
 
   const finalState = await readLocalCommunicationState(page);
   assert.equal(finalState.expressHistory.length, 2);
+  assert.deepEqual(
+    finalState.expressHistory.map(item => item.sentence).sort(),
+    ['我去洗澡。', '我晚点再去洗澡。'].sort()
+  );
+  assert.deepEqual(
+    finalState.expressHistory.find(item => item.id === confirmedRecord.id),
+    confirmedRecord
+  );
+  const repair = finalState.expressHistory.find(
+    item => item.id !== confirmedRecord.id
+  );
+  assert.equal(repair.repairOfRecordId, confirmedRecord.id);
+  assert.equal(repair.repairSourceSessionId, confirmedRecord.sessionId);
+  assert.equal(repair.confirmationEvidence.basis, 'self');
 
   row.n33N36N39 = {
     literalZoomBoxes: literalBoxes,
@@ -497,6 +559,8 @@ async function n32RejectionBlocksStaleConfirmAndReproposal({
   await boardTile(page, '水', false).click();
   await returnToParent(page);
   await check(output(page)).toHaveText(['我', '水']);
+  await care.openOfflineCare(page);
+  await care.selectCards(page, [['核心词', '我'], ['饮品', '水']]);
 
   const expressionPanel = page.locator('#communication-expression-panel');
   await button(expressionPanel, '确认或修改').click();
@@ -606,15 +670,24 @@ async function n32RejectionBlocksStaleConfirmAndReproposal({
   await check(expressionPanel).toContainText('已停止这组候选');
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await check(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
-  await mode(page, 'express');
-  const recoveryRegion = page.getByRole('region', {
-    name: '恢复未完成表达'
-  }).or(page.locator('[aria-label="恢复未完成表达"]'));
+  await check(
+    page.getByRole('heading', { name: '双向沟通支持' })
+  ).toBeVisible();
+  await check(expressionPanel).toBeVisible();
+  const recoveryRegion = page
+    .getByRole('region', {
+      name: '恢复未完成表达'
+    })
+    .or(page.locator('[aria-label="恢复未完成表达"]'));
   await check(recoveryRegion).toBeVisible();
   await check(recoveryRegion).toContainText('上次候选已拒绝。');
   await recoveryRegion.locator('#expression-draft-continue-button').click();
-  await check(output(page)).toHaveText(['我', '水']);
+  await check(care.selection(page)).toHaveText(['我', '水']);
+  await check(expressionPanel).toContainText('已停止这组候选');
+  const rejectedState = await readLocalCommunicationState(page);
+  assert.equal(rejectedState.draft.status, 'draft');
+  assert.equal(rejectedState.draft.snapshot.rejected, true);
+  assert.equal(rejectedState.expressHistory.length, 0);
   await check(
     page
       .locator('#communication-expression-panel')
@@ -761,7 +834,12 @@ async function resilience503Degradation({ page, row, outputDir }) {
     const url = new URL(route.request().url());
     if (url.origin !== new URL(page.url()).origin) return route.fallback();
     if (url.pathname.startsWith('/api/care/')) {
-      let json = { ...profile, cursor: 1, permissions: ['read'], resources: [] };
+      let json = {
+        ...profile,
+        cursor: 1,
+        permissions: ['read'],
+        resources: []
+      };
       if (url.pathname === '/api/care/profiles') json = [profile];
       if (url.pathname === '/api/care/context') {
         json = { selectedProfileId: profile.id };
@@ -793,10 +871,13 @@ async function resilience503Degradation({ page, row, outputDir }) {
       ),
     profile.id
   );
-  await openBoard(page);
+  await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
+  await check(
+    page.getByRole('heading', { name: '双向沟通支持' })
+  ).toBeVisible();
 
   // 1. Local text-to-tiles + AI resegment 503 + OCR 503 inside open modal + online pictogram search 503
-  await mode(page, 'receive');
+  await care.receive(page);
   await showInput(page);
   await input(page).fill('你想喝什么？');
   await generate(page).click();
@@ -837,8 +918,7 @@ async function resilience503Degradation({ page, row, outputDir }) {
   await check(receiverDialog).toBeHidden();
 
   // Image OCR hits 503 -> notice MUST be visible with role="alert" INSIDE the open OCR modal dialog
-  await button(page, '更多输入工具').click();
-  await button(page, '图片识字').click();
+  await button(care.receiver(page), '图片识字').click();
   const ocrDialog = page
     .getByRole('dialog')
     .filter({ hasText: '从图片提取文字' });
@@ -858,7 +938,8 @@ async function resilience503Degradation({ page, row, outputDir }) {
   );
   await button(ocrDialog, '关闭').click();
   await check(ocrDialog).toBeHidden();
-  await check(page.locator('.MuiDialog-container:visible')).toHaveCount(0);
+  await check(care.receiver(page)).toBeVisible();
+  await check(page.locator('.MuiDialog-container:visible')).toHaveCount(1);
 
   // Missing token online search hits 503 -> clean Chinese fallback notice
   await input(page).fill('靐');
@@ -874,21 +955,27 @@ async function resilience503Degradation({ page, row, outputDir }) {
   await check(missingQueue).toContainText('在线搜索失败，离线沟通不受影响。');
 
   // 2. Local tiles-to-sentence + online AI sentence supplement 503 -> local candidates still confirm & speak
-  await mode(page, 'express');
-  await enter(page, '核心词');
-  await boardTile(page, '我', false).click();
-  await returnToParent(page);
-  await enter(page, '饮品');
-  await boardTile(page, '水', false).click();
-  await returnToParent(page);
-  await check(output(page)).toHaveText(['我', '水']);
+  await care.express(page);
+  await care.selectCards(page, [['核心词', '我'], ['饮品', '水']]);
+  await check(care.selection(page)).toHaveText(['我', '水']);
 
   const expressionPanel = page.locator('#communication-expression-panel');
   await button(expressionPanel, '确认或修改').click();
+  const localImprove = expressionPanel.locator(
+    'button[data-patient-action="improve"]'
+  );
+  await check(localImprove).toHaveAccessibleName('整理成一句话');
+  await localImprove.click();
+  const localCandidates = expressionPanel.locator(
+    'button.CommunicationSupportPanel__candidate'
+  );
+  const beforeFailure = await localCandidates.allTextContents();
+  assert(beforeFailure.length > 0, '本地候选必须先生成');
   const onlineAiBtn = button(expressionPanel, '在线补充说法');
   await check(onlineAiBtn).toBeEnabled();
   await onlineAiBtn.click();
-  await check(onlineAiBtn).toBeEnabled();
+  await check(button(expressionPanel, '核对上次结果')).toBeEnabled();
+  await check(localCandidates).toHaveText(beforeFailure);
   await check(expressionPanel).toContainText('云端服务暂时不可用');
   assert(
     !(await expressionPanel.textContent()).includes('Request failed'),
@@ -896,17 +983,22 @@ async function resilience503Degradation({ page, row, outputDir }) {
   );
 
   // Local candidate generation, selection, 4-button confirmation, and TTS playback work normally after 503
-  await expressionPanel
-    .locator('button[data-patient-action="improve"]')
-    .click();
   await button(expressionPanel, '我想喝水。').click();
   await button(expressionPanel, '确认此句').click();
   await expressionPanel.locator('button[data-confirm-source="self"]').click();
+  const localRecord = (await readLocalCommunicationState(page)).expressHistory;
+  assert.equal(localRecord.length, 1);
+  assert.equal(localRecord[0].sentence, '我想喝水。');
+  assert.equal(localRecord[0].confirmationEvidence.basis, 'self');
   const speechBefore = await page.evaluate(() => window.syntheticSpeech.length);
   await button(expressionPanel, '全部重播').click();
   await check
     .poll(() => page.evaluate(() => window.syntheticSpeech.length))
     .toBeGreaterThan(speechBefore);
+  assert.match(
+    await page.evaluate(() => window.syntheticSpeech.at(-1)),
+    /^我想喝水。?$/
+  );
 
   // 3. Emergency help works normally under 503
   await button(page, '紧急求助').click();
@@ -963,12 +1055,18 @@ async function resilienceOfflineAndTimeoutDegradation({
   };
   let faultMode = 'timedout';
   const faultHits = { timedout: 0, internetdisconnected: 0 };
+  const faults = { timedout: [], internetdisconnected: [] };
 
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
     if (url.origin !== new URL(page.url()).origin) return route.fallback();
     if (faultMode === 'timedout' && url.pathname.startsWith('/api/care/')) {
-      let json = { ...profile, cursor: 1, permissions: ['read'], resources: [] };
+      let json = {
+        ...profile,
+        cursor: 1,
+        permissions: ['read'],
+        resources: []
+      };
       if (url.pathname === '/api/care/profiles') json = [profile];
       if (url.pathname === '/api/care/context') {
         json = { selectedProfileId: profile.id };
@@ -976,6 +1074,7 @@ async function resilienceOfflineAndTimeoutDegradation({
       if (url.pathname.endsWith('/favorites')) json = { items: [] };
       return route.fulfill({ status: 200, json });
     }
+    faults[faultMode].push(url.pathname);
     faultHits[faultMode] += 1;
     return route.abort(faultMode);
   });
@@ -992,10 +1091,23 @@ async function resilienceOfflineAndTimeoutDegradation({
       ),
     profile.id
   );
-  await openBoard(page);
+  await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
+  await check(
+    page.getByRole('heading', { name: '双向沟通支持' })
+  ).toBeVisible();
+
+  // Only this case disconnects the whole browser. Wait for the real build
+  // to precache first, outside the fixed 2.5 s text-matching budget.
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {
+    timeout: 90000
+  });
+  await check(page.locator('.App__offlineStatus')).toHaveAttribute(
+    'data-offline-status',
+    'ready'
+  );
 
   // Phase A: Weak-network timeout ("timedout") on AI resegment and OCR
-  await mode(page, 'receive');
+  await care.receive(page);
   await showInput(page);
   const localMatchStart = performance.now();
   await input(page).fill('我头疼');
@@ -1012,8 +1124,7 @@ async function resilienceOfflineAndTimeoutDegradation({
   await check(aiBtn).toBeEnabled();
   await check(results(page)).toContainText(/暂未收到 AI 的确定结果|超时/);
 
-  await button(page, '更多输入工具').click();
-  await button(page, '图片识字').click();
+  await button(care.receiver(page), '图片识字').click();
   const ocrDialog = page
     .getByRole('dialog')
     .filter({ hasText: '从图片提取文字' });
@@ -1030,17 +1141,31 @@ async function resilienceOfflineAndTimeoutDegradation({
   );
   await button(ocrDialog, '关闭').click();
   await check(ocrDialog).toBeHidden();
-  await check(page.locator('.MuiDialog-container:visible')).toHaveCount(0);
+  await check(care.receiver(page)).toBeVisible();
+  await check(page.locator('.MuiDialog-container:visible')).toHaveCount(1);
 
-  // Phase B: Full network disconnect ("internetdisconnected" + navigator.onLine = false + offline event)
+  // Phase B: sever a real app request first. Chromium can fail requests
+  // before the route handler once the whole context is offline.
   faultMode = 'internetdisconnected';
-  await page.evaluate(() => {
-    Object.defineProperty(window.navigator, 'onLine', {
-      configurable: true,
-      get: () => false
-    });
-    window.dispatchEvent(new Event('offline'));
-  });
+  await input(page).fill('靐');
+  await generate(page).click();
+  const missing = care
+    .receiver(page)
+    .locator('details')
+    .filter({ hasText: '缺图维护' });
+  await missing
+    .locator('summary')
+    .first()
+    .click();
+  await button(missing, '在线搜索缺图').click();
+  await check(missing).toContainText('在线搜索失败，离线沟通不受影响。');
+  assert(faults.internetdisconnected.includes('/api/pictograms/search'));
+  await missing
+    .locator('summary')
+    .first()
+    .click();
+  await page.context().setOffline(true);
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
 
   // Logged-in offline notification modal must be localized in Chinese with valid aria-labelledby (never English "You're Offline")
   const offlineModal = page.getByRole('dialog', { name: '当前已离线' });
@@ -1051,20 +1176,24 @@ async function resilienceOfflineAndTimeoutDegradation({
   );
   await button(offlineModal, '知道了').click();
   await check(offlineModal).toBeHidden();
-  await check(page.locator('.MuiDialog-container:visible')).toHaveCount(0);
+  await check(care.receiver(page)).toBeVisible();
+  await check(page.locator('.MuiDialog-container:visible')).toHaveCount(1);
 
-  // Verify offline status notice in caregiver tools
-  const menu = page.locator('.CommunicationSupportPanel__simpleMenu');
-  await menu.locator('summary').click();
-  await button(menu, '照护工具').click();
-  if (await menu.evaluate(node => node.open)) {
-    await menu.locator('summary').click();
-  }
-  const caregiverTools = page.locator('#communication-caregiver-tools');
-  await check(caregiverTools).toBeVisible();
-  await check(caregiverTools).toContainText('当前为离线模式');
-  await check(caregiverTools).toContainText(
+  // The offline notice moved to the active receiver, outside the settings drawer.
+  const offlineStatus = care
+    .receiver(page)
+    .locator('.CommunicationSupportPanel__networkStatus');
+  await check(offlineStatus).toBeVisible();
+  await check(offlineStatus).toContainText('当前为离线模式');
+  await check(offlineStatus).toContainText(
     '图板、按词配图、朗读和本机历史仍可使用'
+  );
+
+  assert.equal(
+    await page.evaluate(() =>
+      fetch('/uncached-batch8-offline-proof').then(() => true, () => false)
+    ),
+    false
   );
 
   // Offline Path 1: Local text-to-tiles + fullscreen display
@@ -1094,16 +1223,15 @@ async function resilienceOfflineAndTimeoutDegradation({
   await check(fullDialog).toBeHidden();
 
   // Offline Path 2: Local tiles-to-sentence + pointing attribution + TTS playback
-  await mode(page, 'express');
-  const bar = page.locator('.Board__output');
-  if (await output(page).count()) {
-    await button(bar, '清空').click();
-    await button(page, '确认清空').click();
+  await care.express(page);
+  await button(page, '照护工具').click();
+  await check(page.locator('#communication-caregiver-tools')).toBeVisible();
+  if (await care.selection(page).count()) {
+    await button(page, '清空已选图卡').click();
+    await check(care.selection(page)).toHaveCount(0);
   }
-  await enter(page, '个人卫生');
-  await boardTile(page, '洗手', false).click();
-  await returnToParent(page);
-  await check(output(page)).toHaveText(['洗手']);
+  await care.selectCards(page, [['个人卫生', '洗手']]);
+  await check(care.selection(page)).toHaveText(['洗手']);
 
   const expressionPanel = page.locator('#communication-expression-panel');
   await button(expressionPanel, '确认或修改').click();
@@ -1111,6 +1239,60 @@ async function resilienceOfflineAndTimeoutDegradation({
   await expressionPanel
     .locator('button[data-confirm-source="pointing"]')
     .click();
+  const state = await readLocalCommunicationState(page);
+  assert.equal(state.expressHistory.length, 1);
+  assert.equal(state.expressHistory[0].confirmationEvidence.basis, 'pointing');
+  assert.match(state.expressHistory[0].sentence, /^洗手。?$/);
+
+  // The precached recording takes priority over the browser voice. Observe
+  // real decoded, non-silent buffers, excluding the one-sample unlock sound.
+  const clip = require('../../src/providers/SpeechProvider/staticMandarinEntries.json')[
+    '洗手'
+  ];
+  assert(clip);
+  await page.evaluate(file => {
+    const probe = (window.offlinePlayback = {
+      hits: 0,
+      played: 0,
+      missing: false
+    });
+    const match = CacheStorage.prototype.match;
+    CacheStorage.prototype.match = async function(key, ...args) {
+      if (
+        (typeof key === 'string' ? key : key.url) ===
+        '/audio/zh-CN/' + file
+      ) {
+        if (probe.missing) return undefined;
+        const response = await match.call(this, key, ...args);
+        if (response?.ok) probe.hits += 1;
+        return response;
+      }
+      return match.call(this, key, ...args);
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function(...args) {
+      const result = start.apply(this, args);
+      if (
+        this.buffer?.duration > 0.1 &&
+        this.context.state === 'running' &&
+        this.buffer.getChannelData(0).some(value => Math.abs(value) > 0.001)
+      ) {
+        probe.played += 1;
+      }
+      return result;
+    };
+  }, clip);
+  await button(expressionPanel, '全部重播').click();
+  await check
+    .poll(() => page.evaluate(() => window.offlinePlayback.played))
+    .toBeGreaterThan(0);
+  row.offlinePlayback = await page.evaluate(() => window.offlinePlayback);
+  assert(row.offlinePlayback.hits > 0);
+
+  // Simulate just this cache miss as well. No bytes are removed from storage.
+  await page.evaluate(() => {
+    window.offlinePlayback.missing = true;
+  });
   const speechBeforeOfflinePlay = await page.evaluate(
     () => window.syntheticSpeech.length
   );
@@ -1118,6 +1300,10 @@ async function resilienceOfflineAndTimeoutDegradation({
   await check
     .poll(() => page.evaluate(() => window.syntheticSpeech.length))
     .toBeGreaterThan(speechBeforeOfflinePlay);
+  assert.match(
+    await page.evaluate(() => window.syntheticSpeech.at(-1)),
+    /^洗手。?$/
+  );
 
   // Offline Path 3: Emergency help dialog + S02 stop button
   await button(page, '紧急求助').click();
@@ -1139,14 +1325,16 @@ async function resilienceOfflineAndTimeoutDegradation({
     animations: 'disabled'
   });
 
+  assert(faults.timedout.includes('/api/gpt/communication/resegment'));
+  assert(faults.timedout.includes('/api/gpt/communication/ocr'));
   assert(faultHits.timedout >= 2, '未命中弱网超时模拟路由');
   assert(faultHits.internetdisconnected >= 1, '未命中离线断网模拟路由');
 
   row.resilienceOfflineTimeout = {
     localMatchMs,
     faultHits,
-    offlineHistoryCount: (await readLocalCommunicationState(page)).history
-      .length
+    faults,
+    offlineHistoryCount: state.history.length
   };
 }
 
@@ -1173,7 +1361,11 @@ module.exports = [
   },
   {
     id: 'batch8-resilience-offline-timeout',
-    options: { viewport: { width: 390, height: 844 }, hasTouch: true },
+    options: {
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      serviceWorkers: 'allow'
+    },
     test: resilienceOfflineAndTimeoutDegradation
   }
 ];

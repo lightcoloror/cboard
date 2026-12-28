@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { fulfillVirtualProductionRequest } from './virtualProductionBuild';
 
@@ -55,6 +58,76 @@ export async function dismissBoardTour(page, useTouch) {
     await activate(skipButton, useTouch);
     await expect(page.locator('.react-joyride__overlay')).toBeHidden();
   }
+}
+
+// Fresh guest contexts use the board tour and inline receiver. Care profiles
+// still expose the distinct dialog workflow exercised by the history spec.
+export async function openFreshOfflineReceiver(page, useTouch) {
+  const welcome = page.getByRole('dialog', { name: '欢迎使用图语家' });
+  await expect(welcome).toBeVisible();
+  await activate(
+    welcome.getByRole('button', { name: /我想让对方听懂/ }),
+    useTouch
+  );
+  await expect(welcome).toBeHidden();
+  const receiver = page.getByRole('region', { name: '我说，出图给他看工作区' });
+  await expect(receiver).toBeVisible();
+  await expect(page.locator('#boardCoreModeSwitch')).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await expect(page.locator('.App__offlineStatus')).toHaveAttribute(
+    'data-offline-status',
+    'ready'
+  );
+  expect(
+    await page.evaluate(async () => ({
+      controlled: Boolean(navigator.serviceWorker.controller),
+      online: navigator.onLine,
+      network: await fetch('/offline-receiver-uncached-check').then(
+        () => true,
+        () => false
+      )
+    }))
+  ).toEqual({ controlled: true, online: false, network: false });
+  return receiver;
+}
+
+// LocalSnapshotImage can expose a cache-backed object URL. Check the bytes
+// of the image actually painted against the pinned file, including on reload.
+export async function expectBundledPicture(picture, file) {
+  const src = '/symbols/mulberry/' + file;
+  const bytes = readFileSync(resolve(__dirname, '../../../public' + src));
+  expect(bytes.toString('utf8')).toContain('<svg');
+  const expected = createHash('sha256')
+    .update(bytes)
+    .digest('hex');
+  await expect(picture).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        picture.evaluate(async (img, path) => {
+          const url = img.currentSrc;
+          if (!img.complete || !img.naturalWidth) return 'not decoded';
+          if (
+            url !== window.location.origin + path &&
+            !url.startsWith('blob:' + window.location.origin + '/')
+          ) {
+            return 'unexpected image source';
+          }
+          const response = await fetch(url);
+          if (!response.ok) return 'image fetch failed';
+          const digest = await crypto.subtle.digest(
+            'SHA-256',
+            await response.arrayBuffer()
+          );
+          return Array.from(new Uint8Array(digest), n =>
+            n.toString(16).padStart(2, '0')
+          ).join('');
+        }, src),
+      src
+    )
+    .toBe(expected);
 }
 
 export async function openCaregiverTools(panel, useTouch) {

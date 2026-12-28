@@ -1,4 +1,5 @@
 scripts/fixtures/holdout-redline-cases.jsonl text eol=lf
+src/common/communicationSupport/fixtures/aacFrozenCandidate.json text eol=lf
 
 # Preserve existing CRLF line endings while checking trailing whitespace.
 scripts/symbol-profiles.cjs whitespace=cr-at-eol

@@ -544,6 +544,7 @@ export function createCommunicationRepository({
         COMMUNICATION_STORAGE_KEYS.receiverResumeRecord,
         COMMUNICATION_STORAGE_KEYS.receiverCorrections,
         COMMUNICATION_STORAGE_KEYS.correctionRevocations,
+        COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts,
         COMMUNICATION_STORAGE_KEYS.savedPhrasePreparation,
         COMMUNICATION_STORAGE_KEYS.session,
         COMMUNICATION_STORAGE_KEYS.history,
@@ -902,6 +903,26 @@ export function createCommunicationRepository({
     ]);
     touchConversationSessionId(sessionId);
     return next;
+  }
+
+  // Draft-backed expressions and their interim feedback use separate IDs.
+  // Only consume a unique rating that survived the history read-back. Keep
+  // unrelated, rejected, malformed and newer rows intact.
+  function consumeConfirmedFeedback(record, outputSignature) {
+    if (!record?.candidates?.some(item => item.feedback)) return;
+    const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
+    const rows = readRequiredShape(key, [], Array.isArray);
+    const matched = rows.filter(row => {
+      const rating = normalizeExpressionCandidateFeedbackDraft(row);
+      return rating && !rating.rejected &&
+        rating.sessionId === record.sessionId &&
+        rating.outputSignature === outputSignature &&
+        rating.updatedAt <= record.createdAt &&
+        JSON.stringify(rating.candidates) === JSON.stringify(record.candidates);
+    });
+    if (matched.length === 1) {
+      writeStorageValue(key, JSON.stringify(rows.filter(row => row !== matched[0])));
+    }
   }
 
   function removeExpressionCandidateFeedbackDraft(id) {
@@ -1654,6 +1675,7 @@ export function createCommunicationRepository({
     retireAnonymousUserIdentity,
     resetConversationSession,
     setConversationScene,
+    consumeConfirmedFeedback,
     removeExpressionCandidateFeedbackDraft,
     removePersonalImagePreference,
     saveCommunicationPhrase,

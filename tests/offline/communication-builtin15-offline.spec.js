@@ -3,8 +3,8 @@ import fixture from '../../src/common/communicationSupport/fixtures/builtin15Reu
 import {
   activate,
   blockRemoteHttpRequests,
-  completeCommunicationOnboarding,
-  dismissBoardTour,
+  expectBundledPicture,
+  openFreshOfflineReceiver,
   waitForProductionServiceWorker
 } from './helpers/communicationSupport';
 
@@ -18,6 +18,7 @@ test('bundled pictures and receiver matching work after a real offline reload', 
   await waitForProductionServiceWorker(page);
   // Do not warm individual image URLs: the production worker must precache them.
   for (const card of fixture.cards) {
+    expect(card.tokens.length).toBeGreaterThan(0);
     // sw-precache stores revision hashes in a query parameter.
     expect(
       await page.evaluate(
@@ -34,20 +35,15 @@ test('bundled pictures and receiver matching work after a real offline reload', 
   }
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await dismissBoardTour(page, touch);
-  await activate(
-    page
-      .locator('.CommunicationSupportPanel')
-      .getByRole('button', { name: '接收理解' }),
-    touch
-  );
-  await completeCommunicationOnboarding(page, touch);
-  const workspace = page.getByRole('dialog', { name: '接收理解' });
+  const workspace = await openFreshOfflineReceiver(page, touch);
+  expect(fixture.cards).toHaveLength(13);
+  expect(fixture.cards.flatMap(card => card.tokens)).toHaveLength(15);
   const input = workspace.getByRole('textbox', {
-    name: '例如：想喝水、想要苹果、头疼'
+    name: '家属原话'
   });
   for (const card of fixture.cards)
     for (const token of card.tokens) {
+      expect(token.trim()).not.toBe('');
       await input.fill(token);
       await activate(
         workspace.getByRole('button', { name: '生成图片序列' }),
@@ -62,10 +58,7 @@ test('bundled pictures and receiver matching work after a real offline reload', 
       const renderedPicture = workspace
         .locator('.CommunicationSupportPanel__matchRow img')
         .first();
-      await expect(renderedPicture).toHaveAttribute(
-        'src',
-        `/symbols/mulberry/${card.image}`
-      );
+      await expectBundledPicture(renderedPicture, card.image);
       await expect
         .poll(() =>
           renderedPicture.evaluate(

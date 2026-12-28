@@ -751,6 +751,28 @@ describe('patient collaboration home', () => {
     expect(runtime.request).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+  test.each([
+    ['AbortError', { error: true, reason: 'stopped' }],
+    [
+      'Error',
+      {
+        error: true,
+        reason: 'provider',
+        message: '播报失败，请使用文字与图片表达。'
+      }
+    ]
+  ])('Care reports %s once to callback and fire-and-forget speech callers', async (name, event) => {
+    const wrapper = await render('patient');
+    const play = wrapper.find(CommunicationSupportPanel).prop('onSpeak');
+    const done = jest.fn();
+    const failure = Object.assign(new Error('synthetic playback failure'), { name });
+    runtime.speakExpression.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure);
+    await expect(play('喝水', done)).resolves.toEqual(event);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(event);
+    await expect(play('喝水')).resolves.toEqual(event);
+    wrapper.unmount();
+  });
   test('same-profile local recordings survive a projection and remount while cloud deletions stay deleted', async () => {
     const key = 'care-projection-v1:account:family:patient:tile-media';
     const sound = 'data:audio/wav;base64,c3ludGhldGlj';
