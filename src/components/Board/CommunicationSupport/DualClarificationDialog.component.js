@@ -1550,7 +1550,7 @@ export default function DualClarificationDialog({
             {normalizedOriginal.length > 0 ? (
               <div
                 className="DualClarification__origCards"
-                role="list"
+                role="group"
                 aria-label="原句大图卡序列"
               >
                 {normalizedOriginal.map(item => {
@@ -1559,7 +1559,7 @@ export default function DualClarificationDialog({
                     <button
                       key={`${item.id}-${item.sourceIndex}`}
                       type="button"
-                      role="listitem"
+                      aria-label={item.label}
                       className={`DualClarification__origCard${
                         isStuck ? ' is-stuck' : ''
                       }`}

@@ -459,8 +459,17 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
       );
 
       // P1-02: original sourceIndex=2 ("水") stays marked even though index=0 had empty label
-      const origCards = wrapper.find('.DualClarification__origCard');
+      const group = wrapper.find('.DualClarification__origCards');
+      expect(group.prop('role')).toBe('group');
+      const origCards = group.find('button.DualClarification__origCard');
       expect(origCards).toHaveLength(2);
+      // Preserve native button semantics and keep the badge out of the name.
+      expect(origCards.some('[role]')).toBe(false);
+      expect(origCards.map(card => card.prop('aria-label'))).toEqual(['要', '水']);
+      expect(origCards.map(card => card.prop('aria-pressed'))).toEqual([
+        false,
+        true
+      ]);
       expect(origCards.at(0).hasClass('is-stuck')).toBe(false);
       expect(origCards.at(1).hasClass('is-stuck')).toBe(true);
       expect(
