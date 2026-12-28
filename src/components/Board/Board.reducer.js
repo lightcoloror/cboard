@@ -442,6 +442,7 @@ function boardReducer(state = initialState, action) {
       }
 
       // Pass 2: immutably produce new boards; collect PENDING ids alongside flag decisions
+      let { activeBoardId, navHistory } = state;
       const updatedBoards = state.boards.map(board => {
         const tileNeedsUpdate = board.tiles?.some(
           t => t != null && t.loadBoard === action.boardId
@@ -466,6 +467,14 @@ function boardReducer(state = initialState, action) {
         }
 
         if (board.id === action.boardId) {
+          // A locally committed edit won't dispatch REPLACE_BOARD later.
+          // Move navigation with the board, even if the user has moved on.
+          if (activeBoardId === board.id) activeBoardId = action.board.id;
+          if (navHistory?.includes(board.id)) {
+            navHistory = navHistory.map(id =>
+              id === board.id ? action.board.id : id
+            );
+          }
           newBoard = {
             ...newBoard,
             id: action.board.id,
@@ -503,6 +512,8 @@ function boardReducer(state = initialState, action) {
         ...state,
         isFetching: false,
         boards: finalBoards,
+        activeBoardId,
+        navHistory,
         syncMeta: createdBoard
           ? setSyncMeta(newSyncMeta, action.board.id, {
               ...(action.keepPending && state.syncMeta[action.boardId]),

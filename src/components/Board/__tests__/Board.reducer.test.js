@@ -190,6 +190,50 @@ describe('reducer', () => {
       isFetching: false
     });
   });
+  it('keeps the active board visible when its first upload assigns an id', () => {
+    const id = 'server-board-id-123456';
+    const state = {
+      ...initialState,
+      boards: [mockBoard],
+      activeBoardId: mockBoard.id,
+      navHistory: [mockBoard.id]
+    };
+    const result = boardReducer(state, {
+      type: CREATE_API_BOARD_SUCCESS,
+      boardId: mockBoard.id,
+      board: { ...mockBoard, id }
+    });
+
+    expect(result.activeBoardId).toBe(id);
+    expect(result.boards.find(b => b.id === result.activeBoardId).tiles).toEqual(
+      mockBoard.tiles
+    );
+    expect(result.navHistory).toEqual([id]);
+    expect(state.navHistory).toEqual([mockBoard.id]);
+  });
+
+  it('updates back navigation without switching away from a different board', () => {
+    const id = 'server-board-id-123456';
+    const other = { id: 'other', tiles: [] };
+    const result = boardReducer(
+      {
+        ...initialState,
+        boards: [mockBoard, other],
+        activeBoardId: other.id,
+        navHistory: [mockBoard.id, other.id, mockBoard.id, other.id]
+      },
+      {
+        type: CREATE_API_BOARD_SUCCESS,
+        boardId: mockBoard.id,
+        board: { ...mockBoard, id }
+      }
+    );
+
+    expect(result.activeBoardId).toBe(other.id);
+    expect(result.navHistory).toEqual([id, other.id, id, other.id]);
+    expect(boardReducer(result, { type: PREVIOUS_BOARD }).activeBoardId).toBe(id);
+  });
+
   it('should not write a ghost syncMeta entry on createApiBoardSuccess when the board was deleted before the response', () => {
     const createApiBoardSuccess = {
       type: CREATE_API_BOARD_SUCCESS,
