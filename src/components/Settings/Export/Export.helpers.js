@@ -198,25 +198,12 @@ export async function boardToOBF(
           }
 
           if (imageResponse) {
-            const getCustomImagePath = () => {
-              const components = [
-                'custom',
-                board.name || board.nameKey,
-                tile.label || tile.labelKey || tile.id
-              ];
-              const extension = mime.extension(imageResponse['content_type']);
-              return `/${_.join(components, '/')}.${extension}`;
-            };
-
-            const path = image.startsWith('data:')
-              ? getCustomImagePath()
-              : isCordova()
-              ? ''
-              : image.startsWith('/')
-              ? image
-              : `/${image}`;
-
+            // One key per asset. Labels are neither unique nor safe ZIP paths.
+            // The OBF, manifest and physical ZIP entry must use the same name.
             const imageID = new mongoose.Types.ObjectId().toString();
+            const extension =
+              mime.extension(imageResponse['content_type']) || 'bin';
+            const path = 'images/' + imageID + '.' + extension;
             fetchedImages[imageID] = _.defaults({ path }, imageResponse);
             button['image_id'] = imageID;
             images[imageID] = {
@@ -823,7 +810,7 @@ export async function openboardExportManyAdapter(boards = [], intl) {
     const imagesKeys = Object.keys(images);
     imagesKeys.forEach(key => {
       const image = images[key];
-      const imageFilename = `images/${image.path}`;
+      const imageFilename = image.path;
       zip.file(imageFilename, image.ab);
       imagesMap[key] = imageFilename;
     });

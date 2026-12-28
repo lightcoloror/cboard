@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import shortid from 'shortid';
 import { IMPORT_PATHS, CBOARD_EXT_PREFIX } from './Import.constants';
 import API from '../../../api';
+import { verifyBrowserLocalImage } from '../../../common/communicationSupport/browserImageVerification';
 import {
   PICTURE_LIBRARY_ARCHIVE_NOT_FOUND,
   readPictureLibraryArchive
@@ -410,11 +411,11 @@ export async function obzImportAdapter(file, intl, allBoards, options = {}) {
             boards[k] = tempBoard;
           }
         } else if (isImage) {
-          if (k.startsWith('images//')) {
-            images[k.substring(7)] = result;
-          } else {
-            images[k] = result;
-          }
+          images[k] = result;
+          // Legacy CBoard wrote images//custom/... with /custom/... in
+          // the board. JSZip normalizes repeated separators when reading.
+          const oldPath = k.slice(IMPORT_PATHS.images.length).replace(/^\/+/, '');
+          if (oldPath) images['/' + oldPath] = result;
         } else {
           sounds[k] = result;
         }
@@ -559,14 +560,72 @@ async function serverAacImportAdapter(file, intl, allBoards, options, format) {
     format,
     intl && intl.locale
   );
+  return importConvertedAacDocuments(converted, allBoards, options);
+}
+
+// A symbol link, MIME type or file signature alone does not prove that
+// the raster can be decoded. Keep the original bytes, never re-encode them.
+async function readableAacImage(source) {
+  if (
+    typeof source !== 'string' ||
+    !/^data:image\/(png|jpeg);base64,[a-z0-9+/]+={0,2}$/i.test(source)
+  ) {
+    return false;
+  }
+  try {
+    const bytes = atob(source.slice(source.indexOf(',') + 1));
+    if (/^data:image\/png;/i.test(source)) {
+      if (
+        !bytes.startsWith('\x89PNG\r\n\x1a\n') ||
+        !bytes.endsWith('\0\0\0\0IEND\xaeB\x60\x82')
+      ) {
+        return false;
+      }
+    } else if (
+      !bytes.startsWith('\xff\xd8\xff') ||
+      !bytes.endsWith('\xff\xd9')
+    ) {
+      return false;
+    }
+  } catch (_) {
+    return false;
+  }
+  return (await verifyBrowserLocalImage(source)).status === 'available';
+}
+
+export async function importConvertedAacDocuments(
+  converted,
+  allBoards,
+  options = {}
+) {
+  const warnings = Array.isArray(converted.warnings)
+    ? converted.warnings.map(value => String(value || '')).filter(Boolean)
+    : [];
+  let skipped = 0;
+  const documents = [];
+  for (const document of converted.documents) {
+    const board = document.board;
+    const byId = new Map();
+    for (const entry of board.images || []) {
+      if (!entry || !entry.id) continue;
+      // A repeated id cannot unambiguously identify the user's picture.
+      byId.set(entry.id, byId.has(entry.id) ? null : entry.data || entry.url);
+    }
+    const images = [];
+    // Decode one local image at a time, even for large boards.
+    for (const [id, url] of byId) {
+      if (await readableAacImage(url)) images.push({ id, url });
+      else skipped++;
+    }
+    documents.push({ ...document, board: { ...board, images } });
+  }
+  if (skipped) warnings.push('已跳过无法读取或引用不明确的图片 ' + skipped + ' 张');
   const imported = await openBoardDocumentsImportAdapter(
-    converted.documents,
+    documents,
     allBoards,
     options
   );
-  imported.importDiagnostics.aacWarnings = Array.isArray(converted.warnings)
-    ? converted.warnings.map(value => String(value || '')).filter(Boolean)
-    : [];
+  imported.importDiagnostics.aacWarnings = warnings;
   imported.importDiagnostics.sourceFormat = converted.sourceFormat;
   return imported;
 }
