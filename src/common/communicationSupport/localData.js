@@ -381,8 +381,8 @@ export function overwriteCommunicationHistory(entries) {
   createDefaultStore().overwriteCommunicationHistory(entries);
 }
 
-export function appendCommunicationHistory(entry) {
-  return createDefaultStore().appendCommunicationHistory(entry);
+export function appendCommunicationHistory(entry, options) {
+  return createDefaultStore().appendCommunicationHistory(entry, options);
 }
 
 export function saveExpressionCandidateFeedbackDraft(entry) {

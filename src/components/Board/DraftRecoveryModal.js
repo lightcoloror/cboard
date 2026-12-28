@@ -12,6 +12,7 @@ const RECOVERY_SECONDS = 5;
  */
 export default function DraftRecoveryModal({
   open,
+  discardFailed,
   draftCards,
   draftSentence,
   isSpeaking,
@@ -27,7 +28,7 @@ export default function DraftRecoveryModal({
   }, [onContinue]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || discardFailed) return undefined;
     setSeconds(RECOVERY_SECONDS);
     const deadline = Date.now() + RECOVERY_SECONDS * 1000;
     const tick = setInterval(() => {
@@ -38,7 +39,7 @@ export default function DraftRecoveryModal({
       clearInterval(tick);
       clearTimeout(expiry);
     };
-  }, [open]);
+  }, [open, discardFailed]);
 
   const lastOpenDraft = useRef({ cards: [], sentence: '' });
   const currentDraft = {
@@ -77,7 +78,11 @@ export default function DraftRecoveryModal({
           <ExpressImeIcon kind="inbox" size={38} />
           <div>
             <h2 id="draft-recovery-title">有 1 份未完成的表达</h2>
-            <p>5 秒后自动继续这句</p>
+            {discardFailed ? (
+              <p role="alert">草稿还没清空。请重试，或选择继续这句。</p>
+            ) : (
+              <p>5 秒后自动继续这句</p>
+            )}
           </div>
         </div>
 
@@ -122,8 +127,10 @@ export default function DraftRecoveryModal({
             onClick={onContinue}
           >
             <ExpressImeIcon kind="play" size={20} />
-            <span>{'继续这句（' + seconds + 's）'}</span>
-            <span className="ExpressImeDraftContinue__progress" aria-hidden="true" />
+            <span>{discardFailed ? '继续这句' : '继续这句（' + seconds + 's）'}</span>
+            {!discardFailed && (
+              <span className="ExpressImeDraftContinue__progress" aria-hidden="true" />
+            )}
           </button>
           <button
             type="button"
@@ -142,6 +149,7 @@ export default function DraftRecoveryModal({
 
 DraftRecoveryModal.propTypes = {
   open: PropTypes.bool,
+  discardFailed: PropTypes.bool,
   draftCards: PropTypes.arrayOf(PropTypes.object),
   draftSentence: PropTypes.string,
   isSpeaking: PropTypes.bool,
@@ -153,6 +161,7 @@ DraftRecoveryModal.propTypes = {
 
 DraftRecoveryModal.defaultProps = {
   open: false,
+  discardFailed: false,
   draftCards: [],
   draftSentence: '',
   isSpeaking: false,

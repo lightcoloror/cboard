@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
+import shortid from 'shortid';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import { Scanner, Scannable } from 'react-scannable';
 import TextField from '@material-ui/core/TextField';
@@ -429,6 +430,7 @@ export class Board extends Component {
       managementOpen: false,
       managementInitialTab: 'phrases',
       draftModalOpen: false,
+      draftDiscardFailed: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false,
       localSpeaking: false,
@@ -889,11 +891,16 @@ export class Board extends Component {
         ? outputSnapshot
         : [{ id: record.id, label: sentence, vocalization: sentence }];
     if (!this.props.changeOutput) {
-      this.setState({ draftModalOpen: false, hasDeferredDraft: true });
+      this.setState({
+        draftModalOpen: false,
+        draftDiscardFailed: false,
+        hasDeferredDraft: true
+      });
       return;
     }
     this.setState({
       draftModalOpen: false,
+      draftDiscardFailed: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false
     });
@@ -919,10 +926,14 @@ export class Board extends Component {
 
   handleDraftDiscard = () => {
     try {
-      this.draftService?.discard?.();
-    } catch (_) {}
+      this.draftService.discard();
+    } catch (_) {
+      this.setState({ draftDiscardFailed: true });
+      return;
+    }
     this.setState({
       draftModalOpen: false,
+      draftDiscardFailed: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false
     });
@@ -2220,9 +2231,14 @@ export class Board extends Component {
   handleConfirmCandidateByPatient = candidateId => {
     this.cancelAutoCountdown(false);
     const cur = this.state.candidateItems.find(c => c.id === candidateId);
-    if (!cur) return;
+    if (!cur || this.state.confirmedCandidateId === cur.id) return;
+    // Candidate IDs repeat across batches. Only retries of this choice share a record.
+    let historyId = cur.pendingSave?.id;
     try {
-      appendCommunicationHistory({
+      const draftId = this.draftService?.pendingHistoryIdFor?.(this.props.output);
+      historyId = historyId || draftId || `history_${shortid.generate()}`;
+      const entry = {
+        id: historyId,
         contractVersion: 1,
         direction: 'express',
         recordStatus: 'confirmed',
@@ -2235,18 +2251,28 @@ export class Board extends Component {
           proposal: 'local',
           identityVerified: false
         }
-      });
+      };
+      appendCommunicationHistory(entry, { retry: Boolean(cur.pendingSave) });
     } catch (_) {
-      this.showToast('本句未保存，请重新确认', 'warn');
+      this.setState(({ candidateItems }) => ({
+        candidateItems: candidateItems.map(item =>
+          item === cur ? { ...item, pendingSave: { id: historyId } } : item
+        )
+      }));
       return;
     }
     this.commitConfirmedOutputSequence(this.props.output);
     this.cachedZoneCSignature = '';
-    this.setState({
+    this.setState(({ candidateItems }) => ({
+      candidateItems: candidateItems.map(item =>
+        item === cur && item.pendingSave
+          ? { ...item, pendingSave: null }
+          : item
+      ),
       confirmedCandidateId: cur.id,
       candidatesRejected: false,
       candidateAuditionId: null
-    });
+    }));
     this.confirmedDraftOutput = this.props.output;
     try {
       this.draftService?.discard();
@@ -4220,6 +4246,7 @@ export class Board extends Component {
 
           <DraftRecoveryModal
             open={this.state.draftModalOpen}
+            discardFailed={this.state.draftDiscardFailed}
             draftCards={draftSnapshot?.outputSnapshot || []}
             draftSentence={draftSnapshot?.candidateSentences?.[0] || ''}
             isSpeaking={isSpeakingNow}

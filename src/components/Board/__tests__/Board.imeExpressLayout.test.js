@@ -22,7 +22,13 @@ import BoardMenuDrawer from '../BoardMenuDrawer';
 import BoardTour from '../BoardTour/BoardTour';
 import ExpressImeIcon from '../ExpressImeIcons';
 import * as serviceWorker from '../../../registerServiceWorker';
-import { createLocalExpressionDraft } from '../../../common/communicationSupport/localData';
+import {
+  createLocalExpressionDraft,
+  getActiveConversationSession,
+  loadCommunicationHistory
+} from '../../../common/communicationSupport/localData';
+import { COMMUNICATION_STORAGE_KEYS } from '../../../common/communicationSupport/repository';
+import { LEGACY_COMMUNICATION_STORAGE_KEYS } from '../../../common/communicationSupport/legacy';
 
 jest.mock('react-intl', () => {
   const React = require('react');
@@ -592,6 +598,54 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     returned.unmount();
   });
 
+  test('failed discard stops automatic recovery until the user decides', () => {
+    jest.useFakeTimers('modern');
+    const cards = [{ id: 'water', label: '水' }];
+    const service = createLocalExpressionDraft();
+    service.load();
+    service.save({
+      pipeline: {
+        contractVersion: 1,
+        outputSnapshot: cards,
+        candidateSentences: ['水'],
+        selectedIndex: null
+      }
+    });
+    const changeOutput = jest.fn();
+    const wrapper = mount(
+      <MemoryRouter>
+        <Board
+          intl={intlMock}
+          board={{ id: 'root', tiles: [] }}
+          output={cards}
+          changeOutput={changeOutput}
+        />
+      </MemoryRouter>
+    );
+    try {
+      const instance = wrapper.find(Board).instance();
+      jest.spyOn(instance.draftService, 'discard').mockImplementationOnce(() => {
+        throw new Error('storage unavailable');
+      });
+      const discard = () => wrapper.find('#express-ime-draft-discard').simulate('click');
+      discard();
+      act(() => jest.advanceTimersByTime(6000));
+      wrapper.update();
+      expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(true);
+      expect(wrapper.find(DraftRecoveryModal).find('[role="alert"]').text()).toContain('清空');
+      expect(wrapper.find('#express-ime-draft-continue').text()).toBe('继续这句');
+      expect(changeOutput).not.toHaveBeenCalled();
+      expect(service.load().status).toBe('draft');
+      discard();
+      expect(service.load().status).toBe('cleared');
+      expect(changeOutput).toHaveBeenCalledWith([]);
+      expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
+    } finally {
+      wrapper.unmount();
+      jest.useRealTimers();
+    }
+  });
+
   test.each([false, true])(
     'shows draft pictures and auto-continues at 5 seconds (rehydrated: %s)',
     rehydrated => {
@@ -840,6 +894,123 @@ describe('Board accessibility settings', () => {
   const keys = children => children.map(child => child.key);
 
   beforeEach(() => localStorage.clear());
+
+  test.each([
+    [COMMUNICATION_STORAGE_KEYS.history, 0],
+    [LEGACY_COMMUNICATION_STORAGE_KEYS.history, 1],
+    [COMMUNICATION_STORAGE_KEYS.receiverRecords, 1],
+    [COMMUNICATION_STORAGE_KEYS.session, 1]
+  ])(
+    'retries one candidate across both dialogs after a write to %s fails',
+    (key, count) => {
+      const output = [{ id: 'water', label: '我要喝水' }];
+      const wrapper = render({ output, speak: jest.fn() });
+      const instance = wrapper.instance();
+      instance.handleOpenCandidates();
+      getActiveConversationSession();
+      const candidates = wrapper.state('candidateItems');
+      const choice = candidates[1];
+      const setItem = Storage.prototype.setItem;
+      const write = jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function(name, value) {
+          if (name === key)
+            throw new DOMException('Full', 'QuotaExceededError');
+          return setItem.call(this, name, value);
+        });
+      try {
+        wrapper.find(CandidateSentencesDialog).prop('onConfirmCandidate')(
+          choice.id
+        );
+        expect(wrapper.state('confirmedCandidateId')).toBeNull();
+        expect(wrapper.state('candidatesOpen')).toBe(true);
+        expect(wrapper.instance().props.output).toEqual(output);
+        const list = wrapper.find(CandidateSentencesDialog).dive();
+        expect(list.find('.ExpressImeCandText').map(n => n.text())).toEqual(
+          candidates.map(c => c.text)
+        );
+        expect(
+          list
+            .find('article')
+            .at(1)
+            .find('[role="alert"]')
+            .text()
+        ).toContain('保存');
+        instance.handleShowCandidatePaged(1);
+        const page = mount(
+          <FullScreenSentenceDialog
+            {...wrapper.find(FullScreenSentenceDialog).props()}
+          />
+        );
+        try {
+          expect(page.find('[role="alert"]').text()).toContain('保存');
+        } finally {
+          page.unmount();
+        }
+      } finally {
+        write.mockRestore();
+      }
+
+      const partial = JSON.parse(
+        localStorage.getItem(COMMUNICATION_STORAGE_KEYS.history) || '[]'
+      );
+      expect(partial).toHaveLength(count);
+      wrapper.find(FullScreenSentenceDialog).prop('onConfirmCandidate')(
+        choice.id
+      );
+      expect(wrapper.state('confirmedCandidateId')).toBe(choice.id);
+      instance.handleCloseFullShow();
+      expect(
+        wrapper
+          .find(CandidateSentencesDialog)
+          .dive()
+          .find('[role="alert"]')
+      ).toHaveLength(0);
+      const history = loadCommunicationHistory();
+      expect(history).toHaveLength(1);
+      expect(history[0].sentence).toBe(choice.text);
+      if (count) expect(history[0]).toEqual(partial[0]);
+      expect(
+        JSON.parse(
+          localStorage.getItem(LEGACY_COMMUNICATION_STORAGE_KEYS.history)
+        )
+      ).toEqual(history);
+
+      // An intentional repetition in a new turn must get its own history entry.
+      instance.handleCloseCandidates();
+      instance.handleOpenCandidates();
+      instance.handleConfirmCandidateByPatient(choice.id);
+      const repeated = loadCommunicationHistory();
+      expect(repeated.map(item => item.sentence)).toEqual([
+        choice.text,
+        choice.text
+      ]);
+      expect(repeated[0].id).not.toBe(repeated[1].id);
+      wrapper.unmount();
+    }
+  );
+
+  test('a confirmed sentence stays finished when draft cleanup is interrupted', () => {
+    const wrapper = render({ output: [], speak: jest.fn() });
+    wrapper.setProps({ output: [{ id: 'water', label: '我要喝水' }] });
+    const instance = wrapper.instance();
+    const draft = createLocalExpressionDraft().load();
+    expect(draft.status).toBe('draft');
+    jest.spyOn(instance.draftService, 'discard').mockImplementationOnce(() => {
+      throw new Error('draft cleanup interrupted');
+    });
+    instance.handleOpenCandidates();
+    const choice = wrapper.state('candidateItems')[1];
+    instance.handleConfirmCandidateByPatient(choice.id);
+    const [saved] = loadCommunicationHistory();
+    expect(saved.sentence).toBe(choice.text);
+    expect(createLocalExpressionDraft().load()).toMatchObject({
+      id: draft.id,
+      status: 'confirmed',
+      confirmedRecordId: saved.id
+    });
+    wrapper.unmount();
+  });
 
   test('starts with the original grid, touch handlers and layout', () => {
     const wrapper = render();
