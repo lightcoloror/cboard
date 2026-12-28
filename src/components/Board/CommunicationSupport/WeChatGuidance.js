@@ -1,8 +1,11 @@
 import ActionScene from '../ActionScene';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ActionPictogramIcon from './ActionPictogramIcon';
-import CloseIcon from '@material-ui/icons/Close';
+import BrowserSteps from '../BoardTour/BrowserSteps';
+import { useGuideVoice } from '../BoardTour/guideVoice';
+import prompts from '../BoardTour/prompts.json';
+import ExpressImeIcon from '../ExpressImeIcons';
 import { isWeChatWebView } from '../../../common/communicationSupport/browserSpeech';
 
 export const isWeChatBrowser = (userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent) =>
@@ -37,21 +40,41 @@ function CopyLink() {
     {status && <span role="status">{status === '已复制' ? <CheckCircleIcon aria-hidden="true" /> : <ActionScene kind="stop" width={24} />}{status}</span>}</>;
 }
 
-export function WeChatBanner({ compact = false }) {
+export function WeChatBanner({ compact = false, narrate = false, volume = 1 }) {
   const [dismissed, setDismissed] = useState(() => {
     try { return sessionStorage.getItem(sessionKey) === '1'; } catch (_) { return false; }
   });
-  if (!isWeChatBrowser() || dismissed) return null;
-  return <div className="WeChatGuidance__banner" role="note">
-    <ActionScene kind="web" width={302} className="WeChatGuidance__steps" />
-    {compact ? <span>点右上角「在浏览器打开」，可添加到桌面，缓存后离线使用</span> : <>
-    <span>微信内语音功能可能受限，点右上角 ··· → 在浏览器打开（推荐 {browserNames()}），可添加到桌面，缓存后离线使用</span>
-    <CopyLink /></>}
-    <button type="button" className="WeChatGuidance__close" aria-label="关闭微信提示" onClick={() => {
-      try { sessionStorage.setItem(sessionKey, '1'); } catch (_) { /* still dismiss for this view */ }
-      setDismissed(true);
-    }}><CloseIcon aria-hidden="true" /></button>
-  </div>;
+  const visible = isWeChatBrowser() && !dismissed;
+  const { play, stop } = useGuideVoice(volume);
+  useEffect(() => {
+    if (narrate && visible) play(prompts.wechat);
+    return stop;
+  }, [visible, narrate, play, stop]);
+  if (!visible) return null;
+  return (
+    <div className={'WeChatGuidance__banner' + (compact ? ' is-compact' : '')} role="note">
+      {!compact && <>
+        <strong>点右上角的三个点</strong>
+        <BrowserSteps />
+        <strong>选「在浏览器打开」</strong>
+        <span>微信内语音功能可能受限。可用 {browserNames()}。</span>
+      </>}
+      {compact && <span>点右上角「在浏览器打开」，可添加到桌面，缓存后离线使用</span>}
+      <div className="WeChatGuidance__buttons">
+        {!compact && <CopyLink />}
+        {!compact && <button type="button" onClick={() => play(prompts.wechat)}>
+          <ExpressImeIcon kind="speak" size={34} />再听一遍
+        </button>}
+        <button type="button" className="WeChatGuidance__close" aria-label="关闭微信提示"
+          onClick={() => {
+            try { sessionStorage.setItem(sessionKey, '1'); } catch (_) { /* still dismiss here */ }
+            setDismissed(true);
+          }}>
+          <ExpressImeIcon kind="handStop" size={34} />先不用了
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function WeChatSpeechHint({ action = '播报' }) {

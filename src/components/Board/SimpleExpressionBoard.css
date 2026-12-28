@@ -7,8 +7,8 @@
 
 .SimpleExpression {
   --ink: #102e2b;
-  --accent: #006150;
-  --danger: #a11920;
+  --accent: #00483a;
+  --danger: #8b1121;
   --edge: #a2b8b1;
   --gap: clamp(6px, 1.5vmin, 14px);
   width: 100%;
@@ -41,8 +41,8 @@
   font: inherit;
   font-size: clamp(1rem, 3vmin, 1.5rem);
   font-weight: 700;
-  min-height: 48px;
-  min-width: 0;
+  min-height: 56px;
+  min-width: 56px;
   padding: 6px 2px;
   border-radius: 14px;
   border: 2px solid var(--edge);
@@ -58,7 +58,7 @@
 
 .SimpleExpression button:disabled {
   border-color: #bcc9c4;
-  color: #536560;
+  color: #34453e;
   background: #e5ebe9;
   cursor: default;
 }
@@ -81,7 +81,7 @@
 }
 
 .SimpleExpression__bottom {
-  grid-template-columns: 1.4fr 0.8fr 1.4fr;
+  grid-template-columns: 1.25fr 0.85fr 1.25fr;
 }
 
 .SimpleExpression__top button,
@@ -122,7 +122,7 @@
 }
 
 .SimpleExpression .SimpleExpression__instant {
-  font-size: clamp(0.75rem, 4.4vw, 1.1rem);
+  font-size: max(22px, 1.375rem);
 }
 
 .SimpleExpression__instant[aria-checked="true"] {
@@ -219,12 +219,12 @@
 .SimpleExpression__note {
   text-align: center;
   font-size: clamp(0.8rem, 4vw, 0.94rem);
-  color: #435750;
+  color: #264038;
   text-wrap: balance;
 }
 
 .SimpleExpression__previous {
-  min-height: 1.25em;
+  min-height: 0;
 }
 
 .SimpleExpression[data-contrast] {
@@ -322,4 +322,40 @@
   .SimpleExpression__copy {
     grid-column: 1;
   }
+}
+
+.SimpleExpression .SimpleExpression__settings[hidden] { display: none; }
+.SimpleExpression .SimpleExpression__settings {
+  flex: 0 0 auto;
+  max-height: none;
+}
+.SimpleExpression__settings .SimpleExpression__instant { margin-top: 8px; }
+.SimpleExpression .SimpleExpression__guide svg { width: 60px; height: 38px; }
+.SimpleExpression .SimpleExpression__card[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.SimpleExpression__card[aria-pressed="true"] svg { color: #00372e; }
+.SimpleExpression .SimpleExpression__say:disabled svg { color: #314b42; }
+.SimpleExpression .SimpleExpression__top button,
+.SimpleExpression .SimpleExpression__bottom button,
+.SimpleExpression .BoardTour__controls button,
+.SimpleExpression .SimpleExpression__copy span,
+.SimpleExpression .SimpleExpression__note,
+.SimpleExpression .SimpleExpression__previous,
+.SimpleExpression .SimpleExpression__status {
+  font-size: max(22px, 1.375rem);
+}
+.SimpleExpression .SimpleExpression__copy span:first-child {
+  font-size: clamp(24px, 6.8vmin, 38px);
+}
+.SimpleExpression .SimpleExpression__bottom button span {
+  overflow-wrap: anywhere;
+}
+.SimpleExpression__previous:empty { display: none; }
+.SimpleExpression__body:has(.SimpleExpression__settings:not([hidden])) {
+  scroll-padding-top: 12px;
+}
+@media (max-height: 470px) and (min-width: 600px) {
+  .SimpleExpression .SimpleExpression__top button,
+  .SimpleExpression .SimpleExpression__bottom button { flex-direction: row; }
 }

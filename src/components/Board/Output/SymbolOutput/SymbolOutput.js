@@ -1,4 +1,5 @@
 import ActionScene from '../../ActionScene';
+import { patientPicture } from '../../BoardTour/patientPictures';
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
@@ -398,6 +399,7 @@ class SymbolOutput extends PureComponent {
   renderImeLayout() {
     const {
       imeLayout,
+      simpleBar,
       leftHanded,
       intl,
       symbols,
@@ -493,7 +495,7 @@ class SymbolOutput extends PureComponent {
               }
             }}
           >
-            <ExpressImeIcon kind={activeStop ? 'stop' : 'speak'} size={22} />
+            <ExpressImeIcon kind={activeStop ? (simpleBar ? 'handStop' : 'stop') : 'speak'} size={22} />
             <span>{activeStop ? '停止' : '播报'}</span>
           </button>
         </Scannable>
@@ -512,6 +514,14 @@ class SymbolOutput extends PureComponent {
           </button>
         </Scannable>
       ),
+      undo: (
+        <Scannable key="undo">
+          <button type="button" className="SymbolOutput__b2Btn SymbolOutput__b2Btn--undo"
+            aria-label="撤销删除" onClick={onUndoDelete}>
+            <ExpressImeIcon kind="undo" size={34} /><span>撤销</span>
+          </button>
+        </Scannable>
+      ),
       backspace: (
         <Scannable key="backspace">
           <button
@@ -524,7 +534,7 @@ class SymbolOutput extends PureComponent {
             }
           >
             <ExpressImeIcon kind="backspace" size={22} />
-            <span>删一个</span>
+            <span>{simpleBar ? '退格' : '删一个'}</span>
           </button>
         </Scannable>
       ),
@@ -539,9 +549,9 @@ class SymbolOutput extends PureComponent {
             }
             onClick={() => this.setState({ moreSheetOpen: true })}
           >
-            <ExpressImeIcon kind="moreDots" size={22} />
-            <span>更多</span>
-            {highlightClarification && !isEmpty && (
+            <ExpressImeIcon kind={simpleBar ? 'clarifyDual' : 'moreDots'} size={22} />
+            <span>{simpleBar ? '核对' : '更多'}</span>
+            {!simpleBar && highlightClarification && !isEmpty && (
               <span
                 className="SymbolOutput__moreClarifyDot"
                 aria-hidden="true"
@@ -552,14 +562,23 @@ class SymbolOutput extends PureComponent {
       )
     };
     // Keep playback and emergency nearest the thumb. Mirror the secondary controls.
-    const actionOrder = leftHanded
+    let actionOrder = leftHanded
       ? ['playback', 'emergency', 'more', 'backspace', 'show']
       : ['emergency', 'playback', 'show', 'backspace', 'more'];
+    if (simpleBar) {
+      actionOrder = [];
+      if (!isEmpty || activeStop) actionOrder.push('playback');
+      if (!isEmpty) actionOrder.push('backspace');
+      if (canUndoDelete) actionOrder.push('undo');
+      if (highlightClarification && !isEmpty) actionOrder.push('more');
+    }
 
     return (
-      <div className="SymbolOutput SymbolOutput--ime">
-        {/* B1: Fixed 64px Sequence Display or Gentle Visual Empty Guide */}
-        {isEmpty && canUndoDelete ? (
+      <div className={classNames('SymbolOutput SymbolOutput--ime', {
+        'SymbolOutput--plain': simpleBar,
+        'SymbolOutput--plainLeft': simpleBar && leftHanded
+      })}>
+        {isEmpty && simpleBar && !symbols.length ? null : isEmpty && canUndoDelete ? (
           <div className="SymbolOutput__b1Empty">
             <button type="button" className="SymbolOutput__undoClear" onClick={onUndoDelete}>
               <ExpressImeIcon kind="undo" size={24} />撤销清空
@@ -678,15 +697,15 @@ class SymbolOutput extends PureComponent {
                       this.setState({ dragIndex: null, dragOverIndex: null })
                     }
                   >
-                    <span
+                    {!simpleBar && <span
                       className="SymbolOutput__tokenIndex"
                       aria-hidden="true"
                     >
                       {index + 1}
-                    </span>
+                    </span>}
                     <Symbol
                       className="SymbolOutput__symbol"
-                      image={image}
+                      image={patientPicture(symbols[index])}
                       mediaType={mediaType}
                       video={video}
                       videoAutoPlay={mediaType === 'video'}
@@ -708,7 +727,8 @@ class SymbolOutput extends PureComponent {
             'SymbolOutput__b2Actions--leftHanded': leftHanded
           })}
           role="toolbar"
-          aria-label="固定五键操作行"
+          hidden={!actionOrder.length}
+          aria-label={simpleBar ? '句子操作' : '固定五键操作行'}
         >
           {actionOrder.map(action => actions[action])}
         </div>

@@ -54,10 +54,25 @@ async function checkSvg() {
     const artifact = path.join(build, name.slice(1));
     if (!fs.existsSync(artifact) || !bytes.equals(fs.readFileSync(artifact))) issues.push(name + ' 构建文件缺失或与源码不符');
   }
+  const libraryCount = assets.size;
+  // The six presentation-only illustrations are imported by webpack. They
+  // need the same visual checks, but must not change a user's gallery.
+  const files = JSON.parse(read(path.join(build, 'asset-manifest.json'))).files;
+  const guideDir = path.join(root, 'src/components/Board/BoardTour/illustrations');
+  const icons = fs.readdirSync(guideDir).filter(name => name.endsWith('.svg'));
+  assert(icons.length >= 6, '引导插画不齐');
+  for (const icon of icons) {
+    const asset = files['static/media/' + icon];
+    const file = path.join(guideDir, icon);
+    assert(asset && cached.has(asset), icon + ' 缺少构建或预缓存登记');
+    assert(fs.readFileSync(path.join(build, asset.slice(1))).equals(fs.readFileSync(file)),
+      icon + ' 插画构建内容不一致');
+    assets.set(asset, { file });
+  }
   const { failures } = await checkAssets(assets, {}, { strictSvg: true });
   issues.push(...failures.map(({ name, error }) => name + ' ' + error));
   assert(!issues.length, issues.join('\n'));
-  return assets.size + ' 枚透明 SVG，无文字和浅底红十字，图库及预缓存 100%';
+  return libraryCount + ' 枚图库 SVG、' + icons.length + ' 枚引导插画，无文字和浅底红十字，预缓存 100%';
 }
 
 function run(command, args, options = {}) {
@@ -71,7 +86,7 @@ function run(command, args, options = {}) {
 function jest(files, env = {}) {
   const pkg = require.resolve('@craco/craco/package.json');
   const craco = path.resolve(path.dirname(pkg), require(pkg).bin.craco);
-  return run(process.execPath, [craco, 'test', '--watchAll=false', '--runInBand',
+  return run(process.execPath, [craco, 'test', '--watchAll=false', '--maxWorkers=2',
     '--runTestsByPath', ...files], { env: { ...process.env, CI: 'true', ...env } });
 }
 
@@ -158,12 +173,14 @@ function checkTap() {
 async function checkLayout() {
   await withBoard(async ({ page, button, boardTile }) => {
     const { expect } = require('@playwright/test');
-    const sos = page.locator('.SymbolOutput__b2Btn--sos:visible');
+    const sos = page.locator('.Board__zoneABar .Board__alarmBtn:visible');
     const size = target => target.evaluate(el => parseFloat(getComputedStyle(el.lastElementChild || el).fontSize));
     const normal = await size(sos);
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     const large = await size(sos);
     assert(large > normal && large >= 16, '200% 大字下 SOS 字号未随根字号增长：' + normal + ' → ' + large);
+    await page.locator('#btnBoardMenu').click();
+    await page.getByRole('button', { name: /^展开句子工具/ }).click();
     await boardTile(page, '我要喝水', false).first().click();
     await button(page, '更多句子操作').click();
     await page.locator('.ExpressImeSheetItem').filter({ hasText: '一起澄清' }).click();

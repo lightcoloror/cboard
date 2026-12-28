@@ -1,125 +1,242 @@
-.TuyujiaWelcomeOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483647;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(12, 24, 21, 0.62);
+.BoardTour,
+.BoardTour__controls {
+  --guide-green: #00483a;
+  --guide-ink: #102b30;
+  font-size: max(22px, 1.375rem);
+  color: var(--guide-ink);
+  background: #f1f8f5;
+  font-weight: 700;
+  line-height: 1.25;
   box-sizing: border-box;
 }
-.TuyujiaWelcome {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 480px;
-  max-height: 94%;
+
+.BoardTour {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 6px 8px 10px;
   overflow-y: auto;
-  padding: 20px;
-  border-radius: 20px;
-  background: #fff;
-  color: #122320;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.TuyujiaWelcome__hero {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  overscroll-behavior: contain;
+  max-height: 47%;
   text-align: center;
 }
-.TuyujiaWelcome h1 {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.3;
+
+.BoardTour[data-step='photo'],
+.BoardTour[data-step='simple'] {
+  flex: 1 1 auto;
+  max-height: none;
 }
-.TuyujiaWelcome__intro {
-  margin: 2px 0 0;
-  color: #3e544f;
-  font-size: 13px;
+
+.BoardTour > * {
+  max-width: 640px;
+  margin-inline: auto;
 }
-.TuyujiaWelcome__card {
+
+.BoardTour h2,
+.BoardTour p {
+  font-size: inherit;
+  margin-block: 4px 8px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.BoardTour h2:focus {
+  outline: none;
+}
+
+.BoardTour__controls {
   display: grid;
-  grid-template-columns: 49% 1fr;
-  align-items: center;
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.BoardTour button,
+.BoardTour__controls button,
+.BoardTour input:not([hidden]) {
+  min-height: 60px;
+  min-width: 56px;
   width: 100%;
-  min-width: 48px;
-  min-height: 68px;
-  padding: 12px;
-  border: 1.5px solid #d5dfdc;
-  border-radius: 14px;
-  background: #f9fcfb;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.TuyujiaWelcome__pathBtn--receive {
-  background: #f4f8fc;
-  border-color: #c6d9ea;
-}
-.TuyujiaWelcome__pathBtn--help svg { color: #b51f36; }
-.TuyujiaWelcome__pathBtn--help {
-  background: #fef7f7;
-  border-color: #f0bcbc;
-}
-.TuyujiaWelcome > * { flex-shrink: 0; }
-.TuyujiaWelcome__card svg { max-width: 100%; justify-self: center; }
-.TuyujiaWelcome__card:first-of-type {
-  color: #00614d;
-  background: #e4f8ee;
-  border: 3px solid #00745b;
-}
-.TuyujiaWelcome__card:first-of-type strong { font-size: 19px; }
-.TuyujiaWelcome__cardBody {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.TuyujiaWelcome__cardBody strong {
-  font-size: 15px;
-  line-height: 1.25;
-}
-.TuyujiaWelcome__cardBody span {
-  font-size: 12px;
-  color: #3e544f;
-  line-height: 1.4;
-}
-.TuyujiaWelcome__start {
-  width: 100%;
-  min-width: 48px;
-  min-height: 48px;
-  margin-top: 2px;
-  border: 0;
+  box-sizing: border-box;
   border-radius: 12px;
-  background: #edf2f1;
-  color: #21443c;
-  font-size: 15px;
-  font-weight: 800;
+  background: white;
+  color: var(--guide-ink);
+  border: 2px solid #365e57;
+  padding: 6px;
   cursor: pointer;
-  display: inline-flex;
+  font: inherit;
+  font-size: max(22px, 1.375rem);
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
+  flex-wrap: wrap;
+  touch-action: manipulation;
 }
-@media (min-height: 760px) {
-  .TuyujiaWelcome__card {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 8px;
+.BoardTour button svg,
+.BoardTour__controls button svg {
+  flex-shrink: 0;
+}
+.BoardTour button:focus-visible,
+.BoardTour input:focus-visible,
+.BoardTour__controls button:focus-visible {
+  outline: 4px solid #053871;
+  outline-offset: -5px;
+}
+.BoardTour__controls button:first-child {
+  color: var(--guide-green);
+}
+
+.BoardTour .BoardTour__primary {
+  background: var(--guide-green);
+  border-color: var(--guide-green);
+  color: white;
+  font-size: max(24px, 1.5rem);
+  min-height: 84px;
+}
+
+.BoardTour button:disabled {
+  background: #dfe8e4;
+  border-color: #4b645a;
+  color: #253935;
+  cursor: default;
+}
+
+.BoardTour .BoardTour__demo {
+  background: transparent;
+  border: none;
+  margin-bottom: 5px;
+}
+
+.BoardTour__visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.BoardTour__photo {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+.BoardTour__photo img {
+  max-width: 112px;
+  max-height: 112px;
+  object-fit: contain;
+}
+.BoardTour__photo svg {
+  font-size: 42px;
+}
+.BoardTour__photo [role="alert"] {
+  color: #83101b;
+}
+.BoardTour[data-step="simple"] .BoardTour__primary {
+  margin-block: 20px;
+}
+.BoardTour__photo input:not([hidden]) {
+  display: block;
+  cursor: text;
+}
+
+.Board .Tile--guide .TileShape::before {
+  border: 4px solid #00382d;
+  animation: guide-breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes guide-breathe {
+  0%, 100% { box-shadow: inset 0 0 0 2px white; }
+  50% { box-shadow: inset 0 0 0 3px white, inset 0 0 0 6px #00483a; }
+}
+
+.GuideHand {
+  position: absolute;
+  pointer-events: none;
+  width: clamp(60px, 54%, 105px);
+  height: auto;
+  right: 0;
+  bottom: 21%;
+  transform-origin: 24% 20%;
+  animation: guide-tap 3.6s ease-in-out infinite;
+  z-index: 2;
+}
+
+@keyframes guide-tap {
+  0%, 60%, 100% { transform: translate(2%, 4%) rotate(-8deg); }
+  30%, 42% { transform: translate(-8%, -5%) scale(.91); }
+}
+
+.GuideHand--demo {
+  animation: guide-demonstrate 3.3s ease-in-out forwards;
+}
+
+@keyframes guide-demonstrate {
+  0% { transform: translate(36%, 44%) rotate(-16deg); }
+  75% { transform: translate(-12%, -9%); }
+  100% { transform: translate(-12%, -9%) scale(.86); }
+}
+
+.BoardTour[data-touching] ~ .Board__zoneD .Tile--guide .TileShape::before {
+  background: #cbf4de;
+  box-shadow: inset 0 0 0 5px #00483a;
+  animation: none;
+}
+
+/* The example ends here. Leave a stationary target for the learner. */
+.BoardTour[data-step="practice"] .GuideHand,
+.BoardTour[data-step="practice"] ~ .Board__zoneD .GuideHand,
+.BoardTour[data-step="practice"] ~ .Board__zoneD .Tile--guide .TileShape::before {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .GuideHand, .Board .Tile--guide .TileShape::before {
+    animation: none;
+  }
+}
+
+@media (max-height: 480px) {
+  .BoardTour { max-height: max(40%, 130px); }
+  .BoardTour h2 { margin-block: 0; }
+  .BoardTour__controls { position: sticky; top: 0; z-index: 2; }
+}
+
+.BoardTour__example {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+.BoardTour .BoardTour__sample {
+  position: relative;
+  margin-top: 8px;
+  border: 4px solid #00382d;
+}
+.BoardTour__sample img { height: 75px; }
+.BoardTour__sample .GuideHand { width: 58px; right: 62%; bottom: 5%; }
+.BoardTour[data-step="photo"] .BoardTour__controls,
+.BoardTour[data-step="simple"] .BoardTour__controls {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.BoardTour[data-step="photo"] { scroll-padding-block: 76px 10px; }
+
+/* Keep both controls completely reachable when a phone turns sideways. */
+@media (max-height: 480px) and (min-width: 550px) {
+  .BoardTour:is([data-step="family"], [data-step="demo"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
     gap: 4px;
-    text-align: center;
+    padding-block: 3px;
   }
-  .TuyujiaWelcome__card:first-of-type svg { transform: scale(1.1); }
-}
-@media (max-height: 640px) {
-  .TuyujiaWelcome {
-    padding: 16px;
+  .BoardTour:is([data-step="family"], [data-step="demo"]) h2,
+  .BoardTour .BoardTour__sample {
+    grid-column: 1 / -1;
   }
-  .TuyujiaWelcome__card {
-    padding: 10px;
+  .BoardTour .BoardTour__controls {
+    width: 100%;
   }
+  .BoardTour .BoardTour__demo,
+  .BoardTour .BoardTour__example { margin-bottom: 0; }
+  .BoardTour .BoardTour__demo svg { width: min(42%, 128px); }
 }

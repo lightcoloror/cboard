@@ -21,7 +21,6 @@ import NotFound from '../NotFound';
 import Settings from '../Settings';
 import Care from '../Care/Care';
 import CareHome from '../Care/CareHome';
-import WelcomeScreen from '../WelcomeScreen';
 import Analytics from '../Analytics';
 import './App.css';
 import LoginRequiredModal from '../LoggedInFeature/LoginRequiredModal';
@@ -66,7 +65,6 @@ export class App extends Component {
     const {
       lang,
       dir,
-      isFirstVisit,
       isLogged,
       dark,
       isDownloadingLang,
@@ -159,9 +157,9 @@ export class App extends Component {
                     process.env.REACT_APP_CARE_COLLABORATION === 'true'
                   )
                     return <CareHome {...routeProps} />;
-                  const RootComponent =
-                    isFirstVisit && !isLogged ? WelcomeScreen : BoardContainer;
-                  return <RootComponent {...routeProps} />;
+                  // Account access remains on /login-signup. A new guest can
+                  // communicate immediately, including without reading a prompt.
+                  return <BoardContainer {...routeProps} />;
                 }}
               />
               <Route component={NotFound} />

@@ -95,10 +95,12 @@ def extract():
 
 def main():
     core, emergency, starters, floor_holder, test_audio = extract()
+    guide = load_json(ROOT / "src/components/Board/BoardTour/prompts.json")
+    prompts = [normalize(text) for text in guide.values()]
     entries = {
         text: hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] + ".mp3"
         for text in sorted(
-            set(core + emergency + starters + [normalize(floor_holder), normalize(test_audio)])
+            set(core + emergency + starters + prompts + [normalize(floor_holder), normalize(test_audio)])
         )
     }
     if len(entries) != len(set(entries.values())):
@@ -160,7 +162,7 @@ def main():
         # The bundled lookup makes clip selection synchronous on the first gesture.
         write_json(ROOT / "src/providers/SpeechProvider/staticMandarinEntries.json", entries)
         print(f"{len(entries)} clips ({len(core)} board entries, {len(emergency)} S02, "
-              f"{len(starters)} starters, floor holder), {total} bytes including the manifest; "
+              f"{len(starters)} starters, {len(prompts)} prompts, floor holder, test), {total} bytes including the manifest; "
               f"{len(pending)} synthesized")
 
 

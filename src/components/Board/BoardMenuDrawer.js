@@ -52,6 +52,9 @@ export default function BoardMenuDrawer({
   onOpenPassport,
   onOpenGuide,
   onSimpleExpression,
+  onToggleTools,
+  extraTools,
+  showSignIn,
   accessibility,
   onAccessibilityChange,
   highContrast,
@@ -139,6 +142,25 @@ export default function BoardMenuDrawer({
               </button>
             </div>
 
+            {onToggleTools && (
+              <button type="button" className="ExpressImeDrawerRow"
+                aria-pressed={extraTools} onClick={() => { closeAll(); onToggleTools(); }}>
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="savedPhrases" size={32} />
+                  <span>{extraTools ? '收起句子工具' : '展开句子工具'}</span>
+                </span>
+                <small>联想、常用句、全屏展示与分享</small>
+              </button>
+            )}
+            {showSignIn && (
+              <Link to="/login-signup" className="ExpressImeDrawerRow ExpressImeDrawerLink"
+                onClick={closeAll}>
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="passportCard" size={32} />
+                  <span>登录或注册</span>
+                </span>
+              </Link>
+            )}
             {onSimpleExpression && (
               <button
                 type="button"
@@ -809,6 +831,9 @@ BoardMenuDrawer.propTypes = {
   onOpenPassport: PropTypes.func,
   onOpenGuide: PropTypes.func,
   onSimpleExpression: PropTypes.func,
+  onToggleTools: PropTypes.func,
+  extraTools: PropTypes.bool,
+  showSignIn: PropTypes.bool,
   accessibility: PropTypes.shape({
     tapDedupMs: PropTypes.number,
     touchRelease: PropTypes.bool,
@@ -866,6 +891,9 @@ BoardMenuDrawer.defaultProps = {
   onOpenPassport: null,
   onOpenGuide: null,
   onSimpleExpression: null,
+  onToggleTools: null,
+  extraTools: false,
+  showSignIn: false,
   accessibility: DEFAULT_BOARD_ACCESSIBILITY,
   onAccessibilityChange: () => {},
   onMethodPreferencesChange: null,

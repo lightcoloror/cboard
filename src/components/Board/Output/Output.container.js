@@ -318,7 +318,9 @@ export class OutputContainer extends Component {
   speakFrame(text, generation) {
     if (generation !== this.playbackGeneration)
       return Promise.resolve({ ok: false, reason: 'stopped' });
-    this.props.clickOutput(text.trim());
+    if (!this.props.output?.some(tile => tile?.scope === 'device-private')) {
+      this.props.clickOutput(text.trim());
+    }
     return new Promise(resolve => {
       let settled = false;
       const finish = result => {
@@ -604,6 +606,7 @@ export class OutputContainer extends Component {
     return (
       <SymbolOutput
         imeLayout={imeLayout}
+        simpleBar={this.props.simpleBar}
         leftHanded={leftHanded}
         isSpeaking={Boolean(isSpeaking || this.state.isPlaybackActive)}
         isScannerActive={isScannerActive}

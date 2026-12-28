@@ -2562,3 +2562,137 @@ button.Board__releaseTarget .TileShape::before {
   padding: 4px 8px;
   background: #fff4d6;
 }
+
+/* Default patient view: one stable toolbar, with a sentence row only after
+   the first selection. Settings can reveal the original composition tools. */
+.Board--simpleBar .Board__zoneA,
+.Board--simpleBar .Board__zoneABar,
+.Board--simpleBar .Board__auxiliaryContent {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  transform: none;
+}
+
+.Board--simpleBar .Board__zoneABar {
+  display: grid;
+  grid-template-columns: minmax(56px, .85fr) minmax(92px, 1.35fr)
+    minmax(84px, 1.15fr) minmax(56px, .85fr);
+  align-items: stretch;
+  padding: 5px 7px;
+  gap: 6px;
+  box-shadow: none;
+  background: #fff;
+}
+
+.Board__guideBtn,
+.Board--simpleBar .Board__zoneABar button {
+  box-sizing: border-box;
+  background: #f3f7f6;
+  color: #102b30;
+  font: inherit;
+  font-size: max(22px, 1.375rem);
+  font-weight: 700;
+  line-height: 1.1;
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 12px;
+  border: 2px solid #728f88;
+  padding: 4px 2px;
+  touch-action: manipulation;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.Board__guideBtn {
+  flex: 0 0 auto;
+}
+.Board__guideBtn svg { width: 42px; height: 36px; }
+.Board--simpleBar .Board__zoneABar button {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+}
+.Board--simpleBar .Board__guideBtn svg { width: 62px; height: 42px; }
+.Board--simpleBar .Board__zoneABar .Board__guideBtn {
+  color: #102f4f;
+  border-color: #345977;
+  background: #e8f4ff;
+}
+.Board--simpleBar .Board__zoneABar .Board__directionBtn {
+  color: #0b3657;
+}
+.Board--simpleBar .Board__zoneABar .Board__alarmBtn {
+  color: #8b1121;
+  background: #fff5f4;
+  border-color: #8b1121;
+}
+.Board--simpleBar .Board__zoneABar button:focus-visible,
+.Board--simpleBar .SymbolOutput button:focus-visible,
+.Board__guideBtn:focus-visible {
+  outline: 4px solid #002a50;
+  outline-offset: -4px;
+}
+
+.Board--simpleBar .Board__zoneB {
+  min-height: 0;
+  height: auto;
+  border: 0;
+}
+.Board--simpleBar .Tile {
+  min-width: 56px;
+  min-height: 56px;
+}
+.Board--simpleBar .Tile .Symbol {
+  padding: 6px 4px;
+  box-sizing: border-box;
+}
+.Board--simpleBar .Tile--folder .Symbol { padding-top: 14px; }
+.Board--simpleBar .Tile__folderBadge { display: none; }
+.Board--simpleBar .Tile .Symbol__label {
+  text-wrap: balance;
+  font-size: max(22px, 1.375rem);
+  line-height: 1.14;
+  font-weight: 750;
+  color: #102323;
+  margin: 2px auto 0;
+}
+.Board--simpleBar .TileShape::before {
+  box-shadow: none;
+  border-radius: 12px;
+}
+.Board--simpleBar .Tile:not(.Tile--guide):focus-visible .TileShape::before {
+  box-shadow: inset 0 0 0 4px #052c58;
+}
+.Board--simpleBar .Board__subboardNavigation button,
+.Board--simpleBar .Board__speechNoticeActions button,
+.Board--simpleBar .Board__speechNoticeActions a {
+  min-width: 56px !important;
+  min-height: 56px !important;
+  font-size: max(22px, 1.375rem);
+}
+.Board--simpleBar .Board__speechNotice,
+.Board--simpleBar .Board__speechNoticeCopy,
+.Board--simpleBar .Board__speechNoticeCopy small,
+.Board--simpleBar .Board__offlineHint {
+  font-size: max(22px, 1.375rem);
+  line-height: 1.25;
+}
+
+@media (max-width: 359px) {
+  .Board--simpleBar .Board__zoneABar {
+    grid-template-columns: 56px 1fr 84px 56px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 480px) and (min-width: 550px) {
+  .Board--simpleBar .Board__zoneABar button {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .Board--simpleBar .Board__zoneABar { padding-block: 2px; }
+}

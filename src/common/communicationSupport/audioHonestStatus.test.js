@@ -276,7 +276,16 @@ describe('E1 honest audio status and offline audition', () => {
     expect(expectedHash).toBe('752c67bd88b2df9d.mp3');
     expect(staticMandarinEntries['听到了吗']).toBe(expectedHash);
     expect(audioManifest.entries['听到了吗']).toBe(expectedHash);
-    expect(audioManifest.coreCount).toBe(297);
+    // Current board vocabulary also contains 也 / 了 / 很 / 请叫.
+    // Guide prompts are in the audio package, outside the core count.
+    expect(audioManifest.coreCount).toBe(301);
+    expect(audioManifest.entries).toEqual(staticMandarinEntries);
+    for (const word of ['也', '了', '很', '请叫']) {
+      const clip = crypto.createHash('sha256').update(word).digest('hex').slice(0, 16) + '.mp3';
+      expect(audioManifest.entries[word]).toEqual(clip);
+      expect(fs.statSync(path.resolve(__dirname, '../../../public/audio/zh-CN', clip)).size)
+        .toBeGreaterThanOrEqual(700);
+    }
 
     const audioPath = path.resolve(
       __dirname,

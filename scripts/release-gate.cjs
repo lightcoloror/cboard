@@ -79,21 +79,47 @@ function button(context, name) {
 }
 
 const modeSwitch = page => page.locator('.Board__coreModeSwitch');
-const modeSegment = (page, mode) => modeSwitch(page).locator('[data-switch-key="' + mode + '"]');
+const direction = page => page.locator('.Board__directionBtn');
+const firstGuide = page => page.locator('.BoardTour[data-step="first"]');
 
-function welcomeDialog(page) {
-  return page.getByRole('dialog', { name: '欢迎使用图语家', exact: true });
+async function checkFirstTap(page, expect) {
+  const guide = firstGuide(page);
+  await expect(guide).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.Tile--guide .GuideHand')).toBeVisible();
+  await expect(button(guide, '再听一遍')).toBeVisible();
+  await expect(button(guide, '先不用了')).toBeVisible();
+  const audit = await page.evaluate(() => {
+    const controls = document.querySelectorAll(
+      '.Board__zoneABar button,.BoardTour button,.Tile--guide'
+    );
+    const stroke = getComputedStyle(document.querySelector('.Tile--guide .TileShape'), '::before');
+    return {
+      stroke: stroke.borderTopWidth,
+      controls: Array.from(controls, element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          width: rect.width, height: rect.height,
+          icon: Boolean(element.querySelector('svg,img')),
+          font: parseFloat(getComputedStyle(element.querySelector('.Symbol__label') || element.querySelector('span') || element).fontSize)
+        };
+      })
+    };
+  });
+  assert.equal(audit.stroke, '4px');
+  assert.equal(audit.controls.length, 7);
+  for (const item of audit.controls) {
+    assert(item.width >= 56 && item.height >= 56 && item.icon && item.font >= 22,
+      '首开控件尺寸、字号或图形不符合要求 ' + JSON.stringify(item));
+  }
 }
 
 async function openBoard(page, base, expect) {
   await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
-  await expect(modeSwitch(page)).toBeVisible();
-  const tour = page.locator('[data-action="skip"],[data-test-id="button-close"]');
-  if (await tour.first().isVisible()) await tour.first().click();
-  const welcome = welcomeDialog(page);
-  await expect(welcome).toBeVisible();
-  await press(page, button(welcome, '开始使用'));
-  await expect(welcome).toBeHidden();
+  await expect(direction(page)).toBeVisible();
+  await checkFirstTap(page, expect);
+  await press(page, button(firstGuide(page), '先不用了'));
+  await expect(firstGuide(page)).toHaveCount(0);
   // Redux updates the screen before its queued IndexedDB write finishes.
   await expect.poll(() => page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -121,8 +147,8 @@ async function openBoard(page, base, expect) {
 
 async function reloadBoard(page, expect) {
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(modeSwitch(page)).toBeVisible();
-  await expect(welcomeDialog(page)).toHaveCount(0);
+  await expect(direction(page)).toBeVisible();
+  await expect(firstGuide(page)).toHaveCount(0);
 }
 
 async function checkLayout(page, expect) {
@@ -143,24 +169,24 @@ function press(page, locator) {
 }
 
 async function core(page, base, expect, check, label) {
-  await check(label + ' 首次欢迎层与关闭记忆', async () => {
+  await check(label + ' 首次直达表达、首卡提示与退出记忆', async () => {
     await openBoard(page, base, expect);
     await reloadBoard(page, expect);
-    return { visibleOnFirstVisit: true, dismissedByStart: true, visibleAfterReload: false };
+    return { directToCards: true, dismissedByExit: true, visibleAfterReload: false };
   });
   await check(label + ' 初始布局', () => checkLayout(page, expect));
-  const express = modeSegment(page, 'express');
-  const receive = modeSegment(page, 'receive');
-  await check(label + ' 刷新保留选中 Tab', async () => {
-    await press(page, express);
-    await expect(express).toHaveClass(/is-active/);
+  await check(label + ' 刷新保留家属接收模式并可切回表达', async () => {
+    await expect(page.locator('.Board--expressMode')).toBeVisible();
+    await press(page, direction(page));
+    await expect(page.locator('.Board--receiveMode')).toBeVisible();
     await reloadBoard(page, expect);
-    await expect(express).toHaveClass(/is-active/);
-    await expect(receive).toHaveClass(/is-inactive/);
+    await expect(page.locator('.Board--receiveMode')).toBeVisible();
+    await press(page, direction(page));
+    await expect(page.locator('.Board--expressMode')).toBeVisible();
     await checkLayout(page, expect);
   });
   await check(label + ' 输入家属原话生成图卡', async () => {
-    await press(page, receive);
+    await press(page, direction(page));
     for (const phrase of ['想喝水', '要喝牛奶', '想要苹果', '头疼', '开心', '渴']) {
       await expect(button(page.locator('.CommunicationSupportPanel__examples'), phrase)).toHaveCount(0);
     }
@@ -259,6 +285,7 @@ async function probeBrowser(base, channel, check, report) {
     await check('微信 UA 引导条与关闭记忆', async () => {
       await withPage(360, 640, { userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile MicroMessenger/8.0.50' }, async page => {
         await openBoard(page, base, expect);
+        await direction(page).tap();
         const banner = page.locator('.WeChatGuidance__banner');
         await expect(banner).toContainText('在浏览器打开');
         await button(banner, '关闭微信提示').tap();
@@ -350,7 +377,7 @@ async function probeBrowser(base, channel, check, report) {
           await button(dialog, '返回沟通').tap();
 
           const { boardTile } = require('../e2e/helpers/board-navigator.cjs');
-          await modeSegment(page, 'express').tap();
+          await expect(page.locator('.Board--expressMode')).toBeVisible();
           await boardTile(page, '是', false).tap();
           await button(page.locator('.Board__output'), '播报当前句').tap();
           await expect(banner).toContainText(staticSpeechFailure);
@@ -374,6 +401,9 @@ async function probeBrowser(base, channel, check, report) {
             Object.defineProperty(navigator, 'connection', { value: connection, configurable: true }),
           { effectiveType, saveData });
           await openBoard(page, base, expect);
+          await expect(direction(page).locator('svg').first()).toBeVisible();
+          await page.locator('#btnBoardMenu').tap();
+          await page.getByRole('button', { name: /^展开句子工具/ }).tap();
           const segments = modeSwitch(page).locator('.ExpressImeSwitch__seg');
           await expect(segments).toHaveCount(2);
           for (const segment of await segments.all()) {
@@ -452,7 +482,7 @@ async function main() {
     await check('应用单测（' + (channel === 'beta' ? '定向' : '全量') + '）', async () => {
       const cracoPackage = require.resolve('@craco/craco/package.json');
       const craco = path.resolve(path.dirname(cracoPackage), require(cracoPackage).bin.craco);
-      await runCommand(process.execPath, [craco, 'test', '--watchAll=false', '--runInBand',
+      await runCommand(process.execPath, [craco, 'test', '--watchAll=false', '--maxWorkers=2',
         ...(channel === 'beta' ? ['--runTestsByPath', ...betaTests] : [])], { ...process.env, CI: 'true' });
     });
     await check('全图库完整性', () => runCommand(process.execPath, ['--test', 'scripts/symbol-profiles.test.cjs']));

@@ -144,6 +144,14 @@ export default function ExpressImeIcon({ kind, className, size }) {
           />
         </svg>
       );
+    case 'handStop':
+      return (
+        <svg className={className} style={style} viewBox="0 0 48 48"
+          aria-hidden="true" focusable="false" strokeLinejoin="round">
+          <path d="M12 26V10a3 3 0 0 1 6 0v11-15a3.2 3.2 0 0 1 6.4 0v15-17a3.2 3.2 0 0 1 6.4 0v17-12a3.2 3.2 0 0 1 6.4 0v19-10a3 3 0 0 1 6 0v12c0 10-7 16-17 16-7 0-11-4-16-10L3 26c-4-6 2-10 6-5z"
+            fill="currentColor" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+      );
     case 'stop':
       return <ActionScene kind="stop" width={size || 24} className={className} />;
     case 'fullShow':
@@ -778,27 +786,9 @@ export default function ExpressImeIcon({ kind, className, size }) {
       );
     case 'settings':
       return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="3"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.9"
-          />
-          <path
-            d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-          />
+        <svg className={className} style={style} viewBox="0 0 32 32"
+          aria-hidden="true" focusable="false" fill="currentColor">
+          <path fillRule="evenodd" d="M13 1h6l1 4 3 1 3-2 4 4-2 4 1 2 3 1v5l-4 1-1 3 2 3-4 4-4-2-2 1-1 2h-5l-1-3-3-1-3 2-4-4 2-4-1-2-3-1v-6l4-1 1-3-2-3 4-4 4 3 2-1zM16 9a7 7 0 1 0 0 14 7 7 0 0 0 0-14z" />
         </svg>
       );
     case 'home':

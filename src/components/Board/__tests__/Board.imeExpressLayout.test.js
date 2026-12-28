@@ -196,7 +196,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     }
   );
 
-  test('defaults to receive mode on first visit, hides patient zones B/C/D, and persists mode changes', () => {
+  test('defaults to expression on first visit and still isolates and remembers the receiver', () => {
     const wrapper = shallow(
       <Board
         intl={intlMock}
@@ -208,6 +208,10 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       />
     );
 
+    expect(wrapper.state('coreMode')).toBe('express');
+    expect(wrapper.find('.Board__receiveStage').prop('hidden')).toBe(true);
+    wrapper.find('#boardCoreModeSwitch').prop('onChange')('receive');
+    expect(window.localStorage.getItem('tuyujia-last-tab')).toBe('receive');
     expect(wrapper.state('coreMode')).toBe('receive');
     expect(wrapper.find('.Board__receiveStage').prop('hidden')).toBeUndefined();
     expect(wrapper.find('.Board__zoneB').prop('hidden')).toBe(true);
@@ -291,7 +295,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     wrapper.unmount();
   });
 
-  test('desktop scrolling keeps smooth endpoints and the default gallery has no second topbar control', () => {
+  test('expanded tools retain smooth scroll endpoints and the default gallery has no second topbar control', () => {
     const wrapper = shallow(
       <Board
         intl={intlMock}
@@ -304,6 +308,8 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
         }}
       />
     );
+    expect(wrapper.instance().canCollapseZoneA()).toBe(false);
+    wrapper.find(BoardMenuDrawer).prop('onToggleTools')();
     wrapper.setState({ compactViewport: false });
     const scroller = {
       scrollTop: 0,
@@ -762,26 +768,22 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     }
   });
 
-  test('audits BoardTour 3-path welcome, BoardMenuDrawer, and FullScreenSentenceDialog for Redline #1 icons & zero issue codes', () => {
-    const selectPath = jest.fn();
+  test('audits inline BoardTour, BoardMenuDrawer and FullScreenSentenceDialog icons and zero issue codes', () => {
+    const onStage = jest.fn();
+    const onClose = jest.fn();
     const tour = mount(
-      <BoardTour
-        isRootBoardTourEnabled
-        disableTour={jest.fn()}
-        onSelectPath={selectPath}
-      />
+      <BoardTour stage="family" example="是" onStage={onStage} onClose={onClose} paused />
     );
-    const paths = tour.find('.TuyujiaWelcome__pathBtn');
-    expect(paths).toHaveLength(4);
+    expect(tour.find('[role="dialog"]')).toHaveLength(0);
+    expect(tour.find('.TuyujiaWelcome__pathBtn')).toHaveLength(0);
+    expect(tour.find('button')).toHaveLength(3);
     expect(tour.find('svg text')).toHaveLength(0);
-    paths.at(1).simulate('click');
-    expect(selectPath).toHaveBeenCalledWith('simple');
-    assertAllPatientControlsIconPairedAndClean(document.body);
-    tour
-      .find('.TuyujiaWelcome__pathBtn')
-      .at(3)
-      .simulate('click');
-    expect(selectPath).toHaveBeenCalledWith('help');
+    expect(tour.text()).not.toContain('下一步');
+    tour.find('.BoardTour__demo').simulate('click');
+    expect(onStage).toHaveBeenCalledWith('demo');
+    assertAllPatientControlsIconPairedAndClean(tour.getDOMNode());
+    tour.find('.BoardTour__controls button').last().simulate('click');
+    expect(onClose).toHaveBeenCalledTimes(1);
     tour.unmount();
 
     const drawer = mount(
@@ -1158,6 +1160,8 @@ describe('Board accessibility settings', () => {
 
   test('release mode ignores upward tap jitter and still hands larger drags to the top bar', () => {
     const wrapper = render({ isLocked: true });
+    expect(wrapper.instance().canCollapseZoneA()).toBe(false);
+    wrapper.find(BoardMenuDrawer).prop('onToggleTools')();
     setAccessibility(wrapper, 'touchRelease', true);
     const instance = wrapper.instance();
     const scroller = { scrollTop: 0, scrollHeight: 400, clientHeight: 200 };

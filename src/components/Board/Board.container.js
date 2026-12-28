@@ -512,7 +512,7 @@ export class BoardContainer extends Component {
     this.tileAudio.stop();
   };
 
-  async playAudio(src, fallbackText = '', boardId = this.props.board?.id) {
+  async playAudio(src, fallbackText = '', boardId = this.props.board?.id, onGuideEnd) {
     this.stopTileAudio();
     this.props.cancelSpeech();
     const generation = this.tilePlaybackGeneration;
@@ -521,6 +521,9 @@ export class BoardContainer extends Component {
     this.tilePlaybackActive = true;
     try {
       const result = await this.tileAudio.play(src);
+      if (onGuideEnd && generation === this.tilePlaybackGeneration && result.ok) {
+        onGuideEnd();
+      }
       if (
         generation === this.tilePlaybackGeneration &&
         !result.ok &&
@@ -531,7 +534,9 @@ export class BoardContainer extends Component {
         // A late failed recording must not speak after a newer selection/stop.
         this.tilePlaybackActive = false;
         try {
-          const speaking = this.props.speak(fallbackText);
+          const speaking = onGuideEnd
+            ? this.props.speak(fallbackText, onGuideEnd, { preferStatic: true })
+            : this.props.speak(fallbackText);
           if (speaking?.catch) await speaking.catch(() => {});
         } catch (_) {
           // The existing voice UI handles device availability. Keep selection.
@@ -1131,6 +1136,10 @@ export class BoardContainer extends Component {
       this.setIsScroll(isScroll, totalRows);
     }
 
+    // A layout can arrive late, after a board switch, or contain local-only
+    // photo cards. Only a complete permutation of this board can be saved.
+    if (tiles.length !== board.tiles.length || tiles.some(tile => !tile) ||
+        new Set(tiles).size !== board.tiles.length) return;
     const newBoard = { ...board, tiles };
     replaceBoard(board, newBoard);
     if (!isEqual(board.tiles, tiles)) {
@@ -1224,7 +1233,7 @@ export class BoardContainer extends Component {
     }));
   };
 
-  handleTileClick = clickedTile => {
+  handleTileClick = (clickedTile, onGuideEnd) => {
     this.stopTileAudio();
     const tile = {
       ...clickedTile,
@@ -1251,10 +1260,18 @@ export class BoardContainer extends Component {
     const say = (boardId = this.props.board?.id, inSequence = false) => {
       const toSpeak = !hasAction ? getTileSpeechText(tile, inSequence) : null;
       if (tile.sound) {
-        this.playAudio(tile.sound, toSpeak, boardId);
+        if (onGuideEnd) this.playAudio(tile.sound, toSpeak, boardId, onGuideEnd);
+        else this.playAudio(tile.sound, toSpeak, boardId);
       } else {
         if (toSpeak) {
-          speak(toSpeak);
+          if (onGuideEnd) {
+            try {
+              const result = speak(toSpeak, onGuideEnd, { preferStatic: true });
+              result?.catch?.(() => onGuideEnd({ error: true }));
+            } catch (_) {
+              onGuideEnd({ error: true });
+            }
+          } else speak(toSpeak);
         }
       }
     };
@@ -1275,7 +1292,14 @@ export class BoardContainer extends Component {
         showNotification(intl.formatMessage(messages.boardMissed));
       }
     } else {
-      clickSymbol(tile.label);
+      if (tile.scope === 'device-private') {
+        // Keep photo bytes in the scoped store. Output projects the image by
+        // board and tile ID. Never submit a personal caption to analytics.
+        delete tile.image;
+        delete tile.pictogramAttribution;
+      } else {
+        clickSymbol(tile.label);
+      }
       if (!navigationSettings.quietBuilderMode) {
         const inSequence = this.props.output.some(
           item => getTileSpeechText(item) || item?.sound

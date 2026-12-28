@@ -5644,3 +5644,67 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   border-color: #475569;
   color: #f1f5f9;
 }
+
+.WeChatGuidance__banner:not(.is-compact) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 8px;
+  gap: 14px;
+  background: #f1f8f5;
+  color: #102b30;
+  font-size: max(22px, 1.375rem);
+  line-height: 1.35;
+  text-align: center;
+}
+.Board__receiveStage .WeChatGuidance__banner:not(.is-compact) {
+  min-height: calc(100dvh - 96px);
+}
+.WeChatGuidance__banner strong { font-size: max(26px, 1.625rem); }
+.BrowserSteps {
+  width: min(100%, 480px);
+  display: grid;
+  grid-template-columns: 1fr 10% 1fr;
+  align-items: center;
+}
+.BrowserSteps__phone { position: relative; }
+.BrowserSteps__phone > svg:first-child { width: 100%; display: block; }
+.BrowserSteps__phone .GuideHand {
+  width: 43%;
+  right: -6%;
+  top: 12%;
+  bottom: auto;
+  animation: none;
+}
+.BrowserSteps__phone:last-child .GuideHand { top: 66%; right: -3%; }
+.WeChatGuidance__buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.WeChatGuidance__banner .WeChatGuidance__buttons button {
+  flex: 1 0 140px;
+  min-width: 56px;
+  min-height: 64px;
+  border: 2px solid #355d56;
+  color: #103e37;
+  background: white;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  font-size: max(22px, 1.375rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+}
+.WeChatGuidance__banner .WeChatGuidance__buttons .WeChatGuidance__close {
+  flex-basis: 100%;
+}
+.WeChatGuidance__buttons [role="status"] { flex-basis: 100%; }

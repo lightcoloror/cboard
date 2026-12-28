@@ -12,8 +12,14 @@ const modeSwitch = page => page.locator('.Board__coreModeSwitch');
 
 async function openBoard(page, { dismissWelcome = true } = {}) {
   await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
-  await check(modeSwitch(page).or(page.locator('.CommunicationSupportPanel__tabs'))).toBeVisible();
+  await check(modeSwitch(page).or(page.locator('.Board__directionBtn')).or(
+    page.locator('.CommunicationSupportPanel__tabs:visible')).first()).toBeVisible();
   if (!dismissWelcome) return;
+  const intro = page.locator('.BoardTour[data-step="first"]');
+  if (await intro.isVisible()) {
+    await button(intro, '先不用了').click();
+    await check(intro).toHaveCount(0);
+  }
   const start = button(welcome(page), '开始使用');
   if (await start.isVisible()) {
     await start.click();
@@ -24,6 +30,13 @@ async function openBoard(page, { dismissWelcome = true } = {}) {
 }
 
 async function mode(page, name) {
+  const direction = page.locator('.Board__directionBtn');
+  if (await direction.isVisible()) {
+    const active = page.locator('.Board--' + name + 'Mode');
+    if (!await active.isVisible()) await direction.click();
+    await check(active).toBeVisible();
+    return;
+  }
   const segment = modeSwitch(page).locator(`[data-switch-key="${name}"]`);
   if (await segment.isVisible()) {
     if (await segment.evaluate(node => node.classList.contains('is-inactive'))) {

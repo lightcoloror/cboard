@@ -26,6 +26,11 @@ import { DEFAULT_ROWS_NUMBER, DEFAULT_COLUMNS_NUMBER } from './Board.constants';
 import messages from './Board.messages';
 import './Board.css';
 import BoardTour from './BoardTour/BoardTour';
+import { FamilyIcon, TapHand } from './BoardTour/GuideArt';
+import { readGuide, recordGuide, learning } from './BoardTour/guideState';
+import { withGuidePhotos } from './BoardTour/photoCard';
+import { patientPicture } from './BoardTour/patientPictures';
+import ActionScene from './ActionScene';
 import ScrollButtons from '../ScrollButtons';
 import { NAVIGATION_BUTTONS_STYLE_SIDES } from '../Settings/Navigation/Navigation.constants';
 import CommunicationSupportFeature from './CommunicationSupport';
@@ -123,6 +128,7 @@ import {
 } from '../../common/communicationSupport/remotePreparedBoards';
 import {
   appendCommunicationHistory,
+  canManageCommunicationLibrary,
   COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
   COMMUNICATION_PREFERENCES_CHANGED_EVENT,
   createLocalExpressionDraft,
@@ -255,9 +261,9 @@ function readSavedCoreMode(initialCoreMode) {
   }
   try {
     const mode = window.localStorage.getItem(CORE_MODE_STORAGE_KEY);
-    return mode === 'express' || mode === 'simple' ? mode : 'receive';
+    return mode === 'receive' || mode === 'simple' ? mode : 'express';
   } catch (_) {
-    return 'receive';
+    return 'express';
   }
 }
 
@@ -439,7 +445,10 @@ export class Board extends Component {
       remotePreparedState: normalizeRemotePreparedBoardsState(null),
       preferences,
       openTitleDialog: false,
-      welcomeReopen: false,
+      guideStage: props.isRootBoardTourEnabled && !readGuide().patient &&
+        initialMode === 'express' && !props.demoMode ? 'first' : null,
+      extraTools: false,
+      simpleIntro: false,
       communicationOverlayOpen: false,
       compactViewport: false,
       boardAuxiliaryCollapsed: false,
@@ -461,6 +470,7 @@ export class Board extends Component {
     this.boardRootRef = React.createRef();
     this.simpleRootRef = React.createRef();
     this.simpleExpressionRef = React.createRef();
+    this.guideRef = React.createRef();
     this.simpleInputTarget = document.createElement('div');
     this.scanEscapeCount = 0;
     this.lastScanEscape = 0;
@@ -944,6 +954,7 @@ export class Board extends Component {
   setCoreMode = (nextMode, announce = true) => {
     if (nextMode !== 'express' && nextMode !== 'receive') return;
     if (this.state.coreMode === nextMode) return;
+    if (nextMode === 'receive') this.guideRef.current?.interrupt();
     if (nextMode === 'express') {
       this.cachedZoneCSignature = '';
     }
@@ -1018,10 +1029,7 @@ export class Board extends Component {
     if (!this.wakeLockController) return;
     const isLocked = this.props.isLocked !== false;
     const isBoardEditing = Boolean(!isLocked || this.props.isSelecting);
-    const welcomeOpen = Boolean(
-      this.state.welcomeReopen ||
-        (isLocked && this.props.isRootBoardTourEnabled === true)
-    );
+    const welcomeOpen = ['photo', 'simple'].includes(this.state.guideStage);
     const desired = shouldHoldCommunicationWakeLock({
       keepScreenAwakeEnabled:
         this.state.boardAccessibility?.keepScreenAwake !== false,
@@ -1135,7 +1143,13 @@ export class Board extends Component {
       ? this.phrasesScrollerRef.current
       : this.getBoardScroller();
 
+  usesSimpleBar = () =>
+    Boolean(this.props.isLocked && !this.props.isSelecting && !this.props.isSaving &&
+      !this.isEffectiveScannerActive() && !this.state.extraTools &&
+      !this.props.displaySettings.hideOutputActive);
+
   canCollapseZoneA = () =>
+    !this.usesSimpleBar() && !this.state.guideStage &&
     this.state.coreMode === 'express' &&
     !this.props.isSelecting &&
     !this.props.isSaving &&
@@ -1864,6 +1878,7 @@ export class Board extends Component {
   };
 
   cancelProvider = () => {
+    this.guideRef.current?.interrupt();
     this.simpleExpressionRef.current?.invalidateSpeech();
     try {
       if (this.props.cancelSpeech) {
@@ -2375,22 +2390,63 @@ export class Board extends Component {
     });
   };
 
-  handleWelcomePath = pathKey => {
-    if (pathKey === 'simple') {
-      this.setSimpleExpression(true);
-    } else if (pathKey === 'express') {
-      this.setCoreMode('express', false);
-      this.setState({ dTab: 'keyboard' });
-    } else if (pathKey === 'understand') {
-      if ((this.props.output || []).length > 0) {
-        this.setCoreMode('express', false);
-        this.handleOpenFullShow();
-      } else {
-        this.setCoreMode('receive', false);
+  startGuide = () => {
+    this.stopAllSpeech(true);
+    this.setCoreMode('express', false);
+    const saved = readGuide().family;
+    this.changeGuide(saved === 'photo' || saved === 'simple' ? saved : 'family');
+  };
+
+  changeGuide = guideStage => {
+    if (guideStage === 'family') recordGuide({ family: null });
+    this.setState({
+      guideStage, menuDrawerOpen: false, accessibilityOpen: false,
+      boardAuxiliaryCollapsed: false, dTab: 'keyboard', extraTools: false
+    }, () => {
+      const scroller = this.getBoardScroller();
+      if (scroller) scroller.scrollTop = 0;
+      if (learning(guideStage)) {
+        this.boardRootRef.current?.querySelector('.Tile--guide')?.focus({ preventScroll: true });
       }
-    } else if (pathKey === 'help') {
-      this.handleOpenEmergency();
+    });
+  };
+
+  endPatientIntro = result => {
+    recordGuide({ patient: result });
+    this.props.disableTour?.({ isRootBoardTourEnabled: false, isUnlockedTourEnabled: false });
+  };
+
+  dismissGuide = () => {
+    this.guideRef.current?.interrupt();
+    if (!readGuide().patient) this.endPatientIntro('dismissed');
+    this.setState({ guideStage: null }, () => {
+      this.boardRootRef.current?.querySelector('#btnBoardGuide')?.focus({ preventScroll: true });
+    });
+  };
+
+  guideSpoken = stage => {
+    if (this.state.guideStage !== stage) return;
+    this.endPatientIntro('spoken');
+    if (stage === 'family') {
+      recordGuide({ family: 'photo' });
+      this.changeGuide('photo');
+    } else {
+      this.setState({ guideStage: null });
     }
+  };
+
+  guidePhotoSaved = () => {
+    recordGuide({ family: 'simple' });
+    // The connected container reads the verified private preference back on
+    // this Redux change. A subsequent full-board visit can use the new card.
+    this.props.disableTour?.({ isRootBoardTourEnabled: false });
+    this.changeGuide('simple');
+  };
+
+  guideSimple = () => {
+    recordGuide({ family: 'done' });
+    this.setState({ simpleIntro: true });
+    this.setSimpleExpression(true);
   };
 
   setSimpleExpression = enabled => {
@@ -2404,6 +2460,8 @@ export class Board extends Component {
     persistCoreMode(enabled ? 'simple' : 'express');
     this.setState({
       menuDrawerOpen: false,
+      guideStage: null,
+      ...(!enabled ? { simpleIntro: false } : {}),
       simpleExpression: enabled,
       fullBoardReady: true
     }, () => {
@@ -2573,7 +2631,11 @@ export class Board extends Component {
     if (!tile.loadBoard && !isSelecting) {
       this.handlePictogramUsed(board.id, tile.id);
     }
-    onTileClick(tile);
+    const onGuideEnd = !tile.loadBoard && !isSelecting &&
+      !tile.action?.startsWith('+') && !this.props.navigationSettings.quietBuilderMode &&
+      this.guideRef.current?.beginTap();
+    if (onGuideEnd) onTileClick(tile, onGuideEnd);
+    else onTileClick(tile);
   };
 
   getManualBoardTiles(board) {
@@ -2804,6 +2866,11 @@ export class Board extends Component {
       return;
     }
     if (!targetInBoard || overlayLocked) return;
+    if (this.guideRef.current && isEscapeKey(event)) {
+      consumeInput(event);
+      this.dismissGuide();
+      return;
+    }
     if (isEditableTarget(event.target)) return;
     if (shouldIgnoreKeyEvent(event)) {
       if (event.repeat) consumeInput(event);
@@ -2905,7 +2972,7 @@ export class Board extends Component {
     });
   };
 
-  renderTiles(tiles, beginnerMask = false) {
+  renderTiles(tiles, beginnerMask = false, guideId) {
     const {
       isSelecting,
       isSaving,
@@ -2944,6 +3011,8 @@ export class Board extends Component {
       return (
         <div key={tile.id}>
           <Tile
+            aria-label={tile.label}
+            className={tile.id === guideId ? 'Tile--guide' : undefined}
             backgroundColor={tile.backgroundColor}
             borderColor={tile.borderColor}
             variant={variant}
@@ -2957,7 +3026,7 @@ export class Board extends Component {
             }}
           >
             <Symbol
-              image={displayTile.image}
+              image={patientPicture(displayTile)}
               mediaType={displayTile.mediaType}
               video={displayTile.video}
               videoAutoPlay={displayTile.mediaType === 'video'}
@@ -2966,6 +3035,9 @@ export class Board extends Component {
               labelpos={displaySettings.labelPosition}
             />
 
+            {tile.id === guideId && (
+              <TapHand demo={this.state.guideStage === 'demo'} />
+            )}
             {isSelecting && !isSaving && (
               <div className="CheckCircle">
                 {isSelected && (
@@ -2979,7 +3051,7 @@ export class Board extends Component {
     });
   }
 
-  renderTileFixedBoard = tileToRender => {
+  renderTileFixedBoard = (tileToRender, guideId) => {
     const tile = {
       ...tileToRender,
       label: resolveTileLabel(tileToRender, this.props.intl)
@@ -3015,6 +3087,8 @@ export class Board extends Component {
         backgroundColor={tile.backgroundColor}
         borderColor={tile.borderColor}
         variant={variant}
+        aria-label={tile.label}
+        className={tile.id === guideId ? 'Tile--guide' : undefined}
         touchRelease={this.usesTileRelease()}
         onClick={e => {
           e.stopPropagation();
@@ -3026,7 +3100,7 @@ export class Board extends Component {
         id={tile.id}
       >
         <Symbol
-          image={displayTile.image}
+          image={patientPicture(displayTile)}
           mediaType={displayTile.mediaType}
           video={displayTile.video}
           videoAutoPlay={displayTile.mediaType === 'video'}
@@ -3035,6 +3109,7 @@ export class Board extends Component {
           labelpos={displaySettings.labelPosition}
         />
 
+        {tile.id === guideId && <TapHand demo={this.state.guideStage === 'demo'} />}
         {isSelecting && !isSaving && (
           <div className="CheckCircle">
             {isSelected && <CheckCircleIcon className="CheckCircle__icon" />}
@@ -3258,6 +3333,8 @@ export class Board extends Component {
                   this.props.communicator?.id
                 ])}
                 ref={this.simpleExpressionRef}
+                intro={this.state.simpleIntro}
+                volume={this.props.speechVolume}
                 speak={this.props.speak}
                 cancel={this.cancelProvider}
                 onEmergency={this.handleOpenEmergency}
@@ -3323,9 +3400,6 @@ export class Board extends Component {
       onAddRemoveColumn,
       onTileDrop,
       onLayoutChange,
-      isRootBoardTourEnabled,
-      isUnlockedTourEnabled,
-      disableTour,
       onCopyTiles,
       onPasteTiles,
       setIsScroll,
@@ -3342,7 +3416,27 @@ export class Board extends Component {
     );
     const { leftHanded, touchRelease } = this.state.boardAccessibility;
     const beginnerMask = this.isBeginnerMaskActive();
-    const tiles = this.renderTiles(displayBoardTiles, beginnerMask);
+    const rootId = this.props.communicator?.rootBoard || 'root';
+    const onHome = board.id === rootId && !board.isFixed && !isSelecting && !isSaving;
+    const projected = onHome && isLocked
+      ? withGuidePhotos(displayBoardTiles, this.props.personalImagePreferences,
+          this.props.personalImageIdentity, rootId)
+      : displayBoardTiles;
+    const simpleBar = this.usesSimpleBar();
+    const guideStage = !this.state.simpleExpression && !isSelecting && !isSaving &&
+      this.state.coreMode === 'express' && this.state.dTab === 'keyboard' &&
+      (!navigationSettings.quietBuilderMode || this.state.guideStage !== 'first')
+        ? this.state.guideStage : null;
+    const guideTarget = learning(guideStage) && !navigationSettings.quietBuilderMode ? projected.find(tile =>
+      !tile.loadBoard && !tile.action && !tile.sound && tile.image &&
+      (!beginnerMask || isBeginnerCoreTile(tile, resolveTileLabel(tile, intl)))) : null;
+    const example = guideTarget && getTileSpeechText({
+      ...guideTarget, label: resolveTileLabel(guideTarget, intl)
+    });
+    const safeExample = ['是', '好', '我要喝水', '我想休息'].includes(example) ? example : null;
+    const targetId = guideStage === 'demo' && !safeExample ? null : guideTarget?.id;
+    const inSetup = ['photo', 'simple'].includes(guideStage);
+    const tiles = this.renderTiles(projected, beginnerMask, targetId);
     const displayCols =
       DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const patientBrowsing = this.isPatientBrowsing();
@@ -3458,6 +3552,8 @@ export class Board extends Component {
           className={classNames('Board', {
             'is-locked': this.props.isLocked,
             'Board--patientBrowsing': patientBrowsing,
+            'Board--simpleBar': simpleBar,
+            'Board--guideActive': Boolean(guideStage),
             'Board--auxiliaryCollapsed': auxiliaryCollapsed,
             'Board--overlayOpen': this.isAnyOverlayLocked(),
             'Board--receiveMode': isReceiveMode,
@@ -3466,17 +3562,6 @@ export class Board extends Component {
             'Board--highContrast': highContrast
           })}
         >
-          <BoardTour
-            isLocked={isLocked}
-            isRootBoardTourEnabled={isRootBoardTourEnabled}
-            isUnlockedTourEnabled={isUnlockedTourEnabled}
-            disableTour={disableTour}
-            intl={intl}
-            reopen={this.state.welcomeReopen}
-            onClose={() => this.setState({ welcomeReopen: false })}
-            onSelectPath={this.handleWelcomePath}
-          />
-
           {/* L1: Zone A Single-Row Collapsible Top Bar (48x48 Menu + 84%/16% Dual-Mode Switch) */}
           {this.renderExpandTopCue(auxiliaryCollapsed)}
           <div className="Board__auxiliary Board__zoneA Board__communicationSupport">
@@ -3502,12 +3587,37 @@ export class Board extends Component {
                       this.setState({ menuDrawerOpen: true });
                     }}
                   >
-                    <ExpressImeIcon kind="menu" size={24} />
+                    <ExpressImeIcon kind={simpleBar ? 'settings' : 'menu'} size={simpleBar ? 34 : 24} />
+                    {simpleBar && <span>设置</span>}
                     {this.state.hasWaitingUpdate && (
                       <span className="Board__menuUpdateDot" aria-hidden="true" />
                     )}
                   </button>
                 </Scannable>
+                <Scannable disabled={auxiliaryCollapsed}>
+                  <button type="button" id="btnBoardGuide" className="Board__guideBtn"
+                    aria-label="怎么用 / 家属 30 秒上手" onClick={this.startGuide}>
+                    <FamilyIcon /><span>怎么用</span>
+                  </button>
+                </Scannable>
+                {simpleBar ? (
+                  <>
+                    <Scannable disabled={auxiliaryCollapsed}>
+                      <button type="button" className="Board__directionBtn"
+                        aria-label={isReceiveMode ? '他点图，帮他说' : '我说，出图给他看'}
+                        onClick={() => this.setCoreMode(isReceiveMode ? 'express' : 'receive', false)}>
+                        <ActionScene kind={isReceiveMode ? 'express' : 'voice'} width={78} />
+                        <span>{isReceiveMode ? '点图说' : '说出图'}</span>
+                      </button>
+                    </Scannable>
+                    <Scannable disabled={auxiliaryCollapsed}>
+                      <button type="button" className="Board__alarmBtn" aria-label="紧急求助"
+                        data-scanner-passthrough onClick={this.handleOpenEmergency}>
+                        <ExpressImeIcon kind="sosBell" size={36} /><span>求助</span>
+                      </button>
+                    </Scannable>
+                  </>
+                ) : (
                 <Scannable disabled={auxiliaryCollapsed}>
                   <AsymmetricModeSwitch
                     id="boardCoreModeSwitch"
@@ -3533,18 +3643,33 @@ export class Board extends Component {
                     onChange={nextMode => this.setCoreMode(nextMode, true)}
                   />
                 </Scannable>
+                )}
               </header>
             </div>
           </div>
 
-          {!isReceiveMode && !showAudioNotice && <WeChatBanner compact />}
+          {guideStage && (
+            <BoardTour ref={this.guideRef} key={board.id} stage={guideStage}
+              boardId={rootId} volume={this.props.speechVolume}
+              paused={this.isAnyOverlayLocked() || this.state.accessibilityOpen}
+              allowPhoto={Boolean(canManageCommunicationLibrary() &&
+                !(navigationSettings.pinLockEnabled && isLocked) &&
+                (boards.find(item => item.id === rootId) || board)?.isFixed !== true)}
+              example={safeExample} sampleOnly={!guideTarget}
+              onStage={this.changeGuide} onClose={this.dismissGuide}
+              onSpoken={this.guideSpoken} onSaved={this.guidePhotoSaved}
+              onSimple={this.guideSimple} />
+          )}
+          {!isReceiveMode && !showAudioNotice && !simpleBar && !guideStage && <WeChatBanner compact />}
           {this.state.offline && !showAudioNotice && (
             <div className="Board__offlineHint" role="status">
               已离线，未缓存的语音可能无法播放。听不到时请给对方看大字。
             </div>
           )}
           {/* Speech fallback notice with intuitive muted-speaker -> look-at-picture SVG */}
-          {showAudioNotice && (
+          {/* A failed first tap already has a spoken retry and a large
+              picture cue. Keep the full diagnostic panel available on exit. */}
+          {showAudioNotice && !learning(guideStage) && (
             <div
               className="Board__speechNotice"
               role="status"
@@ -3605,7 +3730,7 @@ export class Board extends Component {
             hidden={isReceiveMode ? undefined : true}
             aria-label="我说，出图给他看工作区"
           >
-            <div className="Board__receiveStickyHead">
+            <div className="Board__receiveStickyHead" hidden={simpleBar}>
               <div className="Board__receiveHeadLead">
                 <ExpressImeIcon kind="fullShow" size={28} />
                 <div>
@@ -3673,7 +3798,7 @@ export class Board extends Component {
                   this.handleRefreshPictogramDisplayOrder
                 }
                 onOverlayChange={this.handleCommunicationOverlayChange}
-                onOpenGuide={() => this.setState({ welcomeReopen: true })}
+                onOpenGuide={this.startGuide}
                 navigationMenu={navbarElement}
               />
             )}
@@ -3682,13 +3807,14 @@ export class Board extends Component {
           {/* L2: Zone B Permanent Output Bar (B1 64px + B2 56px 5-Key Sticky Row) */}
           <Scannable disabled={this.props.displaySettings.hideOutputActive}>
             <div
-              hidden={isReceiveMode ? true : undefined}
+              hidden={isReceiveMode || inSetup ? true : undefined}
               className={classNames('Board__output', 'Board__zoneB', {
                 hidden: this.props.displaySettings.hideOutputActive
               })}
             >
               <OutputContainer
                 suspended={this.state.simpleExpression}
+                simpleBar={simpleBar}
                 imeLayout
                 leftHanded={leftHanded}
                 isScannerActive={effectiveScannerActive}
@@ -3728,7 +3854,7 @@ export class Board extends Component {
 
           {/* L3: Zone C Permanent 58px Horizontal Suggestion & "整理成句" Strip */}
           <div
-            hidden={isReceiveMode ? true : undefined}
+            hidden={isReceiveMode || simpleBar || inSetup ? true : undefined}
             className="Board__zoneC CommunicationSupportPanel__suggestionDock"
             aria-label="候选与联想图卡"
           >
@@ -3803,11 +3929,11 @@ export class Board extends Component {
 
           {/* L4: Zone D Sole Main Vertical Keyboard / Saved Phrases Scroller (0px bottom bar!) */}
           <section
-            hidden={isReceiveMode ? true : undefined}
+            hidden={isReceiveMode || inSetup ? true : undefined}
             className="Board__zoneD"
             aria-label="图库键盘与常用句"
           >
-            <div className="Board__zoneDSwitchWrap" ref={this.dModeSwitchRef}>
+            <div className="Board__zoneDSwitchWrap" hidden={simpleBar && this.state.dTab === 'keyboard'} ref={this.dModeSwitchRef}>
               <Scannable>
                 <AsymmetricModeSwitch
                   id="boardDZoneSwitch"
@@ -3966,7 +4092,7 @@ export class Board extends Component {
                         rowSizingHeight={
                           this.isPatientBrowsing() ? 450 : undefined
                         }
-                        onLayoutChange={onLayoutChange}
+                        onLayoutChange={projected === displayBoardTiles ? onLayoutChange : undefined}
                         setIsScroll={setIsScroll}
                         isBigScrollBtns={
                           navigationSettings.bigScrollButtonsActive
@@ -4006,7 +4132,7 @@ export class Board extends Component {
                       }
                       rows={board.grid ? board.grid.rows : DEFAULT_ROWS_NUMBER}
                       dragAndDropEnabled={isSelecting}
-                      renderItem={this.renderTileFixedBoard}
+                      renderItem={tile => this.renderTileFixedBoard(tile, targetId)}
                       onItemDrop={onTileDrop}
                       fixedRef={this.fixedBoardContainerRef}
                       onScroll={this.handleDZoneScroll}
@@ -4063,6 +4189,13 @@ export class Board extends Component {
 
           {/* Secondary Overlays (0px main-screen footprint when closed) */}
           <BoardMenuDrawer
+            showSignIn={!isLoggedIn && !this.props.demoMode}
+            extraTools={this.state.extraTools}
+            onToggleTools={isLocked && !isSelecting && !isSaving ? () => {
+              this.setState(state => ({
+                extraTools: !state.extraTools, dTab: 'keyboard', menuDrawerOpen: false
+              }));
+            } : null}
             onSimpleExpression={
               isSelecting || isSaving ? null : this.openSimpleExpression
             }
@@ -4142,7 +4275,7 @@ export class Board extends Component {
               });
             }}
             onOpenPassport={this.handleOpenPassport}
-            onOpenGuide={() => this.setState({ welcomeReopen: true })}
+            onOpenGuide={this.startGuide}
             demoMode={this.props.demoMode}
           />
 
@@ -4268,12 +4401,7 @@ export class Board extends Component {
             <CommunicationAccessibilityDialog
               open={this.state.accessibilityOpen}
               onClose={() => this.setState({ accessibilityOpen: false })}
-              onReplayOnboarding={() =>
-                this.setState({
-                  accessibilityOpen: false,
-                  welcomeReopen: true
-                })
-              }
+              onReplayOnboarding={this.startGuide}
               boards={boards && boards.length ? boards : [board]}
               intl={intl}
               value={this.state.preferences}

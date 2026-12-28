@@ -218,31 +218,32 @@ async function emergency(page) {
 }
 
 async function guide(page) {
-  const card = welcome(page);
+  const intro = page.locator('.BoardTour[data-step="first"]');
+  const family = page.locator('.BoardTour[data-step="family"]');
   const banner = page.locator('.WeChatGuidance__banner');
-  await check(card).toBeVisible();
-  await check(card.getByRole('button')).toHaveCount(1);
-  const start = button(card, '开始使用');
-  assert.equal(await hittable(start), true, '微信提示阻挡欢迎卡操作');
-  await start.click();
-  await check(card).toBeHidden();
+  await check(page.getByRole('dialog')).toHaveCount(0);
+  await check(intro).toBeVisible();
+  await check(intro.getByRole('button')).toHaveCount(2);
+  assert.equal(await hittable(page.locator('.Tile--guide')), true, '首卡被提示遮挡');
+  await button(intro, '先不用了').click();
+  await check(intro).toHaveCount(0);
+  await mode(page, 'receive');
   await check(banner).toBeVisible();
-  assert.equal(await hittable(button(banner, '关闭微信提示')), true, '欢迎卡关闭后微信提示不可操作');
+  assert.equal(await hittable(button(banner, '关闭微信提示')), true, '微信提示不可操作');
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await check(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
-  await check(card).toBeHidden();
+  await check(page.locator('.Board--receiveMode')).toBeVisible();
+  await check(intro).toHaveCount(0);
   await check(banner).toBeVisible();
-  const menu = page.locator('summary[aria-label="更多菜单"]');
-  await menu.click();
-  await button(page, '使用引导').click();
-  await check(card).toBeVisible();
-  assert.equal(await hittable(start), true, '重唤欢迎卡被微信条遮挡');
-  await start.click();
+  await page.locator('#btnBoardGuide').click();
+  await check(family).toBeVisible();
+  assert.equal(await hittable(button(family, '示范给他看')), true, '重播入口被微信提示遮挡');
+  await button(family, '先不用了').click();
+  await mode(page, 'receive');
   await button(banner, '关闭微信提示').click();
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await check(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
-  await check(banner).toBeHidden();
-  await check(card).toBeHidden();
+  await check(page.locator('.Board--receiveMode')).toBeVisible();
+  await check(banner).toHaveCount(0);
+  await check(intro).toHaveCount(0);
 }
 
 async function fullscreen(page, row) {

@@ -30,6 +30,7 @@ export const mapStateToProps = ({ board, app, speech = {} }, ownProps) => ({
   displaySettings: (app && app.displaySettings) || {},
   speechSettings: {
     voiceURI: speech.options && speech.options.voiceURI,
+    volume: speech.options?.volume,
     pitch: speech.options && speech.options.pitch,
     rate:
       speech.options && Number.isFinite(Number(speech.options.rate))

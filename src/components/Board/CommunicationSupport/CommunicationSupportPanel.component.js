@@ -2601,7 +2601,7 @@ function CommunicationSupportWorkspace({
           {workspace}
         </CommunicationWorkspaceDrawer>
       </> : <>
-        {receiverActive == null ? (simplified ? simplifiedHeader : legacyHeader) : receiverActive && <WeChatBanner />}
+        {receiverActive == null ? (simplified ? simplifiedHeader : legacyHeader) : receiverActive && <WeChatBanner narrate={!emergencyActive} volume={speechSettings?.volume} />}
         {workspace}
       </>}
       <CommunicationNetworkStatusNotice />

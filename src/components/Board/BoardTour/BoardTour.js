@@ -1,122 +1,200 @@
-import React from 'react';
+import React, {
+  forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState
+} from 'react';
 import PropTypes from 'prop-types';
-import { createPortal } from 'react-dom';
+import { Scannable } from 'react-scannable';
 import ActionScene from '../ActionScene';
+import ExpressImeIcon from '../ExpressImeIcons';
+import { useGuideVoice } from './guideVoice';
+import { learning } from './guideState';
+import PhotoStep from './PhotoStep';
+import { TapHand } from './GuideArt';
+import water from './illustrations/want.svg';
+import prompts from './prompts.json';
 import './BoardTour.css';
 
-export default function BoardTour({
-  isRootBoardTourEnabled,
-  disableTour,
-  reopen,
-  onClose,
-  onSelectPath
-}) {
-  if (!isRootBoardTourEnabled && !reopen) return null;
-
-  const close = () => {
-    if (disableTour) {
-      disableTour({
-        isRootBoardTourEnabled: false,
-        isUnlockedTourEnabled: false
-      });
-    }
-    if (onClose) onClose();
-  };
-
-  const handlePath = pathKey => {
-    close();
-    if (onSelectPath) onSelectPath(pathKey);
-  };
-
-  return createPortal(
-    <div className="TuyujiaWelcomeOverlay">
-      <section
-        className="TuyujiaWelcome"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tuyujia-welcome-title"
-      >
-        <div className="TuyujiaWelcome__hero">
-          <div>
-            <h1 id="tuyujia-welcome-title">欢迎使用图语家</h1>
-            <p className="TuyujiaWelcome__intro">看图直达三条主路径，也可从极简三键开始</p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="TuyujiaWelcome__card TuyujiaWelcome__pathBtn"
-          onClick={() => handlePath('express')}
-        >
-          <ActionScene kind="express" width={148} />
-          <span className="TuyujiaWelcome__cardBody">
-            <strong>我想表达</strong>
-            <span>点图卡拼句子、播报或句内调序</span>
-          </span>
+export function GuideControls({ replay, close, blocked }) {
+  return (
+    <div className="BoardTour__controls">
+      <Scannable>
+        <button type="button" onClick={replay} aria-label="再听一遍">
+          <ExpressImeIcon kind="speak" size={42} />
+          <span>再听一遍</span>
         </button>
-
-        <button
-          type="button"
-          className="TuyujiaWelcome__card TuyujiaWelcome__pathBtn TuyujiaWelcome__pathBtn--simple"
-          onClick={() => handlePath('simple')}
-        >
-          <ActionScene kind="simple" width={148} />
-          <span className="TuyujiaWelcome__cardBody">
-            <strong>极简三键上手</strong>
-            <span>去厕所、换姿势、休息</span>
-          </span>
+      </Scannable>
+      <Scannable>
+        <button type="button" onClick={close}>
+          <ExpressImeIcon kind="handStop" size={42} />
+          <span>先不用了</span>
         </button>
-
-        <button
-          type="button"
-          className="TuyujiaWelcome__card TuyujiaWelcome__pathBtn TuyujiaWelcome__pathBtn--receive"
-          onClick={() => handlePath('understand')}
-        >
-          <ActionScene kind="receive" width={148} />
-          <span className="TuyujiaWelcome__cardBody">
-            <strong>我想让对方听懂</strong>
-            <span>全屏大字给 TA 看，或「我说，出图给他看」</span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="TuyujiaWelcome__card TuyujiaWelcome__pathBtn TuyujiaWelcome__pathBtn--help"
-          onClick={() => handlePath('help')}
-        >
-          <ActionScene kind="help" width={64} />
-          <span className="TuyujiaWelcome__cardBody">
-            <strong>我需要帮助</strong>
-            <span>主屏上方红色「求助」键随时可按，发声中点红键即停</span>
-          </span>
-        </button>
-
-        <button
-          className="TuyujiaWelcome__start"
-          type="button"
-          onClick={close}
-        >
-          <ActionScene kind="enter" width={36} />
-          <span>开始使用</span>
-        </button>
-      </section>
-    </div>,
-    document.body
+      </Scannable>
+      {blocked && <span className="BoardTour__visuallyHidden" role="status">声音未播放，请点再听一遍</span>}
+    </div>
   );
 }
+GuideControls.propTypes = {
+  replay: PropTypes.func.isRequired,
+  close: PropTypes.func.isRequired,
+  blocked: PropTypes.bool
+};
+
+const titles = {
+  first: '轻轻点一下图，我来帮你说',
+  family: '家属 30 秒上手 · 点张图，听一听',
+  demo: '请看手指点图',
+  practice: '轮到你了，点一张图试试',
+  photo: '加一张常用照片卡',
+  simple: '已保存。试试三张大卡'
+};
+
+const BoardTour = forwardRef(function BoardTour({
+  stage, boardId, allowPhoto, volume, example, sampleOnly, onStage, onClose,
+  onSpoken, onSaved, onSimple, paused
+}, ref) {
+  const { play, stop, blocked } = useGuideVoice(volume);
+  const turn = useRef(0);
+  const timer = useRef(null);
+  const title = useRef(null);
+  const photoPrompt = useRef(null);
+  const showSample = learning(stage) && (sampleOnly || (!example && stage === 'demo'));
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const [touching, setTouching] = useState(false);
+  const prompt = stage === 'photo' && !allowPhoto ? prompts.blocked : prompts[stage];
+
+  const interrupt = useCallback(() => {
+    turn.current++;
+    clearTimeout(timer.current);
+    stop();
+  }, [stop]);
+
+  // Only a real activation can obtain this one-use completion callback.
+  const beginTap = useCallback(() => {
+    interrupt();
+    if (!learning(stage) || paused) return null;
+    const attempt = turn.current;
+    setFailed(false);
+    return event => {
+      if (turn.current !== attempt) return;
+      turn.current++;
+      if (event?.error || event?.ok === false || event?.reason === 'stopped' || !(volume > 0)) {
+        setFailed(true);
+        if (stage === 'demo') onStage('practice');
+        return;
+      }
+      onSpoken(stage);
+    };
+  }, [interrupt, onSpoken, onStage, paused, stage, volume]);
+
+  useImperativeHandle(ref, () => ({ interrupt, beginTap }), [interrupt, beginTap]);
+
+  useEffect(() => {
+    if (!stage || paused) return;
+    const active = ++turn.current;
+    setFailed(false);
+    setTouching(false);
+    if (stage !== 'photo' || !allowPhoto) photoPrompt.current = null;
+    if (stage !== 'first') title.current?.focus({ preventScroll: true });
+    if (stage === 'demo') {
+      // The animated hand travels while the example is introduced. Only
+      // pronounce a known, safe stock word. Never synthesize a user's draft.
+      let narrated = false;
+      let arrived = false;
+      const demonstrate = () => {
+        if (!narrated || !arrived || active !== turn.current || document.hidden) return;
+        setTouching(true);
+        play(example || '我要喝水', () => {
+          if (active === turn.current) onStage('practice');
+        });
+      };
+      // A slow device or long narration must not be cut short by the hand.
+      play(prompt, () => { narrated = true; demonstrate(); });
+      timer.current = setTimeout(() => { arrived = true; demonstrate(); }, 3300);
+    } else {
+      play(photoPrompt.current || prompt);
+    }
+    return interrupt;
+  }, [stage, paused, round, prompt, interrupt, play, example, onStage, allowPhoto]);
+
+  if (!stage) return null;
+  const replay = () => {
+    interrupt();
+    if (stage === 'demo') {
+      title.current?.closest('.Board')?.querySelector('.GuideHand--demo')
+        ?.getAnimations?.().forEach(animation => { animation.currentTime = 0; });
+      setRound(value => value + 1);
+    } else play(failed ? prompts.retry : photoPrompt.current || prompt);
+  };
+
+  return (
+    <section className="BoardTour" aria-labelledby="board-guide-heading"
+      data-step={stage} data-touching={touching || undefined}>
+      <h2 id="board-guide-heading" tabIndex={-1} ref={title} aria-live="polite">
+        {failed && <ExpressImeIcon kind="muteToPicture" size={44} />}
+        {failed ? prompts.retry : titles[stage]}
+      </h2>
+      {stage === 'demo' && (
+        <div className="BoardTour__example" aria-hidden="true">
+          <ActionScene kind="express" width={146} />
+        </div>
+      )}
+      {stage === 'family' && (
+        <Scannable>
+          <button type="button" className="BoardTour__demo" onClick={() => onStage('demo')}>
+            <ActionScene kind="express" width={128} />示范给他看
+          </button>
+        </Scannable>
+      )}
+      <GuideControls replay={replay} close={onClose} blocked={blocked} />
+      {showSample && (
+        <Scannable>
+          <button type="button" className="BoardTour__sample" onClick={() => {
+            // Explicitly play a sample, without turning on automatic speech
+            // in a quiet board or reading the family's own cards as a demo.
+            const finish = beginTap();
+            if (finish) play('我要喝水', ok => finish({ ok }));
+          }}>
+            <img src={water} alt="" />
+            <TapHand demo={stage === 'demo'} />
+            <ExpressImeIcon kind="speak" size={42} />
+            我要喝水
+          </button>
+        </Scannable>
+      )}
+      {stage === 'photo' && (
+        <PhotoStep key={boardId} boardId={boardId} allowed={allowPhoto}
+          onSaved={onSaved} announce={message => {
+            photoPrompt.current = message;
+            play(message);
+          }} />
+      )}
+      {stage === 'simple' && (
+        <button type="button" className="BoardTour__primary" onClick={onSimple}>
+          <ActionScene kind="simple" width={120} />
+          打开大字精简版
+        </button>
+      )}
+      {(stage === 'photo' || stage === 'simple') &&
+        <button type="button" onClick={() => onStage('family')}>
+          <ExpressImeIcon kind="refresh" size={32} />从头再来
+        </button>}
+    </section>
+  );
+});
 
 BoardTour.propTypes = {
-  isRootBoardTourEnabled: PropTypes.bool,
-  disableTour: PropTypes.func,
-  reopen: PropTypes.bool,
+  stage: PropTypes.oneOf(Object.keys(titles)),
+  boardId: PropTypes.string,
+  allowPhoto: PropTypes.bool,
+  volume: PropTypes.number,
+  example: PropTypes.string,
+  sampleOnly: PropTypes.bool,
+  onStage: PropTypes.func,
   onClose: PropTypes.func,
-  onSelectPath: PropTypes.func
+  onSpoken: PropTypes.func,
+  onSaved: PropTypes.func,
+  onSimple: PropTypes.func,
+  paused: PropTypes.bool
 };
 
-BoardTour.defaultProps = {
-  isRootBoardTourEnabled: false,
-  disableTour: null,
-  reopen: false,
-  onClose: null,
-  onSelectPath: null
-};
+export default BoardTour;

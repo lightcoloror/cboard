@@ -30,7 +30,12 @@ let props;
 let original;
 const cards = () => root.find('button.SimpleExpression__card');
 const choice = i => cards().at(i).simulate('click');
-const press = name => root.find('button.SimpleExpression__' + name).simulate('click');
+const press = name => {
+  if (name === 'instant' && root.find('#simple-help').prop('hidden')) {
+    root.find('button.SimpleExpression__guide').simulate('click');
+  }
+  root.find('button.SimpleExpression__' + name).simulate('click');
+};
 const undo = () => root.find('.SimpleExpression__bottom button').at(1).simulate('click');
 const status = () => root.find('.SimpleExpression__status').text();
 const spoken = () => props.speak.mock.calls.map(([text]) => text);
@@ -66,7 +71,7 @@ afterEach(() => {
 
 test('retains the default home, switches from the drawer and preserves the board and draft', () => {
   root = shallow(<Board {...props} />);
-  expect(root.state('coreMode')).toBe('receive');
+  expect(root.state('coreMode')).toBe('express');
   expect(root.find(SimpleExpressionBoard)).toHaveLength(0);
   const scroller = root.find('#BoardTilesContainer').getElement().ref;
   root.find(BoardMenuDrawer).prop('onSimpleExpression')();
