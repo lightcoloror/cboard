@@ -1265,6 +1265,12 @@ export default function CandidateSentencesDialog({
                           }`}
                         </span>
                       </div>
+                      {item.pendingHistoryId && (
+                        <div className="Board__toast" role="alert">
+                          <ExpressImeIcon kind="warn" size={18} />
+                          <span>保存未完成，请再点「就是这句」</span>
+                        </div>
+                      )}
                       <div className="ExpressImeCandActs">
                         <button
                           type="button"

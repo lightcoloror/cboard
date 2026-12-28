@@ -820,8 +820,16 @@ export function createCommunicationRepository({
       );
   }
 
-  function appendCommunicationHistory(entry) {
+  function appendCommunicationHistory(entry, { retry = false } = {}) {
     const current = loadCommunicationHistory();
+    // A later write (legacy copy, receiver list or session) may have failed
+    // after the primary record was saved. Finish it without replacing that record.
+    const saved = retry && current.find(item => item.id === entry.id);
+    if (saved) {
+      overwriteCommunicationHistory(current);
+      touchConversationSessionId(saved.sessionId);
+      return saved;
+    }
     const providedSessionId = String(entry.sessionId || '').trim();
     const sessionId = providedSessionId || getActiveConversationSession().id;
     const timestamp = now();

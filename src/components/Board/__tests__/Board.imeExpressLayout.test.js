@@ -22,7 +22,13 @@ import BoardMenuDrawer from '../BoardMenuDrawer';
 import BoardTour from '../BoardTour/BoardTour';
 import ExpressImeIcon from '../ExpressImeIcons';
 import * as serviceWorker from '../../../registerServiceWorker';
-import { createLocalExpressionDraft } from '../../../common/communicationSupport/localData';
+import {
+  createLocalExpressionDraft,
+  getActiveConversationSession,
+  loadCommunicationHistory
+} from '../../../common/communicationSupport/localData';
+import { COMMUNICATION_STORAGE_KEYS } from '../../../common/communicationSupport/repository';
+import { LEGACY_COMMUNICATION_STORAGE_KEYS } from '../../../common/communicationSupport/legacy';
 
 jest.mock('react-intl', () => {
   const React = require('react');
@@ -840,6 +846,101 @@ describe('Board accessibility settings', () => {
   const keys = children => children.map(child => child.key);
 
   beforeEach(() => localStorage.clear());
+
+  test.each([
+    [COMMUNICATION_STORAGE_KEYS.history, 0],
+    [LEGACY_COMMUNICATION_STORAGE_KEYS.history, 1],
+    [COMMUNICATION_STORAGE_KEYS.receiverRecords, 1],
+    [COMMUNICATION_STORAGE_KEYS.session, 1]
+  ])(
+    'retries one candidate across both dialogs after a write to %s fails',
+    (key, count) => {
+      const output = [{ id: 'water', label: '我要喝水' }];
+      const wrapper = render({ output, speak: jest.fn() });
+      const instance = wrapper.instance();
+      instance.handleOpenCandidates();
+      getActiveConversationSession();
+      const candidates = wrapper.state('candidateItems');
+      const choice = candidates[1];
+      const setItem = Storage.prototype.setItem;
+      const write = jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function(name, value) {
+          if (name === key)
+            throw new DOMException('Full', 'QuotaExceededError');
+          return setItem.call(this, name, value);
+        });
+      try {
+        wrapper.find(CandidateSentencesDialog).prop('onConfirmCandidate')(
+          choice.id
+        );
+        expect(wrapper.state('confirmedCandidateId')).toBeNull();
+        expect(wrapper.state('candidatesOpen')).toBe(true);
+        expect(wrapper.instance().props.output).toEqual(output);
+        const list = wrapper.find(CandidateSentencesDialog).dive();
+        expect(list.find('.ExpressImeCandText').map(n => n.text())).toEqual(
+          candidates.map(c => c.text)
+        );
+        expect(
+          list
+            .find('article')
+            .at(1)
+            .find('[role="alert"]')
+            .text()
+        ).toContain('保存');
+        instance.handleShowCandidatePaged(1);
+        const page = mount(
+          <FullScreenSentenceDialog
+            {...wrapper.find(FullScreenSentenceDialog).props()}
+          />
+        );
+        try {
+          expect(page.find('[role="alert"]').text()).toContain('保存');
+        } finally {
+          page.unmount();
+        }
+      } finally {
+        write.mockRestore();
+      }
+
+      const partial = JSON.parse(
+        localStorage.getItem(COMMUNICATION_STORAGE_KEYS.history) || '[]'
+      );
+      expect(partial).toHaveLength(count);
+      wrapper.find(FullScreenSentenceDialog).prop('onConfirmCandidate')(
+        choice.id
+      );
+      expect(wrapper.state('confirmedCandidateId')).toBe(choice.id);
+      instance.handleCloseFullShow();
+      expect(
+        wrapper
+          .find(CandidateSentencesDialog)
+          .dive()
+          .find('[role="alert"]')
+      ).toHaveLength(0);
+      const history = loadCommunicationHistory();
+      expect(history).toHaveLength(1);
+      expect(history[0].sentence).toBe(choice.text);
+      if (count) expect(history[0]).toEqual(partial[0]);
+      expect(
+        JSON.parse(
+          localStorage.getItem(LEGACY_COMMUNICATION_STORAGE_KEYS.history)
+        )
+      ).toEqual(history);
+
+      // An intentional repetition in a new turn must get its own history entry.
+      instance.handleCloseCandidates();
+      instance.handleOpenCandidates();
+      instance.handleConfirmCandidateByPatient(choice.id);
+      const repeated = loadCommunicationHistory();
+      expect(repeated.map(item => item.sentence)).toEqual([
+        choice.text,
+        choice.text
+      ]);
+      expect(repeated[0].id).not.toBe(repeated[1].id);
+      wrapper.unmount();
+    }
+  );
 
   test('starts with the original grid, touch handlers and layout', () => {
     const wrapper = render();

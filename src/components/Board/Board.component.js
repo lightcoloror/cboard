@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
+import shortid from 'shortid';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import { Scanner, Scannable } from 'react-scannable';
 import TextField from '@material-ui/core/TextField';
@@ -2220,9 +2221,12 @@ export class Board extends Component {
   handleConfirmCandidateByPatient = candidateId => {
     this.cancelAutoCountdown(false);
     const cur = this.state.candidateItems.find(c => c.id === candidateId);
-    if (!cur) return;
+    if (!cur || this.state.confirmedCandidateId === cur.id) return;
+    // Candidate IDs repeat across batches. Only retries of this choice share a record.
+    const historyId = cur.pendingHistoryId || `history_${shortid.generate()}`;
     try {
-      appendCommunicationHistory({
+      const entry = {
+        id: historyId,
         contractVersion: 1,
         direction: 'express',
         recordStatus: 'confirmed',
@@ -2235,18 +2239,28 @@ export class Board extends Component {
           proposal: 'local',
           identityVerified: false
         }
-      });
+      };
+      appendCommunicationHistory(entry, { retry: Boolean(cur.pendingHistoryId) });
     } catch (_) {
-      this.showToast('本句未保存，请重新确认', 'warn');
+      this.setState(({ candidateItems }) => ({
+        candidateItems: candidateItems.map(item =>
+          item === cur ? { ...item, pendingHistoryId: historyId } : item
+        )
+      }));
       return;
     }
     this.commitConfirmedOutputSequence(this.props.output);
     this.cachedZoneCSignature = '';
-    this.setState({
+    this.setState(({ candidateItems }) => ({
+      candidateItems: candidateItems.map(item =>
+        item === cur && item.pendingHistoryId
+          ? { ...item, pendingHistoryId: null }
+          : item
+      ),
       confirmedCandidateId: cur.id,
       candidatesRejected: false,
       candidateAuditionId: null
-    });
+    }));
     this.confirmedDraftOutput = this.props.output;
     try {
       this.draftService?.discard();
