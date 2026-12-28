@@ -430,6 +430,7 @@ export class Board extends Component {
       managementOpen: false,
       managementInitialTab: 'phrases',
       draftModalOpen: false,
+      draftDiscardFailed: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false,
       localSpeaking: false,
@@ -890,11 +891,16 @@ export class Board extends Component {
         ? outputSnapshot
         : [{ id: record.id, label: sentence, vocalization: sentence }];
     if (!this.props.changeOutput) {
-      this.setState({ draftModalOpen: false, hasDeferredDraft: true });
+      this.setState({
+        draftModalOpen: false,
+        draftDiscardFailed: false,
+        hasDeferredDraft: true
+      });
       return;
     }
     this.setState({
       draftModalOpen: false,
+      draftDiscardFailed: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false
     });
@@ -920,10 +926,14 @@ export class Board extends Component {
 
   handleDraftDiscard = () => {
     try {
-      this.draftService?.discard?.();
-    } catch (_) {}
+      this.draftService.discard();
+    } catch (_) {
+      this.setState({ draftDiscardFailed: true });
+      return;
+    }
     this.setState({
       draftModalOpen: false,
+      draftDiscardFailed: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false
     });
@@ -2223,8 +2233,10 @@ export class Board extends Component {
     const cur = this.state.candidateItems.find(c => c.id === candidateId);
     if (!cur || this.state.confirmedCandidateId === cur.id) return;
     // Candidate IDs repeat across batches. Only retries of this choice share a record.
-    const historyId = cur.pendingHistoryId || `history_${shortid.generate()}`;
+    let historyId = cur.pendingSave?.id;
     try {
+      const draftId = this.draftService?.pendingHistoryIdFor?.(this.props.output);
+      historyId = historyId || draftId || `history_${shortid.generate()}`;
       const entry = {
         id: historyId,
         contractVersion: 1,
@@ -2240,11 +2252,11 @@ export class Board extends Component {
           identityVerified: false
         }
       };
-      appendCommunicationHistory(entry, { retry: Boolean(cur.pendingHistoryId) });
+      appendCommunicationHistory(entry, { retry: Boolean(cur.pendingSave) });
     } catch (_) {
       this.setState(({ candidateItems }) => ({
         candidateItems: candidateItems.map(item =>
-          item === cur ? { ...item, pendingHistoryId: historyId } : item
+          item === cur ? { ...item, pendingSave: { id: historyId } } : item
         )
       }));
       return;
@@ -2253,8 +2265,8 @@ export class Board extends Component {
     this.cachedZoneCSignature = '';
     this.setState(({ candidateItems }) => ({
       candidateItems: candidateItems.map(item =>
-        item === cur && item.pendingHistoryId
-          ? { ...item, pendingHistoryId: null }
+        item === cur && item.pendingSave
+          ? { ...item, pendingSave: null }
           : item
       ),
       confirmedCandidateId: cur.id,
@@ -4234,6 +4246,7 @@ export class Board extends Component {
 
           <DraftRecoveryModal
             open={this.state.draftModalOpen}
+            discardFailed={this.state.draftDiscardFailed}
             draftCards={draftSnapshot?.outputSnapshot || []}
             draftSentence={draftSnapshot?.candidateSentences?.[0] || ''}
             isSpeaking={isSpeakingNow}

@@ -273,7 +273,7 @@ export default function FullScreenSentenceDialog({
         </div>
 
         <footer className="ExpressImeFullscreen__foot">
-          {currentCandidate?.pendingHistoryId && (
+          {currentCandidate?.pendingSave && (
             <div className="Board__toast" role="alert">
               <ExpressImeIcon kind="warn" size={18} />
               <span>保存未完成，请再点「就是这句」</span>

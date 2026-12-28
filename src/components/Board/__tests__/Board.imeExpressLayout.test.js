@@ -598,6 +598,54 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     returned.unmount();
   });
 
+  test('failed discard stops automatic recovery until the user decides', () => {
+    jest.useFakeTimers('modern');
+    const cards = [{ id: 'water', label: '水' }];
+    const service = createLocalExpressionDraft();
+    service.load();
+    service.save({
+      pipeline: {
+        contractVersion: 1,
+        outputSnapshot: cards,
+        candidateSentences: ['水'],
+        selectedIndex: null
+      }
+    });
+    const changeOutput = jest.fn();
+    const wrapper = mount(
+      <MemoryRouter>
+        <Board
+          intl={intlMock}
+          board={{ id: 'root', tiles: [] }}
+          output={cards}
+          changeOutput={changeOutput}
+        />
+      </MemoryRouter>
+    );
+    try {
+      const instance = wrapper.find(Board).instance();
+      jest.spyOn(instance.draftService, 'discard').mockImplementationOnce(() => {
+        throw new Error('storage unavailable');
+      });
+      const discard = () => wrapper.find('#express-ime-draft-discard').simulate('click');
+      discard();
+      act(() => jest.advanceTimersByTime(6000));
+      wrapper.update();
+      expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(true);
+      expect(wrapper.find(DraftRecoveryModal).find('[role="alert"]').text()).toContain('清空');
+      expect(wrapper.find('#express-ime-draft-continue').text()).toBe('继续这句');
+      expect(changeOutput).not.toHaveBeenCalled();
+      expect(service.load().status).toBe('draft');
+      discard();
+      expect(service.load().status).toBe('cleared');
+      expect(changeOutput).toHaveBeenCalledWith([]);
+      expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
+    } finally {
+      wrapper.unmount();
+      jest.useRealTimers();
+    }
+  });
+
   test.each([false, true])(
     'shows draft pictures and auto-continues at 5 seconds (rehydrated: %s)',
     rehydrated => {
@@ -941,6 +989,28 @@ describe('Board accessibility settings', () => {
       wrapper.unmount();
     }
   );
+
+  test('a confirmed sentence stays finished when draft cleanup is interrupted', () => {
+    const wrapper = render({ output: [], speak: jest.fn() });
+    wrapper.setProps({ output: [{ id: 'water', label: '我要喝水' }] });
+    const instance = wrapper.instance();
+    const draft = createLocalExpressionDraft().load();
+    expect(draft.status).toBe('draft');
+    jest.spyOn(instance.draftService, 'discard').mockImplementationOnce(() => {
+      throw new Error('draft cleanup interrupted');
+    });
+    instance.handleOpenCandidates();
+    const choice = wrapper.state('candidateItems')[1];
+    instance.handleConfirmCandidateByPatient(choice.id);
+    const [saved] = loadCommunicationHistory();
+    expect(saved.sentence).toBe(choice.text);
+    expect(createLocalExpressionDraft().load()).toMatchObject({
+      id: draft.id,
+      status: 'confirmed',
+      confirmedRecordId: saved.id
+    });
+    wrapper.unmount();
+  });
 
   test('starts with the original grid, touch handlers and layout', () => {
     const wrapper = render();

@@ -287,6 +287,13 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     return repository.loadCommunicationHistory().find(item => item.id === id);
   };
   return { load, save, discard, confirm, getCurrent: () => headView ? clone(headView) : null,
+    // Reuse the same identity as recoverConfirmed only for the active card sequence.
+    pendingHistoryIdFor(output) {
+      const draft = current();
+      if (!hasResumableExpressionDraft(draft) ||
+          draft.snapshot.pipeline.outputSignature !== buildExpressionOutputSignature(output)) return null;
+      return `expression_${draft.id}`;
+    },
     prepareAi(ticket) {
       const previous = current();
       if (!hasResumableExpressionDraft(previous)) throw failure('请先可靠保存当前表达。', 'AI_REQUEST_STORAGE_UNAVAILABLE');
