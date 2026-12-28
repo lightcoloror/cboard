@@ -44,6 +44,8 @@ In order to pull the latest translations from CrowdIn into the codebase, you can
 Runs the app in development mode.<br>
 Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
 
+Once the app is running locally, you can [try the demo without signing in](http://localhost:3000/demo). If the app uses a different port, replace `3000` with that port and keep the `/demo` path.
+
 The page will reload if you make edits.<br>
 You will see the build errors and lint warnings in the console.
 
