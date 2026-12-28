@@ -12,7 +12,7 @@ export default function BrowserSteps() {
         <circle cx="242" cy="45" r="6" />
         <circle cx="266" cy="45" r="6" />
       </g>
-      <path d="M52 131C121 131 167 108 183 62m-27 12 27-12 10 25" fill="none" stroke="#00483a" strokeWidth="12" />
+      <path d="M52 131C135 132 193 113 239 79m-27 1 27-1-7 26" fill="none" stroke="#00483a" strokeWidth="12" />
     </svg>
   );
 }
