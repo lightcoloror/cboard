@@ -76,7 +76,7 @@ function readIcon({ file, source, external }) {
   };
 }
 
-async function inspectIcons(icons, { strictSvg = false } = {}) {
+async function withOfflinePage(callback) {
   const { chromium } = require('@playwright/test');
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
   const options = executablePath ? { executablePath } :
@@ -84,7 +84,15 @@ async function inspectIcons(icons, { strictSvg = false } = {}) {
       process.platform === 'win32' ? { channel: 'msedge' } : {};
   const browser = await chromium.launch(options);
   try {
-    const page = await browser.newPage({ offline: true });
+    const page = await browser.newPage({ offline: true, serviceWorkers: 'block' });
+    return await callback(page);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function inspectIcons(icons, { strictSvg = false } = {}) {
+  return withOfflinePage(async page => {
     const reasons = {
       corners: '四角必须完全透明',
       'white-matte': '可见范围有不透明白底矩形',
@@ -144,9 +152,7 @@ async function inspectIcons(icons, { strictSvg = false } = {}) {
       results.push(...batch.map(issue => reasons[issue] || issue));
     }
     return results;
-  } finally {
-    await browser.close();
-  }
+  });
 }
 
 async function checkSymbols(root = projectRoot) {
@@ -219,4 +225,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { checkAssets };
+module.exports = { checkAssets, readIcon, withOfflinePage };

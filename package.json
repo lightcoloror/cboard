@@ -162,6 +162,8 @@
     "analyze": "source-map-explorer build/static/js/**/*.js",
     "start": "craco start",
     "symbols:audit": "node scripts/symbol-profiles.cjs",
+    "symbols:readability": "node scripts/check-aac-readability.cjs",
+    "symbols:readability:inject": "node scripts/inject-aac-readability-faults.cjs",
     "build": "node scripts/build-release.cjs",
     "build:stable": "node scripts/build-release.cjs stable",
     "build:beta": "node scripts/build-release.cjs beta",

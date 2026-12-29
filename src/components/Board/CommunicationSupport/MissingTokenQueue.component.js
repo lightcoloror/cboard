@@ -1,4 +1,5 @@
 import { reviewCue, visualHint } from '../../../common/communicationSupport/pictureReviewPolicy';
+import { analyzeLabel } from '../../../common/communicationSupport/aacPictogramPolicy';
 import {
   GENERAL_PICTURE_BOARD_ID,
   resolvePictureDestination,
@@ -87,6 +88,15 @@ const DEFAULT_COPY = {
   aiSaved: '已为“{token}”保存 AI 生成图符，下次生成会直接使用。',
   localResolved: '本机 CBoard 已自动解决 {count} 个过期缺图词。'
 };
+
+const routeHints = {
+  use_original: '请先核对图库中的原图。',
+  retry_lookup: '图库查询未完成，请先重试。',
+  show_before_after: '这个动作容易看反。请并排展示同一物件先后两个状态。',
+  use_sentence_card: '请用整句情景卡说清谁对什么做什么。',
+  verify_label: '请先核对中文词义、原图和使用位置。'
+};
+const blindReviewHint = '这张图只能预览。请把原图和候选图无字盲选，再由真人核对含义和方向。';
 
 const STATUS_LABELS = {
   new: '待处理',
@@ -381,7 +391,12 @@ export default function MissingTokenQueue({
   }
 
   async function generateAiPictogram(record) {
-    if (!record.libraryChecked || getMissingTokenSuggestions(record).length || isSearchingOnline) return;
+    if (!record.libraryChecked || record.nextLibraryPage || getMissingTokenSuggestions(record).length || isSearchingOnline) return;
+    const policy = analyzeLabel(record.normalizedToken);
+    if (policy.needsScene || policy.direction) {
+      setNotice(policy.needsScene ? routeHints.use_sentence_card : routeHints.show_before_after);
+      return;
+    }
     const epoch = currentImageOperationEpoch();
     if (
       !aiImageGenerationAvailable ||
@@ -396,13 +411,20 @@ export default function MissingTokenQueue({
     setNotice('');
     try {
       const result = await onGeneratePictogram({
-        label: record.normalizedToken
+        label: record.normalizedToken,
+        libraryStatus: 'missing'
       });
       const current = recordsRef.current.find(item => item.id === record.id);
       if (!mountedRef.current || !current || current.updatedAt !== record.updatedAt ||
+          current.normalizedToken !== record.normalizedToken || !current.libraryChecked || current.nextLibraryPage ||
           current.status !== 'new' || epoch !== currentImageOperationEpoch()) return;
       if (result.visualReview === 'blocked') {
         setNotice('生成图可能表达相反或错误的意思，已拦截。可选择本机图片。');
+        return;
+      }
+      if (result.route?.allowSingleImage === false) {
+        const hint = routeHints[result.route.recommendation];
+        setNotice(typeof hint === 'string' ? hint : copy.aiFailed);
         return;
       }
       const image = await readPrivateImage(result.blob);
@@ -421,6 +443,8 @@ export default function MissingTokenQueue({
         recordId: record.id,
         token: record.normalizedToken,
         visualReview: result.visualReview,
+        previewOnly: Boolean(policy.risks.length || result.route?.requiresBlindAB ||
+          result.route?.requiresHumanReview || result.route?.bucket === 'blind_ab'),
         updatedAt: record.updatedAt,
         epoch,
         pictogram,
@@ -435,6 +459,10 @@ export default function MissingTokenQueue({
         setNotice(copy.aiUnavailable);
       } else if (status === 429) {
         setNotice(copy.aiRateLimited);
+      } else if (status === 422) {
+        const decision = error.response.data?.error;
+        const hint = routeHints[decision?.route?.recommendation];
+        setNotice(typeof hint === 'string' ? hint : '候选图未通过可读性检查，请核对图意或改用原图。');
       } else {
         setNotice(copy.aiFailed);
       }
@@ -444,9 +472,11 @@ export default function MissingTokenQueue({
   }
 
   function confirmGeneratedPictogram() {
-    if (!generatedCandidate) return;
+    if (!generatedCandidate || generatedCandidate.previewOnly) return;
     const current = recordsRef.current.find(item => item.id === generatedCandidate.recordId);
     if (!current || current.updatedAt !== generatedCandidate.updatedAt || current.status !== 'new' ||
+        current.normalizedToken !== generatedCandidate.token || !current.libraryChecked || current.nextLibraryPage ||
+        getMissingTokenSuggestions(current).length ||
         generatedCandidate.epoch !== currentImageOperationEpoch()) {
       setGeneratedCandidate(null);
       return;
@@ -750,13 +780,20 @@ export default function MissingTokenQueue({
                       >
                         {copy.choosePrivateImage}
                       </Button>
-                      {record.libraryChecked && record.status === 'new' &&
+                      {record.libraryChecked && !record.nextLibraryPage && record.status === 'new' &&
                         !getMissingTokenSuggestions(record).length ? (
-                          <Button size="small" variant="outlined"
-                            onClick={() => generateAiPictogram(record)}
-                            disabled={Boolean(generatingRecordId) || isSearchingOnline}>
-                            {generatingRecordId === record.id ? copy.generatingAi : copy.generateAi}
-                          </Button>
+                          <>
+                            <Button size="small" variant="outlined"
+                              onClick={() => generateAiPictogram(record)}
+                              disabled={Boolean(generatingRecordId) || isSearchingOnline}>
+                              {generatingRecordId === record.id ? copy.generatingAi : copy.generateAi}
+                            </Button>
+                            {analyzeLabel(record.normalizedToken).risks.length > 0 && (
+                              <span className="CommunicationSupportPanel__meta">
+                                此词需要盲选和真人复核，生成的候选图仅供预览。
+                              </span>
+                            )}
+                          </>
                         ) : record.nextLibraryPage && !onlineSuggestions.length ? (
                           <Button disabled={isSearchingOnline || !onlineSearchAvailable}
                             onClick={() => searchOnline(record.id)}>继续查下一批</Button>
@@ -891,7 +928,7 @@ export default function MissingTokenQueue({
         <DialogTitle>{copy.aiPreviewTitle}</DialogTitle>
         <DialogContent dividers>
           <p className="CommunicationSupportPanel__hint">
-            {copy.aiPreviewHint}
+            {generatedCandidate?.previewOnly ? blindReviewHint : copy.aiPreviewHint}
           </p>
           {generatedCandidate && (
             <div className="CommunicationSupportPanel__onlineSuggestion">
@@ -925,6 +962,7 @@ export default function MissingTokenQueue({
           <Button
             color="primary"
             variant="contained"
+            disabled={Boolean(generatedCandidate?.previewOnly)}
             onClick={confirmGeneratedPictogram}
           >
             {copy.aiConfirm}

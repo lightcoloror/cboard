@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { checkAssets } = require('./check-symbol-transparency.cjs');
+const { checkAacReadability, report } = require('./check-aac-readability.cjs');
 const { createHash } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
@@ -256,7 +257,8 @@ if (require.main === module) {
     ['⑤ 防手抖与撤回', checkTap],
     ['⑥ 大字与热区', checkLayout],
     ['⑦ 弱网及离线语音', checkSpeech],
-    ['⑧ 安全扫描', checkSecurity]
+    ['⑧ 安全扫描', checkSecurity],
+    ['⑨ AAC 小图与补图台账', async () => report(await checkAacReadability({ build }))]
   ]).then(code => { process.exitCode = code; });
 }
 
