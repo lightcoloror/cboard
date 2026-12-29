@@ -13,8 +13,17 @@ const aliases = new Map([
   ['一點', '一点'], ['一点点', '一点'], ['有点', '一点']
 ]);
 
+function isManualMultiEntity(entry) {
+  const attribution = entry.pictogramAttribution ?? entry.attribution ?? entry.source;
+  return entry.manualMultiEntity === true || entry.source === 'user' ||
+    (attribution?.provider === 'device-private' &&
+      typeof attribution.sourceUrl === 'string' &&
+      attribution.sourceUrl.startsWith('device-private://personal-image/'));
+}
+
 function meaningImages(items, boards) {
   const meanings = new Map();
+  const manualBindings = new Set();
   function bind(label, name) {
     const key = compactLabel(label);
     if (!key) return;
@@ -24,16 +33,25 @@ function meaningImages(items, boards) {
   }
 
   // Read explicit board labels too. Reviewed profile text may override them.
-  for (const { tiles } of boards) {
+  for (const { id, tiles } of boards) {
     for (const tile of tiles) {
       if (!tile.image?.startsWith('/symbols/') || tile.loadBoard) continue;
-      bind(tile.label, 'public' + tile.image);
+      const file = 'public' + tile.image;
+      if (isManualMultiEntity(tile)) {
+        manualBindings.add(JSON.stringify([id, tile.id, file]));
+        continue;
+      }
+      bind(tile.label, file);
     }
   }
   for (const item of items.values()) {
     if (item.asset) {
       for (const sense of item.asset.senses) {
         if (sense.usage === 'retained' || sense.usage === 'navigation') continue;
+        // Exempt this card's binding, including its catalog copy. A separate
+        // stock use of the same file still contributes to the standard meaning.
+        if (sense.usage === 'card' && (isManualMultiEntity(sense) ||
+            manualBindings.has(JSON.stringify([sense.boardId, sense.tileId, item.name])))) continue;
         bind(sense.labels.zh, item.name);
       }
     } else {

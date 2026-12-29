@@ -6,7 +6,39 @@ const { measureAacThumbnail } = require('./aac-thumbnail.cjs');
 const { hasRedCrossOnLightGround } = require('./red-cross-on-light-ground.cjs');
 const { baselineDigest, historicalStamp, describeImage, describeRegistration, validateRecord } = require('./aac-symbol-ledger.cjs');
 const { evaluateInventory } = require('./check-aac-readability.cjs');
+const { meaningImages, oneMeaningIssues } = require('./aac-one-meaning.cjs');
 const { inspectPng, randomize } = require('./render-aac-blind-sheet.cjs');
+
+test('exempts same-named manual entities without exempting standard or automatic uses', () => {
+  const meaning = '同名测试人物';
+  const privateImage = sourceUrl => ({ provider: 'device-private', sourceUrl });
+  const tiles = [
+    { id: 'manual', image: '/symbols/test/a.png', manualMultiEntity: true },
+    { id: 'user', image: '/symbols/test/b.png', source: 'user' },
+    { id: 'family', image: '/symbols/test/c.png',
+      pictogramAttribution: privateImage('device-private://personal-image/test/c') },
+    { id: 'standard', image: '/symbols/test/d.png' }
+  ].map(tile => ({ ...tile, label: meaning }));
+  const automatic = {
+    id: 'automatic', label: meaning, image: tiles[1].image, scope: 'device-private',
+    pictogramAttribution: privateImage('device-private://ai-generated/test')
+  };
+  const meanings = cards => {
+    const catalog = new Map();
+    for (const tile of cards) {
+      const name = 'public' + tile.image;
+      if (!catalog.has(name)) catalog.set(name, { name, asset: { senses: [] } });
+      catalog.get(name).asset.senses.push({
+        usage: 'card', boardId: 'test', tileId: tile.id,
+        labels: { zh: meaning }, source: tile.pictogramAttribution
+      });
+    }
+    return meaningImages(catalog, [{ id: 'test', tiles: cards }]);
+  };
+  assert.deepEqual([...meanings(tiles).get(meaning)], ['public' + tiles[3].image]);
+  assert.deepEqual(oneMeaningIssues(meanings(tiles)), []);
+  assert.match(oneMeaningIssues(meanings([...tiles, automatic]))[0], /one_meaning_multiple_icons/);
+});
 
 function pixels(ink, color = [0, 0, 0, 255]) {
   const bytes = new Uint8Array(60 * 60 * 4);
