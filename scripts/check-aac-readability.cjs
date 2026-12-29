@@ -5,13 +5,14 @@ const path = require('node:path');
 const { parseArgs } = require('node:util');
 const { buildProfiles } = require('./symbol-profiles.cjs');
 const { collectImages, inventory, baselineDigest, validateRecord } = require('./aac-symbol-ledger.cjs');
+const { meaningImages, oneMeaningIssues } = require('./aac-one-meaning.cjs');
 const { inspectAssets } = require('./aac-raster.cjs');
 
 const root = path.resolve(__dirname, '..');
 const base = 'dadcff7e6722f68537c784c7189b231b77a5dad1';
 // Includes path, content, use, label, speech, attribution and slot. It works
 // without Git history in a shallow clone. New approvals have separate checks.
-const frozenCatalog = '4bfa995d31bd15e0bc7c25ca0695e84a4c6ac61a39ef96800f803a3ab8c953f2';
+const frozenCatalog = 'd0649e0435f748601a52b1476cd8791591db6dc31f261004a35b2709504fc8f4';
 
 function artifactIssues(files, profiles, build) {
   const failures = [];
@@ -88,6 +89,10 @@ async function checkAacReadability({ build, strictLibrary = false } = {}) {
   const items = inventory(files, profiles);
   const measured = await inspectAssets(files);
   const result = evaluateInventory(items, ledger, measured);
+  const boards = [...require('../src/api/boards.json').advanced, ...require('../src/api/corePicSeePal.json')];
+  const meanings = meaningImages(items, boards);
+  result.failures.push(...oneMeaningIssues(meanings));
+  result.legacyMeaningGroups = [...meanings.values()].filter(files => files.size > 1).length;
   if (strictLibrary) {
     for (const { name } of result.blockedForReuse) {
       for (const issue of measured.get(name).issues) result.failures.push(issue + ' ' + name);
@@ -101,7 +106,8 @@ function report(result) {
   if (result.failures.length) throw new Error(result.failures.join('\n'));
   return '60×60 实测 ' + result.checked + ' 张，项目图 ' + result.project + ' 张，登记 ' +
     result.registered + ' 张，高风险 ' + result.highRisk + ' 张，历史库存禁止复用 ' +
-    result.blockedForReuse.length + ' 张，新增准入 ' + result.approved + ' 张，失败 0';
+    result.blockedForReuse.length + ' 张，新增准入 ' + result.approved +
+    ' 张，同义禁多图通过，存量冲突 ' + result.legacyMeaningGroups + ' 组，失败 0';
 }
 
 async function main() {

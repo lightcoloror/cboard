@@ -22,6 +22,8 @@ import subscriptionProviderReducer from './providers/SubscriptionProvider/Subscr
 import { DEFAULT_BOARDS } from '../src/helpers';
 import {
   defaultsBeforeClinicPack,
+  defaultsBeforeWave27g,
+  migrateWave27gPictures,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateDefaultBodyLink,
@@ -170,6 +172,7 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
+const advancedDefaultsBeforeWave27g = defaultsBeforeWave27g(DEFAULT_BOARDS.advanced);
 const advancedDefaultsBeforeClinicPack = defaultsBeforeClinicPack(
   DEFAULT_BOARDS.advanced
 );
@@ -248,18 +251,19 @@ export const boardMigrations = {
         migrateDefaultBodyPainScale(
           migrateIceWaterCard(
             migrateReviewedPictures(
-              migrateDefaultSpokenVocabulary(state, DEFAULT_BOARDS.advanced),
-              DEFAULT_BOARDS.advanced,
+              migrateDefaultSpokenVocabulary(state, advancedDefaultsBeforeWave27g),
+              advancedDefaultsBeforeWave27g,
               16
             ),
-            DEFAULT_BOARDS.advanced
+            advancedDefaultsBeforeWave27g
           ),
-          DEFAULT_BOARDS.advanced
+          advancedDefaultsBeforeWave27g
         ),
-        DEFAULT_BOARDS.advanced
+        advancedDefaultsBeforeWave27g
       ),
-      DEFAULT_BOARDS.advanced
-    )
+      advancedDefaultsBeforeWave27g
+    ),
+  17: state => migrateWave27gPictures(state, DEFAULT_BOARDS.advanced)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -296,7 +300,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 16,
+    version: 17,
     async migrate(state, version) {
       // redux-persist treats a fulfilled read as safe to write back, even for
       // valid JSON whose board slice cannot be used by the board reducer.

@@ -4,6 +4,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { checkAssets } = require('./check-symbol-transparency.cjs');
 const { checkAacReadability, report } = require('./check-aac-readability.cjs');
+const ledger = require('./aac-symbol-ledger.json');
 const { createHash } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
@@ -55,13 +56,18 @@ async function checkSvg() {
     const artifact = path.join(build, name.slice(1));
     if (!fs.existsSync(artifact) || !bytes.equals(fs.readFileSync(artifact))) issues.push(name + ' 构建文件缺失或与源码不符');
   }
+  for (const [file, record] of Object.entries(ledger.records)) {
+    if (record.wave27g?.outcome !== 'original_preferred') continue;
+    const url = file.slice('public'.length);
+    if (!cached.has(url)) issues.push(url + ' 缺少盲选胜出原图的预缓存登记');
+  }
   const libraryCount = assets.size;
-  // The six presentation-only illustrations are imported by webpack. They
+  // The presentation-only illustrations are imported by webpack. They
   // need the same visual checks, but must not change a user's gallery.
   const files = JSON.parse(read(path.join(build, 'asset-manifest.json'))).files;
   const guideDir = path.join(root, 'src/components/Board/BoardTour/illustrations');
   const icons = fs.readdirSync(guideDir).filter(name => name.endsWith('.svg'));
-  assert(icons.length >= 6, '引导插画不齐');
+  assert(icons.length >= 5, '引导插画不齐');
   for (const icon of icons) {
     const asset = files['static/media/' + icon];
     const file = path.join(guideDir, icon);
@@ -258,7 +264,7 @@ if (require.main === module) {
     ['⑥ 大字与热区', checkLayout],
     ['⑦ 弱网及离线语音', checkSpeech],
     ['⑧ 安全扫描', checkSecurity],
-    ['⑨ AAC 小图与补图台账', async () => report(await checkAacReadability({ build }))]
+    ['⑨ AAC 小图、补图台账与同义禁多图', async () => report(await checkAacReadability({ build }))]
   ]).then(code => { process.exitCode = code; });
 }
 

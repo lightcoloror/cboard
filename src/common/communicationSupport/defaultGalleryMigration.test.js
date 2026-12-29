@@ -2,6 +2,7 @@ import { createMigrate } from 'redux-persist';
 import { boardMigrations, createPersistenceContext } from '../../reducers';
 import {
   defaultsBeforeClinicPack,
+  defaultsBeforeWave27g,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateReviewedDefaultGallery,
@@ -132,14 +133,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 16 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 17 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(16);
+  expect(rootConfig.version).toBe(17);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -470,7 +471,7 @@ test('v14 -> v15, v13 -> v15, and v12 -> v15 upgrade all 13 Wave 10 tile IDs whi
     { ...upgradedFromV13, _persist: { version: 15, rehydrated: true } },
     16
   );
-  expect(upgradedFromV13To16.board.boards).toEqual(boards.advanced);
+  expect(upgradedFromV13To16.board.boards).toEqual(defaultsBeforeWave27g(boards.advanced));
   expect(boardMigrations[16](upgradedFromV13To16)).toBe(upgradedFromV13To16);
 
   for (const id of wave10Ids) {
@@ -542,7 +543,7 @@ test('v14 -> v15, v13 -> v15, and v12 -> v15 upgrade all 13 Wave 10 tile IDs whi
   stateV12._persist.version = 12;
   stateV12.board.boards = JSON.parse(JSON.stringify(v12Boards));
   const upgradedFromV12 = await createMigrate(boardMigrations)(stateV12, 16);
-  expect(upgradedFromV12.board.boards).toEqual(boards.advanced);
+  expect(upgradedFromV12.board.boards).toEqual(defaultsBeforeWave27g(boards.advanced));
   expect(boardMigrations[16](upgradedFromV12)).toBe(upgradedFromV12);
   const homePain = upgradedFromV12.board.boards
     .find(b => b.id === 'root')
@@ -900,4 +901,29 @@ test('P1-2 cross-version jump (v4 and v11 legacy-color installations -> v14) com
       migratedBody4.tiles.some(tile => tile.id === id)
     )
   ).toBe(true);
+});
+
+test('v17 changes Wave 27G stock images while preserving edited tiles and the draft', () => {
+  const state = legacy();
+  const stock = defaultsBeforeWave27g(boards.advanced);
+  const root = stock.find(board => board.id === 'root');
+  const clinic = stock.find(board => board.id === 'tyj-clinic-pack-v1');
+  const medical = stock.find(board => board.id === 'SkmWY6DhwpW');
+  const edited = { ...root.tiles.find(tile => tile.id === 'pi-home-dont-want'), label: '我的拒绝' };
+  state.board.boards = [
+    { ...root, tiles: root.tiles.map(tile => tile.id === edited.id ? edited : tile) },
+    clinic,
+    medical
+  ];
+  const migrated = boardMigrations[17](state);
+  const [newRoot, newClinic, newMedical] = migrated.board.boards;
+  expect(newRoot.tiles.find(tile => tile.id === edited.id)).toBe(edited);
+  expect(newClinic.tiles.find(tile => tile.id === 'pi-home-dont-want').image)
+    .toBe('/symbols/tuyujia/decline.svg');
+  expect(newClinic.tiles.find(tile => tile.id === 'tyj-clinic-dont-understand').image)
+    .toBe('/symbols/arasaac/picinterpreter-care/27363.png');
+  expect(newMedical.tiles.find(tile => tile.id === 'SJcnE0cTmqF-').image)
+    .toBe('/symbols/tuyujia/want.svg');
+  expect(migrated.board.output).toBe(state.board.output);
+  expect(boardMigrations[17](migrated)).toBe(migrated);
 });

@@ -7,7 +7,7 @@ const { analyzeLabel } = require('../src/common/communicationSupport/aacPictogra
 
 const guide = 'src/components/Board/BoardTour/illustrations/';
 const extraUses = new Map([
-  ['want.svg', ['要', '我要喝水']], ['decline.svg', ['不要']], ['rest-in-bed.svg', ['卧床休息']],
+  ['want.svg', ['我要喝水']], ['rest-in-bed.svg', ['卧床休息']],
   ['say-again.svg', ['再说一次']], ['stop-palm.svg', ['停止']], ['turn-in-bed.svg', ['翻身']],
   ['express.svg', ['表达']], ['generate.svg', ['生成']], ['keyboard.svg', ['键盘']],
   ['receive.svg', ['接收']], ['voice.svg', ['语音']]

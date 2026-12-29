@@ -33,7 +33,7 @@ test.each([
   ['P143', '妈妈我肚子饿了', ['change-state']],
   ['P147', '我发烧了咳嗽', ['fever', 'cough', 'change-state']],
   ['P151', '医生要给你检查。', ['medical-check']],
-  ['P160', '枕头高一点吗？', ['pillow', 'small-amount']],
+  ['P160', '枕头高一点吗？', ['pillow', 'little.svg']],
   ['P179', '茶杯掉了吗？', ['drop-item']],
   ['P200', '洗发水不能代表洗头', ['same']],
   ['P211', '我说不出话', ['cant-speak']],
@@ -43,12 +43,12 @@ test.each([
   ['P287', '你找不到杯子吗？', ['search-missing']],
   ['P309', '妈妈来了', ['change-state']],
   ['P310', '帮我吸痰', ['clinic-suction']],
-  ['P333', '要不要再吃一点？', ['more', 'small-amount']],
+  ['P333', '要不要再吃一点？', ['more', 'little.svg']],
   ['P201', '我不同意', ['not-right']],
-  ['P229', '请指给我看', ['point-show']],
+  ['P229', '请指给我看', ['6612.png']],
   ['P232', '我想喝水，也想吃面包', ['also-plus']],
   ['P026', '你头晕吗？', ['dizzy']],
-  ['P052', '这里有点疼，请叫医生。', ['small-amount']],
+  ['P052', '这里有点疼，请叫医生。', ['little.svg']],
   ['P065', '不想吃包子，还是把包子递给你？', ['baozi']],
   ['P080', '你不想吃馒头吗？', ['mantou']],
   ['P098', '我想用助行器', ['walking_frame']],
@@ -58,16 +58,16 @@ test.each([
   ['P285', '我想吃饭', ['dining-rice']],
   ['P294', '你想饮水定茶？', ['choice']],
   ['P338', '今天要复查。', ['medical-check']],
-  ['P346', '痛是一点点还是很痛？', ['small-amount', 'pain-scale-4-severe']],
+  ['P346', '痛是一点点还是很痛？', ['little.svg', 'pain-scale-4-severe']],
   ['P214', '我很开心', ['degree']],
   ['P050', '想要苹果', ['want', 'apple']],
   ['P061', '想水', ['want', 'water']],
   ['time', '稍等', ['later-clock']]
 ])('%s preserves the words and shows the intended picture', (_, text, expected) => {
   const { images, localSentence } = read(text);
-  expect(images).toEqual(expect.arrayContaining(expected.map(name => name + '.svg')));
+  expect(images).toEqual(expect.arrayContaining(expected.map(name => name.includes('.') ? name : name + '.svg')));
   expect(localSentence.replace(/。$/, '')).toBe(text.replace(/。$/, ''));
-  expect(images).not.toContain('little.svg');
+  expect(images).not.toContain('small-amount.svg');
   expect(images).not.toContain('repeat-action.svg');
 });
 

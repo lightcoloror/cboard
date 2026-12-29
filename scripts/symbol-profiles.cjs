@@ -50,6 +50,8 @@ const retained = {
   'mulberry/tuyujia-b1-only-two-waters.png': ['只喝两杯水', 'only two glasses of water', 'quantity'],
   'mulberry/tuyujia-b1-more-than-two-waters.png': ['不只两杯水', 'more than two glasses of water', 'quantity'],
   'mulberry/tuyujia-b1-only-a-water.png': ['只想喝杯水', 'just want a glass of water', 'quantity'],
+  'tuyujia/dont-want.svg': ['不要', 'do not want', 'core'],
+  'tuyujia/clinic/clinic-dont-understand.svg': ['听不懂', 'do not understand', 'repair'],
   'tuyujia/fill-up.svg': ['装满', 'fill up', 'actions'],
   'tuyujia/hold-phone.svg': ['拿手机', 'hold a mobile phone', 'actions']
 };
@@ -213,20 +215,25 @@ function buildProfiles() {
   for (const { src, id } of require('../src/api/mulberry-symbols.json')) {
     add({ image: src, labelKey: id, id }, 'mulberry-index');
   }
-  for (const [id, { zh, en, category, visualDescription }] of Object.entries(supplementalVectorSymbols)) {
-    const image = `/symbols/tuyujia/${id}.svg`;
-    const asset = profiles.get(image);
-    if (!asset) throw new Error('Missing bundled image: ' + image);
+  for (const [file, [label, english, communicationCategory]] of Object.entries(retained)) {
+    add({ image: '/symbols/' + file, id: file, label, english, communicationCategory }, 'retained');
+  }
+  for (const [id, { zh, en, category, visualDescription, image }] of Object.entries(supplementalVectorSymbols)) {
+    const vector = `/symbols/tuyujia/${id}.svg`;
+    const asset = profiles.get(vector);
+    if (!asset) throw new Error('Missing bundled image: ' + vector);
     asset.visualDescription = visualDescription;
-    add({ image, id, label: zh, english: en, communicationCategory: category }, 'supplemental');
+    const tile = { id, label: zh, english: en, communicationCategory: category };
+    add({ ...tile, image: vector }, image ? 'retained' : 'supplemental');
   }
   const boards = [...require('../src/api/boards.json').advanced, ...require('../src/api/corePicSeePal.json')];
   for (const board of boards) {
     const category = en[board.nameKey] || board.name;
     for (const tile of board.tiles) if (tile.image) add(tile, board.id, category);
   }
-  for (const [file, [label, english, communicationCategory]] of Object.entries(retained)) {
-    add({ image: '/symbols/' + file, id: file, label, english, communicationCategory }, 'retained');
+  for (const [id, { zh, en, category, image, terms }] of Object.entries(supplementalVectorSymbols)) {
+    if (image) add({ image, id, label: zh, english: en, communicationCategory: category,
+      communicationSynonyms: terms }, 'supplemental');
   }
   for (const asset of profiles.values()) {
     asset.multipleLabels = new Set(asset.senses.map(s => s.labels.zh)).size > 1;

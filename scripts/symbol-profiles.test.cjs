@@ -20,17 +20,24 @@ test('every bundled asset has attributed bilingual records, separate from privat
   }
 });
 
-test('catalogs supplemental vectors with project attribution and no board or review claims', () => {
-  for (const [id, { zh, en }] of Object.entries(supplementalVectorSymbols)) {
-    const asset = lookup(`tuyujia/${id}.svg`);
-    const supplemental = asset.senses.filter(sense => sense.usage === 'supplemental');
+test('catalogs each supplemental binding with its own attribution and keeps retired vectors', () => {
+  for (const [id, { zh, en, image }] of Object.entries(supplementalVectorSymbols)) {
+    const vector = lookup(`tuyujia/${id}.svg`);
+    const asset = image ? lookup(image.slice('/symbols/'.length)) : vector;
+    if (image) assert.ok(vector.senses.every(sense => sense.usage === 'retained'));
+    const supplemental = asset.senses.filter(sense => sense.usage === 'supplemental' && sense.tileId === id);
     assert.equal(supplemental.length, 1);
     const [sense] = supplemental;
     assert.equal(sense.usage, 'supplemental');
     assert.deepEqual(sense.labels, { zh, en });
-    assert.equal(sense.source.provider, 'tuyujia');
-    assert.equal(sense.source.originalId, id);
-    assert.equal(sense.source.sourceUrl, asset.image);
+    if (image) {
+      assert.equal(sense.source.provider, image.split('/')[2]);
+      assert.notEqual(sense.source.originalId, id);
+    } else {
+      assert.equal(sense.source.provider, 'tuyujia');
+      assert.equal(sense.source.originalId, id);
+      assert.equal(sense.source.sourceUrl, asset.image);
+    }
     assert.equal(sense.review.visual, 'unchecked');
   }
 });

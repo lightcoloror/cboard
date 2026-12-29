@@ -175,6 +175,13 @@
     "category": "core",
     "sha256": "fce2198c5a4f0d6c3b75eee2b308f8fea556c05879ef55f6cb37b0f0df897f94"
   },
+  "/symbols/tuyujia/decline.svg": {
+    "zh": "不要",
+    "en": "do not want",
+    "visualDescription": "人物转头并举掌拒绝，手掌右侧有杯子。",
+    "category": "core",
+    "sha256": "5dad29d207afe53bf2e52c37835cc592292e3a7004cd1a88fe75a7de686313b8"
+  },
   "/symbols/tuyujia/dont-want.svg": {
     "zh": "不要",
     "en": "do not want",

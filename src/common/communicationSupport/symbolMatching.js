@@ -844,7 +844,7 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
   const coreRefusal = catalog.find(
     item =>
       item.displayLabel === '不要' &&
-      item.tile.image === '/symbols/tuyujia/dont-want.svg'
+      ['/symbols/tuyujia/decline.svg', '/symbols/tuyujia/dont-want.svg'].includes(item.tile.image)
   );
   const registeredNames = getPersonalPersonTerms(catalog);
   // Reuse the existing person/category metadata and labels. User phrases and

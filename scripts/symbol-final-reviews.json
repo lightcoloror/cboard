@@ -1752,6 +1752,14 @@
         "usage": "card",
         "id": "G06-096-0155",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "supplemental",
+        "tileId": "point-show",
+        "usage": "supplemental",
+        "id": "wave27g-point-show",
+        "decision": "采用原图库图",
+        "addedAfterReview": true
       }
     ]
   },
@@ -36675,6 +36683,14 @@
         "usage": "card",
         "id": "G14-099-2691",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "supplemental",
+        "tileId": "small-amount",
+        "usage": "supplemental",
+        "id": "wave27g-small-amount",
+        "decision": "采用原图库图",
+        "addedAfterReview": true
       }
     ]
   },
@@ -59410,27 +59426,32 @@
         "usage": "card",
         "id": "G01-006-4404",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "BJ2lK6v3DaZ",
         "tileId": "B1AEEA5pm5tb",
         "usage": "card",
         "id": "G01-006-4405",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 7
       },
       {
         "boardId": "rypgFTD3wT-",
         "tileId": "HJTSECqTXqYZ",
         "usage": "card",
         "id": "G01-006-4406",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 8
       },
       {
         "boardId": "SkmWY6DhwpW",
         "tileId": "SJcnE0cTmqF-",
         "usage": "card",
         "id": "G01-006-4407",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 9
       }
     ]
   },
@@ -61683,6 +61704,14 @@
         "id": "G08-053-27363-retained",
         "decision": "留存原图",
         "addedAfterReview": true
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-dont-understand",
+        "usage": "card",
+        "id": "wave27g-tyj-clinic-dont-understand",
+        "decision": "采用原图库图",
+        "addedAfterReview": true
       }
     ],
     "priorUses": [
@@ -61948,6 +61977,30 @@
         "visual": "clear"
       },
       {
+        "boardId": "BJ2lK6v3DaZ",
+        "tileId": "B1AEEA5pm5tb",
+        "usage": "card",
+        "id": "wave27g-B1AEEA5pm5tb",
+        "decision": "合并为通用意愿图，待重画",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "rypgFTD3wT-",
+        "tileId": "HJTSECqTXqYZ",
+        "usage": "card",
+        "id": "wave27g-HJTSECqTXqYZ",
+        "decision": "合并为通用意愿图，待重画",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "SkmWY6DhwpW",
+        "tileId": "SJcnE0cTmqF-",
+        "usage": "card",
+        "id": "wave27g-SJcnE0cTmqF-",
+        "decision": "合并为通用意愿图，待重画",
+        "addedAfterReview": true
+      },
+      {
         "boardId": "pi-core-words-v1",
         "tileId": "pi-core-want",
         "usage": "card",
@@ -61979,6 +62032,16 @@
     "visualDescription": "左侧人物微侧转头并向右推出手掌拒绝，右上角有醒目的红底叉号徽标。",
     "visualNote": "Wave 10B 盲测定向换图：不要（/symbols/tuyujia/dont-want.svg），透明底粗黑描边纯矢量，无文字或红十字。",
     "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "tuyujia/dont-want.svg",
+        "usage": "retained",
+        "id": "wave27g-retained-dont-want",
+        "decision": "旧图留存",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "root",
         "tileId": "pi-home-dont-want",
@@ -62231,6 +62294,16 @@
     "sha256": "df95a26f258c8cfba4a70026c21fb221970757eb5c7fe6a3a0138b7de431db7e",
     "visualDescription": "侧脸人耳旁声波线穿过禁止斜杠徽标并连接问号气泡，透明背景。",
     "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "tuyujia/clinic/clinic-dont-understand.svg",
+        "usage": "retained",
+        "id": "wave27g-retained-clinic-dont-understand",
+        "decision": "旧图留存",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tyj-clinic-pack-v1",
         "tileId": "tyj-clinic-dont-understand",

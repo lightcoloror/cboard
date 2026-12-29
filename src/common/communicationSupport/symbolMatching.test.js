@@ -1258,7 +1258,7 @@ describe('Wave 10B symbolMatching enhancements and anti-regression guards', () =
     ).toBe('/symbols/tuyujia/back-ache.svg');
   });
 
-  test('blocks legacy 11595/37160 drawings, binds dont-want.svg and want.svg, and keeps bare 不/想妈妈 boundaries intact', () => {
+  test('blocks legacy 11595/37160 drawings, binds decline.svg and want.svg, and keeps bare 不/想妈妈 boundaries intact', () => {
     const legacyCoreBoard = [
       {
         id: 'legacy-core',
@@ -1301,7 +1301,7 @@ describe('Wave 10B symbolMatching enhancements and anti-regression guards', () =
       intl
     });
     expect(findMatch(dontGoOut, '不要')?.tile?.tile.image).toBe(
-      '/symbols/tuyujia/dont-want.svg'
+      '/symbols/tuyujia/decline.svg'
     );
 
     const noPain = matchTextToCommunicationTiles('我不痛', boards, { intl });

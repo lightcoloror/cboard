@@ -4,6 +4,7 @@ const boards = require('./src/api/boards.json');
 const emergencyPictograms = require('./src/common/communicationSupport/emergencyPictograms.json');
 const updates = require('./src/common/communicationSupport/reviewedPictureUpdates.json');
 const corePicSeePal = require('./src/api/corePicSeePal.json');
+const supplementalVectorSymbols = require('./src/common/communicationSupport/supplementalVectorSymbols.cjs');
 
 const PRECACHE_LOCALE_PATTERN = /^(?:zh(?:-(?:CN|HK|TW|Hans|Hant))?|en(?:-US)?)$/i;
 const TRANSLATION_ANCHORS = [
@@ -300,7 +301,10 @@ function createSwPrecacheConfig(options = {}) {
         'water'
       ].map(name => `${currentBuildPrefix}symbols/mulberry/${name}.svg`),
       `${currentBuildPrefix}symbols/arasaac/i_am_pain.png`,
-      ...boardImages
+      ...boardImages,
+      ...Object.values(supplementalVectorSymbols)
+        .filter(({ image }) => image)
+        .map(({ image }) => currentBuildPath + image)
     ],
     // Include the main application bundle in a cold offline navigation.
     maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,

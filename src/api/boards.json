@@ -40,14 +40,14 @@
         {
           "label": "不要",
           "vocalization": "不要",
-          "image": "/symbols/tuyujia/dont-want.svg",
+          "image": "/symbols/tuyujia/decline.svg",
           "id": "pi-home-dont-want",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "不想,不需要,不用",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "dont-want"
+          "pictogramOriginalId": "decline"
         },
         {
           "label": "帮帮我",
@@ -4239,7 +4239,7 @@
         },
         {
           "labelKey": "cboard.symbol.iNeed",
-          "image": "/symbols/mulberry/want_,_to.svg",
+          "image": "/symbols/tuyujia/want.svg",
           "id": "B1AEEA5pm5tb",
           "backgroundColor": "#DCF2E1"
         },
@@ -4340,7 +4340,7 @@
       "tiles": [
         {
           "labelKey": "cboard.symbol.iNeed",
-          "image": "/symbols/mulberry/want_,_to.svg",
+          "image": "/symbols/tuyujia/want.svg",
           "id": "HJTSECqTXqYZ",
           "backgroundColor": "#DCF2E1"
         },
@@ -5063,7 +5063,7 @@
         },
         {
           "labelKey": "cboard.symbol.iNeed",
-          "image": "/symbols/mulberry/want_,_to.svg",
+          "image": "/symbols/tuyujia/want.svg",
           "id": "SJcnE0cTmqF-",
           "backgroundColor": "#DCF2E1"
         },
@@ -6658,14 +6658,14 @@
         {
           "label": "不要",
           "vocalization": "不要",
-          "image": "/symbols/tuyujia/dont-want.svg",
+          "image": "/symbols/tuyujia/decline.svg",
           "id": "pi-home-dont-want",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "不想,不需要,不用",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "dont-want"
+          "pictogramOriginalId": "decline"
         },
         {
           "label": "帮帮我",
@@ -7509,14 +7509,14 @@
         {
           "label": "不要",
           "vocalization": "不要",
-          "image": "/symbols/tuyujia/dont-want.svg",
+          "image": "/symbols/tuyujia/decline.svg",
           "id": "pi-home-dont-want",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "不想,不需要,不用",
           "communicationCategory": "core",
           "communicationExcludeTokens": "要不要",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "dont-want"
+          "pictogramOriginalId": "decline"
         },
         {
           "id": "tyj-clinic-pause",
@@ -7547,12 +7547,12 @@
           "label": "听不懂",
           "vocalization": "我听不懂",
           "standaloneVocalization": true,
-          "image": "/symbols/tuyujia/clinic/clinic-dont-understand.svg",
+          "image": "/symbols/arasaac/picinterpreter-care/27363.png",
           "backgroundColor": "#FADAD8",
           "communicationCategory": "repair",
           "communicationSynonyms": "没听懂,不明白,不懂",
-          "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "clinic-dont-understand"
+          "pictogramProvider": "arasaac",
+          "pictogramOriginalId": "27363"
         },
         {
           "id": "tyj-clinic-explain",

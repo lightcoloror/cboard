@@ -91,6 +91,8 @@ module.exports = {
     visualDescription: '打开的长形眼镜盒露出镜腿和镜片'
   },
   'small-amount': {
+    image: '/symbols/mulberry/little.svg',
+    terms: ['一点', '一点点', '有点'],
     zh: '一点',
     en: 'small amount',
     category: 'grammar',
@@ -115,6 +117,8 @@ module.exports = {
     visualDescription: '手掌平推拒绝和单一斜叉'
   },
   'point-show': {
+    image: '/symbols/arasaac/picinterpreter-care/6612.png',
+    terms: ['指给我看', '请指给我看'],
     zh: '指给我看',
     en: 'point it out',
     category: 'actions',

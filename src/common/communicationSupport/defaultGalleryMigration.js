@@ -1,6 +1,30 @@
 import isEqual from 'lodash/isEqual';
 import pictureUpdates from './reviewedPictureUpdates.json';
 
+const previousNeedPicture = {
+  version: 17,
+  previous: '/symbols/mulberry/want_,_to.svg'
+};
+const wave27gPictureUpdates = {
+  B1AEEA5pm5tb: previousNeedPicture,
+  HJTSECqTXqYZ: previousNeedPicture,
+  'SJcnE0cTmqF-': previousNeedPicture,
+  'pi-home-dont-want': {
+    version: 17,
+    previous: '/symbols/tuyujia/dont-want.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'dont-want' }
+  },
+  'tyj-clinic-dont-understand': {
+    version: 17,
+    previous: '/symbols/tuyujia/clinic/clinic-dont-understand.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'clinic-dont-understand' }
+  }
+};
+export const defaultsBeforeWave27g = defaults =>
+  defaults.map(board => templateBeforeReview(board, 17, wave27gPictureUpdates));
+export const migrateWave27gPictures = (state, defaults) =>
+  migrateReviewedPictures(state, defaults, 17, wave27gPictureUpdates);
+
 // Add a reviewed supplement through redux-persist's existing migration. Never
 // merge a default tile over a user's same-ID tile or rewrite a saved record.
 export const REVIEWED_GALLERY_BOARD_ID = 'tuyujia-reviewed-common-v1';
@@ -70,8 +94,8 @@ function priorSpokenTile(tile) {
 // Older migrations match their original stock tile layouts.
 export function defaultsBeforeClinicPack(defaults) {
   if (!Array.isArray(defaults)) return defaults;
-  return defaults
-    .filter(board => board && board.id !== CLINIC_PACK_BOARD_ID)
+  return defaultsBeforeWave27g(defaults.filter(Boolean))
+    .filter(board => board.id !== CLINIC_PACK_BOARD_ID)
     .map(board => {
       const preV16 = templateBeforeReview(board, 16);
       if (preV16.id !== 'root' && preV16.id !== 'SkmWY6DhwpW') return preV16;
@@ -296,11 +320,11 @@ export function migrateDownstairsAndColdDrink(
 
 // Reconstruct the pre-review data without guessing from labels or translating
 // user content. A missing prior image identifies an addition, never a deletion.
-function templateBeforeReview(board, version = 6) {
+function templateBeforeReview(board, version = 6, updates = pictureUpdates) {
   if (!board) return board;
   const tiles = board.tiles.flatMap(tile => {
     if (version <= 11 && tile.id === MEDICAL_LINK_ID) return [];
-    const update = pictureUpdates[tile.id];
+    const update = updates[tile.id];
     if (!update || (update.version || 6) < version) return [tile];
     if (!update.previous) return [];
     const original = { ...tile, image: update.previous };
@@ -368,7 +392,7 @@ export function defaultsBeforeWave10Pictures(defaults) {
   return defaults.map(board => templateBeforeReview(board, 15));
 }
 
-export function migrateReviewedPictures(state, defaults, version = 6) {
+export function migrateReviewedPictures(state, defaults, version = 6, updates = pictureUpdates) {
   const boards = state?.board?.boards;
   if (!Array.isArray(boards)) return state;
   const updated = boards.map(board => {
@@ -378,12 +402,12 @@ export function migrateReviewedPictures(state, defaults, version = 6) {
     )
       return board;
     const current = defaults.find(item => item.id === board.id);
-    const template = templateBeforeReview(current, Math.max(9, version + 1));
+    const template = templateBeforeReview(current, Math.max(9, version + 1), updates);
     const applies = id =>
-      pictureUpdates[id] && (pictureUpdates[id].version || 6) === version;
+      updates[id] && (updates[id].version || 6) === version;
     if (!template || !template.tiles.some(tile => applies(tile.id)))
       return board;
-    const previous = templateBeforeReview(template, version);
+    const previous = templateBeforeReview(template, version, updates);
     if (
       version === 6 &&
       !board.grid &&
@@ -396,7 +420,7 @@ export function migrateReviewedPictures(state, defaults, version = 6) {
     // (or v14 stock pastel variant when upgrading to v15).
     // Never append to a custom layout, restore a deletion or touch the draft.
     const tiles = board.tiles.map(tile => {
-      if (!applies(tile?.id) || !pictureUpdates[tile.id].previous) return tile;
+      if (!applies(tile?.id) || !updates[tile.id].previous) return tile;
       const original = previous.tiles.find(item => item.id === tile.id);
       if (
         !isStockTileModuloColor(tile, original) &&
