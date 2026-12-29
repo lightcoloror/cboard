@@ -557,3 +557,40 @@ it('restores stable IDs and pending operations offline without restoring authori
     previewCareArchive(await zip.generateAsync({ type: 'uint8array' }), null)
   ).rejects.toThrow('校验');
 });
+
+it('preserves local messages and flushes exactly one queued change on each of 100 reconnects', async () => {
+  const { createCommunicationRepository } = require('./repository');
+  const disk = new Map();
+  const repo = createCommunicationRepository({ storage: {
+    getItem: key => disk.get(key) ?? null,
+    setItem: (key, value) => disk.set(key, value)
+  } });
+  let online = true;
+  const received = [];
+  const clientSync = client(async (path, method, op) => {
+    if (!online) throw new Error('offline');
+    if (method === 'GET') return { ...snapshot, resources: [] };
+    received.push(op);
+    return { resource: { kind: op.kind, id: op.resourceId, version: 1, value: op.value } };
+  });
+  await clientSync.init();
+  await clientSync.sync();
+  const expected = [];
+  for (let i = 0; i < 100; i++) {
+    online = false;
+    const id = 'round-' + i;
+    expected.push(id);
+    repo.appendCommunicationHistory({ id, direction: 'express', sentence: id, createdAt: 1000 + i });
+    await clientSync.edit('tile', id, { label: id });
+    await expect(clientSync.sync()).rejects.toThrow('offline');
+    expect(clientSync.archive().queue.map(op => op.resourceId)).toEqual([id]);
+    online = true;
+    await Promise.all([clientSync.sync(), clientSync.sync()]);
+    expect(clientSync.archive().queue).toEqual([]);
+    expect(received.map(op => op.resourceId)).toEqual(expected);
+    // History intentionally retains the latest 50, never uploaded by Care.
+    expect(repo.loadCommunicationHistory().map(row => row.id).sort())
+      .toEqual(expected.slice(-50).sort());
+  }
+  expect(new Set(received.map(op => op.operationId)).size).toBe(100);
+}, 30000);

@@ -1,5 +1,8 @@
 import JSZipUtils from 'jszip-utils';
 import JSZip from 'jszip';
+import { prepareContent } from 'jszip/lib/utils';
+import ZipEntries from 'jszip/lib/zipEntries';
+import { utf8decode } from 'jszip/lib/utf8';
 import shortid from 'shortid';
 import { IMPORT_PATHS, CBOARD_EXT_PREFIX } from './Import.constants';
 import API from '../../../api';
@@ -32,6 +35,23 @@ function toCamelCase(scString = '') {
   return scString.replace(find, convertFn);
 }
 
+// JSZip's public file map has already collapsed duplicate names. Check
+// the original directory before allowing it to create that map.
+async function readBoardArchive(data) {
+  const bytes = await prepareContent('OBZ', data, true, false, false);
+  const directory = new ZipEntries({ decodeFileName: utf8decode });
+  directory.load(bytes);
+  const seen = new Set();
+  for (const { fileNameStr: name } of directory.files) {
+    const path = name.replace(/\/+/g, '/').replace(/\/$/, '');
+    if (!path || path.startsWith('/') || /[\\:]/.test(name) || name.includes('\0') ||
+        path.split('/').some(part => part === '.' || part === '..') ||
+        seen.has(path)) throw new TypeError(INVALID_OPEN_BOARD_ERROR);
+    seen.add(path);
+  }
+  return JSZip.loadAsync(bytes);
+}
+
 async function readZip(file) {
   const zipBlob = await new Promise(resolve => {
     const reader = new FileReader();
@@ -57,7 +77,7 @@ async function readZip(file) {
       if (err) {
         resolve(err);
       } else {
-        resolve(JSZip.loadAsync(data));
+        resolve(readBoardArchive(data));
       }
     });
   });

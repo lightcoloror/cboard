@@ -768,8 +768,10 @@ export async function openboardExportOneAdapter(board, intl) {
   });
 
   if (content) {
-    // TODO: Remove illegal characters from the board name.
-    const prefix = getDatetimePrefix() + board.name + ' ';
+    const safeName = Array.from(String(board.name || ''))
+      .filter(ch => ch.charCodeAt(0) >= 32 && !'/\\:*?"<>|'.includes(ch))
+      .join('').trim().replace(/[. ]+$/, '');
+    const prefix = getDatetimePrefix() + (safeName || 'board') + ' ';
     if (isAndroid() || isIOS()) {
       requestCvaWritePermissions();
       writeCvaFile('Download/' + prefix + 'board.obf', content);

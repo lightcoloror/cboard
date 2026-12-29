@@ -138,3 +138,12 @@ describe('Open Board communication metadata export', () => {
     expect(await archive.file(sound.path).async('text')).toBe('ID3');
   });
 });
+
+test('single board download keeps Unicode without filename punctuation', async () => {
+  const name = '喝水/\\:*?"<>|家人';
+  await require('./Export.helpers').openboardExportOneAdapter(
+    { id: 'daily', name, tiles: [{ id: 't', label: '水' }] },
+    { locale: 'zh-CN', formatMessage: ({ id }) => id }
+  );
+  expect(require('file-saver').saveAs.mock.calls.at(-1)[1]).toMatch(/喝水家人 board\.obf$/);
+});

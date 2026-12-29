@@ -551,11 +551,23 @@ describe('Open Board import compatibility', () => {
     }
   );
 
+  test.each(['../a.png', 'nested/../a.png', 'a\\b.png', 'a\0b.png', '/a.png', 'C:/a.png', '/重名.png'])(
+    'rejects invalid or duplicate archive names %s', async name => {
+      const zip = new JSZip();
+      zip.file('images/重名.png', 'a', { createFolders: false });
+      const path = name === '/重名.png' ? 'images/' + name : name;
+      zip.file(path, 'b', { createFolders: false });
+      const data = await zip.generateAsync({ type: 'uint8array' });
+      JSZipUtils.getBinaryContent.mockImplementation((url, cb) => cb(null, data));
+      await expect(obzImportAdapter(createObzFile(), {}, [])).rejects.toThrow(/Invalid/);
+    }
+  );
+
   test('imports valid OBZ boards while skipping malformed board entries', async () => {
     const archive = new JSZip();
     archive.file('sounds/water.mp3', 'ID3');
     archive.file(
-      'boards/daily-needs.obf',
+      'boards/照护/日常.obf',
       JSON.stringify({
         format: 'open-board-0.1',
         id: 'daily-needs',
