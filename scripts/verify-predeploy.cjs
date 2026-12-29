@@ -36,6 +36,13 @@ function precachePaths(worker) {
   return new Set(JSON.parse(manifest[1]).map(([url]) => '/' + url.replace(/^\.?\//, '')));
 }
 
+function checkBundledModules(files) {
+  assert(files && files['main.js'], '缺少构建主入口');
+  for (const url of Object.values(files)) {
+    assert.doesNotMatch(url, /\.cjs(?:$|[?#])/i, 'CommonJS 模块被打包成静态资源地址：' + url);
+  }
+}
+
 async function checkSvg() {
   const assets = new Map();
   const publicDir = path.join(root, 'public');
@@ -256,7 +263,10 @@ async function runChecks(checks, log = console.log) {
 
 if (require.main === module) {
   runChecks([
-    ['① 构建产物干净度', () => checkHtml(read(path.join(build, 'index.html')))],
+    ['① 构建产物干净度', () => {
+      checkBundledModules(JSON.parse(read(path.join(build, 'asset-manifest.json'))).files);
+      return checkHtml(read(path.join(build, 'index.html')));
+    }],
     ['② SVG 资产与登记', checkSvg],
     ['③ 语义及用药安全', checkSemantics],
     ['④ 崩溃自救与合规', checkRecovery],
@@ -268,4 +278,4 @@ if (require.main === module) {
   ]).then(code => { process.exitCode = code; });
 }
 
-module.exports = { checkHtml, precachePaths, runChecks };
+module.exports = { checkHtml, precachePaths, checkBundledModules, runChecks };

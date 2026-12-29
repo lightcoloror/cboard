@@ -3,6 +3,7 @@ import {
   activate,
   blockRemoteHttpRequests,
   completeCommunicationOnboarding,
+  expectFirstBoardGuide,
   installBrowserTtsHarness,
   openCaregiverTools,
   openPatientExpression,
@@ -65,9 +66,7 @@ test.describe('Production offline - communication support', () => {
     await installBrowserTtsHarness(page);
     await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
 
-    await expect(
-      page.getByRole('dialog', { name: '欢迎使用图语家' })
-    ).toBeVisible();
+    await expectFirstBoardGuide(page);
     await expect(page.locator('#communication-expression-panel')).toHaveCount(
       0
     );

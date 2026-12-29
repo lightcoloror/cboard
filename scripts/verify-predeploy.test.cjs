@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { checkHtml, precachePaths, runChecks } = require('./verify-predeploy.cjs');
+const { checkHtml, precachePaths, checkBundledModules, runChecks } = require('./verify-predeploy.cjs');
 const { hasRedCrossOnLightGround } = require('./red-cross-on-light-ground.cjs');
 
 const viewport = '<meta content="width=device-width, viewport-fit=cover" name="viewport">';
@@ -53,4 +53,14 @@ test('reports each result and returns nonzero if any check fails', async () => {
     '[predeploy] 1/2 PASS'
   ]);
   assert.equal(await runChecks([['only', () => 'verified']], () => {}), 0);
+});
+
+test('rejects CommonJS maps emitted as static URLs instead of bundled modules', () => {
+  const files = { 'main.js': '/static/js/main.js', 'guide.svg': '/static/media/guide.svg' };
+  checkBundledModules(files);
+  for (const name of ['supplementalImageBindings', 'supplementalVectorSymbols']) {
+    assert.throws(() => checkBundledModules({
+      ...files, [name + '.cjs']: '/static/media/' + name + '.1234.cjs'
+    }), /CommonJS/);
+  }
 });

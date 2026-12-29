@@ -60,22 +60,27 @@ export async function dismissBoardTour(page, useTouch) {
   }
 }
 
-// Fresh guest contexts use the board tour and inline receiver. Care profiles
-// still expose the distinct dialog workflow exercised by the history spec.
+// New guests start on the board. Care profiles still use a separate dialog.
+export async function expectFirstBoardGuide(page) {
+  const guide = page.locator('.BoardTour[data-step="first"]');
+  await expect(guide).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.Tile--guide .GuideHand')).toBeVisible();
+  await expect(guide.getByRole('button', { name: '再听一遍' })).toBeVisible();
+  return guide;
+}
+
 export async function openFreshOfflineReceiver(page, useTouch) {
-  const welcome = page.getByRole('dialog', { name: '欢迎使用图语家' });
-  await expect(welcome).toBeVisible();
-  await activate(
-    welcome.getByRole('button', { name: /我想让对方听懂/ }),
-    useTouch
-  );
-  await expect(welcome).toBeHidden();
+  const guide = await expectFirstBoardGuide(page);
+  await activate(guide.getByRole('button', { name: '先不用了' }), useTouch);
+  await expect(guide).toHaveCount(0);
+  const direction = page.locator('.Board__directionBtn');
+  await expect(direction).toHaveAccessibleName('我说，出图给他看');
+  await activate(direction, useTouch);
   const receiver = page.getByRole('region', { name: '我说，出图给他看工作区' });
   await expect(receiver).toBeVisible();
-  await expect(page.locator('#boardCoreModeSwitch')).toHaveAttribute(
-    'aria-checked',
-    'true'
-  );
+  await expect(direction).toHaveAccessibleName('他点图，帮他说');
+  await expect(page.locator('.Board--receiveMode')).toBeVisible();
   await expect(page.locator('.App__offlineStatus')).toHaveAttribute(
     'data-offline-status',
     'ready'

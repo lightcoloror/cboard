@@ -9,6 +9,20 @@ module.exports = {
       extensions: ['.web.js', '.mjs', '.js', '.json', '.web.jsx', '.jsx']
     },
     configure: (webpackConfig, { env, paths }) => {
+      // CRA's fallback emits .cjs imports as file URLs. The browser needs the
+      // same CommonJS pictogram maps that the Node catalog and tests consume.
+      const rules = webpackConfig.module.rules.find(rule =>
+        Array.isArray(rule.oneOf)
+      );
+      if (!rules) {
+        throw new Error('Missing CRA module rules for CommonJS sources');
+      }
+      rules.oneOf.unshift({
+        test: /\.cjs$/,
+        include: path.resolve(__dirname, 'src'),
+        type: 'javascript/auto'
+      });
+
       if (env === 'production') {
         const html = webpackConfig.plugins.find(
           plugin => plugin?.constructor?.name === 'HtmlWebpackPlugin'
