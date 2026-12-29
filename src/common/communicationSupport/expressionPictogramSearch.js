@@ -15,9 +15,12 @@ export const EXPRESSION_PICTOGRAM_MATCH_TYPES = Object.freeze({
 const STOCK_REQUEST_VARIANTS = new Map(
   [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal]
     .flatMap(board => board.tiles)
-    .filter(tile => tile.id === 'pi-core-want' ||
-      (['cboard.symbol.iWant', 'cboard.symbol.iNeed'].includes(tile.labelKey) &&
-        tile.image === '/symbols/mulberry/want_,_to.svg'))
+    // Reviewed artwork can change without changing a stock request's meaning.
+    .filter(
+      tile =>
+        tile.id === 'pi-core-want' ||
+        ['cboard.symbol.iWant', 'cboard.symbol.iNeed'].includes(tile.labelKey)
+    )
     .map(tile => [tile.id, tile])
 );
 

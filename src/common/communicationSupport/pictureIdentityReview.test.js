@@ -1,4 +1,8 @@
 import boards from '../../api/boards.json';
+import {
+  defaultsBeforeWave27g,
+  migrateWave27gPictures
+} from './defaultGalleryMigration';
 import zh from '../../translations/zh-CN.communication';
 import {
   buildCommunicationTileCatalog,
@@ -91,17 +95,33 @@ test.each(legacyHelpImages)(
 );
 
 test('keeps the corrected legacy drawings and matches the shared core desire picture', () => {
-  const tiles = boards.advanced
-    .flatMap(board => board.tiles)
-    .filter(tile => tile.labelKey === 'cboard.symbol.iNeed');
-  expect(tiles).toHaveLength(3);
-  expect(
-    tiles.every(tile => tile.image === '/symbols/mulberry/want_,_to.svg')
-  ).toBe(true);
+  const expectNeedPictures = (list, image) => {
+    const tiles = list
+      .flatMap(board => board.tiles)
+      .filter(tile => tile.labelKey === 'cboard.symbol.iNeed');
+    expect(tiles.map(tile => tile.id).sort()).toEqual([
+      'B1AEEA5pm5tb',
+      'HJTSECqTXqYZ',
+      'SJcnE0cTmqF-'
+    ]);
+    for (const tile of tiles) expect(tile.image).toBe(image);
+  };
+  const previous = defaultsBeforeWave27g(boards.advanced);
+  expectNeedPictures(previous, '/symbols/mulberry/want_,_to.svg');
+  const current = '/symbols/tuyujia/want.svg';
+  expectNeedPictures(boards.advanced, current);
+  const migrated = migrateWave27gPictures(
+    { board: { boards: previous } },
+    boards.advanced
+  );
+  expectNeedPictures(migrated.board.boards, current);
+  expect(migrateWave27gPictures(migrated, boards.advanced)).toBe(migrated);
+
   const state = buildReceiverLoopState('我要杯子', boards.advanced, { intl });
-  expect(
-    state.reviewItems.find(item => item.token === '要').tile.tile.image
-  ).toBe('/symbols/tuyujia/want.svg');
+  expect(state.reviewItems.find(item => item.token === '要').tile.tile).toMatchObject({
+    id: 'pi-home-want',
+    image: current
+  });
 });
 
 test.each([

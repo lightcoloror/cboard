@@ -30,6 +30,21 @@ test.each(['想', '想要', '需要', '要'])('uses the core request picture for
   });
 });
 
+test('keeps a need card without the core suggestion and after a personal edit', () => {
+  const board = defaults.find(item =>
+    item.tiles.some(tile => tile.labelKey === 'cboard.symbol.iNeed')
+  );
+  const stock = board.tiles.find(tile => tile.labelKey === 'cboard.symbol.iNeed');
+  const search = boards =>
+    searchExpressionPictograms(boards, '需要', { intl }).matches.map(item => item.tile);
+  expect(search([board])).toContainEqual(stock);
+
+  const edited = { ...stock, backgroundColor: '#134267' };
+  const choices = search([defaults[0], { ...board, tiles: [edited] }]);
+  expect(choices).toContainEqual(expect.objectContaining(want));
+  expect(choices).toContainEqual(edited);
+});
+
 test.each(['想妈妈', '不要水', '帮帮我'])('keeps %s outside the affirmative request sense', text => {
   const { matches } = matchTextToCommunicationTiles(text, defaults, { intl });
   expect(matches.map(match => match.token).join('')).toBe(text);
