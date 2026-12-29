@@ -144,7 +144,13 @@ if (process.env.TYJ_AAC_API) {
           expect(requests).toBe(0);
         }
       },
-      900000
+      // On slow disks the native SQLite writer alone can take over 15 minutes
+      // for 1,000 boards. Keep the default budget for every other run.
+      format === 'touchchat' &&
+      (process.env.TYJ_AAC_MODE || 'verify') === 'verify' &&
+      process.env.TYJ_AAC_SLOW_DISK === '1'
+        ? 1800000
+        : 900000
     );
   }
 }
