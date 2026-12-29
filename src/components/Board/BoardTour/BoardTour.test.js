@@ -302,3 +302,55 @@ test('a full personal library refuses the new photo and retains every prior entr
   expect(() => saveGuidePhoto({ scope: photoScope(), entry }, 'root', '杯子')).toThrow(RangeError);
   expect(loadPersonalImageRuntime().preferences).toEqual(before);
 });
+test('blocked playback has a visible cue and highlighted replay', () => {
+  const Controls = require('./BoardTour').GuideControls;
+  wrapper = mount(<Controls blocked replay={jest.fn()} close={jest.fn()} />);
+  expect(wrapper.find('[role="status"]').hasClass('BoardTour__blocked')).toBe(true);
+  expect(wrapper.find('button').first().hasClass('BoardTour__retry')).toBe(true);
+});
+
+test('foreground resumes practice even when narration never settles', () => {
+  playStaticMandarin.mockReturnValueOnce(new Promise(() => {}));
+  wrapper = mount(<BoardTour {...props} stage="demo" />);
+  const hidden = jest.spyOn(document, 'hidden', 'get');
+  try {
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    act(() => { jest.advanceTimersByTime(3400); });
+    expect(props.onStage).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(props.onStage).toHaveBeenCalledWith('practice');
+  } finally { hidden.mockRestore(); }
+});
+
+test('ignore repeated taps on the same button for 350ms', () => {
+  wrapper = mount(<BoardTour {...props} />);
+  const close = wrapper.find('.BoardTour__controls button').last();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(1000);
+  try {
+    close.simulate('click');
+    clock.mockReturnValue(1349);
+    close.simulate('click');
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    clock.mockReturnValue(1350);
+    close.simulate('click');
+    expect(props.onClose).toHaveBeenCalledTimes(2);
+  } finally { clock.mockRestore(); }
+});
+
+test('photo captions can be filled without typing', async () => {
+  const prepare = jest.spyOn(require('./photoCard'), 'prepareGuidePhoto')
+    .mockResolvedValue({ entry: { image: 'sample.png' } });
+  try {
+    wrapper = mount(<BoardTour {...props} stage="photo" allowPhoto />);
+    await act(async () => {
+      wrapper.find('input[type="file"]').simulate('change', { target: { files: [{}] } });
+    });
+    wrapper.update();
+    for (const word of ['喝水', '疼', '上厕所', '呼叫家人']) {
+      wrapper.find('button').filterWhere(item => item.text() === word).simulate('click');
+      expect(wrapper.find('#guide-caption').prop('value')).toBe(word);
+    }
+  } finally { prepare.mockRestore(); }
+});

@@ -17,7 +17,7 @@ export function GuideControls({ replay, close, blocked }) {
   return (
     <div className="BoardTour__controls">
       <Scannable>
-        <button type="button" onClick={replay} aria-label="再听一遍">
+        <button type="button" className={blocked ? 'BoardTour__retry' : undefined} onClick={replay} aria-label="再听一遍">
           <span className="GuideActionIcon GuideActionIcon--sound"><ActionScene kind="sound" width={42} /></span>
           <span>再听一遍</span>
         </button>
@@ -28,7 +28,7 @@ export function GuideControls({ replay, close, blocked }) {
           <span>先不用了</span>
         </button>
       </Scannable>
-      {blocked && <span className="BoardTour__visuallyHidden" role="status">声音未播放，请点再听一遍</span>}
+      {blocked && <span className="BoardTour__blocked" role="status">声音未播放，请点再听一遍</span>}
     </div>
   );
 }
@@ -53,6 +53,17 @@ const BoardTour = forwardRef(function BoardTour({
 }, ref) {
   const { play, stop, blocked } = useGuideVoice(volume);
   const turn = useRef(0);
+  const taps = useRef(new WeakMap());
+  const guardTap = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const now = Date.now();
+    const last = taps.current.get(button);
+    if (last?.stage === stage && now >= last.time && now - last.time < 350) {
+      event.preventDefault();
+      event.stopPropagation();
+    } else taps.current.set(button, { stage, time: now });
+  };
   const timer = useRef(null);
   const title = useRef(null);
   const photoPrompt = useRef(null);
@@ -96,6 +107,15 @@ const BoardTour = forwardRef(function BoardTour({
     if (stage !== 'photo' || !allowPhoto) photoPrompt.current = null;
     if (stage !== 'first') title.current?.focus({ preventScroll: true });
     if (stage === 'demo') {
+      let hidden = document.hidden;
+      const resume = () => {
+        if (document.hidden) hidden = true;
+        else if (hidden && active === turn.current) {
+          interrupt();
+          onStage('practice');
+        }
+      };
+      document.addEventListener('visibilitychange', resume);
       // The animated hand travels while the example is introduced. Only
       // pronounce a known, safe stock word. Never synthesize a user's draft.
       let narrated = false;
@@ -110,6 +130,10 @@ const BoardTour = forwardRef(function BoardTour({
       // A slow device or long narration must not be cut short by the hand.
       play(prompt, () => { narrated = true; demonstrate(); });
       timer.current = setTimeout(() => { arrived = true; demonstrate(); }, 3300);
+      return () => {
+        document.removeEventListener('visibilitychange', resume);
+        interrupt();
+      };
     } else {
       play(photoPrompt.current || prompt);
     }
@@ -127,7 +151,7 @@ const BoardTour = forwardRef(function BoardTour({
   };
 
   return (
-    <section className="BoardTour" aria-labelledby="board-guide-heading"
+    <section onClickCapture={guardTap} className="BoardTour" aria-labelledby="board-guide-heading"
       data-step={stage} data-touching={touching || undefined}>
       <h2 id="board-guide-heading" tabIndex={-1} ref={title} aria-live="polite">
         {failed && <ExpressImeIcon kind="muteToPicture" size={44} />}
@@ -165,6 +189,7 @@ const BoardTour = forwardRef(function BoardTour({
       {stage === 'photo' && (
         <PhotoStep key={boardId} boardId={boardId} allowed={allowPhoto}
           onSaved={onSaved} announce={message => {
+            taps.current = new WeakMap();
             photoPrompt.current = message;
             play(message);
           }} />

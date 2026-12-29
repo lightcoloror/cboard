@@ -68,8 +68,14 @@ export default function PhotoStep({ boardId, allowed, onSaved, announce }) {
       </button>
       {draft && <>
         <label htmlFor="guide-caption">点这张照片时，说什么？</label>
-        <input id="guide-caption" autoComplete="off" maxLength={40}
-          value={label} onChange={event => setLabel(event.target.value)} required />
+        <div className="BoardTour__words">
+          {['喝水', '疼', '上厕所', '呼叫家人'].map(word => (
+            <button key={word} type="button" aria-pressed={label === word}
+              onClick={() => setLabel(word)}>{word}</button>
+          ))}
+        </div>
+        <input placeholder="也可以自己输入" id="guide-caption" autoComplete="off" maxLength={40}
+          value={label} onChange={event => setLabel(event.target.value)} />
         <button className="BoardTour__primary" type="submit" disabled={!label.trim()}>
           <ExpressImeIcon kind="check" size={38} />保存到常用图卡
         </button>
