@@ -163,6 +163,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     attemptedWrite = undefined;
     return clone(headView);
   };
+  let pendingCleanup;
   const current = () => {
     const value = read();
     if (head === undefined) head = value;
@@ -275,7 +276,6 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     // history rather than appending, changing timestamps or resurrecting data.
     if (head.status !== 'confirmed') {
       assertScope();
-      repository.consumeConfirmedFeedback(verified, pipeline.outputSignature);
       write({
         ...previous,
         status: 'confirmed',
@@ -285,10 +285,22 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
           pipeline: { ...pipeline, selectedIndex: index }
         },
         revision: previous.revision + 1,
-        updatedAt: now()
+        updatedAt: Math.max(now(), previous.updatedAt)
       });
+      pendingCleanup = { id, draftTime: previous.updatedAt };
     }
-    return repository.loadCommunicationHistory().find(item => item.id === id);
+    // History and the confirmed head are durable. Damaged or unwritable
+    // auxiliary feedback must never make a completed expression look unsent.
+    if (pendingCleanup?.id === id) {
+      assertScope();
+      try {
+        repository.consumeConfirmedFeedback(verified, pipeline.outputSignature, pendingCleanup.draftTime);
+        pendingCleanup = undefined;
+      } catch (_) {
+        // Preserve the original bytes and retry on an explicit reconfirmation.
+      }
+    }
+    return verified;
   };
   return { load, save, discard, confirm, getCurrent: () => headView ? clone(headView) : null,
     prepareAi(ticket) {

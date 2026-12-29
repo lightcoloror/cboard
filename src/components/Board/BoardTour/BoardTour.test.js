@@ -349,7 +349,9 @@ test('photo captions can be filled without typing', async () => {
     });
     wrapper.update();
     for (const word of ['喝水', '疼', '上厕所', '呼叫家人']) {
-      wrapper.find('button').filterWhere(item => item.text() === word).simulate('click');
+      const choice = wrapper.find('button').filterWhere(item => item.text() === word);
+      expect(choice.find('svg')).toHaveLength(1);
+      choice.simulate('click');
       expect(wrapper.find('#guide-caption').prop('value')).toBe(word);
     }
   } finally { prepare.mockRestore(); }

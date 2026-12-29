@@ -34,7 +34,7 @@ function fixture() {
   const repo = createCommunicationRepository({ storage, now: () => time, createId: prefix => `${prefix}_${++sequence}` });
   const make = () => createExpressionDraftService({ repository: repo, now: () => time,
     getScopeKey: () => scope, createId: () => `draft_${++sequence}` });
-  return { data, storage, repo, make, tick: () => { time += 31 * 60 * 1000; }, switchScope: () => { scope = 'account-b'; } };
+  return { data, storage, repo, make, rollback: () => { time -= 500; }, tick: () => { time += 31 * 60 * 1000; }, switchScope: () => { scope = 'account-b'; } };
 }
 
 function feedbackFixture() {
@@ -91,7 +91,8 @@ test('a failed feedback cleanup can be retried without duplicating a confirmed e
   const write = storage.setItem;
   const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
   storage.setItem = (name, value) => name === key || write(name, value);
-  expect(() => service.confirm(entry)).toThrow('本机保存后核对失败');
+  expect(service.confirm(entry).recordStatus).toBe('confirmed');
+  expect(service.getCurrent().status).toBe('confirmed');
   const history = repo.loadCommunicationHistory();
   expect(history).toHaveLength(1);
   expect(history[0].candidates).toEqual(saved.candidates);
@@ -487,4 +488,30 @@ test('N33 enforces confirmationEvidence, proposal match, and preserves aiCandida
     proposal: 'ai',
     identityVerified: false
   });
+});
+
+test('malformed feedback cannot block a durable confirmation or its cold retry', () => {
+  const { service, make, data, repo, entry } = feedbackFixture();
+  const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
+  data.set(key, '{');
+  const committed = service.confirm(entry);
+  expect(service.getCurrent().status).toBe('confirmed');
+  expect(make().confirm(entry)).toEqual(committed);
+  expect(repo.loadCommunicationHistory()).toEqual([committed]);
+  expect(data.get(key)).toBe('{');
+});
+
+test('clock rollback still consumes feedback known before the confirmed revision', () => {
+  const { service, rollback, repo, entry } = feedbackFixture();
+  rollback();
+  service.confirm(entry);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
+  expect(service.getCurrent().updatedAt).toBeGreaterThanOrEqual(1000);
+});
+
+test('candidate matching ignores object insertion order', () => {
+  const { repo, entry, saved } = feedbackFixture();
+  const candidates = entry.candidates.map(({ feedback, sentence }) => ({ feedback, sentence }));
+  repo.consumeConfirmedFeedback({ ...entry, candidates, createdAt: 1000 }, saved.outputSignature);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
 });

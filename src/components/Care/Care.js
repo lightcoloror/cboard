@@ -343,9 +343,9 @@ export const runtime = {
             await runtime.speak(value, options?.rate);
             return { ok: true, message: '播报完成' };
           } catch (error) {
-            return error.name === 'AbortError'
+            return error?.name === 'AbortError'
               ? stopped()
-              : { ok: false, reason: 'provider', message: error.message };
+              : { ok: false, reason: 'provider', message: error?.message || '播报失败' };
           }
         }
       },

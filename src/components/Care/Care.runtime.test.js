@@ -284,3 +284,8 @@ test('a replaced session cannot publish its old profile relationship', async () 
   expect(localStorage.getItem('care-selection-v1:first')).toBeNull();
   expect(event).not.toHaveBeenCalled();
 });
+
+test.each([null, undefined, 'offline'])('speech rejection %p keeps a usable error', async reason => {
+  jest.spyOn(runtime, 'speak').mockRejectedValueOnce(reason);
+  await expect(runtime.speakExpression('水', [])).rejects.toThrow('播报失败');
+});

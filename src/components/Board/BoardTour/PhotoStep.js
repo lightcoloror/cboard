@@ -1,9 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
+import LocalDrink from '@material-ui/icons/LocalDrink';
+import Healing from '@material-ui/icons/Healing';
+import Wc from '@material-ui/icons/Wc';
+import Phone from '@material-ui/icons/Phone';
 import PhotoCamera from '@material-ui/icons/PhotoCamera';
 import ExpressImeIcon from '../ExpressImeIcons';
 import { prepareGuidePhoto, saveGuidePhoto } from './photoCard';
 import prompts from './prompts.json';
+
+const choices = [['喝水', LocalDrink], ['疼', Healing], ['上厕所', Wc], ['呼叫家人', Phone]];
 
 export default function PhotoStep({ boardId, allowed, onSaved, announce }) {
   const picker = useRef();
@@ -69,9 +75,9 @@ export default function PhotoStep({ boardId, allowed, onSaved, announce }) {
       {draft && <>
         <label htmlFor="guide-caption">点这张照片时，说什么？</label>
         <div className="BoardTour__words">
-          {['喝水', '疼', '上厕所', '呼叫家人'].map(word => (
+          {choices.map(([word, Icon]) => (
             <button key={word} type="button" aria-pressed={label === word}
-              onClick={() => setLabel(word)}>{word}</button>
+              onClick={() => setLabel(word)}><Icon aria-hidden="true" />{word}</button>
           ))}
         </div>
         <input placeholder="也可以自己输入" id="guide-caption" autoComplete="off" maxLength={40}

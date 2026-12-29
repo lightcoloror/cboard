@@ -908,7 +908,7 @@ export function createCommunicationRepository({
   // Draft-backed expressions and their interim feedback use separate IDs.
   // Only consume a unique rating that survived the history read-back. Keep
   // unrelated, rejected, malformed and newer rows intact.
-  function consumeConfirmedFeedback(record, outputSignature) {
+  function consumeConfirmedFeedback(record, outputSignature, draftTime = 0) {
     if (!record?.candidates?.some(item => item.feedback)) return;
     const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
     const rows = readRequiredShape(key, [], Array.isArray);
@@ -917,8 +917,11 @@ export function createCommunicationRepository({
       return rating && !rating.rejected &&
         rating.sessionId === record.sessionId &&
         rating.outputSignature === outputSignature &&
-        rating.updatedAt <= record.createdAt &&
-        JSON.stringify(rating.candidates) === JSON.stringify(record.candidates);
+        rating.updatedAt <= Math.max(record.createdAt, draftTime) &&
+        rating.candidates.length === record.candidates.length &&
+        rating.candidates.every(({ sentence, feedback }, index) =>
+          sentence === record.candidates[index]?.sentence &&
+          feedback === record.candidates[index]?.feedback);
     });
     if (matched.length === 1) {
       writeStorageValue(key, JSON.stringify(rows.filter(row => row !== matched[0])));
