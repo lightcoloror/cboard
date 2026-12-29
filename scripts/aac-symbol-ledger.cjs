@@ -83,6 +83,7 @@ function baselineDigest(items, records) {
 }
 
 const nonEmpty = text => typeof text === 'string' && Boolean(text.trim());
+const isDigest = text => typeof text === 'string' && /^[a-f0-9]{64}$/.test(text);
 function validScore(score) {
   return score && ['model', 'human'].includes(score.kind) &&
     Number.isSafeInteger(score.trials) && score.trials > 0 &&
@@ -129,18 +130,33 @@ function validateRecord(info, record, items, records) {
       record.source === 'generation_pipeline' && !['generate', 'blind_ab'].includes(record.bucket)) {
     issues.push('inconsistent_source_bucket');
   }
+  // The ledger may add evidence, never supersede the actual card's license or
+  // identity. Check every use, including those following the first binding.
+  const sources = info.asset?.senses?.map(s => s.source) || [];
+  if (info.asset && (!sources.length || sources.some(s => !nonEmpty(s?.provider) ||
+      !nonEmpty(s.originalId) || !nonEmpty(s.license) || s.provider === 'device-private'))) {
+    issues.push('source_conflict');
+  }
   if (record.source === 'original') {
     const origin = items.get(record.originalPath);
-    if (!origin || origin.project || origin.detached || !origin.asset?.senses?.length ||
-        origin.asset.senses[0].source?.provider !== origin.name.split('/')[2] ||
-        !nonEmpty(origin.asset.senses[0].source?.license) ||
+    const reference = origin?.asset?.senses?.[0]?.source;
+    if (!origin || origin.project || origin.detached || !reference ||
+        reference.provider !== origin.name.split('/')[2] || !nonEmpty(reference.originalId) ||
+        !nonEmpty(reference.license) ||
         records[origin.name]?.status === 'approved' || records[origin.name]?.blockReuse || origin.sha256 !== sha256 ||
-        !/^public\/symbols\/(?:arasaac|mulberry)\//.test(origin.name)) issues.push('unverified_origin');
+        !/^public\/symbols\/(?:arasaac|mulberry)\//.test(origin.name)) {
+      issues.push('unverified_origin');
+    } else if (sources.some(s => s?.provider !== reference.provider ||
+        s.originalId !== reference.originalId || s.license !== reference.license)) {
+      issues.push('source_conflict');
+    }
   }
   if (record.source === 'generation_pipeline') {
+    if (sources.some(s => !['tuyujia', 'tuyujia-curated'].includes(s?.provider)) &&
+        !issues.includes('source_conflict')) issues.push('source_conflict');
     const proof = record.pipeline;
     if (!/\.png$/i.test(name) || proof?.producer !== 'pictogramRegenPipeline' ||
-        proof.finalSha256 !== sha256 || !/^[a-f0-9]{64}$/.test(proof.rawSha256) ||
+        proof.finalSha256 !== sha256 || !isDigest(proof.rawSha256) ||
         !nonEmpty(proof.generationId) || proof.scope !== 'licensed_for_bundle' || !nonEmpty(proof.licenseRef)) {
       issues.push('invalid_pipeline_provenance');
     }
@@ -149,7 +165,7 @@ function validateRecord(info, record, items, records) {
   if (record.humanReviewed !== true || !nonEmpty(record.reviewRef)) issues.push('human_review_required');
   if (record.requiresBlindAB && (!validScore(record.blindScore) || record.blindScore.kind !== 'human' ||
       !record.blindScore.firstHits || record.blindScore.size !== 60 || record.blindScore.dangerousReversals !== 0 ||
-      !/^[a-f0-9]{64}$/.test(record.blindScore.comparatorSha256) ||
+      !isDigest(record.blindScore.comparatorSha256) ||
       record.blindScore.comparatorSha256 === sha256)) issues.push('blind_ab_required');
   return issues;
 }

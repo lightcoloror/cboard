@@ -44,9 +44,10 @@ test('a red disk is not a red cross, including a small off-center emblem', () =>
 const digest = 'a'.repeat(64);
 const different = 'b'.repeat(64);
 const stock = { name: 'public/symbols/mulberry/example.svg', project: false, sha256: digest,
-  asset: { senses: [{ source: { provider: 'mulberry', license: 'synthetic-license' } }] },
+  asset: { senses: [{ source: { provider: 'mulberry', originalId: 'example.svg', license: 'synthetic-license' } }] },
   usageSha256: different, risks: [], labels: ['眼镜'] };
 const item = { ...stock, name: 'public/symbols/tuyujia/test.png', project: true,
+  asset: { senses: [{ source: { provider: 'tuyujia', originalId: 'local-fixture', license: 'synthetic-license' } }] },
   labels: ['挂号窗口'], risks: ['medical'] };
 const approved = {
   status: 'approved', source: 'generation_pipeline', bucket: 'blind_ab', risks: ['medical'], labels: item.labels,
@@ -73,6 +74,16 @@ test('recognizes an attested generated PNG and refuses self-approval and incompl
   assert.ok(check({ ...approved, status: 'retained' }).includes('unverified_legacy_claim'));
   assert.ok(check(approved, { ...item, needsScene: true }).includes('requires_scene_or_dual_state'));
   assert.ok(check(approved, { ...item, name: 'public/symbols/tuyujia/manual.SVG' }).includes('invalid_pipeline_provenance'));
+});
+
+test('a claim of public clearance cannot override conflicting attribution on any card using the file', () => {
+  for (const provider of ['device-private', 'arasaac', 'mulberry']) {
+    const asset = { senses: [...item.asset.senses, { source: { ...item.asset.senses[0].source, provider } }] };
+    assert.ok(check(approved, { ...item, asset }).includes('source_conflict'), provider);
+  }
+  const otherId = { ...stock.asset.senses[0].source, originalId: 'other-id' };
+  const wrong = { ...item, asset: { senses: [{ source: otherId }] } };
+  assert.ok(check({ ...approved, source: 'original', originalPath: stock.name }, wrong).includes('source_conflict'));
 });
 
 test('a high-risk review is bound to image, usage, risks, human observations and the other candidate', () => {
