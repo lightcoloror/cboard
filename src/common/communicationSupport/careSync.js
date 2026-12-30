@@ -321,17 +321,35 @@ export function createCareSync({
           name: '常用图板',
           tileIds: []
         };
-        if (
-          resources['tile:' + tileId] ||
-          board.tileIds.includes(tileId) ||
-          (media && state.media[media.mediaId])
-        )
+        if (resources['tile:' + tileId] || board.tileIds.includes(tileId))
           throw new Error('图卡或图片编号重复，请重试。');
         if (media?.mediaId !== value.mediaId || (media && !media.mediaId))
           throw new Error('图片与图卡不匹配，请重新选择。');
         const next = copy(state);
-        if (media) next.media[media.mediaId] = { ...media, pending: true };
-        await queueEdit(next, 'tile', tileId, value);
+        let card = value;
+        if (media) {
+          // Match the board editor's family image keys before either device
+          // goes online. A temporary picker ID must never decide which bytes
+          // a shared card displays. Existing private media keeps its own key.
+          const addressed =
+            media.visibility !== 'private' &&
+            /^[a-f0-9]{64}$/.test(media.sha256);
+          const mediaId = addressed ? `image-${media.sha256}` : media.mediaId;
+          const cached = next.media[mediaId];
+          if (
+            cached &&
+            (!addressed ||
+              cached.visibility === 'private' ||
+              cached.sha256 !== media.sha256 ||
+              cached.type !== media.type ||
+              cached.data !== media.data)
+          )
+            throw new Error('图片编号重复，请重新选择。');
+          if (!cached)
+            next.media[mediaId] = { ...media, mediaId, pending: true };
+          card = { ...value, mediaId };
+        }
+        await queueEdit(next, 'tile', tileId, card);
         await queueEdit(next, 'board', boardId, {
           ...board,
           tileIds: [...board.tileIds, tileId]

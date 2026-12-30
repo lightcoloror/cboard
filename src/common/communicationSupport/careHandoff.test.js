@@ -55,6 +55,70 @@ const ack = op => ({
   }
 });
 
+test('two cards can reuse one verified household photo without a second upload', async () => {
+  const sha256 = 'a'.repeat(64);
+  const imageId = 'image-' + sha256;
+  const calls = [];
+  const engine = client(async (path, method, op) => {
+    if (method === 'GET') return snapshot;
+    if (path.endsWith('/media')) {
+      calls.push(op.mediaId);
+      return { id: op.mediaId };
+    }
+    return ack(op);
+  });
+  await engine.sync();
+  for (const key of ['day', 'night']) {
+    const photo = {
+      mediaId: key,
+      sha256,
+      type: 'image/png',
+      data: 'same-pixels'
+    };
+    await engine.addBoardTile(
+      'daily',
+      key,
+      { label: key, mediaId: key },
+      photo
+    );
+  }
+  const view = engine.view();
+  expect(Object.keys(view.media)).toEqual([imageId]);
+  expect(view.resources['tile:day'].value.mediaId).toBe(imageId);
+  expect(view.resources['tile:night'].value.mediaId).toBe(imageId);
+  await engine.sync();
+  expect(calls).toEqual([imageId]);
+  expect(engine.archive().queue).toEqual([]);
+  expect(engine.archive().resources['board:daily'].value.tileIds).toEqual([
+    'no',
+    'water',
+    'day',
+    'night'
+  ]);
+});
+
+test('a colliding private or mismatched image cannot be reassigned to a family card', async () => {
+  const sha256 = 'b'.repeat(64);
+  const engine = client(async () => snapshot);
+  await engine.sync();
+  await engine.addMedia({
+    mediaId: 'image-' + sha256,
+    sha256,
+    visibility: 'private',
+    data: 'original'
+  });
+  const before = engine.archive();
+  await expect(
+    engine.addBoardTile(
+      'daily',
+      'draft',
+      { label: '新图片', mediaId: 'new' },
+      { mediaId: 'new', sha256, data: 'other' }
+    )
+  ).rejects.toThrow();
+  expect(engine.archive()).toEqual(before);
+});
+
 test('a failed photo insertion commits neither half, then retries as one durable board edit', async () => {
   const disk = new Map();
   const engine = client(async () => snapshot, disk);
