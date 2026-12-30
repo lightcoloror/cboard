@@ -2,79 +2,15 @@ import { expect, test } from '@playwright/test';
 import {
   activate,
   blockRemoteHttpRequests,
-  completeCommunicationOnboarding,
-  dismissBoardTour,
-  installBrowserTtsHarness,
-  openPatientExpression
+  installBrowserTtsHarness
 } from './helpers/communicationSupport';
+import * as care from '../../e2e/helpers/care-communication.cjs';
+import * as board from '../../e2e/helpers/board-navigator.cjs';
 import { persistAuthenticatedUser } from './helpers/authentication';
 
 test.use({ locale: 'zh-CN', bypassCSP: true, serviceWorkers: 'block' });
 
 const CANDIDATE_SEL = 'button.CommunicationSupportPanel__candidate';
-
-async function selectBoardPath(page, touch, path) {
-  for (const label of path) {
-    const tile = page
-      .locator('button.Tile')
-      .filter({
-        has: page.locator('.Symbol__label', {
-          hasText: new RegExp(`^${label}$`)
-        })
-      })
-      .first();
-    await expect(tile).toBeVisible();
-    await activate(tile, touch);
-  }
-}
-
-async function openRootAndPickPaths(page, touch, paths) {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'cboard_communication_preferences',
-      JSON.stringify({
-        candidateAutoplayDelaySeconds: 0,
-        onboardingComplete: true
-      })
-    )
-  );
-  await installBrowserTtsHarness(page);
-  await blockRemoteHttpRequests(page);
-  await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
-  await dismissBoardTour(page, touch);
-
-  for (let index = 0; index < paths.length; index += 1) {
-    if (index > 0) {
-      await page.goBack();
-      await expect(
-        page
-          .locator('button.Tile .Symbol__label', { hasText: /^核心词$/ })
-          .first()
-      ).toBeVisible();
-    }
-    await selectBoardPath(page, touch, paths[index]);
-  }
-}
-
-async function enterRoundOneFromOutput(page, touch, expectedWords) {
-  await expect(page.locator('.Board__output .Symbol__label')).toHaveText(
-    expectedWords
-  );
-  const panel = page.locator('.CommunicationSupportPanel');
-  await openPatientExpression(panel, touch);
-  await activate(
-    panel.getByRole('button', { name: '确认、补说与更正' }),
-    touch
-  );
-  await activate(panel.getByRole('button', { name: '本地成句', exact: true }), touch);
-  return panel;
-}
-
-async function readHistory(page) {
-  return page.evaluate(() =>
-    JSON.parse(localStorage.getItem('cboard_communication_history') || '[]')
-  );
-}
 
 async function submitCaregiverClarificationQuestion(page, panel, touch, text) {
   const partner = panel.locator('section[aria-label="家属回问"]');
@@ -121,223 +57,153 @@ async function expectAllImagesLoaded(locator) {
     .toBe(true);
 }
 
-test('Scene 03: rejecting water candidates enables spill followup pictures and persists express confirmation', async ({
-  page
-}, info) => {
-  const touch = info.project.name.startsWith('mobile-');
-  await openRootAndPickPaths(page, touch, [
-    ['核心词', '我'],
-    ['饮品', '水']
-  ]);
-  const panel = await enterRoundOneFromOutput(page, touch, ['我', '水']);
+const scenarios = {
+  water: { path: ['饮品', '水'], choices: ['我想喝水。', '请把水递给我。'] },
+  cup: { path: ['厨房', '杯子'], choices: ['请把杯子递给我。', '这是我的杯子。'] },
+  glasses: { path: ['衣服', '配饰', '眼镜'], choices: ['请把眼镜递给我。', '这是我的眼镜。'] },
+  rice: { path: ['食物', '蔬菜', '米饭'], choices: ['我想吃米饭。', '我想要米饭。'] }
+};
 
-  const round1 = panel.locator(CANDIDATE_SEL);
-  await expect(round1).toHaveText(['我想喝水。', '请把水递给我。']);
+async function history(page, direction) {
+  return page.evaluate(({ scope, direction }) =>
+    JSON.parse(localStorage.getItem(scope + 'cboard_communication_history') || '[]')
+      .filter(row => row.direction === direction), { scope: care.offlineScope, direction });
+}
 
-  await activate(
-    panel.getByRole('button', { name: '都不是／继续澄清' }),
-    touch
-  );
+async function rejectFirst(page, touch, key) {
+  await blockRemoteHttpRequests(page);
+  await installBrowserTtsHarness(page);
+  await board.openBoard(page);
+  await page.evaluate(scope => localStorage.setItem(
+    scope + 'cboard_communication_preferences',
+    JSON.stringify({ candidateAutoplayDelaySeconds: 0, onboardingComplete: true })
+  ), care.offlineScope);
+  await care.openOfflineCare(page);
+  const { path, choices } = scenarios[key];
+  const panel = page.locator('.CommunicationSupportPanel');
+  const expression = page.locator('#communication-expression-panel');
+  await care.selectCards(page, [['核心词', '我']]);
+  for (const label of path)
+    await activate(board.button(expression, '选择图卡：' + label), touch);
+  const words = ['我', path.at(-1)];
+  await expect(care.selection(page)).toHaveText(words);
+  await activate(board.button(expression, '确认或修改'), touch);
+  await activate(expression.locator('button[data-patient-action="improve"]'), touch);
+  await expect(expression.locator(CANDIDATE_SEL)).toHaveText(choices);
+  await expectAllImagesLoaded(expression.locator('.CommunicationSupportPanel__candidateRow'));
+  await activate(board.button(expression, '都不是／继续澄清'), touch);
+  // Rejection is a durable stop. It must never auto-select another sentence.
+  await expect(expression.locator(CANDIDATE_SEL)).toHaveCount(0);
+  await expect(board.button(expression, '撤销拒绝')).toBeVisible();
+  await expect(care.selection(page)).toHaveText(words);
+  expect(await history(page, 'express')).toHaveLength(0);
+  return { panel, expression, words };
+}
 
-  // Clarification shows Scene 03 spill supplement and pictured followup choices.
-  const spillSupplement = panel.locator('button[aria-label="补充图卡：洒了"]');
-  await expect(spillSupplement).toBeVisible();
-  await expectAllImagesLoaded(spillSupplement);
-
-  const followup = panel.locator(CANDIDATE_SEL);
-  await expect(followup).toHaveText(['水洒了。', '我要冷水。', '我不想喝水。']);
-  await expectAllImagesLoaded(followup.nth(0));
-  await expectAllImagesLoaded(followup.nth(1));
-  await expectAllImagesLoaded(followup.nth(2));
-
-  // No express history before patient explicit selection & confirm.
-  expect((await readHistory(page)).filter(item => item.direction === 'express')).toHaveLength(0);
-
-  await activate(followup.nth(0), touch);
-  const confirmBtn = panel.getByRole('button', { name: '确认此句', exact: true });
-  await expect(confirmBtn).toBeEnabled();
-  await activate(confirmBtn, touch);
-  await expect(
-    panel.locator('.CommunicationSupportPanel__expressionMainAction')
-  ).toHaveCount(2); // "更正上一条表达" + disabled "已确认"
-  await expect(
-    panel.getByRole('button', { name: '已确认', exact: true })
-  ).toBeDisabled();
-
-  const history = await readHistory(page);
-  const express = history.filter(
-    item => item.direction === 'express' && item.recordStatus === 'confirmed'
-  );
-  expect(express).toHaveLength(1);
-  expect(express[0].sentence).toBe('水洒了。');
-});
-
-test('Scene 03: caregiver pictured clarification counts as receive only until patient confirms', async ({
-  page
-}, info) => {
-  const touch = info.project.name.startsWith('mobile-');
-  await openRootAndPickPaths(page, touch, [
-    ['核心词', '我'],
-    ['饮品', '水']
-  ]);
-  const panel = await enterRoundOneFromOutput(page, touch, ['我', '水']);
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveText([
-    '我想喝水。',
-    '请把水递给我。'
-  ]);
-  await activate(
-    panel.getByRole('button', { name: '都不是／继续澄清' }),
-    touch
-  );
-
-  const partner = await submitCaregiverClarificationQuestion(
-    page,
-    panel,
-    touch,
-    '水洒了吗？'
-  );
-  await expectAllImagesLoaded(
-    partner.locator('.CommunicationSupportPanel__clarificationPictures')
-  );
-
-  let history = await readHistory(page);
-  expect(history.filter(item => item.direction === 'receive')).toHaveLength(1);
-  expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
-
-  const confirmReplyBtn = partner.getByRole('button', {
-    name: '确认回问意思：水洒了。',
-    exact: true
+async function confirmOwnChoice(page, expression, touch, sentence) {
+  await expect(expression.locator(CANDIDATE_SEL)).toHaveText([sentence]);
+  // A single supplemented sentence uses its selected sequence. A caregiver
+  // choice also shows the separately reviewed pictures in the candidate row.
+  const choiceRow = expression.locator('.CommunicationSupportPanel__candidateRow').filter({
+    has: page.getByRole('button', { name: sentence, exact: true })
   });
-  await expect(confirmReplyBtn).toBeVisible();
-  await activate(confirmReplyBtn, touch);
+  await expect(choiceRow).toHaveCount(1);
+  const selected = expression.getByRole('list', { name: '已选图序' });
+  await expectAllImagesLoaded(selected);
+  const count = await care.selection(page).count();
+  await expect(selected.locator('.CommunicationSupportPanel__sequenceImage')).toHaveCount(count);
+  if ((await history(page, 'receive')).length) await expectAllImagesLoaded(choiceRow);
+  expect(await history(page, 'express')).toHaveLength(0);
+  await activate(board.button(expression, '确认此句'), touch);
+  await expect(expression.locator('button[data-confirm-source]')).toHaveCount(4);
+  expect(await history(page, 'express')).toHaveLength(0);
+  await activate(expression.locator('button[data-confirm-source="self"]'), touch);
+  await expect.poll(() => history(page, 'express')).toHaveLength(1);
+  const [row] = await history(page, 'express');
+  expect(row).toMatchObject({ recordStatus: 'confirmed', sentence });
+}
 
-  // Still 0 express records until explicit confirm button is pressed.
-  history = await readHistory(page);
-  expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
+for (const [id, key, supplement, files, sentence] of [
+  ['03', 'water', '洒了', ['spill_,_to.svg'], '水洒了。'],
+  ['06', 'water', '冷水', ['cold-water.svg'], '我要冷水。'],
+  ['06-ice', 'water', '冰水', ['ice-water.svg'], '我要冰水。'],
+  ['09', 'rice', '不想吃饭', ['no.svg', '38057.png'], '我不想吃饭。'],
+  ['10', 'cup', '掉了', ['drop-item.svg'], '杯子掉了。'],
+  ['11', 'glasses', '找不到', ['search-missing.svg'], '我找不到眼镜。']
+]) {
+  test('Scene ' + id + ' requires a separate proposal and personal confirmation after supplement ' + supplement, async ({ page }, info) => {
+    const touch = info.project.name.startsWith('mobile-');
+    const { expression, words } = await rejectFirst(page, touch, key);
+    const card = board.button(expression, '补充图卡：' + supplement);
+    await expectAllImagesLoaded(card);
+    const paths = await card.locator('img').evaluateAll(nodes =>
+      nodes.map(node => new URL(node.src).pathname.split('/').pop())
+    );
+    expect(paths).toEqual(files);
+    await activate(card, touch);
+    const appended =
+      supplement === '不想吃饭' ? ['不', '吃饭'] :
+      supplement === '找不到' ? ['找', '不'] : [supplement];
+    const selection = [...words, ...appended];
+    await expect(care.selection(page)).toHaveText(selection);
+    await expect(expression.locator(CANDIDATE_SEL)).toHaveText([sentence]);
+    // A paraphrase may omit a card or change word order. Require the actual
+    // wording to be supplied separately before a person can attest to it.
+    await activate(board.button(expression, '确认此句'), touch);
+    await expect(expression).toContainText('当前图序和说法的意思尚未核对');
+    await expect(expression.locator('button[data-confirm-source]')).toHaveCount(0);
+    expect(await history(page, 'express')).toHaveLength(0);
+    const proposal = expression.locator('#expression-partner-wording');
+    if (!(await proposal.isVisible())) {
+      await activate(expression.locator('summary').filter({ hasText: '家属补充说法' }), touch);
+    }
+    await proposal.fill(sentence);
+    await activate(board.button(expression, '提出这句建议'), touch);
+    await expect(expression).not.toContainText('当前图序和说法的意思尚未核对');
+    await expect(care.selection(page)).toHaveText(selection);
+    await confirmOwnChoice(page, expression, touch, sentence);
+  });
+}
 
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveText(['水洒了。']);
-  const confirmBtn = panel.getByRole('button', { name: '确认此句', exact: true });
-  await expect(confirmBtn).toBeEnabled();
-  await activate(confirmBtn, touch);
-  await expect(
-    panel.getByRole('button', { name: '已确认', exact: true })
-  ).toBeDisabled();
+for (const [key, question, action, sentence] of [
+  ['water', '水洒了吗？', '确认回问意思：水洒了。', '水洒了。'],
+  ['glasses', '眼镜掉了，还是找不到眼镜？', '选择回问意思：我找不到眼镜。', '我找不到眼镜。']
+]) {
+  test('pictured caregiver question is receive-only until personal confirmation ' + question, async ({ page }, info) => {
+    const touch = info.project.name.startsWith('mobile-');
+    const { panel, expression } = await rejectFirst(page, touch, key);
+    const partner = await submitCaregiverClarificationQuestion(page, panel, touch, question);
+    await expectAllImagesLoaded(partner.locator('.CommunicationSupportPanel__clarificationPictures'));
+    expect(await history(page, 'receive')).toHaveLength(1);
+    const reply = board.button(partner, action);
+    if (key === 'glasses') await expectAllImagesLoaded(reply);
+    await activate(reply, touch);
+    await expect(expression.locator(CANDIDATE_SEL)).toHaveCount(0);
+    expect(await history(page, 'express')).toHaveLength(0);
+    await activate(board.button(expression, '撤销拒绝'), touch);
+    await expect(expression.locator(CANDIDATE_SEL)).not.toHaveText([sentence]);
+    await activate(reply, touch);
+    await confirmOwnChoice(page, expression, touch, sentence);
+    expect(await history(page, 'receive')).toHaveLength(1);
+  });
+}
 
-  history = await readHistory(page);
-  expect(history.filter(item => item.direction === 'receive')).toHaveLength(1);
-  const express = history.filter(
-    item => item.direction === 'express' && item.recordStatus === 'confirmed'
-  );
-  expect(express).toHaveLength(1);
-  expect(express[0].sentence).toBe('水洒了。');
-});
-
-test('Scene 09: action-linked meal negation followup and dual-picture supplement confirm "我不想吃饭。"', async ({
-  page
-}, info) => {
+test('two rejections never loop and an unpictured question stays unconfirmed', async ({ page }, info) => {
   const touch = info.project.name.startsWith('mobile-');
-  await openRootAndPickPaths(page, touch, [
-    ['核心词', '我'],
-    ['食物', '蔬菜', '米饭']
-  ]);
-  const panel = await enterRoundOneFromOutput(page, touch, ['我', '米饭']);
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveText([
-    '我想吃米饭。',
-    '我想要米饭。'
-  ]);
-  await activate(
-    panel.getByRole('button', { name: '都不是／继续澄清' }),
-    touch
-  );
-
-  // Followup candidates show action-linked eating negation pictures.
-  const followup = panel.locator(CANDIDATE_SEL);
-  await expect(followup).toHaveText(['我不想吃饭。', '请把米饭递给我。']);
-  await expectAllImagesLoaded(followup.nth(0));
-  const srcs = await followup
-    .nth(0)
-    .locator('img')
-    .evaluateAll(nodes => nodes.map(node => node.getAttribute('src') || ''));
-  expect(srcs.some(src => src.includes('no.svg'))).toBe(true);
-  expect(srcs.some(src => src.includes('38057.png'))).toBe(true);
-
-  // Dual-picture supplement card links 不 + 吃饭 side-by-side.
-  const noEatSupplement = panel.locator('button[aria-label="补充图卡：不想吃饭"]');
-  await expect(noEatSupplement).toBeVisible();
-  expect(await noEatSupplement.locator('img').count()).toBe(2);
-  await expectAllImagesLoaded(noEatSupplement);
-
-  await activate(noEatSupplement, touch);
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveText(['我不想吃饭。']);
-
-  const confirmBtn = panel.getByRole('button', { name: '确认此句', exact: true });
-  await expect(confirmBtn).toBeEnabled();
-  await activate(confirmBtn, touch);
-  await expect(
-    panel.getByRole('button', { name: '已确认', exact: true })
-  ).toBeDisabled();
-
-  const express = (await readHistory(page)).filter(
-    item => item.direction === 'express' && item.recordStatus === 'confirmed'
-  );
-  expect(express).toHaveLength(1);
-  expect(express[0].sentence).toBe('我不想吃饭。');
-});
-
-test('Guards: double rejection does not loop and unpictured caregiver questions stay unconfirmed', async ({
-  page
-}, info) => {
-  const touch = info.project.name.startsWith('mobile-');
-  await openRootAndPickPaths(page, touch, [
-    ['核心词', '我'],
-    ['饮品', '水']
-  ]);
-  const panel = await enterRoundOneFromOutput(page, touch, ['我', '水']);
-
-  // Reject Round 1 -> enters followup.
-  await activate(
-    panel.getByRole('button', { name: '都不是／继续澄清' }),
-    touch
-  );
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveText([
-    '水洒了。',
-    '我要冷水。',
-    '我不想喝水。'
-  ]);
-
-  // Reject Round 2 -> must stop without looping or confirming.
-  await activate(
-    panel.getByRole('button', { name: '都不是／继续澄清' }),
-    touch
-  );
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveCount(0);
-  await expect(panel).toContainText('已停止这组候选');
-  await expect(page.locator('.Board__output .Symbol__label')).toHaveText([
-    '我',
-    '水'
-  ]);
-
-  // Unpictured caregiver question ("你要苏打水吗？") blocks picture confirmation.
-  const partner = await submitCaregiverClarificationQuestion(
-    page,
-    panel,
-    touch,
-    '你要苏打水吗？'
-  );
+  const { panel, expression, words } = await rejectFirst(page, touch, 'water');
+  await activate(board.button(expression, '撤销拒绝'), touch);
+  await expect(expression.locator(CANDIDATE_SEL)).toHaveText(scenarios.water.choices);
+  await activate(board.button(expression, '都不是／继续澄清'), touch);
+  await expect(expression.locator(CANDIDATE_SEL)).toHaveCount(0);
+  await expect(expression).toContainText('已停止这组候选');
+  await expect(care.selection(page)).toHaveText(words);
+  const partner = await submitCaregiverClarificationQuestion(page, panel, touch, '你要苏打水吗？');
   await expect(partner).toContainText('这句回问缺少关键动作或对象图片');
-  await expect(
-    partner.getByRole('button', { name: /确认回问意思/ })
-  ).toHaveCount(0);
-
-  await activate(
-    partner.getByRole('button', { name: '回问图卡不足，无法判断' }),
-    touch
-  );
+  await expect(partner.getByRole('button', { name: /确认回问意思/ })).toHaveCount(0);
+  await activate(board.button(partner, '回问图卡不足，无法判断'), touch);
   await expect(partner).toContainText('患者表示不是这个意思或无法判断');
-
-  const history = await readHistory(page);
-  expect(history.filter(item => item.direction === 'receive')).toHaveLength(1);
-  expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
+  expect(await history(page, 'receive')).toHaveLength(1);
+  expect(await history(page, 'express')).toHaveLength(0);
 });
 
 test('Receiver guards: protects pictures by sourceSpan on new sentences and enforces exact person boundaries', async ({
@@ -399,8 +265,7 @@ test('Receiver guards: protects pictures by sourceSpan on new sentences and enfo
     });
   });
 
-  await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
-  await dismissBoardTour(page, touch);
+  await board.openBoard(page);
   await persistAuthenticatedUser(page, 'synthetic-clarify-token', {
     locale: 'zh-CN'
   });
@@ -410,18 +275,11 @@ test('Receiver guards: protects pictures by sourceSpan on new sentences and enfo
       'synthetic-clarify-funding'
     )
   );
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await dismissBoardTour(page, touch);
-  const onboarding = page.getByRole('dialog', {
-    name: '双向沟通 · 第一次使用'
-  });
-  if (await onboarding.isVisible().catch(() => false)) {
-    await completeCommunicationOnboarding(page, touch);
-  }
-
-  const panel = page.locator('.CommunicationSupportPanel');
-  await activate(panel.getByRole('button', { name: '接收理解' }), touch);
-  const workspace = page.getByRole('dialog', { name: '接收理解' });
+  await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: '双向沟通支持' })).toBeVisible();
+  await care.receive(page);
+  await board.showInput(page);
+  const workspace = care.receiver(page);
 
   // 1) Picture-losing AI resegment on "水洒了。" is blocked and spill picture survives.
   await page.route('**/gpt/communication/resegment', route =>
@@ -516,116 +374,4 @@ test('Receiver guards: protects pictures by sourceSpan on new sentences and enfo
     has: page.locator('.CommunicationSupportPanel__token', { hasText: /张三/ })
   });
   await expect(zsfRow.locator('img')).toHaveCount(0);
-});
-
-test('Scene 06: rejecting water candidates offers cold-water followup & supplement and persists "我要冷水。"', async ({
-  page
-}, info) => {
-  const touch = info.project.name.startsWith('mobile-');
-  await openRootAndPickPaths(page, touch, [
-    ['核心词', '我'],
-    ['饮品', '水']
-  ]);
-  const panel = await enterRoundOneFromOutput(page, touch, ['我', '水']);
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveText(['我想喝水。', '请把水递给我。']);
-  await activate(panel.getByRole('button', { name: '都不是／继续澄清' }), touch);
-
-  const coldSupplement = panel.locator('button[aria-label="补充图卡：冷水"]');
-  await expect(coldSupplement).toBeVisible();
-  await expectAllImagesLoaded(coldSupplement);
-
-  const followup = panel.locator(CANDIDATE_SEL);
-  await expect(followup).toHaveText(['水洒了。', '我要冷水。', '我不想喝水。']);
-  await expectAllImagesLoaded(followup.nth(1));
-  const srcs = await followup.nth(1).locator('img').evaluateAll(nodes => nodes.map(n => n.getAttribute('src') || ''));
-  expect(srcs.some(src => src.includes('cold_drink_2.svg'))).toBe(true);
-
-  await activate(followup.nth(1), touch);
-  await activate(panel.getByRole('button', { name: '确认此句', exact: true }), touch);
-  await expect(panel.getByRole('button', { name: '已确认', exact: true })).toBeDisabled();
-
-  const express = (await readHistory(page)).filter(
-    item => item.direction === 'express' && item.recordStatus === 'confirmed'
-  );
-  expect(express).toHaveLength(1);
-  expect(express[0].sentence).toBe('我要冷水。');
-});
-
-test('Scene 10: rejecting cup candidates offers drop followup & supplement and persists "杯子掉了。"', async ({
-  page
-}, info) => {
-  const touch = info.project.name.startsWith('mobile-');
-  await openRootAndPickPaths(page, touch, [
-    ['核心词', '我'],
-    ['厨房', '杯子']
-  ]);
-  const panel = await enterRoundOneFromOutput(page, touch, ['我', '杯子']);
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveText(['请把杯子递给我。', '这是我的杯子。']);
-  await activate(panel.getByRole('button', { name: '都不是／继续澄清' }), touch);
-
-  const dropSupplement = panel.locator('button[aria-label="补充图卡：掉了"]');
-  await expect(dropSupplement).toBeVisible();
-  await expectAllImagesLoaded(dropSupplement);
-
-  const followup = panel.locator(CANDIDATE_SEL);
-  await expect(followup).toHaveText(['杯子掉了。', '我找不到杯子。']);
-  await expectAllImagesLoaded(followup.nth(0));
-  const srcs = await followup.nth(0).locator('img').evaluateAll(nodes => nodes.map(n => n.getAttribute('src') || ''));
-  expect(srcs.some(src => src.includes('fall_off_,_to.svg'))).toBe(true);
-
-  await activate(followup.nth(0), touch);
-  await activate(panel.getByRole('button', { name: '确认此句', exact: true }), touch);
-  await expect(panel.getByRole('button', { name: '已确认', exact: true })).toBeDisabled();
-
-  const express = (await readHistory(page)).filter(
-    item => item.direction === 'express' && item.recordStatus === 'confirmed'
-  );
-  expect(express).toHaveLength(1);
-  expect(express[0].sentence).toBe('杯子掉了。');
-});
-
-test('Scene 11: rejecting glasses candidates offers action-negation followup, dual supplement, and caregiver reply', async ({
-  page
-}, info) => {
-  const touch = info.project.name.startsWith('mobile-');
-  await openRootAndPickPaths(page, touch, [
-    ['核心词', '我'],
-    ['衣服', '配饰', '眼镜']
-  ]);
-  const panel = await enterRoundOneFromOutput(page, touch, ['我', '眼镜']);
-  await expect(panel.locator(CANDIDATE_SEL)).toHaveText(['请把眼镜递给我。', '这是我的眼镜。']);
-  await activate(panel.getByRole('button', { name: '都不是／继续澄清' }), touch);
-
-  const cannotFindSup = panel.locator('button[aria-label="补充图卡：找不到"]');
-  await expect(cannotFindSup).toBeVisible();
-  expect(await cannotFindSup.locator('img').count()).toBe(2);
-  await expectAllImagesLoaded(cannotFindSup);
-
-  const followup = panel.locator(CANDIDATE_SEL);
-  await expect(followup).toHaveText(['眼镜掉了。', '我找不到眼镜。']);
-  await expectAllImagesLoaded(followup.nth(1));
-  const srcs = await followup.nth(1).locator('img').evaluateAll(nodes => nodes.map(n => n.getAttribute('src') || ''));
-  expect(srcs.some(src => src.includes('find_,_to.svg'))).toBe(true);
-  expect(srcs.some(src => src.includes('no.svg'))).toBe(true);
-  expect(srcs.some(src => src.includes('glasses.svg'))).toBe(true);
-
-  const partner = await submitCaregiverClarificationQuestion(
-    page,
-    panel,
-    touch,
-    '眼镜掉了，还是找不到眼镜？'
-  );
-  expect((await readHistory(page)).filter(item => item.direction === 'express')).toHaveLength(0);
-  expect((await readHistory(page)).filter(item => item.direction === 'receive')).toHaveLength(1);
-
-  await activate(partner.getByRole('button', { name: '选择回问意思：我找不到眼镜。', exact: true }), touch);
-  expect((await readHistory(page)).filter(item => item.direction === 'express')).toHaveLength(0);
-  await activate(panel.getByRole('button', { name: '确认此句', exact: true }), touch);
-  await expect(panel.getByRole('button', { name: '已确认', exact: true })).toBeDisabled();
-
-  const express = (await readHistory(page)).filter(
-    item => item.direction === 'express' && item.recordStatus === 'confirmed'
-  );
-  expect(express).toHaveLength(1);
-  expect(express[0].sentence).toBe('我找不到眼镜。');
 });

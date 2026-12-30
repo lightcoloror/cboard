@@ -1,5 +1,6 @@
 /* eslint-env node */
 const { chromium } = require('playwright');
+const board = require('../e2e/helpers/board-navigator.cjs');
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
@@ -19,7 +20,7 @@ const installTts = new Function(
       )
       .replace(/^export /, '')
 )();
-const languageFiles = { en: [], zh: [] };
+const languageFiles = { entry: null, en: [], zh: [] };
 const source = '我今晚不回家吃饭，明晚七点半请你带两瓶水。';
 const cases = [
   source,
@@ -57,8 +58,7 @@ const intlProbe = () => {
 async function run(
   id,
   {
-    holdEnglish = false,
-    holdChinese = false,
+    blockExtraLanguages = false,
     locale = 'en-US',
     profile = id,
     imagesFail = false
@@ -68,6 +68,7 @@ async function run(
   const c = await chromium.launchPersistentContext(
     path.join(root, tag + '-profile-' + profile),
     {
+      baseURL: base,
       channel: 'chrome',
       headless: true,
       viewport: { width: 1280, height: 900 },
@@ -75,11 +76,6 @@ async function run(
       serviceWorkers: 'block'
     }
   );
-  let release;
-  const gate = new Promise(resolve => {
-    release = resolve;
-  });
-  let released = !(holdEnglish || holdChinese);
   try {
     await c.route('**/*', async route => {
       const u = new URL(route.request().url());
@@ -87,46 +83,24 @@ async function run(
         r.requests.push({ path: u.pathname, blocked: true });
         return route.abort();
       }
-      const file = u.pathname.split('/').pop(),
-        lang = languageFiles.en.includes(file)
-          ? 'en'
-          : languageFiles.zh.includes(file)
-          ? 'zh'
-          : null;
-      if (lang)
-        r.requests.push({
-          path: u.pathname,
-          lang,
-          phase: 'requested',
-          time: Date.now()
-        });
-      if (
-        ((holdEnglish && lang === 'en') || (holdChinese && lang === 'zh')) &&
-        !released
-      )
-        await gate;
+      const file = u.pathname.split('/').pop();
+      if (file === languageFiles.entry) {
+        r.requests.push({path: u.pathname, phase: 'bundled-dictionaries'});
+      } else if (blockExtraLanguages &&
+          (languageFiles.en.includes(file) || languageFiles.zh.includes(file))) {
+        r.requests.push({path: u.pathname, phase: 'blocked-secondary-dictionary'});
+        return route.abort();
+      }
       if (imagesFail && /\.(png|svg|jpg|webp)$/.test(u.pathname))
         return route.abort();
       await route.continue();
-      if (lang)
-        r.requests.push({
-          path: u.pathname,
-          lang,
-          phase: 'released',
-          time: Date.now()
-        });
     });
     const p = c.pages()[0];
     await installTts(p);
     p.setDefaultTimeout(12000);
     const snapshot = async (label, text = source) => {
-      if (!(await p.locator('#receiver-input').isVisible()))
-        await p
-          .locator('.CommunicationSupportPanel')
-          .getByRole('button', { name: '接收理解', exact: true })
-          .click();
-      const first = p.getByRole('button', { name: '开始使用', exact: true });
-      if (await first.isVisible()) await first.click();
+      await board.mode(p, 'receive');
+      await board.showInput(p);
       const previous = await p.evaluate(() =>
         Math.max(
           0,
@@ -137,9 +111,7 @@ async function run(
         )
       );
       await p.locator('#receiver-input').fill(text);
-      await p
-        .getByRole('button', { name: '生成图片序列', exact: true })
-        .click();
+      await board.generate(p).click();
       await p.getByRole('textbox', { name: '分词结果（可修改）' }).waitFor();
       await p.waitForFunction(
         previous =>
@@ -183,63 +155,17 @@ async function run(
       r.snapshots.push(x);
       return x;
     };
-    const earlyEnglishFinished = holdChinese
-      ? p.waitForEvent('requestfinished', {
-          predicate: req =>
-            languageFiles.en.includes(
-              new URL(req.url()).pathname.split('/').pop()
-            )
-        })
-      : null;
-    await p.goto(base + '/board/root');
-    if (holdChinese) {
-      await earlyEnglishFinished;
-      await p.evaluate(
-        () =>
-          new Promise(resolve =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve))
-          )
-      );
-      r.pendingLanguage = {
-        panelCount: await p.locator('.CommunicationSupportPanel').count(),
-        englishCompleted: true,
-        chineseHeld: true
-      };
-      assert.equal(
-        r.pendingLanguage.panelCount,
-        0,
-        'Do not expose matching against old English messages under the current Chinese language'
-      );
-      await p.screenshot({
-        path: path.join(root, tag + '-' + id + '-language-pending.png')
-      });
-      const finished = p.waitForEvent('requestfinished', {
-        predicate: req =>
-          languageFiles.zh.includes(
-            new URL(req.url()).pathname.split('/').pop()
-          )
-      });
-      released = true;
-      release();
-      await finished;
-    }
-    await p.locator('.CommunicationSupportPanel').waitFor();
-    const skip = p.locator('[data-test-id="button-skip"]');
-    if (await skip.isVisible()) await skip.click();
+    await board.openBoard(p);
+    await board.mode(p, 'receive');
+    await board.showInput(p);
+    // Chinese and English ship in the same entry. Never stall the main bundle
+    // and report that delay as a translation race. Deferred changes are also
+    // covered in LanguageProvider.order.test.js, including late completions.
+    r.startup = await p.evaluate(intlProbe);
+    assert.equal(r.startup.no, '不');
+    assert.equal(r.startup.please, '请');
     for (const text of cases) await snapshot('active-language-ready', text);
-    if (holdEnglish) {
-      const finished = p.waitForEvent('requestfinished', {
-        predicate: req =>
-          languageFiles.en.includes(
-            new URL(req.url()).pathname.split('/').pop()
-          )
-      });
-      released = true;
-      release();
-      await finished;
-      for (const text of cases)
-        await snapshot('after-stale-English-completion', text);
-    }
+    assert.equal(r.snapshots.length, cases.length);
     await p.screenshot({
       path: path.join(root, tag + '-' + id + '-matched.png'),
       fullPage: true
@@ -253,8 +179,6 @@ async function run(
     r.error = e.stack;
     r.success = false;
   } finally {
-    released = true;
-    release();
     await c.close();
     report.runs.push(r);
     fs.writeFileSync(
@@ -293,9 +217,13 @@ async function main() {
       languageFiles.zh.push(file);
   }
 
-  await run('late-zh-cold', { holdChinese: true, profile: 'cold-warm' });
-  await run('same-profile-reopen', { profile: 'cold-warm' });
-  await run('late-old-english', { holdEnglish: true });
+  const manifest = JSON.parse(fs.readFileSync(path.join(build, 'asset-manifest.json'), 'utf8'));
+  languageFiles.entry = path.basename(manifest.files['main.js']);
+  assert(languageFiles.en.includes(languageFiles.entry));
+  assert(languageFiles.zh.includes(languageFiles.entry));
+  await run('english-os-cold', {profile: 'cold-warm'});
+  await run('same-profile-reopen', {profile: 'cold-warm'});
+  await run('bundled-only', {blockExtraLanguages: true});
   await run('fixed-zh-cold', { locale: 'zh-CN' });
   await run('fixed-zh-images-blocked', { locale: 'zh-CN', imagesFail: true });
   assert(

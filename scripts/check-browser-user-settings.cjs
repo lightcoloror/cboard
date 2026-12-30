@@ -1,6 +1,7 @@
 /* eslint-env node */
 /* global chrome */
 const {chromium}=require('playwright');
+const board = require('../e2e/helpers/board-navigator.cjs');
 const {expect}=require('@playwright/test');
 const fs=require('node:fs');const path=require('node:path');const {strict:assert}=require('node:assert');
 let root, runId, baseURL;
@@ -43,7 +44,7 @@ async function run(){
  report.runId=runId;
  for(const cfg of cases){
   const result={id:cfg.id,config:cfg,issues:[],requests:[],audio:[],stages:{}};
-  const c=await chromium.launchPersistentContext(path.join(root,runId+'-profile-'+cfg.id),{channel:'chrome',headless:true,viewport:null,deviceScaleFactor:undefined,screen:undefined,isMobile:false,hasTouch:false,args:[`--window-size=${cfg.windowWidth||1280},1000`],serviceWorkers:'block'});
+  const c=await chromium.launchPersistentContext(path.join(root,runId+'-profile-'+cfg.id),{baseURL,channel:'chrome',headless:true,viewport:null,deviceScaleFactor:undefined,screen:undefined,isMobile:false,hasTouch:false,args:[`--window-size=${cfg.windowWidth||1280},1000`],serviceWorkers:'block'});
   try{
    await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===new URL(baseURL).origin&&!u.pathname.startsWith('/api/'))return r.continue();result.requests.push({path:u.pathname,method:r.request().method()});return r.abort();});
    const p=c.pages()[0];p.setDefaultTimeout(12000);
@@ -57,26 +58,24 @@ async function run(){
    },cfg);
    assert.equal(result.native.font.value,cfg.font);assert.equal(result.native.zoom,cfg.zoom);
    if(cfg.width)await p.setViewportSize({width:cfg.width,height:900});
-   await p.goto(baseURL+'/board/root');
-   await p.locator('.CommunicationSupportPanel').waitFor();
-   const skip=p.locator('[data-test-id="button-skip"]');if(await skip.isVisible())await skip.click();
-   await p.locator('.CommunicationSupportPanel').getByRole('button',{name:'接收理解',exact:true}).click();
-   const first=p.getByRole('button',{name:'开始使用',exact:true});if(await first.isVisible())await first.click();
-   const workspace=p.getByRole('dialog',{name:/接收理解/}).filter({has:p.locator('#receiver-input')});
+   await board.openBoard(p);
+   await board.mode(p,'receive');
+   await board.showInput(p);
+   const workspace=p.locator('.CommunicationSupportPanel:visible').filter({has:p.locator('#receiver-input')});
    await workspace.locator('#receiver-input').fill(source);
-   await workspace.getByRole('button',{name:'生成图片序列',exact:true}).click();
+   await board.generate(p).click();
    await workspace.getByRole('textbox',{name:'分词结果（可修改）'}).waitFor();
    const keeps=workspace.locator('.CommunicationSupportPanel__matchRow')
      .filter({has:p.locator('.CommunicationSupportPanel__missingPreview')})
      .getByRole('button',{name:'保留文字',exact:true});
    while(await keeps.count())await keeps.first().click();
-   result.stages.review=await metrics(p,'[role="dialog"]:has(#receiver-input)');inspect(result,'review',result.stages.review);
+   result.stages.review=await metrics(p,'.CommunicationSupportPanel:has(#receiver-input)');inspect(result,'review',result.stages.review);
    result.reviewCapture=await captureNative(c,p,path.join(root,`${runId}-${cfg.id}-review.png`));
    // Cancel the assistance dialog once, then reopen and explicitly confirm.
-   await workspace.getByRole('button',{name:'全屏展示',exact:true}).click();
+   await workspace.getByRole('button',{name:'确认并全屏播报',exact:true}).click();
    await p.getByRole('button',{name:'返回复核',exact:true}).click();
    assert.equal(await workspace.locator('#receiver-input').inputValue(),source);
-   await workspace.getByRole('button',{name:'全屏展示',exact:true}).click();
+   await workspace.getByRole('button',{name:'确认并全屏播报',exact:true}).click();
    await p.getByRole('button',{name:'我会辅助解释，继续展示',exact:true}).click();
    const display=p.locator('[role="dialog"]').filter({has:p.locator('.CommunicationSupportPanel__originalText')}).last();
    assert.equal(await display.locator('.CommunicationSupportPanel__originalText').innerText(),source);
