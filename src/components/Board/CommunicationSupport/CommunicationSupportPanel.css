@@ -1915,12 +1915,71 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   height: 132px;
 }
 
+.MuiDialog-paper .CommunicationSupportPanel__displayViewport {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.CommunicationSupportPanel__displayViewport > div,
 .CommunicationSupportPanel__displayScreen {
+  height: 100%;
+}
+
+.CommunicationSupportPanel__displayViewport .CommunicationSupportPanel__displayScreen {
   box-sizing: border-box;
+  padding: 4px clamp(6px, 2vw, 16px) max(4px, env(safe-area-inset-bottom, 0px));
+}
+
+.CommunicationSupportPanel__displayScreen {
+  background: #f7f9fb;
+}
+
+.CommunicationSupportPanel__displayScreenInner {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  background: #f7f9fb;
+  height: 100%;
+  min-width: 0;
+  gap: 4px;
+}
+
+.CommunicationSupportPanel__displayBody {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.CommunicationSupportPanel__displayBody--portrait {
+  touch-action: pan-y pinch-zoom;
+  padding-bottom: 12px;
+}
+
+.CommunicationSupportPanel__displayScreenInner > :not(.CommunicationSupportPanel__displayBody),
+.CommunicationSupportPanel__displayToolbar {
+  flex-shrink: 0;
+}
+
+.CommunicationSupportPanel__displayToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px clamp(6px, 2vw, 16px);
+}
+
+.CommunicationSupportPanel__displayToolbar > .CommunicationSupportPanel__displayFlipBar,
+.CommunicationSupportPanel__displayToolbar > .CommunicationSupportPanel__displayModes {
+  flex: 1 1 100%;
+}
+
+.CommunicationSupportPanel__displayToolbar .CommunicationSupportPanel__displayFlipBar {
+  padding: 0 4px;
+  border-bottom: 0;
+}
+
+.CommunicationSupportPanel__displayToolbar > .CommunicationSupportPanel__actions {
+  margin-top: 0;
 }
 
 .CommunicationSupportPanel__displayScreen .CommunicationSupportPanel__reading {
@@ -1929,13 +1988,15 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   flex-wrap: wrap;
   gap: 6px 12px;
   padding: 8px;
-  margin: 0;
+  margin: 8px 0 0;
 }
 
 .CommunicationSupportPanel__reading .CommunicationSupportPanel__originalText {
   flex: 1 1 220px;
   min-width: 0;
   margin: 0;
+  font-size: 1rem;
+  font-weight: 400;
   line-height: 1.4;
 }
 
@@ -2034,13 +2095,25 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   gap: 6px;
 }
 
-.CommunicationSupportPanel__displayOverlay--all {
-  display: grid;
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(min(100%, clamp(76px, 21vw, 128px)), 1fr)
-  );
-  align-items: stretch;
+.CommunicationSupportPanel__displayOverlay--portrait,
+.CommunicationSupportPanel__displayOverlay--landscape {
+  display: flex;
+  gap: 8px;
+}
+
+.CommunicationSupportPanel__displayOverlay--portrait {
+  flex-direction: column;
+  align-items: center;
+}
+
+.CommunicationSupportPanel__displayOverlay--landscape {
+  flex-direction: row;
+  align-items: flex-start;
+  overflow: auto hidden;
+  padding: 3px 3px 10px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x pinch-zoom;
 }
 
 .CommunicationSupportPanel__pictureProgress {
@@ -2065,6 +2138,7 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 
 .CommunicationSupportPanel__displayOverlay--single {
   width: min(100%, 28rem);
+  touch-action: pan-y pinch-zoom;
 }
 
 .CommunicationSupportPanel__displayOverlay--single
@@ -2073,10 +2147,6 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 }
 
 .CommunicationSupportPanel__displayOverlay--scroll {
-  display: flex;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding-bottom: 8px;
   cursor: grab;
 }
 
@@ -2122,11 +2192,6 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 .CommunicationSupportPanel__displayItem--replacement {
   outline: 4px solid #14624b;
   outline-offset: -4px;
-}
-
-.CommunicationSupportPanel__displayOverlay--all
-  .CommunicationSupportPanel__displayItem--relation {
-  grid-column: span 2;
 }
 
 .CommunicationSupportPanel__displayItem--relation
@@ -2186,9 +2251,50 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   object-fit: contain;
 }
 
-.CommunicationSupportPanel__displayOverlay--scroll
-  .CommunicationSupportPanel__displayItem {
-  flex: 0 0 clamp(104px, 25vw, 172px);
+.CommunicationSupportPanel__displayOverlay--landscape > .CommunicationSupportPanel__displayItem,
+.CommunicationSupportPanel__displayOverlay--portrait > .CommunicationSupportPanel__displayItem {
+  flex: 0 0 auto;
+}
+
+.CommunicationSupportPanel__displayOverlay--portrait > .CommunicationSupportPanel__displayItem {
+  width: min(100%, 28rem);
+}
+
+.CommunicationSupportPanel__displayOverlay--landscape > .CommunicationSupportPanel__displayItem {
+  width: clamp(150px, 25vw, 240px);
+}
+
+.CommunicationSupportPanel__displayOverlay--portrait .Symbol.CommunicationSupportPanel__symbol--display {
+  height: clamp(12rem, 56vw, 20rem);
+}
+
+.CommunicationSupportPanel__displayOverlay--landscape .Symbol.CommunicationSupportPanel__symbol--display {
+  height: clamp(6rem, 36vh, 19rem);
+}
+
+@media (orientation: landscape) {
+  .CommunicationSupportPanel__displayBody {
+    container-type: size;
+  }
+
+  .CommunicationSupportPanel__displayOverlay--landscape .Symbol.CommunicationSupportPanel__symbol--display {
+    height: clamp(4rem, min(43vh, calc(100cqh - 23px)), 19rem);
+  }
+
+  .CommunicationSupportPanel__displayOverlay--single .Symbol.CommunicationSupportPanel__symbol--display {
+    height: clamp(4rem, calc(100cqh - 12px), 26rem);
+  }
+}
+
+@media (orientation: landscape) and (min-width: 620px) {
+  .CommunicationSupportPanel__displayToolbar > .CommunicationSupportPanel__displayFlipBar,
+  .CommunicationSupportPanel__displayToolbar > .CommunicationSupportPanel__displayModes {
+    flex: 0 1 auto;
+  }
+
+  .CommunicationSupportPanel__displayToolbar .CommunicationSupportPanel__displayFlipStatus {
+    display: none;
+  }
 }
 
 .CommunicationSupportPanel__displayFeedback {
@@ -2198,7 +2304,7 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   border: 1px solid #c8d8e8;
   border-radius: 18px;
   background: #eef5ff;
-  padding: clamp(12px, 2vw, 20px);
+  padding: 4px;
 }
 
 .CommunicationSupportPanel__displayAttribution {
@@ -2353,17 +2459,17 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 4px;
   color: #133152;
-  font-size: clamp(1.15rem, 2.2vw, 1.65rem);
+  font-size: 1rem;
   font-weight: 700;
   text-align: center;
 }
 
 .CommunicationSupportPanel__displayFeedbackActions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .CommunicationSupportPanel__feedbackButton {
@@ -2396,16 +2502,18 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 }
 
 @media (max-height: 480px) {
-  .CommunicationSupportPanel__displayScreen {
-    gap: 6px;
+  .CommunicationSupportPanel__displayScreen .CommunicationSupportPanel__feedbackButton {
+    min-height: 48px;
+    padding-block: 2px;
   }
 
-  .CommunicationSupportPanel__displayOverlay {
-    gap: 4px;
+  .CommunicationSupportPanel__displayScreen .CommunicationSupportPanel__displayFeedbackQuestion {
+    font-size: .875rem;
   }
 
-  .Symbol.CommunicationSupportPanel__symbol--display {
-    height: 56px;
+  .CommunicationSupportPanel__displayToolbar .CommunicationSupportPanel__pictureProgress {
+    order: 0;
+    flex: 0 1 auto;
   }
 }
 

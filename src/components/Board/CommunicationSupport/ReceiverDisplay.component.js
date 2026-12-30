@@ -18,6 +18,7 @@ import {
   getReceiverShareImageKind,
   projectReceiverShareItems
 } from '../../../common/communicationSupport/receiverSharePrivacy';
+import { usePictureSwipe, usePortraitViewport } from '../fullscreenPictureNavigation';
 import { attachExternalInputLifecycle, handleDialogInput } from '../externalInputGuard';
 import FullScreenDialog, {
   FullScreenDialogContent
@@ -116,6 +117,11 @@ export default function ReceiverDisplay({
   const supportsSpatial = shouldRenderSpatialGrammar(clauseIr) &&
     validateClauseIr(speechText, clauseIr).ok;
   const showSpatial = supportsSpatial && displayMode === 'spatial';
+  const portrait = usePortraitViewport(open);
+  const showSequence = displayMode === 'all' || displayMode === 'scroll';
+  const swipeHandlers = usePictureSwipe(open && displayMode === 'single', offset =>
+    stepPicture(flipped ? -offset : offset)
+  );
   const trackRef = useRef(null);
   const screenRef = useRef(null);
   const dragRef = useRef(null);
@@ -271,22 +277,30 @@ export default function ReceiverDisplay({
     }
     setDisplayMode(mode);
     if (trackRef.current) trackRef.current.scrollLeft = 0;
+    if (screenRef.current) screenRef.current.scrollTop = 0;
   }
 
   function startDrag(event) {
     if (displayMode !== 'scroll' || event.pointerType !== 'mouse' || event.button !== 0) return;
-    const track = event.currentTarget;
-    if (track.scrollWidth <= track.clientWidth) return;
-    dragRef.current = { pointerId: event.pointerId, x: event.clientX, left: track.scrollLeft };
-    track.setPointerCapture(event.pointerId);
+    const track = portrait ? screenRef.current : event.currentTarget;
+    if (!track || (portrait ? track.scrollHeight <= track.clientHeight : track.scrollWidth <= track.clientWidth)) return;
+    if (event.target?.closest?.('button, a, video')) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      track,
+      position: portrait ? event.clientY : event.clientX,
+      start: portrait ? track.scrollTop : track.scrollLeft
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function moveDrag(event) {
     const drag = dragRef.current;
-    if (drag?.pointerId === event.pointerId) {
-      const deltaX = drag.x - event.clientX;
-      event.currentTarget.scrollLeft = drag.left + (flipped ? -deltaX : deltaX);
-    }
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const delta = drag.position - (portrait ? event.clientY : event.clientX);
+    const next = drag.start + (flipped ? -delta : delta);
+    if (portrait) drag.track.scrollTop = next;
+    else drag.track.scrollLeft = next;
   }
 
   function isSharePreviewCurrent(preview) {
@@ -406,8 +420,9 @@ export default function ReceiverDisplay({
   }
 
   function stepPicture(offset) {
+    if (closedRef.current || pictureIndex + offset < 0 || pictureIndex + offset >= pictures.length) return;
     if (onStop) onStop();
-    setPictureIndex(index => index + offset);
+    setPictureIndex(index => Math.max(0, Math.min(pictures.length - 1, index + offset)));
   }
 
   function handleFeedback(feedback, event) {
@@ -479,356 +494,333 @@ export default function ReceiverDisplay({
     </div>
   );
 
+  const displayToolbar = (
+    <div className="CommunicationSupportPanel__displayToolbar">
+      {flipBar}
+      {!repairMode && <div className="CommunicationSupportPanel__displayModes" role="group" aria-label="图序展示方式">
+        <button type="button" aria-pressed={displayMode === 'all'} onClick={() => changeDisplayMode('all')}><PatientVisualIcon kind="gridAll" size={20} /><span>完整图序</span></button>
+        <button type="button" aria-pressed={displayMode === 'scroll'} onClick={() => changeDisplayMode('scroll')}><SwapHorizIcon aria-hidden="true" /><span>拖动查看</span></button>
+        <button type="button" aria-pressed={displayMode === 'single'} disabled={!pictures.length}
+          onClick={() => changeDisplayMode('single')}><PatientVisualIcon kind="singleZoom" size={20} /><span>逐张放大</span></button>
+        {supportsSpatial && <button type="button" aria-pressed={showSpatial}
+          onClick={() => changeDisplayMode('spatial')}><PatientVisualIcon kind="structure" size={20} /><span>结构分步</span></button>}
+      </div>}
+      {displayMode === 'single' && <div className="CommunicationSupportPanel__actions" role="group" aria-label="逐张看图">
+        <PatientActionButton action={PATIENT_ACTION_IDS.moveLeft} label="上一张" ariaLabel="上一张"
+          disabled={pictureIndex === 0} onClick={() => stepPicture(-1)} />
+        <span aria-live="polite">{pictureIndex + 1} / {pictures.length}</span>
+        <span className="CommunicationSupportPanel__pictureProgress" aria-hidden="true">
+          {pictures.map(({ index }, position) => (
+            <span key={index} data-current={position === pictureIndex ? 'true' : undefined} />
+          ))}
+        </span>
+        <PatientActionButton action={PATIENT_ACTION_IDS.moveRight} label="下一张" ariaLabel="下一张"
+          disabled={pictureIndex + 1 >= pictures.length} onClick={() => stepPicture(1)} />
+      </div>}
+    </div>
+  );
+
   return (
     <FullScreenDialog open={open} onClose={handleClose} onDialogKeyDown={handleReceiverInput} title={title}
       titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
       transition="fade" transitionDuration={0}
-      contentRef={screenRef}
-      contentClassName={flipped ? 'CommunicationSupportPanel__displayViewport--flipped' : undefined}
-      subHeader={flipBar}
+      contentClassName={`CommunicationSupportPanel__displayViewport${flipped ? ' CommunicationSupportPanel__displayViewport--flipped' : ''}`}
+      subHeader={displayToolbar}
       buttons={topButtons}>
       <FullScreenDialogContent className="CommunicationSupportPanel__displayScreen">
         <div className="CommunicationSupportPanel__displayScreenInner">
-        <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">
-          <div className="CommunicationSupportPanel__readingHead">
-            <p className="CommunicationSupportPanel__originalText">{speechText}</p>
-          </div>
-          {historyNotice && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={18} /><span>{historyNotice}</span></p>}
-          {historyActions && <div className="CommunicationSupportPanel__actions">{historyActions}</div>}
-          {meaning.requiresAssistance && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴辅助解释：{meaning.unresolvedMeaningItems.map(item => item.token).join('、')}。文字是原话参照，不表示已经理解。</span></p>}
-          {!repairMode && displayMode !== 'single' && onConfirmPlayback && !answer?.rejected && (
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.confirm}
-              label="确认并播报原句"
-              ariaLabel="确认并播报原句"
-              onClick={onConfirmPlayback}
-            />
-          )}
-          {!repairMode && <><PatientActionButton action={PATIENT_ACTION_IDS.fullscreen}
-            className="CommunicationSupportPanel__segmentToggle"
-            label={segment ? '看整句' : '一段一段看'}
-            ariaLabel={segment ? '返回完整原句和图片' : '按原文分段阅读'}
-            disabled={!segment && !reading.canSegment}
-            onClick={() => changeReading(segment ? null : 0)} />
-          {!reading.canSegment && (
-            <p role="status" className="CommunicationSupportPanel__iconStatus">
-              <PatientVisualIcon kind="info" size={16} />
-              <span>{reading.reason}</span>
-            </p>
-          )}
-          {segment && <div className="CommunicationSupportPanel__actions">
-            <p aria-live="polite" className="CommunicationSupportPanel__iconStatus">
-              <PatientVisualIcon kind="cardsPair" size={16} />
-              <span>第 {segmentIndex + 1} / {reading.segments.length} 段：{segment.text}</span>
-            </p>
-            <PatientActionButton action={PATIENT_ACTION_IDS.moveLeft} label="上一段" ariaLabel="上一段"
-              disabled={segmentIndex === 0} onClick={() => changeReading(segmentIndex - 1)} />
-            <PatientActionButton action={PATIENT_ACTION_IDS.moveRight} label="下一段" ariaLabel="下一段"
-              disabled={segmentIndex === reading.segments.length - 1} onClick={() => changeReading(segmentIndex + 1)} />
-          </div>}</>}
-        </section>
-        {!repairMode && !readOnly && !segment && !showSpatial && <TransferCue text={speechText} />}
-        {!repairMode && <div className="CommunicationSupportPanel__displayModes" role="group" aria-label="图序展示方式">
-          <button type="button" aria-pressed={displayMode === 'all'} onClick={() => changeDisplayMode('all')}><PatientVisualIcon kind="gridAll" size={20} /><span>完整图序</span></button>
-          <button type="button" aria-pressed={displayMode === 'scroll'} onClick={() => changeDisplayMode('scroll')}><SwapHorizIcon aria-hidden="true" /><span>拖动查看</span></button>
-          <button type="button" aria-pressed={displayMode === 'single'} disabled={!pictures.length}
-            onClick={() => changeDisplayMode('single')}><PatientVisualIcon kind="singleZoom" size={20} /><span>逐张放大</span></button>
-          {supportsSpatial && <button type="button" aria-pressed={showSpatial}
-            onClick={() => changeDisplayMode('spatial')}><PatientVisualIcon kind="structure" size={20} /><span>结构分步</span></button>}
-        </div>}
-        {displayMode === 'single' && <div className="CommunicationSupportPanel__actions" role="group" aria-label="逐张看图">
-          <PatientActionButton action={PATIENT_ACTION_IDS.moveLeft} label="上一张" ariaLabel="上一张"
-            disabled={pictureIndex === 0} onClick={() => stepPicture(-1)} />
-          <span aria-live="polite">{pictureIndex + 1} / {pictures.length}</span>
-          <span className="CommunicationSupportPanel__pictureProgress" aria-hidden="true">
-            {pictures.map(({ index }, position) => (
-              <span key={index} data-current={position === pictureIndex ? 'true' : undefined} />
-            ))}
-          </span>
-          <PatientActionButton action={PATIENT_ACTION_IDS.moveRight} label="下一张" ariaLabel="下一张"
-            disabled={pictureIndex + 1 >= pictures.length} onClick={() => stepPicture(1)} />
-        </div>}
-        {repairMode && <div className="CommunicationSupportPanel__actions" role="group" aria-label="没明白的范围">
-          {repairMode === 'scope' ? <>
-            <button type="button" className="CommunicationSupportPanel__repairScope"
-              disabled={!pictures.length} onClick={() => setRepairMode('local')}>
-              <FilterCenterFocusIcon aria-hidden="true" /><span>挑出不懂的图</span>
-            </button>
-            <button type="button" className="CommunicationSupportPanel__repairScope"
-              onClick={event => submitRepair(event, null)}>
-              <AppsIcon aria-hidden="true" /><span>全部没明白</span>
-            </button>
-          </> : <PatientActionButton action={PATIENT_ACTION_IDS.confirm}
-            label="确认标记" ariaLabel="确认标记" disabled={!marked.length}
-            onClick={event => submitRepair(event, marked)} />}
-          {onOpenClarify && (
-            <button
-              type="button"
-              className="CommunicationSupportPanel__clarifyLaunchBtn"
-              onClick={() => {
-                if (onStop) onStop();
-                onOpenClarify({
-                  source: 'rxDisplay',
-                  items,
-                  sentence: speechText,
-                  preMarked: marked.slice(),
-                  viewSnapshot: {
-                    displayMode,
-                    pictureIndex,
-                    segmentIndex,
-                    repairMode,
-                    marked: marked.slice(),
-                    flipped,
-                    scrollLeft: trackRef.current?.scrollLeft || 0,
-                    screenScrollTop: screenRef.current?.scrollTop || 0
-                  }
-                });
-              }}
-            >
-              <PatientVisualIcon kind="clarify" size={20} />
-              <span>
-                {repairMode === 'local' && marked.length > 0
-                  ? `带这 ${marked.length} 张进「一起澄清」专页`
-                  : '进「一起澄清」双人专页'}
-              </span>
-            </button>
-          )}
-          <PatientActionButton action={PATIENT_ACTION_IDS.back} label="返回原句" ariaLabel="返回原句"
-            onClick={() => { setRepairMode(null); setMarked([]); }} />
-        </div>}
-        {!previewIsCurrent && (
-          <div>
-            {showSpatial ? <ClauseBoardRenderer clauseIr={clauseIr} items={clauseItems} /> : <div
-          className={`CommunicationSupportPanel__displayOverlay CommunicationSupportPanel__displayOverlay--${displayMode}`}
-          role="list"
-          aria-label={sequenceLabel}
-          ref={trackRef}
-          tabIndex={displayMode === 'scroll' ? 0 : undefined}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onLostPointerCapture={() => { dragRef.current = null; }}
-          onDragStart={event => event.preventDefault()}
-        >
-          {displayedItems.map(({ item, index }) => (
-            <div
-              className={'CommunicationSupportPanel__displayItem' + (retraction?.previous === index
-                ? ' CommunicationSupportPanel__displayItem--retracted' : retraction?.next === index
-                ? ' CommunicationSupportPanel__displayItem--replacement' : '') +
-                (item.image?.startsWith('/symbols/mulberry/tuyujia-b1-')
-                  ? ' CommunicationSupportPanel__displayItem--relation' : '')}
-              style={item.image === '/symbols/tuyujia/clause-pause.svg' ? { flex: '0 0 4rem', marginInline: '0.5rem' } : undefined}
-              data-picture-index={index}
-              data-receiver-status={retraction?.previous === index ? 'retracted' : retraction?.next === index ? 'replacement' : undefined}
-              role="listitem"
-              key={(item.id || item.label) + '-' + index}
-            >
-              {item.textOnly ? (
-                <div className="CommunicationSupportPanel__textReference">
-                  <PatientVisualIcon kind="textCard" size={44} className="CommunicationSupportPanel__textCardSvg" />
-                  <strong>{item.label}</strong>
-                  <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={15} /><span>尚未图示，请伙伴解释</span></p>
-                </div>
-              ) : readOnly ? (
-                <div className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display Symbol">
-                  <LocalSnapshotImage src={item.image} allowPackaged className="Symbol__image"
-                    caption={<span className="Symbol__label">{item.label}</span>}
-                    fallback={<div className="CommunicationSupportPanel__textReference">
-                      <PatientVisualIcon kind="brokenImage" size={44} className="CommunicationSupportPanel__textCardSvg" />
-                      <strong>{item.originalToken || item.label}</strong>
-                      <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={15} /><span>本机图片暂不可读，请核对原词</span></p>
-                    </div>} />
-                </div>
-              ) : <Symbol localOnly
-                className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display"
-                image={item.image}
-                mediaType={item.mediaType}
-                video={item.video}
-                videoAutoPlay={!repairMode && displayMode !== 'single' && item.mediaType === 'video'}
-                keyPath={item.keyPath}
-                label={item.label}
-                labelpos="Below"
-              />}
-              {repairMode === 'local' && item.image && !item.textOnly && (
-                <button type="button" className="CommunicationSupportPanel__markPicture"
-                  aria-label={'第 ' + (pictures.findIndex(picture => picture.index === index) + 1) + ' 张：' + item.label + ' 没看懂'}
-                  aria-pressed={marked.includes(index)}
-                  onClick={() => setMarked(current => current.includes(index)
-                    ? current.filter(value => value !== index) : [...current, index])}>
-                  {marked.includes(index) && (
-                    <span className="CommunicationSupportPanel__markBadge">
-                      <CheckCircleOutlineIcon aria-hidden="true" />
-                      <span>不懂</span>
-                    </span>
-                  )}
-                </button>
-              )}
-              {retraction?.previous === index && <span className="CommunicationSupportPanel__withdrawalLabel"><PatientVisualIcon kind="overturn" size={14} /><span>已撤回</span></span>}
-            </div>
-          ))}
-        </div>}
-          </div>
-        )}
-        {questionKind === 'check' && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴先核对否定的是哪一项，再请本人作答。</span></p>}
-        {!retraction && /[，,]不[，,]要/u.test(speechText) &&
-          <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴核对这次「不」指哪一张图。</span></p>}
-        {open && !repairMode && displayMode !== 'single' && (readOnly || onAnswer) && <ReceiverChoice key={speechText}
-          groups={groups} saved={answer} readOnly={readOnly}
-          onSave={saveReceiverAnswer} />}
-        {!repairMode && attributedItems.length > 0 && (
-          <details className="CommunicationSupportPanel__displayAttribution">
-            <summary className="CommunicationSupportPanel__iconStatus">
-              <PatientVisualIcon kind="info" size={16} />
-              <span>{attributionLabel}</span>
-            </summary>
-            <ul>
-              {attributedItems.map(item => (
-                <li key={item.key}>
-                  {item.label}：{item.details}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {!hideShare && !repairMode && displayMode !== 'single' && onShare && !answer?.rejected && (
-          <section className="CommunicationSupportPanel__displayShare">
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.share}
-              color="primary"
-              variant="contained"
-              onClick={openSharePreview}
-              disabled={isSharing || !items.length}
-              label="分享整句"
-              ariaLabel="分享整句"
-            />
-            {previewIsCurrent && (
-              <section className="CommunicationSupportPanel__sharePreview" aria-label="分享和下载预览">
-                <PatientActionButton action={PATIENT_ACTION_IDS.back}
-                  label="返回看原句" ariaLabel="返回看原句" onClick={closeSharePreview} />
-                <p>{speechText}</p>
-                <ol className="CommunicationSupportPanel__shareList">
-                  {items.map((item, index) => {
-                    const projected = projectedItems[index];
-                    const kind = getReceiverShareImageKind(item);
-                    const selected = privateSelections.includes(index);
-                    return (
-                      <li key={`${item.id || item.label}-preview-${index}`} className="CommunicationSupportPanel__shareItem">
-                        <span className="CommunicationSupportPanel__shareItemLead">
-                          {projected.image ? (
-                            <img src={projected.image} alt="" width="44" height="44" />
-                          ) : kind === 'private' ? (
-                            <PatientVisualIcon kind="lock" size={24} className="CommunicationSupportPanel__shareItemSvg" />
-                          ) : (
-                            <PatientVisualIcon kind="textCard" size={24} className="CommunicationSupportPanel__shareItemSvg" />
-                          )}
-                          <span className="CommunicationSupportPanel__shareItemLabel">{item.label}</span>
-                        </span>
-                        {kind === 'private' && !selected && (
-                          <span className="CommunicationSupportPanel__privatePlaceholder">
-                            <PatientVisualIcon kind="lock" size={14} />
-                            <span>私图隐藏</span>
-                          </span>
-                        )}
-                        {kind === 'private' && (
-                          <label className="CommunicationSupportPanel__privateConsent">
-                            <input
-                              type="checkbox"
-                              checked={selected}
-                              onChange={() => togglePrivateSelection(index)}
-                              disabled={isSharing}
-                            />
-                            <span>本次带上<em>这张私图</em></span>
-                          </label>
-                        )}
-                        {kind === 'hidden' && (
-                          <span className="CommunicationSupportPanel__iconStatus">
-                            <PatientVisualIcon kind="lock" size={14} />
-                            <span>（图片许可待核对）</span>
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-                {projectedItems.some((item, index) => !item.image && items[index].image) && (
-                  <p role="status" className="CommunicationSupportPanel__iconStatus">
-                    <PatientVisualIcon kind="warn" size={16} />
-                    <span>部分图片将隐藏。若只看文字认不清，请先返回核对。</span>
-                  </p>
-                )}
-                <div className="CommunicationSupportPanel__actions">
-                  <PatientActionButton
-                    action={PATIENT_ACTION_IDS.share}
-                    disabled={isSharing}
-                    label="确认本次分享"
-                    ariaLabel="确认本次分享"
-                    onClick={() => handleShare('share')}
-                  />
-                  <PatientActionButton
-                    action={PATIENT_ACTION_IDS.save}
-                    actionIcon={GetAppIcon}
-                    disabled={isSharing}
-                    label="确认本次下载"
-                    ariaLabel="确认本次下载"
-                    onClick={() => handleShare('download')}
-                  />
-                  <PatientActionButton
-                    action={PATIENT_ACTION_IDS.clear}
-                    actionIcon={ClearIcon}
-                    label="取消本次"
-                    ariaLabel="取消本次"
-                    onClick={() => {
-                      closeSharePreview();
-                      setShareNotice('已取消本次操作。');
-                    }}
-                  />
-                </div>
-              </section>
+          <div
+            className={`CommunicationSupportPanel__displayBody${showSequence && portrait ? ' CommunicationSupportPanel__displayBody--portrait' : ''}`}
+            ref={screenRef}
+            tabIndex={showSequence && portrait ? 0 : undefined}
+            role={showSequence && portrait ? 'region' : undefined}
+            aria-label={showSequence && portrait ? '图片和原话' : undefined}
+          >
+          {repairMode && <div className="CommunicationSupportPanel__actions" role="group" aria-label="没明白的范围">
+            {repairMode === 'scope' ? <>
+              <button type="button" className="CommunicationSupportPanel__repairScope"
+                disabled={!pictures.length} onClick={() => setRepairMode('local')}>
+                <FilterCenterFocusIcon aria-hidden="true" /><span>挑出不懂的图</span>
+              </button>
+              <button type="button" className="CommunicationSupportPanel__repairScope"
+                onClick={event => submitRepair(event, null)}>
+                <AppsIcon aria-hidden="true" /><span>全部没明白</span>
+              </button>
+            </> : <PatientActionButton action={PATIENT_ACTION_IDS.confirm}
+              label="确认标记" ariaLabel="确认标记" disabled={!marked.length}
+              onClick={event => submitRepair(event, marked)} />}
+            {onOpenClarify && (
+              <button
+                type="button"
+                className="CommunicationSupportPanel__clarifyLaunchBtn"
+                onClick={() => {
+                  if (onStop) onStop();
+                  onOpenClarify({
+                    source: 'rxDisplay',
+                    items,
+                    sentence: speechText,
+                    preMarked: marked.slice(),
+                    viewSnapshot: {
+                      displayMode,
+                      pictureIndex,
+                      segmentIndex,
+                      repairMode,
+                      marked: marked.slice(),
+                      flipped,
+                      scrollLeft: trackRef.current?.scrollLeft || 0,
+                      screenScrollTop: screenRef.current?.scrollTop || 0
+                    }
+                  });
+                }}
+              >
+                <PatientVisualIcon kind="clarify" size={20} />
+                <span>
+                  {repairMode === 'local' && marked.length > 0
+                    ? `带这 ${marked.length} 张进「一起澄清」专页`
+                    : '进「一起澄清」双人专页'}
+                </span>
+              </button>
             )}
-            {shareNotice && (
+            <PatientActionButton action={PATIENT_ACTION_IDS.back} label="返回原句" ariaLabel="返回原句"
+              onClick={() => { setRepairMode(null); setMarked([]); }} />
+          </div>}
+          {!previewIsCurrent && (
+            <div>
+              {showSpatial ? <ClauseBoardRenderer clauseIr={clauseIr} items={clauseItems} /> : <div
+            className={`CommunicationSupportPanel__displayOverlay CommunicationSupportPanel__displayOverlay--${displayMode}${showSequence ? ` CommunicationSupportPanel__displayOverlay--${portrait ? 'portrait' : 'landscape'}` : ''}`}
+            role="list"
+            aria-label={sequenceLabel}
+            ref={trackRef}
+            tabIndex={showSequence && !portrait ? 0 : undefined}
+            {...(displayMode === 'scroll' ? {
+              onPointerDown: startDrag,
+              onPointerMove: moveDrag,
+              onLostPointerCapture: () => { dragRef.current = null; }
+            } : swipeHandlers)}
+            onDragStart={event => event.preventDefault()}
+          >
+            {displayedItems.map(({ item, index }) => (
+              <div
+                className={'CommunicationSupportPanel__displayItem' + (retraction?.previous === index
+                  ? ' CommunicationSupportPanel__displayItem--retracted' : retraction?.next === index
+                  ? ' CommunicationSupportPanel__displayItem--replacement' : '') +
+                  (item.image?.startsWith('/symbols/mulberry/tuyujia-b1-')
+                    ? ' CommunicationSupportPanel__displayItem--relation' : '')}
+                style={item.image === '/symbols/tuyujia/clause-pause.svg' ? { width: '4rem', marginInline: '0.5rem' } : undefined}
+                data-picture-index={index}
+                data-receiver-status={retraction?.previous === index ? 'retracted' : retraction?.next === index ? 'replacement' : undefined}
+                role="listitem"
+                key={(item.id || item.label) + '-' + index}
+              >
+                {item.textOnly ? (
+                  <div className="CommunicationSupportPanel__textReference">
+                    <PatientVisualIcon kind="textCard" size={44} className="CommunicationSupportPanel__textCardSvg" />
+                    <strong>{item.label}</strong>
+                    <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={15} /><span>尚未图示，请伙伴解释</span></p>
+                  </div>
+                ) : readOnly ? (
+                  <div className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display Symbol">
+                    <LocalSnapshotImage src={item.image} allowPackaged className="Symbol__image"
+                      caption={<span className="Symbol__label">{item.label}</span>}
+                      fallback={<div className="CommunicationSupportPanel__textReference">
+                        <PatientVisualIcon kind="brokenImage" size={44} className="CommunicationSupportPanel__textCardSvg" />
+                        <strong>{item.originalToken || item.label}</strong>
+                        <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={15} /><span>本机图片暂不可读，请核对原词</span></p>
+                      </div>} />
+                  </div>
+                ) : <Symbol localOnly
+                  className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display"
+                  image={item.image}
+                  mediaType={item.mediaType}
+                  video={item.video}
+                  videoAutoPlay={!repairMode && displayMode !== 'single' && item.mediaType === 'video'}
+                  keyPath={item.keyPath}
+                  label={item.label}
+                  labelpos="Below"
+                />}
+                {repairMode === 'local' && item.image && !item.textOnly && (
+                  <button type="button" className="CommunicationSupportPanel__markPicture"
+                    aria-label={'第 ' + (pictures.findIndex(picture => picture.index === index) + 1) + ' 张：' + item.label + ' 没看懂'}
+                    aria-pressed={marked.includes(index)}
+                    onClick={() => setMarked(current => current.includes(index)
+                      ? current.filter(value => value !== index) : [...current, index])}>
+                    {marked.includes(index) && (
+                      <span className="CommunicationSupportPanel__markBadge">
+                        <CheckCircleOutlineIcon aria-hidden="true" />
+                        <span>不懂</span>
+                      </span>
+                    )}
+                  </button>
+                )}
+                {retraction?.previous === index && <span className="CommunicationSupportPanel__withdrawalLabel"><PatientVisualIcon kind="overturn" size={14} /><span>已撤回</span></span>}
+              </div>
+            ))}
+          </div>}
+            </div>
+          )}
+          <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">
+            <div className="CommunicationSupportPanel__readingHead">
+              <p className="CommunicationSupportPanel__originalText">{speechText}</p>
+            </div>
+            {historyNotice && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={18} /><span>{historyNotice}</span></p>}
+            {historyActions && <div className="CommunicationSupportPanel__actions">{historyActions}</div>}
+            {meaning.requiresAssistance && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴辅助解释：{meaning.unresolvedMeaningItems.map(item => item.token).join('、')}。文字是原话参照，不表示已经理解。</span></p>}
+            {!repairMode && displayMode !== 'single' && onConfirmPlayback && !answer?.rejected && (
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.confirm}
+                label="确认并播报原句"
+                ariaLabel="确认并播报原句"
+                onClick={onConfirmPlayback}
+              />
+            )}
+            {!repairMode && <><PatientActionButton action={PATIENT_ACTION_IDS.fullscreen}
+              className="CommunicationSupportPanel__segmentToggle"
+              label={segment ? '看整句' : '一段一段看'}
+              ariaLabel={segment ? '返回完整原句和图片' : '按原文分段阅读'}
+              disabled={!segment && !reading.canSegment}
+              onClick={() => changeReading(segment ? null : 0)} />
+            {!reading.canSegment && (
               <p role="status" className="CommunicationSupportPanel__iconStatus">
                 <PatientVisualIcon kind="info" size={16} />
-                <span>{shareNotice}</span>
+                <span>{reading.reason}</span>
               </p>
             )}
+            {segment && <div className="CommunicationSupportPanel__actions">
+              <p aria-live="polite" className="CommunicationSupportPanel__iconStatus">
+                <PatientVisualIcon kind="cardsPair" size={16} />
+                <span>第 {segmentIndex + 1} / {reading.segments.length} 段：{segment.text}</span>
+              </p>
+              <PatientActionButton action={PATIENT_ACTION_IDS.moveLeft} label="上一段" ariaLabel="上一段"
+                disabled={segmentIndex === 0} onClick={() => changeReading(segmentIndex - 1)} />
+              <PatientActionButton action={PATIENT_ACTION_IDS.moveRight} label="下一段" ariaLabel="下一段"
+                disabled={segmentIndex === reading.segments.length - 1} onClick={() => changeReading(segmentIndex + 1)} />
+            </div>}</>}
           </section>
-        )}
-        {!repairMode && !readOnly && <section
-          className="CommunicationSupportPanel__displayFeedback"
-          aria-label={feedbackQuestion}
-        >
-          <p className="CommunicationSupportPanel__displayFeedbackQuestion">
-            <PatientVisualIcon kind="eye" size={22} />
-            <span>{feedbackQuestion}</span>
-          </p>
-          <div className="CommunicationSupportPanel__displayFeedbackActions">
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.understood}
-              className="CommunicationSupportPanel__feedbackButton CommunicationSupportPanel__feedbackButton--understood"
-              onClick={() =>
-                handleFeedback(RECEIVER_PATIENT_FEEDBACK.understood)
-              }
-              label={understoodLabel}
-              ariaLabel={understoodLabel}
-            />
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.notUnderstood}
-              className="CommunicationSupportPanel__feedbackButton CommunicationSupportPanel__feedbackButton--notUnderstood"
-              onClick={beginRepair}
-              label={notUnderstoodLabel}
-              ariaLabel={notUnderstoodLabel}
-            />
-            <PatientActionButton
-              action={PATIENT_ACTION_IDS.repeat}
-              className="CommunicationSupportPanel__feedbackButton CommunicationSupportPanel__feedbackButton--repeat"
-              onClick={() =>
-                handleFeedback(RECEIVER_PATIENT_FEEDBACK.repeatRequested)
-              }
-              label={repeatRequestedLabel}
-              ariaLabel={repeatRequestedLabel}
-                disabled={answer?.rejected}
-            />
-          </div>
-        </section>}
+          {!repairMode && !readOnly && !segment && !showSpatial && <TransferCue text={speechText} />}
+          {questionKind === 'check' && <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴先核对否定的是哪一项，再请本人作答。</span></p>}
+          {!retraction && /[，,]不[，,]要/u.test(speechText) &&
+            <p role="status" className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={18} /><span>请伙伴核对这次「不」指哪一张图。</span></p>}
+          {open && !repairMode && displayMode !== 'single' && (readOnly || onAnswer) && <ReceiverChoice key={speechText}
+            groups={groups} saved={answer} readOnly={readOnly}
+            onSave={saveReceiverAnswer} />}
+          {!repairMode && attributedItems.length > 0 && (
+            <details className="CommunicationSupportPanel__displayAttribution">
+              <summary className="CommunicationSupportPanel__iconStatus">
+                <PatientVisualIcon kind="info" size={16} />
+                <span>{attributionLabel}</span>
+              </summary>
+              <ul>
+                {attributedItems.map(item => (
+                  <li key={item.key}>
+                    {item.label}：{item.details}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {!hideShare && !repairMode && displayMode !== 'single' && onShare && !answer?.rejected && (
+            <section className="CommunicationSupportPanel__displayShare">
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.share}
+                color="primary"
+                variant="contained"
+                onClick={openSharePreview}
+                disabled={isSharing || !items.length}
+                label="分享整句"
+                ariaLabel="分享整句"
+              />
+              {previewIsCurrent && (
+                <section className="CommunicationSupportPanel__sharePreview" aria-label="分享和下载预览">
+                  <PatientActionButton action={PATIENT_ACTION_IDS.back}
+                    label="返回看原句" ariaLabel="返回看原句" onClick={closeSharePreview} />
+                  <p>{speechText}</p>
+                  <ol className="CommunicationSupportPanel__shareList">
+                    {items.map((item, index) => {
+                      const projected = projectedItems[index];
+                      const kind = getReceiverShareImageKind(item);
+                      const selected = privateSelections.includes(index);
+                      return (
+                        <li key={`${item.id || item.label}-preview-${index}`} className="CommunicationSupportPanel__shareItem">
+                          <span className="CommunicationSupportPanel__shareItemLead">
+                            {projected.image ? (
+                              <img src={projected.image} alt="" width="44" height="44" />
+                            ) : kind === 'private' ? (
+                              <PatientVisualIcon kind="lock" size={24} className="CommunicationSupportPanel__shareItemSvg" />
+                            ) : (
+                              <PatientVisualIcon kind="textCard" size={24} className="CommunicationSupportPanel__shareItemSvg" />
+                            )}
+                            <span className="CommunicationSupportPanel__shareItemLabel">{item.label}</span>
+                          </span>
+                          {kind === 'private' && !selected && (
+                            <span className="CommunicationSupportPanel__privatePlaceholder">
+                              <PatientVisualIcon kind="lock" size={14} />
+                              <span>私图隐藏</span>
+                            </span>
+                          )}
+                          {kind === 'private' && (
+                            <label className="CommunicationSupportPanel__privateConsent">
+                              <input
+                                type="checkbox"
+                                checked={selected}
+                                onChange={() => togglePrivateSelection(index)}
+                                disabled={isSharing}
+                              />
+                              <span>本次带上<em>这张私图</em></span>
+                            </label>
+                          )}
+                          {kind === 'hidden' && (
+                            <span className="CommunicationSupportPanel__iconStatus">
+                              <PatientVisualIcon kind="lock" size={14} />
+                              <span>（图片许可待核对）</span>
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  {projectedItems.some((item, index) => !item.image && items[index].image) && (
+                    <p role="status" className="CommunicationSupportPanel__iconStatus">
+                      <PatientVisualIcon kind="warn" size={16} />
+                      <span>部分图片将隐藏。若只看文字认不清，请先返回核对。</span>
+                    </p>
+                  )}
+                  <div className="CommunicationSupportPanel__actions">
+                    <PatientActionButton
+                      action={PATIENT_ACTION_IDS.share}
+                      disabled={isSharing}
+                      label="确认本次分享"
+                      ariaLabel="确认本次分享"
+                      onClick={() => handleShare('share')}
+                    />
+                    <PatientActionButton
+                      action={PATIENT_ACTION_IDS.save}
+                      actionIcon={GetAppIcon}
+                      disabled={isSharing}
+                      label="确认本次下载"
+                      ariaLabel="确认本次下载"
+                      onClick={() => handleShare('download')}
+                    />
+                    <PatientActionButton
+                      action={PATIENT_ACTION_IDS.clear}
+                      actionIcon={ClearIcon}
+                      label="取消本次"
+                      ariaLabel="取消本次"
+                      onClick={() => {
+                        closeSharePreview();
+                        setShareNotice('已取消本次操作。');
+                      }}
+                    />
+                  </div>
+                </section>
+              )}
+              {shareNotice && (
+                <p role="status" className="CommunicationSupportPanel__iconStatus">
+                  <PatientVisualIcon kind="info" size={16} />
+                  <span>{shareNotice}</span>
+                </p>
+              )}
+            </section>
+          )}
           {speechFailed && (
             <p role="status" className="CommunicationSupportPanel__iconStatus">
               <PatientVisualIcon kind="silentScreen" size={20} />
@@ -843,6 +835,44 @@ export default function ReceiverDisplay({
               </span>
             </p>
           )}
+          </div>
+          {!repairMode && !readOnly && <section
+            className="CommunicationSupportPanel__displayFeedback"
+            aria-label={feedbackQuestion}
+          >
+            <p className="CommunicationSupportPanel__displayFeedbackQuestion">
+              <PatientVisualIcon kind="eye" size={22} />
+              <span>{feedbackQuestion}</span>
+            </p>
+            <div className="CommunicationSupportPanel__displayFeedbackActions">
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.understood}
+                className="CommunicationSupportPanel__feedbackButton CommunicationSupportPanel__feedbackButton--understood"
+                onClick={() =>
+                  handleFeedback(RECEIVER_PATIENT_FEEDBACK.understood)
+                }
+                label={understoodLabel}
+                ariaLabel={understoodLabel}
+              />
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.notUnderstood}
+                className="CommunicationSupportPanel__feedbackButton CommunicationSupportPanel__feedbackButton--notUnderstood"
+                onClick={beginRepair}
+                label={notUnderstoodLabel}
+                ariaLabel={notUnderstoodLabel}
+              />
+              <PatientActionButton
+                action={PATIENT_ACTION_IDS.repeat}
+                className="CommunicationSupportPanel__feedbackButton CommunicationSupportPanel__feedbackButton--repeat"
+                onClick={() =>
+                  handleFeedback(RECEIVER_PATIENT_FEEDBACK.repeatRequested)
+                }
+                label={repeatRequestedLabel}
+                ariaLabel={repeatRequestedLabel}
+                  disabled={answer?.rejected}
+              />
+            </div>
+          </section>}
         </div>
       </FullScreenDialogContent>
     </FullScreenDialog>

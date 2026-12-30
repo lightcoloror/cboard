@@ -252,7 +252,8 @@ describe('ReceiverDisplay', () => {
     expect(wrapper.find('.CommunicationSupportPanel__originalText').text()).toBe('我，喝水。');
     expect(cards().map(item => item.key())).toEqual(['me-0', 'water-2']);
     expect(wrapper.find('.CommunicationSupportPanel__displayOverlay--all')).toHaveLength(1);
-    wrapper.find('button').filterWhere(button => button.text() === '拖动查看').simulate('click');
+    shallow(wrapper.find(FullScreenDialog).prop('subHeader'))
+      .find('button').filterWhere(button => button.text() === '拖动查看').simulate('click');
     expect(wrapper.find('.CommunicationSupportPanel__displayOverlay--scroll').prop('tabIndex')).toBe(0);
     expect(cards().map(item => item.key())).toEqual(['me-0', 'water-2']);
   });
@@ -266,6 +267,80 @@ function mountPictures(onRepairScope, handlers = {}) {
     repeatRequestedLabel="再说一次" onClose={jest.fn()} onFeedback={jest.fn()}
     onReplay={jest.fn()} onRepairScope={onRepairScope} {...handlers} />);
 }
+
+describe('picture-first fullscreen reception', () => {
+  const dimensions = [window.innerWidth, window.innerHeight];
+  let wrapper;
+  const setViewport = (width, height, event = 'resize') => {
+    window.innerWidth = width;
+    window.innerHeight = height;
+    act(() => { window.dispatchEvent(new Event(event)); });
+    if (wrapper) wrapper.update();
+  };
+
+  afterEach(() => {
+    wrapper.unmount();
+    wrapper = null;
+    setViewport(...dimensions);
+  });
+
+  test('places the original words after the pictures and keeps the controls outside the scroller', () => {
+    setViewport(390, 844);
+    wrapper = mountPictures();
+    const body = wrapper.find('.CommunicationSupportPanel__displayBody--portrait');
+    const sequence = body.find('.CommunicationSupportPanel__displayOverlay');
+    const reference = body.find('.CommunicationSupportPanel__originalText');
+    expect(sequence.find('[data-picture-index]')).toHaveLength(3);
+    expect(reference.text()).toBe('我，水，水');
+    expect(sequence.getDOMNode().compareDocumentPosition(reference.getDOMNode()) &
+      Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(body.find('.CommunicationSupportPanel__displayModes')).toHaveLength(0);
+    expect(body.find('.CommunicationSupportPanel__displayFeedback')).toHaveLength(0);
+    expect(wrapper.find('.CommunicationSupportPanel__displayModes')).toHaveLength(1);
+    expect(wrapper.find('.CommunicationSupportPanel__displayFeedback')).toHaveLength(1);
+  });
+
+  test('switches the sequence scroll axis without changing picture order', () => {
+    setViewport(844, 390);
+    wrapper = mountPictures();
+    const track = () => wrapper.find('.CommunicationSupportPanel__displayOverlay--landscape');
+    expect(track().prop('tabIndex')).toBe(0);
+    setViewport(400, 400, 'orientationchange');
+    expect(track()).toHaveLength(0);
+    expect(wrapper.find('.CommunicationSupportPanel__displayBody--portrait').prop('tabIndex')).toBe(0);
+    setViewport(844, 390);
+    expect(track().find('[data-picture-index]').map(card => card.prop('data-picture-index'))).toEqual([0, 1, 2]);
+  });
+
+  test('supports touch and pointer paging, ignores diagonal motion, and keeps both buttons', () => {
+    wrapper = mountPictures();
+    wrapper.find('button').filterWhere(node => node.text() === '逐张放大').simulate('click');
+    const track = () => wrapper.find('.CommunicationSupportPanel__displayOverlay--single');
+    const index = () => track().find('[data-picture-index]').prop('data-picture-index');
+    const pointer = (clientX, clientY) => ({ pointerId: 1, button: 0, clientX, clientY });
+    const swipe = (x, y) => {
+      track().simulate('pointerDown', pointer(100, 20));
+      track().simulate('pointerUp', pointer(x, y));
+    };
+    swipe(160, 20);
+    swipe(61, 20);
+    swipe(50, 65);
+    expect(index()).toBe(0);
+    swipe(50, 20);
+    expect(index()).toBe(1);
+    track().simulate('touchStart', { touches: [{ identifier: 1, clientX: 50, clientY: 20 }] });
+    track().simulate('touchEnd', {
+      touches: [], changedTouches: [{ identifier: 1, clientX: 100, clientY: 20 }]
+    });
+    expect(index()).toBe(0);
+    wrapper.find('button[aria-label="下一张"]').simulate('click');
+    swipe(50, 20);
+    swipe(50, 20);
+    expect(index()).toBe(2);
+    wrapper.find('button[aria-label="上一张"]').simulate('click');
+    expect(index()).toBe(1);
+  });
+});
 
 test('magnifies one picture at a time and returns to the original sequence without replay', () => {
   const replay = jest.fn();
@@ -409,22 +484,23 @@ test('Wave 13F: keeps flip restore control upright outside scroll viewport, prev
     ).not.toBe(flippedViewport);
 
     // Inverted vertical wheel scroll in flipped mode
-    Object.defineProperty(flippedViewport, 'scrollHeight', {
+    const flippedBody = flippedViewport.querySelector('.CommunicationSupportPanel__displayBody');
+    Object.defineProperty(flippedBody, 'scrollHeight', {
       configurable: true,
       value: 900
     });
-    Object.defineProperty(flippedViewport, 'clientHeight', {
+    Object.defineProperty(flippedBody, 'clientHeight', {
       configurable: true,
       value: 400
     });
-    flippedViewport.scrollTop = 100;
+    flippedBody.scrollTop = 100;
     const wheelEvent = new WheelEvent('wheel', {
       deltaY: 60,
       cancelable: true
     });
-    flippedViewport.dispatchEvent(wheelEvent);
+    flippedBody.dispatchEvent(wheelEvent);
     expect(wheelEvent.defaultPrevented).toBe(true);
-    expect(flippedViewport.scrollTop).toBe(40);
+    expect(flippedBody.scrollTop).toBe(40);
 
     // Inverted horizontal drag in scroll mode while flipped
     wrapper

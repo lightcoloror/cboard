@@ -130,4 +130,26 @@ describe('fullscreen sentence pictures', () => {
     expect(track()).toHaveLength(1);
     expect(cards()).toEqual(symbols.map(item => item.label));
   });
+
+  test('keeps the natural sentence with the source pictures and falls back to the joined card labels', () => {
+    render();
+    const sentence = () => wrapper.find('.ExpressImeShowSentence').text();
+    wrapper.setProps({ sentence: '我想请你递水。' });
+    expect(sentence()).toBe('我想请你递水。');
+    expect(cards()).toEqual(symbols.map(item => item.label));
+    single();
+    expect(sentence()).toBe('我想请你递水。');
+    button('一起看').simulate('click');
+    wrapper.setProps({ sentence: '   ' });
+    expect(sentence()).toBe(symbols.map(item => item.label).join(' · '));
+  });
+
+  test('shows a candidate sentence and all its cards on the same responsive sequence track', () => {
+    viewport(844, 390);
+    render();
+    wrapper.setProps({ mode: 'candidate', candidates: [{ id: 'chosen', text: '我要喝水。', tokens: symbols }] });
+    expect(wrapper.find('.ExpressImeShowSentence').text()).toBe('我要喝水。');
+    expect(wrapper.find('.ExpressImeFullscreen__body--landscape .ExpressImeShowCards--sequence').prop('tabIndex')).toBe(0);
+    expect(cards()).toEqual(symbols.map(item => item.label));
+  });
 });

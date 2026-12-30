@@ -4,8 +4,8 @@ import { act } from 'react-dom/test-utils';
 
 jest.mock('../../UI/FullScreenDialog', () => ({
   __esModule: true,
-  default: ({ open, children }) =>
-    open ? <div className="mock-fullscreen-dialog">{children}</div> : null,
+  default: ({ open, subHeader, children }) =>
+    open ? <div className="mock-fullscreen-dialog">{subHeader}{children}</div> : null,
   FullScreenDialogContent: ({ className, children }) => (
     <div className={className}>{children}</div>
   )
