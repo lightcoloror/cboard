@@ -369,6 +369,9 @@ async function addSyntheticMilkAction(page) {
     };
   }))).toBe(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
+  // Redux restores the fixture from IndexedDB after DOMContentLoaded. Wait
+  // for this actual card before mode() probes the current vs. legacy controls.
+  await check(boardTile(page, '喝牛奶', false)).toBeVisible();
 }
 
 async function commonActionTextHitArea({ page, row }) {
