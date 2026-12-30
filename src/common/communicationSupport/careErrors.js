@@ -88,6 +88,8 @@ export function careErrorMessage(error) {
       '图片格式无法识别，已暂停此图片的自动上传；本地图片仍保留，请重新选择图片后重试。',
     MEDIA_CHECKSUM_MISMATCH:
       '图片校验失败，已暂停此图片的自动上传；本地图片仍保留，请重新选择图片后重试。',
+    MEDIA_ID_REUSED:
+      '图片编号已被占用，图片和关联修改已留在本机，其他留言可继续同步。',
     MEDIA_UPLOAD_PENDING_RECONCILIATION:
       '上传尚未完成，本地修改仍待同步。请稍后重试；若持续失败，请联系支持人员。',
     MEDIA_UPLOAD_RECONCILIATION_REQUIRED:

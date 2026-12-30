@@ -12,6 +12,7 @@ const digest = value => bytesToHex(sha256(value));
 const allowedKinds = [
   'board',
   'tile',
+  'handoff',
   'preference',
   'favorite',
   'personalFavorite'
@@ -27,6 +28,17 @@ function requireCompleteMedia(document, mediaIds) {
   if (references.some(id => !available.has(id)))
     throw new Error('备份缺少引用的图片；请先将完整图片下载到本机后重新导出');
 }
+function validateHandoff(kind, value) {
+  if (
+    kind === 'handoff' &&
+    (typeof value?.message !== 'string' ||
+      !value.message.trim() ||
+      value.message.length > 500 ||
+      !Number.isSafeInteger(value.turn) ||
+      value.turn < 1)
+  )
+    throw new Error('备份交接留言无效');
+}
 function resource(value) {
   if (
     !value ||
@@ -36,12 +48,28 @@ function resource(value) {
     value.version < 1
   )
     throw new Error('备份资源标识或版本无效');
+  validateHandoff(value.kind, value.value);
+  if (
+    value.alternatives &&
+    (!Array.isArray(value.alternatives) ||
+      value.alternatives.some(
+        choice =>
+          !choice ||
+          (value.kind === 'board' && !Array.isArray(choice.tileIds)) ||
+          (value.kind === 'tile' && typeof choice.label !== 'string')
+      ))
+  )
+    throw new Error('备份待核对内容无效');
   return {
     id: value.id,
     kind: value.kind,
     version: value.version,
     deleted: value.deleted === true,
     value: value.deleted ? null : value.value,
+    ...(['board', 'tile'].includes(value.kind) &&
+    Array.isArray(value.alternatives)
+      ? { alternatives: value.alternatives }
+      : {}),
     seq: Number.isSafeInteger(value.seq) ? value.seq : 0,
     ...(value.source &&
     validId(value.source.owner) &&
@@ -83,17 +111,25 @@ function operation(value) {
     !validId(value.operationId) ||
     !validId(value.resourceId) ||
     !allowedKinds.includes(value.kind) ||
+    (value.libraryParent != null && !validId(value.libraryParent)) ||
     !['put', 'delete'].includes(value.action) ||
     !Number.isSafeInteger(value.baseVersion) ||
     value.baseVersion < 0
   )
     throw new Error('备份待同步操作无效');
+  validateHandoff(value.kind, value.value);
   return {
     operationId: value.operationId,
     resourceId: value.resourceId,
     kind: value.kind,
     action: value.action,
     baseVersion: value.baseVersion,
+    ...(value.libraryParent !== undefined
+      ? { libraryParent: value.libraryParent }
+      : {}),
+    ...(value.resolveAlternatives === true
+      ? { resolveAlternatives: true }
+      : {}),
     ...(value.action === 'put' ? { value: value.value } : {})
   };
 }

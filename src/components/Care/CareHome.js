@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { injectIntl } from 'react-intl';
 import { createCareSync } from '../../common/communicationSupport/careSync';
 import {
+  careBoardChanges,
   projectCareBoards,
   queueCareBoards
 } from '../../common/communicationSupport/careProjection';
@@ -197,7 +198,7 @@ function CareHome({ intl }) {
             instance,
             pending.boards
           );
-          await queueCareBoards(instance, withLocalMedia, readCareImage);
+          await queueCareBoards(instance, withLocalMedia, readCareImage, pending.boardChanges);
         }
         if (pending.favorites) {
           const kind =
@@ -542,13 +543,14 @@ function CareHome({ intl }) {
     const next = patientBoards.filter(b => b.id !== board.id).concat(board);
     const instance = engine.current;
     if (!instance) return;
+    const boardChanges = careBoardChanges(snapshot, patientBoards, next);
     const stable = await rememberLocalMedia(instance, next);
     if (
       engine.current !== instance ||
       localCareIdentity()?.id !== instance.accountId
     )
       return;
-    await savePending({ boards: stable });
+    await savePending({ boards: stable, boardChanges });
     return board.id;
   }
   if (!valid || !who) return <p>请先登录。</p>;
