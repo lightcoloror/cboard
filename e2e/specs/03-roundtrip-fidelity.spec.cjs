@@ -33,6 +33,8 @@ module.exports = async ({ page, item, row, locations, receiveRow }) => {
   for (const text of row.candidates || []) {
     const intent = evaluateIntent([text], item.intent_slots, item.expected_natural_variants);
     assert(intent.polarity, '候选句否定对象缺失或反转');
+    assert(intent.question, '候选句疑问意图缺失');
+    assert(intent.keywords.every(word => word.hit), '候选句遗漏指定词项');
     assert.deepEqual(intent.forbidden, [], '候选句命中禁止含义');
   }
   assert.deepEqual(issues, []);

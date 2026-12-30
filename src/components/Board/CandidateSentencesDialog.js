@@ -736,85 +736,20 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
   const isPureDrinkRequest =
     labels.some(label => /水|喝|渴/u.test(label)) &&
     labels.every(label => PURE_DRINK_REQUEST_TOKEN_RE.test(label));
-  if (isPureDrinkRequest) {
-    return batch % 2 === 0
-      ? [
-          {
-            id: `cand-${batch}-1`,
-            text: '我现在想喝一点温水，可以帮我倒一杯吗？',
-            tag: '自然完整句',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-2`,
-            text: '请把水递给我，最好用吸管喝。',
-            tag: '带辅助动作',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-3`,
-            text: '我口渴了，现在要喝水。',
-            tag: '简短直说',
-            tokens: coreTokens
-          }
-        ]
-      : [
-          {
-            id: `cand-${batch}-1`,
-            text: '麻烦帮我倒半杯不烫的温水。',
-            tag: '温水细化',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-2`,
-            text: '我想喝点水润润喉咙。',
-            tag: '温和口吻',
-            tokens: coreTokens
-          }
-        ];
-  }
-
-  if (/痛|疼|不舒服|胸闷|头晕/.test(joined)) {
-    return statementChoices(items, synthesizeNaturalBaseSentence(items), batch);
-  }
-
   if (/厕所|洗手间/.test(joined)) {
-    const base = buildPartnerExpressionChoices(items).localSentence.replace(/[。！？]+$/, '');
-    return batch % 2 === 0
-      ? [
-          {
-            id: `cand-${batch}-1`,
-            text: `${base}。`,
-            tag: '日常高频',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-2`,
-            text: '麻烦等我一下，我要去趟洗手间。',
-            tag: '礼貌完整',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-3`,
-            text: '我急着去厕所，请现在帮我。',
-            tag: '加急表达',
-            tokens: coreTokens
-          }
-        ]
-      : [
-          {
-            id: `cand-${batch}-1`,
-            text: `${base}，请扶我过去。`,
-            tag: '请求搀扶',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-2`,
-            text: '请帮我准备去洗手间。',
-            tag: '配合准备',
-            tokens: coreTokens
-          }
-        ];
+    // Normalize the desire prefix without replacing an explicit request for help.
+    const { localSentence } = buildPartnerExpressionChoices(items);
+    return statementChoices(items, localSentence, batch);
+  }
+
+  // The short picture preview is not the source for a complete utterance.
+  // Preserve the selected temperature, amount and any second action.
+  if (
+    isPureDrinkRequest ||
+    /痛|疼|不舒服|胸闷|头晕/.test(joined) ||
+    coreTokens.length < items.length
+  ) {
+    return statementChoices(items, synthesizeNaturalBaseSentence(items), batch);
   }
 
   const base = synthesizeNaturalBaseSentence(items).replace(/[。！？]+$/, '');

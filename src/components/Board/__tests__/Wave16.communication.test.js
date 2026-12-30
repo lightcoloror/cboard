@@ -111,3 +111,35 @@ test.each([
     }
   }
 });
+
+test.each([
+  [['我想上厕所'], '我想上厕所。'],
+  [['我', '要', '我想上厕所'], '我要上厕所。'],
+  [['现在', '我想上厕所', '帮帮我'], '现在我想上厕所帮帮我。'],
+  [['我', '现在', '要', '我想上厕所', '帮帮我'], '我现在要上厕所帮帮我。'],
+  [['我', '要', '喝', '水', '也', '要', '吃', '面包'], '我要喝水也要吃面包。'],
+  [['我要喝水'], '我要喝水。'],
+  [['我', '要', '喝', '冷水'], '我要喝冷水。'],
+  [['我', '喝', '水'], '我喝水。']
+])('retains every request across candidate pages for %j', (labels, expected) => {
+  const seq = labels.map((label, id) => ({ label, id, image: '/' + id + '.svg' }));
+  const original = JSON.stringify(seq);
+  for (const fewerCandidates of [false, true]) {
+    for (const batch of [0, 1, 2]) {
+      const choices = buildCandidateSentenceBatch(seq, batch, { fewerCandidates });
+      expect(choices.length).toBeGreaterThan(0);
+      for (const choice of choices) {
+        expect(choice.text.endsWith(expected)).toBe(true);
+        expect(choice.text).not.toMatch(/加急|急着|请扶|等我|吸管|温水|半杯/);
+        expect(choice.tokens).toEqual(seq);
+      }
+    }
+  }
+  expect(JSON.stringify(seq)).toBe(original);
+});
+
+test('a drink noun without a verb still offers clarification first', () => {
+  const choices = buildCandidateSentenceBatch(cards(['我', '水']));
+  expect(choices[0].tag).toContain('待澄清');
+  expect(new Set(choices.map(c => c.text)).size).toBeGreaterThan(1);
+});
