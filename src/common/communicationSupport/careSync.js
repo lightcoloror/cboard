@@ -19,36 +19,59 @@ function acceptResource(resources, resource) {
 // Only re-key a new, unsubmitted family photo whose ID demonstrably belongs
 // to another live card. Never retry a tombstone, private asset or ambiguous
 // reference under a different identity. The content-derived ID bounds retries.
-function separateNewPhoto(next, mediaId) {
-  const asset = next.media[mediaId];
+function separateNewPhoto(state, mediaId) {
+  const asset = state.media[mediaId];
   if (asset.visibility === 'private' || !/^[a-f0-9]{64}$/.test(asset.sha256))
     return;
   const replacement = 'photo-' + asset.sha256;
+  const resources = Object.values(state.resources);
+  const ambiguous = op =>
+    careMediaIds(op.value).some(id => id === mediaId || id === replacement);
   if (
-    next.media[replacement] ||
-    !Object.values(next.resources).some(
+    state.media[replacement] ||
+    !resources.some(
       r => r.kind === 'tile' && !r.deleted && r.value?.mediaId === mediaId
-    )
+    ) ||
+    resources.some(r => careMediaIds(r).includes(replacement)) ||
+    state.conflicts.some(c => ambiguous(c.operation)) ||
+    state.originalUpdates?.some(ambiguous)
   )
     return;
-  const refs = next.queue.filter(op =>
-    careMediaIds(op.value).includes(mediaId)
-  );
-  if (
-    refs.length !== 1 ||
-    refs[0].kind !== 'tile' ||
-    refs[0].baseVersion !== 0 ||
-    refs[0].value.mediaId !== mediaId ||
-    next.resources[resourceKey(refs[0])] ||
-    next.conflicts.some(c => careMediaIds(c.operation.value).includes(mediaId))
-  )
-    return;
-  refs[0].value.mediaId = replacement;
-  if (careMediaIds(refs[0].value).includes(mediaId)) return;
-  const renamed = { ...asset, mediaId: replacement };
-  delete next.media[mediaId];
-  next.media[replacement] = renamed;
-  return [replacement, renamed];
+
+  // Follow each new card from its first put, even across edits without a
+  // photo. A broken chain stays ineligible. Stage all references together.
+  const queue = state.queue.slice();
+  let changed = false;
+  const parents = new Map();
+  for (const [index, op] of state.queue.entries()) {
+    const ids = careMediaIds(op.value);
+    if (ids.includes(replacement)) return;
+    const key = resourceKey(op);
+    const parent = parents.get(key);
+    const local =
+      op.kind === 'tile' &&
+      op.action === 'put' &&
+      !op.resolveAlternatives &&
+      !state.resources[key] &&
+      (parent === undefined
+        ? op.baseVersion === 0 && op.libraryParent == null
+        : parent &&
+          op.libraryParent === parent.operationId &&
+          op.baseVersion === parent.baseVersion + 1);
+    parents.set(key, local ? op : null);
+    if (!ids.includes(mediaId)) continue;
+    if (!local || op.value.mediaId !== mediaId) return;
+    const value = { ...op.value, mediaId: replacement };
+    if (careMediaIds(value).includes(mediaId)) return;
+    queue[index] = { ...op, value };
+    changed = true;
+  }
+  if (!changed) return;
+  const { uploadFailure, ...photo } = asset;
+  const renamed = { ...photo, mediaId: replacement };
+  const media = { ...state.media, [replacement]: renamed };
+  delete media[mediaId];
+  return { queue, media, renamed };
 }
 
 function checkReceipt(op, result) {
@@ -490,21 +513,35 @@ export function createCareSync({
           let mediaUploadError;
           const quotaPaused = automatic && state.mediaQuotaPaused;
           const uploads = Object.entries(state.media);
+          const retryCollision = async mediaId => {
+            const change = separateNewPhoto(state, mediaId);
+            if (!change) return false;
+            const { queue, media, renamed } = change;
+            await persist({ ...state, queue, media });
+            uploads.push([renamed.mediaId, renamed]);
+            return true;
+          };
           for (const [mediaId, asset] of uploads) {
             if (skipMediaUploads || quotaPaused) break;
             if (!canUpload) break;
             if (!asset.pending) continue;
+            checkEdit('favorite');
             if (automatic && asset.uploadFailure) {
-              mediaUploadError = Object.assign(
-                new Error(asset.uploadFailure.code),
-                {
-                  status: asset.uploadFailure.status,
-                  data: { code: asset.uploadFailure.code }
-                }
-              );
+              // A later snapshot can prove ownership after an older client
+              // paused this ID. Never automatically resubmit the rejected ID.
+              const { status, code } = asset.uploadFailure;
+              if (
+                status === 409 &&
+                code === 'MEDIA_ID_REUSED' &&
+                (await retryCollision(mediaId))
+              )
+                continue;
+              mediaUploadError = Object.assign(new Error(code), {
+                status,
+                data: { code }
+              });
               continue;
             }
-            checkEdit('favorite');
             try {
               const { uploadFailure, ...upload } = asset;
               const receipt = await request(`${api}/media`, 'POST', upload);
@@ -513,15 +550,7 @@ export function createCareSync({
             } catch (error) {
               const collision =
                 error.status === 409 && error.data?.code === 'MEDIA_ID_REUSED';
-              if (collision) {
-                next = copy(state);
-                const renamed = separateNewPhoto(next, mediaId);
-                if (renamed) {
-                  await persist(next);
-                  uploads.push(renamed);
-                  continue;
-                }
-              }
+              if (collision && (await retryCollision(mediaId))) continue;
               if (
                 collision ||
                 (error.status === 400 &&

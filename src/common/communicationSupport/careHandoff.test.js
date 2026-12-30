@@ -297,6 +297,226 @@ test('a photo rejected for ID reuse stays on disk while an independent handoff s
   expect(careHandoffs(engine.view())[0].pending).toBeFalsy();
 });
 
+describe('shared photo ID collision', () => {
+  const local = {
+    mediaId: 'legacy',
+    data: 'local-pixels',
+    sha256: 'c'.repeat(64)
+  };
+  const replacement = 'photo-' + local.sha256;
+  const remote = {
+    ...tile('remote'),
+    value: { label: '远端', mediaId: 'legacy' }
+  };
+
+  async function queued() {
+    const disk = new Map();
+    const io = { resources: [], uploads: [], posts: [] };
+    const request = async (path, method, op) => {
+      if (path.endsWith('/media/legacy')) return { data: 'remote-pixels' };
+      if (method === 'GET') return { ...snapshot, resources: io.resources };
+      if (path.endsWith('/media')) {
+        io.uploads.push(op.mediaId);
+        if (op.mediaId === 'legacy' || io.occupied)
+          throw Object.assign(new Error('photo collision'), {
+            status: 409,
+            data: { code: 'MEDIA_ID_REUSED' }
+          });
+        if (io.offline) throw new Error('offline');
+        return { id: op.mediaId };
+      }
+      io.posts.push(op);
+      return ack(op);
+    };
+    const engine = client(request, disk);
+    await engine.sync();
+    await engine.addMedia(local);
+    for (const id of ['one', 'two'])
+      await engine.edit('tile', id, { label: id, mediaId: 'legacy' });
+    io.resources = [remote];
+    return { io, engine, disk, reopen: () => client(request, disk) };
+  }
+
+  it('rekeys every new card together, uploads once and keeps the remote bytes under the old ID', async () => {
+    const { engine, io, reopen } = await queued();
+    await engine.edit('board', 'daily', {
+      name: '日常',
+      tileIds: ['one', 'two']
+    });
+    const pending = engine.archive().queue;
+    await expect(engine.sync()).resolves.toMatchObject({
+      queue: [],
+      conflicts: []
+    });
+    expect(io.uploads).toEqual(['legacy', replacement]);
+    expect(io.posts).toEqual(
+      pending.map(op =>
+        op.kind === 'tile'
+          ? { ...op, value: { ...op.value, mediaId: replacement } }
+          : op
+      )
+    );
+    const view = await reopen().init();
+    expect(view.resources['tile:remote']).toEqual(remote);
+    expect(view.media.legacy.data).toBe('remote-pixels');
+    expect(view.media[replacement]).toEqual({
+      ...local,
+      mediaId: replacement,
+      pending: false
+    });
+    expect(view.resources['board:daily'].value.tileIds).toEqual(['one', 'two']);
+    for (const id of ['one', 'two'])
+      expect(view.resources['tile:' + id].value.mediaId).toBe(replacement);
+  });
+
+  it('recovers a persisted uploadFailure on automatic sync, even across a second interruption', async () => {
+    const { engine, io, reopen } = await queued();
+    io.resources = [];
+    await expect(engine.sync()).rejects.toMatchObject({ status: 409 });
+    expect(engine.archive().media.legacy.uploadFailure.code).toBe(
+      'MEDIA_ID_REUSED'
+    );
+    expect(io.posts).toEqual([]);
+    io.resources = [remote];
+    io.offline = true;
+    const restarted = reopen();
+    await expect(restarted.sync({ automatic: true })).rejects.toThrow(
+      'offline'
+    );
+    const resumed = reopen();
+    const state = await resumed.init();
+    expect(state.queue.map(op => op.value.mediaId)).toEqual([
+      replacement,
+      replacement
+    ]);
+    expect(state.media[replacement]).toEqual({
+      ...local,
+      mediaId: replacement,
+      pending: true
+    });
+    expect(io.posts).toEqual([]);
+    io.offline = false;
+    await resumed.sync({ automatic: true });
+    expect(io.uploads).toEqual(['legacy', replacement, replacement]);
+    expect(resumed.archive().queue).toEqual([]);
+    expect(resumed.archive().media.legacy.data).toBe('remote-pixels');
+    expect(resumed.archive().media[replacement].data).toBe(local.data);
+  });
+
+  it('keeps the local parent chain when a new card was edited again before either upload', async () => {
+    const { engine, io } = await queued();
+    await engine.edit('tile', 'one', { label: '改名', mediaId: 'legacy' });
+    await engine.sync();
+    expect(io.posts.map(op => op.value.mediaId)).toEqual([
+      replacement,
+      replacement,
+      replacement
+    ]);
+    expect(io.posts[2].libraryParent).toBe(io.posts[0].operationId);
+    expect(engine.archive().resources['tile:one'].value.label).toBe('改名');
+  });
+
+  it('follows a new card through an intervening edit with no photo', async () => {
+    const { engine, io } = await queued();
+    await engine.edit('tile', 'one', { label: '暂时无图' });
+    await engine.edit('tile', 'one', { label: '恢复照片', mediaId: 'legacy' });
+    await engine.sync();
+    expect(io.posts.map(op => op.value.mediaId)).toEqual([
+      replacement,
+      replacement,
+      undefined,
+      replacement
+    ]);
+    expect(engine.archive().resources['tile:one'].version).toBe(3);
+  });
+
+  it('leaves both original references on disk if saving their new ID fails', async () => {
+    const { engine, io, disk, reopen } = await queued();
+    const previous = engine.archive();
+    const write = jest.spyOn(disk, 'set').mockImplementation((key, raw) => {
+      if (JSON.parse(raw).media[replacement]) throw new Error('storage full');
+      return Map.prototype.set.call(disk, key, raw);
+    });
+    await expect(engine.sync()).rejects.toThrow('storage full');
+    write.mockRestore();
+    const resumed = reopen();
+    await resumed.init();
+    expect(resumed.archive().queue).toEqual(previous.queue);
+    expect(resumed.archive().media).toEqual(previous.media);
+    expect(io.posts).toEqual([]);
+    await resumed.sync();
+    expect(io.posts.map(op => op.value.mediaId)).toEqual([
+      replacement,
+      replacement
+    ]);
+    expect(resumed.archive().media.legacy.data).toBe('remote-pixels');
+  });
+
+  it.each([
+    'existing card',
+    'nested reference',
+    'private photo',
+    'taken target',
+    'tombstone',
+    'broken parent'
+  ])('leaves every reference intact on ambiguity (%s)', async reason => {
+    const { engine, io, disk, reopen } = await queued();
+    if (reason === 'existing card') io.resources.push(tile('two'));
+    if (reason === 'nested reference')
+      await engine.edit('favorite', 'copy', {
+        sentence: '收藏',
+        tiles: [{ mediaId: 'legacy' }]
+      });
+    if (reason === 'private photo')
+      await engine.addMedia({ ...local, visibility: 'private' });
+    if (reason === 'taken target')
+      await engine.addMedia({ mediaId: replacement, data: 'occupied' });
+    if (reason === 'tombstone') io.resources = [{ ...remote, deleted: true }];
+    if (reason === 'broken parent') {
+      await engine.edit('tile', 'one', { label: '改名', mediaId: 'legacy' });
+      const [key, raw] = [...disk][0];
+      const saved = JSON.parse(raw);
+      saved.queue[2].libraryParent = 'unknown';
+      disk.set(key, JSON.stringify(saved));
+      await engine.init();
+    }
+    const before = engine.archive();
+    await expect(engine.sync()).rejects.toMatchObject({ status: 409 });
+    const after = await reopen().init();
+    expect(after.queue).toEqual(before.queue);
+    expect(after.media.legacy).toMatchObject({
+      ...before.media.legacy,
+      uploadFailure: { code: 'MEDIA_ID_REUSED' }
+    });
+    expect(after.media[replacement]?.data).toBe(
+      before.media[replacement]?.data
+    );
+    expect(io.posts).toEqual([]);
+  });
+
+  it('stops after a second collision and never sends a dependent card with the wrong photo', async () => {
+    const { engine, io, reopen } = await queued();
+    io.occupied = true;
+    await expect(engine.sync()).rejects.toMatchObject({ status: 409 });
+    const resumed = reopen();
+    await expect(resumed.sync({ automatic: true })).rejects.toMatchObject({
+      status: 409
+    });
+    expect(io.uploads).toEqual(['legacy', replacement]);
+    expect(io.posts).toEqual([]);
+    expect(resumed.archive().media[replacement]).toMatchObject({
+      data: local.data,
+      pending: true,
+      uploadFailure: { code: 'MEDIA_ID_REUSED' }
+    });
+    expect(resumed.archive().media.legacy.data).toBe('remote-pixels');
+    expect(resumed.archive().queue.map(op => op.value.mediaId)).toEqual([
+      replacement,
+      replacement
+    ]);
+  });
+});
+
 test('an unreadable handoff or order is rejected before a backup can hide the valid profile', async () => {
   const identity = { profileId: 'patient', familyId: 'family' };
   const malformed = [
