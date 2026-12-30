@@ -1,6 +1,6 @@
 # 图语家双向沟通 v2 本地 E2E
 
-图卡取舍和成句规则见 [AAC 沟通设计原则](../docs/aac-communication-design-principles.zh-CN.md)。
+产品和验收规则见[图语家现行规则](<../docs/沟通规则/图语家现行规则.md>)。按任务核对 C01、E02、I01、V03、V04。历史决策见 [AAC 沟通设计原则](../docs/aac-communication-design-principles.zh-CN.md)。
 
 从仓库根目录运行。默认读现有 `build/`，使用隔离浏览器和临时 `127.0.0.1` 端口。报告记录 `version.json` 的提交、仓库 HEAD、主脚本 SHA-256，运行结束后关闭浏览器和服务器，并重新绑定端口确认已释放。页面运行时屏蔽外部 HTTP 和 WebSocket，服务工作线程关闭以避免缓存版本干扰。
 
@@ -37,6 +37,13 @@ python "$env:WORKSPACE_ROOT/scripts/run_with_watchdog.py" --hard-timeout 240 --i
 `E2E_PROFILES_DIR` 指向图库档案目录。默认读本工作区的 round12 `profiles/catalog.json`。按图卡 ID 或资源路径匹配画面描述，未命中或存在歧义且没有资产层描述时标记 `profile_missing`。盲测包仅包含样本编号、图卡标签、真实画面描述或缺失标记、Prompt 和 JSON schema；原句及编号映射仅在本地详细报告中。
 
 默认离线。明确授权发送该批合成图卡信息后，可在 `full` 模式设置 `E2E_JUDGE_URL`，以及可选的 `E2E_JUDGE_TOKEN`。该 HTTPS 接口接收 JSON，直接返回符合包内 schema 的 JSON 数组。只发送 `literature_seed` 的盲测样本，结果写 `blind-eval-results.json`。真实用户桶不会发给裁判服务。裁判结果用于语义分析，Stable 只执行确定性轨 1。
+
+<!--
+## 2026-12-19 17:42:32 | Codex
+- Action: 更新规则入口
+- Files: README.zh-CN.md
+- Summary: 图语家第二版统一入口，旧口径仅供按需追溯。
+-->
 
 ## 26 项本地防回归
 

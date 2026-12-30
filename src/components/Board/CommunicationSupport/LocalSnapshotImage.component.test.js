@@ -151,6 +151,51 @@ describe('LocalSnapshotImage local-only and slow-cache resilience', () => {
     wrapper.unmount();
   });
 
+  test('unknown business query or cross-origin keys are not read as local bytes', async () => {
+    const mismatch = fakeCacheStorage({
+      caches: {
+        [CACHE_NAME]: [{
+          url: new URL(`${SOURCE}?utm_source=board&_sw-precache=${HASH}`, PAGE).href,
+          response: imageResponse()
+        }]
+      }
+    });
+    globalThis.caches = mismatch;
+    const queried = mount(<LocalSnapshotImage src={`${SOURCE}?size=large`} alt="猫" />);
+    await flush();
+    queried.update();
+    expect(queried.find('img')).toHaveLength(0);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    queried.unmount();
+
+    const crossOrigin = fakeCacheStorage({
+      caches: { [CACHE_NAME]: [{ url: KEY, response: imageResponse() }] }
+    });
+    globalThis.caches = crossOrigin;
+    const remote = mount(
+      <LocalSnapshotImage src="https://cdn.other.example/symbols/arasaac/cat.png" alt="猫" />
+    );
+    await flush();
+    remote.update();
+    expect(remote.find('img')).toHaveLength(0);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(crossOrigin.opened.get(CACHE_NAME).match).not.toHaveBeenCalled();
+    remote.unmount();
+  });
+
+  test('embedded personal images still render directly without a cache read', async () => {
+    const storage = fakeCacheStorage({ caches: {} });
+    globalThis.caches = storage;
+    const src = 'data:image/png;base64,iVBORw0KGgo=';
+    const wrapper = mount(<LocalSnapshotImage src={src} alt="我" />);
+    await flush(2);
+    wrapper.update();
+
+    expect(wrapper.find('img').prop('src')).toBe(src);
+    expect(storage.match).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   test('an undecodable local blob falls back to the unavailable prompt on img error', async () => {
     const storage = fakeCacheStorage({
       caches: { [CACHE_NAME]: [{ url: KEY, response: imageResponse() }] }
@@ -300,5 +345,28 @@ describe('LocalSnapshotImage local-only and slow-cache resilience', () => {
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     expect(wrapper.find('img').prop('src')).toBe('blob:local-image-1');
     wrapper.unmount();
+  });
+
+  test('default local-only rendering never fetches and keeps allowPackaged off', async () => {
+    const storage = fakeCacheStorage({ caches: {} });
+    globalThis.caches = storage;
+    const fetchSpy = jest.fn(() => { throw new Error('network must not be used'); });
+    globalThis.fetch = fetchSpy;
+    const wrapper = mount(<LocalSnapshotImage src={SOURCE} alt="猫" />);
+    await flush();
+    wrapper.update();
+
+    expect(wrapper.find('img')).toHaveLength(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(storage.put).not.toHaveBeenCalled();
+    expect(storage.delete).not.toHaveBeenCalled();
+    wrapper.unmount();
+
+    const packaged = mount(<LocalSnapshotImage src={SOURCE} alt="猫" allowPackaged />);
+    await flush();
+    packaged.update();
+    expect(packaged.find('img').prop('src')).toBe(SOURCE);
+    packaged.unmount();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
