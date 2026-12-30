@@ -322,6 +322,35 @@ const transferable = /^(杯子|水杯|茶杯|杯|勺子|碗|盘子|书|眼镜|�
 const phoneNoun = /^(手机|手機|智能手机|智能手機|iPhone)$/iu;
 const desire = /^(想|要|想要|需要)$/;
 
+export const SUBJECT_PRONOUN_RE = /^(?:我|你|您|他|她|它|咱|我们|你们|他们|她们|咱们)$/u;
+
+// A second request can repeat the subject or share the first one.
+// Work on whole cards: the 要 in 不 + 要 must not start a positive clause.
+export function splitRefusalAndRequest(labels) {
+  const explicit = labels.findIndex((label, i) =>
+    i > 1 && SUBJECT_PRONOUN_RE.test(label) &&
+    desire.test(labels[i + 1]) && i + 2 < labels.length
+  );
+  if (explicit > 0 && labels.slice(0, explicit).some(isNegationExpressionLabel)) {
+    return [labels.slice(0, explicit).join(''), labels.slice(explicit).join('')];
+  }
+
+  const subject = SUBJECT_PRONOUN_RE.test(labels[0]) ? labels[0] : '';
+  const start = subject ? 1 : 0;
+  const splitNegative = labels[start] === '不' && desire.test(labels[start + 1]);
+  if (!splitNegative && !/^(?:不要|不想|不想要|不需要|不用)$/u.test(labels[start])) {
+    return null;
+  }
+  const target = start + (splitNegative ? 2 : 1);
+  const pivot = labels.findIndex((label, i) => i >= target && desire.test(label));
+  if (
+    pivot <= target || pivot === labels.length - 1 ||
+    labels.slice(target).some(isNegationExpressionLabel)
+  ) return null;
+
+  return [labels.slice(0, pivot).join(''), subject + labels.slice(pivot).join('')];
+}
+
 export function isVerblessSubjectObjectPair(labels) {
   if (!Array.isArray(labels) || labels.length !== 2) return false;
   const [subject, object] = labels.map(item => String(item || '').trim());
@@ -645,9 +674,11 @@ export function buildPartnerExpressionChoices(output, findEntry) {
   const suggestions =
     sequence?.choices || buildExpressionClarificationChoices(labels, isPerson);
   const locationSentence = renderLocationSentence(labels, output[0]?.personId);
+  const clauses = splitRefusalAndRequest(labels);
   const text =
     sequence?.sentence ||
     locationSentence ||
+    clauses?.join('，') ||
     renderHelpRequest(labels, isPerson, findEntry) ||
     renderDesirePrefixes(labels)
       .map((label, index) =>

@@ -12,7 +12,9 @@ import {
   buildPartnerExpressionChoices,
   renderLocationSentence,
   generateCommunicationCandidateSentences,
-  isNegationExpressionLabel
+  isNegationExpressionLabel,
+  splitRefusalAndRequest,
+  SUBJECT_PRONOUN_RE
 } from '../../common/communicationSupport/phraseSuggestions';
 import { resolveSupplementedExpressionChoices } from '../../common/communicationSupport/clarificationFollowups';
 import {
@@ -36,7 +38,6 @@ const MODAL_ONLY_SET = new Set([
   '现在要'
 ]);
 const FUNCTION_WORDS = new Set(['在', '的', '了', '着']);
-const SUBJECT_PRONOUN_RE = /^(?:我|你|您|他|她|它|咱|我们|你们|他们|她们|咱们)$/u;
 const CANNOT_FIND_CARD_RE = /^(?:找不到|找不到了|不见了)$/u;
 const ABILITY_NEGATION_CARD_RE = /^(?:(?:我)?(?:说不出(?:话|来)?|表达不了|听不(?:懂|清)|看不(?:懂|清|见)|睡不着|拿不动|走不动|吃不下|喝不下|起不来|站不稳|呼吸不顺|喘不过气|透不过气|搵唔到|瞓唔[着著]))$/u;
 const POTENTIAL_COMPLEMENT_VERB_RE = /^(?:找|听|看|睡|说|拿|走|站|坐|起|吃|喝|穿|脱|记|想|打|开)$/u;
@@ -209,6 +210,8 @@ export function synthesizeNaturalBaseSentence(seq) {
   );
   if (!items.length) return '';
   const rawLabels = items.map(item => item.label.trim());
+  const clauses = splitRefusalAndRequest(rawLabels);
+  if (clauses) return clauses.join('，') + '。';
   const potentialNeg = extractPotentialOrAbilityNegationSentence(rawLabels);
   if (potentialNeg) {
     return `${potentialNeg.base}。`;
@@ -278,6 +281,19 @@ function pictureAlternatives(items, batch, options) {
   }));
 }
 
+// Change the framing, never the symptom, timing or assistance requested.
+function statementChoices(items, sentence, batch) {
+  return (batch % 2 === 0
+    ? ['', '我想说，', '请听我说，']
+    : ['我想表达的是，', '请注意，']
+  ).map((prefix, index) => ({
+    id: 'cand-' + batch + '-' + (index + 1),
+    text: prefix + sentence,
+    tag: '保留原意',
+    tokens: items
+  }));
+}
+
 function buildRawCandidateSentenceBatch(seq, batch = 0) {
   const items = (Array.isArray(seq) ? seq : []).filter(
     item => item && typeof item.label === 'string' && item.label.trim()
@@ -296,15 +312,9 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
       ]);
     }
   }
-  // Keep the second request outside the scope of the first refusal.
-  const pivot = labels.findIndex((label, index) =>
-    index > 1 && SUBJECT_PRONOUN_RE.test(label) &&
-    /^(要|想|想要|需要)$/u.test(labels[index + 1]) &&
-    index + 2 < labels.length
-  );
-  if (pivot > 0 && labels.slice(0, pivot).some(isNegationExpressionLabel)) {
-    const refusal = labels.slice(0, pivot).join('');
-    const request = labels.slice(pivot).join('');
+  const clauses = splitRefusalAndRequest(labels);
+  if (clauses) {
+    const [refusal, request] = clauses;
     const sentence = refusal + '，' + request + '。';
     return (batch % 2 === 0
       ? [sentence, refusal + '。' + request + '。', '请听我说，' + sentence]
@@ -472,6 +482,24 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
     const negCard = items.find(t => isNegationExpressionLabel(t.label.trim()));
     const negInfo = normalizeNegationCore(items);
     const target = negInfo.target;
+    // Do not soften an explicit refusal into a request to try again later.
+    const refusalIndex = labels[0] === '我' ? 1 : 0;
+    const afterRefusal = refusalIndex + (labels[refusalIndex] === '不' ? 2 : 1);
+    const objectLabels = labels.slice(afterRefusal);
+    if (
+      labels.slice(refusalIndex, afterRefusal).join('') === '不要' &&
+      objectLabels.length &&
+      !negInfo.isStative &&
+      !objectLabels.some(isNegationExpressionLabel)
+    ) {
+      // A trailing modal is unfinished. Keep it visible, without inventing
+      // a second object or letting normalization swallow the last card.
+      const object = MODAL_ONLY_SET.has(labels[labels.length - 1])
+        ? objectLabels.join('')
+        : target.replace(/^(喝|吃)、/u, '$1');
+      const subject = refusalIndex ? '我' : '';
+      return statementChoices(items, subject + '不要' + object + '。', batch);
+    }
     const negTokens = [
       { label: negCard?.label || '不', image: negCard?.image || '' },
       ...negInfo.tokens
@@ -747,41 +775,7 @@ function buildRawCandidateSentenceBatch(seq, batch = 0) {
   }
 
   if (/痛|疼|不舒服|胸闷|头晕/.test(joined)) {
-    return batch % 2 === 0
-      ? [
-          {
-            id: `cand-${batch}-1`,
-            text: synthesizeNaturalBaseSentence(items),
-            tag: '保留原意',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-2`,
-            text: '身体有点疼，麻烦先扶我休息一下。',
-            tag: '先缓一缓',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-3`,
-            text: '我很难受，请先别动，帮帮我。',
-            tag: '立即暂停',
-            tokens: coreTokens
-          }
-        ]
-      : [
-          {
-            id: `cand-${batch}-1`,
-            text: '请慢一点，我指给你看哪里疼。',
-            tag: '配合指认',
-            tokens: coreTokens
-          },
-          {
-            id: `cand-${batch}-2`,
-            text: '请帮我联系家人，我现在不太舒服。',
-            tag: '通知家人',
-            tokens: coreTokens
-          }
-        ];
+    return statementChoices(items, synthesizeNaturalBaseSentence(items), batch);
   }
 
   if (/厕所|洗手间/.test(joined)) {

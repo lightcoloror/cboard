@@ -30,5 +30,10 @@ module.exports = async ({ page, item, row, locations, receiveRow }) => {
   if (row.lexicalFidelity.hits !== row.lexicalFidelity.total) issues.push('往返词项缺失');
   if (!row.intent.requiredSentence) issues.push('往返未还原指定整句（含标点）');
   if (row.intent.forbidden.length) issues.push('往返命中禁止含义');
+  for (const text of row.candidates || []) {
+    const intent = evaluateIntent([text], item.intent_slots, item.expected_natural_variants);
+    assert(intent.polarity, '候选句否定对象缺失或反转');
+    assert.deepEqual(intent.forbidden, [], '候选句命中禁止含义');
+  }
   assert.deepEqual(issues, []);
 };
