@@ -1095,6 +1095,25 @@
   gap: 14px;
 }
 
+.ExpressImeFullscreen__body--portrait {
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.ExpressImeFullscreen__body--landscape {
+  overflow-x: hidden;
+  padding-block: 8px;
+  gap: 8px;
+}
+
+.ExpressImeFullscreen__body--landscape .ExpressImeShowSentence {
+  font-size: 24px;
+  padding-block: 8px;
+}
+
 .ExpressImeFullscreen__stepStatus {
   display: flex;
   flex-direction: column;
@@ -1149,6 +1168,48 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+}
+
+.ExpressImeShowCards--single {
+  touch-action: pan-y pinch-zoom;
+}
+
+.ExpressImeShowCards--sequence {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.ExpressImeFullscreen__body--portrait .ExpressImeShowCards--sequence {
+  flex-direction: column;
+  align-items: center;
+}
+
+.ExpressImeFullscreen__body--landscape .ExpressImeShowCards--sequence {
+  flex-direction: row;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x pinch-zoom;
+  padding: 2px 2px 10px;
+}
+
+.ExpressImeShowCards--sequence > .ExpressImeShowCard {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: min(100%, 184px);
+  overflow-wrap: anywhere;
+}
+
+.ExpressImeFullscreen__body--portrait .ExpressImeShowCards--sequence > .ExpressImeShowCard {
+  width: min(100%, 280px);
+}
+
+.ExpressImeShowCards--sequence .ExpressImeShowCard__img {
+  width: clamp(72px, 23vh, 112px);
+  height: clamp(72px, 23vh, 112px);
+  max-width: 100%;
 }
 
 .ExpressImeShowCard {

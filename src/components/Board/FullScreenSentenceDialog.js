@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import { handleDialogInput } from './externalInputGuard';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 import { segmentTextIntoShortPhrases } from '../../common/communicationSupport/communicationMethodPreferences';
+
+const isPortraitViewport = () => window.innerHeight >= window.innerWidth;
+const SWIPE_MIN_DISTANCE = 40;
 
 function CardVisual({ item, big }) {
   const [failed, setFailed] = useState(false);
@@ -24,6 +27,7 @@ function CardVisual({ item, big }) {
         }
         src={src}
         alt=""
+        draggable={false}
         onError={() => setFailed(true)}
       />
     );
@@ -64,8 +68,24 @@ export default function FullScreenSentenceDialog({
 }) {
   const [paged, setPaged] = useState(false);
   const [index, setIndex] = useState(0);
+  const [portrait, setPortrait] = useState(isPortraitViewport);
+  const swipe = useRef(null);
 
   useEffect(() => {
+    if (!open || suspended) return undefined;
+    const updateOrientation = () => setPortrait(isPortraitViewport());
+    updateOrientation();
+    window.addEventListener('resize', updateOrientation);
+    window.addEventListener('orientationchange', updateOrientation);
+    return () => {
+      window.removeEventListener('resize', updateOrientation);
+      window.removeEventListener('orientationchange', updateOrientation);
+      swipe.current = null;
+    };
+  }, [open, suspended]);
+
+  useEffect(() => {
+    swipe.current = null;
     if (open) {
       setPaged(false);
       setIndex(Number.isInteger(initialIndex) ? Math.max(0, initialIndex) : 0);
@@ -83,9 +103,33 @@ export default function FullScreenSentenceDialog({
     currentCandidate && confirmedCandidateId === currentCandidate.id
   );
   const showNavRow = isCandidateMode ? total >= 2 : paged && total >= 2;
+  const showSequence = !isCandidateMode && !paged && symbols.length > 0;
   const activeText = isCandidateMode
     ? currentCandidate?.text || ''
     : sentence || symbols.map(item => item.label).join(' · ');
+
+  function stepCard(offset) {
+    setIndex(current => {
+      const clamped = Math.min(current, total - 1);
+      return Math.max(0, Math.min(total - 1, clamped + offset));
+    });
+  }
+
+  function startSwipe(source, id, x, y) {
+    // A physical touch can emit both pointer and touch events. Track the first.
+    if (!swipe.current) swipe.current = { source, id, x, y };
+  }
+
+  function endSwipe(source, id, x, y) {
+    const start = swipe.current;
+    if (!start || start.source !== source || start.id !== id) return;
+    swipe.current = null;
+    const dx = x - start.x;
+    const dy = y - start.y;
+    if (Math.abs(dx) >= SWIPE_MIN_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      stepCard(dx < 0 ? 1 : -1);
+    }
+  }
 
   const renderSentenceContent = textValue => {
     if (!shortPhraseSegmentation) return textValue;
@@ -145,6 +189,7 @@ export default function FullScreenSentenceDialog({
               type="button"
               className="ExpressImeTopBtn"
               onClick={() => {
+                swipe.current = null;
                 setPaged(current => !current);
                 setIndex(0);
               }}
@@ -167,7 +212,14 @@ export default function FullScreenSentenceDialog({
           )}
         </header>
 
-        <div className="ExpressImeFullscreen__body">
+        <div
+          className={`ExpressImeFullscreen__body${showSequence
+            ? ` ExpressImeFullscreen__body--${portrait ? 'portrait' : 'landscape'}`
+            : ''}`}
+          tabIndex={showSequence && portrait ? 0 : undefined}
+          role={showSequence && portrait ? 'region' : undefined}
+          aria-label={showSequence && portrait ? '整句图片序列' : undefined}
+        >
           {isCandidateMode ? (
             <>
               <div className="ExpressImeFullscreen__stepStatus" role="status">
@@ -240,7 +292,37 @@ export default function FullScreenSentenceDialog({
                   <span>{`第 ${safeIndex + 1} / ${total} 张`}</span>
                 </span>
               </div>
-              <div className="ExpressImeShowCards">
+              <div
+                className="ExpressImeShowCards ExpressImeShowCards--single"
+                onPointerDown={event => {
+                  if (event.isPrimary !== false && event.button === 0) {
+                    startSwipe('pointer', event.pointerId, event.clientX, event.clientY);
+                  }
+                }}
+                onPointerUp={event =>
+                  endSwipe('pointer', event.pointerId, event.clientX, event.clientY)
+                }
+                onPointerCancel={() => { swipe.current = null; }}
+                onPointerLeave={() => {
+                  if (swipe.current?.source === 'pointer') swipe.current = null;
+                }}
+                onTouchStart={event => {
+                  if (event.touches.length !== 1) {
+                    swipe.current = null;
+                    return;
+                  }
+                  const point = event.touches[0];
+                  startSwipe('touch', point.identifier, point.clientX, point.clientY);
+                }}
+                onTouchEnd={event => {
+                  if (event.touches.length || swipe.current?.source !== 'touch') return;
+                  const point = Array.from(event.changedTouches).find(
+                    touch => touch.identifier === swipe.current.id
+                  );
+                  if (point) endSwipe('touch', point.identifier, point.clientX, point.clientY);
+                }}
+                onTouchCancel={() => { swipe.current = null; }}
+              >
                 <div className="ExpressImeShowCard ExpressImeShowCard--big">
                   <CardVisual item={symbols[safeIndex]} big />
                   <span>{symbols[safeIndex].label}</span>
@@ -257,7 +339,12 @@ export default function FullScreenSentenceDialog({
               >
                 {renderSentenceContent(activeText)}
               </div>
-              <div className="ExpressImeShowCards">
+              <div
+                className="ExpressImeShowCards ExpressImeShowCards--sequence"
+                tabIndex={portrait ? undefined : 0}
+                role={portrait ? undefined : 'region'}
+                aria-label={portrait ? undefined : '整句图片序列'}
+              >
                 {symbols.map((item, idx) => (
                   <div
                     className="ExpressImeShowCard"
@@ -279,7 +366,7 @@ export default function FullScreenSentenceDialog({
                 type="button"
                 className="ExpressImeModalBtn"
                 disabled={safeIndex === 0}
-                onClick={() => setIndex(current => Math.max(0, current - 1))}
+                onClick={() => stepCard(-1)}
               >
                 <ExpressImeIcon kind="back" size={20} />
                 <span>{isCandidateMode ? '上一句' : '上一张'}</span>
@@ -288,9 +375,7 @@ export default function FullScreenSentenceDialog({
                 type="button"
                 className="ExpressImeModalBtn"
                 disabled={safeIndex >= total - 1}
-                onClick={() =>
-                  setIndex(current => Math.min(total - 1, current + 1))
-                }
+                onClick={() => stepCard(1)}
               >
                 <span>{isCandidateMode ? '下一句' : '下一张'}</span>
                 <ExpressImeIcon kind="forward" size={20} />
