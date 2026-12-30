@@ -29,6 +29,7 @@ import {
   migrateDefaultBodyLink,
   migrateDefaultBodyPainScale,
   migrateDefaultClinicPack,
+  migrateV10StockBoards,
   migrateDefaultPastelColorScheme,
   migrateDefaultSpokenVocabulary,
   migrateIceWaterCard,
@@ -251,7 +252,10 @@ export const boardMigrations = {
         migrateDefaultBodyPainScale(
           migrateIceWaterCard(
             migrateReviewedPictures(
-              migrateDefaultSpokenVocabulary(state, advancedDefaultsBeforeWave27g),
+              migrateDefaultSpokenVocabulary(
+                migrateV10StockBoards(state, advancedDefaultsBeforeClinicPack),
+                advancedDefaultsBeforeWave27g
+              ),
               advancedDefaultsBeforeWave27g,
               16
             ),

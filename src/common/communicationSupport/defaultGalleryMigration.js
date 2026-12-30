@@ -765,6 +765,68 @@ export function migrateIceWaterCard(state, defaults) {
   };
 }
 
+// After steps 11–15, the live v10 boards still lack six later tiles and
+// use the old repeat picture. The latter prevents v16 recognizing the
+// stock home page. Match the entire old layout, including order and color,
+// so that later deletions or personal edits are never treated as omissions.
+const V10_LATER_TILES = new Map([
+  ['root', []],
+  ['BJgYav2vp-', ['quick-call-action', 'quick-family']],
+  ['pi-core-words-v1', ['pi-core-degree', 'pi-core-change-state', 'pi-core-also']],
+  ['pi-repair-v1', []],
+  [REVIEWED_GALLERY_BOARD_ID, ['tuyujia-hand-to-me']]
+]);
+const V10_REPEAT_IDS = new Set([
+  'pi-home-repeat',
+  'pi-quick-repeat',
+  'pi-repair-repeat'
+]);
+
+function previousRepeatPicture(tile) {
+  if (!V10_REPEAT_IDS.has(tile.id)) return tile;
+  return {
+    ...tile,
+    image: '/symbols/arasaac/picinterpreter-care/27363.png',
+    pictogramProvider: 'arasaac',
+    pictogramOriginalId: '27363',
+    backgroundColor: 'rgb(255, 241, 118)'
+  };
+}
+
+export function migrateV10StockBoards(state, defaultsBeforeClinic) {
+  const boards = state?.board?.boards;
+  if (
+    state?._persist?.version !== 10 ||
+    !Array.isArray(boards) ||
+    !Array.isArray(defaultsBeforeClinic)
+  ) return state;
+
+  const updated = boards.map(board => {
+    const additions = V10_LATER_TILES.get(board?.id);
+    if (
+      !additions ||
+      board.grid ||
+      board.isFixed ||
+      state.board.syncMeta?.[board.id]?.isDeleted
+    ) return board;
+
+    const stock = defaultsBeforeClinic.find(item => item?.id === board.id);
+    if (
+      !Array.isArray(stock?.tiles) ||
+      board.email !== stock.email ||
+      board.name !== stock.name
+    ) return board;
+
+    const previous = stock.tiles
+      .filter(tile => !additions.includes(tile.id))
+      .map(previousRepeatPicture);
+    if (!isEqual(board.tiles, previous)) return board;
+    return { ...board, tiles: copy(stock.tiles) };
+  });
+  if (updated.every((board, index) => board === boards[index])) return state;
+  return { ...state, board: { ...state.board, boards: updated } };
+}
+
 export function migrateDefaultClinicPack(state, defaults) {
   const boards = state?.board?.boards;
   if (!Array.isArray(boards) || !Array.isArray(defaults)) return state;

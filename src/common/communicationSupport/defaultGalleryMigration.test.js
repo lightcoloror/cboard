@@ -6,6 +6,7 @@ import {
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateReviewedDefaultGallery,
+  migrateV10StockBoards,
   REVIEWED_GALLERY_BOARD_ID
 } from './defaultGalleryMigration';
 import { buildCommunicationTileCatalog } from './symbolMatching';
@@ -926,4 +927,126 @@ test('v17 changes Wave 27G stock images while preserving edited tiles and the dr
     .toBe('/symbols/tuyujia/want.svg');
   expect(migrated.board.output).toBe(state.board.output);
   expect(boardMigrations[17](migrated)).toBe(migrated);
+});
+
+// Counts at the end of step 15 when upgrading the shipped v10 data.
+// Use the original cutoffs instead of importing the migration's ID lists.
+const v10BoardsAtStep15 = () => {
+  const counts = {
+    root: 44,
+    'BJgYav2vp-': 18,
+    'pi-core-words-v1': 16,
+    'pi-repair-v1': 9,
+    'tuyujia-reviewed-common-v1': 81
+  };
+  return Object.entries(counts).map(([id, count]) => {
+    const stock = preClinicDefaults.find(board => board.id === id);
+    const tiles = stock.tiles.slice(0, count).map(tile => {
+      if (!/^pi-(home|quick|repair)-repeat$/.test(tile.id)) return { ...tile };
+      return {
+        ...tile,
+        image: '/symbols/arasaac/picinterpreter-care/27363.png',
+        pictogramProvider: 'arasaac',
+        pictogramOriginalId: '27363',
+        backgroundColor: 'rgb(255, 241, 118)'
+      };
+    });
+    return { ...stock, tiles };
+  });
+};
+
+test('live v10 stock receives the clinic link, six additions and reviewed repeat pictures before v17', () => {
+  const state = legacy();
+  state._persist.version = 10;
+  const personal = state.board.boards[1];
+  const prior = v10BoardsAtStep15();
+  state.board.boards = [...prior, personal];
+  const snapshot = JSON.stringify(state);
+  const upgraded = boardMigrations[17](boardMigrations[16](state));
+  expect(JSON.stringify(state)).toBe(snapshot);
+  for (const { id } of prior) {
+    expect(upgraded.board.boards.find(board => board.id === id)).toEqual(
+      boards.advanced.find(board => board.id === id)
+    );
+  }
+  expect(upgraded.board.boards[0].tiles.map(tile => tile.id)).toContain(
+    'tyj-clinic-pack-entry'
+  );
+  expect(
+    upgraded.board.boards.filter(b => b.id === 'tyj-clinic-pack-v1')
+  ).toHaveLength(1);
+  expect(upgraded.board.boards.find(b => b.id === 'private')).toBe(personal);
+  for (const key of ['output', 'activeBoardId', 'navHistory', 'syncMeta'])
+    expect(upgraded.board[key]).toBe(state.board[key]);
+  expect(upgraded.unrelated).toBe(state.unrelated);
+  expect(migrateV10StockBoards(upgraded, preClinicDefaults)).toBe(upgraded);
+});
+
+test.each([
+  ['removed a card', board => board.tiles.pop()],
+  ['reordered cards', board => board.tiles.reverse()],
+  [
+    'renamed the board',
+    board => {
+      board.name = '个人快捷页';
+    }
+  ],
+  [
+    'changed owner',
+    board => {
+      board.email = 'different-owner';
+    }
+  ],
+  [
+    'recorded speech',
+    board => {
+      board.tiles[0].vocalization = '个人录音';
+    }
+  ],
+  [
+    'selected a color',
+    board => {
+      board.tiles[0].backgroundColor = '#987654';
+    }
+  ],
+  [
+    'replaced the repeat picture',
+    board => {
+      board.tiles.find(tile => tile.id === 'pi-quick-repeat').image =
+        'synthetic-private://picture';
+    }
+  ],
+  [
+    'fixed the layout',
+    board => {
+      board.isFixed = true;
+    }
+  ],
+  [
+    'used a grid',
+    board => {
+      board.grid = { order: [] };
+    }
+  ],
+  [
+    'deleted the board',
+    (board, state) => {
+      state.board.syncMeta[board.id] = { isDeleted: true };
+    }
+  ],
+  [
+    'started after v10',
+    (board, state) => {
+      state._persist.version = 11;
+    }
+  ]
+])('the v10 repair leaves the quick board alone when a user %s', (_, edit) => {
+  const state = legacy();
+  state._persist.version = 10;
+  const quick = v10BoardsAtStep15().find(board => board.id === 'BJgYav2vp-');
+  state.board.boards = [quick];
+  edit(quick, state);
+  const before = JSON.stringify(state);
+  expect(migrateV10StockBoards(state, preClinicDefaults)).toBe(state);
+  expect(JSON.stringify(state)).toBe(before);
 });
