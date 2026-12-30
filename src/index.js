@@ -26,6 +26,8 @@ import { legacyServicesEnabled } from './legacyServices';
 import { installBrowserAudioOutbox } from './common/communicationSupport/browserAudioOutbox';
 import { clearReleaseRefreshParam } from './components/Settings/Tuyujia/releaseChannel';
 
+import ErrorBoundary from './ErrorBoundary';
+
 clearReleaseRefreshParam();
 
 const demoMode = isDemoMode();
@@ -33,7 +35,7 @@ setDemoModeOverride(demoMode ? true : null);
 if (!demoMode) {
   initializeAppInsights();
 }
-const { persistor } = configureStore({}, { demoMode });
+const { persistor, isRootUnavailable } = configureStore({}, { demoMode });
 const store = getStore();
 if (!isCordova())
   installBrowserAudioOutbox({
@@ -57,33 +59,45 @@ const paypalOptions = {
   intent: 'subscription'
 };
 
+function LocalBoardWarning() {
+  if (!isRootUnavailable()) return null;
+  return (
+    <div className="LocalBoardWarning" role="alert">
+      原图板暂时读不出来，已暂停保存。可先用默认图板沟通，请保留输入后重新打开。
+    </div>
+  );
+}
+
 const renderApp = () => {
   if (isCordova()) {
     initCordovaPlugins();
   }
   ReactDOM.render(
-    <Provider store={store}>
-      <PersistGate persistor={persistor}>
-        <PayPalScriptProvider
-          options={paypalOptions}
-          deferLoading={!legacyServicesEnabled}
-        >
-          <SpeechProvider>
-            <LanguageProvider>
-              <ThemeProvider>
-                <SubscriptionProvider>
-                  <PlatformRouter>
-                    <DndProvider backend={TouchBackend} options={dndOptions}>
-                      <Route path="/" component={App} />
-                    </DndProvider>
-                  </PlatformRouter>
-                </SubscriptionProvider>
-              </ThemeProvider>
-            </LanguageProvider>
-          </SpeechProvider>
-        </PayPalScriptProvider>
-      </PersistGate>
-    </Provider>,
+    <ErrorBoundary>
+      <Provider store={store}>
+        <PersistGate persistor={persistor}>
+          <LocalBoardWarning />
+          <PayPalScriptProvider
+            options={paypalOptions}
+            deferLoading={!legacyServicesEnabled}
+          >
+            <SpeechProvider>
+              <LanguageProvider>
+                <ThemeProvider>
+                  <SubscriptionProvider>
+                    <PlatformRouter>
+                      <DndProvider backend={TouchBackend} options={dndOptions}>
+                        <Route path="/" component={App} />
+                      </DndProvider>
+                    </PlatformRouter>
+                  </SubscriptionProvider>
+                </ThemeProvider>
+              </LanguageProvider>
+            </SpeechProvider>
+          </PayPalScriptProvider>
+        </PersistGate>
+      </Provider>
+    </ErrorBoundary>,
     document.getElementById('root')
   );
 };

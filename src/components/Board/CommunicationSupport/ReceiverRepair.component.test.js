@@ -138,7 +138,12 @@ test('segment change invalidates pending share but still shares the whole origin
     speechText={raw} onShare={share} onStop={jest.fn()} onClose={jest.fn()} onFeedback={jest.fn()} onReplay={jest.fn()}
     feedbackQuestion="明白吗" understoodLabel="明白" notUnderstoodLabel="不懂" repeatRequestedLabel="再说" />);
   let task;
-  await act(async () => { task = w.find(PatientActionButton).filterWhere(node => node.prop('action') === 'share').prop('onClick')(); });
+  await click(w, '分享整句');
+  await act(async () => {
+    task = w.find(PatientActionButton)
+      .filterWhere(node => node.prop('label') === '确认本次分享')
+      .prop('onClick')();
+  });
   await click(w, '一段一段看');
   expect(guard()).toBe(false);
   expect(share.mock.calls[0][1].speechText).toBe(raw);

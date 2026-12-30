@@ -1,7 +1,7 @@
 .Tile {
   height: 100%;
   width: 100%;
-  padding: 10px 5px 0 5px;
+  padding: 10px 5px 6px;
   border: none;
   background: none;
   cursor: pointer;
@@ -14,6 +14,11 @@
 
 .Tile:not(.scanner__focused) {
   outline: 0;
+}
+
+.Tile[data-board-touch-release] {
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 .CheckCircle {
@@ -62,32 +67,80 @@
   z-index: -1;
 }
 
+.TileShape:not(.TileShape--folder)::before {
+  border: 1px solid #76828a;
+}
+
 .TileShape--folder::before {
   top: 10px;
   border-radius: 0 3px 3px 3px;
+  border: 1.5px solid #6e8b83;
 }
 
 .TileShape--folder::after {
   content: '';
-  width: 50%;
+  width: 55%;
+  background: #f5bd52;
   height: var(--folder-flap-height);
   border-radius: 0 20px 0 0;
   position: absolute;
   top: 0;
   left: 0;
+  border: 1.5px solid #6e8b83;
   border-bottom: 0;
   z-index: -1;
 }
 
-.Tile:focus .TileShape::before,
-.Tile:focus .TileShape--folder::after,
-.Tile:active .TileShape::before,
-.Tile:active .TileShape--folder::after {
-  border-color: rgb(0, 0, 0);
+.Tile__folderBadge {
+  position: absolute;
+  top: 14px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+  z-index: 1;
 }
 
-.Tile:not(:focus):hover .TileShape::before,
-.Tile:not(:focus):hover .TileShape--folder::after {
-  border-color: rgba(0, 0, 0, 0.5);
+.Tile:focus-visible .TileShape::before,
+.Tile:focus-visible .TileShape--folder::after {
+  border-color: #101c2d;
+}
+
+.Tile:is(:active, [data-touch-pressed]) .TileShape::before,
+.Tile:is(:active, [data-touch-pressed]) .TileShape--folder::after {
+  border-color: #101c2d;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #101c2d;
   transition: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape::before,
+  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape--folder::after {
+    border-color: rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* Outdoor high-contrast mode: bold borders while keeping pastel/word-class fills */
+.Board--highContrast .TileShape:not(.TileShape--folder)::before,
+.Board--highContrast .TileShape--folder::before {
+  border: 2.5px solid #000000;
+  box-shadow: 0 2px 0 #000000;
+}
+
+.Board--highContrast .TileShape--folder::after {
+  border: 2.5px solid #000000;
+  border-bottom: 0;
+}
+
+.Board--highContrast .Tile:focus-visible .TileShape::before,
+.Board--highContrast .Tile:focus-visible .TileShape--folder::after {
+  outline: 3px solid #0038a8;
+  outline-offset: 2px;
+  border-color: #000000;
+}
+
+.Board--highContrast .Tile:is(:active, [data-touch-pressed]) .TileShape::before,
+.Board--highContrast .Tile:is(:active, [data-touch-pressed]) .TileShape--folder::after {
+  border-color: #000000;
+  box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 5px #000000;
 }

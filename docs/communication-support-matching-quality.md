@@ -7,7 +7,7 @@
 
 ## 证据基线
 
-- PicInterpreter 的本地管线已实现 `Intl.Segmenter + 后处理`、精确/同义/词典/局部四阶段匹配、语义域加分、排除词硬阻断、低置信度 AI 重分词和在线 AAC 图符回填。证据：`D:\used-by-codex\picinterpreter\picinterpreter-github\src\utils\segment-text.ts`、`text-to-image-matcher.ts`、`concept-disambiguation.ts`、`ai-resegment.ts`。
+- PicInterpreter 的本地管线已实现 `Intl.Segmenter + 后处理`、精确/同义/词典/局部四阶段匹配、语义域加分、排除词硬阻断、低置信度 AI 重分词和在线 AAC 图符回填。证据：`PicInterpreter\src\utils\segment-text.ts`、`text-to-image-matcher.ts`、`concept-disambiguation.ts`、`ai-resegment.ts`。
 - PicInterpreter 的高风险回归明确要求区分“想/要”、“药/吃药”、“手机/打电话”、普通疼痛/具体疼痛，并阻断“开心果 -> 开心”和“苹果手机 -> 苹果”。证据：`src\utils\__tests__\high-risk-token-regression.test.ts`、`disambiguation-regression.test.ts`。
 - CBoard 默认 `zh-CN` 数据存在可复现的错译和碰撞：`doctor -> 法师`、`milk -> 牛肉`、`tea -> 茶色`、`coffee -> 咖啡座`、`appleJuice -> 苹果`，而水果苹果也是“苹果”。证据：`src/translations/zh-CN.json`与 `src/api/boards.json`的真实数据回归。
 

@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import { HIGH_RISK_FIELDS } from './explicitConfirmationStateMachine';
 import {
   applyCommunicationContextGuards,
@@ -28,6 +29,9 @@ import {
 import { isAutomaticCommunicationCandidateAllowed } from './chineseLexicon';
 import { assessPictogramCandidate, normalizePictogramSemantics } from './pictogramSemantics';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
+import { getPersonalPersonTerms } from './personalPeople';
+import { projectReceiverSource, receiverStructuralToken } from './receiverSource';
+import { receiverConstructionSegments, receiverQualifierPicture } from './receiverQualifiers';
 
 export {
   RECEIVER_LOW_CONFIDENCE_THRESHOLD,
@@ -45,9 +49,11 @@ function getReceiverItemDisplayLabel(item) {
     return '';
   }
 
+  const tile = item.tile.tile;
   return (
     item.tile.displayLabel ||
-    (item.tile.tile && (item.tile.tile.label || item.tile.tile.vocalization)) ||
+    tile?.label ||
+    getCommunicationMatchingVocalization(tile) ||
     ''
   );
 }
@@ -70,6 +76,7 @@ export function buildReceiverReviewItems(
     token: match.token,
     tile: match.tile,
     matchType: match.matchType,
+    ...(match.structural ? { structural: true } : {}),
     ...(match.personalReference
       ? { personalReference: true, personCandidates: match.personCandidates }
       : {}),
@@ -86,8 +93,44 @@ export function getReceiverMissingTokens(reviewItems) {
     .map(item => item.token);
 }
 
+function matchReceiverSource(text, boards, options) {
+  if (options.preSegmented) return matchTextToCommunicationTiles(text, boards, options);
+  const names = getPersonalPersonTerms(buildCommunicationTileCatalog(boards, options.intl));
+  const source = projectReceiverSource(text, names);
+  const preSegmented = receiverConstructionSegments(source.matchedText);
+  const result = matchTextToCommunicationTiles(source.matchedText, boards,
+    preSegmented ? { ...options, preSegmented, preserveSegments: true } : options);
+  const matches = [];
+  for (const item of result.matches) {
+    const span = item.sourceSpan;
+    if (!span || source.bounds[span.start] == null || source.bounds[span.end] == null) {
+      if (source.text === source.matchedText) return result;
+      return matchTextToCommunicationTiles(text, boards, options);
+    }
+    const start = source.bounds[span.start];
+    const end = source.bounds[span.end];
+    const token = source.points.slice(start, end).join('');
+    const structural = receiverStructuralToken(source.text, token, start);
+    const qualifier = !structural && !item.personalReference && !['manual', 'corrected'].includes(item.source) &&
+      receiverQualifierPicture(item.token, source.matchedText);
+    const tile = structural
+      ? createTextCommunicationCatalogItem(token, 'receiver-relation-' + start)
+      : qualifier || item.tile;
+    matches.push({
+      ...item, token, tile,
+      ...(structural ? { matchType: 'exact' } : qualifier ? { matchType: 'exact' } : {}),
+      ...(item.token !== token ? { lookupToken: item.token } : {}),
+      sourceSpan: { ...span, start, end }
+    });
+  }
+  return {
+    ...result, inputText: source.text, normalizedText: source.matchedText, matches,
+    segmentation: { ...result.segmentation, segments: matches.map(item => item.token) }
+  };
+}
+
 export function buildReceiverLoopState(text, boards, options = {}) {
-  const result = matchTextToCommunicationTiles(text, boards, options);
+  const result = matchReceiverSource(text, boards, options);
   const initialReviewItems = buildReceiverReviewItems(
     result.matches,
     options.createId
@@ -117,6 +160,7 @@ export function buildReceiverLoopState(text, boards, options = {}) {
 
   return {
     inputText: result.inputText,
+    normalizedText: result.normalizedText || result.inputText,
     segmentation: result.segmentation,
     matches: result.matches,
     reviewItems,
@@ -239,9 +283,9 @@ export function restoreReceiverLoopState(entry, boards, options = {}) {
       automatic &&
       (matchType === 'partial' ||
         !isAutomaticCommunicationCandidateAllowed(
-          token,
+          item.lookupToken || token,
           tile.displayLabel,
-          tile.tile.vocalization || tile.displayLabel,
+          getCommunicationMatchingVocalization(tile.tile) || tile.displayLabel,
           tile.tile
         ))
     ) {
@@ -343,7 +387,7 @@ export function insertReceiverReviewItem(
   const displayLabel =
     candidate.displayLabel ||
     candidate.tile.label ||
-    candidate.tile.vocalization ||
+    getCommunicationMatchingVocalization(candidate.tile) ||
     '';
   const insertedItem = {
     id: itemId,
@@ -370,6 +414,7 @@ export function replaceReceiverReviewItem(reviewItems, itemId, candidate) {
     return {
       ...item,
       tile: candidate,
+      ...(item.structural ? { structural: false } : {}),
       personCandidates: [],
       matchType: 'manual',
       source: candidate && candidate.textOnly ? 'text' : 'corrected'
@@ -402,7 +447,12 @@ function hasHistoryPictureEvidence(item, saved, inputText) {
   if (!saved?.originalToken || !output || item.matchType === 'partial' ||
       (output.label !== picture.displayLabel && output.label !== item.token)) return false;
   if (!isPictogramAllowedInContext(item.token, picture.tile, { sourceText: inputText })) return false;
-  if (item.matchType !== 'online') return hasEquivalentReceiverPicture(item.token, picture);
+  if (item.matchType !== 'online') {
+    const normalized = projectReceiverSource(inputText).matchedText;
+    const qualifier = receiverQualifierPicture(item.lookupToken || item.token, normalized);
+    if (qualifier && qualifier.id === picture.id && qualifier.tile.image === output.image) return true;
+    return hasEquivalentReceiverPicture(item.lookupToken || item.token, picture);
+  }
 
   const source = getPictogramAttribution(saved);
   const outputSource = getPictogramAttribution(output);
@@ -458,15 +508,16 @@ export function buildReceiverHistoryEntry(inputText, reviewItems) {
   const safeReviewItems = Array.isArray(reviewItems)
     ? reviewItems.filter(item => item && typeof item === 'object')
     : [];
-  const outputItems = buildReceiverOutputPreview(safeReviewItems);
-  let outputIndex = 0;
+  const outputItems = [];
   const pictogramSequence = safeReviewItems.map(item => {
     const matchType = normalizeReceiverMatchType(item && item.matchType);
     const tile = item && item.tile;
-    // Unresolved cards are not present in output. Index snapshots by the
+    // Meaning placeholders also consume an output index. Index by the
     // emitted occurrence, not by the review row (or by a repeated tile ID).
-    const emitsOutput = tile && !(tile.textOnly && !String(item.token || '').trim());
-    const preparedOutputIndex = emitsOutput ? outputIndex++ : -1;
+    const prepared = buildReceiverOutputPreview([item]);
+    const emitsOutput = prepared.length > 0;
+    const preparedOutputIndex = outputItems.length;
+    outputItems.push(...prepared);
     const explicitSource = String((item && item.source) || '').trim();
     const attribution = getPictogramAttribution(tile);
     const provider = String((attribution && attribution.provider) || '').trim();

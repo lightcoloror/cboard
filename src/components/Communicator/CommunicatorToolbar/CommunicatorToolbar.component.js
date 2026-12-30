@@ -4,7 +4,7 @@ import { FormattedMessage, intlShape } from 'react-intl';
 import classNames from 'classnames';
 import Button from '@material-ui/core/Button';
 import TextField from '@material-ui/core/TextField';
-import ListItem from '@material-ui/core/ListItem';
+import MenuItem from '@material-ui/core/MenuItem';
 import Menu from '@material-ui/core/Menu';
 import ListItemText from '@material-ui/core/ListItemText';
 import ListItemAvatar from '@material-ui/core/ListItemAvatar';
@@ -133,7 +133,8 @@ class CommunicatorToolbar extends React.Component {
           onClose={this.closeMenu.bind(this)}
         >
           {boards.map(board => (
-            <ListItem
+            <MenuItem
+              style={{ minHeight: 48 }}
               className="CommunicatorToolbar__menuitem"
               key={board.id}
               onClick={this.switchBoard.bind(this, board)}
@@ -161,7 +162,7 @@ class CommunicatorToolbar extends React.Component {
                   qty: board.tiles.length
                 })}
               />
-            </ListItem>
+            </MenuItem>
           ))}
         </Menu>
         <FormDialog

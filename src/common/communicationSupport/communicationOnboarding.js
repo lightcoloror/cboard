@@ -7,12 +7,12 @@ const ONBOARDING_STEPS = [
   {
     id: 'receive',
     title: '接收理解',
-    description: '照护者说话或输入文字，确认分词与图片后全屏展示。'
+    description: '照护者说话或输入文字，核对图片后放大给对方看。'
   },
   {
     id: 'offline',
     title: '离线优先',
-    description: '默认板、分词、图片和历史都在本机；联网与 AI 只做增强。'
+    description: '图板、按词配图、图片和历史都在本机，联网后可使用智能润色。'
   }
 ];
 

@@ -1,0 +1,10 @@
+{
+  "boardFiles": [
+    "src/api/boards.json",
+    "src/api/corePicSeePal.json"
+  ],
+  "exceptions": {
+    "/symbols/cboard/cboardRoot.png": "CBoard 图板预览截图，保留完整布局与底色。",
+    "/symbols/cboard/picseepal.png": "PicSeePal 图板预览截图，保留完整布局与底色。"
+  }
+}

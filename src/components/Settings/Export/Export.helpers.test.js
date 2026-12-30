@@ -7,6 +7,43 @@ jest.mock('../../../vfs_fonts', () => ({ pdfMake: { vfs: {} } }));
 jest.mock('../../../store', () => ({ getStore: jest.fn() }));
 jest.mock('file-saver', () => ({ saveAs: jest.fn() }));
 
+jest.mock('jszip-utils', () => ({ getBinaryContent: jest.fn() }));
+jest.mock('../../../api', () => ({ uploadFromDataURL: jest.fn() }));
+
+for (const format of ['obf', 'obz']) {
+  test('W20 ' + format + ' preserves identity, Unicode, speech and fixed layout', () =>
+    require('../../../testProperty')(format === 'obf' ? 20108 : 20109, 24,
+      pick => Array.from({ length: 1 + pick(4) }, () => ['水', 'a&b', '🥛', '引"号', 'é'][pick(5)]),
+      async labels => {
+        if (!labels.length) return; // An empty board has no export document.
+        const { obfImportAdapter, obzImportAdapter } = require('../Import/Import.helpers');
+        const tiles = labels.map((label, i) => ({ id: 't' + i, label, vocalization: '说' + label }));
+        const grid = { rows: 1, columns: tiles.length, order: [tiles.map(t => t.id).reverse()] };
+        const board = { id: 'daily', name: '日常', isFixed: true, grid, tiles };
+        const intl = { locale: 'zh-CN', formatMessage: ({ id }) => id };
+        let result;
+        if (format === 'obf') {
+          const { obf } = await boardToOBF({ daily: board }, board, intl, { embed: true });
+          result = await obfImportAdapter(new File([JSON.stringify(obf)], 'a.obf'), {}, []);
+        } else {
+          const bytes = await openboardExportManyAdapter([board], intl);
+          require('jszip-utils').getBinaryContent.mockImplementation((url, cb) => cb(null, bytes));
+          const original = URL.createObjectURL;
+          try {
+            URL.createObjectURL = jest.fn(() => 'blob:fixture');
+            result = await obzImportAdapter(new File([bytes], 'a.obz'), {}, []);
+          } finally {
+            if (original) URL.createObjectURL = original;
+            else delete URL.createObjectURL;
+          }
+        }
+        expect(result).toHaveLength(1);
+        expect(result[0]).toMatchObject({ id: 'daily', name: '日常', grid });
+        expect(result[0].tiles).toHaveLength(tiles.length);
+        tiles.forEach(t => expect(result[0].tiles).toContainEqual(expect.objectContaining(t)));
+      }), 30000);
+}
+
 describe('Open Board communication metadata export', () => {
   test('exports neutral matching and curation fields as CBoard extensions', () => {
     const result = getCboardOpenBoardExtensions({
@@ -100,4 +137,13 @@ describe('Open Board communication metadata export', () => {
     expect(manifest.paths.sounds[sound.id]).toBe(sound.path);
     expect(await archive.file(sound.path).async('text')).toBe('ID3');
   });
+});
+
+test('single board download keeps Unicode without filename punctuation', async () => {
+  const name = '喝水/\\:*?"<>|家人';
+  await require('./Export.helpers').openboardExportOneAdapter(
+    { id: 'daily', name, tiles: [{ id: 't', label: '水' }] },
+    { locale: 'zh-CN', formatMessage: ({ id }) => id }
+  );
+  expect(require('file-saver').saveAs.mock.calls.at(-1)[1]).toMatch(/喝水家人 board\.obf$/);
 });

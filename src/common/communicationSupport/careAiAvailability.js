@@ -15,11 +15,11 @@ export function evaluateCareTextAiAvailability({
   const unavailable = (message, action = '', code = '') => ({ available: false, message, action, code });
   if (!enabled)
     return unavailable(
-      '本次试用尚未开放在线 AI；本地分词和图片匹配可继续使用。', '', 'TEXT_AI_DISABLED'
+      '本次试用尚未开放智能润色；基础配图与朗读可继续使用。', '', 'TEXT_AI_DISABLED'
     );
   if (!isLogged)
     return unavailable(
-      '请先登录，再使用在线 AI；本地分词和图片匹配可继续使用。', 'login', 'LOGIN_REQUIRED'
+      '请先登录，再使用智能润色；基础配图与朗读可继续使用。', 'login', 'LOGIN_REQUIRED'
     );
   if (!careMode) return { available: true, message: '' };
   if (!accountId)
@@ -27,7 +27,7 @@ export function evaluateCareTextAiAvailability({
   if (storageFailed)
     return unavailable('无法读取当前档案与额度来源，请在家庭设置中重新选择；本地结果仍保留。', 'care', 'AI_REQUEST_STORAGE_UNAVAILABLE');
   if (!profile || !profile.id)
-    return unavailable('请先在家庭设置中选择患者档案，再使用在线 AI。', 'care', 'PROFILE_REQUIRED');
+    return unavailable('请先在家庭设置中选择患者档案，再使用智能润色。', 'care', 'PROFILE_REQUIRED');
   if (profile.locked)
     return unavailable('当前患者档案的云端访问已锁定，请在家庭设置中核对授权。', 'care', 'PROFILE_ACCESS_DENIED');
   if (!fundingId)

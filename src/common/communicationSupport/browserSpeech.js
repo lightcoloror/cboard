@@ -323,6 +323,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       const recognition = SpeechRecognitionImpl.__isSenseVoice
         ? new SpeechRecognitionImpl({
             ...options.captureOptions,
+            ...(!processLocally && options.omniEligible === true && { omniEligible: true }),
             ...(options.weakVoiceSafeMode !== undefined && { weakVoiceSafeMode: options.weakVoiceSafeMode })
           })
         : new SpeechRecognitionImpl();
@@ -346,6 +347,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       const completedAudioAcknowledgements = [];
       let completedSenseVoiceText = '';
       let completedSenseVoiceLang;
+      const completedConcepts = new Set();
       let recognitionError;
 
       if (SpeechRecognitionImpl.__isSenseVoice) {
@@ -394,13 +396,18 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
           }
           if (result.isFinal) {
             const transcript = result[0].transcript.trim();
+            const concepts = result.concepts;
+            const metadata = {
+              ...(resultDetectedLang && { detectedLang: resultDetectedLang.toLowerCase() }),
+              ...(concepts?.length && { concepts })
+            };
             if (recognition.continuous) {
               if (resultIndex >= nextFinalIndex) {
                 nextFinalIndex = resultIndex + 1;
                 const consume = onResultRef.current;
                 if (transcript && consume) {
-                  const accepted = resultDetectedLang
-                    ? consume(transcript, { detectedLang: resultDetectedLang.toLowerCase() })
+                  const accepted = Object.keys(metadata).length
+                    ? consume(transcript, metadata)
                     : consume(transcript);
                   if (accepted !== false) event.acknowledge?.();
                 }
@@ -408,6 +415,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
               }
             } else {
               finalText += result[0].transcript;
+              concepts?.forEach(term => completedConcepts.add(term));
             }
           } else {
             interim += result[0].transcript;
@@ -474,9 +482,11 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         const text = completedSenseVoiceText.trim();
         const consume = onResultRef.current;
         if (text && consume) {
-          const accepted = completedSenseVoiceLang
-            ? consume(text, { detectedLang: completedSenseVoiceLang })
-            : consume(text);
+          const metadata = {
+            ...(completedSenseVoiceLang && { detectedLang: completedSenseVoiceLang }),
+            ...(completedConcepts.size && { concepts: [...completedConcepts] })
+          };
+          const accepted = Object.keys(metadata).length ? consume(text, metadata) : consume(text);
           if (accepted !== false) completedAudioAcknowledgements.forEach(acknowledge => acknowledge());
           if (recognitionRef.current) return;
         }

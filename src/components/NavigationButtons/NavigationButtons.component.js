@@ -37,15 +37,25 @@ const NavigationButtons = ({
       >
         {(navHistory.length > 2 || isNavigationButtonsOnTheSide) && (
           <div className={classToRootBoardButton}>
-            <button onClick={toRootBoard}>
-              <FirstPageIcon />
+            <button
+              type="button"
+              aria-label="回到首页图板"
+              onClick={toRootBoard}
+            >
+              <FirstPageIcon aria-hidden="true" />
+              <span className="NavigationButton__label">首页</span>
             </button>
           </div>
         )}
         {(navHistory.length > 1 || isNavigationButtonsOnTheSide) && (
           <div className={classPreviousBoardButton}>
-            <button onClick={previousBoard}>
-              <ChevronLeftIcon />
+            <button
+              type="button"
+              aria-label="返回上一级"
+              onClick={previousBoard}
+            >
+              <ChevronLeftIcon aria-hidden="true" />
+              <span className="NavigationButton__label">上一级</span>
             </button>
           </div>
         )}
@@ -54,7 +64,8 @@ const NavigationButtons = ({
   );
 };
 
-NavigationButtons.props = {
+NavigationButtons.propTypes = {
+  active: PropTypes.bool,
   navHistory: PropTypes.arrayOf(PropTypes.string),
   previousBoard: PropTypes.func,
   toRootBoard: PropTypes.func,

@@ -3,23 +3,48 @@ const { expect } = require('@playwright/test');
 const check = expect.configure({ timeout: 2500 });
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const welcome = page => page.getByRole('dialog', { name: '欢迎使用图语家' });
-const back = page => button(page, '← 返回');
+const back = page => button(page, '返回上一级').or(button(page, '← 返回'));
 const output = page => page.locator('.Board__output .Symbol__label');
 const results = page => page.locator('.CommunicationSupportPanel__results');
 const input = page => page.locator('#receiver-input');
 const generate = page => page.locator('.CommunicationSupportPanel__matchButton');
+const modeSwitch = page => page.locator('.Board__coreModeSwitch');
 
 async function openBoard(page, { dismissWelcome = true } = {}) {
   await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
-  await check(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+  await check(modeSwitch(page).or(page.locator('.Board__directionBtn')).or(
+    page.locator('.CommunicationSupportPanel__tabs:visible')).first()).toBeVisible();
   if (!dismissWelcome) return;
+  const intro = page.locator('.BoardTour[data-step="first"]');
+  if (await intro.isVisible()) {
+    await button(intro, '先不用了').click();
+    await check(intro).toHaveCount(0);
+  }
   const start = button(welcome(page), '开始使用');
-  if (await start.isVisible()) await start.click();
+  if (await start.isVisible()) {
+    await start.click();
+    await check(welcome(page)).toBeHidden();
+  }
   const oldTour = page.locator('[data-test-id="button-skip"]:visible');
   if (await oldTour.isVisible()) await oldTour.click();
 }
 
 async function mode(page, name) {
+  const direction = page.locator('.Board__directionBtn');
+  if (await direction.isVisible()) {
+    const active = page.locator('.Board--' + name + 'Mode');
+    if (!await active.isVisible()) await direction.click();
+    await check(active).toBeVisible();
+    return;
+  }
+  const segment = modeSwitch(page).locator(`[data-switch-key="${name}"]`);
+  if (await segment.isVisible()) {
+    if (await segment.evaluate(node => node.classList.contains('is-inactive'))) {
+      await segment.click();
+    }
+    await check(segment).toHaveClass(/is-active/);
+    return;
+  }
   const nav = page.getByRole('navigation', { name: '沟通方式' });
   await button(nav, name === 'receive' ? '我说，出图给 TA 看' : 'TA 点图，帮 TA 说').click();
   const onboarding = page.getByRole('dialog', { name: '双向沟通 · 第一次使用' });
@@ -32,10 +57,10 @@ async function showInput(page) {
   await check(input(page)).toBeVisible();
 }
 
-async function textToTiles(page, sentence, row, resolveTileId) {
+async function textToTiles(page, sentence, row, resolveTileId, enterText = (field, text) => field.fill(text)) {
   await mode(page, 'receive');
   await showInput(page);
-  await input(page).fill(sentence);
+  await enterText(input(page), sentence);
   const started = performance.now();
   try {
     await generate(page).click();
@@ -56,7 +81,7 @@ async function textToTiles(page, sentence, row, resolveTileId) {
       const symbol = node.querySelector('.Symbol');
       const img = symbol?.querySelector('img');
       return {
-        tileId: symbol?.getAttribute('data-tile-id') || null,
+        tileId: node.getAttribute('data-tile-id') || symbol?.getAttribute('data-tile-id') || null,
         label: symbol?.querySelector('.Symbol__label')?.textContent?.trim() || null,
         imgSrc: img?.currentSrc || img?.getAttribute('src') || null,
         assetPath: symbol?.getAttribute('image') || null,
@@ -89,7 +114,24 @@ async function changeBoard(page, control) {
   await check(page.locator('button.Tile:visible').first()).toBeVisible();
 }
 
-const enter = (page, label) => changeBoard(page, boardTile(page, label, true));
+// Real taps on the same tile are deduplicated for 350 ms by default.
+// Leave one frame of margin on deliberate revisits only. Never disable the
+// accessibility setting or retry a click whose outcome is unknown.
+const recentTaps = new WeakMap();
+async function deliberateTap(page, label, folder, activate) {
+  const times = recentTaps.get(page) || new Map();
+  recentTaps.set(page, times);
+  const key = JSON.stringify([page.url(), folder, label]);
+  if (times.has(key)) {
+    const remaining = 370 - (performance.now() - times.get(key));
+    if (remaining > 0) await page.waitForTimeout(Math.ceil(remaining));
+  }
+  await activate();
+  times.set(key, performance.now());
+}
+
+const enter = (page, label) => deliberateTap(page, label, true,
+  () => changeBoard(page, boardTile(page, label, true)));
 const returnToParent = page => changeBoard(page, back(page));
 
 async function inventory(page, maxDepth, locations, info) {
@@ -144,6 +186,49 @@ function locationFor(locations, label, assetPath) {
   return (assetPath && choices.find(choice => choice.assetPath === assetPath)) || choices[0];
 }
 
+async function openBoardMenu(page) {
+  const menu = page.getByRole('dialog', { name: '更多功能与设置' });
+  if (!await menu.isVisible()) {
+    await page.getByRole('button', { name: /^更多菜单/ }).click();
+    await check(menu).toBeVisible();
+  }
+  return menu;
+}
+
+// The initial patient screen keeps only the actions needed to speak.
+// Exercise the same opt-in entry that a partner sees, preserving the draft.
+async function expandSentenceTools(page) {
+  if (!await page.locator('.Board--simpleBar').isVisible()) return;
+  const menu = await openBoardMenu(page);
+  await menu.getByRole('button', { name: /^展开句子工具/ }).click();
+  await check(menu).toBeHidden();
+  await check(page.locator('.Board--simpleBar')).toHaveCount(0);
+  await check(button(page, '更多句子操作')).toBeVisible();
+}
+
+async function openCandidates(page) {
+  await expandSentenceTools(page);
+  await button(page, '整理成句').click();
+  const dialog = page.getByRole('dialog', { name: '整理成一句话', exact: true });
+  await check(dialog.locator('.ExpressImeCandText').first()).toBeVisible();
+  return dialog;
+}
+
+async function openSentenceActions(page) {
+  if (!await button(page, '更多句子操作').isVisible()) await expandSentenceTools(page);
+  await button(page, '更多句子操作').click();
+  const sheet = page.getByRole('dialog', { name: '更多句子操作' });
+  await check(sheet).toBeVisible();
+  return sheet;
+}
+
+async function clearSentence(page) {
+  const sheet = await openSentenceActions(page);
+  await sheet.getByRole('button', { name: /^清空整句话/ }).click();
+  await button(page, '确认清空').click();
+  await check(output(page)).toHaveCount(0);
+}
+
 async function tapSequence(page, steps, row) {
   await mode(page, 'express');
   await check(back(page)).toBeHidden();
@@ -170,7 +255,7 @@ async function tapSequence(page, steps, row) {
           if (matching >= 0) tile = choices.nth(matching);
         }
         attempt.assetPath = await tile.locator('.Symbol').getAttribute('image');
-        await tile.click();
+        await deliberateTap(page, label, false, () => tile.click());
         attempt.reached = true;
       } catch (error) {
         attempt.error = error.message;
@@ -187,6 +272,15 @@ async function tapSequence(page, steps, row) {
     await check(output(page)).toHaveText(expectedOutput);
     row.outputLabels = await output(page).allTextContents();
     if (!expectedOutput.length) return;
+    await expandSentenceTools(page);
+    await check(output(page)).toHaveText(expectedOutput);
+    const composeSentence = button(page, '整理成句');
+    if (await composeSentence.isVisible()) {
+      const dialog = await openCandidates(page);
+      const candidates = dialog.locator('.ExpressImeCandText');
+      row.candidates = (await candidates.allTextContents()).map(text => text.trim());
+      return;
+    }
     const candidates = page.locator('button.CommunicationSupportPanel__candidate:visible');
     if (!await candidates.first().isVisible()) {
       const compose = button(page, '生成三个候选句');
@@ -202,6 +296,7 @@ async function tapSequence(page, steps, row) {
   }
 }
 
-module.exports = { back, boardTile, button, check, enter, generate, input, inventory,
+module.exports = { back, boardTile, button, check, clearSentence, enter, expandSentenceTools,
+  generate, input, inventory, openBoardMenu, openCandidates, openSentenceActions,
   locationFor, mode, openBoard, output, results, returnToParent, showInput, tapSequence,
   textToTiles, welcome };

@@ -6,6 +6,8 @@
   flex-grow: 1;
   align-items: center;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   padding-left: 0.7em;
   padding-right: 0.7em;
 }

@@ -21,6 +21,8 @@ test('public repair requires attribution, never a label or private identity', ()
   const tile = { label: '测试林安', image: 'data:image/png;base64,AAAA', pictogramAttribution: { provider: 'device-private', originalId: '123' } };
   expect(originalPublicImagePath(tile)).toBe('');
   expect(originalPublicImagePath({ ...tile, pictogramAttribution: { provider: 'arasaac', originalId: '123' } })).toBe('/pictograms/arasaac/123/image');
+  expect(originalPublicImagePath({ ...tile, pictogramAttribution: { provider: 'tuyujia-curated', originalId: 'walking-aid-01' } })).toBe('/pictograms/curated/walking-aid-01/image');
+  expect(originalPublicImagePath({ ...tile, pictogramAttribution: { provider: 'tuyujia-curated', originalId: '../bad' } })).toBe('');
   expect(originalPublicImagePath({ ...tile, pictogramAttribution: { provider: 'opensymbols', originalId: '123' } })).toBe('');
 });
 test('local checks never load remote addresses or blob references', async () => {

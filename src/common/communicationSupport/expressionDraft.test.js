@@ -6,6 +6,17 @@ import { getPrivatePersonRequestIdentity, restorePrivatePersonAiResponse } from 
 import { createCareAiRequestJournal } from './careAiRequestJournal';
 import { createExpressionDraftService, EXPRESSION_DRAFT_STORAGE_KEY,
   attachExpressionDraftRequest, getExpressionDraftRequestContext, hasResumableExpressionDraft } from './expressionDraft';
+import { declaredConfirmation, expressionProposal } from './confirmationEvidence';
+
+const confirmedEntry = (pipeline, extra = {}, basis = 'self') => ({
+  ...buildExpressionHistoryEntry(pipeline),
+  recordStatus: 'confirmed',
+  confirmationEvidence: declaredConfirmation(
+    basis,
+    expressionProposal(pipeline, pipeline.selectedIndex)
+  ),
+  ...extra
+});
 
 const tile = (name = '林小明', personId = 'synthetic-a') => ({
   id: 'same-tile', boardId: 'private-synthetic', personId, label: name,
@@ -23,8 +34,87 @@ function fixture() {
   const repo = createCommunicationRepository({ storage, now: () => time, createId: prefix => `${prefix}_${++sequence}` });
   const make = () => createExpressionDraftService({ repository: repo, now: () => time,
     getScopeKey: () => scope, createId: () => `draft_${++sequence}` });
-  return { data, storage, repo, make, tick: () => { time += 31 * 60 * 1000; }, switchScope: () => { scope = 'account-b'; } };
+  return { data, storage, repo, make, rollback: () => { time -= 500; }, tick: () => { time += 31 * 60 * 1000; }, switchScope: () => { scope = 'account-b'; } };
 }
+
+function feedbackFixture() {
+  const f = fixture();
+  const service = f.make();
+  const sessionId = f.repo.getActiveConversationSession().id;
+  const pipeline = selectExpressionCandidate(buildExpressionLoopState([{ id: 'water', label: '水' }]), 0);
+  const candidates = pipeline.candidateSentences.map(sentence => ({ sentence, feedback: 'up' }));
+  const rating = { sessionId, outputSignature: pipeline.outputSignature, candidates };
+  service.save({ pipeline, candidateFeedbackEntries: candidates });
+  const saved = f.repo.saveExpressionCandidateFeedbackDraft(rating);
+  const entry = confirmedEntry(pipeline, { sessionId, candidates });
+  return { ...f, saved, rating, entry, service };
+}
+
+test('confirmation after reopen consumes only the rating committed to this session and sequence', () => {
+  const { make, repo, entry, saved, rating } = feedbackFixture();
+  const otherSession = repo.saveExpressionCandidateFeedbackDraft({ ...rating, sessionId: 'other' });
+  const otherSequence = repo.saveExpressionCandidateFeedbackDraft({ ...rating, outputSignature: 'other' });
+  const resumed = make();
+  resumed.load();
+  const committed = resumed.confirm(entry);
+  expect(committed.id).not.toBe(saved.id);
+  expect(committed.candidates).toEqual(rating.candidates);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([otherSequence, otherSession]);
+  const newer = repo.saveExpressionCandidateFeedbackDraft(rating);
+  expect(resumed.confirm(entry)).toEqual(committed);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([newer, otherSequence, otherSession]);
+  expect(repo.loadCommunicationHistory()).toEqual([committed]);
+});
+
+test('confirmation preserves a concurrent rating, rejected sequence and unverified history writes', () => {
+  for (const change of [
+    { rejected: true },
+    { candidates: [{ sentence: '水。', feedback: 'down' }] },
+    { candidates: [{ sentence: '另一个说法。', feedback: 'up' }] }
+  ]) {
+    const { service, repo, rating, entry } = feedbackFixture();
+    const concurrent = repo.saveExpressionCandidateFeedbackDraft({ ...rating, ...change });
+    service.confirm(entry);
+    expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([concurrent]);
+  }
+  const { service, repo, saved, entry } = feedbackFixture();
+  jest.spyOn(repo, 'appendCommunicationHistory').mockImplementationOnce(() => null);
+  expect(() => service.confirm(entry)).toThrow('确认记录未能保存');
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([saved]);
+  service.confirm(entry);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
+  expect(repo.loadCommunicationHistory()).toHaveLength(1);
+});
+
+test('a failed feedback cleanup can be retried without duplicating a confirmed expression', () => {
+  const { repo, service, storage, saved, entry } = feedbackFixture();
+  const write = storage.setItem;
+  const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
+  storage.setItem = (name, value) => name === key || write(name, value);
+  expect(service.confirm(entry).recordStatus).toBe('confirmed');
+  expect(service.getCurrent().status).toBe('confirmed');
+  const history = repo.loadCommunicationHistory();
+  expect(history).toHaveLength(1);
+  expect(history[0].candidates).toEqual(saved.candidates);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([saved]);
+  storage.setItem = write;
+  expect(service.confirm(entry)).toEqual(history[0]);
+  expect(repo.loadCommunicationHistory()).toEqual(history);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
+});
+
+test('an ambiguous or newer rating is retained even for identical candidate text', () => {
+  for (const duplicate of [false, true]) {
+    const { service, data, saved, entry } = feedbackFixture();
+    const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
+    const rows = duplicate
+      ? [saved, { ...saved, id: 'another-id' }]
+      : [{ ...saved, updatedAt: saved.updatedAt + 1000 }];
+    data.set(key, JSON.stringify(rows));
+    service.confirm(entry);
+    expect(JSON.parse(data.get(key))).toEqual(rows);
+  }
+});
 
 test('keeps the selected direction pictures and original cards across draft and history reopen', () => {
   const f = fixture();
@@ -43,7 +133,7 @@ test('keeps the selected direction pictures and original cards across draft and 
   const { pipeline } = resumed.load().snapshot;
   expect(pipeline.candidateSentences).toEqual([motherToFather, fatherToMother]);
   expect(buildExpressionHistoryEntry(selectExpressionCandidate(pipeline, 0)).confirmedPictures).toBeUndefined();
-  const entry = { ...buildExpressionHistoryEntry(pipeline), recordStatus: 'confirmed' };
+  const entry = confirmedEntry(pipeline);
   const committed = resumed.confirm(entry);
   expect(f.repo.loadCommunicationHistory()).toEqual([expect.objectContaining({
     sentence: fatherToMother, output: original, confirmedPictures: pictures
@@ -59,7 +149,7 @@ test('links a reviewed correction to the original express record across reopen',
   const sessionId = f.repo.getActiveConversationSession().id;
   const original = selectExpressionCandidate(buildExpressionLoopState([{ id: 'my-tea', label: '我的茶' }], 1), 0);
   first.save({ pipeline: original });
-  const old = first.confirm({ ...buildExpressionHistoryEntry(original), sessionId, recordStatus: 'confirmed' });
+  const old = first.confirm(confirmedEntry(original, { sessionId }));
   const next = buildPartnerExpressionLoopState([{ label: '我' }, { label: '茶' }]);
   const repairSource = { id: old.id, sessionId, sentence: old.sentence };
   first.save({ pipeline: next, repairSource }, { startNew: true });
@@ -70,7 +160,7 @@ test('links a reviewed correction to the original express record across reopen',
   expect(() => reopened.confirm({ sentence: next.candidateSentences[0], sessionId })).toThrow('共同澄清');
   const selected = selectExpressionCandidate(next, 1);
   reopened.save({ pipeline: selected, repairSource });
-  const entry = { ...buildExpressionHistoryEntry(selected), sessionId, recordStatus: 'confirmed' };
+  const entry = confirmedEntry(selected, { sessionId });
   expect(() => reopened.confirm({ ...entry, sessionId: 'wrong-session' })).toThrow('原话已不在本次会话');
   const corrected = reopened.confirm(entry);
   expect(corrected).toMatchObject({ sentence: '请把茶递给我。', repairOfRecordId: old.id, repairSourceSessionId: sessionId });
@@ -117,7 +207,7 @@ test('pure text expression preserves exact full sentence and can confirm', () =>
   const f = fixture(), s = f.make();
   const pipeline = { ...buildExpressionLoopStateFromSavedPhrase({ sentence: '我今晚不回家吃饭', output: [] }), selectedIndex: 0 };
   s.save({ pipeline });
-  expect(s.confirm(buildExpressionHistoryEntry(pipeline)).sentence).toBe('我今晚不回家吃饭');
+  expect(s.confirm(confirmedEntry(pipeline)).sentence).toBe('我今晚不回家吃饭');
   expect(f.make().load().status).toBe('confirmed');
 });
 test('clear/discard markers prevent old expression reappearing; no persisted undo or side effects', () => {
@@ -167,7 +257,7 @@ test.each(['throw', 'silent'])('storage %s failure leaves prior valid draft and 
 test('confirmation retry after cleanup failure does not append or update history again', () => {
   const f = fixture(), s = f.make(), value = snapshot();
   s.save(value);
-  const entry = buildExpressionHistoryEntry(value.pipeline);
+  const entry = confirmedEntry(value.pipeline);
   const real = f.storage.setItem;
   f.storage.setItem = (key, value) => {
     if (key === EXPRESSION_DRAFT_STORAGE_KEY) throw new Error('cleanup failed');
@@ -326,7 +416,7 @@ test.each(['throw', 'silent'])('AI beforeDispatch blocks %s recovery-association
 
 test('confirmed expression stays finished on replay but explicit generation can begin new human work', () => {
   const f = fixture(), s = f.make(), state = snapshot();
-  s.save(state); s.confirm(buildExpressionHistoryEntry(state.pipeline));
+  s.save(state); s.confirm(confirmedEntry(state.pipeline));
   const old = s.getCurrent();
   expect(s.save(state).id).toBe(old.id);
   expect(s.save(state).status).toBe('confirmed');
@@ -334,4 +424,94 @@ test('confirmed expression stays finished on replay but explicit generation can 
   expect(next.id).not.toBe(old.id);
   expect(next.status).toBe('draft');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(1);
+});
+
+test('N33 enforces confirmationEvidence, proposal match, and preserves aiCandidateIndices in drafts', () => {
+  const f = fixture(), s = f.make();
+  const base = snapshot();
+  const aiPipeline = {
+    ...base.pipeline,
+    isOfflineFallback: false,
+    aiCandidateIndices: [1, 99, -1],
+    selectedIndex: 1
+  };
+  const saved = s.save({ ...base, pipeline: aiPipeline });
+  expect(saved.snapshot.pipeline.aiCandidateIndices).toEqual([1]);
+
+  const rawEntry = {
+    ...buildExpressionHistoryEntry(saved.snapshot.pipeline),
+    recordStatus: 'confirmed'
+  };
+  // Missing confirmationEvidence must fail closed.
+  expect(() => s.confirm(rawEntry)).toThrow('请由本人确认本句');
+  // Forged identityVerified: true must fail closed.
+  expect(() =>
+    s.confirm({
+      ...rawEntry,
+      confirmationEvidence: {
+        operator: 'self',
+        basis: 'self',
+        proposal: 'ai',
+        identityVerified: true
+      }
+    })
+  ).toThrow('请由本人确认本句');
+  // Impersonating self with partner gesture basis must fail closed.
+  expect(() =>
+    s.confirm({
+      ...rawEntry,
+      confirmationEvidence: {
+        operator: 'self',
+        basis: 'gesture',
+        proposal: 'ai',
+        identityVerified: false
+      }
+    })
+  ).toThrow('请由本人确认本句');
+  // Mismatched proposal (claiming local on an AI row) must fail closed.
+  expect(() =>
+    s.confirm({
+      ...rawEntry,
+      confirmationEvidence: declaredConfirmation('self', 'local')
+    })
+  ).toThrow('请由本人确认本句');
+  expect(f.repo.loadCommunicationHistory()).toHaveLength(0);
+
+  // Valid partner-recorded gesture evidence for the AI proposal succeeds and persists verbatim.
+  const committed = s.confirm({
+    ...rawEntry,
+    confirmationEvidence: declaredConfirmation('gesture', 'ai')
+  });
+  expect(committed.confirmationEvidence).toEqual({
+    operator: 'partner',
+    basis: 'gesture',
+    proposal: 'ai',
+    identityVerified: false
+  });
+});
+
+test('malformed feedback cannot block a durable confirmation or its cold retry', () => {
+  const { service, make, data, repo, entry } = feedbackFixture();
+  const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
+  data.set(key, '{');
+  const committed = service.confirm(entry);
+  expect(service.getCurrent().status).toBe('confirmed');
+  expect(make().confirm(entry)).toEqual(committed);
+  expect(repo.loadCommunicationHistory()).toEqual([committed]);
+  expect(data.get(key)).toBe('{');
+});
+
+test('clock rollback still consumes feedback known before the confirmed revision', () => {
+  const { service, rollback, repo, entry } = feedbackFixture();
+  rollback();
+  service.confirm(entry);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
+  expect(service.getCurrent().updatedAt).toBeGreaterThanOrEqual(1000);
+});
+
+test('candidate matching ignores object insertion order', () => {
+  const { repo, entry, saved } = feedbackFixture();
+  const candidates = entry.candidates.map(({ feedback, sentence }) => ({ feedback, sentence }));
+  repo.consumeConfirmedFeedback({ ...entry, candidates, createdAt: 1000 }, saved.outputSignature);
+  expect(repo.loadExpressionCandidateFeedbackDrafts()).toEqual([]);
 });

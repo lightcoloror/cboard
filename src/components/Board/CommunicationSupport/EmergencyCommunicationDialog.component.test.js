@@ -1,11 +1,40 @@
 import React from 'react';
 import { mount } from 'enzyme';
+import { act } from 'react-dom/test-utils';
 import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.component';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import { EMERGENCY_COMMUNICATION_PHRASES } from '../../../common/communicationSupport/emergencyCommunication';
 
 describe('EmergencyCommunicationDialog', () => {
+  let originalSpeechSynthesis;
+  beforeEach(() => {
+    originalSpeechSynthesis = window.speechSynthesis;
+    window.speechSynthesis = { getVoices: () => [{ lang: 'zh-CN' }] };
+  });
+  afterEach(() => { window.speechSynthesis = originalSpeechSynthesis; });
+  test('tries speech without a native voice, keeps large text and ignores a replaced phrase failure', () => {
+    window.speechSynthesis = { getVoices: () => [] };
+    const onStop = jest.fn();
+    const onSpeak = jest.fn();
+    const wrapper = mount(
+      <EmergencyCommunicationDialog open onStop={onStop} onClose={jest.fn()}
+        onSpeak={onSpeak} onConfirm={jest.fn()} />
+    );
+    wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
+    expect(wrapper.find('button[aria-label="停止播报"]').prop('disabled')).toBe(false);
+    expect(onSpeak).toHaveBeenCalledWith('帮帮我', expect.any(Function));
+    wrapper.find('[data-emergency-phrase="quiet"]').first().simulate('click');
+    act(() => onSpeak.mock.calls[0][1]({ error: true, message: '旧句失败' }));
+    expect(wrapper.update().text()).not.toContain('旧句失败');
+    act(() => onSpeak.mock.calls[1][1]({ error: true, message: '现在没连上网' }));
+    expect(wrapper.update().text()).toContain('现在没连上网');
+    wrapper.find('button[aria-label="停止播报"]').simulate('click');
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('请安静');
+    wrapper.unmount();
+  });
   test('speaks and records an emergency phrase from an independent screen', () => {
     const onSpeak = jest.fn();
     const onConfirm = jest.fn();
@@ -25,7 +54,7 @@ describe('EmergencyCommunicationDialog', () => {
       .simulate('click');
     wrapper.update();
 
-    expect(onSpeak).toHaveBeenCalledWith('帮帮我');
+    expect(onSpeak).toHaveBeenCalledWith('帮帮我', expect.any(Function));
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
         direction: 'express',
@@ -65,6 +94,66 @@ describe('EmergencyCommunicationDialog', () => {
     quietImage.simulate('error', { currentTarget: quietImage.getDOMNode() });
     expect(quietImage.getDOMNode().hidden).toBe(true);
     expect(quiet.text()).toContain('请安静');
+    wrapper.unmount();
+  });
+
+  test('S02 provides a dedicated stop-speech button that stops playback without closing or clearing the phrase', () => {
+    const onSpeak = jest.fn();
+    const onStop = jest.fn();
+    const onClose = jest.fn();
+    const onConfirm = jest.fn();
+    const wrapper = mount(
+      <EmergencyCommunicationDialog
+        open
+        onClose={onClose}
+        onSpeak={onSpeak}
+        onStop={onStop}
+        onConfirm={onConfirm}
+      />
+    );
+
+    wrapper
+      .find('[data-emergency-phrase="help"]')
+      .first()
+      .simulate('click');
+    wrapper.update();
+
+    const stopButton = wrapper
+      .find(PatientActionButton)
+      .filterWhere(button => button.prop('action') === PATIENT_ACTION_IDS.stop);
+    expect(stopButton).toHaveLength(1);
+    expect(stopButton.prop('disabled')).toBe(false);
+
+    stopButton.first().simulate('click');
+    wrapper.update();
+
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
+    wrapper.unmount();
+  });
+
+  test('S02 safely disables the stop button when onStop is omitted', () => {
+    const wrapper = mount(
+      <EmergencyCommunicationDialog
+        open
+        onClose={jest.fn()}
+        onSpeak={jest.fn()}
+        onConfirm={jest.fn()}
+      />
+    );
+    const stopButton = wrapper
+      .find(PatientActionButton)
+      .filterWhere(button => button.prop('action') === PATIENT_ACTION_IDS.stop)
+      .first();
+    expect(stopButton.prop('disabled')).toBe(true);
+    const headerNode = wrapper
+      .find('#communication-emergency-title')
+      .first()
+      .getDOMNode().parentElement;
+    expect(headerNode.style.display).toBe('flex');
+    expect(headerNode.style.flexWrap).toBe('wrap');
+    expect(headerNode.style.boxSizing).toBe('border-box');
     wrapper.unmount();
   });
 });

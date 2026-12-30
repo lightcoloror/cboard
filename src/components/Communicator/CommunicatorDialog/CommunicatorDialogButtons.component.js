@@ -90,19 +90,14 @@ class CommunicatorDialogButtons extends React.Component {
             open={Boolean(this.state.menu)}
             onClose={this.closeMenu.bind(this)}
           >
-            <MenuItem>
-              <Link to="/settings/help">
-                <FormattedMessage {...messages.helpAndSupport} />
-              </Link>
+            <MenuItem component={Link} to="/settings/help"
+              onClick={this.closeMenu.bind(this)} style={{ minHeight: 48 }}>
+              <span><FormattedMessage {...messages.helpAndSupport} /></span>
             </MenuItem>
-            <MenuItem>
-              <a
-                href="https://www.cboard.io/terms-of-use/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <FormattedMessage {...messages.termsOfService} />
-              </a>
+            <MenuItem component="a" href="https://www.cboard.io/terms-of-use/"
+              target="_blank" rel="noopener noreferrer"
+              onClick={this.closeMenu.bind(this)} style={{ minHeight: 48 }}>
+              <span><FormattedMessage {...messages.termsOfService} /></span>
             </MenuItem>
           </Menu>
         </div>

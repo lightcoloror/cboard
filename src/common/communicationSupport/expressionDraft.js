@@ -1,3 +1,4 @@
+import { expressionProposal, normalizeConfirmationEvidence } from './confirmationEvidence';
 import { buildExpressionOutputSignature } from './expressionPipeline';
 import { normalizeExpressionCandidates } from './candidateFeedback';
 import { normalizeCommunicationHistory, normalizeConfirmedExpressionPictures } from './storage';
@@ -58,6 +59,16 @@ export function normalizeExpressionDraftSnapshot(value) {
     ...(pictures ? { confirmedPictures: pictures } : {}),
     ...(typeof p.candidateProvider === 'string' ? { candidateProvider: p.candidateProvider } : {}),
     ...(p.needsPartnerChoice === true ? { needsPartnerChoice: true, partnerSelected: p.partnerSelected === true } : {}),
+    ...(p.isOfflineFallback === false && Array.isArray(p.aiCandidateIndices)
+      ? {
+          aiCandidateIndices: p.aiCandidateIndices.filter(
+            index =>
+              Number.isInteger(index) &&
+              index >= 0 &&
+              index < p.candidateSentences.length
+          )
+        }
+      : {}),
     ...(typeof p.isOfflineFallback === 'boolean' ? { isOfflineFallback: p.isOfflineFallback } : {})
   };
   const snapshot = {
@@ -109,6 +120,7 @@ export function hasResumableExpressionDraft(record) {
 function historyContent(entry) {
   const normalized = normalizeCommunicationHistory([{ ...entry, id: 'comparison', createdAt: 1 }])[0];
   return { sentence: normalized?.sentence || '', output: normalized?.output || [],
+    confirmationEvidence: normalized?.confirmationEvidence || null,
     confirmedPictures: normalized?.confirmedPictures || [],
     repairOfRecordId: normalized?.repairOfRecordId || '', repairSourceSessionId: normalized?.repairSourceSessionId || '' };
 }
@@ -121,6 +133,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
   };
   const scope = readScope();
   let head;
+  let headView;
   let attemptedWrite;
   const assertScope = () => {
     if (scope !== readScope()) throw failure('当前档案已切换，旧表达不会写入新档案。');
@@ -128,7 +141,29 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
   const read = () => { assertScope(); const value = normalizeExpressionDraft(repository.loadExpressionDraft());
     if (value && value.scope !== scope) throw failure('草稿所属档案不一致，请重新打开。');
     return value; };
-  const load = () => { head = read(); attemptedWrite = undefined; return head && clone(head); };
+  const recoverConfirmed = record => {
+    if (!record || record.status !== 'draft') return record;
+    // History commits first. If cleanup was interrupted, its stable ID still
+    // ends this draft. Keep the physical head for the next compare-and-write.
+    const id = `expression_${record.id}`;
+    const confirmed = repository.loadCommunicationHistory().find(item =>
+      item.id === id && item.direction === 'express' && item.recordStatus !== 'draft');
+    if (!confirmed) return record;
+    const pipeline = record.snapshot.pipeline;
+    const selectedIndex = pipeline.candidateSentences[pipeline.selectedIndex] === confirmed.sentence
+      ? pipeline.selectedIndex
+      : pipeline.candidateSentences.indexOf(confirmed.sentence);
+    return { ...record, status: 'confirmed', confirmedRecordId: id,
+      snapshot: { ...record.snapshot, pipeline: { ...pipeline,
+        selectedIndex: selectedIndex === -1 ? null : selectedIndex } } };
+  };
+  const load = () => {
+    head = read();
+    headView = recoverConfirmed(head);
+    attemptedWrite = undefined;
+    return clone(headView);
+  };
+  let pendingCleanup;
   const current = () => {
     const value = read();
     if (head === undefined) head = value;
@@ -141,7 +176,8 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
         attemptedWrite = undefined;
       } else throw failure('表达已在其他页面更新，请重新载入；当前内容仍保留。');
     }
-    return value;
+    headView = recoverConfirmed(value);
+    return headView;
   };
   const write = value => {
     assertScope();
@@ -158,6 +194,7 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     const verified = read();
     if (!equal(normalized, verified)) throw failure('表达未能保存到本机，请重试。', 'EXPRESSION_DRAFT_STORAGE_FAILED');
     head = verified;
+    headView = verified;
     attemptedWrite = undefined;
     return clone(head);
   };
@@ -199,6 +236,14 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
       !equal(entry.confirmedPictures || [], pipeline.confirmedPictures || [])
     )
       throw failure('表达已变化，请重新复核并保存后再确认。');
+    const evidence = normalizeConfirmationEvidence(entry.confirmationEvidence);
+    if (
+      !evidence ||
+      entry.recordStatus !== 'confirmed' ||
+      entry.direction !== 'express' ||
+      evidence.proposal !== expressionProposal(pipeline, index)
+    )
+      throw failure('请由本人确认本句，或根据本人对本句的明确示意代录。');
     const id = previous.confirmedRecordId || `expression_${previous.id}`;
     const history = repository.loadCommunicationHistory();
     const source = previous.snapshot.repairSource;
@@ -208,21 +253,29 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     if (source && !original) throw failure('原话已不在本次会话，无法关联这次更正。');
     if (original && entry.sentence === original.sentence && equal(historyContent(entry).output, historyContent(original).output))
       throw failure('请先调整图卡或说法，再确认更正。');
-    const finalEntry = original ? { ...entry, repairOfRecordId: original.id, repairSourceSessionId: original.sessionId } : entry;
+    const finalEntry = {
+      ...entry,
+      confirmationEvidence: evidence,
+      ...(original
+        ? { repairOfRecordId: original.id, repairSourceSessionId: original.sessionId }
+        : {})
+    };
     const existing = history.find(item => item.id === id);
     if (existing && !equal(historyContent(existing), historyContent(finalEntry)))
       throw failure('这次表达已经确认，不能覆盖原记录。');
     if (!existing && previous.status === 'confirmed')
       throw failure('原确认记录已被清理，不会重新创建。');
+    let verified = existing;
     if (!existing) {
-      repository.appendCommunicationHistory({ ...finalEntry, id });
-      const verified = repository.loadCommunicationHistory().find(item => item.id === id);
+      repository.appendCommunicationHistory({ ...finalEntry, id, recordStatus: 'confirmed' });
+      verified = repository.loadCommunicationHistory().find(item => item.id === id);
       if (!verified || !equal(historyContent(verified), historyContent(finalEntry)))
         throw failure('确认记录未能保存，请重试。', 'EXPRESSION_DRAFT_STORAGE_FAILED');
     }
     // A failed cleanup leaves the stable draft ID in place. Retry reads actual
     // history rather than appending, changing timestamps or resurrecting data.
-    if (previous.status !== 'confirmed')
+    if (head.status !== 'confirmed') {
+      assertScope();
       write({
         ...previous,
         status: 'confirmed',
@@ -232,11 +285,24 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
           pipeline: { ...pipeline, selectedIndex: index }
         },
         revision: previous.revision + 1,
-        updatedAt: now()
+        updatedAt: Math.max(now(), previous.updatedAt)
       });
-    return repository.loadCommunicationHistory().find(item => item.id === id);
+      pendingCleanup = { id, draftTime: previous.updatedAt };
+    }
+    // History and the confirmed head are durable. Damaged or unwritable
+    // auxiliary feedback must never make a completed expression look unsent.
+    if (pendingCleanup?.id === id) {
+      assertScope();
+      try {
+        repository.consumeConfirmedFeedback(verified, pipeline.outputSignature, pendingCleanup.draftTime);
+        pendingCleanup = undefined;
+      } catch (_) {
+        // Preserve the original bytes and retry on an explicit reconfirmation.
+      }
+    }
+    return verified;
   };
-  return { load, save, discard, confirm, getCurrent: () => head ? clone(head) : null,
+  return { load, save, discard, confirm, getCurrent: () => headView ? clone(headView) : null,
     prepareAi(ticket) {
       const previous = current();
       if (!hasResumableExpressionDraft(previous)) throw failure('请先可靠保存当前表达。', 'AI_REQUEST_STORAGE_UNAVAILABLE');
@@ -250,7 +316,8 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     },
     observeAi(ticket, completed) {
       const previous = current();
-      if (!(previous && previous.snapshot.pendingAi) || previous.snapshot.pendingAi.requestId !== ticket.requestId) return;
+      if (!hasResumableExpressionDraft(previous) ||
+          previous.snapshot.pendingAi?.requestId !== ticket.requestId) return;
       return save({ ...previous.snapshot, pendingAi: { ...previous.snapshot.pendingAi,
         state: completed ? 'completed' : 'unknown' } });
     }
@@ -262,6 +329,16 @@ export function attachExpressionDraftRequest(request, service) {
   const current = service.getCurrent();
   const previous = current && current.snapshot.pendingAi;
   if (previous && previous.body) {
+    // Never import stale labels, extra fields or history under an old ticket.
+    if (
+      request.candidateMode === 'clarification' &&
+      JSON.stringify(previous.body) !== JSON.stringify(request)
+    ) {
+      throw failure(
+        '上次请求与当前图卡或隐私设置不一致，请保留草稿或重新开始。',
+        'AI_REQUEST_CONTEXT_CHANGED'
+      );
+    }
     // Only the anonymous wire fields are restored. The non-enumerable person
     // map still comes from the current ordered local snapshot, and its digest
     // must match the original journal fingerprint before any request is sent.

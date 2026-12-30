@@ -54,3 +54,12 @@ test('voice failure guidance is restricted to WeChat', () => {
   expect(wrapper.text()).toContain('复制链接');
   wrapper.unmount();
 });
+
+test('compact board guidance mentions offline use and can be dismissed', () => {
+  setUA('iPhone MicroMessenger');
+  const wrapper = mount(<WeChatBanner compact />);
+  expect(wrapper.text()).toContain('添加到桌面，缓存后离线使用');
+  wrapper.find('button[aria-label="关闭微信提示"]').simulate('click');
+  expect(wrapper.isEmptyRender()).toBe(true);
+  wrapper.unmount();
+});

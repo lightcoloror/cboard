@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import {
   findChineseCommunicationEntry,
   isAutomaticCommunicationCandidateAllowed
@@ -9,6 +10,7 @@ import {
 import { isPrivatePerson } from './personalPeople';
 import { getReviewedLookupToken } from './reviewedArasaac';
 import { getPredicateGapEvidence } from './linguisticSupport';
+import { receiverQuestionKind, receiverStructuralToken } from './receiverSource';
 
 export const RECEIVER_PIPELINE_CONTRACT_VERSION = 2;
 export const RECEIVER_LOW_CONFIDENCE_THRESHOLD = 0.6;
@@ -37,7 +39,9 @@ function meaningRole(item) {
   if (/^(不|不要|不能|没|没有|别|不是)/u.test(word)) return '否定';
   if (/^(了|过|再|已经|还|又)$/u.test(word)) return '完成、持续或重复';
   if (/^(太|很|更|最|一点|有点)$/u.test(word)) return '程度';
-  if (/今|明|昨|早|晚|点|分钟|时候/u.test(word)) return '时间';
+  const category = findChineseCommunicationEntry(word)?.category;
+  if (category === 'time' || /今|明|昨|早|晚|点|分钟|时候/u.test(word))
+    return '时间';
   if (
     /[0-9一二三四五六七八九十两半].*(个|碗|杯|次|份)|^[0-9一二三四五六七八九十两半]+$/u.test(
       word
@@ -45,7 +49,7 @@ function meaningRole(item) {
   )
     return '数量';
   if (
-    /^(吃饭|回家|喝|吃|炒|加热|热一下|热一热|出门|洗手|刷牙|洒了|洒|倒水|掉了|掉|找不到|不见了)$/.test(
+    /^(给|递给?|帮|拿|放下|加水|吃饭|回家|喝|吃|炒|加热|热一下|热一热|出门|洗手|刷牙|洒了|洒|倒水|掉了|掉|找不到|不见了)$/.test(
       word
     )
   )
@@ -68,12 +72,13 @@ export function hasEquivalentReceiverPicture(token, picture) {
   if (isPictogramSemanticMatchAllowed(token, tile.pictogramSemantics))
     return true;
 
-  const label = picture.displayLabel || tile.label || tile.vocalization;
+  const matchingVocalization = getCommunicationMatchingVocalization(tile);
+  const label = picture.displayLabel || tile.label || matchingVocalization;
   if (
     !isAutomaticCommunicationCandidateAllowed(
       token,
       label,
-      tile.vocalization || label,
+      matchingVocalization || label,
       tile
     )
   )
@@ -111,7 +116,10 @@ export function receiverReviewMatchesSource(inputText, items) {
 
 export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
   const items = Array.isArray(reviewItems) ? reviewItems : [];
-  const meaningful = items.filter(item => !isReceiverPunctuation(item.token));
+  const sequenceMatchesOriginal = receiverReviewMatchesSource(inputText, items);
+  const meaningful = items.filter(item => !isReceiverPunctuation(item.token) &&
+    !(sequenceMatchesOriginal && item.tile?.textOnly &&
+      (item.structural || receiverStructuralToken(inputText, item.token, item.sourceSpan?.start))));
   const gaps = meaningful
     .filter(
       item => !item.tile || item.tile.textOnly || item.matchType === 'partial'
@@ -152,7 +160,6 @@ export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
     }
   }
   // Deleted/resegmented rows must not silently remove meaning from the original.
-  const sequenceMatchesOriginal = receiverReviewMatchesSource(inputText, items);
   if (!sequenceMatchesOriginal) {
     gaps.push({
       itemId: null,
@@ -164,7 +171,7 @@ export function buildReceiverMeaningAssessment(inputText, reviewItems = []) {
   }
   // A question mark is not an image, but the question must not become a statement.
   if (
-    /[?？]/u.test(inputText || '') &&
+    /[?？]/u.test(inputText || '') && !receiverQuestionKind(inputText) &&
     !items.some(item =>
       /要不要|是不是|能不能|有没有|还是|吗|么/u.test(item.token)
     )

@@ -1,152 +1,90 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-//import { Link } from 'react-router-dom';
-import Dialog from '@material-ui/core/Dialog';
-import DialogContent from '@material-ui/core/DialogContent';
-import DialogTitle from '@material-ui/core/DialogTitle';
-import { FormattedMessage } from 'react-intl';
-import CopyIcon from '@material-ui/icons/FilterNone';
-import CloseIcon from '@material-ui/icons/Close';
 import ShareButton from '../SymbolOutput/ShareButton';
-import IconButton from '../../../UI/IconButton';
-import Button from '@material-ui/core/Button';
-import {
-  FacebookShareButton,
-  FacebookIcon,
-  TwitterShareButton,
-  TwitterIcon,
-  EmailShareButton,
-  EmailIcon,
-  WhatsappShareButton,
-  WhatsappIcon,
-  RedditShareButton,
-  RedditIcon
-} from 'react-share';
-import messages from './PhraseShare.messages';
+import { shareExpressionPhrase } from '../../../../common/communicationSupport/shareExpressionPhrase';
 
 import './PhraseShare.css';
-import PremiumFeature from '../../../PremiumFeature';
 
 const PhraseShare = ({
   label,
   phrase,
-  intl,
-  open,
-  fullScreen,
   onShareClick,
-  onShareClose,
-  onCopyPhrase,
+  onNotify,
+  disabled,
   style,
   hidden,
   increaseOutputButtons
-}) => (
-  <React.Fragment>
-    <ShareButton
-      label={label}
-      color="inherit"
-      onClick={onShareClick}
-      style={style}
-      hidden={hidden}
-      className={
-        increaseOutputButtons ? 'Output__button__lg' : 'Output__button__sm'
-      }
-    />
-    <Dialog
-      open={open}
-      onClose={onShareClose}
-      fullScreen={fullScreen}
-      className="SharePhraseDialog__container"
-    >
-      <DialogTitle className="SharePhraseDialog__title">
-        <FormattedMessage {...messages.title} />
+}) => {
+  const [statusMessage, setStatusMessage] = useState('');
+  const isSharingRef = useRef(false);
 
-        <IconButton
-          label={intl.formatMessage(messages.close)}
-          onClick={onShareClose}
+  async function handleClick(event) {
+    if (disabled || hidden || isSharingRef.current) return null;
+    isSharingRef.current = true;
+    try {
+      if (typeof onShareClick === 'function') {
+        return await onShareClick(event);
+      }
+      const result = await shareExpressionPhrase(phrase);
+      setStatusMessage(result.message || '');
+      if (typeof onNotify === 'function' && result.message) {
+        onNotify(result.message, result.ok ? 'check' : 'info');
+      }
+      return result;
+    } finally {
+      isSharingRef.current = false;
+    }
+  }
+
+  const accessibleLabel =
+    typeof label === 'string' && label.trim() ? label.trim() : '分享短句';
+
+  return (
+    <React.Fragment>
+      <ShareButton
+        aria-label={accessibleLabel}
+        color="inherit"
+        disabled={disabled}
+        onClick={handleClick}
+        style={style}
+        hidden={hidden}
+        className={
+          increaseOutputButtons ? 'Output__button__lg' : 'Output__button__sm'
+        }
+      />
+      {statusMessage ? (
+        <span
+          className="PhraseShare__liveStatus"
+          role="status"
+          aria-live="polite"
         >
-          <CloseIcon />
-        </IconButton>
-      </DialogTitle>
-      <DialogContent className="SharePhraseDialog__content">
-        <PremiumFeature>
-          <div className="SharePhraseDialog__socialIcons">
-            <Button onClick={onCopyPhrase} color="primary">
-              <div className="SharePhraseDialog__socialIcons__copyAction">
-                <div>
-                  <CopyIcon />
-                </div>
-                <FormattedMessage {...messages.copyLink} />
-              </div>
-            </Button>
-            <Button>
-              <EmailShareButton
-                subject={intl.formatMessage(messages.subject)}
-                body={phrase}
-              >
-                <EmailIcon round />
-                <FormattedMessage id="email" {...messages.email} />
-              </EmailShareButton>
-            </Button>
-            <Button>
-              <FacebookShareButton
-                url={'https://app.cboard.io'}
-                quote={phrase}
-                onShareWindowClose={onShareClose}
-              >
-                <FacebookIcon round />
-                <FormattedMessage id="facebook" {...messages.facebook} />
-              </FacebookShareButton>
-            </Button>
-            <Button>
-              <TwitterShareButton
-                hashtags={['cboard', 'AAC']}
-                via={'cboard_io'}
-                url={phrase}
-                onShareWindowClose={onShareClose}
-              >
-                <TwitterIcon round />
-                <FormattedMessage id="twitter" {...messages.twitter} />
-              </TwitterShareButton>
-            </Button>
-            <Button>
-              <WhatsappShareButton
-                url={phrase}
-                onShareWindowClose={onShareClose}
-              >
-                <WhatsappIcon round />
-                <FormattedMessage id="whatsapp" {...messages.whatsapp} />
-              </WhatsappShareButton>
-            </Button>
-            <Button>
-              <RedditShareButton
-                title={phrase}
-                url={'https://app.cboard.io'}
-                onShareWindowClose={onShareClose}
-              >
-                <RedditIcon round />
-                <FormattedMessage id="reddit" {...messages.reddit} />
-              </RedditShareButton>
-            </Button>
-          </div>
-        </PremiumFeature>
-      </DialogContent>
-    </Dialog>
-  </React.Fragment>
-);
+          {statusMessage}
+        </span>
+      ) : null}
+    </React.Fragment>
+  );
+};
 
 PhraseShare.defaultProps = {
-  open: false,
+  label: '分享短句',
+  phrase: '',
   disabled: false,
-  onShareClose: () => {},
-  onCopyPhrase: () => {}
+  hidden: false,
+  increaseOutputButtons: false,
+  onShareClick: null,
+  onNotify: null,
+  style: undefined
 };
 
 PhraseShare.propTypes = {
-  open: PropTypes.bool,
-  phrase: PropTypes.string.isRequired,
-  onShareClose: PropTypes.func,
-  onShareClick: PropTypes.func.isRequired,
-  onCopyPhrase: PropTypes.func
+  label: PropTypes.string,
+  phrase: PropTypes.string,
+  disabled: PropTypes.bool,
+  hidden: PropTypes.bool,
+  increaseOutputButtons: PropTypes.bool,
+  onShareClick: PropTypes.func,
+  onNotify: PropTypes.func,
+  style: PropTypes.object
 };
 
 export default PhraseShare;

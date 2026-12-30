@@ -3,8 +3,22 @@ import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import { IntlProvider } from 'react-intl';
 import zhMessages from '../../../translations/zh-CN.aac-review.json';
+import {
+  SW_WAITING_UPDATE_EVENT,
+  SW_SKIP_WAITING_MESSAGE
+} from '../../../registerServiceWorker';
 import ReleaseChannelSettings from './ReleaseChannel.component';
-import { clearReleaseRefreshParam, getReleaseChannel } from './releaseChannel';
+import {
+  clearReleaseRefreshParam,
+  fetchReleaseManifest,
+  getReleaseChannel,
+  getReleaseChannelCacheKey,
+  isReleaseUpdateAvailable,
+  loadRuntimeReleaseChannel,
+  parseReleaseManifest,
+  resetReleaseChannelCache,
+  resolveReleaseChannel
+} from './releaseChannel';
 
 jest.unmock('react-intl');
 jest.mock('../../UI/FullScreenDialog', () => ({ title, children }) => (
@@ -51,17 +65,18 @@ describe('TuYuJia release settings', () => {
     });
     container.remove();
     jest.restoreAllMocks();
+    resetReleaseChannelCache();
     process.env = originalEnv;
     global.fetch = originalFetch;
   });
 
-  async function render() {
+  async function render(refresh = onRefresh) {
     await act(async () => {
       ReactDOM.render(
         <IntlProvider locale="en" messages={zhMessages}>
           <ReleaseChannelSettings
             history={{ replace: jest.fn() }}
-            onRefresh={onRefresh}
+            onRefresh={refresh}
           />
         </IntlProvider>,
         container
@@ -92,10 +107,55 @@ describe('TuYuJia release settings', () => {
     const refresh = container.querySelector('button');
     expect(refresh.textContent).toBe('检测到新版本，点击刷新生效');
     expect(onRefresh).not.toHaveBeenCalled();
-    act(() => {
+    await act(async () => {
       refresh.click();
     });
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  test('offers a waiting worker update and posts SKIP_WAITING through the default button', async () => {
+    global.fetch.mockResolvedValue(manifest('stable', currentCommit));
+    const originalWorker = navigator.serviceWorker;
+    const reload = jest.spyOn(window.location, 'reload').mockImplementation(() => {});
+    const controller = { state: 'activated' };
+    const worker = Object.assign(new EventTarget(), { controller });
+    const waiting = {
+      state: 'installed',
+      postMessage: jest.fn(() => {
+        worker.controller = waiting;
+        worker.dispatchEvent(new Event('controllerchange'));
+      })
+    };
+    const registration = Object.assign(new EventTarget(), {
+      active: controller,
+      waiting,
+      update: jest.fn().mockResolvedValue(undefined)
+    });
+    worker.getRegistration = jest.fn().mockResolvedValue(registration);
+    navigator.serviceWorker = worker;
+    try {
+      await render(null);
+      await act(async () => {
+        ReactDOM.render(
+          <IntlProvider locale="en" messages={zhMessages}>
+            <ReleaseChannelSettings history={{ replace: jest.fn() }} />
+          </IntlProvider>,
+          container
+        );
+        window.dispatchEvent(new CustomEvent(SW_WAITING_UPDATE_EVENT, {
+          detail: { hasWaitingUpdate: true }
+        }));
+      });
+      expect(reload).not.toHaveBeenCalled();
+      await act(async () => {
+        container.querySelector('button').click();
+      });
+      expect(registration.update).toHaveBeenCalledTimes(1);
+      expect(waiting.postMessage).toHaveBeenCalledWith(SW_SKIP_WAITING_MESSAGE);
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      navigator.serviceWorker = originalWorker;
+    }
   });
 
   test.each([
@@ -149,5 +209,139 @@ describe('TuYuJia release settings', () => {
     } finally {
       window.location.href = priorUrl;
     }
+  });
+
+  test('resolves runtime channel from /version.json for channel-agnostic builds without false updates', async () => {
+    delete process.env.REACT_APP_RELEASE_CHANNEL;
+    delete process.env.REACT_APP_BETA_URL;
+    delete process.env.REACT_APP_STABLE_URL;
+    process.env.REACT_APP_RELEASE_COMMIT = currentCommit;
+
+    global.fetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          channel: 'beta',
+          commit: currentCommit,
+          stableUrl: 'https://stable.example.test/',
+          betaUrl: 'https://beta.example.test/'
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          channel: 'stable',
+          commit: currentCommit,
+          stableUrl: 'https://stable.example.test/',
+          betaUrl: 'https://beta.example.test/'
+        })
+      });
+
+    await render();
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/version.json',
+      expect.objectContaining({ cache: 'no-store', redirect: 'error' })
+    );
+    expect(container.textContent).toContain('抢先体验版（跟随开发者最新进展）');
+    expect(container.querySelector('a').href).toBe(
+      'https://stable.example.test/'
+    );
+    expect(container.querySelector('button')).toBeNull();
+
+    // Same-bundle promotion: only /version.json switches channel while commit stays identical.
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(container.textContent).toContain('稳定版（推荐 · 日常使用）');
+    expect(container.querySelector('a').href).toBe(
+      'https://beta.example.test/'
+    );
+    expect(container.querySelector('button')).toBeNull();
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test('rejects cross-channel manifests when build channel is pinned and isolates origin caches', async () => {
+    const mismatch = resolveReleaseChannel({
+      manifest: {
+        channel: 'stable',
+        commit: nextCommit,
+        betaUrl: 'https://beta.example.test/'
+      },
+      env: {
+        REACT_APP_RELEASE_CHANNEL: 'beta',
+        REACT_APP_RELEASE_COMMIT: currentCommit,
+        REACT_APP_STABLE_URL: 'https://stable.example.test/'
+      },
+      origin: 'https://beta.example.test'
+    });
+    expect(mismatch).toEqual({
+      channel: 'beta',
+      alternateUrl: 'https://stable.example.test/',
+      commit: currentCommit,
+      source: 'build',
+      hasRuntimeManifest: false,
+      channelMismatch: true
+    });
+    expect(
+      isReleaseUpdateAvailable({
+        currentCommit,
+        currentChannel: 'beta',
+        latestManifest: { channel: 'stable', commit: nextCommit },
+        origin: 'https://beta.example.test'
+      })
+    ).toBe(false);
+
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(manifest('beta', currentCommit))
+      .mockResolvedValueOnce(manifest('stable', nextCommit));
+    const betaRes = await loadRuntimeReleaseChannel({
+      env: {},
+      origin: 'https://beta.example.test',
+      fetchImpl
+    });
+    const stableRes = await loadRuntimeReleaseChannel({
+      env: {},
+      origin: 'https://stable.example.test',
+      fetchImpl
+    });
+    expect(betaRes.release.channel).toBe('beta');
+    expect(stableRes.release.channel).toBe('stable');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(getReleaseChannelCacheKey('prefs', 'beta')).not.toBe(
+      getReleaseChannelCacheKey('prefs', 'stable')
+    );
+    expect(() => getReleaseChannelCacheKey('prefs', 'canary')).toThrow();
+  });
+
+  test('rejects malformed or credentialed manifest fields and same-origin switch URLs', async () => {
+    expect(parseReleaseManifest(null, 'https://app.example.test')).toBeNull();
+    expect(
+      parseReleaseManifest({ channel: 'canary' }, 'https://app.example.test')
+    ).toBeNull();
+    const parsed = parseReleaseManifest(
+      {
+        channel: 'beta',
+        commit: 'invalid',
+        stableUrl: 'https://user:pass@stable.example.test/',
+        betaUrl: 'https://app.example.test/'
+      },
+      'https://app.example.test'
+    );
+    expect(parsed).toEqual({
+      channel: 'beta',
+      commit: '',
+      builtAt: '',
+      stableUrl: null,
+      betaUrl: null,
+      alternateUrl: null
+    });
+
+    const badFetch = jest.fn().mockRejectedValue(new TypeError('redirected'));
+    expect(await fetchReleaseManifest({ fetchImpl: badFetch })).toBeNull();
+    expect(badFetch).toHaveBeenCalledWith(
+      '/version.json',
+      expect.objectContaining({ cache: 'no-store', redirect: 'error' })
+    );
   });
 });

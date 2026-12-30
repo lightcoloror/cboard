@@ -162,11 +162,14 @@
     "analyze": "source-map-explorer build/static/js/**/*.js",
     "start": "craco start",
     "symbols:audit": "node scripts/symbol-profiles.cjs",
+    "symbols:readability": "node scripts/check-aac-readability.cjs",
+    "symbols:readability:inject": "node scripts/inject-aac-readability-faults.cjs",
     "build": "node scripts/build-release.cjs",
     "build:stable": "node scripts/build-release.cjs stable",
     "build:beta": "node scripts/build-release.cjs beta",
     "build-cordova-debug": "craco build --verbose --cordova-debug",
-    "predeploy": "yarn build",
+    "predeploy": "yarn build && npm run verify:predeploy",
+    "verify:predeploy": "node scripts/verify-predeploy.cjs",
     "deploy": "gh-pages -d build",
     "serve:offline-build": "node scripts/serve-offline-build.mjs",
     "test": "craco test",
@@ -175,6 +178,7 @@
     "test:e2e": "playwright test",
     "test:e2e:core": "node e2e/run-e2e.cjs --mode core",
     "test:e2e:full": "node e2e/run-e2e.cjs --mode full",
+    "test:communication:regression": "node e2e/run-communication-regression.cjs",
     "test:e2e:offline": "playwright test --config=playwright.offline.config.ts",
     "test:e2e:local": "playwright test --config=playwright.local.config.ts",
     "test:e2e:headed": "playwright test --headed",
@@ -196,7 +200,8 @@
     "test:e2e:debug-browserstack": "browserstack-node-sdk playwright test --debug",
     "test:e2e:report-browserstack": "browserstack-node-sdk playwright show-report",
     "test:e2e:ui-browserstack": "browserstack-node-sdk playwright test --ui",
-    "test:e2e:install-browserstack": "browserstack-node-sdk playwright install"
+    "test:e2e:install-browserstack": "browserstack-node-sdk playwright install",
+    "verify:predeploy:e2e": "node scripts/verify-predeploy-e2e.cjs"
   },
   "funding": {
     "type": "opencollective",

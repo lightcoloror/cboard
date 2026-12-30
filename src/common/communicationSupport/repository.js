@@ -8,6 +8,7 @@ import { LEGACY_COMMUNICATION_STORAGE_KEYS } from './legacy';
 import { PREPARATION_STORAGE_KEY } from './savedPhrasePreparation';
 import { EXPRESSION_DRAFT_STORAGE_KEY, normalizeExpressionDraft } from './expressionDraft';
 import { receiverDraftContentSignature } from './receiverDraftPersistence';
+import { getReceiverChoiceGroups, normalizeReceiverAnswer } from './receiverChoice';
 import {
   DEFAULT_PERSONAL_IMAGE_PREFERENCE_LIMIT,
   deletePersonalImagePreference,
@@ -463,6 +464,7 @@ export function createCommunicationRepository({
   storage,
   now = Date.now,
   createId,
+  onConversationChange,
   maxItems = DEFAULT_COMMUNICATION_ITEM_LIMIT,
   maxMissingTokens = DEFAULT_MISSING_TOKEN_LIMIT,
   maxPersonalImagePreferences = DEFAULT_PERSONAL_IMAGE_PREFERENCE_LIMIT
@@ -542,6 +544,7 @@ export function createCommunicationRepository({
         COMMUNICATION_STORAGE_KEYS.receiverResumeRecord,
         COMMUNICATION_STORAGE_KEYS.receiverCorrections,
         COMMUNICATION_STORAGE_KEYS.correctionRevocations,
+        COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts,
         COMMUNICATION_STORAGE_KEYS.savedPhrasePreparation,
         COMMUNICATION_STORAGE_KEYS.session,
         COMMUNICATION_STORAGE_KEYS.history,
@@ -627,15 +630,18 @@ export function createCommunicationRepository({
         );
       }
       writeConversationSession(resolved.session);
+      if (onConversationChange) onConversationChange();
     }
 
     return resolved.session;
   }
 
   function resetConversationSession() {
-    return writeConversationSession(
+    const session = writeConversationSession(
       createConversationSession({ now, createId: createRepositoryId })
     );
+    if (onConversationChange) onConversationChange();
+    return session;
   }
 
   function touchConversationSessionId(sessionId) {
@@ -801,6 +807,7 @@ export function createCommunicationRepository({
       LEGACY_COMMUNICATION_STORAGE_KEYS.history,
       normalized
     );
+    if (onConversationChange) onConversationChange();
     const ids = new Set(normalized.map(item => item.id));
     const receiver = readRequiredShape(COMMUNICATION_STORAGE_KEYS.receiverRecords, [], Array.isArray);
     if (Array.isArray(receiver))
@@ -898,6 +905,29 @@ export function createCommunicationRepository({
     return next;
   }
 
+  // Draft-backed expressions and their interim feedback use separate IDs.
+  // Only consume a unique rating that survived the history read-back. Keep
+  // unrelated, rejected, malformed and newer rows intact.
+  function consumeConfirmedFeedback(record, outputSignature, draftTime = 0) {
+    if (!record?.candidates?.some(item => item.feedback)) return;
+    const key = COMMUNICATION_STORAGE_KEYS.expressionCandidateFeedbackDrafts;
+    const rows = readRequiredShape(key, [], Array.isArray);
+    const matched = rows.filter(row => {
+      const rating = normalizeExpressionCandidateFeedbackDraft(row);
+      return rating && !rating.rejected &&
+        rating.sessionId === record.sessionId &&
+        rating.outputSignature === outputSignature &&
+        rating.updatedAt <= Math.max(record.createdAt, draftTime) &&
+        rating.candidates.length === record.candidates.length &&
+        rating.candidates.every(({ sentence, feedback }, index) =>
+          sentence === record.candidates[index]?.sentence &&
+          feedback === record.candidates[index]?.feedback);
+    });
+    if (matched.length === 1) {
+      writeStorageValue(key, JSON.stringify(rows.filter(row => row !== matched[0])));
+    }
+  }
+
   function removeExpressionCandidateFeedbackDraft(id) {
     const normalizedId = String(id || '').trim();
     if (!normalizedId) return false;
@@ -913,7 +943,9 @@ export function createCommunicationRepository({
     const resolvedSessionId =
       String(sessionId || '').trim() || activeSession.id;
 
-    return buildConversationContext(loadCommunicationHistory(), {
+    // History is newest-first, including entries saved in the same millisecond.
+    // The context builder sorts chronologically and preserves equal-time order.
+    return buildConversationContext(loadCommunicationHistory().reverse(), {
       sessionId: resolvedSessionId,
       scene:
         resolvedSessionId === activeSession.id ? activeSession.scene : null,
@@ -1338,6 +1370,18 @@ export function createCommunicationRepository({
     return confirmed;
   }
 
+  function recordReceiverAnswer(recordId, value) {
+    const records = loadReceiverRecords();
+    const target = records.find(record => record.id === recordId &&
+      record.direction === 'receive' && record.recordStatus === 'confirmed');
+    if (!target) return null;
+    const answer = normalizeReceiverAnswer(value, getReceiverChoiceGroups(target.inputText, target.output));
+    if (!answer) return null;
+    overwriteReceiverRecords(records.map(record =>
+      record === target ? { ...record, receiverAnswer: answer } : record));
+    return answer;
+  }
+
   function recordReceiverPatientFeedback(recordId, feedback) {
     const normalizedRecordId = String(recordId || '').trim();
     const receiverRecords = loadReceiverRecords();
@@ -1630,9 +1674,11 @@ export function createCommunicationRepository({
     overwriteCommunicationSettings,
     recordMissingTokens,
     recordReceiverPatientFeedback,
+    recordReceiverAnswer,
     retireAnonymousUserIdentity,
     resetConversationSession,
     setConversationScene,
+    consumeConfirmedFeedback,
     removeExpressionCandidateFeedbackDraft,
     removePersonalImagePreference,
     saveCommunicationPhrase,

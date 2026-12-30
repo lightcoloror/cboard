@@ -41,9 +41,31 @@ export function projectCareBoards(
     );
 }
 
-// Called against the cached base before fetching new server revisions. Thus an
-// offline edit cannot silently acquire the newest version and overwrite it.
-export async function queueCareBoards(engine, boards, readImage) {
+// Persist only the resources the editor actually changed, with the revision
+// it saw. A second tab may sync a different board while an image is decoded.
+export function careBoardChanges(snapshot, before, after) {
+  const index = boards => {
+    const result = new Map();
+    for (const source of boards) {
+      const board = createBoardDTO(source);
+      result.set('board:' + board.id, [board.name, board.layout.tileIds]);
+      for (const tile of board.tiles) result.set('tile:' + tile.id, tile);
+    }
+    return result;
+  };
+  const previous = index(before);
+  const next = index(after);
+  const changes = {};
+  for (const key of new Set([...previous.keys(), ...next.keys()])) {
+    if (JSON.stringify(previous.get(key)) === JSON.stringify(next.get(key)))
+      continue;
+    const resource = snapshot.resources[key];
+    changes[key] = { version: resource?.version || 0, value: resource?.value };
+  }
+  return changes;
+}
+
+export async function queueCareBoards(engine, boards, readImage, changes) {
   const wantedBoards = new Set(),
     wantedTiles = new Set();
   for (const sourceBoard of boards) {
@@ -54,9 +76,12 @@ export async function queueCareBoards(engine, boards, readImage) {
     wantedBoards.add(board.id);
     for (const tile of board.tiles || []) {
       wantedTiles.add(tile.id);
-      const current = engine.view().resources[`tile:${tile.id}`];
+      const key = `tile:${tile.id}`;
+      if (changes && !changes[key]) continue;
+      const current = engine.view().resources[key];
+      const base = changes ? changes[key] : current;
       const value = {
-        ...(current?.value || {}),
+        ...(base?.value || {}),
         label: tile.label || tile.vocalization || '图卡'
       };
       for (const field of [
@@ -92,23 +117,32 @@ export async function queueCareBoards(engine, boards, readImage) {
         }
       }
       if (!current || JSON.stringify(current.value) !== JSON.stringify(value))
-        await engine.edit('tile', tile.id, value);
+        await engine.edit('tile', tile.id, value, 'put', {
+          baseVersion: base?.version
+        });
     }
-    const current = engine.view().resources[`board:${board.id}`];
+    const key = `board:${board.id}`;
+    if (changes && !changes[key]) continue;
+    const current = engine.view().resources[key];
     const tileIds =
       board.layout?.tileIds ||
       board.orderedTileIds ||
       board.tiles.map(t => t.id);
     const value = { name: board.name || '患者图板', tileIds };
     if (!current || JSON.stringify(current.value) !== JSON.stringify(value))
-      await engine.edit('board', board.id, value);
+      await engine.edit('board', board.id, value, 'put', {
+        baseVersion: changes?.[key]?.version
+      });
   }
   for (const r of Object.values(engine.view().resources)) {
-    if (r.deleted) continue;
+    const key = `${r.kind}:${r.id}`;
+    if (r.deleted || !changes?.[key]?.version) continue;
     if (
       (r.kind === 'board' && !wantedBoards.has(r.id)) ||
       (r.kind === 'tile' && !wantedTiles.has(r.id))
     )
-      await engine.edit(r.kind, r.id, null, 'delete');
+      await engine.edit(r.kind, r.id, null, 'delete', {
+        baseVersion: changes[key].version
+      });
   }
 }

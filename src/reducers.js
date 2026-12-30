@@ -1,6 +1,7 @@
 import {
   persistCombineReducers,
   persistReducer,
+  REHYDRATE,
   createMigrate,
   createTransform
 } from 'redux-persist';
@@ -20,6 +21,17 @@ import notificationsReducer from './components/Notifications/Notifications.reduc
 import subscriptionProviderReducer from './providers/SubscriptionProvider/SubscriptionProvider.reducer';
 import { DEFAULT_BOARDS } from '../src/helpers';
 import {
+  defaultsBeforeClinicPack,
+  defaultsBeforeWave27g,
+  migrateWave27gPictures,
+  defaultsBeforeWave10Pictures,
+  defaultsBeforeSpokenVocabulary,
+  migrateDefaultBodyLink,
+  migrateDefaultBodyPainScale,
+  migrateDefaultClinicPack,
+  migrateDefaultPastelColorScheme,
+  migrateDefaultSpokenVocabulary,
+  migrateIceWaterCard,
   migrateDefaultMedicalLink,
   migrateConfirmedPictureChoices,
   migrateReviewedPictures,
@@ -40,15 +52,23 @@ localForage.config({
  * @param {Object} newStorage - The new storage engine (localForage/IndexedDB)
  * @returns {Object} A storage engine compatible with redux-persist
  */
-export const createMigratingStorage = (oldStorage, newStorage) => ({
+export const createMigratingStorage = (oldStorage, newStorage, protectRoot = false) => ({
   /**
    * Retrieves a value from storage, migrating from old to new if necessary.
    * Called by redux-persist on app initialization.
    */
   async getItem(key) {
+    const guardedRoot = protectRoot && key === 'persist:root';
+    // redux-persist interprets *any* falsy value as a clean install. Only
+    // absence (null/undefined) is evidence that it is safe to initialize.
+    const requireSerializedRoot = value => {
+      if (guardedRoot && (typeof value !== 'string' || !value.length))
+        throw new Error('Invalid persisted root');
+    };
     try {
       const newValue = await newStorage.getItem(key);
       if (newValue !== null && newValue !== undefined) {
+        requireSerializedRoot(newValue);
         return newValue;
       }
     } catch (err) {
@@ -57,11 +77,14 @@ export const createMigratingStorage = (oldStorage, newStorage) => ({
         exception: err,
         properties: { key, step: 'indexeddb_read' }
       });
+      // Unknown is not empty. A legacy snapshot may predate offline edits.
+      if (guardedRoot) throw err;
     }
 
     try {
       const oldValue = await oldStorage.getItem(key);
       if (oldValue !== null && oldValue !== undefined) {
+        requireSerializedRoot(oldValue);
         console.log(
           `Cboard: Migrating ${key} from localStorage to IndexedDB...`
         );
@@ -71,6 +94,9 @@ export const createMigratingStorage = (oldStorage, newStorage) => ({
         });
         try {
           await newStorage.setItem(key, oldValue);
+          // A completed migration must leave at least one confirmed copy.
+          if (guardedRoot && (await newStorage.getItem(key)) !== oldValue)
+            throw new Error('Board migration readback mismatch');
           console.log(`Cboard: Successfully migrated ${key}`);
           appInsights.trackEvent({
             name: 'StorageMigration_Success',
@@ -97,6 +123,7 @@ export const createMigratingStorage = (oldStorage, newStorage) => ({
         exception: err,
         properties: { key, step: 'localstorage_read' }
       });
+      if (guardedRoot) throw err;
     }
 
     return null;
@@ -145,6 +172,17 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
+const advancedDefaultsBeforeWave27g = defaultsBeforeWave27g(DEFAULT_BOARDS.advanced);
+const advancedDefaultsBeforeClinicPack = defaultsBeforeClinicPack(
+  DEFAULT_BOARDS.advanced
+);
+const defaultsBeforeWave10 = defaultsBeforeWave10Pictures(
+  advancedDefaultsBeforeClinicPack
+);
+const previousAdvancedDefaults = defaultsBeforeSpokenVocabulary(
+  defaultsBeforeWave10
+);
+
 export const boardMigrations = {
   0: state => {
     return {
@@ -162,33 +200,70 @@ export const boardMigrations = {
       syncMeta: state.board?.syncMeta ?? {}
     }
   }),
-  2: state => migrateReviewedDefaultGallery(state, DEFAULT_BOARDS.advanced),
-  3: state => migrateDefaultNurse(state, DEFAULT_BOARDS.advanced),
-  4: state => migrateDefaultNurse(state, DEFAULT_BOARDS.advanced),
-  5: state => migrateDownstairsAndColdDrink(state, DEFAULT_BOARDS.advanced),
+  2: state => migrateReviewedDefaultGallery(state, previousAdvancedDefaults),
+  3: state => migrateDefaultNurse(state, previousAdvancedDefaults),
+  4: state => migrateDefaultNurse(state, previousAdvancedDefaults),
+  5: state =>
+    migrateDownstairsAndColdDrink(
+      state,
+      previousAdvancedDefaults,
+      DEFAULT_BOARDS.advanced
+    ),
   6: state =>
     migrateReviewedPictures(state, [
-      ...DEFAULT_BOARDS.advanced,
+      ...previousAdvancedDefaults,
       ...DEFAULT_BOARDS.picSeePal
     ]),
   7: state =>
     migrateReviewedPictures(
       state,
-      [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal],
+      [...previousAdvancedDefaults, ...DEFAULT_BOARDS.picSeePal],
       7
     ),
   8: state =>
     migrateReviewedPictures(
       state,
-      [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal],
+      [...previousAdvancedDefaults, ...DEFAULT_BOARDS.picSeePal],
       8
     ),
   9: state =>
     migrateConfirmedPictureChoices(state, [
-      ...DEFAULT_BOARDS.advanced,
+      ...previousAdvancedDefaults,
       ...DEFAULT_BOARDS.picSeePal
     ]),
-  10: state => migrateDefaultMedicalLink(state, DEFAULT_BOARDS.advanced)
+  10: state => migrateDefaultMedicalLink(state, previousAdvancedDefaults),
+  11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
+  12: state => migrateDefaultBodyLink(state, previousAdvancedDefaults),
+  13: state => migrateDefaultSpokenVocabulary(state, defaultsBeforeWave10),
+  14: state =>
+    migrateDefaultPastelColorScheme(
+      migrateDefaultBodyPainScale(state, defaultsBeforeWave10),
+      defaultsBeforeWave10
+    ),
+  15: state =>
+    migrateReviewedPictures(state, advancedDefaultsBeforeClinicPack, 15),
+  // Runs idempotently at v16 so both v14/v15 installations and a2a734ba@v15 installations
+  // (which skipped placeholder slot 14) receive spoken polish, cold/ice water distinction,
+  // pain scale, pastel scheme, and clinic pack.
+  16: state =>
+    migrateDefaultClinicPack(
+      migrateDefaultPastelColorScheme(
+        migrateDefaultBodyPainScale(
+          migrateIceWaterCard(
+            migrateReviewedPictures(
+              migrateDefaultSpokenVocabulary(state, advancedDefaultsBeforeWave27g),
+              advancedDefaultsBeforeWave27g,
+              16
+            ),
+            advancedDefaultsBeforeWave27g
+          ),
+          advancedDefaultsBeforeWave27g
+        ),
+        advancedDefaultsBeforeWave27g
+      ),
+      advancedDefaultsBeforeWave27g
+    ),
+  17: state => migrateWave27gPictures(state, DEFAULT_BOARDS.advanced)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -207,30 +282,54 @@ export function createPersistenceContext({
   const strictStorage = createOrderedStorage(
     storage || (demoMode ? createAsyncMemoryStorage() : localForage)
   );
+  let unavailable = false;
+  const protectRoot = () => { unavailable = true; };
+  const guarded = {
+    ...strictStorage,
+    setItem(key, value) {
+      if (unavailable && key === 'persist:root')
+        return Promise.reject(new Error('Board storage was not restored'));
+      return strictStorage.setItem(key, value);
+    }
+  };
   const persistenceStorage = demoMode
-    ? strictStorage
-    : createMigratingStorage(legacyStorage, strictStorage);
+    ? guarded
+    : createMigratingStorage(legacyStorage, guarded, true);
+  const migrate = createMigrate(boardMigrations, { debug: false });
   const rootConfig = {
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 10,
-    migrate: createMigrate(boardMigrations, { debug: false }),
+    version: 17,
+    async migrate(state, version) {
+      // redux-persist treats a fulfilled read as safe to write back, even for
+      // valid JSON whose board slice cannot be used by the board reducer.
+      if (state && (Object.prototype.hasOwnProperty.call(state, 'board') ||
+          state._persist?.version >= 16)) {
+        const boards = state.board?.boards;
+        if (!Array.isArray(boards) ||
+            boards.some(board => !board || typeof board !== 'object' || Array.isArray(board) ||
+              (board.tiles != null && !Array.isArray(board.tiles)))) {
+          throw new Error('Cannot restore persisted boards');
+        }
+      }
+      return migrate(state, version);
+    },
     transforms: [boardSyncTransform]
   };
-  return { rootConfig, strictStorage };
+  return { rootConfig, strictStorage, protectRoot, isRootUnavailable: () => unavailable };
 }
 
 export default function createReducer(options = {}) {
-  const { rootConfig } =
-    options.persistence || createPersistenceContext(options);
+  const persistence = options.persistence || createPersistenceContext(options);
+  const { rootConfig } = persistence;
   const languagePersistConfig = {
     key: 'language',
     storage: rootConfig.storage,
     blacklist: ['langsFetched']
   };
 
-  return persistCombineReducers(rootConfig, {
+  const reduce = persistCombineReducers(rootConfig, {
     app: appReducer,
     language: persistReducer(languagePersistConfig, languageProviderReducer),
     speech: speechProviderReducer,
@@ -240,4 +339,11 @@ export default function createReducer(options = {}) {
     notification: notificationsReducer,
     subscription: subscriptionProviderReducer
   });
+  return (state, action) => {
+    // redux-persist also reports parse, migration and its own five-second
+    // timeout failures here. Seal this boot before the first automatic write.
+    if (action.type === REHYDRATE && action.key === rootConfig.key && action.err)
+      persistence.protectRoot?.();
+    return reduce(state, action);
+  };
 }

@@ -5,6 +5,7 @@ import Board from '../Board.component';
 import Symbol from '../Symbol';
 import Tile from '../Tile';
 import FixedGrid from '../../FixedGrid';
+import Grid from '../../Grid';
 import Navbar from '../Navbar';
 import EditToolbar from '../EditToolbar';
 import { COMMUNICATION_PREFERENCES_CHANGED_EVENT } from '../../../common/communicationSupport/localData';
@@ -33,21 +34,238 @@ const intlMock = {
   formatMessage: ({ id }) => id
 };
 
-it('resets the mobile patient header on a Tab change and disables it in receiver mode', () => {
+it('keeps one grid scroller mounted and locks it while the communication overlay is open', () => {
   const wrapper = shallow(<Board intl={intlMock} board={{ id: 'root', tiles: [] }} />);
-  wrapper.setState({ compactViewport: true });
-  const selectMode = wrapper.find('CommunicationSupportFeature').prop('onModeChange');
-  selectMode('express');
-  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
-  wrapper.setState({ patientHeaderCollapsed: true });
-  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(true);
+  const setOverlay = wrapper.find('CommunicationSupportFeature').prop('onOverlayChange');
+  const tiles = () => wrapper.find('#BoardTilesContainer');
+  const originalRef = tiles().getElement().ref;
+  expect(tiles()).toHaveLength(1);
+  setOverlay(true);
+  expect(wrapper.find('.Board--overlayOpen')).toHaveLength(1);
+  expect(tiles().getElement().ref).toBe(originalRef);
+  setOverlay(false);
+  expect(wrapper.find('.Board--overlayOpen')).toHaveLength(0);
+  expect(tiles().getElement().ref).toBe(originalRef);
+  wrapper.unmount();
+});
 
-  selectMode('receive');
-  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(false);
-  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
-  selectMode('express');
-  expect(wrapper.find('.Board--patientBrowsing').exists()).toBe(true);
-  expect(wrapper.find('.Board--patientHeaderCollapsed').exists()).toBe(false);
+describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', isFixed => {
+  let wrapper, scroller, tiles, root;
+  const touch = (clientY, clientX = 100, identifier = 0) => ({
+    touches: [{ identifier, clientX, clientY }]
+  });
+  const move = (clientY, clientX = 100) => {
+    const event = { ...touch(clientY, clientX), cancelable: true, preventDefault: jest.fn() };
+    wrapper.instance().moveBoardSwipe(event);
+    return event.preventDefault;
+  };
+  const progress = () => root.style.getPropertyValue('--topbar-progress');
+  const collapsed = () => wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed');
+  const cue = () => wrapper.find('.Board__expandTopCue');
+  const scrollTo = scrollTop => {
+    scroller.scrollTop = scrollTop;
+    wrapper.instance().handleDZoneScroll({ currentTarget: scroller });
+  };
+
+  beforeEach(() => {
+    wrapper = shallow(
+      <Board
+        intl={intlMock}
+        initialCoreMode="express"
+        board={{ id: 'root', isFixed, tiles: [] }}
+      />
+    );
+    wrapper.setState({ compactViewport: true });
+    scroller = { scrollTop: 0, scrollHeight: 560, clientHeight: 330 };
+    const instance = wrapper.instance();
+    root = document.createElement('div');
+    instance.boardRootRef.current = root;
+    (isFixed ? instance.fixedBoardContainerRef : instance.boardContainerRef).current = scroller;
+    tiles = () => wrapper.find('#BoardTilesContainer');
+  });
+
+  afterEach(() => wrapper.unmount());
+
+  it('filters native scroll jitter and rubber-banding without auto-opening the bar', () => {
+    scrollTo(-14);
+    scrollTo(250); // beyond the 230px scroll range
+    expect(collapsed()).toBe(false);
+    scrollTo(24);
+    scrollTo(23);
+    scrollTo(33);
+    expect(collapsed()).toBe(false);
+    for (let top = 34; top <= 39; top++) scrollTo(top);
+    expect(collapsed()).toBe(true);
+    scrollTo(18);
+    scrollTo(0);
+    expect(collapsed()).toBe(true);
+    cue().simulate('click');
+    expect(collapsed()).toBe(false);
+  });
+
+  it('resets the header and scroll history on board and receiver changes', () => {
+    scrollTo(50);
+    expect(collapsed()).toBe(true);
+    wrapper.setProps({ board: { id: 'next', isFixed, tiles: [] } });
+    expect(scroller.scrollTop).toBe(0);
+    expect(collapsed()).toBe(false);
+    scrollTo(48);
+    expect(collapsed()).toBe(true);
+    wrapper.instance().setCoreMode('receive', false);
+    expect(collapsed()).toBe(false);
+    scrollTo(90);
+    expect(collapsed()).toBe(false);
+    wrapper.instance().setCoreMode('express', false);
+    expect(collapsed()).toBe(false);
+    scrollTo(40);
+    expect(collapsed()).toBe(true);
+  });
+
+  it('starts a fresh native scroll gesture after the expand cue is used mid-grid', () => {
+    scrollTo(60);
+    expect(collapsed()).toBe(true);
+    cue().simulate('click');
+    expect(collapsed()).toBe(false);
+    scrollTo(61);
+    expect(collapsed()).toBe(false);
+    scrollTo(76);
+    expect(collapsed()).toBe(true);
+  });
+
+  it('does not count motion behind an overlay or during a viewport clamp', () => {
+    const overlay = wrapper.find('CommunicationSupportFeature').prop('onOverlayChange');
+    overlay(true);
+    scrollTo(65);
+    expect(collapsed()).toBe(false);
+    overlay(false);
+    scrollTo(70);
+    expect(collapsed()).toBe(false);
+    scroller.clientHeight = 500;
+    scrollTo(60);
+    expect(collapsed()).toBe(false);
+    scroller.clientHeight = 330;
+    scrollTo(76);
+    expect(collapsed()).toBe(true);
+  });
+
+  it('tracks upward touch pixel for pixel and commits only on release, keeping the core mounted', () => {
+    const gridRef = tiles().getElement().ref;
+    tiles().simulate('touchStart', touch(150));
+    expect(move(147)).not.toHaveBeenCalled();
+    expect(progress()).toBe('');
+    expect(move(136)).toHaveBeenCalledTimes(1);
+    expect(progress()).toBe('0.25');
+    expect(root.getAttribute('data-topbar-motion')).toBe('drag');
+    scrollTo(14);
+    expect(progress()).toBe('0.25');
+    expect(move(122)).toHaveBeenCalledTimes(1);
+    expect(progress()).toBe('0.5');
+    expect(scroller.scrollTop).toBe(0);
+    move(88);
+    expect(progress()).toBe('1');
+    expect(scroller.scrollTop).toBe(6);
+    expect(collapsed()).toBe(false);
+    tiles().simulate('touchEnd');
+    expect(collapsed()).toBe(true);
+    expect(root.getAttribute('data-topbar-motion')).toBe('snap');
+    expect(progress()).toBe('');
+    expect(wrapper.find('.Board__auxiliaryContent').every('[inert]')).toBe(true);
+    expect(wrapper.find('.Board__output')).toHaveLength(1);
+    expect(wrapper.find('.CommunicationSupportPanel__suggestionDock')).toHaveLength(1);
+    expect(tiles().getElement().ref).toBe(gridRef);
+  });
+
+  it('reverses the progress and rebounds below 45%, including during touch momentum', () => {
+    tiles().simulate('touchStart', touch(150));
+    move(110);
+    expect(Number(progress())).toBeCloseTo(40 / 56);
+    move(125);
+    expect(Number(progress())).toBeCloseTo(25 / 56);
+    tiles().simulate('touchEnd');
+    scrollTo(48);
+    expect(collapsed()).toBe(false);
+    expect(progress()).toBe('');
+    expect(root.getAttribute('data-topbar-motion')).toBe('snap');
+  });
+
+  it('stays collapsed mid-scroll and uses the remainder of the same pull after reaching the top', () => {
+    wrapper.setState({ boardAuxiliaryCollapsed: true });
+    scroller.scrollTop = 90;
+    tiles().simulate('touchStart', touch(150));
+    expect(move(220)).not.toHaveBeenCalled();
+    scrollTo(20);
+    expect(progress()).toBe('');
+    expect(collapsed()).toBe(true);
+    move(240);
+    scrollTo(0);
+    expect(progress()).toBe('');
+    move(268);
+    expect(progress()).toBe('0.5');
+    expect(collapsed()).toBe(true);
+    tiles().simulate('touchEnd');
+    expect(collapsed()).toBe(false);
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('leaves non-cancelable native scrolling alone', () => {
+    tiles().simulate('touchStart', touch(150));
+    const preventDefault = jest.fn();
+    wrapper.instance().moveBoardSwipe({ ...touch(132), cancelable: false, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(progress()).toBe('');
+  });
+
+  it('pulls the top-edge cue at mid-scroll and consumes the click from a short drag', () => {
+    wrapper.setState({ boardAuxiliaryCollapsed: true });
+    scroller.scrollTop = 90;
+    cue().simulate('touchStart', touch(4));
+    move(18);
+    expect(progress()).toBe('0.75');
+    cue().simulate('touchEnd');
+    cue().simulate('click', { detail: 1 });
+    expect(collapsed()).toBe(true);
+    cue().simulate('touchStart', touch(4));
+    move(32);
+    expect(progress()).toBe('0.5');
+    expect(collapsed()).toBe(true);
+    cue().simulate('touchEnd');
+    expect(collapsed()).toBe(false);
+    expect(scroller.scrollTop).toBe(90);
+  });
+
+  it('ignores horizontal and cancelled gestures, and opens on a new top pull', () => {
+    wrapper.setState({ boardAuxiliaryCollapsed: true });
+    tiles().simulate('touchStart', touch(150));
+    move(153, 118);
+    move(185, 119);
+    expect(progress()).toBe('');
+    tiles().simulate('touchStart', touch(150));
+    move(185);
+    expect(Number(progress())).toBeCloseTo(1 - 35 / 56);
+    tiles().simulate('touchCancel');
+    move(185);
+    expect(collapsed()).toBe(true);
+    expect(progress()).toBe('');
+    tiles().simulate('touchStart', touch(150));
+    move(173);
+    tiles().simulate('touchEnd');
+    expect(collapsed()).toBe(false);
+  });
+});
+
+it('keeps a two-column large-card grid and places the suggestion dock below the output', () => {
+  const wrapper = shallow(<Board intl={intlMock}
+    board={{ id: 'root', tiles: [{ id: 'yes', label: '是' }, { id: 'no', label: '不' }] }}
+    displaySettings={{ uiSize: 'ExtraLarge' }} />);
+  expect(wrapper.find(Grid).prop('cols').xxs).toBe(1);
+  wrapper.setState({ compactViewport: true });
+  expect(wrapper.find(Grid).prop('cols').xxs).toBe(2);
+  const children = wrapper.find('.Board').children().map(node => node);
+  const dockIndex = children.findIndex(node => node.hasClass('CommunicationSupportPanel__suggestionDock'));
+  const outputIndex = children.findIndex(node => node.children().someWhere(child => child.hasClass('Board__output')));
+  expect(outputIndex).toBeGreaterThanOrEqual(0);
+  expect(dockIndex).toBe(outputIndex + 1);
+  expect(wrapper.find('CommunicationSupportFeature').prop('suggestionDock')).toBeUndefined();
   wrapper.unmount();
 });
 
@@ -291,6 +509,23 @@ it('shows direct back navigation only on a subboard and invokes the previous boa
     board: { id: 'child', name: '分类', tiles: [] }
   });
   expect(wrapper.find('.Board__subboardBack').text()).toContain('返回');
+  expect(
+    wrapper.find('.Board__subboardBack').find('ExpressImeIcon').prop('kind')
+  ).toBe('back');
+  const navigationRow = wrapper.find('.Board__subboardNavigation');
+  const zoneD = navigationRow.closest('.Board__zoneD');
+  expect(zoneD.exists()).toBe(true);
+  expect(zoneD.parent().hasClass('Board')).toBe(true);
+  const zoneDRows = zoneD.children().map(node => node);
+  const navigationIndex = zoneDRows.findIndex(node =>
+    node.hasClass('Board__subboardNavigation')
+  );
+  expect(
+    zoneDRows[navigationIndex + 1].find('#BoardTilesContainer')
+  ).toHaveLength(1);
+  expect(
+    wrapper.find('#BoardTilesContainer').find('.Board__subboardBack')
+  ).toHaveLength(0);
   wrapper.find('.Board__subboardBack').simulate('click');
   expect(onRequestPreviousBoard).toHaveBeenCalledTimes(1);
   wrapper.setProps({ disableBackButton: true });

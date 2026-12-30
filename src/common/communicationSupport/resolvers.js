@@ -1,3 +1,8 @@
+// A standalone utterance belongs to speech playback and supplies no match label.
+export function getCommunicationMatchingVocalization(tile) {
+  return tile?.standaloneVocalization === true ? undefined : tile?.vocalization;
+}
+
 export function resolveCommunicationBoardName(board = {}, intl) {
   if (board.name) {
     return board.name;

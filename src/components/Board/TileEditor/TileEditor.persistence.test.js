@@ -158,3 +158,23 @@ test('video metadata cannot enter a new scope after delayed read',async()=>{
     expect(props.onAddSubmit).not.toHaveBeenCalled();
   } finally {spy.mockRestore();}
 });
+
+test('new cards from the home board recommend a category and submit the explicit override', async () => {
+  const { props, wrapper, instance } = setup({
+    currentBoardId: 'root',
+    boards: [
+      { id: 'root', name: 'Home' },
+      { id: 'HJmKTw2vT-', hidden: true, name: 'Drinks' },
+      { id: 'custom', name: 'Custom' }
+    ]
+  });
+  instance.updateTileProperty('label', '奶茶');
+  expect(instance.pictureDestination()).toBe('HJmKTw2vT-');
+  wrapper.find('#tile-editor-destination').simulate('change', { target: { value: 'custom' } });
+  instance.updateTileProperty('label', '鸡蛋');
+  await expect(instance.handleSubmit()).resolves.toBe(true);
+  expect(props.onAddSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({ label: '鸡蛋' }),
+    expect.objectContaining({ destinationBoardId: 'custom' })
+  );
+});

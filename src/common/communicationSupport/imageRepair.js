@@ -13,9 +13,11 @@ export function repairCatalogImage(candidate, tile) {
 export function originalPublicImagePath(tile) {
   if (!tile || tile.personId || tile.person || tile.personIdentity || tile.isPerson) return '';
   const source = tile.pictogramAttribution || tile.source;
-  if (!source || !['arasaac', 'opensymbols', 'globalsymbols'].includes(source.provider)) return '';
+  if (!source || !['arasaac', 'tuyujia-curated', 'opensymbols', 'globalsymbols'].includes(source.provider)) return '';
   if (source.provider === 'arasaac' && /^\d+$/.test(String(source.originalId || '')))
     return `/pictograms/arasaac/${source.originalId}/image`;
+  if (source.provider === 'tuyujia-curated' && /^[a-z0-9_-]{1,64}$/.test(String(source.originalId || '')))
+    return `/pictograms/curated/${source.originalId}/image`;
   const match = String(tile.image || '').match(/(\/pictograms\/(opensymbols|globalsymbols)\/[A-Za-z0-9_-]+\.[a-f0-9]{32}\/image)$/);
   return match && match[2] === source.provider && source.originalId ? match[1] : '';
 }

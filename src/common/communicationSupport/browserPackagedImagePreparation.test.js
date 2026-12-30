@@ -63,3 +63,17 @@ test('restore availability checks remain local-only even when fetch is available
   const p=ports();await verifyBrowserLocalImage(source,p);
   expect(p.fetchImage).not.toHaveBeenCalled();expect(p.put).not.toHaveBeenCalled();
 });
+test('puts a selected curated-v1 packaged image in the curated cache and bounds stalled cache writes', async () => {
+  const p = ports();
+  const curated = '/symbols/curated-v1/walking_frame.png';
+  expect(await prepareSelectedPackagedImages([{ tile: { image: curated } }], p)).toEqual([
+    { source: curated, status: 'available', width: 8, height: 8 }
+  ]);
+  expect(p.cacheStorage.open).toHaveBeenCalledWith('symbols-curated-v1');
+
+  const slow = ports();
+  slow.put.mockImplementation(() => new Promise(() => {}));
+  expect(
+    await prepareSelectedPackagedImages([item], { ...slow, cacheTimeoutMs: 20 })
+  ).toEqual([{ source, status: 'check-failed' }]);
+});

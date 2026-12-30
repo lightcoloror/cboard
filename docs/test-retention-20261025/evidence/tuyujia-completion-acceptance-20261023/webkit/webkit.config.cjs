@@ -4,6 +4,6 @@ module.exports=defineConfig({testDir:__dirname,testMatch:['capabilities.spec.js'
  reporter:[['list'],['json',{outputFile:__dirname+'/'+(process.env.EVIDENCE_RUN||'webkit')+'-report.json'}]],
  outputDir:__dirname+'/'+(process.env.EVIDENCE_RUN||'webkit')+'-artifacts',
  use:{screenshot:'only-on-failure',trace:'retain-on-failure'},
- webServer:{command:'"C:/Program Files/nodejs/node.exe" scripts/serve-offline-build.mjs',cwd:path.resolve(__dirname,'../../../fork-cboard/cboard'),
+ webServer:{command:'node scripts/serve-offline-build.mjs',cwd:path.resolve(__dirname,'../../../fork-cboard/cboard'),
  env:{PLAYWRIGHT_OFFLINE_HOST:'127.0.0.1',PLAYWRIGHT_OFFLINE_PORT:'4208',PLAYWRIGHT_OFFLINE_BUILD_PATH:'.local-build-20261023-targeted-ui-v2'},
  url:'http://127.0.0.1:4208',reuseExistingServer:false}});

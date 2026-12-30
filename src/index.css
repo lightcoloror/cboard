@@ -26,6 +26,19 @@ body {
   height: 100%;
 }
 
+.LocalBoardWarning {
+  position: fixed;
+  left: 5%;
+  right: 5%;
+  bottom: 1rem;
+  z-index: 1500;
+  padding: .6rem 1rem;
+  color: #402800;
+  background: #fff2bf;
+  border: 1px solid #856300;
+  pointer-events: none;
+}
+
 .adSense__test__marker {
   border: 3px inset var(--swiper-theme-color);
 }

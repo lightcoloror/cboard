@@ -19,6 +19,7 @@ import { getVoiceURI } from '../../../i18n';
 import { isCordova, isElectron } from '../../../cordova-util';
 import tts from '../../../providers/SpeechProvider/tts';
 import { appInsights } from '../../../appInsights';
+import { FULL, OFFLINE, readRuntimeTier } from '../../../common/communicationSupport/runtimeTier';
 
 export function loginSuccess(payload) {
   return dispatch => {
@@ -74,16 +75,22 @@ export function logout() {
   }
 
   return async (dispatch, getState) => {
-    const token = getState?.().app?.userData?.authToken;
+    const user = getState?.().app?.userData;
+    const token = user?.authToken;
+    const stillCurrent = () => {
+      const current = getState?.().app?.userData;
+      return current?.authToken === token && current?.id === user?.id;
+    };
     if (token) {
-      const abort = new AbortController();
-      const timeout = setTimeout(() => abort.abort(), 10000);
+      const abort = typeof AbortController === 'function' ? new AbortController() : null;
+      let timeout;
       try {
-        const response = await fetch(
+        if (readRuntimeTier() === OFFLINE) throw new Error('Device offline');
+        const request = fetch(
           API_URL.replace(/\/$/, '') + '/user/logout',
           {
             method: 'POST',
-            signal: abort.signal,
+            ...(abort ? { signal: abort.signal } : {}),
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${token}`
@@ -91,9 +98,17 @@ export function logout() {
             body: '{}'
           }
         );
+        const deadline = new Promise((_, reject) => {
+          timeout = setTimeout(() => {
+            reject(new Error('Session revocation timed out'));
+            abort?.abort();
+          }, 10000);
+        });
+        const response = await Promise.race([request, deadline]);
         if (!response.ok && response.status !== 401)
           throw new Error('Session revocation failed');
       } catch (_) {
+        if (!stillCurrent()) return;
         window.alert(
           '本机将退出，但暂时无法确认云端会话已撤销。联网后可在设备管理中撤销该设备。'
         );
@@ -101,9 +116,12 @@ export function logout() {
         clearTimeout(timeout);
       }
     }
+    // LOGOUT resets the board slice. Never apply an old session's response
+    // to another login that completed while revocation was in flight.
+    if (!stillCurrent()) return;
     dispatch(updateNavigationSettings({ improvePhraseActive: false }));
     dispatch(setUnloggedUserLocation(null));
-    dispatch(updateUnloggedUserLocation());
+    if (readRuntimeTier() === FULL) dispatch(updateUnloggedUserLocation());
     dispatch(logoutSuccess());
   };
 }

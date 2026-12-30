@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { OFFLINE, ECONOMY, readRuntimeTier } from '../common/communicationSupport/runtimeTier';
 import { browserTurnInterruptCoordinator } from '../common/communicationSupport/turnInterruptCoordinator';
 import history from '../history';
 import { alpha2ToAlpha3T } from '@cospired/i18n-iso-languages';
@@ -27,6 +28,10 @@ import {
   restorePrivatePersonAiResponse
 } from '../common/communicationSupport/privatePersonAi';
 import {
+  raceWithCommunicationRequestTimeout,
+  resolveCommunicationRequestTimeout
+} from '../common/communicationSupport/communicationAi';
+import {
   buildCommunicationSavedPhraseSyncPayload,
   normalizeSavedPhraseTombstones
 } from '../common/communicationSupport/savedPhraseSync';
@@ -40,10 +45,13 @@ const isUnrecoverableFileError = error =>
   !!error &&
   (error.code === FILE_NOT_FOUND_ERR || error.code === FILE_ENCODING_ERR);
 
+const TRUSTED_PUBLIC_PICTOGRAM_MEDIA_PATH = /\/pictograms\/(arasaac\/[0-9]+|curated\/[a-z0-9_-]{1,64}|(?:opensymbols|globalsymbols)\/[a-zA-Z0-9_-]+\.[a-f0-9]{32})\/image$/;
+
 export const resolveTrustedApiMediaUrl = value => {
   try {
     const apiUrl = new URL(BASE_URL, window.location.href);
-    const raw = String(value || '');
+    const raw = String(value || '').trim();
+    if (!raw) return '';
     // Pictogram paths are relative to the API mount, not the website root.
     // Keep /api/ when using the same-origin production gateway.
     const mediaUrl = new URL(raw, apiUrl);
@@ -162,6 +170,14 @@ export const applyCareRequestHeaders = (
   request,
   configuredBaseUrl = BASE_URL
 ) => {
+  if (request.assertRequestCurrent) {
+    request.assertRequestCurrent();
+    delete request.assertRequestCurrent;
+  }
+  if (request.assertClarificationCurrent) {
+    request.assertClarificationCurrent();
+    delete request.assertClarificationCurrent;
+  }
   if (request.accountClosure) return request;
   if (request.careAiRequestScope) {
     const frozen = request.careAiRequestScope;
@@ -245,6 +261,11 @@ class API {
     });
     this.axiosInstance.interceptors.request.use(applyCareRequestHeaders);
     this.axiosInstance.interceptors.request.use(applyCommunicationTurnHeaders);
+    this.axiosInstance.interceptors.request.use(request => {
+      if (readRuntimeTier() === OFFLINE)
+        throw Object.assign(new Error('Device is offline'), { code: 'OFFLINE' });
+      return request;
+    });
     this.axiosInstance.interceptors.response.use(
       response => response,
       error => {
@@ -519,7 +540,7 @@ class API {
     const { data } = await this.axiosInstance.post(
       `/board/byids`,
       { ids },
-      { headers }
+      { headers, timeout: readRuntimeTier() === ECONOMY ? 12000 : 30000 }
     );
     return data;
   }
@@ -536,7 +557,7 @@ class API {
     };
 
     const { data } = await this.axiosInstance.get(`/board/sync/${email}`, {
-      headers
+      headers, timeout: readRuntimeTier() === ECONOMY ? 6000 : 20000
     });
     return data;
   }
@@ -631,9 +652,53 @@ class API {
     const requestConfig = {
       headers: { Authorization: `Bearer ${authToken}` }
     };
-    const timeout = Number(options.timeout);
-    if (Number.isFinite(timeout) && timeout > 0) {
-      requestConfig.timeout = Math.min(Math.round(timeout), 60000);
+    const boundedTimeout = resolveCommunicationRequestTimeout(
+      options.timeout,
+      0
+    );
+    if (boundedTimeout > 0) {
+      requestConfig.timeout = boundedTimeout;
+    }
+    const clarification =
+      operation === 'communication-sentences' &&
+      request.candidateMode === 'clarification';
+    const hasCurrentGuard =
+      clarification || typeof options.isCurrent === 'function';
+    const assertCurrent = () => {
+      if (!hasCurrentGuard) return;
+      try {
+        if (getAuthToken() === authToken && options.isCurrent?.() === true) {
+          return;
+        }
+      } catch (_) {
+        // An unavailable scope cannot authorize dispatch or restoration.
+      }
+      throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
+    };
+    if (clarification) {
+      // Draft recovery can restore a pre-fix body. Never rewrite it under
+      // its old request identity or retry it with a new identity.
+      const context = request.context;
+      const history = context?.recentSentences;
+      const feedback = context?.candidateFeedback;
+      if (
+        !context ||
+        typeof context !== 'object' ||
+        Array.isArray(context) ||
+        !Array.isArray(history) ||
+        history.length !== 0 ||
+        Object.keys(context).some(
+          key => !['recentSentences', 'candidateFeedback', 'scene'].includes(key)
+        ) ||
+        !Array.isArray(feedback) ||
+        feedback.length !== 0
+      ) {
+        throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
+      }
+    }
+    if (hasCurrentGuard) {
+      assertCurrent();
+      requestConfig.assertRequestCurrent = assertCurrent;
     }
     let ticket;
     let journal;
@@ -656,10 +721,9 @@ class API {
       };
     }
     try {
-      const response = await this.axiosInstance.post(
-        path,
-        request,
-        requestConfig
+      const response = await raceWithCommunicationRequestTimeout(
+        this.axiosInstance.post(path, request, requestConfig),
+        boundedTimeout
       );
       if (ticket) {
         try {
@@ -681,6 +745,7 @@ class API {
         }
         if (!unchanged) throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
       }
+      assertCurrent();
       return restorePrivatePersonAiResponse(
         originalRequest,
         response.data,
@@ -711,6 +776,7 @@ class API {
           error.code = 'AI_REQUEST_RESULT_UNKNOWN';
         }
       }
+      assertCurrent();
       throw error;
     }
   }
@@ -777,16 +843,132 @@ class API {
     };
   }
 
-  async getCommunicationAiHealth() {
+  async getCommunicationAiHealth({ signal, timeout } = {}) {
     const authToken = getAuthToken();
-    if (!(authToken && authToken.length)) {
+    if (typeof authToken !== 'string' || !authToken.trim()) {
       throw new Error('Need to be authenticated to perform this request');
     }
 
-    const { data } = await this.axiosInstance.get('/gpt/communication/health', {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
+    const config = { headers: { Authorization: `Bearer ${authToken}` } };
+    if (signal) config.signal = signal;
+    if (timeout) config.timeout = resolveCommunicationRequestTimeout(timeout, 6000);
+    const request = this.axiosInstance.get('/gpt/communication/health', config);
+    const { data } = config.timeout
+      ? await raceWithCommunicationRequestTimeout(request, config.timeout)
+      : await request;
     return data;
+  }
+
+  async synthesizeCommunicationSpeech(request = {}, options = {}) {
+    const authToken = getAuthToken();
+    if (typeof authToken !== 'string' || !authToken.trim()) {
+      throw new Error('Need to be authenticated to perform this request');
+    }
+
+    const rawText = String((request && request.text) || '').trim();
+    if (!rawText) {
+      throw new Error('Need text to perform this request');
+    }
+    const payload = {
+      text: rawText.slice(0, 300)
+    };
+    const rate = Number(request && request.rate);
+    if (Number.isFinite(rate)) {
+      payload.rate = Math.round(Math.max(0.5, Math.min(2, rate)) * 10) / 10;
+    }
+    const voice =
+      typeof (request && request.voice) === 'string'
+        ? request.voice.trim().slice(0, 80)
+        : '';
+    if (voice) {
+      payload.voice = voice;
+    }
+
+    const boundedTimeout = resolveCommunicationRequestTimeout(
+      options.timeout,
+      6000
+    );
+    const controller =
+      typeof AbortController === 'function' ? new AbortController() : null;
+    const externalSignal = options.signal;
+    const onExternalAbort = () => {
+      try {
+        controller?.abort();
+      } catch (_) {
+        // Ignore abort propagation failures.
+      }
+    };
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        const abortError = new Error('Communication speech request aborted');
+        abortError.name = 'AbortError';
+        abortError.code = 'ERR_CANCELED';
+        throw abortError;
+      }
+      externalSignal.addEventListener?.('abort', onExternalAbort, {
+        once: true
+      });
+    }
+
+    const requestConfig = {
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+        Accept: 'audio/mpeg'
+      },
+      responseType: 'blob',
+      timeout: boundedTimeout,
+      assertRequestCurrent: () => {
+        if (getAuthToken() !== authToken || options.isCurrent?.() === false) {
+          throw Object.assign(new Error('Communication speech request superseded'), {
+            name: 'AbortError',
+            code: 'ERR_CANCELED'
+          });
+        }
+      }
+    };
+    if (controller) {
+      requestConfig.signal = controller.signal;
+    } else if (externalSignal) {
+      requestConfig.signal = externalSignal;
+    }
+
+    try {
+      const response = await raceWithCommunicationRequestTimeout(
+        this.axiosInstance.post(
+          '/gpt/communication/speech',
+          payload,
+          requestConfig
+        ),
+        boundedTimeout,
+        {
+          onTimeout: () => {
+            try {
+              controller?.abort();
+            } catch (_) {
+              // Ignore abort cleanup failures on timeout.
+            }
+          }
+        }
+      );
+      const data = response && response.data;
+      const blob =
+        data instanceof Blob
+          ? data
+          : data instanceof ArrayBuffer || ArrayBuffer.isView(data)
+            ? new Blob([data], { type: 'audio/mpeg' })
+            : null;
+      if (!blob || blob.type !== 'audio/mpeg' || !blob.size || blob.size > 8 * 1024 * 1024) {
+        throw new Error('Invalid communication speech audio response');
+      }
+      return blob;
+    } finally {
+      if (
+        externalSignal &&
+        typeof externalSignal.removeEventListener === 'function'
+      ) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    }
   }
 
   async getCommunicationAiUsage() {
@@ -808,29 +990,72 @@ class API {
     return data;
   }
 
-  async resegmentCommunicationText(request = {}) {
+  async resegmentCommunicationText(request = {}, options = {}) {
     return this.requestCareTextAi(
       '/gpt/communication/resegment',
       'communication-resegment',
-      request
+      request,
+      options
     );
   }
 
-  async normalizeCommunicationDialectText(request = {}) {
+  async postGuardedCommunicationRequest(path, body, headers, options = {}) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
     }
-
-    const { data } = await this.axiosInstance.post(
-      '/gpt/communication/dialect-normalization',
-      request,
-      { headers: { Authorization: `Bearer ${authToken}` } }
+    const requestConfig = {
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+        ...headers
+      }
+    };
+    const boundedTimeout = resolveCommunicationRequestTimeout(
+      options.timeout,
+      0
     );
-    return data;
+    if (boundedTimeout > 0) {
+      requestConfig.timeout = boundedTimeout;
+    }
+    const hasCurrentGuard = typeof options.isCurrent === 'function';
+    const assertCurrent = () => {
+      if (!hasCurrentGuard) return;
+      try {
+        if (getAuthToken() === authToken && options.isCurrent() === true) {
+          return;
+        }
+      } catch (_) {
+        // An unavailable scope cannot authorize dispatch or delivery.
+      }
+      throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
+    };
+    if (hasCurrentGuard) {
+      assertCurrent();
+      requestConfig.assertRequestCurrent = assertCurrent;
+    }
+    try {
+      const { data } = await raceWithCommunicationRequestTimeout(
+        this.axiosInstance.post(path, body, requestConfig),
+        boundedTimeout
+      );
+      assertCurrent();
+      return data;
+    } catch (error) {
+      assertCurrent();
+      throw error;
+    }
   }
 
-  async recognizeCommunicationDialectAudio(file) {
+  async normalizeCommunicationDialectText(request = {}, options = {}) {
+    return this.postGuardedCommunicationRequest(
+      '/gpt/communication/dialect-normalization',
+      request,
+      {},
+      options
+    );
+  }
+
+  async recognizeCommunicationDialectAudio(file, options = {}) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
@@ -845,20 +1070,15 @@ class API {
       file,
       file.name || 'communication-cantonese-audio'
     );
-    const { data } = await this.axiosInstance.post(
+    return this.postGuardedCommunicationRequest(
       '/gpt/communication/dialect-asr',
       formData,
-      {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      }
+      { 'Content-Type': 'multipart/form-data' },
+      options
     );
-    return data;
   }
 
-  async recognizeCommunicationImageText(file) {
+  async recognizeCommunicationImageText(file, options = {}) {
     const authToken = getAuthToken();
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
@@ -869,17 +1089,12 @@ class API {
 
     const formData = new FormData();
     formData.append('image', file, file.name || 'communication-ocr-image');
-    const { data } = await this.axiosInstance.post(
+    return this.postGuardedCommunicationRequest(
       '/gpt/communication/ocr',
       formData,
-      {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      }
+      { 'Content-Type': 'multipart/form-data' },
+      options
     );
-    return data;
   }
 
   async suggestCommunicationPictogramMetadata(file) {
@@ -995,7 +1210,14 @@ class API {
         const imageUrl = resolveTrustedApiMediaUrl(
           pictogram && (pictogram.imageUrl || pictogram.image)
         );
-        if (!result || !result.token || !pictogram || !imageUrl) return null;
+        if (
+          !result ||
+          !result.token ||
+          !pictogram ||
+          !imageUrl ||
+          !TRUSTED_PUBLIC_PICTOGRAM_MEDIA_PATH.test(new URL(imageUrl).pathname)
+        )
+          return null;
         const token = String(result.token).trim();
         if (!normalizedTokens.includes(token)) return null;
         const candidate = revalidatePublicPictogramSearchResult(token, {
@@ -1017,12 +1239,7 @@ class API {
 
   async downloadCommunicationPictogram(pictogram) {
     const url = resolveTrustedApiMediaUrl(pictogram && pictogram.image);
-    if (
-      !url ||
-      !/\/pictograms\/(arasaac\/[0-9]+|(?:opensymbols|globalsymbols)\/[a-zA-Z0-9_-]+\.[a-f0-9]{32})\/image$/.test(
-        new URL(url).pathname
-      )
-    ) {
+    if (!url || !TRUSTED_PUBLIC_PICTOGRAM_MEDIA_PATH.test(new URL(url).pathname)) {
       throw new Error('Invalid public pictogram media URL');
     }
     const { data } = await this.axiosInstance.get(url, {
@@ -1639,6 +1856,7 @@ class API {
     if (!targets.length && !captionIsTarget) {
       return { board, hadFailure: false };
     }
+    if (readRuntimeTier() === OFFLINE) return { board, hadFailure: true };
 
     const tileUpdates = {};
     let hadFailure = false;
@@ -1654,12 +1872,22 @@ class API {
       ? this.uploadBoardCaptionMedia(board, ...(options ? [options] : []))
           .then(value => ({ value }), error => ({ error }))
       : null;
+    if (captionPromise && readRuntimeTier() === ECONOMY) await captionPromise;
 
     const uploadTarget = async tile => {
       try {
         assertNativeMediaCurrent(options);
+        const imageUpload = this.uploadTileImageMedia(tile, ...(options ? [options] : []));
+        if (readRuntimeTier() === ECONOMY) {
+          await imageUpload;
+          assertNativeMediaCurrent(options);
+          if (readRuntimeTier() === OFFLINE) {
+            hadFailure = true;
+            return;
+          }
+        }
         const [image, sound] = await Promise.all([
-          this.uploadTileImageMedia(tile, ...(options ? [options] : [])),
+          imageUpload,
           this.uploadTileSoundMedia(tile, ...(options ? [options] : []))
         ]);
         assertNativeMediaCurrent(options);
@@ -1677,10 +1905,16 @@ class API {
       }
     };
 
-    const CONCURRENCY = 5;
-    for (let i = 0; i < targets.length; i += CONCURRENCY) {
+    for (let i = 0; i < targets.length;) {
       assertNativeMediaCurrent(options);
-      await Promise.all(targets.slice(i, i + CONCURRENCY).map(uploadTarget));
+      const tier = readRuntimeTier();
+      if (tier === OFFLINE) {
+        hadFailure = true;
+        break;
+      }
+      const concurrency = tier === ECONOMY ? 1 : 5;
+      await Promise.all(targets.slice(i, i + concurrency).map(uploadTarget));
+      i += concurrency;
       assertNativeMediaCurrent(options);
     }
 

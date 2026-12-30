@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { injectIntl } from 'react-intl';
 import { createCareSync } from '../../common/communicationSupport/careSync';
 import {
+  careBoardChanges,
   projectCareBoards,
   queueCareBoards
 } from '../../common/communicationSupport/careProjection';
@@ -59,6 +60,17 @@ async function readImage(source, builtinImages) {
   throw new Error('请先将图片保存到本机，再同步到患者图库');
 }
 
+// Network failures may fall back to a saved selection, but only after both
+// bounded reads have had a chance to return a denial or a fresher selection.
+async function readStartup(path) {
+  try {
+    return { value: await runtime.request(path, 'GET') };
+  } catch (error) {
+    if (error.status) throw error;
+    return { error };
+  }
+}
+
 function CareHome({ intl }) {
   const builtinBoards = useMemo(() => createCareBuiltinBoards(intl), [intl]);
   const builtinImages = useMemo(() => createCareBuiltinImages(builtinBoards), [
@@ -92,10 +104,11 @@ function CareHome({ intl }) {
   const who = localCareIdentity();
   const valid = who?.id === accountId;
 
-  async function open(profile) {
+  async function open(profile, { resume = false } = {}) {
     const identity = localCareIdentity();
     if (!identity) return;
-    await runtime.selectProfile(profile);
+    // Resuming the same cached selection is not a new context write.
+    if (!resume) await runtime.selectProfile(profile);
     setActive({ ...profile, accountId: identity.id });
     setSnapshot(null);
     setOutput([]);
@@ -185,7 +198,7 @@ function CareHome({ intl }) {
             instance,
             pending.boards
           );
-          await queueCareBoards(instance, withLocalMedia, readCareImage);
+          await queueCareBoards(instance, withLocalMedia, readCareImage, pending.boardChanges);
         }
         if (pending.favorites) {
           const kind =
@@ -299,11 +312,16 @@ function CareHome({ intl }) {
       await open(profile);
       return;
     }
+    let profilesRead, contextRead;
     try {
-      const [list, context] = await Promise.all([
-        runtime.request('/care/profiles', 'GET'),
-        runtime.request('/care/context', 'GET')
+      [profilesRead, contextRead] = await Promise.all([
+        readStartup('/care/profiles'),
+        readStartup('/care/context')
       ]);
+      if (profilesRead.error || contextRead.error)
+        throw profilesRead.error || contextRead.error;
+      const list = profilesRead.value;
+      const context = contextRead.value;
       if (!mounted.current || runtime.identity()?.id !== loadingAccount) return;
       const cacheKey = `care-list-v1:${loadingAccount}`;
       let cachedList = {};
@@ -336,30 +354,38 @@ function CareHome({ intl }) {
         runtime.identity()?.id === loadingAccount
       ) {
         let cached = null;
-        let list = [];
+        const liveList = Array.isArray(profilesRead?.value);
+        let list = liveList ? profilesRead.value : [];
         try {
           cached = JSON.parse(
             localStorage.getItem(`care-selection-v1:${loadingAccount}`) ||
               'null'
           );
         } catch (_) {}
-        try {
-          const saved = JSON.parse(
-            (await runtime.storage.get(`care-list-v1:${loadingAccount}`)) ||
-              '{}'
-          );
-          if (Array.isArray(saved.profiles))
-            list = saved.profiles.filter(p => p?.id && p?.familyId);
-        } catch (_) {}
+        if (!liveList) {
+          try {
+            const saved = JSON.parse(
+              (await runtime.storage.get(`care-list-v1:${loadingAccount}`)) ||
+                '{}'
+            );
+            if (Array.isArray(saved.profiles))
+              list = saved.profiles.filter(p => p?.id && p?.familyId);
+          } catch (_) {}
+          if (!list.length && cached?.id && cached?.familyId) list = [cached];
+        }
         if (!mounted.current || runtime.identity()?.id !== loadingAccount)
           return;
-        if (!list.length && cached?.id && cached?.familyId) list = [cached];
         setProfiles(list);
         const selected = list.find(
           p => p.id === cached?.id && p.familyId === cached?.familyId
         );
-        if (selected?.relationship) {
-          await open(selected);
+        if (selected?.relationship && (contextRead?.error ||
+            contextRead?.value?.selectedProfileId === cached?.id)) {
+          try {
+            await open(selected, { resume: true });
+          } catch (error) {
+            setNotice(careErrorMessage(error));
+          }
           return;
         }
       }
@@ -517,13 +543,14 @@ function CareHome({ intl }) {
     const next = patientBoards.filter(b => b.id !== board.id).concat(board);
     const instance = engine.current;
     if (!instance) return;
+    const boardChanges = careBoardChanges(snapshot, patientBoards, next);
     const stable = await rememberLocalMedia(instance, next);
     if (
       engine.current !== instance ||
       localCareIdentity()?.id !== instance.accountId
     )
       return;
-    await savePending({ boards: stable });
+    await savePending({ boards: stable, boardChanges });
     return board.id;
   }
   if (!valid || !who) return <p>请先登录。</p>;
@@ -642,6 +669,20 @@ function CareHome({ intl }) {
                 setNotice('最近使用记录保存失败，当前表达仍可继续。');
               }
             }}
+            onRevertPictogramUsage={(boardId, tileId) => {
+              const instance = engine.current;
+              if (
+                !instance ||
+                instance.scope.profileId !== active.id ||
+                instance.accountId !== who.id
+              )
+                return;
+              try {
+                setOrdering(
+                  instance.orderingStore.revertUsage(boardId, tileId)
+                );
+              } catch (_) {}
+            }}
             displaySettings={{
               fontSize:
                 {
@@ -680,7 +721,23 @@ function CareHome({ intl }) {
             onSpeak={(text, done, playbackOutput = output) =>
               runtime
                 .speakExpression(text, playbackOutput, speechSettings.rate)
-                .then(() => done && done())
+                // Receiver and emergency controls use a callback and do not
+                // await the promise. Report cancellation separately from failure.
+                .then(
+                  () => done?.(),
+                  error => {
+                    const event =
+                      error?.name === 'AbortError'
+                        ? { error: true, reason: 'stopped' }
+                        : {
+                            error: true,
+                            reason: 'provider',
+                            message: '播报失败，请使用文字与图片表达。'
+                          };
+                    done?.(event);
+                    return event;
+                  }
+                )
             }
             onCancelSpeech={runtime.cancelSpeech}
           />

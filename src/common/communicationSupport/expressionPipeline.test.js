@@ -9,6 +9,7 @@ import {
   buildExpressionOutputSignature,
   buildExpressionSavedPhraseEntry,
   createExpressionPipelineInput,
+  evaluateClarificationHighlightSignal,
   getSelectedExpressionSentence,
   moveExpressionOutputItem,
   persistExpressionHistoryEntry,
@@ -264,4 +265,148 @@ test('the stored sentence cannot override the source picture labels for confirma
     buildExpressionConfirmationSnapshot({ ...state, outputSnapshot: [] })
       .candidates[0].presentedFields
   ).toEqual(['negation', 'medication', 'quantity']);
+});
+
+test('offers distinct phone actions without selecting or replacing the original pictures', () => {
+  const output = [
+    { id: 'me', label: '我', image: '/symbols/me.svg' },
+    { id: 'phone', label: '手机', image: '/symbols/phone.svg' }
+  ];
+  for (const localOnly of [false, true]) {
+    const state = buildPartnerExpressionLoopState(output, { localOnly });
+    expect(state.outputSnapshot).toEqual(output);
+    expect(state).toMatchObject({
+      selectedIndex: null,
+      partnerSelected: false,
+      needsPartnerChoice: true
+    });
+    expect(state.candidateSentences).toEqual(['我拿手机。', '我打电话。']);
+    const [hold, call] = state.candidateSentences.map(
+      sentence => state.reviewedOutputsBySentence[sentence]
+    );
+    expect(hold[1].image).not.toBe(call[1].image);
+    for (const [person, , phone] of [hold, call])
+      expect([person, phone]).toEqual(output);
+  }
+  expect(
+    buildPartnerExpressionLoopState([{ ...output[0], label: '你' }, output[1]])
+      .candidateSentences
+  ).not.toContain('我打电话。');
+});
+
+describe('evaluateClarificationHighlightSignal', () => {
+  const toCards = labels =>
+    labels.map((label, idx) => ({
+      id: `c-${idx}`,
+      label,
+      image: `/symbols/c-${idx}.svg`
+    }));
+
+  test.each([
+    [['我', '米饭']],
+    [['我', '水']],
+    [['我', '眼镜']],
+    [['我', '手机']]
+  ])('highlights verbless subject-object pair %j', labels => {
+    const signal = evaluateClarificationHighlightSignal(toCards(labels));
+    expect(signal).toEqual({
+      shouldHighlight: true,
+      reason: 'verbless-pair',
+      hintText: '只有人物和物品，建议点「一起澄清」确认动作'
+    });
+  });
+
+  test('highlights polarity conflicts (dropped negation in candidate, sandwiched negation, bare negation + noun)', () => {
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '不要', '冷水']), [
+        '我要冷水。'
+      ])
+    ).toEqual({
+      shouldHighlight: true,
+      reason: 'polarity-conflict',
+      hintText: '图卡含否定，建议先一起澄清核对意思'
+    });
+
+    expect(
+      evaluateClarificationHighlightSignal(
+        toCards(['我', '米饭', '不', '吃饭'])
+      )
+    ).toMatchObject({
+      shouldHighlight: true,
+      reason: 'polarity-conflict'
+    });
+
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '不', '药']))
+    ).toMatchObject({
+      shouldHighlight: true,
+      reason: 'polarity-conflict'
+    });
+  });
+
+  test.each([
+    [['请叫医生'], []],
+    [['水'], []],
+    [['我', '痛'], ['我痛。']],
+    [['我', '不要', '吃药'], ['我不要吃药。']],
+    [['不要', '出门'], ['不要出门。']],
+    [['我', '不', '痛'], ['我不痛。']],
+    [['我', '无花果', '不要'], ['我不要无花果。']],
+    [['我', '不要', '无花果'], ['我不要无花果。']],
+    [['我', '要', '无花果'], ['我要无花果。']],
+    [['我', '要', '别针'], ['我要别针。']],
+    [['我', '要', '无糖茶'], ['我要无糖茶。']],
+    [['我', '要', '猫咪'], ['我要猫咪。']],
+    [['我', '要', '尿不湿'], ['我要尿不湿。']],
+    [['我', '没问题'], ['我没问题。']],
+    [['谢谢', '不客气'], ['谢谢，不客气。']],
+    [['妈妈', '不要', '吃药'], ['妈妈不要吃药。']],
+    [['我', '没有', '水'], ['我没有水。']],
+    [['我', '不', '想', '吃药'], ['我不想吃药。']],
+    [['我', '找', '不', '眼镜'], ['我找不到眼镜。']],
+    [['我', '找不到', '眼镜'], ['我找不到眼镜。']],
+    [['我', '听', '不', '清'], ['我听不清。']],
+    [['我', '睡', '不', '着'], ['我睡不着。']],
+    [['大声喊叫', '医生'], ['请叫医生。']],
+    [['呼喊', '医生'], ['叫医生。']],
+    [['水', '洒了'], ['水洒了。']]
+  ])('remains silent on clear expression %j', (labels, candidates) => {
+    expect(
+      evaluateClarificationHighlightSignal(toCards(labels), candidates)
+    ).toEqual({
+      shouldHighlight: false,
+      reason: null,
+      hintText: ''
+    });
+  });
+
+  test('detects homograph and custom non-negation object polarity-bypass candidates without misclassifying verbless homograph nouns', () => {
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '无花果']))
+    ).toEqual({
+      shouldHighlight: true,
+      reason: 'verbless-pair',
+      hintText: '只有人物和物品，建议点「一起澄清」确认动作'
+    });
+
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '不要', '无花果']), [
+        '我要无花果。'
+      ])
+    ).toEqual({
+      shouldHighlight: true,
+      reason: 'polarity-conflict',
+      hintText: '图卡含否定，建议先一起澄清核对意思'
+    });
+
+    expect(
+      evaluateClarificationHighlightSignal(toCards(['我', '不要', '无名果']), [
+        '无名果很好吃。'
+      ])
+    ).toEqual({
+      shouldHighlight: true,
+      reason: 'polarity-conflict',
+      hintText: '图卡含否定，建议先一起澄清核对意思'
+    });
+  });
 });

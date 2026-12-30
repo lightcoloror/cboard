@@ -19,7 +19,6 @@ import { finishFirstVisit } from '../App/App.actions';
 import Login from '../Account/Login';
 import SignUp from '../Account/SignUp';
 import ResetPassword from '../Account/ResetPassword';
-import CboardLogo from './CboardLogo/CboardLogo.component';
 import './WelcomeScreen.css';
 import { API_URL, GOOGLE_FIREBASE_WEB_CLIENT_ID } from '../../constants';
 import {
@@ -43,13 +42,12 @@ const styles = theme => ({
   root: {},
   WelcomeScreen: {
     height: '100%',
-    padding: '1.5rem',
+    boxSizing: 'border-box',
+    padding: 'clamp(12px, 4vw, 24px)',
     position: 'relative',
     color: '#eceff1',
     overflow: 'auto',
-    backgroundColor:
-      'linear-gradient(to right, rgb(45, 22, 254), rgb(141, 92, 255))',
-    background: `url(${backgroundImage}) no-repeat center center fixed, linear-gradient(to right, rgb(45, 22, 254), rgb(141, 92, 255))`,
+    background: `url(${backgroundImage}) no-repeat center center, linear-gradient(to right, #2d16ba, #5933b2)`,
     backgroundSize: 'cover'
   }
 });
@@ -230,9 +228,7 @@ export class WelcomeScreen extends Component {
               <CloseIcon />
             </IconButton>
           )}
-          <div className="WelcomeScreen__logo">
-            <CboardLogo />
-          </div>
+          <h1 className="WelcomeScreen__logo">图语家</h1>
           {cloudTrialEnabled && (
             <div
               className="WelcomeScreen__cloud-trial"
@@ -280,7 +276,8 @@ export class WelcomeScreen extends Component {
 
                 {!isElectron() && (
                   <FacebookLoginButton
-                    style={SocialBtnStyle}
+                    style={{ ...SocialBtnStyle, background: '#19488d', color: '#fff' }}
+                    activeStyle={{ background: '#143975' }}
                     className="WelcomeScreen__button WelcomeScreen__button--facebook"
                     onClick={this.handleFacebookLoginClick}
                   >
@@ -304,11 +301,6 @@ export class WelcomeScreen extends Component {
               <Button
                 className="WelcomeScreen__button WelcomeScreen__button--skip"
                 onClick={onClose || finishFirstVisit}
-                style={{
-                  color: '#fff',
-                  margin: '1em auto 0 auto',
-                  textShadow: '0px 0px 6px black'
-                }}
               >
                 本地使用（下次再说）
               </Button>
@@ -317,11 +309,6 @@ export class WelcomeScreen extends Component {
                 <Button
                   className="WelcomeScreen__button WelcomeScreen__button--skip"
                   onClick={finishFirstVisit}
-                  style={{
-                    color: '#fff',
-                    margin: '1em auto 0 auto',
-                    textShadow: '0px 0px 6px black'
-                  }}
                 >
                   <FormattedMessage {...messages.skipForNow} />
                 </Button>

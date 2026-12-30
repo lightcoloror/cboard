@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import { matchTextToCommunicationTiles } from './symbolMatching';
 import { buildCommunicationTileCatalog } from './symbolMatching';
 import { getLocalPictogramCandidates } from './pictogramSemantics';
@@ -37,7 +38,7 @@ function createDiagnosticItem(match) {
   const catalogItem = match && match.tile;
   const tile = catalogItem && catalogItem.tile;
   const label = catalogItem
-    ? catalogItem.displayLabel || tile.label || tile.vocalization
+    ? catalogItem.displayLabel || tile.label || getCommunicationMatchingVocalization(tile)
     : '';
 
   return {

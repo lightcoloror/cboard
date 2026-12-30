@@ -74,6 +74,7 @@ const BoardShare = ({
   isLogged,
   fullScreen,
   onShareClick,
+  visibleLabel,
   onShareClose,
   publishBoard,
   onCopyLink
@@ -82,6 +83,7 @@ const BoardShare = ({
     <IconButton
       label={label}
       disabled={disabled || open}
+      visibleLabel={visibleLabel}
       onClick={onShareClick}
     >
       <ShareIcon />
@@ -228,6 +230,7 @@ BoardShare.propTypes = {
   url: PropTypes.string.isRequired,
   onShareClose: PropTypes.func,
   onShareClick: PropTypes.func.isRequired,
+  visibleLabel: PropTypes.string,
   onCopyLink: PropTypes.func.isRequired
 };
 

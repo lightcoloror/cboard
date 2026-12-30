@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import {
   getReceiverMatchConfidence,
   isUnverifiedManualReceiverPicture,
@@ -86,7 +87,7 @@ function getReviewItemLabel(item) {
 
   return String(
     (candidate && candidate.displayLabel) ||
-      (tile && (tile.label || tile.vocalization)) ||
+      (tile && (tile.label || getCommunicationMatchingVocalization(tile))) ||
       (item && item.token) ||
       ''
   ).trim();
@@ -139,6 +140,7 @@ function buildReceiverRevisionSnapshot(items) {
             }
           : null;
 
+      const matchingVocalization = getCommunicationMatchingVocalization(tile);
       const image = String(tile.image || '').trim();
       const attribution =
         getPictogramAttribution(candidate) || getPictogramAttribution(tile);
@@ -146,8 +148,8 @@ function buildReceiverRevisionSnapshot(items) {
         id: String(candidate.id || '').trim(),
         label: getReviewItemLabel(item),
         ...(image && !image.startsWith('data:') ? { image } : {}),
-        ...(tile.vocalization
-          ? { vocalization: String(tile.vocalization) }
+        ...(matchingVocalization
+          ? { vocalization: String(matchingVocalization) }
           : {}),
         ...(tile.keyPath ? { keyPath: tile.keyPath } : {}),
         ...(tile.backgroundColor

@@ -4,6 +4,7 @@ import CareTrialApprovals from './CareTrialApprovals';
 import CareTrialRequest from './CareTrialRequest';
 import CareCommerce from './CareCommerce';
 import { API_URL } from '../../constants';
+import { ECONOMY, OFFLINE, readRuntimeTier } from '../../common/communicationSupport/runtimeTier';
 import { getStore } from '../../store';
 import history from '../../history';
 import { logout } from '../Account/Login/Login.actions';
@@ -163,21 +164,53 @@ export const runtime = {
       e.status = 401;
       throw e;
     }
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const tier = readRuntimeTier();
+    if (tier === OFFLINE) throw Object.assign(new Error('设备已离线'), { code: 'OFFLINE' });
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const startup = path === '/care/context' ||
+      (path === '/care/profiles' && (method || 'GET') === 'GET');
+    const budget = startup && tier === ECONOMY ? 3000 : 20000;
+    let timeout;
     try {
-      const response = await fetch(API_URL.replace(/\/$/, '') + path, {
+      // Both bootstrap reads must settle even if the network hint is stale
+      // and this WebView's fetch silently ignores its AbortSignal.
+      const deadline = startup || !controller ? new Promise((_, reject) => {
+        timeout = setTimeout(() => {
+          reject(Object.assign(new Error('连接超时'), { code: 'ETIMEDOUT' }));
+          controller?.abort();
+        }, budget);
+      }) : null;
+      if (!deadline) timeout = setTimeout(() => controller.abort(), budget);
+      const request = fetch(API_URL.replace(/\/$/, '') + path, {
         method,
-        signal: controller.signal,
+        signal: controller?.signal,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${who.token}`
         },
         ...(body ? { body: JSON.stringify(body) } : {})
       });
+      const response = deadline ? await Promise.race([request, deadline]) : await request;
+      // A 401 is conclusive as soon as the headers arrive. Waiting for a
+      // stalled or invalid JSON body first can leave the revoked session active.
+      if (response.status === 401) {
+        const current = identity();
+        if (current?.id === who.id && current?.token === who.token) {
+          try {
+            await runtime.logout();
+          } catch (_) {
+            // A local logout error is not a transport error eligible for
+            // cached access. Keep the server's authoritative denial.
+            throw Object.assign(new Error('登录状态已失效'), { status: 401 });
+          }
+          const active = identity();
+          if (!active || (active.id === who.id && active.token === who.token))
+            history.replace('/login-signup');
+        }
+      }
       let data;
       try {
-        data = await response.json();
+        data = deadline ? await Promise.race([response.json(), deadline]) : await response.json();
       } catch (_) {
         const e = new Error('服务响应格式异常，请稍后重试');
         e.status = response.status;
@@ -185,23 +218,12 @@ export const runtime = {
         throw e;
       }
       if (!response.ok) {
-        const e = new Error(data.code || '连接失败');
+        const e = new Error(data?.code || '连接失败');
         e.status = response.status;
         e.data = data;
         throw e;
       }
       return data;
-    } catch (error) {
-      const current = identity();
-      if (
-        error.status === 401 &&
-        current?.id === who.id &&
-        current?.token === who.token
-      ) {
-        await runtime.logout();
-        history.replace('/login-signup');
-      }
-      throw error;
     } finally {
       clearTimeout(timeout);
     }
@@ -321,9 +343,9 @@ export const runtime = {
             await runtime.speak(value, options?.rate);
             return { ok: true, message: '播报完成' };
           } catch (error) {
-            return error.name === 'AbortError'
+            return error?.name === 'AbortError'
               ? stopped()
-              : { ok: false, reason: 'provider', message: error.message };
+              : { ok: false, reason: 'provider', message: error?.message || '播报失败' };
           }
         }
       },

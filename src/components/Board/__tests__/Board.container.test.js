@@ -45,6 +45,28 @@ const createState = (boards, syncMeta = {}) => ({
 });
 
 describe('Board.container', () => {
+  test.each([
+    [[], '不要'],
+    [[{ id: 'i', label: '我' }], '不']
+  ])('uses the appropriate tile feedback for output %j', (output, text) => {
+    const speak = jest.fn();
+    const changeOutput = jest.fn();
+    const board = new BoardContainer({
+      clickSymbol: jest.fn(),
+      intl: { messages: {} },
+      navigationSettings: {},
+      output,
+      speak,
+      changeOutput
+    });
+    const tile = { id: 'no', label: '不', vocalization: '不要', standaloneVocalization: true };
+
+    board.handleTileClick(tile);
+
+    expect(speak).toHaveBeenCalledWith(text);
+    expect(changeOutput).toHaveBeenCalledWith([...output, tile]);
+  });
+
   describe('mapStateToProps', () => {
     describe('active board handling', () => {
       it('returns undefined for active board that is soft-deleted', () => {
@@ -281,4 +303,73 @@ describe('Board.container', () => {
       );
     });
   });
+});
+
+test('a real first card uses its own voice callback and still appends exactly once', () => {
+  const speak = jest.fn();
+  const onEnd = jest.fn();
+  const changeOutput = jest.fn();
+  const instance = new BoardContainer({
+    clickSymbol: jest.fn(), intl: { messages: {} }, navigationSettings: {},
+    output: [], speak, changeOutput
+  });
+  const tile = { id: 'yes', label: '是' };
+  instance.handleTileClick(tile, onEnd);
+  expect(speak).toHaveBeenCalledWith('是', onEnd, { preferStatic: true });
+  expect(onEnd).not.toHaveBeenCalled();
+  expect(changeOutput.mock.calls).toEqual([[[tile]]]);
+  speak.mock.calls[0][1]();
+  expect(onEnd).toHaveBeenCalledTimes(1);
+});
+
+test('quiet and edit paths cannot fake a successful spoken tap', () => {
+  const onEnd = jest.fn();
+  const speak = jest.fn();
+  const instance = new BoardContainer({
+    clickSymbol: jest.fn(), intl: { messages: {} }, navigationSettings: { quietBuilderMode: true },
+    output: [], speak, changeOutput: jest.fn()
+  });
+  instance.handleTileClick({ id: 'yes', label: '是' }, onEnd);
+  instance.state.isSelecting = true;
+  instance.toggleTileSelect = jest.fn();
+  instance.handleTileClick({ id: 'yes', label: '是' }, onEnd);
+  expect(speak).not.toHaveBeenCalled();
+  expect(onEnd).not.toHaveBeenCalled();
+});
+
+test('never writes projected, stale, duplicate or incomplete layout ids back into a board', () => {
+  const tiles = [{ id: 'water' }, { id: 'rest' }];
+  const board = { id: 'root', tiles };
+  const updateBoard = jest.fn();
+  const replaceBoard = jest.fn();
+  const instance = new BoardContainer({ board, updateBoard, replaceBoard, navigationSettings: {} });
+  instance.saveApiBoardOperation = jest.fn();
+  instance.updateIfFeaturedBoard = next => next;
+  const apply = (...ids) => instance.handleLayoutChange(ids.map((i, x) => ({ i, x, y: 0 })));
+  apply('water', 'device_private_guide_photo', 'rest');
+  apply('water', 'stale');
+  apply('water', 'water');
+  apply('water');
+  expect(replaceBoard).not.toHaveBeenCalled();
+  expect(updateBoard).not.toHaveBeenCalled();
+  expect(instance.saveApiBoardOperation).not.toHaveBeenCalled();
+  apply('rest', 'water');
+  expect(updateBoard.mock.calls).toEqual([[{ ...board, tiles: [tiles[1], tiles[0]] }]]);
+  expect(instance.saveApiBoardOperation).toHaveBeenCalledTimes(1);
+});
+
+test('a private photo is voiced locally without copying its bytes to the draft or sending its label to click analytics', () => {
+  const clickSymbol = jest.fn();
+  const speak = jest.fn();
+  const changeOutput = jest.fn();
+  const instance = new BoardContainer({
+    clickSymbol, speak, changeOutput, output: [], intl: { messages: {} }, navigationSettings: {}
+  });
+  const card = { id: 'local', boardId: 'root', label: '杯子', scope: 'device-private' };
+  const tile = { ...card, image: 'data:image/png;base64,TEST' };
+  instance.handleTileClick(tile);
+  expect(clickSymbol).not.toHaveBeenCalled();
+  expect(speak).toHaveBeenCalledWith('杯子');
+  expect(changeOutput).toHaveBeenCalledWith([card]);
+  expect(tile.image).toContain('TEST');
 });

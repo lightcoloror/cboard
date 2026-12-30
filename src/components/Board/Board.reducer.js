@@ -469,7 +469,7 @@ function boardReducer(state = initialState, action) {
           newBoard = {
             ...newBoard,
             id: action.board.id,
-            lastEdited: action.board.lastEdited
+              lastEdited: action.keepPending ? board.lastEdited : action.board.lastEdited
           };
         }
 
@@ -505,7 +505,8 @@ function boardReducer(state = initialState, action) {
         boards: finalBoards,
         syncMeta: createdBoard
           ? setSyncMeta(newSyncMeta, action.board.id, {
-              status: createdStillPending
+              ...(action.keepPending && state.syncMeta[action.boardId]),
+              status: action.keepPending || createdStillPending
                 ? SYNC_STATUS.PENDING
                 : SYNC_STATUS.SYNCED
             })

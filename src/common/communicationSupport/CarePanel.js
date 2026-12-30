@@ -6,6 +6,8 @@ import { exportCareDeviceArchive } from './careDeviceArchive';
 import { careErrorMessage } from './careErrors';
 import { encryptPrivateArchive } from './privateArchiveEncryption';
 import CareOfflineImport from './CareOfflineImport';
+import CareHandoffPanel from './CareHandoffPanel';
+import { undoCareMove } from './careHandoff';
 
 // UI primitives and device APIs are supplied by each client. No patient content
 // is copied into the old global CBoard settings or guest library.
@@ -28,6 +30,7 @@ export default function CarePanel({ runtime, ui }) {
   const [invitations, setInvitations] = useState([]);
   const [audit, setAudit] = useState([]);
   const [boardId, setBoardId] = useState('default');
+  const [lastMove, setLastMove] = useState(null);
   const [boardName, setBoardName] = useState('');
   const [migration, setMigration] = useState(null);
   const [funding, setFunding] = useState([]);
@@ -149,6 +152,7 @@ export default function CarePanel({ runtime, ui }) {
           setMigration(null);
           setLabel('');
           setBoardName('');
+          setLastMove(null);
           setFavoriteText('');
           setArchivePassword('');
           setDelegationLimit('');
@@ -203,6 +207,7 @@ export default function CarePanel({ runtime, ui }) {
     const fundingEnabled = runtime.funding && runtime.fundingEnabled !== false;
     setChosenFunding(fundingEnabled ? runtime.funding(profile.id) : null);
     setBoardId('default');
+    setLastMove(null);
     const who = runtime.identity();
     if (!who) throw new Error('请先登录');
     if (runtime.selectProfile) await runtime.selectProfile(profile);
@@ -241,13 +246,16 @@ export default function CarePanel({ runtime, ui }) {
     }
   }
   async function saveTile(tile) {
+    const target = engine.current;
     const tileId = tile ? tile.id : await runtime.newId();
     const value = { ...(tile ? tile.value : {}), label: label.trim() };
     if (!value.label) throw new Error('请输入图卡文字');
-    await engine.current.edit('tile', tileId, value);
-    if (!tile) await appendToBoard(tileId);
-    setLabel('');
-    await engine.current.sync();
+    if (target !== engine.current) return false;
+    if (tile)
+      await target.edit('tile', tileId, value, 'put', { baseVersion: tile.version });
+    else await target.addBoardTile(boardId, tileId, value);
+    if (target === engine.current) setLabel('');
+    await target.sync();
   }
   async function claimTrial(family) {
     await run(async () => {
@@ -320,25 +328,18 @@ export default function CarePanel({ runtime, ui }) {
   }
   async function photo() {
     if (!label.trim()) throw new Error('先输入图片对应的表达文字');
+    const target = engine.current;
     const asset = await runtime.chooseImage();
-    if (!asset) return;
+    if (!asset) return false;
     const mediaId = await runtime.newId();
-    await engine.current.addMedia({ ...asset, mediaId });
     const tileId = await runtime.newId();
-    await engine.current.edit('tile', tileId, { label: label.trim(), mediaId });
-    await appendToBoard(tileId);
-    setLabel('');
-    await engine.current.sync();
-  }
-  async function appendToBoard(tileId) {
-    const board = engine.current.view().resources[`board:${boardId}`];
-    const value = board?.value || { name: '常用图板', tileIds: [] };
-    await engine.current.edit('board', boardId, {
-      ...value,
-      tileIds: [...new Set([...value.tileIds, tileId])]
-    });
+    if (target !== engine.current) return false;
+    await target.addBoardTile(boardId, tileId, { label: label.trim(), mediaId }, { ...asset, mediaId });
+    if (target === engine.current) setLabel('');
+    await target.sync();
   }
   const permissions = data?.permissions || [];
+  const patient = (data?.relationship || active?.relationship)?.role === 'patient';
   const canEdit = permissions.includes('library.edit') && !data?.locked;
   const canModifyFavorite = item =>
     Boolean(
@@ -527,8 +528,8 @@ export default function CarePanel({ runtime, ui }) {
       {active && data && (
         <Box>
           <Text>
-            {active.name} · 待同步 {data.queue.length} · 冲突{' '}
-            {data.conflicts.length}
+            {active.name} · 待同步 {data.queue.length}
+            {!patient && ' · 冲突 ' + data.conflicts.length}
           </Text>
           <Text>
             当前本人身份：
@@ -623,6 +624,10 @@ export default function CarePanel({ runtime, ui }) {
             <Text>此档案已锁定。联网核验权限后才能继续使用。</Text>
           ) : (
             <Box>
+              {!patient && (
+                <CareHandoffPanel key={active.id} ui={ui} runtime={runtime}
+                  engine={engine.current} data={data} canEdit={canEdit} busy={busy} run={run} />
+              )}
               {permissions.includes('preferences.edit') && (
                 <Box>
                   <Text>患者默认字号（设备可单独调整）</Text>
@@ -791,6 +796,16 @@ export default function CarePanel({ runtime, ui }) {
                   <Button disabled={busy} onClick={() => run(photo)}>
                     选择个人图片并添加图卡
                   </Button>
+                  {lastMove?.boardId === boardId && (
+                    <Button disabled={busy} onClick={() => run(async () => {
+                      const target = engine.current;
+                      await undoCareMove(target, lastMove);
+                      if (target === engine.current) setLastMove(null);
+                      await target.sync();
+                    })}>
+                      撤销这次移动
+                    </Button>
+                  )}
                 </Box>
               )}
               {runtime.saveArchive && !data?.locked && (
@@ -960,19 +975,22 @@ export default function CarePanel({ runtime, ui }) {
                         disabled={busy}
                         onClick={() =>
                           run(async () => {
+                            const target = engine.current;
                             if (
                               !(await runtime.confirm(
                                 '删除这张图卡？联网后将同步到其他设备。'
                               ))
                             )
                               return;
-                            await engine.current.edit(
+                            if (target !== engine.current) return false;
+                            await target.edit(
                               'tile',
                               tile.id,
                               null,
-                              'delete'
+                              'delete',
+                              { baseVersion: tile.version }
                             );
-                            await engine.current.sync();
+                            await target.sync();
                           })
                         }
                       >
@@ -983,16 +1001,19 @@ export default function CarePanel({ runtime, ui }) {
                         onClick={() =>
                           run(async () => {
                             const ids = tiles.map(t => t.id);
+                            const move = { boardId, left: ids[index - 1], right: ids[index] };
+                            const target = engine.current;
                             [ids[index - 1], ids[index]] = [
                               ids[index],
                               ids[index - 1]
                             ];
-                            await engine.current.edit('board', boardId, {
+                            await target.edit('board', boardId, {
                               ...(boards.find(b => b.id === boardId)?.value ||
                                 {}),
                               tileIds: ids
-                            });
-                            await engine.current.sync();
+                            }, 'put', { baseVersion: data.resources['board:' + boardId]?.version || 0 });
+                            if (target === engine.current) setLastMove(move);
+                            await target.sync();
                           })
                         }
                       >
@@ -1072,7 +1093,7 @@ export default function CarePanel({ runtime, ui }) {
                   )}
                 </Box>
               ))}
-              {data.conflicts.map(c => (
+              {!patient && data.conflicts.map(c => (
                 <Box key={c.operation.operationId}>
                   <Text>
                     同步冲突：
@@ -1116,7 +1137,7 @@ export default function CarePanel({ runtime, ui }) {
                         })
                       }
                     >
-                      采用本机并重新提交
+                      {c.operation.kind === 'handoff' ? '另存本机留言，保留两条' : '采用本机并重新提交'}
                     </Button>
                   )}
                 </Box>

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const { once } = require('node:events');
 const path = require('node:path');
-const { parseArgs } = require('node:util');
+const { parseArgs, stripVTControlCharacters } = require('node:util');
 const mime = require('mime-types');
 
 const root = path.resolve(__dirname, '..');
@@ -17,6 +17,8 @@ const sizes = {
   stable: [[360, 640], [390, 844], [768, 1024], [1024, 768], [1280, 800]]
 };
 const motionNames = ['express', 'generate', 'keyboard', 'receive', 'voice'];
+const mandarinClip = /\/audio\/zh-CN\/[^/]+\.mp3$/;
+const staticSpeechFailure = '离线语音暂时播不出来，先直接给对方看大字。';
 const betaTests = [
   'src/constants.api.test.js',
   'src/providers/SpeechProvider/__tests__/tts.lifecycle.test.js',
@@ -76,25 +78,77 @@ function button(context, name) {
   return context.getByRole('button', { name, exact: true });
 }
 
-function welcomeDialog(page) {
-  return page.getByRole('dialog', { name: '欢迎使用图语家', exact: true });
+const modeSwitch = page => page.locator('.Board__coreModeSwitch');
+const direction = page => page.locator('.Board__directionBtn');
+const firstGuide = page => page.locator('.BoardTour[data-step="first"]');
+
+async function checkFirstTap(page, expect) {
+  const guide = firstGuide(page);
+  await expect(guide).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.Tile--guide .GuideHand')).toBeVisible();
+  await expect(button(guide, '再听一遍')).toBeVisible();
+  await expect(button(guide, '先不用了')).toBeVisible();
+  const audit = await page.evaluate(() => {
+    const controls = document.querySelectorAll(
+      '.Board__zoneABar button,.BoardTour button,.Tile--guide'
+    );
+    const stroke = getComputedStyle(document.querySelector('.Tile--guide .TileShape'), '::before');
+    return {
+      stroke: stroke.borderTopWidth,
+      controls: Array.from(controls, element => {
+        const rect = element.getBoundingClientRect();
+        return {
+          width: rect.width, height: rect.height,
+          icon: Boolean(element.querySelector('svg,img')),
+          font: parseFloat(getComputedStyle(element.querySelector('.Symbol__label') || element.querySelector('span') || element).fontSize)
+        };
+      })
+    };
+  });
+  assert.equal(audit.stroke, '4px');
+  assert.equal(audit.controls.length, 7);
+  for (const item of audit.controls) {
+    assert(item.width >= 56 && item.height >= 56 && item.icon && item.font >= 22,
+      '首开控件尺寸、字号或图形不符合要求 ' + JSON.stringify(item));
+  }
 }
 
 async function openBoard(page, base, expect) {
   await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
-  const tour = page.locator('[data-action="skip"],[data-test-id="button-close"]');
-  if (await tour.first().isVisible()) await tour.first().click();
-  const welcome = welcomeDialog(page);
-  await expect(welcome).toBeVisible();
-  await press(page, button(welcome, '开始使用'));
-  await expect(welcome).toBeHidden();
+  await expect(direction(page)).toBeVisible();
+  await checkFirstTap(page, expect);
+  await press(page, button(firstGuide(page), '先不用了'));
+  await expect(firstGuide(page)).toHaveCount(0);
+  // Redux updates the screen before its queued IndexedDB write finishes.
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('cboard');
+      request.onupgradeneeded = () => request.transaction.abort();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }).catch(() => null);
+    if (!db) return false;
+    try {
+      return await new Promise(resolve => {
+        const request = db.transaction('cboard_store').objectStore('cboard_store').get('persist:root');
+        request.onsuccess = () => {
+          const root = JSON.parse(request.result || '{}');
+          const app = JSON.parse(root.app || '{}');
+          resolve(app.liveHelp?.isRootBoardTourEnabled === false);
+        };
+        request.onerror = () => resolve(false);
+      });
+    } finally {
+      db.close();
+    }
+  }), { timeout: 10000 }).toBe(true);
 }
 
 async function reloadBoard(page, expect) {
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
-  await expect(welcomeDialog(page)).toHaveCount(0);
+  await expect(direction(page)).toBeVisible();
+  await expect(firstGuide(page)).toHaveCount(0);
 }
 
 async function checkLayout(page, expect) {
@@ -115,25 +169,24 @@ function press(page, locator) {
 }
 
 async function core(page, base, expect, check, label) {
-  await check(label + ' 首次欢迎层与关闭记忆', async () => {
+  await check(label + ' 首次直达表达、首卡提示与退出记忆', async () => {
     await openBoard(page, base, expect);
     await reloadBoard(page, expect);
-    return { visibleOnFirstVisit: true, dismissedByStart: true, visibleAfterReload: false };
+    return { directToCards: true, dismissedByExit: true, visibleAfterReload: false };
   });
   await check(label + ' 初始布局', () => checkLayout(page, expect));
-  const tabs = page.getByRole('navigation', { name: '沟通方式' });
-  const express = button(tabs, /^TA 点图/);
-  const receive = button(tabs, /^我说/);
-  await check(label + ' 刷新保留选中 Tab', async () => {
-    await press(page, express);
-    await expect(express).toHaveAttribute('aria-pressed', 'true');
+  await check(label + ' 刷新保留家属接收模式并可切回表达', async () => {
+    await expect(page.locator('.Board--expressMode')).toBeVisible();
+    await press(page, direction(page));
+    await expect(page.locator('.Board--receiveMode')).toBeVisible();
     await reloadBoard(page, expect);
-    await expect(express).toHaveAttribute('aria-pressed', 'true');
-    await expect(receive).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.Board--receiveMode')).toBeVisible();
+    await press(page, direction(page));
+    await expect(page.locator('.Board--expressMode')).toBeVisible();
     await checkLayout(page, expect);
   });
   await check(label + ' 输入家属原话生成图卡', async () => {
-    await press(page, receive);
+    await press(page, direction(page));
     for (const phrase of ['想喝水', '要喝牛奶', '想要苹果', '头疼', '开心', '渴']) {
       await expect(button(page.locator('.CommunicationSupportPanel__examples'), phrase)).toHaveCount(0);
     }
@@ -232,6 +285,7 @@ async function probeBrowser(base, channel, check, report) {
     await check('微信 UA 引导条与关闭记忆', async () => {
       await withPage(360, 640, { userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile MicroMessenger/8.0.50' }, async page => {
         await openBoard(page, base, expect);
+        await direction(page).tap();
         const banner = page.locator('.WeChatGuidance__banner');
         await expect(banner).toContainText('在浏览器打开');
         await button(banner, '关闭微信提示').tap();
@@ -251,6 +305,7 @@ async function probeBrowser(base, channel, check, report) {
           engine.getVoices = () => [voice];
           engine.cancel = () => {};
           engine.speak = utterance => setTimeout(() => {
+            utterance.onstart?.();
             if (window.gateSpeechFails) {
               utterance.onerror({ error: 'audio-busy' });
             } else {
@@ -264,37 +319,70 @@ async function probeBrowser(base, channel, check, report) {
         await openBoard(page, base, expect);
         await button(page, '紧急求助').tap();
         const dialog = page.getByRole('dialog', { name: '紧急求助' });
-        const speak = dialog.getByRole('button', { name: /^朗读紧急短句/ }).first();
+        const speak = dialog.getByRole('button', { name: /^显示并朗读紧急短句/ }).first();
         const banner = page.locator('.Board__speechNotice');
         await speak.tap();
         await expect.poll(() => page.evaluate(() => window.gateSpeechCompletions)).toBe(1);
-        await expect(page.getByText(/暂时无法播放声音/)).toHaveCount(0);
+        await expect(banner).toHaveCount(0);
+        await page.route(mandarinClip, route => route.fulfill({ status: 404 }));
         await page.evaluate(() => { window.gateSpeechFails = true; });
         await speak.tap();
-        await expect(banner).toContainText('暂时无法播放声音');
+        await expect(banner).toContainText(staticSpeechFailure);
+        await expect(dialog.getByRole('status').filter({ hasText: staticSpeechFailure })).toBeVisible();
         await page.evaluate(() => { window.gateSpeechFails = false; });
         await speak.tap();
         await expect.poll(() => page.evaluate(() => window.gateSpeechCompletions)).toBe(2);
-        await expect(page.getByText(/暂时无法播放声音/)).toHaveCount(0);
+        await expect(banner).toHaveCount(0);
         assert.deepEqual(errors, []);
       });
       return { speechBackend: 'browser Web Speech API fixture', successfulCompletions: 2 };
     });
 
-    await check('无语音合成时主动播报给出安静提示且无 pageerror', async () => {
-      await withPage(360, 640, {}, async (page, errors) => {
-        await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
+    await check('无语音合成时离线朗读、急救与句栏失败提示可见，访客零云朗读请求', async () => {
+      await withPage(360, 640, {}, async (page, errors, requests) => {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true });
+          window.gateStaticCompletions = 0;
+          const start = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function (...args) {
+            if (this.buffer?.duration > 0.05) {
+              this.addEventListener('ended', () => { window.gateStaticCompletions++; }, { once: true });
+            }
+            return start.apply(this, args);
+          };
+        });
         try {
           await openBoard(page, base, expect);
           assert.equal(await page.evaluate(() => window.speechSynthesis === undefined), true);
-          await expect(page.locator('.Board__speechNotice')).toBeHidden();
+          const banner = page.locator('.Board__speechNotice');
+          await expect(banner).toHaveCount(0);
           await button(page, '紧急求助').tap();
           const dialog = page.getByRole('dialog', { name: '紧急求助' });
-          await dialog.getByRole('button', { name: /^朗读紧急短句/ }).first().tap();
-          await expect(dialog.locator('[role="status"]')).toBeVisible();
+          const speak = button(dialog, '显示并朗读紧急短句：帮帮我');
+          const clipResponse = page.waitForResponse(response =>
+            mandarinClip.test(new URL(response.url()).pathname) && response.ok());
+          await Promise.all([clipResponse, speak.tap()]);
+          await expect.poll(() => page.evaluate(() => window.gateStaticCompletions)).toBe(1);
+          await expect(banner).toHaveCount(0);
+          const largeText = dialog.getByRole('status').filter({ hasText: /^帮帮我$/ });
+          await expect(largeText).toBeVisible();
+          await page.route(mandarinClip, route => route.fulfill({ status: 404 }));
+          await speak.tap();
+          await expect(dialog.getByText(staticSpeechFailure)).toBeVisible();
+          const stop = button(dialog, '停止播报');
+          await expect(stop).toBeEnabled();
+          await stop.tap();
+          await expect(dialog.getByText('已立即停止播报，急救大字保持显示')).toBeVisible();
+          await expect(largeText).toBeVisible();
           await button(dialog, '返回沟通').tap();
-          await expect(page.locator('.Board__speechNotice')).toContainText('暂时无法播放声音');
+
+          const { boardTile } = require('../e2e/helpers/board-navigator.cjs');
+          await expect(page.locator('.Board--expressMode')).toBeVisible();
+          await boardTile(page, '是', false).tap();
+          await button(page.locator('.Board__output'), '播报当前句').tap();
+          await expect(banner).toContainText(staticSpeechFailure);
           await checkLayout(page, expect);
+          assert.deepEqual(requests.filter(url => /\/gpt\/communication\/(?:health|speech)(?:\/|$)/.test(url)), []);
         } finally {
           assert.deepEqual(errors, [], '无 speechSynthesis 场景发生 pageerror');
         }
@@ -313,12 +401,18 @@ async function probeBrowser(base, channel, check, report) {
             Object.defineProperty(navigator, 'connection', { value: connection, configurable: true }),
           { effectiveType, saveData });
           await openBoard(page, base, expect);
-          const icons = page.locator('.CommunicationSupportPanel__tabs .ProgressiveActionIcon');
-          await expect(icons.locator('svg:visible')).toHaveCount(2);
+          await expect(direction(page).locator('svg').first()).toBeVisible();
+          await page.locator('#btnBoardMenu').tap();
+          await page.getByRole('button', { name: /^展开句子工具/ }).tap();
+          const segments = modeSwitch(page).locator('.ExpressImeSwitch__seg');
+          await expect(segments).toHaveCount(2);
+          for (const segment of await segments.all()) {
+            await expect(segment.locator('svg:visible').first()).toBeVisible();
+          }
           // Let queued idle callbacks run before asserting no animated resource was requested.
           await page.evaluate(() => new Promise(resolve => requestIdleCallback(() =>
             requestIdleCallback(resolve, { timeout: 500 }), { timeout: 500 })));
-          await expect(icons.and(page.locator('[data-icon-layer="static"]'))).toHaveCount(2);
+          await expect(segments.locator('img, video')).toHaveCount(0);
           assert.deepEqual(requests.filter(url => url.startsWith('/action-motion/')), []);
         });
       });
@@ -337,6 +431,7 @@ async function probeBrowser(base, channel, check, report) {
 
 function scanBuild() {
   const index = fs.readFileSync(path.join(build, 'index.html'), 'utf8');
+  assert.doesNotMatch(index, /googletagmanager\.com|gtag\.js/i);
   const resources = [...index.matchAll(/\b(?:src|href|srcset|poster|data|action)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
     .map(match => match[1] ?? match[2] ?? match[3])
     .filter(value => /(?:^|[\s,])http:\/\//i.test(value));
@@ -357,10 +452,14 @@ async function main() {
     channel: { type: 'string', default: 'beta' },
     'skip-build': { type: 'boolean' },
     'skip-e2e': { type: 'boolean' },
+    'full-local-e2e': { type: 'boolean' },
     'output-dir': { type: 'string', default: 'release-gate-output' }
   } });
   const { channel } = values;
   assert(Object.hasOwn(sizes, channel), '--channel 必须为 beta 或 stable');
+  const fullLocal = Boolean(values['full-local-e2e']);
+  assert(!fullLocal || (channel === 'stable' && !values['skip-e2e']),
+    '--full-local-e2e 仅用于 stable，不能同时跳过 E2E');
   const out = path.resolve(values['output-dir']);
   const report = {
     channel, startedAt: new Date().toISOString(), skipBuild: Boolean(values['skip-build']),
@@ -381,14 +480,17 @@ async function main() {
   };
   const heartbeat = setInterval(() => console.log('[release-gate] 检查进行中'), 15000);
   try {
+    if (channel === 'beta') {
+      await check('图标透明背景', () => runCommand(process.execPath, ['scripts/check-symbol-transparency.cjs']));
+    }
     await check('应用单测（' + (channel === 'beta' ? '定向' : '全量') + '）', async () => {
       const cracoPackage = require.resolve('@craco/craco/package.json');
       const craco = path.resolve(path.dirname(cracoPackage), require(cracoPackage).bin.craco);
-      await runCommand(process.execPath, [craco, 'test', '--watchAll=false', '--runInBand',
+      await runCommand(process.execPath, [craco, 'test', '--watchAll=false', '--maxWorkers=2',
         ...(channel === 'beta' ? ['--runTestsByPath', ...betaTests] : [])], { ...process.env, CI: 'true' });
     });
     await check('全图库完整性', () => runCommand(process.execPath, ['--test', 'scripts/symbol-profiles.test.cjs']));
-    await check('发布包与旧 SW 缓存回退测试', () => runCommand(process.execPath, ['--test', 'scripts/build-release.test.cjs']));
+    await check('发布包与旧 SW 缓存回退测试', () => runCommand(process.execPath, ['--test', 'scripts/build-release.test.cjs', 'scripts/verify-predeploy.test.cjs']));
     const usableBuild = values['skip-build'] || await check('生产构建', () => {
       const env = { ...process.env, REACT_APP_RELEASE_CHANNEL: channel, BUILD_PATH: build };
       return process.platform === 'win32'
@@ -396,7 +498,11 @@ async function main() {
         : runCommand('npm', ['run', 'build'], env);
     });
     if (usableBuild) {
-      await check('生产静态扫描', scanBuild);
+      await check('生产静态扫描', async () => {
+        await runCommand(process.execPath, ['scripts/verify-predeploy.cjs'],
+          { ...process.env, BUILD_PATH: build });
+        return scanBuild();
+      });
       await check('发布产物身份', () => {
         report.artifact = JSON.parse(fs.readFileSync(path.join(build, 'version.json'), 'utf8'));
         assert.match(report.artifact.commit, /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i);
@@ -424,14 +530,22 @@ async function main() {
         }
       }
       if (channel === 'stable') {
-        const name = '双向沟通 E2E（轨 1）';
+        const name = fullLocal ? '双向沟通 E2E（全量本地串行）' : '双向沟通 E2E（轨 1）';
         if (values['skip-e2e']) report.checks.push({ name, status: 'SKIP', details: '--skip-e2e' });
         else {
           const e2eOut = path.join(out, 'bidirectional-e2e');
           await check(name, async () => {
             try {
-              await runCommand(process.execPath, ['e2e/run-e2e.cjs', '--mode', 'core',
-                '--build-dir', build, '--output-dir', e2eOut]);
+              // The full standalone runner supports an optional remote judge.
+              // The local gate never sends the blind packet outside this machine.
+              const env = { ...process.env };
+              delete env.E2E_JUDGE_URL;
+              delete env.E2E_JUDGE_TOKEN;
+              await runCommand(process.execPath, [
+                'e2e/run-e2e.cjs', '--mode', fullLocal ? 'full' : 'core',
+                ...(fullLocal ? ['--workers', '1'] : []),
+                '--build-dir', build, '--output-dir', e2eOut
+              ], env);
             } catch (error) {
               throw new Error(error.message + '\nE2E 报告：' + e2eOut, { cause: error });
             }
@@ -447,7 +561,7 @@ async function main() {
   report.verdict = report.checks.some(item => item.status === 'FAIL') ? 'NO-GO' : 'GO';
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'release-gate-report.json'), JSON.stringify(report, null, 2) + '\n');
-  const summary = [
+  const summary = stripVTControlCharacters([
     '# 图语家 ' + channel + ' 本地自动门控',
     '', '**' + report.verdict + '**',
     '', '构建通道 **' + (report.artifact?.channel || '未知') + '**',
@@ -455,7 +569,7 @@ async function main() {
     '', ...report.checks.map(item => '- ' + item.status + ' ' + item.name +
       (item.error ? '\n\n  ' + item.error.trim().replace(/\n/g, '\n  ') + '\n' : '')),
     '', '发布前另行核对 ' + report.manualPending.join('、') + '。', ''
-  ].join('\n').replace(/\x1b\[[0-9;]*m/g, '');
+  ].join('\n'));
   fs.writeFileSync(path.join(out, 'release-gate-summary.md'), summary);
   console.log('[release-gate] ' + report.verdict + ' ' + out);
   process.exitCode = report.verdict === 'GO' ? 0 : 1;

@@ -1,5 +1,6 @@
 import { AppContainer, resetSyncThrottle } from '../App.container';
 import { setDemoModeOverride } from '../../../demoMode';
+import history from '../../../history';
 import React from 'react';
 import { shallow } from 'enzyme';
 
@@ -67,6 +68,48 @@ describe('AppContainer.handleDataRefresh', () => {
     expect(getApiObjects).toHaveBeenCalledTimes(1);
   });
 
+  it('W21 restores once on a connection-only recovery and keeps the app mounted', async () => {
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'connection');
+    const link = Object.assign(new EventTarget(), { type: 'none' });
+    Object.defineProperty(navigator, 'connection', { value: link, configurable: true });
+    const sync = jest.fn(() => Promise.resolve());
+    const connectivity = jest.fn();
+    const profile = jest.fn(() => Promise.resolve());
+    const location = jest.fn();
+    const wrapper = shallow(<AppContainer
+      isLogged lang="zh-CN" dir="ltr" displaySettings={{}}
+      intl={{ formatMessage: descriptor => descriptor.defaultMessage }}
+      getApiObjects={sync} updateConnectivity={connectivity}
+      updateUserDataFromAPI={profile} updateLoggedUserLocation={location}
+    />);
+    try {
+      const instance = wrapper.instance();
+      expect(wrapper.prop('runtimeTier')).toBe(0);
+      expect(connectivity).toHaveBeenCalledWith({ isConnected: false });
+      expect(profile).not.toHaveBeenCalled();
+      expect(sync).not.toHaveBeenCalled();
+      link.type = '3g';
+      link.dispatchEvent(new Event('change'));
+      window.dispatchEvent(new Event('online'));
+      await Promise.resolve();
+      expect(wrapper.prop('runtimeTier')).toBe(1);
+      expect(sync).toHaveBeenCalledTimes(1);
+      expect(connectivity).toHaveBeenLastCalledWith({ isConnected: true });
+      expect(profile).toHaveBeenCalledTimes(1);
+      expect(location).not.toHaveBeenCalled();
+      link.type = 'wifi';
+      link.dispatchEvent(new Event('change'));
+      expect(wrapper.prop('runtimeTier')).toBe(2);
+      expect(wrapper.instance()).toBe(instance);
+      expect(sync).toHaveBeenCalledTimes(1);
+      expect(connectivity).toHaveBeenCalledTimes(2);
+    } finally {
+      wrapper.unmount();
+      if (previous) Object.defineProperty(navigator, 'connection', previous);
+      else delete navigator.connection;
+    }
+  });
+
   it('keeps the throttle across a remount (new instance)', () => {
     const getApiObjects = jest.fn(() => Promise.resolve());
     const firstMount = buildInstance({ getApiObjects });
@@ -123,15 +166,37 @@ describe('AppContainer service worker notifications', () => {
     return instance;
   };
 
-  it('offers a refresh action when a new PWA version is ready', () => {
+  it('does not interrupt the communication board when another tab activates an update', () => {
     const instance = buildInstance();
-
     instance.handleNewContentAvailable();
+    expect(instance.props.showNotification).not.toHaveBeenCalled();
+  });
 
-    expect(instance.props.showNotification).toHaveBeenCalledWith(
-      'New content is available; please refresh.',
-      'refresh'
-    );
+  it('offers the legacy refresh action outside the communication board', () => {
+    const original = history.location.pathname;
+    history.replace('/settings');
+    try {
+      const instance = buildInstance();
+      instance.handleNewContentAvailable();
+      expect(instance.props.showNotification).toHaveBeenCalledWith(
+        'New content is available; please refresh.',
+        'refresh'
+      );
+    } finally {
+      history.replace(original);
+    }
+  });
+
+  it('keeps updates silent while using the number listening tool', () => {
+    const original = history.location.pathname;
+    history.replace('/listen-numbers');
+    try {
+      const instance = buildInstance();
+      instance.handleNewContentAvailable();
+      expect(instance.props.showNotification).not.toHaveBeenCalled();
+    } finally {
+      history.replace(original);
+    }
   });
 
   it('leaves refresh decisions to the version page in a channel build', () => {
@@ -153,7 +218,8 @@ describe('AppContainer service worker notifications', () => {
     instance.handleContentCached();
 
     expect(instance.props.showNotification).toHaveBeenCalledWith(
-      'Content is cached for offline use.'
+      'Content is cached for offline use.',
+      'offlineReady'
     );
   });
 

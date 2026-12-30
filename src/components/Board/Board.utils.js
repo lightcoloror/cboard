@@ -103,15 +103,21 @@ export function classifyRemoteBoards(localBoards, remoteBoards, syncMeta = {}) {
   const remoteBoardIds = new Set(remoteBoards.map(b => b.id));
   const localBoardMap = new Map(localBoards.map(b => [b.id, b]));
 
+  // Fetch a body only once, even if the manifest repeats an ID. A stale
+  // row must not suppress a later row newer than the local copy.
+  const scheduled = new Set();
   for (const remote of remoteBoards) {
+    if (scheduled.has(remote.id)) continue;
     const local = localBoardMap.get(remote.id);
 
     if (!local) {
+      scheduled.add(remote.id);
       boardsToAdd.push(remote);
       continue;
     }
 
     if (moment(remote.lastEdited).isAfter(local.lastEdited)) {
+      scheduled.add(remote.id);
       boardsToUpdate.push(remote);
     }
   }

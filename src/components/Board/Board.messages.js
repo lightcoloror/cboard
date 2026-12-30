@@ -57,12 +57,12 @@ export default defineMessages({
   scannerManualStrategy: {
     id: 'cboard.components.Board.scannerManualStrategy',
     defaultMessage:
-      'Scanner advances with space bar key, press enter to select an item.'
+      'Space or arrow keys move the scan. Enter selects, Backspace goes back, Delete rejects and F8 stops speech.'
   },
   scannerAutomaticStrategy: {
     id: 'cboard.components.Board.scannerAutomaticStrategy',
     defaultMessage:
-      'Scanner will iterate over elements, press any key to select them.'
+      'The scanner moves automatically. Enter selects, Backspace goes back, Delete rejects and F8 stops speech.'
   },
   userProfileLocked: {
     id: 'cboard.components.Board.userProfileLocked',
@@ -219,9 +219,33 @@ export default defineMessages({
     id: 'cboard.components.Board.undoDeletion',
     defaultMessage: 'Undo deletion'
   },
+  outputPlay: {
+    id: 'cboard.components.Board.outputPlay',
+    defaultMessage: 'Speak'
+  },
+  outputRemoveCard: {
+    id: 'cboard.components.Board.outputRemoveCard',
+    defaultMessage: 'Remove card: {label}'
+  },
+  outputRemoveCardAt: {
+    id: 'cboard.components.Board.outputRemoveCardAt',
+    defaultMessage: 'Remove card {position}'
+  },
   outputBackspace: {
     id: 'cboard.components.Board.outputBackspace',
     defaultMessage: 'Backspace'
+  },
+  outputClearQuestion: {
+    id: 'cboard.components.Board.outputClearQuestion',
+    defaultMessage: 'Clear the whole sentence?'
+  },
+  outputKeepSentence: {
+    id: 'cboard.components.Board.outputKeepSentence',
+    defaultMessage: 'Keep sentence'
+  },
+  outputConfirmClear: {
+    id: 'cboard.components.Board.outputConfirmClear',
+    defaultMessage: 'Clear sentence'
   },
   outputClear: {
     id: 'cboard.components.Board.outputClear',

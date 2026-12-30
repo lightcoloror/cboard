@@ -1,3 +1,6 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
+import isEqual from 'lodash/isEqual';
+import { DEFAULT_BOARDS } from '../../helpers';
 import { buildCommunicationTileCatalog } from './symbolMatching';
 
 export const EXPRESSION_PICTOGRAM_MATCH_TYPES = Object.freeze({
@@ -8,6 +11,18 @@ export const EXPRESSION_PICTOGRAM_MATCH_TYPES = Object.freeze({
   labelContains: 'label-contains',
   synonymContains: 'synonym-contains'
 });
+
+const STOCK_REQUEST_VARIANTS = new Map(
+  [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal]
+    .flatMap(board => board.tiles)
+    // Reviewed artwork can change without changing a stock request's meaning.
+    .filter(
+      tile =>
+        tile.id === 'pi-core-want' ||
+        ['cboard.symbol.iWant', 'cboard.symbol.iNeed'].includes(tile.labelKey)
+    )
+    .map(tile => [tile.id, tile])
+);
 
 const DEFAULT_SEARCH_LIMIT = 24;
 const MAX_SEARCH_LIMIT = 48;
@@ -79,7 +94,7 @@ function findBestCatalogMatch(item, query) {
       ...(item.labels || []),
       item.displayLabel,
       item.tile && item.tile.label,
-      item.tile && item.tile.vocalization
+      getCommunicationMatchingVocalization(item.tile)
     ]).map(term => ({ ...term, source: 'label' })),
     ...uniqueNormalizedTerms(item.synonyms).map(term => ({
       ...term,
@@ -125,7 +140,17 @@ export function searchExpressionPictograms(boards, query, options = {}) {
       const match = findBestCatalogMatch(item, normalizedQuery);
       return match ? { item, index, ...match } : null;
     })
-    .filter(Boolean)
+    .filter(Boolean);
+  const coreRequest = matches.find(match =>
+    match.item.id === 'pi-home-want' &&
+    [EXPRESSION_PICTOGRAM_MATCH_TYPES.exactLabel,
+      EXPRESSION_PICTOGRAM_MATCH_TYPES.exactSynonym].includes(match.matchType)
+  );
+  const results = matches
+    // Bare request aliases have one stock suggestion. Sentence cards remain
+    // available on their boards and by their full labels.
+    .filter(({ item }) => !coreRequest ||
+      !isEqual(item.tile, STOCK_REQUEST_VARIANTS.get(item.id)))
     .sort(
       (left, right) =>
         right.score - left.score ||
@@ -143,6 +168,6 @@ export function searchExpressionPictograms(boards, query, options = {}) {
 
   return {
     query: normalizedQuery,
-    matches
+    matches: results
   };
 }

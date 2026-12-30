@@ -1,6 +1,9 @@
 import isUrl from 'is-url';
 
 import moment from 'moment';
+import {
+  OFFLINE, readRuntimeTier, subscribeRuntimeTier
+} from '../../common/communicationSupport/runtimeTier';
 
 import {
   ADD_BOARDS,
@@ -84,6 +87,33 @@ import {
 } from './Board.sync.analytics';
 
 const BOARD_SYNC_GUARD = Symbol('boardSyncGuard');
+
+const connected = () => readRuntimeTier() !== OFFLINE;
+const superseded = () => Object.assign(new Error('Board sync was superseded'), {
+  code: 'BOARD_SAVE_CANCELLED'
+});
+
+function captureAccount(getState) {
+  const actor = getState().app?.userData;
+  return () => {
+    const current = getState().app?.userData;
+    return actor?.authToken === current?.authToken && actor?.email === current?.email &&
+      (actor?.id || actor?._id) === (current?.id || current?._id);
+  };
+}
+
+// An edit can be made twice in the same timestamp tick while already PENDING.
+// Compare immutable Redux entries, not the timestamp or status alone.
+function captureRevision(getState, id) {
+  const board = getState().board;
+  const item = board?.boards?.find(b => b.id === id);
+  const meta = board?.syncMeta?.[id];
+  return () => {
+    const current = getState().board;
+    return meta === current?.syncMeta?.[id] &&
+      item === current?.boards?.find(b => b.id === id);
+  };
+}
 
 // Opt-in for a native save's existing cloud chain. Every nested thunk receives
 // the same guarded dispatch, including communicator requests. Only this chain's
@@ -625,14 +655,19 @@ export function downloadImageFailure(message) {
 }
 
 export function getApiMyBoards() {
-  return async dispatch => {
+  return async (dispatch, getState) => {
+    if (!connected()) return;
+    const sameAccount = captureAccount(getState);
+    const expectedSyncMeta = getState().board?.syncMeta;
     dispatch(getApiMyBoardsStarted());
     try {
       const res = await API.getBoardsSync();
+      if (!connected() || !sameAccount()) throw superseded();
       dispatch(getApiMyBoardsSuccess(res));
-      if (res?.data && Array.isArray(res.data)) {
+      if (Array.isArray(res?.data) &&
+          (res.total === undefined || res.total === res.data.length)) {
         try {
-          await dispatch(syncBoards(res.data));
+          await dispatch(syncBoards(res.data, expectedSyncMeta));
         } catch (e) {
           console.error(e);
         }
@@ -683,12 +718,19 @@ export function syncFinished() {
 export function applyRemoteChangesToState({
   boardsToAdd,
   boardsToUpdate,
-  boardIdsToDelete = []
+  boardIdsToDelete = [],
+  expectedSyncMeta
 }) {
   return async (dispatch, getState) => {
-    const preFetchSyncMeta = getState().board.syncMeta;
+    if (!connected()) return;
+    const sameAccount = captureAccount(getState);
+    const preFetchSyncMeta = expectedSyncMeta || getState().board.syncMeta;
 
     boardIdsToDelete.forEach(boardId => {
+      // The user may have edited the board while confirmation was in flight.
+      const meta = getState().board.syncMeta[boardId];
+      if (meta?.status === SYNC_STATUS.PENDING || meta !== preFetchSyncMeta[boardId])
+        return;
       dispatch(deleteApiBoardSuccess({ id: boardId }));
     });
 
@@ -698,6 +740,7 @@ export function applyRemoteChangesToState({
     let bodiesById;
     try {
       const res = await API.getBoardsByIds(idsToFetch);
+      if (!connected() || !sameAccount()) return;
       if (!Array.isArray(res?.data)) {
         throw new Error('Bulk board fetch returned an unexpected shape');
       }
@@ -720,11 +763,13 @@ export function applyRemoteChangesToState({
     const resolveBody = boardId => {
       const body = bodiesById.get(boardId) ?? null;
       if (!body) return null;
-      const wasPending =
-        preFetchSyncMeta[boardId]?.status === SYNC_STATUS.PENDING;
+      const meta = postFetchSyncMeta[boardId];
+      if (meta !== preFetchSyncMeta[boardId] || meta?.isDeleted) return null;
       const isNowPending =
         postFetchSyncMeta[boardId]?.status === SYNC_STATUS.PENDING;
-      if (!wasPending && isNowPending) return null;
+      // A pending short ID still needs POST. A colliding remote body
+      // cannot be an acknowledgement of that local creation.
+      if (isNowPending && isLocalBoard(body)) return null;
       return body;
     };
 
@@ -859,11 +904,16 @@ async function confirmServerDeletions(boardIds) {
   const verifiableIds = boardIds.filter(id => OBJECT_ID_REGEX.test(id));
   const confirmedIds = [];
   for (let i = 0; i < verifiableIds.length; i += MAX_BOARDS_BY_IDS) {
+    if (!connected()) return [];
     const chunk = verifiableIds.slice(i, i + MAX_BOARDS_BY_IDS);
     try {
       const res = await API.getBoardsByIds(chunk);
-      if (!Array.isArray(res?.data)) continue;
-      const existingIds = new Set(res.data.map(b => b.id));
+      if (!Array.isArray(res?.data) ||
+          (res.total !== undefined && res.total !== res.data.length)) continue;
+      const requested = new Set(chunk);
+      const existingIds = new Set(res.data.map(b => b?.id));
+      if (existingIds.size !== res.data.length ||
+          [...existingIds].some(id => !requested.has(id))) continue;
       confirmedIds.push(...chunk.filter(id => !existingIds.has(id)));
     } catch (e) {
       console.error('Deletion confirmation failed; keeping boards:', e);
@@ -884,6 +934,8 @@ async function confirmServerDeletions(boardIds) {
  */
 export function pushLocalChangesToApi(remoteBoards = []) {
   return async (dispatch, getState) => {
+    if (!connected()) return;
+    const sameAccount = captureAccount(getState);
     const userEmail = getState().app?.userData?.email;
     if (!userEmail) return;
 
@@ -924,10 +976,12 @@ export function pushLocalChangesToApi(remoteBoards = []) {
 
     // PUSH: Create/update boards
     for (const { boardId, needsCreate } of boardsToSync) {
+      if (!sameAccount() || !connected()) return;
       // Re-read board from current state to avoid stale references
       // (prior iterations may have mutated state via CREATE_API_BOARD_SUCCESS)
       const board = getState().board.boards.find(b => b.id === boardId);
-      if (!board) continue;
+      if (!board || getState().board.syncMeta[boardId]?.isDeleted) continue;
+      const sameRevision = captureRevision(getState, boardId);
 
       try {
         if (needsCreate) {
@@ -939,14 +993,16 @@ export function pushLocalChangesToApi(remoteBoards = []) {
             replaceHistoryWithActiveBoardId(getState);
           }
         } else {
-          await dispatch(updateApiBoard(board));
+          await dispatch(updateApiBoard(board, { protectPending: true }));
         }
       } catch (e) {
         if (
           !needsCreate &&
           e.response?.status === 404 &&
           !remoteBoardIds.has(board.id) &&
-          (await confirmServerDeletions([board.id])).length > 0
+          connected() && sameAccount() && sameRevision() &&
+          (await confirmServerDeletions([board.id])).length > 0 &&
+          connected() && sameAccount() && sameRevision()
         ) {
           trackSyncEvent('Sync_PushNotFoundDelete', {
             properties: {
@@ -967,6 +1023,9 @@ export function pushLocalChangesToApi(remoteBoards = []) {
 
     // PUSH: Delete boards from server
     for (const board of boardsToDelete) {
+      if (!sameAccount() || !connected()) return;
+      if (!getState().board.syncMeta[board.id]?.isDeleted) continue;
+      const sameRevision = captureRevision(getState, board.id);
       if (!isServerBoard(board)) {
         // Local board without server ID: just hard delete locally
         dispatch(deleteApiBoardSuccess({ id: board.id }));
@@ -977,7 +1036,7 @@ export function pushLocalChangesToApi(remoteBoards = []) {
         await dispatch(deleteApiBoard(board.id));
         // DELETE_API_BOARD_SUCCESS handles hard delete
       } catch (e) {
-        if (e.response?.status === 404) {
+        if (e.response?.status === 404 && sameAccount() && connected() && sameRevision()) {
           dispatch(deleteApiBoardSuccess({ id: board.id }));
           continue;
         }
@@ -991,8 +1050,10 @@ export function pushLocalChangesToApi(remoteBoards = []) {
  * Synchronize local boards with remote boards.
  * Order: PULL first (apply remote changes), then PUSH (upload local changes)
  */
-export function syncBoards(remoteBoards) {
+export function syncBoards(remoteBoards, expectedSyncMeta) {
   return async (dispatch, getState) => {
+    if (!connected()) return { success: false, offline: true };
+    const sameAccount = captureAccount(getState);
     dispatch(syncBoardsStarted());
 
     const startedAt = Date.now();
@@ -1039,6 +1100,7 @@ export function syncBoards(remoteBoards) {
       const boardIdsToDelete = await confirmServerDeletions(
         boardIdsToVerifyDeletion
       );
+      if (!sameAccount() || !connected()) throw superseded();
 
       if (boardIdsToDelete.length > 0) {
         trackSyncEvent('Sync_RemoteDeletions', {
@@ -1059,7 +1121,8 @@ export function syncBoards(remoteBoards) {
         applyRemoteChangesToState({
           boardsToAdd,
           boardsToUpdate,
-          boardIdsToDelete
+          boardIdsToDelete,
+          expectedSyncMeta: expectedSyncMeta || syncMeta
         })
       );
 
@@ -1070,6 +1133,7 @@ export function syncBoards(remoteBoards) {
       // ensuring boards added during PULL are visible to the PUSH phase.
 
       // 3. PUSH: Upload local changes + delete locally deleted boards from server
+      if (!sameAccount() || !connected()) throw superseded();
       await dispatch(pushLocalChangesToApi(remoteBoards));
 
       dispatch(syncBoardsSuccess());
@@ -1116,13 +1180,16 @@ export function sanitizeBoardMedia(board, options) {
     options,
     async (dispatch, getState, extra, assert) => {
       assert();
-      const { board: sanitized, hadFailure } = await API.uploadBoardLocalMedia(
-        board,
-        ...(dispatch[BOARD_SYNC_GUARD]
-          ? [{ guard: dispatch[BOARD_SYNC_GUARD].isCurrent }]
-          : [])
-      );
+      const sameAccount = captureAccount(getState);
+      const sameRevision = captureRevision(getState, board.id);
+      if (!connected()) throw superseded();
+      const scope = dispatch[BOARD_SYNC_GUARD];
+      const { board: sanitized, hadFailure } = await API.uploadBoardLocalMedia(board, {
+        guard: () => (!scope || scope.isCurrent()) &&
+          connected() && sameAccount() && sameRevision()
+      });
       assert();
+      if (!connected() || !sameAccount() || !sameRevision()) throw superseded();
       if (sanitized !== board) {
         dispatch(updateBoard(sanitized));
       }
@@ -1139,20 +1206,29 @@ export function createApiBoard(boardData, boardId, options) {
     options,
     async (dispatch, getState, extra, assert) => {
       dispatch(createApiBoardStarted());
+      const sameAccount = captureAccount(getState);
       boardData = {
         ...boardData,
         isPublic: false
       };
       try {
         boardData = await dispatch(sanitizeBoardMedia(boardData));
+        if (!connected() || !sameAccount()) throw superseded();
       } catch (err) {
         dispatch(createApiBoardFailure(err.message));
+        if (err.code === 'BOARD_SAVE_CANCELLED') throw err;
         throw new Error(err.message);
       }
       assert();
+      const sameRevision = captureRevision(getState, boardId);
       return API.createBoard(boardData)
         .then(res => {
-          dispatch(createApiBoardSuccess(res, boardId));
+          if (!sameAccount()) throw superseded();
+          const action = createApiBoardSuccess(res, boardId);
+          // Keep a successful ID mapping to avoid a duplicate POST, but do
+          // not acknowledge content that was never part of this request.
+          if (!sameRevision()) action.keepPending = true;
+          dispatch(action);
           return res;
         })
         .catch(err => {
@@ -1168,22 +1244,35 @@ export function updateApiBoard(boardData, options) {
     options,
     async (dispatch, getState, extra, assert) => {
       dispatch(updateApiBoardStarted());
+      const sameAccount = captureAccount(getState);
       try {
         boardData = await dispatch(sanitizeBoardMedia(boardData));
+        if (!connected() || !sameAccount()) throw superseded();
       } catch (err) {
         dispatch(updateApiBoardFailure(err.message));
+        if (err.code === 'BOARD_SAVE_CANCELLED') throw err;
         throw new Error(err.message);
       }
       assert();
-      return API.updateBoard(boardData)
-        .then(res => {
-          dispatch(updateApiBoardSuccess(res));
-          return res;
-        })
-        .catch(err => {
-          dispatch(updateApiBoardFailure(err.message));
-          throw err;
-        });
+      const sameRevision = captureRevision(getState, boardData.id);
+      // The request can outlive an entire offline/edit/reconnect cycle. Keep
+      // the old unguarded response contract only for uninterrupted online PUTs.
+      let protectPending = Boolean(options?.protectPending);
+      const stop = protectPending ? null : subscribeRuntimeTier(tier => {
+        if (tier === OFFLINE) protectPending = true;
+      });
+      try {
+        const res = await API.updateBoard(boardData);
+        if (!sameAccount() || ((protectPending || !connected()) && !sameRevision()))
+          throw superseded();
+        dispatch(updateApiBoardSuccess(res));
+        return res;
+      } catch (err) {
+        dispatch(updateApiBoardFailure(err.message));
+        throw err;
+      } finally {
+        stop?.();
+      }
     }
   );
 }
@@ -1205,11 +1294,15 @@ export function upsertApiBoard(boardData, options) {
 }
 
 export function deleteApiBoard(boardId, options) {
-  return guardedBoardSync(options, dispatch => {
+  return guardedBoardSync(options, (dispatch, getState) => {
+    const sameAccount = captureAccount(getState);
+    const sameRevision = captureRevision(getState, boardId);
+    if (!connected()) return Promise.reject(superseded());
     dispatch(deleteApiBoardStarted());
 
     return API.deleteBoard(boardId)
       .then(res => {
+        if (!sameAccount() || !sameRevision()) throw superseded();
         dispatch(deleteApiBoardSuccess(res));
         return res;
       })
@@ -1225,6 +1318,8 @@ export function deleteApiBoard(boardId, options) {
  */
 export function getApiObjects(source = 'Unknown') {
   return async (dispatch, getState) => {
+    if (!connected()) return;
+    const sameAccount = captureAccount(getState);
     if (getState().board.isSyncing) {
       console.log(`Sync skipped - already in progress (${source})`);
       trackSyncEvent('Sync_FullRun', {
@@ -1241,6 +1336,7 @@ export function getApiObjects(source = 'Unknown') {
 
     try {
       await dispatch(getApiMyBoards());
+      if (!sameAccount() || !connected()) return;
       boardsOk = true;
       try {
         await dispatch(getApiMyCommunicators());

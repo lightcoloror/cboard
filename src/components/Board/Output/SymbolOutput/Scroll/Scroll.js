@@ -1,5 +1,6 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
+import classNames from 'classnames';
 import { withStyles } from '@material-ui/core/styles';
 import { Scannable } from 'react-scannable';
 
@@ -10,12 +11,14 @@ export class Scroll extends PureComponent {
     /**
      * @ignore
      */
-    theme: PropTypes.object
+    theme: PropTypes.object,
+    className: PropTypes.string
   };
 
   render() {
     const {
       children,
+      className,
       style,
       theme: { direction },
       scrollContainerReference,
@@ -25,7 +28,7 @@ export class Scroll extends PureComponent {
     return (
       <Scannable>
         <div
-          className="Scroll__container"
+          className={classNames('Scroll__container', className)}
           style={{ ...style, direction }}
           ref={scrollContainerReference}
           {...other}

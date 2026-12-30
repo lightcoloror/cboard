@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import Snackbar from '@material-ui/core/Snackbar';
 import Alert from '@material-ui/lab/Alert';
 import Button from '@material-ui/core/Button';
+import OfflinePinIcon from '@material-ui/icons/OfflinePin';
 import { NOTIFICATION_DELAY } from './Notifications.constants';
 import { FormattedMessage } from 'react-intl';
 import messages from './Notifications.messages';
@@ -27,6 +28,30 @@ const Notifications = ({
   open,
   kind
 }) => {
+  const showOfflineReady = open && kind === 'offlineReady';
+  useEffect(() => {
+    if (!showOfflineReady) return undefined;
+    const timer = setTimeout(
+      () => handleNotificationDismissal(undefined, 'timeout'),
+      NOTIFICATION_DELAY
+    );
+    return () => clearTimeout(timer);
+  }, [showOfflineReady, handleNotificationDismissal]);
+
+  if (showOfflineReady) {
+    return (
+      <Alert
+        className="App__offlineReadyBanner"
+        icon={<OfflinePinIcon aria-hidden="true" />}
+        role="status"
+        severity="success"
+        variant="filled"
+      >
+        {message}
+      </Alert>
+    );
+  }
+
   const childrenDependKind = kind => {
     if (!kind) return null;
     if (kind === 'refresh')

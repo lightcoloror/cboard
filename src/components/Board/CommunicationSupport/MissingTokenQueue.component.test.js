@@ -213,7 +213,63 @@ describe('MissingTokenQueue', () => {
     expect(wrapper.text()).not.toContain('AI 生成图符');
     wrapper.setProps({ records: [{ ...record, status: 'suggested', libraryChecked: true }] });
     expect(wrapper.text()).not.toContain('AI 生成图符');
+    wrapper.setProps({ records: [{ ...record, libraryChecked: true, nextLibraryPage: 1 }] });
+    expect(wrapper.text()).not.toContain('AI 生成图符');
+    expect(wrapper.text()).toContain('继续查下一批');
     expect(generate).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  test.each([['关盒', '先后两个状态'], ['不要', '整句情景卡'], ['或者', '整句情景卡']])(
+    'prevents single-image generation for %s even after a miss', async (normalizedToken, hint) => {
+      const generate = jest.fn();
+      const wrapper = mount(<MissingTokenQueue records={[{ ...record, normalizedToken, libraryChecked: true }]}
+        catalog={[]} onReview={jest.fn()} aiImageGenerationAvailable onGeneratePictogram={generate} />);
+      await act(async () => {
+        await wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === 'AI 生成图符').first().prop('onClick')();
+      });
+      wrapper.update();
+      expect(wrapper.text()).toContain(hint);
+      expect(generate).not.toHaveBeenCalled();
+      wrapper.unmount();
+    }
+  );
+
+  test.each([['头晕', undefined], ['豆浆', { requiresBlindAB: true, requiresHumanReview: true }]])(
+    'keeps %s as a preview while blind comparison and human review are outstanding',
+    async (normalizedToken, route) => {
+      const review = jest.fn();
+      const generate = jest.fn().mockResolvedValue({
+        route, visualReview: 'clear', blob: new Blob(['preview'], { type: 'image/png' }),
+        provider: 'local', model: 'fixture', generationId: 'preview'
+      });
+      const wrapper = mount(<MissingTokenQueue records={[{ ...record, normalizedToken, libraryChecked: true }]}
+        catalog={[]} onReview={review} aiImageGenerationAvailable onGeneratePictogram={generate}
+        readPrivateImage={async () => 'data:image/png;base64,aW1hZ2U='} />);
+      await act(async () => {
+        await wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === 'AI 生成图符').first().prop('onClick')();
+      });
+      wrapper.update();
+      expect(document.body.textContent).toContain('无字盲选');
+      const confirm = wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === '确认并保存').last();
+      expect(confirm.prop('disabled')).toBe(true);
+      act(() => confirm.prop('onClick')());
+      expect(review).not.toHaveBeenCalled();
+      wrapper.unmount();
+    }
+  );
+
+  test('explains a declined route without showing the candidate', async () => {
+    const generate = jest.fn().mockRejectedValue({
+      response: { status: 422, data: { error: { route: { recommendation: 'verify_label' } } } }
+    });
+    const wrapper = mount(<MissingTokenQueue records={[{ ...record, libraryChecked: true }]}
+      catalog={[]} onReview={jest.fn()} aiImageGenerationAvailable onGeneratePictogram={generate} />);
+    await act(async () => {
+      await wrapper.find('ForwardRef(Button)').filterWhere(n => n.text() === 'AI 生成图符').first().prop('onClick')();
+    });
+    wrapper.update();
+    expect(wrapper.text()).toContain('核对中文词义');
     wrapper.unmount();
   });
 
@@ -231,7 +287,7 @@ describe('MissingTokenQueue', () => {
       .mockResolvedValue('data:image/png;base64,aW1hZ2U=');
     const wrapper = mount(
       <MissingTokenQueue
-        records={[{ ...record, libraryChecked: true }]}
+        records={[{ ...record, normalizedToken: '豆浆', rawTextSamples: ['我要豆浆'], libraryChecked: true }]}
         catalog={[]}
         onReview={onReview}
         aiImageGenerationAvailable
@@ -250,7 +306,7 @@ describe('MissingTokenQueue', () => {
     });
     wrapper.update();
 
-    expect(onGeneratePictogram).toHaveBeenCalledWith({ label: '头晕' });
+    expect(onGeneratePictogram).toHaveBeenCalledWith({ label: '豆浆', libraryStatus: 'missing' });
     expect(readPrivateImage).toHaveBeenCalledWith(expect.any(Blob));
     expect(onReview).not.toHaveBeenCalled();
     expect(
@@ -281,7 +337,7 @@ describe('MissingTokenQueue', () => {
         source: 'device-private',
         reviewedByCaregiver: true,
         resolvedPictogram: expect.objectContaining({
-          label: '头晕',
+          label: '豆浆',
           image: 'data:image/png;base64,aW1hZ2U=',
           source: expect.objectContaining({
             provider: 'device-private',
@@ -372,7 +428,28 @@ describe('MissingTokenQueue', () => {
         id: alternativePictogram.id,
         image: 'data:image/png;base64,cGl4ZWxz'
       }),
-      source: 'online'
+      source: 'online',
+      destinationBoardId: 'tuyujia-reviewed-common-v1'
     });
   });
+});
+
+test('preselects drinking and sends the manual category with a private picture', async () => {
+  const onReview = jest.fn(() => ({ ...record, status: 'resolved' }));
+  const wrapper = mount(
+    <MissingTokenQueue records={[{ ...record, normalizedToken: '奶茶' }]} catalog={[]}
+      destinationOptions={[{ id: 'HJmKTw2vT-', label: '饮品' }, { id: 'custom', label: '自定义' }]}
+      onReview={onReview}
+      readPrivateImage={jest.fn().mockResolvedValue('data:image/png;base64,YQ==')}
+    />
+  );
+  expect(wrapper.find('select').prop('value')).toBe('HJmKTw2vT-');
+  wrapper.find('select').simulate('change', { target: { value: 'custom' } });
+  wrapper.find('button').filterWhere(button => button.text() === '选择本机图片').first().simulate('click');
+  await act(async () => {
+    await wrapper.find('button.MockInputImage').prop('onClick')();
+  });
+  expect(onReview).toHaveBeenCalledWith('missing-1', expect.objectContaining({
+    source: 'device-private', destinationBoardId: 'custom'
+  }));
 });

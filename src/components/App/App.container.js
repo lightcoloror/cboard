@@ -26,6 +26,14 @@ import {
 import { appInsights } from '../../appInsights';
 import { isDemoMode } from '../../demoMode';
 import { legacyServicesEnabled } from '../../legacyServices';
+import history from '../../history';
+import {
+  readRuntimeTier,
+  subscribeRuntimeTier,
+  OFFLINE,
+  ECONOMY,
+  FULL
+} from '../../common/communicationSupport/runtimeTier';
 
 // Module-scoped so the sync throttle survives AppContainer remounts but still
 // resets on a real app launch.
@@ -36,7 +44,10 @@ export const resetSyncThrottle = () => {
 };
 
 export class AppContainer extends Component {
-  state = { offlineReadiness: { status: 'preparing' } };
+  state = {
+    offlineReadiness: { status: 'preparing' },
+    runtimeTier: readRuntimeTier()
+  };
 
   static propTypes = {
     /**
@@ -80,13 +91,13 @@ export class AppContainer extends Component {
         updateUnloggedUserLocation
       } = this.props;
 
-      if (demoMode) return;
+      if (demoMode || readRuntimeTier() === OFFLINE) return;
       if (isLogged) return loggedActions();
-      return updateUnloggedUserLocation();
+      if (readRuntimeTier() === FULL) return updateUnloggedUserLocation();
 
       async function loggedActions() {
         await updateUserDataFromAPI();
-        updateLoggedUserLocation();
+        if (readRuntimeTier() === FULL) updateLoggedUserLocation();
       }
     };
 
@@ -131,20 +142,26 @@ export class AppContainer extends Component {
       this.handleOfflineReadinessChange
     );
 
+    this.stopRuntimeTier = subscribeRuntimeTier((runtimeTier, previous) => {
+      this.setState({ runtimeTier });
+      if (runtimeTier === OFFLINE) this.handleOffline();
+      if (previous === OFFLINE) {
+        this.handleOnline();
+        localizeUser();
+      }
+    });
     localizeUser();
 
     initGoogleAnalytics();
 
     initAppInsightsUserContext();
 
-    // Set initial connection status and register event listeners
-    if (!navigator.onLine) {
+    // Browser online/offline and Cordova connection changes share one listener.
+    if (readRuntimeTier() === OFFLINE) {
       this.handleOffline();
     } else {
       this.props.updateConnectivity({ isConnected: true });
     }
-    window.addEventListener('offline', this.handleOffline);
-    window.addEventListener('online', this.handleOnline);
 
     onCvaResume(this.handleCvaResume);
     document.addEventListener(
@@ -156,18 +173,17 @@ export class AppContainer extends Component {
   }
 
   componentWillUnmount() {
+    this.stopRuntimeTier?.();
     if (this.stopServiceWorkerUpdates) this.stopServiceWorkerUpdates();
     cleanUpCvaOnResume(this.handleCvaResume);
     document.removeEventListener(
       'visibilitychange',
       this.handleWebVisibilityChange
     );
-    window.removeEventListener('online', this.handleOnline);
-    window.removeEventListener('offline', this.handleOffline);
   }
 
   isSyncRecentlyExecuted = () => {
-    const THROTTLE_MS = 1000 * 30;
+    const THROTTLE_MS = readRuntimeTier() === ECONOMY ? 90000 : 30000;
     return lastSyncTime && Date.now() - lastSyncTime < THROTTLE_MS;
   };
 
@@ -178,7 +194,7 @@ export class AppContainer extends Component {
       return;
     }
 
-    if (!window.navigator.onLine) {
+    if (readRuntimeTier() === OFFLINE) {
       console.log('Sync skipped - Device is offline');
       return;
     }
@@ -193,14 +209,15 @@ export class AppContainer extends Component {
   };
 
   handleOffline = () => {
-    if (navigator.onLine) {
+    if (readRuntimeTier() !== OFFLINE) {
       return;
     }
     this.props.updateConnectivity({ isConnected: false });
+    resetSyncThrottle();
   };
 
   handleOnline = () => {
-    if (!navigator.onLine) {
+    if (readRuntimeTier() === OFFLINE) {
       return;
     }
     this.props.updateConnectivity({ isConnected: true });
@@ -216,7 +233,12 @@ export class AppContainer extends Component {
   handleCvaResume = () => this.handleDataRefresh('App resumed');
 
   handleNewContentAvailable = () => {
-    if (process.env.REACT_APP_RELEASE_COMMIT) return;
+    const { pathname } = history.location;
+    if (
+      process.env.REACT_APP_RELEASE_COMMIT ||
+      pathname === '/' ||
+      /^\/(board|care|demo|listen-numbers)(\/|$)/.test(pathname)
+    ) return;
     const { intl, showNotification } = this.props;
     showNotification(
       intl.formatMessage(messages.newContentAvailable),
@@ -226,7 +248,7 @@ export class AppContainer extends Component {
 
   handleContentCached = () => {
     const { intl, showNotification } = this.props;
-    showNotification(intl.formatMessage(messages.contentIsCached));
+    showNotification(intl.formatMessage(messages.contentIsCached), 'offlineReady');
   };
 
   handleOfflineReadinessChange = offlineReadiness => {
@@ -264,6 +286,7 @@ export class AppContainer extends Component {
         dark={displaySettings.darkThemeActive}
         isDownloadingLang={isDownloadingLang}
         demoMode={demoMode}
+        runtimeTier={this.state.runtimeTier}
         offlineReadiness={this.state.offlineReadiness}
       />
     );

@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { fulfillVirtualProductionRequest } from './virtualProductionBuild';
 
@@ -55,6 +58,81 @@ export async function dismissBoardTour(page, useTouch) {
     await activate(skipButton, useTouch);
     await expect(page.locator('.react-joyride__overlay')).toBeHidden();
   }
+}
+
+// New guests start on the board. Care profiles still use a separate dialog.
+export async function expectFirstBoardGuide(page) {
+  const guide = page.locator('.BoardTour[data-step="first"]');
+  await expect(guide).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.Tile--guide .GuideHand')).toBeVisible();
+  await expect(guide.getByRole('button', { name: '再听一遍' })).toBeVisible();
+  return guide;
+}
+
+export async function openFreshOfflineReceiver(page, useTouch) {
+  const guide = await expectFirstBoardGuide(page);
+  await activate(guide.getByRole('button', { name: '先不用了' }), useTouch);
+  await expect(guide).toHaveCount(0);
+  const direction = page.locator('.Board__directionBtn');
+  await expect(direction).toHaveAccessibleName('我说，出图给他看');
+  await activate(direction, useTouch);
+  const receiver = page.getByRole('region', { name: '我说，出图给他看工作区' });
+  await expect(receiver).toBeVisible();
+  await expect(direction).toHaveAccessibleName('他点图，帮他说');
+  await expect(page.locator('.Board--receiveMode')).toBeVisible();
+  await expect(page.locator('.App__offlineStatus')).toHaveAttribute(
+    'data-offline-status',
+    'ready'
+  );
+  expect(
+    await page.evaluate(async () => ({
+      controlled: Boolean(navigator.serviceWorker.controller),
+      online: navigator.onLine,
+      network: await fetch('/offline-receiver-uncached-check').then(
+        () => true,
+        () => false
+      )
+    }))
+  ).toEqual({ controlled: true, online: false, network: false });
+  return receiver;
+}
+
+// LocalSnapshotImage can expose a cache-backed object URL. Check the bytes
+// of the image actually painted against the pinned file, including on reload.
+export async function expectBundledPicture(picture, file) {
+  const src = '/symbols/mulberry/' + file;
+  const bytes = readFileSync(resolve(__dirname, '../../../public' + src));
+  expect(bytes.toString('utf8')).toContain('<svg');
+  const expected = createHash('sha256')
+    .update(bytes)
+    .digest('hex');
+  await expect(picture).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        picture.evaluate(async (img, path) => {
+          const url = img.currentSrc;
+          if (!img.complete || !img.naturalWidth) return 'not decoded';
+          if (
+            url !== window.location.origin + path &&
+            !url.startsWith('blob:' + window.location.origin + '/')
+          ) {
+            return 'unexpected image source';
+          }
+          const response = await fetch(url);
+          if (!response.ok) return 'image fetch failed';
+          const digest = await crypto.subtle.digest(
+            'SHA-256',
+            await response.arrayBuffer()
+          );
+          return Array.from(new Uint8Array(digest), n =>
+            n.toString(16).padStart(2, '0')
+          ).join('');
+        }, src),
+      src
+    )
+    .toBe(expected);
 }
 
 export async function openCaregiverTools(panel, useTouch) {

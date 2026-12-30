@@ -12,8 +12,8 @@
 
 1. `outputs/tuyujia-mini-text-ai-20261020/ide.py` 每次调用传入同一个项目绝对路径。当前阶段加载该模块后仅替换阶段目录和项目路径；包装器没有草稿缓存或存储恢复逻辑。
 2. `mini-draft-runtime.py` 的 `seed` 仅设置合成账号范围、收藏与偏好，不写 expression draft。测试 mock 针对请求、上传下载、音频及确认框，不替换 wx 存储接口；fixture 没有通用清除全部存储逻辑。
-3. 工具文档 `C:/Users/lightcolor/.codex/skills/wechatide-skill/wechatide-tools/references/tools.yaml:30` 明确写明关闭项目窗口“不等于完全退出微信开发者工具”；第 53 行说明打开已存在项目窗口会直接返回已有窗口 ID；第 512 行说明刷新只触发重新编译/刷新，不返回编译结果。
-4. 只读检查当前安装包 `D:/Tencent/微信web开发者工具/resources/app.asar` 内 `/js/e1aa86671c672ee925dc86d4ae5dddb1.js` 的 `ElectronMainCLIService`：关闭方法在分发关闭动作或调用窗口关闭后返回，方法本身未等待窗口完全退出；打开方法按现存窗口返回 `type: "reuse"`，否则等待窗口打开并返回 `type: "newopen"`。这些是窗口层结果，并非草稿持久化证明。
+3. 工具文档 `技能目录/wechatide-skill/wechatide-tools/references/tools.yaml:30` 明确写明关闭项目窗口“不等于完全退出微信开发者工具”；第 53 行说明打开已存在项目窗口会直接返回已有窗口 ID；第 512 行说明刷新只触发重新编译/刷新，不返回编译结果。
+4. 只读检查当前安装包 `<WECHAT_DEVTOOLS_DIR>` 内 `/js/e1aa86671c672ee925dc86d4ae5dddb1.js` 的 `ElectronMainCLIService`：关闭方法在分发关闭动作或调用窗口关闭后返回，方法本身未等待窗口完全退出；打开方法按现存窗口返回 `type: "reuse"`，否则等待窗口打开并返回 `type: "newopen"`。这些是窗口层结果，并非草稿持久化证明。
 5. 本轮没有找到自动化模式创建独立 storage partition 的直接证据。不得据此虚构确定原因。诊断阶段未操作 IDE、未改变代码或存储、未调用模型。
 
 ## 保留的失败与后续证据

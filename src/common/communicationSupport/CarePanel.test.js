@@ -1018,6 +1018,149 @@ describe('shared patient collaboration UI', () => {
     });
     expect(runtime.speak).toHaveBeenCalledWith('我想喝水', 1);
   });
+  it('retains the caption for retry with no stranded media when the photo edit cannot be saved', async () => {
+    runtime.chooseImage = async () => ({ type: 'image/png', data: 'cGl4ZWxz' });
+    await act(async () => {
+      ReactDOM.render(<CarePanel runtime={runtime} ui={ui} />, host);
+      await flush();
+    });
+    const click = async name => act(async () => {
+      Simulate.click(button(name));
+      await flush();
+    });
+    await click('合成患者');
+    const key = 'care-v1:owner:family:patient';
+    const before = disk[key];
+    const field = [...host.querySelectorAll('input')].find(e => e.placeholder.startsWith('图卡文字'));
+    act(() => Simulate.change(field, { target: { value: '蓝水杯' } }));
+    const save = runtime.storage.set;
+    runtime.storage.set = async (k, v) => {
+      if (k === key && JSON.parse(v).queue.length) throw new Error('storage full');
+      await save(k, v);
+    };
+    await click('选择个人图片并添加图卡');
+    expect(disk[key]).toBe(before);
+    expect(field.value).toBe('蓝水杯');
+    runtime.storage.set = save;
+    runtime.request.mockRejectedValue(new Error('offline'));
+    await click('选择个人图片并添加图卡');
+    const { queue, media } = JSON.parse(disk[key]);
+    expect(Object.keys(media)).toEqual([queue[0].value.mediaId]);
+    expect(queue[0].value.label).toBe('蓝水杯');
+    expect(queue[1].value.tileIds).toEqual([queue[0].resourceId]);
+    expect(field.value).toBe('');
+  });
+  it('saves one deliberate note and rolls back just the selected move after a later insertion', async () => {
+    const click = async element => act(async () => {
+      Simulate.click(element);
+      await flush();
+    });
+    await act(async () => {
+      ReactDOM.render(<CarePanel runtime={runtime} ui={ui} />, host);
+      await flush();
+    });
+    await click(button('合成患者'));
+    const type = (placeholder, value) => {
+      const field = [...host.querySelectorAll('input')].find(e => e.placeholder.startsWith(placeholder));
+      act(() => Simulate.change(field, { target: { value } }));
+    };
+    type('给下一班', '先看常用图板');
+    await click(button('保存交接留言'));
+    expect(host.textContent).toContain('先看常用图板');
+    const add = async text => {
+      type('图卡文字', text);
+      await click(button('添加文字图卡'));
+    };
+    await add('不要');
+    await add('喝水');
+    await click([...host.querySelectorAll('button')].filter(b => b.textContent === '向前移动')[1]);
+    const order = () => {
+      const { resources } = JSON.parse(disk['care-v1:owner:family:patient']);
+      return resources['board:default'].value.tileIds.map(id => resources['tile:' + id].value.label);
+    };
+    expect(order()).toEqual(['喝水', '不要']);
+    await add('夜间');
+    await click(button('撤销这次移动'));
+    expect(order()).toEqual(['不要', '喝水', '夜间']);
+    expect(button('撤销这次移动')).toBeUndefined();
+    const notes = runtime.request.mock.calls.filter(([, method, op]) => method === 'POST' && op?.kind === 'handoff');
+    expect(notes).toHaveLength(1);
+    expect(notes[0][2].value).toEqual({ message: '先看常用图板', turn: 1 });
+  });
+  it('acknowledges the complete merged board, without replacing it by either partial order', async () => {
+    const item = {
+      id: 'default', kind: 'board', version: 5,
+      value: { name: '交接', tileIds: ['no', 'day', 'night'] },
+      alternatives: [
+        { name: '早班', tileIds: ['no', 'day'] },
+        { name: '晚班', tileIds: ['night', 'no'] }
+      ]
+    };
+    const cards = item.value.tileIds.map(id => ({ kind: 'tile', id, version: 1, value: { label: id } }));
+    runtime.request.mockImplementation(async (path, method, op) => {
+      if (path === '/care/profiles') return [{ id: 'patient', familyId: 'family', name: '合成患者' }];
+      if (path === '/care/families') return [];
+      if (method === 'POST') return { operationId: op.operationId,
+        resource: { ...item, version: 6, value: op.value, alternatives: undefined } };
+      return { id: 'patient', familyId: 'family', cursor: 5, relationship: { role: 'relative' },
+        permissions: ['read', 'library.edit'], resources: [item, ...cards] };
+    });
+    await act(async () => {
+      ReactDOM.render(<CarePanel runtime={runtime} ui={ui} />, host);
+      await flush();
+    });
+    const click = async name => act(async () => {
+      Simulate.click(button(name));
+      await flush();
+    });
+    await click('合成患者');
+    expect(host.textContent).toContain('早班 · no、day');
+    expect(host.textContent).toContain('晚班 · night、no');
+    expect(host.textContent).toContain('当前图板「交接」 · no、day、night');
+    await click('确认当前图板和顺序');
+    expect(button('确认当前图板和顺序')).toBeUndefined();
+    expect(runtime.request).toHaveBeenCalledWith('/care/profiles/patient/commands', 'POST',
+      expect.objectContaining({ baseVersion: 5, kind: 'board', value: item.value, resolveAlternatives: true }));
+  });
+  it.each(['relative', 'patient'])('keeps shared conflict choices in caregiver settings only (%s)', async role => {
+    const variants = [{ label: '水杯' }, { label: '小杯子' }];
+    const record = { kind: 'tile', id: 'choice', version: 2, value: variants[0], alternatives: variants };
+    const note = { kind: 'handoff', id: 'shift', version: 1, value: { message: '合成晚班留言', turn: 1 } };
+    runtime.request.mockImplementation(async (path, method, op) => {
+      if (path === '/care/profiles') return [{ id: 'patient', familyId: 'family', name: '合成患者' }];
+      if (path === '/care/families') return [];
+      if (method === 'POST') return { resource: { ...record, version: 3, value: op.value, alternatives: undefined } };
+      return { id: 'patient', familyId: 'family', cursor: 2, relationship: { role },
+        permissions: ['read', 'library.edit'], resources: [note, record] };
+    });
+    await act(async () => {
+      ReactDOM.render(<CarePanel runtime={runtime} ui={ui} />, host);
+      await flush();
+    });
+    await act(async () => {
+      Simulate.click(button('合成患者'));
+      await flush();
+    });
+    expect(host.querySelectorAll('[role="dialog"], [role="alertdialog"]')).toHaveLength(0);
+    if (role === 'patient') {
+      expect(host.textContent).not.toMatch(/交接留言|合成晚班留言|冲突|小杯子/);
+      await act(async () => {
+        Simulate.click(button('水杯'));
+        await flush();
+      });
+      expect(runtime.speak).toHaveBeenCalledWith('水杯', 1);
+    } else {
+      expect(host.textContent).toContain('合成晚班留言');
+      await act(async () => {
+        Simulate.click(button('保留「小杯子」'));
+        await flush();
+      });
+      expect(button('小杯子')).toBeTruthy();
+      expect(button('保留「水杯」')).toBeUndefined();
+      expect(runtime.request).toHaveBeenCalledWith('/care/profiles/patient/commands', 'POST',
+        expect.objectContaining({ resourceId: 'choice', baseVersion: 2, value: variants[1], resolveAlternatives: true }));
+    }
+  });
   it('clears the selected patient and data immediately when account identity disappears', async () => {
     await act(async () => {
       ReactDOM.render(<CarePanel runtime={runtime} ui={ui} />, host);

@@ -14,6 +14,8 @@ export function canShareExpression(text) {
     text.replace(/\s+/g, ' ').trim().length <= COMMUNICATION_SHARE_TEXT_LIMIT;
 }
 
+// Allow the base64 representation of a 5 MiB imported Gridset image.
+const MAX_RECEIVER_SHARE_IMAGE_SOURCE_LENGTH = 7 * 1024 * 1024;
 const CANVAS_PADDING = 64;
 const CARD_GAP = 24;
 const CARD_HEIGHT_SINGLE = 320;
@@ -53,9 +55,14 @@ export function buildExpressionSharePayload(sentence) {
 function normalizeReceiverShareItem(item, index) {
   if (!item || typeof item !== 'object') return null;
   const label = normalizeText(item.label, 48);
-  const image = normalizeText(item.image, 2048);
-  if (!label && !image) return null;
-  if (!image && PURE_PUNCTUATION_PATTERN.test(label)) return null;
+  const imageSource = typeof item.image === 'string' ? item.image.trim() : '';
+  if (!label && !imageSource) return null;
+  if (!imageSource && PURE_PUNCTUATION_PATTERN.test(label)) return null;
+  // Keep a source intact or render its slot as a placeholder.
+  const image =
+    imageSource.length <= MAX_RECEIVER_SHARE_IMAGE_SOURCE_LENGTH
+      ? imageSource
+      : '';
   const attribution = getPictogramAttribution(item);
   const attributionText = formatPictogramAttribution(attribution);
 

@@ -26,7 +26,7 @@ import {
   ELEVEN_LABS
 } from '../../../providers/SpeechProvider/SpeechProvider.constants';
 import { validateApiKeyFormat } from '../../../providers/SpeechProvider/engine/elevenlabs';
-import tts from '../../../providers/SpeechProvider/tts';
+import tts, { getSpeechAccount } from '../../../providers/SpeechProvider/tts';
 
 export class SpeechContainer extends Component {
   static propTypes = {
@@ -43,6 +43,7 @@ export class SpeechContainer extends Component {
      */
     voices: PropTypes.array,
     cancelSpeech: PropTypes.func.isRequired,
+    cloudSpeechAccountId: PropTypes.string,
     changeVoice: PropTypes.func.isRequired,
     changePitch: PropTypes.func.isRequired,
     changeRate: PropTypes.func.isRequired,
@@ -289,6 +290,25 @@ export class SpeechContainer extends Component {
     return (
       <Speech
         {...this.state}
+        cloudFallbackSetting={this.props.cloudSpeechAccountId ? (
+          <div style={{ padding: 16 }}>
+            <label>
+              <input
+                type="checkbox"
+                checked={tts.isCloudTtsFallbackEnabled()}
+                aria-describedby="cloud-tts-consent-description"
+                onChange={event => {
+                  tts.setCloudTtsFallbackEnabled(event.target.checked);
+                  this.forceUpdate();
+                }}
+              />
+              开启云端朗读
+            </label>
+            <p id="cloud-tts-consent-description">
+              手机读不出声音时，将要读的文字发到云端生成语音。可随时关闭。
+            </p>
+          </div>
+        ) : null}
         handleChangePitch={this.handleChangePitch}
         handleChangeRate={this.handleChangeRate}
         handleChangeElevenLabsStability={this.handleChangeElevenLabsStability}
@@ -314,6 +334,7 @@ export class SpeechContainer extends Component {
 
 const mapStateToProps = state => ({
   lang: state.language.lang,
+  cloudSpeechAccountId: getSpeechAccount(state.app?.userData).accountId,
   voices: state.speech.voices,
   speech: state.speech,
   isConnected: state.app.isConnected,

@@ -3,6 +3,68 @@ import { careMediaIds } from './careMediaValues.js';
 const copy = value => JSON.parse(JSON.stringify(value));
 const resourceKey = r => `${r.kind}:${r.id || r.resourceId}`;
 const storageQueues = new WeakMap();
+const libraryKind = kind => kind === 'board' || kind === 'tile';
+
+function acceptResource(resources, resource) {
+  const key = resourceKey(resource);
+  const known = resources[key];
+  if (
+    !known ||
+    resource.version > known.version ||
+    (resource.version === known.version && !known.deleted && resource.deleted)
+  )
+    resources[key] = resource;
+}
+
+// Only re-key a new, unsubmitted family photo whose ID demonstrably belongs
+// to another live card. Never retry a tombstone, private asset or ambiguous
+// reference under a different identity. The content-derived ID bounds retries.
+function separateNewPhoto(next, mediaId) {
+  const asset = next.media[mediaId];
+  if (asset.visibility === 'private' || !/^[a-f0-9]{64}$/.test(asset.sha256))
+    return;
+  const replacement = 'photo-' + asset.sha256;
+  if (
+    next.media[replacement] ||
+    !Object.values(next.resources).some(
+      r => r.kind === 'tile' && !r.deleted && r.value?.mediaId === mediaId
+    )
+  )
+    return;
+  const refs = next.queue.filter(op =>
+    careMediaIds(op.value).includes(mediaId)
+  );
+  if (
+    refs.length !== 1 ||
+    refs[0].kind !== 'tile' ||
+    refs[0].baseVersion !== 0 ||
+    refs[0].value.mediaId !== mediaId ||
+    next.resources[resourceKey(refs[0])] ||
+    next.conflicts.some(c => careMediaIds(c.operation.value).includes(mediaId))
+  )
+    return;
+  refs[0].value.mediaId = replacement;
+  if (careMediaIds(refs[0].value).includes(mediaId)) return;
+  const renamed = { ...asset, mediaId: replacement };
+  delete next.media[mediaId];
+  next.media[replacement] = renamed;
+  return [replacement, renamed];
+}
+
+function checkReceipt(op, result) {
+  const item = result?.conflict ? result.current : result?.resource;
+  if (
+    (!result?.conflict && !item) ||
+    (result?.operationId != null && result.operationId !== op.operationId) ||
+    (item &&
+      (item.id !== op.resourceId ||
+        (item.kind && item.kind !== op.kind) ||
+        !Number.isSafeInteger(item.version) ||
+        (!result.conflict && item.version <= op.baseVersion)))
+  ) {
+    throw new Error('同步结果未核对成功，已保留本机修改。');
+  }
+}
 
 export function createCareSync({
   accountId,
@@ -77,16 +139,79 @@ export function createCareSync({
     for (const op of result.queue) {
       // Keep unsent edits for recovery, but never display them over a tombstone.
       if (result.resources[resourceKey(op)]?.deleted) continue;
+      const alternatives = result.resources[resourceKey(op)]?.alternatives;
       result.resources[resourceKey(op)] = {
         id: op.resourceId,
         kind: op.kind,
         value: op.value,
         deleted: op.action === 'delete',
         version: op.baseVersion + 1,
+        ...(alternatives && !op.resolveAlternatives ? { alternatives } : {}),
         pending: true
       };
     }
     return result;
+  }
+  async function queueEdit(
+    next,
+    kind,
+    resourceId,
+    value,
+    action = 'put',
+    options = {}
+  ) {
+    checkEdit(kind);
+    const k = `${kind}:${resourceId}`;
+    if (next.conflicts.some(c => resourceKey(c.operation) === k))
+      throw new Error('请先处理此内容的同步冲突');
+    const current = visible().resources[k];
+    if (kind === 'handoff' && (current || action !== 'put'))
+      throw new Error('交接留言需要单独新增，不能覆盖。');
+    if (current && current.deleted)
+      throw new Error('已删除内容不能恢复，请新建图卡');
+    const operationId = await newId();
+    if (next.queue.some(op => op.operationId === operationId))
+      throw new Error('操作编号重复，请重试。');
+    const previous = next.queue.filter(op => resourceKey(op) === k).pop();
+    if (
+      previous &&
+      options.baseVersion != null &&
+      options.baseVersion !== current.version
+    )
+      throw new Error('本机图板已有新修改，请核对后重试。');
+    const collaborative =
+      libraryKind(kind) &&
+      action === 'put' &&
+      (!previous || previous.libraryParent !== undefined);
+    if (options.updateOriginal) {
+      if (!state.owner || kind !== 'favorite' || !current?.source)
+        throw new Error('仅家庭管理员可更新关联原收藏');
+      next.originalUpdates = [
+        ...(next.originalUpdates || []),
+        {
+          sharedOperationId: operationId,
+          operationId: await newId(),
+          action,
+          sharedId: resourceId,
+          baseVersion: current.source.version,
+          ...(action === 'put' ? { value } : {})
+        }
+      ];
+    }
+    next.queue.push({
+      operationId,
+      kind,
+      resourceId,
+      action,
+      baseVersion: options.baseVersion ?? current?.version ?? 0,
+      ...(collaborative
+        ? { libraryParent: previous?.operationId || null }
+        : {}),
+      ...(collaborative && options.resolveAlternatives
+        ? { resolveAlternatives: true }
+        : {}),
+      ...(action === 'put' ? { value } : {})
+    });
   }
   const api = `/care/profiles/${encodeURIComponent(profileId)}`;
   return {
@@ -180,39 +305,54 @@ export function createCareSync({
         changed();
         return visible();
       }),
-    edit: (kind, resourceId, value, action = 'put', options = {}) =>
+    edit: (kind, resourceId, value, action, options) =>
       serial(async () => {
-        checkEdit(kind);
         const next = copy(state);
-        const k = `${kind}:${resourceId}`;
-        if (next.conflicts.some(c => resourceKey(c.operation) === k))
-          throw new Error('请先处理此内容的同步冲突');
-        const current = visible().resources[k];
-        if (current && current.deleted)
-          throw new Error('已删除内容不能恢复，请新建图卡');
-        const operationId = await newId();
-        if (options.updateOriginal) {
-          if (!state.owner || kind !== 'favorite' || !current?.source)
-            throw new Error('仅家庭管理员可更新关联原收藏');
-          next.originalUpdates = [
-            ...(next.originalUpdates || []),
-            {
-              sharedOperationId: operationId,
-              operationId: await newId(),
-              action,
-              sharedId: resourceId,
-              baseVersion: current.source.version,
-              ...(action === 'put' ? { value } : {})
-            }
-          ];
+        await queueEdit(next, kind, resourceId, value, action, options);
+        await persist(next);
+      }),
+    // A single storage write makes the image, card and board link durable
+    // together. Read the board inside the same profile lock as the writes.
+    addBoardTile: (boardId, tileId, value, media) =>
+      serial(async () => {
+        checkEdit('tile');
+        const { resources } = visible();
+        const board = resources['board:' + boardId]?.value || {
+          name: '常用图板',
+          tileIds: []
+        };
+        if (resources['tile:' + tileId] || board.tileIds.includes(tileId))
+          throw new Error('图卡或图片编号重复，请重试。');
+        if (media?.mediaId !== value.mediaId || (media && !media.mediaId))
+          throw new Error('图片与图卡不匹配，请重新选择。');
+        const next = copy(state);
+        let card = value;
+        if (media) {
+          // Match the board editor's family image keys before either device
+          // goes online. A temporary picker ID must never decide which bytes
+          // a shared card displays. Existing private media keeps its own key.
+          const addressed =
+            media.visibility !== 'private' &&
+            /^[a-f0-9]{64}$/.test(media.sha256);
+          const mediaId = addressed ? `image-${media.sha256}` : media.mediaId;
+          const cached = next.media[mediaId];
+          if (
+            cached &&
+            (!addressed ||
+              cached.visibility === 'private' ||
+              cached.sha256 !== media.sha256 ||
+              cached.type !== media.type ||
+              cached.data !== media.data)
+          )
+            throw new Error('图片编号重复，请重新选择。');
+          if (!cached)
+            next.media[mediaId] = { ...media, mediaId, pending: true };
+          card = { ...value, mediaId };
         }
-        next.queue.push({
-          operationId,
-          kind,
-          resourceId,
-          action,
-          baseVersion: current ? current.version : 0,
-          ...(action === 'put' ? { value } : {})
+        await queueEdit(next, 'tile', tileId, card);
+        await queueEdit(next, 'board', boardId, {
+          ...board,
+          tileIds: [...board.tileIds, tileId]
         });
         await persist(next);
       }),
@@ -253,7 +393,8 @@ export function createCareSync({
         checkEdit(conflict.operation.kind);
         const next = copy(state);
         const k = resourceKey(conflict.operation);
-        if (choice === 'local' && conflict.current && conflict.current.deleted)
+        const current = next.resources[k] || conflict.current;
+        if (choice === 'local' && current?.deleted)
           throw new Error('云端已删除，请另建图卡');
         if (!['local', 'server'].includes(choice))
           throw new Error('请选择保留哪一版');
@@ -262,14 +403,34 @@ export function createCareSync({
         );
         // Later edits of this same resource depend on the conflicting base.
         const dependents = next.queue.filter(op => resourceKey(op) === k);
+        if (
+          choice === 'server' &&
+          libraryKind(conflict.operation.kind) &&
+          dependents.length
+        ) {
+          // The caregiver only saw this one conflicting edit. Surface the
+          // successor separately instead of discarding an unseen photo/edit.
+          const [operation] = dependents;
+          next.queue = next.queue.filter(op => op !== operation);
+          next.conflicts.push({ operation, current });
+          await persist(next);
+          return;
+        }
         next.queue = next.queue.filter(op => resourceKey(op) !== k);
         if (choice === 'local') {
           const latest =
             dependents[dependents.length - 1] || conflict.operation;
+          const note = latest.kind === 'handoff';
+          // A stale selection must not confirm a different set of choices.
+          const { resolveAlternatives, ...retry } = latest;
           next.queue.push({
-            ...latest,
+            ...retry,
             operationId: await newId(),
-            baseVersion: conflict.current ? conflict.current.version : 0
+            ...(note ? { resourceId: await newId() } : {}),
+            ...(latest.libraryParent !== undefined
+              ? { libraryParent: null }
+              : {}),
+            baseVersion: note ? 0 : conflict.current?.version || 0
           });
         }
         await persist(next);
@@ -293,7 +454,13 @@ export function createCareSync({
             snapshot = await request(api, 'GET');
           }
           checkAccount();
-          if (snapshot.familyId !== familyId) throw new Error('档案空间不匹配');
+          if (
+            snapshot.familyId !== familyId ||
+            (snapshot.id && snapshot.id !== profileId)
+          )
+            throw new Error('档案空间不匹配');
+          // Only an explicit INVALID_CURSOR followed by a full read may rewind.
+          if (!full && snapshot.cursor < state.cursor) return visible();
           let next = copy(state);
           next.permissions = snapshot.permissions;
           next.owner = snapshot.owner === true;
@@ -306,25 +473,24 @@ export function createCareSync({
           if (full) next.resources = {};
           if (full && next.archiveResources)
             next.resources = { ...next.archiveResources };
-          snapshot.resources.forEach(r => {
-            next.resources[resourceKey(r)] = r;
-          });
+          snapshot.resources.forEach(r => acceptResource(next.resources, r));
           await persist(next);
           if (personalFavorites) {
             const own = await request(`${api}/favorites`, 'GET');
             checkAccount();
             next = copy(state);
             for (const r of own.items || [])
-              next.resources[`personalFavorite:${r.id}`] = {
+              acceptResource(next.resources, {
                 ...r,
                 kind: 'personalFavorite'
-              };
+              });
             await persist(next);
           }
           const canUpload = !next.entitlements || next.entitlements.syncWrite;
           let mediaUploadError;
           const quotaPaused = automatic && state.mediaQuotaPaused;
-          for (const [mediaId, asset] of Object.entries(state.media)) {
+          const uploads = Object.entries(state.media);
+          for (const [mediaId, asset] of uploads) {
             if (skipMediaUploads || quotaPaused) break;
             if (!canUpload) break;
             if (!asset.pending) continue;
@@ -341,19 +507,33 @@ export function createCareSync({
             checkEdit('favorite');
             try {
               const { uploadFailure, ...upload } = asset;
-              await request(`${api}/media`, 'POST', upload);
+              const receipt = await request(`${api}/media`, 'POST', upload);
+              if (receipt?.id !== mediaId)
+                throw new Error('图片同步未确认，已保留本机图片。');
             } catch (error) {
+              const collision =
+                error.status === 409 && error.data?.code === 'MEDIA_ID_REUSED';
+              if (collision) {
+                next = copy(state);
+                const renamed = separateNewPhoto(next, mediaId);
+                if (renamed) {
+                  await persist(next);
+                  uploads.push(renamed);
+                  continue;
+                }
+              }
               if (
-                error.status === 400 &&
-                [
-                  'INVALID_MEDIA',
-                  'INVALID_IMAGE',
-                  'MEDIA_CHECKSUM_MISMATCH'
-                ].includes(error.data?.code)
+                collision ||
+                (error.status === 400 &&
+                  [
+                    'INVALID_MEDIA',
+                    'INVALID_IMAGE',
+                    'MEDIA_CHECKSUM_MISMATCH'
+                  ].includes(error.data?.code))
               ) {
                 next = copy(state);
                 next.media[mediaId].uploadFailure = {
-                  status: 400,
+                  status: error.status,
                   code: error.data.code
                 };
                 await persist(next);
@@ -380,9 +560,13 @@ export function createCareSync({
             if (blocked.has(resourceKey(op))) continue;
             if (
               op.action !== 'delete' &&
-              careMediaIds(op.value).some(id => state.media[id]?.pending)
-            )
+              (careMediaIds(op.value).some(id => state.media[id]?.pending) ||
+                (op.kind === 'board' &&
+                  op.value.tileIds.some(id => blocked.has('tile:' + id))))
+            ) {
+              blocked.add(resourceKey(op));
               continue;
+            }
             checkEdit(op.kind);
             let result;
             try {
@@ -400,6 +584,8 @@ export function createCareSync({
                 result = error.data;
               else if (
                 [400, 413].includes(error.status) ||
+                (error.status === 409 &&
+                  error.data?.code === 'OPERATION_ID_REUSED') ||
                 (error.status === 403 &&
                   error.data?.code === 'FAVORITE_ADMIN_REQUIRED')
               ) {
@@ -411,6 +597,7 @@ export function createCareSync({
               } else throw error;
             }
             checkAccount();
+            checkReceipt(op, result);
             next = copy(state);
             next.queue = next.queue.filter(
               q => q.operationId !== op.operationId
@@ -421,12 +608,7 @@ export function createCareSync({
                   ...result.current,
                   kind: op.kind
                 };
-                const key = resourceKey(current);
-                if (
-                  !next.resources[key] ||
-                  next.resources[key].version <= current.version
-                )
-                  next.resources[key] = current;
+                acceptResource(next.resources, current);
               }
               next.conflicts.push({
                 operation: op,
@@ -438,12 +620,7 @@ export function createCareSync({
               for (const job of next.originalUpdates || [])
                 if (job.sharedOperationId === op.operationId)
                   job.sharedVersion = result.resource.version;
-              const key = resourceKey(result.resource);
-              if (
-                !next.resources[key] ||
-                next.resources[key].version <= result.resource.version
-              )
-                next.resources[key] = result.resource;
+              acceptResource(next.resources, result.resource);
             }
             await persist(next);
           }
@@ -485,7 +662,10 @@ export function createCareSync({
           const mediaIds = new Set(
             Object.values(state.resources)
               .filter(r => !r.deleted)
-              .flatMap(r => careMediaIds(r.value))
+              .flatMap(r => [
+                ...careMediaIds(r.value),
+                ...(r.alternatives || []).flatMap(careMediaIds)
+              ])
           );
           for (const mediaId of mediaIds) {
             if (!mediaId || state.media[mediaId]) continue;

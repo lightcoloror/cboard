@@ -5,6 +5,7 @@ import {
   createAiGeneratedPictogramAttribution,
   normalizePictogramAttribution
 } from './pictogramAttribution';
+import { suggestPictureClassification } from './pictureDestination';
 
 function normalizeString(value) {
   return String(value || '').trim();
@@ -39,7 +40,9 @@ export function buildDevicePrivateRuntimePictogram(value = {}) {
     labels: value.labels,
     vocalization: label,
     image,
-    backgroundColor: '#ffffff',
+    backgroundColor:
+      normalizeString(value.backgroundColor) ||
+      suggestPictureClassification(label).pastelHex,
     source: {
       provider: DEVICE_PRIVATE_RUNTIME_PICTOGRAM_PROVIDER,
       originalId: recordId,
@@ -78,7 +81,9 @@ export function buildAiGeneratedRuntimePictogram(value = {}) {
     labels: value.labels,
     vocalization: label,
     image,
-    backgroundColor: '#ffffff',
+    backgroundColor:
+      normalizeString(value.backgroundColor) ||
+      suggestPictureClassification(label).pastelHex,
     source
   });
 }
@@ -127,7 +132,9 @@ export function normalizeRuntimePictogram(value) {
     label,
     vocalization: normalizeString(value.vocalization) || label,
     image,
-    backgroundColor: normalizeString(value.backgroundColor) || '#ffffff',
+    backgroundColor:
+      normalizeString(value.backgroundColor) ||
+      suggestPictureClassification(label).pastelHex,
     source: attribution
   };
 }

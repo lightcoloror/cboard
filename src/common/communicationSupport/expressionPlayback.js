@@ -7,10 +7,18 @@ function normalizeText(value) {
   return String(value === undefined || value === null ? '' : value).trim();
 }
 
-function getTileSpeechText(tile) {
-  const action = normalizeText(tile && tile.action);
-  if (action.startsWith('+')) return action.slice(1);
-  return normalizeText(tile && (tile.vocalization || tile.label));
+export function getTileSpeechText(tile, inSequence = false) {
+  if (!tile) return '';
+  const action = normalizeText(tile.action);
+  if (action.startsWith('+')) return action.slice(1).trim();
+
+  const label = normalizeText(tile.label);
+  if (tile.standaloneVocalization === true && label) {
+    // Localized stock labels can also be displayed in a non-Chinese locale.
+    if (!/[\u3400-\u9fff]/.test(label)) return label;
+    if (inSequence) return label === '我痛' ? '疼' : label;
+  }
+  return normalizeText(tile.vocalization) || label;
 }
 
 function createFrame(type) {
@@ -22,10 +30,12 @@ function createFrame(type) {
 export function createExpressionPlaybackFrames(output) {
   const frames = [];
 
-  (Array.isArray(output) ? output : []).forEach(tile => {
-    if (!tile || typeof tile !== 'object') return;
+  const tiles = (Array.isArray(output) ? output : []).filter(
+    tile => getTileSpeechText(tile) || normalizeText(tile && tile.sound)
+  );
+  tiles.forEach(tile => {
     const sound = normalizeText(tile.sound);
-    const speechText = getTileSpeechText(tile);
+    const speechText = getTileSpeechText(tile, tiles.length > 1);
     if (!sound && !speechText) return;
 
     const type = sound

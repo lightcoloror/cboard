@@ -4,6 +4,7 @@ import { connect } from 'react-redux';
 import { injectIntl, intlShape } from 'react-intl';
 import Scanning from './Scanning.component';
 import { updateScannerSettings } from '../../../providers/ScannerProvider/ScannerProvider.actions';
+import { setCommunicationMethodScannerOwner } from '../../../common/communicationSupport/communicationMethodPreferences';
 import API from '../../../api';
 
 export class ScanningContainer extends PureComponent {
@@ -12,6 +13,7 @@ export class ScanningContainer extends PureComponent {
   };
 
   updateScannerSettings = async (scanningSettings) => {
+    setCommunicationMethodScannerOwner(false);
     try {
       await API.updateSettings({ scanning: scanningSettings });
     } catch (e) { }

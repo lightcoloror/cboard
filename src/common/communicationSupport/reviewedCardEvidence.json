@@ -13,7 +13,7 @@
       "拒绝"
     ],
     "sha256": "f953127ce6949af5f6146861f22221912340415eea0c65aa912b5bf994ab8b3b",
-    "blindTest": {
+    "sourceBlindTest": {
       "size": 72,
       "imageSha256": "d7de2323ca4bb9ad6a870dc19606975261469ac22f71a01725f355730fe2b977",
       "attempts": 21,
@@ -36,7 +36,7 @@
       "高兴"
     ],
     "sha256": "fa72d6ac0d64f7aab03a6919605f366ee8a3d04ecb2758006bee566238e85749",
-    "blindTest": {
+    "sourceBlindTest": {
       "size": 72,
       "imageSha256": "6d72bd98780e70938b01bd010bb89bd2dbbf6b4dbcc566a88cff36c473d97395",
       "attempts": 21,
@@ -60,7 +60,7 @@
       "吃饱了"
     ],
     "sha256": "7fedea96a1a615c223a3bd2ce54ea5a72918e5639ed2e31a8eafb0fbdf85637a",
-    "blindTest": {
+    "sourceBlindTest": {
       "size": 72,
       "imageSha256": "5abfd3b8806b727bcb4bf66b1fdcc6c156597c447af0ee47c097a8828ee3236f",
       "attempts": 21,
@@ -83,7 +83,7 @@
       "请安静"
     ],
     "sha256": "bdd5307ff521a1b6b97ee979a5ae9310ed28b360e08cb87f399061a5624fdb61",
-    "blindTest": {
+    "sourceBlindTest": {
       "size": 72,
       "imageSha256": "4651e8335ff405d2e0a7e088d350aecdac500b7592314a2801bee4a9b8b0c20c",
       "attempts": 21,
@@ -108,7 +108,7 @@
       "喝水"
     ],
     "sha256": "cf732b29c392801268f3b9e67e68f6d684f149599a0be1280f72d12f9c9f9dc6",
-    "blindTest": {
+    "sourceBlindTest": {
       "size": 72,
       "imageSha256": "1acc4de0da053b6d83d6c3b214f569427d77f5c7f7c988fafa6ba9347a2e1913",
       "attempts": 21,
@@ -129,7 +129,7 @@
       "我"
     ],
     "sha256": "7f9d20db213eb4b5d0d23617c4843608a3d692903088786026465350acc0b26d",
-    "blindTest": {
+    "sourceBlindTest": {
       "size": 72,
       "imageSha256": "4738764742242e8d3f5de9518b0d0c4c8a056c55ce4416fec70cd6b344f92af0",
       "attempts": 21,
@@ -137,6 +137,10 @@
       "matched": 15
     },
     "category": "pronouns"
+  },
+  "/symbols/tuyujia/feel-cold.svg": {
+    "visualDescription": "蓝衣人物皱眉交叉双臂，身体两侧有蓝色折线。",
+    "sha256": "3c28d7f191a83e8b9dd4736c3016cbb2b08412c7aa5bcffcba704094689fd3f4"
   },
   "/symbols/tuyujia/open-box.png": {
     "zh": "打开盒子",
@@ -155,7 +159,7 @@
       "拧开盖子"
     ],
     "sha256": "4ceaf70f27e759a7bf7c7bb6c25f3d4fb15636a9e75ed53be168396a3f4428ea",
-    "blindTest": {
+    "sourceBlindTest": {
       "size": 72,
       "imageSha256": "6d5bef62a86f742114677622be5037ef1ab8710944d9210dbfe5b57f77df7229",
       "attempts": 21,
@@ -163,5 +167,166 @@
       "matched": 18
     },
     "category": "actions"
+  },
+  "/symbols/tuyujia/want.svg": {
+    "zh": "要",
+    "en": "want",
+    "visualDescription": "上方琥珀色圆球，两条绿色箭头指向下方两只向内张开承接的手掌。",
+    "category": "core",
+    "sha256": "fce2198c5a4f0d6c3b75eee2b308f8fea556c05879ef55f6cb37b0f0df897f94"
+  },
+  "/symbols/tuyujia/decline.svg": {
+    "zh": "不要",
+    "en": "do not want",
+    "visualDescription": "人物转头并举掌拒绝，手掌右侧有杯子。",
+    "category": "core",
+    "sha256": "5dad29d207afe53bf2e52c37835cc592292e3a7004cd1a88fe75a7de686313b8"
+  },
+  "/symbols/tuyujia/dont-want.svg": {
+    "zh": "不要",
+    "en": "do not want",
+    "visualDescription": "左侧人物微侧转头并向右推出手掌拒绝，右上角有醒目的红底叉号徽标。",
+    "category": "core",
+    "sha256": "15e80d8691397866cd885a505f3c6f499002072766ad9534fc48d989081445f9"
+  },
+  "/symbols/tuyujia/pain-general.svg": {
+    "zh": "我这里疼",
+    "en": "general pain",
+    "visualDescription": "双手自然下垂的中性全身站立人物，外侧手臂旁有红色箭头指向通用痛感星芒，不指向胸口。",
+    "category": "medical",
+    "sha256": "22d7bf6ec35cd59177d0842939ff937923beaa80e28df62df21e38fdcbe2b50e"
+  },
+  "/symbols/tuyujia/drop-item.svg": {
+    "zh": "掉了",
+    "en": "dropped item",
+    "visualDescription": "桌边虚线下落轨迹、橙色方块及地面撞击波纹",
+    "category": "actions",
+    "sha256": "868bbc314775c3f1c94ee149b1101c2f0b2b9ac8ce75474338779ebfb6628187"
+  },
+  "/symbols/tuyujia/call-doctor.svg": {
+    "zh": "请叫医生",
+    "en": "please call a doctor",
+    "visualDescription": "左侧倾斜红色电话听筒发出三道呼叫声波，右侧单名穿白大褂挂听诊器戴青绿医帽的医生，无红十字与家庭群像。",
+    "category": "medical",
+    "sha256": "510c25f1d98cb3ea6916c5962e2a0bb6d9af77e353914468cf8377c43d21c746"
+  },
+  "/symbols/tuyujia/happy.svg": {
+    "zh": "开心",
+    "en": "happy",
+    "visualDescription": "去肖像化无发色性别指向的暖金色大笑圆脸表情，弯眼红润脸颊与欢快光芒线。",
+    "category": "emotions",
+    "sha256": "7efcae967922ae4b9908e1d705483b087f191650bb100480520a1e3568788d3c"
+  },
+  "/symbols/tuyujia/find.svg": {
+    "zh": "找",
+    "en": "to find",
+    "visualDescription": "蓝色手柄放大镜镜片内有向右注视的眼睛，向右发散虚线寻物视线指向星芒目标，无向下拾取手势。",
+    "category": "actions",
+    "sha256": "e60bdadfa3b048eac02d5979dfbc117876d1a7f056f412f6032b062a8d819400"
+  },
+  "/symbols/tuyujia/back-ache.svg": {
+    "zh": "腰背痛",
+    "en": "lower back ache",
+    "visualDescription": "严格背面朝向的人物双手扶在下腰两侧，下腰部有红色椭圆痛区与闪电星芒，上背与肩部无标记。",
+    "category": "medical",
+    "sha256": "eb9e2754fa6fbaec6a1ac3421cb3bafa495809a096168daa087eb8b0113a87af"
+  },
+  "/symbols/tuyujia/pain-scale-1-none.svg": {
+    "visualDescription": "圆角方脸配舒展弯眉与宽幅微笑，下方四格阶梯进度槽全空心，透明背景。",
+    "sha256": "8a7afb20ade181ecfae0408ac64e2cf91da756bafa3def5cae4a4789e8fc8237"
+  },
+  "/symbols/tuyujia/pain-scale-2-mild.svg": {
+    "visualDescription": "圆角方脸配轻蹙眉与微抿浅下弯嘴，下方四格阶梯进度槽亮起第一格深琥珀色，透明背景。",
+    "sha256": "57b404d4b58dfd90dee4f2c30150dc5f9f975412fc7bd75fda407a542cf2e478"
+  },
+  "/symbols/tuyujia/pain-scale-3-moderate.svg": {
+    "visualDescription": "圆角方脸配斜压皱眉、双眉心竖纹与撇嘴，下方四格阶梯进度槽亮起前两格深焦橙色，透明背景。",
+    "sha256": "dd2d3d6f077e7241ab50e82a384da416b4ed1728133397ad4ff7524146d17e0d"
+  },
+  "/symbols/tuyujia/pain-scale-4-severe.svg": {
+    "visualDescription": "圆角方脸配紧闭双眼、张口呻吟与两侧太阳穴放射纹，下方四格阶梯进度槽亮起前三格红色，透明背景。",
+    "sha256": "6a4158c991045360fd8bce69ca81fc58397594accca5538eca21c98633572e16"
+  },
+  "/symbols/tuyujia/pain-scale-5-extreme.svg": {
+    "visualDescription": "圆角方脸配紧闭双眼、双颊泪滴、大张口哭喊与右上感叹号警示三角，下方四格阶梯进度槽四格全满深绯红色，透明背景。",
+    "sha256": "78b01b44135b4a0eb25a5fc6e9207b9766429a4ba69fc43853502bdd7998c28c"
+  },
+  "/symbols/tuyujia/pain-scale-unsure.svg": {
+    "visualDescription": "左下圆角方脸半身人物呈高低眉迟疑表情看向右上云朵思考气泡，气泡内含纯几何问号，透明背景。",
+    "sha256": "3dbd8b041004ce30a8e0b4551da8ddced54f4f578df160b83ddd4460b72e010c"
+  },
+  "/symbols/tuyujia/folder-supplement.svg": {
+    "visualDescription": "冷灰青文件夹夹着一张带太阳与山峰的图卡，右下角配薄荷绿圆形加号徽标，透明背景。",
+    "sha256": "122b9d4d4dda273191a82bdba139cbf8a19b090678c31d12d98e50a72837f0a4"
+  },
+  "/symbols/tuyujia/cold-water.svg": {
+    "zh": "冷水",
+    "en": "cold water",
+    "visualDescription": "透明玻璃水杯内盛装清澈淡天蓝平水，右侧配蓝色低温刻度计与微凉下箭头，无橙色饮料、无冰块与雪花。",
+    "category": "drinks",
+    "sha256": "ec4083beb82199fc844c7947670ff53b9c39acdafaf0a5ebc74f6184ead526dc"
+  },
+  "/symbols/tuyujia/ice-water.svg": {
+    "zh": "冰水",
+    "en": "ice water",
+    "visualDescription": "透明玻璃水杯内盛装淡蓝冰水并漂浮两颗立体方冰块，杯壁带冷凝水滴，右上角配深蓝六角雪花。",
+    "category": "drinks",
+    "sha256": "1becfcefeaf3d15f7ef2b00a81660e468779f0341f10b16c9ed866cc01107329"
+  },
+  "/symbols/tuyujia/clinic/clinic-pause.svg": {
+    "zh": "停一下",
+    "en": "pause a moment",
+    "visualDescription": "正面张开的暖肤手掌做暂停手势，右上角配双竖杠暂停符号，透明背景。",
+    "category": "repair",
+    "sha256": "dc1848b5b42b6d4057c6731ea9378d570d6bd087676def758a1753f6967b72ae"
+  },
+  "/symbols/tuyujia/clinic/clinic-dont-understand.svg": {
+    "zh": "听不懂",
+    "en": "do not understand",
+    "visualDescription": "侧脸人耳旁声波线穿过禁止斜杠徽标并连接问号气泡，透明背景。",
+    "category": "repair",
+    "sha256": "df95a26f258c8cfba4a70026c21fb221970757eb5c7fe6a3a0138b7de431db7e"
+  },
+  "/symbols/tuyujia/clinic/clinic-explain.svg": {
+    "zh": "请解释",
+    "en": "please explain",
+    "visualDescription": "左侧问号对话气泡指向右侧亮起小灯泡的说明气泡，透明背景。",
+    "category": "repair",
+    "sha256": "bb1ad611ca2a8de84346b54c2c685c88d24f95f08604b110d652e11b28b0d8e3"
+  },
+  "/symbols/tuyujia/clinic/clinic-turn-over.svg": {
+    "zh": "翻身",
+    "en": "turn over",
+    "visualDescription": "病床床垫上简笔人物向侧卧翻动，上方配弧形回转箭头，透明背景。",
+    "category": "medical",
+    "sha256": "4fa781d29d414aaf91ec94b18592140e3d9b21e10d35446548599965d52daf52"
+  },
+  "/symbols/tuyujia/clinic/clinic-suction.svg": {
+    "zh": "吸痰",
+    "en": "suction sputum",
+    "visualDescription": "侧脸口腔导管将琥珀色痰液引向刻度收集罐",
+    "category": "medical",
+    "sha256": "1fe0ae6b7d219f82640805a390149d40137712c3f8567dfdb03d6f26ab1e203b"
+  },
+  "/symbols/tuyujia/clinic/clinic-register.svg": {
+    "zh": "挂号",
+    "en": "clinic registration",
+    "visualDescription": "窗口递出无个人信息的几何横条挂号小票，透明背景。",
+    "category": "medical",
+    "sha256": "ce04796f52de75b402a26a403b3d86e92bf655e6f6c02bf7d497948af5a68e25"
+  },
+  "/symbols/tuyujia/clinic/clinic-blood-draw.svg": {
+    "zh": "抽血",
+    "en": "blood draw",
+    "visualDescription": "放松伸直的前臂上方靠近简化采血针筒与小圆棉球，透明背景。",
+    "category": "medical",
+    "sha256": "dd00a7d8466bb6b0bcba491085004232f9fb8f6047dd99b27248561c172814a7"
+  },
+  "/symbols/tuyujia/clinic/clinic-iv-drip.svg": {
+    "zh": "输液",
+    "en": "IV drip",
+    "visualDescription": "倒悬透明淡蓝输液袋挂在短杆上，经滴壶软管通向手背固定贴，透明背景。",
+    "category": "medical",
+    "sha256": "ddff41b418c07817a7fb573843eac0628a30c6fbd1c42d4b2fb8a85c89473308"
   }
 }

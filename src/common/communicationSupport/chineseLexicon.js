@@ -166,7 +166,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     zh: '要',
     synonyms: ['想', '想要', '需要', '需', '希望'],
     category: 'actions',
-    reviewBareComplementCategory: 'food'
+    reviewBareComplement: { token: '想', category: 'food' }
   },
   { zh: '去', synonyms: ['出去'], category: 'actions' },
   { zh: '来', synonyms: ['过来'], category: 'actions' },
@@ -186,6 +186,10 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     category: 'actions'
   },
   { zh: '喝', synonyms: ['饮'], category: 'actions' },
+  // Keep these actions whole on the character fallback. A direction or an
+  // object picture alone does not express setting down or adding water.
+  { zh: '放下', synonyms: [], exactOnly: true, category: 'actions' },
+  { zh: '加水', synonyms: [], exactOnly: true, category: 'actions' },
   {
     zh: '洒了',
     synonyms: ['洒', '洒出来'],
@@ -422,6 +426,8 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   // A generic pain tile cannot carry the body location. Explicit label pairs
   // allow genuine spelling variants without accepting legacy broad synonyms.
   { zh: '腰背痛', synonyms: [], exactOnly: true, category: 'medical' },
+  { zh: '后腰痛', synonyms: [], exactOnly: true, category: 'medical' },
+  { zh: '后背痛', synonyms: [], exactOnly: true, category: 'medical' },
   { zh: '指甲', synonyms: [], exactOnly: true, category: 'medical' },
   {
     zh: '腰痛',
@@ -638,9 +644,16 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   },
   {
     zh: '冷水',
-    synonyms: ['凉水', '冰水'],
+    synonyms: ['凉水', '凉白开', '凉开水', '常温水'],
     exactOnly: true,
-    automaticLabels: ['冷水', '凉水', '冰水'],
+    automaticLabels: ['冷水', '凉水', '凉白开', '凉开水', '常温水'],
+    category: 'food'
+  },
+  {
+    zh: '冰水',
+    synonyms: ['冰开水', '加冰水', '冰镇水'],
+    exactOnly: true,
+    automaticLabels: ['冰水', '冰开水', '加冰水', '冰镇水'],
     category: 'food'
   },
   {
@@ -734,6 +747,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '明天', synonyms: [], category: 'time' },
   { zh: '昨天', synonyms: [], category: 'time' },
   { zh: '现在', synonyms: [], category: 'time' },
+  { zh: '晚点', synonyms: [], exactOnly: true, category: 'time' },
   { zh: '早上', synonyms: ['上午'], category: 'time' },
   { zh: '下午', synonyms: [], category: 'time' },
   {
@@ -802,11 +816,17 @@ const SEGMENTATION_GUARD_TERMS = [
   '慢慢',
   // Existing CBoard emergency actions remain whole after guarding 叫/找.
   '叫医生',
+  '请叫家人',
   '叫家人',
   '翻身',
   '调整',
   '靠背',
   '温开水',
+  '凉白开',
+  '凉开水',
+  '常温水',
+  '冰开水',
+  '冰水',
   '冷水',
   '热水',
   '温水',
@@ -943,12 +963,117 @@ export function findChineseCommunicationEntry(word) {
   return zhIndex.get(word) || synonymIndex.get(word);
 }
 
+export const GENERIC_PAIN_WORDS = new Set([
+  '痛',
+  '疼',
+  '疼痛',
+  '我痛',
+  '这里疼',
+  '我这里疼'
+]);
+export const LEGACY_REFUSAL_GUARD_WORDS = new Set([
+  '不要',
+  '不想',
+  '不需要',
+  '不用',
+  '不',
+  '别',
+  '没',
+  '没有',
+  '不是'
+]);
+export const LEGACY_WANT_GUARD_WORDS = new Set([
+  '要',
+  '想',
+  '想要',
+  '需要',
+  '需',
+  '我需要'
+]);
+
+function isDevicePrivateTile(tile = {}) {
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  return (
+    String(tile.pictogramProvider || '').toLocaleLowerCase() ===
+      'device-private' ||
+    String(attribution.provider || '').toLocaleLowerCase() === 'device-private'
+  );
+}
+
+export function isChestPainDrawing(tile = {}) {
+  if (!tile || isDevicePrivateTile(tile)) return false;
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  const image = String(tile.image || '');
+  const provider = String(
+    tile.pictogramProvider || attribution.provider || ''
+  ).toLocaleLowerCase();
+  const originalId = String(
+    tile.pictogramOriginalId || attribution.originalId || ''
+  ).toLocaleLowerCase();
+  return (
+    /(?:^|\/)i_am_pain\.png(?:[?#]|$)/i.test(image) ||
+    (provider === 'arasaac' &&
+      (originalId === 'i_am_pain.png' || originalId === 'i_am_pain'))
+  );
+}
+
+export function isHeadLightningPainDrawing(tile = {}) {
+  if (!tile || isDevicePrivateTile(tile)) return false;
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  const image = String(tile.image || '');
+  const provider = String(
+    tile.pictogramProvider || attribution.provider || ''
+  ).toLocaleLowerCase();
+  const originalId = String(
+    tile.pictogramOriginalId || attribution.originalId || ''
+  );
+  return (
+    /(?:^|\/)2367\.png(?:[?#]|$)/i.test(image) ||
+    (provider === 'arasaac' && originalId === '2367')
+  );
+}
+
+export function isDoNotTouchDrawing(tile = {}) {
+  if (!tile || isDevicePrivateTile(tile)) return false;
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  const image = String(tile.image || '');
+  const provider = String(
+    tile.pictogramProvider || attribution.provider || ''
+  ).toLocaleLowerCase();
+  const originalId = String(
+    tile.pictogramOriginalId || attribution.originalId || ''
+  );
+  return (
+    /(?:^|\/)11595\.png(?:[?#]|$)/i.test(image) ||
+    (provider === 'arasaac' && originalId === '11595')
+  );
+}
+
+export function isRedDotWantDrawing(tile = {}) {
+  if (!tile || isDevicePrivateTile(tile)) return false;
+  const attribution = tile.pictogramAttribution || tile.attribution || {};
+  const image = String(tile.image || '');
+  const provider = String(
+    tile.pictogramProvider || attribution.provider || ''
+  ).toLocaleLowerCase();
+  const originalId = String(
+    tile.pictogramOriginalId || attribution.originalId || ''
+  );
+  return (
+    /(?:^|\/)37160\.png(?:[?#]|$)/i.test(image) ||
+    (provider === 'arasaac' && originalId === '37160')
+  );
+}
+
 export function isReviewedBackAcheTile(tile) {
   return (
     tile.id === 'SJi2N0cT7ctb' &&
     (tile.labelKey || tile.keyPath) ===
       'symbol.healthcareMedicalConditions.backAche' &&
-    tile.image === '/symbols/mulberry/back_ache.svg'
+    [
+      '/symbols/tuyujia/back-ache.svg',
+      '/symbols/mulberry/back_ache.svg'
+    ].includes(tile.image)
   );
 }
 
@@ -1001,6 +1126,15 @@ export function isAutomaticCommunicationCandidateAllowed(
     ['要', '想', '想要', '需要', '需', '我需要'].includes(word)
   )
     return false;
+  if (
+    (isChestPainDrawing(tile) || isHeadLightningPainDrawing(tile)) &&
+    GENERIC_PAIN_WORDS.has(word)
+  )
+    return false;
+  if (isDoNotTouchDrawing(tile) && LEGACY_REFUSAL_GUARD_WORDS.has(word))
+    return false;
+  if (isRedDotWantDrawing(tile) && LEGACY_WANT_GUARD_WORDS.has(word))
+    return false;
   const isFirstPerson =
     (tile.pictogramProvider === 'arasaac' &&
       String(tile.pictogramOriginalId) === '6632') ||
@@ -1041,7 +1175,7 @@ export function isAutomaticCommunicationCandidateAllowed(
     spokenLabel === '背痛'
   ) {
     if (word === '背疼') return false;
-    if (word === '腰背痛') return true;
+    if (['腰背痛', '后腰痛', '腰痛', '后背痛'].includes(word)) return true;
   }
   const entry = findChineseCommunicationEntry(word);
   return (

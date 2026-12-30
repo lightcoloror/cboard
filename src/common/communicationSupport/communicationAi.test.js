@@ -3,9 +3,11 @@ import {
   MAX_COMMUNICATION_AI_VOCABULARY,
   applyCommunicationAiResegmentation,
   applyCommunicationAiSentenceResponse,
+  applyOnlineExpressionClarifications,
   buildCommunicationAiResegmentRequest,
   buildCommunicationAiSentenceRequest
 } from './communicationAi';
+import { expressionProposal } from './confirmationEvidence';
 import {
   normalizeResegmentResponse,
   validateResegmentSource
@@ -256,6 +258,30 @@ describe('communicationAi contract', () => {
       '我痛。',
       '我想表达的是：我痛。'
     ]);
+    expect(mixed.aiCandidateIndices).toEqual([0]);
+    expect(expressionProposal(mixed, 0)).toBe('ai');
+    expect(expressionProposal(mixed, 1)).toBe('local');
+    expect(expressionProposal(mixed, 2)).toBe('local');
+  });
+
+  test('N33 tracks aiCandidateIndices on online clarification responses separately from local rows', () => {
+    const local = buildExpressionLoopState([
+      { id: 'me', label: '我' },
+      { id: 'water', label: '水' }
+    ]);
+    const next = applyOnlineExpressionClarifications(local, {
+      candidates: ['请把水递给我。'],
+      provider: 'test-ai'
+    });
+    expect(next.candidateSentences).toEqual([
+      '我水。',
+      '请把水递给我。',
+      '我想喝水。'
+    ]);
+    expect(next.aiCandidateIndices).toEqual([1]);
+    expect(expressionProposal(next, 0)).toBe('local');
+    expect(expressionProposal(next, 1)).toBe('ai');
+    expect(expressionProposal(next, 2)).toBe('local');
   });
 
   test('limits resegmentation to missing tokens and a bounded local vocabulary', () => {

@@ -3,6 +3,10 @@ import { mount, shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import FullScreenDialog from '../../UI/FullScreenDialog';
 import ReceiverDisplay from './ReceiverDisplay.component';
+import {
+  buildSpeechFailureDetail,
+  SPEECH_FAILURE_CODES
+} from '../../../providers/SpeechProvider/speechFallbackPolicy';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 
@@ -27,6 +31,26 @@ describe('ReceiverDisplay', () => {
     expect(wrapper.text()).toContain('复制链接');
     expect(wrapper.find('a[href="/settings/speech"]').exists()).toBe(true);
     expect(wrapper.find('.CommunicationSupportPanel__displayItem')).toHaveLength(1);
+
+    const copyByCause = [
+      [SPEECH_FAILURE_CODES.NO_VOICE_PACK, '手机没有可用的朗读声音'],
+      [SPEECH_FAILURE_CODES.AUTOPLAY_BLOCKED, '浏览器还没打开声音'],
+      [SPEECH_FAILURE_CODES.OFFLINE_NO_CLOUD, '现在没连上网'],
+      [SPEECH_FAILURE_CODES.CLOUD_BUSY, '云端朗读这会儿太忙了']
+    ];
+    copyByCause.forEach(([code, copy]) => {
+      const detail = buildSpeechFailureDetail(code, { isAuthenticated: true });
+      act(() => {
+        window.dispatchEvent(new CustomEvent('tuyujia-speech-failed', { detail }));
+      });
+      const notice = wrapper.update().find('p[role="status"]')
+        .filterWhere(node => node.find('a[href="/settings/speech"]').exists())
+        .text();
+      expect(notice).toContain(copy);
+      expect(notice).not.toMatch(/[①②③④]|no_voice_pack|autoplay_blocked|offline_no_cloud|cloud_busy|429|503/);
+    });
+    act(() => { window.dispatchEvent(new Event('tuyujia-speech-succeeded')); });
+    expect(wrapper.update().text()).not.toContain('云端朗读这会儿太忙了');
     wrapper.unmount();
     if (oldUserAgent) Object.defineProperty(navigator, 'userAgent', oldUserAgent);
     else delete navigator.userAgent;
@@ -190,6 +214,10 @@ describe('ReceiverDisplay', () => {
           button => button.prop('action') === PATIENT_ACTION_IDS.share
         )
         .prop('onClick')();
+      expect(onShare).not.toHaveBeenCalled();
+      wrapper.update().find(PatientActionButton)
+        .filterWhere(button => button.prop('label') === '确认本次分享')
+        .prop('onClick')();
       await Promise.resolve();
     });
     wrapper.update();
@@ -199,9 +227,9 @@ describe('ReceiverDisplay', () => {
         expect.objectContaining({ id: 'want' }),
         expect.objectContaining({ id: 'water' })
       ]),
-      { speechText: '我想喝水', isCurrent: expect.any(Function) }
+      { speechText: '我想喝水', isCurrent: expect.any(Function), destination: 'share', permission: undefined }
     );
-    expect(onShare.mock.calls[0][1].isCurrent()).toBe(true);
+    expect(onShare.mock.calls[0][1].isCurrent()).toBe(false);
     expect(
       wrapper.find('.CommunicationSupportPanel__displayShare p').text()
     ).toContain('图片分享面板已打开');
@@ -222,10 +250,210 @@ describe('ReceiverDisplay', () => {
     );
     const cards = () => wrapper.find('.CommunicationSupportPanel__displayItem');
     expect(wrapper.find('.CommunicationSupportPanel__originalText').text()).toBe('我，喝水。');
-    expect(cards().map(item => item.key())).toEqual(['me-0', 'water-1']);
+    expect(cards().map(item => item.key())).toEqual(['me-0', 'water-2']);
     expect(wrapper.find('.CommunicationSupportPanel__displayOverlay--all')).toHaveLength(1);
     wrapper.find('button').filterWhere(button => button.text() === '拖动查看').simulate('click');
     expect(wrapper.find('.CommunicationSupportPanel__displayOverlay--scroll').prop('tabIndex')).toBe(0);
-    expect(cards().map(item => item.key())).toEqual(['me-0', 'water-1']);
+    expect(cards().map(item => item.key())).toEqual(['me-0', 'water-2']);
   });
+});
+
+function mountPictures(onRepairScope, handlers = {}) {
+  const water = { id: 'water', label: '水', image: '/symbols/water.svg' };
+  const items = [{ id: 'me', label: '我', image: '/symbols/me.svg' }, water, water];
+  return mount(<ReceiverDisplay open title="看图" items={items} speechText="我，水，水"
+    feedbackQuestion="明白吗" understoodLabel="明白" notUnderstoodLabel="没明白"
+    repeatRequestedLabel="再说一次" onClose={jest.fn()} onFeedback={jest.fn()}
+    onReplay={jest.fn()} onRepairScope={onRepairScope} {...handlers} />);
+}
+
+test('magnifies one picture at a time and returns to the original sequence without replay', () => {
+  const replay = jest.fn();
+  const wrapper = mountPictures(undefined, { onReplay: replay });
+  const button = label => wrapper.find('button').filterWhere(node =>
+    node.prop('aria-label') === label || node.text() === label);
+  const indices = () => wrapper.find('[data-picture-index]').map(node => node.prop('data-picture-index'));
+  expect(indices()).toEqual([0, 1, 2]);
+  button('逐张放大').simulate('click');
+  expect(indices()).toEqual([0]);
+  expect(button('上一张').prop('disabled')).toBe(true);
+  button('下一张').simulate('click');
+  expect(indices()).toEqual([1]);
+  button('下一张').simulate('click');
+  expect(indices()).toEqual([2]);
+  expect(button('下一张').prop('disabled')).toBe(true);
+  button('上一张').simulate('click');
+  expect(indices()).toEqual([1]);
+  button('完整图序').simulate('click');
+  expect(indices()).toEqual([0, 1, 2]);
+  expect(replay).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
+test('marks a repeated picture by occurrence and keeps cancel and whole-group repair distinct', () => {
+  const submit = jest.fn();
+  const wrapper = mountPictures(submit);
+  const button = label => wrapper.find('button').filterWhere(node =>
+    node.prop('aria-label') === label || node.text() === label);
+  button('没明白').simulate('click');
+  button('挑出不懂的图').simulate('click');
+  const secondWater = '第 3 张：水 没看懂';
+  button(secondWater).simulate('click');
+  expect(button(secondWater).prop('aria-pressed')).toBe(true);
+  expect(button('第 2 张：水 没看懂').prop('aria-pressed')).toBe(false);
+  button('返回原句').simulate('click');
+  expect(submit).not.toHaveBeenCalled();
+  expect(wrapper.find('[data-picture-index]')).toHaveLength(3);
+  button('没明白').simulate('click');
+  button('挑出不懂的图').simulate('click');
+  expect(button('确认标记').prop('disabled')).toBe(true);
+  button(secondWater).simulate('click');
+  button('确认标记').simulate('click');
+  expect(submit).toHaveBeenCalledWith([2], expect.anything());
+  wrapper.unmount();
+
+  const whole = mountPictures(submit);
+  whole.find('button[aria-label="没明白"]').simulate('click');
+  whole.find('button').filterWhere(node => node.text() === '全部没明白').simulate('click');
+  expect(submit).toHaveBeenLastCalledWith(null, expect.anything());
+  whole.unmount();
+});
+
+test('Wave 13F: keeps flip restore control upright outside scroll viewport, prevents 360px AppBar wrap, and inverts flipped wheel/drag scroll', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const postcss = require('postcss');
+
+  const fsCss = postcss.parse(
+    fs.readFileSync(
+      path.join(__dirname, '../../UI/FullScreenDialog/FullScreenDialog.css'),
+      'utf8'
+    )
+  );
+  const compactToolbarRules = [];
+  const compactTitleRules = [];
+  fsCss.walkRules(rule => {
+    if (rule.parent.params === '(max-width: 420px)') {
+      if (rule.selector.includes('receiver-live-display-title')) {
+        const decls = {};
+        rule.walkDecls(({ prop, value }) => {
+          decls[prop] = value;
+        });
+        if (rule.selector.includes('MuiToolbar-root')) {
+          compactToolbarRules.push(decls);
+        } else if (rule.selector.endsWith('.FullScreenDialog__title')) {
+          compactTitleRules.push(decls);
+        }
+      }
+    }
+  });
+  expect(compactToolbarRules[0]).toMatchObject({ 'flex-wrap': 'nowrap' });
+  expect(compactTitleRules[0]).toMatchObject({
+    flex: '1 1 0',
+    'min-width': '0',
+    overflow: 'hidden'
+  });
+
+  const shallowWrapper = shallow(
+    <ReceiverDisplay
+      open
+      title="给对方看"
+      items={[{ id: 'water', label: '水', image: '/water.svg' }]}
+      feedbackQuestion="明白吗"
+      understoodLabel="明白"
+      notUnderstoodLabel="没明白"
+      repeatRequestedLabel="再说一次"
+      onClose={jest.fn()}
+      onFeedback={jest.fn()}
+      onReplay={jest.fn()}
+    />
+  );
+  expect(shallowWrapper.find(FullScreenDialog).prop('buttons')).toBeUndefined();
+  expect(shallowWrapper.find(FullScreenDialog).prop('subHeader')).toBeTruthy();
+
+  const wrapper = mount(
+    <ReceiverDisplay
+      open
+      title="给对方看"
+      items={[
+        { id: 'me', label: '我', image: '/symbols/me.svg' },
+        { id: 'water', label: '水', image: '/symbols/water.svg' }
+      ]}
+      speechText="我 水"
+      feedbackQuestion="明白吗"
+      understoodLabel="明白"
+      notUnderstoodLabel="没明白"
+      repeatRequestedLabel="再说一次"
+      onClose={jest.fn()}
+      onFeedback={jest.fn()}
+      onReplay={jest.fn()}
+    />
+  );
+  try {
+    const flipBtn = () => wrapper.find('button[aria-label="面对面翻转展示"]');
+    expect(flipBtn().text()).toContain('翻给对面看');
+    // Flip bar lives OUTSIDE the scrollable/rotated viewport
+    expect(
+      wrapper.find('.CommunicationSupportPanel__displayFlipBar').closest('.CommunicationSupportPanel__displayViewport--flipped')
+    ).toHaveLength(0);
+
+    flipBtn().simulate('click');
+    wrapper.update();
+    expect(flipBtn().text()).toContain('恢复同向');
+    expect(flipBtn().hasClass('is-active')).toBe(true);
+    const flippedViewport = wrapper
+      .find('.CommunicationSupportPanel__displayViewport--flipped')
+      .getDOMNode();
+    expect(
+      wrapper.find('.CommunicationSupportPanel__displayFlipBar').getDOMNode().parentElement
+    ).not.toBe(flippedViewport);
+
+    // Inverted vertical wheel scroll in flipped mode
+    Object.defineProperty(flippedViewport, 'scrollHeight', {
+      configurable: true,
+      value: 900
+    });
+    Object.defineProperty(flippedViewport, 'clientHeight', {
+      configurable: true,
+      value: 400
+    });
+    flippedViewport.scrollTop = 100;
+    const wheelEvent = new WheelEvent('wheel', {
+      deltaY: 60,
+      cancelable: true
+    });
+    flippedViewport.dispatchEvent(wheelEvent);
+    expect(wheelEvent.defaultPrevented).toBe(true);
+    expect(flippedViewport.scrollTop).toBe(40);
+
+    // Inverted horizontal drag in scroll mode while flipped
+    wrapper
+      .find('button')
+      .filterWhere(n => n.text() === '拖动查看')
+      .simulate('click');
+    const track = wrapper
+      .find('.CommunicationSupportPanel__displayOverlay--scroll')
+      .getDOMNode();
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 800 });
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 300 });
+    track.scrollLeft = 100;
+    track.setPointerCapture = jest.fn();
+    wrapper
+      .find('.CommunicationSupportPanel__displayOverlay--scroll')
+      .simulate('pointerDown', { pointerId: 3, pointerType: 'mouse', button: 0, clientX: 200 });
+    wrapper
+      .find('.CommunicationSupportPanel__displayOverlay--scroll')
+      .simulate('pointerMove', { pointerId: 3, clientX: 160 });
+    expect(track.scrollLeft).toBe(60);
+
+    // 1-tap restore
+    flipBtn().simulate('click');
+    wrapper.update();
+    expect(flipBtn().text()).toContain('翻给对面看');
+    expect(
+      wrapper.find('.CommunicationSupportPanel__displayViewport--flipped')
+    ).toHaveLength(0);
+  } finally {
+    wrapper.unmount();
+  }
 });

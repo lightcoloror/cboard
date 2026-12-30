@@ -62,8 +62,11 @@ function staticPreview(build) {
       if (!['GET', 'HEAD'].includes(request.method)) return response.writeHead(405).end();
       const pathname = decodeURIComponent(new URL(request.url, 'http://' + host).pathname);
       if (pathname.startsWith('/api/')) return response.writeHead(404).end();
-      const isNavigation = /^\/(?:board(?:\/[^/]+)?|care(?:\/[^/]+)*|)$/.test(pathname) &&
-        request.headers.accept?.includes('text/html');
+      // The release worker precaches "/" using a fetch without a navigation
+      // Accept header. Serve the same index a static host would return.
+      const isNavigation = pathname === '/' ||
+        (/^\/(?:board(?:\/[^/]+)?|care(?:\/[^/]+)*)$/.test(pathname) &&
+          request.headers.accept?.includes('text/html'));
       const file = path.resolve(build, isNavigation ? 'index.html' : '.' + pathname);
       if (!file.startsWith(build + path.sep)) return response.writeHead(404).end();
       const data = await fsp.readFile(file);
@@ -365,7 +368,11 @@ async function main() {
   process.exitCode = report.verdict === 'PASS' ? 0 : 1;
 }
 
-main().catch(error => {
-  console.error('[e2e] ' + error.message);
-  process.exitCode = 1;
-});
+module.exports = { staticPreview, releasePort, browserOptions, withPage };
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error('[e2e] ' + error.message);
+    process.exitCode = 1;
+  });
+}

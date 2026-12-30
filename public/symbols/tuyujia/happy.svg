@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="开心">
+  <title>开心</title>
+  <!-- Cheerful radiating joy sparkles outside the neutral smiley face -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="20" y1="26" x2="12" y2="18"/>
+    <line x1="33" y1="16" x2="29" y2="8"/>
+    <line x1="108" y1="26" x2="116" y2="18"/>
+    <line x1="95" y1="16" x2="99" y2="8"/>
+  </g>
+  <!-- Portrait-free genderless warm golden happy face -->
+  <g stroke="#1A1A1A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="64" cy="68" r="44" fill="#F6C445"/>
+    <!-- Subtle warm highlight arc -->
+    <path d="M36 41 C43 33 53 29 63 29" fill="none" stroke="#F7F1E3" stroke-width="4"/>
+    <!-- Rosy cheeks -->
+    <ellipse cx="37" cy="72" rx="6.5" ry="4.2" fill="#E87A64" stroke="none"/>
+    <ellipse cx="91" cy="72" rx="6.5" ry="4.2" fill="#E87A64" stroke="none"/>
+    <!-- Joyful curved smiling eyes -->
+    <path d="M40 57 C43 48 52 48 55 57" fill="none" stroke-width="4.5"/>
+    <path d="M73 57 C76 48 85 48 88 57" fill="none" stroke-width="4.5"/>
+    <!-- Big open laughing smile -->
+    <path d="M39 76 C43 99 85 99 89 76 Z" fill="#B83232" stroke-width="4.2"/>
+    <!-- Warm tongue curve inside smile -->
+    <path d="M51 90 C57 84 71 84 77 90 C72 95 56 95 51 90 Z" fill="#E87A64" stroke-width="3"/>
+  </g>
+</svg>

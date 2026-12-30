@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="请解释">
+  <title>请解释</title>
+  <!-- Connecting exchange arcs between bubbles -->
+  <g fill="none" stroke="#1A1A1A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M36 42 C41 28 49 22 57 20"/>
+    <path d="M51 16 L59 20 L53 27"/>
+    <path d="M88 86 C82 98 73 103 63 104"/>
+    <path d="M69 98 L61 104 L68 109"/>
+  </g>
+  <!-- Right larger warm peach-cream explanation bubble -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M62 16 L108 16 C114 16 118 20 118 26 L118 66 C118 72 114 76 108 76 L101 76 L108 87 L91 76 L62 76 C56 76 52 72 52 66 L52 26 C52 20 56 16 62 16 Z" fill="#FBE5CE"/>
+    <!-- Mini lit lightbulb -->
+    <g>
+      <path d="M72 30 C65 30 61 35 61 41 C61 45 63 48 66 50 L66 54 L78 54 L78 50 C81 48 83 45 83 41 C83 35 79 30 72 30 Z" fill="#F4B942" stroke-width="3.4"/>
+      <rect x="66.5" y="55" width="11" height="5.5" rx="2" fill="#94A3B8" stroke-width="2.8"/>
+      <!-- Light rays -->
+      <line x1="72" y1="22" x2="72" y2="25" stroke-width="2.8"/>
+      <line x1="59" y1="28" x2="61.5" y2="30.5" stroke-width="2.8"/>
+      <line x1="85" y1="28" x2="82.5" y2="30.5" stroke-width="2.8"/>
+    </g>
+    <!-- Three horizontal explanation bars -->
+    <line x1="90" y1="34" x2="109" y2="34" stroke-width="4.2"/>
+    <line x1="90" y1="46" x2="109" y2="46" stroke-width="4.2"/>
+    <line x1="90" y1="58" x2="103" y2="58" stroke-width="4.2"/>
+  </g>
+  <!-- Left smaller mist-blue question bubble -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 54 L50 54 C55 54 59 58 59 63 L59 93 C59 98 55 102 50 102 L32 102 L18 112 L22 100 C15 99 11 94 11 89 L11 63 C11 58 15 54 20 54 Z" fill="#CFE5FA"/>
+    <!-- Vector question mark -->
+    <path d="M27 70 C27 65 30 62 35 62 C40 62 43 65 43 70 C43 75 36 77 35 81 L35 83" fill="none" stroke-width="5"/>
+    <circle cx="35" cy="91.5" r="3" fill="#1A1A1A" stroke="none"/>
+  </g>
+</svg>

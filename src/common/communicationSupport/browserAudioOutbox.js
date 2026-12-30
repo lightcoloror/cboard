@@ -8,6 +8,44 @@ import { browserTurnInterruptCoordinator } from './turnInterruptCoordinator';
 import { applyCareRequestHeaders } from '../../api/api';
 
 const GUEST = 'guest';
+const OMNI_TIMEOUT_MS = 9000;
+
+export function createOmniAudioRecognizer({ request, base }) {
+  return async (row, signal) => {
+    if (row.accountScope === GUEST || signal.aborted) return null;
+    try {
+      const health = await request(`${base}/health`, { signal }, row.accountScope);
+      if (signal.aborted || health?.omniAudioConfigured !== true) return null;
+
+      const body = new FormData();
+      body.append('audio', row.blob, 'communication.wav');
+      // Match the Stable endpoint contract without sending device vocabulary.
+      body.append('pictogramVocabulary', '[]');
+      const url = `${base}/omni-audio`;
+      const headers = {
+        ...row.commitHeaders,
+        'Idempotency-Key': row.audioId,
+        'X-Turn-Id': row.draftId,
+        'X-Turn-Generation': String(row.draftGeneration)
+      };
+      const current = applyCareRequestHeaders({ url, headers: { 'Idempotency-Key': row.audioId } }, base).headers;
+      if (['X-Care-Profile-Id', 'X-Care-Funding-Id'].some(key => current[key] !== headers[key]))
+        return null;
+      const result = await request(url, { method: 'POST', body, signal, headers }, row.accountScope);
+      const text = typeof result?.transcript === 'string' ? result.transcript.trim() : '';
+      if (signal.aborted || !text || result.needClarify) return null;
+      const concepts = Array.isArray(result.concepts)
+        ? result.concepts.filter(term => typeof term === 'string')
+            .map(term => term.trim()).filter(Boolean).slice(0, 12)
+        : [];
+      return { text, concepts };
+    } catch (error) {
+      if (error.code === 'TURN_REVOKED') throw error;
+      // Older servers, unavailable models and timeouts use resumable ASR.
+      return null;
+    }
+  };
+}
 
 export function installBrowserAudioOutbox({
   window,
@@ -33,6 +71,14 @@ export function installBrowserAudioOutbox({
     fetch: window.fetch.bind(window)
   });
   const base = apiUrl.replace(/\/$/, '') + '/gpt/communication';
+  const recognizeOmni = createOmniAudioRecognizer({
+    request: createOutboxHttpRequest({
+      getIdentity,
+      fetch: window.fetch.bind(window),
+      timeoutMs: OMNI_TIMEOUT_MS
+    }),
+    base
+  });
   const transport = createAudioOutboxTransport({
     request,
     base
@@ -44,6 +90,7 @@ export function installBrowserAudioOutbox({
     store: createIndexedDbAudioOutboxStore(window.indexedDB),
     transport: {
       ...transport,
+      recognizeOmni,
       recognizeDirect: row =>
         request(
           directPath,
@@ -78,6 +125,9 @@ export function installBrowserAudioOutbox({
   };
   store.subscribe(scopedWake);
   persistor.subscribe(scopedWake);
+  window.addEventListener('care-profile-selected', () => {
+    window.__activeSenseVoiceRecognition?.abort();
+  });
   Recognition.configureOutbox({
     outbox,
     acknowledgeResult: ({ audioId, accountScope }) =>

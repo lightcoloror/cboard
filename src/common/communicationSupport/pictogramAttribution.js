@@ -1,3 +1,5 @@
+import supplementalVectorSymbols from './supplementalVectorSymbols.cjs';
+
 const PUBLIC_PICTOGRAM_PROVIDERS = new Set([
   'arasaac',
   'globalsymbols',
@@ -6,7 +8,8 @@ const PUBLIC_PICTOGRAM_PROVIDERS = new Set([
   'wikimedia-commons',
   'cboard',
   'cboard-default',
-  'tuyujia'
+  'tuyujia',
+  'tuyujia-curated'
 ]);
 
 export const DEVICE_PRIVATE_PICTOGRAM_PROVIDER = 'device-private';
@@ -14,6 +17,43 @@ export const DEFAULT_DEVICE_PRIVATE_PICTOGRAM_LICENSE =
   '设备私有图片（未声明公开许可）';
 export const AI_GENERATED_PICTOGRAM_LICENSE =
   'AI 生成内容，仅限当前设备使用；使用受模型服务条款约束';
+
+const TUYUJIA_BUNDLED_VECTOR_IDS = [
+  'hold-phone',
+  'say-it-again',
+  'hand-to-me',
+  'feel-cold',
+  'want',
+  'dont-want',
+  'decline',
+  'pain-general',
+  'drop-item',
+  'call-doctor',
+  'happy',
+  'find',
+  'back-ache',
+  'pain-scale-1-none',
+  'pain-scale-2-mild',
+  'pain-scale-3-moderate',
+  'pain-scale-4-severe',
+  'pain-scale-5-extreme',
+  'pain-scale-unsure',
+  'folder-supplement',
+  'cold-water',
+  'ice-water',
+  ...Object.keys(supplementalVectorSymbols)
+];
+
+const TUYUJIA_CLINIC_VECTOR_IDS = [
+  'clinic-pause',
+  'clinic-dont-understand',
+  'clinic-explain',
+  'clinic-turn-over',
+  'clinic-suction',
+  'clinic-register',
+  'clinic-blood-draw',
+  'clinic-iv-drip'
+];
 
 function normalizeString(value) {
   return String(value || '').trim();
@@ -51,8 +91,11 @@ export function normalizePictogramAttribution(value) {
   const hasSafeSourceUrl = isDevicePrivate
     ? sourceUrl.startsWith('device-private://')
     : Boolean(normalizeHttpsUrl(sourceUrl)) ||
-      (provider === 'tuyujia' && originalId === 'fill-up' &&
-        sourceUrl === '/symbols/tuyujia/fill-up.svg');
+      (provider === 'tuyujia' &&
+        ((originalId === 'fill-up' || TUYUJIA_BUNDLED_VECTOR_IDS.includes(originalId)) &&
+          sourceUrl === `/symbols/tuyujia/${originalId}.svg` ||
+          TUYUJIA_CLINIC_VECTOR_IDS.includes(originalId) &&
+          sourceUrl === `/symbols/tuyujia/clinic/${originalId}.svg`));
 
   if (
     !provider ||
@@ -155,6 +198,28 @@ function buildBundledAttribution(value) {
   if (!originalId || !image) return null;
 
   // These shipped project assets are distinct from device-private AI cards.
+  const vectorId = TUYUJIA_BUNDLED_VECTOR_IDS.find(id => lowerImage === `/symbols/tuyujia/${id}.svg`);
+  if (vectorId) {
+    return normalizePictogramAttribution({
+      provider: 'tuyujia', originalId: vectorId, name: '图语家 · 矢量图卡',
+      sourceUrl: `/symbols/tuyujia/${vectorId}.svg`,
+      author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
+    });
+  }
+  const clinicVectorId = TUYUJIA_CLINIC_VECTOR_IDS.find(
+    id => lowerImage === `/symbols/tuyujia/clinic/${id}.svg`
+  );
+  if (clinicVectorId) {
+    return normalizePictogramAttribution({
+      provider: 'tuyujia',
+      originalId: clinicVectorId,
+      name: '图语家 · 矢量图卡',
+      sourceUrl: `/symbols/tuyujia/clinic/${clinicVectorId}.svg`,
+      author: '图语家',
+      license: '未单独声明开放许可',
+      repoKey: 'tuyujia'
+    });
+  }
   if (lowerImage === '/symbols/tuyujia/takeaway-box-commons-70059284.png') {
     return normalizePictogramAttribution({
       provider: 'wikimedia-commons',
@@ -323,6 +388,16 @@ function buildDeclaredPublicAttribution(value) {
     return buildBundledAttribution({
       id: originalId,
       image: `/symbols/${provider}/${originalId}`
+    });
+  }
+
+  if (
+    provider === 'tuyujia' &&
+    TUYUJIA_BUNDLED_VECTOR_IDS.includes(originalId)
+  ) {
+    return buildBundledAttribution({
+      id: originalId,
+      image: `/symbols/tuyujia/${originalId}.svg`
     });
   }
 

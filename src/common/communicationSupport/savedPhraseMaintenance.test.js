@@ -139,3 +139,20 @@ test('import rechecks preview, retains pending on storage failure, retries witho
   importer.preview(input); importer.cancel(); expect(()=>importer.commit()).toThrow(/预览/);
   importer.preview(input); f.values.set('scope','b'); expect(()=>importer.commit()).toThrow(/档案/);
 });
+
+test('imports 99 and 100 total phrases while refusing all of a 101 phrase batch', () => {
+  const f = fixture();
+  const importer = createSavedPhraseImportService({ repository: f.repository, getScopeKey: () => 'a' });
+  const incoming = index => ({ ...favorite('incoming-' + index), sentence: '合成短句' + index });
+  const first = Array.from({ length: 98 }, (_, index) => incoming(index));
+  importer.preview(file(first));
+  expect(importer.commit().addedCount).toBe(98);
+  expect(f.repository.loadCommunicationSavedPhrases()).toHaveLength(99);
+  const before = f.repository.loadCommunicationSavedPhrases();
+  expect(importer.preview(file([incoming(98), incoming(99)])).capacityExceeded).toBe(true);
+  expect(importer.commit().addedCount).toBe(0);
+  expect(f.repository.loadCommunicationSavedPhrases()).toEqual(before);
+  importer.preview(file([incoming(98)]));
+  expect(importer.commit().addedCount).toBe(1);
+  expect(f.repository.loadCommunicationSavedPhrases()).toHaveLength(100);
+});

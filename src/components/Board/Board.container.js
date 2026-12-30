@@ -19,7 +19,10 @@ import {
   showNotification,
   hideNotification
 } from '../Notifications/Notifications.actions';
-import { deactivateScanner } from '../../providers/ScannerProvider/ScannerProvider.actions';
+import {
+  activateScanner,
+  deactivateScanner
+} from '../../providers/ScannerProvider/ScannerProvider.actions';
 import {
   speak,
   cancelSpeech
@@ -78,6 +81,7 @@ import {
 import LoadingIcon from '../UI/LoadingIcon';
 import PinDialog from '../UI/PinDialog';
 import { resolveTileLabel } from '../../helpers';
+import { getTileSpeechText } from '../../common/communicationSupport/expressionPlayback';
 import {
   getCommunicationStorageScopeKey,
   loadPersonalImageRuntime
@@ -173,8 +177,9 @@ export class BoardContainer extends Component {
      */
     showNotification: PropTypes.func,
     /**
-     * Deactivate Scanner
+     * Activate / Deactivate Scanner
      */
+    activateScanner: PropTypes.func,
     deactivateScanner: PropTypes.func,
     /**
      * Show display Settings
@@ -507,7 +512,7 @@ export class BoardContainer extends Component {
     this.tileAudio.stop();
   };
 
-  async playAudio(src, fallbackText = '', boardId = this.props.board?.id) {
+  async playAudio(src, fallbackText = '', boardId = this.props.board?.id, onGuideEnd) {
     this.stopTileAudio();
     this.props.cancelSpeech();
     const generation = this.tilePlaybackGeneration;
@@ -516,6 +521,9 @@ export class BoardContainer extends Component {
     this.tilePlaybackActive = true;
     try {
       const result = await this.tileAudio.play(src);
+      if (onGuideEnd && generation === this.tilePlaybackGeneration && result.ok) {
+        onGuideEnd();
+      }
       if (
         generation === this.tilePlaybackGeneration &&
         !result.ok &&
@@ -526,7 +534,9 @@ export class BoardContainer extends Component {
         // A late failed recording must not speak after a newer selection/stop.
         this.tilePlaybackActive = false;
         try {
-          const speaking = this.props.speak(fallbackText);
+          const speaking = onGuideEnd
+            ? this.props.speak(fallbackText, onGuideEnd, { preferStatic: true })
+            : this.props.speak(fallbackText);
           if (speaking?.catch) await speaking.catch(() => {});
         } catch (_) {
           // The existing voice UI handles device availability. Keep selection.
@@ -757,7 +767,7 @@ export class BoardContainer extends Component {
   // Keep the original native board and exact requested DTOs across an
   // unconfirmed write. Rebuilding from already-mutated Redux state would append
   // a duplicate card or silently accept a later edit as our own retry.
-  saveNativeChange = (kind, value, { guard = () => true } = {}) => {
+  saveNativeChange = (kind, value, { guard = () => true, destinationBoardId } = {}) => {
     let payload;
     try {
       payload = JSON.parse(JSON.stringify(value));
@@ -791,6 +801,7 @@ export class BoardContainer extends Component {
       operation.kind === kind &&
       operation.context === context &&
       operation.revision === revision &&
+      operation.destinationBoardId === destinationBoardId &&
       isEqual(operation.payload, payload);
     if (this.nativeSavePromise) {
       return sameAttempt
@@ -809,11 +820,16 @@ export class BoardContainer extends Component {
           'BOARD_SAVE_CANCELLED'
         );
       if (!sameAttempt) {
-        const board = JSON.parse(
-          JSON.stringify(
-            (kind !== 'delete' && this.nativeEditorBaseline) || this.props.board
-          )
-        );
+        let sourceBoard = (kind !== 'delete' && this.nativeEditorBaseline) || this.props.board;
+        if (kind === 'add' && !payload.loadBoard && payload.type !== 'board' &&
+          destinationBoardId && destinationBoardId !== this.props.board?.id) {
+          sourceBoard = this.props.boards.find(board => board?.id === destinationBoardId &&
+            this.props.communicator?.boards?.includes(board.id));
+          if (!sourceBoard || sourceBoard.isFixed || sourceBoard.grid ||
+            (sourceBoard.isPublic && sourceBoard.email && sourceBoard.email !== this.props.userData?.email))
+            throw this.nativeSaveError('目标图板已不可用，请重新选择。');
+        }
+        const board = sourceBoard && JSON.parse(JSON.stringify(sourceBoard));
         if (!board || !Array.isArray(board.tiles))
           throw this.nativeSaveError('当前图板不可用。');
         const userData = this.props.userData || {};
@@ -821,7 +837,13 @@ export class BoardContainer extends Component {
         const changes = [];
         let desired = null;
         if (kind === 'add') {
-          if (!payload.id || board.tiles.some(tile => tile.id === payload.id))
+          const priorBoardId = operation?.desired?.id;
+          // A failed receipt can leave the first write in Redux. Retry its
+          // original destination before writing this tile ID to another board.
+          const priorWrite = priorBoardId && priorBoardId !== board.id &&
+            operation.payload.id === payload.id &&
+            this.props.boards.find(item => item?.id === priorBoardId)?.tiles.some(tile => tile.id === payload.id);
+          if (!payload.id || priorWrite || board.tiles.some(tile => tile.id === payload.id))
             throw this.nativeSaveError(
               '图卡身份已存在，请重新查看当前图板。',
               'BOARD_SAVE_CONFLICT'
@@ -877,6 +899,7 @@ export class BoardContainer extends Component {
           context,
           revision,
           payload,
+          destinationBoardId,
           changes,
           desired,
           logged
@@ -1113,6 +1136,10 @@ export class BoardContainer extends Component {
       this.setIsScroll(isScroll, totalRows);
     }
 
+    // A layout can arrive late, after a board switch, or contain local-only
+    // photo cards. Only a complete permutation of this board can be saved.
+    if (tiles.length !== board.tiles.length || tiles.some(tile => !tile) ||
+        new Set(tiles).size !== board.tiles.length) return;
     const newBoard = { ...board, tiles };
     replaceBoard(board, newBoard);
     if (!isEqual(board.tiles, tiles)) {
@@ -1206,7 +1233,7 @@ export class BoardContainer extends Component {
     }));
   };
 
-  handleTileClick = clickedTile => {
+  handleTileClick = (clickedTile, onGuideEnd) => {
     this.stopTileAudio();
     const tile = {
       ...clickedTile,
@@ -1230,13 +1257,21 @@ export class BoardContainer extends Component {
     } = this.props;
     const hasAction = tile.action && tile.action.startsWith('+');
 
-    const say = (boardId = this.props.board?.id) => {
-      const toSpeak = !hasAction ? tile.vocalization || tile.label : null;
+    const say = (boardId = this.props.board?.id, inSequence = false) => {
+      const toSpeak = !hasAction ? getTileSpeechText(tile, inSequence) : null;
       if (tile.sound) {
-        this.playAudio(tile.sound, toSpeak, boardId);
+        if (onGuideEnd) this.playAudio(tile.sound, toSpeak, boardId, onGuideEnd);
+        else this.playAudio(tile.sound, toSpeak, boardId);
       } else {
         if (toSpeak) {
-          speak(toSpeak);
+          if (onGuideEnd) {
+            try {
+              const result = speak(toSpeak, onGuideEnd, { preferStatic: true });
+              result?.catch?.(() => onGuideEnd({ error: true }));
+            } catch (_) {
+              onGuideEnd({ error: true });
+            }
+          } else speak(toSpeak);
         }
       }
     };
@@ -1257,9 +1292,19 @@ export class BoardContainer extends Component {
         showNotification(intl.formatMessage(messages.boardMissed));
       }
     } else {
-      clickSymbol(tile.label);
+      if (tile.scope === 'device-private') {
+        // Keep photo bytes in the scoped store. Output projects the image by
+        // board and tile ID. Never submit a personal caption to analytics.
+        delete tile.image;
+        delete tile.pictogramAttribution;
+      } else {
+        clickSymbol(tile.label);
+      }
       if (!navigationSettings.quietBuilderMode) {
-        say();
+        const inSequence = this.props.output.some(
+          item => getTileSpeechText(item) || item?.sound
+        );
+        say(undefined, inSequence);
       }
       if (isLiveMode) {
         const liveTile = {
@@ -1628,7 +1673,8 @@ export class BoardContainer extends Component {
                   { ...parentBoardData, id: parentBoardId }
                 );
               }
-              this.historyReplaceBoardId(parentBoardId);
+              if (!nativeSave?.localCommitted || parentBoardData.id === board.id)
+                this.historyReplaceBoardId(parentBoardId);
               finishSaving();
             })
             .catch(e => {
@@ -1669,6 +1715,12 @@ export class BoardContainer extends Component {
   historyReplaceBoardId(boardId) {
     this.replaceBoardLocation(`/board/${boardId}`);
   }
+
+  onSwitchGallery = boardId => {
+    if (!this.props.boards.some(board => board.id === boardId)) return;
+    this.props.switchBoard(boardId);
+    this.replaceBoardLocation(`/board/${boardId}`);
+  };
 
   onRequestPreviousBoard = () => {
     this.props.previousBoard();
@@ -2069,8 +2121,19 @@ export class BoardContainer extends Component {
       <Fragment>
         <Board
           board={board}
+          boards={this.props.boards}
+          communicator={this.props.communicator}
+          communicators={this.props.communicators}
+          switchBoard={this.props.switchBoard}
+          onSwitchGallery={this.onSwitchGallery}
+          changeOutput={this.props.changeOutput}
+          cancelSpeech={this.props.cancelSpeech}
+          isSpeaking={this.props.isSpeaking}
+          speechVolume={this.props.speechVolume}
+          output={this.props.output}
           intl={this.props.intl}
           scannerSettings={this.props.scannerSettings}
+          activateScanner={this.props.activateScanner}
           deactivateScanner={this.props.deactivateScanner}
           disableBackButton={disableBackButton}
           userData={this.props.userData}
@@ -2231,6 +2294,7 @@ export class BoardContainer extends Component {
         </Dialog>
         <TileEditor
           saveContextKey={this.nativeSaveContextKey()}
+          currentBoardId={this.props.board?.id}
           editingTiles={editingTiles}
           open={this.state.tileEditorOpen}
           onClose={this.handleTileEditorCancel}
@@ -2318,9 +2382,16 @@ export const mapStateToProps = state => {
   const personalImageRuntime = loadPersonalImageRuntime();
   return {
     communicator: currentCommunicator,
+    communicators: communicator.communicators || [],
     board: getVisibleBoards(state).find(board => board.id === activeBoardId),
     boards: getVisibleBoards(state),
     output: board.output,
+    isSpeaking: Boolean(speech && speech.isSpeaking),
+    speechVolume:
+      typeof speech?.options?.volume === 'number' &&
+      Number.isFinite(speech.options.volume)
+        ? speech.options.volume
+        : 1,
     playbackScope: JSON.stringify([
       getCommunicationStorageScopeKey(),
       userData && (userData.id || userData._id || userData.email),
@@ -2370,6 +2441,7 @@ const mapDispatchToProps = {
   cancelSpeech,
   showNotification,
   hideNotification,
+  activateScanner,
   deactivateScanner,
   verifyAndAddBoardCommunicator,
   updateApiObjects,

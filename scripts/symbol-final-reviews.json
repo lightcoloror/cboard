@@ -1175,7 +1175,7 @@
     ]
   },
   "/symbols/arasaac/picinterpreter-care/11595.png": {
-    "decision": "保留原义",
+    "decision": "已换图",
     "partition": "本轮已收313",
     "bucket": "Kimi组待放大",
     "basis": "验收汇总、原图哈希与现行用途一致，维持原图板语义",
@@ -1184,20 +1184,31 @@
     "reviewGroup": "放大153",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/picinterpreter-care/11595.png",
+        "usage": "retained",
+        "id": "G02-015-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "root",
         "tileId": "pi-home-dont-want",
         "usage": "card",
         "id": "G02-015-0096",
-        "decision": "保留原义"
+        "decision": "已换图"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-dont-want",
         "usage": "card",
         "id": "G02-015-0097",
-        "decision": "保留原义"
+        "decision": "已换图"
       }
-    ]
+    ],
+    "replacementImage": "/symbols/tuyujia/dont-want.svg"
   },
   "/symbols/arasaac/picinterpreter-care/11752.png": {
     "decision": "已换图",
@@ -1372,7 +1383,7 @@
     ]
   },
   "/symbols/arasaac/picinterpreter-care/32085.png": {
-    "decision": "保留原义",
+    "decision": "已换图",
     "partition": "本轮已收313",
     "bucket": "放大223·优先核对",
     "basis": "医护服、红十字、听诊器和家人示意支持求助对象；首页及快速交流对应的是完整请求，保留四个槽位。",
@@ -1383,34 +1394,45 @@
     "reviewGroup": "视觉疑难67",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/picinterpreter-care/32085.png",
+        "usage": "retained",
+        "id": "G09-007-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "root",
         "tileId": "pi-home-call-doctor",
         "usage": "card",
         "id": "G09-007-0117",
-        "decision": "保留原义"
+        "decision": "已换图"
       },
       {
         "boardId": "BJgYav2vp-",
         "tileId": "pi-quick-call-doctor",
         "usage": "card",
         "id": "G09-007-0118",
-        "decision": "保留原义"
+        "decision": "已换图"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-call-doctor",
         "usage": "card",
         "id": "G09-007-0119",
-        "decision": "保留原义"
+        "decision": "已换图"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-quick-call-doctor",
         "usage": "card",
         "id": "G09-007-0120",
-        "decision": "保留原义"
+        "decision": "已换图"
       }
-    ]
+    ],
+    "replacementImage": "/symbols/tuyujia/call-doctor.svg"
   },
   "/symbols/arasaac/picinterpreter-care/35271.png": {
     "decision": "保留原义",
@@ -1447,44 +1469,63 @@
         "usage": "card",
         "id": "G13-087-0128",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-repair-wait",
+        "usage": "card",
+        "id": "E3-reused-wait",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
   "/symbols/arasaac/picinterpreter-care/37160.png": {
-    "decision": "保留原义",
+    "decision": "已换图",
     "partition": "拟合并2552",
     "bucket": "拟合并·交叉通过",
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/picinterpreter-care/37160.png",
+        "usage": "retained",
+        "id": "G07-070-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "root",
         "tileId": "pi-home-want",
         "usage": "card",
         "id": "G07-070-0129",
-        "decision": "保留原义"
+        "decision": "已换图"
       },
       {
         "boardId": "pi-core-words-v1",
         "tileId": "pi-core-want",
         "usage": "card",
         "id": "G07-070-0130",
-        "decision": "保留原义"
+        "decision": "已换图"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-want",
         "usage": "card",
         "id": "G07-070-0131",
-        "decision": "保留原义"
+        "decision": "已换图"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-want",
         "usage": "card",
         "id": "G07-070-0132",
-        "decision": "保留原义"
+        "decision": "已换图"
       }
-    ]
+    ],
+    "replacementImage": "/symbols/tuyujia/want.svg"
   },
   "/symbols/arasaac/picinterpreter-care/37207.png": {
     "decision": "保留原义",
@@ -1519,6 +1560,14 @@
         "usage": "card",
         "id": "G08-047-0136",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-drink-water",
+        "usage": "card",
+        "id": "E3-reused-drink-water",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -1560,6 +1609,14 @@
         "usage": "card",
         "id": "G08-003-0140",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-toilet",
+        "usage": "card",
+        "id": "E3-reused-toilet",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -1695,6 +1752,14 @@
         "usage": "card",
         "id": "G06-096-0155",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "supplemental",
+        "tileId": "point-show",
+        "usage": "supplemental",
+        "id": "wave27g-point-show",
+        "decision": "采用原图库图",
+        "addedAfterReview": true
       }
     ]
   },
@@ -1926,6 +1991,14 @@
         "usage": "card",
         "id": "G04-039-0174",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "reviewed-action-30117",
+        "usage": "card",
+        "id": "E3-reused-medicine",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -2114,18 +2187,21 @@
     "reviewGroup": "文本语境93",
     "uses": [
       {
-        "boardId": "root",
-        "tileId": "tuyujia-reviewed-common-link",
-        "usage": "navigation",
-        "id": "G01-014-0187",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "reviewed-common-38057",
         "usage": "card",
         "id": "G01-014-0188",
         "decision": "保留原义"
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "root",
+        "tileId": "tuyujia-reviewed-common-link",
+        "usage": "navigation",
+        "id": "G01-014-0187",
+        "decision": "已换专用文件夹图标",
+        "labelIndex": 0
       }
     ]
   },
@@ -4795,19 +4871,22 @@
           "zh": "背痛",
           "en": "back ache"
         }
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "SkmWY6DhwpW",
         "tileId": "SJi2N0cT7ctb",
         "usage": "card",
         "id": "G06-072-0394",
-        "decision": "批准改写",
+        "decision": "已换图",
         "approvedLabels": {
           "zh": "背痛",
           "en": "back ache"
         }
       }
-    ]
+    ],
+    "replacementImage": "/symbols/tuyujia/back-ache.svg"
   },
   "/symbols/mulberry/back_garden.svg": {
     "decision": "保留原义",
@@ -7167,6 +7246,14 @@
         "usage": "navigation",
         "id": "G01-005-0572",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "SkmWY6DhwpW",
+        "tileId": "tyj-medical-body-entry-v1",
+        "usage": "navigation",
+        "id": "B12-R010-medical-navigation",
+        "decision": "医疗入口复用身体图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -9409,6 +9496,14 @@
         "usage": "index",
         "id": "G30-042-0735",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "quick-call-action",
+        "usage": "card",
+        "id": "W16D-quick-call-action",
+        "decision": "快捷对话新增复点用途，未独立盲测",
+        "addedAfterReview": true
       },
       {
         "boardId": "zxah1D5mr4",
@@ -13161,15 +13256,19 @@
         "usage": "index",
         "id": "G01-013-1005",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "HJmKTw2vT-",
         "tileId": "tuyujia-builtin-cold-water",
         "usage": "card",
         "id": "G01-013-1006",
-        "decision": "保留原义"
+        "decision": "已换图",
+        "labelIndex": 1
       }
-    ]
+    ],
+    "replacementImage": "/symbols/tuyujia/cold-water.svg"
   },
   "/symbols/mulberry/collar_1.svg": {
     "decision": "保留原义",
@@ -22238,15 +22337,18 @@
         "usage": "index",
         "id": "G01-015-1649",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "SywlK6Phv6Z",
         "tileId": "tuyujia-builtin-drop",
         "usage": "card",
         "id": "G01-015-1650",
-        "decision": "保留原义"
+        "decision": "已换图"
       }
-    ]
+    ],
+    "replacementImage": "/symbols/tuyujia/drop-item.svg"
   },
   "/symbols/mulberry/fall_over_,_to.svg": {
     "decision": "保留原义",
@@ -22283,6 +22385,14 @@
         "usage": "index",
         "id": "G08-071-1653",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "quick-family",
+        "usage": "card",
+        "id": "W16D-quick-family",
+        "decision": "快捷对话新增复点用途，未独立盲测",
+        "addedAfterReview": true
       },
       {
         "boardId": "SkUlYTw3wT-",
@@ -23045,15 +23155,18 @@
         "usage": "index",
         "id": "G02-019-1707",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "SywlK6Phv6Z",
         "tileId": "S1QA7CcTQ9YW",
         "usage": "card",
         "id": "G02-019-1708",
-        "decision": "保留原义"
+        "decision": "已换图"
       }
-    ]
+    ],
+    "replacementImage": "/symbols/tuyujia/find.svg"
   },
   "/symbols/mulberry/finger.svg": {
     "decision": "保留原义",
@@ -36570,6 +36683,14 @@
         "usage": "card",
         "id": "G14-099-2691",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "supplemental",
+        "tileId": "small-amount",
+        "usage": "supplemental",
+        "id": "wave27g-small-amount",
+        "decision": "采用原图库图",
+        "addedAfterReview": true
       }
     ]
   },
@@ -53177,6 +53298,22 @@
         "usage": "index",
         "id": "G07-038-3919",
         "decision": "保留原义"
+      },
+      {
+        "boardId": "root",
+        "tileId": "tyj-clinic-pack-entry",
+        "usage": "navigation",
+        "id": "E3-root-clinic-nav",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "SkmWY6DhwpW",
+        "tileId": "tyj-medical-clinic-entry-v1",
+        "usage": "navigation",
+        "id": "E3-medical-clinic-nav",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
       }
     ]
   },
@@ -59289,27 +59426,32 @@
         "usage": "card",
         "id": "G01-006-4404",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "BJ2lK6v3DaZ",
         "tileId": "B1AEEA5pm5tb",
         "usage": "card",
         "id": "G01-006-4405",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 7
       },
       {
         "boardId": "rypgFTD3wT-",
         "tileId": "HJTSECqTXqYZ",
         "usage": "card",
         "id": "G01-006-4406",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 8
       },
       {
         "boardId": "SkmWY6DhwpW",
         "tileId": "SJcnE0cTmqF-",
         "usage": "card",
         "id": "G01-006-4407",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 9
       }
     ]
   },
@@ -61547,66 +61689,79 @@
     ]
   },
   "/symbols/arasaac/picinterpreter-care/27363.png": {
-    "decision": "用户确认换图",
+    "decision": "已换图",
     "selection": "01",
     "replacesImage": "/symbols/arasaac/picinterpreter-care/11752.png",
+    "replacementImage": "/symbols/tuyujia/say-it-again.svg",
     "sha256": "07b1efa9f10e051bf11adba41f43955a6d815b918b3bd9da78f29213645d7343",
     "visualDescription": "两个人面对面说话，气泡与问号表现对话理解遇阻。",
-    "visualNote": "用户选定 ARASAAC 27363 作为复述请求的情境提示，配合「再说一次」与原显式朗读。上游义项为「我不明白你说的话」。",
+    "visualNote": "原 ARASAAC 27363 上游义项为「我不明白你说的话」，静音遮字盲测第一眼易读成「没听懂」，已在 Batch 5 子流 B 替换为矢量循环说话图卡。",
     "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "arasaac/picinterpreter-care/27363.png",
+        "usage": "retained",
+        "id": "G08-053-27363-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-dont-understand",
+        "usage": "card",
+        "id": "wave27g-tyj-clinic-dont-understand",
+        "decision": "采用原图库图",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "root",
         "tileId": "pi-home-repeat",
         "usage": "card",
         "id": "G08-053-0098",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "BJgYav2vp-",
         "tileId": "pi-quick-repeat",
         "usage": "card",
         "id": "G08-053-0099",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "pi-repair-v1",
         "tileId": "pi-repair-repeat",
         "usage": "card",
         "id": "G08-053-0100",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-repeat",
         "usage": "card",
         "id": "G08-053-0101",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-quick-repeat",
         "usage": "card",
         "id": "G08-053-0102",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-repair-repeat",
         "usage": "card",
         "id": "G08-053-0103",
-        "decision": "用户确认换图",
-        "selection": "01",
-        "visual": "ambiguous"
+        "decision": "已换图",
+        "selection": "01"
       }
     ]
   },
@@ -61625,6 +61780,626 @@
         "id": "G07-044-0198",
         "decision": "用户确认换图",
         "selection": "01",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-more-than-two-waters.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "4c6eebe1a828e297370716c840154ded87d0e773cb2a3cbb4affa1d013683c28",
+    "visualDescription": "两个装水玻璃杯右侧带有一个深蓝色加号。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-more-than-two-waters.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-more-than-two-waters.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-only-a-water.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "622b26a6f57555eb49f82f76261c1218012eacd4c0173cf6f0b2f767dfbbdd47",
+    "visualDescription": "深蓝色圆角方框内有一个装水的玻璃杯。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-only-a-water.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-only-a-water.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-only-two-waters.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "323a62bebd79efcb2aee10cf9d71a2cf8b704db4727620c2e62dfb2ad6251cfe",
+    "visualDescription": "深蓝色圆角方框内有两个装水玻璃杯，右侧框外一个水杯被红色斜杠划掉。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-only-two-waters.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-only-two-waters.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-tomorrow-night.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "bb83f55bd2ae0dab0faed097e15b8bf53316f44533a37d65dad4b00896babf47",
+    "visualDescription": "左右两张时间卡中突出右侧深蓝框卡片，上方为日照右移箭头，下方为深蓝夜空中的弯月与两颗星。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-tomorrow-night.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-tomorrow-night.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-tonight.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "3325ff330708c1cd3c36a22cb00280598bd6cfaac1e49ba652a2a83316d4d762",
+    "visualDescription": "左右两张时间卡中突出左侧深蓝框卡片，上方为指向太阳的向下箭头，下方为深蓝夜空中的弯月与两颗星。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-tonight.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-tonight.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/mulberry/tuyujia-b1-two-waters.png": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "f2bc2efba4be95cfd0e9a79c7b828ce946c97ff0b061f54f4c54d402368a69b0",
+    "visualDescription": "并排摆放的两个装水玻璃杯。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "mulberry/tuyujia-b1-two-waters.png",
+        "usage": "retained",
+        "id": "mulberry/tuyujia-b1-two-waters.png",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/tuyujia/hold-phone.svg": {
+    "decision": "保留原义",
+    "basis": "查看原图补齐客观视觉描述，原图哈希与现行保留用途一致",
+    "sha256": "90af6965dc7cc8dd8b9845e7cfec72ad55e96eef06650bc9a2663e57c547a386",
+    "visualDescription": "蓝色袖口伸出的手握着略微倾斜的浅色智能手机，屏幕为蓝绿色。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "tuyujia/hold-phone.svg",
+        "usage": "retained",
+        "id": "tuyujia/hold-phone.svg",
+        "decision": "保留原义"
+      }
+    ]
+  },
+  "/symbols/tuyujia/say-it-again.svg": {
+    "decision": "用户确认换图",
+    "replacesImage": "/symbols/arasaac/picinterpreter-care/27363.png",
+    "sha256": "28c6e614a10241f3b106bbaad254cd4748adf331e85bbda1a379e97c0a9c9eaf",
+    "visualDescription": "蓝色上衣的侧面说话人物向右张口发出三道蓝色声波，周围环绕两条首尾相接的绿色循环箭头，无文字或问号。",
+    "visualNote": "Batch 5 子流 B 替换 N50「再说一次」六个默认槽位（原 ARASAAC 27363 遮字易混为没听懂），采用发声波纹与双箭头循环图符，无文字、字母或拟声符号。",
+    "uses": [
+      {
+        "boardId": "root",
+        "tileId": "pi-home-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-root",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "pi-quick-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-quick",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "pi-repair-v1",
+        "tileId": "pi-repair-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-repair",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-home-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-common-home",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-quick-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-common-quick",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-repair-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-common-repair",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/hand-to-me.svg": {
+    "decision": "新增独立图卡",
+    "sha256": "7559d43da8add97a95ebbb583973cf9b2cdd9ddbd6453ffd195344ea80cb8d91",
+    "visualDescription": "左侧灰衣人物伸手托出浅色立体方盒，右侧蓝色上衣人物向左伸出双手呈承接姿态，带白色描边的绿色箭头自方盒弯向右侧人物胸口，无文字或字母。",
+    "visualNote": "Batch 8 子流 1 优化 H26 独立「递给我」纯矢量图卡：将圆形物替换为浅色立体方盒消除接球歧义，增加右侧受者双手承接与指向胸口的绿色箭头，无文字、字母或拟声符号。",
+    "uses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "tuyujia-hand-to-me",
+        "usage": "card",
+        "id": "tuyujia/hand-to-me-common",
+        "decision": "新增独立图卡",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/want.svg": {
+    "decision": "用户确认换图",
+    "sha256": "fce2198c5a4f0d6c3b75eee2b308f8fea556c05879ef55f6cb37b0f0df897f94",
+    "visualDescription": "上方琥珀色圆球，两条绿色箭头指向下方两只向内张开承接的手掌。",
+    "visualNote": "Wave 10B 盲测定向换图：要（/symbols/tuyujia/want.svg），透明底粗黑描边纯矢量，无文字或红十字。",
+    "uses": [
+      {
+        "boardId": "root",
+        "tileId": "pi-home-want",
+        "usage": "card",
+        "id": "tuyujia/want-root-pi-home-want",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "BJ2lK6v3DaZ",
+        "tileId": "B1AEEA5pm5tb",
+        "usage": "card",
+        "id": "wave27g-B1AEEA5pm5tb",
+        "decision": "合并为通用意愿图，待重画",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "rypgFTD3wT-",
+        "tileId": "HJTSECqTXqYZ",
+        "usage": "card",
+        "id": "wave27g-HJTSECqTXqYZ",
+        "decision": "合并为通用意愿图，待重画",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "SkmWY6DhwpW",
+        "tileId": "SJcnE0cTmqF-",
+        "usage": "card",
+        "id": "wave27g-SJcnE0cTmqF-",
+        "decision": "合并为通用意愿图，待重画",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "pi-core-words-v1",
+        "tileId": "pi-core-want",
+        "usage": "card",
+        "id": "tuyujia/want-pi-core-words-v1-pi-core-want",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-home-want",
+        "usage": "card",
+        "id": "tuyujia/want-tuyujia-reviewed-common-v1-pi-home-want",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-core-want",
+        "usage": "card",
+        "id": "tuyujia/want-tuyujia-reviewed-common-v1-pi-core-want",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/dont-want.svg": {
+    "decision": "用户确认换图",
+    "sha256": "15e80d8691397866cd885a505f3c6f499002072766ad9534fc48d989081445f9",
+    "visualDescription": "左侧人物微侧转头并向右推出手掌拒绝，右上角有醒目的红底叉号徽标。",
+    "visualNote": "Wave 10B 盲测定向换图：不要（/symbols/tuyujia/dont-want.svg），透明底粗黑描边纯矢量，无文字或红十字。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "tuyujia/dont-want.svg",
+        "usage": "retained",
+        "id": "wave27g-retained-dont-want",
+        "decision": "旧图留存",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "root",
+        "tileId": "pi-home-dont-want",
+        "usage": "card",
+        "id": "tuyujia/dont-want-root-pi-home-dont-want",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-home-dont-want",
+        "usage": "card",
+        "id": "tuyujia/dont-want-tuyujia-reviewed-common-v1-pi-home-dont-want",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-dont-want",
+        "usage": "card",
+        "id": "E3-reused-dont-want",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
+      }
+    ]
+  },
+  "/symbols/tuyujia/pain-general.svg": {
+    "decision": "用户确认换图",
+    "sha256": "22d7bf6ec35cd59177d0842939ff937923beaa80e28df62df21e38fdcbe2b50e",
+    "visualDescription": "双手自然下垂的中性全身站立人物，外侧手臂旁有红色箭头指向通用痛感星芒，不指向胸口。",
+    "visualNote": "Wave 10B 盲测定向换图：我这里疼（/symbols/tuyujia/pain-general.svg），透明底粗黑描边纯矢量，无文字或红十字。",
+    "uses": [
+      {
+        "boardId": "root",
+        "tileId": "pi-home-pain",
+        "usage": "card",
+        "id": "tuyujia/pain-general-root-pi-home-pain",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "pi-quick-pain",
+        "usage": "card",
+        "id": "tuyujia/pain-general-BJgYav2vp--pi-quick-pain",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "rJ3FTw2D6b",
+        "tileId": "H15lXC96m9Yb",
+        "usage": "card",
+        "id": "tuyujia/pain-general-rJ3FTw2D6b-H15lXC96m9Yb",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "SkmWY6DhwpW",
+        "tileId": "tyj-here-hurts",
+        "usage": "card",
+        "id": "tuyujia/pain-general-SkmWY6DhwpW-tyj-here-hurts",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-home-pain",
+        "usage": "card",
+        "id": "tuyujia/pain-general-tuyujia-reviewed-common-v1-pi-home-pain",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-quick-pain",
+        "usage": "card",
+        "id": "tuyujia/pain-general-tuyujia-reviewed-common-v1-pi-quick-pain",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-here-hurts",
+        "usage": "card",
+        "id": "E3-reused-here-hurts",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
+      }
+    ]
+  },
+  "/symbols/tuyujia/drop-item.svg": {
+    "decision": "用户确认换图",
+    "sha256": "868bbc314775c3f1c94ee149b1101c2f0b2b9ac8ce75474338779ebfb6628187",
+    "visualDescription": "桌边虚线下落轨迹、橙色方块及地面撞击波纹",
+    "visualNote": "Wave 20B 矢量重绘，沿用原用途，未进行新版用户盲测。",
+    "uses": [
+      {
+        "boardId": "SywlK6Phv6Z",
+        "tileId": "tuyujia-builtin-drop",
+        "usage": "card",
+        "id": "tuyujia/drop-item-SywlK6Phv6Z-tuyujia-builtin-drop",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/call-doctor.svg": {
+    "decision": "用户确认换图",
+    "sha256": "510c25f1d98cb3ea6916c5962e2a0bb6d9af77e353914468cf8377c43d21c746",
+    "visualDescription": "左侧倾斜红色电话听筒发出三道呼叫声波，右侧单名穿白大褂挂听诊器戴青绿医帽的医生，无红十字与家庭群像。",
+    "visualNote": "Wave 10B 盲测定向换图：请叫医生（/symbols/tuyujia/call-doctor.svg），透明底粗黑描边纯矢量，无文字或红十字。",
+    "uses": [
+      {
+        "boardId": "root",
+        "tileId": "pi-home-call-doctor",
+        "usage": "card",
+        "id": "tuyujia/call-doctor-root-pi-home-call-doctor",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "pi-quick-call-doctor",
+        "usage": "card",
+        "id": "tuyujia/call-doctor-BJgYav2vp--pi-quick-call-doctor",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-home-call-doctor",
+        "usage": "card",
+        "id": "tuyujia/call-doctor-tuyujia-reviewed-common-v1-pi-home-call-doctor",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-quick-call-doctor",
+        "usage": "card",
+        "id": "tuyujia/call-doctor-tuyujia-reviewed-common-v1-pi-quick-call-doctor",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-call-doctor",
+        "usage": "card",
+        "id": "E3-reused-call-doctor",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
+      }
+    ]
+  },
+  "/symbols/tuyujia/happy.svg": {
+    "decision": "用户确认换图",
+    "sha256": "7efcae967922ae4b9908e1d705483b087f191650bb100480520a1e3568788d3c",
+    "visualDescription": "去肖像化无发色性别指向的暖金色大笑圆脸表情，弯眼红润脸颊与欢快光芒线。",
+    "visualNote": "Wave 10B 盲测定向换图：开心（/symbols/tuyujia/happy.svg），透明底粗黑描边纯矢量，无文字或红十字。",
+    "uses": [
+      {
+        "boardId": "HkYF6DnP6-",
+        "tileId": "SkeRzC96X9Y-",
+        "usage": "card",
+        "id": "tuyujia/happy-HkYF6DnP6--SkeRzC96X9Y-",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/find.svg": {
+    "decision": "用户确认换图",
+    "sha256": "e60bdadfa3b048eac02d5979dfbc117876d1a7f056f412f6032b062a8d819400",
+    "visualDescription": "蓝色手柄放大镜镜片内有向右注视的眼睛，向右发散虚线寻物视线指向星芒目标，无向下拾取手势。",
+    "visualNote": "Wave 10B 盲测定向换图：找（/symbols/tuyujia/find.svg），透明底粗黑描边纯矢量，无文字或红十字。",
+    "uses": [
+      {
+        "boardId": "SywlK6Phv6Z",
+        "tileId": "S1QA7CcTQ9YW",
+        "usage": "card",
+        "id": "tuyujia/find-SywlK6Phv6Z-S1QA7CcTQ9YW",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/back-ache.svg": {
+    "decision": "用户确认换图",
+    "sha256": "eb9e2754fa6fbaec6a1ac3421cb3bafa495809a096168daa087eb8b0113a87af",
+    "visualDescription": "严格背面朝向的人物双手扶在下腰两侧，下腰部有红色椭圆痛区与闪电星芒，上背与肩部无标记。",
+    "visualNote": "Wave 10B 盲测定向换图：腰背痛（/symbols/tuyujia/back-ache.svg），透明底粗黑描边纯矢量，无文字或红十字。",
+    "uses": [
+      {
+        "boardId": "SkmWY6DhwpW",
+        "tileId": "SJi2N0cT7ctb",
+        "usage": "card",
+        "id": "tuyujia/back-ache-SkmWY6DhwpW-SJi2N0cT7ctb",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/cold-water.svg": {
+    "decision": "用户确认换图",
+    "sha256": "ec4083beb82199fc844c7947670ff53b9c39acdafaf0a5ebc74f6184ead526dc",
+    "visualDescription": "透明玻璃水杯内盛装清澈淡天蓝平水，右侧配蓝色低温刻度计与微凉下箭头，无橙色饮料、无冰块与雪花。",
+    "uses": [
+      {
+        "boardId": "HJmKTw2vT-",
+        "tileId": "tuyujia-builtin-cold-water",
+        "usage": "card",
+        "id": "symbols/tuyujia/cold-water.svg-HJmKTw2vT--tuyujia-builtin-cold-water",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/ice-water.svg": {
+    "decision": "用户确认换图",
+    "sha256": "1becfcefeaf3d15f7ef2b00a81660e468779f0341f10b16c9ed866cc01107329",
+    "visualDescription": "透明玻璃水杯内盛装淡蓝冰水并漂浮两颗立体方冰块，杯壁带冷凝水滴，右上角配深蓝六角雪花。",
+    "uses": [
+      {
+        "boardId": "HJmKTw2vT-",
+        "tileId": "tuyujia-builtin-ice-water",
+        "usage": "card",
+        "id": "symbols/tuyujia/ice-water.svg-HJmKTw2vT--tuyujia-builtin-ice-water",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-pause.svg": {
+    "decision": "用户确认换图",
+    "sha256": "dc1848b5b42b6d4057c6731ea9378d570d6bd087676def758a1753f6967b72ae",
+    "visualDescription": "正面张开的暖肤手掌做暂停手势，右上角配双竖杠暂停符号，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-pause",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-pause.svg-tyj-clinic-pack-v1-tyj-clinic-pause",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-dont-understand.svg": {
+    "decision": "用户确认换图",
+    "sha256": "df95a26f258c8cfba4a70026c21fb221970757eb5c7fe6a3a0138b7de431db7e",
+    "visualDescription": "侧脸人耳旁声波线穿过禁止斜杠徽标并连接问号气泡，透明背景。",
+    "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "tuyujia/clinic/clinic-dont-understand.svg",
+        "usage": "retained",
+        "id": "wave27g-retained-clinic-dont-understand",
+        "decision": "旧图留存",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-dont-understand",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-dont-understand.svg-tyj-clinic-pack-v1-tyj-clinic-dont-understand",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-explain.svg": {
+    "decision": "用户确认换图",
+    "sha256": "bb1ad611ca2a8de84346b54c2c685c88d24f95f08604b110d652e11b28b0d8e3",
+    "visualDescription": "左侧问号对话气泡指向右侧亮起小灯泡的说明气泡，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-explain",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-explain.svg-tyj-clinic-pack-v1-tyj-clinic-explain",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-turn-over.svg": {
+    "decision": "用户确认换图",
+    "sha256": "4fa781d29d414aaf91ec94b18592140e3d9b21e10d35446548599965d52daf52",
+    "visualDescription": "病床床垫上简笔人物向侧卧翻动，上方配弧形回转箭头，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-turn-over",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-turn-over.svg-tyj-clinic-pack-v1-tyj-clinic-turn-over",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-suction.svg": {
+    "decision": "用户确认换图",
+    "sha256": "1fe0ae6b7d219f82640805a390149d40137712c3f8567dfdb03d6f26ab1e203b",
+    "visualDescription": "侧脸口腔导管将琥珀色痰液引向刻度收集罐",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-suction",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-suction.svg-tyj-clinic-pack-v1-tyj-clinic-suction",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-register.svg": {
+    "decision": "用户确认换图",
+    "sha256": "ce04796f52de75b402a26a403b3d86e92bf655e6f6c02bf7d497948af5a68e25",
+    "visualDescription": "窗口递出无个人信息的几何横条挂号小票，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-register",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-register.svg-tyj-clinic-pack-v1-tyj-clinic-register",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-blood-draw.svg": {
+    "decision": "用户确认换图",
+    "sha256": "dd00a7d8466bb6b0bcba491085004232f9fb8f6047dd99b27248561c172814a7",
+    "visualDescription": "放松伸直的前臂上方靠近简化采血针筒与小圆棉球，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-blood-draw",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-blood-draw.svg-tyj-clinic-pack-v1-tyj-clinic-blood-draw",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      }
+    ]
+  },
+  "/symbols/tuyujia/clinic/clinic-iv-drip.svg": {
+    "decision": "用户确认换图",
+    "sha256": "ddff41b418c07817a7fb573843eac0628a30c6fbd1c42d4b2fb8a85c89473308",
+    "visualDescription": "倒悬透明淡蓝输液袋挂在短杆上，经滴壶软管通向手背固定贴，透明背景。",
+    "uses": [
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-iv-drip",
+        "usage": "card",
+        "id": "symbols/tuyujia/clinic/clinic-iv-drip.svg-tyj-clinic-pack-v1-tyj-clinic-iv-drip",
+        "decision": "用户确认换图",
         "visual": "clear"
       }
     ]

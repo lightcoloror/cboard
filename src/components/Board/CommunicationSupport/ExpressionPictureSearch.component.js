@@ -95,8 +95,13 @@ export default function ExpressionPictureSearch({ boards, intl, output, onAdd, o
     const equivalents = getLocalPictogramCandidates(term, catalog)
       .filter(item => item.relation === 'equivalent').map(item => item.item.tile);
     const saved = confirmedPicture?.(term);
-    const local = [...new Map([saved, ...exact, ...equivalents].filter(Boolean).map(tile => [tile.id, tile])).values()]
-      .filter(tile => isAllowed(term, tile)).slice(0, 6);
+    const localById = new Map();
+    for (const tile of [saved, ...exact, ...equivalents]) {
+      if (tile && !localById.has(tile.id) && isAllowed(term, tile)) {
+        localById.set(tile.id, tile);
+      }
+    }
+    const local = [...localById.values()].slice(0, 6);
     setSearched(term);
     setChoices(local);
     setOnline(false);
@@ -114,7 +119,7 @@ export default function ExpressionPictureSearch({ boards, intl, output, onAdd, o
     }
   }
 
-  return <details>
+  return <details className="ExpressionPictureSearch">
     <summary>找图或补图</summary>
     <form onSubmit={search}>
       <label htmlFor="expression-picture-query">要找的图卡词</label>

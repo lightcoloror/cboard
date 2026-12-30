@@ -1,0 +1,361 @@
+/* Use the space left by the app's offline banner and legal footer. */
+.SimpleExpressionHost,
+.SimpleExpressionHost > .Scanner__Container {
+  height: 100%;
+  min-height: 0;
+}
+
+.SimpleExpression {
+  --ink: #102e2b;
+  --accent: #00483a;
+  --danger: #8b1121;
+  --edge: #a2b8b1;
+  --gap: clamp(6px, 1.5vmin, 14px);
+  width: 100%;
+  max-width: 960px;
+  height: 100%;
+  margin: 0 auto;
+  padding: max(var(--gap), env(safe-area-inset-top))
+    max(var(--gap), env(safe-area-inset-right))
+    max(var(--gap), env(safe-area-inset-bottom))
+    max(var(--gap), env(safe-area-inset-left));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  background: #f3f7f5;
+  color: var(--ink);
+  font-family: inherit;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* In a filed build the footer already reserves the bottom inset. */
+.App.has-filing .SimpleExpression {
+  padding-bottom: var(--gap);
+}
+
+.SimpleExpression button {
+  appearance: none;
+  font: inherit;
+  font-size: clamp(1rem, 3vmin, 1.5rem);
+  font-weight: 700;
+  min-height: 56px;
+  min-width: 56px;
+  padding: 6px 2px;
+  border-radius: 14px;
+  border: 2px solid var(--edge);
+  background: white;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.SimpleExpression button:disabled {
+  border-color: #bcc9c4;
+  color: #34453e;
+  background: #e5ebe9;
+  cursor: default;
+}
+
+.SimpleExpression button:focus-visible,
+.SimpleExpression button.scanner__focused {
+  outline: 4px solid #1259b0;
+  outline-offset: -5px;
+}
+
+.SimpleExpression button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 4px #f1b52e;
+}
+
+.SimpleExpression__top,
+.SimpleExpression__bottom {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  gap: var(--gap);
+}
+
+.SimpleExpression__bottom {
+  grid-template-columns: 1.25fr 0.85fr 1.25fr;
+}
+
+.SimpleExpression__top button,
+.SimpleExpression__bottom button {
+  flex-wrap: wrap;
+}
+
+.SimpleExpression__top span,
+.SimpleExpression__bottom span {
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.SimpleExpression[data-left-handed] .SimpleExpression__top,
+.SimpleExpression[data-left-handed] .SimpleExpression__bottom {
+  direction: rtl;
+}
+
+.SimpleExpression[data-left-handed] button {
+  direction: ltr;
+}
+
+.SimpleExpression .SimpleExpression__help {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.SimpleExpression .SimpleExpression__stop {
+  color: white;
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.SimpleExpression .SimpleExpression__say:enabled {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.SimpleExpression .SimpleExpression__instant {
+  font-size: max(22px, 1.375rem);
+}
+
+.SimpleExpression__instant[aria-checked="true"] {
+  border-color: var(--accent);
+  background: #d9f6e9;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.SimpleExpression__instant[aria-checked="false"] svg { filter: grayscale(1); }
+.SimpleExpression .SimpleExpression__say:disabled svg { color: #44766a; }
+
+.SimpleExpression__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  min-height: 1.35em;
+  font-size: clamp(1.08rem, 3.8vmin, 1.65rem);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.SimpleExpression__status[data-rejected] {
+  color: var(--danger);
+}
+
+.SimpleExpression__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.SimpleExpression__cards {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(min-content, 1fr));
+  gap: var(--gap);
+}
+
+.SimpleExpression .SimpleExpression__card {
+  display: grid;
+  grid-template-columns: clamp(44px, 31vmin, 140px) minmax(0, 1fr) 26px;
+  min-height: 64px;
+  padding: 5px clamp(5px, 2vmin, 32px);
+  gap: clamp(4px, 2vmin, 20px);
+  border-width: 3px;
+  text-align: left;
+  font-size: clamp(1.25rem, 7.2vmin, 2.5rem);
+}
+
+.SimpleExpression__card img {
+  grid-column: 1;
+  width: 100%;
+  max-height: min(13vh, 126px);
+  object-fit: contain;
+}
+
+.SimpleExpression__copy {
+  grid-column: 2;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.SimpleExpression__copy span {
+  grid-area: 1 / 1;
+}
+
+.SimpleExpression__copy span + span {
+  font-size: 0.8em;
+}
+
+.SimpleExpression__card[aria-pressed="true"] .SimpleExpression__copy span:first-child {
+  visibility: hidden;
+}
+
+.SimpleExpression__copy [aria-hidden="true"],
+.SimpleExpression__card[aria-pressed="false"] svg {
+  visibility: hidden;
+}
+
+.SimpleExpression .SimpleExpression__card[aria-pressed="true"] {
+  background: #e0f5eb;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Reserve space for the correction so stop never moves the next target. */
+.SimpleExpression__previous,
+.SimpleExpression__note {
+  text-align: center;
+  font-size: clamp(0.8rem, 4vw, 0.94rem);
+  color: #264038;
+  text-wrap: balance;
+}
+
+.SimpleExpression__previous {
+  min-height: 0;
+}
+
+.SimpleExpression[data-contrast] {
+  --ink: #000;
+  --edge: #000;
+  --danger: #8d0016;
+  --accent: #003f2f;
+  background: white;
+}
+
+@media (min-height: 710px) and (min-width: 361px) and (max-width: 600px) {
+  .SimpleExpression .SimpleExpression__card {
+    grid-template-columns: 1fr minmax(0, 3fr) 1fr;
+    grid-template-rows: 1fr auto;
+    justify-items: center;
+    gap: 0;
+    text-align: center;
+  }
+  .SimpleExpression__card img { grid-column: 2; grid-row: 1; max-height: 14vh; }
+  .SimpleExpression__card svg { grid-column: 3; grid-row: 1; }
+  .SimpleExpression__card .SimpleExpression__copy { grid-column: 1 / -1; grid-row: 2; }
+}
+
+@media (max-width: 480px) {
+  .SimpleExpression__bottom button,
+  .SimpleExpression__top button {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    font-size: clamp(0.8rem, 5vw, 1.25rem);
+    line-height: 1.1;
+    padding: 4px 2px;
+  }
+}
+
+@media (max-width: 360px) and (min-height: 471px) {
+  .SimpleExpression {
+    --gap: 5px;
+  }
+
+  .SimpleExpression .SimpleExpression__card {
+    grid-template-columns: 48px minmax(0, 1fr) 26px;
+    min-height: 58px;
+    padding: 2px 5px;
+    gap: 4px;
+  }
+
+  .SimpleExpression__status {
+    font-size: 1rem;
+  }
+}
+
+@media (max-height: 470px) {
+  .SimpleExpression {
+    --gap: 4px;
+  }
+
+  .SimpleExpression__top button,
+  .SimpleExpression__bottom button {
+    font-size: clamp(0.85rem, 4vmin, 1.25rem);
+    padding: 3px;
+  }
+
+  .SimpleExpression__status {
+    min-height: 1.25em;
+    font-size: 1rem;
+  }
+
+  .SimpleExpression__cards {
+    grid-template-rows: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .SimpleExpression .SimpleExpression__card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    justify-items: center;
+    text-align: center;
+    position: relative;
+    padding: 4px;
+    gap: 4px;
+    font-size: 1.1rem;
+  }
+
+  .SimpleExpression__card img {
+    width: 52px;
+    max-height: 12vh;
+  }
+
+  .SimpleExpression__card svg {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+
+  .SimpleExpression__copy {
+    grid-column: 1;
+  }
+}
+
+.SimpleExpression .SimpleExpression__settings[hidden] { display: none; }
+.SimpleExpression .SimpleExpression__settings {
+  flex: 0 0 auto;
+  max-height: none;
+}
+.SimpleExpression__settings .SimpleExpression__instant { margin-top: 8px; }
+.SimpleExpression .SimpleExpression__guide svg { width: 60px; height: 38px; }
+.SimpleExpression .SimpleExpression__card[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.SimpleExpression__card[aria-pressed="true"] svg { color: #00372e; }
+.SimpleExpression .SimpleExpression__say:disabled svg { color: #314b42; }
+.SimpleExpression .SimpleExpression__top button,
+.SimpleExpression .SimpleExpression__bottom button,
+.SimpleExpression .BoardTour__controls button,
+.SimpleExpression .SimpleExpression__copy span,
+.SimpleExpression .SimpleExpression__note,
+.SimpleExpression .SimpleExpression__previous,
+.SimpleExpression .SimpleExpression__status {
+  font-size: max(22px, 1.375rem);
+}
+.SimpleExpression .SimpleExpression__copy span:first-child {
+  font-size: clamp(24px, 6.8vmin, 38px);
+}
+.SimpleExpression .SimpleExpression__bottom button span {
+  overflow-wrap: anywhere;
+}
+.SimpleExpression__previous:empty { display: none; }
+.SimpleExpression__body:has(.SimpleExpression__settings:not([hidden])) {
+  scroll-padding-top: 12px;
+}
+@media (max-height: 470px) and (min-width: 600px) {
+  .SimpleExpression .SimpleExpression__top button,
+  .SimpleExpression .SimpleExpression__bottom button { flex-direction: row; }
+}

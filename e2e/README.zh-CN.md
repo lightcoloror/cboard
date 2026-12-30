@@ -37,3 +37,9 @@ python "$env:WORKSPACE_ROOT/scripts/run_with_watchdog.py" --hard-timeout 240 --i
 `E2E_PROFILES_DIR` 指向图库档案目录。默认读本工作区的 round12 `profiles/catalog.json`。按图卡 ID 或资源路径匹配画面描述，未命中或存在歧义且没有资产层描述时标记 `profile_missing`。盲测包仅包含样本编号、图卡标签、真实画面描述或缺失标记、Prompt 和 JSON schema；原句及编号映射仅在本地详细报告中。
 
 默认离线。明确授权发送该批合成图卡信息后，可在 `full` 模式设置 `E2E_JUDGE_URL`，以及可选的 `E2E_JUDGE_TOKEN`。该 HTTPS 接口接收 JSON，直接返回符合包内 schema 的 JSON 数组。只发送 `literature_seed` 的盲测样本，结果写 `blind-eval-results.json`。真实用户桶不会发给裁判服务。裁判结果用于语义分析，Stable 只执行确定性轨 1。
+
+## 26 项本地防回归
+
+`npm run test:communication:regression -- --build-dir <本地构建目录> --output-dir <独立报告目录>` 执行登记的 Jest 用例、首批浏览器行为用例和全量 E2E。已有报告可由 `--full-report <e2e-report.json>` 或 `--receiver-report <receiver-b1.json>` 引用，门控会核对两个浏览器报告与当前构建入口的 SHA-256。该入口删除传给子进程的外部裁判设置。
+
+`communication-regression.json` 记录每项期待、实际执行、证据和后续缺口。H24 在同一编号下记录 a、b，H21/H23/H25 单列暂缓，仍执行相邻保全用例。加 `--self-test` 可独立验证漏号、失败、未执行和暂缓计数。

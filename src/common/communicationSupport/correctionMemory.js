@@ -1,3 +1,4 @@
+import { getCommunicationMatchingVocalization } from './resolvers';
 import { isAutomaticCommunicationCandidateAllowed } from './chineseLexicon';
 import { extractSpokenNumbers } from './spokenNumbers';
 
@@ -518,7 +519,8 @@ export function applyWorkspaceCorrectionMemory(
     const preferred = catalogById.get(
       normalizePictogramId(rule.preferredPictogramId)
     );
-    const spokenLabel = preferred?.tile?.vocalization || preferred?.displayLabel;
+    const spokenLabel =
+      getCommunicationMatchingVocalization(preferred?.tile) || preferred?.displayLabel;
     const exactWordingRequired =
       NEGATION.test(token) ||
       QUANTITY_TOKEN.test(token) ||

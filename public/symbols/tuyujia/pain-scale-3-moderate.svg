@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="tyj-pain-scale-3-title">
+  <title id="tyj-pain-scale-3-title">有些疼</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Ears -->
+    <circle cx="48" cy="106" r="15" fill="#FFF2DF" stroke="#172230" stroke-width="8"/>
+    <circle cx="208" cy="106" r="15" fill="#FFF2DF" stroke="#172230" stroke-width="8"/>
+    <!-- Rounded cushion head -->
+    <rect x="50" y="24" width="156" height="162" rx="72" fill="#FFF2DF" stroke="#172230" stroke-width="8"/>
+    <!-- Pronounced steep furrowed eyebrows + double furrow crease -->
+    <path d="M 75 66 L 115 88" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <path d="M 181 66 L 141 88" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <path d="M 123 69 L 125 83" fill="none" stroke="#172230" stroke-width="4.5"/>
+    <path d="M 133 69 L 131 83" fill="none" stroke="#172230" stroke-width="4.5"/>
+    <!-- Tense eyes with lower-lid strain arcs -->
+    <ellipse cx="97" cy="105" rx="8.5" ry="8" fill="#172230"/>
+    <ellipse cx="159" cy="105" rx="8.5" ry="8" fill="#172230"/>
+    <path d="M 85 119 Q 97 114 109 119" fill="none" stroke="#172230" stroke-width="4.5"/>
+    <path d="M 147 119 Q 159 114 171 119" fill="none" stroke="#172230" stroke-width="4.5"/>
+    <!-- Pronounced wry downturned mouth -->
+    <path d="M 88 159 C 106 129, 146 129, 166 152" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <path d="M 81 152 Q 80 162 89 166" fill="none" stroke="#172230" stroke-width="5"/>
+    <!-- Stepped pain meter -->
+    <rect x="45" y="218" width="34" height="16" rx="6" fill="#C2410C" stroke="#172230" stroke-width="5"/>
+    <rect x="89" y="215" width="34" height="19" rx="6" fill="#C2410C" stroke="#172230" stroke-width="5"/>
+    <rect x="133" y="212" width="34" height="22" rx="6" fill="#FFFDF8" stroke="#172230" stroke-width="5"/>
+    <rect x="177" y="209" width="34" height="25" rx="6" fill="#FFFDF8" stroke="#172230" stroke-width="5"/>
+  </g>
+</svg>

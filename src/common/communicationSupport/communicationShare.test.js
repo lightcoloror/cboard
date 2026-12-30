@@ -186,4 +186,20 @@ describe('communication sharing core', () => {
       block.height / 2
     );
   });
+
+  test('N35 preserves long data-URI image sources above 2048 chars and drops oversized sources to placeholder', () => {
+    const longDataUri = `data:image/png;base64,${'A'.repeat(2490)}`;
+    const oversizedDataUri = `data:image/png;base64,${'B'.repeat(7 * 1024 * 1024 + 16)}`;
+    const document = buildReceiverShareDocument([
+      { id: 'long-grid', label: '导入图卡', image: longDataUri },
+      { id: 'too-big', label: '超大图片', image: oversizedDataUri }
+    ]);
+    const layout = buildReceiverShareLayout(document);
+
+    expect(document.items[0].image).toBe(longDataUri);
+    expect(document.items[0].image.length).toBeGreaterThan(2048);
+    expect(layout.imageBlocks[0].source).toBe(longDataUri);
+    expect(document.items[1].image).toBe('');
+    expect(layout.imageBlocks[1].source).toBe('');
+  });
 });

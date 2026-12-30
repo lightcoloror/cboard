@@ -15,7 +15,8 @@ const tiles = [
   ['drink-water', '喝水'], ['cup', '杯'], ['bottle', '瓶']
 ].map(([id, label]) => ({ id, label, vocalization: label, image: `/fixture/${id}.png` }));
 const boards = [{ id: 'synthetic-board', tiles }];
-const tileIds = new Set(tiles.map(tile => tile.id));
+// Include built-in H04 receiver qualifier card returned on quantity constructions.
+const tileIds = new Set([...tiles.map(tile => tile.id), 'tuyujia-receiver-two-waters']);
 const fixturesDir = path.join(__dirname, 'fixtures');
 
 function assert(condition, message) {

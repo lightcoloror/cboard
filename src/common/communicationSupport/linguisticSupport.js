@@ -456,10 +456,10 @@ function findBareIntentGap(clause, itemSpans) {
   const intent = items[items.length - 2];
   if (!intent || complement.role === PERSON_ROLE ||
       items.some(item => item.role === NEGATION_ROLE)) return null;
-  const entry = findChineseCommunicationEntry(intent.item.token);
+  const review = findChineseCommunicationEntry(intent.item.token)?.reviewBareComplement;
   const object = findChineseCommunicationEntry(complement.item.token);
-  if (!entry || entry.zh !== intent.item.token || !entry.reviewBareComplementCategory ||
-      !object || object.category !== entry.reviewBareComplementCategory) return null;
+  if (!review || review.token !== intent.item.token || object?.category !== review.category)
+    return null;
   return {
     itemId: intent.item.id ?? null,
     token: String(intent.item.token),
@@ -481,6 +481,65 @@ function buildAlignmentReviewGap(text) {
     offsetUnit: 'unresolved',
     explanation:
       '源文本与 review item 的 sourceSpan/偏移单位无法可靠对齐：不进行词性证据分析，需复核；不能据此认为分析已通过。'
+  };
+}
+
+// Review only short clauses with a known concrete complement and an explicit
+// transfer or help verb. An omitted role or action may be clear in the room,
+// but the picture draft must not supply it.
+function findShortClauseGap(clause, itemSpans) {
+  const items = itemSpans.filter(
+    span => span.start >= clause.start && span.end <= clause.end && span.end !== null
+  );
+  if (items[0]?.item.token === '请') items.shift();
+
+  const isPerson = span =>
+    span && (span.role === PERSON_ROLE ||
+      /^(我|你|您|他|她)$/u.test(span.item.token) ||
+      findChineseCommunicationEntry(span.item.token)?.category === 'people');
+  const hasActor = isPerson(items[0]);
+  const [verb, ...complements] = items.slice(hasActor ? 1 : 0);
+  if (!verb || !complements.length) return null;
+  const isTransfer = /^(给|递给)$/u.test(verb.item.token);
+  if (!isTransfer && verb.item.token !== '帮') return null;
+  const hasRecipient = isPerson(complements[0]);
+  const objectIndex = hasRecipient ? 1 : 0;
+  if (complements.length > objectIndex + 1) return null;
+  const object = complements[objectIndex];
+  if (object && object.role !== '对象') {
+    const category = findChineseCommunicationEntry(object.item.token)?.category;
+    if (isPerson(object) || !['food', 'objects'].includes(category)) return null;
+  }
+
+  let reason;
+  let role;
+  let explanation;
+  if (isTransfer && !object) {
+    reason = 'transfer-object-unclear';
+    role = '对象';
+    explanation = '请核对要给什么，也可以保留原话。';
+  } else if (isTransfer && (!hasActor || !hasRecipient)) {
+    reason = 'transfer-participants-unclear';
+    role = '人物';
+    explanation = !hasActor && !hasRecipient
+      ? '请核对谁给谁，也可以保留原话。'
+      : hasActor
+      ? '请核对给谁，也可以保留原话。'
+      : '请核对谁来给，也可以保留原话。';
+  } else if (verb.item.token === '帮' && hasRecipient && object) {
+    reason = 'help-action-unclear';
+    role = '动作';
+    explanation = '请核对要帮忙做什么，也可以保留原话。';
+  } else {
+    return null;
+  }
+  return {
+    itemId: verb.item.id ?? null,
+    token: verb.item.token,
+    role,
+    reason,
+    explanation,
+    sourceSpan: { start: verb.start, end: verb.end, offsetUnit: OFFSET_UNIT_UTF16 }
   };
 }
 
@@ -529,6 +588,8 @@ export function getPredicateGapEvidence(inputText, itemsWithRoles) {
     }
     const intentGap = findBareIntentGap(clause, aligned.spans);
     if (intentGap) gaps.push(intentGap);
+    const shortClauseGap = findShortClauseGap(clause, aligned.spans);
+    if (shortClauseGap) gaps.push(shortClauseGap);
     if (!result.negation) continue;
     const negation = result.negation;
     gaps.push({

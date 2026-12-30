@@ -1,7 +1,9 @@
 import {
   movePictogramManualOrder,
   normalizePictogramOrderingState,
-  recordPictogramUsage
+  recordConfirmedSequence,
+  recordPictogramUsage,
+  revertPictogramUsage
 } from './pictogramOrdering';
 
 export const PICTOGRAM_ORDERING_STORAGE_KEY =
@@ -43,6 +45,12 @@ export function createPictogramOrderingStore(storage) {
     save,
     recordUsage(boardId, tileId, now) {
       return save(recordPictogramUsage(load(), boardId, tileId, now));
+    },
+    revertUsage(boardId, tileId) {
+      return save(revertPictogramUsage(load(), boardId, tileId));
+    },
+    recordConfirmedSequence(tiles, now) {
+      return save(recordConfirmedSequence(load(), tiles, now));
     },
     moveManualOrder(tiles, boardId, tileId, direction) {
       return save(

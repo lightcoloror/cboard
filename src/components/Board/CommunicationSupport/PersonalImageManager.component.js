@@ -4,6 +4,7 @@ import { verifyBrowserLocalImage } from '../../../common/communicationSupport/br
 import { requireAvailableImage } from '../../../common/communicationSupport/imageAvailability';
 import PropTypes from 'prop-types';
 import shortid from 'shortid';
+import { isGuidePhoto } from '../BoardTour/photoCard';
 import isEqual from 'lodash/isEqual';
 import Button from '@material-ui/core/Button';
 import TextField from '@material-ui/core/TextField';
@@ -184,7 +185,10 @@ export default function PersonalImageManager({
       preference,
       candidate: candidateByKey.get(
         preferenceKey(preference.tileId, preference.boardId)
-      )
+      ) || (isGuidePhoto(preference) ? {
+        tile: { id: preference.tileId, label: preference.labelSnapshot },
+        boardId: preference.boardId, boardName: '首页常用照片', guidePhoto: true
+      } : null)
     }))
     .filter(item => Boolean(item.candidate));
   const normalizedQuery = normalizeExpressionPictogramSearchQuery(query);
@@ -362,7 +366,8 @@ export default function PersonalImageManager({
   function restoreDefault(preference, candidate) {
     return runOperation(prepareOperation(`restore:${preferenceKey(preference.tileId, preference.boardId)}`,
       guard => onRemove(preference.tileId, preference.boardId, { guard }),
-      `“${candidateLabel(candidate)}”已恢复 CBoard 默认图片。`,
+      candidate.guidePhoto ? '已从首页移除照片卡。' :
+        `“${candidateLabel(candidate)}”已恢复 CBoard 默认图片。`,
       '恢复默认图片失败，请稍后重试。'));
   }
 
@@ -601,7 +606,7 @@ export default function PersonalImageManager({
                   <small>{candidate.boardName} · 仅本机私图</small>
                 </div>
                 <div className="PersonalImageManager__actions">
-                  <Button
+                  {!candidate.guidePhoto && <Button
                     color="primary"
                     size="small"
                     onClick={() =>
@@ -611,12 +616,12 @@ export default function PersonalImageManager({
                     }
                   >
                     更换照片
-                  </Button>
+                  </Button>}
                   <Button
                     size="small"
                     onClick={() => restoreDefault(preference, candidate)}
                   >
-                    恢复默认
+                    {candidate.guidePhoto ? '移除照片卡' : '恢复默认'}
                   </Button>
                 </div>
               </article>

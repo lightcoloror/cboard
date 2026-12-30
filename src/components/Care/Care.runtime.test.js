@@ -37,6 +37,61 @@ beforeEach(() => {
   });
 });
 afterEach(() => jest.restoreAllMocks());
+
+test('W21 offline skips transport; weak startup stops at 3s and preserves a 403 even with a hanging body', async () => {
+  const previous = global.fetch;
+  const connection = Object.getOwnPropertyDescriptor(navigator, 'connection');
+  const online = jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  Object.defineProperty(navigator, 'connection', { configurable: true, value: { effectiveType: '3g' } });
+  global.fetch = jest.fn(() => new Promise(() => {}));
+  jest.useFakeTimers();
+  try {
+    await expect(runtime.request('/care/profiles', 'GET')).rejects.toMatchObject({ code: 'OFFLINE' });
+    expect(global.fetch).not.toHaveBeenCalled();
+    online.mockReturnValue(true);
+    const waiting = expect(runtime.request('/care/profiles', 'GET'))
+      .rejects.toMatchObject({ code: 'ETIMEDOUT' });
+    jest.advanceTimersByTime(3000);
+    await waiting;
+    global.fetch.mockResolvedValueOnce({ status: 403, ok: false, json: () => new Promise(() => {}) });
+    const denied = expect(runtime.request('/care/context', 'GET')).rejects.toMatchObject({ status: 403 });
+    await Promise.resolve();
+    await Promise.resolve();
+    jest.advanceTimersByTime(3000);
+    await denied;
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    global.fetch = previous;
+    if (connection) Object.defineProperty(navigator, 'connection', connection);
+    else delete navigator.connection;
+    jest.useRealTimers();
+  }
+});
+test('W21 a stale 4G hint cannot leave a startup read pending when fetch ignores abort', async () => {
+  const previous = global.fetch;
+  const connection = Object.getOwnPropertyDescriptor(navigator, 'connection');
+  Object.defineProperty(navigator, 'connection', { configurable: true, value: { effectiveType: '4g' } });
+  global.fetch = jest.fn(() => new Promise(() => {}));
+  jest.useFakeTimers();
+  try {
+    const failed = jest.fn();
+    const reading = runtime.request('/care/profiles', 'GET').catch(failed);
+    jest.advanceTimersByTime(19999);
+    await Promise.resolve();
+    expect(failed).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    for (let step = 0; step < 5; step++) await Promise.resolve();
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ code: 'ETIMEDOUT' }));
+    await reading;
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    jest.useRealTimers();
+    if (connection) Object.defineProperty(navigator, 'connection', connection);
+    else delete navigator.connection;
+    global.fetch = previous;
+  }
+});
+
 test('Care speech waits for the original SpeechProvider completion and forwards only an explicit rate override', async () => {
   let completed = false;
   const task = runtime.speak('第一句').then(() => {
@@ -108,6 +163,28 @@ test('waits for asynchronous logout before opening the login route', async () =>
     global.fetch = previous;
   }
 });
+test.each(['switch', 'failure', 'null body'])(
+  'W21 preserves access denial during bootstrap (%s)',
+  async scenario => {
+    const previous = global.fetch;
+    const status = scenario === 'null body' ? 403 : 401;
+    const logout = jest.spyOn(runtime, 'logout').mockImplementation(async () => {
+      if (scenario === 'failure') throw new Error('synthetic local failure');
+      account = 'replacement';
+    });
+    global.fetch = jest.fn(async () => ({
+      ok: false, status, json: async () => scenario === 'null body' ? null : {}
+    }));
+    try {
+      await expect(runtime.request('/care/context', 'GET')).rejects.toMatchObject({ status });
+      expect(logout).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
+      expect(history.replace).not.toHaveBeenCalled();
+    } finally {
+      global.fetch = previous;
+    }
+  }
+);
+
 test('anonymous Care navigation opens account entry without logging out or clearing local data', () => {
   const logout = jest.spyOn(runtime, 'logout');
   const before = localStorage.getItem('care-offline-selection-v1');
@@ -206,4 +283,9 @@ test('a replaced session cannot publish its old profile relationship', async () 
   ).rejects.toMatchObject({ status: 401 });
   expect(localStorage.getItem('care-selection-v1:first')).toBeNull();
   expect(event).not.toHaveBeenCalled();
+});
+
+test.each([null, undefined, 'offline'])('speech rejection %p keeps a usable error', async reason => {
+  jest.spyOn(runtime, 'speak').mockRejectedValueOnce(reason);
+  await expect(runtime.speakExpression('水', [])).rejects.toThrow('播报失败');
 });

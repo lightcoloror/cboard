@@ -72,6 +72,8 @@ export function createVerifiedBoardPersistence({ store, persistor, persistence,
     };
     const execute = async () => {
       assertCurrent();
+      if (persistence.isRootUnavailable?.())
+        throw failure('原图板尚未读出，请保留输入，重新打开后再保存。');
       if (!persistor.getState().bootstrapped)
         throw failure('本机资料尚未载入完成，请稍后重试。');
       if (!entries.length || entries.some(({ desired }) => !desired || !desired.id || !Array.isArray(desired.tiles)) ||

@@ -36,7 +36,7 @@ export default function configureStore(initialState = {}, options = {}) {
   services.verifiedBoardPersistence = createVerifiedBoardPersistence({ store: configuredStore, persistor, persistence });
   services.galleryTileUndo = createWebGalleryTileUndo({ store: configuredStore, persistence: services.verifiedBoardPersistence });
 
-  return { persistor, store: configuredStore };
+  return { persistor, store: configuredStore, isRootUnavailable: persistence.isRootUnavailable };
 }
 
 export const getStore = () => store;

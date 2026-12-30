@@ -36,10 +36,13 @@ Beta 是体验／尝鲜通道，Stable 是稳定通道。每个候选包都记�
 在仓库根目录运行。可重建 `build/`，或用 `--skip-build` 检查已有生产包。浏览器优先使用已安装的 Playwright Chromium。Windows 缺少对应版本时使用本机 Edge。可设置 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定可执行文件。
 
 ```powershell
+npm run verify:predeploy
 npm run verify:release-gate:beta
 npm run verify:release-gate:stable
 node scripts/release-gate.cjs --channel beta --skip-build --output-dir ./release-gate-output
 ```
+
+`verify:predeploy` 检查现有 `build/`，需要 Playwright 浏览器和 PATH 中的 Gitleaks。Beta 与 Stable 的「生产静态扫描」都会执行这八项检查。常用句覆盖率始终用仓内固定语料重跑，找到 Wave 18 文件时同时重跑 362 句。空槽率按含至少一个缺图槽的句子占比计算，故意保留的纯文字词不计入图槽。
 
 `--channel` 默认 `beta`，`--output-dir` 默认当前目录的 `release-gate-output/`。Windows 在本工作区执行完整门控时用工作区 watchdog 包裹，构建或全量测试按实际耗时设置上限。
 

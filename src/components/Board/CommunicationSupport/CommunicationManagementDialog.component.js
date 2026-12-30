@@ -13,6 +13,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
+import { instantBoardDialog } from '../BoardMotionDialog';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
@@ -66,6 +67,8 @@ import {
 } from '../../../common/communicationSupport/receiverLifecycle';
 import PersonalImageManager from './PersonalImageManager.component';
 import LifeContextFilter from './LifeContextFilter.component';
+import StuckWordsPanel from './StuckWordsPanel.component';
+import { CommunicationPassportSettingsSection } from './CommunicationPassportDialog.component';
 
 function downloadText(filename, text, type) {
   if (
@@ -92,6 +95,7 @@ export default function CommunicationManagementDialog({
   onPrepareSavedPhrase,
   preparedSelection,
   open,
+  initialTab,
   onClose,
   boards,
   editableBoards,
@@ -102,6 +106,7 @@ export default function CommunicationManagementDialog({
   personalImageError,
   correctionMemory,
   receiverCorrections,
+  stuckWordsRevision,
   candidateFeedbackSyncAvailable,
   onSavedPhrasesChange,
   onSaveHistoryPhrase,
@@ -120,10 +125,31 @@ export default function CommunicationManagementDialog({
   onExportDeviceData,
   onClearPrivatePictograms,
   onClearAllLocalData,
+  remotePreparedState,
+  onGrantRemotePreparedBoard,
+  onRevokeRemotePreparedBoard,
   onApplyOutput,
   onSpeak
 }) {
-  const [activeTab, setActiveTab] = useState('phrases');
+  const validTabs = useMemo(
+    () =>
+      new Set([
+        'phrases',
+        'history',
+        'personal-images',
+        'correction-memory',
+        'device-data',
+        'matching-diagnostics',
+        'stuck-words',
+        'passport'
+      ]),
+    []
+  );
+  const resolveTab = nextTab =>
+    validTabs.has(nextTab) ? nextTab : 'phrases';
+  const [activeTab, setActiveTab] = useState(() => resolveTab(initialTab));
+  const wasOpenRef = useRef(false);
+  const lastInitialTabRef = useRef(initialTab);
   const [importPreview, setImportPreview] = useState(null);
   const importService = useRef(null);
   const importEpoch = useRef(0);
@@ -131,12 +157,21 @@ export default function CommunicationManagementDialog({
   const [committedRefresh, setCommittedRefresh] = useState(null);
   React.useEffect(() => () => { dialogMounted.current = false; importEpoch.current += 1; if (importService.current) importService.current.cancel(); }, []);
   React.useEffect(() => {
-    if (open) return;
-    importEpoch.current += 1;
-    if (importService.current) importService.current.cancel();
-    setImportPreview(null);
-    setCommittedRefresh(null);
-  }, [open]);
+    const justOpened = open && !wasOpenRef.current;
+    const initialTabChanged = initialTab !== lastInitialTabRef.current;
+    wasOpenRef.current = Boolean(open);
+    lastInitialTabRef.current = initialTab;
+    if (!open) {
+      importEpoch.current += 1;
+      if (importService.current) importService.current.cancel();
+      setImportPreview(null);
+      setCommittedRefresh(null);
+      return;
+    }
+    if ((justOpened || initialTabChanged) && !preparedSelection) {
+      setActiveTab(resolveTab(initialTab));
+    }
+  }, [open, initialTab, preparedSelection, validTabs]);
   const [lifeContext, setLifeContext] = useState(null);
   const [phraseQuery, setPhraseQuery] = useState('');
   const undoScope = getCommunicationStorageScopeKey();
@@ -820,9 +855,21 @@ export default function CommunicationManagementDialog({
     return runDeviceAction(onExportDeviceData, '完整本机数据备份已导出。');
   }
 
-  function confirmClearPrivatePictograms() {
+  async function confirmClearPrivatePictograms() {
     setDeviceAction(null);
-    return runDeviceAction(onClearPrivatePictograms, '本机私人图片已清除。');
+    const result = await runDeviceAction(
+      onClearPrivatePictograms,
+      '本机私人图片已清除。'
+    );
+    if (result) {
+      setHistoryReview(null);
+      setPendingHistorySwap(null);
+      setHistoryPicker(null);
+      setPictureReview(null);
+      setImportPreview(null);
+      refreshUndoState();
+    }
+    return result;
   }
 
   function confirmClearAllLocalData() {
@@ -832,15 +879,21 @@ export default function CommunicationManagementDialog({
 
   return (
     <Dialog
+      {...instantBoardDialog}
       fullScreen
       open={open}
       onClose={onClose}
       aria-labelledby="communication-management-title"
     >
-      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={onClose} style={{ minHeight: 44 }}>返回沟通</Button>
-      <DialogTitle id="communication-management-title" style={{ padding: 0 }}>
-        常用语、历史、个人图片、修正记忆、匹配诊断与本机数据
-      </DialogTitle></div>
+      <div className="CommunicationSupportPanel__managementHead">
+        <Button startIcon={<ArrowBackIcon />} color="primary" variant="contained"
+          onClick={onClose} className="CommunicationSupportPanel__managementBack">
+          返回沟通
+        </Button>
+        <DialogTitle id="communication-management-title" className="CommunicationSupportPanel__managementTitle">
+          照护与数据管理
+        </DialogTitle>
+      </div>
       <DialogContent className="CommunicationSupportPanel__managementScreen">
         <div className="CommunicationSupportPanel__managementTabs">
           <Button
@@ -888,6 +941,20 @@ export default function CommunicationManagementDialog({
             onClick={() => setActiveTab('matching-diagnostics')}
           >
             匹配诊断
+          </Button>
+          <Button
+            color="primary"
+            variant={activeTab === 'stuck-words' ? 'contained' : 'outlined'}
+            onClick={() => setActiveTab('stuck-words')}
+          >
+            卡壳词（7天）
+          </Button>
+          <Button
+            color="primary"
+            variant={activeTab === 'passport' ? 'contained' : 'outlined'}
+            onClick={() => setActiveTab('passport')}
+          >
+            沟通名片设置
           </Button>
         </div>
 
@@ -1269,6 +1336,8 @@ export default function CommunicationManagementDialog({
               '已批准历史规则。'
             )}
           </div>
+        ) : activeTab === 'passport' ? (
+          <CommunicationPassportSettingsSection />
         ) : activeTab === 'matching-diagnostics' ? (
           <div className="CommunicationSupportPanel__diagnostics">
             <p className="CommunicationSupportPanel__managementHint">
@@ -1355,6 +1424,21 @@ export default function CommunicationManagementDialog({
               </div>
             )}
           </div>
+        ) : activeTab === 'stuck-words' ? (
+          <StuckWordsPanel
+            revision={stuckWordsRevision}
+            boards={boards}
+            intl={intl}
+            personalImagePreferences={personalImagePreferences}
+            onPersonalImageSave={(entry, options = {}) =>
+              onPersonalImageSave(entry, { ...options, localOnly: true })
+            }
+            onPersonalImageRollback={({ tileId, boardId, previousEntry }) =>
+              previousEntry
+                ? onPersonalImageSave(previousEntry, { localOnly: true })
+                : onPersonalImageRemove(tileId, boardId, { localOnly: true })
+            }
+          />
         ) : (
           <div>
             <p className="CommunicationSupportPanel__managementHint">
@@ -1379,9 +1463,56 @@ export default function CommunicationManagementDialog({
               </article>
               <article className="CommunicationSupportPanel__managementRow">
                 <div>
+                  <strong>
+                    远程备图（本地模拟权限：
+                    {remotePreparedState?.permission?.status === 'granted'
+                      ? '已授权'
+                      : remotePreparedState?.permission?.status === 'revoked'
+                      ? '已撤权'
+                      : '未授权'}
+                    ）
+                  </strong>
+                  <div className="CommunicationSupportPanel__meta">
+                    纯本机模拟家属备图权限与即时撤权，不接入真实远程外发；无权查看对话、统计或覆盖原图板。
+                  </div>
+                </div>
+                <div className="CommunicationSupportPanel__matchActions">
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    disabled={deviceBusy}
+                    onClick={() =>
+                      runDeviceAction(
+                        onGrantRemotePreparedBoard,
+                        '已模拟授权并备好就医图板。'
+                      )
+                    }
+                  >
+                    模拟授权并备好就医图板
+                  </Button>
+                  <Button
+                    color="secondary"
+                    variant="outlined"
+                    disabled={
+                      deviceBusy ||
+                      remotePreparedState?.permission?.status !== 'granted'
+                    }
+                    onClick={() =>
+                      runDeviceAction(
+                        onRevokeRemotePreparedBoard,
+                        '已撤回远程备图授权。'
+                      )
+                    }
+                  >
+                    立即撤权
+                  </Button>
+                </div>
+              </article>
+              <article className="CommunicationSupportPanel__managementRow">
+                <div>
                   <strong>只清除私人图片</strong>
                   <div className="CommunicationSupportPanel__meta">
-                    删除个人换图和本机补图，保留公开图库、沟通历史及云端数据。
+                    删除个人换图、本机补图及历史/收藏中的私图引用，保留公开图库、文字记录及云端数据。
                   </div>
                 </div>
                 {deviceAction === 'private' ? (
@@ -1453,7 +1584,7 @@ export default function CommunicationManagementDialog({
         )}
       </DialogContent>
       {pictureRecord && (
-        <Dialog fullScreen open onClose={() => setPictureReview(null)}
+        <Dialog {...instantBoardDialog} fullScreen open onClose={() => setPictureReview(null)}
           aria-labelledby="communication-confirmed-history-title">
           <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={() => setPictureReview(null)} style={{ minHeight: 44 }}>返回历史</Button><DialogTitle id="communication-confirmed-history-title" style={{ padding: 0 }}>已确认图序回看</DialogTitle></div>
           <DialogContent className="CommunicationSupportPanel__playbackScreen">
@@ -1472,6 +1603,7 @@ export default function CommunicationManagementDialog({
 
 CommunicationManagementDialog.propTypes = {
   open: PropTypes.bool,
+  initialTab: PropTypes.string,
   onClose: PropTypes.func.isRequired,
   boards: PropTypes.arrayOf(PropTypes.object),
   editableBoards: PropTypes.arrayOf(PropTypes.object),
@@ -1484,6 +1616,7 @@ CommunicationManagementDialog.propTypes = {
     rules: PropTypes.arrayOf(PropTypes.object)
   }),
   receiverCorrections: PropTypes.arrayOf(PropTypes.object),
+  stuckWordsRevision: PropTypes.number,
   candidateFeedbackSyncAvailable: PropTypes.bool,
   onSavedPhraseAction: PropTypes.func,
   onSavedPhrasesChange: PropTypes.func.isRequired,
@@ -1502,12 +1635,16 @@ CommunicationManagementDialog.propTypes = {
   onExportDeviceData: PropTypes.func,
   onClearPrivatePictograms: PropTypes.func,
   onClearAllLocalData: PropTypes.func,
+  remotePreparedState: PropTypes.object,
+  onGrantRemotePreparedBoard: PropTypes.func,
+  onRevokeRemotePreparedBoard: PropTypes.func,
   onApplyOutput: PropTypes.func.isRequired,
   onSpeak: PropTypes.func.isRequired
 };
 
 CommunicationManagementDialog.defaultProps = {
   open: false,
+  initialTab: 'phrases',
   boards: [],
   editableBoards: [],
   intl: null,
@@ -1517,6 +1654,7 @@ CommunicationManagementDialog.defaultProps = {
   personalImageError: '',
   correctionMemory: { rules: [] },
   receiverCorrections: [],
+  stuckWordsRevision: 0,
   candidateFeedbackSyncAvailable: false,
   onSavedPhrasesCommitted: () => false,
   onPersonalImageSave: () => false,
@@ -1529,5 +1667,8 @@ CommunicationManagementDialog.defaultProps = {
   onReceiverCorrection: () => false,
   onExportDeviceData: () => null,
   onClearPrivatePictograms: () => null,
-  onClearAllLocalData: () => null
+  onClearAllLocalData: () => null,
+  remotePreparedState: null,
+  onGrantRemotePreparedBoard: () => null,
+  onRevokeRemotePreparedBoard: () => null
 };

@@ -12,7 +12,7 @@ import { isLogged } from '../App/App.selectors';
 import messages from './OfflineNotification.messages';
 import style from './OfflineNotificationModal.module.css';
 
-function OfflineNotificationModal({ isConnected, isLoggedIn }) {
+export function OfflineNotificationModal({ isConnected, isLoggedIn }) {
   const [open, setOpen] = useState(false);
   const hasBeenShownRef = useRef(false);
   const prevConnectedRef = useRef(null);
@@ -50,7 +50,7 @@ function OfflineNotificationModal({ isConnected, isLoggedIn }) {
     >
       <DialogContent className={style.content}>
         <CloudOffIcon fontSize="large" color="action" />
-        <Typography variant="h3">
+        <Typography id="offline-notification-dialog" variant="h3">
           <FormattedMessage {...messages.offlineTitle} />
         </Typography>
         <Typography className={style.dialogText} variant="h6">

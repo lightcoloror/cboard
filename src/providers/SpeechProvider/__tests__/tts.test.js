@@ -82,7 +82,7 @@ describe('Azure speech without credentials', () => {
     expect(azureInitializationCalls).toBe(0);
   });
 
-  it('fails a persisted Azure voice gracefully while local speech remains available', async () => {
+  it('uses native speech for a guest with a persisted Azure voice', async () => {
     const onend = jest.fn();
 
     await expect(
@@ -92,7 +92,11 @@ describe('Azure speech without credentials', () => {
         jest.fn()
       )
     ).resolves.toBeUndefined();
-    expect(onend).toHaveBeenCalledWith({ error: true });
+    const guestUtterance = platformSpeech.speak.mock.calls[0][0];
+    expect(guestUtterance.text).toBe('legacy phrase');
+    guestUtterance.onend();
+    expect(onend).toHaveBeenCalledWith(undefined);
+    expect(apiGet).not.toHaveBeenCalled();
 
     await tts.speak(
       'local phrase',

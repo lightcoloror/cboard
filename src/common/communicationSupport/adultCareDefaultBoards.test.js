@@ -20,8 +20,8 @@ describe('PicInterpreter adult-care profile on CBoard defaults', () => {
 // 状态：待宿主执行 (Pending Host Execution)
 
 test('keeps the mature CBoard categories and adds two linked care boards', () => {
-  // 1. 图板总数断言：原 46 板 + 1 通用补充板 = 47 板
-  expect(boards).toHaveLength(47);
+  // 1. 图板总数断言：原 46 板 + 1 通用补充板 + 1 复诊与住院板 = 48 板
+  expect(boards).toHaveLength(48);
 
   // 2. 严格保留原成熟类别 3 块图板断言
   expect(getBoard('r1-FTvnvaW').nameKey).toBe('symbol.foodBreadsAndBaking.food');
@@ -49,11 +49,11 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     expect.objectContaining({ loadBoard: REVIEWED_GALLERY_BOARD_ID })
   );
 
-  // 6. 通用补充板 81 条无重复 ID 验证
+  // 6. 通用补充板 82 条无重复 ID 验证
   expect(supplement.tiles).toBeDefined();
-  expect(supplement.tiles).toHaveLength(81);
+  expect(supplement.tiles).toHaveLength(82);
   const tileIds = supplement.tiles.map(t => t.id);
-  expect(new Set(tileIds).size).toBe(81);
+  expect(new Set(tileIds).size).toBe(82);
 
   // 7. 来源归因与公有性约束断言（防个人数据泄入，禁止网络 URL）
   supplement.tiles.forEach(tile => {
@@ -73,8 +73,20 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     expect(attribution.provider).not.toBe('device-private');
     if (tile.id === 'pi-core-you') {
       expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'you' });
+    } else if (['pi-home-want', 'pi-core-want'].includes(tile.id)) {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'want' });
+    } else if (tile.id === 'pi-home-dont-want') {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'decline' });
+    } else if (['pi-home-pain', 'pi-quick-pain'].includes(tile.id)) {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'pain-general' });
+    } else if (['pi-home-call-doctor', 'pi-quick-call-doctor'].includes(tile.id)) {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'call-doctor' });
     } else if (['pi-home-help', 'pi-quick-help'].includes(tile.id)) {
       expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'help-me' });
+    } else if (['pi-home-repeat', 'pi-quick-repeat', 'pi-repair-repeat'].includes(tile.id)) {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'say-it-again' });
+    } else if (tile.id === 'tuyujia-hand-to-me') {
+      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'hand-to-me' });
     } else if (tile.id === 'tuyujia-builtin-wash-face') {
       expect(attribution).toMatchObject({
         provider: 'globalsymbols', originalId: '59359', license: 'CC BY-SA 4.0'
@@ -84,10 +96,10 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     }
   });
 
-  // 8. 验证 81 条引用非空且有效保留
+  // 8. 验证 82 条引用非空且有效保留
   const literalLabels = getLiteralLabels(REVIEWED_GALLERY_BOARD_ID);
   expect(literalLabels.length).toBeGreaterThan(0);
-  expect(literalLabels.length).toBeLessThanOrEqual(81);
+  expect(literalLabels.length).toBeLessThanOrEqual(82);
 });
 
   test('puts the PRD high-frequency adult-care actions directly on home', () => {
@@ -126,7 +138,18 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
   test('provides dedicated core-word and repair vocabularies', () => {
     const core = getBoard('pi-core-words-v1');
     // The inspected 她 card is separate from 他; retain the actual source meaning.
-    expect(core.tiles).toHaveLength(16);
+    expect(core.tiles).toHaveLength(19);
+    expect(core.tiles[18]).toEqual(expect.objectContaining({
+      id: 'pi-core-also', label: '也', vocalization: '也', image: '/symbols/tuyujia/also-plus.svg'
+    }));
+    expect(core.tiles.slice(16, 18)).toEqual([
+      expect.objectContaining({
+        label: '很', vocalization: '很', image: '/symbols/tuyujia/degree.svg'
+      }),
+      expect.objectContaining({
+        label: '了', vocalization: '了', image: '/symbols/tuyujia/change-state.svg'
+      })
+    ]);
     expect(getLiteralLabels('pi-core-words-v1')).toEqual(
       expect.arrayContaining(['我', '你', '他', '她', '要', '不', '有'])
     );
@@ -178,6 +201,16 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
 
     expect(curatedTiles.length).toBeGreaterThan(0);
     curatedTiles.forEach(tile => {
+      if (tile.image === '/symbols/arasaac/opensymbols/wait-12085.png') {
+        expect(getPictogramAttribution(tile)).toEqual(
+          expect.objectContaining({
+            provider: 'opensymbols',
+            originalId: '12085',
+            license: 'CC BY-NC-SA 3.0'
+          })
+        );
+        return;
+      }
       expect(getPictogramAttribution(tile)).toEqual(
         expect.objectContaining({
           provider: 'arasaac',

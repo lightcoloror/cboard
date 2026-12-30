@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="tyj-pain-scale-2-title">
+  <title id="tyj-pain-scale-2-title">有一点疼</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Ears -->
+    <circle cx="48" cy="106" r="15" fill="#FFF7E8" stroke="#172230" stroke-width="8"/>
+    <circle cx="208" cy="106" r="15" fill="#FFF7E8" stroke="#172230" stroke-width="8"/>
+    <!-- Rounded cushion head -->
+    <rect x="50" y="24" width="156" height="162" rx="72" fill="#FFF7E8" stroke="#172230" stroke-width="8"/>
+    <!-- Mild slight worry/furrow eyebrows -->
+    <path d="M 80 76 Q 97 76 113 82" fill="none" stroke="#172230" stroke-width="7.5"/>
+    <path d="M 176 76 Q 159 76 143 82" fill="none" stroke="#172230" stroke-width="7.5"/>
+    <!-- Calm open eyes -->
+    <ellipse cx="97" cy="103" rx="8.5" ry="9.5" fill="#172230"/>
+    <ellipse cx="159" cy="103" rx="8.5" ry="9.5" fill="#172230"/>
+    <!-- Mild uneasy shallow dip mouth -->
+    <path d="M 98 145 Q 128 137 158 145" fill="none" stroke="#172230" stroke-width="8.5"/>
+    <!-- Stepped pain meter -->
+    <rect x="45" y="218" width="34" height="16" rx="6" fill="#D97706" stroke="#172230" stroke-width="5"/>
+    <rect x="89" y="215" width="34" height="19" rx="6" fill="#FFFDF8" stroke="#172230" stroke-width="5"/>
+    <rect x="133" y="212" width="34" height="22" rx="6" fill="#FFFDF8" stroke="#172230" stroke-width="5"/>
+    <rect x="177" y="209" width="34" height="25" rx="6" fill="#FFFDF8" stroke="#172230" stroke-width="5"/>
+  </g>
+</svg>

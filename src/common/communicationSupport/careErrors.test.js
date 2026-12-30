@@ -106,3 +106,52 @@ test('server JSON auth and service failures retain distinct recovery instruction
     expect(message).not.toContain('重新登录');
   }
 });
+
+test('maps enhancement 503, unknown 5xx, and Axios network errors to Chinese local-preservation guidance without raw Axios status strings', () => {
+  for (const code of [
+    'COMMUNICATION_RATE_LIMIT_UNAVAILABLE',
+    'COMMUNICATION_AI_TOKEN_QUOTA_UNAVAILABLE'
+  ]) {
+    const msg = careErrorMessage({
+      message: 'Request failed with status code 503',
+      response: {
+        status: 503,
+        data: { error: { code, message: 'limit store unavailable' } }
+      }
+    });
+    expect(msg).toContain('云端服务暂时不可用');
+    expect(msg).toContain('本地内容');
+    expect(msg).not.toContain('Request failed');
+  }
+  for (const code of [
+    'AI_RESEGMENT_CONFIGURATION_INVALID',
+    'AI_SENTENCE_CONFIGURATION_INVALID'
+  ]) {
+    const msg = careErrorMessage({
+      message: 'Request failed with status code 503',
+      response: { status: 503, data: { error: { code } } }
+    });
+    expect(msg).toContain('本地沟通仍可使用');
+    expect(msg).not.toContain('Request failed');
+  }
+  const unknown503 = careErrorMessage({
+    message: 'Request failed with status code 503',
+    response: { status: 503, data: { code: 'FUTURE_UPSTREAM_503' } }
+  });
+  expect(unknown503).toContain('云端服务暂时不可用');
+  expect(unknown503).not.toContain('Request failed');
+
+  const unknown502 = careErrorMessage({
+    message: 'Request failed with status code 502',
+    response: { status: 502, data: { code: 'BAD_GATEWAY' } }
+  });
+  expect(unknown502).toContain('云端暂时无法完成此操作');
+  expect(unknown502).not.toContain('Request failed');
+
+  const axiosOffline = careErrorMessage({
+    code: 'ERR_NETWORK',
+    message: 'Network Error'
+  });
+  expect(axiosOffline).toContain('暂时无法连接云端');
+  expect(axiosOffline).not.toContain('Network Error');
+});

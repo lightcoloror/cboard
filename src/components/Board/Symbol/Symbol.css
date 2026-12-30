@@ -73,6 +73,23 @@
   background: transparent;
 }
 
+.Symbol__fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0.25em 0.35em;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: #334155;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
 .Symbol .Symbol__label {
   width: 95%;
   font-size: 0.85rem;
@@ -89,6 +106,11 @@
   color: rgb(0, 0, 0);
 }
 
+.Tile .Symbol .Symbol__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 600px) {
   .Symbol .Symbol__label {
     font-size: 1rem;
@@ -98,4 +120,18 @@
 
 [dir='rtl'] .Symbol__label {
   direction: rtl;
+}
+
+/* Outdoor high-contrast mode: AAA black enlarged labels without altering images */
+.Board--highContrast .Symbol .Symbol__label {
+  color: #000000;
+  font-weight: 800;
+  font-size: calc(0.95rem * var(--hc-label-scale, 1));
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 600px) {
+  .Board--highContrast .Symbol .Symbol__label {
+    font-size: calc(1.08rem * var(--hc-label-scale, 1));
+  }
 }

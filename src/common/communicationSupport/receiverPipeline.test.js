@@ -11,6 +11,16 @@ import {
   restoreReceiverLoopState
 } from './receiverPipeline';
 
+test('unresolved negation retains its own preview position without resolving the review', () => {
+  const history = buildReceiverHistoryEntry('没吃药', [
+    { id: 'neg', token: '没', tile: null, matchType: 'none' },
+    { id: 'med', token: '吃药', tile: { id: 'take', displayLabel: '吃药', tile: { label: '吃药' } } }
+  ]);
+  expect(history.labels).toEqual(['没', '吃药']);
+  expect(history.pictogramSequence[0]).toMatchObject({ source: 'unresolved', preparedOutputIndex: 0 });
+  expect(history.pictogramSequence[1].preparedOutputIndex).toBe(1);
+});
+
 const boards = [
   {
     id: 'home',

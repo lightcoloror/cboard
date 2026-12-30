@@ -837,6 +837,10 @@ describe('ReceiverLoopPanel', () => {
         text: '我想饮水',
         dialect: 'cantonese',
         pictogramVocabulary: expect.arrayContaining(['饮料', '喝的'])
+      }),
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
       })
     );
     expect(
@@ -867,7 +871,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.unmount();
   });
 
-  test('auto-normalizes Cantonese voice results without manual toggle, prevents raw missing-token pollution, and keeps Mandarin untouched', async () => {
+  test('keeps simulated Cantonese transcript editable while matching local equivalents', async () => {
     let voiceCallback = null;
     const onRecordMissingTokens = jest.fn();
     const speech = {
@@ -899,7 +903,7 @@ describe('ReceiverLoopPanel', () => {
       wrapper
         .find('ForwardRef(FormControlLabel)')
         .filterWhere(
-          node => node.prop('label') === '弱声模式（关闭麦克风降噪）'
+          node => node.prop('label') === '说话轻时打开（更容易收音）'
         )
         .prop('control')
         .props.onChange({ target: { checked: true } })
@@ -914,10 +918,19 @@ describe('ReceiverLoopPanel', () => {
 
     expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), {
       language: 'auto',
+      omniEligible: true,
       processLocally: false,
       weakVoiceSafeMode: true
     });
 
+    symbolMatching.matchTextToCommunicationTiles.mockImplementationOnce(text => ({
+      inputText: text,
+      segmentation: { segments: [text] },
+      matches: [{
+        token: text, tile: { id: 'fixture', tile: { label: text } }, matchType: 'exact',
+        sourceSpan: { start: 0, end: Array.from(text).length, offsetUnit: 'unicode-code-point' }
+      }]
+    }));
     await act(async () => {
       voiceCallback('我唔舒服，想去廁所', { detectedLang: 'yue' });
       jest.runAllTimers();
@@ -930,9 +943,11 @@ describe('ReceiverLoopPanel', () => {
         .at(0)
         .prop('value')
     ).toBe('我不舒服，想上厕所');
-    expect(wrapper.text()).toContain(
-      '已自动将粤语「我唔舒服，想去廁所」转为图卡词'
-    );
+    const restoreTranscript = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '恢复原识别文字')
+      .first();
+    expect(restoreTranscript).toHaveLength(1);
     expect(symbolMatching.matchTextToCommunicationTiles).toHaveBeenCalledTimes(
       1
     );
@@ -942,23 +957,12 @@ describe('ReceiverLoopPanel', () => {
     expect(onRecordMissingTokens).not.toHaveBeenCalled();
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
 
-    const restoreBtn = wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '恢复原识别文字');
-    expect(restoreBtn).toHaveLength(1);
-
-    await act(async () => {
-      restoreBtn.first().simulate('click');
-    });
+    await act(async () => restoreTranscript.simulate('click'));
     wrapper.update();
-    expect(
-      wrapper
-        .find('ForwardRef(TextField)')
-        .at(0)
-        .prop('value')
-    ).toBe('我唔舒服，想去廁所');
+    expect(wrapper.find('ForwardRef(TextField)').at(0).prop('value'))
+      .toBe('我唔舒服，想去廁所');
 
-    // Speaking Mandarin next clears dialectSourceText and matches directly.
+    // The next transcript replaces the first and uses the same entry point.
     wrapper
       .find('ForwardRef(Button)')
       .filterWhere(node => node.text() === '语音输入')
@@ -1185,7 +1189,13 @@ describe('ReceiverLoopPanel', () => {
     });
     wrapper.update();
 
-    expect(onRecognizeDialectAudio).toHaveBeenCalledWith(audio);
+    expect(onRecognizeDialectAudio).toHaveBeenCalledWith(
+      audio,
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
+      })
+    );
     expect(document.body.textContent).toContain('本月增强服务额度已用完');
     expect(document.body.textContent).toContain('当前仍可手工输入');
     expect(
@@ -1597,6 +1607,10 @@ describe('ReceiverLoopPanel', () => {
       expect.objectContaining({
         text: '想喝水',
         pictogramVocabulary: expect.any(Array)
+      }),
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
       })
     );
     expect(wrapper.text()).toContain('当前结果尚未改变');
@@ -1928,7 +1942,13 @@ describe('ReceiverLoopPanel', () => {
     });
     wrapper.update();
 
-    expect(onRecognizeImageText).toHaveBeenCalledWith(file);
+    expect(onRecognizeImageText).toHaveBeenCalledWith(
+      file,
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        timeout: expect.any(Number)
+      })
+    );
     expect(
       wrapper
         .find('ForwardRef(TextField)')
@@ -1988,6 +2008,224 @@ describe('ReceiverLoopPanel', () => {
 
     expect(wrapper.text()).toContain('图片识字请求较多，请稍后重试');
     expect(wrapper.text()).toContain('当前仍可手工输入文字');
+  });
+
+  test('renders 503 OCR degradation notice inside the open OCR modal dialog with role="alert" and retains it on close', async () => {
+    const onRecognizeImageText = jest.fn().mockRejectedValue({
+      message: 'Request failed with status code 503',
+      response: {
+        status: 503,
+        data: {
+          error: {
+            code: 'COMMUNICATION_RATE_LIMIT_UNAVAILABLE',
+            message: 'Communication enhancement limit store is unavailable'
+          }
+        }
+      }
+    });
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onApplyOutput={onApplyOutput}
+        onJumpBoard={jest.fn()}
+        historyItems={[]}
+        imageOcrAvailable
+        onRecognizeImageText={onRecognizeImageText}
+      />
+    );
+
+    wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '图片识字')
+      .first()
+      .simulate('click');
+    wrapper.update();
+
+    const file = new File(['image'], 'request.png', { type: 'image/png' });
+    await act(async () => {
+      wrapper
+        .find('input[type="file"]')
+        .first()
+        .simulate('change', { target: { files: [file] } });
+    });
+    wrapper.update();
+
+    await act(async () => {
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '发送并识别')
+        .first()
+        .simulate('click');
+      await Promise.resolve();
+    });
+    wrapper.update();
+
+    const openOcrDialog = wrapper
+      .find('ForwardRef(Dialog)')
+      .filterWhere(
+        dialog =>
+          dialog.prop('open') === true &&
+          dialog.text().includes('从图片提取文字')
+      );
+    expect(openOcrDialog).toHaveLength(1);
+    const alertNode = openOcrDialog.find('[role="alert"]');
+    expect(alertNode.exists()).toBe(true);
+    expect(alertNode.text()).toContain('云端服务暂时不可用');
+    expect(alertNode.text()).not.toContain('Request failed');
+
+    openOcrDialog
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '关闭')
+      .first()
+      .simulate('click');
+    wrapper.update();
+
+    expect(
+      wrapper
+        .find('.CommunicationSupportPanel__environmentNotice')
+        .map(node => node.text())
+        .join(' ')
+    ).toContain('云端服务暂时不可用');
+    wrapper.unmount();
+  });
+
+  test('R-015 keeps image OCR inside collapsed extra tools, warns on 81-120/120+ drafts without auto-matching, preserves full OCR draft, and matches once shortened to <=80 chars', async () => {
+    const longParagraph =
+      '请先喝半杯温水。' +
+      '休息一会儿再测量血压，'.repeat(10) +
+      '有不舒服告诉我。';
+    const onRecognizeImageText = jest.fn().mockResolvedValue({
+      text: longParagraph,
+      provider: 'synthetic-ocr',
+      sourceStored: false
+    });
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        simplified
+        boards={[]}
+        intl={null}
+        onApplyOutput={onApplyOutput}
+        onJumpBoard={jest.fn()}
+        historyItems={[]}
+        imageOcrAvailable
+        onRecognizeImageText={onRecognizeImageText}
+      />
+    );
+
+    // Collapsed by default in simplified mode (hidden by .CommunicationSupportPanel__simpleInputActions:not(.is-expanded))
+    expect(
+      wrapper
+        .find('.CommunicationSupportPanel__simpleInputActions')
+        .hasClass('is-expanded')
+    ).toBe(false);
+
+    // Expand "更多输入工具"
+    wrapper
+      .find('button.CommunicationSupportPanel__extraButton')
+      .simulate('click');
+    wrapper.update();
+    expect(
+      wrapper
+        .find('.CommunicationSupportPanel__simpleInputActions')
+        .hasClass('is-expanded')
+    ).toBe(true);
+    const ocrBtn = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '图片识字');
+    expect(ocrBtn).toHaveLength(1);
+    ocrBtn.first().simulate('click');
+    wrapper.update();
+
+    const file = new File(['image'], 'notice.png', { type: 'image/png' });
+    await act(async () => {
+      wrapper
+        .find('input[type="file"]')
+        .first()
+        .simulate('change', { target: { files: [file] } });
+    });
+    wrapper.update();
+
+    symbolMatching.matchTextToCommunicationTiles.mockClear();
+    await act(async () => {
+      wrapper
+        .find('ForwardRef(Button)')
+        .filterWhere(node => node.text() === '发送并识别')
+        .first()
+        .simulate('click');
+      await Promise.resolve();
+    });
+    wrapper.update();
+
+    const recognizedValue = wrapper.find('textarea#receiver-input').prop('value');
+    expect(Array.from(recognizedValue)).toHaveLength(120);
+    expect(wrapper.text()).toContain('120 字');
+    expect(wrapper.text()).toContain('一次说一句（最多 80 字）');
+    expect(symbolMatching.matchTextToCommunicationTiles).not.toHaveBeenCalled();
+
+    // Clicking match at 120 chars is blocked and retains original OCR text
+    const matchButton = () =>
+      wrapper.find('button.CommunicationSupportPanel__matchButton');
+    await act(async () => matchButton().simulate('click'));
+    wrapper.update();
+    expect(wrapper.text()).toContain('一次说一句（最多 80 字），更方便 TA 看图。');
+    expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(
+      recognizedValue
+    );
+    expect(symbolMatching.matchTextToCommunicationTiles).not.toHaveBeenCalled();
+
+    // Picking a single-sentence candidate fills <=80 sentence and keeps restore button
+    const pickSentenceBtn = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text().includes('选用单句：请先喝半杯温水。'));
+    expect(pickSentenceBtn.length).toBeGreaterThan(0);
+    await act(async () => pickSentenceBtn.first().simulate('click'));
+    wrapper.update();
+    expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(
+      '请先喝半杯温水。'
+    );
+
+    // Matching the shortened sentence succeeds
+    await act(async () => {
+      matchButton().simulate('click');
+      jest.advanceTimersByTime(50);
+    });
+    wrapper.update();
+    expect(
+      symbolMatching.matchTextToCommunicationTiles
+    ).toHaveBeenLastCalledWith('请先喝半杯温水。', [], expect.any(Object));
+
+    // Restoring original OCR text recovers all 120 chars, and 79 / 80 / 81 boundaries hold
+    const restoreBtn = wrapper
+      .find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '恢复识字原文');
+    expect(restoreBtn).toHaveLength(1);
+    await act(async () => restoreBtn.first().simulate('click'));
+    wrapper.update();
+    expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(
+      recognizedValue
+    );
+
+    symbolMatching.matchTextToCommunicationTiles.mockClear();
+    await setInput(wrapper, '水'.repeat(81));
+    await act(async () => matchButton().simulate('click'));
+    wrapper.update();
+    expect(symbolMatching.matchTextToCommunicationTiles).not.toHaveBeenCalled();
+
+    for (const boundaryLen of [80, 79]) {
+      const boundaryText = '水'.repeat(boundaryLen);
+      await setInput(wrapper, boundaryText);
+      await act(async () => {
+        matchButton().simulate('click');
+        jest.advanceTimersByTime(50);
+      });
+      wrapper.update();
+      expect(
+        symbolMatching.matchTextToCommunicationTiles
+      ).toHaveBeenLastCalledWith(boundaryText, [], expect.any(Object));
+    }
+
+    wrapper.unmount();
   });
 
   test('guards a paste longer than 80 characters and can immediately match a short sentence', async () => {
@@ -2100,6 +2338,101 @@ describe('ReceiverLoopPanel', () => {
     ).toHaveLength(0);
     expect(wrapper.find('ForwardRef(TextField)')).toHaveLength(1);
     wrapper.unmount();
+  });
+
+  describe('N47 voice transcript semantics', () => {
+    test.each([
+      ['错字', '我想合水', '我想喝水'],
+      ['错字', '我想上测所。', '我想上厕所。'],
+      ['错字', '我度子疼', '我肚子疼'],
+      ['错字', '不药冷水', '不要冷水'],
+      ['错字', '我不想合水', '我不想喝水'],
+      ['停顿', '我，嗯，想，喝水', '我想喝水'],
+      ['停顿', '我想，喝水', '我想喝水'],
+      ['停顿', '那个，不要，不要冷水', '不要冷水'],
+      ['停顿', '我想，我想上厕所', '我想上厕所'],
+      ['粤普', '我想飲水', '我想喝水'],
+      ['粤普', '唔要冻水', '不要冷水'],
+      ['粤普', '我不想飲凍水', '我不想喝冷水'],
+      ['粤普', '系唔系想飲水？', '是不是想喝水？'],
+      ['粤普', '我唔舒服，想去廁所', '我不舒服，想上厕所'],
+      ['粤普', '我，嗯，想，饮水', '我想喝水']
+    ])('positive %s | %s', async (_kind, raw, expected) => {
+      await checkVoiceTranscript({ raw, expected });
+    });
+
+    test.each([
+      ['异义', '我想喝河水', false],
+      ['异义', '不要喝药水', false],
+      ['异义', '我要那瓶药水', false],
+      ['异义', '我想河水', true],
+      ['异义', '河水', true],
+      ['异义', '药水', true],
+      ['异义', '不药', true],
+      ['异义', '饮水机坏了', true],
+      ['人物', '我叫张飲水', true],
+      ['人物', '请找合水', true],
+      ['人物', '那个人叫李度子', false],
+      ['人物', '合成人小吴唔想饮水', true],
+      ['极性', '不要，不要冷水，拿药水', false],
+      ['极性', '我不是不想喝水', false],
+      ['极性', '不。要冷水', false],
+      ['极性', '我想，嗯。不要冷水', false],
+      ['极性', '唔要食藥，只要飲水', true],
+      ['停顿', '嗯，好', false],
+      ['停顿', '我想喝水。嗯。不要冷水', false]
+    ])('negative %s | %s', async (_kind, raw, needsReview) => {
+      await checkVoiceTranscript({ raw, expected: raw, needsReview });
+    });
+
+    async function checkVoiceTranscript({ raw, expected, needsReview = false }) {
+      const speech = {
+        isAvailable: true,
+        isSenseVoice: true,
+        isListening: false,
+        startListening: jest.fn()
+      };
+      const wrapper = mount(
+        <ReceiverLoopPanel boards={[]} intl={null} speech={speech} />
+      );
+
+      try {
+        wrapper
+          .find('ForwardRef(Button)')
+          .filterWhere(node => node.text() === '语音输入')
+          .first()
+          .simulate('click');
+        const [voiceCallback] = speech.startListening.mock.calls[0];
+        await act(async () => {
+          voiceCallback(raw, { detectedLang: 'zh' });
+          jest.runAllTimers();
+        });
+        wrapper.update();
+
+        const textField = () => wrapper.find('ForwardRef(TextField)').at(0);
+        expect(textField().prop('value')).toBe(expected);
+        if (needsReview) {
+          expect(wrapper.text()).toContain('请核对识别文字');
+          expect(symbolMatching.matchTextToCommunicationTiles).not.toHaveBeenCalled();
+        } else {
+          expect(symbolMatching.matchTextToCommunicationTiles).toHaveBeenCalledWith(
+            expected, expect.any(Array), expect.any(Object)
+          );
+        }
+        expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
+
+        if (expected !== raw) {
+          const restore = wrapper.find('ForwardRef(Button)')
+            .filterWhere(node => node.text() === '恢复原识别文字');
+          expect(restore).toHaveLength(1);
+          await act(async () => restore.first().simulate('click'));
+          wrapper.update();
+          expect(textField().prop('value')).toBe(raw);
+        }
+      } finally {
+        wrapper.unmount();
+      }
+    }
   });
 });
 

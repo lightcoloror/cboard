@@ -17,7 +17,9 @@ exports[`People tests default renderer 1`] = `
       />
     }
   >
-    <WithStyles(ForwardRef(Paper))>
+    <WithStyles(ForwardRef(Paper))
+      className="People__profile"
+    >
       <WithStyles(ForwardRef(List))>
         <WithStyles(ForwardRef(ListItem))>
           <div
@@ -182,8 +184,11 @@ exports[`People tests default renderer 1`] = `
     </WithStyles(ForwardRef(Paper))>
     <DeleteConfirmationDialog
       errorDeletingAccount={false}
+      familyCloseIds={Array []}
+      familyTransferRequired={false}
       handleClose={[Function]}
       handleDeleteConfirmed={[Function]}
+      handleFamilyCloseConfirmed={[Function]}
       isDeletingAccount={false}
       open={false}
     />

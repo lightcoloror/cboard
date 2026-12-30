@@ -26,10 +26,12 @@ const initial = [
 const cancelSpeech = jest.fn();
 let setOutput;
 function Harness({
+  imeLayout = false,
   outputScope = 'synthetic:one',
   isLiveMode = false,
   seed = initial,
-  increaseOutputButtons = false
+  increaseOutputButtons = false,
+  removeOutputActive = false
 }) {
   const [output, update] = useState(seed);
   setOutput = update;
@@ -37,6 +39,7 @@ function Harness({
     <IntlProvider locale="zh-CN" messages={zhMessages}>
       <Scanner active={false}>
         <OutputContainer
+          imeLayout={imeLayout}
           intl={intl}
           output={output}
           changeOutput={update}
@@ -44,7 +47,7 @@ function Harness({
           isLiveMode={isLiveMode}
           cancelSpeech={cancelSpeech}
           clickOutput={jest.fn()}
-          navigationSettings={{ removeOutputActive: false }}
+          navigationSettings={{ removeOutputActive }}
           increaseOutputButtons={increaseOutputButtons}
         />
       </Scanner>
@@ -71,8 +74,13 @@ afterEach(() => {
 test('clear leaves a visible one-click undo even with an empty sequence', () => {
   wrapper = mount(<Harness />);
   expect(wrapper.find('button[aria-label="清空"]').text()).toContain('清空');
-  expect(wrapper.find('button[aria-label="退格"]').text()).toContain('退格');
-  control(wrapper, 'onClearClick');
+  expect(wrapper.find('button[aria-label="删一个"]').text()).toContain('删一个');
+  wrapper.find('button[aria-label="清空"]').simulate('click');
+  expect(symbols(wrapper)).toEqual(initial);
+  wrapper.find('button').filterWhere(button => button.text() === '保留这句话').simulate('click');
+  expect(symbols(wrapper)).toEqual(initial);
+  wrapper.find('button[aria-label="清空"]').simulate('click');
+  wrapper.find('button').filterWhere(button => button.text() === '确认清空').simulate('click');
   expect(symbols(wrapper)).toEqual([]);
   expect(undoButton(wrapper)).toHaveLength(1);
   expect(undoButton(wrapper).text()).toContain('撤销删除');
@@ -95,8 +103,12 @@ test('undo follows the existing output button sizing and retains its accessible 
 });
 
 test('removing a middle card restores its position and all chosen media fields', () => {
-  wrapper = mount(<Harness />);
-  wrapper.find(SymbolOutput).prop('onRemoveClick')(1)({});
+  wrapper = mount(<Harness removeOutputActive />);
+  expect(wrapper.find('button[aria-label="删除词卡：我"]')).toHaveLength(2);
+  const deleteWater = wrapper.find('button[aria-label="删除词卡：喝水"]');
+  expect(deleteWater).toHaveLength(1);
+  expect(deleteWater.prop('disabled')).toBe(false);
+  deleteWater.simulate('click');
   wrapper.update();
   expect(symbols(wrapper).map(i => i.id)).toEqual(['a', 'c']);
   undo(wrapper);
@@ -180,4 +192,13 @@ test('recovery does not survive unmount or get persisted to browser storage', ()
   wrapper = mount(<Harness seed={[]} />);
   expect(undoButton(wrapper)).toHaveLength(0);
   write.mockRestore();
+});
+
+test('IME empty bar restores the original sequence directly after clear', () => {
+  wrapper = mount(<Harness imeLayout />);
+  control(wrapper, 'onClearClick');
+  expect(symbols(wrapper)).toEqual([]);
+  wrapper.find('button.SymbolOutput__undoClear').simulate('click');
+  expect(symbols(wrapper)).toEqual(initial);
+  expect(wrapper.find('button.SymbolOutput__undoClear')).toHaveLength(0);
 });

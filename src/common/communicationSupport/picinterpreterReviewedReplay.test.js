@@ -60,13 +60,18 @@ function replayReviewedScenarios() {
   const reviewedTokens = [];
   const unreviewedCounts = {};
 
-  REVIEWED_SCENARIOS.forEach(([, finalText]) => {
+  REVIEWED_SCENARIOS.forEach(([id, finalText]) => {
     const result = matchTextToCommunicationTiles(
       finalText,
       boardsFixture.advanced,
       { intl }
     );
     expect(result.matches.map(match => match.token).join('')).toBe(finalText);
+    if (['daily-10', 'daily-11', 'daily-23', 'daily-32'].includes(id)) {
+      expect(result.matches.find(match => match.token === '了')?.tile?.id).toBe(
+        'pi-core-change-state'
+      );
+    }
 
     result.matches.forEach(match => {
       if (match.tile) return;
@@ -125,16 +130,18 @@ describe('PicInterpreter reviewed scenario replay', () => {
       // daily-08: the reviewed 协助 alias reuses the existing 帮忙 picture.
       // daily-37 now resolves 下楼 independently of 散步.
       // daily-27 now resolves 关灯 locally.
-      unmatchedOccurrences: 146,
-      unmatchedUnique: 96,
+      // daily-09 now resolves 冷 with the bundled cold-feeling picture.
+      // Four occurrences of 了 now match the tappable core-word card.
+      unmatchedOccurrences: 141,
+      unmatchedUnique: 94,
       // 呼吸困难 is now one protected symptom, not separate 呼吸 / 困难
       // suggestions. Keep the coverage decrease visible; do not invent an alias.
-      reviewedOccurrences: 97,
-      reviewedUnique: 67
+      reviewedOccurrences: 96,
+      reviewedUnique: 66
     });
     expect(
       result.reviewedOccurrences / result.unmatchedOccurrences
-    ).toBeCloseTo(97 / 146, 4);
+    ).toBeCloseTo(96 / 141, 4);
   });
 
   test('daily-08 covers 协助 with the reviewed help picture and preserves the original wording', () => {
@@ -146,11 +153,21 @@ describe('PicInterpreter reviewed scenario replay', () => {
     );
   });
 
+  test('daily-09 covers 冷 with the bundled picture and keeps the source wording', () => {
+    const text = REVIEWED_SCENARIOS.find(([id]) => id === 'daily-09')[1];
+    const result = matchTextToCommunicationTiles(text, boardsFixture.advanced, { intl });
+
+    expect(result.matches.find(item => item.token === '冷').tile.id).toBe('tyj-feel-cold');
+    expect(result.matches.map(item => item.token).join('')).toBe(text);
+  });
+
   test('daily-33 preserves bandaging as an action rather than a wound picture', () => {
     const text = REVIEWED_SCENARIOS.find(([id]) => id === 'daily-33')[1];
     const result = matchTextToCommunicationTiles(text, boardsFixture.advanced, {
       intl
     });
+    const pain = result.matches.find(item => item.token === '疼');
+    expect(pain.tile.tile.image).toBe('/symbols/tuyujia/pain-general.svg');
     const action = result.matches.find(item => item.token === '包扎伤口');
     expect(action.tile).toBeNull();
     expect(getReviewedArasaacIds('包扎伤口').length).toBeGreaterThan(0);
@@ -211,7 +228,6 @@ describe('PicInterpreter reviewed scenario replay', () => {
       还是: 1,
       里: 3,
       闷: 1,
-      了: 4,
       出来: 1,
       到: 1,
       前: 1,

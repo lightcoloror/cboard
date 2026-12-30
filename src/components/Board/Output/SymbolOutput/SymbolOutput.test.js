@@ -42,6 +42,36 @@ describe('SymbolOutput tests', () => {
     expect(wrapper.find(Scroll)).toHaveLength(1);
   });
 
+  it('can speak the current expression without activating the scrolling strip', () => {
+    const onPlay = jest.fn();
+    const wrapper = mount(<SymbolOutput {...props} onPlay={onPlay} />);
+    wrapper.find('button[aria-label="Speak"]').simulate('click');
+    expect(onPlay).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it('marks only the newest entry immediately, including two deliberate taps on the same card', () => {
+    const wrapper = mount(<SymbolOutput {...props} symbols={[]} />);
+    const latest = () => wrapper.find('div[data-just-added=true]');
+    wrapper.setProps({ symbols: [symbol] });
+    expect(latest()).toHaveLength(1);
+    expect(latest().key()).toBe('0');
+    wrapper.setProps({ symbols: [symbol, symbol] });
+    expect(latest()).toHaveLength(1);
+    expect(latest().key()).toBe('1');
+    wrapper.setProps({ symbols: [symbol] });
+    expect(latest()).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  it('keeps the confirmation outline when reduced motion hides the fade', () => {
+    const css = require('fs').readFileSync(
+      require('path').join(__dirname, 'SymbolOutput.css'), 'utf8'
+    );
+    expect(css).toMatch(/\[data-just-added\]\s*\{\s*outline:/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.SymbolOutput__value\[data-just-added\]::after \{ display: none; \}/);
+  });
+
   it('renders with <ClearButton />', () => {
     const wrapper = mount(<SymbolOutput {...props} />);
     expect(wrapper.find(ClearButton)).toHaveLength(1);
@@ -56,4 +86,113 @@ describe('SymbolOutput tests', () => {
     const wrapper = mount(<SymbolOutput {...props} />);
     expect(wrapper.find(Symbol)).toHaveLength(1);
   });
+
+  it('renders permanent B1 + B2 5-key IME bar in empty and speaking states with non-occluding inline reorder', () => {
+    const onOpenEmergency = jest.fn();
+    const onPlay = jest.fn();
+    const onStop = jest.fn();
+    const onOpenFullShow = jest.fn();
+    const onBackspaceClick = jest.fn();
+    const onMoveSymbol = jest.fn();
+    const onRemoveClick = jest.fn(() => jest.fn());
+    const onClearClick = jest.fn();
+
+    const emptyWrapper = mount(
+      <SymbolOutput
+        {...props}
+        imeLayout
+        symbols={[]}
+        onOpenEmergency={onOpenEmergency}
+        onPlay={onPlay}
+        onStop={onStop}
+        onOpenFullShow={onOpenFullShow}
+        onBackspaceClick={onBackspaceClick}
+      />
+    );
+    expect(emptyWrapper.find('.SymbolOutput__b1Empty').exists()).toBe(true);
+    const emptyB2Btns = emptyWrapper.find('.SymbolOutput__b2Btn');
+    expect(emptyB2Btns).toHaveLength(5);
+    expect(emptyB2Btns.at(0).text()).toBe('求助');
+    expect(emptyB2Btns.at(0).prop('disabled')).toBeFalsy();
+    expect(emptyB2Btns.at(1).text()).toBe('播报');
+    expect(emptyB2Btns.at(1).prop('disabled')).toBe(true);
+    expect(emptyB2Btns.at(2).text()).toBe('给TA看');
+    expect(emptyB2Btns.at(2).prop('disabled')).toBe(true);
+    expect(emptyB2Btns.at(3).text()).toBe('删一个');
+    expect(emptyB2Btns.at(3).prop('disabled')).toBe(true);
+    expect(emptyB2Btns.at(4).text()).toBe('更多');
+    expect(emptyB2Btns.at(4).prop('disabled')).toBeFalsy();
+    emptyB2Btns.at(0).simulate('click');
+    expect(onOpenEmergency).toHaveBeenCalledTimes(1);
+    emptyWrapper.unmount();
+
+    const twoCards = [
+      { id: 'c1', label: '要', image: '/want.svg' },
+      { id: 'c2', label: '我要喝水', image: '/water.svg' }
+    ];
+    const activeWrapper = mount(
+      <SymbolOutput
+        {...props}
+        imeLayout
+        symbols={twoCards}
+        isSpeaking={false}
+        onOpenEmergency={onOpenEmergency}
+        onPlay={onPlay}
+        onStop={onStop}
+        onOpenFullShow={onOpenFullShow}
+        onBackspaceClick={onBackspaceClick}
+        onMoveSymbol={onMoveSymbol}
+        onRemoveClick={onRemoveClick}
+        onClearClick={onClearClick}
+      />
+    );
+    activeWrapper
+      .find('.SymbolOutput__b2Btn')
+      .at(1)
+      .simulate('click');
+    expect(onPlay).toHaveBeenCalledTimes(1);
+
+    // Flip in-place to red Stop button while speaking
+    activeWrapper.setProps({ isSpeaking: true });
+    activeWrapper.update();
+    const stopBtn = activeWrapper.find('.SymbolOutput__b2Btn').at(1);
+    expect(stopBtn.text()).toBe('停止');
+    expect(stopBtn.hasClass('SymbolOutput__b2Btn--speaking')).toBe(true);
+    stopBtn.simulate('click');
+    expect(onStop).toHaveBeenCalledTimes(1);
+
+    // Tap first card to open non-occluding inline reorder bar below B2
+    activeWrapper
+      .find('button.SymbolOutput__imeToken')
+      .at(0)
+      .simulate('click');
+    expect(activeWrapper.find('.SymbolOutput__tokenPopover').exists()).toBe(
+      true
+    );
+    expect(
+      activeWrapper.find('button[aria-label="左移此卡"]').prop('disabled')
+    ).toBe(true);
+    activeWrapper.find('button[aria-label="右移此卡"]').simulate('click');
+    expect(onMoveSymbol).toHaveBeenCalledWith(0, 1);
+
+    // Drag-and-drop reorder
+    const tokens = activeWrapper.find('button.SymbolOutput__imeToken');
+    tokens.at(1).simulate('dragStart', { dataTransfer: {} });
+    tokens.at(0).simulate('dragOver', { preventDefault: jest.fn() });
+    tokens.at(0).simulate('drop', { preventDefault: jest.fn() });
+    expect(onMoveSymbol).toHaveBeenCalledWith(1, 0);
+
+    activeWrapper.unmount();
+  });
+});
+
+test('left-handed B2 keeps playback and emergency on the left and mirrors secondary actions', () => {
+  const wrapper = mount(<SymbolOutput imeLayout symbols={[]} />);
+  const labels = () => wrapper.find('.SymbolOutput__b2Btn').map(button => button.text());
+  expect(labels()).toEqual(['求助', '播报', '给TA看', '删一个', '更多']);
+  expect(wrapper.find('.SymbolOutput__b2Actions--leftHanded')).toHaveLength(0);
+  wrapper.setProps({ leftHanded: true });
+  expect(wrapper.find('.SymbolOutput__b2Actions--leftHanded')).toHaveLength(1);
+  expect(labels()).toEqual(['播报', '求助', '更多', '删一个', '给TA看']);
+  wrapper.unmount();
 });

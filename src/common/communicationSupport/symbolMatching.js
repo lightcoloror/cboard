@@ -1,10 +1,18 @@
 import { getCboardCommunicationConceptProfile } from './cboardConceptProfiles';
 import {
   findChineseCommunicationEntry,
+  GENERIC_PAIN_WORDS,
   isAutomaticCommunicationCandidateAllowed,
-  isReviewedBackAcheTile
+  isChestPainDrawing,
+  isDoNotTouchDrawing,
+  isHeadLightningPainDrawing,
+  isRedDotWantDrawing,
+  isReviewedBackAcheTile,
+  LEGACY_REFUSAL_GUARD_WORDS,
+  LEGACY_WANT_GUARD_WORDS
 } from './chineseLexicon';
 import {
+  getCommunicationMatchingVocalization,
   resolveCommunicationBoardName,
   resolveCommunicationTileLabel
 } from './resolvers';
@@ -27,6 +35,8 @@ import {
   applyPersonalReferenceGuard,
   isPrivatePerson
 } from './personalPeople';
+
+import { supplementalImage, STRUCTURAL } from './supplementalImages';
 
 const NEGATION_PREFIXES = ['不', '没', '别', '勿', '莫', '未'];
 // Do not let picture availability change grammatical relationships on either
@@ -180,21 +190,27 @@ function normalizeTile(tile, board, intl) {
   const conceptProfile = tile.label
     ? null
     : getCboardCommunicationConceptProfile(tile.labelKey, tile.image);
+  const matchingVocalization = getCommunicationMatchingVocalization(tile);
   const displayLabel = conceptProfile
     ? conceptProfile.label
-    : resolvedLabel || tile.label || tile.vocalization;
+    : resolvedLabel || tile.label || matchingVocalization;
+  const isReviewedBackAche =
+    displayLabel === '背痛' && isReviewedBackAcheTile(tile);
   const labels = uniqueStrings([
     conceptProfile?.label,
     resolvedLabel,
     tile.label,
-    tile.vocalization,
-    displayLabel === '背痛' && isReviewedBackAcheTile(tile) ? '腰背痛' : ''
+    matchingVocalization,
+    isReviewedBackAche ? '腰背痛' : ''
   ]);
   const synonyms = uniqueStrings([
     ...parseHintList(tileMetadata.synonyms),
-    ...((conceptProfile && conceptProfile.synonyms) || [])
+    ...((conceptProfile && conceptProfile.synonyms) || []),
+    ...(isReviewedBackAche ? ['后腰痛', '腰痛', '后背痛'] : [])
   ]);
   const excludeTokens = uniqueStrings([
+    // Previously saved stock boards may still carry the broad IV synonym.
+    ...(tile.image?.endsWith('/clinic-iv-drip.svg') ? ['打针'] : []),
     ...parseHintList(tileMetadata.excludeTokens),
     ...((conceptProfile && conceptProfile.excludeTokens) || [])
   ]);
@@ -261,7 +277,8 @@ function scoreCandidate(token, candidate, lexiconEntry) {
     !isAutomaticCommunicationCandidateAllowed(
       token,
       candidate.tile.displayLabel,
-      candidate.tile.tile.vocalization || candidate.tile.displayLabel,
+      getCommunicationMatchingVocalization(candidate.tile.tile) ||
+        candidate.tile.displayLabel,
       candidate.tile.tile
     )
   ) {
@@ -503,7 +520,15 @@ export function applyCommunicationContextGuards(
 ) {
   matches = applyPersonalReferenceGuard(matches, catalog);
   const personalTerms = catalog
-    .filter(item => item.semanticDomain === 'people' && item.tile.label)
+    .filter(
+      item =>
+        item.semanticDomain === 'people' &&
+        item.tile.label &&
+        !Object.prototype.hasOwnProperty.call(
+          CALL_PERSON_SPLIT_TARGETS,
+          item.tile.label
+        )
+    )
     .map(item => item.tile.label)
     .concat(getPersonalPersonTerms(catalog));
   const source = matches.map(item => item.token).join('');
@@ -543,6 +568,37 @@ export function applyCommunicationContextGuards(
         (start !== name.start || cursor !== name.end)
     );
     const image = String(match.tile.tile.image || '').split(/[?#]/)[0];
+    // A standalone person as the complement of 想 may mean missing them.
+    // A following action (想妈妈陪我) leaves the request reading available.
+    const next = matches[index + 1];
+    const personEnd =
+      names.find(name => name.start === cursor)?.end ??
+      (next?.tile?.semanticDomain === 'people'
+        ? cursor + next.token.length
+        : null);
+    const ambiguousWant =
+      match.token === '想' &&
+      (match.tile.id === 'pi-home-want' ||
+        image === '/symbols/tuyujia/want.svg' ||
+        image === '/symbols/mulberry/want_,_to.svg') &&
+      personEnd !== null &&
+      /^(?:\s*[，。！？；、,!?;]|\s*$)/.test(source.slice(personEnd));
+    const rawTile = match.tile.tile || {};
+    const isAutomaticLegacyCandidate =
+      !['manual', 'corrected'].includes(match.source) &&
+      !['manual', 'online'].includes(match.matchType);
+    const blockedLegacyPain =
+      isAutomaticLegacyCandidate &&
+      GENERIC_PAIN_WORDS.has(match.token) &&
+      (isChestPainDrawing(rawTile) || isHeadLightningPainDrawing(rawTile));
+    const blockedLegacyRefusal =
+      isAutomaticLegacyCandidate &&
+      LEGACY_REFUSAL_GUARD_WORDS.has(match.token) &&
+      isDoNotTouchDrawing(rawTile);
+    const blockedLegacyWant =
+      isAutomaticLegacyCandidate &&
+      LEGACY_WANT_GUARD_WORDS.has(match.token) &&
+      isRedDotWantDrawing(rawTile);
     const personHeatPicture =
       match.tile.id === 'SyS0fA96XqtW' ||
       /(?:^|\/)(?:hot_person\.svg|38329bea3476fac5\.png)$/.test(image);
@@ -582,10 +638,14 @@ export function applyCommunicationContextGuards(
     }
     return !explicitChoice &&
       (helpPossessive ||
+        ambiguousWant ||
         nameFragment ||
         wrongTemperature ||
         wrongObjectHeat ||
-        wrongHeatingAction)
+        wrongHeatingAction ||
+        blockedLegacyPain ||
+        blockedLegacyRefusal ||
+        blockedLegacyWant)
       ? { ...match, tile: null, matchType: 'none' }
       : match;
   });
@@ -629,12 +689,162 @@ function getExactWholeUnitTokens(catalog) {
   return tokens;
 }
 
+const CALL_PERSON_SPLIT_TARGETS = Object.freeze({
+  请叫医生: ['请叫', '医生'],
+  叫医生: ['叫', '医生'],
+  请叫家人: ['请叫', '家人'],
+  叫家人: ['叫', '家人']
+});
+
+const REFUSAL_CORE_TOKENS = new Set(['不要', '不想', '不需要', '不用']);
+
+function findCallActionCatalogItem(catalog) {
+  const isForbiddenCallComposite = item =>
+    /(?:^|\/)(?:32085|39610)\.png(?:[?#]|$)/i.test(
+      String(item?.tile?.image || '')
+    ) ||
+    ['32085', '39610'].includes(String(item?.tile?.pictogramOriginalId || ''));
+
+  for (const preferredId of ['b9aD6gqYg', 'Bkk6XAc6m9KZ']) {
+    const found = catalog.find(
+      item =>
+        item.id === preferredId &&
+        item.tile &&
+        item.tile.image &&
+        !isPrivatePerson(item) &&
+        !isForbiddenCallComposite(item)
+    );
+    if (found) return found;
+  }
+
+  return (
+    catalog.find(
+      item =>
+        item.tile &&
+        !isPrivatePerson(item) &&
+        !isForbiddenCallComposite(item) &&
+        [
+          '/symbols/mulberry/call_out_,_to.svg',
+          '/symbols/tuyujia/shout.png'
+        ].includes(String(item.tile.image || '').split(/[?#]/)[0])
+    ) || null
+  );
+}
+
+function findPersonTargetCandidate(personToken, catalog) {
+  const registeredNames = getPersonalPersonTerms(catalog);
+  if (registeredNames.includes(personToken)) {
+    const resolved = resolvePersonalReference(personToken, catalog);
+    if (resolved && !resolved.ordinary) {
+      return resolved.resolved || null;
+    }
+  }
+  const lexiconEntry = findChineseCommunicationEntry(personToken);
+  const exact = pickBestCandidate(
+    personToken,
+    mapCandidates(
+      catalog.filter(
+        item => !isPrivatePerson(item) && item.labels.includes(personToken)
+      ),
+      'exact',
+      personToken
+    ),
+    lexiconEntry
+  );
+  if (exact) return exact.tile;
+  const synonym = pickBestCandidate(
+    personToken,
+    mapCandidates(
+      catalog.filter(
+        item => !isPrivatePerson(item) && item.synonyms.includes(personToken)
+      ),
+      'synonym',
+      personToken
+    ),
+    lexiconEntry
+  );
+  return synonym ? synonym.tile : null;
+}
+
+export function expandCallPersonSegments(segments, catalog) {
+  const callTile = findCallActionCatalogItem(catalog);
+  const politeCall = catalog.find(item =>
+    item.id === 'quick-call-action' && item.labels.includes('请叫') &&
+    item.tile?.image === '/symbols/mulberry/call_out_,_to.svg' &&
+    !isPrivatePerson(item)
+  );
+  if (!callTile && !politeCall) {
+    return {
+      segments: segments.slice(),
+      callBindings: new Map()
+    };
+  }
+  const expanded = [];
+  const callBindings = new Map();
+
+  for (let index = 0; index < segments.length; index += 1) {
+    let token = segments[index];
+    let consumedNext = false;
+    if (
+      token === '请' &&
+      (segments[index + 1] === '叫医生' || segments[index + 1] === '叫家人')
+    ) {
+      token = '请' + segments[index + 1];
+      consumedNext = true;
+    }
+
+    if (
+      Object.prototype.hasOwnProperty.call(CALL_PERSON_SPLIT_TARGETS, token)
+    ) {
+      const [callToken, personToken] = CALL_PERSON_SPLIT_TARGETS[token];
+      const personTile = findPersonTargetCandidate(personToken, catalog);
+      const action = callToken === '请叫' && politeCall ? politeCall : callTile;
+      if (personTile && action) {
+        callBindings.set(expanded.length, action);
+        expanded.push(callToken, personToken);
+        if (consumedNext) index += 1;
+        continue;
+      }
+    }
+
+    expanded.push(segments[index]);
+  }
+
+  return { segments: expanded, callBindings };
+}
+
+function findPrivateExactCandidate(token, catalog, lexiconEntry) {
+  const privateItems = catalog.filter(item => {
+    if (isPrivatePerson(item) || !item.labels.includes(token)) return false;
+    const rawTile = item.tile || {};
+    const attribution = getPictogramAttribution(item);
+    return (
+      (attribution &&
+        attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER &&
+        token === rawTile.label) ||
+      (token === rawTile.label && isOrdinaryUploadedPicture(rawTile))
+    );
+  });
+  return privateItems.length
+    ? pickBestCandidate(
+        token,
+        mapCandidates(privateItems, 'exact', token),
+        lexiconEntry
+      )
+    : null;
+}
+
 export function matchTextToCommunicationTiles(text, boards, options = {}) {
   const catalog = buildCommunicationTileCatalog(boards, options.intl);
   const coreWant = catalog.find(
     item =>
       item.displayLabel === '要' &&
-      item.tile.image === '/symbols/arasaac/picinterpreter-care/37160.png'
+      item.tile.image === '/symbols/tuyujia/want.svg'
+  );
+  const coreRefusal = catalog.find(
+    item =>
+      item.displayLabel === '不要' &&
+      ['/symbols/tuyujia/decline.svg', '/symbols/tuyujia/dont-want.svg'].includes(item.tile.image)
   );
   const registeredNames = getPersonalPersonTerms(catalog);
   // Reuse the existing person/category metadata and labels. User phrases and
@@ -669,17 +879,33 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
       segments.splice(start, count, toiletSentence);
     }
   }
+  const normalizedSegments = options.preserveSegments
+    ? rawSegmentation.segments.slice()
+    : normalizeSegments(rawSegmentation.segments, personalTerms);
+  const callExpansion =
+    !options.preSegmented && !options.preserveSegments
+      ? expandCallPersonSegments(normalizedSegments, catalog)
+      : { segments: normalizedSegments, callBindings: new Map() };
   const segmentation = {
     ...rawSegmentation,
-    segments: options.preserveSegments
-      ? rawSegmentation.segments.slice()
-      : normalizeSegments(rawSegmentation.segments, personalTerms)
+    segments: callExpansion.segments
   };
   const personSpans = findCommunicationPersonSpans(text, registeredNames);
   let mentionCursor = 0;
   let matches = segmentation.segments.map((token, index) => {
     const start = mentionCursor;
     mentionCursor += token.length;
+    const forcedCallTile = callExpansion.callBindings.get(index);
+    if (forcedCallTile) {
+      return {
+        token,
+        tile: forcedCallTile,
+        matchType: 'synonym',
+        ...(forcedCallTile.displayLabel && forcedCallTile.displayLabel !== token
+          ? { lookupToken: forcedCallTile.displayLabel }
+          : {})
+      };
+    }
     const person = resolvePersonalReference(token, catalog, {
       source: text,
       start,
@@ -700,11 +926,25 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
 
     // Keep the original token for review while selecting the shared core picture.
     if (coreWant && lexiconEntry?.zh === '要' && token !== '希望') {
-      matched = pickBestCandidate(
-        token,
-        mapCandidates([coreWant], token === '要' ? 'exact' : 'synonym', '要'),
-        lexiconEntry
-      );
+      matched =
+        findPrivateExactCandidate(token, catalog, lexiconEntry) ||
+        pickBestCandidate(
+          token,
+          mapCandidates([coreWant], token === '要' ? 'exact' : 'synonym', '要'),
+          lexiconEntry
+        );
+    } else if (coreRefusal && REFUSAL_CORE_TOKENS.has(token)) {
+      matched =
+        findPrivateExactCandidate(token, catalog, lexiconEntry) ||
+        pickBestCandidate(
+          token,
+          mapCandidates(
+            [coreRefusal],
+            token === '不要' ? 'exact' : 'synonym',
+            '不要'
+          ),
+          lexiconEntry
+        );
     }
     const exactCandidate =
       matched ||
@@ -852,8 +1092,32 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
   ).map((item, index) =>
     beforeMemory[index].personalReference ? beforeMemory[index] : item
   );
-  // AI-provided boundaries and correction memory must obey the same person
-  // context guard as local segmentation: 帮我 / 的 / 女儿 is not help-me.
+  // The extra vocabulary belongs to the Universal Core board in the
+  // default combined set. A standalone advanced board has a narrower
+  // reviewed inventory and must still surface its missing-picture prompts.
+  const combinedStock = coreWant && coreRefusal &&
+    boards.some(board => board.id === 'jjmlUcQs19');
+  if (combinedStock) {
+    matches = matches.map((item, index) => {
+      if (item.personalReference || item.source === 'corrected' ||
+          item.source === 'manual' ||
+          (item.matchType === 'manual' && !(item.source === 'text' && isSeparatorToken(item.token)))) return item;
+      const image = supplementalImage(item, index, matches);
+      if (image === STRUCTURAL) {
+        const tile = createTextCommunicationCatalogItem(item.token, 'tyj-grammar-' + index);
+        return { ...item, tile, structural: true, matchType: 'exact' };
+      }
+      if (!image) return item;
+      const id = 'tyj-word-' + item.token + '-' + image.split('/').pop();
+      const tile = normalizeTile(
+        { id, image, label: item.token, vocalization: item.token },
+        { id: 'tyj-words', name: '常用词' },
+        options.intl
+      );
+      return { ...item, tile, matchType: 'exact' };
+    });
+  }
+  // Context guards also apply to supplementary and learned pictures.
   matches = applyCommunicationContextGuards(matches, catalog);
   if (matches.map(item => item.token).join('') === text) {
     let cursor = 0;
@@ -862,6 +1126,7 @@ export function matchTextToCommunicationTiles(text, boards, options = {}) {
       cursor += Array.from(item.token).length;
       return {
         ...item,
+        ...(combinedStock ? { stockSource: true } : {}),
         sourceSpan: { start, end: cursor, offsetUnit: 'unicode-code-point' }
       };
     });
@@ -935,32 +1200,60 @@ export function matchCommunicationConceptsToTiles(
   };
 }
 
+// Keep review rows unresolved (and unsendable) while showing meaning-bearing
+// words in the preview. Never assign a picture or credit a dictionary hit.
+function needsMeaningPlaceholder(item) {
+  return !item.tile && /^(?:降压药|止痛药|药水|胰岛素|胶囊|不许|不必|暂停|停用|禁止|冇|不想|不可以|唔要|不用|不能|不只|唔|没|没有|未|还没|不是|不|别|勿|不要|而是|是|已经|已|了|过|完|完了|停药|停服|打针)$/u.test(item.token);
+}
+
 export function createCommunicationOutputFromMatches(matches, options = {}) {
+  const receiverOutput = options.preserveAutomaticSource === true;
   return (matches || [])
     .filter(
       item =>
-        item.tile && !(item.tile.textOnly && !String(item.token || '').trim())
+        (item.stockSource && !item.tile && /[一-鿿0-9℃]/u.test(item.token)) ||
+        (item.stockSource && /[\n\r]/.test(item.token)) ||
+        needsMeaningPlaceholder(item) ||
+        (item.tile && !(item.tile.textOnly && !String(item.token || '').trim()))
     )
-    .map(item => {
-      if (item.tile.textOnly) {
+    .map((item, index) => {
+      if (!item.tile) {
         return {
-          id: item.tile.id,
+          id: item.id || 'unresolved-' + (item.sourceSpan?.start ?? index),
           label: item.token,
           vocalization: item.token,
+          image: '',
+          textOnly: true,
+          unresolvedMeaning: true
+        };
+      }
+      if (item.tile.textOnly) {
+        const label = /[\n\r]/.test(item.token) ? '，' : item.token;
+        return {
+          id: item.tile.id,
+          ...(item.structural ? { structural: true } : {}),
+          label,
+          vocalization: label,
           image: '',
           textOnly: true
         };
       }
+      const rawTile = item.tile.tile;
+      const matchingVocalization = getCommunicationMatchingVocalization(
+        rawTile
+      );
       const displayLabel =
-        item.tile.displayLabel ||
-        item.tile.tile.label ||
-        item.tile.tile.vocalization;
+        item.tile.displayLabel || rawTile.label || matchingVocalization;
+      const vocalization = receiverOutput
+        ? matchingVocalization
+        : rawTile.vocalization;
       const attribution = getPictogramAttribution(item.tile);
       // Receiving words and choosing a picture are separate operations. Only
       // an explicit manual replacement may change the received utterance.
-      // Expression-board callers keep their existing tile utterances.
+      // Preserve typed words on stock boards too: a card's standalone
+      // subject or politeness prefix can conflict with its sentence.
       const preserveSource =
-        options.preserveAutomaticSource === true &&
+        (receiverOutput || item.stockSource) &&
         item.matchType !== 'manual' &&
         item.source !== 'manual' &&
         item.source !== 'corrected' &&
@@ -969,13 +1262,18 @@ export function createCommunicationOutputFromMatches(matches, options = {}) {
 
       return {
         id: item.tile.id,
+        ...(item.token === '没' && item.tile.id.startsWith('tyj-word-')
+          ? { unresolvedMeaning: true } : {}),
         image: item.tile.tile.image,
         mediaType: item.tile.tile.mediaType,
         video: item.tile.tile.video,
-        label: preserveSource ? item.token : displayLabel,
+        label: preserveSource ? item.token.replace(/[\r\n]+/g, '，') : displayLabel,
         vocalization: preserveSource
           ? item.token
-          : item.tile.tile.vocalization || displayLabel,
+          : vocalization || displayLabel,
+        ...(!receiverOutput && rawTile.standaloneVocalization === true
+          ? { standaloneVocalization: true }
+          : {}),
         keyPath: item.tile.tile.keyPath,
         backgroundColor: item.tile.tile.backgroundColor,
         ...(isPrivatePerson(item.tile) ? { personId: item.tile.id } : {}),

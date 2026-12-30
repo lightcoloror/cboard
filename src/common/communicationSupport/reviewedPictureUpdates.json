@@ -230,5 +230,127 @@
       "打电话"
     ],
     "version": 9
+  },
+  "pi-home-uncomfortable": {
+    "version": 11,
+    "previous": "/symbols/arasaac/picinterpreter-care/32528.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32528"
+    },
+    "terms": [
+      "我不舒服",
+      "不舒服",
+      "难受"
+    ]
+  },
+  "pi-quick-uncomfortable": {
+    "version": 11,
+    "previous": "/symbols/arasaac/picinterpreter-care/32528.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32528"
+    }
+  },
+  "pi-home-want": {
+    "version": 15,
+    "previous": "/symbols/arasaac/picinterpreter-care/37160.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "37160"
+    }
+  },
+  "pi-core-want": {
+    "version": 15,
+    "previous": "/symbols/arasaac/picinterpreter-care/37160.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "37160"
+    }
+  },
+  "pi-home-dont-want": {
+    "version": 15,
+    "previous": "/symbols/arasaac/picinterpreter-care/11595.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "11595"
+    }
+  },
+  "H15lXC96m9Yb": {
+    "version": 15,
+    "previous": "/symbols/arasaac/i_am_pain.png"
+  },
+  "tyj-here-hurts": {
+    "version": 15,
+    "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "2367"
+    }
+  },
+  "pi-home-pain": {
+    "version": 15,
+    "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "2367"
+    }
+  },
+  "pi-quick-pain": {
+    "version": 15,
+    "previous": "/symbols/arasaac/picinterpreter-care/2367.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "2367"
+    }
+  },
+  "tuyujia-builtin-drop": {
+    "version": 15,
+    "previous": "/symbols/mulberry/fall_off_,_to.svg",
+    "priorFields": {
+      "pictogramProvider": "mulberry",
+      "pictogramOriginalId": "fall_off_,_to.svg"
+    }
+  },
+  "pi-home-call-doctor": {
+    "version": 15,
+    "previous": "/symbols/arasaac/picinterpreter-care/32085.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32085"
+    }
+  },
+  "pi-quick-call-doctor": {
+    "version": 15,
+    "previous": "/symbols/arasaac/picinterpreter-care/32085.png",
+    "priorFields": {
+      "pictogramProvider": "arasaac",
+      "pictogramOriginalId": "32085"
+    }
+  },
+  "SkeRzC96X9Y-": {
+    "version": 15,
+    "previous": "/symbols/mulberry/happy_man.svg"
+  },
+  "S1QA7CcTQ9YW": {
+    "version": 15,
+    "previous": "/symbols/mulberry/find_,_to.svg"
+  },
+  "SJi2N0cT7ctb": {
+    "version": 15,
+    "previous": "/symbols/mulberry/back_ache.svg"
+  },
+  "tuyujia-builtin-cold-water": {
+    "version": 16,
+    "previous": "/symbols/mulberry/cold_drink_2.svg",
+    "priorFields": {
+      "communicationSynonyms": "凉水,冰水",
+      "pictogramProvider": "mulberry",
+      "pictogramOriginalId": "cold_drink_2.svg"
+    }
+  },
+  "tuyujia-builtin-ice-water": {
+    "version": 16,
+    "previous": null
   }
 }

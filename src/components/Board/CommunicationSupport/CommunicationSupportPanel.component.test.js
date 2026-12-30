@@ -8,6 +8,7 @@ import * as symbolMatching from '../../../common/communicationSupport/symbolMatc
 import * as localData from '../../../common/communicationSupport/localData';
 import * as communicationSpeech from '../../../common/communicationSupport/communicationSpeech';
 import API from '../../../api';
+import { browserNetworkStatusPort } from '../../../common/communicationSupport/browserNetworkStatus';
 import { createBoardDTO } from '../../../common/communicationSupport/dto';
 import { browserCommunicationSharePort, createBrowserCommunicationSharePort } from '../../../common/communicationSupport/browserCommunicationShare';
 
@@ -132,7 +133,10 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   mergeReceiverCorrectionRevocations: jest.fn(),
   approveReceiverCorrection: jest.fn(),
   buildCommunicationCloudSettingsPayload: jest.fn(),
+  COMMUNICATION_PREFERENCES_CHANGED_EVENT:
+    'cboard-communication-preferences-changed',
   confirmReceiverDraft: jest.fn(),
+  createLocalExpressionDraft: jest.fn(() => null),
   createReceiverDraft: jest.fn(),
   discardResumableReceiverRecord: jest.fn(),
   getActiveConversationSession: jest.fn(),
@@ -141,6 +145,7 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   loadCommunicationPreferences: jest.fn(),
   loadCommunicationSavedPhrases: jest.fn(),
   loadConversationContext: jest.fn(),
+  subscribeConversationChanges: jest.fn(() => () => {}),
   loadExpressionCandidateFeedbackDrafts: jest.fn(),
   loadMissingTokens: jest.fn(),
   loadPersonalImagePreferences: jest.fn(),
@@ -165,6 +170,10 @@ jest.mock('../../../common/communicationSupport/localData', () => ({
   saveExpressionCandidateFeedbackDraft: jest.fn(),
   savePersonalImagePreference: jest.fn(),
   saveCommunicationPreferences: jest.fn(),
+  syncHighContrastBodyClass: (owner, enabled) =>
+    jest
+      .requireActual('../../../common/communicationSupport/localData')
+      .syncHighContrastBodyClass(owner, enabled),
   updateReceiverDraft: jest.fn()
 }));
 
@@ -258,6 +267,56 @@ describe('CommunicationSupportPanel receiver flow', () => {
     initiallyExpanded: true
   };
 
+  test('integrated receive and management share one host without starting the legacy draft writer', () => {
+    localData.createLocalExpressionDraft.mockClear();
+    const wrapper = mount(<CommunicationSupportPanel {...props} simplified receiverActive={false}
+      output={mockedOutput} managementRequested />);
+    const receiverField = () => wrapper.find('#receiver-input').filterWhere(node => node.type() === 'textarea');
+    try {
+      expect(wrapper.find('#communication-expression-panel')).toHaveLength(0);
+      expect(receiverField()).toHaveLength(0);
+      expect(localData.createLocalExpressionDraft).not.toHaveBeenCalled();
+      expect(wrapper.find('CommunicationManagementDialog').prop('open')).toBe(true);
+      wrapper.setProps({ receiverActive: true });
+      expect(receiverField()).toHaveLength(1);
+      expect(wrapper.find('#communication-expression-panel')).toHaveLength(0);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('menu text clicks do not reach a body scanner handler registered before the drawer', () => {
+    const scannerClick = jest.fn(event => event.preventDefault());
+    const openGuide = jest.fn();
+    const host = document.body.appendChild(document.createElement('div'));
+    document.body.addEventListener('click', scannerClick);
+    const wrapper = mount(
+      <CommunicationSupportPanel {...props} simplified boardWorkspace
+        output={mockedOutput} onOpenGuide={openGuide} />,
+      { attachTo: host }
+    );
+    try {
+      wrapper.find('.CommunicationSupportPanel__boardActions button')
+        .filterWhere(button => button.text() === '沟通支持').simulate('click');
+      scannerClick.mockClear();
+      const menu = document.querySelector('.CommunicationSupportPanel__simpleMenu');
+      const button = [...menu.querySelectorAll('button')].find(node => node.textContent === '使用引导');
+      const label = [...button.querySelectorAll('span')].find(node => node.textContent === '使用引导');
+      act(() => {
+        expect(menu.querySelector('summary').dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true })
+        )).toBe(true);
+        label.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      });
+      expect(openGuide).toHaveBeenCalledTimes(1);
+      expect(scannerClick).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      document.body.removeEventListener('click', scannerClick);
+      host.remove();
+    }
+  });
+
   test('patient expression is inside the scroll-collapse region and receiver content is outside it', () => {
     const wrapper = mount(<CommunicationSupportPanel {...props} simplified output={mockedOutput} />);
     try {
@@ -268,6 +327,154 @@ describe('CommunicationSupportPanel receiver flow', () => {
       expect(wrapper.find('#communication-caregiver-tools').parents()
         .someWhere(node => node.hasClass('CommunicationSupportPanel__collapsibleExpression'))).toBe(false);
     } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('keeps the board entry compact and opens and closes both full-screen communication workflows', () => {
+    const onOverlayChange = jest.fn();
+    const dock = document.createElement('div');
+    const wrapper = mount(<CommunicationSupportPanel {...props} simplified boardWorkspace
+      output={mockedOutput} suggestionDock={dock} onOverlayChange={onOverlayChange} />);
+    const drawer = () => wrapper.find('CommunicationWorkspaceDrawer');
+    const entry = name => wrapper.find('.CommunicationSupportPanel__boardActions button')
+      .filterWhere(node => node.text() === name);
+    try {
+      expect(drawer().prop('open')).toBe(false);
+      expect(wrapper.find('ExpressionLoopPanel').prop('suggestionDock')).toBe(dock);
+      entry('沟通支持').simulate('click');
+      expect(drawer().prop('open')).toBe(true);
+      expect(drawer().prop('title')).toBe('沟通支持');
+      expect(onOverlayChange).toHaveBeenLastCalledWith(true);
+      expect(wrapper.find('ExpressionLoopPanel').prop('suggestionDock')).toBeNull();
+      wrapper.find('button').filterWhere(node => node.text() === '返回图卡').simulate('click');
+      expect(drawer().prop('open')).toBe(false);
+      expect(onOverlayChange).toHaveBeenLastCalledWith(false);
+      entry('一起澄清').simulate('click');
+      expect(drawer().prop('title')).toBe('一起澄清');
+      expect(wrapper.find('[aria-label="患者最初选择的图卡"]').exists()).toBe(true);
+      expect(wrapper.find('section[aria-label="家属回问"]').exists()).toBe(true);
+      expect(onOverlayChange).toHaveBeenLastCalledWith(true);
+      wrapper.find('button').filterWhere(node => node.text() === '返回图卡').simulate('click');
+      expect(drawer().prop('open')).toBe(false);
+      expect(wrapper.find('ExpressionLoopPanel').prop('suggestionDock')).toBe(dock);
+      expect(onOverlayChange).toHaveBeenLastCalledWith(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('keeps empty clarification semantically disabled inside the contrast scope', () => {
+    const wrapper = mount(<CommunicationSupportPanel {...props} simplified boardWorkspace output={[]} />);
+    const entry = wrapper.find('.CommunicationSupportPanel__boardActions button')
+      .filterWhere(node => node.text() === '一起澄清');
+    expect(entry.prop('disabled')).toBe(true);
+    expect(entry.prop('className')).toContain('Mui-disabled');
+    wrapper.unmount();
+  });
+
+  test('focuses the drawer close control and returns to the trigger without scrolling', () => {
+    jest.useFakeTimers();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const wrapper = mount(
+      <CommunicationSupportPanel {...props} simplified boardWorkspace output={mockedOutput} />,
+      { attachTo: host }
+    );
+    try {
+      const trigger = wrapper.find('.CommunicationSupportPanel__boardActions button')
+        .filterWhere(node => node.text() === '沟通支持').getDOMNode();
+      const returnFocus = jest.spyOn(trigger, 'focus');
+      const open = () => trigger.click();
+      act(open);
+      wrapper.update();
+      const drawer = wrapper.find('CommunicationWorkspaceDrawer');
+      const close = drawer.find('.CommunicationSupportPanel__drawerTitle button').getDOMNode();
+      expect(document.activeElement).toBe(close);
+      act(() => close.click());
+      act(() => jest.runOnlyPendingTimers());
+      expect(document.activeElement).toBe(trigger);
+      expect(returnFocus).toHaveBeenLastCalledWith({ preventScroll: true });
+    } finally {
+      wrapper.unmount();
+      host.remove();
+      jest.useRealTimers();
+    }
+  });
+
+  test.each(['一起澄清', '沟通支持'])(
+    '%s shows live network status below the close control and above the scroller', title => {
+      const getCurrent = jest.spyOn(browserNetworkStatusPort, 'getCurrent')
+        .mockReturnValue({ availability: 'weak' });
+      const listeners = new Set();
+      const subscribe = jest.spyOn(browserNetworkStatusPort, 'subscribe')
+        .mockImplementation(listener => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        });
+      const wrapper = mount(<CommunicationSupportPanel {...props} simplified boardWorkspace
+        output={mockedOutput} />);
+      const drawer = () => wrapper.find('CommunicationWorkspaceDrawer');
+      const header = () => drawer().find('div.CommunicationSupportPanel__drawerTitle');
+      const status = () => header().find('div.CommunicationSupportPanel__networkStatus');
+      function updateAvailability(availability) {
+        act(() => listeners.forEach(listener => listener({ availability })));
+        wrapper.update();
+      }
+      try {
+        wrapper.find('.CommunicationSupportPanel__boardActions button')
+          .filterWhere(node => node.text() === title).simulate('click');
+        expect(status().text()).toContain('网络较慢');
+        expect(header().children().first().find('button').text()).toBe('返回图卡');
+        expect(header().children().last().find('div.CommunicationSupportPanel__networkStatus'))
+          .toHaveLength(1);
+        expect(drawer().find('div.CommunicationSupportPanel__drawerScroll')
+          .find('div.CommunicationSupportPanel__networkStatus')).toHaveLength(0);
+        updateAvailability('offline');
+        expect(status().text()).toContain('当前为离线模式');
+        updateAvailability('online');
+        expect(status()).toHaveLength(0);
+      } finally {
+        wrapper.unmount();
+        subscribe.mockRestore();
+        getCurrent.mockRestore();
+      }
+    }
+  );
+
+  test('N48: a settings response arriving after storage scope changes cannot write to the new profile', async () => {
+    let resolveSettings;
+    API.getSettings.mockImplementationOnce(() => new Promise(resolve => { resolveSettings = resolve; }));
+    localData.getCommunicationStorageScopeKey.mockReturnValue('synthetic-profile-a');
+    localData.overwriteCommunicationSettings.mockClear();
+    API.updateSettings.mockClear();
+    const wrapper = mount(<CommunicationSupportPanel {...props} isLogged />);
+    try {
+      localData.getCommunicationStorageScopeKey.mockReturnValue('synthetic-profile-b');
+      await act(async () => { resolveSettings({}); });
+      expect(localData.overwriteCommunicationSettings).not.toHaveBeenCalled();
+      expect(API.updateSettings).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('N48: switching into a corrupt receiver store shows the retry screen and preserves the previous scope', () => {
+    localData.getCommunicationStorageScopeKey.mockReturnValue('synthetic-profile-a');
+    const wrapper = mount(<CommunicationSupportPanel {...props} />);
+    const loadReceiverRecords = localData.loadReceiverRecords.getMockImplementation();
+    try {
+      localData.getCommunicationStorageScopeKey.mockReturnValue('synthetic-profile-b');
+      localData.loadReceiverRecords.mockImplementation(() => { throw new SyntaxError('invalid JSON'); });
+      act(() => wrapper.setProps({ accountId: 'synthetic-profile-b' }));
+      expect(wrapper.text()).toContain('本机接收草稿暂时无法读取');
+      expect(localData.overwriteReceiverRecords).not.toHaveBeenCalled();
+      localData.loadReceiverRecords.mockImplementation(loadReceiverRecords);
+      act(() => wrapper.find('button').filterWhere(node => node.text() === '重试读取草稿').simulate('click'));
+      wrapper.update();
+      expect(wrapper.text()).not.toContain('本机接收草稿暂时无法读取');
+    } finally {
+      localData.loadReceiverRecords.mockImplementation(loadReceiverRecords);
       wrapper.unmount();
     }
   });
@@ -496,6 +703,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
         )
         .first()
         .simulate('click');
+      wrapper.update();
+      wrapper.find('button[data-confirm-source="self"]').first().simulate('click');
+      wrapper.update();
       act(() => {
         task = wrapper.find(PatientActionButton).filterWhere(button => button.prop('action') === PATIENT_ACTION_IDS.share).first().prop('onClick')();
       });
@@ -581,7 +791,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
         );
         expect(panel.prop('aiAvailable')).toBe(state === 'ready');
         const expected = {
-          disabled: '尚未开放在线 AI',
+          disabled: '尚未开放智能润色',
           login: '请先登录',
           profile: '选择患者档案',
           funding: '选择 AI 额度来源'
@@ -1637,7 +1847,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
       .first()
       .simulate('click');
 
-    expect(props.onSpeak).toHaveBeenCalledWith('帮帮我');
+    expect(props.onSpeak).toHaveBeenCalledWith('帮帮我', expect.any(Function));
     expect(localData.appendCommunicationHistory).toHaveBeenCalledWith(
       expect.objectContaining({
         direction: 'express',
@@ -2251,6 +2461,17 @@ describe('CommunicationSupportPanel receiver flow', () => {
       expect(history.filter(item => item.direction === 'receive')).toHaveLength(1);
       expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
 
+      // N32: rejection stays stopped after opening clarification until explicitly undone.
+      expect(wrapper.find('button.CommunicationSupportPanel__candidate')).toHaveLength(0);
+      act(() => {
+        wrapper
+          .find(PatientActionButton)
+          .filterWhere(n => n.prop('action') === PATIENT_ACTION_IDS.undo)
+          .first()
+          .prop('onClick')();
+      });
+      wrapper.update();
+
       // Patient clicking "是这个意思" stages the choice without auto-confirming until "确认".
       const replyBox = partnerSection().find('.CommunicationSupportPanel__clarificationReply');
       expect(replyBox.text()).toContain('水洒了吗？');
@@ -2268,6 +2489,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
       act(() => {
         wrapper.find(PatientActionButton).filterWhere(n => n.prop('action') === PATIENT_ACTION_IDS.confirm).first().prop('onClick')();
       });
+      wrapper.update();
+      expect(history.filter(item => item.direction === 'express')).toHaveLength(0);
+      wrapper.find('button[data-confirm-source="self"]').simulate('click');
       wrapper.update();
       const expressRecords = history.filter(item => item.direction === 'express' && item.recordStatus === 'confirmed');
       expect(expressRecords).toHaveLength(1);
@@ -2291,6 +2515,149 @@ describe('CommunicationSupportPanel receiver flow', () => {
       if (widthDesc) Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', widthDesc);
       else delete HTMLImageElement.prototype.naturalWidth;
       jest.useRealTimers();
+    }
+  });
+
+  test('S02 wires onCancelSpeech into EmergencyCommunicationDialog dedicated stop button', () => {
+    const onCancelSpeech = jest.fn();
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        {...props}
+        onCancelSpeech={onCancelSpeech}
+      />
+    );
+    try {
+      wrapper
+        .find('button')
+        .filterWhere(node => node.text().includes('紧急求助'))
+        .first()
+        .simulate('click');
+      wrapper.update();
+      onCancelSpeech.mockClear();
+
+      const emergencyDialog = wrapper.find('EmergencyCommunicationDialog');
+      expect(emergencyDialog.prop('open')).toBe(true);
+      expect(emergencyDialog.prop('onStop')).toBe(onCancelSpeech);
+
+      emergencyDialog
+        .find(PatientActionButton)
+        .filterWhere(btn => btn.prop('action') === PATIENT_ACTION_IDS.stop)
+        .first()
+        .simulate('click');
+      expect(onCancelSpeech).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  test('keeps simplified expression panel visible when a rejected/unfinished local draft awaits recovery with empty output', () => {
+    let storedDraft = {
+      id: 'draft-rejected-1',
+      status: 'draft',
+      updatedAt: 1700000000000,
+      snapshot: {
+        pipeline: {
+          contractVersion: 1,
+          outputSnapshot: [{ id: 'water', label: '水', image: '/water.svg' }],
+          outputSignature: 'water:水',
+          candidateSentences: ['我要喝水。'],
+          selectedIndex: 0
+        },
+        rejected: true,
+        candidateFeedbackEntries: []
+      }
+    };
+    const discardMock = jest.fn(() => {
+      storedDraft = null;
+    });
+    const draftService = {
+      load: () => storedDraft,
+      save: snapshot => {
+        storedDraft = {
+          id: storedDraft?.id || 'draft-empty-1',
+          status: 'draft',
+          snapshot
+        };
+        return storedDraft;
+      },
+      discard: discardMock,
+      confirm: entry => entry,
+      getCurrent: () => storedDraft
+    };
+    localData.createLocalExpressionDraft.mockReturnValue(draftService);
+    window.localStorage.setItem('tuyujia-last-tab', 'express');
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        {...props}
+        simplified
+        initialMode="express"
+        output={[]}
+      />
+    );
+    wrapper.update();
+    try {
+      const panelNode = wrapper.find('#communication-expression-panel').first();
+      expect(panelNode.prop('hidden')).toBe(false);
+      expect(wrapper.find('[aria-label="恢复未完成表达"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain('上次候选已拒绝。');
+
+      wrapper.find('#expression-draft-new-button').first().simulate('click');
+      wrapper.update();
+      wrapper
+        .find('#expression-draft-confirm-new-button')
+        .first()
+        .simulate('click');
+      wrapper.update();
+
+      expect(discardMock).toHaveBeenCalledTimes(1);
+      expect(storedDraft?.snapshot?.rejected).toBe(false);
+      expect(storedDraft?.snapshot?.pipeline?.outputSnapshot).toEqual([]);
+      expect(
+        wrapper
+          .find('#communication-expression-panel')
+          .first()
+          .prop('hidden')
+      ).toBe(true);
+    } finally {
+      wrapper.unmount();
+      localData.createLocalExpressionDraft.mockReturnValue(null);
+      window.localStorage.removeItem('tuyujia-last-tab');
+    }
+  });
+
+  test('lightly highlights 一起澄清 on verbless pairs and polarity conflicts without blocking, and extinguishes once clarification opens or output clears', () => {
+    window.localStorage.setItem('tuyujia-last-tab', 'express');
+    const verblessOutput = [
+      { id: 'me', label: '我', image: '/me.svg' },
+      { id: 'water', label: '水', image: '/water.svg' }
+    ];
+    const wrapper = mount(
+      <CommunicationSupportPanel
+        {...props}
+        simplified
+        initialMode="express"
+        output={verblessOutput}
+      />
+    );
+    wrapper.update();
+    try {
+      const highlightedBtn = wrapper
+        .find('button[data-clarify-highlighted="true"]')
+        .filterWhere(node => node.text() === '一起澄清');
+      expect(highlightedBtn.exists()).toBe(true);
+
+      // Clicking opens clarification directly and immediately extinguishes the highlight
+      highlightedBtn.first().simulate('click');
+      wrapper.update();
+      expect(
+        wrapper
+          .find('button[data-clarify-highlighted="true"]')
+          .filterWhere(node => node.text() === '一起澄清')
+          .exists()
+      ).toBe(false);
+    } finally {
+      wrapper.unmount();
+      window.localStorage.removeItem('tuyujia-last-tab');
     }
   });
 });

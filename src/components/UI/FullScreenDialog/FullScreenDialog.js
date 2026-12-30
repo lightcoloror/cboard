@@ -21,10 +21,15 @@ FullScreenDialog.propTypes = {
   title: PropTypes.oneOfType([PropTypes.string, PropTypes.node]),
   titleId: PropTypes.string,
   onClose: PropTypes.func,
+  onDialogKeyDown: PropTypes.func,
   onSubmit: PropTypes.func,
   closeOnSubmit: PropTypes.bool,
   classes: PropTypes.object.isRequired,
   className: PropTypes.string,
+  contentClassName: PropTypes.string,
+  contentRef: PropTypes.object,
+  subHeader: PropTypes.node,
+  transitionDuration: PropTypes.number,
   children: PropTypes.node
 };
 
@@ -98,9 +103,14 @@ function FullScreenDialog(props) {
     buttons,
     disableSubmit,
     onClose,
+    onDialogKeyDown,
     onSubmit,
     closeOnSubmit,
     transition = transitions.UP,
+    transitionDuration,
+    contentClassName,
+    contentRef,
+    subHeader,
     fullWidth
   } = props;
 
@@ -113,7 +123,10 @@ function FullScreenDialog(props) {
       open={open}
       aria-labelledby={title ? titleId : undefined}
       TransitionComponent={getTransition(transition)}
+      transitionDuration={transitionDuration}
       onClose={onClose}
+      disableEscapeKeyDown={Boolean(onDialogKeyDown)}
+      {...(onDialogKeyDown ? { onKeyDown: onDialogKeyDown } : {})}
     >
       <AppBar className={classes.appBar}>
         <Toolbar disableGutters>
@@ -150,7 +163,11 @@ function FullScreenDialog(props) {
           )}
         </Toolbar>
       </AppBar>
-      <div className={dark ? classes.containerDark : classes.container}>
+      {subHeader}
+      <div
+        ref={contentRef}
+        className={[dark ? classes.containerDark : classes.container, contentClassName].filter(Boolean).join(' ')}
+      >
         <div className={fullWidth ? classes.contentFullWidth : classes.content}>
           {children}
         </div>

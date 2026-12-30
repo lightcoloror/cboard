@@ -9,6 +9,11 @@ exports[`ClearButton tests default renderer 1`] = `
     <Memo
       className="Output__icon__sm"
     />
+    <span
+      className="SymbolOutput__actionLabel"
+    >
+      Clear
+    </span>
   </WithStyles(ForwardRef(IconButton))>
 </Unknown>
 `;

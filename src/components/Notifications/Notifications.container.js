@@ -56,7 +56,10 @@ class NotificationsContainer extends Component {
       nextProps.open &&
       this.props.message !== nextProps.message
     ) {
-      this.queuedNotifications.push(nextProps.message);
+      this.queuedNotifications.push({
+        message: nextProps.message,
+        kind: nextProps.kind
+      });
       return false;
     } else {
       return true;
@@ -74,8 +77,8 @@ class NotificationsContainer extends Component {
 
   showQueuedNotificationIfAny = () => {
     if (this.queuedNotifications.length !== 0) {
-      this.props.showNotification(this.queuedNotifications[0]);
-      this.queuedNotifications.splice(0, 1);
+      const { message, kind } = this.queuedNotifications.shift();
+      this.props.showNotification(message, kind);
     }
   };
 

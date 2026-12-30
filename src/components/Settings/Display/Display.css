@@ -1,6 +1,26 @@
+.Display {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.Display .MuiListItem-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+}
+
+.Display .MuiListItem-container > .MuiListItem-root {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding-right: 16px;
+}
+
 .Display .Display__Options .Display__Options__Row {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
 }
 
 .Display .Display__Options .Display__Options__Row label {
@@ -10,10 +30,13 @@
 }
 
 .Display__ListItemText {
-  max-width: 75%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Reuse the stacked secondary-action layout from the export settings. */
+.Display .MuiListItemSecondaryAction-root,
 .Display .Display__Options {
   position: static;
   top: auto;
@@ -21,6 +44,8 @@
   transform: none;
   box-sizing: border-box;
   padding: 0 16px 16px;
+  margin-left: auto;
+  max-width: 100%;
 }
 
 .Display .Display__Options .MuiFormControl-root {
@@ -28,6 +53,10 @@
 }
 
 .Display .Display__Options .MuiSelect-root {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
   white-space: normal;
   overflow-wrap: anywhere;
 }

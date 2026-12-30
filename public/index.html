@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, user-scalable=no, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="
   default-src 'self'
       'unsafe-inline'
@@ -54,21 +54,33 @@
   <meta name="robots" content="noindex">
 
 
-  <!-- Google tag (gtag.js) -->
-  <% if (process.env.REACT_APP_CARE_COLLABORATION !== 'true') { %>
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-60S79265FY"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag() { dataLayer.push(arguments); }
-    gtag('js', new Date());
-
-    gtag('config', 'G-60S79265FY');
-  </script>
-  <% } %>
-
-  <script src="%PUBLIC_URL%/sensevoice-adapter.js"></script>
+  <script defer src="%PUBLIC_URL%/sensevoice-adapter.js"></script>
 
   <title>图语家辅助沟通</title>
+  <style>
+    #root:not(:empty) + #startup { display: none }
+    #startup {
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: auto;
+      color: #183047; background: #f4f7fa; font: 18px/1.5 system-ui, sans-serif;
+      text-align: center; padding: 8vh 12px
+    }
+    #startup p { margin: 0 auto 1em }
+    #startup div { max-width: 30em; margin: auto }
+    #startup strong {
+      display: inline-block; width: 45%; margin: 1%; padding: .65em 0;
+      font-size: 1.5em; border: 2px solid #56758c; border-radius: .5em; background: white
+    }
+    #startup-simple span {
+      display: block; margin: .35em auto; padding: .35em;
+      font-size: clamp(1.5rem, 6vmin, 2rem); font-weight: bold;
+      color: #102e2b; background: white; border-left: .25em solid #006150
+    }
+    #startup-simple small { display: block; margin-top: 1em }
+    html[data-simple-start] #startup {
+      padding: max(3vh, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+        max(3vh, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))
+    }
+  </style>
 </head>
 
 <body>
@@ -76,6 +88,25 @@
     You need to enable JavaScript to run this app.
   </noscript>
   <div id="root"></div>
+  <section id="startup" lang="zh-CN" aria-label="临时沟通卡">
+    <p role="status">正在打开图板，可以先指给对方看</p>
+    <div id="startup-default"><strong>是</strong><strong>不是</strong><strong>等一下</strong><strong>帮帮我</strong></div>
+    <div id="startup-simple" hidden>
+      <span>我要去厕所</span><span>我想换个姿势</span><span>我想休息</span>
+      <small>仅作辅助沟通，紧急情况请直接拨打 120</small>
+    </div>
+    <script>
+      // Point-only while the bundle loads. Never queue a gesture for playback.
+      try {
+        if ((location.pathname === '/' || /^\/board(?:\/|$)/.test(location.pathname)) &&
+            localStorage.getItem('tuyujia-last-tab') === 'simple') {
+          document.documentElement.setAttribute('data-simple-start', '');
+          document.getElementById('startup-default').hidden = true;
+          document.getElementById('startup-simple').hidden = false;
+        }
+      } catch (_) {}
+    </script>
+  </section>
 </body>
 
 </html>

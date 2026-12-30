@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="不要">
+  <title>不要</title>
+  <!-- Calm person on left turning slightly away (classic AAC refusal) -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Shoulders -->
+    <path d="M12 114 C12 89 24 77 41 77 C58 77 70 89 70 114 Z" fill="#5B9BD5"/>
+    <!-- Head turned gently left -->
+    <circle cx="40" cy="54" r="19" fill="#F5CFA6"/>
+    <path d="M23 48 C26 36 35 32 45 34 C54 36 59 43 59 53 C53 45 45 41 35 42 C29 43 25 45 23 48 Z" fill="#334155" stroke-width="3.2"/>
+    <!-- Eyes & firm flat mouth looking slightly away -->
+    <circle cx="31" cy="54" r="2.4" fill="#1A1A1A" stroke="none"/>
+    <circle cx="43" cy="54" r="2.4" fill="#1A1A1A" stroke="none"/>
+    <line x1="30" y1="64" x2="41" y2="64" stroke-width="3.4"/>
+  </g>
+  <!-- Refusing open palm pushing outward to the right -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M64 102 L64 91 C59 88 57 83 57 77 L58 69 C58 65 63 65 64 69 L65 73 L66 56 C66 52 71 52 72 56 L73 69 L76 53 C77 49 82 49 82 54 L81 69 L85 57 C86 53 91 55 90 59 L86 80 C84 91 79 97 76 102 Z" fill="#F5CFA6"/>
+    <rect x="61" y="99" width="20" height="12" rx="3" fill="#2B6CB0" stroke-width="3.8"/>
+  </g>
+  <!-- Bold coral-red X badge (top-right, unmistakable refusal) -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="99" cy="30" r="19" fill="#B83232"/>
+    <path d="M90 21 L108 39 M108 21 L90 39" fill="none" stroke="#F7F1E3" stroke-width="5.6"/>
+  </g>
+</svg>

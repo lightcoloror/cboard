@@ -6,7 +6,7 @@ import { IntlProvider } from 'react-intl';
 import { DEFAULT_LANG } from '../../components/App/App.constants';
 import { changeLang, setLangs } from './LanguageProvider.actions';
 import { showNotification } from '../../components/Notifications/Notifications.actions';
-import { importTranslation } from '../../i18n';
+import { importTranslation, startupMessages } from '../../i18n';
 
 export class LanguageProvider extends Component {
   static propTypes = {
@@ -65,9 +65,6 @@ export class LanguageProvider extends Component {
       showNotification
     } = this.props;
 
-    //reset state. This is necessary due that messages is a file import
-    this.setState({ messages: null, messagesLang: null });
-
     importTranslation(requestedLang)
       .then(messages => {
         if (isCurrent()) {
@@ -91,12 +88,13 @@ export class LanguageProvider extends Component {
     const activeLang = lang || DEFAULT_LANG;
     const locale = activeLang.slice(0, 2);
 
-    if (!this.state.messages || this.state.messagesLang !== activeLang) {
-      return null;
-    }
+    // Keep the same provider and board mounted until a matching chunk arrives.
+    // Never show stale labels from the previous language.
+    const messages = this.state.messagesLang === activeLang && this.state.messages
+      ? this.state.messages : startupMessages(activeLang);
 
     return (
-      <IntlProvider locale={locale} key={locale} messages={this.state.messages}>
+      <IntlProvider locale={locale} key={locale} messages={messages}>
         {React.Children.only(children)}
       </IntlProvider>
     );

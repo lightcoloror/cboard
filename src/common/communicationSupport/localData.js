@@ -5,7 +5,22 @@ import { createSavedPhraseImportService } from './savedPhraseManagement';
 import { createSavedPhraseUndoService, clearSavedPhraseUndoSession } from './savedPhraseUse';
 import { createBrowserStoragePort } from './storagePorts';
 import { createCommunicationPreferencesStore } from './communicationPreferencesStore';
+import {
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+  clearAllCommunicationMethodPreferences,
+  getActiveCommunicationMethodProfileId,
+  hasStoredCommunicationMethodPreferences,
+  isCommunicationMethodScannerOwner,
+  listCommunicationMethodProfiles,
+  loadCommunicationMethodPreferences,
+  resetCommunicationMethodPreferences,
+  saveCommunicationMethodPreferences,
+  setCommunicationMethodScannerOwner,
+  switchCommunicationMethodProfile,
+  updateCommunicationMethodPreferences
+} from './communicationMethodPreferences';
 import { createPictogramOrderingStore } from './pictogramOrderingStore';
+import { createRemotePreparedBoardsStore } from './remotePreparedBoardsStore';
 import {
   buildCommunicationSupportMergePreview,
   buildCommunicationSupportCloudSettings,
@@ -14,6 +29,7 @@ import {
   normalizeCommunicationSupportSettings
 } from './storage';
 import { buildPrivatePictogramClearPlan } from './localDeviceData';
+import { invalidateImageOperations } from './imageOperationEpoch';
 import { createMemoryKeyValueStorage, isDemoMode } from '../../demoMode';
 import { createScopedCommunicationStorage } from './scopedCommunicationStorage';
 let resolveCareAccount = () => null;
@@ -26,6 +42,7 @@ const demoCommunicationStorage = createMemoryKeyValueStorage();
 export function resetDemoCommunicationStorage() {
   clearSavedPhraseUndoSession();
   demoCommunicationStorage.clear();
+  notifyConversationChange();
 }
 
 function createDefaultStoragePort() {
@@ -55,9 +72,31 @@ function createDefaultStoragePort() {
   });
 }
 
+const conversationListeners = new Set();
+let conversationChangePending = false;
+
+function notifyConversationChange() {
+  if (conversationChangePending || !conversationListeners.size) return;
+  conversationChangePending = true;
+  Promise.resolve().then(() => {
+    conversationChangePending = false;
+    conversationListeners.forEach(listener => listener());
+  });
+}
+
+export function subscribeConversationChanges(listener) {
+  conversationListeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    conversationListeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
 function createDefaultStore() {
   return createCommunicationLocalDataStore({
-    storage: createDefaultStoragePort()
+    storage: createDefaultStoragePort(),
+    onConversationChange: notifyConversationChange
   });
 }
 
@@ -65,6 +104,10 @@ function createDefaultStore() {
 export function getCommunicationStorageScopeKey() {
   const storage = createDefaultStoragePort();
   return storage.getScopeKey ? storage.getScopeKey() : 'local';
+}
+
+export function getCommunicationStoragePort() {
+  return createDefaultStoragePort();
 }
 
 export function createLocalExpressionDraft() {
@@ -111,8 +154,42 @@ function createDefaultPictogramOrderingStore() {
   return createPictogramOrderingStore(createDefaultStoragePort());
 }
 
+function createDefaultRemotePreparedBoardsStore() {
+  return createRemotePreparedBoardsStore(createDefaultStoragePort());
+}
+
+export {
+  COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
+  clearAllCommunicationMethodPreferences,
+  getActiveCommunicationMethodProfileId,
+  hasStoredCommunicationMethodPreferences,
+  isCommunicationMethodScannerOwner,
+  listCommunicationMethodProfiles,
+  loadCommunicationMethodPreferences,
+  resetCommunicationMethodPreferences,
+  saveCommunicationMethodPreferences,
+  setCommunicationMethodScannerOwner,
+  switchCommunicationMethodProfile,
+  updateCommunicationMethodPreferences
+};
+
 export const COMMUNICATION_PREFERENCES_CHANGED_EVENT =
   'cboard-communication-preferences-changed';
+
+const highContrastBodyOwners = new Set();
+
+export function syncHighContrastBodyClass(owner, enabled) {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (enabled) {
+    highContrastBodyOwners.add(owner);
+  } else {
+    highContrastBodyOwners.delete(owner);
+  }
+  document.body.classList.toggle(
+    'CommunicationSupportHighContrast',
+    highContrastBodyOwners.size > 0
+  );
+}
 
 export function buildCommunicationSettingsPayload(savedPhrases, history) {
   return buildCommunicationSupportSettings(savedPhrases, history);
@@ -168,6 +245,48 @@ export function recordPictogramUsage(boardId, tileId, now) {
     tileId,
     now
   );
+}
+
+export function revertPictogramUsage(boardId, tileId) {
+  return createDefaultPictogramOrderingStore().revertUsage(boardId, tileId);
+}
+
+export function recordConfirmedPictogramSequence(tiles, now) {
+  return createDefaultPictogramOrderingStore().recordConfirmedSequence(
+    tiles,
+    now
+  );
+}
+
+export function loadRemotePreparedBoardsState() {
+  return createDefaultRemotePreparedBoardsStore().load();
+}
+
+export function grantRemotePreparedBoardPermission(options) {
+  return createDefaultRemotePreparedBoardsStore().grant(options);
+}
+
+export function revokeRemotePreparedBoardPermission(options) {
+  return createDefaultRemotePreparedBoardsStore().revoke(options);
+}
+
+export function stageRemotePreparedBoard(draftBoard, options) {
+  return createDefaultRemotePreparedBoardsStore().stageBoard(
+    draftBoard,
+    options
+  );
+}
+
+export function skipRemotePreparedBoard(boardId) {
+  return createDefaultRemotePreparedBoardsStore().skipBoard(boardId);
+}
+
+export function rejectRemotePreparedBoard(boardId) {
+  return createDefaultRemotePreparedBoardsStore().rejectBoard(boardId);
+}
+
+export function restoreSkippedRemotePreparedBoards() {
+  return createDefaultRemotePreparedBoardsStore().restoreSkipped();
 }
 
 export function loadPersonalImageRuntime() {
@@ -328,6 +447,10 @@ export function recordReceiverPatientFeedback(recordId, feedback) {
   return createDefaultStore().recordReceiverPatientFeedback(recordId, feedback);
 }
 
+export function recordReceiverAnswer(recordId, value) {
+  return createDefaultStore().recordReceiverAnswer(recordId, value);
+}
+
 export function appendReceiverCorrection(entry) {
   return createDefaultStore().appendReceiverCorrection(entry);
 }
@@ -382,14 +505,45 @@ export function overwriteCommunicationSettings(value) {
 
 export function clearPrivatePictograms(now = Date.now()) {
   clearSavedPhraseUndoSession();
+  invalidateImageOperations();
   const store = createDefaultStore();
   store.clearExpressionDrafts();
+  let savedPhrasePreparation = null;
+  try {
+    savedPhrasePreparation = store.loadSavedPhrasePreparation();
+  } catch (_) {
+    savedPhrasePreparation = null;
+  }
   const plan = buildPrivatePictogramClearPlan({
     personalImagePreferences: store.loadAllPersonalImagePreferences(),
     missingTokens: store.loadMissingTokens(),
+    savedPhrases: store.loadCommunicationSavedPhrases(),
+    history: store.loadCommunicationHistory(),
+    receiverRecords: store.loadReceiverRecords(),
+    savedPhrasePreparation,
+    expressionCandidateFeedbackDrafts: store.loadExpressionCandidateFeedbackDrafts(),
+    receiverCorrections: store.loadReceiverCorrections(),
     now
   });
   store.overwriteAllPersonalImagePreferences(plan.personalImagePreferences);
   store.overwriteMissingTokens(plan.missingTokens);
+  if (plan.removedSavedPhraseImageCount > 0) {
+    store.overwriteCommunicationSavedPhrases(plan.savedPhrases);
+  }
+  if (plan.removedHistoryImageCount > 0) {
+    store.overwriteCommunicationHistory(plan.history);
+    store.overwriteReceiverRecords(plan.receiverRecords);
+  }
+  if (plan.savedPhrasePreparationChanged) {
+    store.writeSavedPhrasePreparation(plan.savedPhrasePreparation);
+  }
+  if (plan.draftFeedbackChanged) {
+    store.overwriteExpressionCandidateFeedbackDrafts(
+      plan.expressionCandidateFeedbackDrafts
+    );
+  }
+  if (plan.correctionsChanged) {
+    store.overwriteReceiverCorrections(plan.receiverCorrections);
+  }
   return plan;
 }

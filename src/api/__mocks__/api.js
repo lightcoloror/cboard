@@ -18,7 +18,7 @@ const mockComm = {
 };
 
 const userData = {
-  authToken: 'eyJhbGciOiJIUzcCI6IkpXVCJ9-Pifi0ZUKqyGcjTSLDV0UoPKUY99bo',
+  authToken: 'mock-session',
   birthdate: '2018-10-23T22:47:09.367Z',
   boards: [{}],
   communicators: [
@@ -66,6 +66,10 @@ class API {
       success: 1,
       message: 'Password reset. Please sign in again.'
     });
+  }
+
+  synthesizeCommunicationSpeech() {
+    return Promise.resolve(new Blob(['synthetic-mp3'], { type: 'audio/mpeg' }));
   }
 
   getMyBoards({

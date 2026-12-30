@@ -206,7 +206,9 @@ const HIGH_RISK_CAREGIVER_FIXTURES = [
   {
     id: 34,
     text: '要不要叫医生？',
-    expectedTileIds: ['pi-home-call-doctor']
+    expectedTileIds: ['Bkk6XAc6m9KZ', 'SJNomR5pXqtb'],
+    expectedLabelKeys: ['symbol.peopleProfession.doctor'],
+    preservedTokens: ['要不要', '叫', '医生']
   },
   {
     id: 35,

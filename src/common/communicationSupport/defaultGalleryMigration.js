@@ -1,12 +1,194 @@
 import isEqual from 'lodash/isEqual';
 import pictureUpdates from './reviewedPictureUpdates.json';
 
+const previousNeedPicture = {
+  version: 17,
+  previous: '/symbols/mulberry/want_,_to.svg'
+};
+const wave27gPictureUpdates = {
+  B1AEEA5pm5tb: previousNeedPicture,
+  HJTSECqTXqYZ: previousNeedPicture,
+  'SJcnE0cTmqF-': previousNeedPicture,
+  'pi-home-dont-want': {
+    version: 17,
+    previous: '/symbols/tuyujia/dont-want.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'dont-want' }
+  },
+  'tyj-clinic-dont-understand': {
+    version: 17,
+    previous: '/symbols/tuyujia/clinic/clinic-dont-understand.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'clinic-dont-understand' }
+  }
+};
+export const defaultsBeforeWave27g = defaults =>
+  defaults.map(board => templateBeforeReview(board, 17, wave27gPictureUpdates));
+export const migrateWave27gPictures = (state, defaults) =>
+  migrateReviewedPictures(state, defaults, 17, wave27gPictureUpdates);
+
 // Add a reviewed supplement through redux-persist's existing migration. Never
 // merge a default tile over a user's same-ID tile or rewrite a saved record.
 export const REVIEWED_GALLERY_BOARD_ID = 'tuyujia-reviewed-common-v1';
+export const CLINIC_PACK_BOARD_ID = 'tyj-clinic-pack-v1';
+export const CLINIC_PACK_ROOT_LINK_ID = 'tyj-clinic-pack-entry';
+export const CLINIC_PACK_MEDICAL_LINK_ID = 'tyj-medical-clinic-entry-v1';
 const LINK_ID = 'tuyujia-reviewed-common-link';
 const copy = value => JSON.parse(JSON.stringify(value));
 const MEDICAL_LINK_ID = 'tuyujia-home-medical';
+
+const PREVIOUS_VOCALIZATIONS = {
+  'pi-home-pain': '我痛',
+  'pi-quick-pain': '我痛',
+  'pi-core-no': '不',
+  'pi-repair-wait': '请等一下',
+  'pi-repair-slowly': '请说慢一点',
+  'pi-repair-write': '请写下来',
+  'pi-repair-point': '请指给我看',
+  'pi-repair-choices': '请给我选项',
+  'reviewed-action-30117': '吃药',
+  'reviewed-action-7298': '倒水'
+};
+const NEW_CARE_TILE_IDS = new Set(['tyj-feel-cold', 'tyj-here-hurts']);
+export const PAIN_SCALE_TILE_IDS = Object.freeze([
+  'tyj-pain-level-1',
+  'tyj-pain-level-2',
+  'tyj-pain-level-3',
+  'tyj-pain-level-4',
+  'tyj-pain-level-5',
+  'tyj-pain-level-unsure'
+]);
+const PAIN_SCALE_TILE_ID_SET = new Set(PAIN_SCALE_TILE_IDS);
+const ALLOWED_NURSE_STOCK_BACKGROUNDS = new Set([
+  'rgb(255, 241, 118)',
+  '#fff176',
+  '#FFF176',
+  '#FAF3C0',
+  '#faf3c0'
+]);
+const LEGACY_STOCK_FOLDER_BACKGROUNDS = new Set([
+  'rgb(187, 222, 251)',
+  '#bbdefb',
+  '#BBDEFB',
+  '#ffffff',
+  '#FFFFFF',
+  ''
+]);
+const LEGACY_STOCK_BUTTON_BACKGROUNDS = new Set([
+  'rgb(255, 241, 118)',
+  '#fff176',
+  '#FFF176',
+  'rgb(255, 205, 210)',
+  '#ffcdd2',
+  '#FFCDD2',
+  '#ffffff',
+  '#FFFFFF',
+  ''
+]);
+
+function priorSpokenTile(tile) {
+  const { standaloneVocalization, vocalization, ...previous } = tile;
+  if (!standaloneVocalization) return tile;
+  if (PREVIOUS_VOCALIZATIONS[tile.id]) previous.vocalization = PREVIOUS_VOCALIZATIONS[tile.id];
+  return previous;
+}
+
+// Older migrations match their original stock tile layouts.
+export function defaultsBeforeClinicPack(defaults) {
+  if (!Array.isArray(defaults)) return defaults;
+  return defaultsBeforeWave27g(defaults.filter(Boolean))
+    .filter(board => board.id !== CLINIC_PACK_BOARD_ID)
+    .map(board => {
+      const preV16 = templateBeforeReview(board, 16);
+      if (preV16.id !== 'root' && preV16.id !== 'SkmWY6DhwpW') return preV16;
+      return {
+        ...preV16,
+        tiles: Array.isArray(preV16.tiles)
+          ? preV16.tiles.filter(
+              tile =>
+                tile?.id !== CLINIC_PACK_ROOT_LINK_ID &&
+                tile?.id !== CLINIC_PACK_MEDICAL_LINK_ID
+            )
+          : preV16.tiles
+      };
+    });
+}
+
+export function defaultsBeforeSpokenVocabulary(defaults) {
+  return defaults.map(board => ({
+    ...board,
+    tiles: board.tiles
+      .filter(
+        tile =>
+          !NEW_CARE_TILE_IDS.has(tile.id) && !PAIN_SCALE_TILE_ID_SET.has(tile.id)
+      )
+      .map(priorSpokenTile)
+  }));
+}
+
+export function migrateDefaultSpokenVocabulary(state, defaults) {
+  if (!Array.isArray(state?.board?.boards)) return state;
+  let changed = false;
+  const boards = state.board.boards.map(board => {
+    if (state.board.syncMeta?.[board.id]?.isDeleted) return board;
+    const template = defaults.find(item => item.id === board.id);
+    if (!template || board.email !== template.email || !Array.isArray(board.tiles)) return board;
+
+    const revisedTiles = new Map();
+    const newTiles = [];
+    for (const tile of template.tiles) {
+      if (PAIN_SCALE_TILE_ID_SET.has(tile.id)) {
+        continue;
+      }
+      if (NEW_CARE_TILE_IDS.has(tile.id)) {
+        newTiles.push(tile);
+      } else if (tile.standaloneVocalization) {
+        revisedTiles.set(tile.id, {
+          previous: priorSpokenTile(tile),
+          vocalization: tile.vocalization
+        });
+      }
+    }
+
+    let tilesChanged = false;
+    const tiles = board.tiles.map(tile => {
+      const revision = revisedTiles.get(tile.id);
+      if (
+        !revision ||
+        (!isEqual(tile, revision.previous) &&
+          !isStockTileModuloColor(tile, revision.previous))
+      ) {
+        return tile;
+      }
+      tilesChanged = true;
+      return {
+        ...tile,
+        vocalization: revision.vocalization,
+        standaloneVocalization: true
+      };
+    });
+    const baseTemplateTiles = template.tiles.filter(
+      tile =>
+        !NEW_CARE_TILE_IDS.has(tile.id) && !PAIN_SCALE_TILE_ID_SET.has(tile.id)
+    );
+    // Append new cards only on unmodified, non-fixed stock boards.
+    if (
+      newTiles.length &&
+      !board.grid &&
+      !board.isFixed &&
+      tiles.length === baseTemplateTiles.length &&
+      (isEqual(tiles, baseTemplateTiles) ||
+        tiles.every((tile, idx) =>
+          isStockTileModuloColor(tile, baseTemplateTiles[idx])
+        ))
+    ) {
+      tiles.push(...newTiles.map(copy));
+      tilesChanged = true;
+    }
+    if (!tilesChanged) return board;
+    changed = true;
+    return { ...board, tiles };
+  });
+  return changed ? { ...state, board: { ...state.board, boards } } : state;
+}
 
 export function migrateReviewedDefaultGallery(state, defaultBoards) {
   if (!state?.board || !Array.isArray(state.board.boards)) return state;
@@ -57,7 +239,7 @@ export function migrateDefaultNurse(state, defaults) {
   if (
     !original ||
     original.labelKey !== 'symbol.peopleProfession.nurse' ||
-    original.backgroundColor !== 'rgb(255, 241, 118)'
+    !ALLOWED_NURSE_STOCK_BACKGROUNDS.has(original.backgroundColor)
   )
     return state;
   const fields = Object.keys(original).length;
@@ -86,7 +268,11 @@ export function migrateDefaultNurse(state, defaults) {
 }
 
 // Only extend untouched stock boards. Preserve custom layouts and deletions.
-export function migrateDownstairsAndColdDrink(state, defaults) {
+export function migrateDownstairsAndColdDrink(
+  state,
+  defaults,
+  currentDefaults = defaults
+) {
   const boards = state?.board?.boards;
   if (!Array.isArray(boards)) return state;
   const additions = new Map([
@@ -106,12 +292,26 @@ export function migrateDownstairsAndColdDrink(state, defaults) {
     const template = templateBeforeReview(
       defaults.find(item => item.id === board.id)
     );
-    const tile = template?.tiles.find(item => item.id === id);
-    if (
-      !tile ||
-      !isEqual(board.tiles, template.tiles.filter(item => item.id !== id))
-    )
-      return board;
+    const currentStock = Array.isArray(currentDefaults)
+      ? currentDefaults.find(item => item.id === board.id)
+      : null;
+    const matchesLegacyV4 =
+      template &&
+      areStockTilesModuloColor(
+        board.tiles,
+        template.tiles.filter(item => item.id !== id)
+      );
+    const matchesCurrentStock =
+      !matchesLegacyV4 &&
+      currentStock &&
+      areStockTilesModuloColor(
+        board.tiles,
+        currentStock.tiles.filter(item => item.id !== id)
+      );
+    const tile = matchesCurrentStock
+      ? currentStock.tiles.find(item => item.id === id)
+      : template?.tiles.find(item => item.id === id);
+    if (!tile || (!matchesLegacyV4 && !matchesCurrentStock)) return board;
     return { ...board, tiles: [...board.tiles, copy(tile)] };
   });
   if (updated.every((board, i) => board === boards[i])) return state;
@@ -120,11 +320,11 @@ export function migrateDownstairsAndColdDrink(state, defaults) {
 
 // Reconstruct the pre-review data without guessing from labels or translating
 // user content. A missing prior image identifies an addition, never a deletion.
-function templateBeforeReview(board, version = 6) {
+function templateBeforeReview(board, version = 6, updates = pictureUpdates) {
   if (!board) return board;
   const tiles = board.tiles.flatMap(tile => {
-    if (tile.id === MEDICAL_LINK_ID) return [];
-    const update = pictureUpdates[tile.id];
+    if (version <= 11 && tile.id === MEDICAL_LINK_ID) return [];
+    const update = updates[tile.id];
     if (!update || (update.version || 6) < version) return [tile];
     if (!update.previous) return [];
     const original = { ...tile, image: update.previous };
@@ -135,7 +335,64 @@ function templateBeforeReview(board, version = 6) {
   return { ...board, tiles };
 }
 
-export function migrateReviewedPictures(state, defaults, version = 6) {
+const STOCK_LEGACY_BUTTON_BACKGROUNDS = new Set([
+  'rgb(255, 241, 118)',
+  '#fff176',
+  'rgb(255, 205, 210)',
+  '#ffcdd2',
+  '#ffffff',
+  ''
+]);
+const STOCK_PASTEL_BUTTON_BACKGROUNDS = new Set([
+  '#fce4f0',
+  '#fadad8',
+  '#dcf2e1',
+  '#e2eefb',
+  '#f4f5f2',
+  '#fde8d0',
+  '#faf3c0',
+  '#ede4fa'
+]);
+
+function normalizeButtonBackgroundKey(bg) {
+  return bg === undefined || bg === null ? '' : String(bg).trim().toLowerCase();
+}
+
+function isStockButtonBackground(bg) {
+  const key = normalizeButtonBackgroundKey(bg);
+  return (
+    STOCK_LEGACY_BUTTON_BACKGROUNDS.has(key) ||
+    STOCK_PASTEL_BUTTON_BACKGROUNDS.has(key)
+  );
+}
+
+function matchesStockTileForPictureReview(original, tile, version) {
+  if (isEqual(original, tile)) return true;
+  if (
+    version < 15 ||
+    !original ||
+    !tile ||
+    Boolean(original.loadBoard) ||
+    Boolean(tile.loadBoard)
+  ) {
+    return false;
+  }
+  if (
+    !isStockButtonBackground(original.backgroundColor) ||
+    !isStockButtonBackground(tile.backgroundColor)
+  ) {
+    return false;
+  }
+  const { backgroundColor: _origBg, ...origRest } = original;
+  const { backgroundColor: _tileBg, ...tileRest } = tile;
+  return isEqual(origRest, tileRest);
+}
+
+export function defaultsBeforeWave10Pictures(defaults) {
+  return defaults.map(board => templateBeforeReview(board, 15));
+}
+
+export function migrateReviewedPictures(state, defaults, version = 6, updates = pictureUpdates) {
   const boards = state?.board?.boards;
   if (!Array.isArray(boards)) return state;
   const updated = boards.map(board => {
@@ -145,27 +402,45 @@ export function migrateReviewedPictures(state, defaults, version = 6) {
     )
       return board;
     const current = defaults.find(item => item.id === board.id);
-    const template = version < 9 ? templateBeforeReview(current, 9) : current;
+    const template = templateBeforeReview(current, Math.max(9, version + 1), updates);
     const applies = id =>
-      pictureUpdates[id] && (pictureUpdates[id].version || 6) === version;
+      updates[id] && (updates[id].version || 6) === version;
     if (!template || !template.tiles.some(tile => applies(tile.id)))
       return board;
-    const previous = templateBeforeReview(template);
+    const previous = templateBeforeReview(template, version, updates);
     if (
       version === 6 &&
       !board.grid &&
       !board.isFixed &&
-      isEqual(board.tiles, previous.tiles)
+      areStockTilesModuloColor(board.tiles, previous.tiles)
     ) {
       return { ...board, tiles: copy(template.tiles) };
     }
-    // Even on rearranged boards only replace a byte-for-byte stock tile.
+    // Even on rearranged boards only replace a byte-for-byte stock tile
+    // (or v14 stock pastel variant when upgrading to v15).
     // Never append to a custom layout, restore a deletion or touch the draft.
     const tiles = board.tiles.map(tile => {
-      if (!applies(tile?.id) || !pictureUpdates[tile.id].previous) return tile;
+      if (!applies(tile?.id) || !updates[tile.id].previous) return tile;
       const original = previous.tiles.find(item => item.id === tile.id);
-      if (!isEqual(original, tile)) return tile;
-      return copy(template.tiles.find(item => item.id === tile.id));
+      if (
+        !isStockTileModuloColor(tile, original) &&
+        !matchesStockTileForPictureReview(original, tile, version)
+      ) {
+        return tile;
+      }
+      const replacement = copy(template.tiles.find(item => item.id === tile.id));
+      if (
+        version >= 15 &&
+        STOCK_PASTEL_BUTTON_BACKGROUNDS.has(
+          normalizeButtonBackgroundKey(tile.backgroundColor)
+        ) &&
+        !STOCK_PASTEL_BUTTON_BACKGROUNDS.has(
+          normalizeButtonBackgroundKey(replacement.backgroundColor)
+        )
+      ) {
+        replacement.backgroundColor = tile.backgroundColor;
+      }
+      return replacement;
     });
     return tiles.every((tile, i) => tile === board.tiles[i])
       ? board
@@ -191,7 +466,10 @@ export function migrateConfirmedPictureChoices(state, defaults) {
     row.map(id => (id === tileId ? null : id))
   );
   const priorGrid = { ...stock.grid, order };
-  if (!isEqual(board.tiles, tiles) || !isEqual(board.grid, priorGrid))
+  if (
+    !areStockTilesModuloColor(board.tiles, tiles) ||
+    !isEqual(board.grid, priorGrid)
+  )
     return migrated;
   return {
     ...migrated,
@@ -221,17 +499,21 @@ export function migrateDefaultMedicalLink(state, defaults) {
     return state;
   const home = boards.find(board => board.id === stock.id);
   if (!home || home.grid || home.isFixed) return state;
-  const previousTiles = stock.tiles.filter(tile => tile.id !== MEDICAL_LINK_ID);
-  const versionNineTiles = previousTiles.map(tile =>
-    tile.id === 'pi-home-want'
-      ? { ...tile, communicationSynonyms: '想要,需要' }
-      : tile
-  );
-  if (
-    !isEqual(home.tiles, versionNineTiles) &&
-    !isEqual(home.tiles, previousTiles)
-  )
-    return state;
+  const matchesStockBeforeLink = [
+    templateBeforeReview(stock, 11).tiles,
+    stock.tiles.filter(tile => tile.id !== MEDICAL_LINK_ID)
+  ].some(tiles => {
+    const previousTiles = tiles.map(tile =>
+      tile.id === 'pi-home-want'
+        ? { ...tile, communicationSynonyms: '想要,需要' }
+        : tile
+    );
+    return (
+      areStockTilesModuloColor(home.tiles, tiles) ||
+      areStockTilesModuloColor(home.tiles, previousTiles)
+    );
+  });
+  if (!matchesStockBeforeLink) return state;
   return {
     ...state,
     board: {
@@ -239,6 +521,339 @@ export function migrateDefaultMedicalLink(state, defaults) {
       boards: boards.map(board =>
         board === home ? { ...board, tiles: copy(stock.tiles) } : board
       )
+    }
+  };
+}
+
+export function migrateDefaultBodyLink(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards)) return state;
+
+  const stock = defaults.find(board => board.id === 'SkmWY6DhwpW');
+  const link = stock?.tiles.find(tile => tile.id === 'tyj-medical-body-entry-v1');
+  if (!link || state.board.syncMeta?.[stock.id]?.isDeleted ||
+      state.board.syncMeta?.[link.loadBoard]?.isDeleted ||
+      !boards.some(board => board.id === link.loadBoard)) {
+    return state;
+  }
+
+  const medical = boards.find(board => board.id === stock.id);
+  const previousTiles = stock.tiles.filter(tile => tile.id !== link.id);
+  if (!medical || medical.email !== stock.email || medical.grid || medical.isFixed ||
+      !areStockTilesModuloColor(medical.tiles, previousTiles)) {
+    return state;
+  }
+
+  return {
+    ...state,
+    board: {
+      ...state.board,
+      boards: boards.map(board =>
+        board === medical ? { ...board, tiles: [copy(link), ...medical.tiles] } : board
+      )
+    }
+  };
+}
+
+function areStockTilesModuloColor(tiles, stockTiles) {
+  return (
+    Array.isArray(tiles) &&
+    Array.isArray(stockTiles) &&
+    tiles.length === stockTiles.length &&
+    tiles.every((tile, index) =>
+      isStockTileModuloColor(tile, stockTiles[index])
+    )
+  );
+}
+
+function isStockTileModuloColor(tile, stockTile) {
+  if (!tile || !stockTile || tile.id !== stockTile.id) return false;
+  const isFolder = Boolean(stockTile.loadBoard);
+  if (Boolean(tile.loadBoard) !== isFolder) return false;
+
+  const bg = tile.backgroundColor === undefined || tile.backgroundColor === null
+    ? ''
+    : String(tile.backgroundColor).trim();
+  const allowedBg = isFolder
+    ? LEGACY_STOCK_FOLDER_BACKGROUNDS.has(bg) || bg === stockTile.backgroundColor
+    : LEGACY_STOCK_BUTTON_BACKGROUNDS.has(bg) || bg === stockTile.backgroundColor;
+  if (!allowedBg) return false;
+
+  const normalizedTile = { ...tile };
+  const normalizedStock = { ...stockTile };
+  delete normalizedTile.backgroundColor;
+  delete normalizedStock.backgroundColor;
+
+  if (
+    tile.id === LINK_ID &&
+    normalizedTile.image === '/symbols/arasaac/reviewed-common/38057.png'
+  ) {
+    normalizedTile.image = normalizedStock.image;
+  }
+
+  return isEqual(normalizedTile, normalizedStock);
+}
+
+export function migrateDefaultBodyPainScale(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards)) return state;
+  const bodyBoardId = 'rJ3FTw2D6b';
+  if (state.board.syncMeta?.[bodyBoardId]?.isDeleted) return state;
+
+  const stock = (Array.isArray(defaults) ? defaults : []).find(
+    item => item && item.id === bodyBoardId
+  );
+  const board = boards.find(item => item && item.id === bodyBoardId);
+  if (
+    !stock ||
+    !board ||
+    board.grid ||
+    board.isFixed ||
+    board.email !== stock.email ||
+    !Array.isArray(board.tiles) ||
+    board.tiles.some(tile => PAIN_SCALE_TILE_ID_SET.has(tile?.id))
+  ) {
+    return state;
+  }
+
+  const painTiles = stock.tiles.filter(tile => PAIN_SCALE_TILE_ID_SET.has(tile.id));
+  if (!painTiles.length) return state;
+
+  const stockBaseTiles = stock.tiles.filter(
+    tile => !PAIN_SCALE_TILE_ID_SET.has(tile.id)
+  );
+  if (board.tiles.length !== stockBaseTiles.length) return state;
+
+  const stockById = new Map(stockBaseTiles.map(tile => [tile.id, tile]));
+  const seenIds = new Set();
+  for (const tile of board.tiles) {
+    const stockTile = stockById.get(tile?.id);
+    if (!stockTile || seenIds.has(tile.id) || !isStockTileModuloColor(tile, stockTile)) {
+      return state;
+    }
+    seenIds.add(tile.id);
+  }
+
+  const anchorIndex = board.tiles.findIndex(tile => tile.id === 'H15lXC96m9Yb');
+  if (anchorIndex < 0) return state;
+
+  const nextTiles = [
+    ...board.tiles.slice(0, anchorIndex + 1),
+    ...painTiles.map(copy),
+    ...board.tiles.slice(anchorIndex + 1)
+  ];
+
+  return {
+    ...state,
+    board: {
+      ...state.board,
+      boards: boards.map(item =>
+        item === board ? { ...board, tiles: nextTiles } : item
+      )
+    }
+  };
+}
+
+export function migrateDefaultPastelColorScheme(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards) || !Array.isArray(defaults)) return state;
+
+  const stockBoardsById = new Map(defaults.map(item => [item.id, item]));
+  let anyBoardChanged = false;
+
+  const nextBoards = boards.map(board => {
+    if (
+      !board ||
+      !Array.isArray(board.tiles) ||
+      state.board.syncMeta?.[board.id]?.isDeleted
+    ) {
+      return board;
+    }
+    const stock = stockBoardsById.get(board.id);
+    if (!stock || board.email !== stock.email) return board;
+
+    const stockTilesById = new Map(stock.tiles.map(tile => [tile.id, tile]));
+    let tilesChanged = false;
+
+    const nextTiles = board.tiles.map(tile => {
+      const stockTile = stockTilesById.get(tile?.id);
+      if (!stockTile || !isStockTileModuloColor(tile, stockTile)) {
+        return tile;
+      }
+      const nextImage =
+        tile.id === LINK_ID &&
+        tile.image === '/symbols/arasaac/reviewed-common/38057.png'
+          ? stockTile.image
+          : tile.image;
+      if (
+        tile.backgroundColor === stockTile.backgroundColor &&
+        nextImage === tile.image
+      ) {
+        return tile;
+      }
+      tilesChanged = true;
+      return {
+        ...tile,
+        image: nextImage,
+        backgroundColor: stockTile.backgroundColor
+      };
+    });
+
+    if (!tilesChanged) return board;
+    anyBoardChanged = true;
+    return { ...board, tiles: nextTiles };
+  });
+
+  if (!anyBoardChanged) return state;
+  return {
+    ...state,
+    board: {
+      ...state.board,
+      boards: nextBoards
+    }
+  };
+}
+
+export function migrateIceWaterCard(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards) || !Array.isArray(defaults)) return state;
+  const drinksBoardId = 'HJmKTw2vT-';
+  if (state.board.syncMeta?.[drinksBoardId]?.isDeleted) return state;
+
+  const stock = defaults.find(item => item && item.id === drinksBoardId);
+  const board = boards.find(item => item && item.id === drinksBoardId);
+  if (
+    !stock ||
+    !board ||
+    board.grid ||
+    board.isFixed ||
+    board.email !== stock.email ||
+    !Array.isArray(board.tiles) ||
+    board.tiles.some(tile => tile && tile.id === 'tuyujia-builtin-ice-water')
+  ) {
+    return state;
+  }
+
+  const iceTile = stock.tiles.find(
+    tile => tile && tile.id === 'tuyujia-builtin-ice-water'
+  );
+  const stockBaseTiles = stock.tiles.filter(
+    tile => tile && tile.id !== 'tuyujia-builtin-ice-water'
+  );
+  if (!iceTile || !areStockTilesModuloColor(board.tiles, stockBaseTiles)) {
+    return state;
+  }
+
+  const coldIdx = board.tiles.findIndex(
+    tile => tile && tile.id === 'tuyujia-builtin-cold-water'
+  );
+  if (coldIdx < 0) return state;
+
+  const nextTiles = [
+    ...board.tiles.slice(0, coldIdx + 1),
+    copy(iceTile),
+    ...board.tiles.slice(coldIdx + 1)
+  ];
+  return {
+    ...state,
+    board: {
+      ...state.board,
+      boards: boards.map(item =>
+        item === board ? { ...board, tiles: nextTiles } : item
+      )
+    }
+  };
+}
+
+export function migrateDefaultClinicPack(state, defaults) {
+  const boards = state?.board?.boards;
+  if (!Array.isArray(boards) || !Array.isArray(defaults)) return state;
+  const isDeleted = id => Boolean(state.board.syncMeta?.[id]?.isDeleted);
+  if (isDeleted(CLINIC_PACK_BOARD_ID)) return state;
+
+  const clinicTemplate = defaults.find(
+    board => board && board.id === CLINIC_PACK_BOARD_ID
+  );
+  if (!clinicTemplate) return state;
+
+  const stockRoot = defaults.find(board => board && board.id === 'root');
+  const rootLink = stockRoot?.tiles?.find(
+    tile => tile && tile.id === CLINIC_PACK_ROOT_LINK_ID
+  );
+  const rootBaseTiles = stockRoot?.tiles?.filter(
+    tile => tile && tile.id !== CLINIC_PACK_ROOT_LINK_ID
+  );
+
+  const stockMedical = defaults.find(
+    board => board && board.id === 'SkmWY6DhwpW'
+  );
+  const medicalLink = stockMedical?.tiles?.find(
+    tile => tile && tile.id === CLINIC_PACK_MEDICAL_LINK_ID
+  );
+  const medicalBaseTiles = stockMedical?.tiles?.filter(
+    tile => tile && tile.id !== CLINIC_PACK_MEDICAL_LINK_ID
+  );
+
+  let changed = false;
+  let linkedCount = 0;
+  const nextBoards = boards.map(board => {
+    if (!board || !Array.isArray(board.tiles)) return board;
+    if (board.isFixed || board.grid || isDeleted(board.id)) return board;
+
+    if (
+      board.id === 'root' &&
+      stockRoot &&
+      rootLink &&
+      board.email === stockRoot.email &&
+      !board.tiles.some(tile => tile && tile.id === CLINIC_PACK_ROOT_LINK_ID) &&
+      areStockTilesModuloColor(board.tiles, rootBaseTiles)
+    ) {
+      changed = true;
+      linkedCount += 1;
+      return { ...board, tiles: [...board.tiles, copy(rootLink)] };
+    }
+
+    if (
+      board.id === 'SkmWY6DhwpW' &&
+      stockMedical &&
+      medicalLink &&
+      board.email === stockMedical.email &&
+      !board.tiles.some(
+        tile => tile && tile.id === CLINIC_PACK_MEDICAL_LINK_ID
+      ) &&
+      areStockTilesModuloColor(board.tiles, medicalBaseTiles)
+    ) {
+      changed = true;
+      linkedCount += 1;
+      const bodyIdx = board.tiles.findIndex(
+        tile => tile && tile.id === 'tyj-medical-body-entry-v1'
+      );
+      const insertAt = bodyIdx >= 0 ? bodyIdx + 1 : 0;
+      const nextTiles = [
+        ...board.tiles.slice(0, insertAt),
+        copy(medicalLink),
+        ...board.tiles.slice(insertAt)
+      ];
+      return { ...board, tiles: nextTiles };
+    }
+
+    return board;
+  });
+
+  if (
+    linkedCount > 0 &&
+    !boards.some(board => board && board.id === CLINIC_PACK_BOARD_ID)
+  ) {
+    changed = true;
+    nextBoards.push(copy(clinicTemplate));
+  }
+
+  if (!changed) return state;
+  return {
+    ...state,
+    board: {
+      ...state.board,
+      boards: nextBoards
     }
   };
 }

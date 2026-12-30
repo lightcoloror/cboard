@@ -183,3 +183,13 @@ test('global cancel also settles an active speech without waiting for the device
   await flush();
   expect(audios).toHaveLength(0);
 });
+
+test('a phrase with a private photo speaks without forwarding its caption to analytics', async () => {
+  wrapper.setProps({ output: [{ id: 'a', label: '杯子', scope: 'device-private' }] });
+  const task = wrapper.instance().play();
+  await flush();
+  expect(props.speak).toHaveBeenCalledTimes(1);
+  expect(props.clickOutput).not.toHaveBeenCalled();
+  callbacks[0]();
+  await task;
+});

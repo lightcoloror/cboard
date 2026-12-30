@@ -214,9 +214,14 @@ describe('patient collaboration home', () => {
     wrapper.update();
     const panel = wrapper.find(CommunicationSupportPanel);
     expect(panel).toHaveLength(1);
-    expect(panel.prop('boards')).toHaveLength(46);
+    expect(panel.prop('boards')).toHaveLength(48);
     expect(panel.prop('boards')[0]).toEqual(
       expect.objectContaining({ id: 'root' })
+    );
+    expect(panel.prop('boards')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'tuyujia-reviewed-common-v1' })
+      ])
     );
     expect(panel.prop('boards')[0].tiles).toEqual(
       expect.arrayContaining([expect.objectContaining({ label: '帮帮我' })])
@@ -513,6 +518,39 @@ describe('patient collaboration home', () => {
     wrapper.unmount();
   });
 
+  test.each(['denied context', 'denied list', 'removed profile', 'changed context'])(
+    'a second bootstrap response overrides a transport failure: %s',
+    async scenario => {
+      const previous = { id: 'first', familyId: 'family', relationship: { role: 'patient' } };
+      localStorage.setItem('care-selection-v1:account', JSON.stringify(previous));
+      disk['care-list-v1:account'] = JSON.stringify({ profiles: [previous] });
+      const delayedPath = ['denied list', 'removed profile'].includes(scenario)
+        ? '/care/profiles' : '/care/context';
+      let complete;
+      const pending = new Promise((resolve, reject) => {
+        complete = () => {
+          if (scenario.startsWith('denied')) reject(Object.assign(new Error('denied'), { status: 403 }));
+          else resolve(scenario === 'removed profile' ? [] : { selectedProfileId: 'changed' });
+        };
+      });
+      runtime.request.mockImplementation(path => path === delayedPath
+        ? pending : Promise.reject(new Error('network unavailable')));
+      let wrapper;
+      await act(async () => {
+        wrapper = mount(<CareHome />);
+        await flush();
+      });
+      try {
+        const openedWhilePending = wrapper.update().find(CommunicationSupportPanel).length;
+        await act(async () => { complete(); await flush(); });
+        expect(openedWhilePending).toBe(0);
+        expect(wrapper.update().find(CommunicationSupportPanel)).toHaveLength(0);
+        expect(runtime.selectProfile).not.toHaveBeenCalled();
+        expect(runtime.request).toHaveBeenCalledTimes(2);
+      } finally { wrapper.unmount(); }
+    }
+  );
+
   test('restores the current account profile list and switches cached content while offline', async () => {
     const profiles = ['a', 'b'].map(id => ({
       id,
@@ -556,6 +594,9 @@ describe('patient collaboration home', () => {
     });
     wrapper.update();
     expect(wrapper.text()).toContain('only-a');
+    // A network timeout while restoring the previous selection must not
+    // trigger a second timeout (or a stale context PUT) before rendering.
+    expect(runtime.selectProfile).not.toHaveBeenCalled();
     await act(async () => {
       wrapper
         .find('button')
@@ -578,6 +619,7 @@ describe('patient collaboration home', () => {
     });
     wrapper.update();
     expect(wrapper.text()).toContain('only-b');
+    expect(runtime.selectProfile).toHaveBeenCalledWith(profiles[1]);
     expect(wrapper.text()).not.toContain('only-a');
     expect(runtime.selectProfile).toHaveBeenLastCalledWith(profiles[1]);
     wrapper.unmount();
@@ -707,6 +749,28 @@ describe('patient collaboration home', () => {
     });
     expect(runtime.changeSpeechRate).toHaveBeenCalledWith(0.8);
     expect(runtime.request).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  test.each([
+    ['AbortError', { error: true, reason: 'stopped' }],
+    [
+      'Error',
+      {
+        error: true,
+        reason: 'provider',
+        message: '播报失败，请使用文字与图片表达。'
+      }
+    ]
+  ])('Care reports %s once to callback and fire-and-forget speech callers', async (name, event) => {
+    const wrapper = await render('patient');
+    const play = wrapper.find(CommunicationSupportPanel).prop('onSpeak');
+    const done = jest.fn();
+    const failure = Object.assign(new Error('synthetic playback failure'), { name });
+    runtime.speakExpression.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure);
+    await expect(play('喝水', done)).resolves.toEqual(event);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(event);
+    await expect(play('喝水')).resolves.toEqual(event);
     wrapper.unmount();
   });
   test('same-profile local recordings survive a projection and remount while cloud deletions stay deleted', async () => {

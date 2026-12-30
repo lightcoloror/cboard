@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="输液">
+  <title>输液</title>
+  <!-- Simplified short IV pole & top hook -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="20" y1="116" x2="20" y2="18"/>
+    <line x1="10" y1="116" x2="32" y2="116"/>
+    <path d="M20 18 L52 18 C55 18 56 21 54 24"/>
+  </g>
+  <!-- Inverted rounded IV fluid bag (zero drug label/text) -->
+  <g stroke="#1A1A1A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Hanging tab eyelet -->
+    <rect x="46" y="19" width="12" height="9" rx="4" fill="#CBD5E1" stroke-width="3.2"/>
+    <!-- Bag outline -->
+    <rect x="33" y="27" width="38" height="44" rx="11" fill="#E2EEFB"/>
+    <!-- Calm sky-blue fluid level -->
+    <path d="M36 46 C44 43 60 49 68 45 L68 59 C68 64 64 68 59 68 L45 68 C40 68 36 64 36 59 Z" fill="#7CC4F5" stroke="none"/>
+    <path d="M36 46 C44 43 60 49 68 45" fill="none" stroke="#2B6CB0" stroke-width="2.6"/>
+    <!-- Subtle measurement ticks (no text/numbers) -->
+    <line x1="39" y1="36" x2="45" y2="36" stroke-width="2.6"/>
+    <line x1="39" y1="45" x2="44" y2="45" stroke-width="2.6"/>
+    <line x1="39" y1="54" x2="45" y2="54" stroke-width="2.6"/>
+    <!-- Bottom outlet port -->
+    <rect x="48" y="70" width="8" height="6" rx="1.5" fill="#94A3B8" stroke-width="3"/>
+  </g>
+  <!-- Small drip chamber with one blue teardrop -->
+  <g stroke="#1A1A1A" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="46" y="76" width="12" height="19" rx="5" fill="#E2EEFB"/>
+    <path d="M52 80 C52 80 48.5 85.2 48.5 87.5 C48.5 89.6 50.1 91 52 91 C53.9 91 55.5 89.6 55.5 87.5 C55.5 85.2 52 80 52 80 Z" fill="#2B6CB0" stroke="none"/>
+  </g>
+  <!-- Soft curved IV tubing leading to hand -->
+  <path d="M52 95 C52 114 68 118 76 105 C80 99 84 95 92 95" fill="none" stroke="#1A1A1A" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M52 95 C52 114 68 118 76 105 C80 99 84 95 92 95" fill="none" stroke="#E2EEFB" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Simplified resting back of hand with beige fixation patch -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M118 86 L92 86 C85 86 79 90 78 96 C77 101 81 106 88 106 L118 106 Z" fill="#F5CFA6"/>
+    <!-- Gentle thumb contour -->
+    <path d="M98 106 C93 111 87 111 83 107" fill="none" stroke-width="3.2"/>
+    <!-- Soft cream fixation dressing patch securing tube -->
+    <rect x="86" y="88" width="16" height="14" rx="3" fill="#F7F1E3" stroke-width="3"/>
+    <circle cx="94" cy="95" r="2.2" fill="#2B6CB0" stroke="none"/>
+  </g>
+</svg>

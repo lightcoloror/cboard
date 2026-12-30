@@ -128,3 +128,31 @@ test('selects cards in manual order, permits repeated words, and supports undo',
   expect(wrapper.prop('output')).toEqual([water]);
   wrapper.unmount();
 });
+
+test('keeps the text directory closed and preserves folder ancestry and output', () => {
+  const water = { id: 'water', label: '水', image: '/symbols/water.svg' };
+  const folder = (id, label) => ({ id, label, loadBoardId: id, image: '/symbols/folder.svg' });
+  const boards = [
+    { id: 'root', name: '首页', tiles: [folder('food', '饮食')] },
+    { id: 'food', name: '饮食', tiles: [folder('drink', '饮品')] },
+    { id: 'drink', name: '饮品', tiles: [water] }
+  ];
+  const apply = jest.fn();
+  const jump = jest.fn();
+  const wrapper = mount(<CareExpressionBoard boards={boards} activeBoardId="root"
+    clarificationMode output={[water]} onApplyOutput={apply} onJumpBoard={jump} />);
+  expect(wrapper.find('details').prop('open')).toBeUndefined();
+  wrapper.find('button[aria-label="选择图卡：饮食"]').simulate('click');
+  wrapper.setProps({ activeBoardId: 'food' });
+  wrapper.find('button[aria-label="选择图卡：饮品"]').simulate('click');
+  wrapper.setProps({ activeBoardId: 'drink' });
+  wrapper.find('button[aria-label="选择图卡：水"]').simulate('click');
+  wrapper.setProps({ output: [water, water] });
+  wrapper.find('button').filterWhere(node => node.text() === '返回上一级图片目录').simulate('click');
+  wrapper.setProps({ activeBoardId: 'food' });
+  wrapper.find('button').filterWhere(node => node.text() === '返回图片目录首页').simulate('click');
+  expect(jump.mock.calls.map(([id]) => id)).toEqual(['food', 'drink', 'food', 'root']);
+  expect(apply.mock.calls).toEqual([[[water, water]]]);
+  expect(wrapper.text()).toContain('已选：水 · 水');
+  wrapper.unmount();
+});

@@ -102,6 +102,8 @@ export function updateLoggedUserLocation() {
 
       if (location) return;
       const userLocation = await APIGetAndUpdateLocation();
+      if (getState().app.userData?.authToken !== userData.authToken ||
+          getState().app.userData?.id !== id) return;
       if (userLocation) {
         dispatch(updateUserData({ ...userData, location: userLocation }));
         dispatch(updateIsInFreeCountry());
@@ -123,6 +125,8 @@ export function updateUserDataFromAPI() {
     try {
       const { id } = userData;
       const newUserData = await API.getUserData(id);
+      if (getState().app.userData?.authToken !== userData.authToken ||
+          getState().app.userData?.id !== id) return;
       dispatch(updateUserData({ ...userData, ...newUserData }));
 
       if (newUserData.settings?.speech?.elevenLabsApiKey) {

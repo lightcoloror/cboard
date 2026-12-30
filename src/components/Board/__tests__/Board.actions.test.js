@@ -1253,6 +1253,57 @@ describe('pushLocalChangesToApi', () => {
   });
 });
 
+describe('W20 offline pull', () => {
+  const property = require('../../../testProperty');
+  const reduce = require('../Board.reducer').default;
+  const generate = pick => Array.from({ length: 1 + pick(6) }, () => pick(4));
+
+  async function pull(state, manifest, edit = () => {}) {
+    const store = mockStore({ ...initialState, board: state });
+    const plan = classifyRemoteBoards(state.boards, manifest, state.syncMeta);
+    API.getBoardsByIds = jest.fn(async ids => {
+      edit();
+      return { data: ids.slice().reverse().map(id => ({ id, name: 'remote', tiles: [], lastEdited: '2021-01-01' })) };
+    });
+    await store.dispatch(actions.applyRemoteChangesToState(plan));
+    return store.getActions().reduce(reduce, state);
+  }
+
+  it('merges each ID once across duplicates, permutations and replay', () =>
+    property(20103, 64, generate, async trace => {
+      const manifest = trace.map(n => ({ id: String(n).padStart(24, '0'), lastEdited: '2020-01-01' }));
+      const empty = { ...initialState.board, boards: [], syncMeta: {} };
+      const first = await pull(empty, manifest);
+      const second = await pull(first, manifest.slice().reverse());
+      const expected = [...new Set(manifest.map(b => b.id))].sort();
+      for (const state of [first, second]) {
+        expect(state.boards.map(b => b.id).sort()).toEqual(expected);
+      }
+    }));
+
+  it('preserves pending short-ID additions even on a newer remote collision', () =>
+    property(20104, 64, generate, async trace => {
+      const local = { id: 'local0', name: 'offline', tiles: [], lastEdited: '2020-01-01' };
+      const state = { ...initialState.board, boards: [local],
+        syncMeta: { local0: { status: types.SYNC_STATUS.PENDING } } };
+      const next = await pull(state, trace.map(n => ({ id: 'local' + n, lastEdited: '2021-01-01' })));
+      expect(next.boards.find(b => b.id === local.id)).toEqual(local);
+      expect(next.syncMeta.local0.status).toBe(types.SYNC_STATUS.PENDING);
+    }));
+
+  it('protects edits made while the body fetch is pending', () =>
+    property(20105, 64, generate, async trace => {
+      const ids = [...new Set(trace)].map(n => String(n).padStart(24, '0'));
+      const boards = ids.map(id => ({ id, name: 'before', lastEdited: '2020-01-01' }));
+      const state = { ...initialState.board, boards, syncMeta: {} };
+      const next = await pull(state, ids.map(id => ({ id, lastEdited: '2021-01-01' })), () => {
+        state.boards = boards.map(b => ({ ...b, name: 'edited' }));
+        state.syncMeta = Object.fromEntries(ids.map(id => [id, { status: types.SYNC_STATUS.PENDING }]));
+      });
+      expect(next.boards).toEqual(boards.map(b => ({ ...b, name: 'edited' })));
+    }));
+});
+
 describe('applyRemoteChangesToState', () => {
   it('should fetch full bodies in one request and dispatch addBoards for new remote boards', async () => {
     const API = require('../../../api/api').default;
@@ -1597,6 +1648,26 @@ describe('syncBoards', () => {
     expect(
       dispatchedActions.find(a => a.type === types.SYNC_BOARDS_SUCCESS)
     ).toBeDefined();
+  });
+
+  it('W19 preserves an offline edit made during deletion confirmation', async () => {
+    const API = require('../../../api/api').default;
+    const id = '123456789012345678901234';
+    const board = {
+      ...initialState.board,
+      boards: [{ ...mockBoard, id, lastEdited: '2024-01-01T00:00:00Z' }],
+      syncMeta: { [id]: { status: types.SYNC_STATUS.SYNCED } }
+    };
+    const store = mockStore({ ...initialState, board });
+    API.getBoardsByIds = jest.fn(async () => {
+      board.syncMeta = { [id]: { status: types.SYNC_STATUS.PENDING } };
+      return { data: [] };
+    });
+    await store.dispatch(actions.syncBoards([]));
+    expect(API.getBoardsByIds).toHaveBeenCalledWith([id]);
+    expect(store.getActions().map(a => a.type)).not.toContain(
+      types.DELETE_API_BOARD_SUCCESS
+    );
   });
 
   it('should keep a deletion candidate when the confirmation response has an unexpected shape (PULL)', async () => {

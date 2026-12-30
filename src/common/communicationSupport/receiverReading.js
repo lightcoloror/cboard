@@ -1,3 +1,5 @@
+import { receiverWithdrawal } from './receiverSource';
+
 // Reading is a projection of confirmed source positions, never a new match.
 export const RECEIVER_READING_FALLBACK =
   '图片与原文暂时无法可靠分段，请保留整句，或请伙伴手动说短一点。';
@@ -46,4 +48,15 @@ export function buildReceiverReading(inputText, sequence = [], items = []) {
     } else merged.push(segment);
   });
   return { segments: merged, canSegment: merged.length > 1, reason: merged.length > 1 ? '' : '这句话保持整句展示，可请伙伴手动说短一点。' };
+}
+export function getReceiverRetraction(inputText, sequence, items) {
+  const correction = receiverWithdrawal(inputText);
+  if (!correction || !buildReceiverReading(inputText, sequence, items).canSegment) return null;
+  const sourceStart = Array.from(inputText).findIndex(point => !/\s/u.test(point));
+  const previous = sequence.findIndex(row => row.sourceSpan?.start === sourceStart + correction.preceding &&
+    row.originalToken === correction.previous);
+  const next = sequence.findIndex((row, index) => index > previous && row.originalToken === correction.next);
+  const id = word => 'tuyujia-builtin-' + (/[热熱]/u.test(word) ? 'hot' : 'cold') + '-water';
+  return items[previous]?.id === id(correction.previous) &&
+    items[next]?.id === id(correction.next) ? { previous, next } : null;
 }

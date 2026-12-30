@@ -40,6 +40,7 @@ const ICON_BY_NAME = {
   receive: VisibilityIcon,
   remove: DeleteOutlineIcon,
   replay: ReplayIcon,
+  repeat: ReplayIcon,
   right: ChevronRightIcon,
   save: StarBorderIcon,
   share: ShareIcon,
@@ -54,6 +55,7 @@ export default function PatientActionButton({
   label,
   ariaLabel,
   className,
+  actionIcon: ActionIconOverride,
   ...buttonProps
 }) {
   const definition = getPatientActionDefinition(action, {
@@ -62,7 +64,7 @@ export default function PatientActionButton({
   });
   if (!definition) return null;
 
-  const Icon = ICON_BY_NAME[definition.icon];
+  const Icon = ActionIconOverride || ICON_BY_NAME[definition.icon];
   return (
     <Button
       {...buttonProps}
@@ -80,7 +82,8 @@ PatientActionButton.propTypes = {
   action: PropTypes.oneOf(Object.values(PATIENT_ACTION_IDS)).isRequired,
   label: PropTypes.string,
   ariaLabel: PropTypes.string,
-  className: PropTypes.string
+  className: PropTypes.string,
+  actionIcon: PropTypes.elementType
 };
 
 PatientActionButton.defaultProps = {

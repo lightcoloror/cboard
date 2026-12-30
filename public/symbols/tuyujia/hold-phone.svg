@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>Hand holding a mobile phone</title>
+  <g stroke="#202a33" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#bad7ea" d="M5 58h16v22H5z"/>
+    <path fill="#e9ac7b" d="M21 59l13-8 12 2 19 8-1 12-19 8-24-4z"/>
+    <g transform="rotate(16 58 45)">
+      <rect x="43" y="12" width="31" height="62" rx="5" fill="#f6f8fa"/>
+      <rect x="48" y="20" width="21" height="41" rx="2" fill="#81bacf"/>
+      <path d="M56 66h5" fill="none"/>
+    </g>
+    <path fill="#e9ac7b" d="M25 58l14-12 12-1c6 0 7 8 1 10l-9 2-4 9"/>
+  </g>
+</svg>

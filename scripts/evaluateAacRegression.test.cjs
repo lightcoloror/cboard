@@ -64,4 +64,12 @@ test('frozen collection is explicitly a synthetic candidate, not independent cli
   assert.equal(corpora.frozen.evaluationRole, 'frozen-candidate');
   assert.match(corpora.frozen.scope, /not an independent blind test/);
   assert.throws(() => verifyFrozen(Buffer.from('{}')), /REQUIRES_NEW_VERSION/);
+  const frozen = JSON.stringify(corpora.frozen, null, 2) + '\n';
+  verifyFrozen(Buffer.from(frozen));
+  const changed = JSON.parse(frozen);
+  changed.cases[0].text += '。';
+  assert.throws(
+    () => verifyFrozen(Buffer.from(JSON.stringify(changed, null, 2) + '\n')),
+    /FROZEN_CORPUS_CHANGED_REQUIRES_NEW_VERSION/
+  );
 });

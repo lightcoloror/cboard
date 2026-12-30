@@ -35,7 +35,7 @@ export function careErrorMessage(error) {
     AI_REQUEST_STORAGE_UNAVAILABLE:
       '无法保存本次 AI 请求标识，已停止发送；请检查本机存储，本地沟通仍可使用。',
     AI_REQUEST_INPUT_CHANGED:
-      '该原句已有 AI 请求，但辅助词表或缺图信息已变化。已停止再次发送，避免重复调用；本地分词仍可使用，请联系支持人员核对原请求。',
+      '该原句已有 AI 请求，但辅助词表或缺图信息已变化。已停止再次发送，避免重复调用；基础配图仍可使用，请联系支持人员核对原请求。',
     USAGE_ID_REUSED:
       '该 AI 请求的内容或计费配置与原记录不一致，已停止执行；不会另建请求重复扣费，请联系支持人员核对。',
     AI_REQUEST_CONTEXT_CHANGED:
@@ -88,28 +88,50 @@ export function careErrorMessage(error) {
       '图片格式无法识别，已暂停此图片的自动上传；本地图片仍保留，请重新选择图片后重试。',
     MEDIA_CHECKSUM_MISMATCH:
       '图片校验失败，已暂停此图片的自动上传；本地图片仍保留，请重新选择图片后重试。',
+    MEDIA_ID_REUSED:
+      '图片编号已被占用，图片和关联修改已留在本机，其他留言可继续同步。',
     MEDIA_UPLOAD_PENDING_RECONCILIATION:
       '上传尚未完成，本地修改仍待同步。请稍后重试；若持续失败，请联系支持人员。',
     MEDIA_UPLOAD_RECONCILIATION_REQUIRED:
       '上传状态需要核对，系统已保留本地内容，请联系支持人员处理。',
     MEDIA_QUOTA_RECONCILIATION_REQUIRED:
       '家庭云存储额度状态需要核对，系统已保留本地内容，请联系支持人员处理。',
-    MEDIA_FILE_DELETED: '该云端媒体已删除，不能继续上传此版本。'
+    MEDIA_FILE_DELETED: '该云端媒体已删除，不能继续上传此版本。',
+    COMMUNICATION_AUTH_REQUIRED: '登录已失效，请重新登录；本地内容仍保留。',
+    COMMUNICATION_RATE_LIMIT_UNAVAILABLE:
+      '云端服务暂时不可用，请稍后重试；本地内容和待同步修改仍保留。',
+    COMMUNICATION_AI_TOKEN_QUOTA_UNAVAILABLE:
+      '云端服务暂时不可用，请稍后重试；本地内容和待同步修改仍保留。',
+    COMMUNICATION_ENHANCEMENT_GLOBAL_DAILY_LIMIT_EXCEEDED:
+      '今天的全站沟通增强额度已用完，请暂时使用本地功能。',
+    COMMUNICATION_AI_GLOBAL_DAILY_TOKEN_QUOTA_EXCEEDED:
+      '今天的全站沟通增强额度已用完，请暂时使用本地功能。',
+    AI_RESEGMENT_CONFIGURATION_INVALID:
+      '在线 AI 暂时不可用，请联系支持人员；本地沟通仍可使用。',
+    AI_SENTENCE_CONFIGURATION_INVALID:
+      '在线 AI 暂时不可用，请联系支持人员；本地沟通仍可使用。',
+    CARE_DISABLED: '云端协作服务暂未开启；本地内容仍可使用。',
+    CARE_NEXT_DISABLED: '云端协作服务暂未开启；本地内容仍可使用。'
   };
   if (messages[code]) return messages[code];
-  if (error?.status === 401 || error?.response?.status === 401)
-    return '登录已失效，请重新登录；本地内容仍保留。';
+  const status = Number(error?.status || error?.response?.status);
+  if (status === 401) return '登录已失效，请重新登录；本地内容仍保留。';
+  if (status === 503)
+    return '云端服务暂时不可用，请稍后重试；本地内容和待同步修改仍保留。';
+  if (status >= 500)
+    return '云端暂时无法完成此操作，请稍后重试；本地内容和待同步修改仍保留。';
   if (error?.errMsg?.includes('url not in domain list'))
     return '当前客户端未获准连接配置的云端地址，请联系管理员检查服务配置；本地内容仍保留。';
   if (
-    !error?.status &&
-    !error?.response?.status &&
-    [
-      'Failed to fetch',
-      'Network request failed',
-      'Load failed',
-      'NetworkError when attempting to fetch resource.'
-    ].includes(error?.message)
+    !status &&
+    (code === 'ERR_NETWORK' ||
+      [
+        'Failed to fetch',
+        'Network Error',
+        'Network request failed',
+        'Load failed',
+        'NetworkError when attempting to fetch resource.'
+      ].includes(error?.message))
   )
     return '暂时无法连接云端；本地内容可继续使用，待同步修改会在恢复连接后上传。';
   return error?.message || '暂时无法连接；本地修改保留，联网后可继续同步。';

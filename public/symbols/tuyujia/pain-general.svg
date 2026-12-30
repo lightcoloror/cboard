@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="我这里疼">
+  <title>我这里疼</title>
+  <!-- Neutral full-body standing figure (arms relaxed away from chest, zero cardiac bias) -->
+  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Head -->
+    <circle cx="48" cy="24" r="12.5" fill="#F5CFA6"/>
+    <!-- Calm simple face -->
+    <circle cx="44" cy="23" r="1.9" fill="#1A1A1A" stroke="none"/>
+    <circle cx="52" cy="23" r="1.9" fill="#1A1A1A" stroke="none"/>
+    <line x1="45" y1="29.5" x2="51" y2="29.5" stroke-width="2.6"/>
+    <!-- Neutral cream torso, shoulders, arms & legs -->
+    <path d="M31 44 C31 40 35 38 40 38 L56 38 C61 38 65 40 65 44 L76 68 C77 72 73 75 69 73 L61 59 L62 110 C62 115 53 115 53 110 L51 80 L45 80 L43 110 C43 115 34 115 34 110 L35 59 L27 73 C23 75 19 72 20 68 Z" fill="#F7F1E3"/>
+    <!-- Neutral calm midline separation -->
+    <line x1="35" y1="73" x2="61" y2="73" stroke-width="3.2"/>
+  </g>
+  <!-- Subtle generic candidate rings visible on head and knee (no chest marker) -->
+  <g fill="none" stroke="#475569" stroke-width="2.8" stroke-dasharray="4 4" stroke-linecap="round">
+    <circle cx="48" cy="24" r="17"/>
+    <circle cx="57" cy="95" r="9.5"/>
+  </g>
+  <!-- Active generic pain indicator burst placed cleanly beside the outer arm (away from chest) -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="88" cy="60" r="17.5" fill="#FADAD8" stroke="#B83232" stroke-width="3.6" stroke-dasharray="6 4"/>
+    <polygon points="88,43 92,52 102,48 97,57 107,61 97,65 101,75 91,69 87,79 84,69 75,74 79,64 69,60 79,56 75,47 84,52" fill="#E8A838" stroke="#1A1A1A" stroke-width="3"/>
+    <circle cx="88" cy="60" r="5" fill="#B83232" stroke="#1A1A1A" stroke-width="2.5"/>
+    <!-- Bold pointing arrow from outside emphasizing generic spot selection -->
+    <path d="M119 42 L106 50" fill="none" stroke="#B83232" stroke-width="5"/>
+    <polygon points="101,53 108,43 113,52" fill="#B83232" stroke="#1A1A1A" stroke-width="2.2"/>
+  </g>
+</svg>

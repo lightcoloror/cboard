@@ -430,6 +430,7 @@ function archiveMissingTokenResolution(record, assets) {
     createdAt: normalizeTimestamp(record.createdAt),
     updatedAt: normalizeTimestamp(record.updatedAt),
     resolvedPictogramId: pictogramId,
+    ...(record.destinationBoardId ? { destinationBoardId: record.destinationBoardId } : {}),
     resolvedPictogram: {
       id: pictogramId,
       label: normalizeText(pictogram.label) || normalizedToken,
@@ -458,7 +459,7 @@ function filterOrderingForScope(orderingState, scope, preferences) {
     }
   });
   return {
-    schemaVersion: orderingState.schemaVersion,
+    schemaVersion: 1,
     manualOrderByBoard: {},
     usageByTileKey
   };
@@ -702,6 +703,8 @@ export function normalizePictureLibraryArchiveManifest(value) {
         createdAt: normalizeTimestamp(record.createdAt),
         updatedAt: normalizeTimestamp(record.updatedAt),
         resolvedPictogramId: pictogramId,
+        ...(normalizeText(record.destinationBoardId)
+          ? { destinationBoardId: normalizeText(record.destinationBoardId) } : {}),
         resolvedPictogram: {
           id: pictogramId,
           label: normalizeText(pictogram.label) || normalizedToken,
@@ -922,7 +925,27 @@ function mergeOrdering(existing, imported, strategy) {
       : {
           ...archive.usageByTileKey,
           ...local.usageByTileKey
-        }
+        },
+    transitions: {
+      bigrams: importedWins
+        ? {
+            ...(local.transitions && local.transitions.bigrams),
+            ...(archive.transitions && archive.transitions.bigrams)
+          }
+        : {
+            ...(archive.transitions && archive.transitions.bigrams),
+            ...(local.transitions && local.transitions.bigrams)
+          },
+      trigrams: importedWins
+        ? {
+            ...(local.transitions && local.transitions.trigrams),
+            ...(archive.transitions && archive.transitions.trigrams)
+          }
+        : {
+            ...(archive.transitions && archive.transitions.trigrams),
+            ...(local.transitions && local.transitions.trigrams)
+          }
+    }
   });
 }
 

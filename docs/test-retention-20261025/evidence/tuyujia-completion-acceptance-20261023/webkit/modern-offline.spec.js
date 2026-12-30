@@ -5,7 +5,7 @@ import {once} from 'events';
 import {test,expect} from '../../../fork-cboard/cboard/node_modules/@playwright/test';
 import {installBrowserTtsHarness,dismissBoardTour,openCaregiverTools,waitForProductionServiceWorker} from '../../../fork-cboard/cboard/tests/offline/helpers/communicationSupport';
 import {createPersistentBrowserHarness} from './persistent-browser-harness.cjs';
-const modern=require('C:/Users/lightcolor/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const modern=require('playwright');
 test('modern WebKit production cache and photo restoration with owned origin stopped',async()=>{
  const h=createPersistentBrowserHarness({browserType:modern.webkit});const layers=[];const serverLog=[];let server,serverExited=false;let photo;
  async function stop(){if(!server||serverExited)return;const done=once(server,'exit');server.kill();await done;serverExited=true;}

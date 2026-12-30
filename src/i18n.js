@@ -5,6 +5,13 @@ import { alpha3ToAlpha2 } from 'i18n-iso-countries';
 import { APP_LANGS, DEFAULT_LANG } from './components/App/App.constants';
 import { EMPTY_VOICES } from './providers/SpeechProvider/SpeechProvider.constants';
 import reviewedZhCnAacMessages from './translations/zh-CN.aac-review.json';
+import zhCn from './translations/zh-CN.json';
+import enUs from './translations/en-US.json';
+
+const chinese = { ...zhCn, ...reviewedZhCnAacMessages };
+export function startupMessages(lang) {
+  return lang === 'zh-CN' ? chinese : enUs;
+}
 
 const splitLangRgx = /[_-]+/;
 
@@ -23,16 +30,9 @@ APP_LANGS.forEach(lang => {
 });
 
 export async function importTranslation(lang) {
+  if (lang === 'zh-CN' || lang === 'en-US') return startupMessages(lang);
   const importedMessages = await import(`./translations/${lang}.json`);
-
-  if (lang !== 'zh-CN') {
-    return importedMessages;
-  }
-
-  return {
-    ...(importedMessages.default || importedMessages),
-    ...reviewedZhCnAacMessages
-  };
+  return importedMessages.default || importedMessages;
 }
 
 export function stripRegionCode(lang) {

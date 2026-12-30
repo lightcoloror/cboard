@@ -5,6 +5,7 @@ import { importTranslation } from '../../../i18n';
 import { DEFAULT_LANG } from '../../../components/App/App.constants';
 import { setLangs } from '../LanguageProvider.actions';
 import languageProviderReducer from '../LanguageProvider.reducer';
+import { seeds } from '../../../testProperty';
 
 jest.mock('../../../i18n', () => ({
   ...jest.requireActual('../../../i18n'),
@@ -14,6 +15,39 @@ jest.mock('../../../i18n', () => ({
 beforeEach(() => {
   importTranslation.mockReset().mockResolvedValue({});
 });
+
+it('W21 renders the board while translations hang, fail or finish out of order', () =>
+  seeds(212100, 256, pick => Array.from({ length: 1 + pick(6) }, () => pick(4)), async trace => {
+    if (!trace.length) return;
+    const calls = [];
+    importTranslation.mockImplementation(lang => new Promise((resolve, reject) => {
+      calls.push({ lang, resolve, reject });
+    }));
+    const props = { setLangs: jest.fn(), changeLang: jest.fn(), showNotification: jest.fn() };
+    const wrapper = shallow(<LanguageProvider {...props} lang="zh-CN"><button>是</button></LanguageProvider>);
+    try {
+      const usable = () => expect(wrapper.find('button')).toHaveLength(1);
+      usable();
+      wrapper.setProps({ lang: 'fr-FR' });
+      usable();
+      wrapper.setProps({ lang: 'zh-CN' });
+      for (const step of trace) {
+        if (step === 0) calls[0].resolve({ word: 'old' });
+        if (step === 1) calls[1].reject(new Error('dropped chunk'));
+        if (step === 2) calls[2].resolve({ word: 'current' });
+        if (step === 3) calls[2].reject(new Error('dropped current chunk'));
+        await Promise.resolve();
+        await Promise.resolve();
+        wrapper.update();
+        usable();
+        expect(wrapper.prop('messages').word).not.toBe('old');
+      }
+      if (trace.includes(2) && (!trace.includes(3) || trace.indexOf(2) < trace.indexOf(3))) {
+        expect(wrapper.prop('messages').word).toBe('current');
+      }
+      if (!trace.includes(3)) expect(props.changeLang).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); }
+  }));
 
 it('renders without crashing', () => {
   const props = {

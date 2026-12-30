@@ -1,8 +1,10 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { inspectActionLabel } = require('../helpers/click-hit-area.cjs');
 const { persistAuthenticatedUser } = require('../../tests/offline/helpers/authentication.js');
-const { back, boardTile, button, check, enter, generate, input, mode, openBoard,
-  output, results, returnToParent, showInput, welcome } = require('../helpers/board-navigator.cjs');
+const { back, boardTile, button, check, clearSentence, enter, expandSentenceTools,
+  generate, input, mode, openBoard, openBoardMenu, openCandidates,
+  output, results, returnToParent, showInput } = require('../helpers/board-navigator.cjs');
 
 const wechat = 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile MicroMessenger/8.0.50';
 
@@ -31,8 +33,8 @@ async function hitInViewport(locator) {
   return locator.evaluate(node => {
     const rect = node.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-    return rect.x >= 0 && rect.y >= 0 && rect.right <= innerWidth &&
-      rect.bottom <= innerHeight && node.contains(hit);
+    return rect.x >= 0 && rect.y >= 0 && rect.right <= window.innerWidth &&
+      rect.bottom <= window.innerHeight && node.contains(hit);
   });
 }
 
@@ -61,24 +63,20 @@ async function collapsePatientTabs({ page, row, outputDir }) {
   await tapRootWater(page);
   await enter(page, '活动');
   const grid = page.locator('.Board__tiles');
-  const tabs = page.locator('.CommunicationSupportPanel__tabs');
-  const banner = page.locator('.WeChatGuidance__banner');
-  const expression = page.locator('#communication-expression-panel');
-  const expressionRegion = page.locator('.CommunicationSupportPanel__collapsibleExpression');
+  const board = page.locator('.Board');
+  const top = page.locator('.Board__zoneA');
+  const header = top.locator('.Board__auxiliaryContent');
   const bar = page.locator('.Board__output');
   const emergencyButton = button(page, '紧急求助');
-  const headers = page.locator('.CommunicationSupportPanel__collapsibleHeader');
-  const headerHeights = () => headers.evaluateAll(nodes => nodes.map(node => node.clientHeight));
-  const settleHeader = () => check.poll(() => headers.evaluateAll(nodes =>
-    nodes.every(node => node.getAnimations().every(animation => animation.playState !== 'running'))
-  )).toBe(true);
+  const menu = page.getByRole('button', { name: /^更多菜单/ });
+  const cue = page.getByRole('button', { name: /^展开顶栏/ });
   const layout = () => grid.evaluate(node => {
     const board = node.closest('.Board');
     const box = node.getBoundingClientRect();
     const tile = node.querySelector('.react-grid-item').getBoundingClientRect();
     return {
       gridHeight: node.clientHeight,
-      visibleHeight: Math.min(innerHeight, box.bottom) - Math.max(0, box.top),
+      visibleHeight: Math.min(window.innerHeight, box.bottom) - Math.max(0, box.top),
       scrollTop: node.scrollTop,
       maxTop: node.scrollHeight - node.clientHeight,
       tileHeight: tile.height,
@@ -92,93 +90,92 @@ async function collapsePatientTabs({ page, row, outputDir }) {
     await page.screenshot({ path: path.join(outputDir, file), animations: 'disabled' });
     return file;
   };
-  await check(tabs).toBeVisible();
-  await check(expression).toBeVisible();
-  for (const label of ['患者表达', '一起澄清', '编辑图卡', '确认或修改']) {
-    await check(expression.getByText(label, { exact: true })).toBeVisible();
-  }
-  if (await banner.count()) await check(banner).toBeVisible();
+  // The patient view has no secondary tab stack to dismiss. It must
+  // leave the output, back button and help at fixed, hittable positions.
+  await check(board).toHaveClass(/Board--simpleBar/);
+  await check(page.locator('.CommunicationSupportPanel__tabs')).toBeHidden();
+  await check(page.locator('.Board__zoneC')).toBeHidden();
+  await check(page.locator('.WeChatGuidance__banner')).toBeHidden();
   await check.poll(async () => (await layout()).scrollTop).toBe(0);
   await check.poll(() => grid.locator('.react-grid-item').evaluateAll(nodes => {
     const firstRow = nodes.slice(0, 3).map(node => node.getBoundingClientRect().top);
     return firstRow.length === 3 && firstRow.every(top => top === firstRow[0]);
   })).toBe(true);
-  await settleHeader();
   if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-    await check(headers.last()).toHaveCSS('transition-duration', '0s');
+    await check(top).toHaveCSS('transition-duration', '0s');
   }
-  const expandedHeaders = await headerHeights();
-  const expressionHeight = await expressionRegion.evaluate(node => node.clientHeight);
-  assert(expressionHeight >= 150, '患者表达区未进入视口高度测量');
   const before = await layout();
-  const emergencyBefore = await emergencyButton.boundingBox();
-  assert(before.maxTop > 80, '测试图板没有足够滚动内容');
+  assert(before.maxTop > 120, '测试图板没有足够滚动内容');
+  const pinned = [emergencyButton, menu, back(page), button(bar, '删一个')];
+  const positions = () => Promise.all(pinned.map(control => control.boundingBox()));
+  const initial = await positions();
+  for (const box of initial) assert(box.width >= 56 && box.height >= 56);
   row.beforeScreenshot = await screenshot('before');
-
-  await swipeTiles(page, grid, 90);
-  await check(tabs).toBeHidden();
-  await check(banner).toBeHidden();
-  await check(expression).toBeHidden();
-  await check.poll(headerHeights).toEqual([0, 0, 0]);
-  await check.poll(async () => (await layout()).visibleHeight).toBeGreaterThan(before.visibleHeight + 200);
+  await swipeTiles(page, grid, 110);
+  await check.poll(async () => (await layout()).scrollTop).toBeGreaterThan(32);
+  await check(board).not.toHaveClass(/Board--auxiliaryCollapsed/);
   const after = await layout();
-  assert(after.scrollTop > 32);
-  const headerHeight = expandedHeaders.reduce((sum, height) => sum + height, 0);
-  assert(Math.abs(after.visibleHeight - before.visibleHeight - headerHeight) <= 2,
-    '图卡视口增量与收起区域高度不符');
-  assert.equal(after.tileHeight, before.tileHeight, '收起顶栏改变了图卡高度');
-  assert.equal(after.tileWidth, before.tileWidth, '收起顶栏改变了图卡宽度');
-  assert.equal(after.boardTop, 0);
   assert.deepEqual(after.horizontalOverflow, [0, 0, 0]);
-  assert.deepEqual(await emergencyButton.boundingBox(), emergencyBefore,
-    '收起微信引导条或 Tab 时紧急求助按钮发生位移');
-  for (const control of [emergencyButton, back(page), button(bar, '退格'), button(bar, '清空')]) {
-    assert.equal(await hitInViewport(control), true, '收起后常驻控件被遮挡或移出视口');
+  assert.equal(after.boardTop, 0);
+  assert.equal(after.visibleHeight, before.visibleHeight);
+  assert.equal(after.tileHeight, before.tileHeight);
+  assert.equal(after.tileWidth, before.tileWidth);
+  assert.deepEqual(await positions(), initial);
+  for (const control of [...pinned, output(page).first()]) {
+    assert.equal(await hitInViewport(control), true, '常驻控件被遮挡或移出视口');
   }
-  assert.equal(await hitInViewport(output(page).first()), true, '已选图卡不可见');
+  await check(output(page)).toHaveText(['我要喝水']);
   row.afterScreenshot = await screenshot('after');
-  row.scrollCollapse = { before, after, expressionHeight, gainedPx: after.visibleHeight - before.visibleHeight };
-  const pinned = [emergencyButton, back(page), bar];
-  const pinnedBefore = await Promise.all(pinned.map(control => control.boundingBox()));
-  await grid.evaluate(node => { node.scrollTop += 30; });
-  await check.poll(async () => (await layout()).scrollTop).toBeGreaterThan(after.scrollTop);
-  assert.deepEqual(await Promise.all(pinned.map(control => control.boundingBox())), pinnedBefore);
-
-  await swipeTiles(page, grid, -44);
-  await check(tabs).toBeVisible();
-  await check(expression).toBeVisible();
-  await check.poll(headerHeights).toEqual(expandedHeaders);
-  assert((await layout()).scrollTop > 8, '下滑应在回到顶部前恢复 Tab');
-
-  await grid.evaluate(node => { node.scrollTop += 90; });
-  await check(tabs).toBeHidden();
+  row.patientScroll = { before, after };
   await emergencyButton.tap();
   const dialog = page.getByRole('dialog', { name: '紧急求助' });
   await check(dialog).toBeVisible();
   await button(dialog, '返回沟通').tap();
   await check(dialog).toBeHidden();
-  await check(tabs).toBeVisible();
-  await check(expression).toBeVisible();
+  await check(output(page)).toHaveText(['我要喝水']);
 
-  await grid.evaluate(node => { node.scrollTop += 90; });
-  await check(tabs).toBeHidden();
+  // Opting in to the expanded controls restores a single collapsible
+  // header. Its pull handle occupies part of the space when collapsed.
   await grid.evaluate(node => { node.scrollTop = 0; });
-  await check(tabs).toBeVisible();
-  await check(expression).toBeVisible();
-  for (const control of await tabs.getByRole('button').all()) {
-    await check.poll(() => hitInViewport(control)).toBe(true);
+  await expandSentenceTools(page);
+  await check(header).toBeVisible();
+  await check.poll(async () => (await layout()).scrollTop).toBe(0);
+  const expanded = await layout();
+  const height = (await top.boundingBox()).height;
+  assert(before.visibleHeight > expanded.visibleHeight);
+  await swipeTiles(page, grid, 110);
+  await check(board).toHaveClass(/Board--auxiliaryCollapsed/);
+  await check(header).toHaveAttribute('aria-hidden', 'true');
+  await check(menu).toHaveCount(0);
+  await check.poll(async () => (await top.boundingBox()).height).toBe(0);
+  await check.poll(() => hitInViewport(cue)).toBe(true);
+  const collapsed = await layout();
+  const gainedPx = collapsed.visibleHeight - expanded.visibleHeight;
+  const handle = (await cue.boundingBox()).height;
+  assert(gainedPx >= 0 && Math.abs(gainedPx - (height - handle)) <= 2);
+  assert.equal(collapsed.tileWidth, expanded.tileWidth);
+  assert.equal(collapsed.tileHeight, expanded.tileHeight);
+  assert.deepEqual(collapsed.horizontalOverflow, [0, 0, 0]);
+  for (const control of [emergencyButton, back(page), button(bar, '删一个'), button(bar, '更多句子操作')]) {
+    assert.equal(await hitInViewport(control), true, '收起后常驻控件不可用');
   }
+  row.scrollCollapse = { expanded, collapsed, height, handle, gainedPx };
+  const positionsAfterCollapse = () => Promise.all(
+    [emergencyButton, back(page), bar].map(control => control.boundingBox())
+  );
+  const fixed = await positionsAfterCollapse();
+  await grid.evaluate(node => { node.scrollTop += 30; });
+  await check.poll(async () => (await layout()).scrollTop).toBeGreaterThan(collapsed.scrollTop);
+  assert.deepEqual(await positionsAfterCollapse(), fixed);
+  await cue.tap();
+  await check(menu).toBeFocused();
+  await check.poll(async () => (await top.boundingBox()).height).toBe(height);
   await mode(page, 'receive');
-  await check(button(tabs, '我说，出图给 TA 看')).toHaveAttribute('aria-pressed', 'true');
+  await check(page.locator('.Board--receiveMode')).toBeVisible();
   await mode(page, 'express');
-  await check(button(tabs, 'TA 点图，帮 TA 说')).toHaveAttribute('aria-pressed', 'true');
-  await check(expression).toBeVisible();
-
-  await grid.evaluate(node => { node.scrollTop = 100; });
-  await check(tabs).toBeHidden();
+  await check(page.locator('.Board--expressMode')).toBeVisible();
   await returnToParent(page);
-  await check(tabs).toBeVisible();
-  await check(expression).toBeVisible();
+  await check(menu).toBeVisible();
   await check(back(page)).toBeHidden();
 }
 
@@ -217,31 +214,32 @@ async function emergency(page) {
 }
 
 async function guide(page) {
-  const card = welcome(page);
+  const intro = page.locator('.BoardTour[data-step="first"]');
+  const family = page.locator('.BoardTour[data-step="family"]');
   const banner = page.locator('.WeChatGuidance__banner');
-  await check(card).toBeVisible();
-  await check(card.getByRole('button')).toHaveCount(1);
-  const start = button(card, '开始使用');
-  assert.equal(await hittable(start), true, '微信提示阻挡欢迎卡操作');
-  await start.click();
-  await check(card).toBeHidden();
+  await check(page.getByRole('dialog')).toHaveCount(0);
+  await check(intro).toBeVisible();
+  await check(intro.getByRole('button')).toHaveCount(2);
+  assert.equal(await hittable(page.locator('.Tile--guide')), true, '首卡被提示遮挡');
+  await button(intro, '先不用了').click();
+  await check(intro).toHaveCount(0);
+  await mode(page, 'receive');
   await check(banner).toBeVisible();
-  assert.equal(await hittable(button(banner, '关闭微信提示')), true, '欢迎卡关闭后微信提示不可操作');
+  assert.equal(await hittable(button(banner, '关闭微信提示')), true, '微信提示不可操作');
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await check(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
-  await check(card).toBeHidden();
+  await check(page.locator('.Board--receiveMode')).toBeVisible();
+  await check(intro).toHaveCount(0);
   await check(banner).toBeVisible();
-  const menu = page.locator('summary[aria-label="更多菜单"]');
-  await menu.click();
-  await button(page, '使用引导').click();
-  await check(card).toBeVisible();
-  assert.equal(await hittable(start), true, '重唤欢迎卡被微信条遮挡');
-  await start.click();
+  await page.locator('#btnBoardGuide').click();
+  await check(family).toBeVisible();
+  assert.equal(await hittable(button(family, '示范给他看')), true, '重播入口被微信提示遮挡');
+  await button(family, '先不用了').click();
+  await mode(page, 'receive');
   await button(banner, '关闭微信提示').click();
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await check(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
-  await check(banner).toBeHidden();
-  await check(card).toBeHidden();
+  await check(page.locator('.Board--receiveMode')).toBeVisible();
+  await check(banner).toHaveCount(0);
+  await check(intro).toHaveCount(0);
 }
 
 async function fullscreen(page, row) {
@@ -249,7 +247,7 @@ async function fullscreen(page, row) {
   await fillAndGenerate(page, '想喝水');
   const full = results(page).getByRole('button', { name: /^(全屏展示|确认并全屏播报)$/ });
   await full.click();
-  const dialog = page.getByRole('dialog', { name: '接收端全屏展示' });
+  const dialog = page.getByRole('dialog', { name: '大字给 TA 看' });
   await check(dialog).toBeVisible();
   row.viewports = [];
   for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -258,7 +256,7 @@ async function fullscreen(page, row) {
     const measure = () => dialog.evaluate(node => {
       const rect = node.getBoundingClientRect();
       return {
-        fits: rect.x >= -1 && rect.y >= -1 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1,
+        fits: rect.x >= -1 && rect.y >= -1 && rect.right <= window.innerWidth + 1 && rect.bottom <= window.innerHeight + 1,
         bounds: { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom },
         widths: [node, ...node.querySelectorAll('.CommunicationSupportPanel__displayScreen, .CommunicationSupportPanel__displayOverlay--all')]
           .map(element => ({ element: element.className, client: element.clientWidth, scroll: element.scrollWidth }))
@@ -371,9 +369,155 @@ async function addSyntheticMilkAction(page) {
     };
   }))).toBe(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
+  // Redux restores the fixture from IndexedDB after DOMContentLoaded. Wait
+  // for this actual card before mode() probes the current vs. legacy controls.
+  await check(boardTile(page, '喝牛奶', false)).toBeVisible();
+}
+
+async function commonActionTextHitArea({ page, row }) {
+  const menu = page.getByRole('dialog', { name: '更多功能与设置' });
+  const menuContent = menu.locator('.ExpressImeDrawer__navbarBox');
+  const header = page.locator('.Board__zoneABar');
+  const board = page.locator('.Board');
+  const actions = new Set();
+  const verified = new Set();
+  const openMenu = () => openBoardMenu(page);
+
+  async function point(scope, text) {
+    const label = scope.getByText(text, { exact: true });
+    await check(label).toBeVisible();
+    await label.scrollIntoViewIfNeeded();
+    const bounds = await label.boundingBox();
+    assert(bounds && bounds.width && bounds.height, text + ' 没有可见边界');
+    // Use the text Range, since an element's bounds can include its start icon.
+    const hit = await label.evaluate(inspectActionLabel, text);
+    assert(!hit.error, text + ' ' + hit.error);
+    assert(hit.x >= bounds.x && hit.x <= bounds.x + bounds.width &&
+      hit.y >= bounds.y && hit.y <= bounds.y + bounds.height, text + ' 文字中心不在边界内');
+    return hit;
+  }
+
+  async function scan(scope) {
+    const labels = await scope.evaluate(root => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const visible = new Set();
+      let node;
+      while ((node = walker.nextNode())) {
+        const label = node.textContent.trim().replace(/\s+/g, ' ');
+        if (!label) continue;
+        const element = node.parentElement;
+        if (element.closest('details:not([open])')) continue;
+        const control = element.closest('button, a, [role="button"], [role="menuitem"]');
+        if (control ? !control.querySelector('svg, img, [role="img"]') :
+          element.closest('h1, h2, h3, h4, h5, h6, [role="heading"], summary, p, strong')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        if (getComputedStyle(node.parentElement).visibility === 'visible' &&
+          Array.from(range.getClientRects()).some(rect => rect.width && rect.height)) visible.add(label);
+      }
+      return [...visible];
+    });
+    assert(labels.length, '未找到可见操作标签');
+    for (const label of labels) {
+      await point(scope, label);
+      actions.add(label);
+    }
+  }
+
+  async function clickText(scope, text) {
+    const { x, y, disabled } = await point(scope, text);
+    assert(!disabled, text + ' 操作已禁用');
+    await page.mouse.click(x, y);
+    verified.add(text);
+  }
+
+  await scan(header);
+  await clickText(header, '说出图');
+  await check(board).toHaveClass(/Board--receiveMode/);
+  await scan(header);
+  await clickText(header, '点图说');
+  await check(board).toHaveClass(/Board--expressMode/);
+  await clickText(header, '求助');
+  const dialog = page.getByRole('dialog', { name: '紧急求助' });
+  await check(dialog).toBeVisible();
+  await clickText(dialog, '返回');
+  await check(dialog).toBeHidden();
+  const guide = page.locator('.BoardTour[data-step="family"]');
+  await clickText(header, '怎么用');
+  await check(guide).toBeVisible();
+  await button(guide, '先不用了').click();
+  await clickText(header, '设置');
+  await check(menu).toBeVisible();
+  await scan(menuContent);
+  await check(button(menu, '返回上级图板')).toBeDisabled();
+  await clickText(menu, '使用引导（三步入门）');
+  await check(guide).toBeVisible();
+  await button(guide, '先不用了').click();
+  await openMenu();
+  await clickText(menu, '照护资料与历史管理');
+  const management = page.getByRole('dialog').filter({ has: button(page, '返回沟通') });
+  await check(management).toBeVisible();
+  await button(management, '返回沟通').click();
+  await check(management).toBeHidden();
+
+  await openMenu();
+  await clickText(menuContent, '账户');
+  await check(page.getByText(/用户资料已被锁定|User Profile is locked/)).toBeVisible();
+  await button(menu, '关闭更多菜单').click();
+  await enter(page, '食物');
+  await openMenu();
+  await clickText(menuContent, '返回上级图板');
+  await check(page).toHaveURL(/\/board\/root$/);
+
+  await openMenu();
+  for (let press = 0; press < 4; press++) await clickText(menuContent, '解锁');
+  const continueEditing = page.getByRole('button', { name: /继续编辑|Continue editing/ });
+  const unlockDialog = page.getByRole('dialog').filter({ has: continueEditing });
+  await continueEditing.click();
+  await check(unlockDialog).toBeHidden();
+  await check(board).not.toHaveClass(/is-locked/);
+  await check(menu).toBeVisible();
+  await scan(menuContent);
+  // The child-proof lock ignores clicks for one second after unlocking.
+  await page.waitForTimeout(1100);
+  await clickText(menuContent, '锁定');
+  await check(board).toHaveClass(/is-locked/);
+  for (let press = 0; press < 4; press++) await clickText(menuContent, '解锁');
+  await check(board).not.toHaveClass(/is-locked/);
+
+  await clickText(menuContent, '全屏');
+  await check.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await clickText(menuContent, '退出全屏');
+  await check.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await clickText(menuContent, '打印图板');
+  const printDialog = page.locator('[role="dialog"]').filter({ hasText: /打印当前|下载当前/ }).last();
+  await check(printDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await check(printDialog).toBeHidden();
+  await clickText(menuContent, '分享图板');
+  const shareDialog = page.locator('.ShareDialog__container');
+  await check(shareDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await check(shareDialog).toBeHidden();
+  await clickText(menuContent, '设置');
+  await check(page).toHaveURL(/\/settings(?:\/|$)/);
+  await page.goBack();
+  await openMenu();
+  for (let press = 0; press < 4 && await menuContent.getByText('解锁', { exact: true }).isVisible(); press++) {
+    await clickText(menuContent, '解锁');
+  }
+  await clickText(menuContent, '帮助');
+  await check(page).toHaveURL(/\/settings\/help$/);
+  await openBoard(page);
+  await openMenu();
+  await clickText(menu, '听数字（价格/数量）');
+  await check(page).toHaveURL(/\/listen-numbers(?:\/|$)/);
+  assert.deepEqual([...actions].filter(label => !verified.has(label)), [], '新操作缺少点击后结果验证');
+  row.verifiedActionLabels = [...verified];
 }
 
 const cases = [
+  { id: 'common-action-text-hit-area', test: commonActionTextHitArea },
   { id: 'navigation-delete', test: async ({ page }) => {
     await tapRootWater(page);
     await check(back(page)).toBeHidden();
@@ -384,10 +528,9 @@ const cases = [
     await check(back(page)).toBeHidden();
     await check(output(page)).toHaveText(['我要喝水', '洗手']);
     const bar = page.locator('.Board__output');
-    await button(bar, '退格').click();
+    await button(bar, '删一个').click();
     await check(output(page)).toHaveText(['我要喝水']);
-    await button(bar, '清空').click();
-    await check(output(page)).toHaveCount(0);
+    await clearSentence(page);
   } },
   { id: 'nested-return-keeps-output', test: async ({ page, row }) => {
     await tapRootWater(page);
@@ -418,22 +561,30 @@ const cases = [
     await boardTile(page, '喝牛奶', false).click();
     const labels = ['停止', '骑自行车', '去洗澡', '喝牛奶'];
     await check(output(page)).toHaveText(labels);
-    await button(page, '确认或修改').click();
-    await check(page.getByText('原图词 · 待澄清')).toBeVisible();
-    const stop = button(page, '现在停止骑自行车，再去洗澡，再喝牛奶。');
-    const finish = button(page, '先骑完自行车，再去洗澡，再喝牛奶。');
-    const confirm = button(page, '确认此句');
-    const replay = button(page, '全部重播');
-    await check(stop).toBeVisible();
-    await check(finish).toBeVisible();
+    const dialog = await openCandidates(page);
+    const original = dialog.locator('.ExpressImeCandOrigStrip .ExpressImeOrigChip > span');
+    await check(original).toHaveText(labels);
+    const stop = button(dialog, '现在停止骑自行车，再去洗澡，再喝牛奶。');
+    const finish = button(dialog, '先骑完自行车，再去洗澡，再喝牛奶。');
+    const confirm = dialog.locator('article').filter({ hasText: '先骑完自行车' })
+      .getByRole('button', { name: '就是这句' });
+    const replay = button(dialog, '播报这句');
+    await check(stop).toHaveAttribute('aria-pressed', 'false');
+    await check(finish).toHaveAttribute('aria-pressed', 'false');
+    await check(dialog.getByText('可能意思 · 待澄清')).toHaveCount(2);
+    assert.notEqual(await stop.locator('img').first().getAttribute('src'),
+      await finish.locator('img').first().getAttribute('src'));
     await check(confirm).toBeDisabled();
-    await check(replay).toBeDisabled();
-    await check(page.getByText('请先确认句子，再重播、收藏或分享。')).toBeVisible();
+    await check(replay).toHaveCount(0);
     await finish.click();
+    await check(finish).toHaveAttribute('aria-pressed', 'true');
     await check(confirm).toBeEnabled();
-    await check(replay).toBeDisabled();
+    await check(replay).toHaveCount(0);
     await confirm.click();
+    await check(dialog.getByRole('region', { name: '已锁定确认句' }))
+      .toContainText('先骑完自行车，再去洗澡，再喝牛奶。');
     await check(replay).toBeEnabled();
+    await button(dialog, '返回').click();
     await check(output(page)).toHaveText(labels);
     assert.equal(sentenceRequests, 0);
     row.sentenceRequests = sentenceRequests;
@@ -459,6 +610,54 @@ const cases = [
       await assertLastOutputCardVisible(page, '去洗澡', row);
     }
   })),
+  {
+    id: 'first-tap-stalled-cache', keepWelcome: true, exclusiveAudio: true,
+    options: { viewport: { width: 390, height: 844 }, hasTouch: true },
+    test: async ({ page, row }) => {
+      const intro = page.locator('.BoardTour[data-step="first"]');
+      const card = page.locator('.Tile--guide');
+      await check(page.getByRole('dialog')).toHaveCount(0);
+      await check(intro).toBeVisible();
+      await check(card).toHaveCount(1);
+      await check(output(page)).toHaveCount(0);
+      const label = await card.locator('.Symbol__label').textContent();
+      const targets = page.locator('.BoardTour button:visible, .Board__zoneA button:visible, .Tile--guide');
+      row.tapTargets = await targets.evaluateAll(nodes => nodes.map(el => {
+        const { width, height } = el.getBoundingClientRect();
+        return [width, height];
+      }));
+      assert(row.tapTargets.length >= 7 && row.tapTargets.every(([w, h]) => w >= 56 && h >= 56));
+      // Stall the cache only. Responses and speech completion are real.
+      await page.evaluate(() => {
+        window.firstTapProbe = { lookups: 0, finished: 0, failed: 0 };
+        const read = window.caches.match.bind(window.caches);
+        window.caches.match = (url, ...options) => {
+          if (!String(url).includes('/audio/zh-CN/')) return read(url, ...options);
+          window.firstTapProbe.lookups++;
+          return new Promise(() => {});
+        };
+        window.addEventListener('tuyujia-speech-succeeded', () => window.firstTapProbe.finished++);
+        window.addEventListener('tuyujia-speech-failed', () => window.firstTapProbe.failed++);
+      });
+      await card.tap();
+      await check(output(page)).toHaveText([label]);
+      await check(intro).toHaveCount(0, { timeout: 8000 });
+      row.playback = await page.evaluate(() => window.firstTapProbe);
+      assert(row.playback.lookups > 0, '没有命中缓存阻塞注入');
+      assert.equal(row.playback.finished, 1);
+      assert.equal(row.playback.failed, 0);
+      await openBoard(page, { dismissWelcome: false });
+      await check(intro).toHaveCount(0);
+      // A successful onboarding tap completes the tutorial only. It must
+      // not confirm the user's entire draft or silently discard the card.
+      const resume = page.getByRole('dialog', { name: /未完成的表达/ });
+      await resume.getByRole('button', { name: /^继续这句/ }).tap();
+      await check(resume).toBeHidden();
+      await check(output(page)).toHaveText([label]);
+      await button(page, '怎么用 / 家属 30 秒上手').tap();
+      await check(button(page, '示范给他看')).toBeVisible();
+    }
+  },
   { id: 'native-chinese-speech', exclusiveAudio: true, test: async ({ page, row }) => {
     // Test the actual device API when this browser exposes a local Chinese voice.
     // The release gate separately exercises failure/recovery with a deterministic engine.
@@ -489,7 +688,7 @@ const cases = [
     }
     await button(page, '紧急求助').click();
     const dialog = page.getByRole('dialog', { name: '紧急求助' });
-    await dialog.getByRole('button', { name: /^朗读紧急短句/ }).first().click();
+    await dialog.getByRole('button', { name: /^显示并朗读紧急短句/ }).first().click();
     try {
       await check.poll(() => page.evaluate(() => window.batchNativeSpeech), { timeout: 12000 })
         .toEqual({ completed: 1, localChinese: true, nativeEvents: ['start', 'end'] });
@@ -501,6 +700,8 @@ const cases = [
   { id: 'emergency-modal', test: ({ page }) => emergency(page) },
   { id: 'welcome-and-wechat', options: { userAgent: wechat, viewport: { width: 390, height: 844 },
     hasTouch: true }, keepWelcome: true, test: ({ page }) => guide(page) },
+  ...require('./batch2.cjs'),
+  ...require('./batch4-offline-and-gate.cjs'),
   { id: 'fullscreen-portrait-landscape', test: ({ page, row }) => fullscreen(page, row) },
   ...['500', 'timeout'].map(kind => ({
     id: 'api-' + kind, test: ({ page, row }) => fault(page, row, kind)
@@ -530,7 +731,8 @@ const cases = [
         rows: await results(page).locator('.CommunicationSupportPanel__matchRow').count()
       };
       // Verify the complete local path is still operable after handling the extreme input.
-      await check(page.locator('.CommunicationSupportPanel__tabs')).toBeVisible();
+      await check(button(page, '他点图，帮他说')).toBeVisible();
+      await check(page.locator('.Board--receiveMode')).toBeVisible();
       await input(page).fill('想喝水');
       await generate(page).click();
       await check(results(page).locator('.CommunicationSupportPanel__matchPreview img').first()).toBeVisible();

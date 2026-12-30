@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { buildProfiles, attachModelReview } = require('./symbol-profiles.cjs');
+const supplementalVectorSymbols = require('../src/common/communicationSupport/supplementalVectorSymbols.cjs');
 const data = buildProfiles();
 const lookup = image => data.assets.find(a => a.image === '/symbols/' + image);
 
@@ -16,6 +17,28 @@ test('every bundled asset has attributed bilingual records, separate from privat
       assert.notEqual(record.labels.zh, record.labels.en);
       assert.equal(record.review.missing.includes('visualDescription'), !record.visualDescription);
     }
+  }
+});
+
+test('catalogs each supplemental binding with its own attribution and keeps retired vectors', () => {
+  for (const [id, { zh, en, image }] of Object.entries(supplementalVectorSymbols)) {
+    const vector = lookup(`tuyujia/${id}.svg`);
+    const asset = image ? lookup(image.slice('/symbols/'.length)) : vector;
+    if (image) assert.ok(vector.senses.every(sense => sense.usage === 'retained'));
+    const supplemental = asset.senses.filter(sense => sense.usage === 'supplemental' && sense.tileId === id);
+    assert.equal(supplemental.length, 1);
+    const [sense] = supplemental;
+    assert.equal(sense.usage, 'supplemental');
+    assert.deepEqual(sense.labels, { zh, en });
+    if (image) {
+      assert.equal(sense.source.provider, image.split('/')[2]);
+      assert.notEqual(sense.source.originalId, id);
+    } else {
+      assert.equal(sense.source.provider, 'tuyujia');
+      assert.equal(sense.source.originalId, id);
+      assert.equal(sense.source.sourceUrl, asset.image);
+    }
+    assert.equal(sense.review.visual, 'unchecked');
   }
 });
 
@@ -51,11 +74,31 @@ test('model-only observations stay separate from previous target tests', () => {
   assert.equal(reviewed.find(a => a.modelReview.id === 'G26-062').senses[0].labels.zh, '四分之三');
 });
 
+test('the medical shortcut adds a navigation use while preserving the body image review', () => {
+  const body = lookup('mulberry/body_outline.svg');
+  const navigation = body.senses.filter(sense => sense.usage === 'navigation');
+  assert.equal(body.modelReview.id, 'G01-005');
+  assert.deepEqual(navigation.map(sense => sense.boardId), ['root', 'SkmWY6DhwpW']);
+  assert.deepEqual(navigation.map(sense => sense.labels.zh), ['身体', '身体']);
+  assert.equal(navigation[1].finalReview.id, 'B12-R010-medical-navigation');
+});
+
 test('changed image or meanings invalidate the model review', () => {
   const asset = data.assets.find(a => a.modelReview);
   const review = require('./symbol-model-reviews.json')[asset.image];
   assert.throws(() => attachModelReview(asset, { ...review, sha256: 'changed' }), /Stale/);
   assert.throws(() => attachModelReview(asset, { ...review, labels: [] }), /Stale/);
+});
+
+test('transparent derivatives retain the source digest without counting its blind test', () => {
+  const image = '/symbols/tuyujia/help-me.png';
+  const source = require('../src/common/communicationSupport/reviewedCardEvidence.json')[image];
+  const help = lookup('tuyujia/help-me.png');
+  assert.equal(help.backgroundEdit.sourceSha256, source.sha256);
+  assert.equal(help.backgroundEdit.sha256, help.sha256);
+  assert.notEqual(help.sha256, source.sha256);
+  assert.ok(source.sourceBlindTest.matched > 0);
+  assert.ok(help.senses.every(sense => !sense.review.blindTest));
 });
 
 test('uses the existing room picture for the indoors card and finds it by its aliases', () => {
@@ -72,14 +115,15 @@ test('uses the existing room picture for the indoors card and finds it by its al
 });
 
 test('records the confirmed replacements without transferring earlier image judgments', () => {
-  const repeat = lookup('arasaac/picinterpreter-care/27363.png');
+  const repeat = lookup('tuyujia/say-it-again.svg');
   assert.equal(repeat.senses.length, 6);
   assert.equal(repeat.modelReview, undefined);
   for (const sense of repeat.senses) {
     assert.equal(sense.vocalization, '再说一次');
     assert.deepEqual(sense.synonyms.zh, ['重复一遍', '再说一遍']);
-    assert.equal(sense.source.originalId, '27363');
-    assert.equal(sense.source.copyrightHolder, 'Gobierno de Aragón');
+    assert.equal(sense.source.provider, 'tuyujia');
+    assert.equal(sense.source.originalId, 'say-it-again');
+    assert.equal(sense.review.visual, 'clear');
   }
   const box = lookup('tuyujia/takeaway-box-commons-70059284.png').senses[0];
   assert.equal(box.tileId, 'Uro7Rm9Mo');
@@ -88,18 +132,28 @@ test('records the confirmed replacements without transferring earlier image judg
   assert.match(box.source.modifications, /透明 PNG/);
   const shout = lookup('mulberry/call_out_,_to.svg');
   assert.equal(shout.senses[0].usage, 'index');
-  assert.equal(shout.senses[1].tileId, 'b9aD6gqYg');
-  assert.equal(shout.senses[1].review.visual, 'clear');
+  assert.equal(shout.senses[1].tileId, 'quick-call-action');
+  assert.equal(shout.senses[1].labels.zh, '请叫');
+  assert.notEqual(shout.senses[1].review.visual, 'clear');
+  assert.equal(shout.senses[2].tileId, 'b9aD6gqYg');
+  assert.equal(shout.senses[2].review.visual, 'clear');
   const phone = lookup('arasaac/toCallOut.png').senses[0];
   assert.deepEqual(phone.labels, { zh: '打电话', en: 'phone someone' });
   assert.equal(phone.source.originalId, '36306');
-  for (const image of ['arasaac/picinterpreter-care/11752.png', 'arasaac/takeawayContainer.png']) {
+  for (const image of ['arasaac/picinterpreter-care/11752.png', 'arasaac/picinterpreter-care/27363.png', 'arasaac/takeawayContainer.png']) {
     const previous = lookup(image);
     assert.equal(previous.senses[0].usage, 'retained');
-    assert.ok(previous.modelReview && previous.finalReview.priorUses.length);
+    assert.ok(previous.finalReview.priorUses.length);
   }
   const mismatches = data.assets.flatMap(asset =>
     asset.senses.filter(sense => sense.review.imageMismatch));
   assert.equal(mismatches.length, 3);
   assert.ok(mismatches.every(sense => sense.usage === 'index'));
+
+  const handToMe = lookup('tuyujia/hand-to-me.svg');
+  assert.equal(handToMe.senses.length, 1);
+  assert.deepEqual(handToMe.senses[0].labels, { zh: '递给我', en: 'hand it to me' });
+  assert.equal(handToMe.senses[0].source.provider, 'tuyujia');
+  assert.equal(handToMe.senses[0].source.originalId, 'hand-to-me');
+  assert.equal(handToMe.senses[0].review.visual, 'clear');
 });

@@ -505,3 +505,20 @@ test('unmount releases its active cloud indicator and a late result cannot navig
   expect(instance.historyReplaceBoardId).not.toHaveBeenCalled();
   expect(props.setIsSaving).not.toHaveBeenCalled();
 });
+
+test('native cross-board add writes to the selected board and protects fixed layouts', async () => {
+  const target = { id: 'drinks', tiles: [] };
+  const fixed = { id: 'fixed', tiles: [], isFixed: true };
+  const { instance, props } = make({
+    boards: [original, target, fixed],
+    communicator: { id: 'comm', boards: [original.id, target.id, fixed.id] }
+  });
+  const tile = { id: 'new', label: '奶茶', image: 'data:image/png;base64,YQ==' };
+  await expect(instance.handleAddTileEditorSubmit(tile, { destinationBoardId: fixed.id })).rejects.toThrow('目标图板');
+  await expect(instance.handleAddTileEditorSubmit(tile, { destinationBoardId: target.id })).resolves.toBe(true);
+  expect(props.saveVerifiedBoards).toHaveBeenCalledTimes(1);
+  expect(props.saveVerifiedBoards).toHaveBeenCalledWith(
+    [{ board: { ...target, tiles: [tile] }, expectedBoard: target }],
+    expect.any(Object)
+  );
+});
