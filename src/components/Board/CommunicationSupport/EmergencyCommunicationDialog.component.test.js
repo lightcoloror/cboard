@@ -106,9 +106,10 @@ describe('EmergencyCommunicationDialog', () => {
       if (card().find('img').exists()) card().find('img').simulate('error');
       const svg = card().find(`svg[data-patient-icon="${id}"]`);
       expect(svg.exists()).toBe(true);
+      const html = svg.getDOMNode().innerHTML;
       card().simulate('click');
       expect(wrapper.find(`.CommunicationSupportPanel__emergencyDisplay svg[data-patient-icon="${id}"]`).exists()).toBe(true);
-      return svg.getDOMNode().innerHTML;
+      return html;
     });
     expect(new Set(drawings).size).toBe(EMERGENCY_COMMUNICATION_PHRASES.length);
     wrapper.unmount();
@@ -171,6 +172,42 @@ describe('EmergencyCommunicationDialog', () => {
     expect(headerNode.style.display).toBe('flex');
     expect(headerNode.style.flexWrap).toBe('wrap');
     expect(headerNode.style.boxSizing).toBe('border-box');
+    wrapper.unmount();
+  });
+
+  test('omits the currently pinned phrase from the grid and restores it when switching phrases', () => {
+    const wrapper = mount(
+      <EmergencyCommunicationDialog
+        open
+        onClose={jest.fn()}
+        onSpeak={jest.fn()}
+        onStop={jest.fn()}
+        onConfirm={jest.fn()}
+      />
+    );
+    const gridButtons = () =>
+      wrapper.find('.CommunicationSupportPanel__emergencyGrid button[data-emergency-phrase]');
+
+    expect(gridButtons()).toHaveLength(EMERGENCY_COMMUNICATION_PHRASES.length);
+
+    wrapper.find('button[data-emergency-phrase="help"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
+    expect(gridButtons()).toHaveLength(EMERGENCY_COMMUNICATION_PHRASES.length - 1);
+    expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(0);
+
+    wrapper.find('button[data-emergency-phrase="quiet"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('请安静');
+    expect(gridButtons()).toHaveLength(EMERGENCY_COMMUNICATION_PHRASES.length - 1);
+    expect(gridButtons().find('[data-emergency-phrase="quiet"]')).toHaveLength(0);
+    expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(1);
+
+    wrapper.find('button[data-emergency-phrase="help"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
+    expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(0);
+    expect(gridButtons().find('[data-emergency-phrase="quiet"]')).toHaveLength(1);
     wrapper.unmount();
   });
 });

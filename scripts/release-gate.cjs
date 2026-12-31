@@ -507,14 +507,19 @@ async function probeBrowser(base, channel, check, report) {
           await expect(banner).toHaveCount(0);
           const largeText = dialog.getByRole('status').filter({ hasText: /^帮帮我$/ });
           await expect(largeText).toBeVisible();
+          await expect(speak).toHaveCount(0);
           await page.route(mandarinClip, route => route.fulfill({ status: 404 }));
-          await speak.tap();
+          const secondPhrase = button(dialog, '显示并朗读紧急短句：我很痛');
+          await secondPhrase.tap();
+          const secondLargeText = dialog.getByRole('status').filter({ hasText: /^我很痛$/ });
+          await expect(secondLargeText).toBeVisible();
+          await expect(speak).toHaveCount(1);
           await expect(dialog.getByText(staticSpeechFailure)).toBeVisible();
           const stop = button(dialog, '停止播报');
           await expect(stop).toBeEnabled();
           await stop.tap();
           await expect(dialog.getByText('已立即停止播报，急救大字保持显示')).toBeVisible();
-          await expect(largeText).toBeVisible();
+          await expect(secondLargeText).toBeVisible();
           await button(dialog, '返回沟通').tap();
 
           const { boardTile } = require('../e2e/helpers/board-navigator.cjs');

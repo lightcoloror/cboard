@@ -184,6 +184,106 @@
 - **正确规范**：合并前比对两边固定提交和能力清单，逐项核对构建身份与缺失能力。门控同时要求正向、失败与恢复路径，区分夹具、真机和服务证据。同包晋级先解决通道身份；若批准采用双包，分别核对身份与回执。
 - **必补防回归测试**：给同一候选构建测真实可听、迟到 voice、逐级返回及版本身份。保留前一包缓存与设置，走实际浏览器升级、离线回退和重新联网，覆盖同源新旧路由、图库迁移与数据保留。回执列构建提交、脚本／包哈希和设备证据，跳级或关键验收缺失应阻断。
 
+## 2026-12-31 补录（覆盖 2026-12-28 至 2026-12-31 实证纠错与防回归）
+
+### R-023 · 2026-12-29 · 手写几何 SVG 拼谜语与盲选倒置（P0）
+
+- **踩坑现象**：抽象词或动作词仅靠手写几何 SVG 拼凑难以辨认；未盲选就凭来源替换会误伤可读现图。来源：`ab-24-user-unblinded-decisions-20261229.md`、`AAC-SYMBOL-UNREADABILITY-TAXONOMY-AND-DESIGN-PRINCIPLES-20261229.md`、`w27d-aac-pipeline-implementation-and-verification-receipt.md`。
+- **精确根因**：24 组真人盲选揭盲（15 题给出方向，另有去重 3、动图 2、重画 3、改交互 1）：**现图 12:3 胜 Mulberry/ARASAAC**（含 #06 弱偏 A，明确 A/B 为 11:3）；全库 1,017 条历史猜错（card 用途 183 条）中动作、抽象与语法指代占 111/183（60.7%）。
+- **正确规范**：**禁止手写几何 SVG 拼谜语**。先走 4 桶路由（`original` / `generate` / `scene` / `blind_ab`）与 5 因约束（O 物件混淆 236、A 动作误读 181、L 中文标签变化 163、P 小尺寸细节遗漏 137、M 抽象隐喻 122）。过程类用短动图（如「装满」「找」），部位疼改手指部位交互，删去多余视觉元素（如「请叫医生」去心电图）。
+- **必补防回归测试**：`replayPictogramRouting.py` 回放 32/32 与关/开/关门 112/112 禁单图；高风险目标强制 `requiresBlindAB=true`、`requiresHumanReview=true`；新图准入先过 60px 体检与盲读。
+
+### R-024 · 2026-12-29 · 同义多图与人工多实体同名卡误拦（P1）
+
+- **踩坑现象**：系统标准词库中「要」「不要」「装满」等出现多张活跃图；反过来若一刀切禁同名多图，会误拦家属为两位同名亲友上传的私图。来源：`w27g-ab24-decisions-land-receipt.md`、`ad2a3480`。
+- **精确根因**：词义未收敛到统一规范资产；旧检查未区分系统绑定与人工多实体绑定。
+- **正确规范**：强制**一义一图门禁**（`scripts/aac-one-meaning.cjs` + 冻结存量清单 `scripts/aac-one-meaning-legacy.json`）。**显式豁免人工多实体同名卡**（`manualMultiEntity: true`、`source: 'user'` 或个人图片归因 `device-private://personal-image/`），但同一文件被系统词库或自动补图复用时仍照常拦截。
+- **必补防回归测试**：故障注入同义绑第二张图时，`check-aac-readability` 与 `verify:predeploy` 均返回退出码 1（`one_meaning_multiple_icons`）；同名人工多实体卡单测通过，自动绑定复用人工图仍触发失败。
+
+### R-025 · 2026-12-31 · 改版顺手篡改基线配色（P0 · 红线）
+
+- **踩坑现象**：界面改版时将顶栏、输出栏、文件夹顶条及控制按钮刷成灰绿，或硬编码黄色顶条，破坏视觉识别与肌肉记忆。来源：`93a78dc7`、用户 12-31 纠错。
+- **精确根因**：局部样式改版覆盖了 `d765e3e2` 基线色板，未单独约束控件色与 `pastelColorGate` 词性色边界。
+- **正确规范**：**配色不可乱改红线**。严守 `d765e3e2` 顶栏/输出栏/文件夹顶条基线配色（恢复方向键 `#edf4fb`/`#b7d2eb`/`#12497a`、求助键 `#b91c1c`/`#fff`、基础底 `#fff`/`#122320`）与 `pastelColorGate` 词性语义色；禁止在改版中顺手刷灰绿或硬编码黄顶条。照片保留原色，不遮挡。
+- **必补防回归测试**：`defaultBoardsColorGate.test.js`、`Board.highContrast.test.js` 与 `Board.imeExpressLayout.test.js` 校验控制色与词性色基线，发版前对照截图确认顶栏/输出栏/文件夹顶条未漂移。
+
+### R-026 · 2026-12-31 · 平行外挂与双套状态（设置、字号/语速、编辑锁）（P0）
+
+- **踩坑现象**：出现平行设置抽屉、双套字号/语速（抽屉与 `/settings` 不同步，失败静默吞错）、双套编辑锁（解锁取消/等待 PIN 时选择态仍独立切换，可能与锁定态并存）。来源：`cboard-native-integration-audit-20261231.md`（#01、#02、#04、#13）、`98fea805`。
+- **精确根因**：`CommunicationAccessibilityDialog`、`CareHome`、`BoardMenuDrawer` 与原生 `Settings`、`Board.container` 各自维护一套写入/状态。
+- **正确规范**：**以 Cboard 为基座（去外挂、归基座）**。禁止平行设置抽屉、双套字号/语速与双套编辑锁；统一整合进 `/settings` 与容器单一解锁门控（仅解锁成功后才进入选择态，取消/重锁/换板清空待办）；原生重置导览同步通知进度适配器。
+- **必补防回归测试**：取消解锁、访客取消、重锁、保存中均不得进入选择态或显露 `EditToolbar`；抽屉与 `/settings` 双向改字号/语速重开一致，保存失败可见提示。
+
+### R-027 · 2026-12-31 · 演示模式污染正式偏好、协作路由丢深链、Care 拼纯文字已选条（P0）
+
+- **踩坑现象**：演示模式下改极简模式或操作习惯会直写 `window.localStorage` 污染正式入口；协作+登录下 `/board/:id` 忽略指定板落回首板；Care 端用纯文字「已选：…」替代图文输出条。来源：`cboard-native-integration-audit-20261231.md`（#07、#18、#19、#20）、`98fea805`。
+- **精确根因**：`demoMode` 内存隔离未覆盖所有直写偏好键；`CareHome` 内部自切设置且未解析路由 `:id`；`CareExpressionBoard` 未复用原生 `Output` 图序与撤销。
+- **正确规范**：演示偏好全部注入 `demoMode.js` 内存端口；统一解析根页与 `/board/:id`，返回来源板与一键回首页（`rootBoard`）并存；Care 与澄清复用原生 `Output` 的受控图序与撤销，禁止拼纯文字已选条。
+- **必补防回归测试**：演示内切换极简/左右手后退出，正式 `localStorage` 前后字节一致；协作登录下直开 `/board/:id` 与刷新仍落原板且可逐级返回和回首页；Care 选图与误删撤销保留原图序。
+
+### R-028 · 2026-12-31 · 空态输出栏与配套按钮突然弹出（P0）
+
+- **踩坑现象**：患者未选卡时隐藏输出栏与播报/展示/退格/清空等配套按钮，点第一张卡后工具栏突然弹出、挤压图板造成跳动与误触。来源：`54813364`。
+- **精确根因**：空态条件渲染移除了操作容器占位，打破肌肉记忆与稳定触控坐标。
+- **正确规范**：**空态输出栏与配套按钮必须常驻占位**，不可用时呈清晰禁用态，禁止点选后突然弹出或推动主图板坐标。
+- **必补防回归测试**：`SymbolOutput.test.js`、`Board.simpleExpression.test.js`、`Board.imeExpressLayout.test.js` 断言空态与选卡后输出栏及按钮盒模型稳定、无位移。
+
+### R-029 · 2026-12-31 · 调序高亮与浮窗关闭体验缺陷（P1）
+
+- **踩坑现象**：调整图卡顺序时多卡同时高亮混淆目标，浮窗不点关闭按钮一直遮挡图板。来源：12-28～12-31 真机/交互反馈与 `73dff192` 精简基线。
+- **精确根因**：编辑态选中样式作用范围过宽，且缺少点击外部（outside click）关闭浮窗处理。
+- **正确规范**：**调序时仅高亮当前选中卡**，并支持**点外自动关闭浮窗**（同时保护编辑未保存确认与键盘 Esc）。
+- **必补防回归测试**：进入调序态选中单卡，断言仅该卡具备高亮类；点击浮窗外部区域后浮窗关闭且不误删或误改卡位。
+
+### R-030 · 2026-12-31 · 子文件夹面包屑仅显示通用文件夹图标（P1）
+
+- **踩坑现象**：进入子图板后顶部面包屑/标题只显示 18px 通用文件夹图标 + 文字，无法靠图识别当前所在板及父板入口。来源：`patient-text-only-ui-audit-20261231.md`（P1-04）、`93a78dc7`。
+- **精确根因**：子板标题未投影父板来源图卡的缩略图。
+- **正确规范**：**子文件夹面包屑贴父板原图卡**（`Board__subboardImage` 40×40 缩略图投影，保留逐级返回箭头与显式回首页按钮并存）；缺失或加载失败时显式兜底，避免空框。
+- **必补防回归测试**：`Board.imeExpressLayout.test.js` 与 E2E 验证进入子板后可见父板原图缩略图，坏图回退稳定，且逐级返回无跳级（`returnJumps=0`）。
+
+### R-031 · 2026-12-31 · 患者端 8 处 P0 无字盲区（P0）
+
+- **踩坑现象**：静态审计发现 62 条无字使用问题（P0 **8**、P1 **35**、P2 **19**），覆盖首页「请叫家人」联想缺图/坏图、CareHome 档案与角色纯文字入口、CareExpressionBoard 纯文字已选条、ReceiverDisplay 缺图/坏图通用纸卡、候选整句文字区分、紧急八句坏图全退化为同一 SOS、接收「没看懂」空白热点与误导勾、ExpressionLoopPanel 联想与展开纯文字。来源：`patient-text-only-ui-audit-20261231.md`、`9475cf7f`。
+- **精确根因**：多处患者可见分支缺少 `PatientPictogram` / 语义备用图投影、独立 `onError` 替补与状态图示。
+- **正确规范**：8 处 P0 盲区全部闭环：按语义配独立随包备用图、坏图不得退化为同一图标；「没看懂」热点持续可见且不用勾表示不懂；候选句呈现差异图。
+- **必补防回归测试**：`PatientPictogram.test.js`、`EmergencyCommunicationDialog.component.test.js`、`ExpressionLoopPanel.component.test.js` 与遮字走查：分别模拟无图与坏图，确认 8 处 P0 均能仅凭图辨义与操作。
+
+### R-032 · 2026-12-31 · 全屏表达端与接收端主次混淆及不可滑切滚动（P1）
+
+- **踩坑现象**：全屏展示未区分「表达端（患者给伙伴看）」与「接收端（伙伴给患者看）」的信息主次；多张图序在小屏或横竖屏下被裁切、不能顺畅滑动切换。来源：`82704335`、`07ae2763`。
+- **精确根因**：复用同一排版口径，未考虑横竖屏视口高度及手势翻页。
+- **正确规范**：**全屏表达端 = 原图 + 润色句并重**（E02）；**全屏接收端 = 大图为主 + 文字辅助**（I03/I06）；支持手势滑切与横竖屏视口自适应滚动，保留用户自控节奏与顺序。
+- **必补防回归测试**：`FullScreenSentenceDialog.test.js`、`ReceiverDisplay.component.test.js` 覆盖 360×640 / 横屏滚动、左右滑切翻页及表达/接收主次断言。
+
+### R-033 · 2026-12-31 · 预置「通用补图」绕过 `pictureDestination` 导致堆积与重复及紧急求助重复（P1）
+
+- **踩坑现象**：预置「通用补图」绕过 `pictureDestination` 分流，造成默认图板 **82 卡堆积与 13 组重复**；紧急求助项亦出现重复风险。来源：`b27fc875`、12-28～12-31 数据与去重反馈。
+- **精确根因**：补图未按目标板分类入账，且旧去重逻辑未同时校验板内同图重复与跨板异图。
+- **正确规范**：默认补图必须经 `pictureDestination` 分类迁入（`defaultGalleryV18` 迁移链）；**`aac-one-meaning` 须同时拦板内同图重复与跨板异图**；紧急求助清单执行唯一性去重防复发。
+- **必补防回归测试**：`defaultGalleryMigration.test.js`、`adultCareDefaultBoards.test.js`、`emergencyCommunication.test.js`、`aac-readability.test.cjs` 验证无重复堆积、板内同图与跨板异图双拦截及紧急求助零重复。
+
+### R-034 · 2026-12-31 · 收起拉手占行零省空间与接收端界面冗余（P1）
+
+- **踩坑现象**：顶部收起拉手 `⌄` 独占一行等于零省空间；接收端堆砌灰框、「更多工具」、「重新输入」、「发送到输出栏」、常驻普通话/粤语切换条与 OCR 入口，挤压患者看图空间。来源：`73dff192`、`9e6b88a0`、`af14de9e`、`2e2a057c`。
+- **精确根因**：折叠控件自身仍占据固定行高，且将低频设置/工具常驻在高频接收主屏。
+- **正确规范**：顶栏改为**三合一单行微缩吸顶顶栏（`2e2a057c`）**：合并菜单、核心模式切换、紧急求助于同一行 `header.Board__zoneABar`，移除 `.Board__zoneA` 与 `.Board__expandTopCue`，下滑时从 `56px` 平滑微缩至 `46px` 常驻（控件保持可点击且无溢出）；接收端砍灰框、「更多工具」、「重新输入」、「发送到输出栏」，采用**纯代码 SVG 微动图**（`ReceiverEmptyAnimation`）+ **统一三态大蓝按钮** + **「对 TA 说的话」**主标题；**普通话/粤语收进设置（配不占行角标）**；**OCR 收进设置，开启后内嵌 `📷`**；示例改用**真实照护问句**。
+- **必补防回归测试**：`ReceiverLoopPanel.wave27.test.js`、`ReceiverSettings.component.test.js`、`Board.component.test.js`、`Board.imeExpressLayout.test.js`、`verify-predeploy-e2e.cjs` 与 `scripts/release-gate.cjs`（「单行三合一顶栏与下滑微缩」检查）验证首屏零冗余按钮、设置开关联动角标与 `📷` 内嵌、求助键热区 ≥48px、微缩高度 44–48px 无遮挡。
+
+### R-035 · 2026-12-31 · `build-beta/` precache hash 触发 gitleaks 误报与首屏旧服务残留（P1）
+
+- **踩坑现象**：运行预部署安全扫描时，`build-beta/` 等生成目录中的 precache hash 被 `gitleaks` 误报阻断；另外 Beta 构建缺省 `REACT_APP_CARE_COLLABORATION=true` 时首屏激活上游 PayPal/AppInsights/GA 并请求 `/api/location`、`/api/subscription/list` 及 2 个 404 PWA 图标。来源：`af14de9e`、`2c946880`、`beta-3issues-cleanup-plan-20261231.md`。
+- **精确根因**：`verify-predeploy.cjs` 扫描未跟踪文件时未排除 `build/`、`build-beta/`、`release-gate-output/`、`release-gate-output-beta/`；`legacyServices.js` 原默认值为 `!== 'true'`。
+- **正确规范**：`verify-predeploy.cjs` 通过 `isGeneratedArtifact()` 仅跳过上述明确生成目录（源码、配置与文档仍全量扫），且**严禁盲加全局 ignore**；**发 Beta 前须全量 Jest / E2E / `release-gate` 全绿**；`legacyServices` 默认关（`2c946880`），静态扫描断言产物零上游遥测/PayPal 域名。
+- **必补防回归测试**：`verify-predeploy.test.cjs` 验证 `isGeneratedArtifact()` 仅跳过指定产物目录而不漏扫源码；`legacyServices.test.js`、`App.container.test.js` 断言默认关闭旧遥测/PayPal 与首屏 `location` 门控。
+
+### R-036 · 2026-12-31 · 紧急求助弹窗置顶项与下方网格重复展示（P1）
+
+- **踩坑现象**：在 `EmergencyCommunicationDialog` 点击任一紧急短句（如「帮帮我」）后，顶部放大区 `emergencyDisplay` 与下方短句网格 `emergencyGrid` 同时出现两个相同的短句按钮，造成视觉重复并浪费紧急视口空间。来源：2026-12-31 收尾修复。
+- **精确根因**：`EmergencyCommunicationDialog.component.js` 渲染 `EMERGENCY_COMMUNICATION_PHRASES` 时未排除当前已在顶部放大的 `selected?.id`。
+- **正确规范**：网格渲染统一过滤当前置顶项：`EMERGENCY_COMMUNICATION_PHRASES.filter(phrase => phrase.id !== selected?.id)`；切换其他短句时，原置顶项自然回到网格可再次点回，图片失败状态（`failedImages`）按 `phrase.id` 在放大区与网格间保持一致。
+- **必补防回归测试**：`EmergencyCommunicationDialog.component.test.js` 断言选中后网格少 1 项且不含当前 `selected.id`，切换其他项后原置顶项恢复并可切回；`Batch13B.receiveClarify.test.js` 断言放大区坏图回退为 SVG 后切走再回到网格仍保留 SVG 兜底。
+
 ## 新增纠错条目模板
 
 将新条目追加到所涉模块，使用未占用的编号。注明决策日期、证据位置、适用版本及仍待核的根因。

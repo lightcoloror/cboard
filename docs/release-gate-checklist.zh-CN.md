@@ -55,6 +55,20 @@ python "$env:WORKSPACE_ROOT/scripts/run_with_watchdog.py" --hard-timeout 180 --i
 - **NO-GO（退出码 1）**表示有自动检查失败，含产物通道不符、禁用域名请求、启动或端口释放失败。报告列出失败项，修复后对指定候选包重跑。
 - 查看 `release-gate-report.json` 和 `release-gate-summary.md`。本地预览只绑定临时环回端口。浏览器场景隔离外部 HTTP 请求，旧 SW 刷新自动用例使用夹具，完整升级按表实测。
 
+## 2026-12-31 门禁增补与路线图联动
+
+- **Beta 放行前置**：必须全量 Jest、E2E 与 `release-gate` 全绿再发 Beta（参考 `af14de9e` 32/32 GO、`build-beta/` 上线回执）。
+- **`gitleaks` 生成目录误报排查**：`build-beta/` 等构建目录内的 precache hash 会触发 `gitleaks` 误报。统一通过 `scripts/verify-predeploy.cjs` 的 `isGeneratedArtifact()` 仅排除 `build/`、`build-beta/`、`release-gate-output/`、`release-gate-output-beta/`，严禁放宽源码/配置/文档扫描。
+- **专项回归核对**：
+  - 配色基线（`d765e3e2` + `pastelColorGate`）与空态输出栏常驻坐标；
+  - **三合一单行微缩吸顶顶栏（`2e2a057c`）**：`scripts/release-gate.cjs` 硬验 `.Board__zoneA` 与 `.Board__expandTopCue` 计数为 0、`header.Board__zoneABar` 三控件同行无重叠溢出、下滑微缩高度 44–48px 且三控件均可点击；
+  - `aac-one-meaning` 同时拦截板内同图重复与跨板异图（保留人工多实体同名卡豁免）；
+  - 8 处 P0 无字盲区与紧急求助置顶项去重（顶部放大展示后下方网格不再重复渲染该项，切换后原置顶项回到网格，坏图 SVG 回退状态保留）；
+  - 接收端精简界面、设置联动角标与 `📷` 内嵌、首屏零上游 PayPal/AppInsights/GA 域名与零 404 PWA 图标（`2c946880`）。
+- **离线语音评估与 5 项体检待办联动索引**（详见仓外 [FUTURE-AUTOMATED-CHECKS-BACKLOG-20261229.md](../../../outputs/tyj-wave27/FUTURE-AUTOMATED-CHECKS-BACKLOG-20261229.md)）：
+  - **高优先级离线语音**：`mili-tts`（Apache-2.0，4.5M、Q8 单音色 5.1 MB，目标首音 ≤300 ms）与 **`TinyASR`**（Apache-2.0，60M、INT4 35.5 MiB，**接收端「说出图」高优离线转写**，严禁用于构音障碍患者自身发声，首屏不加载模型）。
+  - **5 项自动化体检待办**：`CHK-01`（TTS 多音字/否定/响度/截字）、`CHK-02`（Board Graph 死链/环/层级/坐标漂移）、`CHK-03`（50–100 条话转图对抗集）、`CHK-04`（5–15px 轻滑防丢点击与灰度轮廓区分）、`CHK-05`（私图 EXIF/GPS 零残留及 OBF/OBZ 零泄露）。
+
 <!--
 ## 2026-12-19 17:42:32 | Codex
 - Action: 更新规则入口

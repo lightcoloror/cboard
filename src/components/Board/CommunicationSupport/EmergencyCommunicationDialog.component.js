@@ -192,7 +192,9 @@ export default function EmergencyCommunicationDialog({
           </div>
         )}
         <div className="CommunicationSupportPanel__emergencyGrid">
-          {EMERGENCY_COMMUNICATION_PHRASES.map(phrase => (
+          {EMERGENCY_COMMUNICATION_PHRASES.filter(
+            phrase => phrase.id !== selected?.id
+          ).map(phrase => (
             <button
               className={`CommunicationSupportPanel__emergencyPhrase CommunicationSupportPanel__emergencyPhrase--${
                 phrase.tone

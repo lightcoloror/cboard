@@ -1498,15 +1498,12 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         .simulate('click');
       wrapper.update();
 
-      // Trigger onError on both the big display image and the grid tile image
+      // Pinned phrase moves to the top display and is removed from the grid.
+      expect(wrapper.find('[data-emergency-phrase="help"]')).toHaveLength(0);
+
+      // Trigger onError on the big display image.
       wrapper
         .find('img.CommunicationSupportPanel__emergencyDisplayPictogram')
-        .simulate('error');
-      wrapper
-        .find(
-          '[data-emergency-phrase="help"] img.CommunicationSupportPanel__emergencyPictogram'
-        )
-        .first()
         .simulate('error');
       wrapper.update();
 
@@ -1515,6 +1512,21 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
           '.CommunicationSupportPanel__emergencyDisplay svg[data-patient-icon="help"]'
         )
       ).toHaveLength(1);
+
+      // Switching to another phrase restores help to the grid; trigger onError on its grid tile image too.
+      wrapper
+        .find('[data-emergency-phrase="quiet"]')
+        .first()
+        .simulate('click');
+      wrapper.update();
+      wrapper
+        .find(
+          '[data-emergency-phrase="help"] img.CommunicationSupportPanel__emergencyPictogram'
+        )
+        .first()
+        .simulate('error');
+      wrapper.update();
+
       expect(
         wrapper.find(
           '[data-emergency-phrase="help"] svg.CommunicationSupportPanel__emergencyFallbackIcon'
