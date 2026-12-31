@@ -64,12 +64,11 @@ async function collapsePatientTabs({ page, row, outputDir }) {
   await enter(page, '活动');
   const grid = page.locator('.Board__tiles');
   const board = page.locator('.Board');
-  const top = page.locator('.Board__zoneA');
-  const header = top.locator('.Board__auxiliaryContent');
+  const header = page.locator('header.Board__zoneABar');
   const bar = page.locator('.Board__output');
   const emergencyButton = button(page, '紧急求助');
   const menu = page.getByRole('button', { name: /^更多菜单/ });
-  const cue = page.getByRole('button', { name: /^展开顶栏/ });
+  const switchControl = page.locator('#boardCoreModeSwitch');
   const layout = () => grid.evaluate(node => {
     const board = node.closest('.Board');
     const box = node.getBoundingClientRect();
@@ -90,9 +89,10 @@ async function collapsePatientTabs({ page, row, outputDir }) {
     await page.screenshot({ path: path.join(outputDir, file), animations: 'disabled' });
     return file;
   };
-  // The patient view has no secondary tab stack to dismiss. It must
-  // leave the output, back button and help at fixed, hittable positions.
+  // The unified single-row top bar has no pull handle or separate second row.
   await check(board).toHaveClass(/Board--simpleBar/);
+  await check(page.locator('.Board__zoneA')).toHaveCount(0);
+  await check(page.locator('.Board__expandTopCue')).toHaveCount(0);
   await check(page.locator('.CommunicationSupportPanel__tabs')).toBeHidden();
   await check(page.locator('.Board__zoneC')).toBeHidden();
   await check(page.locator('.WeChatGuidance__banner')).toBeHidden();
@@ -102,31 +102,36 @@ async function collapsePatientTabs({ page, row, outputDir }) {
     return firstRow.length === 3 && firstRow.every(top => top === firstRow[0]);
   })).toBe(true);
   if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-    await check(top).toHaveCSS('transition-duration', '0s');
+    await check(header).toHaveCSS('transition-duration', '0s');
   }
   const before = await layout();
   assert(before.maxTop > 120, '测试图板没有足够滚动内容');
+  const headerBefore = (await header.boundingBox()).height;
   const pinned = [emergencyButton, menu, back(page), button(bar, '删一个')];
-  const positions = () => Promise.all(pinned.map(control => control.boundingBox()));
-  const initial = await positions();
+  const initial = await Promise.all(pinned.map(control => control.boundingBox()));
   for (const box of initial) assert(box.width >= 56 && box.height >= 56);
   row.beforeScreenshot = await screenshot('before');
   await swipeTiles(page, grid, 110);
   await check.poll(async () => (await layout()).scrollTop).toBeGreaterThan(32);
-  await check(board).not.toHaveClass(/Board--auxiliaryCollapsed/);
+  await check(board).toHaveClass(/Board--auxiliaryCollapsed/);
+  await check.poll(() => header.evaluate(node => {
+    const h = node.getBoundingClientRect().height;
+    return h >= 44 && h <= 48;
+  })).toBe(true);
   const after = await layout();
+  const headerAfter = (await header.boundingBox()).height;
+  assert(headerAfter >= 44 && headerAfter <= 48, '微缩顶栏高度超出预期: ' + headerAfter);
   assert.deepEqual(after.horizontalOverflow, [0, 0, 0]);
   assert.equal(after.boardTop, 0);
-  assert.equal(after.visibleHeight, before.visibleHeight);
+  assert(after.visibleHeight >= before.visibleHeight);
   assert.equal(after.tileHeight, before.tileHeight);
   assert.equal(after.tileWidth, before.tileWidth);
-  assert.deepEqual(await positions(), initial);
-  for (const control of [...pinned, output(page).first()]) {
-    assert.equal(await hitInViewport(control), true, '常驻控件被遮挡或移出视口');
+  for (const control of [menu, switchControl, emergencyButton, back(page), button(bar, '删一个'), output(page).first()]) {
+    assert.equal(await hitInViewport(control), true, '微缩后常驻控件被遮挡或移出视口');
   }
   await check(output(page)).toHaveText(['我要喝水']);
   row.afterScreenshot = await screenshot('after');
-  row.patientScroll = { before, after };
+  row.patientScroll = { before, after, headerBefore, headerAfter };
   await emergencyButton.tap();
   const dialog = page.getByRole('dialog', { name: '紧急求助' });
   await check(dialog).toBeVisible();
@@ -134,42 +139,48 @@ async function collapsePatientTabs({ page, row, outputDir }) {
   await check(dialog).toBeHidden();
   await check(output(page)).toHaveText(['我要喝水']);
 
-  // Opting in to the expanded controls restores a single collapsible
-  // header. Its pull handle occupies part of the space when collapsed.
+  // Returning to the top smoothly restores the comfortable 56px header.
   await grid.evaluate(node => { node.scrollTop = 0; });
+  await check(board).not.toHaveClass(/Board--auxiliaryCollapsed/);
+  await check.poll(async () => Math.round((await header.boundingBox()).height)).toBe(Math.round(headerBefore));
+
+  // Expanded tools reuse the same unified single-row micro-shrinking header.
   await expandSentenceTools(page);
-  await check(header).toBeVisible();
+  await check(page.locator('.Board__zoneA')).toHaveCount(0);
+  await check(page.locator('.Board__expandTopCue')).toHaveCount(0);
   await check.poll(async () => (await layout()).scrollTop).toBe(0);
   const expanded = await layout();
-  const height = (await top.boundingBox()).height;
+  const height = (await header.boundingBox()).height;
   assert(before.visibleHeight > expanded.visibleHeight);
   await swipeTiles(page, grid, 110);
   await check(board).toHaveClass(/Board--auxiliaryCollapsed/);
-  await check(header).toHaveAttribute('aria-hidden', 'true');
-  await check(menu).toHaveCount(0);
-  await check.poll(async () => (await top.boundingBox()).height).toBe(0);
-  await check.poll(() => hitInViewport(cue)).toBe(true);
+  await check(menu).toBeVisible();
+  await check(switchControl).toBeVisible();
+  await check.poll(() => header.evaluate(node => {
+    const h = node.getBoundingClientRect().height;
+    return h >= 44 && h <= 48;
+  })).toBe(true);
   const collapsed = await layout();
+  const compactHeight = (await header.boundingBox()).height;
   const gainedPx = collapsed.visibleHeight - expanded.visibleHeight;
-  const handle = (await cue.boundingBox()).height;
-  assert(gainedPx >= 0 && Math.abs(gainedPx - (height - handle)) <= 2);
+  assert(gainedPx >= 0 && Math.abs(gainedPx - (height - compactHeight)) <= 2);
   assert.equal(collapsed.tileWidth, expanded.tileWidth);
   assert.equal(collapsed.tileHeight, expanded.tileHeight);
   assert.deepEqual(collapsed.horizontalOverflow, [0, 0, 0]);
-  for (const control of [emergencyButton, back(page), button(bar, '删一个'), button(bar, '更多句子操作')]) {
-    assert.equal(await hitInViewport(control), true, '收起后常驻控件不可用');
+  for (const control of [menu, switchControl, emergencyButton, back(page), button(bar, '删一个'), button(bar, '更多句子操作')]) {
+    assert.equal(await hitInViewport(control), true, '微缩后常驻控件不可用');
   }
-  row.scrollCollapse = { expanded, collapsed, height, handle, gainedPx };
+  row.scrollCollapse = { expanded, collapsed, height, compactHeight, gainedPx };
   const positionsAfterCollapse = () => Promise.all(
-    [emergencyButton, back(page), bar].map(control => control.boundingBox())
+    [menu, switchControl, emergencyButton, back(page), bar].map(control => control.boundingBox())
   );
   const fixed = await positionsAfterCollapse();
   await grid.evaluate(node => { node.scrollTop += 30; });
   await check.poll(async () => (await layout()).scrollTop).toBeGreaterThan(collapsed.scrollTop);
   assert.deepEqual(await positionsAfterCollapse(), fixed);
-  await cue.tap();
-  await check(menu).toBeFocused();
-  await check.poll(async () => (await top.boundingBox()).height).toBe(height);
+  await grid.evaluate(node => { node.scrollTop = 0; });
+  await check(board).not.toHaveClass(/Board--auxiliaryCollapsed/);
+  await check.poll(async () => Math.round((await header.boundingBox()).height)).toBe(Math.round(height));
   await mode(page, 'receive');
   await check(page.locator('.Board--receiveMode')).toBeVisible();
   await mode(page, 'express');

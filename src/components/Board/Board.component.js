@@ -166,6 +166,9 @@ const AUXILIARY_SWIPE_THRESHOLD = 12;
 const BOARD_TOP_TOLERANCE = 1;
 const BOARD_TOUCH_SLOP = 6;
 const BOARD_TOPBAR_HEIGHT = 56;
+const BOARD_TOPBAR_COMPACT_HEIGHT = 46;
+const BOARD_TOPBAR_SHRINK_DISTANCE =
+  BOARD_TOPBAR_HEIGHT - BOARD_TOPBAR_COMPACT_HEIGHT;
 const TOPBAR_CLOSE_THRESHOLD = 0.45;
 const TOPBAR_OPEN_THRESHOLD = 0.4;
 const TOUCH_SCROLL_IDLE_MS = 180;
@@ -482,7 +485,6 @@ export class Board extends Component {
     this.lastScanEscape = 0;
     this.scannerRef = React.createRef();
     this.scannerInputTarget = document.createElement('div');
-    this.zoneAContentRef = React.createRef();
     this.patientScroll = startPatientBoardScroll();
     this.toastTimer = null;
     this.autoCountdownTimer = null;
@@ -1165,24 +1167,10 @@ export class Board extends Component {
 
   setZoneACollapsed = (collapsed, snap = false, onChange) => {
     if (!this.canCollapseZoneA() && collapsed) return;
-    if (collapsed && this.zoneAContentRef.current) {
-      if (
-        typeof document !== 'undefined' &&
-        this.zoneAContentRef.current.contains?.(document.activeElement)
-      ) {
-        this.getActiveDScroller()?.focus?.({ preventScroll: true });
-        if (this.zoneAContentRef.current.contains(document.activeElement)) {
-          this.dModeSwitchRef.current
-            ?.querySelector('[role="switch"]')
-            ?.focus({ preventScroll: true });
-        }
-        if (this.zoneAContentRef.current.contains(document.activeElement))
-          return;
-      }
-    }
     if (this.state.boardAuxiliaryCollapsed === collapsed) return;
     this.patientScroll = startPatientBoardScroll(
-      this.getActiveDScroller()?.scrollTop ?? 0
+      this.getActiveDScroller()?.scrollTop ?? 0,
+      collapsed
     );
     if (!snap) this.boardRootRef.current?.removeAttribute('data-topbar-motion');
     this.setState({ boardAuxiliaryCollapsed: collapsed }, onChange);
@@ -1201,9 +1189,11 @@ export class Board extends Component {
     const previousScrollTop = this.patientScroll.top;
     const swipe = this.boardSwipe;
     if (swipe) {
-      this.patientScroll = startPatientBoardScroll(st);
+      this.patientScroll = startPatientBoardScroll(
+        st,
+        this.state.boardAuxiliaryCollapsed
+      );
       if (
-        !swipe.fromTopCue &&
         swipe.wasCollapsed &&
         previousScrollTop > BOARD_TOP_TOLERANCE &&
         st <= BOARD_TOP_TOLERANCE
@@ -1213,19 +1203,29 @@ export class Board extends Component {
       return;
     }
     if (this.touchScrollTimer != null) {
-      this.patientScroll = startPatientBoardScroll(st);
+      this.patientScroll = startPatientBoardScroll(
+        st,
+        this.state.boardAuxiliaryCollapsed
+      );
       this.waitForTouchScrollIdle();
       return;
     }
-    // Native scrolling can close the compact gallery header. Opening it still
-    // requires a deliberate pull, wheel or cue, never a layout clamp or bounce.
+    // Scrolling down smoothly shrinks the single sticky top bar without hiding it;
+    // returning to the very top restores its comfortable 56px touch height.
     if (
       !this.canCollapseZoneA() ||
       this.isAnyOverlayLocked() ||
-      !this.canScrollDZone() ||
-      this.state.boardAuxiliaryCollapsed
+      !this.canScrollDZone()
     ) {
       this.patientScroll = startPatientBoardScroll(st);
+      return;
+    }
+    if (this.state.boardAuxiliaryCollapsed) {
+      if (st <= BOARD_TOP_TOLERANCE) {
+        this.setZoneACollapsed(false);
+      } else {
+        this.patientScroll = startPatientBoardScroll(st, true);
+      }
       return;
     }
     if (this.isPatientBrowsing() && this.state.dTab === 'keyboard') {
@@ -1285,7 +1285,7 @@ export class Board extends Component {
     if (BOARD_SCROLL_KEYS.includes(event.key)) this.clearTouchScroll();
   };
 
-  startBoardSwipe = ({ touches }, fromTopCue = false) => {
+  startBoardSwipe = ({ touches }) => {
     this.cancelBoardSwipe();
     if (
       !this.canCollapseZoneA() ||
@@ -1297,19 +1297,19 @@ export class Board extends Component {
     }
     const { identifier, clientX, clientY } = touches[0];
     const scrollTop = this.getActiveDScroller()?.scrollTop ?? 0;
-    if (fromTopCue) this.ignoreCueClickUntil = 0;
-    this.patientScroll = startPatientBoardScroll(scrollTop);
+    this.patientScroll = startPatientBoardScroll(
+      scrollTop,
+      this.state.boardAuxiliaryCollapsed
+    );
     this.boardSwipe = {
       identifier,
       clientX,
       clientY,
       lastY: clientY,
-      fromTopCue,
       wasCollapsed: this.state.boardAuxiliaryCollapsed,
       canClose: this.canScrollDZone(),
       initialScrollTop: scrollTop,
-      pullOrigin:
-        fromTopCue || scrollTop <= BOARD_TOP_TOLERANCE ? clientY : null,
+      pullOrigin: scrollTop <= BOARD_TOP_TOLERANCE ? clientY : null,
       progress: null
     };
   };
@@ -1351,17 +1351,14 @@ export class Board extends Component {
       event.preventDefault();
       const upwardTravel = -deltaY;
       this.updateTopbarDrag(upwardTravel / BOARD_TOPBAR_HEIGHT);
-      // Consume the top bar's travel first, then continue the same drag in the gallery.
+      // Consume only the micro-shrink travel first, then continue scrolling the gallery.
       const scroller = this.getActiveDScroller();
       if (scroller) {
         scroller.scrollTop =
           swipe.initialScrollTop +
-          Math.max(0, upwardTravel - BOARD_TOPBAR_HEIGHT);
+          Math.max(0, upwardTravel - BOARD_TOPBAR_SHRINK_DISTANCE);
       }
-    } else if (
-      !swipe.fromTopCue &&
-      (this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE
-    ) {
+    } else if ((this.getActiveDScroller()?.scrollTop ?? 0) > BOARD_TOP_TOLERANCE) {
       swipe.pullOrigin = null;
       if (swipe.progress !== null) this.updateTopbarDrag(1);
     } else {
@@ -1387,13 +1384,8 @@ export class Board extends Component {
     this.boardSwipe = null;
     if (swipe?.progress == null) return;
 
-    if (swipe.fromTopCue) {
-      // A small failed pull can still generate a touch click on the visible cue.
-      this.ignoreCueClickUntil = Date.now() + 450;
-    } else {
-      // Native touch momentum must not turn a short pull into a second collapse.
-      this.waitForTouchScrollIdle();
-    }
+    // Native touch momentum must not turn a short pull into a second state flip.
+    this.waitForTouchScrollIdle();
     let collapsed = swipe.wasCollapsed;
     if (!cancelled) {
       collapsed = swipe.wasCollapsed
@@ -3153,34 +3145,6 @@ export class Board extends Component {
     );
   };
 
-  expandZoneAFromCue = event => {
-    if (this.isAnyOverlayLocked()) return;
-    if (event?.detail > 0 && Date.now() < this.ignoreCueClickUntil) return;
-    this.setZoneACollapsed(false, false, () => {
-      this.zoneAContentRef.current
-        ?.querySelector('#boardCoreModeSwitch')
-        ?.focus({ preventScroll: true });
-    });
-  };
-
-  renderExpandTopCue(auxiliaryCollapsed) {
-    return (
-      <button
-        type="button"
-        className="Board__expandTopCue"
-        disabled={!auxiliaryCollapsed}
-        aria-hidden={!auxiliaryCollapsed || undefined}
-        aria-label="展开模式切换"
-        onClick={this.expandZoneAFromCue}
-        onTouchStart={event => this.startBoardSwipe(event, true)}
-        onTouchEnd={this.endBoardSwipe}
-        onTouchCancel={this.cancelBoardSwipe}
-      >
-        <ExpressImeIcon kind="topBarGrip" size={16} />
-      </button>
-    );
-  }
-
   renderSavedPhrasesPane() {
     const rawSaved = this.state.savedPhrases || [];
     const allPhrases = rawSaved.length > 0 ? rawSaved : STARTER_SAVED_PHRASES;
@@ -3597,7 +3561,10 @@ export class Board extends Component {
         <div
           ref={this.boardRootRef}
           hidden={this.state.simpleExpression || undefined}
-          style={{ '--topbar-height': `${BOARD_TOPBAR_HEIGHT}px` }}
+          style={{
+            '--topbar-height': `${BOARD_TOPBAR_HEIGHT}px`,
+            '--topbar-height-compact': `${BOARD_TOPBAR_COMPACT_HEIGHT}px`
+          }}
           className={classNames('Board', {
             'is-locked': this.props.isLocked,
             'Board--patientBrowsing': patientBrowsing,
@@ -3611,7 +3578,7 @@ export class Board extends Component {
             'Board--highContrast': highContrast
           })}
         >
-          <header className="Board__zoneABar">
+          <header className="Board__zoneABar Board__communicationSupport">
             <Scannable>
               <button
                 type="button"
@@ -3630,6 +3597,31 @@ export class Board extends Component {
               </button>
             </Scannable>
             <Scannable>
+              <AsymmetricModeSwitch
+                id="boardCoreModeSwitch"
+                className="Board__coreModeSwitch Board__directionBtn"
+                ariaLabel="双核心模式切换：点击或左右滑动切换他点图帮他说与我说出图给他看"
+                value={this.state.coreMode}
+                leftOption={{
+                  key: 'express',
+                  label: '点图说',
+                  ariaLabel: '他点图，帮他说',
+                  activeIcon: 'expressFlow',
+                  inactiveIcon: 'expressCompact',
+                  className: 'ExpressImeSwitch__seg--express'
+                }}
+                rightOption={{
+                  key: 'receive',
+                  label: '说出图',
+                  ariaLabel: '我说，出图给他看',
+                  activeIcon: 'receiveFlow',
+                  inactiveIcon: 'receiveCompact',
+                  className: 'ExpressImeSwitch__seg--receive'
+                }}
+                onChange={nextMode => this.setCoreMode(nextMode, true)}
+              />
+            </Scannable>
+            <Scannable>
               <button
                 type="button"
                 className="Board__alarmBtn"
@@ -3641,41 +3633,6 @@ export class Board extends Component {
               </button>
             </Scannable>
           </header>
-          {this.renderExpandTopCue(auxiliaryCollapsed)}
-          <div className="Board__auxiliary Board__zoneA Board__communicationSupport">
-            <div
-              ref={this.zoneAContentRef}
-              className="Board__auxiliaryContent"
-              inert={auxiliaryCollapsed ? '' : undefined}
-              aria-hidden={auxiliaryCollapsed ? 'true' : undefined}
-            >
-              <Scannable disabled={auxiliaryCollapsed}>
-                <AsymmetricModeSwitch
-                  id="boardCoreModeSwitch"
-                  className="Board__coreModeSwitch Board__directionBtn"
-                  ariaLabel="双核心模式切换：点击或左右滑动切换他点图帮他说与我说出图给他看"
-                  value={this.state.coreMode}
-                  leftOption={{
-                    key: 'express',
-                    label: '点图说',
-                    ariaLabel: '他点图，帮他说',
-                    activeIcon: 'expressFlow',
-                    inactiveIcon: 'expressCompact',
-                    className: 'ExpressImeSwitch__seg--express'
-                  }}
-                  rightOption={{
-                    key: 'receive',
-                    label: '说出图',
-                    ariaLabel: '我说，出图给他看',
-                    activeIcon: 'receiveFlow',
-                    inactiveIcon: 'receiveCompact',
-                    className: 'ExpressImeSwitch__seg--receive'
-                  }}
-                  onChange={nextMode => this.setCoreMode(nextMode, true)}
-                />
-              </Scannable>
-            </div>
-          </div>
 
           {guideStage && (
             <BoardTour ref={this.guideRef} key={board.id} stage={guideStage}

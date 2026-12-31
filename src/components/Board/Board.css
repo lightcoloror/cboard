@@ -6,7 +6,9 @@
 
 .Board {
   --board-motion: 360ms cubic-bezier(0.22, 1, 0.36, 1);
-  --topbar-motion: var(--board-motion);
+  --topbar-height: 56px;
+  --topbar-height-compact: 46px;
+  --topbar-motion: 220ms cubic-bezier(0.22, 1, 0.36, 1);
   --topbar-progress: 0;
   --hc-bg: #ffffff;
   --hc-ink: #122320;
@@ -81,7 +83,7 @@
 }
 
 /* ==========================================================================
-   L1: Persistent header and collapsible mode switch
+   L1: Unified single-row sticky top bar (micro-shrinks on scroll, never hides)
    ========================================================================== */
 .Board--auxiliaryCollapsed {
   --topbar-progress: 1;
@@ -92,29 +94,17 @@
 }
 
 .Board[data-topbar-motion='snap'] {
-  --topbar-motion: 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.Board__zoneA {
-  flex: 0 0 auto;
-  height: calc(var(--topbar-height) * (1 - var(--topbar-progress)));
-  width: 100%;
-  z-index: 8;
-  overflow: hidden;
-  transition: height var(--topbar-motion);
-}
-
-.Board__zoneA > .Board__auxiliaryContent {
-  padding: 3px 6px;
-  opacity: calc(1 - var(--topbar-progress));
-  transform: translateY(calc(-32px * var(--topbar-progress)));
-  transition: opacity var(--topbar-motion), transform var(--topbar-motion);
+  --topbar-motion: 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .Board__zoneA,
-  .Board__zoneA > .Board__auxiliaryContent,
-  .Board__expandTopCue {
+  .Board__zoneABar,
+  .Board__menuBtn,
+  .Board__menuBtn .ExpressImeIcon,
+  .Board__alarmBtn,
+  .Board__alarmBtn .ExpressImeIcon,
+  .Board__coreModeSwitch,
+  .Board__coreModeSwitch .ExpressImeSwitch__seg {
     transition: none;
   }
 
@@ -128,8 +118,13 @@
   top: 0;
   flex: 0 0 auto;
   z-index: 8;
-  min-height: var(--topbar-height);
-  padding: 3px 6px;
+  height: calc(
+    var(--topbar-height) -
+      (var(--topbar-height) - var(--topbar-height-compact)) *
+      var(--topbar-progress)
+  );
+  min-height: var(--topbar-height-compact);
+  padding: 0 6px;
   box-sizing: border-box;
   background: #f8fbfa;
   box-shadow: inset 0 -1px #d5dfdc;
@@ -137,16 +132,23 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  transition: height var(--topbar-motion), padding var(--topbar-motion),
+    box-shadow var(--topbar-motion);
+}
+
+.Board--auxiliaryCollapsed .Board__zoneABar {
+  box-shadow: inset 0 -1px #c5d4d0, 0 2px 6px rgba(18, 35, 32, 0.08);
 }
 
 .Board__menuBtn {
   position: relative;
-  flex: 0 0 56px;
-  width: 56px;
-  height: 56px;
-  min-width: 56px;
-  min-height: 56px;
-  border-radius: 12px;
+  flex: 0 0 calc(56px - 12px * var(--topbar-progress));
+  width: calc(56px - 12px * var(--topbar-progress));
+  height: calc(56px - 12px * var(--topbar-progress));
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: calc(12px - 2px * var(--topbar-progress));
   border: 1.5px solid #d5dfdc;
   background: #ffffff;
   color: #122320;
@@ -155,6 +157,18 @@
   display: grid;
   place-items: center;
   touch-action: manipulation;
+  transition: width var(--topbar-motion), height var(--topbar-motion),
+    flex-basis var(--topbar-motion), border-radius var(--topbar-motion);
+}
+
+.Board__menuBtn .ExpressImeIcon {
+  width: calc(24px - 4px * var(--topbar-progress));
+  height: calc(24px - 4px * var(--topbar-progress));
+  transition: width var(--topbar-motion), height var(--topbar-motion);
+}
+
+.Board--auxiliaryCollapsed .Board__menuBtn {
+  font-size: max(18px, 1.125rem);
 }
 
 .Board__menuUpdateDot {
@@ -245,10 +259,23 @@
   flex: 0 0 25px;
 }
 
-.Board__coreModeSwitch .ExpressImeSwitch__icon { flex-basis: auto; }
+.Board__coreModeSwitch .ExpressImeSwitch__icon {
+  flex-basis: auto;
+}
+.Board__coreModeSwitch .ExpressImeSwitch__icon.ExpressImeIcon__flow {
+  gap: 2px;
+}
+.Board__coreModeSwitch .ExpressImeSwitch__icon.ExpressImeIcon__flow svg {
+  width: calc(20px - 3px * var(--topbar-progress));
+  height: calc(20px - 3px * var(--topbar-progress));
+  flex: 0 0 calc(20px - 3px * var(--topbar-progress));
+}
 .Board__coreModeSwitch .is-active .ExpressImeSwitch__icon {
-  max-width: 35%;
-  padding: 2px 4px;
+  width: auto;
+  max-width: 52px;
+  height: auto;
+  max-height: 24px;
+  padding: 2px 3px;
   border-radius: 8px;
   background: #fff;
   color: #174e48;
@@ -695,31 +722,6 @@
   width: 40px;
   height: 40px;
   object-fit: contain;
-}
-
-.Board__expandTopCue {
-  align-self: center;
-  flex: 0 0 calc(48px * var(--topbar-progress));
-  width: 96px;
-  min-height: 0;
-  overflow: hidden;
-  opacity: var(--topbar-progress);
-  transform: translateY(calc(-8px * (1 - var(--topbar-progress))));
-  transition: flex-basis var(--topbar-motion), opacity var(--topbar-motion),
-    transform var(--topbar-motion);
-  padding: 0;
-  border: 0;
-  border-radius: 0 0 8px 8px;
-  background: #e7efec;
-  color: #345c52;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  touch-action: none;
-}
-
-.Board__expandTopCue:disabled {
-  pointer-events: none;
 }
 
 .BoardSideButtonsContainer {
@@ -2769,22 +2771,38 @@ button.Board__releaseTarget .TileShape::before {
 /* Default patient view: one stable toolbar, with a sentence row only after
    the first selection. Settings can reveal the original composition tools. */
 .Board__alarmBtn {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 56px;
-  padding: 4px 12px;
+  gap: calc(5px - 1px * var(--topbar-progress));
+  height: calc(56px - 12px * var(--topbar-progress));
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 calc(10px - 2px * var(--topbar-progress));
   border: 2px solid #b91c1c;
-  border-radius: 12px;
+  border-radius: calc(12px - 2px * var(--topbar-progress));
   background: #b91c1c;
   color: #fff;
   font: inherit;
-  font-size: max(22px, 1.375rem);
+  font-size: clamp(22px, 1.375rem, 26px);
   font-weight: 800;
   line-height: 1.1;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
+  transition: height var(--topbar-motion), padding var(--topbar-motion),
+    gap var(--topbar-motion), border-radius var(--topbar-motion);
+}
+
+.Board__alarmBtn .ExpressImeIcon {
+  width: calc(20px - 2px * var(--topbar-progress));
+  height: calc(20px - 2px * var(--topbar-progress));
+  transition: width var(--topbar-motion), height var(--topbar-motion);
+}
+
+.Board--auxiliaryCollapsed .Board__alarmBtn {
+  font-size: clamp(16px, 1rem, 22px);
 }
 
 .Board__subboardHome {
@@ -2794,12 +2812,82 @@ button.Board__releaseTarget .TileShape::before {
 }
 
 .Board__coreModeSwitch {
+  flex: 1 1 0;
+  min-width: 0;
+  height: calc(50px - 10px * var(--topbar-progress));
   background: #edf4fb;
   border-color: #b7d2eb;
+  border-radius: calc(14px - 2px * var(--topbar-progress));
+  transition: height var(--topbar-motion), border-radius var(--topbar-motion);
+}
+
+.Board__coreModeSwitch .ExpressImeSwitch__seg {
+  min-width: 42px;
+  min-height: 36px;
+  height: calc(48px - 10px * var(--topbar-progress));
+  padding: 0 4px;
+  gap: 4px;
+  border-radius: calc(12px - 2px * var(--topbar-progress));
+  transition: flex-basis var(--board-motion), height var(--topbar-motion),
+    border-radius var(--topbar-motion), background-color var(--board-motion),
+    color var(--board-motion), box-shadow var(--board-motion);
 }
 
 .Board__coreModeSwitch .is-inactive {
+  flex: 0 0 48px;
+  min-width: 48px;
   color: #12497a;
+}
+
+.Board--auxiliaryCollapsed .Board__coreModeSwitch .is-inactive {
+  flex: 0 0 42px;
+  min-width: 42px;
+}
+
+.Board--auxiliaryCollapsed .Board__coreModeSwitch .ExpressImeSwitch__label {
+  font-size: 11.5px;
+}
+
+@media (max-width: 420px) {
+  .Board__zoneABar {
+    padding: 0 4px;
+    gap: 4px;
+  }
+
+  .Board__alarmBtn {
+    padding: 0 calc(6px - 1px * var(--topbar-progress));
+    gap: calc(4px - 1px * var(--topbar-progress));
+  }
+
+  .Board__coreModeSwitch .ExpressImeSwitch__seg {
+    padding: 0 3px;
+    gap: 3px;
+  }
+
+  .Board__coreModeSwitch .is-inactive {
+    flex: 0 0 44px;
+    min-width: 44px;
+  }
+
+  .Board__coreModeSwitch .ExpressImeSwitch__icon.ExpressImeIcon__flow svg {
+    width: calc(14px - 1px * var(--topbar-progress));
+    height: calc(14px - 1px * var(--topbar-progress));
+    flex: 0 0 calc(14px - 1px * var(--topbar-progress));
+  }
+
+  .Board__coreModeSwitch .ExpressImeSwitch__icon.ExpressImeIcon__flow .ExpressImeIcon__arrow {
+    font-size: 10px;
+  }
+
+  .Board__coreModeSwitch .is-active .ExpressImeSwitch__icon {
+    max-width: 48px;
+    padding: 2px;
+  }
+
+  .Board__coreModeSwitch .is-inactive .ExpressImeSwitch__icon {
+    width: calc(20px - 2px * var(--topbar-progress));
+    height: calc(20px - 2px * var(--topbar-progress));
+  }
 }
 
 .Board--simpleBar .Board__zoneB {

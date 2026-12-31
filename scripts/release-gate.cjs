@@ -175,6 +175,54 @@ async function core(page, base, expect, check, label) {
     return { directToCards: true, dismissedByExit: true, visibleAfterReload: false };
   });
   await check(label + ' 初始布局', () => checkLayout(page, expect));
+  await check(label + ' 单行三合一顶栏与下滑微缩', async () => {
+    await expect(page.locator('.Board__zoneA')).toHaveCount(0);
+    await expect(page.locator('.Board__expandTopCue')).toHaveCount(0);
+    const header = page.locator('header.Board__zoneABar');
+    const metrics = await header.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const items = ['#btnBoardMenu', '#boardCoreModeSwitch', '.Board__alarmBtn']
+        .map(sel => node.querySelector(sel)?.getBoundingClientRect());
+      return {
+        height: box.height,
+        top: box.top,
+        overflow: node.scrollWidth - node.clientWidth,
+        items: items.map(r => r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height, centerY: (r.top + r.bottom) / 2 })
+      };
+    });
+    assert(metrics.overflow <= 1, '顶栏出现横向溢出: ' + JSON.stringify(metrics));
+    assert(metrics.items.every(Boolean), '顶栏缺少三合一控件');
+    const [menuRect, switchRect, sosRect] = metrics.items;
+    assert(menuRect.right <= switchRect.left + 1 && switchRect.right <= sosRect.left + 1, '顶栏三控件出现重叠或换行: ' + JSON.stringify(metrics.items));
+    assert(Math.abs(menuRect.centerY - switchRect.centerY) <= 4 && Math.abs(switchRect.centerY - sosRect.centerY) <= 4, '顶栏三控件未在同一水平行: ' + JSON.stringify(metrics.items));
+    const grid = page.locator('.Board__tiles');
+    const canScroll = await grid.evaluate(node => node.scrollHeight > node.clientHeight + 60);
+    if (canScroll) {
+      await grid.evaluate(node => { node.scrollTop = Math.min(90, node.scrollHeight - node.clientHeight); node.dispatchEvent(new Event('scroll')); });
+      await expect(page.locator('.Board')).toHaveClass(/Board--auxiliaryCollapsed/);
+      await expect.poll(() => header.evaluate(node => {
+        const h = node.getBoundingClientRect().height;
+        return h >= 44 && h <= 48;
+      })).toBe(true);
+      const shrunk = await header.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        const items = ['#btnBoardMenu', '#boardCoreModeSwitch', '.Board__alarmBtn'].map(sel => {
+          const el = node.querySelector(sel);
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return Boolean(hit && (hit === el || el.contains(hit)));
+        });
+        return { height: box.height, top: box.top, overflow: node.scrollWidth - node.clientWidth, hittable: items };
+      });
+      assert(shrunk.height >= 44 && shrunk.height <= 48, '微缩高度异常: ' + shrunk.height);
+      assert(shrunk.overflow <= 1, '微缩后顶栏横向溢出');
+      assert.deepEqual(shrunk.hittable, [true, true, true], '微缩后顶栏控件被遮挡');
+      await grid.evaluate(node => { node.scrollTop = 0; node.dispatchEvent(new Event('scroll')); });
+      await expect(page.locator('.Board')).not.toHaveClass(/Board--auxiliaryCollapsed/);
+      await expect.poll(() => header.evaluate(node => Math.round(node.getBoundingClientRect().height))).toBe(Math.round(metrics.height));
+    }
+    return { expandedHeight: metrics.height, canScroll };
+  });
   await check(label + ' 刷新保留家属接收模式并可切回表达', async () => {
     await expect(page.locator('.Board--expressMode')).toBeVisible();
     await press(page, direction(page));

@@ -61,7 +61,6 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
   };
   const progress = () => root.style.getPropertyValue('--topbar-progress');
   const collapsed = () => wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed');
-  const cue = () => wrapper.find('.Board__expandTopCue');
   const scrollTo = scrollTop => {
     scroller.scrollTop = scrollTop;
     wrapper.instance().handleDZoneScroll({ currentTarget: scroller });
@@ -86,7 +85,7 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
 
   afterEach(() => wrapper.unmount());
 
-  it('filters native scroll jitter and rubber-banding without auto-opening the bar', () => {
+  it('filters native scroll jitter and rubber-banding, shrinks on scroll, and restores at the top', () => {
     scrollTo(-14);
     scrollTo(250); // beyond the 230px scroll range
     expect(collapsed()).toBe(false);
@@ -96,10 +95,11 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     expect(collapsed()).toBe(false);
     for (let top = 34; top <= 39; top++) scrollTo(top);
     expect(collapsed()).toBe(true);
+    expect(wrapper.find('.Board__expandTopCue')).toHaveLength(0);
+    expect(wrapper.find('header.Board__zoneABar #boardCoreModeSwitch')).toHaveLength(1);
     scrollTo(18);
-    scrollTo(0);
     expect(collapsed()).toBe(true);
-    cue().simulate('click');
+    scrollTo(0);
     expect(collapsed()).toBe(false);
   });
 
@@ -121,14 +121,14 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     expect(collapsed()).toBe(true);
   });
 
-  it('starts a fresh native scroll gesture after the expand cue is used mid-grid', () => {
+  it('stays shrunk mid-scroll and expands again when scrolling back to the top', () => {
     scrollTo(60);
     expect(collapsed()).toBe(true);
-    cue().simulate('click');
+    scrollTo(40);
+    expect(collapsed()).toBe(true);
+    scrollTo(0);
     expect(collapsed()).toBe(false);
-    scrollTo(61);
-    expect(collapsed()).toBe(false);
-    scrollTo(76);
+    scrollTo(40);
     expect(collapsed()).toBe(true);
   });
 
@@ -148,7 +148,7 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     expect(collapsed()).toBe(true);
   });
 
-  it('tracks upward touch pixel for pixel and commits only on release, keeping the core mounted', () => {
+  it('tracks upward touch pixel for pixel and commits only on release, keeping the single top bar clickable', () => {
     const gridRef = tiles().getElement().ref;
     tiles().simulate('touchStart', touch(150));
     expect(move(147)).not.toHaveBeenCalled();
@@ -160,16 +160,21 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     expect(progress()).toBe('0.25');
     expect(move(122)).toHaveBeenCalledTimes(1);
     expect(progress()).toBe('0.5');
-    expect(scroller.scrollTop).toBe(0);
+    expect(scroller.scrollTop).toBe(18);
     move(88);
     expect(progress()).toBe('1');
-    expect(scroller.scrollTop).toBe(6);
+    expect(scroller.scrollTop).toBe(52);
     expect(collapsed()).toBe(false);
     tiles().simulate('touchEnd');
     expect(collapsed()).toBe(true);
     expect(root.getAttribute('data-topbar-motion')).toBe('snap');
     expect(progress()).toBe('');
-    expect(wrapper.find('.Board__auxiliaryContent').every('[inert]')).toBe(true);
+    expect(wrapper.find('.Board__expandTopCue')).toHaveLength(0);
+    expect(wrapper.find('header.Board__zoneABar [inert]')).toHaveLength(0);
+    expect(wrapper.find('header.Board__zoneABar [aria-hidden="true"]')).toHaveLength(0);
+    expect(wrapper.find('header.Board__zoneABar #btnBoardMenu')).toHaveLength(1);
+    expect(wrapper.find('header.Board__zoneABar #boardCoreModeSwitch')).toHaveLength(1);
+    expect(wrapper.find('header.Board__zoneABar .Board__alarmBtn')).toHaveLength(1);
     expect(wrapper.find('.Board__output')).toHaveLength(1);
     expect(wrapper.find('.CommunicationSupportPanel__suggestionDock')).toHaveLength(1);
     expect(tiles().getElement().ref).toBe(gridRef);
@@ -213,24 +218,6 @@ describe.each([false, true])('auxiliary bars on a compact board (fixed: %s)', is
     wrapper.instance().moveBoardSwipe({ ...touch(132), cancelable: false, preventDefault });
     expect(preventDefault).not.toHaveBeenCalled();
     expect(progress()).toBe('');
-  });
-
-  it('pulls the top-edge cue at mid-scroll and consumes the click from a short drag', () => {
-    wrapper.setState({ boardAuxiliaryCollapsed: true });
-    scroller.scrollTop = 90;
-    cue().simulate('touchStart', touch(4));
-    move(18);
-    expect(progress()).toBe('0.75');
-    cue().simulate('touchEnd');
-    cue().simulate('click', { detail: 1 });
-    expect(collapsed()).toBe(true);
-    cue().simulate('touchStart', touch(4));
-    move(32);
-    expect(progress()).toBe('0.5');
-    expect(collapsed()).toBe(true);
-    cue().simulate('touchEnd');
-    expect(collapsed()).toBe(false);
-    expect(scroller.scrollTop).toBe(90);
   });
 
   it('ignores horizontal and cancelled gestures, and opens on a new top pull', () => {

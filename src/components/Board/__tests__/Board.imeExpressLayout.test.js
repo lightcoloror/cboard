@@ -174,22 +174,25 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     wrapper.unmount();
   });
 
-  test('keeps menu and SOS reachable while the default mode switch collapses', () => {
+  test('keeps menu, mode switch, and SOS in a single sticky header that stays reachable when shrunk', () => {
     const onOpenEmergency = jest.fn();
     const wrapper = shallow(
       <Board intl={intlMock} board={{ id: 'root', tiles: [] }} isLocked
         initialCoreMode="express" onOpenEmergency={onOpenEmergency} />
     );
     const header = () => wrapper.find('header.Board__zoneABar');
+    expect(wrapper.find('.Board__zoneA')).toHaveLength(0);
+    expect(wrapper.find('.Board__expandTopCue')).toHaveLength(0);
     expect(header().find('button').map(button => button.prop('className'))).toEqual([
       'Board__menuBtn', 'Board__alarmBtn'
     ]);
+    expect(header().find(AsymmetricModeSwitch).prop('id')).toBe('boardCoreModeSwitch');
     expect(header().find('#btnBoardMenu').find(ExpressImeIcon).prop('kind')).toBe('menu');
     header().find('#btnBoardMenu').simulate('click');
     expect(wrapper.find(BoardMenuDrawer).prop('open')).toBe(true);
     wrapper.find(BoardMenuDrawer).prop('onClose')();
 
-    const switchTrack = () => wrapper.find(AsymmetricModeSwitch).filter('#boardCoreModeSwitch').dive();
+    const switchTrack = () => header().find(AsymmetricModeSwitch).filter('#boardCoreModeSwitch').dive();
     expect(switchTrack().find('.is-active').prop('data-switch-key')).toBe('express');
     const clickInactive = () => switchTrack().simulate('click', {
       target: { closest: () => ({
@@ -203,12 +206,14 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     const scroller = { scrollTop: 0, scrollHeight: 600, clientHeight: 300 };
     wrapper.instance().boardContainerRef.current = scroller;
     wrapper.find('#BoardTilesContainer').simulate('wheel', { deltaY: 70 });
-    expect(wrapper.find('.Board__auxiliaryContent').prop('inert')).toBe('');
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(true);
     expect(header().prop('aria-hidden')).toBeUndefined();
+    expect(header().find('#boardCoreModeSwitch')).toHaveLength(1);
+    expect(header().find('#btnBoardMenu')).toHaveLength(1);
     header().find('.Board__alarmBtn').simulate('click');
     expect(onOpenEmergency).toHaveBeenCalledTimes(1);
-    wrapper.find('.Board__expandTopCue').simulate('click');
-    expect(wrapper.find('.Board__auxiliaryContent').prop('inert')).toBeUndefined();
+    wrapper.find('#BoardTilesContainer').simulate('wheel', { deltaY: -30 });
+    expect(wrapper.find('.Board').hasClass('Board--auxiliaryCollapsed')).toBe(false);
     wrapper.unmount();
   });
 
@@ -405,7 +410,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     wrapper.unmount();
   });
 
-  test('expanded tools retain smooth scroll endpoints and the default gallery has no second topbar control', () => {
+  test('expanded tools keep the unified single-row top bar shrunk on scroll and expanded at top with no cue', () => {
     const wrapper = shallow(
       <Board
         intl={intlMock}
@@ -431,39 +436,29 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
 
     const tiles = () => wrapper.find('#BoardTilesContainer');
 
-    // Downward scroll collapses Zone A and renders top expand cue + inert
+    // Downward scroll shrinks the single sticky top bar without hiding it or rendering a pull cue
     scroller.scrollTop = 48;
     tiles().simulate('scroll', { currentTarget: scroller });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
-    expect(wrapper.find('.Board__auxiliaryContent').prop('inert')).toBe('');
-    expect(wrapper.find('.Board__expandTopCue').exists()).toBe(true);
+    expect(wrapper.find('.Board__zoneA')).toHaveLength(0);
+    expect(wrapper.find('.Board__expandTopCue')).toHaveLength(0);
+    expect(wrapper.find('header.Board__zoneABar #boardCoreModeSwitch')).toHaveLength(1);
+    expect(wrapper.find('header.Board__zoneABar [inert]')).toHaveLength(0);
 
-    // Mid-scroll upward return NEVER re-expands Zone A
+    // Mid-scroll upward return keeps the bar compact until reaching the top
     scroller.scrollTop = 18;
     tiles().simulate('scroll', { currentTarget: scroller });
     tiles().simulate('wheel', { deltaY: -30 });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
 
-    // Returning to top (scrollTop <= 1) alone does NOT pop open Zone A until user pulls/wheels up or taps cue
+    // Returning to top restores full comfortable height automatically
     scroller.scrollTop = 0;
     tiles().simulate('scroll', { currentTarget: scroller });
-    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
+    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
 
-    // The only expansion control sits above Zone A, with a grip and chevron.
-    scroller.scrollTop = 48;
-    const topCue = () =>
-      wrapper.find('.Board').children('.Board__expandTopCue');
-    expect(topCue()).toHaveLength(1);
-    const grip = topCue()
-      .find(ExpressImeIcon)
-      .dive();
-    expect(grip.find('path').prop('d')).toBe('M6 8h12m-10 5 4 4 4-4');
     const galleryBar = wrapper.find('.Board__zoneDSwitchWrap');
     expect(galleryBar.children()).toHaveLength(1);
     expect(galleryBar.find(AsymmetricModeSwitch)).toHaveLength(1);
-    topCue().simulate('click');
-    expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(false);
-    expect(scroller.scrollTop).toBe(48);
 
     tiles().simulate('wheel', { deltaY: 70 });
     expect(wrapper.state('boardAuxiliaryCollapsed')).toBe(true);
