@@ -432,10 +432,21 @@ async function r015Ocr120And80Guardrail({ page, row, outputDir }) {
   await openBoard(page);
   await mode(page, 'receive');
 
-  // Collapsed by default inside "更多输入工具"
-  const ocrEntry = button(page, '图片识字');
-  await check(ocrEntry).toBeHidden();
-  await button(page, '更多输入工具').click();
+  // Hidden by default; enabled via /settings "图片识字（OCR）" switch
+  const ocrEntry = page.locator('[data-testid="receiver-ocr-camera"]');
+  await check(ocrEntry).toHaveCount(0);
+  await check(button(page, '图片识字')).toHaveCount(0);
+  await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+  const settingsTour = page.locator('[data-test-id="button-skip"]:visible');
+  if (await settingsTour.isVisible()) await settingsTour.click();
+  const receiverSettings = page.locator('[data-testid="receiver-settings-section"]');
+  await check(receiverSettings).toBeVisible();
+  const ocrSwitch = receiverSettings.getByLabel('图片识字（OCR）');
+  await check(ocrSwitch).not.toBeChecked();
+  await ocrSwitch.check();
+  await check(ocrSwitch).toBeChecked();
+  await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
+  await mode(page, 'receive');
   await check(ocrEntry).toBeVisible();
   await ocrEntry.click();
 

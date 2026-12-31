@@ -53,7 +53,6 @@ async function mode(page, name) {
 }
 
 async function showInput(page) {
-  if (!await input(page).isVisible()) await button(page, '改用打字').click();
   await check(input(page)).toBeVisible();
 }
 

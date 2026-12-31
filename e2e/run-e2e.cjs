@@ -65,7 +65,7 @@ function staticPreview(build) {
       // The release worker precaches "/" using a fetch without a navigation
       // Accept header. Serve the same index a static host would return.
       const isNavigation = pathname === '/' ||
-        (/^\/(?:board(?:\/[^/]+)?|care(?:\/[^/]+)*)$/.test(pathname) &&
+        (/^\/(?:board(?:\/[^/]+)?|care(?:\/[^/]+)*|settings(?:\/[^/]+)*)$/.test(pathname) &&
           request.headers.accept?.includes('text/html'));
       const file = path.resolve(build, isNavigation ? 'index.html' : '.' + pathname);
       if (!file.startsWith(build + path.sep)) return response.writeHead(404).end();

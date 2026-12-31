@@ -864,11 +864,20 @@ async function resilience503Degradation({ page, row, outputDir }) {
     locale: 'zh-CN'
   });
   await page.evaluate(
-    id =>
+    id => {
       localStorage.setItem(
         'care-funding-v1:playwright-private-picture-user:' + id,
         'synthetic-b8-funding'
-      ),
+      );
+      localStorage.setItem(
+        'tuyujia-receiver-preferences',
+        JSON.stringify({
+          weakVoiceSafeMode: false,
+          imageOcrEnabled: true,
+          recognitionLanguage: 'zh-CN'
+        })
+      );
+    },
     profile.id
   );
   await page.goto('/board/root', { waitUntil: 'domcontentloaded' });
@@ -1084,11 +1093,20 @@ async function resilienceOfflineAndTimeoutDegradation({
     locale: 'zh-CN'
   });
   await page.evaluate(
-    id =>
+    id => {
       localStorage.setItem(
         'care-funding-v1:playwright-private-picture-user:' + id,
         'synthetic-b8-offline-funding'
-      ),
+      );
+      localStorage.setItem(
+        'tuyujia-receiver-preferences',
+        JSON.stringify({
+          weakVoiceSafeMode: false,
+          imageOcrEnabled: true,
+          recognitionLanguage: 'zh-CN'
+        })
+      );
+    },
     profile.id
   );
   await page.goto('/board/root', { waitUntil: 'domcontentloaded' });

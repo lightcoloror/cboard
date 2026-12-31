@@ -246,7 +246,7 @@ describe('H05 ASR confidence correction & selected-span editing', () => {
     const { container, cleanup } = renderPanel({ speech });
     try {
       const voiceBtn = Array.from(container.querySelectorAll('button')).find(
-        b => b.textContent.includes('语音输入')
+        b => b.textContent.includes('按一下对着说')
       );
       expect(voiceBtn).toBeTruthy();
 
@@ -347,7 +347,7 @@ describe('H05 ASR confidence correction & selected-span editing', () => {
     });
     try {
       const voiceBtn = Array.from(container.querySelectorAll('button')).find(
-        b => b.textContent.includes('语音输入')
+        b => b.textContent.includes('按一下对着说')
       );
       act(() => {
         voiceBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));

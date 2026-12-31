@@ -23,7 +23,6 @@ import {
   RECEIVER_PREFERENCES_CHANGED_EVENT,
   saveReceiverPreferences
 } from '../../../common/communicationSupport/receiverPreferences';
-import ActionScene from '../ActionScene';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import PropTypes from 'prop-types';
@@ -32,12 +31,9 @@ import { careErrorMessage } from '../../../common/communicationSupport/careError
 import Button from '@material-ui/core/Button';
 import ActionPictogramIcon from './ActionPictogramIcon';
 import ProgressiveActionIcon from './ProgressiveActionIcon';
-import MicIcon from '@material-ui/icons/Mic';
-import StopIcon from '@material-ui/icons/Stop';
 import KeyboardIcon from '@material-ui/icons/Keyboard';
 import PhotoLibraryIcon from '@material-ui/icons/PhotoLibrary';
 import TuneIcon from '@material-ui/icons/Tune';
-import FullscreenIcon from '@material-ui/icons/Fullscreen';
 import ImageIcon from '@material-ui/icons/Image';
 import GetAppIcon from '@material-ui/icons/GetApp';
 import HistoryIcon from '@material-ui/icons/History';

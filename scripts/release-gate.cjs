@@ -185,20 +185,37 @@ async function core(page, base, expect, check, label) {
     await expect(page.locator('.Board--expressMode')).toBeVisible();
     await checkLayout(page, expect);
   });
-  await check(label + ' 输入家属原话生成图卡', async () => {
+  await check(label + ' 对 TA 说的话生成图卡与新交互', async () => {
     await press(page, direction(page));
-    for (const phrase of ['想喝水', '要喝牛奶', '想要苹果', '头疼', '开心', '渴']) {
-      await expect(button(page.locator('.CommunicationSupportPanel__examples'), phrase)).toHaveCount(0);
+    await expect(page.locator('.Board--receiveMode')).toBeVisible();
+    await expect(page.locator('label[for="receiver-input"]')).toHaveText('对 TA 说的话');
+    for (const removed of ['家属原话', '更多输入工具', '收起输入工具', '重新输入']) {
+      await expect(page.getByText(removed, { exact: true })).toHaveCount(0);
     }
-    const ocr = button(page, '图片识字');
-    await expect(ocr).toBeHidden();
-    await press(page, button(page, '更多输入工具'));
-    await expect(ocr).toBeVisible();
-    await press(page, button(page, '收起输入工具'));
+    await expect(page.locator('.CommunicationSupportPanel__examples')).toHaveCount(0);
+    const emptyAnim = page.locator('.tyj-rx-empty-anim');
+    await expect(emptyAnim).toBeVisible();
+    await expect(emptyAnim.locator('svg text')).toHaveCount(0);
+    const ocr = page.locator('[data-testid="receiver-ocr-camera"]');
+    await expect(ocr).toHaveCount(0);
+    await expect(button(page, '图片识字')).toHaveCount(0);
+    const langPill = page.locator('[data-testid="receiver-lang-pill"]');
+    await expect(langPill).toBeVisible();
+    await expect(langPill).toContainText('普通话');
+    await press(page, langPill);
+    const langMenu = page.locator('#receiver-lang-menu');
+    await expect(langMenu).toBeVisible();
+    await press(page, langMenu.getByRole('option', { name: /粤语优先/ }));
+    await expect(langPill).toContainText('粤语');
+    await press(page, langPill);
+    await press(page, langMenu.getByRole('option', { name: /普通话优先/ }));
+    await expect(langPill).toContainText('普通话');
     const input = page.locator('#receiver-input');
-    if (!await input.isVisible()) await press(page, button(page, '改用打字'));
+    await expect(input).toBeVisible();
     await input.fill('想喝水');
     await expect(input).toHaveValue('想喝水');
+    const clearBtn = button(page, '清空输入');
+    await expect(clearBtn).toBeVisible();
     await press(page, button(page, '生成图片序列'));
     const results = page.locator('.CommunicationSupportPanel__results');
     await expect(results).toBeVisible();
@@ -206,6 +223,9 @@ async function core(page, base, expect, check, label) {
     await expect.poll(() => results.locator('img').evaluateAll(images =>
       images.some(image => image.complete && image.naturalWidth > 0))).toBe(true);
     await checkLayout(page, expect);
+    await press(page, clearBtn);
+    await expect(input).toHaveValue('');
+    await expect(emptyAnim).toBeVisible();
   });
   await check(label + ' 紧急求助弹窗与返回', async () => {
     await press(page, button(page, '紧急求助'));
@@ -279,6 +299,79 @@ async function probeBrowser(base, channel, check, report) {
           assert.match(response.headers()['content-type'], /^image\/svg\+xml/, name);
           assert.match(await response.text(), /<svg\b/i, name);
         }
+      });
+    });
+
+    await check('设置页开启 OCR 后内嵌相机可用', async () => {
+      await withPage(360, 640, {}, async (page, errors) => {
+        await openBoard(page, base, expect);
+        await direction(page).tap();
+        await expect(page.locator('[data-testid="receiver-ocr-camera"]')).toHaveCount(0);
+        await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
+        const tour = page.locator('[data-test-id="button-skip"]:visible');
+        if (await tour.isVisible()) await tour.tap();
+        const section = page.locator('[data-testid="receiver-settings-section"]');
+        await expect(section).toBeVisible();
+        const ocrSwitch = section.getByLabel('图片识字（OCR）');
+        await expect(ocrSwitch).not.toBeChecked();
+        await ocrSwitch.check();
+        await expect(ocrSwitch).toBeChecked();
+        await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('.Board--receiveMode')).toBeVisible();
+        const camera = page.locator('[data-testid="receiver-ocr-camera"]');
+        await expect(camera).toBeVisible();
+        await camera.tap();
+        const ocrDialog = page.getByRole('dialog').filter({ hasText: '从图片提取文字' });
+        const loginNotice = page.getByRole('status').filter({ hasText: '登录后可使用图片识字' });
+        await expect(ocrDialog.or(loginNotice).first()).toBeVisible();
+        assert.deepEqual(errors, []);
+      });
+    });
+
+    await check('语音主按钮三态切换（idle/listening/converting）', async () => {
+      await withPage(360, 640, {}, async (page, errors) => {
+        await page.route('**/sensevoice-adapter.js', route => route.abort());
+        await page.addInitScript(() => {
+          class FakeRecognition {
+            constructor() {
+              this.lang = 'zh-CN';
+              this.interimResults = true;
+              this.continuous = false;
+              window.__gateRecognition = this;
+            }
+            start() {
+              this.onstart?.();
+            }
+            stop() {
+              this.onend?.();
+            }
+            abort() {
+              this.onend?.();
+            }
+          }
+          Object.defineProperty(window, 'SpeechRecognition', { value: FakeRecognition, configurable: false });
+          Object.defineProperty(window, 'webkitSpeechRecognition', { value: FakeRecognition, configurable: false });
+        });
+        await openBoard(page, base, expect);
+        await direction(page).tap();
+        const hero = page.locator('button.CommunicationSupportPanel__voiceButton--hero');
+        await expect(hero).toBeVisible();
+        await expect(hero).toHaveAttribute('data-state', 'idle');
+        await expect(hero).toContainText('按一下对着说');
+        await hero.tap();
+        await expect(hero).toHaveAttribute('data-state', 'listening');
+        await expect(hero).toContainText('正在听… 点此结束');
+        await page.evaluate(() => {
+          const r = window.__gateRecognition;
+          const result = [{ transcript: '想喝水', confidence: 0.98 }];
+          result.isFinal = true;
+          r.onresult?.({ resultIndex: 0, results: [result] });
+          r.onend?.();
+        });
+        const results = page.locator('.CommunicationSupportPanel__results');
+        await expect(results).toBeVisible();
+        await expect(hero).toHaveAttribute('data-state', 'idle');
+        assert.deepEqual(errors, []);
       });
     });
 
