@@ -35,6 +35,34 @@
   max-width: 100%;
 }
 
+.Settings__receiverSection .MuiListItem-root {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.Settings__receiverLangSelect {
+  flex: 0 0 auto;
+  min-width: 112px;
+  min-height: 48px;
+}
+
+.Settings__receiverSection .MuiListSubheader-root {
+  color: #12497a;
+  font-weight: 800;
+  background: #edf4fb;
+}
+
+.Settings__receiverError {
+  margin: 0;
+  padding: 8px 16px 12px;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .Settings__section .MuiListItem-container {
   display: flex;
   flex-wrap: wrap;

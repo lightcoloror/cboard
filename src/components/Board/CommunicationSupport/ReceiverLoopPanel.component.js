@@ -15,6 +15,14 @@ import { receiverDraftContentSignature } from '../../../common/communicationSupp
 import { createLiveReceiverOperation } from '../../../common/communicationSupport/liveReceiverContext';
 import PendingAudioResults from '../../../common/communicationSupport/PendingAudioResults';
 import TransferCue from './TransferCue.component';
+import ReceiverEmptyAnimation from './ReceiverEmptyAnimation.component';
+import {
+  getReceiverLanguageShortLabel,
+  loadReceiverPreferences,
+  RECEIVER_LANGUAGE_OPTIONS,
+  RECEIVER_PREFERENCES_CHANGED_EVENT,
+  saveReceiverPreferences
+} from '../../../common/communicationSupport/receiverPreferences';
 import ActionScene from '../ActionScene';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WeChatSpeechHint } from './WeChatGuidance';
@@ -146,6 +154,11 @@ import {
 } from '../../../common/communicationSupport/asrConfidenceCorrection';
 
 const MAX_RECEIVER_TEXT_LENGTH = 80;
+const CAREGIVER_SAMPLE_QUESTIONS = [
+  '哪里不舒服？',
+  '想吃什么？',
+  '要喝热水还是温水？'
+];
 
 const DEFAULT_COPY = {
   receiveSectionTitle: '文字转图片',
@@ -167,11 +180,11 @@ const DEFAULT_COPY = {
   onDeviceSpeechDownloading: '浏览器正在下载中文本地语音包。',
   onDeviceSpeechUnavailable: '当前浏览器或设备暂无中文本地语音包。',
   onDeviceSpeechError: '本地语音包检查失败，仍可使用在线识别或文字输入。',
-  receivePlaceholder: '例如：想喝水、想要苹果、头疼',
+  receivePlaceholder: '哪里不舒服？',
   generateSequence: '生成图片序列',
-  matching: '匹配中...',
-  stopRecording: '停止录音',
-  voiceInput: '语音输入',
+  matching: '正在识别并出图…',
+  stopRecording: '正在听… 点此结束',
+  voiceInput: '按一下对着说',
   autoLanguageVoiceHint:
     '支持普通话 / 粤语自动识别，直接说即可。原话会保留供核对。',
   cantoneseDetectedNotice:
@@ -730,7 +743,12 @@ export default function ReceiverLoopPanel({
     [onInferContext, contextInferencePolicy]
   );
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
-  const [showExtraInput, setShowExtraInput] = useState(false);
+  const [receiverPrefs, setReceiverPrefs] = useState(loadReceiverPreferences);
+  const weakVoiceSafeMode = receiverPrefs.weakVoiceSafeMode;
+  const imageOcrEnabled = receiverPrefs.imageOcrEnabled;
+  const recognitionLanguage = receiverPrefs.recognitionLanguage;
+  const [showLangMenu, setShowLangMenu] = useState(false);
+  const langMenuRef = useRef(null);
   const [restoredReceiverState] = useState(() =>
     restoreReceiverLoopState(initialRecord, boards, { intl })
   );
@@ -905,7 +923,6 @@ export default function ReceiverLoopPanel({
   const [isAiResegmenting, setIsAiResegmenting] = useState(false);
   const [pendingAiSuggestion, setPendingAiSuggestion] = useState(null);
   const [preferOnDeviceSpeech, setPreferOnDeviceSpeech] = useState(false);
-  const [weakVoiceSafeMode, setWeakVoiceSafeMode] = useState(false);
   const [dialectSourceText, setDialectSourceText] = useState('');
   const [asrSuggestions, setAsrSuggestions] = useState([]);
   const [correctionOriginText, setCorrectionOriginText] = useState('');
@@ -1046,6 +1063,34 @@ export default function ReceiverLoopPanel({
     },
     [inputText, reviewItems, boards, segmentationDraft, liveContextOperation]
   );
+
+  useEffect(() => {
+    const syncPrefs = event => {
+      setReceiverPrefs(event?.detail || loadReceiverPreferences());
+    };
+    window.addEventListener(RECEIVER_PREFERENCES_CHANGED_EVENT, syncPrefs);
+    return () => {
+      window.removeEventListener(RECEIVER_PREFERENCES_CHANGED_EVENT, syncPrefs);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showLangMenu) return undefined;
+    const handleOutside = event => {
+      if (langMenuRef.current && !langMenuRef.current.contains(event.target)) {
+        setShowLangMenu(false);
+      }
+    };
+    const handleEsc = event => {
+      if (event.key === 'Escape') setShowLangMenu(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [showLangMenu]);
 
   useEffect(() => {
     const asyncTimeouts = asyncTimeoutsRef.current;
@@ -2940,25 +2985,105 @@ export default function ReceiverLoopPanel({
         {!simplified && !aiAvailable && aiUnavailableReason && (
           <p role="status">{aiUnavailableReason}</p>
         )}
-        {!preparationMode && speechState?.isAvailable && isSenseVoiceSpeech && (
-          <details className="CommunicationSupportPanel__weakSpeech">
-            <summary>
-              <ActionScene kind="sound" width={26} />
-              <TuneIcon aria-hidden="true" />
-              收音设置
-              {weakVoiceSafeMode && <PatientVisualIcon kind="yes" size={20} />}
-            </summary>
-            <FormControlLabel
-              label="说话轻时打开（更容易收音）"
-              control={
-                <Checkbox
-                  checked={weakVoiceSafeMode}
-                  disabled={isListening}
-                  onChange={event => setWeakVoiceSafeMode(event.target.checked)}
+        {!preparationMode && !clarificationMode && !repairTargets && receivePhase !== 'review' && (
+          <section
+            className={`CommunicationSupportPanel__rxStageCard${
+              isListening
+                ? ' is-listening'
+                : receivePhase === 'matching'
+                ? ' is-converting'
+                : ''
+            }`}
+            aria-live="polite"
+          >
+            {isListening ? (
+              <div className="CommunicationSupportPanel__rxListeningStage">
+                {speechState?.audioLevelAvailable ? (
+                  <>
+                    <div className="CommunicationSupportPanel__audioLevelCopy">
+                      <strong>{copy.liveAudioLevel}</strong>
+                      <span>{copy.liveAudioPrivacy}</span>
+                    </div>
+                    <div
+                      className="CommunicationSupportPanel__audioBars"
+                      role="meter"
+                      aria-label={copy.liveAudioLevel}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      aria-valuenow={speechAudioLevelPercent}
+                      aria-valuetext={`${speechAudioLevelPercent}%`}
+                    >
+                      {[0.48, 0.72, 1, 0.84, 0.62, 0.76, 0.5].map(
+                        (weight, index) => (
+                          <span
+                            key={index}
+                            aria-hidden="true"
+                            className="CommunicationSupportPanel__audioBar"
+                            style={{
+                              transform: `scaleY(${(
+                                0.12 +
+                                speechAudioLevel * 0.88 * weight
+                              ).toFixed(3)})`
+                            }}
+                          />
+                        )
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div
+                      className="CommunicationSupportPanel__rxListeningOrb"
+                      aria-hidden="true"
+                    >
+                      <svg
+                        width="30"
+                        height="30"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="#0f4c81"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                        <path d="M12 19v3" />
+                      </svg>
+                    </div>
+                    <p className="CommunicationSupportPanel__rxListeningCaption">
+                      正在听您说话…
+                    </p>
+                    <span
+                      className="CommunicationSupportPanel__audioLevelFallback"
+                      role="status"
+                    >
+                      {copy.liveAudioFallback}
+                    </span>
+                  </>
+                )}
+              </div>
+            ) : receivePhase === 'matching' ? (
+              <div className="CommunicationSupportPanel__rxConvertingStage">
+                <div
+                  className="CommunicationSupportPanel__rxConvertingRing"
+                  aria-hidden="true"
                 />
-              }
-            />
-          </details>
+                <p className="CommunicationSupportPanel__rxConvertingCaption">
+                  正在识别并出图…
+                </p>
+                {inputText.trim() && (
+                  <p className="CommunicationSupportPanel__rxConvertingQuote">
+                    “{inputText.trim()}”
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="CommunicationSupportPanel__rxEmptyStage">
+                <ReceiverEmptyAnimation />
+              </div>
+            )}
+          </section>
         )}
         {!preparationMode && speechState && speechState.onDeviceSupported && (
           <div className="CommunicationSupportPanel__environmentNotice CommunicationSupportPanel__onDeviceSpeech">
@@ -3078,22 +3203,337 @@ export default function ReceiverLoopPanel({
             </div>
           </section>
         )}
+        <div
+          className={
+            !preparationMode && !clarificationMode
+              ? 'CommunicationSupportPanel__rxComposerCard'
+              : 'CommunicationSupportPanel__rxComposerPlain'
+          }
+        >
+          {!preparationMode && !clarificationMode && (
+            <div
+              className="CommunicationSupportPanel__rxComposerHead"
+              ref={langMenuRef}
+            >
+              <label
+                htmlFor="receiver-input"
+                className="CommunicationSupportPanel__rxComposerTitle"
+              >
+                对 TA 说的话
+              </label>
+              <button
+                type="button"
+                className="CommunicationSupportPanel__rxLangPill"
+                data-testid="receiver-lang-pill"
+                aria-haspopup="listbox"
+                aria-expanded={showLangMenu}
+                aria-controls="receiver-lang-menu"
+                onClick={() => setShowLangMenu(open => !open)}
+              >
+                <span>{getReceiverLanguageShortLabel(recognitionLanguage)}</span>
+                <span aria-hidden="true">▾</span>
+              </button>
+              {showLangMenu && (
+                <div
+                  id="receiver-lang-menu"
+                  className="CommunicationSupportPanel__rxLangMenu"
+                  role="listbox"
+                  aria-label="识别语言偏好"
+                >
+                  {RECEIVER_LANGUAGE_OPTIONS.map(option => {
+                    const selected = recognitionLanguage === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className={`CommunicationSupportPanel__rxLangOpt${
+                          selected ? ' is-selected' : ''
+                        }`}
+                        onClick={() => {
+                          const saved = saveReceiverPreferences({
+                            recognitionLanguage: option.value
+                          });
+                          setReceiverPrefs(saved.preferences);
+                          setShowLangMenu(false);
+                        }}
+                      >
+                        <span>{option.label}</span>
+                        <span aria-hidden="true">{selected ? '✓' : ''}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="CommunicationSupportPanel__rxInputRow">
+            <TextField
+              id="receiver-input"
+              fullWidth
+              label={
+                preparationMode || clarificationMode ? '对 TA 说的话' : undefined
+              }
+              inputRef={receiverInputRef}
+              multiline
+              minRows={1}
+              maxRows={3}
+              value={isListening ? speechState.interimText || inputText : inputText}
+              variant="outlined"
+              placeholder={copy.receivePlaceholder}
+              onChange={event => {
+                if (!isListening) {
+                  handleInputTextChange(event.target.value);
+                }
+              }}
+              inputProps={{
+                'aria-label': '对 TA 说的话',
+                onKeyDown: event => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.shiftKey &&
+                    !isListening &&
+                    !inputComposingRef.current &&
+                    !repairTargets &&
+                    inputText.trim()
+                  ) {
+                    event.preventDefault();
+                    scheduleReviewForText(inputText);
+                  }
+                },
+                onCompositionStart: () => {
+                  inputComposingRef.current = true;
+                },
+                onCompositionEnd: event => {
+                  inputComposingRef.current = false;
+                  const committed = event?.currentTarget?.value;
+                  if (pendingComposeMatchRef.current) {
+                    const pending = pendingComposeMatchRef.current;
+                    pendingComposeMatchRef.current = null;
+                    const finalValue =
+                      typeof committed === 'string' ? committed : inputText;
+                    if (typeof committed === 'string' && committed !== inputText) {
+                      handleInputTextChange(committed);
+                    }
+                    scheduleReviewForText(
+                      finalValue,
+                      pending.keyboardMatchButton
+                    );
+                  }
+                }
+              }}
+              InputProps={{
+                startAdornment:
+                  preparationMode || clarificationMode ? (
+                    <KeyboardIcon aria-hidden="true" />
+                  ) : (
+                    undefined
+                  ),
+                readOnly: isListening || Boolean(repairTargets),
+                endAdornment:
+                  !preparationMode && !clarificationMode ? (
+                    <span className="CommunicationSupportPanel__rxInputRightIcons">
+                      {!isListening && !repairTargets && inputText && (
+                        <button
+                          type="button"
+                          className="CommunicationSupportPanel__rxInlineClear"
+                          aria-label="清空输入"
+                          onClick={handleResetReceive}
+                        >
+                          <ClearIcon aria-hidden="true" />
+                        </button>
+                      )}
+                      {imageOcrEnabled && !repairTargets && (
+                        <button
+                          type="button"
+                          className="CommunicationSupportPanel__rxOcrCamera"
+                          data-testid="receiver-ocr-camera"
+                          aria-label="图片识字"
+                          title="图片识字"
+                          onClick={() => {
+                            if (
+                              !imageOcrAvailable ||
+                              typeof onRecognizeImageText !== 'function'
+                            ) {
+                              setInputNotice(copy.imageOcrLoginRequired);
+                              return;
+                            }
+                            setInputNotice('');
+                            setOcrImage(null);
+                            setShowOcrDialog(true);
+                          }}
+                        >
+                          <svg
+                            width="22"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M4 9V7.5A2.5 2.5 0 0 1 6.5 5H8"
+                              stroke="#0f4c81"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                            />
+                            <path
+                              d="M16 5h1.5A2.5 2.5 0 0 1 20 7.5V9"
+                              stroke="#d97706"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                            />
+                            <path
+                              d="M20 15v1.5a2.5 2.5 0 0 1-2.5 2.5H16"
+                              stroke="#146152"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                            />
+                            <path
+                              d="M8 19H6.5A2.5 2.5 0 0 1 4 16.5V15"
+                              stroke="#b91c1c"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                            />
+                            <circle cx="12" cy="12" r="3.4" fill="#0f4c81" />
+                            <circle cx="16.5" cy="16.5" r="1.4" fill="#146152" />
+                          </svg>
+                        </button>
+                      )}
+                    </span>
+                  ) : (
+                    undefined
+                  )
+              }}
+            />
+          </div>
+          {!preparationMode && !clarificationMode && !repairTargets && (
+            <div
+              className="CommunicationSupportPanel__rxSampleChips"
+              role="group"
+              aria-label="常见问句示例"
+            >
+              {CAREGIVER_SAMPLE_QUESTIONS.map(sample => (
+                <button
+                  key={sample}
+                  type="button"
+                  className="CommunicationSupportPanel__rxSampleChip"
+                  onClick={() => {
+                    if (isListening || receivePhase === 'matching') return;
+                    handleInputTextChange(sample);
+                    scheduleReviewForText(sample);
+                  }}
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
+          )}
+          {!preparationMode && !clarificationMode && (
+            <div className="CommunicationSupportPanel__rxMetaRow">
+              <span className="CommunicationSupportPanel__iconStatus">
+                <PatientVisualIcon
+                  kind={
+                    Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
+                      ? 'warn'
+                      : 'textCard'
+                  }
+                  size={16}
+                />
+                <span>
+                  {Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
+                    ? '一次说一句，更方便 TA 看图'
+                    : '说完自动出图，也可直接打字或用手机语音输入法转文字'}
+                </span>
+              </span>
+              <span
+                data-testid="receiver-char-count"
+                className={`CommunicationSupportPanel__rxCharCount${
+                  Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
+                    ? ' is-over'
+                    : ''
+                }`}
+              >
+                {Array.from(inputText.trim()).length} / {MAX_RECEIVER_TEXT_LENGTH}
+              </span>
+            </div>
+          )}
+        </div>
         {!preparationMode &&
           !repairTargets &&
           speechState &&
           speechState.isAvailable && (
             <div className="CommunicationSupportPanel__rxHeroVoiceWrap">
               <Button
-                className="CommunicationSupportPanel__voiceButton CommunicationSupportPanel__voiceButton--hero"
-                startIcon={
-                  <ActionScene kind={isListening ? 'stop' : 'voice'} width={isListening ? 46 : 116} />
+                className={`CommunicationSupportPanel__voiceButton CommunicationSupportPanel__voiceButton--hero${
+                  isListening
+                    ? ' is-listening'
+                    : receivePhase === 'matching'
+                    ? ' is-converting'
+                    : ''
+                }`}
+                data-state={
+                  isListening
+                    ? 'listening'
+                    : receivePhase === 'matching'
+                    ? 'converting'
+                    : 'idle'
                 }
-                color={isListening ? 'secondary' : 'primary'}
+                aria-busy={receivePhase === 'matching' ? 'true' : 'false'}
+                disabled={receivePhase === 'matching'}
+                startIcon={
+                  receivePhase === 'matching' ? (
+                    <span
+                      className="CommunicationSupportPanel__rxBtnSpinner"
+                      aria-hidden="true"
+                    />
+                  ) : isListening ? (
+                    <svg
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <rect
+                        x="5"
+                        y="5"
+                        width="14"
+                        height="14"
+                        rx="3.2"
+                        fill="#ffffff"
+                      />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"
+                        fill="rgba(255,255,255,0.22)"
+                      />
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      <path d="M12 19v3M9 22h6" />
+                    </svg>
+                  )
+                }
+                color="primary"
                 variant="contained"
                 onPointerDown={() => {
-                  if (!isListening) speechState.pressToRecord?.();
+                  if (!isListening && receivePhase !== 'matching') {
+                    speechState.pressToRecord?.();
+                  }
                 }}
                 onClick={() => {
+                  if (receivePhase === 'matching') return;
                   if (isListening) {
                     speechState.stopListening();
                     return;
@@ -3179,7 +3619,11 @@ export default function ReceiverLoopPanel({
                       scheduleReviewForText(draft.text, null, metadata?.concepts);
                     },
                     {
-                      language: isSenseVoiceSpeech ? 'auto' : 'zh-CN',
+                      language: isSenseVoiceSpeech
+                        ? recognitionLanguage === 'yue-HK'
+                          ? 'yue-HK'
+                          : 'auto'
+                        : recognitionLanguage,
                       ...(isSenseVoiceSpeech && { omniEligible: true }),
                       processLocally:
                         !isSenseVoiceSpeech && preferOnDeviceSpeech,
@@ -3188,173 +3632,57 @@ export default function ReceiverLoopPanel({
                   );
                 }}
               >
-                {isListening
-                  ? copy.stopRecording
-                  : simplified
-                  ? '按一下，对着说'
-                  : copy.voiceInput}
+                {receivePhase === 'matching' ? (
+                  '正在识别并出图…'
+                ) : isListening ? (
+                  <>
+                    <span>正在听… 点此结束</span>
+                    <span
+                      className="CommunicationSupportPanel__rxBtnEq"
+                      aria-hidden="true"
+                    >
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </>
+                ) : (
+                  '按一下对着说'
+                )}
               </Button>
             </div>
           )}
-        <div className="CommunicationSupportPanel__rxInputRow">
-          <TextField
-            id="receiver-input"
-            fullWidth
-            label="家属原话"
-            inputRef={receiverInputRef}
-            multiline
-            minRows={1}
-            maxRows={3}
-            value={isListening ? speechState.interimText || inputText : inputText}
-            variant="outlined"
-            placeholder={isListening ? copy.listening : copy.receivePlaceholder}
-            onChange={event => {
-              if (!isListening) {
-                handleInputTextChange(event.target.value);
-              }
-            }}
-            inputProps={{
-              onCompositionStart: () => {
-                inputComposingRef.current = true;
-              },
-              onCompositionEnd: event => {
-                inputComposingRef.current = false;
-                const committed = event?.currentTarget?.value;
-                if (pendingComposeMatchRef.current) {
-                  const pending = pendingComposeMatchRef.current;
-                  pendingComposeMatchRef.current = null;
-                  const finalValue =
-                    typeof committed === 'string' ? committed : inputText;
-                  if (typeof committed === 'string' && committed !== inputText) {
-                    handleInputTextChange(committed);
-                  }
-                  scheduleReviewForText(
-                    finalValue,
-                    pending.keyboardMatchButton
-                  );
-                }
-              }
-            }}
-            InputProps={{ startAdornment: <KeyboardIcon aria-hidden="true" />, readOnly: isListening || Boolean(repairTargets) }}
-          />
-          {!preparationMode &&
-            !clarificationMode &&
-            !isListening &&
-            !repairTargets &&
-            inputText && (
-              <button
-                type="button"
-                className="CommunicationSupportPanel__rxInlineClear"
-                aria-label="清空原话"
-                onClick={handleResetReceive}
-              >
-                <ClearIcon aria-hidden="true" />
-              </button>
-            )}
-        </div>
-        {!preparationMode && !clarificationMode && (
-          <div className="CommunicationSupportPanel__rxMetaRow">
-            <span className="CommunicationSupportPanel__iconStatus">
-              <PatientVisualIcon
-                kind={
-                  Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
-                    ? 'warn'
-                    : 'textCard'
-                }
-                size={16}
-              />
-              <span>
-                {Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
-                  ? '一次说一句，更方便 TA 看图'
-                  : '说完自动出图，也可直接打字'}
-              </span>
-            </span>
-            <span
-              data-testid="receiver-char-count"
-              className={`CommunicationSupportPanel__rxCharCount${
-                Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
-                  ? ' is-over'
-                  : ''
-              }`}
-            >
-              {Array.from(inputText.trim()).length} / {MAX_RECEIVER_TEXT_LENGTH}
-            </span>
-          </div>
-        )}
-        {isListening && (
-          <div
-            className="CommunicationSupportPanel__audioLevel"
-            aria-live="polite"
-          >
-            {speechState.audioLevelAvailable ? (
-              <>
-                <div className="CommunicationSupportPanel__audioLevelCopy">
-                  <strong>{copy.liveAudioLevel}</strong>
-                  <span>{copy.liveAudioPrivacy}</span>
-                </div>
-                <div
-                  className="CommunicationSupportPanel__audioBars"
-                  role="meter"
-                  aria-label={copy.liveAudioLevel}
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow={speechAudioLevelPercent}
-                  aria-valuetext={`${speechAudioLevelPercent}%`}
-                >
-                  {[0.48, 0.72, 1, 0.84, 0.62, 0.76, 0.5].map(
-                    (weight, index) => (
-                      <span
-                        key={index}
-                        aria-hidden="true"
-                        className="CommunicationSupportPanel__audioBar"
-                        style={{
-                          transform: `scaleY(${(
-                            0.12 +
-                            speechAudioLevel * 0.88 * weight
-                          ).toFixed(3)})`
-                        }}
-                      />
-                    )
-                  )}
-                </div>
-              </>
-            ) : (
-              <span
-                className="CommunicationSupportPanel__audioLevelFallback"
-                role="status"
-              >
-                {copy.liveAudioFallback}
-              </span>
-            )}
-          </div>
-        )}
         <div
           style={repairTargets ? { display: 'none' } : undefined}
           className={`CommunicationSupportPanel__actions${
             simplified ? ' CommunicationSupportPanel__simpleInputActions' : ''
-          }${showExtraInput ? ' is-expanded' : ''}`}
+          }`}
         >
-          <Button
-            className="CommunicationSupportPanel__receiverMainAction CommunicationSupportPanel__matchButton"
-            disableRipple
-            startIcon={
-              <ProgressiveActionIcon
-                kind="generate"
-                size={24}
-                animatedSrc="/action-motion/generate.svg"
-              />
-            }
-            color="primary"
-            variant="contained"
-            onClick={handleMatch}
-            disabled={
-              !inputText.trim() || isListening || receivePhase === 'matching'
-            }
-          >
-            {receivePhase === 'matching'
-              ? copy.matching
-              : copy.generateSequence}
-          </Button>
+          {(preparationMode ||
+            clarificationMode ||
+            (inputText.trim() && !isListening && receivePhase === 'idle')) && (
+            <Button
+              className="CommunicationSupportPanel__receiverMainAction CommunicationSupportPanel__matchButton"
+              disableRipple
+              startIcon={
+                <ProgressiveActionIcon
+                  kind="generate"
+                  size={24}
+                  animatedSrc="/action-motion/generate.svg"
+                />
+              }
+              color="primary"
+              variant="contained"
+              onClick={handleMatch}
+              disabled={
+                !inputText.trim() || isListening || receivePhase === 'matching'
+              }
+            >
+              {receivePhase === 'matching'
+                ? copy.matching
+                : copy.generateSequence}
+            </Button>
+          )}
           {!preparationMode && (
             <>
               {(speechState?.audioRecoveryAvailable ||
@@ -3391,20 +3719,21 @@ export default function ReceiverLoopPanel({
                     {copy.dialectAudioUpload}
                   </Button>
                 )}
-              {hasDetectedDialectText && inputNotice !== copy.voiceTranscriptNeedsReview && (
-                <Button
-                  color="primary"
-                  variant="outlined"
-                  disabled={
-                    !inputText.trim() || isListening || isDialectNormalizing
-                  }
-                  onClick={handleNormalizeDialectText}
-                >
-                  {isDialectNormalizing
-                    ? copy.dialectNormalizing
-                    : copy.dialectNormalize}
-                </Button>
-              )}
+              {hasDetectedDialectText &&
+                inputNotice !== copy.voiceTranscriptNeedsReview && (
+                  <Button
+                    color="primary"
+                    variant="outlined"
+                    disabled={
+                      !inputText.trim() || isListening || isDialectNormalizing
+                    }
+                    onClick={handleNormalizeDialectText}
+                  >
+                    {isDialectNormalizing
+                      ? copy.dialectNormalizing
+                      : copy.dialectNormalize}
+                  </Button>
+                )}
               {dialectSourceText && dialectSourceText !== inputText && (
                 <Button
                   color="primary"
@@ -3420,42 +3749,7 @@ export default function ReceiverLoopPanel({
                   {copy.dialectRestoreSource}
                 </Button>
               )}
-              <Button
-                color="primary"
-                variant="outlined"
-                startIcon={<ImageIcon aria-hidden="true" />}
-                onClick={() => {
-                  if (
-                    !imageOcrAvailable ||
-                    typeof onRecognizeImageText !== 'function'
-                  ) {
-                    setInputNotice(copy.imageOcrLoginRequired);
-                    return;
-                  }
-                  setInputNotice('');
-                  setOcrImage(null);
-                  setShowOcrDialog(true);
-                }}
-              >
-                {copy.imageOcr}
-              </Button>
-              <Button
-                color="primary"
-                variant="outlined"
-                onClick={handleResetReceive}
-              >
-                {copy.resetInput}
-              </Button>
             </>
-          )}
-          {simplified && (
-            <Button
-              className="CommunicationSupportPanel__extraButton"
-              startIcon={<ActionPictogramIcon kind="tools" size={24} />}
-              onClick={() => setShowExtraInput(value => !value)}
-            >
-              {showExtraInput ? '收起输入工具' : '更多输入工具'}
-            </Button>
           )}
         </div>
         {!repairTargets && !preparationMode && !isListening && (
@@ -3466,14 +3760,6 @@ export default function ReceiverLoopPanel({
               handleInputTextChange(text);
             }}
           />
-        )}
-        {!preparationMode && speechState && speechState.isAvailable && (
-          <div
-            className="CommunicationSupportPanel__hint"
-            data-testid="receiver-auto-language-hint"
-          >
-            {copy.autoLanguageVoiceHint}
-          </div>
         )}
         {!clarificationMode && (
           <div role="status" data-testid="receiver-draft-save-status">

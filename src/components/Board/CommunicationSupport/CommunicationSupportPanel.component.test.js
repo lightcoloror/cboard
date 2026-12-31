@@ -1271,7 +1271,8 @@ describe('CommunicationSupportPanel receiver flow', () => {
     const receiver = wrapper.find('ReceiverLoopPanel').first();
     expect(receiver.exists()).toBe(true);
     expect(receiver.text()).toContain('文字转图片');
-    expect(receiver.text()).toContain('生成图片序列');
+    expect(receiver.text()).toContain('对 TA 说的话');
+    expect(receiver.text()).not.toContain('生成图片序列');
     expect(wrapper.find('#communication-expression-panel').prop('hidden')).toBe(true);
   });
 
@@ -2288,7 +2289,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
       expect(wrapper.find('ol[aria-label="患者最初选择的图卡"] li').map(item => item.text()))
         .toEqual(expect.arrayContaining([expect.stringContaining('想'), expect.stringContaining('水')]));
       onApplyOutput.mockClear();
-      act(() => button('语音输入').prop('onClick')());
+      act(() => button('按一下对着说').prop('onClick')());
       const finishSpeech = mockStartListening.mock.calls.at(-1)[0];
       await act(async () => {
         finishSpeech('想水');

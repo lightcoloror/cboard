@@ -1,0 +1,301 @@
+import React from 'react';
+import { mount } from 'enzyme';
+import { act } from 'react-dom/test-utils';
+import ReceiverLoopPanel from './ReceiverLoopPanel.component';
+import * as symbolMatching from '../../../common/communicationSupport/symbolMatching';
+import {
+  RECEIVER_PREFERENCES_STORAGE_KEY,
+  saveReceiverPreferences
+} from '../../../common/communicationSupport/receiverPreferences';
+
+jest.mock('../../../common/communicationSupport/symbolMatching', () => ({
+  createTextCommunicationCatalogItem: jest.fn(),
+  buildCommunicationTileCatalog: jest.fn(),
+  createCommunicationOutputFromMatches: jest.fn(),
+  matchTextToCommunicationTiles: jest.fn()
+}));
+
+jest.mock('../Symbol', () => function MockSymbol(props) {
+  return <div className="MockSymbol">{props.label}</div>;
+});
+
+function buildSpeech(overrides = {}) {
+  return {
+    isAvailable: true,
+    isListening: false,
+    interimText: '',
+    error: '',
+    audioLevel: 0,
+    audioLevelAvailable: false,
+    startListening: jest.fn(),
+    stopListening: jest.fn(),
+    ...overrides
+  };
+}
+
+describe('ReceiverLoopPanel Wave 27 redesign', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
+    const actual = jest.requireActual(
+      '../../../common/communicationSupport/symbolMatching'
+    );
+    symbolMatching.createTextCommunicationCatalogItem.mockImplementation(
+      actual.createTextCommunicationCatalogItem
+    );
+    symbolMatching.buildCommunicationTileCatalog.mockReturnValue([]);
+    symbolMatching.createCommunicationOutputFromMatches.mockImplementation(
+      items => items.filter(item => item.tile).map(item => item.tile.tile)
+    );
+    symbolMatching.matchTextToCommunicationTiles.mockImplementation(text => ({
+      inputText: text,
+      segmentation: { segments: [text] },
+      matches: [
+        {
+          token: text,
+          matchType: 'exact',
+          sourceSpan: {
+            start: 0,
+            end: Array.from(text).length,
+            offsetUnit: 'unicode-code-point'
+          },
+          tile: {
+            id: 'water',
+            boardId: 'home',
+            boardName: '首页',
+            displayLabel: text,
+            tile: { id: 'water', label: text, image: '/water.png' }
+          }
+        }
+      ]
+    }));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
+  });
+
+  test('removes idle grey generate box, more-tools fold, and distant reset button', () => {
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        simplified
+        speech={buildSpeech()}
+      />
+    );
+
+    expect(
+      wrapper
+        .find('button')
+        .filterWhere(node => node.text().includes('生成图片序列'))
+    ).toHaveLength(0);
+    expect(wrapper.text()).not.toContain('更多输入工具');
+    expect(wrapper.text()).not.toContain('重新输入');
+    expect(wrapper.text()).not.toContain('说话轻时打开');
+    expect(wrapper.find('button.CommunicationSupportPanel__extraButton')).toHaveLength(0);
+    expect(wrapper.find('details.CommunicationSupportPanel__weakSpeech')).toHaveLength(0);
+    expect(wrapper.find('[data-testid="receiver-auto-language-hint"]')).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  test('renders pure zero-text SVG+CSS empty animation in idle stage', () => {
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={buildSpeech()}
+      />
+    );
+
+    const anim = wrapper.find('.tyj-rx-empty-anim');
+    expect(anim).toHaveLength(1);
+    expect(anim.prop('role')).toBe('img');
+    expect(anim.prop('aria-label')).toContain('对着麦克风说话');
+    expect(anim.find('svg text')).toHaveLength(0);
+    expect(anim.find('.rx-card-1')).toHaveLength(1);
+    expect(anim.find('.rx-card-2')).toHaveLength(1);
+    expect(anim.find('.rx-card-3')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  test('runs unified blue hero button 3-state loop without duplicate input status bar', async () => {
+    let voiceCallback = null;
+    const speech = buildSpeech({
+      startListening: jest.fn(cb => {
+        voiceCallback = cb;
+      })
+    });
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={speech}
+      />
+    );
+
+    const hero = () => wrapper.find('button.CommunicationSupportPanel__voiceButton--hero');
+
+    // State 1: idle
+    expect(hero().prop('data-state')).toBe('idle');
+    expect(hero().text()).toContain('按一下对着说');
+    expect(hero().prop('disabled')).toBe(false);
+    hero().simulate('click');
+    expect(speech.startListening).toHaveBeenCalledTimes(1);
+
+    // State 2: listening
+    wrapper.setProps({ speech: { ...speech, isListening: true } });
+    wrapper.update();
+    expect(hero().prop('data-state')).toBe('listening');
+    expect(hero().text()).toContain('正在听… 点此结束');
+    expect(hero().find('.CommunicationSupportPanel__rxBtnEq')).toHaveLength(1);
+    expect(wrapper.find('.CommunicationSupportPanel__audioLevel')).toHaveLength(0);
+    hero().simulate('click');
+    expect(speech.stopListening).toHaveBeenCalledTimes(1);
+
+    // State 3: converting (disabled with spinner)
+    wrapper.setProps({ speech: { ...speech, isListening: false } });
+    await act(async () => {
+      voiceCallback('要喝热水还是温水？', { detectedLang: 'zh' });
+    });
+    wrapper.update();
+    expect(hero().prop('data-state')).toBe('converting');
+    expect(hero().text()).toContain('正在识别并出图…');
+    expect(hero().prop('disabled')).toBe(true);
+    expect(hero().prop('aria-busy')).toBe('true');
+    expect(hero().find('.CommunicationSupportPanel__rxBtnSpinner')).toHaveLength(1);
+    expect(wrapper.find('.CommunicationSupportPanel__rxConvertingStage')).toHaveLength(1);
+
+    // Finish matching
+    await act(async () => {
+      jest.advanceTimersByTime(50);
+    });
+    wrapper.update();
+    expect(symbolMatching.matchTextToCommunicationTiles).toHaveBeenCalledWith(
+      '要喝热水还是温水？',
+      expect.any(Array),
+      expect.any(Object)
+    );
+    expect(hero().prop('data-state')).toBe('idle');
+    expect(hero().prop('disabled')).toBe(false);
+    wrapper.unmount();
+  });
+
+  test('uses updated caregiver copy, sample chips, and inline clear x', async () => {
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={buildSpeech()}
+      />
+    );
+
+    expect(wrapper.find('.CommunicationSupportPanel__rxComposerTitle').text()).toBe(
+      '对 TA 说的话'
+    );
+    expect(wrapper.text()).not.toContain('家属原话');
+    expect(wrapper.text()).toContain(
+      '说完自动出图，也可直接打字或用手机语音输入法转文字'
+    );
+    expect(wrapper.find('textarea#receiver-input').prop('placeholder')).toBe(
+      '哪里不舒服？'
+    );
+
+    const chips = wrapper.find('button.CommunicationSupportPanel__rxSampleChip');
+    expect(chips.map(c => c.text())).toEqual([
+      '哪里不舒服？',
+      '想吃什么？',
+      '要喝热水还是温水？'
+    ]);
+
+    // Click chip -> fills input & triggers matching
+    await act(async () => {
+      chips.at(2).simulate('click');
+    });
+    wrapper.update();
+    expect(wrapper.find('textarea#receiver-input').prop('value')).toBe(
+      '要喝热水还是温水？'
+    );
+    expect(wrapper.find('.CommunicationSupportPanel__rxInlineClear')).toHaveLength(1);
+    expect(wrapper.find('.CommunicationSupportPanel__rxConvertingStage')).toHaveLength(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(50);
+    });
+    wrapper.update();
+
+    // Clear with inline x
+    wrapper.find('.CommunicationSupportPanel__rxInlineClear').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('textarea#receiver-input').prop('value')).toBe('');
+    expect(wrapper.find('.tyj-rx-empty-anim')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  test('syncs corner language pill, weak voice sensitivity, and OCR camera with settings', () => {
+    const speech = buildSpeech({ isSenseVoice: true });
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={speech}
+        imageOcrAvailable
+        onRecognizeImageText={jest.fn()}
+      />
+    );
+
+    // OCR camera hidden by default; language pill defaults to 普通话
+    expect(wrapper.find('[data-testid="receiver-ocr-camera"]')).toHaveLength(0);
+    expect(wrapper.find('[data-testid="receiver-lang-pill"]').text()).toContain('普通话');
+
+    // Toggle corner pill to 粤语
+    wrapper.find('[data-testid="receiver-lang-pill"]').simulate('click');
+    wrapper.update();
+    wrapper
+      .find('button.CommunicationSupportPanel__rxLangOpt')
+      .filterWhere(node => node.text().includes('粤语优先'))
+      .simulate('click');
+    wrapper.update();
+    expect(wrapper.find('[data-testid="receiver-lang-pill"]').text()).toContain('粤语');
+
+    // Update settings from /settings side: enable weakVoiceSafeMode & imageOcrEnabled
+    act(() => {
+      saveReceiverPreferences({
+        recognitionLanguage: 'yue-HK',
+        weakVoiceSafeMode: true,
+        imageOcrEnabled: true
+      });
+    });
+    wrapper.update();
+
+    // OCR camera now appears inside input row
+    expect(wrapper.find('[data-testid="receiver-ocr-camera"]')).toHaveLength(1);
+
+    // Voice start passes yue-HK + weakVoiceSafeMode
+    wrapper.find('button.CommunicationSupportPanel__voiceButton--hero').simulate('click');
+    expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), {
+      language: 'yue-HK',
+      omniEligible: true,
+      processLocally: false,
+      weakVoiceSafeMode: true
+    });
+
+    // Clicking camera opens OCR dialog
+    wrapper.find('[data-testid="receiver-ocr-camera"]').simulate('click');
+    wrapper.update();
+    expect(
+      wrapper
+        .find('ForwardRef(Dialog)')
+        .filterWhere(dialog => dialog.prop('open') === true)
+        .text()
+    ).toContain('从图片提取文字');
+    wrapper.unmount();
+  });
+});

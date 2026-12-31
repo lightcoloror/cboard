@@ -1,6 +1,10 @@
 import React from 'react';
 import { mount } from 'enzyme';
 import { act } from 'react-dom/test-utils';
+import {
+  RECEIVER_PREFERENCES_STORAGE_KEY,
+  saveReceiverPreferences
+} from '../../../common/communicationSupport/receiverPreferences';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
 import * as symbolMatching from '../../../common/communicationSupport/symbolMatching';
 import { createCommunicationRepository } from '../../../common/communicationSupport/repository';
@@ -427,6 +431,7 @@ describe('ReceiverLoopPanel', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
     onApplyOutput.mockClear();
     onAppendHistory.mockClear();
     symbolMatching.buildCommunicationTileCatalog.mockReturnValue([
@@ -461,6 +466,7 @@ describe('ReceiverLoopPanel', () => {
   });
 
   afterEach(() => {
+    window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
     jest.runOnlyPendingTimers();
     jest.useRealTimers();
   });
@@ -607,7 +613,7 @@ describe('ReceiverLoopPanel', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '语音输入')
+      .filterWhere(node => node.text() === '按一下对着说')
       .first()
       .simulate('click');
 
@@ -792,7 +798,7 @@ describe('ReceiverLoopPanel', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '语音输入')
+      .filterWhere(node => node.text() === '按一下对着说')
       .first()
       .simulate('click');
 
@@ -910,21 +916,15 @@ describe('ReceiverLoopPanel', () => {
     );
 
     expect(wrapper.text()).not.toContain('粤语输入与转图卡词');
-    expect(wrapper.text()).toContain('支持普通话 / 粤语自动识别，直接说即可');
-    act(() =>
-      wrapper
-        .find('ForwardRef(FormControlLabel)')
-        .filterWhere(
-          node => node.prop('label') === '说话轻时打开（更容易收音）'
-        )
-        .prop('control')
-        .props.onChange({ target: { checked: true } })
-    );
+    expect(wrapper.text()).not.toContain('说话轻时打开');
+    act(() => {
+      saveReceiverPreferences({ weakVoiceSafeMode: true });
+    });
     wrapper.update();
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '语音输入')
+      .filterWhere(node => node.text() === '按一下对着说')
       .first()
       .simulate('click');
 
@@ -977,7 +977,7 @@ describe('ReceiverLoopPanel', () => {
     // The next transcript replaces the first and uses the same entry point.
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '语音输入')
+      .filterWhere(node => node.text() === '按一下对着说')
       .first()
       .simulate('click');
     await act(async () => {
@@ -1364,8 +1364,7 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.text()).toContain('图片匹配：1/1');
 
     wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '重新输入')
+      .find('.CommunicationSupportPanel__rxInlineClear')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1909,6 +1908,7 @@ describe('ReceiverLoopPanel', () => {
       provider: 'cboard-api-ai',
       sourceStored: false
     });
+    saveReceiverPreferences({ imageOcrEnabled: true });
     const wrapper = mount(
       <ReceiverLoopPanel
         boards={[]}
@@ -1922,8 +1922,7 @@ describe('ReceiverLoopPanel', () => {
     );
 
     wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '图片识字')
+      .find('[data-testid="receiver-ocr-camera"]')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1974,6 +1973,7 @@ describe('ReceiverLoopPanel', () => {
     const onRecognizeImageText = jest.fn().mockRejectedValue({
       response: { status: 429, data: {} }
     });
+    saveReceiverPreferences({ imageOcrEnabled: true });
     const wrapper = mount(
       <ReceiverLoopPanel
         boards={[]}
@@ -1987,8 +1987,7 @@ describe('ReceiverLoopPanel', () => {
     );
 
     wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '图片识字')
+      .find('[data-testid="receiver-ocr-camera"]')
       .first()
       .simulate('click');
     wrapper.update();
@@ -2032,6 +2031,7 @@ describe('ReceiverLoopPanel', () => {
         }
       }
     });
+    saveReceiverPreferences({ imageOcrEnabled: true });
     const wrapper = mount(
       <ReceiverLoopPanel
         boards={[]}
@@ -2045,8 +2045,7 @@ describe('ReceiverLoopPanel', () => {
     );
 
     wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '图片识字')
+      .find('[data-testid="receiver-ocr-camera"]')
       .first()
       .simulate('click');
     wrapper.update();
@@ -2122,26 +2121,14 @@ describe('ReceiverLoopPanel', () => {
       />
     );
 
-    // Collapsed by default in simplified mode (hidden by .CommunicationSupportPanel__simpleInputActions:not(.is-expanded))
-    expect(
-      wrapper
-        .find('.CommunicationSupportPanel__simpleInputActions')
-        .hasClass('is-expanded')
-    ).toBe(false);
-
-    // Expand "更多输入工具"
-    wrapper
-      .find('button.CommunicationSupportPanel__extraButton')
-      .simulate('click');
+    // OCR camera is hidden by default until enabled in /settings
+    expect(wrapper.find('[data-testid="receiver-ocr-camera"]')).toHaveLength(0);
+    expect(wrapper.text()).not.toContain('更多输入工具');
+    act(() => {
+      saveReceiverPreferences({ imageOcrEnabled: true });
+    });
     wrapper.update();
-    expect(
-      wrapper
-        .find('.CommunicationSupportPanel__simpleInputActions')
-        .hasClass('is-expanded')
-    ).toBe(true);
-    const ocrBtn = wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '图片识字');
+    const ocrBtn = wrapper.find('[data-testid="receiver-ocr-camera"]');
     expect(ocrBtn).toHaveLength(1);
     ocrBtn.first().simulate('click');
     wrapper.update();
@@ -2277,7 +2264,7 @@ describe('ReceiverLoopPanel', () => {
       expect(
         symbolMatching.matchTextToCommunicationTiles
       ).toHaveBeenLastCalledWith(text, [], expect.any(Object));
-      expect(matchButton().prop('disabled')).toBe(false);
+      expect(wrapper.find('.CommunicationSupportPanel__results')).toHaveLength(1);
     }
     wrapper.unmount();
   });
@@ -2303,8 +2290,7 @@ describe('ReceiverLoopPanel', () => {
       .simulate('click');
 
     wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '重新输入')
+      .find('.CommunicationSupportPanel__rxInlineClear')
       .first()
       .simulate('click');
 
@@ -2343,7 +2329,7 @@ describe('ReceiverLoopPanel', () => {
     expect(
       wrapper
         .find('ForwardRef(Button)')
-        .filterWhere(node => node.text() === '语音输入')
+        .filterWhere(node => node.text() === '按一下对着说')
     ).toHaveLength(0);
     expect(wrapper.find('ForwardRef(TextField)')).toHaveLength(1);
     wrapper.unmount();
@@ -2408,7 +2394,7 @@ describe('ReceiverLoopPanel', () => {
       try {
         wrapper
           .find('ForwardRef(Button)')
-          .filterWhere(node => node.text() === '语音输入')
+          .filterWhere(node => node.text() === '按一下对着说')
           .first()
           .simulate('click');
         const [voiceCallback] = speech.startListening.mock.calls[0];
@@ -2454,19 +2440,12 @@ test('ordinary receive has no shortcut pills and clarification examples remain u
   };
   const ordinary = mount(<ReceiverLoopPanel {...props} simplified />);
   expect(ordinary.find('.CommunicationSupportPanel__example')).toHaveLength(0);
-  const extra = ordinary.find('button.CommunicationSupportPanel__extraButton');
-  expect(extra.text()).toContain('更多输入工具');
-  expect(
-    ordinary
-      .find('.CommunicationSupportPanel__simpleInputActions')
-      .hasClass('is-expanded')
-  ).toBe(false);
-  extra.simulate('click');
-  expect(
-    ordinary
-      .find('.CommunicationSupportPanel__simpleInputActions')
-      .hasClass('is-expanded')
-  ).toBe(true);
+  expect(ordinary.find('button.CommunicationSupportPanel__extraButton')).toHaveLength(0);
+  expect(ordinary.find('button.CommunicationSupportPanel__rxSampleChip').map(c => c.text())).toEqual([
+    '哪里不舒服？',
+    '想吃什么？',
+    '要喝热水还是温水？'
+  ]);
   ordinary.unmount();
 
   const clarification = mount(

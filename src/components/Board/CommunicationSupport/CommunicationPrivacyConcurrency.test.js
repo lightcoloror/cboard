@@ -2,6 +2,10 @@ import React from 'react';
 import { mount } from 'enzyme';
 import { act } from 'react-dom/test-utils';
 import ExpressionLoopPanel from './ExpressionLoopPanel.component';
+import {
+  RECEIVER_PREFERENCES_STORAGE_KEY,
+  saveReceiverPreferences
+} from '../../../common/communicationSupport/receiverPreferences';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
 import CommunicationSupportPanel from './CommunicationSupportPanel.component';
 import API from '../../../api';
@@ -102,6 +106,7 @@ describe('Stream A: ExpressionLoopPanel privacy, isCurrent guard, manual wording
       expect(sentOpts.timeout).toBeGreaterThan(0);
       expect(wrapper.text()).toContain('已补充在线说法');
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -164,6 +169,7 @@ describe('Stream A: ExpressionLoopPanel privacy, isCurrent guard, manual wording
       expect(wrapper.text()).toContain('上次请求与当前图卡或隐私设置不一致');
       expect(JSON.stringify(stored.snapshot.pendingAi)).toBe(pendingBefore);
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -187,6 +193,7 @@ describe('Stream A: ExpressionLoopPanel privacy, isCurrent guard, manual wording
       });
       expect(onGenerateAiSentences).not.toHaveBeenCalled();
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -253,7 +260,8 @@ describe('Stream A: ExpressionLoopPanel privacy, isCurrent guard, manual wording
         wrapper.update();
         expect(wrapper.text()).not.toContain('已补充在线说法');
       } finally {
-        wrapper.unmount();
+        window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
+      wrapper.unmount();
       }
     }
   );
@@ -307,6 +315,7 @@ describe('Stream A: ExpressionLoopPanel privacy, isCurrent guard, manual wording
       expect(wrapper.text()).not.toContain('已补充在线说法');
       expect(wrapper.text()).not.toContain(onlineChoices[1]);
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -355,6 +364,7 @@ describe('Stream A: ExpressionLoopPanel privacy, isCurrent guard, manual wording
       wrapper.update();
       expect(wrapper.text()).not.toContain('已补充在线说法');
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -362,10 +372,12 @@ describe('Stream A: ExpressionLoopPanel privacy, isCurrent guard, manual wording
 
 describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guard, and timeout', () => {
   beforeEach(() => {
+    window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
     jest.useFakeTimers();
   });
 
   afterEach(() => {
+    window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -390,6 +402,7 @@ describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guar
       });
     });
 
+    saveReceiverPreferences({ imageOcrEnabled: true });
     const wrapper = mount(
       <ReceiverLoopPanel
         boards={[]}
@@ -402,13 +415,9 @@ describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guar
       />
     );
     try {
-      // Open OCR dialog
+      // Open OCR dialog via inline camera button (enabled via /settings)
       act(() => {
-        wrapper
-          .find('ForwardRef(Button)')
-          .filterWhere(node => node.text() === '图片识字')
-          .first()
-          .simulate('click');
+        wrapper.find('[data-testid="receiver-ocr-camera"]').first().simulate('click');
       });
       wrapper.update();
 
@@ -447,6 +456,7 @@ describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guar
       ).toBe('我手动修改的原句');
       expect(wrapper.text()).not.toContain('迟到的OCR文本');
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -479,7 +489,7 @@ describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guar
       act(() => {
         wrapper
           .find('ForwardRef(Button)')
-          .filterWhere(node => node.text() === '语音输入')
+          .filterWhere(node => node.text() === '按一下对着说')
           .first()
           .simulate('click');
       });
@@ -498,6 +508,7 @@ describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guar
         wrapper.find('ForwardRef(TextField)').first().prop('value')
       ).toBe('人工输入优先保留');
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -594,6 +605,7 @@ describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guar
       wrapper.update();
       expect(wrapper.find('[aria-label="AI 分词建议"]')).toHaveLength(0);
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -670,11 +682,11 @@ describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guar
 
       // 3) OCR timeout preserves manual text and clears loading state
       act(() => {
-        wrapper
-          .find('ForwardRef(Button)')
-          .filterWhere(node => node.text() === '图片识字')
-          .first()
-          .simulate('click');
+        saveReceiverPreferences({ imageOcrEnabled: true });
+      });
+      wrapper.update();
+      act(() => {
+        wrapper.find('[data-testid="receiver-ocr-camera"]').first().simulate('click');
       });
       wrapper.update();
       const file = new File(['png-bytes'], 'note.png', { type: 'image/png' });
@@ -702,6 +714,7 @@ describe('Stream A: ReceiverLoopPanel manual sentence protection, isCurrent guar
         wrapper.find('ForwardRef(TextField)').first().prop('value')
       ).toBe('我想喝水');
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });
@@ -779,6 +792,7 @@ describe('Stream A: CommunicationSupportPanel context-key and options forwarding
         { isCurrent: guard, timeout: 4000 }
       );
     } finally {
+      window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
       wrapper.unmount();
     }
   });

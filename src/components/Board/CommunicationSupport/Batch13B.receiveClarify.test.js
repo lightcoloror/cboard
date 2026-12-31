@@ -1341,7 +1341,7 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
         'button.CommunicationSupportPanel__voiceButton--hero'
       );
       expect(heroVoice).toHaveLength(1);
-      expect(heroVoice.text()).toContain('按一下，对着说');
+      expect(heroVoice.text()).toContain('按一下对着说');
       expect(
         wrapper.find('.CommunicationSupportPanel__typingButton')
       ).toHaveLength(0);
