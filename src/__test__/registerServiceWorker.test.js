@@ -1,10 +1,12 @@
 import register, {
   SW_ACTIVATED_UPDATE_EVENT,
+  SW_AUTO_RELOAD_LOCK_KEY,
   SW_SKIP_WAITING_MESSAGE,
   SW_WAITING_UPDATE_EVENT,
   applyWaitingServiceWorker,
   checkForServiceWorkerUpdate,
   getWaitingServiceWorkerState,
+  resetAutoReloadLockForTests,
   subscribeWaitingServiceWorker,
   unregister
 } from '../registerServiceWorker';
@@ -55,6 +57,7 @@ describe('registerServiceWorker readiness', () => {
   };
 
   beforeEach(() => {
+    resetAutoReloadLockForTests();
     process.env.NODE_ENV = 'production';
     process.env.PUBLIC_URL = '/';
     Object.assign(window.location, originalLocation);
@@ -97,7 +100,8 @@ describe('registerServiceWorker readiness', () => {
   it('waits beyond installation and activation until this page is controlled', async () => {
     await begin();
     expect(worker.register).toHaveBeenCalledWith(
-      `${window.location.origin}/service-worker.js`
+      `${window.location.origin}/service-worker.js`,
+      { updateViaCache: 'none' }
     );
     const next = install();
     next.state = 'installed';
@@ -609,6 +613,116 @@ describe('registerServiceWorker readiness', () => {
         applied: false,
         reason: 'no-waiting-worker'
       });
+    });
+  });
+
+  describe('silent version check on startup and visibilitychange with reload-loop lock', () => {
+    let originalReload;
+    let reloadMock;
+
+    beforeEach(() => {
+      process.env.REACT_APP_RELEASE_COMMIT = 'a'.repeat(40);
+      process.env.REACT_APP_RELEASE_CHANNEL = 'beta';
+      reloadMock = jest.fn();
+      originalReload = window.location.reload;
+      Object.defineProperty(window.location, 'reload', {
+        configurable: true,
+        writable: true,
+        value: reloadMock
+      });
+      registration.update = jest.fn().mockResolvedValue(registration);
+    });
+
+    afterEach(() => {
+      Object.defineProperty(window.location, 'reload', {
+        configurable: true,
+        writable: true,
+        value: originalReload
+      });
+      delete document.visibilityState;
+    });
+
+    it('auto-posts SKIP_WAITING and reloads once on startup when /version.json is newer and a waiting SW exists', async () => {
+      const oldWorker = makeWorker('activated');
+      const waitingWorker = makeWorker('installed');
+      waitingWorker.postMessage = jest.fn(() => {
+        activate(waitingWorker);
+        registration.waiting = null;
+        control(waitingWorker);
+      });
+      registration.active = oldWorker;
+      registration.waiting = waitingWorker;
+      worker.controller = oldWorker;
+
+      const nextCommit = 'b'.repeat(40);
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ channel: 'beta', commit: nextCommit })
+      });
+
+      await begin();
+      await flushPromises();
+
+      expect(waitingWorker.postMessage).toHaveBeenCalledWith(
+        SW_SKIP_WAITING_MESSAGE
+      );
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem(SW_AUTO_RELOAD_LOCK_KEY)).toBe(nextCommit);
+    });
+
+    it('checks /version.json when returning visible and blocks reload loops via sessionStorage lock', async () => {
+      const oldWorker = makeWorker('activated');
+      const waitingWorker = makeWorker('installed');
+      waitingWorker.postMessage = jest.fn(() => {
+        activate(waitingWorker);
+        registration.waiting = null;
+        control(waitingWorker);
+      });
+      registration.active = oldWorker;
+      worker.controller = oldWorker;
+
+      // Startup reports same version -> no reload
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ channel: 'beta', commit: 'a'.repeat(40) })
+      });
+      await begin();
+      await flushPromises();
+      expect(reloadMock).not.toHaveBeenCalled();
+
+      // Hidden visibilitychange must be ignored
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'hidden'
+      });
+      dispatch(document, 'visibilitychange');
+      await flushPromises();
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+
+      // Returning visible with a new version and waiting SW activates and reloads once
+      const nextCommit = 'c'.repeat(40);
+      registration.waiting = waitingWorker;
+      global.fetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ channel: 'beta', commit: nextCommit })
+      });
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'visible'
+      });
+      dispatch(document, 'visibilitychange');
+      await flushPromises();
+      expect(waitingWorker.postMessage).toHaveBeenCalledTimes(1);
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+
+      // A second visible event with the same commit is blocked by the anti-loop lock
+      const anotherWaiting = makeWorker('installed');
+      anotherWaiting.postMessage = jest.fn();
+      registration.waiting = anotherWaiting;
+      dispatch(document, 'visibilitychange');
+      await flushPromises();
+      expect(anotherWaiting.postMessage).not.toHaveBeenCalled();
+      expect(reloadMock).toHaveBeenCalledTimes(1);
     });
   });
 });

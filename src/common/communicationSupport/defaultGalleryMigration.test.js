@@ -3,6 +3,7 @@ import { boardMigrations, createPersistenceContext } from '../../reducers';
 import {
   defaultsBeforeClinicPack,
   defaultsBeforeGalleryV18,
+  defaultsBeforeGalleryV19,
   defaultsBeforeWave27g,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
@@ -15,8 +16,9 @@ import boards from '../../api/boards.json';
 import liveCore from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const advancedV17 = defaultsBeforeGalleryV18(boards.advanced);
-const core = defaultsBeforeGalleryV18(liveCore);
+const advancedV18 = defaultsBeforeGalleryV19(boards.advanced);
+const advancedV17 = defaultsBeforeGalleryV18(advancedV18);
+const core = defaultsBeforeGalleryV18(defaultsBeforeGalleryV19(liveCore));
 const preClinicDefaults = defaultsBeforeClinicPack(advancedV17);
 const preWave10Defaults = defaultsBeforeWave10Pictures(preClinicDefaults);
 const defaults = defaultsBeforeSpokenVocabulary(preWave10Defaults);
@@ -137,14 +139,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 18 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 19 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(18);
+  expect(rootConfig.version).toBe(19);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -155,15 +157,18 @@ test('the root persistence migration uses version 18 and a repeat reload does no
 });
 
 test('v18 upgrades the stock templates to the shipped categories and fixed grid', async () => {
+  const latestV18 = [...advancedV18, ...defaultsBeforeGalleryV19(liveCore)];
   const latest = [...boards.advanced, ...liveCore];
   const original = { ...legacy(), _persist: { version: 17 },
     board: { boards: [...advancedV17, ...core] } };
   const snapshot = JSON.stringify(original);
   const { rootConfig } = createPersistenceContext({ demoMode: true });
   const result = await rootConfig.migrate(original, 18);
-  expect(result.board.boards).toEqual(latest);
+  expect(result.board.boards).toEqual(latestV18);
   expect(JSON.stringify(original)).toBe(snapshot);
   expect(boardMigrations[18](result)).toBe(result);
+  const migratedToV19 = await rootConfig.migrate(original, 19);
+  expect(migratedToV19.board.boards).toEqual(latest);
 });
 
 test('v18 preserves edited cards, personal photos, intentional duplicates and deletions', () => {
@@ -1100,4 +1105,55 @@ test.each([
   const before = JSON.stringify(state);
   expect(migrateV10StockBoards(state, preClinicDefaults)).toBe(state);
   expect(JSON.stringify(state)).toBe(before);
+});
+
+test('v19 replaces stock 39610.png call-family tiles losslessly while preserving custom photos, edits and drafts', async () => {
+  const state = legacy();
+  state._persist.version = 18;
+  const v18Boards = defaultsBeforeGalleryV19(boards.advanced);
+  const root = v18Boards.find(board => board.id === 'root');
+  const quick = v18Boards.find(board => board.id === 'BJgYav2vp-');
+  expect(root.tiles.find(t => t.id === 'pi-home-call-family').image).toBe(
+    '/symbols/arasaac/picinterpreter-care/39610.png'
+  );
+  expect(quick.tiles.find(t => t.id === 'pi-quick-call-family').image).toBe(
+    '/symbols/arasaac/picinterpreter-care/39610.png'
+  );
+
+  const personal = state.board.boards[1];
+  state.board.boards = [root, quick, personal];
+  const migrated = await createMigrate(boardMigrations)(state, 19);
+  const [newRoot, newQuick, newPersonal] = migrated.board.boards;
+
+  expect(newRoot.tiles.find(t => t.id === 'pi-home-call-family')).toMatchObject({
+    image: '/symbols/arasaac/family.png',
+    pictogramProvider: 'arasaac',
+    pictogramOriginalId: 'family.png'
+  });
+  expect(newQuick.tiles.find(t => t.id === 'pi-quick-call-family')).toMatchObject({
+    image: '/symbols/arasaac/family.png',
+    pictogramProvider: 'arasaac',
+    pictogramOriginalId: 'family.png'
+  });
+  expect(newPersonal).toBe(personal);
+  expect(migrated.board.output).toBe(state.board.output);
+  expect(boardMigrations[19](migrated)).toBe(migrated);
+
+  // Never overwrite user-customized photo, label, vocalization, or deleted board
+  const stockTile = root.tiles.find(t => t.id === 'pi-home-call-family');
+  for (const variant of [
+    { ...stockTile, image: 'data:image/png;base64,customPhoto' },
+    { ...stockTile, image: 'device-private://personal-image/root/pi-home-call-family' },
+    { ...stockTile, label: '叫爸爸妈妈' },
+    { ...stockTile, vocalization: '叫我家里人来' }
+  ]) {
+    const customRoot = {
+      ...root,
+      tiles: root.tiles.map(t => (t.id === stockTile.id ? variant : t))
+    };
+    const customState = { ...legacy(), _persist: { version: 18 }, board: { boards: [customRoot], syncMeta: {} } };
+    const result = boardMigrations[19](customState);
+    expect(result).toBe(customState);
+    expect(result.board.boards[0].tiles.find(t => t.id === stockTile.id)).toBe(variant);
+  }
 });

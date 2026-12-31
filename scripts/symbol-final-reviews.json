@@ -464,6 +464,22 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
+        "boardId": "root",
+        "tileId": "pi-home-call-family",
+        "usage": "card",
+        "id": "v19-call-family-root",
+        "decision": "v19 替换 39610.png 为高辨识度家庭图",
+        "addedAfterReview": true
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "pi-quick-call-family",
+        "usage": "card",
+        "id": "v19-call-family-quick",
+        "decision": "v19 替换 39610.png 为高辨识度家庭图",
+        "addedAfterReview": true
+      },
+      {
         "boardId": "jjmlUcQs19",
         "tileId": "AZKHLA_tb",
         "usage": "card",
@@ -1670,27 +1686,37 @@
     "reviewGroup": "视觉疑难67",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/picinterpreter-care/39610.png",
+        "usage": "retained",
+        "id": "G11-060-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "root",
         "tileId": "pi-home-call-family",
         "usage": "card",
         "id": "G11-060-0142",
-        "decision": "保留原义"
+        "decision": "已换图",
+        "labelIndex": 0
       },
       {
         "boardId": "BJgYav2vp-",
         "tileId": "pi-quick-call-family",
         "usage": "card",
         "id": "G11-060-0143",
-        "decision": "保留原义"
-      }
-    ],
-    "priorUses": [
+        "decision": "已换图",
+        "labelIndex": 1
+      },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-call-family",
         "usage": "card",
         "id": "G11-060-0144",
-        "decision": "保留原义",
+        "decision": "已换图",
         "labelIndex": 2
       },
       {
@@ -1698,10 +1724,11 @@
         "tileId": "pi-quick-call-family",
         "usage": "card",
         "id": "G11-060-0145",
-        "decision": "保留原义",
+        "decision": "已换图",
         "labelIndex": 3
       }
-    ]
+    ],
+    "replacementImage": "/symbols/arasaac/family.png"
   },
   "/symbols/arasaac/picinterpreter-care/4676.png": {
     "decision": "保留原义",
@@ -62410,8 +62437,8 @@
   },
   "/symbols/tuyujia/call-doctor.svg": {
     "decision": "用户确认换图",
-    "sha256": "510c25f1d98cb3ea6916c5962e2a0bb6d9af77e353914468cf8377c43d21c746",
-    "visualDescription": "左侧倾斜红色电话听筒发出三道呼叫声波，右侧单名穿白大褂挂听诊器戴青绿医帽的医生，无红十字与家庭群像。",
+    "sha256": "da75ffe7b59e59c2c58576b2805ffde88e0d5a5f414d8c396ac805edff4c7205",
+    "visualDescription": "左侧倾斜红色电话听筒发出三道呼叫声波，右侧单名穿白大褂挂听诊器戴青绿医帽的医生，无心电图、红十字与家庭群像。",
     "visualNote": "Wave 10B 盲测定向换图：请叫医生（/symbols/tuyujia/call-doctor.svg），透明底粗黑描边纯矢量，无文字或红十字。",
     "uses": [
       {

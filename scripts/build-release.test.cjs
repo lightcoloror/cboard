@@ -116,19 +116,26 @@ test('packages both channels without caching version manifests, excludes foreign
   }
 });
 
-test('the refresh handler bypasses cached shell only for explicit navigations and responds to controlled SKIP_WAITING', async () => {
+test('navigation handler uses Network-First with short timeout fallback to precached shell and responds to controlled SKIP_WAITING', async () => {
   const location = new URL('https://app.example.test');
   const cached = { page: 'offline' };
   const fresh = { page: 'latest' };
   let offline = false;
+  let hangFetch = false;
+  const fetchModes = [];
   let skipWaitingCalls = 0;
   const listeners = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'release-navigation.js'), 'utf8'), {
     URL,
+    setTimeout: (fn, ms) => (hangFetch ? (fn(), 1) : setTimeout(fn, ms)),
+    clearTimeout,
+    AbortController,
     cacheName: 'fixture',
     urlsToCacheKeys: new Map([[`${location.origin}/index.html`, 'index']]),
     caches: { open: async () => ({ match: async key => key === 'index' && cached }) },
-    fetch: async () => {
+    fetch: async (_req, init) => {
+      fetchModes.push(init && init.cache);
+      if (hangFetch) return new Promise(() => {});
       if (offline) throw new Error('offline');
       return fresh;
     },
@@ -154,12 +161,23 @@ test('the refresh handler bypasses cached shell only for explicit navigations an
   }
 
   const refresh = '/settings/tuyujia/version?tuyujia-refresh=1';
-  assert.equal(dispatch('/settings/tuyujia/version'), undefined);
   assert.equal(dispatch('/version.json', 'same-origin'), undefined);
+  assert.equal(dispatch('/version.json', 'navigate'), undefined);
+  assert.equal(dispatch('/service-worker.js', 'navigate'), undefined);
   assert.equal(dispatch(`https://beta.example.test${refresh}`), undefined);
+
+  // Normal same-origin navigation uses Network-First (no-cache) and falls back offline/on timeout.
+  assert.equal(await dispatch('/board/root'), fresh);
+  assert.equal(fetchModes.at(-1), 'no-cache');
   assert.equal(await dispatch(refresh), fresh);
+  assert.equal(fetchModes.at(-1), 'reload');
   offline = true;
+  assert.equal(await dispatch('/board/root'), cached);
   assert.equal(await dispatch(refresh), cached);
+  offline = false;
+  hangFetch = true;
+  assert.equal(await dispatch('/board/root'), cached);
+  hangFetch = false;
 
   // Unrelated or cross-origin messages must not trigger skipWaiting.
   listeners.message({ data: { type: 'PING' }, origin: location.origin });

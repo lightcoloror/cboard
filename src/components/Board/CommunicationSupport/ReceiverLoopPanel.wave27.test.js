@@ -428,4 +428,36 @@ describe('ReceiverLoopPanel Wave 27 redesign', () => {
     expect(remounted.find('[data-testid="receiver-lang-pill"]').text()).toContain('粤语');
     remounted.unmount();
   });
+
+  test('smoothly closes the receiver corner language menu over 200ms and collapses delay under reduced motion', () => {
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={buildSpeech()}
+      />
+    );
+    wrapper.find('[data-testid="receiver-lang-pill"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('#receiver-lang-menu')).toHaveLength(1);
+    expect(wrapper.find('#receiver-lang-menu').prop('data-state')).toBe('open');
+
+    // Selecting an option transitions into closing state before unmounting
+    wrapper
+      .find('button.CommunicationSupportPanel__rxLangOpt')
+      .filterWhere(node => node.text().includes('粤语优先'))
+      .simulate('click');
+    wrapper.update();
+    expect(wrapper.find('#receiver-lang-menu')).toHaveLength(1);
+    expect(wrapper.find('#receiver-lang-menu').hasClass('is-closing')).toBe(true);
+    expect(wrapper.find('#receiver-lang-menu').prop('data-state')).toBe('closing');
+
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    wrapper.update();
+    expect(wrapper.find('#receiver-lang-menu')).toHaveLength(0);
+    wrapper.unmount();
+  });
 });

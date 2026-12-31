@@ -47,6 +47,7 @@ const retained = {
   'arasaac/picinterpreter-care/35271.png': ['医生和注射器', 'doctor and syringe', 'health'],
   'arasaac/picinterpreter-care/37160.png': ['要', 'want', 'actions'],
   'arasaac/picinterpreter-care/32528.png': ['轮椅', 'wheelchair', 'health'],
+  'arasaac/picinterpreter-care/39610.png': ['请叫家人', 'please call my family', 'people'],
   'arasaac/picinterpreter-care/39668.png': ['害怕', 'afraid', 'emotions'],
   'arasaac/picinterpreter-care/6071.png': ['请安静', 'please be quiet', 'actions'],
   'arasaac/picinterpreter-care/6625.png': ['你', 'you', 'pronouns'],

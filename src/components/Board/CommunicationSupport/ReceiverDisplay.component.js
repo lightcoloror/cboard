@@ -19,6 +19,7 @@ import {
 } from '../../../common/communicationSupport/receiverSharePrivacy';
 import { usePictureSwipe, usePortraitViewport } from '../fullscreenPictureNavigation';
 import { attachExternalInputLifecycle, handleDialogInput } from '../externalInputGuard';
+import { getBoardDialogTransitionDuration } from '../BoardMotionDialog';
 import FullScreenDialog, {
   FullScreenDialogContent
 } from '../../UI/FullScreenDialog';
@@ -536,7 +537,7 @@ export default function ReceiverDisplay({
   return (
     <FullScreenDialog open={open} onClose={handleClose} onDialogKeyDown={handleReceiverInput} title={title}
       titleId={readOnly ? 'receiver-history-display-title' : 'receiver-live-display-title'} fullWidth
-      transition="fade" transitionDuration={0}
+      transition="fade" transitionDuration={getBoardDialogTransitionDuration()}
       contentClassName={`CommunicationSupportPanel__displayViewport${flipped ? ' CommunicationSupportPanel__displayViewport--flipped' : ''}`}
       subHeader={displayToolbar}
       buttons={topButtons}>

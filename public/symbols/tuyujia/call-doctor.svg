@@ -36,8 +36,7 @@
     <circle cx="80.5" cy="58.5" r="2.4" fill="#1A1A1A" stroke="none"/>
     <circle cx="93.5" cy="58.5" r="2.4" fill="#1A1A1A" stroke="none"/>
     <path d="M81 67.5 C84 70.5 90 70.5 93 67.5" fill="none" stroke-width="3"/>
-    <!-- Clinical teal medical cap with ECG pulse wave & doctor reflector mirror (no red cross) -->
+    <!-- Clinical teal medical cap (clean silhouette without ECG wave or red cross) -->
     <path d="M64 43 L67 20 C68 14 74 12 87 12 C100 12 106 14 107 20 L110 43 C101 40 73 40 64 43 Z" fill="#0F766E"/>
-    <polyline points="73,28 79,28 83,19 88,35 92,25 96,28 101,28" fill="none" stroke="#F7F1E3" stroke-width="3.2"/>
   </g>
 </svg>

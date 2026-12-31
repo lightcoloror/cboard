@@ -52,8 +52,6 @@ export default function FullScreenSentenceDialog({
     }
   }, [open, mode, initialIndex]);
 
-  if (!open) return null;
-
   const isCandidateMode =
     mode === 'candidate' && Array.isArray(candidates) && candidates.length > 0;
   const total = isCandidateMode ? candidates.length : symbols.length;
@@ -116,8 +114,7 @@ export default function FullScreenSentenceDialog({
     <Dialog
       {...instantBoardDialog}
       fullScreen
-      open={!suspended}
-      keepMounted
+      open={Boolean(open && !suspended)}
       onClose={onClose}
       disableEscapeKeyDown
       onKeyDown={event =>

@@ -128,12 +128,11 @@ export default function EmergencyCommunicationDialog({
       {...instantBoardDialog}
       // Keep transient scanner notifications behind urgent actions.
       style={{ zIndex: 1500 }}
-      transitionDuration={0}
       fullScreen
       PaperProps={{
-        style: { backgroundColor: '#ffffff', opacity: 1 }
+        style: { backgroundColor: '#ffffff' }
       }}
-      BackdropProps={{ style: { backgroundColor: '#283d37', opacity: 1 } }}
+      BackdropProps={{ style: { backgroundColor: '#283d37' } }}
       open={open}
       onClose={closeDialog}
       disableEscapeKeyDown

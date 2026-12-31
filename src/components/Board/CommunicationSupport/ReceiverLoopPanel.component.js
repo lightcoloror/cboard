@@ -40,6 +40,11 @@ import GetAppIcon from '@material-ui/icons/GetApp';
 import HistoryIcon from '@material-ui/icons/History';
 import ClearIcon from '@material-ui/icons/Clear';
 import Dialog from '@material-ui/core/Dialog';
+import {
+  BOARD_DIALOG_TRANSITION_MS,
+  instantBoardDialog,
+  prefersReducedMotion
+} from '../BoardMotionDialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
@@ -757,7 +762,37 @@ export default function ReceiverLoopPanel({
       sessionLanguageOverride !== receiverPrefs.recognitionLanguage
   );
   const [showLangMenu, setShowLangMenu] = useState(false);
+  const [langMenuClosing, setLangMenuClosing] = useState(false);
+  const langMenuCloseTimerRef = useRef(null);
   const langMenuRef = useRef(null);
+
+  const openLangMenu = () => {
+    if (langMenuCloseTimerRef.current !== null) {
+      window.clearTimeout(langMenuCloseTimerRef.current);
+      langMenuCloseTimerRef.current = null;
+    }
+    setLangMenuClosing(false);
+    setShowLangMenu(true);
+  };
+
+  const closeLangMenu = () => {
+    if (!showLangMenu || langMenuClosing) return;
+    if (langMenuCloseTimerRef.current !== null) {
+      window.clearTimeout(langMenuCloseTimerRef.current);
+      langMenuCloseTimerRef.current = null;
+    }
+    if (prefersReducedMotion()) {
+      setShowLangMenu(false);
+      setLangMenuClosing(false);
+      return;
+    }
+    setLangMenuClosing(true);
+    langMenuCloseTimerRef.current = window.setTimeout(() => {
+      langMenuCloseTimerRef.current = null;
+      setShowLangMenu(false);
+      setLangMenuClosing(false);
+    }, BOARD_DIALOG_TRANSITION_MS);
+  };
   const [restoredReceiverState] = useState(() =>
     restoreReceiverLoopState(initialRecord, boards, { intl })
   );
@@ -1085,14 +1120,14 @@ export default function ReceiverLoopPanel({
   }, []);
 
   useEffect(() => {
-    if (!showLangMenu) return undefined;
+    if (!showLangMenu || langMenuClosing) return undefined;
     const handleOutside = event => {
       if (langMenuRef.current && !langMenuRef.current.contains(event.target)) {
-        setShowLangMenu(false);
+        closeLangMenu();
       }
     };
     const handleEsc = event => {
-      if (event.key === 'Escape') setShowLangMenu(false);
+      if (event.key === 'Escape') closeLangMenu();
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
@@ -1100,7 +1135,7 @@ export default function ReceiverLoopPanel({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
-  }, [showLangMenu]);
+  }, [showLangMenu, langMenuClosing]);
 
   useEffect(() => {
     const asyncTimeouts = asyncTimeoutsRef.current;
@@ -1118,6 +1153,10 @@ export default function ReceiverLoopPanel({
       asyncTimeouts.clear();
       if (pendingMatchTimerRef.current !== null) {
         window.clearTimeout(pendingMatchTimerRef.current);
+      }
+      if (langMenuCloseTimerRef.current !== null) {
+        window.clearTimeout(langMenuCloseTimerRef.current);
+        langMenuCloseTimerRef.current = null;
       }
     };
   }, []);
@@ -2932,6 +2971,7 @@ export default function ReceiverLoopPanel({
       }`}
     >
       <Dialog
+        {...instantBoardDialog}
         open={Boolean(assistanceRequest)}
         onClose={cancelAssistance}
         aria-labelledby="receiver-assistance-title"
@@ -3243,9 +3283,13 @@ export default function ReceiverLoopPanel({
                     : undefined
                 }
                 aria-haspopup="listbox"
-                aria-expanded={showLangMenu}
+                aria-expanded={showLangMenu && !langMenuClosing}
                 aria-controls="receiver-lang-menu"
-                onClick={() => setShowLangMenu(open => !open)}
+                onClick={() =>
+                  showLangMenu && !langMenuClosing
+                    ? closeLangMenu()
+                    : openLangMenu()
+                }
               >
                 <span>{getReceiverLanguageShortLabel(recognitionLanguage)}</span>
                 {isTempLanguageOverride && (
@@ -3258,7 +3302,11 @@ export default function ReceiverLoopPanel({
               {showLangMenu && (
                 <div
                   id="receiver-lang-menu"
-                  className="CommunicationSupportPanel__rxLangMenu"
+                  className={`CommunicationSupportPanel__rxLangMenu${
+                    langMenuClosing ? ' is-closing' : ''
+                  }`}
+                  data-state={langMenuClosing ? 'closing' : 'open'}
+                  aria-hidden={langMenuClosing || undefined}
                   role="listbox"
                   aria-label="识别语言偏好"
                 >
@@ -3270,6 +3318,7 @@ export default function ReceiverLoopPanel({
                         type="button"
                         role="option"
                         aria-selected={selected}
+                        disabled={langMenuClosing}
                         className={`CommunicationSupportPanel__rxLangOpt${
                           selected ? ' is-selected' : ''
                         }`}
@@ -3289,7 +3338,7 @@ export default function ReceiverLoopPanel({
                                 : switched.sessionLanguage
                             );
                           }
-                          setShowLangMenu(false);
+                          closeLangMenu();
                         }}
                       >
                         <span>{option.label}</span>
@@ -4636,6 +4685,7 @@ export default function ReceiverLoopPanel({
       )}
 
       <Dialog
+        {...instantBoardDialog}
         open={showDialectAudioDialog}
         onClose={closeDialectAudioDialog}
         fullWidth
@@ -4709,6 +4759,7 @@ export default function ReceiverLoopPanel({
       </Dialog>
 
       <Dialog
+        {...instantBoardDialog}
         open={showOcrDialog}
         onClose={closeOcrDialog}
         fullWidth
@@ -4760,6 +4811,7 @@ export default function ReceiverLoopPanel({
       </Dialog>
 
       <Dialog
+        {...instantBoardDialog}
         open={Boolean(showSwapId || showInsertAfterId)}
         onClose={closeSymbolPicker}
         fullWidth

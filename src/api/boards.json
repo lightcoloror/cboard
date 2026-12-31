@@ -141,13 +141,13 @@
         {
           "label": "请叫家人",
           "vocalization": "请叫家人",
-          "image": "/symbols/arasaac/picinterpreter-care/39610.png",
+          "image": "/symbols/arasaac/family.png",
           "id": "pi-home-call-family",
           "backgroundColor": "#DCF2E1",
           "communicationSynonyms": "叫家人,找家人",
           "communicationCategory": "people",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "39610"
+          "pictogramOriginalId": "family.png"
         },
         {
           "label": "核心词",
@@ -539,13 +539,13 @@
         {
           "label": "请叫家人",
           "vocalization": "请叫家人",
-          "image": "/symbols/arasaac/picinterpreter-care/39610.png",
+          "image": "/symbols/arasaac/family.png",
           "id": "pi-quick-call-family",
           "backgroundColor": "#DCF2E1",
           "communicationSynonyms": "叫家人,找家人",
           "communicationCategory": "people",
           "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "39610"
+          "pictogramOriginalId": "family.png"
         },
         {
           "id": "quick-call-action",

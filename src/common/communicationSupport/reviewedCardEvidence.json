@@ -206,9 +206,9 @@
   "/symbols/tuyujia/call-doctor.svg": {
     "zh": "请叫医生",
     "en": "please call a doctor",
-    "visualDescription": "左侧倾斜红色电话听筒发出三道呼叫声波，右侧单名穿白大褂挂听诊器戴青绿医帽的医生，无红十字与家庭群像。",
+    "visualDescription": "左侧倾斜红色电话听筒发出三道呼叫声波，右侧单名穿白大褂挂听诊器戴青绿医帽的医生，无心电图、红十字与家庭群像。",
     "category": "medical",
-    "sha256": "510c25f1d98cb3ea6916c5962e2a0bb6d9af77e353914468cf8377c43d21c746"
+    "sha256": "da75ffe7b59e59c2c58576b2805ffde88e0d5a5f414d8c396ac805edff4c7205"
   },
   "/symbols/tuyujia/happy.svg": {
     "zh": "开心",

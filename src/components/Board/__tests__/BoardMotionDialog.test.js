@@ -35,3 +35,46 @@ it('keeps a visible heading as the accessible name for titled dialogs', () => {
     view.unmount();
   }
 });
+
+it('uses 200ms smooth exit transition and collapses to 0ms under prefers-reduced-motion', () => {
+  jest.useFakeTimers();
+  const originalMatchMedia = window.matchMedia;
+  const view = mount(
+    <BoardMotionDialog open aria-label="更多句子操作">
+      <button>取消</button>
+    </BoardMotionDialog>
+  );
+  try {
+    expect(document.querySelector('.BoardMotionSurface')).not.toBeNull();
+    view.setProps({ open: false });
+    view.update();
+    const exiting = document.querySelector('.BoardMotionSurface--exiting');
+    expect(exiting).not.toBeNull();
+    expect(exiting.getAttribute('data-motion-state')).toBe('exiting');
+    jest.advanceTimersByTime(220);
+    view.update();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  } finally {
+    view.unmount();
+    window.matchMedia = originalMatchMedia;
+    jest.useRealTimers();
+  }
+
+  window.matchMedia = jest.fn(query => ({
+    matches: query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    addListener: jest.fn(),
+    removeListener: jest.fn()
+  }));
+  const reduced = mount(
+    <BoardMotionDialog open aria-label="无动画弹窗">
+      <button>关闭</button>
+    </BoardMotionDialog>
+  );
+  try {
+    expect(reduced.find('ForwardRef(Dialog)').prop('transitionDuration')).toBe(0);
+  } finally {
+    reduced.unmount();
+    window.matchMedia = originalMatchMedia;
+  }
+});

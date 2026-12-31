@@ -11,9 +11,39 @@ import {
 export const SW_SKIP_WAITING_MESSAGE = Object.freeze({ type: 'SKIP_WAITING' });
 export const SW_WAITING_UPDATE_EVENT = 'tuyujia:sw-update-waiting';
 export const SW_ACTIVATED_UPDATE_EVENT = 'tuyujia:sw-update-activated';
+export const SW_AUTO_RELOAD_LOCK_KEY = 'tuyujia:sw-auto-reload-commit';
 
 let activeWaitingContext = null;
 let pendingUpgradePromise = null;
+let inMemoryAutoReloadCommit = null;
+
+function readAutoReloadLockCommit() {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const stored = sessionStorage.getItem(SW_AUTO_RELOAD_LOCK_KEY);
+      if (stored) return stored;
+    }
+  } catch (_) {}
+  return inMemoryAutoReloadCommit;
+}
+
+function writeAutoReloadLockCommit(commit) {
+  inMemoryAutoReloadCommit = commit;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(SW_AUTO_RELOAD_LOCK_KEY, commit);
+    }
+  } catch (_) {}
+}
+
+export function resetAutoReloadLockForTests() {
+  inMemoryAutoReloadCommit = null;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(SW_AUTO_RELOAD_LOCK_KEY);
+    }
+  } catch (_) {}
+}
 
 function dispatchWindowCustomEvent(eventName, detail) {
   if (
@@ -353,6 +383,8 @@ export default function register(
   let failed = false;
   let lastStatus;
   let cachedNotified = false;
+  let silentCheckInFlight = false;
+  let discoveredNewCommit = null;
   const cleanups = [];
   const watched = new Set();
   const notifiedUpdates = new Set();
@@ -405,6 +437,61 @@ export default function register(
     publicUrl.origin
   ).href;
 
+  const activateWaitingForDiscoveredCommit = targetCommit => {
+    if (stopped || !targetCommit) return;
+    if (readAutoReloadLockCommit() === targetCommit) return;
+    const waitingWorker = getUsableWaitingWorker(registration, serviceWorker);
+    if (!waitingWorker) return;
+    writeAutoReloadLockCommit(targetCommit);
+    applyWaitingServiceWorker({
+      registration,
+      reload: true
+    });
+  };
+
+  const checkSilentVersionAndActivate = async () => {
+    if (stopped || silentCheckInFlight || navigator.onLine === false) return;
+    const currentCommit = process.env.REACT_APP_RELEASE_COMMIT;
+    if (!isReleaseCommit(currentCommit)) return;
+    const channel = normalizeReleaseChannel(
+      process.env.REACT_APP_RELEASE_CHANNEL
+    );
+    silentCheckInFlight = true;
+    try {
+      const manifest = await fetchReleaseManifest({
+        cacheBust: true,
+        timeoutMs: 5000
+      });
+      if (
+        stopped ||
+        !manifest?.commit ||
+        (channel && manifest.channel !== channel)
+      ) {
+        return;
+      }
+      const latestCommit = manifest.commit.toLowerCase();
+      if (latestCommit === currentCommit.toLowerCase()) return;
+      discoveredNewCommit = latestCommit;
+      if (readAutoReloadLockCommit() === latestCommit) return;
+
+      if (
+        !getUsableWaitingWorker(registration, serviceWorker) &&
+        registration &&
+        typeof registration.update === 'function'
+      ) {
+        try {
+          await registration.update();
+        } catch (_) {}
+      }
+      if (stopped) return;
+      activateWaitingForDiscoveredCommit(latestCommit);
+    } catch (_) {
+      // Silent background check must never disturb offline or active communication.
+    } finally {
+      silentCheckInFlight = false;
+    }
+  };
+
   const notifyWaitingIfNeeded = () => {
     const waitingWorker = getUsableWaitingWorker(registration, serviceWorker);
     if (!waitingWorker) {
@@ -421,18 +508,20 @@ export default function register(
       registration,
       serviceWorker
     };
-    if (notifiedWaiting.has(waitingWorker)) {
-      return;
+    if (!notifiedWaiting.has(waitingWorker)) {
+      notifiedWaiting.add(waitingWorker);
+      const detail = {
+        hasWaitingUpdate: true,
+        waitingWorker,
+        registration,
+        applyUpdate: options => applyWaitingServiceWorker(options)
+      };
+      onWaitingContentAvailable(detail);
+      dispatchWindowCustomEvent(SW_WAITING_UPDATE_EVENT, detail);
     }
-    notifiedWaiting.add(waitingWorker);
-    const detail = {
-      hasWaitingUpdate: true,
-      waitingWorker,
-      registration,
-      applyUpdate: options => applyWaitingServiceWorker(options)
-    };
-    onWaitingContentAvailable(detail);
-    dispatchWindowCustomEvent(SW_WAITING_UPDATE_EVENT, detail);
+    if (discoveredNewCommit) {
+      activateWaitingForDiscoveredCommit(discoveredNewCommit);
+    }
   };
 
   const watchWorker = worker => {
@@ -495,6 +584,13 @@ export default function register(
 
   report('preparing');
   listen(serviceWorker, 'controllerchange', updateReadiness);
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    listen(document, 'visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkSilentVersionAndActivate();
+      }
+    });
+  }
   cleanups.push(
     runWhenPageLoaded(() => {
       // Recover readiness on a reopen even when the network registration fails.
@@ -524,9 +620,14 @@ export default function register(
 
       check
         .then(() => {
-          if (!stopped) return serviceWorker.register(swUrl);
+          if (!stopped) {
+            return serviceWorker.register(swUrl, { updateViaCache: 'none' });
+          }
         })
-        .then(observeRegistration)
+        .then(next => {
+          observeRegistration(next);
+          checkSilentVersionAndActivate();
+        })
         .catch(error => {
           if (stopped) return;
           failed = true;

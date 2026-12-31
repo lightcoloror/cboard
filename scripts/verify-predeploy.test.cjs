@@ -72,3 +72,8 @@ test('skips generated build and gate output directories while keeping untracked 
   assert.equal(isGeneratedArtifact('src/newSecret.js'), false);
   assert.equal(isGeneratedArtifact('custom-dist/app.js', require('node:path').resolve(__dirname, '..', 'custom-dist')), true);
 });
+
+test('permanent UI regression gate enforces all 8 redlines on the live workspace', () => {
+  const { checkUiRegressionGate } = require('./check-ui-regression-gate.cjs');
+  assert.match(checkUiRegressionGate(), /8\/8 永久红线通过/);
+});
