@@ -55,7 +55,7 @@ test.each([
   ['P136', '不要把指甲油当成油', ['nail_polish', 'cooking_oil']],
   ['P157', '豆浆洒了，还是不想喝豆浆？', ['soy-milk']],
   ['P217', '请找眼镜盒，不是眼镜', ['glasses-case']],
-  ['P285', '我想吃饭', ['dining-rice']],
+  ['P285', '我想吃饭', ['38057.png']],
   ['P294', '你想饮水定茶？', ['choice']],
   ['P338', '今天要复查。', ['medical-check']],
   ['P346', '痛是一点点还是很痛？', ['little.svg', 'pain-scale-4-severe']],

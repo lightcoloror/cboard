@@ -22,6 +22,8 @@ import subscriptionProviderReducer from './providers/SubscriptionProvider/Subscr
 import { DEFAULT_BOARDS } from '../src/helpers';
 import {
   defaultsBeforeClinicPack,
+  defaultsBeforeGalleryV18,
+  migrateDefaultGalleryV18,
   defaultsBeforeWave27g,
   migrateWave27gPictures,
   defaultsBeforeWave10Pictures,
@@ -173,9 +175,12 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
-const advancedDefaultsBeforeWave27g = defaultsBeforeWave27g(DEFAULT_BOARDS.advanced);
+const galleryDefaults = [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal];
+const advancedDefaultsV17 = defaultsBeforeGalleryV18(DEFAULT_BOARDS.advanced);
+const picSeePalDefaultsV17 = defaultsBeforeGalleryV18(DEFAULT_BOARDS.picSeePal);
+const advancedDefaultsBeforeWave27g = defaultsBeforeWave27g(advancedDefaultsV17);
 const advancedDefaultsBeforeClinicPack = defaultsBeforeClinicPack(
-  DEFAULT_BOARDS.advanced
+  advancedDefaultsV17
 );
 const defaultsBeforeWave10 = defaultsBeforeWave10Pictures(
   advancedDefaultsBeforeClinicPack
@@ -208,29 +213,29 @@ export const boardMigrations = {
     migrateDownstairsAndColdDrink(
       state,
       previousAdvancedDefaults,
-      DEFAULT_BOARDS.advanced
+      advancedDefaultsV17
     ),
   6: state =>
     migrateReviewedPictures(state, [
       ...previousAdvancedDefaults,
-      ...DEFAULT_BOARDS.picSeePal
+      ...picSeePalDefaultsV17
     ]),
   7: state =>
     migrateReviewedPictures(
       state,
-      [...previousAdvancedDefaults, ...DEFAULT_BOARDS.picSeePal],
+      [...previousAdvancedDefaults, ...picSeePalDefaultsV17],
       7
     ),
   8: state =>
     migrateReviewedPictures(
       state,
-      [...previousAdvancedDefaults, ...DEFAULT_BOARDS.picSeePal],
+      [...previousAdvancedDefaults, ...picSeePalDefaultsV17],
       8
     ),
   9: state =>
     migrateConfirmedPictureChoices(state, [
       ...previousAdvancedDefaults,
-      ...DEFAULT_BOARDS.picSeePal
+      ...picSeePalDefaultsV17
     ]),
   10: state => migrateDefaultMedicalLink(state, previousAdvancedDefaults),
   11: state => migrateReviewedPictures(state, previousAdvancedDefaults, 11),
@@ -267,7 +272,8 @@ export const boardMigrations = {
       ),
       advancedDefaultsBeforeWave27g
     ),
-  17: state => migrateWave27gPictures(state, DEFAULT_BOARDS.advanced)
+  17: state => migrateWave27gPictures(state, advancedDefaultsV17),
+  18: state => migrateDefaultGalleryV18(state, galleryDefaults)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -304,7 +310,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 17,
+    version: 18,
     async migrate(state, version) {
       // redux-persist treats a fulfilled read as safe to write back, even for
       // valid JSON whose board slice cannot be used by the board reducer.

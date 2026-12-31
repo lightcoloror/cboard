@@ -1108,16 +1108,6 @@
         "id": "JJ6ADD-ym"
       },
       {
-        "labelKey": "symbol.pronouns.whoever",
-        "image": "/symbols/arasaac/whoever.png",
-        "loadBoard": "",
-        "sound": "",
-        "type": "button",
-        "backgroundColor": "#fff176",
-        "linkedBoard": false,
-        "id": "mWV4cj3LL"
-      },
-      {
         "labelKey": "symbol.pronouns.boy",
         "image": "/symbols/arasaac/boy.png",
         "loadBoard": "",
@@ -1146,16 +1136,6 @@
         "backgroundColor": "#fff176",
         "linkedBoard": false,
         "id": "fPdLr_KA0"
-      },
-      {
-        "labelKey": "symbol.pronouns.kids",
-        "image": "/symbols/arasaac/kids.png",
-        "loadBoard": "",
-        "sound": "",
-        "type": "button",
-        "backgroundColor": "#fff176",
-        "linkedBoard": false,
-        "id": "JapqX_28O"
       },
       {
         "labelKey": "symbol.pronouns.our",
@@ -1212,7 +1192,7 @@
           "pOByyEcHe",
           "i6G14YDX2",
           "znB8dkzR2",
-          "mWV4cj3LL",
+          null,
           "xsq8ZI7RV"
         ],
         [
@@ -1222,7 +1202,7 @@
           "JDI2TJx7B",
           "GStv5XN12",
           "JJ6ADD-ym",
-          "JapqX_28O",
+          null,
           null,
           null,
           "fPdLr_KA0",

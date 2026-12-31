@@ -21,10 +21,11 @@ test('every bundled asset has attributed bilingual records, separate from privat
 });
 
 test('catalogs each supplemental binding with its own attribution and keeps retired vectors', () => {
-  for (const [id, { zh, en, image }] of Object.entries(supplementalVectorSymbols)) {
+  for (const [id, { zh, en, image, retained }] of Object.entries(supplementalVectorSymbols)) {
     const vector = lookup(`tuyujia/${id}.svg`);
     const asset = image ? lookup(image.slice('/symbols/'.length)) : vector;
-    if (image) assert.ok(vector.senses.every(sense => sense.usage === 'retained'));
+    if (image || retained) assert.ok(vector.senses.every(sense => sense.usage === 'retained'));
+    if (retained) continue;
     const supplemental = asset.senses.filter(sense => sense.usage === 'supplemental' && sense.tileId === id);
     assert.equal(supplemental.length, 1);
     const [sense] = supplemental;
@@ -116,7 +117,8 @@ test('uses the existing room picture for the indoors card and finds it by its al
 
 test('records the confirmed replacements without transferring earlier image judgments', () => {
   const repeat = lookup('tuyujia/say-it-again.svg');
-  assert.equal(repeat.senses.length, 6);
+  assert.deepEqual(repeat.senses.map(sense => sense.boardId), ['root', 'BJgYav2vp-', 'pi-repair-v1']);
+  assert.equal(repeat.finalReview.priorUses.length, 3);
   assert.equal(repeat.modelReview, undefined);
   for (const sense of repeat.senses) {
     assert.equal(sense.vocalization, '再说一次');

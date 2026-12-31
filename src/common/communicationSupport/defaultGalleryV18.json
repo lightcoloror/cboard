@@ -1,0 +1,1252 @@
+{
+  "supplement": [
+    {
+      "tile": {
+        "label": "要",
+        "vocalization": "要",
+        "image": "/symbols/tuyujia/want.svg",
+        "id": "pi-home-want",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "想,想要,需要",
+        "communicationCategory": "core",
+        "communicationExcludeTokens": "要不要",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "want"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-want"
+    },
+    {
+      "tile": {
+        "label": "不要",
+        "vocalization": "不要",
+        "image": "/symbols/tuyujia/decline.svg",
+        "id": "pi-home-dont-want",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "不想,不需要,不用",
+        "communicationCategory": "core",
+        "communicationExcludeTokens": "要不要",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "decline"
+      },
+      "boardId": "root",
+      "tileId": "pi-home-dont-want"
+    },
+    {
+      "tile": {
+        "label": "帮帮我",
+        "vocalization": "帮帮我",
+        "image": "/symbols/tuyujia/help-me.png",
+        "id": "pi-home-help",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "帮我,帮助,求助",
+        "communicationCategory": "emergency",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "help-me"
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": "pi-quick-help"
+    },
+    {
+      "tile": {
+        "label": "停止",
+        "vocalization": "停止",
+        "image": "/symbols/arasaac/picinterpreter-care/7196.png",
+        "id": "pi-home-stop",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "停,停下",
+        "communicationCategory": "emergency",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "7196"
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": "pi-quick-stop"
+    },
+    {
+      "tile": {
+        "label": "再说一次",
+        "vocalization": "再说一次",
+        "image": "/symbols/tuyujia/say-it-again.svg",
+        "id": "pi-home-repeat",
+        "backgroundColor": "#FCE4F0",
+        "communicationSynonyms": "重复一遍,再说一遍",
+        "communicationCategory": "repair",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "say-it-again"
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-repeat"
+    },
+    {
+      "tile": {
+        "label": "我痛",
+        "vocalization": "我这里疼",
+        "image": "/symbols/tuyujia/pain-general.svg",
+        "id": "pi-home-pain",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "痛,疼,疼痛",
+        "communicationCategory": "medical",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "pain-general",
+        "standaloneVocalization": true
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": "pi-quick-pain"
+    },
+    {
+      "tile": {
+        "label": "我不舒服",
+        "vocalization": "我不舒服",
+        "image": "/symbols/arasaac/picinterpreter-care/38481.png",
+        "id": "pi-home-uncomfortable",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "不舒服,难受",
+        "communicationCategory": "medical",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "38481"
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": "pi-quick-uncomfortable"
+    },
+    {
+      "tile": {
+        "label": "我要喝水",
+        "vocalization": "我要喝水",
+        "image": "/symbols/arasaac/picinterpreter-care/37207.png",
+        "id": "pi-home-drink-water",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "喝水,想喝水",
+        "communicationCategory": "daily",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "37207"
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": "pi-quick-drink-water"
+    },
+    {
+      "tile": {
+        "label": "我想上厕所",
+        "vocalization": "我想上厕所",
+        "image": "/symbols/arasaac/picinterpreter-care/37331.png",
+        "id": "pi-home-toilet",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "上厕所,厕所,卫生间,洗手间",
+        "communicationCategory": "daily",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "37331"
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": "pi-quick-toilet"
+    },
+    {
+      "tile": {
+        "label": "请叫医生",
+        "vocalization": "请叫医生",
+        "image": "/symbols/tuyujia/call-doctor.svg",
+        "id": "pi-home-call-doctor",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "叫医生,找医生",
+        "communicationCategory": "medical",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "call-doctor"
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": "pi-quick-call-doctor"
+    },
+    {
+      "tile": {
+        "label": "请叫家人",
+        "vocalization": "请叫家人",
+        "image": "/symbols/arasaac/picinterpreter-care/39610.png",
+        "id": "pi-home-call-family",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "叫家人,找家人",
+        "communicationCategory": "people",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "39610"
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": "pi-quick-call-family"
+    },
+    {
+      "tile": {
+        "label": "帮帮我",
+        "vocalization": "帮帮我",
+        "image": "/symbols/tuyujia/help-me.png",
+        "id": "pi-quick-help",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "帮我,帮助,求助",
+        "communicationCategory": "emergency",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "help-me"
+      },
+      "boardId": null,
+      "tileId": "pi-home-help"
+    },
+    {
+      "tile": {
+        "label": "停止",
+        "vocalization": "停止",
+        "image": "/symbols/arasaac/picinterpreter-care/7196.png",
+        "id": "pi-quick-stop",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "停,停下",
+        "communicationCategory": "emergency",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "7196"
+      },
+      "boardId": null,
+      "tileId": "pi-home-stop"
+    },
+    {
+      "tile": {
+        "label": "再说一次",
+        "vocalization": "再说一次",
+        "image": "/symbols/tuyujia/say-it-again.svg",
+        "id": "pi-quick-repeat",
+        "backgroundColor": "#FCE4F0",
+        "communicationSynonyms": "重复一遍,再说一遍",
+        "communicationCategory": "repair",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "say-it-again"
+      },
+      "boardId": null,
+      "tileId": "pi-home-repeat"
+    },
+    {
+      "tile": {
+        "label": "我痛",
+        "vocalization": "我这里疼",
+        "image": "/symbols/tuyujia/pain-general.svg",
+        "id": "pi-quick-pain",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "痛,疼,疼痛",
+        "communicationCategory": "medical",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "pain-general",
+        "standaloneVocalization": true
+      },
+      "boardId": null,
+      "tileId": "pi-home-pain"
+    },
+    {
+      "tile": {
+        "label": "我不舒服",
+        "vocalization": "我不舒服",
+        "image": "/symbols/arasaac/picinterpreter-care/38481.png",
+        "id": "pi-quick-uncomfortable",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "不舒服,难受",
+        "communicationCategory": "medical",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "38481"
+      },
+      "boardId": null,
+      "tileId": "pi-home-uncomfortable"
+    },
+    {
+      "tile": {
+        "label": "我要喝水",
+        "vocalization": "我要喝水",
+        "image": "/symbols/arasaac/picinterpreter-care/37207.png",
+        "id": "pi-quick-drink-water",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "喝水,想喝水",
+        "communicationCategory": "daily",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "37207"
+      },
+      "boardId": null,
+      "tileId": "pi-home-drink-water"
+    },
+    {
+      "tile": {
+        "label": "我想上厕所",
+        "vocalization": "我想上厕所",
+        "image": "/symbols/arasaac/picinterpreter-care/37331.png",
+        "id": "pi-quick-toilet",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "上厕所,厕所,卫生间,洗手间",
+        "communicationCategory": "daily",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "37331"
+      },
+      "boardId": null,
+      "tileId": "pi-home-toilet"
+    },
+    {
+      "tile": {
+        "label": "请叫医生",
+        "vocalization": "请叫医生",
+        "image": "/symbols/tuyujia/call-doctor.svg",
+        "id": "pi-quick-call-doctor",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "叫医生,找医生",
+        "communicationCategory": "medical",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "call-doctor"
+      },
+      "boardId": null,
+      "tileId": "pi-home-call-doctor"
+    },
+    {
+      "tile": {
+        "label": "请叫家人",
+        "vocalization": "请叫家人",
+        "image": "/symbols/arasaac/picinterpreter-care/39610.png",
+        "id": "pi-quick-call-family",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "叫家人,找家人",
+        "communicationCategory": "people",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "39610"
+      },
+      "boardId": null,
+      "tileId": "pi-home-call-family"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-eat",
+        "labelKey": "symbol.foodFeedingAndEating.toEat",
+        "image": "/symbols/mulberry/eat_1_,_to.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "r1-FTvnvaW",
+      "tileId": "tuyujia-builtin-eat"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-egg",
+        "label": "鸡蛋",
+        "vocalization": "鸡蛋",
+        "image": "/symbols/mulberry/egg.svg",
+        "communicationCategory": "food",
+        "pictogramProvider": "mulberry",
+        "pictogramOriginalId": "egg.svg",
+        "backgroundColor": "#FDE8D0"
+      },
+      "boardId": "r1ftpPhPa-",
+      "tileId": "tuyujia-builtin-egg"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-fruit",
+        "labelKey": "symbol.foodFruit.fruit",
+        "image": "/symbols/mulberry/fruit.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "food",
+        "backgroundColor": "#FDE8D0"
+      },
+      "boardId": "S1It6P2Pp-",
+      "tileId": "tuyujia-builtin-fruit"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-object-heat",
+        "labelKey": "symbol.descriptiveTemperature.objectHot",
+        "image": "/symbols/mulberry/hot.svg",
+        "communicationCategory": "description",
+        "backgroundColor": "#E2EEFB",
+        "vocalization": "这个很烫",
+        "standaloneVocalization": true
+      },
+      "boardId": "HkYF6DnP6-",
+      "tileId": "tuyujia-builtin-object-heat"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-night-candidate",
+        "label": "夜晚",
+        "vocalization": "夜晚",
+        "image": "/symbols/mulberry/night.svg",
+        "communicationCategory": "time",
+        "pictogramProvider": "mulberry",
+        "pictogramOriginalId": "night.svg",
+        "backgroundColor": "#E2EEFB"
+      },
+      "boardId": "BJRtpPnP6b",
+      "tileId": "r1w7Q0cp79Fb"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-paint",
+        "labelKey": "symbol.artMaking.toPaint",
+        "image": "/symbols/mulberry/paint_1_,_to.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "BkmeFaw3DpZ",
+      "tileId": "tuyujia-builtin-paint"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-photographs",
+        "labelKey": "symbol.holidayAndTravel.photographs",
+        "image": "/symbols/mulberry/photographs.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "objects",
+        "backgroundColor": "#FDE8D0"
+      },
+      "boardId": "BkmeFaw3DpZ",
+      "tileId": "tuyujia-builtin-photographs"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-heat-food",
+        "label": "锅内加热",
+        "vocalization": "锅内加热",
+        "image": "/symbols/mulberry/heat_,_to.svg",
+        "communicationCategory": "actions",
+        "pictogramProvider": "mulberry",
+        "pictogramOriginalId": "heat_,_to.svg",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "BkmeFaw3DpZ",
+      "tileId": "tuyujia-builtin-heat-food"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-stir-fry",
+        "label": "炒菜",
+        "vocalization": "炒菜",
+        "image": "/symbols/mulberry/stir_fry_,_to.svg",
+        "communicationCategory": "actions",
+        "pictogramProvider": "mulberry",
+        "pictogramOriginalId": "stir_fry_,_to.svg",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "BkmeFaw3DpZ",
+      "tileId": "tuyujia-builtin-stir-fry"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-turn-off",
+        "labelKey": "symbol.peopleActions.toTurnOff",
+        "image": "/symbols/mulberry/turn_off_,_to.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "tuyujia-builtin-turn-off"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-walk",
+        "labelKey": "symbol.peopleActions.toWalk",
+        "image": "/symbols/mulberry/walk_,_to.svg",
+        "communicationSynonyms": "走",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "tuyujia-builtin-walk"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-push",
+        "labelKey": "symbol.peopleActions.toPush",
+        "image": "/symbols/mulberry/push_,_to.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "tuyujia-builtin-push"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-roll-over",
+        "labelKey": "symbol.peopleActions.toRollOver",
+        "image": "/symbols/mulberry/roll_over_,_to.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1",
+        "vocalization": "帮我翻身",
+        "standaloneVocalization": true
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "tuyujia-builtin-roll-over"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-open-door",
+        "labelKey": "symbol.peopleActions.toOpenDoor",
+        "image": "/symbols/mulberry/open_door_2_,_to.svg",
+        "communicationSynonyms": "打开门",
+        "communicationCategory": "actions",
+        "pictogramProvider": "mulberry",
+        "pictogramOriginalId": "open_door_2_,_to.svg",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "tuyujia-builtin-open-door"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-open-tin",
+        "labelKey": "symbol.peopleActions.toOpenTin",
+        "image": "/symbols/mulberry/open_tin_,_to.svg",
+        "communicationSynonyms": "打开罐头",
+        "communicationCategory": "actions",
+        "pictogramProvider": "mulberry",
+        "pictogramOriginalId": "open_tin_,_to.svg",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "tuyujia-builtin-open-tin"
+    },
+    {
+      "tile": {
+        "id": "reviewed-action-30117",
+        "label": "吃药",
+        "vocalization": "我想吃药",
+        "image": "/symbols/arasaac/reviewed-actions/30117.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "communicationSynonyms": "服药",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "30117",
+        "standaloneVocalization": true
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "reviewed-action-30117"
+    },
+    {
+      "tile": {
+        "id": "reviewed-action-29714",
+        "label": "回家",
+        "vocalization": "回家",
+        "image": "/symbols/arasaac/reviewed-actions/29714.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "29714"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "reviewed-action-29714"
+    },
+    {
+      "tile": {
+        "id": "reviewed-action-7298",
+        "label": "倒水",
+        "vocalization": "帮我倒水",
+        "image": "/symbols/arasaac/reviewed-actions/7298.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "7298",
+        "standaloneVocalization": true
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": "reviewed-action-7298"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-room",
+        "labelKey": "symbol.buildingPublic.room",
+        "image": "/symbols/mulberry/room.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "places",
+        "backgroundColor": "#FDE8D0"
+      },
+      "boardId": "S1uxKpvhPpb",
+      "tileId": "tuyujia-builtin-room"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-high",
+        "labelKey": "symbol.descriptiveQuantity.high",
+        "image": "/symbols/mulberry/high.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "daily",
+        "backgroundColor": "#E2EEFB"
+      },
+      "boardId": "HkclK6DnDTb",
+      "tileId": "tuyujia-builtin-high"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-hearing-aid",
+        "labelKey": "symbol.healthcareMedicalItems.hearingAid",
+        "image": "/symbols/mulberry/hearing_aid_1.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "objects",
+        "backgroundColor": "#FDE8D0",
+        "vocalization": "帮我拿助听器",
+        "standaloneVocalization": true
+      },
+      "boardId": "SkmWY6DhwpW",
+      "tileId": "tuyujia-builtin-hearing-aid"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.healthcareGroomingItems.liquidSoap",
+        "image": "/symbols/mulberry/liquid_soap.svg",
+        "id": "tuyujia-builtin-liquid-soap",
+        "communicationCategory": "objects",
+        "communicationSynonyms": "液体皂,液体肥皂",
+        "communicationExcludeTokens": "肥皂块,沐浴露,洗衣液,洗碗液",
+        "backgroundColor": "#FDE8D0"
+      },
+      "boardId": "H1iZY6DnvT-",
+      "tileId": "tuyujia-builtin-liquid-soap"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-nappy",
+        "labelKey": "symbol.healthcareGroomingItems.nappy",
+        "image": "/symbols/mulberry/nappy.svg",
+        "communicationSynonyms": "尿片",
+        "communicationCategory": "objects",
+        "backgroundColor": "#FDE8D0"
+      },
+      "boardId": "H1iZY6DnvT-",
+      "tileId": "tuyujia-builtin-nappy"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-brush-teeth",
+        "labelKey": "symbol.healthcareGroomingActivities.toBrushTeeth",
+        "image": "/symbols/mulberry/brush_teeth_,_to.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "H1iZY6DnvT-",
+      "tileId": "tuyujia-builtin-brush-teeth"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-change-clothes",
+        "labelKey": "symbol.healthcareGroomingActivities.toChangeClothes",
+        "image": "/symbols/mulberry/change_clothes_,_to.svg",
+        "communicationSynonyms": "换件衣服",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1",
+        "vocalization": "帮我换衣服",
+        "standaloneVocalization": true
+      },
+      "boardId": "H1iZY6DnvT-",
+      "tileId": "tuyujia-builtin-change-clothes"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-wash-face",
+        "labelKey": "symbol.healthcareGroomingActivities.toWashFace",
+        "image": "/symbols/picom/59359.png",
+        "communicationSynonyms": "",
+        "communicationCategory": "actions",
+        "pictogramProvider": "picom",
+        "pictogramOriginalId": "59359",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "H1iZY6DnvT-",
+      "tileId": "tuyujia-builtin-wash-face"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-wash-hands",
+        "labelKey": "symbol.healthcareGroomingActivities.toWashHands",
+        "image": "/symbols/mulberry/wash_hands_,_to.svg",
+        "communicationSynonyms": "",
+        "communicationCategory": "actions",
+        "backgroundColor": "#DCF2E1"
+      },
+      "boardId": "H1iZY6DnvT-",
+      "tileId": "tuyujia-builtin-wash-hands"
+    },
+    {
+      "tile": {
+        "label": "我",
+        "vocalization": "我",
+        "image": "/symbols/arasaac/picinterpreter-care/6632.png",
+        "id": "pi-core-i",
+        "backgroundColor": "#FAF3C0",
+        "communicationSynonyms": "",
+        "communicationCategory": "core",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "6632"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-i"
+    },
+    {
+      "tile": {
+        "label": "你",
+        "vocalization": "你",
+        "image": "/symbols/tuyujia/you.png",
+        "id": "pi-core-you",
+        "backgroundColor": "#FAF3C0",
+        "communicationSynonyms": "您",
+        "communicationCategory": "core",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "you"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-you"
+    },
+    {
+      "tile": {
+        "label": "他",
+        "vocalization": "他",
+        "image": "/symbols/arasaac/picinterpreter-care/6480.png",
+        "id": "pi-core-they",
+        "backgroundColor": "#FAF3C0",
+        "communicationSynonyms": "",
+        "communicationCategory": "core",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "6480"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-they"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-builtin-she",
+        "label": "她",
+        "vocalization": "她",
+        "image": "/symbols/arasaac/she.png",
+        "communicationCategory": "core",
+        "communicationSynonyms": "",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "she.png",
+        "backgroundColor": "#FAF3C0"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "tuyujia-builtin-she"
+    },
+    {
+      "tile": {
+        "label": "要",
+        "vocalization": "要",
+        "image": "/symbols/tuyujia/want.svg",
+        "id": "pi-core-want",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "想,想要,需要",
+        "communicationCategory": "core",
+        "communicationExcludeTokens": "要不要",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "want"
+      },
+      "boardId": null,
+      "tileId": "pi-home-want"
+    },
+    {
+      "tile": {
+        "label": "罐头",
+        "vocalization": "罐头",
+        "image": "/symbols/arasaac/picinterpreter-care/6544.png",
+        "id": "pi-core-can",
+        "backgroundColor": "#FDE8D0",
+        "communicationSynonyms": "罐头盒",
+        "communicationCategory": "food",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "6544"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-can"
+    },
+    {
+      "tile": {
+        "label": "不",
+        "labelKey": "symbol.descriptiveState.no",
+        "vocalization": "不要",
+        "image": "/symbols/mulberry/no.svg",
+        "id": "pi-core-no",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "没,否",
+        "communicationCategory": "core",
+        "standaloneVocalization": true
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-no"
+    },
+    {
+      "tile": {
+        "label": "有",
+        "vocalization": "有",
+        "image": "/symbols/arasaac/picinterpreter-care/9001.png",
+        "id": "pi-core-have",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "有的",
+        "communicationCategory": "core",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "9001"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-have"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.peopleActions.toGo",
+        "image": "/symbols/mulberry/go_,_to.svg",
+        "id": "pi-core-go",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "走,出去",
+        "communicationCategory": "core"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-go"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.peopleActions.toCome",
+        "image": "/symbols/mulberry/come_,_to.svg",
+        "id": "pi-core-come",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "过来",
+        "communicationCategory": "core"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-come"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.peopleActions.toGive",
+        "image": "/symbols/mulberry/give_,_to.svg",
+        "id": "pi-core-give",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "core"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-give"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.peopleActions.toWatch",
+        "image": "/symbols/mulberry/watch_,_to.svg",
+        "id": "pi-core-see",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "看看,瞧",
+        "communicationCategory": "core"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-see"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.communicationConversation.toTalk",
+        "image": "/symbols/mulberry/talk_2_,_to.svg",
+        "id": "pi-core-say",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "讲,告诉",
+        "communicationCategory": "core"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-say"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.question.where",
+        "image": "/symbols/mulberry/where.svg",
+        "id": "pi-core-where",
+        "backgroundColor": "#EDE4FA",
+        "communicationCategory": "core"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-where"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.question.what",
+        "image": "/symbols/mulberry/what.svg",
+        "id": "pi-core-what",
+        "backgroundColor": "#EDE4FA",
+        "communicationCategory": "core"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-what"
+    },
+    {
+      "tile": {
+        "labelKey": "symbol.question.why",
+        "image": "/symbols/mulberry/why.svg",
+        "id": "pi-core-why",
+        "backgroundColor": "#EDE4FA",
+        "communicationCategory": "core"
+      },
+      "boardId": "pi-core-words-v1",
+      "tileId": "pi-core-why"
+    },
+    {
+      "tile": {
+        "label": "不对",
+        "vocalization": "不对",
+        "image": "/symbols/arasaac/picinterpreter-care/22198.png",
+        "id": "pi-repair-wrong",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "错了,理解错了",
+        "communicationCategory": "repair",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "22198"
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-wrong"
+    },
+    {
+      "tile": {
+        "label": "不是这个",
+        "vocalization": "不是这个",
+        "image": "/symbols/arasaac/picinterpreter-care/29129.png",
+        "id": "pi-repair-not-this",
+        "backgroundColor": "#FADAD8",
+        "communicationCategory": "repair",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "29129"
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-not-this"
+    },
+    {
+      "tile": {
+        "label": "再说一次",
+        "vocalization": "再说一次",
+        "image": "/symbols/tuyujia/say-it-again.svg",
+        "id": "pi-repair-repeat",
+        "backgroundColor": "#FCE4F0",
+        "communicationSynonyms": "重复一遍,再说一遍",
+        "communicationCategory": "repair",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "say-it-again"
+      },
+      "boardId": null,
+      "tileId": "pi-home-repeat"
+    },
+    {
+      "tile": {
+        "label": "说慢一点",
+        "vocalization": "请说慢一点",
+        "image": "/symbols/arasaac/picinterpreter-care/4676.png",
+        "id": "pi-repair-slowly",
+        "backgroundColor": "#FCE4F0",
+        "communicationSynonyms": "慢一点,慢慢说",
+        "communicationCategory": "repair",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "4676",
+        "standaloneVocalization": true
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-slowly"
+    },
+    {
+      "tile": {
+        "label": "写下来",
+        "vocalization": "请写下来",
+        "image": "/symbols/arasaac/picinterpreter-care/2380.png",
+        "id": "pi-repair-write",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "repair",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "2380",
+        "standaloneVocalization": true
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-write"
+    },
+    {
+      "tile": {
+        "label": "指给我看",
+        "vocalization": "请指给我看",
+        "image": "/symbols/arasaac/picinterpreter-care/6612.png",
+        "id": "pi-repair-point",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "repair",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "6612",
+        "standaloneVocalization": true
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-point"
+    },
+    {
+      "tile": {
+        "label": "给我选项",
+        "vocalization": "请给我选项",
+        "image": "/symbols/arasaac/picinterpreter-care/14670.png",
+        "id": "pi-repair-choices",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "让我选择,给我选择",
+        "communicationCategory": "repair",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "14670",
+        "standaloneVocalization": true
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-choices"
+    },
+    {
+      "tile": {
+        "label": "等一下",
+        "vocalization": "请等一下",
+        "image": "/symbols/arasaac/picinterpreter-care/36914.png",
+        "id": "pi-repair-wait",
+        "backgroundColor": "#FCE4F0",
+        "communicationSynonyms": "稍等,等等",
+        "communicationCategory": "repair",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "36914",
+        "standaloneVocalization": true
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-wait"
+    },
+    {
+      "tile": {
+        "label": "我说不出话",
+        "labelKey": "cboard.symbol.iCantSpeak",
+        "vocalization": "我说不出话",
+        "image": "/symbols/mulberry/non_speaking.svg",
+        "id": "pi-repair-cannot-speak",
+        "backgroundColor": "#FADAD8",
+        "communicationSynonyms": "说不出来,表达不了",
+        "communicationCategory": "repair"
+      },
+      "boardId": "pi-repair-v1",
+      "tileId": "pi-repair-cannot-speak"
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-38057",
+        "label": "吃饭",
+        "vocalization": "吃饭",
+        "image": "/symbols/arasaac/reviewed-common/38057.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "38057",
+        "reviewedAt": "2026-10-18"
+      },
+      "boardId": "r1-FTvnvaW",
+      "tileId": null
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-4570",
+        "label": "帮忙",
+        "vocalization": "帮忙",
+        "image": "/symbols/arasaac/reviewed-common/4570.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "communicationSynonyms": "帮助,请帮忙",
+        "communicationExcludeTokens": "帮你,帮我,请帮我,求助",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "4570",
+        "reviewedAt": "2026-11-06"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": null
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-12252",
+        "label": "帮忙",
+        "vocalization": "帮忙",
+        "image": "/symbols/arasaac/reviewed-common/12252.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "communicationSynonyms": "帮助,请帮忙",
+        "communicationExcludeTokens": "帮你,帮我,请帮我,求助",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "12252",
+        "reviewedAt": "2026-11-06"
+      },
+      "boardId": null,
+      "tileId": "reviewed-common-4570"
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-2806",
+        "label": "出门",
+        "vocalization": "出门",
+        "image": "/symbols/arasaac/reviewed-common/2806.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "communicationSynonyms": "出去",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "2806",
+        "reviewedAt": "2026-11-06"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": null
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-36544",
+        "label": "聊天",
+        "vocalization": "聊天",
+        "image": "/symbols/arasaac/reviewed-common/36544.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "communicationSynonyms": "聊,交谈,谈话",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "36544",
+        "reviewedAt": "2026-11-06"
+      },
+      "boardId": "BJgYav2vp-",
+      "tileId": null
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-37217",
+        "label": "聊天",
+        "vocalization": "聊天",
+        "image": "/symbols/arasaac/reviewed-common/37217.png",
+        "backgroundColor": "#DCF2E1",
+        "communicationCategory": "actions",
+        "communicationSynonyms": "聊,交谈,谈话",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "37217",
+        "reviewedAt": "2026-11-06"
+      },
+      "boardId": null,
+      "tileId": "reviewed-common-36544"
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-22633",
+        "label": "一会儿",
+        "vocalization": "一会儿",
+        "image": "/symbols/arasaac/reviewed-common/22633.png",
+        "backgroundColor": "#FCE4F0",
+        "communicationCategory": "time",
+        "communicationSynonyms": "片刻",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "22633",
+        "reviewedAt": "2026-11-06"
+      },
+      "boardId": "BJRtpPnP6b",
+      "tileId": null
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-3372",
+        "label": "开心果",
+        "vocalization": "开心果",
+        "image": "/symbols/arasaac/reviewed-common/3372.png",
+        "backgroundColor": "#FDE8D0",
+        "communicationCategory": "food",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "3372",
+        "reviewedAt": "2026-10-15"
+      },
+      "boardId": "HkBY6DhwTW",
+      "tileId": null
+    },
+    {
+      "tile": {
+        "id": "reviewed-common-8322",
+        "label": "开心果",
+        "vocalization": "开心果",
+        "image": "/symbols/arasaac/reviewed-common/8322.png",
+        "backgroundColor": "#FDE8D0",
+        "communicationCategory": "food",
+        "pictogramProvider": "arasaac",
+        "pictogramOriginalId": "8322",
+        "reviewedAt": "2026-10-15"
+      },
+      "boardId": null,
+      "tileId": "reviewed-common-3372"
+    },
+    {
+      "tile": {
+        "id": "tuyujia-hand-to-me",
+        "label": "递给我",
+        "vocalization": "递给我",
+        "image": "/symbols/tuyujia/hand-to-me.svg",
+        "backgroundColor": "#DCF2E1",
+        "communicationSynonyms": "给我,拿给我,递过来",
+        "communicationCategory": "actions",
+        "pictogramProvider": "tuyujia",
+        "pictogramOriginalId": "hand-to-me"
+      },
+      "boardId": "SywlK6Phv6Z",
+      "tileId": null
+    }
+  ],
+  "duplicates": [
+    {
+      "boardId": "BJRtpPnP6b",
+      "index": 18,
+      "tile": {
+        "id": "tuyujia-builtin-night-candidate",
+        "label": "夜晚",
+        "vocalization": "夜晚",
+        "image": "/symbols/mulberry/night.svg",
+        "communicationCategory": "time",
+        "pictogramProvider": "mulberry",
+        "pictogramOriginalId": "night.svg",
+        "backgroundColor": "#E2EEFB"
+      },
+      "keepId": "r1w7Q0cp79Fb"
+    },
+    {
+      "boardId": "Hy-bFTw3vT-",
+      "index": 19,
+      "tile": {
+        "labelKey": "symbol.sport.golf",
+        "image": "/symbols/mulberry/golf.svg",
+        "id": "BJ9cERcpQ5tW",
+        "backgroundColor": "#FDE8D0"
+      },
+      "keepId": "HJTYEA5am5tb"
+    },
+    {
+      "boardId": "Syc-KawhDa-",
+      "index": 12,
+      "tile": {
+        "labelKey": "symbol.buildingFurniture.bookcase",
+        "image": "/symbols/mulberry/bookcase.svg",
+        "id": "H1hmSAca7cKZ",
+        "backgroundColor": "#FDE8D0"
+      },
+      "keepId": "Sko7BAc67cYb"
+    },
+    {
+      "boardId": "BJ3Wt6whwaW",
+      "index": 13,
+      "tile": {
+        "labelKey": "symbol.animalHabitat.beesNest",
+        "image": "/symbols/mulberry/bees_nest.svg",
+        "id": "SyELBA5amcK-",
+        "backgroundColor": "#FDE8D0"
+      },
+      "keepId": "S1XIrR5p75YW"
+    },
+    {
+      "boardId": "twTE1_zkPv",
+      "index": 25,
+      "tile": {
+        "labelKey": "symbol.pronouns.whoever",
+        "image": "/symbols/arasaac/whoever.png",
+        "loadBoard": "",
+        "sound": "",
+        "type": "button",
+        "backgroundColor": "#fff176",
+        "linkedBoard": false,
+        "id": "mWV4cj3LL"
+      },
+      "keepId": "QrlSZdkvJ",
+      "slot": 9
+    },
+    {
+      "boardId": "twTE1_zkPv",
+      "index": 29,
+      "tile": {
+        "labelKey": "symbol.pronouns.kids",
+        "image": "/symbols/arasaac/kids.png",
+        "loadBoard": "",
+        "sound": "",
+        "type": "button",
+        "backgroundColor": "#fff176",
+        "linkedBoard": false,
+        "id": "JapqX_28O"
+      },
+      "keepId": "fPdLr_KA0",
+      "slot": 17
+    }
+  ]
+}

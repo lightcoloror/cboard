@@ -134,6 +134,7 @@ module.exports = {
     zh: '吃饭',
     en: 'eat rice',
     category: 'food and drink',
+    retained: true,
     visualDescription: '蒸汽、米饭碗和一双筷子'
   },
   'search-missing': {

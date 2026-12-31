@@ -22,6 +22,14 @@ const en = require('../src/translations/en-US.json');
 
 // Assets retained after replacement and library covers have no current tile.
 const retained = {
+  'arasaac/kids.png': ['孩子们', 'kids', 'pronouns'],
+  'arasaac/whoever.png': ['任何人', 'whoever', 'pronouns'],
+  'arasaac/reviewed-common/12252.png': ['帮忙', 'help', 'actions'],
+  'arasaac/reviewed-common/37217.png': ['聊天', 'chat', 'actions'],
+  'arasaac/reviewed-common/8322.png': ['开心果', 'pistachios', 'food'],
+  'mulberry/bees_nest.svg': ['蜂巢', 'bees nest', 'animals'],
+  'mulberry/bookcase.svg': ['书架', 'bookcase', 'furniture'],
+  'mulberry/pistachios.svg': ['开心果', 'pistachios', 'food'],
   'arasaac/arasaac.svg': ['ARASAAC 标志', 'ARASAAC logo', 'library'],
   'arasaac/i_am_pain.png': ['胸口疼痛', 'chest pain', 'health'],
   'arasaac/toOpen.png': ['打开', 'open', 'actions'],
@@ -218,13 +226,13 @@ function buildProfiles() {
   for (const [file, [label, english, communicationCategory]] of Object.entries(retained)) {
     add({ image: '/symbols/' + file, id: file, label, english, communicationCategory }, 'retained');
   }
-  for (const [id, { zh, en, category, visualDescription, image }] of Object.entries(supplementalVectorSymbols)) {
+  for (const [id, { zh, en, category, visualDescription, image, retained }] of Object.entries(supplementalVectorSymbols)) {
     const vector = `/symbols/tuyujia/${id}.svg`;
     const asset = profiles.get(vector);
     if (!asset) throw new Error('Missing bundled image: ' + vector);
     asset.visualDescription = visualDescription;
     const tile = { id, label: zh, english: en, communicationCategory: category };
-    add({ ...tile, image: vector }, image ? 'retained' : 'supplemental');
+    add({ ...tile, image: vector }, image || retained ? 'retained' : 'supplemental');
   }
   const boards = [...require('../src/api/boards.json').advanced, ...require('../src/api/corePicSeePal.json')];
   for (const board of boards) {

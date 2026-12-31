@@ -2,6 +2,7 @@ import { createMigrate } from 'redux-persist';
 import { boardMigrations, createPersistenceContext } from '../../reducers';
 import {
   defaultsBeforeClinicPack,
+  defaultsBeforeGalleryV18,
   defaultsBeforeWave27g,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
@@ -11,10 +12,12 @@ import {
 } from './defaultGalleryMigration';
 import { buildCommunicationTileCatalog } from './symbolMatching';
 import boards from '../../api/boards.json';
-import core from '../../api/corePicSeePal.json';
+import liveCore from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const preClinicDefaults = defaultsBeforeClinicPack(boards.advanced);
+const advancedV17 = defaultsBeforeGalleryV18(boards.advanced);
+const core = defaultsBeforeGalleryV18(liveCore);
+const preClinicDefaults = defaultsBeforeClinicPack(advancedV17);
 const preWave10Defaults = defaultsBeforeWave10Pictures(preClinicDefaults);
 const defaults = defaultsBeforeSpokenVocabulary(preWave10Defaults);
 const supplement = defaults.find(
@@ -134,14 +137,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 17 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 18 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(17);
+  expect(rootConfig.version).toBe(18);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -149,6 +152,54 @@ test('the root persistence migration uses version 17 and a repeat reload does no
   expect(
     twice.board.boards.filter(x => x.id === REVIEWED_GALLERY_BOARD_ID)
   ).toHaveLength(1);
+});
+
+test('v18 upgrades the stock templates to the shipped categories and fixed grid', async () => {
+  const latest = [...boards.advanced, ...liveCore];
+  const original = { ...legacy(), _persist: { version: 17 },
+    board: { boards: [...advancedV17, ...core] } };
+  const snapshot = JSON.stringify(original);
+  const { rootConfig } = createPersistenceContext({ demoMode: true });
+  const result = await rootConfig.migrate(original, 18);
+  expect(result.board.boards).toEqual(latest);
+  expect(JSON.stringify(original)).toBe(snapshot);
+  expect(boardMigrations[18](result)).toBe(result);
+});
+
+test('v18 preserves edited cards, personal photos, intentional duplicates and deletions', () => {
+  const state = legacy();
+  const all = JSON.parse(JSON.stringify([...advancedV17, ...core]));
+  const gallery = all.find(board => board.id === REVIEWED_GALLERY_BOARD_ID);
+  const actions = all.find(board => board.id === 'SywlK6Phv6Z');
+  const food = all.find(board => board.id === 'r1-FTvnvaW');
+  const edited = gallery.tiles.find(tile => tile.id === 'reviewed-common-12252');
+  edited.vocalization = '家里请帮忙';
+  edited.image = 'device-private://personal-image/synthetic';
+  const personal = ['甲', '乙'].map(id => ({
+    id, label: '小明', image: 'device-private://personal-image/synthetic/' + id,
+    manualMultiEntity: true
+  }));
+  gallery.tiles = gallery.tiles.filter(tile => tile.id !== 'reviewed-common-2806');
+  gallery.tiles.push(...personal);
+  // This user has replaced the intended destination's food card with their own.
+  const personalMeal = { id: 'personal-meal', label: '吃饭', image: 'data:image/png;base64,c3ludGhldGlj' };
+  food.tiles.push(personalMeal);
+  state.board.boards = all;
+  state.board.syncMeta['HkBY6DhwTW'] = { isDeleted: true };
+  const upgraded = boardMigrations[18](state);
+  const updated = upgraded.board.boards.find(board => board.id === gallery.id);
+  expect(updated.tiles.find(tile => tile.id === edited.id)).toBe(edited);
+  expect(updated.tiles.filter(tile => tile.label === '小明')).toEqual(personal);
+  expect(updated.tiles.map(tile => tile.id)).toEqual(expect.arrayContaining([
+    'reviewed-common-3372', 'reviewed-common-38057'
+  ]));
+  expect(upgraded.board.boards.find(board => board.id === food.id)).toBe(food);
+  const updatedActions = upgraded.board.boards.find(board => board.id === actions.id);
+  expect(updatedActions.tiles.some(tile => tile.id === 'reviewed-common-2806')).toBe(false);
+  expect(updatedActions.tiles.some(tile => tile.id === 'reviewed-common-4570')).toBe(true);
+  expect(upgraded.board.syncMeta).toBe(state.board.syncMeta);
+  expect(upgraded.board.output).toBe(state.board.output);
+  expect(boardMigrations[18](upgraded)).toBe(upgraded);
 });
 
 test('version 3 replaces only the unmodified original nurse and preserves saved speech', async () => {
@@ -472,7 +523,7 @@ test('v14 -> v15, v13 -> v15, and v12 -> v15 upgrade all 13 Wave 10 tile IDs whi
     { ...upgradedFromV13, _persist: { version: 15, rehydrated: true } },
     16
   );
-  expect(upgradedFromV13To16.board.boards).toEqual(defaultsBeforeWave27g(boards.advanced));
+  expect(upgradedFromV13To16.board.boards).toEqual(defaultsBeforeWave27g(advancedV17));
   expect(boardMigrations[16](upgradedFromV13To16)).toBe(upgradedFromV13To16);
 
   for (const id of wave10Ids) {
@@ -544,7 +595,7 @@ test('v14 -> v15, v13 -> v15, and v12 -> v15 upgrade all 13 Wave 10 tile IDs whi
   stateV12._persist.version = 12;
   stateV12.board.boards = JSON.parse(JSON.stringify(v12Boards));
   const upgradedFromV12 = await createMigrate(boardMigrations)(stateV12, 16);
-  expect(upgradedFromV12.board.boards).toEqual(defaultsBeforeWave27g(boards.advanced));
+  expect(upgradedFromV12.board.boards).toEqual(defaultsBeforeWave27g(advancedV17));
   expect(boardMigrations[16](upgradedFromV12)).toBe(upgradedFromV12);
   const homePain = upgradedFromV12.board.boards
     .find(b => b.id === 'root')
@@ -906,7 +957,7 @@ test('P1-2 cross-version jump (v4 and v11 legacy-color installations -> v14) com
 
 test('v17 changes Wave 27G stock images while preserving edited tiles and the draft', () => {
   const state = legacy();
-  const stock = defaultsBeforeWave27g(boards.advanced);
+  const stock = defaultsBeforeWave27g(advancedV17);
   const root = stock.find(board => board.id === 'root');
   const clinic = stock.find(board => board.id === 'tyj-clinic-pack-v1');
   const medical = stock.find(board => board.id === 'SkmWY6DhwpW');
@@ -966,7 +1017,7 @@ test('live v10 stock receives the clinic link, six additions and reviewed repeat
   expect(JSON.stringify(state)).toBe(snapshot);
   for (const { id } of prior) {
     expect(upgraded.board.boards.find(board => board.id === id)).toEqual(
-      boards.advanced.find(board => board.id === id)
+      advancedV17.find(board => board.id === id)
     );
   }
   expect(upgraded.board.boards[0].tiles.map(tile => tile.id)).toContain(

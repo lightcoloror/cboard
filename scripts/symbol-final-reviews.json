@@ -873,7 +873,11 @@
         "tileId": "_3FN7-iwJ",
         "usage": "card",
         "id": "G11-014-0069",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "是（系词）",
+          "en": "is"
+        }
       }
     ]
   },
@@ -920,11 +924,22 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/kids.png",
+        "usage": "retained",
+        "id": "G02-010-0072",
+        "decision": "保留原义",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "twTE1_zkPv",
         "tileId": "JapqX_28O",
         "usage": "card",
         "id": "G02-010-0072",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 0
       }
     ]
   },
@@ -1296,13 +1311,16 @@
         "usage": "card",
         "id": "G06-085-0104",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-repair-choices",
         "usage": "card",
         "id": "G06-085-0105",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1326,13 +1344,16 @@
         "usage": "card",
         "id": "G01-008-0107",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-repair-wrong",
         "usage": "card",
         "id": "G01-008-0108",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -1348,13 +1369,16 @@
         "usage": "card",
         "id": "G07-019-0113",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-repair-write",
         "usage": "card",
         "id": "G07-019-0114",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1372,13 +1396,16 @@
         "usage": "card",
         "id": "G04-072-0115",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-repair-not-this",
         "usage": "card",
         "id": "G04-072-0116",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1464,19 +1491,22 @@
         "decision": "保留原义"
       },
       {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "pi-repair-wait",
-        "usage": "card",
-        "id": "G13-087-0128",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "tyj-clinic-pack-v1",
         "tileId": "pi-repair-wait",
         "usage": "card",
         "id": "E3-reused-wait",
         "decision": "复诊快捷包复用已审图标",
         "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-repair-wait",
+        "usage": "card",
+        "id": "G13-087-0128",
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1548,26 +1578,30 @@
         "decision": "保留原义"
       },
       {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "pi-home-drink-water",
-        "usage": "card",
-        "id": "G08-047-0135",
-        "decision": "保留原义"
-      },
-      {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "pi-quick-drink-water",
-        "usage": "card",
-        "id": "G08-047-0136",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "tyj-clinic-pack-v1",
         "tileId": "pi-home-drink-water",
         "usage": "card",
         "id": "E3-reused-drink-water",
         "decision": "复诊快捷包复用已审图标",
         "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-home-drink-water",
+        "usage": "card",
+        "id": "G08-047-0135",
+        "decision": "保留原义",
+        "labelIndex": 2
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-quick-drink-water",
+        "usage": "card",
+        "id": "G08-047-0136",
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -1597,26 +1631,30 @@
         "decision": "保留原义"
       },
       {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "pi-home-toilet",
-        "usage": "card",
-        "id": "G08-003-0139",
-        "decision": "保留原义"
-      },
-      {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "pi-quick-toilet",
-        "usage": "card",
-        "id": "G08-003-0140",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "tyj-clinic-pack-v1",
         "tileId": "pi-home-toilet",
         "usage": "card",
         "id": "E3-reused-toilet",
         "decision": "复诊快捷包复用已审图标",
         "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-home-toilet",
+        "usage": "card",
+        "id": "G08-003-0139",
+        "decision": "保留原义",
+        "labelIndex": 2
+      },
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-quick-toilet",
+        "usage": "card",
+        "id": "G08-003-0140",
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -1644,20 +1682,24 @@
         "usage": "card",
         "id": "G11-060-0143",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-call-family",
         "usage": "card",
         "id": "G11-060-0144",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-quick-call-family",
         "usage": "card",
         "id": "G11-060-0145",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -1678,13 +1720,16 @@
         "usage": "card",
         "id": "G10-041-0147",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-repair-slowly",
         "usage": "card",
         "id": "G10-041-0148",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1700,13 +1745,16 @@
         "usage": "card",
         "id": "G08-024-0150",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-they",
         "usage": "card",
         "id": "G08-024-0151",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1723,13 +1771,16 @@
         "usage": "card",
         "id": "G11-063-0152",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-can",
         "usage": "card",
         "id": "G11-063-0153",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1747,19 +1798,22 @@
         "decision": "保留原义"
       },
       {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "pi-repair-point",
-        "usage": "card",
-        "id": "G06-096-0155",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "supplemental",
         "tileId": "point-show",
         "usage": "supplemental",
         "id": "wave27g-point-show",
         "decision": "采用原图库图",
         "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-repair-point",
+        "usage": "card",
+        "id": "G06-096-0155",
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1801,13 +1855,16 @@
         "usage": "card",
         "id": "G01-034-0158",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-i",
         "usage": "card",
         "id": "G01-034-0159",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -1830,20 +1887,24 @@
         "usage": "card",
         "id": "G14-074-0161",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-stop",
         "usage": "card",
         "id": "G14-074-0162",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-quick-stop",
         "usage": "card",
         "id": "G14-074-0163",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -1864,13 +1925,16 @@
         "usage": "card",
         "id": "G09-057-0164",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-have",
         "usage": "card",
         "id": "G09-057-0165",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1962,13 +2026,16 @@
         "usage": "card",
         "id": "G04-034-0171",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "reviewed-action-29714",
         "usage": "card",
         "id": "G04-034-0172",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -1986,19 +2053,22 @@
         "decision": "保留原义"
       },
       {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "reviewed-action-30117",
-        "usage": "card",
-        "id": "G04-039-0174",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "tyj-clinic-pack-v1",
         "tileId": "reviewed-action-30117",
         "usage": "card",
         "id": "E3-reused-medicine",
         "decision": "复诊快捷包复用已审图标",
         "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "reviewed-action-30117",
+        "usage": "card",
+        "id": "G04-039-0174",
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -2029,13 +2099,16 @@
         "usage": "card",
         "id": "G03-090-0176",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "reviewed-action-7298",
         "usage": "card",
         "id": "G03-090-0177",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -2092,11 +2165,22 @@
     "visualNote": "首轮视觉记录｜两手斜向伸出接近未触，无搀扶递交或求助表情，伸手可读帮忙；先前放大记录｜两手未实际接触；无求助或递交线索，帮忙义无依据",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/reviewed-common/12252.png",
+        "usage": "retained",
+        "id": "G03-020-0181",
+        "decision": "保留原义",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "reviewed-common-12252",
         "usage": "card",
         "id": "G03-020-0181",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 0
       }
     ]
   },
@@ -2110,7 +2194,7 @@
     "reviewGroup": "放大153",
     "uses": [
       {
-        "boardId": "tuyujia-reviewed-common-v1",
+        "boardId": "BJRtpPnP6b",
         "tileId": "reviewed-common-22633",
         "usage": "card",
         "id": "G14-015-0182",
@@ -2125,7 +2209,7 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
-        "boardId": "tuyujia-reviewed-common-v1",
+        "boardId": "SywlK6Phv6Z",
         "tileId": "reviewed-common-2806",
         "usage": "card",
         "id": "G04-065-0183",
@@ -2140,7 +2224,7 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
-        "boardId": "tuyujia-reviewed-common-v1",
+        "boardId": "HkBY6DhwTW",
         "tileId": "reviewed-common-3372",
         "usage": "card",
         "id": "G08-037-0184",
@@ -2155,7 +2239,7 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
-        "boardId": "tuyujia-reviewed-common-v1",
+        "boardId": "BJgYav2vp-",
         "tileId": "reviewed-common-36544",
         "usage": "card",
         "id": "G02-021-0185",
@@ -2170,11 +2254,22 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/reviewed-common/37217.png",
+        "usage": "retained",
+        "id": "G04-059-0186",
+        "decision": "保留原义",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "reviewed-common-37217",
         "usage": "card",
         "id": "G04-059-0186",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 0
       }
     ]
   },
@@ -2187,7 +2282,7 @@
     "reviewGroup": "文本语境93",
     "uses": [
       {
-        "boardId": "tuyujia-reviewed-common-v1",
+        "boardId": "r1-FTvnvaW",
         "tileId": "reviewed-common-38057",
         "usage": "card",
         "id": "G01-014-0188",
@@ -2212,7 +2307,7 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
-        "boardId": "tuyujia-reviewed-common-v1",
+        "boardId": "SywlK6Phv6Z",
         "tileId": "reviewed-common-4570",
         "usage": "card",
         "id": "G04-033-0189",
@@ -2227,11 +2322,22 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/reviewed-common/8322.png",
+        "usage": "retained",
+        "id": "G10-037-0190",
+        "decision": "保留原义",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "reviewed-common-8322",
         "usage": "card",
         "id": "G10-037-0190",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 0
       }
     ]
   },
@@ -2265,18 +2371,21 @@
         "decision": "保留原义"
       },
       {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "tuyujia-builtin-she",
-        "usage": "card",
-        "id": "G02-006-0193",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "jjmlUcQs19",
         "tileId": "36CH6m6Cd",
         "usage": "card",
         "id": "G02-006-0194",
         "decision": "保留原义"
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "tuyujia-builtin-she",
+        "usage": "card",
+        "id": "G02-006-0193",
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -2726,7 +2835,11 @@
         "tileId": "RGsJ9J7a1",
         "usage": "card",
         "id": "G10-075-0233",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "曾经是",
+          "en": "was"
+        }
       }
     ]
   },
@@ -2783,11 +2896,22 @@
     "visualNote": "首轮视觉记录｜四人群头顶各悬问号表身份不确定，右者指向人群，支持任何人",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "arasaac/whoever.png",
+        "usage": "retained",
+        "id": "G02-081-0237",
+        "decision": "保留原义",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "twTE1_zkPv",
         "tileId": "mWV4cj3LL",
         "usage": "card",
         "id": "G02-081-0237",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 0
       }
     ]
   },
@@ -6102,18 +6226,30 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "mulberry/bees_nest.svg",
+        "usage": "retained",
+        "id": "G06-041-0488",
+        "decision": "保留原义",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "mulberry-index",
         "tileId": "symbol.animalHabitat.beesNest",
         "usage": "index",
         "id": "G06-041-0488",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 0
       },
       {
         "boardId": "BJ3Wt6whwaW",
         "tileId": "SyELBA5amcK-",
         "usage": "card",
         "id": "G06-041-0489",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -7421,18 +7557,30 @@
     "visualNote": "首轮视觉记录｜家具为无柜门的开放式三层层板，摆放书籍，应为书架",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "mulberry/bookcase.svg",
+        "usage": "retained",
+        "id": "G14-056-0585",
+        "decision": "保留原义",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "mulberry-index",
         "tileId": "symbol.buildingFurniture.bookcase",
         "usage": "index",
         "id": "G14-056-0585",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 0
       },
       {
         "boardId": "Syc-KawhDa-",
         "tileId": "H1hmSAca7cKZ",
         "usage": "card",
         "id": "G14-056-0586",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -11098,13 +11246,16 @@
         "usage": "card",
         "id": "G04-074-0846",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-change-clothes",
         "usage": "card",
         "id": "G04-074-0847",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -13430,13 +13581,16 @@
         "usage": "card",
         "id": "G03-043-1019",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-come",
         "usage": "card",
         "id": "G03-043-1020",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -21175,13 +21329,16 @@
         "usage": "card",
         "id": "G04-018-1562",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-eat",
         "usage": "card",
         "id": "G04-018-1563",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -21219,13 +21376,16 @@
         "usage": "card",
         "id": "G10-085-1566",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-egg",
         "usage": "card",
         "id": "G10-085-1567",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -29534,13 +29694,16 @@
         "usage": "card",
         "id": "G06-023-2141",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-fruit",
         "usage": "card",
         "id": "G06-023-2142",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -30280,13 +30443,16 @@
         "usage": "card",
         "id": "G03-022-2207",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-go",
         "usage": "card",
         "id": "G03-022-2208",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -30439,13 +30605,16 @@
         "usage": "card",
         "id": "G08-074-2219",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "Hy-bFTw3vT-",
         "tileId": "BJ9cERcpQ5tW",
         "usage": "card",
         "id": "G08-074-2220",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -32417,13 +32586,16 @@
         "usage": "card",
         "id": "G08-099-2364",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-hearing-aid",
         "usage": "card",
         "id": "G08-099-2365",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -32496,13 +32668,16 @@
         "usage": "card",
         "id": "G01-047-2370",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-heat-food",
         "usage": "card",
         "id": "G01-047-2371",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -32749,13 +32924,16 @@
         "usage": "card",
         "id": "G09-060-2392",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-high",
         "usage": "card",
         "id": "G09-060-2393",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -33394,13 +33572,16 @@
         "usage": "card",
         "id": "G01-031-2441",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-object-heat",
         "usage": "card",
         "id": "G01-031-2442",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -36654,13 +36835,16 @@
         "usage": "card",
         "id": "G11-040-2688",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-liquid-soap",
         "usage": "card",
         "id": "G11-040-2689",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -39609,13 +39793,16 @@
         "usage": "card",
         "id": "G11-010-2901",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-nappy",
         "usage": "card",
         "id": "G11-010-2902",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -40023,25 +40210,29 @@
         "decision": "保留原义"
       },
       {
+        "boardId": "1R4sFwAYCC",
+        "tileId": "4f4wEyeTa",
+        "usage": "card",
+        "id": "G01-039-2935",
+        "decision": "保留原义"
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "BJRtpPnP6b",
         "tileId": "tuyujia-builtin-night-candidate",
         "usage": "card",
         "id": "G01-039-2933",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-night-candidate",
         "usage": "card",
         "id": "G01-039-2934",
-        "decision": "保留原义"
-      },
-      {
-        "boardId": "1R4sFwAYCC",
-        "tileId": "4f4wEyeTa",
-        "usage": "card",
-        "id": "G01-039-2935",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -40247,13 +40438,16 @@
         "usage": "card",
         "id": "G01-018-2958",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-repair-cannot-speak",
         "usage": "card",
         "id": "G01-018-2959",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -41236,13 +41430,16 @@
         "usage": "card",
         "id": "G05-048-3032",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-open-door",
         "usage": "card",
         "id": "G05-048-3033",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -41280,13 +41477,16 @@
         "usage": "card",
         "id": "G01-016-3036",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-open-tin",
         "usage": "card",
         "id": "G01-016-3037",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -41855,13 +42055,16 @@
         "usage": "card",
         "id": "G04-062-3081",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-paint",
         "usage": "card",
         "id": "G04-062-3082",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -43619,13 +43822,16 @@
         "usage": "card",
         "id": "G11-091-3210",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-photographs",
         "usage": "card",
         "id": "G11-091-3211",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -44082,11 +44288,22 @@
     "basis": "沿用拟合并2552逐图回执与当前档案",
     "uses": [
       {
+        "boardId": "retained",
+        "tileId": "mulberry/pistachios.svg",
+        "usage": "retained",
+        "id": "G20-049-3244",
+        "decision": "保留原义",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "mulberry-index",
         "tileId": "symbol.foodNuts.pistachios",
         "usage": "index",
         "id": "G20-049-3244",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 0
       }
     ]
   },
@@ -47929,13 +48146,16 @@
         "usage": "card",
         "id": "G05-068-3524",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-roll-over",
         "usage": "card",
         "id": "G05-068-3525",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -48049,13 +48269,16 @@
         "usage": "card",
         "id": "G12-075-3533",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-room",
         "usage": "card",
         "id": "G12-075-3534",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -53453,13 +53676,16 @@
         "usage": "card",
         "id": "G01-044-3930",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-stir-fry",
         "usage": "card",
         "id": "G01-044-3931",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -54834,13 +55060,16 @@
         "usage": "card",
         "id": "G14-069-4040",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-say",
         "usage": "card",
         "id": "G14-069-4041",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -57943,13 +58172,16 @@
         "usage": "card",
         "id": "G04-047-4281",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-turn-off",
         "usage": "card",
         "id": "G04-047-4282",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 2
       }
     ]
   },
@@ -59687,13 +59919,16 @@
         "usage": "card",
         "id": "G03-046-4430",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-see",
         "usage": "card",
         "id": "G03-046-4431",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -60152,18 +60387,21 @@
         "decision": "保留原义"
       },
       {
-        "boardId": "tuyujia-reviewed-common-v1",
-        "tileId": "pi-core-what",
-        "usage": "card",
-        "id": "G08-062-4465",
-        "decision": "保留原义"
-      },
-      {
         "boardId": "jjmlUcQs19",
         "tileId": "saCEBv8ef",
         "usage": "card",
         "id": "G08-062-4466",
         "decision": "保留原义"
+      }
+    ],
+    "priorUses": [
+      {
+        "boardId": "tuyujia-reviewed-common-v1",
+        "tileId": "pi-core-what",
+        "usage": "card",
+        "id": "G08-062-4465",
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -60335,13 +60573,16 @@
         "usage": "card",
         "id": "G01-009-4483",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-where",
         "usage": "card",
         "id": "G01-009-4484",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 6
       }
     ]
   },
@@ -60565,13 +60806,16 @@
         "usage": "card",
         "id": "G08-073-4501",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-core-why",
         "usage": "card",
         "id": "G08-073-4502",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 3
       }
     ]
   },
@@ -61647,13 +61891,16 @@
         "usage": "card",
         "id": "G02-011-4582",
         "decision": "保留原义"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "tuyujia-builtin-wash-face",
         "usage": "card",
         "id": "G02-011-4583",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -61919,14 +62166,17 @@
         "id": "tuyujia/say-it-again-repair",
         "decision": "用户确认换图",
         "visual": "clear"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-repeat",
         "usage": "card",
         "id": "tuyujia/say-it-again-common-home",
         "decision": "用户确认换图",
-        "visual": "clear"
+        "visual": "clear",
+        "labelIndex": 3
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
@@ -61934,7 +62184,8 @@
         "usage": "card",
         "id": "tuyujia/say-it-again-common-quick",
         "decision": "用户确认换图",
-        "visual": "clear"
+        "visual": "clear",
+        "labelIndex": 4
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
@@ -61942,7 +62193,8 @@
         "usage": "card",
         "id": "tuyujia/say-it-again-common-repair",
         "decision": "用户确认换图",
-        "visual": "clear"
+        "visual": "clear",
+        "labelIndex": 5
       }
     ]
   },
@@ -61953,7 +62205,7 @@
     "visualNote": "Batch 8 子流 1 优化 H26 独立「递给我」纯矢量图卡：将圆形物替换为浅色立体方盒消除接球歧义，增加右侧受者双手承接与指向胸口的绿色箭头，无文字、字母或拟声符号。",
     "uses": [
       {
-        "boardId": "tuyujia-reviewed-common-v1",
+        "boardId": "SywlK6Phv6Z",
         "tileId": "tuyujia-hand-to-me",
         "usage": "card",
         "id": "tuyujia/hand-to-me-common",
@@ -62007,14 +62259,17 @@
         "id": "tuyujia/want-pi-core-words-v1-pi-core-want",
         "decision": "用户确认换图",
         "visual": "clear"
-      },
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-want",
         "usage": "card",
         "id": "tuyujia/want-tuyujia-reviewed-common-v1-pi-home-want",
         "decision": "用户确认换图",
-        "visual": "clear"
+        "visual": "clear",
+        "labelIndex": 2
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
@@ -62022,7 +62277,8 @@
         "usage": "card",
         "id": "tuyujia/want-tuyujia-reviewed-common-v1-pi-core-want",
         "decision": "用户确认换图",
-        "visual": "clear"
+        "visual": "clear",
+        "labelIndex": 3
       }
     ]
   },
@@ -62107,12 +62363,23 @@
         "visual": "clear"
       },
       {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-here-hurts",
+        "usage": "card",
+        "id": "E3-reused-here-hurts",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-pain",
         "usage": "card",
         "id": "tuyujia/pain-general-tuyujia-reviewed-common-v1-pi-home-pain",
         "decision": "用户确认换图",
-        "visual": "clear"
+        "visual": "clear",
+        "labelIndex": 4
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
@@ -62120,15 +62387,8 @@
         "usage": "card",
         "id": "tuyujia/pain-general-tuyujia-reviewed-common-v1-pi-quick-pain",
         "decision": "用户确认换图",
-        "visual": "clear"
-      },
-      {
-        "boardId": "tyj-clinic-pack-v1",
-        "tileId": "tyj-here-hurts",
-        "usage": "card",
-        "id": "E3-reused-here-hurts",
-        "decision": "复诊快捷包复用已审图标",
-        "addedAfterReview": true
+        "visual": "clear",
+        "labelIndex": 5
       }
     ]
   },
@@ -62171,12 +62431,23 @@
         "visual": "clear"
       },
       {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "pi-home-call-doctor",
+        "usage": "card",
+        "id": "E3-reused-call-doctor",
+        "decision": "复诊快捷包复用已审图标",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
+      {
         "boardId": "tuyujia-reviewed-common-v1",
         "tileId": "pi-home-call-doctor",
         "usage": "card",
         "id": "tuyujia/call-doctor-tuyujia-reviewed-common-v1-pi-home-call-doctor",
         "decision": "用户确认换图",
-        "visual": "clear"
+        "visual": "clear",
+        "labelIndex": 2
       },
       {
         "boardId": "tuyujia-reviewed-common-v1",
@@ -62184,15 +62455,8 @@
         "usage": "card",
         "id": "tuyujia/call-doctor-tuyujia-reviewed-common-v1-pi-quick-call-doctor",
         "decision": "用户确认换图",
-        "visual": "clear"
-      },
-      {
-        "boardId": "tyj-clinic-pack-v1",
-        "tileId": "pi-home-call-doctor",
-        "usage": "card",
-        "id": "E3-reused-call-doctor",
-        "decision": "复诊快捷包复用已审图标",
-        "addedAfterReview": true
+        "visual": "clear",
+        "labelIndex": 3
       }
     ]
   },

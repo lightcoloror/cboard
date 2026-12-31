@@ -5,14 +5,16 @@ const path = require('node:path');
 const { parseArgs } = require('node:util');
 const { buildProfiles } = require('./symbol-profiles.cjs');
 const { collectImages, inventory, baselineDigest, validateRecord } = require('./aac-symbol-ledger.cjs');
-const { meaningImages, oneMeaningIssues } = require('./aac-one-meaning.cjs');
+const { boardMeaningIssues, meaningImages, oneMeaningIssues } = require('./aac-one-meaning.cjs');
+const { defaultsBeforeGalleryV18, migrateDefaultGalleryV18 } =
+  require('../src/common/communicationSupport/defaultGalleryV18.cjs');
 const { inspectAssets } = require('./aac-raster.cjs');
 
 const root = path.resolve(__dirname, '..');
 const base = 'dadcff7e6722f68537c784c7189b231b77a5dad1';
 // Includes path, content, use, label, speech, attribution and slot. It works
 // without Git history in a shallow clone. New approvals have separate checks.
-const frozenCatalog = 'd0649e0435f748601a52b1476cd8791591db6dc31f261004a35b2709504fc8f4';
+const frozenCatalog = '2f7e093744f13e4f275be9e111352e586e70bc9e8f7ee8612a3e5fd3a90f3f2b';
 
 function artifactIssues(files, profiles, build) {
   const failures = [];
@@ -90,8 +92,12 @@ async function checkAacReadability({ build, strictLibrary = false } = {}) {
   const measured = await inspectAssets(files);
   const result = evaluateInventory(items, ledger, measured);
   const boards = [...require('../src/api/boards.json').advanced, ...require('../src/api/corePicSeePal.json')];
+  const oldState = { board: { boards: defaultsBeforeGalleryV18(boards) } };
+  const migrated = migrateDefaultGalleryV18(oldState, boards).board.boards;
   const meanings = meaningImages(items, boards);
   result.failures.push(...oneMeaningIssues(meanings));
+  result.failures.push(...boardMeaningIssues(boards, items).map(issue => 'template ' + issue));
+  result.failures.push(...boardMeaningIssues(migrated, items).map(issue => 'migration ' + issue));
   result.legacyMeaningGroups = [...meanings.values()].filter(files => files.size > 1).length;
   if (strictLibrary) {
     for (const { name } of result.blockedForReuse) {

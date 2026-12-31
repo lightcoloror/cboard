@@ -6,7 +6,9 @@ const { measureAacThumbnail } = require('./aac-thumbnail.cjs');
 const { hasRedCrossOnLightGround } = require('./red-cross-on-light-ground.cjs');
 const { baselineDigest, historicalStamp, describeImage, describeRegistration, validateRecord } = require('./aac-symbol-ledger.cjs');
 const { evaluateInventory } = require('./check-aac-readability.cjs');
-const { meaningImages, oneMeaningIssues } = require('./aac-one-meaning.cjs');
+const { boardMeaningIssues, meaningImages, oneMeaningIssues } = require('./aac-one-meaning.cjs');
+const { defaultsBeforeGalleryV18, migrateDefaultGalleryV18 } =
+  require('../src/common/communicationSupport/defaultGalleryV18.cjs');
 const { inspectPng, randomize } = require('./render-aac-blind-sheet.cjs');
 
 test('exempts same-named manual entities without exempting standard or automatic uses', () => {
@@ -38,6 +40,31 @@ test('exempts same-named manual entities without exempting standard or automatic
   assert.deepEqual([...meanings(tiles).get(meaning)], ['public' + tiles[3].image]);
   assert.deepEqual(oneMeaningIssues(meanings(tiles)), []);
   assert.match(oneMeaningIssues(meanings([...tiles, automatic]))[0], /one_meaning_multiple_icons/);
+});
+
+test('rejects same-board copies and cross-board alternative images even after migration', () => {
+  const defaults = [
+    ...require('../src/api/boards.json').advanced,
+    ...require('../src/api/corePicSeePal.json')
+  ];
+  const old = { board: { boards: defaultsBeforeGalleryV18(defaults) } };
+  const migrated = migrateDefaultGalleryV18(old, defaults).board.boards;
+  for (const boards of [defaults, migrated]) {
+    const inject = (boardId, tile) => boards.map(board => board.id === boardId
+      ? { ...board, tiles: [...board.tiles, tile] }
+      : board);
+    const stock = boards.find(board => board.id === 'SywlK6Phv6Z')
+      .tiles.find(tile => tile.id === 'reviewed-common-4570');
+    const copy = { ...stock, id: 'duplicate-help' };
+    const alternative = { ...copy, image: '/symbols/arasaac/reviewed-common/12252.png' };
+    assert.ok(boardMeaningIssues(inject('SywlK6Phv6Z', copy))
+      .some(issue => issue.startsWith('duplicate_board_meaning')));
+    assert.ok(boardMeaningIssues(inject('BJgYav2vp-', alternative))
+      .some(issue => issue.startsWith('cross_board_multiple_icons')));
+    assert.ok(!boardMeaningIssues(inject('SywlK6Phv6Z', { ...alternative, manualMultiEntity: true }))
+      .some(issue => issue.includes(' 帮忙 ')));
+    assert.ok(!boardMeaningIssues(boards).some(issue => issue.startsWith('duplicate_board_meaning')));
+  }
 });
 
 function pixels(ink, color = [0, 0, 0, 255]) {

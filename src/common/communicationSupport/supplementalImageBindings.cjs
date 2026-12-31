@@ -81,7 +81,7 @@ register('我说不出话 说不出话', 'cant-speak', 'tuyujia');
 for (const { image, terms } of Object.values(supplementalVectorSymbols)) {
   if (image) terms.forEach(term => images.set(term, image));
 }
-register('吃饭', 'dining-rice', 'tuyujia');
+images.set('吃饭', '/symbols/arasaac/reviewed-common/38057.png');
 register('找不到', 'search-missing', 'tuyujia');
 register('带', 'bring_,_to');
 register('助行器', 'walking_frame');

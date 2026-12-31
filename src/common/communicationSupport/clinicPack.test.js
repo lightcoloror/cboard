@@ -281,7 +281,7 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
         removeItem: async () => {}
       }
     });
-    expect(rootConfig.version).toBe(17);
+    expect(rootConfig.version).toBe(18);
 
     const preClinic = defaultsBeforeClinicPack(advanced);
     const preWave10 = defaultsBeforeWave10Pictures(preClinic);

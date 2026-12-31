@@ -368,7 +368,7 @@ describe('expression pictogram suggestions', () => {
   });
 
   describe('Batch 13.1C Four-Layer Offline Prediction Engine (5 Core Scenarios)', () => {
-    test('Layer 1 covers 100% of bundled 944 non-navigation tiles including the 77.9% uncategorized cards', () => {
+    test('Layer 1 assigns roles to all bundled cards, including cards without a category', () => {
       let totalNonNav = 0;
       let uncategorizedCount = 0;
       let unknownRoleCount = 0;
@@ -386,8 +386,8 @@ describe('expression pictogram suggestions', () => {
         });
       });
 
-      expect(totalNonNav).toBeGreaterThanOrEqual(940);
-      expect(uncategorizedCount).toBeGreaterThanOrEqual(730);
+      expect(totalNonNav).toBeGreaterThanOrEqual(890);
+      expect(uncategorizedCount).toBeGreaterThanOrEqual(700);
       expect(unknownRoleCount).toBe(0);
     });
 

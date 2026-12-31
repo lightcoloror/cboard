@@ -632,10 +632,6 @@
     "src": "/symbols/mulberry/beer.svg"
   },
   {
-    "id": "symbol.animalHabitat.beesNest",
-    "src": "/symbols/mulberry/bees_nest.svg"
-  },
-  {
     "id": "symbol.animalSpidersAndInsects.beetle",
     "src": "/symbols/mulberry/beetle.svg"
   },
@@ -918,10 +914,6 @@
   {
     "id": "symbol.celebrationEvent.bonfireNight",
     "src": "/symbols/mulberry/bonfire_night.svg"
-  },
-  {
-    "id": "symbol.buildingFurniture.bookcase",
-    "src": "/symbols/mulberry/bookcase.svg"
   },
   {
     "id": "symbol.buildingContents.bookEnd",
@@ -9602,10 +9594,6 @@
   {
     "id": "symbol.drinkContainersAndMeasures.pint",
     "src": "/symbols/mulberry/pint.svg"
-  },
-  {
-    "id": "symbol.foodNuts.pistachios",
-    "src": "/symbols/mulberry/pistachios.svg"
   },
   {
     "id": "symbol.foodMealsAndSnacks.pizza",

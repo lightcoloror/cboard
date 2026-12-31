@@ -1,6 +1,8 @@
 import isEqual from 'lodash/isEqual';
 import pictureUpdates from './reviewedPictureUpdates.json';
 
+export { defaultsBeforeGalleryV18, migrateDefaultGalleryV18 } from './defaultGalleryV18.cjs';
+
 const previousNeedPicture = {
   version: 17,
   previous: '/symbols/mulberry/want_,_to.svg'

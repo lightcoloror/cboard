@@ -49,57 +49,24 @@ test('keeps the mature CBoard categories and adds two linked care boards', () =>
     expect.objectContaining({ loadBoard: REVIEWED_GALLERY_BOARD_ID })
   );
 
-  // 6. 通用补充板 82 条无重复 ID 验证
-  expect(supplement.tiles).toBeDefined();
-  expect(supplement.tiles).toHaveLength(82);
-  const tileIds = supplement.tiles.map(t => t.id);
-  expect(new Set(tileIds).size).toBe(82);
-
-  // 7. 来源归因与公有性约束断言（防个人数据泄入，禁止网络 URL）
-  supplement.tiles.forEach(tile => {
-    // 严禁包含个人数据标识
-    expect(tile.owner).toBeUndefined();
-    expect(tile.personId).toBeUndefined();
-
-    // 默认图片必须为 /symbols/ 包内路径，禁止任意 http/https 网络地址
-    expect(typeof tile.image).toBe('string');
-    expect(tile.image).toMatch(/^\/symbols\//);
-
-    // 调用本文件导入的 getPictogramAttribution 断言有效公开归因且非 device-private
-    const attribution = getPictogramAttribution(tile);
-    expect(attribution).toBeDefined();
-    expect(attribution).not.toBeNull();
-    expect(attribution.provider).toBeDefined();
-    expect(attribution.provider).not.toBe('device-private');
-    if (tile.id === 'pi-core-you') {
-      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'you' });
-    } else if (['pi-home-want', 'pi-core-want'].includes(tile.id)) {
-      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'want' });
-    } else if (tile.id === 'pi-home-dont-want') {
-      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'decline' });
-    } else if (['pi-home-pain', 'pi-quick-pain'].includes(tile.id)) {
-      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'pain-general' });
-    } else if (['pi-home-call-doctor', 'pi-quick-call-doctor'].includes(tile.id)) {
-      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'call-doctor' });
-    } else if (['pi-home-help', 'pi-quick-help'].includes(tile.id)) {
-      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'help-me' });
-    } else if (['pi-home-repeat', 'pi-quick-repeat', 'pi-repair-repeat'].includes(tile.id)) {
-      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'say-it-again' });
-    } else if (tile.id === 'tuyujia-hand-to-me') {
-      expect(attribution).toMatchObject({ provider: 'tuyujia', originalId: 'hand-to-me' });
-    } else if (tile.id === 'tuyujia-builtin-wash-face') {
-      expect(attribution).toMatchObject({
-        provider: 'globalsymbols', originalId: '59359', license: 'CC BY-SA 4.0'
-      });
-    } else {
-      expect(['arasaac', 'mulberry', 'opensymbols']).toContain(attribution.provider);
+  expect(supplement.tiles).toEqual([]);
+  const groups = [
+    ['r1-FTvnvaW', 'reviewed-common-38057'],
+    ['SywlK6Phv6Z', 'reviewed-common-4570', 'reviewed-common-2806', 'tuyujia-hand-to-me'],
+    ['BJgYav2vp-', 'reviewed-common-36544'],
+    ['BJRtpPnP6b', 'reviewed-common-22633'],
+    ['HkBY6DhwTW', 'reviewed-common-3372']
+  ];
+  for (const [boardId, ...tileIds] of groups) {
+    for (const id of tileIds) {
+      const matches = getBoard(boardId).tiles.filter(tile => tile.id === id);
+      expect(matches).toHaveLength(1);
+      expect(matches[0].image).toMatch(/^\/symbols\//);
+      expect(getPictogramAttribution(matches[0]).provider).toBe(
+        id === 'tuyujia-hand-to-me' ? 'tuyujia' : 'arasaac'
+      );
     }
-  });
-
-  // 8. 验证 82 条引用非空且有效保留
-  const literalLabels = getLiteralLabels(REVIEWED_GALLERY_BOARD_ID);
-  expect(literalLabels.length).toBeGreaterThan(0);
-  expect(literalLabels.length).toBeLessThanOrEqual(82);
+  }
 });
 
   test('puts the PRD high-frequency adult-care actions directly on home', () => {
