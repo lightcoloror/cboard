@@ -18,6 +18,27 @@ jest.mock('../Symbol', () => {
 });
 
 describe('ReceiverDisplay', () => {
+  test('shows distinct local meanings for missing and broken pictures without reporting understanding', () => {
+    const onFeedback = jest.fn();
+    const wrapper = mount(<ReceiverDisplay open readOnly title="展示" speechText="水 呼吸困难 陌生专名"
+      items={[
+        { label: '水', textOnly: true },
+        { label: '呼吸困难', image: '/symbols/arasaac/broken.png' },
+        { label: '陌生专名', textOnly: true }
+      ]} feedbackQuestion="明白了吗" understoodLabel="明白" notUnderstoodLabel="没明白"
+      repeatRequestedLabel="再听" onReplay={jest.fn()} onClose={jest.fn()} onFeedback={onFeedback} />);
+    try {
+      const item = index => wrapper.find('.CommunicationSupportPanel__displayItem').at(index);
+      expect(item(0).find('img').prop('src')).toBe('/symbols/mulberry/water.svg');
+      item(1).find('img').simulate('error');
+      expect(item(1).find('svg[data-patient-icon="breath"]').exists()).toBe(true);
+      expect(item(2).find('.CommunicationSupportPanel__textCardSvg[data-patient-icon="explain"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain('请伙伴核对原词');
+      expect(onFeedback).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
   test('shows a quiet voice failure hint while keeping the pictures visible', () => {
     const oldUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Android MicroMessenger' });
@@ -373,7 +394,9 @@ test('marks a repeated picture by occurrence and keeps cancel and whole-group re
   button('没明白').simulate('click');
   button('挑出不懂的图').simulate('click');
   const secondWater = '第 3 张：水 没看懂';
+  expect(wrapper.find('button.CommunicationSupportPanel__markPicture svg[data-patient-icon="confused"]')).toHaveLength(3);
   button(secondWater).simulate('click');
+  expect(button(secondWater).find('svg[data-patient-icon="confused"]').exists()).toBe(true);
   expect(button(secondWater).prop('aria-pressed')).toBe(true);
   expect(button('第 2 张：水 没看懂').prop('aria-pressed')).toBe(false);
   button('返回原句').simulate('click');

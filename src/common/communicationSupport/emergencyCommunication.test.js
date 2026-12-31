@@ -7,8 +7,8 @@ import {
 } from './emergencyCommunication';
 
 describe('emergency communication contract', () => {
-  test('preserves the eight validated PicInterpreter emergency phrases', () => {
-    expect(EMERGENCY_COMMUNICATION_PHRASES).toHaveLength(8);
+  test('preserves the eight validated phrases and appends family and breathing requests', () => {
+    expect(EMERGENCY_COMMUNICATION_PHRASES).toHaveLength(10);
     expect(EMERGENCY_COMMUNICATION_PHRASES.map(item => item.text)).toEqual([
       '帮帮我',
       '我很痛',
@@ -17,16 +17,19 @@ describe('emergency communication contract', () => {
       '我不舒服',
       '请安静',
       '我要喝水',
-      '我要上厕所'
+      '我要上厕所',
+      '请叫家人',
+      '我呼吸困难'
     ]);
     expect(
       new Set(EMERGENCY_COMMUNICATION_PHRASES.map(item => item.id)).size
-    ).toBe(8);
+    ).toBe(10);
   });
 
-  test('binds eight distinct, nonempty local pictograms', () => {
-    const images = EMERGENCY_COMMUNICATION_PHRASES.map(item => item.image);
-    expect(new Set(images).size).toBe(8);
+  test('binds nine distinct, nonempty local files and an inline breathing picture', () => {
+    const images = EMERGENCY_COMMUNICATION_PHRASES.map(item => item.image).filter(Boolean);
+    expect(new Set(images).size).toBe(9);
+    expect(getEmergencyCommunicationPhrase('breath').image).toBeUndefined();
     for (const image of images) {
       expect(image).toMatch(/^\/symbols\/[\w/-]+\.(?:png|svg)$/);
       const file = statSync(path.resolve(__dirname, '../../../public', `.${image}`));

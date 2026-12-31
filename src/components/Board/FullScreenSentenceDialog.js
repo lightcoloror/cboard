@@ -4,41 +4,16 @@ import Dialog from '@material-ui/core/Dialog';
 import { handleDialogInput } from './externalInputGuard';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
+import PatientPictogram from './CommunicationSupport/PatientPictogram';
+import { candidatePicturePreview } from './CommunicationSupport/candidatePicturePreview';
 import { segmentTextIntoShortPhrases } from '../../common/communicationSupport/communicationMethodPreferences';
 
 import { usePictureSwipe, usePortraitViewport } from './fullscreenPictureNavigation';
 
 function CardVisual({ item, big }) {
-  const [failed, setFailed] = useState(false);
-  const src = item && item.image ? item.image : '';
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
-
-  if (src && !failed) {
-    return (
-      <img
-        className={
-          big
-            ? 'ExpressImeShowCard__img ExpressImeShowCard__img--big'
-            : 'ExpressImeShowCard__img'
-        }
-        src={src}
-        alt=""
-        draggable={false}
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-
-  return (
-    <ExpressImeIcon
-      kind="textCard"
-      size={big ? 112 : 64}
-      className="ExpressImeShowCard__svg"
-    />
-  );
+  return <PatientPictogram image={item?.image} label={item?.label} kind={item?.kind}
+    size={big ? 112 : 64}
+    className={big ? 'ExpressImeShowCard__img ExpressImeShowCard__img--big' : 'ExpressImeShowCard__img'} />;
 }
 
 CardVisual.propTypes = {
@@ -84,6 +59,9 @@ export default function FullScreenSentenceDialog({
   const total = isCandidateMode ? candidates.length : symbols.length;
   const safeIndex = Math.max(0, Math.min(index, Math.max(0, total - 1)));
   const currentCandidate = isCandidateMode ? candidates[safeIndex] : null;
+  const candidatePictures = currentCandidate
+    ? candidatePicturePreview(currentCandidate, currentCandidate.tokens || symbols)
+    : [];
   const isCandidateLocked = Boolean(
     currentCandidate && confirmedCandidateId === currentCandidate.id
   );
@@ -252,7 +230,10 @@ export default function FullScreenSentenceDialog({
               >
                 {renderSentenceContent(currentCandidate.text)}
               </div>
-              {renderSequence(currentCandidate.tokens || symbols)}
+              {renderSequence(candidatePictures)}
+              {candidatePictures.some(picture => picture.needsPartner) && (
+                <p className="ExpressImeStatusLine">有未图示的词，请伙伴用实物或动作核对</p>
+              )}
             </>
           ) : !symbols.length ? (
             <div className="ExpressImeShowEmpty" role="status">

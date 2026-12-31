@@ -695,6 +695,30 @@ describe('ExpressionLoopPanel', () => {
     ).toHaveLength(0);
   });
 
+  test('asks a partner for an unexplained suggestion before adding its original word', () => {
+    const board = createBoardDTO({
+      id: 'home', name: '首页', tiles: [
+        { id: 'water', label: '水', tuyujiaCategory: 'drink' },
+        { id: 'cup', label: '家里的花杯', image: '/broken.svg', tuyujiaCategory: 'drink' }
+      ]
+    });
+    const output = [board.tiles[0]];
+    const wrapper = mount(<ExpressionLoopPanel {...props} output={output} boards={[board]} />);
+    try {
+      const suggestion = () => wrapper.find('button.CommunicationSupportPanel__pictogramSuggestion')
+        .filterWhere(node => node.text() === '家里的花杯');
+      suggestion().find('img').simulate('error');
+      expect(suggestion().find('svg[data-patient-icon="explain"]').exists()).toBe(true);
+      suggestion().simulate('click');
+      expect(onApplyOutput).not.toHaveBeenCalled();
+      expect(onPictogramUsed).not.toHaveBeenCalled();
+      wrapper.find('button[aria-label="本人确认加入原词"]').simulate('click');
+      expect(onApplyOutput).toHaveBeenCalledWith([...output, board.tiles[1]]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('legacy delays never speak a high-risk candidate, including after focus', () => {
     jest.useFakeTimers();
     const wrapper = mount(
@@ -1502,6 +1526,10 @@ describe('H26 / S05 first-card suggestions and default-off timed auto-read', () 
       .find('button.CommunicationSupportPanel__pictogramSuggestion')
       .map(node => node.text());
     expect(labels.slice(0, 3)).toEqual(['水', '茶', '牛奶']);
+    expect(suggestionStrip.find('button.CommunicationSupportPanel__pictogramSuggestion').at(0)
+      .find('img').prop('src')).toBe('/symbols/mulberry/water.svg');
+    expect(suggestionStrip.find('button.CommunicationSupportPanel__suggestionToggle')
+      .find('svg[data-patient-icon="chevronUp"]').exists()).toBe(true);
     expect(labels).not.toContain('不要');
     expect(labels).not.toContain('我想');
 
@@ -1518,6 +1546,8 @@ describe('H26 / S05 first-card suggestions and default-off timed auto-read', () 
     expect(
       wrapper.find('button.CommunicationSupportPanel__pictogramSuggestion')
     ).toHaveLength(0);
+    expect(wrapper.find('button.CommunicationSupportPanel__suggestionToggle')
+      .find('svg[data-patient-icon="chevronDown"]').exists()).toBe(true);
     wrapper
       .find('button.CommunicationSupportPanel__suggestionToggle')
       .simulate('click');

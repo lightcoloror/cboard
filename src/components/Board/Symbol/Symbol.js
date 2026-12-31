@@ -22,6 +22,7 @@ const propTypes = {
   videoAutoPlay: PropTypes.bool,
   videoControls: PropTypes.bool,
   videoLoop: PropTypes.bool,
+  localImageFallback: PropTypes.node,
   /**
    * Label to display
    */
@@ -52,6 +53,7 @@ function Symbol(props) {
     videoControls,
     videoLoop,
     localOnly = false,
+    localImageFallback,
     idbTimeoutMs = 1500,
     ...other
   } = props;
@@ -194,7 +196,7 @@ function Symbol(props) {
             className="Symbol__image"
             src={image}
             alt={typeof label === 'string' ? label : ''}
-            fallback={
+            fallback={localImageFallback || (
               <span className="Symbol__fallback" role="status">
                 <ExpressImeIcon kind="textCard" size={24} />
                 <span>
@@ -203,7 +205,7 @@ function Symbol(props) {
                     : '本机图片暂不可用，请重新检查或选择图片'}
                 </span>
               </span>
-            }
+            )}
           />
         ) : (
           src && <img className="Symbol__image" src={src} alt=""

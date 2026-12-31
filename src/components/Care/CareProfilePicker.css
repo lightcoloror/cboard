@@ -1,0 +1,30 @@
+.CareProfilePicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
+}
+
+.CareProfilePicker__entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-height: 56px;
+  padding: 6px 12px;
+  border: 1.5px solid #c6d6d1;
+  border-radius: 12px;
+  background: #fff;
+  color: #122320;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.CareProfilePicker__entry:focus-visible {
+  outline: 3px solid #12497a;
+  outline-offset: 2px;
+}

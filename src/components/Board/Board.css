@@ -365,40 +365,31 @@
 }
 
 /* ==========================================================================
-   L3: Zone C Permanent 58px Horizontal Suggestion & "整理成句" Strip
+   L3: Quick actions and pictogram suggestions
    ========================================================================== */
 .Board__zoneC {
-  flex: 0 0 58px;
-  height: 58px;
-  min-height: 58px;
+  flex: 0 0 auto;
   width: 100%;
-  padding: 0 8px;
+  padding: 4px 8px;
   box-sizing: border-box;
   background: #f3f7f6;
   border-bottom: 1px solid #d5dfdc;
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  touch-action: pan-x;
   z-index: 5;
 }
 
-.Board__zoneC::-webkit-scrollbar {
-  display: none;
-}
-
-.Board__zoneC > * {
-  flex-shrink: 0;
+.Board__zoneCActions,
+.Board__quickSuggestions,
+.Board__quickPager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .Board__floorHolder {
-  position: sticky;
-  inset-inline-start: 0;
-  z-index: 1;
   display: inline-grid;
   place-items: center;
   min-width: 48px;
@@ -407,7 +398,6 @@
   border: 2px solid #285675;
   border-radius: 12px;
   background: #eff8ff;
-  box-shadow: -8px 0 0 #f3f7f6;
   color: #153e5c;
   cursor: pointer;
 }
@@ -478,10 +468,10 @@
 }
 
 .Board__zoneCItem {
-  min-width: 68px;
-  min-height: 48px;
-  height: 48px;
-  padding: 0 12px 0 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px 8px;
+  scroll-snap-align: start;
   border-radius: 99px;
   border: 1.5px solid #c6d6d1;
   background: #ffffff;
@@ -496,11 +486,83 @@
   gap: 5px;
 }
 
-.Board__zoneCItem img {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  object-fit: contain;
+.Board__zoneCItem :is(img, svg) {
+  flex: none;
+}
+
+.Board__zoneCItem span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.Board__quickSuggestions {
+  flex: 1 1 250px;
+  min-width: 0;
+}
+
+.Board__quickTrack {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(100%, max(136px, calc((100% - 6px) / 2)));
+  gap: 6px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+}
+
+.Board__quickPager button {
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid #c6d6d1;
+  border-radius: 12px;
+  background: #fff;
+  color: #153e5c;
+  cursor: pointer;
+}
+
+.Board__quickPager button:disabled {
+  opacity: 0.4;
+}
+
+.Board__quickPager button:last-child svg,
+.Board__quickPager:dir(rtl) button:first-child svg {
+  transform: rotate(180deg);
+}
+
+.Board__quickPager:dir(rtl) button:last-child svg {
+  transform: none;
+}
+
+@media (min-width: 768px) {
+  .Board__quickTrack {
+    grid-auto-columns: 136px;
+  }
+}
+
+@media (max-width: 480px) {
+  .Board__zoneCActions {
+    flex-wrap: wrap;
+  }
+
+  .Board__quickSuggestions {
+    flex-basis: 100%;
+  }
+
+  .Board__quickTrack {
+    grid-auto-columns: calc((100% - 6px) / 2);
+  }
+
+  .Board__zoneCItem {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 70px;
+  }
+
+  .Board__zoneCItem span {
+    max-width: 100%;
+  }
 }
 
 /* ==========================================================================
@@ -1616,6 +1678,12 @@
   object-fit: contain;
 }
 
+.ExpressImeCandidatePicture :is(img, svg) {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
 .ExpressImeAutoReadBtns {
   display: flex;
   gap: 6px;
@@ -1919,7 +1987,7 @@
   overflow-wrap: anywhere;
 }
 
-.ExpressImeCandChoice .ExpressImeOrigChip img {
+.ExpressImeCandChoice .ExpressImeOrigChip :is(img, svg) {
   width: 56px;
   height: 56px;
 }

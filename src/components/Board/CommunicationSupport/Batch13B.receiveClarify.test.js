@@ -1512,7 +1512,7 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
 
       expect(
         wrapper.find(
-          '.CommunicationSupportPanel__emergencyDisplay svg.CommunicationSupportPanel__emergencyFallbackIcon'
+          '.CommunicationSupportPanel__emergencyDisplay svg[data-patient-icon="help"]'
         )
       ).toHaveLength(1);
       expect(

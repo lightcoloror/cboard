@@ -327,7 +327,7 @@ async function visibleHelp(page) {
   await sos.click();
   const dialog = page.getByRole('dialog', { name: '紧急求助' });
   const cards = dialog.locator('[data-emergency-phrase]');
-  await check(cards).toHaveCount(8);
+  await check(cards).toHaveCount(10);
   for (const size of [150, 200]) {
     const style = await page.addStyleTag({ content: 'html { font-size: ' + size + '% !important; }' });
     try {
@@ -358,7 +358,7 @@ async function visibleHelp(page) {
       await style.evaluate(node => node.remove());
     }
   }
-  return '320×568、150% 与 200% 根字号，8 项文字边界与命中点无遮挡，viewport-fit=cover';
+  return '320×568、150% 与 200% 根字号，10 项文字边界与命中点无遮挡，viewport-fit=cover';
 }
 
 async function waveform(page, context, fixture) {

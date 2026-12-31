@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
+import PatientPictogram from './PatientPictogram';
 import './ClauseBoardRenderer.css';
 
 function normalizeLabel(value) {
@@ -44,7 +45,7 @@ function resolveParticipantCard(participant, items) {
       (matched && (matched.originalToken || matched.label)) ||
       participant.label ||
       participant.localRef,
-    image: (matched && matched.image) || fallbackImage,
+    image: (matched && !matched.textOnly && matched.image) || fallbackImage,
     isPhoto: Boolean(
       matched &&
         (matched.personId ||
@@ -97,11 +98,15 @@ export default function ClauseBoardRenderer({
         const recipientCard = resolveParticipantCard(clause.recipient, clauseItems);
         const hasTransferStage = Boolean(agentCard && recipientCard);
         const visualItems = clauseItems.filter(item => !item.textOnly);
+        const tileRowItems = [...clauseItems];
         if (clause.action?.inheritedFrom) {
           const inheritedId = clause.action.inheritedFrom.split('.')[0];
           const previous = clauseIr.clauses.find(candidate => candidate.id === inheritedId);
           const inherited = previous && findMatchingItem(clause.action.lemma, pickClauseVisualItems(previous, items));
-          if (inherited?.image && !visualItems.includes(inherited)) visualItems.push(inherited);
+          if (inherited?.image && !visualItems.includes(inherited)) {
+            visualItems.push(inherited);
+            tileRowItems.push(inherited);
+          }
         }
         const coreObjectLabel =
           (clause.object && clause.object.lemma) ||
@@ -175,7 +180,7 @@ export default function ClauseBoardRenderer({
                 >
                   <div className="ClauseBoardRenderer__roleSlot">
                     {agentCard.image ? (
-                      <LocalSnapshotImage allowPackaged fallback={<span aria-hidden="true" />}
+                      <LocalSnapshotImage allowPackaged fallback={<PatientPictogram label={agentCard.label} />}
                         className={`ClauseBoardRenderer__tileImg${
                           agentCard.isPhoto
                             ? ' ClauseBoardRenderer__tileImg--photo'
@@ -186,7 +191,7 @@ export default function ClauseBoardRenderer({
                       />
                     ) : (
                       <span className="ClauseBoardRenderer__rolePlaceholder">
-                        {agentCard.label}
+                        <PatientPictogram label={agentCard.label} />
                       </span>
                     )}
                     <span className="ClauseBoardRenderer__tileLabel">
@@ -199,20 +204,20 @@ export default function ClauseBoardRenderer({
                       src={'/symbols/cboard/hand_over_right.svg'}
                       alt=""
                     />
-                    {centerItem && centerItem.image && !centerItem.textOnly && (
-                      <LocalSnapshotImage allowPackaged fallback={<span aria-hidden="true" />}
+                    {centerItem?.image && !centerItem.textOnly ? (
+                      <LocalSnapshotImage allowPackaged fallback={<PatientPictogram label={coreObjectLabel} />}
                         className="ClauseBoardRenderer__tileImg"
                         src={centerItem.image}
                         alt=""
                       />
-                    )}
+                    ) : <PatientPictogram label={coreObjectLabel} />}
                     <span className="ClauseBoardRenderer__tileLabel">
                       {coreObjectLabel}
                     </span>
                   </div>
                   <div className="ClauseBoardRenderer__roleSlot">
                     {recipientCard.image ? (
-                      <LocalSnapshotImage allowPackaged fallback={<span aria-hidden="true" />}
+                      <LocalSnapshotImage allowPackaged fallback={<PatientPictogram label={recipientCard.label} />}
                         className={`ClauseBoardRenderer__tileImg${
                           recipientCard.isPhoto
                             ? ' ClauseBoardRenderer__tileImg--photo'
@@ -223,7 +228,7 @@ export default function ClauseBoardRenderer({
                       />
                     ) : (
                       <span className="ClauseBoardRenderer__rolePlaceholder">
-                        {recipientCard.label}
+                        <PatientPictogram label={recipientCard.label} />
                       </span>
                     )}
                     <span className="ClauseBoardRenderer__tileLabel">
@@ -233,19 +238,20 @@ export default function ClauseBoardRenderer({
                 </div>
               ) : (
                 <div className="ClauseBoardRenderer__tilesRow">
-                  {visualItems.length > 0 ? (
-                    visualItems.map((item, itemIdx) => (
+                  {tileRowItems.length > 0 ? (
+                    tileRowItems.map((item, itemIdx) => (
                       <div
                         className="ClauseBoardRenderer__tile"
                         key={`${item.id || item.label}-${itemIdx}`}
                       >
-                        {item.image && (
-                          <LocalSnapshotImage allowPackaged fallback={<span aria-hidden="true" />}
+                        {item.image && !item.textOnly ? (
+                          <LocalSnapshotImage allowPackaged
+                            fallback={<PatientPictogram label={item.originalToken || item.label} />}
                             className="ClauseBoardRenderer__tileImg"
                             src={item.image}
                             alt=""
                           />
-                        )}
+                        ) : <PatientPictogram label={item.originalToken || item.label} />}
                         <span className="ClauseBoardRenderer__tileLabel">
                           {item.label}
                         </span>
@@ -253,6 +259,7 @@ export default function ClauseBoardRenderer({
                     ))
                   ) : (
                     <div className="ClauseBoardRenderer__tile">
+                      <PatientPictogram label={clause.action?.lemma || clause.text} />
                       <span className="ClauseBoardRenderer__tileLabel">
                         {clause.action ? clause.action.lemma : clause.text}
                       </span>

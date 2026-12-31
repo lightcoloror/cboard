@@ -624,15 +624,15 @@ describe('patient collaboration home', () => {
       await flush();
     });
     wrapper.update();
-    expect(
-      wrapper.find('button').filterWhere(b => b.text() === '进入')
-    ).toHaveLength(2);
+    const entries = wrapper.find('button.CareProfilePicker__entry');
+    expect(entries).toHaveLength(2);
+    expect(entries.map(entry => entry.find('svg.CareProfilePicture').prop('width'))).toEqual(['76', '76']);
+    expect(entries.at(0).find('svg').getDOMNode().innerHTML)
+      .not.toEqual(entries.at(1).find('svg').getDOMNode().innerHTML);
     expect(wrapper.text()).not.toContain('private-other-account');
     await act(async () => {
       wrapper
-        .find('button')
-        .filterWhere(b => b.text() === '进入')
-        .at(1)
+        .find('button[aria-label="进入：b"]')
         .simulate('click');
       await flush();
     });
@@ -650,6 +650,25 @@ describe('patient collaboration home', () => {
       'patient'
     );
     wrapper.unmount();
+  });
+
+  test('shows separate large picture controls for expressing and receiving on an unassigned profile', async () => {
+    const profile = { id: 'unassigned', familyId: 'family', name: '合成档案' };
+    runtime.request.mockImplementation(async path => path === '/care/profiles' ? [profile] : {});
+    let wrapper;
+    await act(async () => {
+      wrapper = mount(<CareHome />);
+      await flush();
+    });
+    try {
+      wrapper.update();
+      expect(wrapper.find('svg.CareProfilePicture').exists()).toBe(true);
+      const entries = wrapper.find('button.CareProfilePicker__entry');
+      expect(entries.map(entry => entry.find('svg').prop('data-patient-icon')))
+        .toEqual(['expressRole', 'receiveRole']);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   test.each([401, 403])(

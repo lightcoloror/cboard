@@ -12,6 +12,9 @@ import {
   overwritePersonalImagePreferences
 } from '../../common/communicationSupport/localData';
 import CommunicationSupportPanel from '../Board/CommunicationSupport/CommunicationSupportPanel.component';
+import PatientVisualIcon from '../Board/CommunicationSupport/PatientVisualIcons';
+import CareProfilePicture, { assignCareProfilePictures } from './CareProfilePicture';
+import './CareProfilePicker.css';
 import { projectCareSharedPhrases } from '../../common/communicationSupport/careSharedPhrases';
 import Care, { runtime, localCareIdentity } from './Care';
 import {
@@ -91,6 +94,7 @@ function CareHome({ intl, match, history }) {
   const readCareImage = source => readImage(source, builtinImages);
   const [accountId, setAccountId] = useState(localCareIdentity()?.id);
   const [profiles, setProfiles] = useState([]);
+  const profilePictures = useMemo(() => assignCareProfilePictures(profiles), [profiles]);
   const [active, setActive] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
   const [projectionVersion, setProjectionVersion] = useState(0);
@@ -611,16 +615,26 @@ function CareHome({ intl, match, history }) {
       {notice && <p role="status">{notice}</p>}
       {!active &&
         profiles.map(profile => (
-          <section key={profile.id}>
-            <p>{profile.name}</p>
+          <section className="CareProfilePicker" key={profile.id} aria-label={profile.name}>
             {profile.relationship ? (
-              <button onClick={() => choose(profile)}>进入</button>
+              <button type="button" className="CareProfilePicker__entry"
+                aria-label={profile.name ? `进入：${profile.name}` : '进入'}
+                onClick={() => choose(profile)}>
+                <CareProfilePicture index={profilePictures.get(profile.id)} />
+                <span>{profile.name || '进入'}</span>
+              </button>
             ) : (
               <>
-                <button onClick={() => choose(profile, 'patient')}>
+                <CareProfilePicture index={profilePictures.get(profile.id)} />
+                <strong>{profile.name}</strong>
+                <button type="button" className="CareProfilePicker__entry"
+                  onClick={() => choose(profile, 'patient')}>
+                  <PatientVisualIcon kind="expressRole" size={48} />
                   我是患者，进入表达
                 </button>
-                <button onClick={() => choose(profile, 'relative')}>
+                <button type="button" className="CareProfilePicker__entry"
+                  onClick={() => choose(profile, 'relative')}>
+                  <PatientVisualIcon kind="receiveRole" size={48} />
                   我是家属或照护者，进入接收
                 </button>
               </>

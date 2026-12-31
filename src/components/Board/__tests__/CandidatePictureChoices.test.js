@@ -4,10 +4,46 @@ import { act } from 'react-dom/test-utils';
 import CandidateSentencesDialog, {
   buildCandidateSentenceBatch
 } from '../CandidateSentencesDialog';
+import FullScreenSentenceDialog from '../FullScreenSentenceDialog';
 
 const cards = labels => labels.map((label, i) => ({
   id: 'picked-' + i, image: '/local/' + i + '.png', label
 }));
+
+it('shows candidate-specific time, polarity, question, action and object pictures in both views', () => {
+  const symbols = cards(['我', '水']);
+  const candidates = ['我今天喝水。', '我明天不喝水吗？', '我递茶。', '我不要水。', '我没有水。', '我想喝水。'].map((text, index) => ({
+    id: String(index), text, tokens: symbols, tag: '待核对'
+  }));
+  const signature = node => Array.from(
+    node.getDOMNode().querySelectorAll('img, svg[data-patient-icon]'),
+    visual => visual.getAttribute('src') || visual.dataset.patientIcon
+  );
+  const expected = [
+    expect.arrayContaining(['/symbols/mulberry/today.svg', 'water']),
+    expect.arrayContaining(['/symbols/mulberry/tomorrow.svg', 'negative', 'water', 'question']),
+    expect.arrayContaining(['/symbols/mulberry/give_,_to.svg', '/symbols/mulberry/tea.svg']),
+    expect.arrayContaining(['/symbols/tuyujia/dont-want.svg', '/local/1.png']),
+    expect.arrayContaining(['lack', '/local/1.png']),
+    expect.arrayContaining(['wantWater'])
+  ];
+  const dialog = mount(<CandidateSentencesDialog open symbols={symbols} candidates={candidates} />);
+  try {
+    expect(dialog.find('.ExpressImeCandCard .ExpressImeCandOrigChips').map(signature)).toEqual(expected);
+    expect(candidates[0].tokens).toBe(symbols);
+  } finally {
+    dialog.unmount();
+  }
+  const full = mount(<FullScreenSentenceDialog open mode="candidate" symbols={symbols} candidates={candidates} />);
+  try {
+    expected.forEach((visuals, initialIndex) => {
+      full.setProps({ initialIndex });
+      expect(signature(full.find('.ExpressImeShowCards'))).toEqual(visuals);
+    });
+  } finally {
+    full.unmount();
+  }
+});
 
 it.each([false, true])('keeps the two phone verbs visually distinct, fewer choices %s', fewerCandidates => {
   const original = cards(['我', '手机']);

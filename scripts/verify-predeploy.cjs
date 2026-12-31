@@ -195,6 +195,19 @@ async function checkLayout() {
     assert(large > normal && large >= 16, '200% 大字下 SOS 字号未随根字号增长：' + normal + ' → ' + large);
     await page.locator('#btnBoardMenu').click();
     await page.getByRole('button', { name: /^展开句子工具/ }).click();
+    const firstQuickButton = page.locator('.Board__quickTrack .Board__zoneCItem').first();
+    await expect(firstQuickButton).toBeVisible();
+    const quick = await firstQuickButton.evaluate(chip => {
+      const track = chip.parentElement.getBoundingClientRect();
+      const card = chip.getBoundingClientRect();
+      const visual = chip.querySelector('img, svg').getBoundingClientRect();
+      return card.left >= track.left - 1 && card.right <= track.right + 1 &&
+        card.top >= track.top - 1 && card.bottom <= track.bottom + 1 &&
+        visual.width >= 40 && visual.height >= 40 &&
+        visual.left >= card.left && visual.right <= card.right &&
+        visual.top >= card.top && visual.bottom <= card.bottom;
+    });
+    assert(quick, '320px / 200%：首张快捷图卡或配图被裁切');
     await boardTile(page, '我要喝水', false).first().click();
     await button(page, '更多句子操作').click();
     await page.locator('.ExpressImeSheetItem').filter({ hasText: '一起澄清' }).click();
@@ -217,7 +230,7 @@ async function checkLayout() {
     });
     assert(!issues.length, '320px / 200%：' + issues.join('；'));
   });
-  return '320px、200% 大字、澄清标题完整、头栏四个热区 ≥48px';
+  return '320px、200% 大字、首张快捷图卡与配图完整、澄清标题完整、头栏四个热区 ≥48px';
 }
 
 function checkSpeech() {

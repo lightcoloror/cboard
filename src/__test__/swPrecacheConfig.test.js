@@ -4,6 +4,7 @@ import path from 'path';
 
 const swPrecacheConfig = require('../../sw-precache-config');
 const emergencyPictograms = require('../common/communicationSupport/emergencyPictograms.json');
+const patientSemanticPictures = require('../common/communicationSupport/patientSemanticPictures.json');
 const symbolBackgroundEdits = require('../../scripts/symbol-background-edits.json');
 
 const {
@@ -264,6 +265,9 @@ describe('sw-precache-config slimming and offline completeness', () => {
 
     for (const emergencyImg of Object.values(emergencyPictograms)) {
       expect(strippedSet.has(emergencyImg.replace(/^\//, ''))).toBe(true);
+    }
+    for (const [visual] of patientSemanticPictures.filter(([kind]) => kind.startsWith('/'))) {
+      expect(strippedSet.has(visual.slice(1))).toBe(true);
     }
 
     const transparentPngs = Object.keys(symbolBackgroundEdits)

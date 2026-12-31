@@ -2057,7 +2057,10 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   border-radius: inherit;
   background: transparent;
   color: #0f4c81;
-  text-align: right;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 3px;
   cursor: pointer;
 }
 
@@ -3965,11 +3968,17 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   gap: 3px;
   padding: 2px 7px;
   border-radius: 99px;
-  background: #b91c1c;
-  color: #ffffff;
+  border: 1px solid currentColor;
+  background: #fff;
+  color: #0f4c81;
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.CommunicationSupportPanel__markPicture[aria-pressed='true'] .CommunicationSupportPanel__markBadge {
+  background: #0f4c81;
+  color: #fff;
 }
 
 .CommunicationSupportPanel__playbackStopBtn {

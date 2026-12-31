@@ -11,6 +11,7 @@ import {
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
 import PatientVisualIcon from './PatientVisualIcons';
+import PatientPictogram from './PatientPictogram';
 import {
   attachExternalInputLifecycle,
   handleDialogInput
@@ -154,7 +155,10 @@ export default function EmergencyCommunicationDialog({
         />
       </div>
       <DialogContent className="CommunicationSupportPanel__emergencyScreen">
-        <div role="note">仅作辅助沟通，非医疗诊断；紧急情况请直接拨打 120</div>
+        <div role="note" className="CommunicationSupportPanel__iconStatus">
+          <PatientVisualIcon kind="emergencyCall" size={28} />
+          <span>仅作辅助沟通，非医疗诊断；紧急情况请直接拨打 120</span>
+        </div>
         <p className="CommunicationSupportPanel__emergencyHint">
           <PatientVisualIcon kind="speak" size={22} />
           <span>点击一句即可放大并尝试朗读。如果听不到，请直接向对方展示大字。</span>
@@ -181,25 +185,9 @@ export default function EmergencyCommunicationDialog({
             role="status"
             aria-live="assertive"
           >
-            {selected.image && (
-              <img
-                className="CommunicationSupportPanel__emergencyDisplayPictogram"
-                src={selected.image}
-                alt=""
-                hidden={Boolean(failedImages[`display-${selected.id}`])}
-                onError={event => {
-                  if (event?.currentTarget) event.currentTarget.hidden = true;
-                  markImageFailed(`display-${selected.id}`);
-                }}
-              />
-            )}
-            {(!selected.image || failedImages[`display-${selected.id}`]) && (
-              <PatientVisualIcon
-                kind="sos"
-                size={44}
-                className="CommunicationSupportPanel__emergencyFallbackIcon"
-              />
-            )}
+            <PatientPictogram image={failedImages[selected.id] ? null : selected.image}
+              kind={selected.id} size={112}
+              className="CommunicationSupportPanel__emergencyDisplayPictogram" />
             <span>{selected.text}</span>
           </div>
         )}
@@ -228,9 +216,9 @@ export default function EmergencyCommunicationDialog({
               )}
               {(!phrase.image || failedImages[phrase.id]) && (
                 <PatientVisualIcon
-                  kind="sos"
-                  size={34}
-                  className="CommunicationSupportPanel__emergencyFallbackIcon"
+                  kind={phrase.id}
+                  size={44}
+                  className="CommunicationSupportPanel__emergencyPictogram CommunicationSupportPanel__emergencyFallbackIcon"
                 />
               )}
               <span className="CommunicationSupportPanel__emergencyPhraseLabel">

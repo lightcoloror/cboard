@@ -3,6 +3,8 @@ import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
+import PatientPictogram from './CommunicationSupport/PatientPictogram';
+import { candidatePicturePreview } from './CommunicationSupport/candidatePicturePreview';
 import {
   handleDialogInput
 } from './externalInputGuard';
@@ -1162,11 +1164,7 @@ export default function CandidateSentencesDialog({
                     disabled: Boolean(confirmedId),
                     onClick: () => setPicked(item.id)
                   } : {};
-                  const pictures = item.pictureChoice
-                    ? item.pictureChoice.map(tk => (
-                        (tk.id && symbols.find(card => card.id === tk.id)) || tk
-                      ))
-                    : symbols;
+                  const pictures = candidatePicturePreview(item, symbols);
                   return (
                     <article
                       key={item.id}
@@ -1192,12 +1190,8 @@ export default function CandidateSentencesDialog({
                                 →
                               </span>
                             )}
-                            <span className="ExpressImeOrigChip">
-                              {tk.image ? (
-                                <img src={tk.image} alt="" />
-                              ) : (
-                                <ExpressImeIcon kind="textCard" size={20} />
-                              )}
+                            <span className="ExpressImeOrigChip ExpressImeCandidatePicture">
+                              <PatientPictogram image={tk.image} label={tk.label} kind={tk.kind} size={40} />
                               <span>{tk.label}</span>
                             </span>
                           </React.Fragment>
@@ -1206,6 +1200,9 @@ export default function CandidateSentencesDialog({
                           <ExpressImeIcon kind="check" size={26} />
                         )}
                       </Strip>
+                      {pictures.some(picture => picture.needsPartner) && (
+                        <span className="ExpressImeStatusLine">有未图示的词，请伙伴用实物或动作核对</span>
+                      )}
                       <div
                         className="ExpressImeCandText"
                         data-short-segmented={

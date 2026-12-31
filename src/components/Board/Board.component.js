@@ -69,6 +69,7 @@ import {
   shouldIgnoreKeyEvent
 } from './externalInputGuard';
 import FullScreenSentenceDialog from './FullScreenSentenceDialog';
+import QuickSuggestionTrack from './CommunicationSupport/QuickSuggestionTrack';
 import DraftRecoveryModal from './DraftRecoveryModal';
 import CandidateSentencesDialog, {
   buildCandidateSentenceBatch,
@@ -3875,79 +3876,67 @@ export class Board extends Component {
             </div>
           </Scannable>
 
-          {/* L3: Zone C Permanent 58px Horizontal Suggestion & "整理成句" Strip */}
+          {/* Quick actions and pictogram suggestions */}
           <div
             hidden={isReceiveMode || simpleBar || inSetup ? true : undefined}
             className="Board__zoneC CommunicationSupportPanel__suggestionDock"
             aria-label="候选与联想图卡"
           >
-            <button
-              type="button"
-              className="Board__floorHolder"
-              aria-label={floorHolder.text}
-              title={floorHolder.text}
-              onClick={this.speakFloorHolder}
-            >
-              <ExpressImeIcon kind="floorHolder" size={34} />
-            </button>
-            {hasSelectedOutput ? (
-              <>
-                <Scannable>
-                  <button
-                    type="button"
-                    id="btnOrganizeSentence"
-                    className="Board__zoneCOrganizeBtn"
-                    onClick={this.handleOpenCandidates}
-                  >
-                    <ExpressImeIcon kind="spark" size={20} />
-                    <span>整理成句</span>
-                  </button>
-                </Scannable>
-                {clarificationSignal.shouldHighlight && (
-                  <button
-                    type="button"
-                    id="btnZoneCClarifyHint"
-                    className={classNames('Board__zoneCClarifyHint', {
-                      'Board__zoneCClarifyHint--polarity':
-                        clarificationSignal.reason === 'polarity-conflict'
-                    })}
-                    data-clarify-highlighted="true"
-                    data-clarify-reason={
-                      clarificationSignal.reason || undefined
-                    }
-                    title={clarificationSignal.hintText}
-                    onClick={() => this.handleOpenClarification('zone-c-hint')}
-                  >
-                    <ExpressImeIcon kind="clarifyDual" size={18} />
-                    <span>
-                      {clarificationSignal.reason === 'polarity-conflict'
-                        ? '核对否定'
-                        : '去一起澄清'}
-                    </span>
-                  </button>
-                )}
-              </>
-            ) : (
-              <span className="Board__zoneCTag">
-                <ExpressImeIcon kind="star" size={16} />
-                <span>{zoneCContextActive ? '回应' : '高频'}</span>
-              </span>
-            )}
-            {zoneCSuggestions.map((item, idx) => (
+            <div className="Board__zoneCActions">
               <button
                 type="button"
-                key={`${item.boardId || 'b'}:${item.id || item.label}:${idx}`}
-                className="Board__zoneCItem"
-                onClick={() => this.handleAddTileToOutput(item)}
+                className="Board__floorHolder"
+                aria-label={floorHolder.text}
+                title={floorHolder.text}
+                onClick={this.speakFloorHolder}
               >
-                {item.image ? (
-                  <img src={item.image} alt="" />
-                ) : (
-                  <ExpressImeIcon kind="textCard" size={24} />
-                )}
-                <span>{item.label}</span>
+                <ExpressImeIcon kind="floorHolder" size={34} />
               </button>
-            ))}
+              {hasSelectedOutput ? (
+                <>
+                  <Scannable>
+                    <button
+                      type="button"
+                      id="btnOrganizeSentence"
+                      className="Board__zoneCOrganizeBtn"
+                      onClick={this.handleOpenCandidates}
+                    >
+                      <ExpressImeIcon kind="spark" size={20} />
+                      <span>整理成句</span>
+                    </button>
+                  </Scannable>
+                  {clarificationSignal.shouldHighlight && (
+                    <button
+                      type="button"
+                      id="btnZoneCClarifyHint"
+                      className={classNames('Board__zoneCClarifyHint', {
+                        'Board__zoneCClarifyHint--polarity':
+                          clarificationSignal.reason === 'polarity-conflict'
+                      })}
+                      data-clarify-highlighted="true"
+                      data-clarify-reason={
+                        clarificationSignal.reason || undefined
+                      }
+                      title={clarificationSignal.hintText}
+                      onClick={() => this.handleOpenClarification('zone-c-hint')}
+                    >
+                      <ExpressImeIcon kind="clarifyDual" size={18} />
+                      <span>
+                        {clarificationSignal.reason === 'polarity-conflict'
+                          ? '核对否定'
+                          : '去一起澄清'}
+                      </span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span className="Board__zoneCTag">
+                  <ExpressImeIcon kind="star" size={16} />
+                  <span>{zoneCContextActive ? '回应' : '高频'}</span>
+                </span>
+              )}
+            </div>
+            <QuickSuggestionTrack items={zoneCSuggestions} onSelect={item => this.handleAddTileToOutput(item)} />
           </div>
 
           {/* L4: Zone D Sole Main Vertical Keyboard / Saved Phrases Scroller (0px bottom bar!) */}

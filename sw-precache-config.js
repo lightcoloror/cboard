@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const boards = require('./src/api/boards.json');
 const emergencyPictograms = require('./src/common/communicationSupport/emergencyPictograms.json');
+const patientSemanticPictures = require('./src/common/communicationSupport/patientSemanticPictures.json');
 const updates = require('./src/common/communicationSupport/reviewedPictureUpdates.json');
 const corePicSeePal = require('./src/api/corePicSeePal.json');
 const supplementalVectorSymbols = require('./src/common/communicationSupport/supplementalVectorSymbols.cjs');
@@ -281,6 +282,10 @@ function createSwPrecacheConfig(options = {}) {
       ...Object.values(emergencyPictograms).map(
         image => `${currentBuildPath}${image}`
       ),
+      ...patientSemanticPictures
+        .map(([visual]) => visual)
+        .filter(visual => visual.startsWith('/'))
+        .map(image => `${currentBuildPath}${image}`),
       `${currentBuildPrefix}symbols/mulberry/tuyujia-b1-*.png`,
       `${currentBuildPrefix}symbols/tuyujia/**/*.svg`,
       `${currentBuildPrefix}symbols/mulberry/telephone_mobile_,_to.svg`,

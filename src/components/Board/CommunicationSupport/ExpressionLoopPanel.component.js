@@ -3,6 +3,8 @@ import {
   expressionProposal
 } from '../../../common/communicationSupport/confirmationEvidence';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
+import PatientPictogram from './PatientPictogram';
+import PatientVisualIcon from './PatientVisualIcons';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import { preservesExpressionMeaning } from '../../../common/communicationSupport/phraseSuggestions';
 import { touchPressHandlers } from '../touchPressHandlers';
@@ -508,6 +510,7 @@ export default function ExpressionLoopPanel({
   );
   const [loopState, setLoopState] = useState(() => initialLoopStateRef.current);
   const [showPictureTools, setShowPictureTools] = useState(false);
+  const [partnerSuggestion, setPartnerSuggestion] = useState(null);
   const [showSentenceTools, setShowSentenceTools] = useState(false);
   const [showPictogramSuggestions, setShowPictogramSuggestions] = useState(
     true
@@ -2924,6 +2927,10 @@ export default function ExpressionLoopPanel({
   );
 
   const dockedSuggestions = Boolean(suggestionDock && output.length);
+  const pendingSuggestion = pictogramSuggestions.tiles.find(tile =>
+    partnerSuggestion?.output === output &&
+    tile.id === partnerSuggestion.tileId && tile.boardId === partnerSuggestion.boardId
+  );
   const suggestionStrip = pictogramSuggestions.tiles.length > 0 && (
     <div
       className="CommunicationSupportPanel__pictogramSuggestions"
@@ -2951,6 +2958,7 @@ export default function ExpressionLoopPanel({
             aria-controls="expression-pictogram-suggestion-list"
             onClick={() => setShowPictogramSuggestions(current => !current)}
           >
+            <PatientVisualIcon kind={showPictogramSuggestions ? 'chevronUp' : 'chevronDown'} size={24} />
             {showPictogramSuggestions
               ? copy.collapseSuggestions
               : copy.expandSuggestions}
@@ -2965,18 +2973,39 @@ export default function ExpressionLoopPanel({
           tabIndex={0}
         >
           {pictogramSuggestions.tiles.map(tile => (
-            <button
-              type="button"
-              className="CommunicationSupportPanel__pictogramSuggestion"
-              key={`${tile.boardId}:${tile.id}`}
-              {...touchPressHandlers}
-              onClick={() => handlePictogramSuggestion(tile)}
-              aria-label={`${copy.nextPictograms}：${tile.label}`}
-            >
-              {tile.image && <img src={tile.image} alt="" />}
-              <span>{tile.label}</span>
-            </button>
+            <PatientPictogram key={`${tile.boardId}:${tile.id}`} image={tile.image} label={tile.label}
+              render={(visual, needsPartner) => (
+                <button type="button" className="CommunicationSupportPanel__pictogramSuggestion"
+                  {...touchPressHandlers}
+                  onClick={() => {
+                    if (needsPartner) {
+                      setPartnerSuggestion({ output, tileId: tile.id, boardId: tile.boardId });
+                    } else {
+                      setPartnerSuggestion(null);
+                      handlePictogramSuggestion(tile);
+                    }
+                  }}
+                  aria-label={needsPartner ? `请伙伴解释：${tile.label}` : `${copy.nextPictograms}：${tile.label}`}>
+                  {visual}
+                  <span>{tile.label}</span>
+                </button>
+              )} />
           ))}
+        </div>
+      )}
+      {(dockedSuggestions || showPictogramSuggestions) && pendingSuggestion && (
+        <div className="CommunicationSupportPanel__actions" role="group" aria-label="伙伴辅助选择">
+          <p role="status" className="CommunicationSupportPanel__iconStatus">
+            <PatientVisualIcon kind="explain" size={32} />
+            <span>请伙伴用实物或动作解释「{pendingSuggestion.label}」，由本人决定是否加入。</span>
+          </p>
+          <PatientActionButton action={PATIENT_ACTION_IDS.back} label="返回联想" ariaLabel="返回联想"
+            onClick={() => setPartnerSuggestion(null)} />
+          <PatientActionButton action={PATIENT_ACTION_IDS.confirm} label="本人确认加入原词" ariaLabel="本人确认加入原词"
+            onClick={() => {
+              setPartnerSuggestion(null);
+              handlePictogramSuggestion(pendingSuggestion);
+            }} />
         </div>
       )}
     </div>

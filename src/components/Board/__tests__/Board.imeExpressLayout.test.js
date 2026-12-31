@@ -24,6 +24,7 @@ import DraftRecoveryModal from '../DraftRecoveryModal';
 import BoardMenuDrawer from '../BoardMenuDrawer';
 import BoardTour from '../BoardTour/BoardTour';
 import ExpressImeIcon from '../ExpressImeIcons';
+import QuickSuggestionTrack from '../CommunicationSupport/QuickSuggestionTrack';
 import * as serviceWorker from '../../../registerServiceWorker';
 import { createLocalExpressionDraft } from '../../../common/communicationSupport/localData';
 
@@ -283,6 +284,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
 
       for (const label of labels) {
         const button = wrapper
+          .find(QuickSuggestionTrack).dive()
           .find('button.Board__zoneCItem')
           .filterWhere(item => item.find('span').text() === label);
         expect(button).toHaveLength(1);
@@ -664,7 +666,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     wrapper.unmount();
   });
 
-  test('the candidate confirmation list presents the original selection order for negation', () => {
+  test('keeps the original order above candidate-specific negation pictures', () => {
     const symbols = [{ id: 'yes', label: '是' }, { id: 'no', label: '不' }];
     const candidates = buildCandidateSentenceBatch(symbols);
     expect(candidates[0].tokens[0].label).toBe('不');
@@ -682,9 +684,10 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       '是',
       '不'
     ]);
-    expect(wrapper.find('.ExpressImeCandCard').map(labels)).toEqual(
-      candidates.map(() => ['是', '不'])
-    );
+    expect(wrapper.find('.ExpressImeCandCard').everyWhere(card =>
+      card.find('svg[data-patient-icon="negative"]').exists() ||
+      card.find('img[src="/symbols/tuyujia/dont-want.svg"]').exists()
+    )).toBe(true);
     wrapper.unmount();
   });
 
@@ -1096,6 +1099,7 @@ describe('Board accessibility settings', () => {
       });
       const water = () =>
         wrapper
+          .find(QuickSuggestionTrack).dive()
           .find('.Board__zoneCItem')
           .filterWhere(button => button.find('span').text() === '水')
           .simulate('click');

@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { patientScenes } from './PatientScenes';
 
 const BASE_PROPS = {
   'aria-hidden': 'true',
@@ -11,10 +12,18 @@ export function PatientVisualIcon({ kind, size = 20, className = '' }) {
   const common = {
     ...BASE_PROPS,
     className: cls,
+    'data-patient-icon': kind,
     width: size,
     height: size,
     viewBox: '0 0 24 24'
   };
+
+  if (Object.prototype.hasOwnProperty.call(patientScenes, kind)) {
+    return <svg {...common} viewBox="0 0 48 48" fill="none" stroke="#283d37"
+      strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      {patientScenes[kind]}
+    </svg>;
+  }
 
   switch (kind) {
     case 'textCard':

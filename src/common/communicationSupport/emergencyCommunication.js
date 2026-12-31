@@ -56,6 +56,19 @@ export const EMERGENCY_COMMUNICATION_PHRASES = Object.freeze([
     label: '上厕所',
     text: '我要上厕所',
     tone: 'need'
+  }),
+  Object.freeze({
+    id: 'callFamily',
+    image: pictograms.callFamily,
+    label: '叫家人',
+    text: '请叫家人',
+    tone: 'need'
+  }),
+  Object.freeze({
+    id: 'breath',
+    label: '呼吸困难',
+    text: '我呼吸困难',
+    tone: 'critical'
   })
 ]);
 

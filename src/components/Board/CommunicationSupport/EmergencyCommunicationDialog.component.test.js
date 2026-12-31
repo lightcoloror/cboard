@@ -83,7 +83,7 @@ describe('EmergencyCommunicationDialog', () => {
     expect(cards.map(card => card.prop('data-emergency-phrase'))).toEqual(
       EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.id)
     );
-    expect(cards.map(card => card.find('img').prop('src'))).toEqual(
+    expect(cards.map(card => card.find('img').exists() ? card.find('img').prop('src') : undefined)).toEqual(
       EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.image)
     );
     expect(wrapper.find('.CommunicationSupportPanel__emergencyPictogramFallback')).toHaveLength(0);
@@ -94,6 +94,23 @@ describe('EmergencyCommunicationDialog', () => {
     quietImage.simulate('error', { currentTarget: quietImage.getDOMNode() });
     expect(quietImage.getDOMNode().hidden).toBe(true);
     expect(quiet.text()).toContain('请安静');
+    wrapper.unmount();
+  });
+
+  test('uses visually distinct inline fallbacks in both the grid and enlarged display', () => {
+    const wrapper = mount(
+      <EmergencyCommunicationDialog open onClose={jest.fn()} onSpeak={jest.fn()} onConfirm={jest.fn()} />
+    );
+    const drawings = EMERGENCY_COMMUNICATION_PHRASES.map(({ id }) => {
+      const card = () => wrapper.find(`button[data-emergency-phrase="${id}"]`);
+      if (card().find('img').exists()) card().find('img').simulate('error');
+      const svg = card().find(`svg[data-patient-icon="${id}"]`);
+      expect(svg.exists()).toBe(true);
+      card().simulate('click');
+      expect(wrapper.find(`.CommunicationSupportPanel__emergencyDisplay svg[data-patient-icon="${id}"]`).exists()).toBe(true);
+      return svg.getDOMNode().innerHTML;
+    });
+    expect(new Set(drawings).size).toBe(EMERGENCY_COMMUNICATION_PHRASES.length);
     wrapper.unmount();
   });
 

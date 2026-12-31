@@ -12,7 +12,6 @@ import ClearIcon from '@material-ui/icons/Clear';
 import AppsIcon from '@material-ui/icons/Apps';
 import SwapHorizIcon from '@material-ui/icons/SwapHoriz';
 import FilterCenterFocusIcon from '@material-ui/icons/FilterCenterFocus';
-import CheckCircleOutlineIcon from '@material-ui/icons/CheckCircleOutline';
 import {
   createReceiverSharePermission,
   getReceiverShareImageKind,
@@ -29,6 +28,7 @@ import { formatPictogramAttribution } from '../../../common/communicationSupport
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
 import PatientVisualIcon from './PatientVisualIcons';
+import PatientPictogram from './PatientPictogram';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import ReceiverChoice from './ReceiverChoice.component';
 import ClauseBoardRenderer from './ClauseBoardRenderer.component';
@@ -37,6 +37,19 @@ import {
   shouldRenderSpatialGrammar,
   validateClauseIr
 } from '../../../common/communicationSupport/clauseIr';
+
+function UnresolvedPicture({ label, unavailable, showLabel = true }) {
+  return (
+    <div className="CommunicationSupportPanel__textReference" role="status">
+      <PatientPictogram label={label} size={72} className="CommunicationSupportPanel__textCardSvg" />
+      {showLabel && <strong>{label}</strong>}
+      <p className="CommunicationSupportPanel__iconStatus">
+        <PatientVisualIcon kind="explain" size={22} />
+        <span>{unavailable ? '本机图片暂不可读，请伙伴核对原词' : '尚未图示，请伙伴解释'}</span>
+      </p>
+    </div>
+  );
+}
 
 export default function ReceiverDisplay({
   open,
@@ -599,62 +612,56 @@ export default function ReceiverDisplay({
             } : swipeHandlers)}
             onDragStart={event => event.preventDefault()}
           >
-            {displayedItems.map(({ item, index }) => (
-              <div
-                className={'CommunicationSupportPanel__displayItem' + (retraction?.previous === index
-                  ? ' CommunicationSupportPanel__displayItem--retracted' : retraction?.next === index
-                  ? ' CommunicationSupportPanel__displayItem--replacement' : '') +
-                  (item.image?.startsWith('/symbols/mulberry/tuyujia-b1-')
-                    ? ' CommunicationSupportPanel__displayItem--relation' : '')}
-                style={item.image === '/symbols/tuyujia/clause-pause.svg' ? { width: '4rem', marginInline: '0.5rem' } : undefined}
-                data-picture-index={index}
-                data-receiver-status={retraction?.previous === index ? 'retracted' : retraction?.next === index ? 'replacement' : undefined}
-                role="listitem"
-                key={(item.id || item.label) + '-' + index}
-              >
-                {item.textOnly ? (
-                  <div className="CommunicationSupportPanel__textReference">
-                    <PatientVisualIcon kind="textCard" size={44} className="CommunicationSupportPanel__textCardSvg" />
-                    <strong>{item.label}</strong>
-                    <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="info" size={15} /><span>尚未图示，请伙伴解释</span></p>
-                  </div>
-                ) : readOnly ? (
-                  <div className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display Symbol">
-                    <LocalSnapshotImage src={item.image} allowPackaged className="Symbol__image"
-                      caption={<span className="Symbol__label">{item.label}</span>}
-                      fallback={<div className="CommunicationSupportPanel__textReference">
-                        <PatientVisualIcon kind="brokenImage" size={44} className="CommunicationSupportPanel__textCardSvg" />
-                        <strong>{item.originalToken || item.label}</strong>
-                        <p className="CommunicationSupportPanel__iconStatus"><PatientVisualIcon kind="warn" size={15} /><span>本机图片暂不可读，请核对原词</span></p>
-                      </div>} />
-                  </div>
-                ) : <Symbol localOnly
-                  className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display"
-                  image={item.image}
-                  mediaType={item.mediaType}
-                  video={item.video}
-                  videoAutoPlay={!repairMode && displayMode !== 'single' && item.mediaType === 'video'}
-                  keyPath={item.keyPath}
-                  label={item.label}
-                  labelpos="Below"
-                />}
-                {repairMode === 'local' && item.image && !item.textOnly && (
-                  <button type="button" className="CommunicationSupportPanel__markPicture"
-                    aria-label={'第 ' + (pictures.findIndex(picture => picture.index === index) + 1) + ' 张：' + item.label + ' 没看懂'}
-                    aria-pressed={marked.includes(index)}
-                    onClick={() => setMarked(current => current.includes(index)
-                      ? current.filter(value => value !== index) : [...current, index])}>
-                    {marked.includes(index) && (
+            {displayedItems.map(({ item, index, row }) => {
+              const sourceWord = row?.originalToken || item.originalToken || item.label;
+              return (
+                <div
+                  className={'CommunicationSupportPanel__displayItem' + (retraction?.previous === index
+                    ? ' CommunicationSupportPanel__displayItem--retracted' : retraction?.next === index
+                    ? ' CommunicationSupportPanel__displayItem--replacement' : '') +
+                    (item.image?.startsWith('/symbols/mulberry/tuyujia-b1-')
+                      ? ' CommunicationSupportPanel__displayItem--relation' : '')}
+                  style={item.image === '/symbols/tuyujia/clause-pause.svg' ? { width: '4rem', marginInline: '0.5rem' } : undefined}
+                  data-picture-index={index}
+                  data-receiver-status={retraction?.previous === index ? 'retracted' : retraction?.next === index ? 'replacement' : undefined}
+                  role="listitem"
+                  key={(item.id || item.label) + '-' + index}
+                >
+                  {item.textOnly || (!item.image && !item.video) ? (
+                    <UnresolvedPicture label={sourceWord} />
+                  ) : readOnly ? (
+                    <div className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display Symbol">
+                      <LocalSnapshotImage src={item.image} allowPackaged className="Symbol__image"
+                        caption={<span className="Symbol__label">{item.label}</span>}
+                        fallback={<UnresolvedPicture label={sourceWord} unavailable />} />
+                    </div>
+                  ) : <Symbol localOnly
+                    className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display"
+                    image={item.image}
+                    mediaType={item.mediaType}
+                    video={item.video}
+                    videoAutoPlay={!repairMode && displayMode !== 'single' && item.mediaType === 'video'}
+                    keyPath={item.keyPath}
+                    label={item.label}
+                    labelpos="Below"
+                    localImageFallback={<UnresolvedPicture label={sourceWord} unavailable showLabel={sourceWord !== item.label} />}
+                  />}
+                  {repairMode === 'local' && item.image && !item.textOnly && (
+                    <button type="button" className="CommunicationSupportPanel__markPicture"
+                      aria-label={'第 ' + (pictures.findIndex(picture => picture.index === index) + 1) + ' 张：' + item.label + ' 没看懂'}
+                      aria-pressed={marked.includes(index)}
+                      onClick={() => setMarked(current => current.includes(index)
+                        ? current.filter(value => value !== index) : [...current, index])}>
                       <span className="CommunicationSupportPanel__markBadge">
-                        <CheckCircleOutlineIcon aria-hidden="true" />
+                        <PatientVisualIcon kind="confused" size={32} />
                         <span>不懂</span>
                       </span>
-                    )}
-                  </button>
-                )}
-                {retraction?.previous === index && <span className="CommunicationSupportPanel__withdrawalLabel"><PatientVisualIcon kind="overturn" size={14} /><span>已撤回</span></span>}
-              </div>
-            ))}
+                    </button>
+                  )}
+                  {retraction?.previous === index && <span className="CommunicationSupportPanel__withdrawalLabel"><PatientVisualIcon kind="overturn" size={14} /><span>已撤回</span></span>}
+                </div>
+              );
+            })}
           </div>}
             </div>
           )}
