@@ -19,6 +19,7 @@ import {
   resetConversationSession
 } from './localData';
 import { Board } from '../../components/Board/Board.component';
+import QuickSuggestionTrack from '../../components/Board/CommunicationSupport/QuickSuggestionTrack';
 
 jest.mock('../../components/Board/CommunicationSupport', () => 'CommunicationSupportFeature');
 jest.mock('../../components/Board/Board.messages', () => ({
@@ -1097,7 +1098,9 @@ describe('expression pictogram suggestions', () => {
       // Zone C tag switches from "高频" to "回应" and surfaces "吃药" & "我要喝水"
       expect(wrapper.find('.Board__zoneCTag').text()).toContain('回应');
       const zoneCLabels = wrapper
-        .find('.Board__zoneCItem')
+        .find(QuickSuggestionTrack)
+        .dive()
+        .find('.Board__zoneCItem span')
         .map(node => node.text());
       expect(zoneCLabels.slice(0, 4)).toEqual([
         '吃药',

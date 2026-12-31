@@ -51,7 +51,6 @@ describe('SymbolOutput IME drawer share and anti-reentry behavior', () => {
   function openMoreAndGetShareItem(mounted) {
     const actionButtons = mounted.find('.SymbolOutput__b2Btn');
     expect(actionButtons.map(b => b.text())).toEqual([
-      '求助',
       '播报',
       '给TA看',
       '删一个',
@@ -59,7 +58,7 @@ describe('SymbolOutput IME drawer share and anti-reentry behavior', () => {
       '更多'
     ]);
     act(() => {
-      actionButtons.at(5).simulate('click');
+      actionButtons.at(4).simulate('click');
     });
     mounted.update();
     return mounted

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { checkHtml, precachePaths, checkBundledModules, runChecks } = require('./verify-predeploy.cjs');
+const { checkHtml, precachePaths, checkBundledModules, isGeneratedArtifact, runChecks } = require('./verify-predeploy.cjs');
 const { hasRedCrossOnLightGround } = require('./red-cross-on-light-ground.cjs');
 
 const viewport = '<meta content="width=device-width, viewport-fit=cover" name="viewport">';
@@ -63,4 +63,12 @@ test('rejects CommonJS maps emitted as static URLs instead of bundled modules', 
       ...files, [name + '.cjs']: '/static/media/' + name + '.1234.cjs'
     }), /CommonJS/);
   }
+});
+
+test('skips generated build and gate output directories while keeping untracked source files scanned', () => {
+  assert.equal(isGeneratedArtifact('build-beta/service-worker.js'), true);
+  assert.equal(isGeneratedArtifact('release-gate-output-beta/release-gate-report.json'), true);
+  assert.equal(isGeneratedArtifact('package-lock.json'), false);
+  assert.equal(isGeneratedArtifact('src/newSecret.js'), false);
+  assert.equal(isGeneratedArtifact('custom-dist/app.js', require('node:path').resolve(__dirname, '..', 'custom-dist')), true);
 });

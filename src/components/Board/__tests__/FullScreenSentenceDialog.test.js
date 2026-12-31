@@ -150,6 +150,12 @@ describe('fullscreen sentence pictures', () => {
     wrapper.setProps({ mode: 'candidate', candidates: [{ id: 'chosen', text: '我要喝水。', tokens: symbols }] });
     expect(wrapper.find('.ExpressImeShowSentence').text()).toBe('我要喝水。');
     expect(wrapper.find('.ExpressImeFullscreen__body--landscape .ExpressImeShowCards--sequence').prop('tabIndex')).toBe(0);
+    expect(cards()).toEqual(['我要喝水']);
+    wrapper.setProps({
+      mode: 'candidate',
+      candidates: [{ id: 'chosen-many', text: '我要喝水。', tokens: symbols, pictureChoice: symbols }]
+    });
+    expect(wrapper.find('.ExpressImeFullscreen__body--landscape .ExpressImeShowCards--sequence').prop('tabIndex')).toBe(0);
     expect(cards()).toEqual(symbols.map(item => item.label));
   });
 });

@@ -244,6 +244,15 @@ function checkSpeech() {
   return '修订缓存 MP3 优先、云语音 ' + timeout + ' ms、版本查询 10 秒、无声提示';
 }
 
+function isGeneratedArtifact(file, buildDir = build) {
+  const normalized = file.replace(/\\/g, '/');
+  if (/^(?:build|build-beta|release-gate-output|release-gate-output-beta)\//.test(normalized)) {
+    return true;
+  }
+  const relBuild = path.relative(root, buildDir).replace(/\\/g, '/');
+  return Boolean(relBuild && !relBuild.startsWith('..') && normalized.startsWith(relBuild + '/'));
+}
+
 function checkSecurity() {
   run('git', ['diff', '--check']);
   run('git', ['diff', '--cached', '--check']);
@@ -254,6 +263,7 @@ function checkSecurity() {
     if (changes) run('gitleaks', ['stdin', '--redact', '--no-banner'], { input: changes });
   }
   for (const file of run('git', ['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean)) {
+    if (isGeneratedArtifact(file)) continue;
     run('gitleaks', ['dir', '--redact', '--no-banner', '--', file]);
   }
   return 'git diff --check 与 gitleaks 均退出 0，零命中';
@@ -291,4 +301,4 @@ if (require.main === module) {
   ]).then(code => { process.exitCode = code; });
 }
 
-module.exports = { checkHtml, precachePaths, checkBundledModules, runChecks };
+module.exports = { checkHtml, precachePaths, checkBundledModules, isGeneratedArtifact, runChecks };

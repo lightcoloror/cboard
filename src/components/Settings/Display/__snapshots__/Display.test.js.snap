@@ -16,6 +16,7 @@ exports[`Display tests default renderer 1`] = `
   <WithStyles(ForwardRef(Paper))
     className="Display"
   >
+    <DeviceSettings />
     <WithStyles(ForwardRef(List))>
       <WithStyles(ForwardRef(ListItem))>
         <WithStyles(ForwardRef(ListItemText))

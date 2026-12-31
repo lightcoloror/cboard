@@ -15,6 +15,15 @@ const check = expect.configure({ timeout: 6000 });
 const degraded = detail => ({ status: 'DEGRADED', detail });
 const gap = detail => ({ status: 'GAP', detail });
 const more = page => page.getByRole('button', { name: /^更多菜单/ });
+const sosButton = page => page.locator('.Board__zoneABar .Board__alarmBtn:visible');
+async function expandTools(page) {
+  if (await page.locator('.Board__zoneC:visible').count()) return;
+  await more(page).click();
+  const expand = page.getByRole('button', { name: /^展开句子工具/ });
+  if (await expand.isVisible()) await expand.click();
+  else await page.getByRole('button', { name: /关闭更多/ }).click();
+  await check(page.locator('.Board__zoneC:visible')).toBeVisible();
+}
 const clip = text => '/audio/zh-CN/' + entries[text];
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg',
@@ -323,8 +332,7 @@ async function offlineCard(page, context, fixture) {
 
 async function visibleHelp(page) {
   await check(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/);
-  const sos = page.locator('.SymbolOutput__b2Btn--sos:visible');
-  await sos.click();
+  await sosButton(page).click();
   const dialog = page.getByRole('dialog', { name: '紧急求助' });
   const cards = dialog.locator('[data-emergency-phrase]');
   await check(cards).toHaveCount(10);
@@ -363,6 +371,7 @@ async function visibleHelp(page) {
 
 async function waveform(page, context, fixture) {
   await offline(page, context, fixture);
+  await expandTools(page);
   await boardTile(page, '我要喝水', false).first().click();
   const before = await output(page).allTextContents();
   const floor = page.locator('.Board__floorHolder:visible');
@@ -370,7 +379,7 @@ async function waveform(page, context, fixture) {
   assert(entries[phrase], '稳住对方缺静态语音路径：' + phrase);
   const sound = await played(page, phrase, floor);
   assert.deepEqual(await output(page).allTextContents(), before);
-  await page.locator('.SymbolOutput__b2Btn--sos:visible').click();
+  await sosButton(page).click();
   const dialog = page.getByRole('dialog', { name: '紧急求助' });
   await played(page, '我不舒服', dialog.getByRole('button', { name: /我不舒服/ }));
   await check(dialog.locator('.CommunicationSupportPanel__emergencyDisplay')).toHaveText('我不舒服');
@@ -435,6 +444,7 @@ function jest(files) {
 }
 
 async function settingsMatrix(page) {
+  await expandTools(page);
   const tile = boardTile(page, '我要喝水', false).first();
   const slots = () => page.locator('.Board__tiles button.Tile:visible, .Board__tiles .Board__vocabularyPlaceholder')
     .evaluateAll(nodes => nodes.map(node => {
@@ -443,14 +453,26 @@ async function settingsMatrix(page) {
         bounds: [x, y, width, height] };
     }));
   const geometry = async () => {
-    const items = ['sos', 'speak'].map(action => page.locator('.SymbolOutput__b2Btn--' + action + ':visible'));
+    const sosRect = await sosButton(page).boundingBox();
+    assert(sosRect && sosRect.width >= 48 && sosRect.height >= 48, '求助热区小于 48px');
+    const items = ['show', 'more', 'speak'].map(action => page.locator('.SymbolOutput__b2Btn--' + action + ':visible'));
     const rects = await Promise.all(items.map(item => item.boundingBox()));
-    assert(rects.every(box => box && box.width >= 48 && box.height >= 48), '播报/求助热区小于 48px');
+    assert(rects.every(box => box && box.width >= 48 && box.height >= 48), '句栏动作热区小于 48px');
     return rects;
+  };
+  const openDeviceSettings = async () => {
+    await more(page).click();
+    await page.getByRole('link', { name: /图卡操作与显示/ }).click();
+    await check(page.getByLabel('防手抖重复点按')).toBeVisible();
+  };
+  const backToBoard = async () => {
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await check(page.locator('.Board--expressMode')).toBeVisible();
+    await expandTools(page);
   };
   const baseline = await slots();
   const right = await geometry();
-  await more(page).click();
+  await openDeviceSettings();
   const dedup = page.getByLabel('防手抖重复点按');
   await check(dedup).toHaveValue('350');
   for (const ms of ['0', '250', '350', '450']) {
@@ -460,8 +482,7 @@ async function settingsMatrix(page) {
   await page.getByLabel('抬手才选中').check();
   await page.getByLabel('右偏瘫左手单手模式').check();
   await page.getByLabel('新手精简（关闭即全显）').check();
-  const close = page.getByRole('button', { name: /关闭更多/ });
-  await close.click();
+  await backToBoard();
   const left = await geometry();
   assert(Math.sign(right[0].x - right[1].x) !== Math.sign(left[0].x - left[1].x), '左手模式未反转按键次序');
   const masked = await slots();
@@ -471,12 +492,12 @@ async function settingsMatrix(page) {
     slot.bounds.every((value, axis) => Math.abs(value - baseline[i].bounds[axis]) <= 1))),
     '新手精简改变可见词卡排列');
   await check(tile).toBeVisible();
-  await more(page).click();
+  await openDeviceSettings();
   await page.getByLabel('新手精简（关闭即全显）').uncheck();
   await page.getByLabel('右偏瘫左手单手模式').uncheck();
   await page.getByLabel('抬手才选中').uncheck();
-  await dedup.selectOption('350');
-  await close.click();
+  await page.getByLabel('防手抖重复点按').selectOption('350');
+  await backToBoard();
   assert.deepEqual(await geometry(), right);
   assert.deepEqual(await slots(), baseline);
   jest(['src/components/Board/__tests__/Board.imeExpressLayout.test.js']);
@@ -504,6 +525,7 @@ async function draftAndSuggestions(page, context, fixture) {
   await remove.click();
   await remove.click();
   await check(output(page)).toHaveCount(0);
+  await expandTools(page);
   const suggestions = page.locator('.Board__zoneCItem:visible');
   await enter(page, '核心词');
   await boardTile(page, '我', false).first().click();
