@@ -9,6 +9,7 @@ import {
   isAutomaticCommunicationCandidateAllowed
 } from './chineseLexicon';
 import { rankPictogramCandidates } from './pictogramSemantics';
+import { getAacSourcePriority } from './aacSourcePolicy';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
 import { applyCommunicationContextGuards } from './symbolMatching';
 
@@ -32,7 +33,8 @@ export function normalizeMissingTokenText(value) {
 export function normalizeMissingTokenSuggestions(
   value,
   legacyValue = null,
-  token = null
+  token = null,
+  options = {}
 ) {
   const seen = new Set();
   const values = [...(Array.isArray(value) ? value : []), legacyValue];
@@ -44,7 +46,8 @@ export function normalizeMissingTokenSuggestions(
   });
   return token
     ? rankPictogramCandidates(token, normalized, {
-        limit: MAX_MISSING_TOKEN_SUGGESTIONS
+        limit: MAX_MISSING_TOKEN_SUGGESTIONS,
+        allowExternalPhotos: Boolean(options && options.allowExternalPhotos)
       })
     : normalized.slice(0, MAX_MISSING_TOKEN_SUGGESTIONS);
 }
@@ -66,6 +69,9 @@ export function rejectSuggestion(record, picture) {
 
 export function getMissingTokenSuggestions(record, sourceText) {
   const rejected = rejectedPictureIds(record);
+  const allowExternalPhotos = Boolean(
+    record && record.allowExternalPhotos === true
+  );
   const score = picture => {
     if (picture.semantics?.relation === 'reviewed') return 0;
     return ({ clear: 1, ambiguous: 3, uncertain: 4 })[picture.visualReview] || 2;
@@ -73,10 +79,21 @@ export function getMissingTokenSuggestions(record, sourceText) {
   return normalizeMissingTokenSuggestions(
     record && record.suggestedPictograms,
     record && record.suggestedPictogram,
-    record && record.normalizedToken
-  ).filter(picture => !rejected.includes(picture.id) &&
-    isPictogramAllowedInContext(record.normalizedToken, picture, { sourceText }))
-    .sort((a, b) => score(a) - score(b));
+    record && record.normalizedToken,
+    { allowExternalPhotos }
+  )
+    .filter(
+      picture =>
+        !rejected.includes(picture.id) &&
+        isPictogramAllowedInContext(record.normalizedToken, picture, {
+          sourceText
+        })
+    )
+    .sort(
+      (a, b) =>
+        score(a) - score(b) ||
+        getAacSourcePriority(a) - getAacSourcePriority(b)
+    );
 }
 
 export function countPendingMissingTokens(
@@ -329,10 +346,14 @@ export function reviewMissingTokenRecord(
     throw new TypeError('Missing token review requires a valid status');
   }
 
+  const allowExternalPhotos = Boolean(
+    review && review.allowExternalPhotos === true
+  );
   const suggestedPictograms = normalizeMissingTokenSuggestions(
     review && review.suggestedPictograms,
     review && review.suggestedPictogram,
-    target.normalizedToken
+    target.normalizedToken,
+    { allowExternalPhotos }
   );
   const suggestedPictogram = suggestedPictograms[0] || null;
   const suggestedPictogramId = String(
@@ -417,7 +438,13 @@ export function reviewMissingTokenRecord(
     updated.resolvedPictogram = null;
     updated.source = String((review && review.source) || '').trim() || null;
     updated.reviewedByCaregiver = false;
+    if (allowExternalPhotos) {
+      updated.allowExternalPhotos = true;
+    } else {
+      delete updated.allowExternalPhotos;
+    }
   } else {
+    delete updated.allowExternalPhotos;
     updated.suggestedPictogramId = null;
     updated.suggestedPictogram = null;
     updated.suggestedPictograms = [];

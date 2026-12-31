@@ -10,6 +10,10 @@ import { currentImageOperationEpoch } from '../../../common/communicationSupport
 import { getPersonalImagePreferencesForIdentity, DEFAULT_PERSONAL_IMAGE_PREFERENCE_LIMIT } from '../../../common/communicationSupport/personalImagePreferences';
 import { verifyBrowserLocalImage } from '../../../common/communicationSupport/browserImageVerification';
 import { requireAvailableImage } from '../../../common/communicationSupport/imageAvailability';
+import {
+  ensureTilePastelBackgroundColor,
+  resolveRuntimeTilePastelHex
+} from '../../../common/communicationSupport/pastelColorGate';
 
 const prefix = 'device_private_guide_';
 const isPhoto = value => /^data:image\/(?:png|jpeg|webp);base64,/i.test(value);
@@ -23,16 +27,22 @@ export function withGuidePhotos(tiles, preferences, identity, boardId) {
   const photos = getPersonalImagePreferencesForIdentity(preferences, identity)
     .filter(item => item.boardId === boardId && isGuidePhoto(item) &&
       !tiles.some(tile => tile.id === item.tileId))
-    .map(item => ({
-      id: item.tileId,
-      boardId,
-      image: item.image,
-      label: item.labelSnapshot,
-      vocalization: item.labelSnapshot,
-      pictogramAttribution: item.pictogramAttribution,
-      backgroundColor: '#e0f2fe',
-      scope: 'device-private'
-    }));
+    .map(item => {
+      const tile = {
+        id: item.tileId,
+        boardId,
+        image: item.image,
+        label: item.labelSnapshot,
+        vocalization: item.labelSnapshot,
+        pictogramAttribution: item.pictogramAttribution,
+        backgroundColor: item.backgroundColor,
+        scope: 'device-private'
+      };
+      return ensureTilePastelBackgroundColor(tile, {
+        boardId,
+        resolvedLabel: item.labelSnapshot
+      });
+    });
   if (!photos.length) return tiles;
   const folder = tiles.findIndex(item => item.loadBoard);
   const at = folder < 0 ? tiles.length : folder;
@@ -80,6 +90,10 @@ export function saveGuidePhoto(draft, boardId, label) {
     throw new RangeError('Photo library full');
   }
   entry.labelSnapshot = label.trim();
+  entry.backgroundColor = resolveRuntimeTilePastelHex(
+    { label: entry.labelSnapshot, boardId },
+    { boardId, resolvedLabel: entry.labelSnapshot }
+  );
   if (!isGuidePhoto(entry)) return false;
   const saved = savePersonalImagePreference(entry);
   return draft.scope === photoScope() && matches(saved) && matches(read());

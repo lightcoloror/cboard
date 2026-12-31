@@ -57,6 +57,7 @@ import {
   GENERAL_PICTURE_BOARD_ID,
   suggestPictureClassification
 } from '../../common/communicationSupport/pictureDestination';
+import { ensureTilePastelBackgroundColor } from '../../common/communicationSupport/pastelColorGate';
 
 const initialBoardsState = [
   ...DEFAULT_BOARDS.advanced,
@@ -379,13 +380,18 @@ function boardReducer(state = initialState, action) {
     }
 
     case CREATE_TILE: {
+      const normalizedTile = action.tile
+        ? ensureTilePastelBackgroundColor(action.tile, {
+            boardId: action.boardId
+          })
+        : action.tile;
       const targetBoard = state.boards.find(board => board.id === action.boardId);
-      if (targetBoard && action.tile) {
+      if (targetBoard && normalizedTile) {
         const semanticBoardIds = suggestPictureClassification(
-          action.tile.label || action.tile.vocalization || ''
+          normalizedTile.label || normalizedTile.vocalization || ''
         ).candidateBoardIds.filter(id => id !== GENERAL_PICTURE_BOARD_ID);
         if (
-          findDuplicateTileInBoards(action.tile, targetBoard, state.boards, {
+          findDuplicateTileInBoards(normalizedTile, targetBoard, state.boards, {
             syncMeta: state.syncMeta,
             semanticBoardIds,
             checkSemanticBoards: true
@@ -394,12 +400,16 @@ function boardReducer(state = initialState, action) {
           return state;
         }
       }
+      const nextAction =
+        normalizedTile === action.tile
+          ? action
+          : { ...action, tile: normalizedTile };
       return {
         ...state,
         boards: state.boards.map(board =>
           board.id !== action.boardId
             ? board
-            : { ...tileReducer(board, action), lastEdited: moment().format() }
+            : { ...tileReducer(board, nextAction), lastEdited: moment().format() }
         ),
         syncMeta: setSyncMeta(state.syncMeta, action.boardId, {
           status: SYNC_STATUS.PENDING
@@ -407,7 +417,6 @@ function boardReducer(state = initialState, action) {
       };
     }
     case DELETE_TILES:
-    case EDIT_TILES:
       return {
         ...state,
         boards: state.boards.map(board =>
@@ -419,6 +428,25 @@ function boardReducer(state = initialState, action) {
           status: SYNC_STATUS.PENDING
         })
       };
+    case EDIT_TILES: {
+      const normalizedTiles = Array.isArray(action.tiles)
+        ? action.tiles.map(tile =>
+            ensureTilePastelBackgroundColor(tile, { boardId: action.boardId })
+          )
+        : action.tiles;
+      const nextAction = { ...action, tiles: normalizedTiles };
+      return {
+        ...state,
+        boards: state.boards.map(board =>
+          board.id !== action.boardId
+            ? board
+            : { ...tileReducer(board, nextAction), lastEdited: moment().format() }
+        ),
+        syncMeta: setSyncMeta(state.syncMeta, action.boardId, {
+          status: SYNC_STATUS.PENDING
+        })
+      };
+    }
     case FOCUS_TILE:
       return {
         ...state,

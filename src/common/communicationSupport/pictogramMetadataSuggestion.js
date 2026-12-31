@@ -9,6 +9,7 @@ import {
   normalizePictogramAttribution
 } from './pictogramAttribution';
 import { suggestPictureClassification } from './pictureDestination';
+import { isMissingOrWhiteBackgroundColor } from './pastelColorGate';
 import { areTilesDuplicate } from './tileDeduplication.cjs';
 
 export const PICTOGRAM_METADATA_SUGGESTION_LIMITS = Object.freeze({
@@ -134,13 +135,13 @@ export function buildPersonalPictogramTileDTO(value = {}) {
       mediaType: normalizeText(value.mediaType, 20),
       video: normalizeText(value.video, 2000),
       sound: normalizeText(value.sound, 2000),
-      backgroundColor:
-        normalizeText(value.backgroundColor, 40) ||
-        suggestPictureClassification({
-          label: suggestion.label,
-          synonyms: suggestion.synonyms,
-          category: suggestion.category || 'people'
-        }).pastelHex,
+      backgroundColor: !isMissingOrWhiteBackgroundColor(value.backgroundColor)
+        ? normalizeText(value.backgroundColor, 40)
+        : suggestPictureClassification({
+            label: suggestion.label,
+            synonyms: suggestion.synonyms,
+            category: suggestion.category || 'people'
+          }).pastelHex,
       communicationSynonyms: suggestion.synonyms.join(','),
       communicationCategory: suggestion.category,
       pictogramAttribution: createDevicePrivatePictogramAttribution({

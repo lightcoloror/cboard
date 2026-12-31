@@ -28,6 +28,7 @@ import {
 } from './pictogramAttribution';
 import { isAutomaticCommunicationCandidateAllowed } from './chineseLexicon';
 import { assessPictogramCandidate, normalizePictogramSemantics } from './pictogramSemantics';
+import { ensureTilePastelBackgroundColor } from './pastelColorGate';
 import { isPictogramAllowedInContext } from './pictogramSearchContext';
 import { getPersonalPersonTerms } from './personalPeople';
 import { projectReceiverSource, receiverStructuralToken } from './receiverSource';
@@ -202,6 +203,10 @@ function createPersistedCatalogItem(sequenceItem, outputItem) {
   if (outputItem.backgroundColor) {
     tile.backgroundColor = outputItem.backgroundColor;
   }
+  tile.backgroundColor = ensureTilePastelBackgroundColor(tile, {
+    boardId: sequenceItem.boardId,
+    resolvedLabel: displayLabel
+  }).backgroundColor;
 
   return {
     id: pictogramId,

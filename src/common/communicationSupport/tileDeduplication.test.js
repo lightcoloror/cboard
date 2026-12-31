@@ -353,9 +353,9 @@ describe('v20 lossless deduplication migration (real-device screenshot regressio
     expect(nextFixed.grid.order).toEqual([['keep-1', null, 'other-3']]);
   });
 
-  test('root persistence context uses version 20', () => {
+  test('root persistence context uses version 21', () => {
     const { rootConfig } = createPersistenceContext({ demoMode: true });
-    expect(rootConfig.version).toBe(20);
+    expect(rootConfig.version).toBe(21);
   });
 });
 

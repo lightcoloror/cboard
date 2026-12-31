@@ -532,6 +532,7 @@ function normalizeMissingTokenRecord(entry) {
     id: String(entry.id).trim(),
     ...([1, 2].includes(entry.nextLibraryPage) ? { nextLibraryPage: entry.nextLibraryPage } : {}),
     ...(entry.libraryChecked === true ? { libraryChecked: true } : {}),
+    ...(entry.allowExternalPhotos === true ? { allowExternalPhotos: true } : {}),
     ...(rejectedPictureIds(entry).length ? { rejectedPictureIds: rejectedPictureIds(entry) } : {}),
     normalizedToken,
     status: Object.values(MISSING_TOKEN_STATUSES).includes(status)

@@ -69,7 +69,9 @@ import {
 } from '../../../common/communicationSupport/pictureDestination';
 import {
   PASTEL_FITZGERALD_COLORS,
-  PASTEL_FOLDER_CONTAINER_HEX
+  PASTEL_FOLDER_CONTAINER_HEX,
+  ensureTilePastelBackgroundColor,
+  isMissingOrWhiteBackgroundColor
 } from '../../../common/communicationSupport/pastelColorGate';
 const NONE_VALUE = 'none';
 export const MAX_TILE_VIDEO_SIZE_BYTES = 8 * 1024 * 1024;
@@ -492,6 +494,14 @@ export class TileEditor extends Component {
       }
       if (!editing && this.state.selectedBackgroundColor)
         tiles[0].backgroundColor = this.state.selectedBackgroundColor;
+      const targetBoardId = destinationBoardId || this.props.currentBoardId;
+      for (let index = 0; index < tiles.length; index += 1) {
+        if (tiles[index] && tiles[index].type !== 'board') {
+          tiles[index] = ensureTilePastelBackgroundColor(tiles[index], {
+            boardId: targetBoardId
+          });
+        }
+      }
       if (!guard()) return false;
       const result = editing
         ? await this.props.onEditSubmit(tiles, { guard })
@@ -1005,6 +1015,21 @@ export class TileEditor extends Component {
         pictogramAttribution || null
       );
       if (keyPath) this.updateTileProperty('keyPath', keyPath);
+      if (
+        !this.editingTile() &&
+        (!this.state.selectedBackgroundColor ||
+          isMissingOrWhiteBackgroundColor(this.state.tile.backgroundColor)) &&
+        this.state.tile.type === 'button' &&
+        !this.state.tile.loadBoard
+      ) {
+        const nextBg = this.inferAutoButtonPastelHex({
+          ...this.state.tile,
+          label,
+          labelKey,
+          ...(keyPath ? { keyPath } : {})
+        });
+        this.updateTileProperty('backgroundColor', nextBg);
+      }
       if (this.state.imageUploadedData.length) {
         this.setimageUploadedData(false, '');
       }
@@ -1144,7 +1169,10 @@ export class TileEditor extends Component {
         rawColor === autoOrDefault &&
         this.state.selectedBackgroundColor !== rawColor);
 
-    const lockedColor = shouldUnlockAuto ? '' : rawColor;
+    const lockedColor =
+      shouldUnlockAuto || isMissingOrWhiteBackgroundColor(rawColor)
+        ? ''
+        : rawColor;
     this.setState({ selectedBackgroundColor: lockedColor });
 
     const backgroundColor = lockedColor || autoOrDefault;

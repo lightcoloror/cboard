@@ -32,6 +32,7 @@ import {
   buildAiGeneratedRuntimePictogram,
   buildDevicePrivateRuntimePictogram
 } from '../../../common/communicationSupport/runtimePictogram';
+import { ensureTilePastelBackgroundColor } from '../../../common/communicationSupport/pastelColorGate';
 import { readPersonalImageBlob } from './PersonalImageManager.component';
 
 const DEFAULT_COPY = {
@@ -195,10 +196,18 @@ export default function MissingTokenQueue({
         )
       )
         return;
+      const coloredPictogram = ensureTilePastelBackgroundColor(
+        { ...pictogram, label: record.normalizedToken, image },
+        { resolvedLabel: record.normalizedToken }
+      );
       const saved = applyReview(record.id, {
         status: 'resolved',
         resolvedPictogramId: pictogram.id,
-        resolvedPictogram: { ...pictogram, image },
+        resolvedPictogram: {
+          ...pictogram,
+          image,
+          backgroundColor: coloredPictogram.backgroundColor
+        },
         source: 'online'
       });
       if (!saved) setNotice(copy.cacheFailed);

@@ -31,6 +31,7 @@ import BoardTour from './BoardTour/BoardTour';
 import { TapHand } from './BoardTour/GuideArt';
 import { readGuide, recordGuide, learning } from './BoardTour/guideState';
 import { withGuidePhotos } from './BoardTour/photoCard';
+import { ensureTilePastelBackgroundColor } from '../../common/communicationSupport/pastelColorGate';
 import { patientPicture } from './BoardTour/patientPictures';
 import ScrollButtons from '../ScrollButtons';
 import { NAVIGATION_BUTTONS_STYLE_SIDES } from '../Settings/Navigation/Navigation.constants';
@@ -3043,13 +3044,17 @@ export class Board extends Component {
         )[0] || baseDisplayTile;
       const isSelected = selectedTileIds.includes(tile.id);
       const variant = Boolean(tile.loadBoard) ? 'folder' : 'button';
+      const tileBackgroundColor = ensureTilePastelBackgroundColor(tile, {
+        boardId: this.props.board?.id,
+        resolvedLabel: tile.label
+      }).backgroundColor;
 
       return (
         <div key={tile.id}>
           <Tile
             aria-label={tile.label}
             className={tile.id === guideId ? 'Tile--guide' : undefined}
-            backgroundColor={tile.backgroundColor}
+            backgroundColor={tileBackgroundColor}
             borderColor={tile.borderColor}
             variant={variant}
             touchRelease={this.usesTileRelease()}
@@ -3117,10 +3122,14 @@ export class Board extends Component {
 
     const isSelected = selectedTileIds.includes(tile.id);
     const variant = Boolean(tile.loadBoard) ? 'folder' : 'button';
+    const tileBackgroundColor = ensureTilePastelBackgroundColor(tile, {
+      boardId: this.props.board?.id,
+      resolvedLabel: tile.label
+    }).backgroundColor;
 
     return (
       <Tile
-        backgroundColor={tile.backgroundColor}
+        backgroundColor={tileBackgroundColor}
         borderColor={tile.borderColor}
         variant={variant}
         aria-label={tile.label}

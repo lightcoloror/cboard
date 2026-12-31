@@ -98,6 +98,7 @@ import {
   GENERAL_PICTURE_BOARD_ID,
   suggestPictureClassification
 } from '../../common/communicationSupport/pictureDestination';
+import { ensureTilePastelBackgroundColor } from '../../common/communicationSupport/pastelColorGate';
 //import { isAndroid } from '../../cordova-util';
 
 const ogv = require('ogv');
@@ -855,6 +856,11 @@ export class BoardContainer extends Component {
         const changes = [];
         let desired = null;
         if (kind === 'add') {
+          if (payload && payload.type !== 'board') {
+            payload = ensureTilePastelBackgroundColor(payload, {
+              boardId: board.id
+            });
+          }
           const priorBoardId = operation?.desired?.id;
           // A failed receipt can leave the first write in Redux. Retry its
           // original destination before writing this tile ID to another board.
@@ -917,6 +923,16 @@ export class BoardContainer extends Component {
               '所选图卡已变化，请重新查看当前图板。',
               'BOARD_SAVE_CONFLICT'
             );
+          const normalizedEdits =
+            kind === 'edit' && Array.isArray(payload)
+              ? payload.map(edited =>
+                  edited && edited.type !== 'board'
+                    ? ensureTilePastelBackgroundColor(edited, {
+                        boardId: board.id
+                      })
+                    : edited
+                )
+              : payload;
           desired = {
             ...board,
             tiles:
@@ -924,7 +940,8 @@ export class BoardContainer extends Component {
                 ? board.tiles.filter(tile => !ids.includes(tile.id))
                 : board.tiles.map(
                     tile =>
-                      payload.find(edited => edited.id === tile.id) || tile
+                      normalizedEdits.find(edited => edited.id === tile.id) ||
+                      tile
                   )
           };
         }
@@ -1386,18 +1403,27 @@ export class BoardContainer extends Component {
 
   handleAddTile = (tile, boardId) => {
     const { intl, createTile, showNotification, boards, board } = this.props;
+    const normalizedTile =
+      tile && tile.type !== 'board'
+        ? ensureTilePastelBackgroundColor(tile, { boardId })
+        : tile;
     const liveBoards = Array.isArray(boards)
       ? boards
       : board
       ? [board]
       : [];
     const targetBoard = liveBoards.find(item => item && item.id === boardId);
-    if (targetBoard && tile && !tile.loadBoard && tile.type !== 'board') {
+    if (
+      targetBoard &&
+      normalizedTile &&
+      !normalizedTile.loadBoard &&
+      normalizedTile.type !== 'board'
+    ) {
       const semanticBoardIds = suggestPictureClassification(
-        tile.label || tile.vocalization || ''
+        normalizedTile.label || normalizedTile.vocalization || ''
       ).candidateBoardIds.filter(id => id !== GENERAL_PICTURE_BOARD_ID);
       if (
-        findDuplicateTileInBoards(tile, targetBoard, liveBoards, {
+        findDuplicateTileInBoards(normalizedTile, targetBoard, liveBoards, {
           semanticBoardIds,
           checkSemanticBoards: true
         })
@@ -1405,7 +1431,7 @@ export class BoardContainer extends Component {
         return;
       }
     }
-    createTile(tile, boardId);
+    createTile(normalizedTile, boardId);
     showNotification(intl.formatMessage(messages.tilesCreated));
   };
 
@@ -2016,10 +2042,13 @@ export class BoardContainer extends Component {
       this.setState({ isSaving: true });
       setIsSaving(true);
       for await (const tile of this.state.copiedTiles) {
-        const newTile = {
-          ...tile,
-          id: shortid.generate()
-        };
+        const newTile = ensureTilePastelBackgroundColor(
+          {
+            ...tile,
+            id: shortid.generate()
+          },
+          { boardId: board.id }
+        );
         if (tile.loadBoard) {
           createTile(newTile, board.id);
           await this.pasteBoardsRecursively(newTile, board.id, tile.loadBoard);

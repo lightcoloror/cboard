@@ -1,5 +1,9 @@
 import reviewedArasaac from './picinterpreterReviewedArasaac.json';
 import { getPictogramAttribution, DEVICE_PRIVATE_PICTOGRAM_PROVIDER } from './pictogramAttribution';
+import {
+  getAacSourcePriority,
+  isExternalNonAacPhotoCandidate
+} from './aacSourcePolicy';
 
 // Local retrieval links reuse the same catalog and source identities. None of
 // these links grants automatic adoption or creates a global learned synonym.
@@ -622,7 +626,11 @@ export function isPictogramSearchCandidateRelevant(value) {
 // source identity so copied candidateMatch/concept fields cannot boost a hit.
 // No usage/popularity/cache bonus may outrank meaning. Legacy manual candidates
 // remain reviewable, but never receive semantic evidence they did not have.
-export function assessPictogramCandidate(token, pictogram) {
+export function assessPictogramCandidate(
+  token,
+  pictogram,
+  { allowExternalPhotos = false } = {}
+) {
   const reject = reason => ({ eligible: false, tier: null, reason });
   if (
     !pictogram ||
@@ -630,6 +638,8 @@ export function assessPictogramCandidate(token, pictogram) {
     !clean(pictogram.image || pictogram.imageUrl)
   )
     return reject('missing-image');
+  if (!allowExternalPhotos && isExternalNonAacPhotoCandidate(pictogram))
+    return reject('external-non-aac-photo');
   if (!pictogram.semantics)
     return { eligible: true, tier: 5, reason: 'legacy-needs-review' };
   const value = normalizePictogramSemantics(pictogram.semantics);
@@ -682,7 +692,11 @@ export function assessPictogramCandidate(token, pictogram) {
   return accept(3, 'source-label-match');
 }
 
-export function rankPictogramCandidates(token, candidates, { limit = 4 } = {}) {
+export function rankPictogramCandidates(
+  token,
+  candidates,
+  { limit = 4, allowExternalPhotos = false } = {}
+) {
   const seenIds = new Set();
   const seenSources = new Set();
   const count = Number.isInteger(limit) && limit >= 0 ? limit : 4;
@@ -690,10 +704,18 @@ export function rankPictogramCandidates(token, candidates, { limit = 4 } = {}) {
     .map((pictogram, index) => ({
       pictogram,
       index,
-      assessment: assessPictogramCandidate(token, pictogram)
+      sourcePriority: getAacSourcePriority(pictogram),
+      assessment: assessPictogramCandidate(token, pictogram, {
+        allowExternalPhotos
+      })
     }))
     .filter(item => item.assessment.eligible)
-    .sort((a, b) => a.assessment.tier - b.assessment.tier || a.index - b.index)
+    .sort(
+      (a, b) =>
+        a.assessment.tier - b.assessment.tier ||
+        a.sourcePriority - b.sourcePriority ||
+        a.index - b.index
+    )
     .filter(({ pictogram }) => {
       const source = pictogram.source || {};
       const identity =

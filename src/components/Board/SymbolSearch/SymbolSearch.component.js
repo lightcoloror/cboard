@@ -19,6 +19,10 @@ import vocabulary from '../../../common/communicationSupport/mulberryVocabulary.
 import indexReview from '../../../common/communicationSupport/mulberryIndexReview.json';
 import pictureUpdates from '../../../common/communicationSupport/reviewedPictureUpdates.json';
 import { formatPictogramAttribution, getPictogramAttribution } from '../../../common/communicationSupport/pictogramAttribution';
+import {
+  isExternalNonAacPhotoCandidate,
+  isStandardAacLibraryCandidate
+} from '../../../common/communicationSupport/aacSourcePolicy';
 import { ARASAAC_BASE_PATH_API } from '../../../constants';
 import { getArasaacDB } from '../../../idb/arasaac/arasaacdb';
 import FullScreenDialog from '../../UI/FullScreenDialog';
@@ -82,6 +86,41 @@ const symbolSetsOptions = [
 
 const defaultSkin = 'white';
 const defaultHair = 'brown';
+
+function getSymbolSearchSuggestionRank(suggestion) {
+  if (!suggestion || typeof suggestion !== 'object') return 9;
+  const isExternalPhoto = isExternalNonAacPhotoCandidate(suggestion);
+  if (suggestion.fromBundled) {
+    return isExternalPhoto ? 4 : 0;
+  }
+  if (
+    !suggestion.fromArasaac &&
+    !suggestion.fromGlobalsymbols &&
+    !suggestion.fromCboardSymbols
+  ) {
+    // Local Mulberry SVG AAC symbol
+    return 1;
+  }
+  if (suggestion.fromArasaac || suggestion.fromCboardSymbols) {
+    return 2;
+  }
+  if (suggestion.fromGlobalsymbols) {
+    if (isExternalPhoto) return 9;
+    return isStandardAacLibraryCandidate(suggestion) ? 3 : 4;
+  }
+  return 5;
+}
+
+function sortSymbolSearchSuggestions(suggestions) {
+  return suggestions
+    .map((suggestion, index) => ({
+      suggestion,
+      index,
+      rank: getSymbolSearchSuggestionRank(suggestion)
+    }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(item => item.suggestion);
+}
 
 export class SymbolSearch extends PureComponent {
   static propTypes = {
@@ -245,7 +284,10 @@ export class SymbolSearch extends PureComponent {
           };
         });
         this.setState({
-          suggestions: [...suggestions, ...arasaacSuggestions],
+          suggestions: sortSymbolSearchSuggestions([
+            ...suggestions,
+            ...arasaacSuggestions
+          ]),
           isFetchingArasaac: false
         });
       } else {
@@ -272,7 +314,10 @@ export class SymbolSearch extends PureComponent {
             }
           );
           this.setState({
-            suggestions: [...suggestions, ...arasaacSuggestions],
+            suggestions: sortSymbolSearchSuggestions([
+              ...suggestions,
+              ...arasaacSuggestions
+            ]),
             isFetchingArasaac: false
           });
         }
@@ -338,6 +383,8 @@ export class SymbolSearch extends PureComponent {
             return utf8String;
           };
           const symbolText = fixEspecialCharacters(element.text);
+          // Manual symbol search preserves all candidates (no hard filtering),
+          // while sortSymbolSearchSuggestions ranks standard AAC libraries first.
           globalsymbolsSuggestions.push({
             id: symbolText,
             src: element.picto.image_url,
@@ -347,7 +394,10 @@ export class SymbolSearch extends PureComponent {
           });
         });
         this.setState({
-          suggestions: [...suggestions, ...globalsymbolsSuggestions],
+          suggestions: sortSymbolSearchSuggestions([
+            ...suggestions,
+            ...globalsymbolsSuggestions
+          ]),
           isFetchingGlobalsymbols: false
         });
       }
@@ -410,7 +460,10 @@ export class SymbolSearch extends PureComponent {
         });
 
         this.setState({
-          suggestions: [...suggestions, ...cboardSuggestions],
+          suggestions: sortSymbolSearchSuggestions([
+            ...suggestions,
+            ...cboardSuggestions
+          ]),
           isFetchingCboardSymbols: false
         });
       }
@@ -437,10 +490,11 @@ export class SymbolSearch extends PureComponent {
       return sets[source]?.enabled && terms.includes(value.trim());
     }).map(({ tile, terms }) => ({
       id: tile.id, src: tile.image, translatedId: terms[0],
-      pictogramAttribution: getPictogramAttribution(tile)
+      pictogramAttribution: getPictogramAttribution(tile),
+      fromBundled: true
     }));
     if (sets[SymbolSets.mulberry].enabled) suggestions.push(...this.getMulberrySuggestions(value));
-    this.setState({ suggestions });
+    this.setState({ suggestions: sortSymbolSearchSuggestions(suggestions) });
     if (this.state.symbolSets[SymbolSets.global].enabled) {
       this.fetchGlobalsymbolsSuggestions(value);
     }

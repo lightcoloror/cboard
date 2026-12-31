@@ -27,6 +27,7 @@ import {
   migrateDefaultGalleryV18,
   migrateDefaultGalleryV19,
   migrateDefaultGalleryV20,
+  migrateDefaultGalleryV21,
   defaultsBeforeWave27g,
   migrateWave27gPictures,
   defaultsBeforeWave10Pictures,
@@ -281,7 +282,8 @@ export const boardMigrations = {
   17: state => migrateWave27gPictures(state, advancedDefaultsV17),
   18: state => migrateDefaultGalleryV18(state, galleryDefaultsV18),
   19: state => migrateDefaultGalleryV19(state, galleryDefaults),
-  20: state => migrateDefaultGalleryV20(state, galleryDefaults)
+  20: state => migrateDefaultGalleryV20(state, galleryDefaults),
+  21: state => migrateDefaultGalleryV21(state)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -318,7 +320,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 20,
+    version: 21,
     async migrate(state, version) {
       // redux-persist treats a fulfilled read as safe to write back, even for
       // valid JSON whose board slice cannot be used by the board reducer.

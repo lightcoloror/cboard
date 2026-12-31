@@ -2,6 +2,7 @@ import {
   buildAiGeneratedRuntimePictogram,
   normalizeRuntimePictogram
 } from './runtimePictogram';
+import { resolveRuntimeTilePastelHex } from './pastelColorGate';
 
 export const COMPOSED_PICTOGRAM_BASE_PATH = '/pictograms/v2';
 export const MULBERRY_COMPOSED_SOURCE_URL = 'https://mulberrysymbols.org/';
@@ -92,7 +93,10 @@ export function buildComposedRuntimePictogram({
       label,
       vocalization: label,
       image: dataUri,
-      backgroundColor: '#ffffff',
+      backgroundColor: resolveRuntimeTilePastelHex(
+        { label },
+        { resolvedLabel: label }
+      ),
       source: {
         provider: 'mulberry',
         originalId,

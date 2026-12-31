@@ -123,6 +123,7 @@ import {
   normalizeMissingTokenText
 } from '../../../common/communicationSupport/missingTokens';
 import { GENERAL_PICTURE_BOARD_ID, getPictureDestinationOptions, resolvePictureInsertionTarget, resolveStoredPictureDestination } from '../../../common/communicationSupport/pictureDestination';
+import { ensureTilePastelBackgroundColor } from '../../../common/communicationSupport/pastelColorGate';
 import { deduplicateLocalPictures } from '../../../common/communicationSupport/tileDeduplication.cjs';
 import { buildRuntimeCommunicationCatalogItem, getRuntimePictogramStorageState, normalizeRuntimePictogram } from '../../../common/communicationSupport/runtimePictogram';
 import { createBoardDTO } from '../../../common/communicationSupport/dto';
@@ -1326,7 +1327,7 @@ function CommunicationSupportWorkspace({
         .slice(0, 12)
         .map(record => record.id);
       ids.forEach(id => autoSearchAttempts.current.add(id));
-      if (ids.length) return handleSearchMissingTokensOnline(ids, next).catch(error => {
+      if (ids.length) return handleSearchMissingTokensOnline(ids, next, { automatic: true }).catch(error => {
         ids.forEach(id => autoSearchAttempts.current.delete(id));
         throw error;
       });
@@ -1340,27 +1341,46 @@ function CommunicationSupportWorkspace({
     if (
       review &&
       review.status === 'resolved' &&
-      review.resolvedPictogram &&
-      !review.manualMultiEntity
+      review.resolvedPictogram
     ) {
       const existingRecord = missingTokenRecords.find(item => item.id === recordId);
       const tokenLabel =
         existingRecord?.normalizedToken || review.resolvedPictogram.label || '';
-      const target = resolvePictureInsertionTarget(
+      const coloredPictogram = ensureTilePastelBackgroundColor(
         {
           ...review.resolvedPictogram,
-          label: tokenLabel,
-          vocalization: tokenLabel,
-          source: review.source || review.resolvedPictogram.source?.provider
+          label: tokenLabel || review.resolvedPictogram.label,
+          vocalization: tokenLabel || review.resolvedPictogram.vocalization
         },
-        communicationBoards,
-        { destinationBoardId: review.destinationBoardId || '' }
+        {
+          boardId: review.destinationBoardId || '',
+          resolvedLabel: tokenLabel
+        }
       );
-      if (target.reused && target.boardId) {
-        normalizedReview = {
-          ...review,
-          destinationBoardId: target.boardId
-        };
+      normalizedReview = {
+        ...review,
+        resolvedPictogram: {
+          ...review.resolvedPictogram,
+          backgroundColor: coloredPictogram.backgroundColor
+        }
+      };
+      if (!review.manualMultiEntity) {
+        const target = resolvePictureInsertionTarget(
+          {
+            ...coloredPictogram,
+            label: tokenLabel,
+            vocalization: tokenLabel,
+            source: review.source || review.resolvedPictogram.source?.provider
+          },
+          communicationBoards,
+          { destinationBoardId: review.destinationBoardId || '' }
+        );
+        if (target.reused && target.boardId) {
+          normalizedReview = {
+            ...normalizedReview,
+            destinationBoardId: target.boardId
+          };
+        }
       }
     }
     const updated = reviewMissingToken(recordId, normalizedReview);
@@ -1374,8 +1394,11 @@ function CommunicationSupportWorkspace({
 
   async function handleSearchMissingTokensOnline(
     recordIds,
-    records = missingTokenRecords
+    records = missingTokenRecords,
+    options = {}
   ) {
+    const isAutomaticSearch = Boolean(options && options.automatic === true);
+    const allowExternalPhotos = !isAutomaticSearch;
     const epoch = searchEpoch.current;
     const selectedRecords = records.filter(
       record =>
@@ -1420,7 +1443,8 @@ function CommunicationSupportWorkspace({
         normalizeMissingTokenSuggestions(
           [...(suggestionsByToken.get(normalizedToken) || []), pictogram],
           null,
-          normalizedToken
+          normalizedToken,
+          { allowExternalPhotos }
         )
       );
     });
@@ -1436,7 +1460,9 @@ function CommunicationSupportWorkspace({
       const libraryChecked = completed.has(record.normalizedToken);
       const nextLibraryPage = more.has(record.normalizedToken) ? pages[index] + 1 : 0;
       const suggestions = getMissingTokenSuggestions({
-        ...current, suggestedPictogram: null,
+        ...current,
+        allowExternalPhotos,
+        suggestedPictogram: null,
         suggestedPictograms: suggestionsByToken.get(record.normalizedToken) || []
       });
       if (!suggestions.length) {
@@ -1451,6 +1477,7 @@ function CommunicationSupportWorkspace({
         suggestedPictogramId: suggestions[0].id,
         suggestedPictogram: suggestions[0],
         suggestedPictograms: suggestions,
+        ...(allowExternalPhotos ? { allowExternalPhotos: true } : {}),
         source: 'online'
       });
       if (updated) {
@@ -2157,23 +2184,30 @@ function CommunicationSupportWorkspace({
                     </div>
                   </div>
                   <div className="CommunicationSupportPanel__remotePreparedTiles">
-                    {preparedBoard.tiles.map(tile => (
-                      <Button
-                        key={tile.id}
-                        variant="outlined"
-                        aria-label={`选择备图：${tile.label}`}
-                        onClick={() => {
-                          const item = buildRemotePreparedTileOutputItem(
-                            preparedBoard,
-                            tile
-                          );
-                          if (item) onApplyOutput([...output, item]);
-                        }}
-                      >
-                        {tile.image && <img src={tile.image} alt="" />}
-                        <span>{tile.label}</span>
-                      </Button>
-                    ))}
+                    {preparedBoard.tiles.map(tile => {
+                      const tileBg = ensureTilePastelBackgroundColor(tile, {
+                        boardId: preparedBoard.id,
+                        resolvedLabel: tile.label
+                      }).backgroundColor;
+                      return (
+                        <Button
+                          key={tile.id}
+                          variant="outlined"
+                          style={{ backgroundColor: tileBg }}
+                          aria-label={`选择备图：${tile.label}`}
+                          onClick={() => {
+                            const item = buildRemotePreparedTileOutputItem(
+                              preparedBoard,
+                              { ...tile, backgroundColor: tileBg }
+                            );
+                            if (item) onApplyOutput([...output, item]);
+                          }}
+                        >
+                          {tile.image && <img src={tile.image} alt="" />}
+                          <span>{tile.label}</span>
+                        </Button>
+                      );
+                    })}
                   </div>
                 </article>
               ))}
@@ -2508,10 +2542,32 @@ function CommunicationSupportWorkspace({
           <div className="CommunicationSupportPanel__categorizedPictureList">
             {localPictures.map(record => {
               const { tile } = buildRuntimeCommunicationCatalogItem(record.resolvedPictogram);
+              const tileBg = ensureTilePastelBackgroundColor(
+                {
+                  ...tile,
+                  label: record.normalizedToken,
+                  vocalization: record.normalizedToken
+                },
+                {
+                  boardId: activeBoardId || GENERAL_PICTURE_BOARD_ID,
+                  resolvedLabel: record.normalizedToken
+                }
+              ).backgroundColor;
               return (
-                <Button key={record.id} variant="outlined" onClick={() => onApplyOutput([
-                  ...output, { ...tile, label: record.normalizedToken, vocalization: record.normalizedToken }
-                ])}>
+                <Button
+                  key={record.id}
+                  variant="outlined"
+                  style={{ backgroundColor: tileBg }}
+                  onClick={() => onApplyOutput([
+                    ...output,
+                    {
+                      ...tile,
+                      backgroundColor: tileBg,
+                      label: record.normalizedToken,
+                      vocalization: record.normalizedToken
+                    }
+                  ])}
+                >
                   <img src={tile.image} alt="" />
                   <span>{record.normalizedToken}</span>
                 </Button>

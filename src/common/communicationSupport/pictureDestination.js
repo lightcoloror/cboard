@@ -7,7 +7,7 @@ import {
   PASTEL_FITZGERALD_COLORS,
   PASTEL_FITZGERALD_SLOTS,
   mapPredictionRoleToFitzgeraldSlot
-} from './pastelColorGate';
+} from './pastelPalette';
 import { PREDICTION_ROLES, inferPictogramRole } from './predictionSlots';
 
 export { PASTEL_FITZGERALD_COLORS, PASTEL_FITZGERALD_SLOTS };

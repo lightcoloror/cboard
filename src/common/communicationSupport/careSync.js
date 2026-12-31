@@ -6,6 +6,7 @@ import {
   isFolderTile,
   isManualMultiEntityTile
 } from './tileDeduplication.cjs';
+import { ensureTilePastelBackgroundColor } from './pastelColorGate';
 const copy = value => JSON.parse(JSON.stringify(value));
 const resourceKey = r => `${r.kind}:${r.id || r.resourceId}`;
 const storageQueues = new WeakMap();
@@ -355,7 +356,7 @@ export function createCareSync({
         if (media?.mediaId !== value.mediaId || (media && !media.mediaId))
           throw new Error('图片与图卡不匹配，请重新选择。');
         const next = copy(state);
-        let card = value;
+        let card = ensureTilePastelBackgroundColor(value, { boardId });
         let candidateMedia = media || null;
         if (media) {
           // Match the board editor's family image keys before either device

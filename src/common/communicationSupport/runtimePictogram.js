@@ -5,10 +5,24 @@ import {
   createAiGeneratedPictogramAttribution,
   normalizePictogramAttribution
 } from './pictogramAttribution';
-import { suggestPictureClassification } from './pictureDestination';
+import {
+  isMissingOrWhiteBackgroundColor,
+  resolveRuntimeTilePastelHex
+} from './pastelColorGate';
 
 function normalizeString(value) {
   return String(value || '').trim();
+}
+
+function resolveRuntimeBackgroundColor(value, label) {
+  const raw = normalizeString(value && value.backgroundColor);
+  if (!isMissingOrWhiteBackgroundColor(raw)) {
+    return raw;
+  }
+  return resolveRuntimeTilePastelHex(
+    { ...(value && typeof value === 'object' ? value : {}), label },
+    { resolvedLabel: label }
+  );
 }
 
 export const DEVICE_PRIVATE_RUNTIME_PICTOGRAM_PROVIDER = DEVICE_PRIVATE_PICTOGRAM_PROVIDER;
@@ -40,9 +54,7 @@ export function buildDevicePrivateRuntimePictogram(value = {}) {
     labels: value.labels,
     vocalization: label,
     image,
-    backgroundColor:
-      normalizeString(value.backgroundColor) ||
-      suggestPictureClassification(label).pastelHex,
+    backgroundColor: resolveRuntimeBackgroundColor(value, label),
     source: {
       provider: DEVICE_PRIVATE_RUNTIME_PICTOGRAM_PROVIDER,
       originalId: recordId,
@@ -81,9 +93,7 @@ export function buildAiGeneratedRuntimePictogram(value = {}) {
     labels: value.labels,
     vocalization: label,
     image,
-    backgroundColor:
-      normalizeString(value.backgroundColor) ||
-      suggestPictureClassification(label).pastelHex,
+    backgroundColor: resolveRuntimeBackgroundColor(value, label),
     source
   });
 }
@@ -132,9 +142,7 @@ export function normalizeRuntimePictogram(value) {
     label,
     vocalization: normalizeString(value.vocalization) || label,
     image,
-    backgroundColor:
-      normalizeString(value.backgroundColor) ||
-      suggestPictureClassification(label).pastelHex,
+    backgroundColor: resolveRuntimeBackgroundColor(value, label),
     source: attribution
   };
 }

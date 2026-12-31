@@ -398,7 +398,9 @@ describe('reducer', () => {
       editTiles
     );
     const editedBoard = result.boards.find(b => b.id === '123');
-    expect(editedBoard.tiles).toEqual([{ id: '1234', loadBoard: '123' }]);
+    expect(editedBoard.tiles).toEqual([
+      { id: '1234', loadBoard: '123', backgroundColor: '#E3ECE9' }
+    ]);
     expect(editedBoard.lastEdited).toBeDefined();
     expect(result.syncMeta['123']).toEqual({
       status: SYNC_STATUS.PENDING
@@ -420,7 +422,7 @@ describe('reducer', () => {
     const updatedBoard = result.boards.find(b => b.id === '123');
     expect(updatedBoard.tiles).toEqual([
       { id: '1234', loadBoard: '456456456456456456456' },
-      { id: '456' }
+      { id: '456', backgroundColor: '#F4F5F2' }
     ]);
     expect(updatedBoard.lastEdited).toBeDefined();
     expect(result.syncMeta['123']).toEqual({
