@@ -78,7 +78,10 @@ def extract():
 
     support = ROOT / "src/common/communicationSupport"
     emergency_source = (support / "emergencyCommunication.js").read_text(encoding="utf-8")
-    emergency = re.findall(r"^\s+text: '([^']+)',", emergency_source.split("export function", 1)[0], re.M)
+    fixed_block = emergency_source.split("export const FIXED_EMERGENCY_COMMUNICATION_PHRASES", 1)[1].split("]);", 1)[0]
+    emergency = [normalize(text) for text in re.findall(r"^\s+text: '([^']+)',", fixed_block, re.M)]
+    presets_block = emergency_source.split("export const EMERGENCY_CUSTOM_SLOT_PRESETS", 1)[1].split("});", 1)[0]
+    emergency_presets = [normalize(text) for text in re.findall(r"^\s+text: '([^']+)',", presets_block, re.M)]
     starters_source = (support / "savedPhrasePreparation.js").read_text(encoding="utf-8")
     starters_list = starters_source.split("export const SAVED_PHRASE_STARTERS = [", 1)[1].split("].map", 1)[0]
     starters = re.findall(r"\['[^']+', '[^']+', '([^']+)'\]", starters_list)
@@ -90,17 +93,18 @@ def extract():
     if not test_audio_match:
         raise ValueError("Could not extract TEST_AUDIO_PHRASE from audioHonestStatus.js")
     test_audio = test_audio_match.group(1)
-    return sorted(core), emergency, starters, floor_holder, test_audio
+    extra_retained = ["请安静"]
+    return sorted(core), emergency, emergency_presets + extra_retained, starters, floor_holder, test_audio
 
 
 def main():
-    core, emergency, starters, floor_holder, test_audio = extract()
+    core, emergency, emergency_extras, starters, floor_holder, test_audio = extract()
     guide = load_json(ROOT / "src/components/Board/BoardTour/prompts.json")
     prompts = [normalize(text) for text in guide.values()]
     entries = {
         text: hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] + ".mp3"
         for text in sorted(
-            set(core + emergency + starters + prompts + [normalize(floor_holder), normalize(test_audio)])
+            set(core + emergency + emergency_extras + starters + prompts + [normalize(floor_holder), normalize(test_audio)])
         )
     }
     if len(entries) != len(set(entries.values())):

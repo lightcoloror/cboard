@@ -5,8 +5,10 @@ import { instantBoardDialog } from '../BoardMotionDialog';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import {
-  EMERGENCY_COMMUNICATION_PHRASES,
-  buildEmergencyCommunicationFallback
+  EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT,
+  buildEmergencyCommunicationFallback,
+  getEmergencyCommunicationPhrases,
+  loadEmergencyCustomSlot
 } from '../../../common/communicationSupport/emergencyCommunication';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
@@ -26,13 +28,31 @@ export default function EmergencyCommunicationDialog({
   onConfirm
 }) {
   const [selected, setSelected] = useState(null);
+  const [customSlot, setCustomSlot] = useState(loadEmergencyCustomSlot);
   const [stoppedNotice, setStoppedNotice] = useState(false);
   const [failedImages, setFailedImages] = useState({});
   const [speechFailure, setSpeechFailure] = useState(null);
   const speechRun = useRef(0);
+  const phrases = getEmergencyCommunicationPhrases(customSlot);
 
   useEffect(() => {
-    if (open) return () => { speechRun.current += 1; };
+    const syncCustomSlot = event => {
+      setCustomSlot(event?.detail || loadEmergencyCustomSlot());
+    };
+    window.addEventListener(EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT, syncCustomSlot);
+    return () => {
+      window.removeEventListener(
+        EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT,
+        syncCustomSlot
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setCustomSlot(loadEmergencyCustomSlot());
+      return () => { speechRun.current += 1; };
+    }
     setSelected(null);
     setSpeechFailure(null);
     setStoppedNotice(false);
@@ -70,7 +90,7 @@ export default function EmergencyCommunicationDialog({
   }
 
   function selectPhrase(phrase) {
-    const fallback = buildEmergencyCommunicationFallback(phrase.id);
+    const fallback = buildEmergencyCommunicationFallback(phrase.id, customSlot);
     if (!fallback) return;
     setSelected(phrase);
     setStoppedNotice(false);
@@ -192,7 +212,7 @@ export default function EmergencyCommunicationDialog({
           </div>
         )}
         <div className="CommunicationSupportPanel__emergencyGrid">
-          {EMERGENCY_COMMUNICATION_PHRASES.filter(
+          {phrases.filter(
             phrase => phrase.id !== selected?.id
           ).map(phrase => (
             <button

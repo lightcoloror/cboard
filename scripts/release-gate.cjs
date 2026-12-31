@@ -24,7 +24,9 @@ const betaTests = [
   'src/providers/SpeechProvider/__tests__/tts.lifecycle.test.js',
   'src/components/Board/CommunicationSupport/WeChatGuidance.test.js',
   'src/components/Board/CommunicationSupport/ProgressiveActionIcon.test.js',
+  'src/common/communicationSupport/emergencyCommunication.test.js',
   'src/components/Board/CommunicationSupport/EmergencyCommunicationDialog.component.test.js',
+  'src/components/Settings/EmergencyCustomSlotSettings.component.test.js',
   'src/components/Settings/Tuyujia/ReleaseChannel.component.test.js'
 ];
 
@@ -281,6 +283,13 @@ async function core(page, base, expect, check, label) {
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveCSS('opacity', '1');
     await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const cards = dialog.locator('button[data-emergency-phrase]');
+    await expect(cards).toHaveCount(9);
+    await expect(cards.first()).toHaveAttribute('data-emergency-phrase', 'breath');
+    await expect(dialog.locator('[data-emergency-phrase="water"]')).toHaveCount(0);
+    await expect(dialog.locator('[data-emergency-phrase="toilet"]')).toHaveCount(0);
+    await expect(dialog.locator('[data-emergency-phrase="quiet"]')).toHaveCount(0);
+    await expect(dialog.locator('[data-emergency-phrase="custom"]')).toHaveCount(1);
     const back = button(dialog, '返回沟通');
     const box = await back.boundingBox();
     const paper = await dialog.boundingBox();
@@ -347,6 +356,30 @@ async function probeBrowser(base, channel, check, report) {
           assert.match(response.headers()['content-type'], /^image\/svg\+xml/, name);
           assert.match(await response.text(), /<svg\b/i, name);
         }
+      });
+    });
+
+    await check('设置页家庭照护可配置紧急求助第 9 格并持久化生效', async () => {
+      await withPage(360, 640, {}, async (page, errors) => {
+        await openBoard(page, base, expect);
+        await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
+        const tour = page.locator('[data-test-id="button-skip"]:visible');
+        if (await tour.isVisible()) await tour.tap();
+        const slotSection = page.locator('[data-testid="emergency-custom-slot-settings"]');
+        await expect(slotSection).toBeVisible();
+        const modeSelect = slotSection.locator('.Settings__emergencySlotSelect');
+        await modeSelect.click();
+        await page.getByRole('option', { name: /医院预设/ }).click();
+        await expect(slotSection).toContainText('请叫护士，帮我吸痰');
+        await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
+        await press(page, button(page, '紧急求助'));
+        const dialog = page.getByRole('dialog', { name: '紧急求助' });
+        await expect(dialog.locator('button[data-emergency-phrase]')).toHaveCount(9);
+        const customBtn = dialog.locator('button[data-emergency-phrase="custom"]');
+        await expect(customBtn).toContainText('叫护士吸痰');
+        await expect(customBtn).toHaveAttribute('aria-label', '显示并朗读紧急短句：请叫护士，帮我吸痰');
+        await press(page, button(dialog, '返回沟通'));
+        assert.deepEqual(errors, []);
       });
     });
 

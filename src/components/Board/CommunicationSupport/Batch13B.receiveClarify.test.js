@@ -1515,7 +1515,7 @@ describe('Batch 13B: P1 fixes and benchmark upgrades for Receiver, DualClarifica
 
       // Switching to another phrase restores help to the grid; trigger onError on its grid tile image too.
       wrapper
-        .find('[data-emergency-phrase="quiet"]')
+        .find('[data-emergency-phrase="stop"]')
         .first()
         .simulate('click');
       wrapper.update();

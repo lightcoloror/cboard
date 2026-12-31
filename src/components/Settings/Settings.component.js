@@ -25,6 +25,7 @@ import ChatIcon from '@material-ui/icons/Chat';
 import messages from './Settings.messages';
 import SettingsSection from './SettingsSection.component';
 import ReceiverSettings from './ReceiverSettings.component';
+import EmergencyCustomSlotSettings from './EmergencyCustomSlotSettings.component';
 import FullScreenDialog from '../UI/FullScreenDialog';
 import Paper from '@material-ui/core/Paper';
 import UserIcon from '../UI/UserIcon';
@@ -334,7 +335,11 @@ export class Settings extends PureComponent {
               subheader={subheader}
               settings={settings}
               key={index}
-            />
+            >
+              {subheader.id === 'settings.family' && (
+                <EmergencyCustomSlotSettings />
+              )}
+            </SettingsSection>
           ))}
         {isSettingsLocation && !isDownloadingLang && <ReceiverSettings />}
         {isSettingsLocation && isSettingsTourEnabled && (

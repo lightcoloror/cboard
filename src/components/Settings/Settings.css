@@ -63,6 +63,47 @@
   font-weight: 700;
 }
 
+.Settings__emergencySlotRow.MuiListItem-root {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.Settings__emergencySlotSelect {
+  flex: 0 0 auto;
+  min-width: 148px;
+  min-height: 48px;
+}
+
+.Settings__emergencySlotCustomForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 16px 14px;
+}
+
+.Settings__emergencySlotInput {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.Settings__emergencySlotSave.MuiButton-root {
+  min-height: 48px;
+  flex: 0 0 auto;
+}
+
+.Settings__emergencySlotStatus {
+  margin: 0;
+  padding: 0 16px 12px;
+  color: #12497a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .Settings__section .MuiListItem-container {
   display: flex;
   flex-wrap: wrap;

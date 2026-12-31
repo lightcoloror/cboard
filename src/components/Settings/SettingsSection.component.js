@@ -16,15 +16,17 @@ import './Settings.css';
 
 export class SettingsSection extends PureComponent {
   static propTypes = {
-    settings: PropTypes.array
+    settings: PropTypes.array,
+    children: PropTypes.node
   };
 
   static defaultProps = {
-    settings: []
+    settings: [],
+    children: null
   };
 
   render() {
-    const { subheader, settings } = this.props;
+    const { subheader, settings, children } = this.props;
     //const settingsLength = settings.length;
 
     return (
@@ -80,6 +82,7 @@ export class SettingsSection extends PureComponent {
               );
             })}
         </List>
+        {children}
       </Paper>
     );
   }

@@ -4,37 +4,58 @@ import { act } from 'react-dom/test-utils';
 import EmergencyCommunicationDialog from './EmergencyCommunicationDialog.component';
 import PatientActionButton from './PatientActionButton.component';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
-import { EMERGENCY_COMMUNICATION_PHRASES } from '../../../common/communicationSupport/emergencyCommunication';
+import {
+  EMERGENCY_COMMUNICATION_PHRASES,
+  EMERGENCY_CUSTOM_SLOT_STORAGE_KEY,
+  saveEmergencyCustomSlot
+} from '../../../common/communicationSupport/emergencyCommunication';
 
 describe('EmergencyCommunicationDialog', () => {
   let originalSpeechSynthesis;
   beforeEach(() => {
     originalSpeechSynthesis = window.speechSynthesis;
     window.speechSynthesis = { getVoices: () => [{ lang: 'zh-CN' }] };
+    window.localStorage.removeItem(EMERGENCY_CUSTOM_SLOT_STORAGE_KEY);
   });
-  afterEach(() => { window.speechSynthesis = originalSpeechSynthesis; });
+  afterEach(() => {
+    window.speechSynthesis = originalSpeechSynthesis;
+    window.localStorage.removeItem(EMERGENCY_CUSTOM_SLOT_STORAGE_KEY);
+  });
+
   test('tries speech without a native voice, keeps large text and ignores a replaced phrase failure', () => {
     window.speechSynthesis = { getVoices: () => [] };
     const onStop = jest.fn();
     const onSpeak = jest.fn();
     const wrapper = mount(
-      <EmergencyCommunicationDialog open onStop={onStop} onClose={jest.fn()}
-        onSpeak={onSpeak} onConfirm={jest.fn()} />
+      <EmergencyCommunicationDialog
+        open
+        onStop={onStop}
+        onClose={jest.fn()}
+        onSpeak={onSpeak}
+        onConfirm={jest.fn()}
+      />
     );
     wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
-    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
-    expect(wrapper.find('button[aria-label="停止播报"]').prop('disabled')).toBe(false);
+    expect(
+      wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
+    ).toBe('帮帮我');
+    expect(
+      wrapper.find('button[aria-label="停止播报"]').prop('disabled')
+    ).toBe(false);
     expect(onSpeak).toHaveBeenCalledWith('帮帮我', expect.any(Function));
-    wrapper.find('[data-emergency-phrase="quiet"]').first().simulate('click');
+    wrapper.find('[data-emergency-phrase="stop"]').first().simulate('click');
     act(() => onSpeak.mock.calls[0][1]({ error: true, message: '旧句失败' }));
     expect(wrapper.update().text()).not.toContain('旧句失败');
     act(() => onSpeak.mock.calls[1][1]({ error: true, message: '现在没连上网' }));
     expect(wrapper.update().text()).toContain('现在没连上网');
     wrapper.find('button[aria-label="停止播报"]').simulate('click');
     expect(onStop).toHaveBeenCalledTimes(1);
-    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('请安静');
+    expect(
+      wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
+    ).toBe('停下来');
     wrapper.unmount();
   });
+
   test('speaks and records an emergency phrase from an independent screen', () => {
     const onSpeak = jest.fn();
     const onConfirm = jest.fn();
@@ -48,20 +69,17 @@ describe('EmergencyCommunicationDialog', () => {
       />
     );
 
-    wrapper
-      .find('[data-emergency-phrase="help"]')
-      .first()
-      .simulate('click');
+    wrapper.find('[data-emergency-phrase="breath"]').first().simulate('click');
     wrapper.update();
 
-    expect(onSpeak).toHaveBeenCalledWith('帮帮我', expect.any(Function));
+    expect(onSpeak).toHaveBeenCalledWith('我呼吸困难', expect.any(Function));
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
         direction: 'express',
-        sentence: '帮帮我'
+        sentence: '我呼吸困难'
       })
     );
-    expect(wrapper.text()).toContain('帮帮我');
+    expect(wrapper.text()).toContain('我呼吸困难');
     expect(
       wrapper.find('.CommunicationSupportPanel__displayOverlay')
     ).toHaveLength(0);
@@ -75,31 +93,51 @@ describe('EmergencyCommunicationDialog', () => {
     wrapper.unmount();
   });
 
-  test('renders the fixed pictogram for every card without a board or punctuation fallback', () => {
+  test('renders the 9 clinical emergency cards without water, toilet, or quiet', () => {
     const wrapper = mount(
-      <EmergencyCommunicationDialog open onClose={jest.fn()} onSpeak={jest.fn()} onConfirm={jest.fn()} />
+      <EmergencyCommunicationDialog
+        open
+        onClose={jest.fn()}
+        onSpeak={jest.fn()}
+        onConfirm={jest.fn()}
+      />
     );
     const cards = wrapper.find('button[data-emergency-phrase]');
+    expect(cards).toHaveLength(9);
     expect(cards.map(card => card.prop('data-emergency-phrase'))).toEqual(
       EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.id)
     );
-    expect(cards.map(card => card.find('img').exists() ? card.find('img').prop('src') : undefined)).toEqual(
-      EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.image)
-    );
-    expect(wrapper.find('.CommunicationSupportPanel__emergencyPictogramFallback')).toHaveLength(0);
+    expect(
+      cards.map(card =>
+        card.find('img').exists() ? card.find('img').prop('src') : undefined
+      )
+    ).toEqual(EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.image));
+    expect(
+      wrapper.find('.CommunicationSupportPanel__emergencyPictogramFallback')
+    ).toHaveLength(0);
     expect(cards.map(card => card.text()).join('')).not.toContain('!');
+    expect(wrapper.find('[data-emergency-phrase="water"]')).toHaveLength(0);
+    expect(wrapper.find('[data-emergency-phrase="toilet"]')).toHaveLength(0);
+    expect(wrapper.find('[data-emergency-phrase="quiet"]')).toHaveLength(0);
 
-    const quiet = cards.findWhere(card => card.prop('data-emergency-phrase') === 'quiet');
-    const quietImage = quiet.find('img');
-    quietImage.simulate('error', { currentTarget: quietImage.getDOMNode() });
-    expect(quietImage.getDOMNode().hidden).toBe(true);
-    expect(quiet.text()).toContain('请安静');
+    const stopCard = cards.findWhere(
+      card => card.prop('data-emergency-phrase') === 'stop'
+    );
+    const stopImage = stopCard.find('img');
+    stopImage.simulate('error', { currentTarget: stopImage.getDOMNode() });
+    expect(stopImage.getDOMNode().hidden).toBe(true);
+    expect(stopCard.text()).toContain('停下来');
     wrapper.unmount();
   });
 
   test('uses visually distinct inline fallbacks in both the grid and enlarged display', () => {
     const wrapper = mount(
-      <EmergencyCommunicationDialog open onClose={jest.fn()} onSpeak={jest.fn()} onConfirm={jest.fn()} />
+      <EmergencyCommunicationDialog
+        open
+        onClose={jest.fn()}
+        onSpeak={jest.fn()}
+        onConfirm={jest.fn()}
+      />
     );
     const drawings = EMERGENCY_COMMUNICATION_PHRASES.map(({ id }) => {
       const card = () => wrapper.find(`button[data-emergency-phrase="${id}"]`);
@@ -108,7 +146,13 @@ describe('EmergencyCommunicationDialog', () => {
       expect(svg.exists()).toBe(true);
       const html = svg.getDOMNode().innerHTML;
       card().simulate('click');
-      expect(wrapper.find(`.CommunicationSupportPanel__emergencyDisplay svg[data-patient-icon="${id}"]`).exists()).toBe(true);
+      expect(
+        wrapper
+          .find(
+            `.CommunicationSupportPanel__emergencyDisplay svg[data-patient-icon="${id}"]`
+          )
+          .exists()
+      ).toBe(true);
       return html;
     });
     expect(new Set(drawings).size).toBe(EMERGENCY_COMMUNICATION_PHRASES.length);
@@ -130,10 +174,7 @@ describe('EmergencyCommunicationDialog', () => {
       />
     );
 
-    wrapper
-      .find('[data-emergency-phrase="help"]')
-      .first()
-      .simulate('click');
+    wrapper.find('[data-emergency-phrase="help"]').first().simulate('click');
     wrapper.update();
 
     const stopButton = wrapper
@@ -147,7 +188,9 @@ describe('EmergencyCommunicationDialog', () => {
 
     expect(onStop).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
-    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
+    expect(
+      wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
+    ).toBe('帮帮我');
     wrapper.unmount();
   });
 
@@ -186,28 +229,81 @@ describe('EmergencyCommunicationDialog', () => {
       />
     );
     const gridButtons = () =>
-      wrapper.find('.CommunicationSupportPanel__emergencyGrid button[data-emergency-phrase]');
+      wrapper.find(
+        '.CommunicationSupportPanel__emergencyGrid button[data-emergency-phrase]'
+      );
 
-    expect(gridButtons()).toHaveLength(EMERGENCY_COMMUNICATION_PHRASES.length);
+    expect(gridButtons()).toHaveLength(9);
 
     wrapper.find('button[data-emergency-phrase="help"]').simulate('click');
     wrapper.update();
-    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
-    expect(gridButtons()).toHaveLength(EMERGENCY_COMMUNICATION_PHRASES.length - 1);
+    expect(
+      wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
+    ).toBe('帮帮我');
+    expect(gridButtons()).toHaveLength(8);
     expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(0);
 
-    wrapper.find('button[data-emergency-phrase="quiet"]').simulate('click');
+    wrapper.find('button[data-emergency-phrase="stop"]').simulate('click');
     wrapper.update();
-    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('请安静');
-    expect(gridButtons()).toHaveLength(EMERGENCY_COMMUNICATION_PHRASES.length - 1);
-    expect(gridButtons().find('[data-emergency-phrase="quiet"]')).toHaveLength(0);
+    expect(
+      wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
+    ).toBe('停下来');
+    expect(gridButtons()).toHaveLength(8);
+    expect(gridButtons().find('[data-emergency-phrase="stop"]')).toHaveLength(0);
     expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(1);
 
     wrapper.find('button[data-emergency-phrase="help"]').simulate('click');
     wrapper.update();
-    expect(wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()).toBe('帮帮我');
+    expect(
+      wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
+    ).toBe('帮帮我');
     expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(0);
-    expect(gridButtons().find('[data-emergency-phrase="quiet"]')).toHaveLength(1);
+    expect(gridButtons().find('[data-emergency-phrase="stop"]')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  test('renders and speaks persisted 9th-slot presets and custom phrases', () => {
+    saveEmergencyCustomSlot({ mode: 'hospital', customText: '' });
+    const onSpeak = jest.fn();
+    const wrapper = mount(
+      <EmergencyCommunicationDialog
+        open
+        onClose={jest.fn()}
+        onSpeak={onSpeak}
+        onStop={jest.fn()}
+        onConfirm={jest.fn()}
+      />
+    );
+
+    const customButton = () =>
+      wrapper.find('button[data-emergency-phrase="custom"]').first();
+    expect(customButton().text()).toBe('叫护士吸痰');
+    customButton().simulate('click');
+    wrapper.update();
+    expect(onSpeak).toHaveBeenCalledWith(
+      '请叫护士，帮我吸痰',
+      expect.any(Function)
+    );
+    expect(
+      wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
+    ).toBe('请叫护士，帮我吸痰');
+
+    act(() => {
+      saveEmergencyCustomSlot({
+        mode: 'custom',
+        customText: '我有低血糖，请给我糖'
+      });
+    });
+    wrapper.update();
+    wrapper.find('button[data-emergency-phrase="breath"]').simulate('click');
+    wrapper.update();
+    expect(customButton().text()).toBe('我有低血糖');
+    customButton().simulate('click');
+    wrapper.update();
+    expect(onSpeak).toHaveBeenLastCalledWith(
+      '我有低血糖，请给我糖',
+      expect.any(Function)
+    );
     wrapper.unmount();
   });
 });

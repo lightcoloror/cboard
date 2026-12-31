@@ -128,6 +128,9 @@ describe('Settings component', () => {
         text: messages.communicationSupport
       })
     ]);
+    expect(
+      communicationSection.find('EmergencyCustomSlotSettings').exists()
+    ).toBe(true);
   });
 
   test('groups native settings in four sections', () => {

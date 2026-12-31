@@ -59,5 +59,11 @@ export const patientScenes = {
   receiveRole: <>{people}<path d="M2 3h20v7h-9l-4 4v-4H2z" fill="#edf4fb" />
     <path d="M32 25h13v16H32zM35 36l4-6 3 6" fill="#fff7ed" /></>,
   emergencyCall: <><path d="M7 7l7-3 7 11-5 5c3 5 7 9 12 12l5-5 11 7-3 7C21 47 1 27 7 7z" fill="#edf4fb" />
-    <path d="M34 4v14m-7-7h14" stroke="#b91c1c" strokeWidth="3" /></>
+    <path d="M34 4v14m-7-7h14" stroke="#b91c1c" strokeWidth="3" /></>,
+  custom: <><rect x="5" y="13" width="26" height="20" rx="4" fill="#edf4fb" />
+    <path d="M31 19h8l4 6v8H31z" fill="#fee2e2" />
+    <circle cx="14" cy="35" r="4" fill="#fff" />
+    <circle cx="35" cy="35" r="4" fill="#fff" />
+    <path d="M18 18v10m-5-5h10" stroke="#b91c1c" strokeWidth="3.2" />
+    <path d="M15 9h6" stroke="#b91c1c" strokeWidth="3" /></>
 };

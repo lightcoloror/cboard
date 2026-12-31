@@ -284,6 +284,13 @@
 - **正确规范**：网格渲染统一过滤当前置顶项：`EMERGENCY_COMMUNICATION_PHRASES.filter(phrase => phrase.id !== selected?.id)`；切换其他短句时，原置顶项自然回到网格可再次点回，图片失败状态（`failedImages`）按 `phrase.id` 在放大区与网格间保持一致。
 - **必补防回归测试**：`EmergencyCommunicationDialog.component.test.js` 断言选中后网格少 1 项且不含当前 `selected.id`，切换其他项后原置顶项恢复并可切回；`Batch13B.receiveClarify.test.js` 断言放大区坏图回退为 SVG 后切走再回到网格仍保留 SVG 兜底。
 
+### R-037 · 2026-12-31 · 紧急求助面板收敛为临床 9 格（3×3）并整合第 9 格场景/家属自定义槽（P1）
+
+- **踩坑现象**：历史 10 格紧急求助把首页已常驻的「我要喝水」「我要上厕所」与低紧急度「请安静」混入红区，稀释高应激注意力；最高危气道症状「我呼吸困难」排在第 10 位末尾且缺离线语音，「请叫家人」漏出 `manifest.emergency`，居家 120 与医院护士/吸痰场景无法切换。来源：联网临床调研 `outputs/tyj-wave27/emergency-aac-best-practice-research-20261231.md`。
+- **精确根因**：缺乏临床危急度排序与场景化自定义槽，且离线语音 `manifest.emergency` 未与最新 S02 固定项同步。
+- **正确规范**：收敛为**紧急九格（3×3）**，移出「我要喝水」「我要上厕所」「请安静」；固定前 8 项为 ① 我呼吸困难、② 帮帮我、③ 我很痛、④ 请叫医生、⑤ 停下来、⑥ 请叫家人、⑦ 我不舒服、⑧ 我害怕（同步补齐离线语音与 `manifest.emergency`）；新增第 9 项**场景/家属自定义槽**（默认居家「快打 120，请帮我叫救护车」、医院「请叫护士，帮我吸痰」或家属自定义短句），配置项直接整合进统一 `/settings`「家庭照护」分区本地持久化（遵循 R-026/R-027 演示模式隔离，禁平行设置抽屉），严守 `d765e3e2` 配色（R-025）与置顶项网格去重（R-036）。
+- **必补防回归测试**：`emergencyCommunication.test.js`、`EmergencyCommunicationDialog.component.test.js`、`EmergencyCustomSlotSettings.component.test.js`、`Settings.component.test.js` 与 `scripts/release-gate.cjs` 覆盖 9 项清单顺序、移出项断言、第 9 格默认/医院/自定义 `/settings` 持久化、演示隔离及置顶去重不退化。
+
 ## 新增纠错条目模板
 
 将新条目追加到所涉模块，使用未占用的编号。注明决策日期、证据位置、适用版本及仍待核的根因。

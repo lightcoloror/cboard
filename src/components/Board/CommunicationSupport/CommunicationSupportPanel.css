@@ -823,6 +823,12 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   margin: 0 auto;
 }
 
+@media (min-width: 720px) {
+  .CommunicationSupportPanel__emergencyGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .CommunicationSupportPanel__emergencyPhrase {
   display: flex;
   min-height: 112px;
@@ -850,13 +856,9 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   object-fit: contain;
 }
 
-[data-emergency-phrase='quiet'] .CommunicationSupportPanel__emergencyPictogram {
-  width: clamp(92px, 12vw, 128px);
-  height: clamp(92px, 12vw, 128px);
-}
-
 .CommunicationSupportPanel__emergencyPhraseLabel {
   line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .CommunicationSupportPanel__emergencyPhraseSound {
