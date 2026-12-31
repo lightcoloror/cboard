@@ -1,6 +1,8 @@
 import React from 'react';
 import { connect } from 'react-redux';
-import CommunicatorDialog from './CommunicatorDialog.component';
+import CommunicatorDialog, {
+  PUBLIC_BOARDS_TAB_ENABLED
+} from './CommunicatorDialog.component';
 import { TAB_INDEXES } from './CommunicatorDialog.constants';
 import { injectIntl } from 'react-intl';
 import shortid from 'shortid';
@@ -79,11 +81,17 @@ export class CommunicatorDialogContainer extends React.Component {
   }
 
   async onTabChange(event, selectedTab = TAB_INDEXES.COMMUNICATOR_BOARDS) {
-    this.setState({ selectedTab, loading: true });
-    const tabData = await this.doSearch('', 1, selectedTab);
+    const publicBoardsEnabled =
+      this.props.showPublicBoardsTab ?? PUBLIC_BOARDS_TAB_ENABLED;
+    const nextTab =
+      !publicBoardsEnabled && selectedTab === TAB_INDEXES.PUBLIC_BOARDS
+        ? TAB_INDEXES.COMMUNICATOR_BOARDS
+        : selectedTab;
+    this.setState({ selectedTab: nextTab, loading: true });
+    const tabData = await this.doSearch('', 1, nextTab);
     this.setState({
       ...tabData,
-      selectedTab,
+      selectedTab: nextTab,
       page: 1,
       search: '',
       isSearchOpen: false,

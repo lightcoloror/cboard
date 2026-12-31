@@ -107,6 +107,9 @@ it('limits the enabled cloud trial to test-account login or local use', () => {
         )
     ).toBe(true);
     expect(standard.find(Link)).toHaveLength(2);
+    expect(standard.find(GoogleLoginButton)).toHaveLength(0);
+    expect(standard.find(FacebookLoginButton)).toHaveLength(0);
+    expect(standard.find(AppleLoginButton)).toHaveLength(0);
     standard.unmount();
   } finally {
     if (original === undefined)
@@ -153,29 +156,20 @@ it('uses configured care policies and never falls back to upstream policies', ()
   }
 });
 
-it('fails safely when a local Android core package omits Firebase', () => {
-  const originalCordova = window.cordova;
-  const originalFirebasePlugin = window.FirebasePlugin;
-  const originalAlert = window.alert;
-  window.cordova = { platformId: 'android' };
-  window.FirebasePlugin = undefined;
-  window.alert = jest.fn();
+it('permanently disables overseas OAuth login buttons and handlers in all environments', () => {
   const props = {
     intl: intlMock,
     classes: { WelcomeScreen: 'WelcomeScreen' },
     finishFirstVisit: jest.fn()
   };
-  const instance = new WelcomeScreen(props);
+  const wrapper = shallow(<WelcomeScreen {...props} />);
+  const instance = wrapper.instance();
 
-  try {
-    instance.handleGoogleLoginClick();
-
-    expect(window.alert).toHaveBeenCalledWith(
-      'cboard.components.WelcomeScreen.loginErrorAndroid'
-    );
-  } finally {
-    window.cordova = originalCordova;
-    window.FirebasePlugin = originalFirebasePlugin;
-    window.alert = originalAlert;
-  }
+  expect(wrapper.find(GoogleLoginButton)).toHaveLength(0);
+  expect(wrapper.find(FacebookLoginButton)).toHaveLength(0);
+  expect(wrapper.find(AppleLoginButton)).toHaveLength(0);
+  expect(instance.handleGoogleLoginClick).toBeUndefined();
+  expect(instance.handleFacebookLoginClick).toBeUndefined();
+  expect(instance.handleAppleLoginClick).toBeUndefined();
+  wrapper.unmount();
 });

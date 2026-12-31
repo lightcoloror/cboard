@@ -5,7 +5,6 @@ import classNames from 'classnames';
 import { Scannable } from 'react-scannable';
 import IconButton from '../../UI/IconButton';
 import ScannerDeactivateIcon from '@material-ui/icons/ExploreOff';
-import BoardShare from '../BoardShare';
 import FullScreenButton from '../../UI/FullScreenButton';
 import PrintBoardButton from '../../UI/PrintBoardButton';
 import UserIcon from '../../UI/UserIcon';
@@ -14,7 +13,7 @@ import BackButton from '../../UI/BackButton';
 import HelpButton from '../../UI/HelpButton';
 import SettingsButton from '../../UI/SettingsButton';
 import messages from '../Board.messages';
-import { isCordova, isAndroid } from '../../../cordova-util';
+import { isCordova } from '../../../cordova-util';
 import './Navbar.css';
 import { injectIntl } from 'react-intl';
 
@@ -24,37 +23,9 @@ export class Navbar extends React.Component {
 
     this.state = {
       backButton: false,
-      openShareDialog: false,
       deactivateScannerButton: false
     };
   }
-
-  onShareClick = () => {
-    this.setState({ openShareDialog: true });
-  };
-
-  onShareClose = () => {
-    this.setState({ openShareDialog: false });
-  };
-
-  publishBoard = () => {
-    this.props.publishBoard();
-  };
-
-  handleCopyLink = async () => {
-    const { intl, showNotification } = this.props;
-    try {
-      if (isAndroid()) {
-        await window.cordova.plugins.clipboard.copy(this.getBoardToShare());
-      } else {
-        await navigator.clipboard.writeText(this.getBoardToShare());
-      }
-      showNotification(intl.formatMessage(messages.copyMessage));
-    } catch (err) {
-      showNotification(intl.formatMessage(messages.failedToCopy));
-      console.log(err.message);
-    }
-  };
 
   onScannableFocus = property => () => {
     if (!this.state[property]) {
@@ -82,21 +53,9 @@ export class Navbar extends React.Component {
     }
   };
 
-  getBoardToShare = () => {
-    const { board } = this.props;
-    if (isCordova()) {
-      return 'https://app.cboard.io/board/' + board.id;
-    } else {
-      return window.location.href;
-    }
-  };
-
   render() {
     const {
       className,
-      intl,
-      board,
-      userData,
       title,
       disabled,
       isLocked,
@@ -108,10 +67,6 @@ export class Navbar extends React.Component {
       compact,
       demoMode
     } = this.props;
-
-    const isPublic = board && board.isPublic;
-    const isOwnBoard = board && board.email === userData.email;
-    const isLogged = userData && userData.name && userData.email;
 
     return (
       <div className={classNames('Navbar', className)}>
@@ -161,28 +116,11 @@ export class Navbar extends React.Component {
               <PrintBoardButton visibleLabel={compact ? "打印图板" : undefined} />
               {!isCordova() && <FullScreenButton showLabel={compact} />}
               {!demoMode && (
-                <React.Fragment>
-                  <SettingsButton
-                    component={Link}
-                    to="/settings"
-                    visibleLabel={compact ? '设置' : undefined}
-                  />
-                  <BoardShare
-                    label={intl.formatMessage(messages.share)}
-                    intl={this.props.intl}
-                    visibleLabel={compact ? "分享图板" : undefined}
-                    isPublic={isPublic}
-                    isOwnBoard={isOwnBoard}
-                    isLogged={isLogged}
-                    onShareClick={this.onShareClick}
-                    onShareClose={this.onShareClose}
-                    publishBoard={this.publishBoard}
-                    onCopyLink={this.handleCopyLink}
-                    open={this.state.openShareDialog}
-                    url={this.getBoardToShare()}
-                    fullScreen={false}
-                  />
-                </React.Fragment>
+                <SettingsButton
+                  component={Link}
+                  to="/settings"
+                  visibleLabel={compact ? '设置' : undefined}
+                />
               )}
             </React.Fragment>
           )}

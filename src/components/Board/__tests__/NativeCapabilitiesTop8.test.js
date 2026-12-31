@@ -8,12 +8,16 @@ import { PremiumFeature } from '../../PremiumFeature/PremiumFeature';
 import Board from '../Board.component';
 import BoardMenuDrawer from '../BoardMenuDrawer';
 import SymbolOutput from '../Output/SymbolOutput/SymbolOutput';
-import { BoardShare } from '../BoardShare/BoardShare.component';
-import { DefaultBoardSelector } from '../../Communicator/CommunicatorToolbar/DefaultBoardSelector/DefaultBoardSelector';
+import CommunicatorDialog, {
+  PUBLIC_BOARDS_TAB_ENABLED
+} from '../../Communicator/CommunicatorDialog/CommunicatorDialog.component';
+import { CommunicatorDialogContainer } from '../../Communicator/CommunicatorDialog/CommunicatorDialog.container';
+import { TAB_INDEXES } from '../../Communicator/CommunicatorDialog/CommunicatorDialog.constants';
 import { PrintBoardButtonContainer } from '../../UI/PrintBoardButton/PrintBoardButton.container';
 import { ThemeProvider } from '../../../providers/ThemeProvider/ThemeProvider.container';
 import { Settings } from '../../Settings/Settings.component';
 import { App } from '../../App/App.component';
+import appReducer from '../../App/App.reducer';
 
 jest.mock('ogv', () => ({ OGVLoader: { base: '' }, OGVPlayer: jest.fn() }));
 
@@ -256,8 +260,29 @@ describe('Top 8 restored Cboard native capabilities', () => {
     boardWrapper.unmount();
   });
 
-  test('5. SymbolOutput imeLayout restores LiveMode toggle and increaseOutputButtons without duplicate clear', () => {
+  test('5. SymbolOutput imeLayout keeps LiveMode off by default and enables toggle + increaseOutputButtons from /settings', () => {
     const onSwitchLiveMode = jest.fn();
+    const defaultWrapper = mount(
+      <SymbolOutput
+        imeLayout
+        intl={intlMock}
+        symbols={[]}
+        navigationSettings={{ liveMode: false }}
+        isLiveMode={false}
+        increaseOutputButtons={false}
+        onSwitchLiveMode={onSwitchLiveMode}
+        onBackspaceClick={jest.fn()}
+        onClearClick={jest.fn()}
+        onRemoveClick={() => jest.fn()}
+        onWriteSymbol={() => jest.fn()}
+      />
+    );
+    expect(defaultWrapper.find('[data-testid="ime-live-mode-toggle"]')).toHaveLength(0);
+    defaultWrapper.find('button[aria-label="更多句子操作"]').simulate('click');
+    defaultWrapper.update();
+    expect(defaultWrapper.find('[data-testid="ime-sheet-live-mode-toggle"]')).toHaveLength(0);
+    defaultWrapper.unmount();
+
     const wrapper = mount(
       <SymbolOutput
         imeLayout
@@ -362,66 +387,86 @@ describe('Top 8 restored Cboard native capabilities', () => {
     wrapper.unmount();
   });
 
-  test('8. BoardShare removes overseas social icons while keeping copy link/native share, and DefaultBoardSelector works', async () => {
-    const onCopyLink = jest.fn();
-    const nativeShareMock = jest.fn().mockResolvedValue(undefined);
-    const prevShare = navigator.share;
-    Object.defineProperty(navigator, 'share', {
-      value: nativeShareMock,
-      configurable: true
-    });
+  test('8. 2027-01-01 decisions: hides public boards tab, removes DefaultBoardSelector/BoardShare entries, and keeps advanced defaults off', async () => {
+    // #5, #6, #8: defaults off in App.reducer
+    const defaultAppState = appReducer(undefined, { type: '@@INIT' });
+    expect(defaultAppState.navigationSettings.liveMode).toBe(false);
+    expect(defaultAppState.displaySettings.darkThemeActive).toBe(false);
+    expect(defaultAppState.displaySettings.hideOutputActive).toBe(false);
 
-    try {
-      const shareWrapper = mount(
-        <BoardShare
-          open
-          hideTrigger
-          label="分享图板"
-          url="https://example.com/board/root"
-          intl={intlMock}
-          isLogged={true}
-          isPublic={true}
-          isOwnBoard={true}
-          onShareClick={jest.fn()}
-          onShareClose={jest.fn()}
-          publishBoard={jest.fn()}
-          onCopyLink={onCopyLink}
-        />
-      );
-      const html = shareWrapper.html();
-      expect(html).not.toMatch(/Facebook|Twitter|Whatsapp|Reddit/i);
-      shareWrapper.find('[data-testid="board-share-copy-link"]').first().simulate('click');
-      expect(onCopyLink).toHaveBeenCalledTimes(1);
-      await shareWrapper.find('[data-testid="board-share-native"]').first().prop('onClick')();
-      expect(nativeShareMock).toHaveBeenCalledWith(
-        expect.objectContaining({ url: 'https://example.com/board/root' })
-      );
-      shareWrapper.unmount();
-    } finally {
-      Object.defineProperty(navigator, 'share', {
-        value: prevShare,
-        configurable: true
-      });
-    }
-
-    const changeDefaultBoard = jest.fn();
-    const onClose = jest.fn();
-    const selectorWrapper = shallow(
-      <DefaultBoardSelector
+    // #8: hideOutputActive defaults to visible output bar and hides when enabled
+    const defaultBoard = shallow(
+      <Board
         intl={intlMock}
-        hideTrigger
-        open
-        isDark={false}
-        changeDefaultBoard={changeDefaultBoard}
-        onClose={onClose}
+        board={{ id: 'root', name: '首页', tiles: [] }}
+        boards={[{ id: 'root', name: '首页', tiles: [] }]}
+        isLocked={false}
       />
     );
-    expect(selectorWrapper.find('.default__boards__selector')).toHaveLength(0);
-    selectorWrapper.find('DefaultBoardsGallery').prop('onOptionClick')('picSeePal');
-    selectorWrapper.update();
-    const confirmBtn = selectorWrapper.findWhere(n => n.prop('autoFocus') === true);
-    confirmBtn.simulate('click');
-    expect(changeDefaultBoard).toHaveBeenCalledWith('picSeePal');
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(defaultBoard.find('.Board__output.Board__zoneB').hasClass('hidden')).toBe(false);
+    // #2 & #3: Board edit bar & drawer props do not expose DefaultBoardSelector or BoardShare
+    expect(defaultBoard.find('[data-testid="editbar-share-board-btn"]')).toHaveLength(0);
+    expect(defaultBoard.find(BoardMenuDrawer).prop('onOpenDefaultBoardSelector')).toBeUndefined();
+    expect(defaultBoard.find(BoardMenuDrawer).prop('onOpenBoardShare')).toBeUndefined();
+    defaultBoard.setProps({
+      displaySettings: { uiSize: 'Standard', labelPosition: 'Below', hideOutputActive: true }
+    });
+    expect(defaultBoard.find('.Board__output.Board__zoneB').hasClass('hidden')).toBe(true);
+    defaultBoard.unmount();
+
+    // #1, #2, #3: Drawer exposes only my boards manager without public library / template selector / board share
+    const drawerWrapper = mount(
+      <MemoryRouter>
+        <BoardMenuDrawer
+          open
+          onClose={jest.fn()}
+          onSelectGallery={jest.fn()}
+          onOpenCommunicatorDialog={jest.fn()}
+        />
+      </MemoryRouter>
+    );
+    expect(drawerWrapper.find('[data-testid="drawer-manage-boards-btn"]').text()).toContain('管理我的多图板集');
+    expect(drawerWrapper.find('[data-testid="drawer-manage-boards-btn"]').text()).not.toContain('公开图板库');
+    expect(drawerWrapper.find('[data-testid="drawer-default-board-selector-btn"]')).toHaveLength(0);
+    expect(drawerWrapper.find('[data-testid="drawer-share-board-btn"]')).toHaveLength(0);
+    drawerWrapper.unmount();
+
+    // #1: CommunicatorDialog hides public boards tab by default while preserving container architecture
+    expect(PUBLIC_BOARDS_TAB_ENABLED).toBe(false);
+    const dialogWrapper = shallow(
+      <CommunicatorDialog
+        open
+        intl={intlMock}
+        userData={{ authToken: 'token' }}
+        communicator={{ id: 'c1', rootBoard: 'root', boards: ['root'] }}
+        communicatorTour={{}}
+        addOrRemoveBoard={jest.fn()}
+        deleteMyBoard={jest.fn()}
+        updateMyBoard={jest.fn()}
+        copyBoard={jest.fn()}
+        setRootBoard={jest.fn()}
+        publishBoard={jest.fn()}
+        boardReport={jest.fn()}
+        showNotification={jest.fn()}
+        disableTour={jest.fn()}
+      />
+    );
+    expect(dialogWrapper.find('#CommunicatorDialog__PublicBoardsBtn')).toHaveLength(0);
+    expect(dialogWrapper.find('#CommunicatorDialog__BoardBtn')).toHaveLength(1);
+    expect(dialogWrapper.find('#CommunicatorDialog__AllMyBoardsBtn')).toHaveLength(1);
+
+    const container = new CommunicatorDialogContainer({
+      communicatorBoards: [{ id: 'root', name: '首页', tiles: [] }],
+      availableBoards: [{ id: 'root', name: '首页', tiles: [] }],
+      currentCommunicator: { id: 'c1', boards: ['root'] },
+      userData: {},
+      intl: intlMock,
+      showNotification: jest.fn()
+    });
+    container.setState = jest.fn();
+    await container.onTabChange({}, TAB_INDEXES.PUBLIC_BOARDS);
+    expect(container.setState).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selectedTab: TAB_INDEXES.COMMUNICATOR_BOARDS })
+    );
   });
 });

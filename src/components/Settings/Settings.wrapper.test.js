@@ -96,4 +96,23 @@ describe('Settings wrapper', () => {
     expect(rootRoute.prop('exact')).toBe(true);
     expect(rootRoute.prop('path')).toBeUndefined();
   });
+
+  test.each(['language', 'symbols'])(
+    'redirects excluded /settings/%s route back to /settings',
+    async segment => {
+      let wrapper;
+      await act(async () => {
+        wrapper = mount(
+          <MemoryRouter initialEntries={[`/settings/${segment}`]}>
+            <Route path="/settings" component={SettingsWrapper} />
+          </MemoryRouter>
+        );
+      });
+      wrapper.update();
+      expect(wrapper.find('Language')).toHaveLength(0);
+      expect(wrapper.find('Symbols')).toHaveLength(0);
+      expect(wrapper.find('Settings')).toHaveLength(1);
+      wrapper.unmount();
+    }
+  );
 });

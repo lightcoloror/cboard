@@ -120,20 +120,25 @@ describe('CommunicatorDialog tests', () => {
     expect(tree).toMatchSnapshot();
     let tabsBar = wrapper.find('.CommunicatorDialog__tabs');
 
-    // First tab is active (tabs value = 0)
-    expect(selectedTab).toBe(0);
-    expect(tabsBar.children().get(selectedTab).props.className).toBe('active');
+    // Public boards tab is hidden by default; only communicator & my boards tabs render
+    expect(wrapper.find('#CommunicatorDialog__PublicBoardsBtn')).toHaveLength(0);
+    expect(tabsBar.children()).toHaveLength(2);
+    expect(selectedTab).toBe(TAB_INDEXES.COMMUNICATOR_BOARDS);
+    expect(
+      wrapper.find('#CommunicatorDialog__BoardBtn').prop('className')
+    ).toBe('active');
 
-    tabsBar.simulate('change', {}, TAB_INDEXES.PUBLIC_BOARDS);
-    expect(selectedTab).toBe(TAB_INDEXES.PUBLIC_BOARDS);
+    tabsBar.simulate('change', {}, TAB_INDEXES.MY_BOARDS);
+    expect(selectedTab).toBe(TAB_INDEXES.MY_BOARDS);
     // Mount with new tab selected
     wrapper = shallow(
       <CommunicatorDialog {...COMPONENT_PROPS} selectedTab={selectedTab} />
     );
     tree = toJson(wrapper);
     expect(tree).toMatchSnapshot();
-    tabsBar = wrapper.find('.CommunicatorDialog__tabs');
-    expect(tabsBar.children().get(selectedTab).props.className).toBe('active');
+    expect(
+      wrapper.find('#CommunicatorDialog__AllMyBoardsBtn').prop('className')
+    ).toBe('active');
   });
 
   test('loading behavior', () => {
@@ -148,8 +153,8 @@ describe('CommunicatorDialog tests', () => {
     expect(tree).toMatchSnapshot();
     let tabsBar = wrapper.find('.CommunicatorDialog__tabs');
 
-    tabsBar.simulate('change', {}, TAB_INDEXES.PUBLIC_BOARDS);
-    expect(selectedTab).toBe(TAB_INDEXES.PUBLIC_BOARDS);
+    tabsBar.simulate('change', {}, TAB_INDEXES.MY_BOARDS);
+    expect(selectedTab).toBe(TAB_INDEXES.MY_BOARDS);
 
     expect(wrapper.find('.CommunicatorDialog__spinner').length).toBe(0);
 
@@ -164,5 +169,19 @@ describe('CommunicatorDialog tests', () => {
     tree = toJson(wrapper);
     expect(tree).toMatchSnapshot();
     expect(wrapper.find('.CommunicatorDialog__spinner').length).toBe(1);
+  });
+
+  test('preserves public boards tab architecture when explicitly enabled', () => {
+    const wrapper = shallow(
+      <CommunicatorDialog
+        {...COMPONENT_PROPS}
+        selectedTab={TAB_INDEXES.PUBLIC_BOARDS}
+        showPublicBoardsTab
+      />
+    );
+    expect(wrapper.find('#CommunicatorDialog__PublicBoardsBtn')).toHaveLength(1);
+    expect(
+      wrapper.find('#CommunicatorDialog__PublicBoardsBtn').prop('className')
+    ).toBe('active');
   });
 });

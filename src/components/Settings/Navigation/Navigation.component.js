@@ -81,18 +81,6 @@ class Navigation extends React.Component {
     this.setState({ pinCode: value });
   };
 
-  toggleShareShow = () => {
-    this.setState({
-      shareShowActive: !this.state.shareShowActive
-    });
-  };
-
-  toggleRemoveOutput = () => {
-    this.setState({
-      removeOutputActive: !this.state.removeOutputActive
-    });
-  };
-
   toggleVocalizeFolders = () => {
     this.setState({
       vocalizeFolders: !this.state.vocalizeFolders
@@ -236,42 +224,6 @@ class Navigation extends React.Component {
                 />
                 <ListItemSecondaryAction className="Display__Options">
                   {this.renderNavigationButtonsLocationSelect()}
-                </ListItemSecondaryAction>
-              </ListItem>
-              <Divider />
-              <ListItem>
-                <ListItemText
-                  className="Display__ListItemText"
-                  primary={<FormattedMessage {...messages.shareShow} />}
-                  secondary={
-                    <FormattedMessage {...messages.shareShowSecondary} />
-                  }
-                />
-                <ListItemSecondaryAction>
-                  <Switch
-                    checked={this.state.shareShowActive}
-                    onChange={this.toggleShareShow}
-                    value="active"
-                    color="secondary"
-                  />
-                </ListItemSecondaryAction>
-              </ListItem>
-              <Divider />
-              <ListItem>
-                <ListItemText
-                  className="Navigation__ListItemText"
-                  primary={<FormattedMessage {...messages.outputRemove} />}
-                  secondary={
-                    <FormattedMessage {...messages.outputRemoveSecondary} />
-                  }
-                />
-                <ListItemSecondaryAction>
-                  <Switch
-                    checked={this.state.removeOutputActive}
-                    onChange={this.toggleRemoveOutput}
-                    value="active"
-                    color="secondary"
-                  />
                 </ListItemSecondaryAction>
               </ListItem>
               <Divider />

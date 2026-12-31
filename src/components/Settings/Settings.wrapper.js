@@ -5,7 +5,6 @@ import { legacyServicesEnabled } from '../../legacyServices';
 import Settings from './Settings.container';
 import People from './People';
 import Subscribe from './Subscribe';
-import Language from './Language';
 import Speech from './Speech';
 import Export from './Export';
 import Import from './Import';
@@ -14,7 +13,6 @@ import About from './About';
 import Scanning from './Scanning';
 import Navigation from './Navigation';
 import Help from './Help';
-import Symbols from './Symbols';
 import CommunicationSupport from './CommunicationSupport';
 import Tuyujia from './Tuyujia';
 import ReleaseChannelSettings from './Tuyujia/ReleaseChannel.component';
@@ -36,7 +34,10 @@ const SettingsWrapper = ({ match }) => (
           )
         }
       />
-      <Route path={`${match.url}/language`} component={Language} />
+      <Route
+        path={`${match.url}/language`}
+        render={() => <Redirect to="/settings" />}
+      />
       <Route path={`${match.url}/speech`} component={Speech} />
       <Route path={`${match.url}/export`} component={Export} />
       <Route path={`${match.url}/import`} component={Import} />
@@ -45,7 +46,10 @@ const SettingsWrapper = ({ match }) => (
       <Route path={`${match.url}/help`} component={Help} />
       <Route path={`${match.url}/scanning`} component={Scanning} />
       <Route path={`${match.url}/navigation`} component={Navigation} />
-      <Route path={`${match.url}/symbols`} component={Symbols} />
+      <Route
+        path={`${match.url}/symbols`}
+        render={() => <Redirect to="/settings" />}
+      />
       <Route exact path={RELEASE_SETTINGS_PATH} component={ReleaseChannelSettings} />
       <Route
         path={`${match.url}/${COMMUNICATION_SUPPORT_ROUTE_SEGMENTS.default}`}

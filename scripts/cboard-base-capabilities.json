@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "auditSource": "outputs/tyj-wave27/cboard-upstream-capability-parity-audit-20261231.md",
   "baselineCommits": ["e3ab39f2", "c6fc62b4"],
-  "updatedAt": "2026-12-31",
+  "updatedAt": "2027-01-01",
   "expectedAuditRefs": [
     "tier1-01",
     "tier1-02",
@@ -43,9 +43,11 @@
     {
       "id": "communicator_dialog_multi_board",
       "auditRef": "tier1-01",
-      "name": "多图板集管理与完整切换（CommunicatorDialog + 去 8 板截断）",
+      "name": "我的多图板集管理与完整切换（CommunicatorDialog + 去 8 板截断；公开图板库 Tab 暂缓隐藏）",
       "status": "required_reachable",
       "priority": "P0",
+      "decision_date": "2027-01-01",
+      "decision_note": "用户 2027-01-01 拍板（#1）：公开图板库前端入口/Tab 暂缓隐藏，仅保留「我的多图板集」管理，保留底层组件/逻辑以便后续审图后按需开启。",
       "entryPoints": [
         "BoardMenuDrawer[data-testid=drawer-manage-boards-btn]",
         "Board.component -> <CommunicatorDialog>"
@@ -79,7 +81,31 @@
           "type": "match",
           "file": "src/components/Board/BoardMenuDrawer.js",
           "pattern": "data-testid=[\"']drawer-manage-boards-btn[\"']",
-          "message": "BoardMenuDrawer 缺少管理全部图板入口按钮"
+          "message": "BoardMenuDrawer 缺少管理我的多图板集入口按钮"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Board/BoardMenuDrawer.js",
+          "pattern": "公开图板库",
+          "message": "暂缓隐藏能力回流：BoardMenuDrawer 重新暴露了公开图板库入口文案"
+        },
+        {
+          "type": "match",
+          "file": "src/components/Communicator/CommunicatorDialog/CommunicatorDialog.component.js",
+          "pattern": "export\\s+const\\s+PUBLIC_BOARDS_TAB_ENABLED\\s*=\\s*false\\s*;",
+          "message": "暂缓隐藏能力回流：CommunicatorDialog 必须默认关闭 PUBLIC_BOARDS_TAB_ENABLED"
+        },
+        {
+          "type": "match",
+          "file": "src/components/Communicator/CommunicatorDialog/CommunicatorDialog.component.js",
+          "pattern": "\\{showPublicBoardsTab\\s*&&\\s*\\([\\s\\S]{0,420}id=[\"']CommunicatorDialog__PublicBoardsBtn[\"']",
+          "message": "暂缓隐藏能力回流：公开图板库 Tab 未受 showPublicBoardsTab 门控"
+        },
+        {
+          "type": "match",
+          "file": "src/components/Communicator/CommunicatorDialog/CommunicatorDialog.container.js",
+          "pattern": "async\\s+copyBoard\\(",
+          "message": "CommunicatorDialog.container 需保留底层 copyBoard 逻辑以便后续审图后开启"
         },
         {
           "type": "fn_body_not_match",
@@ -194,21 +220,44 @@
     {
       "id": "live_mode_typing",
       "auditRef": "tier1-04",
-      "name": "实时打字混排朗读（LiveMode 开关与 live 输入卡）",
+      "name": "实时打字混排朗读（LiveMode 仅放 /settings 高级设置，默认关闭不占主输出栏）",
       "status": "required_reachable",
       "priority": "P0",
+      "decision_date": "2027-01-01",
+      "decision_note": "用户 2027-01-01 拍板（#5）：受 /settings/navigation 高级设置开关控制，默认关闭不占主输出栏，开启后生效。",
       "entryPoints": [
-        "/settings/navigation -> liveMode",
-        "SymbolOutput[data-testid=ime-live-mode-toggle]",
-        "SymbolOutput[data-testid=ime-sheet-live-mode-toggle]"
+        "/settings/navigation -> liveMode (default false)",
+        "SymbolOutput[data-testid=ime-live-mode-toggle] (when enabled)",
+        "SymbolOutput[data-testid=ime-sheet-live-mode-toggle] (when enabled)"
       ],
       "files": [
+        "src/components/App/App.reducer.js",
+        "src/components/Board/Board.reducer.js",
+        "src/components/Board/BoardMenuDrawer.js",
         "src/components/Settings/Navigation/Navigation.component.js",
         "src/components/Board/Output/Output.container.js",
         "src/components/Board/Output/SymbolOutput/SymbolOutput.js",
         "src/components/Board/Symbol/Symbol.js"
       ],
       "assertions": [
+        {
+          "type": "match",
+          "file": "src/components/App/App.reducer.js",
+          "pattern": "\\bliveMode:\\s*false\\b",
+          "message": "App.reducer 中 navigationSettings.liveMode 必须默认关闭（false）"
+        },
+        {
+          "type": "match",
+          "file": "src/components/Board/Board.reducer.js",
+          "pattern": "\\bisLiveMode:\\s*false\\b",
+          "message": "Board.reducer 中 isLiveMode 必须默认关闭（false）"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Board/BoardMenuDrawer.js",
+          "pattern": "\\bliveMode\\b|\\bisLiveMode\\b",
+          "message": "LiveMode 仅放 /settings 高级设置，禁止暴露在侧边抽屉主菜单"
+        },
         {
           "type": "match",
           "file": "src/components/Settings/Navigation/Navigation.component.js",
@@ -226,6 +275,12 @@
           "file": "src/components/Board/Output/Output.container.js",
           "pattern": "onSwitchLiveMode=\\{this\\.handleSwitchLiveMode\\}",
           "message": "Output.container 未向 SymbolOutput 透传 onSwitchLiveMode"
+        },
+        {
+          "type": "match",
+          "file": "src/components/Board/Output/SymbolOutput/SymbolOutput.js",
+          "pattern": "const\\s+showLiveModeToggle\\s*=\\s*Boolean\\([\\s\\S]{0,120}navigationSettings\\.liveMode",
+          "message": "SymbolOutput 未按 navigationSettings.liveMode 门控实时打字主输出栏入口"
         },
         {
           "type": "match",
@@ -290,15 +345,19 @@
     {
       "id": "dark_theme_is_dark_sync",
       "auditRef": "tier1-06",
-      "name": "暗黑主题（darkThemeActive / .is-dark）全链路同步",
+      "name": "暗黑主题（darkThemeActive / .is-dark 仅放 /settings 高级显示设置，默认浅色 d765e3e2）",
       "status": "required_reachable",
       "priority": "P1",
+      "decision_date": "2027-01-01",
+      "decision_note": "用户 2027-01-01 拍板（#6）：仅保留在 /settings/display 高级显示设置中，默认关闭，严守默认浅色 d765e3e2。",
       "entryPoints": [
-        "/settings/display -> darkThemeActive",
+        "/settings/display -> darkThemeActive (default false)",
         "ThemeProvider -> html.is-dark",
         "Board.css & SymbolOutput.css .is-dark"
       ],
       "files": [
+        "src/components/App/App.reducer.js",
+        "src/components/Board/BoardMenuDrawer.js",
         "src/components/Settings/Display/Display.component.js",
         "src/providers/ThemeProvider/ThemeProvider.container.js",
         "src/components/App/App.component.js",
@@ -306,6 +365,18 @@
         "src/components/Board/Output/SymbolOutput/SymbolOutput.css"
       ],
       "assertions": [
+        {
+          "type": "match",
+          "file": "src/components/App/App.reducer.js",
+          "pattern": "\\bdarkThemeActive:\\s*false\\b",
+          "message": "App.reducer 中 displaySettings.darkThemeActive 必须默认关闭（false，严守浅色 d765e3e2）"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Board/BoardMenuDrawer.js",
+          "pattern": "\\bdarkThemeActive\\b|toggleDarkTheme|onToggleDark",
+          "message": "暗黑模式仅放 /settings 高级显示设置，禁止在侧边抽屉暴露开关"
+        },
         {
           "type": "match",
           "file": "src/components/Settings/Display/Display.component.js",
@@ -347,91 +418,68 @@
     {
       "id": "board_share_domestic",
       "auditRef": "tier1-07",
-      "name": "图板分享与公开/取消公开（BoardShare 保留公开、复制链接与系统分享）",
-      "status": "required_reachable",
-      "priority": "P1",
-      "entryPoints": [
-        "BoardMenuDrawer[data-testid=drawer-share-board-btn]",
-        "Board__editingExtraActions[data-testid=editbar-share-board-btn]",
-        "Board.component -> <BoardShare>"
-      ],
+      "name": "图板公开链接分享入口（BoardShare，彻底剔除 UI 入口防 P03 私图外泄）",
+      "status": "intentionally_excluded",
+      "priority": "excluded",
+      "decision_reason": "用户 2027-01-01 拍板（#3）：彻底移除 BoardShare 公开图板链接分享 UI 入口，防止患者私人图板与个人隐私图片通过公开链接外泄（P03 红线）。",
+      "decision_date": "2027-01-01",
       "files": [
-        "src/components/Board/BoardShare/BoardShare.component.js",
         "src/components/Board/Board.component.js",
-        "src/components/Board/BoardMenuDrawer.js"
+        "src/components/Board/BoardMenuDrawer.js",
+        "src/components/Board/Navbar/Navbar.js"
       ],
       "assertions": [
         {
-          "type": "match",
-          "file": "src/components/Board/BoardShare/BoardShare.component.js",
-          "pattern": "data-testid=[\"']board-share-publish-btn[\"']",
-          "message": "BoardShare 缺少公开/取消公开按钮"
-        },
-        {
-          "type": "match",
-          "file": "src/components/Board/BoardShare/BoardShare.component.js",
-          "pattern": "data-testid=[\"']board-share-copy-link[\"']",
-          "message": "BoardShare 缺少复制链接按钮"
-        },
-        {
-          "type": "match",
-          "file": "src/components/Board/BoardShare/BoardShare.component.js",
-          "pattern": "navigator\\.share",
-          "message": "BoardShare 缺少浏览器原生系统分享（navigator.share）"
-        },
-        {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/Board/Board.component.js",
-          "pattern": "<BoardShare\\b[\\s\\S]{0,900}onCopyLink=\\{this\\.handleCopyBoardShareLink\\}",
-          "message": "Board.component 未挂载脱离死链的 <BoardShare>"
+          "pattern": "<BoardShare\\b|from\\s+['\"]\\.\\/BoardShare['\"]|editbar-share-board-btn|shareBoardDialogOpen",
+          "message": "已取舍能力回流：Board.component 重新挂载了 BoardShare 公开图板分享入口"
         },
         {
-          "type": "match",
-          "file": "src/components/Board/Board.component.js",
-          "pattern": "data-testid=[\"']editbar-share-board-btn[\"']",
-          "message": "Board.component 解锁编辑条缺少分享图板按钮"
-        },
-        {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/Board/BoardMenuDrawer.js",
-          "pattern": "data-testid=[\"']drawer-share-board-btn[\"']",
-          "message": "BoardMenuDrawer 缺少分享当前图板入口"
+          "pattern": "drawer-share-board-btn|onOpenBoardShare",
+          "message": "已取舍能力回流：BoardMenuDrawer 重新暴露了 BoardShare 分享图板入口"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Board/Navbar/Navbar.js",
+          "pattern": "<BoardShare\\b|from\\s+['\"]\\.\\.\\/BoardShare['\"]",
+          "message": "已取舍能力回流：Navbar 重新挂载了 BoardShare 分享入口"
         }
       ]
     },
     {
       "id": "default_board_selector",
       "auditRef": "tier1-08",
-      "name": "默认首板模板切换（DefaultBoardSelector：Classic / Advanced / PicSeePal）",
-      "status": "required_reachable",
-      "priority": "P1",
-      "entryPoints": [
-        "BoardMenuDrawer[data-testid=drawer-default-board-selector-btn]",
-        "Board.component -> <DefaultBoardSelector>"
-      ],
+      "name": "欧美儿童默认模板选择器（DefaultBoardSelector：Classic / Advanced / PicSeePal）",
+      "status": "intentionally_excluded",
+      "priority": "excluded",
+      "decision_reason": "用户 2027-01-01 拍板（#2）：移除欧美儿童默认首板模板选择器入口，避免与图语家中文成人照护默认图板体系冲突并误导患者与家属。",
+      "decision_date": "2027-01-01",
       "files": [
-        "src/components/Communicator/CommunicatorToolbar/DefaultBoardSelector/DefaultBoardSelector.js",
         "src/components/Board/Board.component.js",
-        "src/components/Board/BoardMenuDrawer.js"
+        "src/components/Board/BoardMenuDrawer.js",
+        "src/components/Communicator/CommunicatorToolbar/CommunicatorToolbar.component.js"
       ],
       "assertions": [
         {
-          "type": "match",
-          "file": "src/components/Communicator/CommunicatorToolbar/DefaultBoardSelector/DefaultBoardSelector.js",
-          "pattern": "changeDefaultBoard[\\s\\S]{0,200}hideTrigger",
-          "message": "DefaultBoardSelector 缺少受控打开或 changeDefaultBoard 接入"
-        },
-        {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/Board/Board.component.js",
-          "pattern": "<DefaultBoardSelector\\b[\\s\\S]{0,280}changeDefaultBoard=\\{this\\.props\\.changeDefaultBoard\\}",
-          "message": "Board.component 未挂载 <DefaultBoardSelector>"
+          "pattern": "<DefaultBoardSelector\\b|DefaultBoardSelector|onOpenDefaultBoardSelector|defaultBoardSelectorOpen",
+          "message": "已取舍能力回流：Board.component 重新挂载了 DefaultBoardSelector 欧美模板选择器"
         },
         {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/Board/BoardMenuDrawer.js",
-          "pattern": "data-testid=[\"']drawer-default-board-selector-btn[\"']",
-          "message": "BoardMenuDrawer 缺少切换默认首板模板入口"
+          "pattern": "drawer-default-board-selector-btn|onOpenDefaultBoardSelector",
+          "message": "已取舍能力回流：BoardMenuDrawer 重新暴露了默认首页模板选择器入口"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Communicator/CommunicatorToolbar/CommunicatorToolbar.component.js",
+          "pattern": "<DefaultBoardSelector\\b|DefaultBoardSelector",
+          "message": "已取舍能力回流：CommunicatorToolbar 重新挂载了 DefaultBoardSelector"
         }
       ]
     },
@@ -603,41 +651,39 @@
     {
       "id": "output_remove_and_share_settings",
       "auditRef": "tier1-13",
-      "name": "独立删卡 × 模式（removeOutputActive）与输出栏直出分享（shareShowActive）",
-      "status": "required_reachable",
-      "priority": "P2",
-      "entryPoints": [
-        "/settings/navigation -> removeOutputActive / shareShowActive",
-        "SymbolOutput.js"
-      ],
+      "name": "Navigation 无效空开关（removeOutputActive 与 shareShowActive；保留主屏大热区删卡与更多→复制/分享此句）",
+      "status": "intentionally_excluded",
+      "priority": "excluded",
+      "decision_reason": "用户 2027-01-01 拍板（#7）：IME 主屏已常驻大热区删卡与「更多→复制/分享此句」，从 Navigation 设置清除无效空开关 removeOutputActive 与 shareShowActive，避免误导用户。",
+      "decision_date": "2027-01-01",
       "files": [
         "src/components/Settings/Navigation/Navigation.component.js",
         "src/components/Board/Output/SymbolOutput/SymbolOutput.js"
       ],
       "assertions": [
         {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/Settings/Navigation/Navigation.component.js",
-          "pattern": "\\bremoveOutputActive\\b",
-          "message": "Navigation 设置缺少 removeOutputActive"
+          "pattern": "\\bremoveOutputActive\\b|toggleRemoveOutput",
+          "message": "已取舍能力回流：Navigation 设置重新出现无效空开关 removeOutputActive"
         },
         {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/Settings/Navigation/Navigation.component.js",
-          "pattern": "\\bshareShowActive\\b",
-          "message": "Navigation 设置缺少 shareShowActive"
+          "pattern": "\\bshareShowActive\\b|toggleShareShow",
+          "message": "已取舍能力回流：Navigation 设置重新出现无效空开关 shareShowActive"
         },
         {
           "type": "match",
           "file": "src/components/Board/Output/SymbolOutput/SymbolOutput.js",
-          "pattern": "navigationSettings\\.removeOutputActive",
-          "message": "SymbolOutput 丢失 removeOutputActive 逻辑"
+          "pattern": "handleTokenDelete\\s*=\\s*\\(\\)\\s*=>",
+          "message": "SymbolOutput 丢失主屏大热区删卡能力（handleTokenDelete）"
         },
         {
           "type": "match",
           "file": "src/components/Board/Output/SymbolOutput/SymbolOutput.js",
-          "pattern": "navigationSettings\\.shareShowActive",
-          "message": "SymbolOutput 丢失 shareShowActive 逻辑"
+          "pattern": "handleImeShare\\s*=\\s*async\\s*\\(\\)\\s*=>",
+          "message": "SymbolOutput 丢失「更多→复制/分享此句」能力（handleImeShare）"
         }
       ]
     },
@@ -823,16 +869,19 @@
     {
       "id": "speech_pitch_voice_cloud",
       "auditRef": "tier2-04",
-      "name": "语音音调（pitch）、语速（rate）、音色选择与云端朗读（/settings/speech）",
+      "name": "语音音调（pitch）、语速（rate）、本机音色选择与云端朗读（/settings/speech；剔除前端 ElevenLabs API Key 表单）",
       "status": "required_reachable",
       "priority": "P1",
+      "decision_date": "2027-01-01",
+      "decision_note": "用户 2027-01-01 拍板（#9）：保留本机音色/音调/语速调节，从语音设置彻底移除前端手填 ElevenLabs API Key 表单。",
       "entryPoints": [
         "/settings/speech"
       ],
       "files": [
         "src/components/Settings/Settings.wrapper.js",
         "src/components/Settings/Settings.component.js",
-        "src/components/Settings/Speech/Speech.component.js"
+        "src/components/Settings/Speech/Speech.component.js",
+        "src/components/Settings/Speech/Speech.container.js"
       ],
       "assertions": [
         {
@@ -852,6 +901,18 @@
           "file": "src/components/Settings/Speech/Speech.component.js",
           "pattern": "\\bpitch\\b[\\s\\S]*\\brate\\b|\\brate\\b[\\s\\S]*\\bpitch\\b",
           "message": "Speech 设置缺少 pitch 或 rate 控制"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Settings/Speech/Speech.component.js",
+          "pattern": "elevenlabs-api-key|ApiKeyTextField|elevenlabs\\.io|handleUpdateElevenLabsApiKey",
+          "message": "已取舍能力回流：Speech.component 重新出现前端手填 ElevenLabs API Key 表单"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Settings/Speech/Speech.container.js",
+          "pattern": "elevenLabsApiKeyInput|validateElevenLabsApiKey|handleUpdateElevenLabsApiKey",
+          "message": "已取舍能力回流：Speech.container 重新暴露 ElevenLabs API Key 前端表单逻辑"
         }
       ]
     },
@@ -988,18 +1049,34 @@
     {
       "id": "hide_output_active",
       "auditRef": "tier2-07",
-      "name": "隐藏输出栏控制（hideOutputActive）",
+      "name": "隐藏输出栏控制（hideOutputActive 仅放 /settings 高级显示设置，默认关闭保持空态常驻）",
       "status": "required_reachable",
       "priority": "P2",
+      "decision_date": "2027-01-01",
+      "decision_note": "用户 2027-01-01 拍板（#8）：保留在 /settings/display 高级显示设置中，默认关闭=保持输出栏空态常驻，开启后生效。",
       "entryPoints": [
-        "/settings/display -> hideOutputActive",
+        "/settings/display -> hideOutputActive (default false)",
         "Board.component -> displaySettings.hideOutputActive"
       ],
       "files": [
+        "src/components/App/App.reducer.js",
+        "src/components/Board/BoardMenuDrawer.js",
         "src/components/Settings/Display/Display.component.js",
         "src/components/Board/Board.component.js"
       ],
       "assertions": [
+        {
+          "type": "match",
+          "file": "src/components/App/App.reducer.js",
+          "pattern": "\\bhideOutputActive:\\s*false\\b",
+          "message": "App.reducer 中 displaySettings.hideOutputActive 必须默认关闭（false，保持输出栏空态常驻）"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Board/BoardMenuDrawer.js",
+          "pattern": "\\bhideOutputActive\\b",
+          "message": "隐藏输出栏仅放 /settings 高级显示设置，禁止在侧边抽屉暴露开关"
+        },
         {
           "type": "match",
           "file": "src/components/Settings/Display/Display.component.js",
@@ -1017,43 +1094,52 @@
     {
       "id": "language_and_offline_symbols",
       "auditRef": "tier2-08",
-      "name": "多语言界面切换（Language）与离线 ARASAAC 符号库下载（Symbols）",
-      "status": "required_reachable",
-      "priority": "P2",
-      "entryPoints": [
-        "/settings/language",
-        "/settings/symbols"
-      ],
+      "name": "多语言界面切换（Language）与 ARASAAC 海外离线符号库下载（Symbols）",
+      "status": "intentionally_excluded",
+      "priority": "excluded",
+      "decision_reason": "用户 2027-01-01 拍板（#4）：移除多语言与 ARASAAC 海外离线包设置入口，图语家面向中文照护且随包内嵌离线图库，禁止暴露海外下载与语言误切入口。",
+      "decision_date": "2027-01-01",
       "files": [
         "src/components/Settings/Settings.wrapper.js",
         "src/components/Settings/Settings.component.js",
-        "src/components/Settings/Language/Language.component.js",
-        "src/components/Settings/Symbols/Symbols.component.js"
+        "src/components/App/App.component.js"
       ],
       "assertions": [
         {
-          "type": "match",
-          "file": "src/components/Settings/Settings.wrapper.js",
-          "pattern": "path=\\{`\\$\\{match\\.url\\}/language`\\}\\s+component=\\{Language\\}",
-          "message": "Settings.wrapper 缺少 /settings/language 路由"
-        },
-        {
-          "type": "match",
-          "file": "src/components/Settings/Settings.wrapper.js",
-          "pattern": "path=\\{`\\$\\{match\\.url\\}/symbols`\\}\\s+component=\\{Symbols\\}",
-          "message": "Settings.wrapper 缺少 /settings/symbols 路由"
-        },
-        {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/Settings/Settings.component.js",
           "pattern": "url:\\s*['\"]/settings/language['\"]",
-          "message": "Settings 列表缺少 /settings/language 入口"
+          "message": "已取舍能力回流：Settings 列表重新暴露 /settings/language 入口"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Settings/Settings.component.js",
+          "pattern": "url:\\s*['\"]/settings/symbols['\"]",
+          "message": "已取舍能力回流：Settings 列表重新暴露 /settings/symbols 入口"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Settings/Settings.wrapper.js",
+          "pattern": "component=\\{Language\\}|component=\\{Symbols\\}",
+          "message": "已取舍能力回流：Settings.wrapper 重新挂载了 Language 或 Symbols 路由组件"
         },
         {
           "type": "match",
-          "file": "src/components/Settings/Settings.component.js",
-          "pattern": "url:\\s*['\"]/settings/symbols['\"]",
-          "message": "Settings 列表缺少 /settings/symbols 入口"
+          "file": "src/components/Settings/Settings.wrapper.js",
+          "pattern": "path=\\{`\\$\\{match\\.url\\}/language`\\}[\\s\\S]{0,120}<Redirect\\s+to=[\"']/settings[\"']\\s*/>",
+          "message": "Settings.wrapper 未将 /settings/language 重定向回 /settings"
+        },
+        {
+          "type": "match",
+          "file": "src/components/Settings/Settings.wrapper.js",
+          "pattern": "path=\\{`\\$\\{match\\.url\\}/symbols`\\}[\\s\\S]{0,120}<Redirect\\s+to=[\"']/settings[\"']\\s*/>",
+          "message": "Settings.wrapper 未将 /settings/symbols 重定向回 /settings"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/App/App.component.js",
+          "pattern": "/settings/language",
+          "message": "已取舍能力回流：App.component 仍保留 /settings/language 重定向"
         }
       ]
     },
@@ -1310,11 +1396,11 @@
     {
       "id": "guest_welcome_wall_and_overseas_oauth",
       "auditRef": "tier3-05",
-      "name": "访客首屏强制欢迎/登录墙 & 云试用态境外 OAuth（Google/Facebook/Apple）",
+      "name": "访客首屏强制欢迎/登录墙 & 全环境彻底禁用境外 OAuth（Google/Facebook/Apple）",
       "status": "intentionally_excluded",
       "priority": "excluded",
-      "decision_reason": "失语老人与急诊家属必须 0 障碍直达沟通图板，严禁首屏登录墙阻断；境外 OAuth 在国内不可用。",
-      "decision_date": "2026-12-31",
+      "decision_reason": "用户 2027-01-01 拍板（#10）：失语老人与急诊家属必须 0 障碍直达沟通图板，严禁首屏登录墙阻断；全环境彻底禁用 Google/Facebook/Apple 境外 OAuth 登录按钮（不仅限云试用态）。",
+      "decision_date": "2027-01-01",
       "files": [
         "src/components/App/App.component.js",
         "src/components/WelcomeScreen/WelcomeScreen.container.js"
@@ -1333,10 +1419,10 @@
           "message": "已取舍能力防回流失效：访客访问 / 时不再直接进入 BoardContainer"
         },
         {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/WelcomeScreen/WelcomeScreen.container.js",
-          "pattern": "\\{!cloudTrialEnabled\\s*&&\\s*\\([\\s\\S]{0,220}<GoogleLoginButton\\b",
-          "message": "已取舍能力回流：云试用态不再隐藏境外三方 OAuth 登录按钮"
+          "pattern": "GoogleLoginButton|FacebookLoginButton|AppleLoginButton|react-social-login-buttons|handleGoogleLoginClick|handleFacebookLoginClick|handleAppleLoginClick",
+          "message": "已取舍能力回流：WelcomeScreen 重新引入了境外三方 OAuth 登录按钮或处理逻辑"
         }
       ]
     },

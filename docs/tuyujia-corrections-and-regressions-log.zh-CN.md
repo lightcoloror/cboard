@@ -291,6 +291,16 @@
 - **正确规范**：收敛为**紧急九格（3×3）**，移出「我要喝水」「我要上厕所」「请安静」；固定前 8 项为 ① 我呼吸困难、② 帮帮我、③ 我很痛、④ 请叫医生、⑤ 停下来、⑥ 请叫家人、⑦ 我不舒服、⑧ 我害怕（同步补齐离线语音与 `manifest.emergency`）；新增第 9 项**场景/家属自定义槽**（默认居家「快打 120，请帮我叫救护车」、医院「请叫护士，帮我吸痰」或家属自定义短句），配置项直接整合进统一 `/settings`「家庭照护」分区本地持久化（遵循 R-026/R-027 演示模式隔离，禁平行设置抽屉），严守 `d765e3e2` 配色（R-025）与置顶项网格去重（R-036）。
 - **必补防回归测试**：`emergencyCommunication.test.js`、`EmergencyCommunicationDialog.component.test.js`、`EmergencyCustomSlotSettings.component.test.js`、`Settings.component.test.js` 与 `scripts/release-gate.cjs` 覆盖 9 项清单顺序、移出项断言、第 9 格默认/医院/自定义 `/settings` 持久化、演示隔离及置顶去重不退化。
 
+### R-038 · 2027-01-01 · Cboard 基座能力 10 项最终拍板与 34 项白名单门禁收敛（P0）
+
+- **踩坑现象**：首轮基座能力复原将部分欧美模板、私图外泄高危公开链接分享、多语言/ARASAAC 海外离线包、前端手填 ElevenLabs API Key、境外 OAuth 按钮与 Navigation 无效空开关一并暴露在前端，且公开图板库入口尚未审图即直出，可能触发 P03 私图外泄、误触改板或国内不可达外链。来源：用户 2027-01-01 最终拍板（基于 `c4c020b7`）。
+- **精确根因**：基座复原阶段优先保证全量可达，尚未按图语家临床照护场景与合规边界完成二次裁剪与高级设置分级。
+- **正确规范**：按 2027-01-01 拍板执行 10 项基座取舍并写入 `scripts/cboard-base-capabilities.json`（全量 34 项更新为 **必留可达 21 项 + 明确取舍 13 项**，`decision_date: "2027-01-01"`）：
+  1. **仅放 `/settings` 高级设置（3 项，默认关闭不扰主屏）**：`#5` LiveMode 实时打字（`/settings/navigation`，`liveMode: false` 默认不占主输出栏）、`#6` 暗黑模式（`/settings/display`，`darkThemeActive: false` 严守浅色 `d765e3e2`）、`#8` 隐藏输出栏开关（`/settings/display`，`hideOutputActive: false` 保持空态常驻）。
+  2. **暂缓隐藏、保留架构可能性（1 项）**：`#1` 公开图板库隐藏前端入口/Tab（`PUBLIC_BOARDS_TAB_ENABLED = false`，抽屉仅保留「管理我的多图板集」），保留 `CommunicatorDialog` 底层组件与 `copyBoard` 逻辑以便后续审图后按需开启。
+  3. **彻底剔除 UI 入口 / 清无效空开关（6 项）**：`#2` 移除 `DefaultBoardSelector` 欧美模板选择器入口、`#3` 移除 `BoardShare` 公开图板链接分享入口（防 P03 私图外泄）、`#4` 移除 `/settings/language` 与 `/settings/symbols` 入口并路由重定向回 `/settings`、`#7` 保留主屏大热区删卡与「更多→复制/分享此句」并从 `Navigation` 清除无效空开关 `removeOutputActive`/`shareShowActive`、`#9` 从语音设置移除前端手填 ElevenLabs API Key 表单（保留本机音色/音调/语速）、`#10` 全环境彻底禁用 Google/Facebook/Apple 境外 OAuth 登录按钮与处理逻辑。
+- **必补防回归测试**：`NativeCapabilitiesTop8.test.js`、`Settings.component.test.js`、`Settings.wrapper.test.js`、`Navigation.test.js`、`Speech.component.test.js`、`WelcomeScreen.test.js`、`CommunicatorDialog.test.js`、`CommunicatorToolbar.test.js` 与 `scripts/verify-predeploy.test.cjs`（15 项含 10 项拍板防回流故障注入）、`npm run verify:predeploy`（11/11 PASS）与 `npm run verify:release-gate:beta`（GO）。
+
 ## 新增纠错条目模板
 
 将新条目追加到所涉模块，使用未占用的编号。注明决策日期、证据位置、适用版本及仍待核的根因。

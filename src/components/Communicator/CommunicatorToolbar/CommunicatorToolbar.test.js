@@ -132,4 +132,10 @@ describe('Communicator tests', () => {
     secondBoardOption.props.onClick();
     expect(switchBoardsCount).toBe(2);
   });
+
+  test('omits removed DefaultBoardSelector entry', () => {
+    const wrapper = shallow(<CommunicatorToolbar {...COMPONENT_PROPS} />);
+    expect(wrapper.find('InjectIntl(DefaultBoardSelector)')).toHaveLength(0);
+    expect(wrapper.find('DefaultBoardSelector')).toHaveLength(0);
+  });
 });

@@ -13,9 +13,7 @@ import {
   changeElevenLabsStability,
   changeElevenLabsSimilarity,
   changeElevenLabsStyle,
-  resetElevenLabsSettings,
-  changeElevenLabsApiKey,
-  getVoices
+  resetElevenLabsSettings
 } from '../../../providers/SpeechProvider/SpeechProvider.actions';
 import Speech from './Speech.component';
 import messages from './Speech.messages';
@@ -25,7 +23,6 @@ import {
   EMPTY_VOICES,
   ELEVEN_LABS
 } from '../../../providers/SpeechProvider/SpeechProvider.constants';
-import { validateApiKeyFormat } from '../../../providers/SpeechProvider/engine/elevenlabs';
 import tts, { getSpeechAccount } from '../../../providers/SpeechProvider/tts';
 
 export class SpeechContainer extends Component {
@@ -53,84 +50,7 @@ export class SpeechContainer extends Component {
   state = {
     selectedVoiceIndex: 0,
     isVoiceOpen: false,
-    anchorEl: undefined,
-    elevenLabsApiKeyInput: '',
-    elevenLabsConnected: false,
-    elevenLabsValidating: false,
-    elevenLabsConnectionError: null
-  };
-
-  componentDidMount() {
-    const { elevenLabsApiKey } = this.props;
-    if (elevenLabsApiKey) {
-      this.setState({ elevenLabsApiKeyInput: elevenLabsApiKey });
-    }
-  }
-
-  componentDidUpdate(prevProps) {
-    const { elevenLabsApiKey } = this.props;
-    if (
-      elevenLabsApiKey !== prevProps.elevenLabsApiKey &&
-      elevenLabsApiKey !== this.state.elevenLabsApiKeyInput
-    ) {
-      this.setState({ elevenLabsApiKeyInput: elevenLabsApiKey || '' });
-    }
-  }
-
-  validateElevenLabsApiKey = debounce(async apiKey => {
-    const { changeElevenLabsApiKey, getVoices } = this.props;
-
-    if (!apiKey) {
-      tts.initElevenLabsInstance(null);
-      this.setState({
-        elevenLabsConnected: false,
-        elevenLabsValidating: false,
-        elevenLabsConnectionError: null
-      });
-      changeElevenLabsApiKey(null);
-      await this.updateSettings('elevenLabsApiKey', null);
-      getVoices();
-      return;
-    }
-
-    if (!validateApiKeyFormat(apiKey)) {
-      this.setState({
-        elevenLabsConnected: false,
-        elevenLabsValidating: false,
-        elevenLabsConnectionError: 'INVALID_FORMAT'
-      });
-      return;
-    }
-
-    this.setState({
-      elevenLabsValidating: true,
-      elevenLabsConnectionError: null
-    });
-
-    tts.initElevenLabsInstance(apiKey);
-    const result = await tts.testElevenLabsConnection();
-
-    if (result.isValid) {
-      this.setState({
-        elevenLabsConnected: true,
-        elevenLabsValidating: false,
-        elevenLabsConnectionError: null
-      });
-      changeElevenLabsApiKey(apiKey);
-      await this.updateSettings('elevenLabsApiKey', apiKey);
-      getVoices();
-    } else {
-      this.setState({
-        elevenLabsConnected: false,
-        elevenLabsValidating: false,
-        elevenLabsConnectionError: result.error
-      });
-    }
-  }, 500);
-
-  handleUpdateElevenLabsApiKey = apiKey => {
-    this.setState({ elevenLabsApiKeyInput: apiKey || '' });
-    this.validateElevenLabsApiKey(apiKey);
+    anchorEl: undefined
   };
 
   speakSample = debounce(() => {
@@ -162,15 +82,13 @@ export class SpeechContainer extends Component {
         speech: {
           options: { voiceURI, pitch, rate },
           elevenLabsVoiceSettings
-        },
-        elevenLabsApiKey
+        }
       } = this.props;
 
       const speech = {
         voiceURI,
         pitch,
         rate,
-        elevenLabsApiKey,
         elevenLabsVoiceSettings,
         [property]: value
       };
@@ -325,8 +243,6 @@ export class SpeechContainer extends Component {
         rate={rate}
         voice={voice}
         elevenLabsSettings={elevenLabsSettings}
-        elevenLabsApiKey={this.state.elevenLabsApiKeyInput}
-        handleUpdateElevenLabsApiKey={this.handleUpdateElevenLabsApiKey}
       />
     );
   }
@@ -337,8 +253,7 @@ const mapStateToProps = state => ({
   cloudSpeechAccountId: getSpeechAccount(state.app?.userData).accountId,
   voices: state.speech.voices,
   speech: state.speech,
-  isConnected: state.app.isConnected,
-  elevenLabsApiKey: state.speech.elevenLabsApiKey
+  isConnected: state.app.isConnected
 });
 
 const mapDispatchToProps = {
@@ -350,9 +265,7 @@ const mapDispatchToProps = {
   changeElevenLabsSimilarity,
   changeElevenLabsStyle,
   resetElevenLabsSettings,
-  changeElevenLabsApiKey,
-  speak,
-  getVoices
+  speak
 };
 
 const EnhancedSpeechContainer = injectIntl(SpeechContainer);

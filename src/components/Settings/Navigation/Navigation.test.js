@@ -70,8 +70,6 @@ describe('Navigation tests', () => {
     switch1.simulate('change');
     const switch2 = wrapper.find('WithStyles(ForwardRef(Switch))').at(2);
     switch2.simulate('change');
-    const switch3 = wrapper.find('WithStyles(ForwardRef(Switch))').at(3);
-    switch3.simulate('change');
 
     const newState = wrapper.state();
 
@@ -79,11 +77,21 @@ describe('Navigation tests', () => {
     expect(state.bigScrollButtonsActive).not.toBe(
       newState.bigScrollButtonsActive
     );
-    expect(state.shareShowActive).not.toBe(newState.shareShowActive);
-    expect(state.removeOutputActive).not.toBe(newState.removeOutputActive);
+    expect(state.quickUnlockActive).not.toBe(newState.quickUnlockActive);
+    expect(newState.shareShowActive).toBe(state.shareShowActive);
+    expect(newState.removeOutputActive).toBe(state.removeOutputActive);
 
     tree = toJson(wrapper);
     expect(tree).toMatchSnapshot();
+  });
+
+  test('omits removed shareShowActive and removeOutputActive switches while keeping liveMode toggle', () => {
+    const wrapper = shallow(<Navigation {...COMPONENT_PROPS} />).dive();
+    const instance = wrapper.instance();
+
+    expect(instance.toggleShareShow).toBeUndefined();
+    expect(instance.toggleRemoveOutput).toBeUndefined();
+    expect(typeof instance.toggleLiveMode).toBe('function');
   });
   test('switch behavior', () => {
     const wrapper = shallow(<Navigation {...COMPONENT_PROPS} />).dive();

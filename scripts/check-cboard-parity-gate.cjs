@@ -260,6 +260,12 @@ function validateManifestSchema(manifest) {
       requiredCount += 1;
       assert(Array.isArray(cap.entryPoints) && cap.entryPoints.length > 0,
         `必留能力 ${cap.id} 必须登记非空 entryPoints`);
+      if (cap.decision_date !== undefined) {
+        assert(
+          typeof cap.decision_date === 'string' && ISO_DATE_RE.test(cap.decision_date),
+          `必留能力 ${cap.id} 若登记 decision_date 必须为 YYYY-MM-DD 格式`
+        );
+      }
     } else {
       excludedCount += 1;
       assert(

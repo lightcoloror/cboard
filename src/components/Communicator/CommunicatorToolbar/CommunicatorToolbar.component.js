@@ -18,7 +18,6 @@ import FormDialog from '../../UI/FormDialog';
 import messages from './CommunicatorToolbar.messages';
 import './CommunicatorToolbar.css';
 import { isCordova } from '../../../cordova-util';
-import DefaultBoardSelector from './DefaultBoardSelector';
 import SyncButton from './SyncButton';
 
 class CommunicatorToolbar extends React.Component {
@@ -109,9 +108,7 @@ class CommunicatorToolbar extends React.Component {
       className,
       boards,
       isSelecting,
-      openCommunicatorDialog,
-      isDark,
-      changeDefaultBoard
+      openCommunicatorDialog
     } = this.props;
 
     return (
@@ -209,10 +206,6 @@ class CommunicatorToolbar extends React.Component {
             </div>
           )}
           {this.props.isLoggedIn && <SyncButton />}
-          <DefaultBoardSelector
-            isDarkMode={isDark}
-            changeDefaultBoard={changeDefaultBoard}
-          />
         </div>
       </div>
     );

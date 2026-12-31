@@ -300,21 +300,38 @@ test('gate ⑬ catches missing emergency fallback SVG and hidden confused badge'
   );
 });
 
-test('cboard base capability parity gate passes all 34 items (25 required + 9 excluded) on live workspace', () => {
+test('cboard base capability parity gate passes all 34 items (21 required + 13 excluded) on live workspace', () => {
   const { checkCboardParityGate, loadManifest } = require('./check-cboard-parity-gate.cjs');
   const manifest = loadManifest();
+  assert.equal(manifest.updatedAt, '2027-01-01');
   assert.equal(manifest.capabilities.length, 34);
   assert.equal(
     manifest.capabilities.filter(item => item.status === 'required_reachable').length,
-    25
+    21
   );
   assert.equal(
     manifest.capabilities.filter(item => item.status === 'intentionally_excluded').length,
-    9
+    13
   );
+  for (const id of [
+    'communicator_dialog_multi_board',
+    'live_mode_typing',
+    'dark_theme_is_dark_sync',
+    'board_share_domestic',
+    'default_board_selector',
+    'output_remove_and_share_settings',
+    'speech_pitch_voice_cloud',
+    'hide_output_active',
+    'language_and_offline_symbols',
+    'guest_welcome_wall_and_overseas_oauth'
+  ]) {
+    const cap = manifest.capabilities.find(item => item.id === id);
+    assert(cap, `白名单缺少 2027-01-01 拍板条目：${id}`);
+    assert.equal(cap.decision_date, '2027-01-01', `${id} 必须登记 decision_date: 2027-01-01`);
+  }
   assert.match(
     checkCboardParityGate(),
-    /全量 34 项登记（必留可达 25 项 \+ 明确取舍 9 项），\d+ 条机械校验全部通过，零遗漏零回流/
+    /全量 34 项登记（必留可达 21 项 \+ 明确取舍 13 项），\d+ 条机械校验全部通过，零遗漏零回流/
   );
 });
 
@@ -414,4 +431,90 @@ test('cboard parity gate catches injected regressions across layout, top-8 capab
       ),
     root => assert.throws(() => checkCboardParityGate(root), /layout-e3ab39f2:multi_aspect_full_width_responsive_layout/)
   );
+
+  // 8. Re-enable hidden public boards tab (#1)
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Communicator/CommunicatorDialog/CommunicatorDialog.component.js', text =>
+        text.replace('export const PUBLIC_BOARDS_TAB_ENABLED = false;', 'export const PUBLIC_BOARDS_TAB_ENABLED = true;')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier1-01:communicator_dialog_multi_board/)
+  );
+
+  // 9. Re-introduce DefaultBoardSelector entry (#2)
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Board/BoardMenuDrawer.js', text =>
+        text.replace('data-testid="drawer-manage-boards-btn"', 'data-testid="drawer-manage-boards-btn" data-leak="drawer-default-board-selector-btn"')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier1-08:default_board_selector/)
+  );
+
+  // 10. Re-introduce BoardShare entry (#3)
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Board/Board.component.js', text =>
+        text.replace('data-testid="editbar-print-board-btn"', 'data-testid="editbar-print-board-btn" data-leak="editbar-share-board-btn"')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier1-07:board_share_domestic/)
+  );
+
+  // 11. Re-introduce /settings/language or /settings/symbols (#4)
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Settings/Settings.component.js', text =>
+        text.replace("url: '/settings/speech'", "url: '/settings/speech' }, { url: '/settings/language'")
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier2-08:language_and_offline_symbols/)
+  );
+
+  // 12. Re-introduce no-op removeOutputActive / shareShowActive toggles in Navigation (#7)
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Settings/Navigation/Navigation.component.js', text =>
+        text.replace('toggleQuickUnlock = () => {', 'toggleRemoveOutput = () => {};\n  toggleQuickUnlock = () => {')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier1-13:output_remove_and_share_settings/)
+  );
+
+  // 13. Re-introduce ElevenLabs API Key input in Speech settings (#9)
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Settings/Speech/Speech.component.js', text =>
+        text.replace('className="Speech"', 'className="Speech" data-leak="elevenlabs-api-key"')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier2-04:speech_pitch_voice_cloud/)
+  );
+
+  // 14. Re-introduce overseas OAuth button in WelcomeScreen (#10)
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/WelcomeScreen/WelcomeScreen.container.js', text =>
+        "import { GoogleLoginButton } from 'react-social-login-buttons';\n" + text
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier3-05:guest_welcome_wall_and_overseas_oauth/)
+  );
+
+  // 15. Flip advanced-settings-only defaults (#5 LiveMode, #6 DarkMode, #8 HideOutput) to true
+  for (const [field, expectedRef] of [
+    ['liveMode', /tier1-04:live_mode_typing/],
+    ['darkThemeActive', /tier1-06:dark_theme_is_dark_sync/],
+    ['hideOutputActive', /tier2-07:hide_output_active/]
+  ]) {
+    withMutatedWorkspace(
+      trackedFiles,
+      root =>
+        patchFile(root, 'src/components/App/App.reducer.js', text =>
+          text.replace(`${field}: false`, `${field}: true`)
+        ),
+      root => assert.throws(() => checkCboardParityGate(root), expectedRef)
+    );
+  }
 });

@@ -27,7 +27,8 @@ const propTypes = {
   communicatorTour: PropTypes.object.isRequired,
   selectedTab: PropTypes.number,
   disableTour: PropTypes.func.isRequired,
-  intl: intlShape.isRequired
+  intl: intlShape.isRequired,
+  showPublicBoardsTab: PropTypes.bool
 };
 
 const joyrideStyles = {
@@ -45,7 +46,8 @@ function CommunicatorDialogTour({
   communicatorTour,
   selectedTab,
   disableTour,
-  intl
+  intl,
+  showPublicBoardsTab = false
 }) {
   const commBoardsHelpSteps = [
     {
@@ -72,15 +74,19 @@ function CommunicatorDialogTour({
         </div>
       )
     },
-    {
-      hideCloseButton: true,
-      target: '#CommunicatorDialog__PublicBoardsBtn',
-      content: (
-        <div>
-          <FormattedMessage {...messages.walkthroughPublicBoards} />
-        </div>
-      )
-    },
+    ...(showPublicBoardsTab
+      ? [
+          {
+            hideCloseButton: true,
+            target: '#CommunicatorDialog__PublicBoardsBtn',
+            content: (
+              <div>
+                <FormattedMessage {...messages.walkthroughPublicBoards} />
+              </div>
+            )
+          }
+        ]
+      : []),
     {
       hideCloseButton: true,
       target: '#CommunicatorDialog__AllMyBoardsBtn',
@@ -365,7 +371,8 @@ function CommunicatorDialogTour({
   ];
   return (
     <div>
-      {selectedTab === TAB_INDEXES.PUBLIC_BOARDS &&
+      {showPublicBoardsTab &&
+        selectedTab === TAB_INDEXES.PUBLIC_BOARDS &&
         communicatorTour.isPublicBoardsEnabled && (
           <Joyride
             callback={data => {

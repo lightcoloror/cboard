@@ -10,11 +10,9 @@ import Menu from '@material-ui/core/Menu';
 import MenuItem from '@material-ui/core/MenuItem';
 import Slider from '@material-ui/core/Slider';
 import Chip from '@material-ui/core/Chip';
-import { IconButton, CircularProgress, Button } from '@material-ui/core';
-import CloudIcon from '@material-ui/icons/Cloud';
+import { Button } from '@material-ui/core';
 
 import FullScreenDialog from '../../UI/FullScreenDialog';
-import ApiKeyTextField from '../../UI/FormItems/ApiKeyTextField';
 import { isCordova } from '../../../cordova-util';
 import {
   MIN_PITCH,
@@ -60,12 +58,7 @@ const propTypes = {
   selectedVoiceIndex: PropTypes.number,
   isVoiceOpen: PropTypes.bool.isRequired,
   voice: PropTypes.object.isRequired,
-  elevenLabsSettings: PropTypes.object,
-  elevenLabsApiKey: PropTypes.string,
-  handleUpdateElevenLabsApiKey: PropTypes.func,
-  elevenLabsConnected: PropTypes.bool,
-  elevenLabsValidating: PropTypes.bool,
-  elevenLabsConnectionError: PropTypes.string
+  elevenLabsSettings: PropTypes.object
 };
 
 const styles = theme => ({
@@ -78,15 +71,6 @@ const styles = theme => ({
     [theme.breakpoints.up('sm')]: {
       flex: '0 0 50%',
       minWidth: '430px'
-    }
-  },
-  apiKeyInput: {
-    width: '200px',
-    [theme.breakpoints.up('sm')]: {
-      width: '300px'
-    },
-    '& .MuiTextField-root': {
-      width: '100%'
     }
   }
 });
@@ -125,12 +109,7 @@ const Speech = ({
   selectedVoiceIndex,
   isVoiceOpen,
   voice,
-  elevenLabsSettings,
-  elevenLabsApiKey,
-  handleUpdateElevenLabsApiKey,
-  elevenLabsConnected,
-  elevenLabsValidating,
-  elevenLabsConnectionError
+  elevenLabsSettings
 }) => (
   <div className="Speech">
     <FullScreenDialog
@@ -323,86 +302,6 @@ const Speech = ({
             </>
           )}
         </List>
-      </Paper>
-      <Paper style={{ marginTop: 10 }}>
-        <List>
-          <ListItem>
-            <ListItemText
-              primary={<FormattedMessage {...messages.elevenLabsApiKey} />}
-              secondary={
-                <FormattedMessage {...messages.elevenLabsApiKeyDescription} />
-              }
-            />
-            <div>
-              <div
-                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-              >
-                <div className={classes.apiKeyInput}>
-                  <ApiKeyTextField
-                    label=""
-                    name="elevenlabs-api-key"
-                    value={elevenLabsApiKey || ''}
-                    onChange={e => {
-                      handleUpdateElevenLabsApiKey(e.target.value || null);
-                    }}
-                    placeholder="sk-..."
-                    error={!!elevenLabsConnectionError}
-                  />
-                </div>
-                <IconButton disabled>
-                  {elevenLabsValidating ? (
-                    <CircularProgress size={20} />
-                  ) : (
-                    <CloudIcon
-                      color={elevenLabsConnected ? 'primary' : 'disabled'}
-                    />
-                  )}
-                </IconButton>
-              </div>
-              {elevenLabsConnectionError === 'INVALID_FORMAT' && (
-                <div style={{ color: '#f44336' }}>
-                  <FormattedMessage {...messages.elevenLabsApiKeyInvalid} />
-                </div>
-              )}
-              {elevenLabsConnectionError === 'UNAUTHORIZED' && (
-                <div style={{ color: '#f44336' }}>
-                  <FormattedMessage
-                    {...messages.elevenLabsApiKeyUnauthorized}
-                  />
-                </div>
-              )}
-              {elevenLabsConnectionError &&
-                elevenLabsConnectionError !== 'UNAUTHORIZED' &&
-                elevenLabsConnectionError !== 'INVALID_FORMAT' && (
-                  <div style={{ color: '#f44336' }}>
-                    <FormattedMessage {...messages.elevenLabsTestError} />
-                  </div>
-                )}
-              {elevenLabsConnected && (
-                <div style={{ color: '#1976d2' }}>
-                  <FormattedMessage {...messages.elevenLabsTestSuccess} />
-                </div>
-              )}
-            </div>
-          </ListItem>
-        </List>
-        <div className="Speech__HelpText">
-          <FormattedMessage
-            {...messages.elevenLabsApiKeyHelp}
-            values={{
-              elevenLabsLink: (
-                <a
-                  href="https://elevenlabs.io"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: '#1976d2', textDecoration: 'none' }}
-                >
-                  elevenlabs.io
-                </a>
-              )
-            }}
-          />
-        </div>
       </Paper>
       {langVoices.length && (
         <Menu

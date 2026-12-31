@@ -1,4 +1,5 @@
 import React from 'react';
+import { shallow } from 'enzyme';
 import { shallowMatchSnapshot } from '../../../common/test_utils';
 import Speech from './Speech.component';
 
@@ -54,5 +55,25 @@ jest.mock('./Speech.messages', () => {
 describe('Speech tests', () => {
   test('default renderer', () => {
     shallowMatchSnapshot(<Speech isVoiceOpen={false} voice={{}} />);
+  });
+
+  test('removes frontend ElevenLabs API Key form while keeping local voice, pitch, and rate controls', () => {
+    const intl = { formatMessage: msg => msg?.defaultMessage || '' };
+    const wrapper = shallow(
+      <Speech
+        intl={intl}
+        isVoiceOpen={false}
+        langVoices={[]}
+        voice={{ name: '中文女声', voiceSource: 'local' }}
+        pitch={1}
+        rate={1}
+      />
+    ).dive();
+
+    expect(wrapper.find('[name="elevenlabs-api-key"]')).toHaveLength(0);
+    expect(wrapper.find('a[href="https://elevenlabs.io"]')).toHaveLength(0);
+    expect(wrapper.find('[aria-label="Voice"]')).toHaveLength(1);
+    expect(wrapper.find('[aria-label="Pitch"]')).toHaveLength(1);
+    expect(wrapper.find('[aria-label="Rate"]')).toHaveLength(1);
   });
 });

@@ -128,11 +128,6 @@ export class App extends Component {
               <Route path="/reset/:userid/:url" component={ChangePassword} />
               <Route path="/login/:type/callback" component={OAuthLogin} />
               <Redirect exact from="/board" to="/" />
-              {isDownloadingLang && (
-                <Route exact path={'/'}>
-                  <Redirect to={'/settings/language'} />
-                </Route>
-              )}
               <Route
                 exact
                 path={['/native-board', '/native-board/:id']}

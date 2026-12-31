@@ -169,4 +169,22 @@ describe('Settings component', () => {
     expect(accountEntry.secondary).toBe('照护者 · 138****8000');
     expect(accountEntry.secondary).not.toContain('13800138000');
   });
+
+  test('omits language and overseas ARASAAC symbols entries from settings sections', () => {
+    const wrapper = shallow(<Settings {...COMPONENT_PROPS} />);
+    const allUrls = wrapper
+      .find('SettingsSection')
+      .reduce(
+        (acc, section) =>
+          acc.concat((section.prop('settings') || []).map(item => item.url)),
+        []
+      )
+      .filter(Boolean);
+
+    expect(allUrls).not.toContain('/settings/language');
+    expect(allUrls).not.toContain('/settings/symbols');
+    expect(allUrls).toContain('/settings/display');
+    expect(allUrls).toContain('/settings/navigation');
+    expect(allUrls).toContain('/settings/speech');
+  });
 });

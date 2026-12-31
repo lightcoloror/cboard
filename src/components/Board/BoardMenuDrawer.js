@@ -102,9 +102,7 @@ export default function BoardMenuDrawer({
   onToggleLock,
   onToggleBoardEdit,
   onOpenCommunicatorDialog,
-  onOpenDefaultBoardSelector,
   onOpenPrintBoard,
-  onOpenBoardShare,
   careReturnPath,
   isDark,
   preferences,
@@ -406,27 +404,9 @@ export default function BoardMenuDrawer({
               >
                 <span className="ExpressImeDrawerRow__lead">
                   <ExpressImeIcon kind="folder" size={20} />
-                  <span>管理全部图板 / 公开图板库</span>
+                  <span>管理我的多图板集</span>
                 </span>
                 <small>增删改与设首页</small>
-              </button>
-            )}
-            {onOpenDefaultBoardSelector && (
-              <button
-                type="button"
-                className="ExpressImeDrawerRow"
-                data-testid="drawer-default-board-selector-btn"
-                disabled={updateInProgress}
-                onClick={() => {
-                  closeAll();
-                  onOpenDefaultBoardSelector();
-                }}
-              >
-                <span className="ExpressImeDrawerRow__lead">
-                  <ExpressImeIcon kind="galleryGrid" size={20} />
-                  <span>切换默认首页模板</span>
-                </span>
-                <small>Classic / Advanced / PicSeePal</small>
               </button>
             )}
 
@@ -772,24 +752,6 @@ export default function BoardMenuDrawer({
                   <span>打印当前图板（PDF）</span>
                 </span>
                 <small>一键生成纸质备份</small>
-              </button>
-            )}
-            {!demoMode && onOpenBoardShare && (
-              <button
-                type="button"
-                className="ExpressImeDrawerRow"
-                data-testid="drawer-share-board-btn"
-                disabled={updateInProgress}
-                onClick={() => {
-                  closeAll();
-                  onOpenBoardShare();
-                }}
-              >
-                <span className="ExpressImeDrawerRow__lead">
-                  <ExpressImeIcon kind="shareUp" size={20} />
-                  <span>分享当前图板</span>
-                </span>
-                <small>公开与复制链接</small>
               </button>
             )}
             <button
@@ -1260,9 +1222,7 @@ BoardMenuDrawer.propTypes = {
   onToggleLock: PropTypes.func,
   onToggleBoardEdit: PropTypes.func,
   onOpenCommunicatorDialog: PropTypes.func,
-  onOpenDefaultBoardSelector: PropTypes.func,
   onOpenPrintBoard: PropTypes.func,
-  onOpenBoardShare: PropTypes.func,
   careReturnPath: PropTypes.string,
   isDark: PropTypes.bool,
   preferences: PropTypes.object,
@@ -1329,9 +1289,7 @@ BoardMenuDrawer.defaultProps = {
   onToggleLock: null,
   onToggleBoardEdit: null,
   onOpenCommunicatorDialog: null,
-  onOpenDefaultBoardSelector: null,
   onOpenPrintBoard: null,
-  onOpenBoardShare: null,
   careReturnPath: '',
   isDark: false,
   preferences: null,

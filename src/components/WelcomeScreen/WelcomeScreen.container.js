@@ -7,11 +7,6 @@ import Button from '@material-ui/core/Button';
 import Link from '@material-ui/core/Link';
 import CloseIcon from '@material-ui/icons/Close';
 import IconButton from '../UI/IconButton';
-import {
-  AppleLoginButton,
-  FacebookLoginButton,
-  GoogleLoginButton
-} from 'react-social-login-buttons';
 
 import messages from './WelcomeScreen.messages';
 import { getProductLinks } from '../../productLinks';
@@ -20,18 +15,12 @@ import Login from '../Account/Login';
 import SignUp from '../Account/SignUp';
 import ResetPassword from '../Account/ResetPassword';
 import './WelcomeScreen.css';
-import { API_URL, GOOGLE_FIREBASE_WEB_CLIENT_ID } from '../../constants';
 import {
   isCordova,
   isAndroid,
-  isElectron,
   isIOS,
   manageKeyboardEvents
 } from '../../cordova-util';
-
-const SocialBtnStyle = {
-  borderRadius: '15px'
-};
 
 // Cordova path cannot be absolute
 const backgroundImage = isCordova()
@@ -97,71 +86,6 @@ export class WelcomeScreen extends Component {
     this.setState({
       activeView: ''
     });
-  };
-
-  handleGoogleLoginClick = () => {
-    const { intl } = this.props;
-    if (isAndroid() || isIOS()) {
-      const FirebasePlugin = window.FirebasePlugin;
-      if (!FirebasePlugin?.authenticateUserWithGoogle) {
-        alert(intl.formatMessage(messages.loginErrorAndroid));
-        return;
-      }
-      FirebasePlugin.authenticateUserWithGoogle(
-        GOOGLE_FIREBASE_WEB_CLIENT_ID,
-        function(credential) {
-          window.location.hash = `#/login/googleidtoken/callback?id_token=${
-            credential.idToken
-          }`;
-        },
-        function(error) {
-          alert(intl.formatMessage(messages.loginErrorAndroid));
-          console.error('Failed to authenticate with Google: ' + error);
-        }
-      );
-    } else {
-      window.location = `${API_URL}login/google`;
-    }
-  };
-
-  handleFacebookLoginClick = () => {
-    const { intl } = this.props;
-    if (isAndroid() || isIOS()) {
-      window.facebookConnectPlugin.login(
-        ['email'],
-        function(userData) {
-          window.facebookConnectPlugin.getAccessToken(function(accesToken) {
-            window.location.hash = `#/login/facebooktoken/callback?access_token=${accesToken}`;
-          });
-        },
-        function(msg) {
-          alert(intl.formatMessage(messages.loginErrorAndroid));
-          console.log(msg);
-        }
-      );
-    } else {
-      window.location = `${API_URL}login/facebook`;
-    }
-  };
-
-  handleAppleLoginClick = () => {
-    const intl = this.props.intl;
-    if (isIOS()) {
-      window.cordova.plugins.SignInWithApple.signin(
-        { requestedScopes: [0, 1] },
-        function(succ) {
-          window.location.hash = `#/login/apple/callback?${
-            succ.authorizationCode
-          }`;
-        },
-        function(err) {
-          alert(intl.formatMessage(messages.loginErrorAndroid));
-          console.error(err);
-        }
-      );
-      return;
-    }
-    window.location = `${API_URL}login/apple-web`;
   };
 
   updateDialogStyle() {
@@ -260,41 +184,6 @@ export class WelcomeScreen extends Component {
               >
                 <FormattedMessage {...messages.signUp} />
               </Button>
-            )}
-
-            {!cloudTrialEnabled && (
-              <div className="WelcomeScreen__button WelcomeScreen__button">
-                {!isElectron() && (
-                  <GoogleLoginButton
-                    style={SocialBtnStyle}
-                    className="WelcomeScreen__button WelcomeScreen__button--google"
-                    onClick={this.handleGoogleLoginClick}
-                  >
-                    <FormattedMessage {...messages.google} />
-                  </GoogleLoginButton>
-                )}
-
-                {!isElectron() && (
-                  <FacebookLoginButton
-                    style={{ ...SocialBtnStyle, background: '#19488d', color: '#fff' }}
-                    activeStyle={{ background: '#143975' }}
-                    className="WelcomeScreen__button WelcomeScreen__button--facebook"
-                    onClick={this.handleFacebookLoginClick}
-                  >
-                    <FormattedMessage {...messages.facebook} />
-                  </FacebookLoginButton>
-                )}
-
-                {!isAndroid() && !isElectron() && (
-                  <AppleLoginButton
-                    style={SocialBtnStyle}
-                    className="WelcomeScreen__button WelcomeScreen__button--google"
-                    onClick={this.handleAppleLoginClick}
-                  >
-                    <FormattedMessage {...messages.apple} />
-                  </AppleLoginButton>
-                )}
-              </div>
             )}
 
             {cloudTrialEnabled ? (

@@ -35,17 +35,14 @@ exports[`CommunicatorDialog tests default renderer 1`] = `
           className="active"
           id="CommunicatorDialog__BoardBtn"
           label="cboard.components.CommunicatorDialog.communicatorBoards"
-        />
-        <WithStyles(ForwardRef(Tab))
-          className=""
-          id="CommunicatorDialog__PublicBoardsBtn"
-          label="cboard.components.CommunicatorDialog.allBoards"
+          value={0}
         />
         <WithStyles(ForwardRef(Tab))
           className=""
           disabled={false}
           id="CommunicatorDialog__AllMyBoardsBtn"
           label="cboard.components.CommunicatorDialog.myBoards"
+          value={2}
         />
       </WithStyles(ForwardRef(Tabs))>
       <div
@@ -87,6 +84,7 @@ exports[`CommunicatorDialog tests default renderer 1`] = `
                 }
               }
               selectedTab={0}
+              showPublicBoardsTab={false}
             />
           </div>
         </React.Fragment>
@@ -131,17 +129,14 @@ exports[`CommunicatorDialog tests loading behavior 1`] = `
           className="active"
           id="CommunicatorDialog__BoardBtn"
           label="cboard.components.CommunicatorDialog.communicatorBoards"
-        />
-        <WithStyles(ForwardRef(Tab))
-          className=""
-          id="CommunicatorDialog__PublicBoardsBtn"
-          label="cboard.components.CommunicatorDialog.allBoards"
+          value={0}
         />
         <WithStyles(ForwardRef(Tab))
           className=""
           disabled={false}
           id="CommunicatorDialog__AllMyBoardsBtn"
           label="cboard.components.CommunicatorDialog.myBoards"
+          value={2}
         />
       </WithStyles(ForwardRef(Tabs))>
       <div
@@ -180,6 +175,7 @@ exports[`CommunicatorDialog tests loading behavior 1`] = `
               }
             }
             selectedTab={0}
+            showPublicBoardsTab={false}
           />
         </div>
       </div>
@@ -216,24 +212,21 @@ exports[`CommunicatorDialog tests loading behavior 2`] = `
         fixed="top"
         onChange={[Function]}
         scrollButtons="off"
-        value={1}
+        value={2}
         variant="scrollable"
       >
         <WithStyles(ForwardRef(Tab))
           className=""
           id="CommunicatorDialog__BoardBtn"
           label="cboard.components.CommunicatorDialog.communicatorBoards"
+          value={0}
         />
         <WithStyles(ForwardRef(Tab))
           className="active"
-          id="CommunicatorDialog__PublicBoardsBtn"
-          label="cboard.components.CommunicatorDialog.allBoards"
-        />
-        <WithStyles(ForwardRef(Tab))
-          className=""
           disabled={false}
           id="CommunicatorDialog__AllMyBoardsBtn"
           label="cboard.components.CommunicatorDialog.myBoards"
+          value={2}
         />
       </WithStyles(ForwardRef(Tabs))>
       <div
@@ -285,17 +278,14 @@ exports[`CommunicatorDialog tests tabs behavior 1`] = `
           className="active"
           id="CommunicatorDialog__BoardBtn"
           label="cboard.components.CommunicatorDialog.communicatorBoards"
-        />
-        <WithStyles(ForwardRef(Tab))
-          className=""
-          id="CommunicatorDialog__PublicBoardsBtn"
-          label="cboard.components.CommunicatorDialog.allBoards"
+          value={0}
         />
         <WithStyles(ForwardRef(Tab))
           className=""
           disabled={false}
           id="CommunicatorDialog__AllMyBoardsBtn"
           label="cboard.components.CommunicatorDialog.myBoards"
+          value={2}
         />
       </WithStyles(ForwardRef(Tabs))>
       <div
@@ -334,6 +324,7 @@ exports[`CommunicatorDialog tests tabs behavior 1`] = `
               }
             }
             selectedTab={0}
+            showPublicBoardsTab={false}
           />
         </div>
       </div>
@@ -370,24 +361,21 @@ exports[`CommunicatorDialog tests tabs behavior 2`] = `
         fixed="top"
         onChange={[Function]}
         scrollButtons="off"
-        value={1}
+        value={2}
         variant="scrollable"
       >
         <WithStyles(ForwardRef(Tab))
           className=""
           id="CommunicatorDialog__BoardBtn"
           label="cboard.components.CommunicatorDialog.communicatorBoards"
+          value={0}
         />
         <WithStyles(ForwardRef(Tab))
           className="active"
-          id="CommunicatorDialog__PublicBoardsBtn"
-          label="cboard.components.CommunicatorDialog.allBoards"
-        />
-        <WithStyles(ForwardRef(Tab))
-          className=""
           disabled={false}
           id="CommunicatorDialog__AllMyBoardsBtn"
           label="cboard.components.CommunicatorDialog.myBoards"
+          value={2}
         />
       </WithStyles(ForwardRef(Tabs))>
       <div
@@ -411,7 +399,8 @@ exports[`CommunicatorDialog tests tabs behavior 2`] = `
                 "formatMessage": [Function],
               }
             }
-            selectedTab={1}
+            selectedTab={2}
+            showPublicBoardsTab={false}
           />
         </div>
       </div>

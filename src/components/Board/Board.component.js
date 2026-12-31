@@ -19,11 +19,8 @@ import Symbol from './Symbol';
 import OutputContainer from './Output';
 import Navbar from './Navbar';
 import EditToolbar from './EditToolbar';
-import BoardShare from './BoardShare';
 import PrintBoardButton from '../UI/PrintBoardButton';
 import CommunicatorDialog from '../Communicator/CommunicatorDialog';
-import DefaultBoardSelector from '../Communicator/CommunicatorToolbar/DefaultBoardSelector';
-import { isAndroid, isCordova } from '../../cordova-util';
 import Tile from './Tile';
 import EmptyBoard from './EmptyBoard';
 import { DISPLAY_SIZE_GRID_COLS } from '../Settings/Display/Display.constants';
@@ -450,9 +447,7 @@ export class Board extends Component {
       managementOpen: false,
       managementInitialTab: 'phrases',
       communicatorDialogOpen: false,
-      defaultBoardSelectorOpen: false,
       printBoardDialogOpen: false,
-      shareBoardDialogOpen: false,
       draftModalOpen: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false,
@@ -1043,9 +1038,7 @@ export class Board extends Component {
         this.state.draftModalOpen ||
         this.state.managementOpen ||
         this.state.communicatorDialogOpen ||
-        this.state.defaultBoardSelectorOpen ||
-        this.state.printBoardDialogOpen ||
-        this.state.shareBoardDialogOpen
+        this.state.printBoardDialogOpen
     );
 
   syncWakeLock = () => {
@@ -1701,49 +1694,6 @@ export class Board extends Component {
         patch.strategy === 'manual' ? '已切换为手动按键扫描' : '已切换为自动扫描',
         'check'
       );
-    }
-  };
-
-  getBoardShareUrl = () => {
-    const { board } = this.props;
-    if (!board || !board.id) {
-      return typeof window !== 'undefined' && window.location
-        ? window.location.href
-        : '';
-    }
-    if (isCordova()) {
-      return 'https://app.cboard.io/board/' + board.id;
-    }
-    if (typeof window !== 'undefined' && window.location) {
-      const origin = window.location.origin;
-      if (origin && origin !== 'null') {
-        return `${origin}/board/${encodeURIComponent(board.id)}`;
-      }
-      return window.location.href;
-    }
-    return `/board/${encodeURIComponent(board.id)}`;
-  };
-
-  handleCopyBoardShareLink = async () => {
-    const { intl, showNotification } = this.props;
-    const shareUrl = this.getBoardShareUrl();
-    try {
-      if (isAndroid() && window.cordova?.plugins?.clipboard) {
-        await window.cordova.plugins.clipboard.copy(shareUrl);
-      } else if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-      }
-      if (showNotification) {
-        showNotification(intl.formatMessage(messages.copyMessage));
-      } else {
-        this.showToast('已复制图板链接', 'check');
-      }
-    } catch (err) {
-      if (showNotification) {
-        showNotification(intl.formatMessage(messages.failedToCopy));
-      } else {
-        this.showToast('复制链接失败，请手动复制地址栏', 'warn');
-      }
     }
   };
 
@@ -4097,20 +4047,6 @@ export class Board extends Component {
                     <ExpressImeIcon kind="allCards" size={18} />
                     <span>打印图板</span>
                   </button>
-                  {!this.props.demoMode && (
-                    <button
-                      type="button"
-                      className="Board__editingExtraBtn"
-                      data-testid="editbar-share-board-btn"
-                      disabled={isSaving}
-                      onClick={() =>
-                        this.setState({ shareBoardDialogOpen: true })
-                      }
-                    >
-                      <ExpressImeIcon kind="shareUp" size={18} />
-                      <span>分享图板</span>
-                    </button>
-                  )}
                 </div>
                 {this.props.galleryUndoControl}
               </div>
@@ -4406,18 +4342,8 @@ export class Board extends Component {
             onOpenCommunicatorDialog={() =>
               this.setState({ communicatorDialogOpen: true })
             }
-            onOpenDefaultBoardSelector={
-              this.props.changeDefaultBoard
-                ? () => this.setState({ defaultBoardSelectorOpen: true })
-                : null
-            }
             onOpenPrintBoard={() =>
               this.setState({ printBoardDialogOpen: true })
-            }
-            onOpenBoardShare={
-              !this.props.demoMode
-                ? () => this.setState({ shareBoardDialogOpen: true })
-                : null
             }
             careReturnPath={this.props.careReturnPath}
             isDark={Boolean(this.props.displaySettings?.darkThemeActive)}
@@ -4442,48 +4368,12 @@ export class Board extends Component {
             />
           )}
 
-          {this.state.defaultBoardSelectorOpen && (
-            <DefaultBoardSelector
-              hideTrigger
-              open
-              onClose={() =>
-                this.setState({ defaultBoardSelectorOpen: false })
-              }
-              isDark={Boolean(this.props.displaySettings?.darkThemeActive)}
-              changeDefaultBoard={this.props.changeDefaultBoard}
-            />
-          )}
-
           {this.state.printBoardDialogOpen && (
             <PrintBoardButton
               hideTrigger
               open
               board={board}
               onClose={() => this.setState({ printBoardDialogOpen: false })}
-            />
-          )}
-
-          {this.state.shareBoardDialogOpen && !this.props.demoMode && (
-            <BoardShare
-              hideTrigger
-              open
-              label={intl.formatMessage(messages.share)}
-              intl={intl}
-              isPublic={Boolean(board && board.isPublic)}
-              isOwnBoard={Boolean(
-                board && userData && board.email === userData.email
-              )}
-              isLogged={isLoggedIn}
-              onShareClick={() =>
-                this.setState({ shareBoardDialogOpen: true })
-              }
-              onShareClose={() =>
-                this.setState({ shareBoardDialogOpen: false })
-              }
-              publishBoard={publishBoard}
-              onCopyLink={this.handleCopyBoardShareLink}
-              url={this.getBoardShareUrl()}
-              fullScreen={false}
             />
           )}
 

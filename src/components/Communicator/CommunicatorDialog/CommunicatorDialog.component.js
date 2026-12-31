@@ -19,6 +19,8 @@ import { Button } from '@material-ui/core';
 
 import CommunicatorDialogTour from './CommunicatorDialogTour.component';
 
+export const PUBLIC_BOARDS_TAB_ENABLED = false;
+
 const CommunicatorDialog = ({
   open,
   intl,
@@ -52,7 +54,8 @@ const CommunicatorDialog = ({
   dark,
   communicatorTour,
   isSymbolSearchTourEnabled,
-  disableTour
+  disableTour,
+  showPublicBoardsTab
 }) => (
   <FullScreenDialog
     disableSubmit={true}
@@ -73,7 +76,11 @@ const CommunicatorDialog = ({
     <Paper className={dark ? 'is-dark' : ''}>
       <FullScreenDialogContent className="CommunicatorDialog__container">
         <Tabs
-          value={selectedTab}
+          value={
+            !showPublicBoardsTab && selectedTab === TAB_INDEXES.PUBLIC_BOARDS
+              ? TAB_INDEXES.COMMUNICATOR_BOARDS
+              : selectedTab
+          }
           onChange={onTabChange}
           className="CommunicatorDialog__tabs"
           fixed="top"
@@ -81,20 +88,25 @@ const CommunicatorDialog = ({
           scrollButtons="off"
         >
           <Tab
+            value={TAB_INDEXES.COMMUNICATOR_BOARDS}
             label={intl.formatMessage(messages.communicatorBoards)}
             className={
               selectedTab === TAB_INDEXES.COMMUNICATOR_BOARDS ? 'active' : ''
             }
             id="CommunicatorDialog__BoardBtn"
           />
+          {showPublicBoardsTab && (
+            <Tab
+              value={TAB_INDEXES.PUBLIC_BOARDS}
+              label={intl.formatMessage(messages.allBoards)}
+              className={
+                selectedTab === TAB_INDEXES.PUBLIC_BOARDS ? 'active' : ''
+              }
+              id="CommunicatorDialog__PublicBoardsBtn"
+            />
+          )}
           <Tab
-            label={intl.formatMessage(messages.allBoards)}
-            className={
-              selectedTab === TAB_INDEXES.PUBLIC_BOARDS ? 'active' : ''
-            }
-            id="CommunicatorDialog__PublicBoardsBtn"
-          />
-          <Tab
+            value={TAB_INDEXES.MY_BOARDS}
             disabled={!userData.authToken}
             label={intl.formatMessage(messages.myBoards)}
             className={selectedTab === TAB_INDEXES.MY_BOARDS ? 'active' : ''}
@@ -156,6 +168,7 @@ const CommunicatorDialog = ({
                   selectedTab={selectedTab}
                   disableTour={disableTour}
                   intl={intl}
+                  showPublicBoardsTab={showPublicBoardsTab}
                 />
 
                 {page < totalPages && (
@@ -203,7 +216,8 @@ CommunicatorDialog.defaultProps = {
   loadNextPage: () => {},
   onClose: () => {},
   onTabChange: () => {},
-  onSearch: () => {}
+  onSearch: () => {},
+  showPublicBoardsTab: PUBLIC_BOARDS_TAB_ENABLED
 };
 
 CommunicatorDialog.propTypes = {
@@ -235,7 +249,8 @@ CommunicatorDialog.propTypes = {
   dark: PropTypes.bool,
   communicatorTour: PropTypes.object.isRequired,
   isSymbolSearchTourEnabled: PropTypes.bool,
-  disableTour: PropTypes.func.isRequired
+  disableTour: PropTypes.func.isRequired,
+  showPublicBoardsTab: PropTypes.bool
 };
 
 export default CommunicatorDialog;

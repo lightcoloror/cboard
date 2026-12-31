@@ -77,16 +77,6 @@ let settingsTourImages = {
       title: messages.enableContextAwareBackButtonTitle
     },
     {
-      src: imgFolderPath + 'showSharePhraseButton.png',
-      description: messages.showSharePhraseButtonDescrip,
-      title: messages.showSharePhraseButtonTitle
-    },
-    {
-      src: imgFolderPath + 'removeSymbolsFromTheOutputBar.png',
-      description: messages.removeSymbolsFromTheOutputBarDescrip,
-      title: messages.removeSymbolsFromTheOutputBarTitle
-    },
-    {
       src: imgFolderPath + 'folderVocalization.png',
       description: messages.folderVocalizationDescrip,
       title: messages.folderVocalizationTitle
@@ -132,15 +122,6 @@ function SettingsTour({ intl, disableTour, isSettingsTourEnabled }) {
           <h5>
             <FormattedMessage {...messages.walkthroughSettingsDesc} />
           </h5>
-        </div>
-      )
-    },
-    {
-      hideCloseButton: true,
-      target: '#Language',
-      content: (
-        <div>
-          <FormattedMessage {...messages.walkthroughLanguage} />
         </div>
       )
     },
