@@ -454,8 +454,7 @@ export class Board extends Component {
       remotePreparedState: normalizeRemotePreparedBoardsState(null),
       preferences,
       openTitleDialog: false,
-      guideStage: props.isRootBoardTourEnabled && !readGuide().patient &&
-        initialMode === 'express' && !props.demoMode ? 'first' : null,
+      guideStage: null,
       extraTools: false,
       simpleIntro: false,
       communicationOverlayOpen: false,
@@ -2499,6 +2498,17 @@ export class Board extends Component {
     this.props.displaySettings.fontSize, this.props.displaySettings.uiSize
   );
 
+  handleBoardPreferencesChange = next => commitPreferences(
+    this.currentPreferences(),
+    next,
+    this.props,
+    preferences => this.setState({
+      preferences,
+      autoReadEnabled: preferences.selectedTileAutoReadEnabled === true
+    }),
+    message => this.showToast(message)
+  );
+
   updateBoardAccessibility = (key, value) => {
     this.clearTileRelease();
     this.recentTileActivations.clear();
@@ -4244,10 +4254,8 @@ export class Board extends Component {
             isSelecting={isSelecting}
             onToggleLock={onLockClick}
             onToggleBoardEdit={this.props.onBoardEdit}
-            navigationMenu={navbarElement}
-            onOpenAccessibility={() =>
-              this.setState({ accessibilityOpen: true })
-            }
+            preferences={this.currentPreferences()}
+            onPreferencesChange={this.handleBoardPreferencesChange}
             onOpenManagement={() => {
               this.refreshLocalStores();
               this.setState({

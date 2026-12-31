@@ -4,6 +4,8 @@ import { act } from 'react-dom/test-utils';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
 import * as symbolMatching from '../../../common/communicationSupport/symbolMatching';
 import {
+  loadReceiverPreferences,
+  RECEIVER_LANGUAGE_PERSISTENCE_MODES,
   RECEIVER_PREFERENCES_STORAGE_KEY,
   saveReceiverPreferences
 } from '../../../common/communicationSupport/receiverPreferences';
@@ -297,5 +299,133 @@ describe('ReceiverLoopPanel Wave 27 redesign', () => {
         .text()
     ).toContain('从图片提取文字');
     wrapper.unmount();
+  });
+
+  test('anchors generate-sequence button inside composer card right below input without order:-1 jump', () => {
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        simplified
+        speech={buildSpeech()}
+      />
+    );
+
+    const textarea = wrapper.find('textarea#receiver-input');
+    textarea.simulate('change', { target: { value: '要喝温水' } });
+    wrapper.update();
+
+    const composer = wrapper.find('.CommunicationSupportPanel__rxComposerCard');
+    expect(composer.find('[data-testid="receiver-inline-submit-row"]')).toHaveLength(1);
+    expect(
+      composer
+        .find('button.CommunicationSupportPanel__matchButton')
+        .text()
+    ).toContain('生成图片序列');
+    // Only one generate button rendered (not duplicated in bottom actions)
+    expect(wrapper.find('button.CommunicationSupportPanel__matchButton')).toHaveLength(1);
+
+    const css = require('fs').readFileSync(
+      require('path').join(__dirname, 'CommunicationSupportPanel.css'),
+      'utf8'
+    );
+    expect(css).not.toMatch(
+      /\.CommunicationSupportPanel__content--simpleReceiver[\s\S]{0,120}\.CommunicationSupportPanel__actions\s*\{[^}]*order:\s*-1/
+    );
+    wrapper.unmount();
+  });
+
+  test('supports both fixed-default (session temp switch) and remember-switch (persistent) corner language modes', () => {
+    // Mode 1: fixed-default (default) — corner switch is session-only, remount restores default
+    const speech1 = buildSpeech({ isSenseVoice: true });
+    let wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={speech1}
+      />
+    );
+    expect(loadReceiverPreferences().recognitionLanguage).toBe('zh-CN');
+    expect(loadReceiverPreferences().languagePersistenceMode).toBe(
+      RECEIVER_LANGUAGE_PERSISTENCE_MODES.fixedDefault
+    );
+
+    wrapper.find('[data-testid="receiver-lang-pill"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('[data-testid="receiver-lang-mode-hint"]').text()).toContain(
+      '仅本次临时切换'
+    );
+    wrapper
+      .find('button.CommunicationSupportPanel__rxLangOpt')
+      .filterWhere(node => node.text().includes('粤语优先'))
+      .simulate('click');
+    wrapper.update();
+
+    expect(wrapper.find('[data-testid="receiver-lang-pill"]').text()).toContain('粤语');
+    expect(wrapper.find('[data-testid="receiver-lang-pill"]').prop('data-temp-override')).toBe('true');
+    // Persisted default stays Mandarin
+    expect(loadReceiverPreferences().recognitionLanguage).toBe('zh-CN');
+
+    wrapper.find('button.CommunicationSupportPanel__voiceButton--hero').simulate('click');
+    expect(speech1.startListening).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ language: 'yue-HK' })
+    );
+    wrapper.unmount();
+
+    // New session restores saved default (Mandarin)
+    wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={buildSpeech({ isSenseVoice: true })}
+      />
+    );
+    expect(wrapper.find('[data-testid="receiver-lang-pill"]').text()).toContain('普通话');
+    expect(wrapper.find('[data-testid="receiver-lang-pill"]').prop('data-temp-override')).toBe('false');
+
+    // Mode 2: remember-switch — corner switch persists and preserves other receiver flags
+    act(() => {
+      saveReceiverPreferences({
+        recognitionLanguage: 'zh-CN',
+        weakVoiceSafeMode: true,
+        imageOcrEnabled: true,
+        languagePersistenceMode: RECEIVER_LANGUAGE_PERSISTENCE_MODES.rememberSwitch
+      });
+    });
+    wrapper.update();
+    wrapper.find('[data-testid="receiver-lang-pill"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('[data-testid="receiver-lang-mode-hint"]').text()).toContain(
+      '随切随记'
+    );
+    wrapper
+      .find('button.CommunicationSupportPanel__rxLangOpt')
+      .filterWhere(node => node.text().includes('粤语优先'))
+      .simulate('click');
+    wrapper.update();
+
+    expect(loadReceiverPreferences()).toEqual({
+      recognitionLanguage: 'yue-HK',
+      weakVoiceSafeMode: true,
+      imageOcrEnabled: true,
+      languagePersistenceMode: RECEIVER_LANGUAGE_PERSISTENCE_MODES.rememberSwitch
+    });
+    wrapper.unmount();
+
+    // Remount keeps Cantonese
+    const remounted = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={buildSpeech({ isSenseVoice: true })}
+      />
+    );
+    expect(remounted.find('[data-testid="receiver-lang-pill"]').text()).toContain('粤语');
+    remounted.unmount();
   });
 });

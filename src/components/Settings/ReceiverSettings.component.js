@@ -10,8 +10,10 @@ import MenuItem from '@material-ui/core/MenuItem';
 import {
   loadReceiverPreferences,
   RECEIVER_LANGUAGE_OPTIONS,
+  RECEIVER_LANGUAGE_PERSISTENCE_MODES,
+  RECEIVER_LANGUAGE_PERSISTENCE_OPTIONS,
   RECEIVER_PREFERENCES_CHANGED_EVENT,
-  saveReceiverPreferences
+  updateReceiverPreferences
 } from '../../common/communicationSupport/receiverPreferences';
 
 export default function ReceiverSettings() {
@@ -29,11 +31,14 @@ export default function ReceiverSettings() {
   }, []);
 
   function updateField(key, value) {
-    const next = { ...prefs, [key]: value };
-    const result = saveReceiverPreferences(next);
+    const result = updateReceiverPreferences({ [key]: value });
     setPrefs(result.preferences);
     setSaveFailed(!result.ok);
   }
+
+  const isRememberMode =
+    prefs.languagePersistenceMode ===
+    RECEIVER_LANGUAGE_PERSISTENCE_MODES.rememberSwitch;
 
   return (
     <Paper
@@ -48,7 +53,11 @@ export default function ReceiverSettings() {
         <ListItem divider>
           <ListItemText
             primary="识别语言偏好"
-            secondary="决定「说出图」默认按普通话还是粤语识别；也可在接收端标题右上角临时切换"
+            secondary={
+              isRememberMode
+                ? '决定「说出图」默认按普通话还是粤语识别；接收端角标切换时也会同步记住'
+                : '决定「说出图」默认按普通话还是粤语识别；接收端角标仅本次临时切换，下次恢复默认'
+            }
           />
           <Select
             className="Settings__receiverLangSelect"
@@ -59,6 +68,30 @@ export default function ReceiverSettings() {
             }
           >
             {RECEIVER_LANGUAGE_OPTIONS.map(option => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </Select>
+        </ListItem>
+        <ListItem divider>
+          <ListItemText
+            primary="角标切换记忆模式"
+            secondary={
+              isRememberMode
+                ? '当前：角标随切随记，每次在接收端点击角标切换都会持久化保存'
+                : '当前：固定默认语言，允许接收端角标临时切换，下次或新会话恢复默认'
+            }
+          />
+          <Select
+            className="Settings__receiverLangModeSelect"
+            inputProps={{ 'aria-label': '角标切换记忆模式' }}
+            value={prefs.languagePersistenceMode}
+            onChange={event =>
+              updateField('languagePersistenceMode', event.target.value)
+            }
+          >
+            {RECEIVER_LANGUAGE_PERSISTENCE_OPTIONS.map(option => (
               <MenuItem key={option.value} value={option.value}>
                 {option.label}
               </MenuItem>

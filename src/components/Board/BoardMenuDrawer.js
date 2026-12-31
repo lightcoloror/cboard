@@ -10,12 +10,51 @@ import { handleDialogInput } from './externalInputGuard';
 import CueGuidedFinderDialog from './CommunicationSupport/CueGuidedFinderDialog.component';
 import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
 import CommunicationMethodPreferencesSection from './CommunicationSupport/CommunicationMethodPreferencesSection.component';
+import {
+  DEFAULT_COMMUNICATION_PREFERENCES,
+  updateCommunicationPreferences
+} from '../../common/communicationSupport/communicationPreferences';
+import {
+  loadCommunicationPreferences,
+  saveCommunicationPreferences
+} from '../../common/communicationSupport/localData';
+import {
+  loadReceiverPreferences,
+  RECEIVER_LANGUAGE_OPTIONS,
+  RECEIVER_PREFERENCES_CHANGED_EVENT,
+  updateReceiverPreferences
+} from '../../common/communicationSupport/receiverPreferences';
+import {
+  buildEmergencyCustomPhrase,
+  EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT,
+  EMERGENCY_CUSTOM_SLOT_MAX_LENGTH,
+  EMERGENCY_CUSTOM_SLOT_PRESETS,
+  loadEmergencyCustomSlot,
+  saveEmergencyCustomSlot
+} from '../../common/communicationSupport/emergencyCommunication';
+
+const DRAWER_FONT_OPTIONS = [
+  { value: 'normal', label: '正常' },
+  { value: 'large', label: '大' },
+  { value: 'extra-large', label: '超大' }
+];
+
+const DRAWER_SPEECH_RATE_OPTIONS = [
+  { value: 0.7, label: '慢速' },
+  { value: 1, label: '正常' },
+  { value: 1.3, label: '快速' }
+];
+
+const DRAWER_EMERGENCY_MODES = [
+  { value: 'home', label: '居家' },
+  { value: 'hospital', label: '医院' },
+  { value: 'custom', label: '自定义' }
+];
 
 /**
- * L1 "☰ 更多与设置" Side Drawer + Secondary Tool Modal.
- * Consolidates gallery switching, picture search, remote prepared boards,
- * listen-numbers, scanner control, display accessibility, board editing,
- * lock/account, 6-tab care management, and advanced settings.
+ * Two-layer "☰ 更多与设置" Side Drawer + Secondary Tool Modal.
+ * Layer 1 presents the most frequent settings & quick actions directly
+ * with unified persistence; Layer 2 provides a single "更多设置" entry to /settings.
  * Zero engineering issue codes in any visible label or aria-label.
  */
 export default function BoardMenuDrawer({
@@ -46,8 +85,8 @@ export default function BoardMenuDrawer({
   isSelecting,
   onToggleLock,
   onToggleBoardEdit,
-  navigationMenu,
-  onOpenAccessibility,
+  preferences,
+  onPreferencesChange,
   onOpenManagement,
   onOpenPassport,
   onOpenGuide,
@@ -65,14 +104,96 @@ export default function BoardMenuDrawer({
   demoMode
 }) {
   const [activeTool, setActiveTool] = useState(null);
+  const [localPrefs, setLocalPrefs] = useState(loadCommunicationPreferences);
+  const [receiverPrefs, setReceiverPrefs] = useState(loadReceiverPreferences);
+  const [emergencySlot, setEmergencySlot] = useState(loadEmergencyCustomSlot);
+  const [emergencyDraft, setEmergencyDraft] = useState(
+    () => loadEmergencyCustomSlot().customText
+  );
+  const [emergencyNotice, setEmergencyNotice] = useState('');
   const lastTool = useRef(null);
   const version = process.env.REACT_APP_RELEASE_COMMIT?.slice(0, 7);
   useEffect(() => {
     if (activeTool) lastTool.current = activeTool;
   }, [activeTool]);
+  useEffect(() => {
+    const syncReceiver = event => {
+      setReceiverPrefs(event?.detail || loadReceiverPreferences());
+    };
+    const syncEmergency = event => {
+      const next = event?.detail || loadEmergencyCustomSlot();
+      setEmergencySlot(next);
+      setEmergencyDraft(next.customText || '');
+    };
+    window.addEventListener(RECEIVER_PREFERENCES_CHANGED_EVENT, syncReceiver);
+    window.addEventListener(EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT, syncEmergency);
+    return () => {
+      window.removeEventListener(
+        RECEIVER_PREFERENCES_CHANGED_EVENT,
+        syncReceiver
+      );
+      window.removeEventListener(
+        EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT,
+        syncEmergency
+      );
+    };
+  }, []);
+  const effectivePrefs = preferences || localPrefs || DEFAULT_COMMUNICATION_PREFERENCES;
   const visibleTool = activeTool || lastTool.current;
   const { leftHanded } = accessibility;
   const handClass = leftHanded ? ' ExpressImeMenu--leftHanded' : '';
+  const activeEmergencyPhrase = buildEmergencyCustomPhrase(emergencySlot);
+
+  function patchPreferences(changes) {
+    const next = updateCommunicationPreferences(effectivePrefs, changes);
+    if (onPreferencesChange) {
+      onPreferencesChange(next);
+    } else {
+      try {
+        setLocalPrefs(saveCommunicationPreferences(next));
+      } catch (_) {}
+    }
+  }
+
+  function handleSelectReceiverLanguage(langValue) {
+    const saved = updateReceiverPreferences({ recognitionLanguage: langValue });
+    setReceiverPrefs(saved.preferences);
+  }
+
+  function handleEmergencyModeChange(mode) {
+    const result = saveEmergencyCustomSlot({
+      ...emergencySlot,
+      mode,
+      customText: emergencyDraft
+    });
+    setEmergencySlot(result.slot);
+    setEmergencyDraft(result.slot.customText);
+    setEmergencyNotice(
+      result.ok
+        ? mode === 'custom'
+          ? ''
+          : `第 9 格已设为「${buildEmergencyCustomPhrase(result.slot).label}」`
+        : '偏好未保存，请重试'
+    );
+  }
+
+  function handleEmergencyCustomSubmit(event) {
+    event.preventDefault();
+    const trimmed = String(emergencyDraft || '').trim();
+    const result = saveEmergencyCustomSlot({
+      mode: 'custom',
+      customText: trimmed
+    });
+    setEmergencySlot(result.slot);
+    setEmergencyDraft(result.slot.customText);
+    setEmergencyNotice(
+      result.ok
+        ? trimmed
+          ? '已保存自定义紧急短句'
+          : '自定义短句为空，当前回退居家预设'
+        : '偏好未保存，请重试'
+    );
+  }
 
   function closeAll() {
     setActiveTool(null);
@@ -320,7 +441,7 @@ export default function BoardMenuDrawer({
               onPreferencesChange={onMethodPreferencesChange}
             />
 
-            <h3>无障碍与运行控制</h3>
+            <h3>常用设置</h3>
             <button
               type="button"
               className={
@@ -341,20 +462,205 @@ export default function BoardMenuDrawer({
                   : '只增强对比度和字号，图卡位置不变'}
               </small>
             </button>
-            {demoMode ? (
-              <BoardAccessibilitySettings
-                accessibility={accessibility}
-                onAccessibilityChange={onAccessibilityChange}
-              />
-            ) : (
-              <Link to="/settings/display" className="ExpressImeDrawerRow ExpressImeDrawerLink" onClick={closeAll}>
-                <span className="ExpressImeDrawerRow__lead">
-                  <ExpressImeIcon kind="settings" size={20} />
-                  <span>图卡操作与显示</span>
-                </span>
-                <small>防手抖 / 单手 / 常亮</small>
-              </Link>
-            )}
+
+            <div className="ExpressImeDrawerCard" data-testid="drawer-font-size">
+              <div className="ExpressImeDrawerCard__head">
+                <ExpressImeIcon kind="allCards" size={18} />
+                <span>字体大小</span>
+              </div>
+              <div
+                className="ExpressImeDrawerSegGroup"
+                role="group"
+                aria-label="字体大小"
+              >
+                {DRAWER_FONT_OPTIONS.map(option => {
+                  const active =
+                    (effectivePrefs.fontSize || 'normal') === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={
+                        active
+                          ? 'ExpressImeDrawerSegBtn is-active'
+                          : 'ExpressImeDrawerSegBtn'
+                      }
+                      aria-pressed={active}
+                      onClick={() =>
+                        patchPreferences({ fontSize: option.value })
+                      }
+                    >
+                      <ExpressImeIcon
+                        kind={active ? 'check' : 'allCards'}
+                        size={16}
+                      />
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="ExpressImeDrawerCard" data-testid="drawer-speech-rate">
+              <div className="ExpressImeDrawerCard__head">
+                <ExpressImeIcon kind="speak" size={18} />
+                <span>朗读语速</span>
+              </div>
+              <div
+                className="ExpressImeDrawerSegGroup"
+                role="group"
+                aria-label="朗读语速"
+              >
+                {DRAWER_SPEECH_RATE_OPTIONS.map(option => {
+                  const active =
+                    Number(effectivePrefs.speechRate ?? 1) === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={
+                        active
+                          ? 'ExpressImeDrawerSegBtn is-active'
+                          : 'ExpressImeDrawerSegBtn'
+                      }
+                      aria-pressed={active}
+                      onClick={() =>
+                        patchPreferences({ speechRate: option.value })
+                      }
+                    >
+                      <ExpressImeIcon
+                        kind={active ? 'check' : 'speak'}
+                        size={16}
+                      />
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <BoardAccessibilitySettings
+              accessibility={accessibility}
+              onAccessibilityChange={onAccessibilityChange}
+            />
+
+            <div
+              className="ExpressImeDrawerCard"
+              data-testid="drawer-receiver-language"
+            >
+              <div className="ExpressImeDrawerCard__head">
+                <ExpressImeIcon kind="receiveCompact" size={18} />
+                <span>说出图识别语言</span>
+              </div>
+              <div
+                className="ExpressImeDrawerSegGroup"
+                role="group"
+                aria-label="说出图识别语言"
+              >
+                {RECEIVER_LANGUAGE_OPTIONS.map(option => {
+                  const active =
+                    receiverPrefs.recognitionLanguage === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={
+                        active
+                          ? 'ExpressImeDrawerSegBtn is-active'
+                          : 'ExpressImeDrawerSegBtn'
+                      }
+                      aria-pressed={active}
+                      onClick={() => handleSelectReceiverLanguage(option.value)}
+                    >
+                      <ExpressImeIcon
+                        kind={active ? 'check' : 'receiveCompact'}
+                        size={16}
+                      />
+                      <span>{option.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div
+              className="ExpressImeDrawerCard"
+              data-testid="drawer-emergency-slot"
+            >
+              <div className="ExpressImeDrawerCard__head">
+                <ExpressImeIcon kind="sosBell" size={18} />
+                <span>紧急求助第 9 格</span>
+              </div>
+              <small className="ExpressImeDrawerCard__sub">
+                当前：「{activeEmergencyPhrase.label}」
+              </small>
+              <div
+                className="ExpressImeDrawerSegGroup"
+                role="group"
+                aria-label="紧急求助第 9 格"
+              >
+                {DRAWER_EMERGENCY_MODES.map(option => {
+                  const active = emergencySlot.mode === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={
+                        active
+                          ? 'ExpressImeDrawerSegBtn is-active'
+                          : 'ExpressImeDrawerSegBtn'
+                      }
+                      aria-pressed={active}
+                      title={
+                        EMERGENCY_CUSTOM_SLOT_PRESETS[option.value]?.text ||
+                        '家属自定义紧急短句'
+                      }
+                      onClick={() => handleEmergencyModeChange(option.value)}
+                    >
+                      <ExpressImeIcon
+                        kind={active ? 'check' : 'sosBell'}
+                        size={16}
+                      />
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {emergencySlot.mode === 'custom' && (
+                <form
+                  className="ExpressImeDrawerCustomForm"
+                  onSubmit={handleEmergencyCustomSubmit}
+                >
+                  <input
+                    type="text"
+                    className="ExpressImeDrawerCustomInput"
+                    aria-label="自定义紧急求助短句"
+                    placeholder="例如：我有低血糖，请给我糖"
+                    maxLength={EMERGENCY_CUSTOM_SLOT_MAX_LENGTH}
+                    value={emergencyDraft}
+                    onChange={event => {
+                      setEmergencyDraft(event.target.value);
+                      setEmergencyNotice('');
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="ExpressImeDrawerSegBtn is-active"
+                  >
+                    <ExpressImeIcon kind="check" size={16} />
+                    <span>保存</span>
+                  </button>
+                </form>
+              )}
+              {emergencyNotice && (
+                <div className="ExpressImeHintLine" role="status">
+                  <ExpressImeIcon kind="info" size={16} />
+                  <span>{emergencyNotice}</span>
+                </div>
+              )}
+            </div>
+
+            <h3>运行与图板管理</h3>
             <button
               type="button"
               className="ExpressImeDrawerRow"
@@ -373,20 +679,6 @@ export default function BoardMenuDrawer({
                 <span>扫描模式与急停</span>
               </span>
               <small>{isScannerActive ? '运行中·点此停' : '已关闭'}</small>
-            </button>
-            <button
-              type="button"
-              className="ExpressImeDrawerRow"
-              onClick={() => {
-                closeAll();
-                if (onOpenAccessibility) onOpenAccessibility();
-              }}
-            >
-              <span className="ExpressImeDrawerRow__lead">
-                <ExpressImeIcon kind="allCards" size={20} />
-                <span>显示与易用性</span>
-              </span>
-              <small>字号对比语速</small>
             </button>
             <button
               type="button"
@@ -414,8 +706,6 @@ export default function BoardMenuDrawer({
               </span>
               <small>整页全屏显示</small>
             </button>
-
-            <h3>图板编辑与账户安全</h3>
             <button
               type="button"
               className="ExpressImeDrawerRow"
@@ -443,14 +733,6 @@ export default function BoardMenuDrawer({
               </span>
               <small>{isLocked ? '已锁定' : '未锁定'}</small>
             </button>
-
-            {navigationMenu && (
-              <div className="ExpressImeDrawer__navbarBox">
-                {navigationMenu}
-              </div>
-            )}
-
-            <h3>照护资料管理与更多设置</h3>
             {!demoMode && (
               <button
                 type="button"
@@ -470,14 +752,15 @@ export default function BoardMenuDrawer({
             {!demoMode && (
               <Link
                 to="/settings"
-                className="ExpressImeDrawerRow ExpressImeDrawerLink"
+                data-testid="drawer-more-settings-link"
+                className="ExpressImeDrawerRow ExpressImeDrawerLink ExpressImeDrawerRow--moreSettings"
                 onClick={closeAll}
               >
                 <span className="ExpressImeDrawerRow__lead">
                   <ExpressImeIcon kind="settings" size={20} />
-                  <span>全部系统设置</span>
+                  <span>更多设置</span>
                 </span>
-                <small>语音/图库/隐私</small>
+                <small>完整系统设置</small>
               </Link>
             )}
             <footer
@@ -687,16 +970,6 @@ export default function BoardMenuDrawer({
                     <span>立即停止自动扫描</span>
                   </button>
                 )}
-                {!demoMode && (
-                  <Link
-                    to="/settings/scanning"
-                    className="ExpressImeModalBtn ExpressImeDrawerLink"
-                    onClick={closeAll}
-                  >
-                    <ExpressImeIcon kind="settings" size={20} />
-                    <span>前往扫描详细参数设置</span>
-                  </Link>
-                )}
               </div>
             )}
 
@@ -722,16 +995,6 @@ export default function BoardMenuDrawer({
                   <ExpressImeIcon kind="speak" size={20} />
                   <span>测试播报</span>
                 </button>
-                {!demoMode && (
-                  <Link
-                    to="/settings/speech"
-                    className="ExpressImeModalBtn ExpressImeDrawerLink"
-                    onClick={closeAll}
-                  >
-                    <ExpressImeIcon kind="speak" size={20} />
-                    <span>打开声音与语音引擎设置</span>
-                  </Link>
-                )}
               </div>
             )}
           </div>
@@ -769,8 +1032,8 @@ BoardMenuDrawer.propTypes = {
   isSelecting: PropTypes.bool,
   onToggleLock: PropTypes.func,
   onToggleBoardEdit: PropTypes.func,
-  navigationMenu: PropTypes.node,
-  onOpenAccessibility: PropTypes.func,
+  preferences: PropTypes.object,
+  onPreferencesChange: PropTypes.func,
   onOpenManagement: PropTypes.func,
   onOpenPassport: PropTypes.func,
   onOpenGuide: PropTypes.func,
@@ -829,8 +1092,8 @@ BoardMenuDrawer.defaultProps = {
   isSelecting: false,
   onToggleLock: null,
   onToggleBoardEdit: null,
-  navigationMenu: null,
-  onOpenAccessibility: null,
+  preferences: null,
+  onPreferencesChange: null,
   onOpenManagement: null,
   onOpenPassport: null,
   onOpenGuide: null,

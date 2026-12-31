@@ -17,11 +17,12 @@ import PendingAudioResults from '../../../common/communicationSupport/PendingAud
 import TransferCue from './TransferCue.component';
 import ReceiverEmptyAnimation from './ReceiverEmptyAnimation.component';
 import {
+  applyReceiverCornerLanguageSwitch,
   getReceiverLanguageShortLabel,
   loadReceiverPreferences,
   RECEIVER_LANGUAGE_OPTIONS,
-  RECEIVER_PREFERENCES_CHANGED_EVENT,
-  saveReceiverPreferences
+  RECEIVER_LANGUAGE_PERSISTENCE_MODES,
+  RECEIVER_PREFERENCES_CHANGED_EVENT
 } from '../../../common/communicationSupport/receiverPreferences';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WeChatSpeechHint } from './WeChatGuidance';
@@ -740,9 +741,21 @@ export default function ReceiverLoopPanel({
   );
   const copy = { ...DEFAULT_COPY, ...(copyOverrides || {}) };
   const [receiverPrefs, setReceiverPrefs] = useState(loadReceiverPreferences);
+  const [sessionLanguageOverride, setSessionLanguageOverride] = useState(null);
   const weakVoiceSafeMode = receiverPrefs.weakVoiceSafeMode;
   const imageOcrEnabled = receiverPrefs.imageOcrEnabled;
-  const recognitionLanguage = receiverPrefs.recognitionLanguage;
+  const isFixedDefaultLangMode =
+    receiverPrefs.languagePersistenceMode ===
+    RECEIVER_LANGUAGE_PERSISTENCE_MODES.fixedDefault;
+  const recognitionLanguage =
+    isFixedDefaultLangMode && sessionLanguageOverride
+      ? sessionLanguageOverride
+      : receiverPrefs.recognitionLanguage;
+  const isTempLanguageOverride = Boolean(
+    isFixedDefaultLangMode &&
+      sessionLanguageOverride &&
+      sessionLanguageOverride !== receiverPrefs.recognitionLanguage
+  );
   const [showLangMenu, setShowLangMenu] = useState(false);
   const langMenuRef = useRef(null);
   const [restoredReceiverState] = useState(() =>
@@ -1063,6 +1076,7 @@ export default function ReceiverLoopPanel({
   useEffect(() => {
     const syncPrefs = event => {
       setReceiverPrefs(event?.detail || loadReceiverPreferences());
+      setSessionLanguageOverride(null);
     };
     window.addEventListener(RECEIVER_PREFERENCES_CHANGED_EVENT, syncPrefs);
     return () => {
@@ -3221,12 +3235,24 @@ export default function ReceiverLoopPanel({
                 type="button"
                 className="CommunicationSupportPanel__rxLangPill"
                 data-testid="receiver-lang-pill"
+                data-lang-mode={receiverPrefs.languagePersistenceMode}
+                data-temp-override={isTempLanguageOverride ? 'true' : 'false'}
+                title={
+                  isTempLanguageOverride
+                    ? '本次临时切换，下次恢复默认语言'
+                    : undefined
+                }
                 aria-haspopup="listbox"
                 aria-expanded={showLangMenu}
                 aria-controls="receiver-lang-menu"
                 onClick={() => setShowLangMenu(open => !open)}
               >
                 <span>{getReceiverLanguageShortLabel(recognitionLanguage)}</span>
+                {isTempLanguageOverride && (
+                  <span className="CommunicationSupportPanel__rxLangTempTag">
+                    本次
+                  </span>
+                )}
                 <span aria-hidden="true">▾</span>
               </button>
               {showLangMenu && (
@@ -3248,10 +3274,21 @@ export default function ReceiverLoopPanel({
                           selected ? ' is-selected' : ''
                         }`}
                         onClick={() => {
-                          const saved = saveReceiverPreferences({
-                            recognitionLanguage: option.value
-                          });
-                          setReceiverPrefs(saved.preferences);
+                          const switched = applyReceiverCornerLanguageSwitch(
+                            option.value,
+                            receiverPrefs
+                          );
+                          if (switched.persisted) {
+                            setReceiverPrefs(switched.preferences);
+                            setSessionLanguageOverride(null);
+                          } else {
+                            setSessionLanguageOverride(
+                              switched.sessionLanguage ===
+                                receiverPrefs.recognitionLanguage
+                                ? null
+                                : switched.sessionLanguage
+                            );
+                          }
                           setShowLangMenu(false);
                         }}
                       >
@@ -3260,6 +3297,14 @@ export default function ReceiverLoopPanel({
                       </button>
                     );
                   })}
+                  <div
+                    className="CommunicationSupportPanel__rxLangModeHint"
+                    data-testid="receiver-lang-mode-hint"
+                  >
+                    {isFixedDefaultLangMode
+                      ? '仅本次临时切换，下次恢复默认'
+                      : '角标随切随记，已自动保存'}
+                  </div>
                 </div>
               )}
             </div>
@@ -3403,6 +3448,35 @@ export default function ReceiverLoopPanel({
               }}
             />
           </div>
+          {!preparationMode &&
+            !clarificationMode &&
+            !repairTargets &&
+            inputText.trim() &&
+            !isListening &&
+            receivePhase === 'idle' && (
+              <div
+                className="CommunicationSupportPanel__rxInlineSubmitRow"
+                data-testid="receiver-inline-submit-row"
+              >
+                <Button
+                  className="CommunicationSupportPanel__receiverMainAction CommunicationSupportPanel__matchButton CommunicationSupportPanel__matchButton--inline"
+                  disableRipple
+                  startIcon={
+                    <ProgressiveActionIcon
+                      kind="generate"
+                      size={24}
+                      animatedSrc="/action-motion/generate.svg"
+                    />
+                  }
+                  color="primary"
+                  variant="contained"
+                  onClick={handleMatch}
+                  disabled={!inputText.trim() || isListening}
+                >
+                  {copy.generateSequence}
+                </Button>
+              </div>
+            )}
           {!preparationMode && !clarificationMode && !repairTargets && (
             <div
               className="CommunicationSupportPanel__rxSampleChips"
@@ -3654,9 +3728,7 @@ export default function ReceiverLoopPanel({
             simplified ? ' CommunicationSupportPanel__simpleInputActions' : ''
           }`}
         >
-          {(preparationMode ||
-            clarificationMode ||
-            (inputText.trim() && !isListening && receivePhase === 'idle')) && (
+          {(preparationMode || clarificationMode) && (
             <Button
               className="CommunicationSupportPanel__receiverMainAction CommunicationSupportPanel__matchButton"
               disableRipple

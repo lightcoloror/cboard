@@ -263,7 +263,8 @@ test.each([
   wrapper.unmount();
 });
 
-test.each(['pointerdown', 'touchstart', 'click'])('dismisses on outside %s even if bubbling stops', type => {
+test.each(['pointerdown', 'touchstart', 'click'])('dismisses smoothly on outside %s even if bubbling stops', type => {
+  jest.useFakeTimers();
   const host = document.createElement('div');
   const outside = document.createElement('button');
   document.body.append(host, outside);
@@ -274,13 +275,54 @@ test.each(['pointerdown', 'touchstart', 'click'])('dismisses on outside %s even 
     const popover = wrapper.find('.SymbolOutput__tokenPopover').getDOMNode();
     popover.dispatchEvent(new Event(type, { bubbles: true }));
     expect(wrapper.update().find('.SymbolOutput__tokenPopover')).toHaveLength(1);
+    expect(wrapper.find('.SymbolOutput__tokenPopover').prop('data-state')).toBe('open');
     outside.addEventListener(type, event => event.stopPropagation());
     outside.dispatchEvent(new Event(type, { bubbles: true }));
-    expect(wrapper.update().find('.SymbolOutput__tokenPopover')).toHaveLength(0);
+    wrapper.update();
     expect(wrapper.find('button.SymbolOutput__imeToken').first().prop('aria-pressed')).toBe(false);
+    expect(wrapper.find('.SymbolOutput__tokenPopover')).toHaveLength(1);
+    expect(wrapper.find('.SymbolOutput__tokenPopover').hasClass('is-closing')).toBe(true);
+    expect(wrapper.find('.SymbolOutput__tokenPopover').prop('data-state')).toBe('closing');
+    jest.advanceTimersByTime(200);
+    expect(wrapper.update().find('.SymbolOutput__tokenPopover')).toHaveLength(0);
   } finally {
     wrapper.unmount();
     host.remove();
     outside.remove();
+    jest.useRealTimers();
+  }
+});
+
+test('skips token popover exit delay under prefers-reduced-motion and removes duplicate clear from more sheet', () => {
+  const originalMatchMedia = window.matchMedia;
+  window.matchMedia = jest.fn(query => ({
+    matches: query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    addListener: () => {},
+    removeListener: () => {}
+  }));
+  const wrapper = mount(<SymbolOutput {...props} imeLayout symbols={[symbol]} />);
+  try {
+    const token = wrapper.find('button.SymbolOutput__imeToken').first();
+    token.simulate('click');
+    expect(wrapper.find('.SymbolOutput__tokenPopover')).toHaveLength(1);
+    token.simulate('click');
+    expect(wrapper.update().find('.SymbolOutput__tokenPopover')).toHaveLength(0);
+
+    // Outer B2 bar has 清空, while 更多 sheet does NOT duplicate 清空
+    expect(wrapper.find('button[aria-label="清空图卡"]')).toHaveLength(1);
+    wrapper.find('button[aria-label="更多句子操作"]').simulate('click');
+    wrapper.update();
+    const sheet = wrapper.find('.ExpressImeSheet');
+    expect(sheet.exists()).toBe(true);
+    expect(sheet.text()).not.toContain('清空整句话');
+    const css = require('fs').readFileSync(
+      require('path').join(__dirname, 'SymbolOutput.css'), 'utf8'
+    );
+    expect(css).toMatch(/\.SymbolOutput__tokenPopover\.is-closing/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.SymbolOutput__tokenPopover/);
+  } finally {
+    wrapper.unmount();
+    window.matchMedia = originalMatchMedia;
   }
 });

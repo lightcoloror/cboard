@@ -62,9 +62,51 @@
     #startup {
       position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: auto;
       color: #183047; background: #f4f7fa; font: 18px/1.5 system-ui, sans-serif;
-      text-align: center; padding: 8vh 12px
+      text-align: center; padding: 6vh 12px
     }
-    #startup p { margin: 0 auto 1em }
+    .startup-loader {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; margin: 0 auto 14px
+    }
+    .startup-loader__emblem {
+      width: 84px; height: 84px; display: block
+    }
+    .startup-loader__ring {
+      transform-origin: 48px 48px;
+      animation: tyjStartupSpin 1.15s linear infinite
+    }
+    .startup-loader__board {
+      transform-origin: 48px 48px;
+      animation: tyjStartupPulse 1.8s ease-in-out infinite
+    }
+    .startup-loader__dots {
+      display: inline-flex; align-items: center; gap: 7px; height: 10px
+    }
+    .startup-loader__dots i {
+      display: block; width: 8px; height: 8px; border-radius: 999px;
+      background: #146152; opacity: 0.3;
+      animation: tyjStartupDot 1.2s ease-in-out infinite
+    }
+    .startup-loader__dots i:nth-child(2) { animation-delay: 0.2s }
+    .startup-loader__dots i:nth-child(3) { animation-delay: 0.4s }
+    @keyframes tyjStartupSpin {
+      to { transform: rotate(360deg) }
+    }
+    @keyframes tyjStartupPulse {
+      0%, 100% { transform: scale(1); opacity: 0.96 }
+      50% { transform: scale(1.06); opacity: 1 }
+    }
+    @keyframes tyjStartupDot {
+      0%, 80%, 100% { transform: scale(0.8); opacity: 0.28 }
+      40% { transform: scale(1.2); opacity: 1 }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .startup-loader__ring,
+      .startup-loader__board,
+      .startup-loader__dots i { animation: none }
+      .startup-loader__dots i { opacity: 0.78 }
+    }
+    #startup p { margin: 0 auto 1em; font-weight: 700 }
     #startup div { max-width: 30em; margin: auto }
     #startup strong {
       display: inline-block; width: 45%; margin: 1%; padding: .65em 0;
@@ -89,6 +131,29 @@
   </noscript>
   <div id="root"></div>
   <section id="startup" lang="zh-CN" aria-label="临时沟通卡">
+    <div class="startup-loader" aria-hidden="true">
+      <svg class="startup-loader__emblem" viewBox="0 0 96 96" fill="none" role="presentation">
+        <circle cx="48" cy="48" r="40" stroke="#cde2dc" stroke-width="5" />
+        <circle
+          class="startup-loader__ring"
+          cx="48"
+          cy="48"
+          r="40"
+          stroke="#146152"
+          stroke-width="5"
+          stroke-linecap="round"
+          stroke-dasharray="78 180"
+        />
+        <g class="startup-loader__board">
+          <rect x="27" y="27" width="18" height="18" rx="4.5" fill="#e3f2ee" stroke="#146152" stroke-width="2.6" />
+          <rect x="51" y="27" width="18" height="18" rx="4.5" fill="#edf4fb" stroke="#12497a" stroke-width="2.6" />
+          <rect x="27" y="51" width="18" height="18" rx="4.5" fill="#edf4fb" stroke="#12497a" stroke-width="2.6" />
+          <rect x="51" y="51" width="18" height="18" rx="4.5" fill="#146152" stroke="#146152" stroke-width="2.6" />
+          <circle cx="60" cy="60" r="3.4" fill="#ffffff" />
+        </g>
+      </svg>
+      <span class="startup-loader__dots"><i /><i /><i /></span>
+    </div>
     <p role="status">正在打开图板，可以先指给对方看</p>
     <div id="startup-default"><strong>是</strong><strong>不是</strong><strong>等一下</strong><strong>帮帮我</strong></div>
     <div id="startup-simple" hidden>

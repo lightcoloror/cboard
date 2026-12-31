@@ -60,26 +60,27 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-test('guest goes to real cards with one persistent, non-modal prompt and no repeated controls', () => {
+test('guest goes directly to real cards without persistent intro card and can open guide on demand', () => {
   const disableTour = jest.fn();
   wrapper = shallow(<Board intl={intl} board={board} isRootBoardTourEnabled isLocked
     disableTour={disableTour} />);
   expect(wrapper.state('coreMode')).toBe('express');
-  expect(wrapper.find(BoardTour).prop('stage')).toBe('first');
+  expect(wrapper.find(BoardTour)).toHaveLength(0);
   expect(wrapper.find('#btnBoardGuide')).toHaveLength(0);
-  expect(wrapper.find('.Board__zoneC').prop('hidden')).toBe(true);
-  expect(wrapper.find('.Board__zoneDSwitchWrap').prop('hidden')).toBe(true);
   expect(wrapper.find('.Board__alarmBtn')).toHaveLength(1);
-  expect(wrapper.find('.Tile--guide')).toHaveLength(1);
+  expect(wrapper.find('.Tile--guide')).toHaveLength(0);
   expect(wrapper.find('[role="dialog"]')).toHaveLength(0);
-  expect(wrapper.instance().canCollapseZoneA()).toBe(false);
   expect(disableTour).not.toHaveBeenCalled();
+
+  wrapper.find(BoardMenuDrawer).prop('onOpenGuide')();
+  expect(wrapper.find(BoardTour).prop('stage')).toBe('family');
+  expect(wrapper.find('.Tile--guide')).toHaveLength(1);
+  expect(wrapper.instance().canCollapseZoneA()).toBe(false);
   wrapper.find(BoardTour).prop('onClose')();
   expect(readGuide().patient).toBe('dismissed');
   expect(disableTour).toHaveBeenCalledTimes(1);
-  wrapper.unmount();
-  wrapper = shallow(<Board intl={intl} board={board} isRootBoardTourEnabled isLocked />);
   expect(wrapper.find(BoardTour)).toHaveLength(0);
+
   wrapper.find(BoardMenuDrawer).prop('onOpenGuide')();
   expect(wrapper.find(BoardTour).prop('stage')).toBe('family');
   wrapper.find(BoardTour).prop('onSpoken')('family');

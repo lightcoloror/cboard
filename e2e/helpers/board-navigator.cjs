@@ -222,8 +222,7 @@ async function openSentenceActions(page) {
 }
 
 async function clearSentence(page) {
-  const sheet = await openSentenceActions(page);
-  await sheet.getByRole('button', { name: /^清空整句话/ }).click();
+  await button(page.locator('.Board__output'), '清空图卡').click();
   await button(page, '确认清空').click();
   await check(output(page)).toHaveCount(0);
 }

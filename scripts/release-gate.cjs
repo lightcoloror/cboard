@@ -119,32 +119,8 @@ async function checkFirstTap(page, expect) {
 async function openBoard(page, base, expect) {
   await page.goto(base + '/board/root', { waitUntil: 'domcontentloaded' });
   await expect(direction(page)).toBeVisible();
-  await checkFirstTap(page, expect);
-  await press(page, button(firstGuide(page), '先不用了'));
   await expect(firstGuide(page)).toHaveCount(0);
-  // Redux updates the screen before its queued IndexedDB write finishes.
-  await expect.poll(() => page.evaluate(async () => {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('cboard');
-      request.onupgradeneeded = () => request.transaction.abort();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    }).catch(() => null);
-    if (!db) return false;
-    try {
-      return await new Promise(resolve => {
-        const request = db.transaction('cboard_store').objectStore('cboard_store').get('persist:root');
-        request.onsuccess = () => {
-          const root = JSON.parse(request.result || '{}');
-          const app = JSON.parse(root.app || '{}');
-          resolve(app.liveHelp?.isRootBoardTourEnabled === false);
-        };
-        request.onerror = () => resolve(false);
-      });
-    } finally {
-      db.close();
-    }
-  }), { timeout: 10000 }).toBe(true);
+  await expect(page.locator('.BoardTour')).toHaveCount(0);
 }
 
 async function reloadBoard(page, expect) {
@@ -171,10 +147,21 @@ function press(page, locator) {
 }
 
 async function core(page, base, expect, check, label) {
-  await check(label + ' 首次直达表达、首卡提示与退出记忆', async () => {
+  await check(label + ' 首次直达表达无常驻引导卡，菜单可按需触发新手引导与两层设置', async () => {
     await openBoard(page, base, expect);
     await reloadBoard(page, expect);
-    return { directToCards: true, dismissedByExit: true, visibleAfterReload: false };
+    await press(page, page.locator('#btnBoardMenu'));
+    const drawer = page.getByRole('dialog', { name: '更多功能与设置' });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('.ExpressImeDrawer__navbarBox')).toHaveCount(0);
+    await expect(drawer.locator('a[href^="/settings"]')).toHaveCount(1);
+    await expect(drawer.locator('[data-testid="drawer-more-settings-link"]')).toContainText('更多设置');
+    await press(page, drawer.getByRole('button', { name: /怎么用（三步入门）/ }));
+    const guide = page.locator('.BoardTour');
+    await expect(guide).toBeVisible();
+    await press(page, button(guide, '先不用了'));
+    await expect(guide).toHaveCount(0);
+    return { directToCards: true, triggeredGuideClosed: true, singleMoreSettingsLink: true };
   });
   await check(label + ' 初始布局', () => checkLayout(page, expect));
   await check(label + ' 单行三合一顶栏与下滑微缩', async () => {

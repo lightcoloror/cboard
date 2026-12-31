@@ -2194,38 +2194,86 @@
   white-space: nowrap;
 }
 
-/* The vertical drawer scrolls. Its embedded navbar must not shrink to
-   zero (the next heading otherwise intercepts the lock button). */
-.ExpressImeDrawer__navbarBox {
-  flex: none;
-  border-radius: 12px;
-  overflow: hidden;
+.ExpressImeDrawerCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #d5dfdc;
+  background: #f8fbfa;
 }
 
-.ExpressImeDrawer__navbarBox .Navbar {
-  height: auto;
-  min-height: 56px;
+.ExpressImeDrawerCard__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #122320;
+}
+
+.ExpressImeDrawerCard__sub {
+  font-size: 12px;
+  color: #3e544f;
+}
+
+.ExpressImeDrawerSegGroup {
+  display: flex;
+  gap: 6px;
   flex-wrap: wrap;
+}
+
+.ExpressImeDrawerSegBtn {
+  flex: 1 1 0;
+  min-width: 64px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1.5px solid #c5d4d0;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 4px;
 }
 
-.ExpressImeDrawer__navbarBox .Navbar__title {
-  display: none;
+.ExpressImeDrawerSegBtn.is-active {
+  border-color: #146152;
+  background: #e3f2ee;
+  color: #0d4f43;
+  font-weight: 800;
 }
 
-.ExpressImeDrawer__navbarBox .Navbar__group {
+.ExpressImeDrawerCustomForm {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ExpressImeDrawerCustomInput {
   flex: 1 1 auto;
-  flex-wrap: wrap;
-  justify-content: flex-start;
   min-width: 0;
-  gap: 4px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1.5px solid #c5d4d0;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  font-size: 13px;
 }
 
-.ExpressImeDrawer__navbarBox .Navbar__group :is(button, a) {
-  min-width: 56px;
-  min-height: 56px;
-  height: auto;
+.ExpressImeDrawerRow--moreSettings {
+  margin-top: 6px;
+  border: 1.5px solid #146152;
+  background: #edf6f3;
+  color: #0d4f43;
 }
 
 .ExpressImeGalleryPicker {

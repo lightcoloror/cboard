@@ -27,6 +27,7 @@ import { installBrowserAudioOutbox } from './common/communicationSupport/browser
 import { clearReleaseRefreshParam } from './components/Settings/Tuyujia/releaseChannel';
 
 import ErrorBoundary from './ErrorBoundary';
+import StartupLoading from './StartupLoading';
 
 clearReleaseRefreshParam();
 
@@ -88,7 +89,7 @@ const renderApp = () => {
   ReactDOM.render(
     <ErrorBoundary>
       <Provider store={store}>
-        <PersistGate persistor={persistor}>
+        <PersistGate loading={<StartupLoading />} persistor={persistor}>
           <LocalBoardWarning />
           <OptionalPayPalProvider>
             <SpeechProvider>

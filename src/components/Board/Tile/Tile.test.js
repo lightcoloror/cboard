@@ -129,3 +129,14 @@ it('suppresses the context menu only in release mode', () => {
   expect(openContextMenu()).toBe(true);
   wrapper.unmount();
 });
+
+it('keeps continuous border-box folder flap geometry and preserves d765e3e2 palette', () => {
+  const css = require('fs').readFileSync(
+    require('path').join(__dirname, 'Tile.css'),
+    'utf8'
+  );
+  expect(css).toContain('--folder-border-width: 1.5px;');
+  expect(css).toMatch(/\.TileShape::before,\s*\.TileShape--folder::after\s*\{[^}]*box-sizing:\s*border-box;/);
+  expect(css).toMatch(/\.TileShape--folder::before\s*\{[^}]*top:\s*var\(--folder-flap-height\);[^}]*#6e8b83/);
+  expect(css).toMatch(/\.TileShape--folder::after\s*\{[^}]*height:\s*calc\(var\(--folder-flap-height\)\s*\+\s*var\(--folder-border-width\)\);[^}]*border-bottom:\s*0;/);
+});

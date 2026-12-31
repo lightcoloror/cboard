@@ -31,22 +31,36 @@ import Scroll from './Scroll';
 import './SymbolOutput.css';
 import { injectIntl } from 'react-intl';
 
+const TOKEN_POPOVER_CLOSE_MS = 200;
+
+function prefersReducedMotion() {
+  return Boolean(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 class SymbolOutput extends PureComponent {
   constructor(props) {
     super(props);
     this.scrollContainerRef = React.createRef();
     this.isSharingPhrase = false;
+    this.popoverCloseTimer = null;
     this.state = {
       confirmClear: false,
       moreSheetOpen: false,
       selectedIndex: null,
+      popoverSymbol: null,
+      popoverIndex: null,
+      popoverClosing: false,
       dragIndex: null,
       dragOverIndex: null,
       previousSymbols: props.symbols
     };
   }
 
-  static getDerivedStateFromProps({ symbols }, { previousSymbols, selectedIndex }) {
+  static getDerivedStateFromProps({ symbols }, { previousSymbols, selectedIndex, popoverSymbol }) {
     if (symbols === previousSymbols) return null;
     const last = symbols[symbols.length - 1];
     const nextSelected =
@@ -57,6 +71,11 @@ class SymbolOutput extends PureComponent {
       previousSymbols: symbols,
       confirmClear: false,
       selectedIndex: nextSelected,
+      popoverSymbol:
+        nextSelected !== null && symbols[nextSelected]
+          ? symbols[nextSelected]
+          : popoverSymbol,
+      popoverIndex: nextSelected !== null ? nextSelected : null,
       dragIndex: null,
       dragOverIndex: null,
       addedIndex:
@@ -71,7 +90,7 @@ class SymbolOutput extends PureComponent {
   confirmClear = onClearClick => {
     if (!this.state.confirmClear || !this.props.symbols.length) return;
     this.closeClearConfirmation();
-    this.setState({ selectedIndex: null });
+    this.closeTokenPopover();
     onClearClick();
   };
 
@@ -118,14 +137,82 @@ class SymbolOutput extends PureComponent {
     if (prevProps.symbols.length < this.props.symbols.length) this.scrollToLastSymbol();
     if (prevState.selectedIndex !== this.state.selectedIndex) {
       this.listenOutside(this.state.selectedIndex !== null);
+      if (
+        prevState.selectedIndex !== null &&
+        this.state.selectedIndex === null &&
+        this.state.popoverSymbol &&
+        !this.state.popoverClosing
+      ) {
+        this.startPopoverCloseTransition();
+      }
     }
   }
 
   componentWillUnmount() {
     clearTimeout(this.tokenHoldTimer);
+    clearTimeout(this.popoverCloseTimer);
+    this.popoverCloseTimer = null;
     this.tokenScrollNode?.removeEventListener('touchmove', this.moveTokenTouch);
     this.listenOutside(false);
   }
+
+  startPopoverCloseTransition = () => {
+    clearTimeout(this.popoverCloseTimer);
+    if (prefersReducedMotion()) {
+      this.popoverCloseTimer = null;
+      this.setState({
+        popoverSymbol: null,
+        popoverIndex: null,
+        popoverClosing: false
+      });
+      return;
+    }
+    this.setState({ popoverClosing: true });
+    this.popoverCloseTimer = setTimeout(() => {
+      this.popoverCloseTimer = null;
+      this.setState({
+        popoverSymbol: null,
+        popoverIndex: null,
+        popoverClosing: false
+      });
+    }, TOKEN_POPOVER_CLOSE_MS);
+  };
+
+  closeTokenPopover = () => {
+    if (this.state.selectedIndex === null && !this.state.popoverSymbol) return;
+    clearTimeout(this.popoverCloseTimer);
+    if (prefersReducedMotion() || !this.state.popoverSymbol) {
+      this.popoverCloseTimer = null;
+      this.setState({
+        selectedIndex: null,
+        popoverSymbol: null,
+        popoverIndex: null,
+        popoverClosing: false
+      });
+      return;
+    }
+    this.setState({ selectedIndex: null, popoverClosing: true });
+    this.popoverCloseTimer = setTimeout(() => {
+      this.popoverCloseTimer = null;
+      this.setState({
+        popoverSymbol: null,
+        popoverIndex: null,
+        popoverClosing: false
+      });
+    }, TOKEN_POPOVER_CLOSE_MS);
+  };
+
+  openTokenPopover = index => {
+    const symbol = this.props.symbols[index] || null;
+    clearTimeout(this.popoverCloseTimer);
+    this.popoverCloseTimer = null;
+    this.setState({
+      selectedIndex: index,
+      popoverSymbol: symbol,
+      popoverIndex: index,
+      popoverClosing: false
+    });
+  };
 
   listenOutside(active) {
     const method = active ? 'addEventListener' : 'removeEventListener';
@@ -136,15 +223,17 @@ class SymbolOutput extends PureComponent {
 
   handleDocumentClick = event => {
     if (!this.outputNode?.contains(event.target)) {
-      this.setState({ selectedIndex: null });
+      this.closeTokenPopover();
     }
   };
 
   handleTokenSelect = (index, event) => {
     if (event) event.stopPropagation();
-    this.setState(prev => ({
-      selectedIndex: prev.selectedIndex === index ? null : index
-    }));
+    if (this.state.selectedIndex === index) {
+      this.closeTokenPopover();
+    } else {
+      this.openTokenPopover(index);
+    }
   };
 
   bindTokenTouchMove = () => {
@@ -204,7 +293,7 @@ class SymbolOutput extends PureComponent {
     if (event.cancelable && Number.isInteger(drag.to) && drag.to !== drag.index &&
         this.props.onMoveSymbol) {
       this.props.onMoveSymbol(drag.index, drag.to);
-      this.setState({ selectedIndex: drag.to });
+      this.openTokenPopover(drag.to);
     }
   };
 
@@ -225,7 +314,7 @@ class SymbolOutput extends PureComponent {
     if (targetIndex < 0 || targetIndex >= symbols.length) return;
     if (onMoveSymbol) {
       onMoveSymbol(selectedIndex, targetIndex);
-      this.setState({ selectedIndex: targetIndex });
+      this.openTokenPopover(targetIndex);
     }
   };
 
@@ -235,7 +324,7 @@ class SymbolOutput extends PureComponent {
     if (!Number.isInteger(selectedIndex) || !symbols[selectedIndex]) return;
     const removedLabel = symbols[selectedIndex].label || '';
     const handler = onRemoveClick && onRemoveClick(selectedIndex);
-    this.setState({ selectedIndex: null });
+    this.closeTokenPopover();
     if (handler) handler();
     if (onNotify) {
       onNotify(
@@ -429,11 +518,22 @@ class SymbolOutput extends PureComponent {
       !(symbols.length === 1 && symbols[0].type === 'live' && !symbols[0].label);
     const isEmpty = !hasMeaningfulSymbols;
     const activeStop = Boolean(isSpeaking || (isScannerActive && isEmpty));
-    const { selectedIndex, dragIndex, dragOverIndex, moreSheetOpen } = this.state;
+    const {
+      selectedIndex,
+      popoverSymbol,
+      popoverIndex,
+      popoverClosing,
+      dragIndex,
+      dragOverIndex,
+      moreSheetOpen
+    } = this.state;
     const selectedSymbol =
       Number.isInteger(selectedIndex) && symbols[selectedIndex]
         ? symbols[selectedIndex]
         : null;
+    const displayPopoverSymbol = selectedSymbol || (popoverClosing ? popoverSymbol : null);
+    const displayPopoverIndex = selectedSymbol ? selectedIndex : popoverIndex;
+    const isPopoverClosing = Boolean(!selectedSymbol && popoverClosing && popoverSymbol);
 
     const speakAriaLabel =
       isSpeaking && isScannerActive
@@ -688,7 +788,7 @@ class SymbolOutput extends PureComponent {
                         onMoveSymbol
                       ) {
                         onMoveSymbol(from, index);
-                        this.setState({ selectedIndex: index });
+                        this.openTokenPopover(index);
                       }
                     }}
                     onDragEnd={() =>
@@ -731,27 +831,31 @@ class SymbolOutput extends PureComponent {
         </div>
 
         {/* Keep the card tools below the output actions. */}
-        {selectedSymbol && (
+        {displayPopoverSymbol && (
           <div
-            className="SymbolOutput__tokenPopover"
+            className={classNames('SymbolOutput__tokenPopover', {
+              'is-closing': isPopoverClosing
+            })}
+            data-state={isPopoverClosing ? 'closing' : 'open'}
+            aria-hidden={isPopoverClosing || undefined}
             role="region"
             aria-label="句内图卡调整顺序"
             onClick={e => e.stopPropagation()}
           >
             <span className="SymbolOutput__tokenPopInfo">
-              {selectedSymbol.image ? (
-                <img src={selectedSymbol.image} alt="" />
+              {displayPopoverSymbol.image ? (
+                <img src={displayPopoverSymbol.image} alt="" />
               ) : (
                 <ExpressImeIcon kind="textCard" size={24} />
               )}
-              <span>{selectedSymbol.label}</span>
+              <span>{displayPopoverSymbol.label}</span>
             </span>
             <div className="SymbolOutput__tokenPopBtns">
               <button
                 type="button"
                 className="SymbolOutput__popBtn"
                 aria-label="左移此卡"
-                disabled={selectedIndex === 0}
+                disabled={isPopoverClosing || displayPopoverIndex === 0}
                 onClick={() => this.handleTokenMove(-1)}
               >
                 <ExpressImeIcon kind="back" size={16} />
@@ -761,7 +865,9 @@ class SymbolOutput extends PureComponent {
                 type="button"
                 className="SymbolOutput__popBtn"
                 aria-label="右移此卡"
-                disabled={selectedIndex >= symbols.length - 1}
+                disabled={
+                  isPopoverClosing || displayPopoverIndex >= symbols.length - 1
+                }
                 onClick={() => this.handleTokenMove(1)}
               >
                 <ExpressImeIcon kind="forward" size={16} />
@@ -771,6 +877,7 @@ class SymbolOutput extends PureComponent {
                 type="button"
                 className="SymbolOutput__popBtn SymbolOutput__popBtn--del"
                 aria-label="删除此卡"
+                disabled={isPopoverClosing}
                 onClick={this.handleTokenDelete}
               >
                 <ExpressImeIcon kind="close" size={16} />
@@ -900,21 +1007,6 @@ class SymbolOutput extends PureComponent {
                   ? `可恢复 ${undoCount || 1} 次`
                   : '暂无可撤销'}
               </small>
-            </button>
-
-            <button
-              type="button"
-              className="ExpressImeSheetItem ExpressImeSheetItem--danger"
-              disabled={isEmpty}
-              onClick={() =>
-                this.setState({ moreSheetOpen: false, confirmClear: true })
-              }
-            >
-              <span className="ExpressImeSheetItem__lead">
-                <ExpressImeIcon kind="trash" size={22} />
-                <span>清空整句话…</span>
-              </span>
-              <small>二次确认</small>
             </button>
 
             <button

@@ -17,14 +17,39 @@ export const RECEIVER_LANGUAGE_OPTIONS = Object.freeze([
   })
 ]);
 
+export const RECEIVER_LANGUAGE_PERSISTENCE_MODES = Object.freeze({
+  fixedDefault: 'fixed-default',
+  rememberSwitch: 'remember-switch'
+});
+
+export const RECEIVER_LANGUAGE_PERSISTENCE_OPTIONS = Object.freeze([
+  Object.freeze({
+    value: RECEIVER_LANGUAGE_PERSISTENCE_MODES.fixedDefault,
+    label: '固定默认语言（角标仅本次临时切换）',
+    description: '下次打开恢复默认语言；接收端角标可临时切换，不覆盖默认设置'
+  }),
+  Object.freeze({
+    value: RECEIVER_LANGUAGE_PERSISTENCE_MODES.rememberSwitch,
+    label: '角标随切随记（每次切换自动记住）',
+    description: '在接收端点击角标切换普通话或粤语时，自动保存为下次默认'
+  })
+]);
+
 export const DEFAULT_RECEIVER_PREFERENCES = Object.freeze({
   weakVoiceSafeMode: false,
   imageOcrEnabled: false,
-  recognitionLanguage: 'zh-CN'
+  recognitionLanguage: 'zh-CN',
+  languagePersistenceMode: RECEIVER_LANGUAGE_PERSISTENCE_MODES.fixedDefault
 });
 
 export function normalizeReceiverRecognitionLanguage(value) {
   return value === 'yue-HK' ? 'yue-HK' : 'zh-CN';
+}
+
+export function normalizeReceiverLanguagePersistenceMode(value) {
+  return value === RECEIVER_LANGUAGE_PERSISTENCE_MODES.rememberSwitch
+    ? RECEIVER_LANGUAGE_PERSISTENCE_MODES.rememberSwitch
+    : RECEIVER_LANGUAGE_PERSISTENCE_MODES.fixedDefault;
 }
 
 export function getReceiverLanguageShortLabel(value) {
@@ -40,6 +65,9 @@ export function normalizeReceiverPreferences(value) {
     imageOcrEnabled: input.imageOcrEnabled === true,
     recognitionLanguage: normalizeReceiverRecognitionLanguage(
       input.recognitionLanguage
+    ),
+    languagePersistenceMode: normalizeReceiverLanguagePersistenceMode(
+      input.languagePersistenceMode
     )
   };
 }
@@ -85,4 +113,31 @@ export function updateReceiverPreferences(changes) {
     ...loadReceiverPreferences(),
     ...(changes && typeof changes === 'object' ? changes : {})
   });
+}
+
+export function applyReceiverCornerLanguageSwitch(
+  nextLanguage,
+  currentPreferences = loadReceiverPreferences()
+) {
+  const normalizedLang = normalizeReceiverRecognitionLanguage(nextLanguage);
+  const current = normalizeReceiverPreferences(currentPreferences);
+  if (
+    current.languagePersistenceMode ===
+    RECEIVER_LANGUAGE_PERSISTENCE_MODES.rememberSwitch
+  ) {
+    const saved = saveReceiverPreferences({
+      ...current,
+      recognitionLanguage: normalizedLang
+    });
+    return {
+      persisted: saved.ok,
+      sessionLanguage: saved.preferences.recognitionLanguage,
+      preferences: saved.preferences
+    };
+  }
+  return {
+    persisted: false,
+    sessionLanguage: normalizedLang,
+    preferences: current
+  };
 }

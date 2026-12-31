@@ -1,15 +1,27 @@
 import React from 'react';
 import { mount } from 'enzyme';
 import ErrorBoundary from './ErrorBoundary';
+import StartupLoading from './StartupLoading';
 import { fetchReleaseManifest } from './components/Settings/Tuyujia/releaseChannel';
 import { cachedMandarinClips, playStaticMandarin } from './providers/SpeechProvider/staticMandarinSpeech';
 
 const read = path => require('fs').readFileSync(require('path').resolve(__dirname, path), 'utf8');
 
-test('viewport, scalable SOS, safe area, emergency guidance and tracking guard', () => {
+test('viewport, scalable SOS, safe area, emergency guidance, startup SVG loader and tracking guard', () => {
   const html = read('../public/index.html');
   expect(html).toContain('viewport-fit=cover');
   expect(html).not.toMatch(/gtag|googletagmanager/i);
+  expect(html).toContain('class="startup-loader__emblem"');
+  expect(html).toContain('@keyframes tyjStartupSpin');
+  expect(html).toContain('prefers-reduced-motion: reduce');
+  const svgBlock = html.match(/<svg[^>]*class="startup-loader__emblem"[\s\S]*?<\/svg>/);
+  expect(svgBlock).not.toBeNull();
+  expect(svgBlock[0]).not.toMatch(/<text\b/i);
+  const loader = mount(<StartupLoading />);
+  expect(loader.find('.StartupLoading').prop('aria-busy')).toBe('true');
+  expect(loader.find('svg.StartupLoading__emblem')).toHaveLength(1);
+  expect(loader.find('svg text')).toHaveLength(0);
+  loader.unmount();
   const board = read('components/Board/Board.css');
   expect(board).toMatch(/ExpressImeTopBtn--sos[^{}]*\{[^}]*font-size: clamp\([^)]*rem/);
   expect(board).toMatch(/Fullscreen__foot \{[^}]*safe-area-inset-bottom/);

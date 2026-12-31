@@ -975,11 +975,35 @@ describe('Board accessibility settings', () => {
     wrapper.unmount();
   });
 
-  test('normal drawer links to native display and reads its saved device preferences', () => {
-    const drawer = mount(<MemoryRouter><BoardMenuDrawer open onClose={jest.fn()} onSelectGallery={jest.fn()} /></MemoryRouter>);
-    expect(drawer.find('a[href="/settings/display"]').exists()).toBe(true);
-    expect(drawer.find('fieldset.BoardAccessibilitySettings').exists()).toBe(false);
+  test('normal drawer renders two-layer settings directly with unified persistence and single more-settings entry', () => {
+    const onPreferencesChange = jest.fn();
+    const drawer = mount(
+      <MemoryRouter>
+        <BoardMenuDrawer
+          open
+          onClose={jest.fn()}
+          onSelectGallery={jest.fn()}
+          onPreferencesChange={onPreferencesChange}
+        />
+      </MemoryRouter>
+    );
+    expect(drawer.find('.ExpressImeDrawer__navbarBox')).toHaveLength(0);
+    expect(drawer.find('a[href="/settings/display"]').exists()).toBe(false);
+    expect(drawer.find('a[href^="/settings"]')).toHaveLength(1);
+    expect(drawer.find('a[data-testid="drawer-more-settings-link"]').prop('href')).toBe('/settings');
+    expect(drawer.find('a[data-testid="drawer-more-settings-link"]').text()).toContain('更多设置');
+    expect(drawer.find('fieldset.BoardAccessibilitySettings').exists()).toBe(true);
+    expect(drawer.find('[data-testid="drawer-font-size"]').exists()).toBe(true);
+    expect(drawer.find('[data-testid="drawer-speech-rate"]').exists()).toBe(true);
+    expect(drawer.find('[data-testid="drawer-receiver-language"]').exists()).toBe(true);
+    expect(drawer.find('[data-testid="drawer-emergency-slot"]').exists()).toBe(true);
+
+    drawer.find('[data-testid="drawer-font-size"] button').at(1).simulate('click');
+    expect(onPreferencesChange).toHaveBeenCalledWith(expect.objectContaining({ fontSize: 'large' }));
+    drawer.find('[data-testid="drawer-speech-rate"] button').at(0).simulate('click');
+    expect(onPreferencesChange).toHaveBeenCalledWith(expect.objectContaining({ speechRate: 0.7 }));
     drawer.unmount();
+
     const page = mount(<DeviceSettings />);
     page.find('select').simulate('change', { target: { value: '450' } });
     page.find('input').at(1).simulate('change', { target: { checked: true } });
