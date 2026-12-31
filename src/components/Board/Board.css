@@ -19,10 +19,10 @@
   --hc-help-bg: #b91c1c;
   --hc-help-border: #b91c1c;
   position: relative;
+  width: 100%;
   height: 100vh;
   height: 100dvh;
   min-height: 0;
-  margin-inline: auto;
   box-sizing: border-box;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -31,12 +31,6 @@
   flex-direction: column;
   background: #ffffff;
   color: #122320;
-}
-
-@media (min-width: 1025px) {
-  .Board {
-    max-width: 960px;
-  }
 }
 
 /* Hard Redline: prevent display:flex from ever overriding [hidden] */
@@ -311,6 +305,9 @@
   position: sticky;
   top: 0;
   z-index: 9;
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
   background: #f4f8fc;
   padding: 10px 0 8px;
   border-bottom: 1px solid #d7e5f2;
@@ -794,6 +791,11 @@
   overflow-x: hidden;
   padding: 8px 8px 20px;
   box-sizing: border-box;
+}
+
+.Board__phrasesScroll > * {
+  max-width: 1280px;
+  margin-inline: auto;
 }
 
 .Board__phraseFilters {

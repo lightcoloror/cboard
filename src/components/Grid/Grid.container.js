@@ -75,28 +75,51 @@ export class GridContainer extends PureComponent {
   }
 
   calcRowHeight() {
-    // todo: rewrite this with variable caching
-    const breakpoints = ['lg', 'md', 'sm', 'xs', 'xxs'];
-    let rowHeight;
+    const {
+      breakpoints,
+      rows: rowsByBreakpoint,
+      cols: colsByBreakpoint,
+      gap,
+      size,
+      rowSizingHeight
+    } = this.props;
+    const width = size && size.width > 0 ? size.width : 0;
+    let breakpoint = 'xxs';
 
-    for (let i = 0; i < breakpoints.length; i += 1) {
-      const breakpoint = breakpoints[i];
+    if (width > 0) {
+      breakpoint = this.getBreakpointFromWidth(breakpoints, width);
+    } else if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+    ) {
+      const order = ['lg', 'md', 'sm', 'xs', 'xxs'];
+      const matched = order.find(
+        bp => window.matchMedia(`(min-width: ${breakpoints[bp]}px)`).matches
+      );
+      if (matched) breakpoint = matched;
+    }
 
-      if (
-        window.matchMedia(
-          `(min-width: ${this.props.breakpoints[breakpoint]}px)`
-        ).matches
-      ) {
-        const rows = this.props.rows[breakpoint];
-        const padding = this.props.gap * (rows - 1);
-        const margin = this.props.gap * 2;
-        const spaceBetween = margin + padding;
-        const gridHeight = this.props.rowSizingHeight ?? this.props.size.height;
-        rowHeight = (gridHeight - spaceBetween) / rows;
-        break;
+    const rows = (rowsByBreakpoint && rowsByBreakpoint[breakpoint]) || 3;
+    const padding = gap * (rows - 1);
+    const margin = gap * 2;
+    const spaceBetween = margin + padding;
+    const gridHeight = rowSizingHeight ?? (size ? size.height : 0);
+    let rowHeight = (gridHeight - spaceBetween) / rows;
+
+    if (!rowSizingHeight && width > 0) {
+      const colCount = (colsByBreakpoint && colsByBreakpoint[breakpoint]) || 3;
+      const tileWidth = (width - gap * (colCount + 1)) / colCount;
+      if (tileWidth > 0) {
+        const minRowHeight = Math.max(80, Math.round(tileWidth / 1.4));
+        const maxRowHeight = Math.max(
+          minRowHeight,
+          Math.round(tileWidth / 0.78)
+        );
+        rowHeight = Math.min(maxRowHeight, Math.max(minRowHeight, rowHeight));
       }
     }
-    return rowHeight < 80 ? 80 : rowHeight;
+
+    return !Number.isFinite(rowHeight) || rowHeight < 80 ? 80 : rowHeight;
   }
 
   generateLayout(cols) {
