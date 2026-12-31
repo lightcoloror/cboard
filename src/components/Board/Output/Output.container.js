@@ -504,7 +504,7 @@ export class OutputContainer extends Component {
   handleOutputClick = event => {
     const targetEl = event.target;
     const targetElLow = targetEl.tagName.toLowerCase();
-    if (targetElLow === 'div' || targetElLow === 'p') {
+    if (this.props.output.length && (targetElLow === 'div' || targetElLow === 'p')) {
       this.play();
     }
   };
@@ -512,7 +512,7 @@ export class OutputContainer extends Component {
   handleOutputKeyDown = event => {
     if (event.keyCode === keycode('enter')) {
       const targetEl = event.target;
-      if (targetEl.tagName.toLowerCase() === 'div') {
+      if (targetEl.tagName.toLowerCase() === 'div' && this.props.output.length) {
         this.play();
       } else if (targetEl.tagName.toLowerCase() === 'textarea') {
         this.play(event.target.value);
@@ -607,6 +607,7 @@ export class OutputContainer extends Component {
       <SymbolOutput
         imeLayout={imeLayout}
         simpleBar={this.props.simpleBar}
+        showTapSpeechCue={this.props.showTapSpeechCue}
         leftHanded={leftHanded}
         isSpeaking={Boolean(isSpeaking || this.state.isPlaybackActive)}
         isScannerActive={isScannerActive}

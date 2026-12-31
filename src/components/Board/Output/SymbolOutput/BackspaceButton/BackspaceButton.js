@@ -21,7 +21,7 @@ export class BackspaceButton extends Component {
     const backspaceIconStyle =
       theme.direction === 'ltr' ? null : { transform: 'scaleX(-1)' };
     return (
-      <Scannable disabled={hidden}>
+      <Scannable disabled={hidden || other.disabled}>
         <IconButton
           aria-label={label}
           className={

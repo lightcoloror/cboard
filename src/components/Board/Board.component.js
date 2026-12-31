@@ -3684,14 +3684,6 @@ export class Board extends Component {
               onSpoken={this.guideSpoken} onSaved={this.guidePhotoSaved}
               onSimple={this.guideSimple} />
           )}
-          {simpleBar && !guideStage && !isReceiveMode && !isSelecting && !isSaving &&
-            !showAudioNotice && !hasSelectedOutput && !navigationSettings.quietBuilderMode &&
-            this.props.speechVolume > 0 && (
-              <div className="Board__tapSpeechCue">
-                <ActionScene kind="express" width={112} />
-                <span>点图卡，听它说</span>
-              </div>
-          )}
           {!isReceiveMode && !showAudioNotice && !simpleBar && !guideStage && <WeChatBanner compact />}
           {this.state.offline && !showAudioNotice && (
             <div className="Board__offlineHint" role="status">
@@ -3836,7 +3828,7 @@ export class Board extends Component {
             )}
           </section>
 
-          {/* L2: Zone B Permanent Output Bar (B1 64px + B2 56px 5-Key Sticky Row) */}
+          {/* Zone B keeps the output and its actions mounted in expression mode. */}
           <Scannable disabled={this.props.displaySettings.hideOutputActive}>
             <div
               hidden={isReceiveMode || inSetup ? true : undefined}
@@ -3847,6 +3839,11 @@ export class Board extends Component {
               <OutputContainer
                 suspended={this.state.simpleExpression}
                 simpleBar={simpleBar}
+                showTapSpeechCue={
+                  simpleBar && !guideStage && !isSelecting && !isSaving &&
+                  !showAudioNotice && !navigationSettings.quietBuilderMode &&
+                  this.props.speechVolume > 0
+                }
                 imeLayout
                 leftHanded={leftHanded}
                 isScannerActive={effectiveScannerActive}

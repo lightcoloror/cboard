@@ -86,7 +86,7 @@ test('clear leaves a visible one-click undo even with an empty sequence', () => 
   expect(undoButton(wrapper).text()).toContain('撤销删除');
   undo(wrapper);
   expect(symbols(wrapper)).toEqual(initial);
-  expect(undoButton(wrapper)).toHaveLength(0);
+  expect(undoButton(wrapper).prop('disabled')).toBe(true);
   expect(cancelSpeech).toHaveBeenCalledTimes(2);
 });
 
@@ -123,7 +123,7 @@ test('backspace and clear can be undone in reverse order without duplicate cards
   expect(symbols(wrapper)).toEqual(initial.slice(0, 2));
   undo(wrapper);
   expect(symbols(wrapper)).toEqual(initial);
-  expect(undoButton(wrapper)).toHaveLength(0);
+  expect(undoButton(wrapper).prop('disabled')).toBe(true);
 });
 
 test('no-op clear and backspace do not discard the last recoverable sequence', () => {
@@ -145,7 +145,7 @@ test('a new sequence clears undo and refreshes equal-length translated output', 
   setOutput(replacement);
   wrapper.update();
   expect(symbols(wrapper)).toEqual(replacement);
-  expect(undoButton(wrapper)).toHaveLength(0);
+  expect(undoButton(wrapper).prop('disabled')).toBe(true);
   control(wrapper, 'onUndoDelete');
   expect(symbols(wrapper)).toEqual(replacement);
 });
@@ -155,14 +155,14 @@ test('adding a card after deletion cannot be overwritten by old undo', () => {
   control(wrapper, 'onClearClick');
   setOutput([{ id: 'fresh', label: '重新开始' }]);
   wrapper.update();
-  expect(undoButton(wrapper)).toHaveLength(0);
+  expect(undoButton(wrapper).prop('disabled')).toBe(true);
 });
 
 test('switching account or patient scope clears private recovery, including when empty', () => {
   wrapper = mount(<Harness />);
   control(wrapper, 'onClearClick');
   wrapper.setProps({ outputScope: 'synthetic:other-patient' });
-  expect(undoButton(wrapper)).toHaveLength(0);
+  expect(undoButton(wrapper).prop('disabled')).toBe(true);
   control(wrapper, 'onUndoDelete');
   expect(symbols(wrapper)).toEqual([]);
 });
@@ -190,7 +190,7 @@ test('recovery does not survive unmount or get persisted to browser storage', ()
   expect(write).not.toHaveBeenCalled();
   wrapper.unmount();
   wrapper = mount(<Harness seed={[]} />);
-  expect(undoButton(wrapper)).toHaveLength(0);
+  expect(undoButton(wrapper).prop('disabled')).toBe(true);
   write.mockRestore();
 });
 

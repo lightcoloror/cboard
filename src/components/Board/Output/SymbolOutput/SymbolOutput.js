@@ -13,7 +13,6 @@ import ClearIcon from '@material-ui/icons/Clear';
 import IconButton from '@material-ui/core/IconButton';
 import FormControlLabel from '@material-ui/core/FormControlLabel';
 import Switch from '@material-ui/core/Switch';
-import Tooltip from '@material-ui/core/Tooltip';
 import VolumeUpIcon from '@material-ui/icons/VolumeUp';
 import UndoIcon from '@material-ui/icons/Undo';
 import { Scannable } from 'react-scannable';
@@ -400,6 +399,7 @@ class SymbolOutput extends PureComponent {
     const {
       imeLayout,
       simpleBar,
+      showTapSpeechCue,
       leftHanded,
       intl,
       symbols,
@@ -438,7 +438,7 @@ class SymbolOutput extends PureComponent {
     const hasMeaningfulSymbols =
       symbols.length > 0 &&
       !(symbols.length === 1 && symbols[0].type === 'live' && !symbols[0].label);
-    const isEmpty = !symbols.length || !hasMeaningfulSymbols;
+    const isEmpty = !hasMeaningfulSymbols;
     const activeStop = Boolean(isSpeaking || (isScannerActive && isEmpty));
     const { selectedIndex, dragIndex, dragOverIndex, moreSheetOpen } = this.state;
     const selectedSymbol =
@@ -470,7 +470,7 @@ class SymbolOutput extends PureComponent {
         </Scannable>
       ),
       playback: (
-        <Scannable key="playback">
+        <Scannable key="playback" disabled={!activeStop && isEmpty}>
           <button
             type="button"
             className={classNames(
@@ -501,7 +501,7 @@ class SymbolOutput extends PureComponent {
         </Scannable>
       ),
       show: (
-        <Scannable key="show">
+        <Scannable key="show" disabled={isEmpty}>
           <button
             type="button"
             className="SymbolOutput__b2Btn SymbolOutput__b2Btn--show"
@@ -510,20 +510,20 @@ class SymbolOutput extends PureComponent {
             onClick={() => !isEmpty && onOpenFullShow && onOpenFullShow()}
           >
             <ExpressImeIcon kind="fullShow" size={22} />
-            <span>给TA看</span>
+            <span>{simpleBar ? '展示' : '给TA看'}</span>
           </button>
         </Scannable>
       ),
       undo: (
-        <Scannable key="undo">
+        <Scannable key="undo" disabled={!canUndoDelete}>
           <button type="button" className="SymbolOutput__b2Btn SymbolOutput__b2Btn--undo"
-            aria-label="撤销删除" onClick={onUndoDelete}>
+            aria-label="撤销删除" disabled={!canUndoDelete} onClick={onUndoDelete}>
             <ExpressImeIcon kind="undo" size={34} /><span>撤销</span>
           </button>
         </Scannable>
       ),
       backspace: (
-        <Scannable key="backspace">
+        <Scannable key="backspace" disabled={isEmpty}>
           <button
             type="button"
             className="SymbolOutput__b2Btn SymbolOutput__b2Btn--backspace"
@@ -538,6 +538,20 @@ class SymbolOutput extends PureComponent {
           </button>
         </Scannable>
       ),
+      clear: (
+        <Scannable key="clear" disabled={isEmpty}>
+          <button
+            type="button"
+            className="SymbolOutput__b2Btn SymbolOutput__b2Btn--clear"
+            aria-label="清空图卡"
+            disabled={isEmpty}
+            onClick={() => !isEmpty && this.setState({ confirmClear: true })}
+          >
+            <ClearIcon />
+            <span>清空</span>
+          </button>
+        </Scannable>
+      ),
       more: (
         <Scannable key="more">
           <button
@@ -549,9 +563,9 @@ class SymbolOutput extends PureComponent {
             }
             onClick={() => this.setState({ moreSheetOpen: true })}
           >
-            <ExpressImeIcon kind={simpleBar ? 'clarifyDual' : 'moreDots'} size={22} />
-            <span>{simpleBar ? '核对' : '更多'}</span>
-            {!simpleBar && highlightClarification && !isEmpty && (
+            <ExpressImeIcon kind={highlightClarification && !isEmpty ? 'clarifyDual' : 'moreDots'} size={22} />
+            <span>更多</span>
+            {highlightClarification && !isEmpty && (
               <span
                 className="SymbolOutput__moreClarifyDot"
                 aria-hidden="true"
@@ -562,23 +576,18 @@ class SymbolOutput extends PureComponent {
       )
     };
     // Keep playback and emergency nearest the thumb. Mirror the secondary controls.
-    let actionOrder = leftHanded
-      ? ['playback', 'emergency', 'more', 'backspace', 'show']
-      : ['emergency', 'playback', 'show', 'backspace', 'more'];
-    if (simpleBar) {
-      actionOrder = [];
-      if (!isEmpty || activeStop) actionOrder.push('playback');
-      if (!isEmpty) actionOrder.push('backspace');
-      if (canUndoDelete) actionOrder.push('undo');
-      if (highlightClarification && !isEmpty) actionOrder.push('more');
-    }
+    const actionOrder = simpleBar
+      ? ['playback', 'show', 'backspace', 'clear', 'undo', 'more']
+      : leftHanded
+      ? ['playback', 'emergency', 'more', 'clear', 'backspace', 'show']
+      : ['emergency', 'playback', 'show', 'backspace', 'clear', 'more'];
 
     return (
       <div className={classNames('SymbolOutput SymbolOutput--ime', {
         'SymbolOutput--plain': simpleBar,
         'SymbolOutput--plainLeft': simpleBar && leftHanded
       })}>
-        {isEmpty && simpleBar && !symbols.length ? null : isEmpty && canUndoDelete ? (
+        {!simpleBar && isEmpty && canUndoDelete ? (
           <div className="SymbolOutput__b1Empty">
             <button type="button" className="SymbolOutput__undoClear" onClick={onUndoDelete}>
               <ExpressImeIcon kind="undo" size={24} />撤销清空
@@ -591,11 +600,11 @@ class SymbolOutput extends PureComponent {
                 <ActionScene kind="express" width={84} />
               </span>
               <div className="SymbolOutput__b1EmptyText">
-                <strong>点下方图卡拼句子</strong>
+                <strong>{showTapSpeechCue ? '点图卡，听它说' : '点下方图卡拼句子'}</strong>
                 <span>选好后可播报或全屏看</span>
               </div>
             </div>
-            {onSwitchToReceive && (
+            {!simpleBar && onSwitchToReceive && (
               <button
                 type="button"
                 className="SymbolOutput__emptyReceiveBtn"
@@ -721,19 +730,18 @@ class SymbolOutput extends PureComponent {
           </Scroll>
         )}
 
-        {/* B2: Permanent 56px Sticky 5-Key Row (all >= 48px high, 0 clipping at 360px/375px) */}
+        {/* Keep the action order independent of the current sentence. */}
         <div
           className={classNames('SymbolOutput__b2Actions', 'SymbolOutput__actions', {
             'SymbolOutput__b2Actions--leftHanded': leftHanded
           })}
           role="toolbar"
-          hidden={!actionOrder.length}
-          aria-label={simpleBar ? '句子操作' : '固定五键操作行'}
+          aria-label="句子操作"
         >
           {actionOrder.map(action => actions[action])}
         </div>
 
-        {/* Non-occluding Inline Reorder Bar BELOW B2 (zero overlap on B2 5 keys!) */}
+        {/* Keep the card tools below the output actions. */}
         {selectedSymbol && (
           <div
             className="SymbolOutput__tokenPopover"
@@ -978,23 +986,14 @@ class SymbolOutput extends PureComponent {
       ...other
     } = this.props;
 
-    const clearButtonStyle = {
-      visibility: symbols.length ? 'visible' : 'hidden'
-    };
-
-    const copyButtonStyle = {
-      visibility: symbols.length ? 'visible' : 'hidden'
-    };
-
+    const isEmpty =
+      !symbols.length ||
+      (symbols.length === 1 && symbols[0].type === 'live' && !symbols[0].label);
     const removeButtonStyle = {
       visibility: navigationSettings.removeOutputActive ? 'visible' : 'hidden'
     };
-
-    const backspaceButtonStyle = {
-      visibility: navigationSettings.removeOutputActive ? 'hidden' : 'visible'
-    };
-
-    if (!symbols.length && !canUndoDelete) return null;
+    const controlClass = increaseOutputButtons ? 'Output__button__lg' : 'Output__button__sm';
+    const iconClass = increaseOutputButtons ? 'Output__icon__lg' : 'Output__icon__sm';
     const playLabel = intl.formatMessage(messages.outputPlay);
     return (
       <div className="SymbolOutput">
@@ -1048,8 +1047,8 @@ class SymbolOutput extends PureComponent {
           )}
         </Scroll>
         <div className="SymbolOutput__actions">
-          {onPlay && symbols.length > 0 && (
-            <Scannable>
+          {onPlay && (
+            <Scannable disabled={isEmpty}>
               <IconButton
                 aria-label={playLabel}
                 className={
@@ -1058,6 +1057,7 @@ class SymbolOutput extends PureComponent {
                     : 'Output__button__sm'
                 }
                 color="inherit"
+                disabled={isEmpty}
                 onClick={onPlay}
               >
                 <VolumeUpIcon
@@ -1071,55 +1071,50 @@ class SymbolOutput extends PureComponent {
               </IconButton>
             </Scannable>
           )}
-          {canUndoDelete && (
-            <Scannable>
-              <Tooltip
-                placement="bottom"
-                title={intl.formatMessage(messages.undoDeletion)}
+          {onOpenFullShow && (
+            <Scannable disabled={isEmpty}>
+              <IconButton
+                aria-label="全屏给对方看"
+                className={controlClass}
+                color="inherit"
+                disabled={isEmpty}
+                onClick={onOpenFullShow}
               >
-                <IconButton
-                  aria-label={intl.formatMessage(messages.undoDeletion)}
-                  className={
-                    increaseOutputButtons
-                      ? 'Output__button__lg'
-                      : 'Output__button__sm'
-                  }
-                  color="inherit"
-                  onClick={onUndoDelete}
-                >
-                  <UndoIcon
-                    className={
-                      increaseOutputButtons
-                        ? 'Output__icon__lg'
-                        : 'Output__icon__sm'
-                    }
-                  />
-                  <span className="SymbolOutput__actionLabel">
-                    {intl.formatMessage(messages.undoDeletion)}
-                  </span>
-                </IconButton>
-              </Tooltip>
+                <ExpressImeIcon kind="fullShow" size={32} />
+              </IconButton>
             </Scannable>
           )}
+          <Scannable disabled={!canUndoDelete}>
+            <IconButton
+              aria-label={intl.formatMessage(messages.undoDeletion)}
+              className={controlClass}
+              color="inherit"
+              disabled={!canUndoDelete}
+              onClick={onUndoDelete}
+            >
+              <UndoIcon className={iconClass} />
+              <span className="SymbolOutput__actionLabel">
+                {intl.formatMessage(messages.undoDeletion)}
+              </span>
+            </IconButton>
+          </Scannable>
           {navigationSettings.shareShowActive && (
             <PhraseShare
               label={intl.formatMessage(messages.share)}
               onShareClick={this.handleDirectShare}
               onNotify={onNotify}
               phrase={this.props.phrase}
-              style={copyButtonStyle}
-              hidden={!symbols.length}
+              disabled={isEmpty}
               increaseOutputButtons={increaseOutputButtons}
             />
           )}
 
-          {symbols.length > 0 && !navigationSettings.removeOutputActive && (
+          {!navigationSettings.removeOutputActive && (
             <BackspaceButton
               label={intl.formatMessage(messages.outputBackspace)}
               color="inherit"
               onClick={onBackspaceClick}
-              style={backspaceButtonStyle}
-              hidden={navigationSettings.removeOutputActive}
+              disabled={isEmpty}
               increaseOutputButtons={increaseOutputButtons}
             />
           )}
@@ -1150,8 +1145,7 @@ class SymbolOutput extends PureComponent {
               label={intl.formatMessage(messages.outputClear)}
               color="inherit"
               onClick={() => this.setState({ confirmClear: true })}
-              style={clearButtonStyle}
-              hidden={!symbols.length}
+              disabled={isEmpty}
               increaseOutputButtons={increaseOutputButtons}
             />
           </div>

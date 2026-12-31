@@ -137,6 +137,36 @@ test.each([
   expect(props.onTileClick).not.toHaveBeenCalled();
 });
 
+test('keeps the status, speech and undo targets in place before the first simple card', () => {
+  start();
+  const statusNode = root.find('.SimpleExpression__status').getDOMNode();
+  const say = root.find('button.SimpleExpression__say').getDOMNode();
+  const undoButton = root.find('.SimpleExpression__bottom button').at(1).getDOMNode();
+  expect(statusNode.textContent).toBe('选卡，再按「说」');
+  [statusNode, say, undoButton].forEach(node => {
+    expect(node.closest('[hidden]')).toBeNull();
+    expect(getComputedStyle(node).visibility).toBe('visible');
+  });
+  expect(say.disabled).toBe(true);
+  expect(undoButton.disabled).toBe(true);
+  say.click();
+  undoButton.click();
+  expect(props.speak).not.toHaveBeenCalled();
+  expect(props.cancelSpeech).not.toHaveBeenCalled();
+
+  choice(0);
+  expect(root.find('.SimpleExpression__status').getDOMNode()).toBe(statusNode);
+  expect(root.find('button.SimpleExpression__say').getDOMNode()).toBe(say);
+  expect(root.find('.SimpleExpression__bottom button').at(1).getDOMNode()).toBe(undoButton);
+  expect(say.disabled).toBe(false);
+  expect(undoButton.disabled).toBe(false);
+  press('say');
+  expect(spoken()).toEqual([phrases[0]]);
+  undo();
+  expect(say.disabled).toBe(true);
+  expect(undoButton.disabled).toBe(true);
+});
+
 test('350 ms same-card guard cannot swallow help, rejection, another card or deliberate replay', () => {
   start();
   const now = jest.spyOn(Date, 'now').mockReturnValue(1000);

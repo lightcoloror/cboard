@@ -38,7 +38,7 @@ export class ShareButton extends Component {
       theme.direction === 'ltr' ? null : { transform: 'scaleX(-1)' };
 
     return (
-      <Scannable disabled={hidden}>
+      <Scannable disabled={hidden || other.disabled}>
         <IconButton aria-label="share" className={classes.button} {...other}>
           <ShareIcon className={classes.icon} style={shareIconStyle} />
         </IconButton>

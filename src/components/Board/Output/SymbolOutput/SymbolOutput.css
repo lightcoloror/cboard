@@ -194,7 +194,7 @@ svg.Output__icon__lg {
 }
 
 /* ==========================================================================
-   Batch 13A: L2 Zone B Permanent Output Bar (B1 64px + B2 56px 5-Key Row)
+   Batch 13A: L2 Zone B Permanent Output Bar (B1 64px + B2 56px action row)
    ========================================================================== */
 .SymbolOutput--ime {
   position: relative;
@@ -378,7 +378,7 @@ svg.Output__icon__lg {
   place-items: center;
 }
 
-/* B2 five-key row with extra clearance between emergency and playback. */
+/* Keep the primary controls within the narrowest supported board. */
 .SymbolOutput--ime .SymbolOutput__b2Actions {
   height: 56px;
   min-height: 56px;
@@ -387,7 +387,7 @@ svg.Output__icon__lg {
   box-sizing: border-box;
   border-inline-start: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(48px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
   align-items: center;
   background: #ffffff;
@@ -396,11 +396,6 @@ svg.Output__icon__lg {
 .SymbolOutput--ime .SymbolOutput__b2Actions > div {
   min-width: 0;
   width: 100%;
-}
-
-/* Give the adjacent emergency and playback targets extra separation. */
-.SymbolOutput--ime .SymbolOutput__b2Actions > :first-child {
-  width: calc(100% - 10px);
 }
 
 .SymbolOutput__b2Btn {
@@ -649,24 +644,28 @@ svg.Output__icon__lg {
 }
 
 .SymbolOutput--ime.SymbolOutput--plain {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-  min-height: 0;
-  width: 100%;
-  height: auto;
-  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.SymbolOutput--plain .SymbolOutput__b1Scroll,
+.SymbolOutput--plain .SymbolOutput__b1Empty {
+  height: 96px;
+  min-height: 96px;
 }
 .SymbolOutput--plain .SymbolOutput__b1Scroll {
-  flex: 1 1 68px;
-  height: 96px;
-  box-sizing: border-box;
   padding: 2px 5px;
-  min-width: 66px;
   gap: 5px;
-  border: 0;
-  background: #fff;
+}
+@media (min-width: 620px) {
+  .SymbolOutput--ime.SymbolOutput--plain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .SymbolOutput--ime.SymbolOutput--plainLeft {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .SymbolOutput--plain.SymbolOutput--plainLeft .SymbolOutput__b2Actions {
+    order: -1;
+  }
 }
 .SymbolOutput--plain .SymbolOutput__imeToken {
   border: 2px solid #58756b;
@@ -708,28 +707,25 @@ svg.Output__icon__lg {
   color: #112c26;
 }
 .SymbolOutput--ime.SymbolOutput--plain .SymbolOutput__b2Actions {
-  width: auto;
   height: auto;
-  display: flex;
-  flex: 0 0 auto;
   align-self: stretch;
   padding: 4px;
-  gap: 5px;
-}
-.SymbolOutput--plain.SymbolOutput--plainLeft .SymbolOutput__b2Actions {
-  order: -1;
 }
 .SymbolOutput--ime.SymbolOutput--plain .SymbolOutput__b2Actions > * {
-  flex: 0 0 60px;
-  width: 60px;
+  width: 100%;
+  height: 100%;
 }
 .SymbolOutput--plain .SymbolOutput__b2Btn {
   height: 100%;
   min-height: 64px;
-  min-width: 56px;
-  font-size: max(22px, 1.375rem);
+  font-size: clamp(13px, 5vw, 1.375rem);
   border: 2px solid #56736b;
   color: #102b30;
+}
+@media (min-width: 620px) {
+  .SymbolOutput--ime.SymbolOutput--plain .SymbolOutput__b2Actions {
+    grid-template-columns: repeat(6, 60px);
+  }
 }
 .SymbolOutput--plain .SymbolOutput__b2Btn--speak {
   color: white;
@@ -742,9 +738,9 @@ svg.Output__icon__lg {
   border-color: #8b1121;
 }
 .SymbolOutput--plain .SymbolOutput__b2Btn svg {
-  width: 38px !important;
-  height: 38px !important;
-  flex: 0 0 38px !important;
+  width: 32px !important;
+  height: 32px !important;
+  flex: 0 0 32px !important;
 }
 .SymbolOutput--plain .SymbolOutput__tokenPopover {
   flex: 1 0 100%;

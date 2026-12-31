@@ -55,10 +55,11 @@ describe('SymbolOutput IME drawer share and anti-reentry behavior', () => {
       '播报',
       '给TA看',
       '删一个',
+      '清空',
       '更多'
     ]);
     act(() => {
-      actionButtons.at(4).simulate('click');
+      actionButtons.at(5).simulate('click');
     });
     mounted.update();
     return mounted

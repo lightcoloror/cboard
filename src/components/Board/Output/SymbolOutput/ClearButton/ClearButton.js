@@ -16,7 +16,7 @@ export class ClearButton extends Component {
     const { hidden, increaseOutputButtons, label = 'Clear', ...other } = this.props;
 
     return (
-      <Scannable disabled={hidden}>
+      <Scannable disabled={hidden || other.disabled}>
         <IconButton
           aria-label={label}
           className={

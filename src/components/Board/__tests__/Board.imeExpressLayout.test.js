@@ -1194,7 +1194,7 @@ describe('Board accessibility settings', () => {
     }
   });
 
-  test('Wave 10B lightly highlights 一起澄清 across Zone C, B2 More sheet, and CandidateSentencesDialog while keeping B2 5-key geometry unchanged', () => {
+  test('Wave 10B lightly highlights 一起澄清 across Zone C, B2 More sheet, and CandidateSentencesDialog while keeping B2 actions in fixed order', () => {
     const verblessCards = [
       {
         id: 'me',
@@ -1273,12 +1273,13 @@ describe('Board accessibility settings', () => {
     const b2Buttons = outWrapper.find(
       '.SymbolOutput__b2Actions button.SymbolOutput__b2Btn'
     );
-    expect(b2Buttons).toHaveLength(5);
+    expect(b2Buttons).toHaveLength(6);
     expect(b2Buttons.map(btn => btn.text())).toEqual([
       '求助',
       '播报',
       '给TA看',
       '删一个',
+      '清空',
       '更多'
     ]);
     const moreBtn = outWrapper.find('button.SymbolOutput__b2Btn--more');
@@ -1883,7 +1884,7 @@ describe('Board accessibility settings', () => {
     }
   });
 
-  test('U2-T06 opens Communication Passport from empty-sentence drawer, More sheet, and receive sticky header without altering the 5-key bar or adding quick example phrases', () => {
+  test('U2-T06 opens Communication Passport from empty-sentence drawer, More sheet, and receive sticky header without altering the fixed action order or adding quick example phrases', () => {
     const SymbolOutputReal = require('../Output/SymbolOutput/SymbolOutput').default;
     const onOpenPassport = jest.fn();
     const symbolBar = mount(
@@ -1900,9 +1901,10 @@ describe('Board accessibility settings', () => {
       '播报',
       '给TA看',
       '删一个',
+      '清空',
       '更多'
     ]);
-    b2Btns.at(4).simulate('click');
+    b2Btns.at(5).simulate('click');
     symbolBar.update();
     const passportSheetAction = symbolBar
       .find('button.ExpressImeSheetItem')

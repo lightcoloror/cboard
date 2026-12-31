@@ -111,37 +111,13 @@
   color: #fff;
 }
 
-.BoardTour[data-step='first'] h2,
-.Board__tapSpeechCue {
+.BoardTour[data-step='first'] h2 {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   color: #00483a;
 }
-
-.Board__tapSpeechCue {
-  align-self: center;
-  max-width: 100%;
-  box-sizing: border-box;
-  flex-direction: column;
-  gap: 2px;
-  margin: 4px 8px 6px;
-  font-size: max(22px, 1.375rem);
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.Board__tapSpeechCue > svg {
-  box-sizing: content-box;
-  padding: 2px 7px;
-  border: 2px solid #00483a;
-  border-radius: 12px;
-  background: #f1f8f5;
-}
-
 .BoardTour .BoardTour__primary {
   background: var(--guide-green);
   border-color: var(--guide-green);
