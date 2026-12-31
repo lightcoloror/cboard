@@ -612,6 +612,21 @@ function CareHome({ intl, match, history }) {
           切换患者档案
         </button>
       )}
+      <button
+        type="button"
+        data-testid="care-native-board-entry"
+        onClick={() => {
+          const targetId = activeBoardId || 'root';
+          const targetPath = '/native-board/' + encodeURIComponent(targetId);
+          if (history?.push) {
+            history.push(targetPath);
+          } else if (typeof window !== 'undefined' && window.location) {
+            window.location.assign(targetPath);
+          }
+        }}
+      >
+        原生图板与编辑（固定网格 / 录音 / 扫描）
+      </button>
       {notice && <p role="status">{notice}</p>}
       {!active &&
         profiles.map(profile => (

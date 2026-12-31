@@ -916,4 +916,15 @@ describe('patient collaboration home', () => {
     ).toBe(sound);
     reopened.unmount();
   });
+
+  test('provides a direct entry into /native-board/:id for native editing, fixed grid, recording, and scanning', async () => {
+    const wrapper = await render('patient');
+    const history = { push: jest.fn() };
+    wrapper.setProps({ match: { params: { id: 'board' } }, history });
+    const entryBtn = wrapper.find('[data-testid="care-native-board-entry"]');
+    expect(entryBtn).toHaveLength(1);
+    entryBtn.simulate('click');
+    expect(history.push).toHaveBeenCalledWith('/native-board/board');
+    wrapper.unmount();
+  });
 });

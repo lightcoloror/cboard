@@ -674,7 +674,7 @@ export class OutputContainer extends Component {
         onCopyClick={this.handleCopyClick}
         onSharePhrase={this.handleSharePhrase}
         onRemoveClick={this.handleRemoveClick}
-        onPlay={isLiveMode ? undefined : this.handlePlay}
+        onPlay={isLiveMode && !imeLayout ? undefined : this.handlePlay}
         onClick={isLiveMode || imeLayout ? undefined : this.handleOutputClick}
         onKeyDown={this.handleOutputKeyDown}
         onSwitchLiveMode={this.handleSwitchLiveMode}

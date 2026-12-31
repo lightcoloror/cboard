@@ -135,6 +135,23 @@ export class App extends Component {
               )}
               <Route
                 exact
+                path={['/native-board', '/native-board/:id']}
+                render={routeProps => (
+                  <BoardContainer
+                    {...routeProps}
+                    demoMode={demoMode}
+                    careReturnPath={
+                      (isLogged ||
+                        localStorage.getItem('care-offline-selection-v1')) &&
+                      process.env.REACT_APP_CARE_COLLABORATION === 'true'
+                        ? '/'
+                        : ''
+                    }
+                  />
+                )}
+              />
+              <Route
+                exact
                 path={['/', '/board/:id']}
                 render={routeProps => {
                   if (demoMode) {

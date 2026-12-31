@@ -1,5 +1,6 @@
 import React from 'react';
 import { connect } from 'react-redux';
+import { legacyServicesEnabled } from '../../legacyServices';
 import {
   updateIsInFreeCountry,
   updateIsSubscribed,
@@ -19,7 +20,7 @@ function isUpdateSubscriberStatusNeeded(lastUpdated) {
   return hoursDifference > MAX_HOURS_DIFFERENCE;
 }
 
-function PremiumFeature({
+export function PremiumFeature({
   children,
   isOnTrialPeriod,
   isSubscribed,
@@ -30,6 +31,10 @@ function PremiumFeature({
   lastUpdated,
   isLoginRequired = false
 }) {
+  if (!legacyServicesEnabled) {
+    return <>{children}</>;
+  }
+
   const captured = event => {
     if (isUpdateSubscriberStatusNeeded(lastUpdated)) {
       const requestOrigin = 'Function: captured - Component: PremiumFeature';
@@ -74,7 +79,9 @@ const mapDispatchToProps = {
   showLoginRequired
 };
 
-export default connect(
+const ConnectedPremiumFeature = connect(
   mapStateToProps,
   mapDispatchToProps
 )(PremiumFeature);
+
+export default legacyServicesEnabled ? ConnectedPremiumFeature : PremiumFeature;

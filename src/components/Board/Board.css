@@ -3057,3 +3057,308 @@ button.Board__releaseTarget .TileShape::before {
   font-size: max(22px, 1.375rem);
   line-height: 1.25;
 }
+
+/* ==========================================================================
+   Unlocked Editing Bar Extra Actions (Print / Share)
+   ========================================================================== */
+.Board__editingExtraActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #f4f7f6;
+  border-top: 1px solid #d5dfdc;
+}
+
+.Board__editingExtraBtn {
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #c5d4d0;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.Board__editingExtraBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Dark Theme (.is-dark) for Main Board, Topbar, Zone C/D & Drawer
+   (Never modifies default light d765e3e2 palette declarations above)
+   ========================================================================== */
+.is-dark .Board,
+.is-dark .Board__zoneD,
+.is-dark .Board__zoneDSwitchWrap,
+.is-dark .Board__receiveStage {
+  background: #161f1d;
+  color: #e6f0ed;
+}
+
+.is-dark .Board__zoneABar {
+  background: #1a2623;
+  box-shadow: inset 0 -1px #2f423d;
+}
+
+.is-dark .Board--auxiliaryCollapsed .Board__zoneABar {
+  box-shadow: inset 0 -1px #39504a, 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.is-dark .Board__menuBtn {
+  background: #23332f;
+  border-color: #3a514b;
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeSwitch,
+.is-dark .Board__dModeSwitch {
+  background: #202d2a;
+  border-color: #364c46;
+}
+
+.is-dark .ExpressImeSwitch__seg.is-inactive {
+  background: rgba(34, 48, 44, 0.92);
+  color: #cde0db;
+}
+
+.is-dark .Board__zoneC {
+  background: #192421;
+  border-bottom-color: #2d403b;
+}
+
+.is-dark .Board__zoneCTag {
+  color: #b7ccc6;
+}
+
+.is-dark .Board__floorHolder,
+.is-dark .Board__zoneCItem {
+  background: #22302c;
+  border-color: #39504a;
+  color: #eaf3f0;
+}
+
+.is-dark .Board__zoneCOrganizeBtn {
+  background: #1b3b34;
+  border-color: #2f6b5d;
+  color: #c8f0e5;
+}
+
+.is-dark .Board__zoneDSwitchWrap,
+.is-dark .Board__editingBar,
+.is-dark .Board__subboardNavigation {
+  border-bottom-color: #2f423d;
+}
+
+.is-dark .Board__subboardNavigation,
+.is-dark .Board__editingExtraActions,
+.is-dark .Board__receiveStickyHead {
+  background: #1c2926;
+  color: #eaf3f0;
+}
+
+.is-dark .Board__subboardTitle {
+  color: #f1f7f5;
+}
+
+.is-dark .Board__subboardBack,
+.is-dark .Board__subboardAuxBtn,
+.is-dark .Board__receivePassportBtn,
+.is-dark .Board__editingExtraBtn {
+  background: #23332f;
+  border-color: #42635a;
+  color: #e6f0ed;
+}
+
+.is-dark .Board__tiles {
+  background: #161f1d;
+}
+
+.is-dark .Board__savedPhrasesPane,
+.is-dark .Board__savedPhrasesTabs {
+  background: #161f1d;
+  color: #eaf3f0;
+}
+
+.is-dark .ExpressImeDrawerPaper,
+.ExpressImeDrawerPaper.is-dark {
+  background: #0f1715 !important;
+}
+
+.is-dark .ExpressImeDrawer,
+.ExpressImeDrawer.is-dark {
+  background: #17211f;
+  color: #eaf3f0;
+}
+
+.is-dark .ExpressImeDrawer__brand,
+.ExpressImeDrawer.is-dark .ExpressImeDrawer__brand {
+  color: #7bd6bf;
+}
+
+.is-dark .ExpressImeDrawer h3,
+.ExpressImeDrawer.is-dark h3 {
+  color: #9cb4ae;
+}
+
+.is-dark .ExpressImeDrawerRow,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerRow {
+  background: #212f2b;
+  border-color: #344a44;
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeDrawerRow small,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerRow small {
+  color: #b4c8c3;
+}
+
+.is-dark .ExpressImeDrawerRow--moreSettings,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerRow--moreSettings {
+  background: #1b3b34;
+  border-color: #3b8070;
+  color: #d6f5ec;
+}
+
+.is-dark .ExpressImeDrawerCard,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerCard {
+  background: #1d2a27;
+  border-color: #334842;
+}
+
+.is-dark .ExpressImeDrawerCard__head,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerCard__head {
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeDrawerCard__sub,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerCard__sub {
+  color: #b4c8c3;
+}
+
+.is-dark .ExpressImeDrawerSegBtn,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerSegBtn {
+  background: #253632;
+  border-color: #3c544d;
+  color: #eaf3f0;
+}
+
+.is-dark .ExpressImeDrawerSegBtn.is-active,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerSegBtn.is-active {
+  background: #1e4b40;
+  border-color: #49b098;
+  color: #e4fbf4;
+}
+
+.is-dark .ExpressImeDrawerCustomInput,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerCustomInput {
+  background: #141d1b;
+  border-color: #3c544d;
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeGalleryOpt,
+.ExpressImeDrawer.is-dark .ExpressImeGalleryOpt {
+  background: #212f2b;
+  border-color: #344a44;
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeGalleryOpt.is-active,
+.ExpressImeDrawer.is-dark .ExpressImeGalleryOpt.is-active {
+  background: #1d443a;
+  border-color: #49b098;
+}
+
+.is-dark .ExpressImeGalleryOpt__lead,
+.ExpressImeDrawer.is-dark .ExpressImeGalleryOpt__lead {
+  color: #7bd6bf;
+}
+
+.is-dark .ExpressImeGalleryOpt__lead strong,
+.ExpressImeDrawer.is-dark .ExpressImeGalleryOpt__lead strong {
+  color: #f1f7f5;
+}
+
+.is-dark .ExpressImeGalleryOpt__lead small,
+.ExpressImeDrawer.is-dark .ExpressImeGalleryOpt__lead small {
+  color: #b4c8c3;
+}
+
+.is-dark .ExpressImeDrawer__release,
+.ExpressImeDrawer.is-dark .ExpressImeDrawer__release {
+  color: #cde0db;
+}
+
+.is-dark .ExpressImeDrawer__safeUpdate,
+.ExpressImeDrawer.is-dark .ExpressImeDrawer__safeUpdate {
+  background: #1c3a33;
+  border-color: #376d60;
+  color: #d6f5ec;
+}
+
+.is-dark .ExpressImeCandPage,
+.ExpressImeCandPage.is-dark {
+  background: #161f1d;
+  color: #eaf3f0;
+}
+
+.is-dark .ExpressImeFullscreen__head,
+.ExpressImeCandPage.is-dark .ExpressImeFullscreen__head {
+  background: #1a2623;
+  border-bottom-color: #2f423d;
+  color: #f1f7f5;
+}
+
+.is-dark .ExpressImeTopBtn,
+.ExpressImeDrawer.is-dark .ExpressImeTopBtn,
+.ExpressImeCandPage.is-dark .ExpressImeTopBtn {
+  background: #23332f;
+  border-color: #3a514b;
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeToolCard,
+.ExpressImeCandPage.is-dark .ExpressImeToolCard,
+.is-dark .ExpressImeEmptyCard,
+.ExpressImeCandPage.is-dark .ExpressImeEmptyCard {
+  background: #1e2b28;
+  border-color: #344a44;
+  color: #eaf3f0;
+}
+
+.is-dark .ExpressImeHintLine,
+.ExpressImeDrawer.is-dark .ExpressImeHintLine,
+.ExpressImeCandPage.is-dark .ExpressImeHintLine {
+  color: #b7ccc6;
+}
+
+.is-dark .ExpressImeModalBtn,
+.ExpressImeCandPage.is-dark .ExpressImeModalBtn {
+  background: #23332f;
+  border-color: #3c544d;
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeSheet {
+  background: #182320;
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeSheetItem {
+  background: #22302c;
+  border-color: #374d47;
+  color: #eef6f4;
+}
+
+.is-dark .ExpressImeSheetItem small {
+  color: #b4c8c3;
+}

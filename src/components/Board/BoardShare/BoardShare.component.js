@@ -11,59 +11,13 @@ import CloseIcon from '@material-ui/icons/Close';
 import ShareIcon from '@material-ui/icons/Share';
 import IconButton from '../../UI/IconButton';
 import Button from '@material-ui/core/Button';
-import {
-  FacebookShareButton,
-  FacebookIcon,
-  TwitterShareButton,
-  TwitterIcon,
-  EmailShareButton,
-  EmailIcon,
-  WhatsappShareButton,
-  WhatsappIcon,
-  RedditShareButton,
-  RedditIcon
-} from 'react-share';
 import withMobileDialog from '@material-ui/core/withMobileDialog';
 import messages from './BoardShare.messages';
 
 import './BoardShare.css';
-import { isAndroid } from '../../../cordova-util';
 import PremiumFeature from '../../PremiumFeature';
 
-function shareBoardOnFacebook(url, intl) {
-  const shareData = {
-    method: 'share',
-    href: url,
-    hashtag: '#Cboard',
-    quote: intl.formatMessage(messages.subject)
-  };
-
-  const errorFunction = msg => {
-    if (msg.errorCode !== '4201')
-      alert(intl.formatMessage(messages.cannotShare));
-  };
-
-  window.facebookConnectPlugin.logout(
-    function succcesFunction(msg) {},
-    function(msg) {
-      console.log('error facebook disconnect msg' + msg);
-    }
-  );
-
-  window.facebookConnectPlugin.login(
-    ['email'],
-    function succesLogin(userData) {
-      window.facebookConnectPlugin.showDialog(
-        shareData,
-        function succcesFunction() {},
-        msg => errorFunction(msg)
-      );
-    },
-    msg => errorFunction(msg)
-  );
-}
-
-const BoardShare = ({
+export const BoardShare = ({
   label,
   url,
   intl,
@@ -73,153 +27,146 @@ const BoardShare = ({
   isPublic,
   isLogged,
   fullScreen,
+  hideTrigger,
   onShareClick,
   visibleLabel,
   onShareClose,
   publishBoard,
-  onCopyLink
-}) => (
-  <React.Fragment>
-    <IconButton
-      label={label}
-      disabled={disabled || open}
-      visibleLabel={visibleLabel}
-      onClick={onShareClick}
-    >
-      <ShareIcon />
-    </IconButton>
+  onCopyLink,
+  onNativeShare
+}) => {
+  const handleNativeShare = async () => {
+    if (typeof onNativeShare === 'function') {
+      await onNativeShare(url);
+      return;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: intl.formatMessage(messages.subject),
+          text: intl.formatMessage(messages.body, { url }),
+          url
+        });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    if (typeof onCopyLink === 'function') {
+      await onCopyLink();
+    }
+  };
 
-    <Dialog
-      open={open}
-      onClose={onShareClose}
-      fullScreen={fullScreen}
-      className="ShareDialog__container"
-    >
-      <DialogTitle className="ShareDialog__title">
-        <FormattedMessage {...messages.title} />
+  const canNativeShare =
+    typeof onNativeShare === 'function' ||
+    (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
 
+  return (
+    <React.Fragment>
+      {!hideTrigger && (
         <IconButton
-          label={intl.formatMessage(messages.close)}
-          onClick={onShareClose}
+          label={label}
+          disabled={disabled || open}
+          visibleLabel={visibleLabel}
+          onClick={onShareClick}
         >
-          <CloseIcon />
+          <ShareIcon />
         </IconButton>
-      </DialogTitle>
-      <DialogContent className="ShareDialog__content">
-        <div className="ShareDialog__content__publish">
-          {isLogged ? (
-            <PremiumFeature>
-              <Button
-                color="primary"
-                variant={isPublic ? 'outlined' : 'contained'}
-                onClick={publishBoard}
-              >
-                {!isPublic ? (
-                  <FormattedMessage {...messages.publishBoard} />
-                ) : (
-                  <FormattedMessage {...messages.unpublishBoard} />
-                )}
-              </Button>
-            </PremiumFeature>
-          ) : (
-            <React.Fragment>
-              <Alert severity="warning">
-                <FormattedMessage {...messages.unregisteredWarning} />
-              </Alert>
-              <Button
-                color="primary"
-                variant="contained"
-                component={Link}
-                to="/login-signup"
-              >
-                <FormattedMessage {...messages.loginSignUp} />
-              </Button>
-            </React.Fragment>
-          )}
-        </div>
-        {isLogged && (
-          <div className="ShareDialog__socialIcons">
-            <PremiumFeature>
-              <Button disabled={!isPublic} onClick={onCopyLink} color="primary">
-                <div className="ShareDialog__socialIcons__copyAction">
-                  <div>
-                    <CopyIcon />
-                  </div>
-                  <FormattedMessage {...messages.copyLink} />
-                </div>
-              </Button>
-              <Button disabled={!isPublic}>
-                <EmailShareButton
-                  subject={intl.formatMessage(messages.subject)}
-                  body={intl.formatMessage(messages.body, { url: url })}
-                  url={url}
-                >
-                  <EmailIcon round />
-                  <FormattedMessage id="email" {...messages.email} />
-                </EmailShareButton>
-              </Button>
+      )}
 
-              {!isAndroid() ? (
-                <Button disabled={!isPublic}>
-                  <FacebookShareButton
-                    quote={intl.formatMessage(messages.subject)}
-                    url={url}
-                  >
-                    <FacebookIcon round />
-                    <FormattedMessage id="facebook" {...messages.facebook} />
-                  </FacebookShareButton>
+      <Dialog
+        open={open}
+        onClose={onShareClose}
+        fullScreen={fullScreen}
+        className="ShareDialog__container"
+      >
+        <DialogTitle className="ShareDialog__title">
+          <FormattedMessage {...messages.title} />
+
+          <IconButton
+            label={intl.formatMessage(messages.close)}
+            onClick={onShareClose}
+          >
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent className="ShareDialog__content">
+          <div className="ShareDialog__content__publish">
+            {isLogged ? (
+              <PremiumFeature>
+                <Button
+                  color="primary"
+                  variant={isPublic ? 'outlined' : 'contained'}
+                  onClick={publishBoard}
+                  data-testid="board-share-publish-btn"
+                >
+                  {!isPublic ? (
+                    <FormattedMessage {...messages.publishBoard} />
+                  ) : (
+                    <FormattedMessage {...messages.unpublishBoard} />
+                  )}
                 </Button>
-              ) : (
+              </PremiumFeature>
+            ) : (
+              <React.Fragment>
+                <Alert severity="warning">
+                  <FormattedMessage {...messages.unregisteredWarning} />
+                </Alert>
+                <Button
+                  color="primary"
+                  variant="contained"
+                  component={Link}
+                  to="/login-signup"
+                >
+                  <FormattedMessage {...messages.loginSignUp} />
+                </Button>
+              </React.Fragment>
+            )}
+          </div>
+          {isLogged && (
+            <div className="ShareDialog__socialIcons">
+              <PremiumFeature>
                 <Button
                   disabled={!isPublic}
-                  onClick={() => shareBoardOnFacebook(url, intl)}
+                  onClick={onCopyLink}
+                  color="primary"
+                  data-testid="board-share-copy-link"
                 >
-                  <div>
-                    <FacebookIcon round />
-                    <FormattedMessage id="facebook" {...messages.facebook} />
+                  <div className="ShareDialog__socialIcons__copyAction">
+                    <div>
+                      <CopyIcon />
+                    </div>
+                    <FormattedMessage {...messages.copyLink} />
                   </div>
                 </Button>
-              )}
-
-              <Button disabled={!isPublic}>
-                <TwitterShareButton
-                  title={intl.formatMessage(messages.subject)}
-                  hashtags={['cboard', 'AAC']}
-                  url={url}
-                >
-                  <TwitterIcon round />
-                  <FormattedMessage id="twitter" {...messages.twitter} />
-                </TwitterShareButton>
-              </Button>
-              <Button disabled={!isPublic}>
-                <WhatsappShareButton
-                  title={intl.formatMessage(messages.subject)}
-                  url={url}
-                >
-                  <WhatsappIcon round />
-                  <FormattedMessage id="whatsapp" {...messages.whatsapp} />
-                </WhatsappShareButton>
-              </Button>
-              <Button disabled={!isPublic}>
-                <RedditShareButton
-                  title={intl.formatMessage(messages.subject)}
-                  url={url}
-                >
-                  <RedditIcon round />
-                  <FormattedMessage id="reddit" {...messages.reddit} />
-                </RedditShareButton>
-              </Button>
-            </PremiumFeature>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  </React.Fragment>
-);
+                {canNativeShare && (
+                  <Button
+                    disabled={!isPublic}
+                    onClick={handleNativeShare}
+                    color="primary"
+                    data-testid="board-share-native"
+                  >
+                    <div className="ShareDialog__socialIcons__copyAction">
+                      <div>
+                        <ShareIcon />
+                      </div>
+                      <span>系统分享</span>
+                    </div>
+                  </Button>
+                )}
+              </PremiumFeature>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </React.Fragment>
+  );
+};
 
 BoardShare.defaultProps = {
   open: false,
   disabled: false,
+  hideTrigger: false,
   onShareClose: () => {},
   onCopyLink: () => {}
 };
@@ -228,10 +175,12 @@ BoardShare.propTypes = {
   open: PropTypes.bool,
   intl: PropTypes.object.isRequired,
   url: PropTypes.string.isRequired,
+  hideTrigger: PropTypes.bool,
   onShareClose: PropTypes.func,
   onShareClick: PropTypes.func.isRequired,
   visibleLabel: PropTypes.string,
-  onCopyLink: PropTypes.func.isRequired
+  onCopyLink: PropTypes.func.isRequired,
+  onNativeShare: PropTypes.func
 };
 
 export default withMobileDialog()(BoardShare);

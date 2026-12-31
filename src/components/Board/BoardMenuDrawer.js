@@ -51,6 +51,19 @@ const DRAWER_EMERGENCY_MODES = [
   { value: 'custom', label: '自定义' }
 ];
 
+const DRAWER_SCANNER_DELAY_OPTIONS = [
+  { value: 750, label: '0.75秒' },
+  { value: 1000, label: '1秒' },
+  { value: 2000, label: '2秒' },
+  { value: 3000, label: '3秒' },
+  { value: 5000, label: '5秒' }
+];
+
+const DRAWER_SCANNER_STRATEGY_OPTIONS = [
+  { value: 'automatic', label: '自动扫描' },
+  { value: 'manual', label: '手动按键' }
+];
+
 /**
  * Two-layer "☰ 更多与设置" Side Drawer + Secondary Tool Modal.
  * Layer 1 presents the most frequent settings & quick actions directly
@@ -80,11 +93,20 @@ export default function BoardMenuDrawer({
   hasDeferredDraft,
   onOpenDeferredDraft,
   isScannerActive,
+  scannerSettings,
+  onActivateScanner,
   onDeactivateScanner,
+  onUpdateScannerSettings,
   isLocked,
   isSelecting,
   onToggleLock,
   onToggleBoardEdit,
+  onOpenCommunicatorDialog,
+  onOpenDefaultBoardSelector,
+  onOpenPrintBoard,
+  onOpenBoardShare,
+  careReturnPath,
+  isDark,
   preferences,
   onPreferencesChange,
   onOpenManagement,
@@ -142,6 +164,12 @@ export default function BoardMenuDrawer({
   const visibleTool = activeTool || lastTool.current;
   const { leftHanded } = accessibility;
   const handClass = leftHanded ? ' ExpressImeMenu--leftHanded' : '';
+  const darkClass = isDark ? ' is-dark' : '';
+  const effectiveScannerSettings = scannerSettings || {
+    active: Boolean(isScannerActive),
+    delay: 2000,
+    strategy: 'automatic'
+  };
   const activeEmergencyPhrase = buildEmergencyCustomPhrase(emergencySlot);
 
   function patchPreferences(changes) {
@@ -221,7 +249,7 @@ export default function BoardMenuDrawer({
         open={open && !activeTool}
         onClose={closeAll}
         aria-label="更多功能与设置"
-        className="ExpressImeDrawerDialog"
+        className={`ExpressImeDrawerDialog${darkClass}`}
         disableEscapeKeyDown
         onKeyDown={event =>
           handleDialogInput(event, {
@@ -231,11 +259,11 @@ export default function BoardMenuDrawer({
             isScannerActive
           })
         }
-        PaperProps={{ className: 'ExpressImeDrawerPaper' }}
+        PaperProps={{ className: `ExpressImeDrawerPaper${darkClass}` }}
       >
-        <div className={`ExpressImeDrawerLayout${handClass}`}>
+        <div className={`ExpressImeDrawerLayout${handClass}${darkClass}`}>
           <div
-            className="ExpressImeDrawer"
+            className={`ExpressImeDrawer${darkClass}`}
             role="region"
             aria-label="更多与设置面板"
           >
@@ -255,6 +283,20 @@ export default function BoardMenuDrawer({
               </button>
             </div>
 
+            {careReturnPath && (
+              <Link
+                to={careReturnPath}
+                data-testid="drawer-return-care-link"
+                className="ExpressImeDrawerRow ExpressImeDrawerLink"
+                onClick={closeAll}
+              >
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="back" size={20} />
+                  <span>返回家庭协作视图</span>
+                </span>
+                <small>患者档案与同步</small>
+              </Link>
+            )}
             <button
               type="button"
               className="ExpressImeDrawerRow"
@@ -351,6 +393,42 @@ export default function BoardMenuDrawer({
                 );
               })}
             </div>
+            {onOpenCommunicatorDialog && (
+              <button
+                type="button"
+                className="ExpressImeDrawerRow"
+                data-testid="drawer-manage-boards-btn"
+                disabled={updateInProgress}
+                onClick={() => {
+                  closeAll();
+                  onOpenCommunicatorDialog();
+                }}
+              >
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="folder" size={20} />
+                  <span>管理全部图板 / 公开图板库</span>
+                </span>
+                <small>增删改与设首页</small>
+              </button>
+            )}
+            {onOpenDefaultBoardSelector && (
+              <button
+                type="button"
+                className="ExpressImeDrawerRow"
+                data-testid="drawer-default-board-selector-btn"
+                disabled={updateInProgress}
+                onClick={() => {
+                  closeAll();
+                  onOpenDefaultBoardSelector();
+                }}
+              >
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="galleryGrid" size={20} />
+                  <span>切换默认首页模板</span>
+                </span>
+                <small>Classic / Advanced / PicSeePal</small>
+              </button>
+            )}
 
             <h3>表达与备图工具</h3>
             <button
@@ -664,22 +742,56 @@ export default function BoardMenuDrawer({
             <button
               type="button"
               className="ExpressImeDrawerRow"
+              data-testid="drawer-scanner-entry"
               disabled={updateInProgress && !isScannerActive}
-              onClick={() => {
-                if (isScannerActive && onDeactivateScanner) {
-                  onDeactivateScanner();
-                  closeAll();
-                } else {
-                  openTool('scanner');
-                }
-              }}
+              onClick={() => openTool('scanner')}
             >
               <span className="ExpressImeDrawerRow__lead">
                 <ExpressImeIcon kind="stop" size={20} />
                 <span>扫描模式与急停</span>
               </span>
-              <small>{isScannerActive ? '运行中·点此停' : '已关闭'}</small>
+              <small>
+                {isScannerActive
+                  ? `运行中·${(Number(effectiveScannerSettings.delay) || 2000) / 1000}秒`
+                  : '已关闭·开启与调速'}
+              </small>
             </button>
+            {onOpenPrintBoard && (
+              <button
+                type="button"
+                className="ExpressImeDrawerRow"
+                data-testid="drawer-print-board-btn"
+                disabled={updateInProgress}
+                onClick={() => {
+                  closeAll();
+                  onOpenPrintBoard();
+                }}
+              >
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="allCards" size={20} />
+                  <span>打印当前图板（PDF）</span>
+                </span>
+                <small>一键生成纸质备份</small>
+              </button>
+            )}
+            {!demoMode && onOpenBoardShare && (
+              <button
+                type="button"
+                className="ExpressImeDrawerRow"
+                data-testid="drawer-share-board-btn"
+                disabled={updateInProgress}
+                onClick={() => {
+                  closeAll();
+                  onOpenBoardShare();
+                }}
+              >
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="shareUp" size={20} />
+                  <span>分享当前图板</span>
+                </span>
+                <small>公开与复制链接</small>
+              </button>
+            )}
             <button
               type="button"
               className="ExpressImeDrawerRow"
@@ -820,7 +932,7 @@ export default function BoardMenuDrawer({
         open={Boolean(open && activeTool && activeTool !== 'cues')}
         onClose={() => setActiveTool(null)}
         aria-label="辅助工具与设置"
-        className="ExpressImeOverlayDialog"
+        className={`ExpressImeOverlayDialog${darkClass}`}
         disableEscapeKeyDown
         onKeyDown={event =>
           handleDialogInput(event, {
@@ -831,7 +943,7 @@ export default function BoardMenuDrawer({
           })
         }
       >
-        <div className={`ExpressImeCandPage${handClass}`}>
+        <div className={`ExpressImeCandPage${handClass}${darkClass}`}>
           <header className="ExpressImeFullscreen__head">
             <button
               type="button"
@@ -957,9 +1069,10 @@ export default function BoardMenuDrawer({
                     无障碍扫描激活时，主屏第 2 键自动翻红变为「停止」，随时可一按急停。
                   </span>
                 </p>
-                {isScannerActive && (
+                {isScannerActive ? (
                   <button
                     type="button"
+                    data-testid="drawer-scanner-toggle"
                     className="ExpressImeModalBtn ExpressImeModalBtn--danger"
                     onClick={() => {
                       if (onDeactivateScanner) onDeactivateScanner();
@@ -969,7 +1082,114 @@ export default function BoardMenuDrawer({
                     <ExpressImeIcon kind="stop" size={20} />
                     <span>立即停止自动扫描</span>
                   </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="drawer-scanner-toggle"
+                    className="ExpressImeModalBtn ExpressImeModalBtn--primary"
+                    onClick={() => {
+                      if (onActivateScanner) {
+                        onActivateScanner();
+                      } else if (onUpdateScannerSettings) {
+                        onUpdateScannerSettings({ active: true });
+                      }
+                      closeAll();
+                    }}
+                  >
+                    <ExpressImeIcon kind="play" size={20} />
+                    <span>开启自动扫描</span>
+                  </button>
                 )}
+
+                <div
+                  className="ExpressImeDrawerCard"
+                  data-testid="drawer-scanner-delay"
+                >
+                  <div className="ExpressImeDrawerCard__head">
+                    <ExpressImeIcon kind="clock" size={18} />
+                    <span>扫描速度（切换间隔）</span>
+                  </div>
+                  <div
+                    className="ExpressImeDrawerSegGroup"
+                    role="group"
+                    aria-label="扫描速度"
+                  >
+                    {DRAWER_SCANNER_DELAY_OPTIONS.map(option => {
+                      const active =
+                        Number(effectiveScannerSettings.delay || 2000) ===
+                        option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className={
+                            active
+                              ? 'ExpressImeDrawerSegBtn is-active'
+                              : 'ExpressImeDrawerSegBtn'
+                          }
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (onUpdateScannerSettings) {
+                              onUpdateScannerSettings({ delay: option.value });
+                            }
+                          }}
+                        >
+                          <ExpressImeIcon
+                            kind={active ? 'check' : 'clock'}
+                            size={16}
+                          />
+                          <span>{option.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div
+                  className="ExpressImeDrawerCard"
+                  data-testid="drawer-scanner-strategy"
+                >
+                  <div className="ExpressImeDrawerCard__head">
+                    <ExpressImeIcon kind="settings" size={18} />
+                    <span>扫描方式</span>
+                  </div>
+                  <div
+                    className="ExpressImeDrawerSegGroup"
+                    role="group"
+                    aria-label="扫描方式"
+                  >
+                    {DRAWER_SCANNER_STRATEGY_OPTIONS.map(option => {
+                      const active =
+                        (effectiveScannerSettings.strategy || 'automatic') ===
+                        option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className={
+                            active
+                              ? 'ExpressImeDrawerSegBtn is-active'
+                              : 'ExpressImeDrawerSegBtn'
+                          }
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (onUpdateScannerSettings) {
+                              onUpdateScannerSettings({
+                                strategy: option.value
+                              });
+                            }
+                          }}
+                        >
+                          <ExpressImeIcon
+                            kind={active ? 'check' : 'settings'}
+                            size={16}
+                          />
+                          <span>{option.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1027,11 +1247,24 @@ BoardMenuDrawer.propTypes = {
   hasDeferredDraft: PropTypes.bool,
   onOpenDeferredDraft: PropTypes.func,
   isScannerActive: PropTypes.bool,
+  scannerSettings: PropTypes.shape({
+    active: PropTypes.bool,
+    delay: PropTypes.number,
+    strategy: PropTypes.string
+  }),
+  onActivateScanner: PropTypes.func,
   onDeactivateScanner: PropTypes.func,
+  onUpdateScannerSettings: PropTypes.func,
   isLocked: PropTypes.bool,
   isSelecting: PropTypes.bool,
   onToggleLock: PropTypes.func,
   onToggleBoardEdit: PropTypes.func,
+  onOpenCommunicatorDialog: PropTypes.func,
+  onOpenDefaultBoardSelector: PropTypes.func,
+  onOpenPrintBoard: PropTypes.func,
+  onOpenBoardShare: PropTypes.func,
+  careReturnPath: PropTypes.string,
+  isDark: PropTypes.bool,
   preferences: PropTypes.object,
   onPreferencesChange: PropTypes.func,
   onOpenManagement: PropTypes.func,
@@ -1087,11 +1320,20 @@ BoardMenuDrawer.defaultProps = {
   hasDeferredDraft: false,
   onOpenDeferredDraft: null,
   isScannerActive: false,
+  scannerSettings: null,
+  onActivateScanner: null,
   onDeactivateScanner: null,
+  onUpdateScannerSettings: null,
   isLocked: true,
   isSelecting: false,
   onToggleLock: null,
   onToggleBoardEdit: null,
+  onOpenCommunicatorDialog: null,
+  onOpenDefaultBoardSelector: null,
+  onOpenPrintBoard: null,
+  onOpenBoardShare: null,
+  careReturnPath: '',
+  isDark: false,
   preferences: null,
   onPreferencesChange: null,
   onOpenManagement: null,

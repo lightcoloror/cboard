@@ -768,3 +768,152 @@ svg.Output__icon__lg {
   min-height: 56px;
   font-size: max(22px, 1.375rem);
 }
+
+/* ==========================================================================
+   Enlarged output action buttons (increaseOutputButtons) & LiveMode toggle
+   ========================================================================== */
+.SymbolOutput--largeButtons .SymbolOutput__b2Actions,
+.SymbolOutput__b2Actions--large {
+  height: auto;
+  min-height: 72px;
+  padding: 6px;
+  gap: 6px;
+}
+
+.SymbolOutput--largeButtons .SymbolOutput__b2Btn,
+.SymbolOutput__b2Actions--large .SymbolOutput__b2Btn {
+  min-height: 64px;
+  height: 64px;
+  font-size: 14px;
+  padding: 6px 4px;
+  gap: 4px;
+}
+
+.SymbolOutput--largeButtons .SymbolOutput__b2Btn svg,
+.SymbolOutput__b2Actions--large .SymbolOutput__b2Btn svg {
+  width: 28px;
+  height: 28px;
+}
+
+.SymbolOutput__liveBar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 4px 8px 6px;
+  background: #ffffff;
+  border-top: 1px solid #eef2f1;
+}
+
+.SymbolOutput__liveToggleBtn {
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #b7d2eb;
+  background: #edf4fb;
+  color: #12497a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.SymbolOutput__liveToggleBtn.is-active {
+  background: #146152;
+  border-color: #146152;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Dark theme (.is-dark) for SymbolOutput imeLayout
+   ========================================================================== */
+.is-dark .SymbolOutput--ime {
+  background: #161f1d;
+  color: #e6f0ed;
+}
+
+.is-dark .SymbolOutput__b1Empty {
+  background: linear-gradient(180deg, #1b2724 0%, #161f1d 100%);
+  border-bottom-color: #2b3d38;
+}
+
+.is-dark .SymbolOutput__b1EmptySeq {
+  background: #1e3b34;
+  border-color: #2e5d52;
+  color: #a9e2d3;
+}
+
+.is-dark .SymbolOutput__b1EmptyText {
+  color: #b4c8c3;
+}
+
+.is-dark .SymbolOutput__b1EmptyText strong {
+  color: #f1f7f5;
+}
+
+.is-dark .SymbolOutput__emptyReceiveBtn {
+  background: #1b3146;
+  border-color: #355d82;
+  color: #cfe6ff;
+}
+
+.is-dark .SymbolOutput__b1Scroll {
+  background: #182320;
+  border-bottom-color: #2b3d38;
+}
+
+.is-dark .SymbolOutput__imeToken {
+  background: #22302c;
+  border-color: #3c544d;
+  color: #f1f7f5;
+}
+
+.is-dark .SymbolOutput__imeToken .SymbolOutput__symbol {
+  color: #f1f7f5;
+}
+
+.is-dark .SymbolOutput__imeToken.is-selected {
+  border-color: #49b098;
+  background: #1f453c;
+}
+
+.is-dark .SymbolOutput--ime .SymbolOutput__b2Actions {
+  background: #161f1d;
+}
+
+.is-dark .SymbolOutput__b2Btn {
+  background: #22302c;
+  border-color: #374d47;
+  color: #eaf3f0;
+}
+
+.is-dark .SymbolOutput__b2Btn:disabled {
+  background: #1b2522 !important;
+  color: #6b807b !important;
+  border-color: #2b3a36 !important;
+}
+
+.is-dark .SymbolOutput__b2Btn--show {
+  background: #1b3146;
+  border-color: #355d82;
+  color: #cfe6ff;
+}
+
+.is-dark .SymbolOutput__liveBar {
+  background: #161f1d;
+  border-top-color: #2b3d38;
+}
+
+.is-dark .SymbolOutput__liveToggleBtn {
+  background: #1b3146;
+  border-color: #355d82;
+  color: #cfe6ff;
+}
+
+.is-dark .SymbolOutput__liveToggleBtn.is-active {
+  background: #1a7a67;
+  border-color: #49b098;
+  color: #ffffff;
+}

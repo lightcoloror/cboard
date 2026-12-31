@@ -8,7 +8,7 @@ import messages from './PrintBoardButton.messages';
 import { showNotification } from '../../Notifications/Notifications.actions';
 import { MEDIUM_FONT_SIZE } from '../../Settings/Export/Export.constants';
 
-class PrintBoardButtonContainer extends React.Component {
+export class PrintBoardButtonContainer extends React.Component {
   constructor(props) {
     super(props);
 
@@ -18,47 +18,69 @@ class PrintBoardButtonContainer extends React.Component {
     };
   }
 
-  componentDidMount() {
-    this.exportHelpers = import('../../Settings/Export/Export.helpers');
+  getExportHelpers() {
+    if (!this.exportHelpers) {
+      this.exportHelpers = import('../../Settings/Export/Export.helpers');
+    }
+    return this.exportHelpers;
   }
 
-  openPrintBoardDialog() {
+  openPrintBoardDialog(event) {
+    if (event && typeof event.stopPropagation === 'function') {
+      event.stopPropagation();
+    }
     this.setState({ openDialog: true });
   }
 
   closePrintBoardDialog() {
     this.setState({ openDialog: false });
+    if (typeof this.props.onClose === 'function') {
+      this.props.onClose();
+    }
   }
 
   async onPrintCurrentBoard() {
     this.setState({ loading: true });
-    const { boardData, intl, showNotification } = this.props;
-    const currentBoard = boardData.boards.find(
-      board => board.id === boardData.activeBoardId
-    );
+    const { board, boardData, intl, showNotification } = this.props;
+    const currentBoard =
+      board ||
+      (boardData &&
+        Array.isArray(boardData.boards) &&
+        boardData.boards.find(item => item.id === boardData.activeBoardId));
 
-    const { pdfExportAdapter } = await this.exportHelpers;
-    pdfExportAdapter([currentBoard], MEDIUM_FONT_SIZE, intl).then(() => {
+    if (!currentBoard) {
+      this.setState({ loading: false });
+      return;
+    }
+
+    try {
+      const { pdfExportAdapter } = await this.getExportHelpers();
+      await pdfExportAdapter([currentBoard], MEDIUM_FONT_SIZE, intl);
       this.setState({ loading: false });
       showNotification(intl.formatMessage(messages.boardDownloaded));
-    });
+    } catch (err) {
+      this.setState({ loading: false });
+    }
   }
 
   render() {
-    const { intl } = this.props;
+    const { intl, hideTrigger, open, onClose, board, boardData, showNotification, ...buttonProps } = this.props;
     const label = intl.formatMessage(messages.printBoard);
+    const isDialogOpen = typeof open === 'boolean' ? open : this.state.openDialog;
     return (
       <div>
-        <PrintBoardButton
-          label={label}
-          onClick={this.openPrintBoardDialog.bind(this)}
-          {...this.props}
-        />
+        {!hideTrigger && (
+          <PrintBoardButton
+            label={label}
+            onClick={this.openPrintBoardDialog.bind(this)}
+            {...buttonProps}
+          />
+        )}
 
         <PrintBoardDialog
           title={label}
           loading={this.state.loading}
-          open={this.state.openDialog}
+          open={isDialogOpen}
           onClose={this.closePrintBoardDialog.bind(this)}
           onPrintCurrentBoard={this.onPrintCurrentBoard.bind(this)}
         />
@@ -69,8 +91,12 @@ class PrintBoardButtonContainer extends React.Component {
 
 PrintBoardButtonContainer.propTypes = {
   intl: intlShape.isRequired,
+  board: PropTypes.object,
   boardData: PropTypes.object,
-  disabled: PropTypes.bool
+  disabled: PropTypes.bool,
+  hideTrigger: PropTypes.bool,
+  open: PropTypes.bool,
+  onClose: PropTypes.func
 };
 
 const mapStateToProps = state => ({

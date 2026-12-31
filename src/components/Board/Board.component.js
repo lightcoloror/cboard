@@ -19,6 +19,11 @@ import Symbol from './Symbol';
 import OutputContainer from './Output';
 import Navbar from './Navbar';
 import EditToolbar from './EditToolbar';
+import BoardShare from './BoardShare';
+import PrintBoardButton from '../UI/PrintBoardButton';
+import CommunicatorDialog from '../Communicator/CommunicatorDialog';
+import DefaultBoardSelector from '../Communicator/CommunicatorToolbar/DefaultBoardSelector';
+import { isAndroid, isCordova } from '../../cordova-util';
 import Tile from './Tile';
 import EmptyBoard from './EmptyBoard';
 import { DISPLAY_SIZE_GRID_COLS } from '../Settings/Display/Display.constants';
@@ -444,6 +449,10 @@ export class Board extends Component {
       accessibilityOpen: false,
       managementOpen: false,
       managementInitialTab: 'phrases',
+      communicatorDialogOpen: false,
+      defaultBoardSelectorOpen: false,
+      printBoardDialogOpen: false,
+      shareBoardDialogOpen: false,
       draftModalOpen: false,
       pendingDraftRecord: null,
       hasDeferredDraft: false,
@@ -1032,7 +1041,11 @@ export class Board extends Component {
         this.state.passportOpen ||
         this.state.clarificationRequest ||
         this.state.draftModalOpen ||
-        this.state.managementOpen
+        this.state.managementOpen ||
+        this.state.communicatorDialogOpen ||
+        this.state.defaultBoardSelectorOpen ||
+        this.state.printBoardDialogOpen ||
+        this.state.shareBoardDialogOpen
     );
 
   syncWakeLock = () => {
@@ -1638,6 +1651,102 @@ export class Board extends Component {
     });
   };
 
+  handleActivateScanner = () => {
+    setCommunicationMethodScannerOwner(false);
+    if (this.state.commMethodPrefs?.inputMode === 'direct') {
+      let updated;
+      this._handlingDeactivateScanner = true;
+      try {
+        updated = updateCommunicationMethodPreferences({ inputMode: 'scan' });
+      } finally {
+        this._handlingDeactivateScanner = false;
+      }
+      this.setState({
+        commMethodPrefs:
+          (updated && updated.value) || loadCommunicationMethodPreferences(),
+        commMethodHasStored: true,
+        commMethodScannerSuppressed: false
+      });
+    } else {
+      this.setState({ commMethodScannerSuppressed: false });
+    }
+    if (this.props.activateScanner) {
+      this.props.activateScanner();
+    } else if (this.props.updateScannerSettings) {
+      this.props.updateScannerSettings({ active: true });
+    }
+    if (this.props.onScannerActive) {
+      this.props.onScannerActive();
+    }
+    this.showToast('已开启自动扫描', 'check');
+  };
+
+  handleUpdateScannerSettings = patch => {
+    if (!patch || typeof patch !== 'object') return;
+    if (patch.active === true) {
+      this.handleActivateScanner();
+    } else if (patch.active === false) {
+      this.handleDeactivateScanner(true);
+    }
+    if (this.props.updateScannerSettings) {
+      this.props.updateScannerSettings({
+        ...(this.props.scannerSettings || {}),
+        ...patch
+      });
+    }
+    if (patch.delay) {
+      this.showToast(`扫描速度已设为 ${patch.delay / 1000} 秒`, 'check');
+    } else if (patch.strategy) {
+      this.showToast(
+        patch.strategy === 'manual' ? '已切换为手动按键扫描' : '已切换为自动扫描',
+        'check'
+      );
+    }
+  };
+
+  getBoardShareUrl = () => {
+    const { board } = this.props;
+    if (!board || !board.id) {
+      return typeof window !== 'undefined' && window.location
+        ? window.location.href
+        : '';
+    }
+    if (isCordova()) {
+      return 'https://app.cboard.io/board/' + board.id;
+    }
+    if (typeof window !== 'undefined' && window.location) {
+      const origin = window.location.origin;
+      if (origin && origin !== 'null') {
+        return `${origin}/board/${encodeURIComponent(board.id)}`;
+      }
+      return window.location.href;
+    }
+    return `/board/${encodeURIComponent(board.id)}`;
+  };
+
+  handleCopyBoardShareLink = async () => {
+    const { intl, showNotification } = this.props;
+    const shareUrl = this.getBoardShareUrl();
+    try {
+      if (isAndroid() && window.cordova?.plugins?.clipboard) {
+        await window.cordova.plugins.clipboard.copy(shareUrl);
+      } else if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      if (showNotification) {
+        showNotification(intl.formatMessage(messages.copyMessage));
+      } else {
+        this.showToast('已复制图板链接', 'check');
+      }
+    } catch (err) {
+      if (showNotification) {
+        showNotification(intl.formatMessage(messages.failedToCopy));
+      } else {
+        this.showToast('复制链接失败，请手动复制地址栏', 'warn');
+      }
+    }
+  };
+
   handleDeactivateScanner = (announce = false) => {
     if (this.props.deactivateScanner) {
       this.props.deactivateScanner();
@@ -1982,7 +2091,7 @@ export class Board extends Component {
       });
     });
 
-    return items.slice(0, 8);
+    return items;
   };
 
   getActiveGalleryName = () => {
@@ -3975,6 +4084,34 @@ export class Board extends Component {
                   onPasteTiles={onPasteTiles}
                   copiedTiles={this.props.copiedTiles}
                 />
+                <div className="Board__editingExtraActions">
+                  <button
+                    type="button"
+                    className="Board__editingExtraBtn"
+                    data-testid="editbar-print-board-btn"
+                    disabled={isSaving}
+                    onClick={() =>
+                      this.setState({ printBoardDialogOpen: true })
+                    }
+                  >
+                    <ExpressImeIcon kind="allCards" size={18} />
+                    <span>打印图板</span>
+                  </button>
+                  {!this.props.demoMode && (
+                    <button
+                      type="button"
+                      className="Board__editingExtraBtn"
+                      data-testid="editbar-share-board-btn"
+                      disabled={isSaving}
+                      onClick={() =>
+                        this.setState({ shareBoardDialogOpen: true })
+                      }
+                    >
+                      <ExpressImeIcon kind="shareUp" size={18} />
+                      <span>分享图板</span>
+                    </button>
+                  )}
+                </div>
                 {this.props.galleryUndoControl}
               </div>
             )}
@@ -4258,11 +4395,32 @@ export class Board extends Component {
             hasDeferredDraft={this.state.hasDeferredDraft}
             onOpenDeferredDraft={() => this.setState({ draftModalOpen: true })}
             isScannerActive={effectiveScannerActive}
+            scannerSettings={this.props.scannerSettings}
+            onActivateScanner={this.handleActivateScanner}
             onDeactivateScanner={() => this.handleDeactivateScanner(true)}
+            onUpdateScannerSettings={this.handleUpdateScannerSettings}
             isLocked={isLocked}
             isSelecting={isSelecting}
             onToggleLock={onLockClick}
             onToggleBoardEdit={this.props.onBoardEdit}
+            onOpenCommunicatorDialog={() =>
+              this.setState({ communicatorDialogOpen: true })
+            }
+            onOpenDefaultBoardSelector={
+              this.props.changeDefaultBoard
+                ? () => this.setState({ defaultBoardSelectorOpen: true })
+                : null
+            }
+            onOpenPrintBoard={() =>
+              this.setState({ printBoardDialogOpen: true })
+            }
+            onOpenBoardShare={
+              !this.props.demoMode
+                ? () => this.setState({ shareBoardDialogOpen: true })
+                : null
+            }
+            careReturnPath={this.props.careReturnPath}
+            isDark={Boolean(this.props.displaySettings?.darkThemeActive)}
             preferences={this.currentPreferences()}
             onPreferencesChange={this.handleBoardPreferencesChange}
             onOpenManagement={() => {
@@ -4276,6 +4434,58 @@ export class Board extends Component {
             onOpenGuide={this.startGuide}
             demoMode={this.props.demoMode}
           />
+
+          {this.state.communicatorDialogOpen && (
+            <CommunicatorDialog
+              open
+              onClose={() => this.setState({ communicatorDialogOpen: false })}
+            />
+          )}
+
+          {this.state.defaultBoardSelectorOpen && (
+            <DefaultBoardSelector
+              hideTrigger
+              open
+              onClose={() =>
+                this.setState({ defaultBoardSelectorOpen: false })
+              }
+              isDark={Boolean(this.props.displaySettings?.darkThemeActive)}
+              changeDefaultBoard={this.props.changeDefaultBoard}
+            />
+          )}
+
+          {this.state.printBoardDialogOpen && (
+            <PrintBoardButton
+              hideTrigger
+              open
+              board={board}
+              onClose={() => this.setState({ printBoardDialogOpen: false })}
+            />
+          )}
+
+          {this.state.shareBoardDialogOpen && !this.props.demoMode && (
+            <BoardShare
+              hideTrigger
+              open
+              label={intl.formatMessage(messages.share)}
+              intl={intl}
+              isPublic={Boolean(board && board.isPublic)}
+              isOwnBoard={Boolean(
+                board && userData && board.email === userData.email
+              )}
+              isLogged={isLoggedIn}
+              onShareClick={() =>
+                this.setState({ shareBoardDialogOpen: true })
+              }
+              onShareClose={() =>
+                this.setState({ shareBoardDialogOpen: false })
+              }
+              publishBoard={publishBoard}
+              onCopyLink={this.handleCopyBoardShareLink}
+              url={this.getBoardShareUrl()}
+              fullScreen={false}
+            />
+          )}
 
           <FullScreenSentenceDialog
             open={this.state.fullShowOpen}

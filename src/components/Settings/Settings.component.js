@@ -21,6 +21,7 @@ import IconButton from '../UI/IconButton';
 import LiveHelpIcon from '@material-ui/icons/LiveHelp';
 import SymbolsIcon from '@material-ui/icons/EmojiSymbols';
 import ChatIcon from '@material-ui/icons/Chat';
+import PrintBoardButton from '../UI/PrintBoardButton';
 
 import messages from './Settings.messages';
 import SettingsSection from './SettingsSection.component';
@@ -144,7 +145,8 @@ export class Settings extends PureComponent {
       {
         icon: <CloudUploadIcon />,
         text: messages.export,
-        url: '/settings/export'
+        url: '/settings/export',
+        rightContent: <PrintBoardButton visibleLabel="打印图板" />
       },
       {
         icon: <CloudDownloadIcon />,

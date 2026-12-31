@@ -16,6 +16,11 @@ const setRootFontFamily = fontFamily => {
   rootElement.style.fontFamily = fontFamily;
 };
 
+const setRootDarkClass = darkThemeActive => {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  document.documentElement.classList.toggle('is-dark', Boolean(darkThemeActive));
+};
+
 export class ThemeProvider extends Component {
   static propTypes = {
     dir: PropTypes.string,
@@ -27,6 +32,20 @@ export class ThemeProvider extends Component {
   static defaultProps = {
     fontFamilyName: DEFAULT_FONT_FAMILY
   };
+
+  componentDidMount() {
+    setRootDarkClass(this.props.darkThemeActive);
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.darkThemeActive !== this.props.darkThemeActive) {
+      setRootDarkClass(this.props.darkThemeActive);
+    }
+  }
+
+  componentWillUnmount() {
+    setRootDarkClass(false);
+  }
 
   render() {
     const { dir, children, darkThemeActive, fontFamilyName } = this.props;

@@ -21,7 +21,8 @@ import {
 } from '../Notifications/Notifications.actions';
 import {
   activateScanner,
-  deactivateScanner
+  deactivateScanner,
+  updateScannerSettings
 } from '../../providers/ScannerProvider/ScannerProvider.actions';
 import {
   speak,
@@ -247,6 +248,12 @@ export class BoardContainer extends Component {
     showUnauthEditModal: false
   };
 
+  getBoardBasePath = () =>
+    this.props.boardBasePath ||
+    (this.props.match?.path?.startsWith('/native-board')
+      ? '/native-board'
+      : '/board');
+
   pushBoardLocation = (path, state) => {
     if (!this.props.demoMode) {
       if (state === undefined) {
@@ -338,7 +345,13 @@ export class BoardContainer extends Component {
     }
     const boardId = boardExists.id;
     changeBoard(boardId);
-    const goTo = id ? boardId : `board/${boardId}`;
+    const basePath = this.getBoardBasePath();
+    const goTo =
+      basePath === '/board'
+        ? id
+          ? boardId
+          : `board/${boardId}`
+        : `${basePath}/${boardId}`;
     this.replaceBoardLocation(goTo);
 
     //set board type
@@ -1019,7 +1032,10 @@ export class BoardContainer extends Component {
           )
             return;
           this.props.switchBoard(payload.loadBoard);
-          this.replaceBoardLocation(`/board/${payload.loadBoard}`, []);
+          this.replaceBoardLocation(
+            `${this.getBoardBasePath()}/${payload.loadBoard}`,
+            []
+          );
         }, 0);
       }
       this.nativePendingOperation = null;
@@ -1363,7 +1379,7 @@ export class BoardContainer extends Component {
         boards.find(b => b.name === tile.label);
       if (nextBoard) {
         changeBoard(nextBoard.id);
-        this.pushBoardLocation(`/board/${nextBoard.id}`);
+        this.pushBoardLocation(`${this.getBoardBasePath()}/${nextBoard.id}`);
         if (navigationSettings.vocalizeFolders) {
           say(nextBoard.id);
         }
@@ -1736,7 +1752,10 @@ export class BoardContainer extends Component {
               return;
             }
             switchBoard(parentBoardId);
-            this.replaceBoardLocation(`/board/${parentBoardId}`, []);
+            this.replaceBoardLocation(
+              `${this.getBoardBasePath()}/${parentBoardId}`,
+              []
+            );
             finishSaving();
           })
           .catch(e => {
@@ -1800,13 +1819,13 @@ export class BoardContainer extends Component {
   };
 
   historyReplaceBoardId(boardId) {
-    this.replaceBoardLocation(`/board/${boardId}`);
+    this.replaceBoardLocation(`${this.getBoardBasePath()}/${boardId}`);
   }
 
   onSwitchGallery = boardId => {
     if (!this.props.boards.some(board => board.id === boardId)) return;
     this.props.switchBoard(boardId);
-    this.replaceBoardLocation(`/board/${boardId}`);
+    this.replaceBoardLocation(`${this.getBoardBasePath()}/${boardId}`);
   };
 
   onRequestPreviousBoard = () => {
@@ -1844,7 +1863,10 @@ export class BoardContainer extends Component {
         throw new Error('Board not copied correctly');
       }
       switchBoard(copiedBoard.id);
-      this.replaceBoardLocation(`/board/${copiedBoard.id}`, []);
+      this.replaceBoardLocation(
+        `${this.getBoardBasePath()}/${copiedBoard.id}`,
+        []
+      );
       this.setState({
         copyPublicBoard: false,
         blockedPrivateBoard: false
@@ -2229,6 +2251,8 @@ export class BoardContainer extends Component {
           scannerSettings={this.props.scannerSettings}
           activateScanner={this.props.activateScanner}
           deactivateScanner={this.props.deactivateScanner}
+          updateScannerSettings={this.props.updateScannerSettings}
+          careReturnPath={this.props.careReturnPath}
           disableBackButton={disableBackButton}
           userData={this.props.userData}
           isLocked={this.state.isLocked}
@@ -2526,6 +2550,7 @@ const mapDispatchToProps = {
   hideNotification,
   activateScanner,
   deactivateScanner,
+  updateScannerSettings,
   verifyAndAddBoardCommunicator,
   updateApiObjects,
   updateApiObjectsNoChild,

@@ -23,8 +23,8 @@ const Transition = React.forwardRef(function Transition(props, ref) {
   return <Slide direction="up" ref={ref} {...props} unmountOnExit />;
 });
 
-const DefaultBoardSelector = props => {
-  const [open, setOpen] = useState(false);
+export const DefaultBoardSelector = props => {
+  const [internalOpen, setInternalOpen] = useState(false);
 
   const defaultConfirmationState = {
     isConfirming: false,
@@ -34,15 +34,29 @@ const DefaultBoardSelector = props => {
     defaultConfirmationState
   );
 
-  const { intl, disabled, isDark, changeDefaultBoard } = props;
+  const {
+    intl,
+    disabled,
+    isDark,
+    changeDefaultBoard,
+    open: controlledOpen,
+    onClose,
+    hideTrigger
+  } = props;
+  const open =
+    typeof controlledOpen === 'boolean' ? controlledOpen : internalOpen;
 
   const handleClickOpen = () => {
     setConfirmation(defaultConfirmationState);
-    setOpen(true);
+    setInternalOpen(true);
   };
 
   const handleClose = () => {
-    setOpen(false);
+    setConfirmation(defaultConfirmationState);
+    setInternalOpen(false);
+    if (typeof onClose === 'function') {
+      onClose();
+    }
   };
 
   const onOptionClick = defaultBoardName => {
@@ -53,8 +67,10 @@ const DefaultBoardSelector = props => {
   };
 
   const handleChangeDefaultBoard = () => {
-    changeDefaultBoard(confirmationState.boardNameSelected);
-    setOpen(false);
+    if (typeof changeDefaultBoard === 'function') {
+      changeDefaultBoard(confirmationState.boardNameSelected);
+    }
+    handleClose();
   };
 
   const { isConfirming } = confirmationState;
@@ -79,14 +95,16 @@ const DefaultBoardSelector = props => {
 
   return (
     <React.Fragment>
-      <IconButton
-        label={intl.formatMessage(messages.defaultBoardsIconLabel)}
-        disabled={disabled || open}
-        onClick={handleClickOpen}
-        className="default__boards__selector"
-      >
-        <AppsIcon />
-      </IconButton>
+      {!hideTrigger && (
+        <IconButton
+          label={intl.formatMessage(messages.defaultBoardsIconLabel)}
+          disabled={disabled || open}
+          onClick={handleClickOpen}
+          className="default__boards__selector"
+        >
+          <AppsIcon />
+        </IconButton>
+      )}
 
       <Dialog
         open={open}
@@ -119,5 +137,10 @@ const DefaultBoardSelector = props => {
   );
 };
 
-DefaultBoardSelector.propTypes = { isDark: PropTypes.bool };
+DefaultBoardSelector.propTypes = {
+  isDark: PropTypes.bool,
+  open: PropTypes.bool,
+  onClose: PropTypes.func,
+  hideTrigger: PropTypes.bool
+};
 export default injectIntl(DefaultBoardSelector);

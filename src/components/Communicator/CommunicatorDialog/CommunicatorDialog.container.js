@@ -597,8 +597,11 @@ export const mapStateToProps = (
   );
 
   const visibleBoards = getVisibleBoards({ board });
+  const communicatorBoardIds = Array.isArray(currentCommunicator?.boards)
+    ? currentCommunicator.boards
+    : [];
   const communicatorBoards = visibleBoards.filter(
-    board => currentCommunicator.boards.indexOf(board.id) >= 0
+    board => communicatorBoardIds.indexOf(board.id) >= 0
   );
 
   const { userData, displaySettings } = app;

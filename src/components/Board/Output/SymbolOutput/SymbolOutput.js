@@ -671,10 +671,16 @@ class SymbolOutput extends PureComponent {
       ? ['playback', 'emergency', 'more', 'clear', 'backspace', 'show']
       : ['emergency', 'playback', 'show', 'backspace', 'clear', 'more'];
 
+    const showLiveModeToggle = Boolean(
+      onSwitchLiveMode &&
+        ((navigationSettings && navigationSettings.liveMode) || isLiveMode)
+    );
+
     return (
       <div ref={node => { this.outputNode = node; }} className={classNames('SymbolOutput SymbolOutput--ime', {
         'SymbolOutput--plain': simpleBar,
-        'SymbolOutput--plainLeft': simpleBar && leftHanded
+        'SymbolOutput--plainLeft': simpleBar && leftHanded,
+        'SymbolOutput--largeButtons': Boolean(increaseOutputButtons)
       })}>
         {!simpleBar && isEmpty && canUndoDelete ? (
           <div className="SymbolOutput__b1Empty">
@@ -822,13 +828,31 @@ class SymbolOutput extends PureComponent {
         {/* Keep the action order independent of the current sentence. */}
         <div
           className={classNames('SymbolOutput__b2Actions', 'SymbolOutput__actions', {
-            'SymbolOutput__b2Actions--leftHanded': leftHanded
+            'SymbolOutput__b2Actions--leftHanded': leftHanded,
+            'SymbolOutput__b2Actions--large': Boolean(increaseOutputButtons)
           })}
           role="toolbar"
           aria-label="句子操作"
         >
           {actionOrder.map(action => actions[action])}
         </div>
+
+        {showLiveModeToggle && (
+          <div className="SymbolOutput__liveBar">
+            <button
+              type="button"
+              data-testid="ime-live-mode-toggle"
+              className={classNames('SymbolOutput__liveToggleBtn', {
+                'is-active': Boolean(isLiveMode)
+              })}
+              aria-pressed={Boolean(isLiveMode)}
+              onClick={onSwitchLiveMode}
+            >
+              <ExpressImeIcon kind="passportWrite" size={18} />
+              <span>{isLiveMode ? '关闭实时打字' : '实时打字'}</span>
+            </button>
+          </div>
+        )}
 
         {/* Keep the card tools below the output actions. */}
         {displayPopoverSymbol && (
@@ -988,6 +1012,25 @@ class SymbolOutput extends PureComponent {
               </span>
               <small>复制与系统分享</small>
             </button>
+
+            {showLiveModeToggle && (
+              <button
+                type="button"
+                className="ExpressImeSheetItem"
+                data-testid="ime-sheet-live-mode-toggle"
+                aria-pressed={Boolean(isLiveMode)}
+                onClick={() => {
+                  this.setState({ moreSheetOpen: false });
+                  onSwitchLiveMode();
+                }}
+              >
+                <span className="ExpressImeSheetItem__lead">
+                  <ExpressImeIcon kind="passportWrite" size={22} />
+                  <span>{isLiveMode ? '关闭实时打字' : '实时打字（图卡混排）'}</span>
+                </span>
+                <small>{isLiveMode ? '切回纯点图' : '临时补字朗读'}</small>
+              </button>
+            )}
 
             <button
               type="button"
