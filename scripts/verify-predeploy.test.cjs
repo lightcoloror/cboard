@@ -299,3 +299,119 @@ test('gate ⑬ catches missing emergency fallback SVG and hidden confused badge'
     root => assert.throws(() => checkP0WordlessBlindspotClosure(root), /红线⑬失败/)
   );
 });
+
+test('cboard base capability parity gate passes all 34 items (25 required + 9 excluded) on live workspace', () => {
+  const { checkCboardParityGate, loadManifest } = require('./check-cboard-parity-gate.cjs');
+  const manifest = loadManifest();
+  assert.equal(manifest.capabilities.length, 34);
+  assert.equal(
+    manifest.capabilities.filter(item => item.status === 'required_reachable').length,
+    25
+  );
+  assert.equal(
+    manifest.capabilities.filter(item => item.status === 'intentionally_excluded').length,
+    9
+  );
+  assert.match(
+    checkCboardParityGate(),
+    /全量 34 项登记（必留可达 25 项 \+ 明确取舍 9 项），\d+ 条机械校验全部通过，零遗漏零回流/
+  );
+});
+
+test('cboard parity gate schema rejects missing decision_reason or silently dropped audit capability', () => {
+  const { loadManifest, validateManifestSchema } = require('./check-cboard-parity-gate.cjs');
+  const base = loadManifest();
+
+  const missingReason = JSON.parse(JSON.stringify(base));
+  const gtagItem = missingReason.capabilities.find(c => c.id === 'google_firebase_analytics');
+  gtagItem.decision_reason = '';
+  assert.throws(() => validateManifestSchema(missingReason), /decision_reason/);
+
+  const silentDrop = JSON.parse(JSON.stringify(base));
+  silentDrop.capabilities = silentDrop.capabilities.filter(c => c.id !== 'print_board_button');
+  assert.throws(() => validateManifestSchema(silentDrop), /零静默删减违规.*tier1-03/);
+});
+
+test('cboard parity gate catches injected regressions across layout, top-8 capabilities, and excluded backflow', () => {
+  const { checkCboardParityGate, loadManifest } = require('./check-cboard-parity-gate.cjs');
+  const manifest = loadManifest();
+  const trackedFiles = Array.from(
+    new Set([
+      'scripts/cboard-base-capabilities.json',
+      ...manifest.capabilities.flatMap(item => item.files || [])
+    ])
+  );
+
+  // 1. Re-inject narrow desktop max-width on .Board
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Board/Board.css', text =>
+        text + '\n@media (min-width: 1025px) {\n  .Board {\n    max-width: 960px;\n  }\n}\n'
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /layout-e3ab39f2.*max-width/)
+  );
+
+  // 2. Disconnect PrintBoardButton mount in Board.component.js
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Board/Board.component.js', text =>
+        text.replace('<PrintBoardButton', '<RemovedPrintButton')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier1-03:print_board_button/)
+  );
+
+  // 3. Re-introduce 8-board slice truncation in getAvailableGalleries
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Board/Board.component.js', text =>
+        text.replace(
+          '        isCustom: true\n      });\n    });\n\n    return items;',
+          '        isCustom: true\n      });\n    });\n\n    return items.slice(0, 8);'
+        )
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier1-01:communicator_dialog_multi_board/)
+  );
+
+  // 4. Break PremiumFeature !legacyServicesEnabled passthrough
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/PremiumFeature/PremiumFeature.js', text =>
+        text.replace('if (!legacyServicesEnabled) {', 'if (false && !legacyServicesEnabled) {')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier1-05:premium_feature_passthrough/)
+  );
+
+  // 5. Re-introduce overseas social share icons into BoardShare
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Board/BoardShare/BoardShare.component.js', text =>
+        "import { FacebookShareButton } from 'react-share';\n" + text
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier1-07-overseas-social:overseas_social_share_buttons/)
+  );
+
+  // 6. Re-introduce gtag.js into public/index.html
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'public/index.html', text =>
+        text.replace('</head>', '  <script src="https://www.googletagmanager.com/gtag/js"></script>\n</head>')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /tier3-01:google_firebase_analytics/)
+  );
+
+  // 7. Break Grid.container aspect ratio clamp
+  withMutatedWorkspace(
+    trackedFiles,
+    root =>
+      patchFile(root, 'src/components/Grid/Grid.container.js', text =>
+        text.replace('Math.round(tileWidth / 1.4)', '80')
+      ),
+    root => assert.throws(() => checkCboardParityGate(root), /layout-e3ab39f2:multi_aspect_full_width_responsive_layout/)
+  );
+});
