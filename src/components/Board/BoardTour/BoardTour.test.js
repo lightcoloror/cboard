@@ -6,6 +6,7 @@ import { act } from 'react-dom/test-utils';
 import BoardTour from './BoardTour';
 import PhotoStep from './PhotoStep';
 import Board from '../Board.component';
+import BoardMenuDrawer from '../BoardMenuDrawer';
 import Grid from '../../Grid';
 import { readGuide, recordGuide } from './guideState';
 import { saveGuidePhoto, withGuidePhotos, photoScope } from './photoCard';
@@ -65,7 +66,7 @@ test('guest goes to real cards with one persistent, non-modal prompt and no repe
     disableTour={disableTour} />);
   expect(wrapper.state('coreMode')).toBe('express');
   expect(wrapper.find(BoardTour).prop('stage')).toBe('first');
-  expect(wrapper.find('#btnBoardGuide').prop('aria-label')).toMatch(/怎么用.*30/);
+  expect(wrapper.find('#btnBoardGuide')).toHaveLength(0);
   expect(wrapper.find('.Board__zoneC').prop('hidden')).toBe(true);
   expect(wrapper.find('.Board__zoneDSwitchWrap').prop('hidden')).toBe(true);
   expect(wrapper.find('.Board__alarmBtn')).toHaveLength(1);
@@ -79,7 +80,7 @@ test('guest goes to real cards with one persistent, non-modal prompt and no repe
   wrapper.unmount();
   wrapper = shallow(<Board intl={intl} board={board} isRootBoardTourEnabled isLocked />);
   expect(wrapper.find(BoardTour)).toHaveLength(0);
-  wrapper.find('#btnBoardGuide').simulate('click');
+  wrapper.find(BoardMenuDrawer).prop('onOpenGuide')();
   expect(wrapper.find(BoardTour).prop('stage')).toBe('family');
   wrapper.find(BoardTour).prop('onSpoken')('family');
   expect(readGuide()).toEqual({ patient: 'spoken', family: 'photo' });
@@ -221,7 +222,7 @@ test('a scoped local photo survives a readback, retry is idempotent and changes 
 test('persisted progress has no photo, patient text or filenames, resumes at the saved action', () => {
   recordGuide({ patient: 'spoken', family: 'photo' });
   wrapper = shallow(<Board intl={intl} board={board} isLocked />);
-  wrapper.find('#btnBoardGuide').simulate('click');
+  wrapper.find(BoardMenuDrawer).prop('onOpenGuide')();
   expect(wrapper.find(BoardTour).prop('stage')).toBe('photo');
   expect(JSON.parse(localStorage.getItem('tuyujia-board-guide-v1'))).toEqual({
     patient: 'spoken', family: 'photo'
@@ -277,7 +278,7 @@ test('a quiet board keeps its setting and offers an explicit, audible practice c
   wrapper = shallow(<Board intl={intl} board={board} isLocked isRootBoardTourEnabled
     navigationSettings={{ quietBuilderMode: true }} />);
   expect(wrapper.find(BoardTour)).toHaveLength(0);
-  wrapper.find('#btnBoardGuide').simulate('click');
+  wrapper.find(BoardMenuDrawer).prop('onOpenGuide')();
   expect(wrapper.find(BoardTour).prop('sampleOnly')).toBe(true);
   expect(wrapper.find('.Tile--guide')).toHaveLength(0);
   wrapper.unmount();

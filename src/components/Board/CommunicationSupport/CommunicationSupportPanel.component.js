@@ -400,7 +400,6 @@ const DEFAULT_COPY = {
   previewLabel: '预览图片',
   emptyPreview: '无',
   missingLabel: '缺词提示',
-  sendToOutput: '发送到输出栏',
   fullscreen: '确认并全屏播报',
   recentHistoryTitle: '最近历史',
   historyHint: '表达与接收都会记录',
@@ -2465,7 +2464,6 @@ function CommunicationSupportWorkspace({
               )}
               boards={communicationBoards}
               intl={intl}
-              onApplyOutput={onApplyOutput}
               onJumpBoard={onJumpBoard}
               initialRecord={loadResumableReceiverRecord()}
               receiverRecords={loadReceiverRecords()}

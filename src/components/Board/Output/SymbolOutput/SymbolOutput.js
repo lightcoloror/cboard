@@ -456,13 +456,13 @@ class SymbolOutput extends PureComponent {
         : '播报当前句';
 
     const actions = {
-      emergency: (
+      emergency: onOpenEmergency && (
         <Scannable key="emergency">
           <button
             type="button"
             className="SymbolOutput__b2Btn SymbolOutput__b2Btn--sos"
             aria-label="紧急求助"
-            onClick={() => onOpenEmergency && onOpenEmergency()}
+            onClick={onOpenEmergency}
           >
             <ExpressImeIcon kind="sosBell" size={22} />
             <span>求助</span>
@@ -656,7 +656,7 @@ class SymbolOutput extends PureComponent {
                     }}
                     aria-pressed={selectedIndex === index}
                     data-just-added={
-                      this.state.addedIndex === index || undefined
+                      (selectedIndex === null && this.state.addedIndex === index) || undefined
                     }
                     className={classNames(
                       'SymbolOutput__value',

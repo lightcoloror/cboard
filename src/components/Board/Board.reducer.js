@@ -314,16 +314,18 @@ function boardReducer(state = initialState, action) {
         activeBoardId: navHistory.at(-1)
       };
     }
-    case TO_ROOT_BOARD:
-      const [...navigationHistory] = state.navHistory;
-      if (navigationHistory.length <= 1) {
+    case TO_ROOT_BOARD: {
+      const [firstBoardId] = state.navHistory;
+      const rootBoardId = action.rootBoardId || firstBoardId;
+      if (!rootBoardId || (state.navHistory.length === 1 && firstBoardId === rootBoardId)) {
         return state;
       }
       return {
         ...state,
-        navHistory: [navigationHistory[0]],
-        activeBoardId: navigationHistory[0]
+        navHistory: [rootBoardId],
+        activeBoardId: rootBoardId
       };
+    }
     case HISTORY_REMOVE_BOARD:
       const dnavHistory = [...state.navHistory];
       if (dnavHistory.length < 2) {

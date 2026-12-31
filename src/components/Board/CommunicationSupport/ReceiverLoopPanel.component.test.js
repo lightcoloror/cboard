@@ -465,6 +465,24 @@ describe('ReceiverLoopPanel', () => {
     jest.useRealTimers();
   });
 
+  test('patient receive review opens fullscreen without offering to send cards to output', async () => {
+    const wrapper = mount(
+      <ReceiverLoopPanel simplified boards={[]} onJumpBoard={jest.fn()} />
+    );
+    await setInput(wrapper, '想喝水');
+    const action = label => wrapper.find('ForwardRef(Button)')
+      .filterWhere(button => button.text() === label);
+    action('生成图片序列').first().simulate('click');
+    await act(async () => jest.runAllTimers());
+    wrapper.update();
+
+    expect(wrapper.text()).toContain('预览图片：想 / 喝 / 水');
+    expect(action('发送到输出栏')).toHaveLength(0);
+    action('确认并全屏播报').first().simulate('click');
+    expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   test('keeps an unverified manual swap in review before any output or history write', async () => {
     const wrapper = mount(
       <ReceiverLoopPanel
@@ -542,13 +560,7 @@ describe('ReceiverLoopPanel', () => {
     expect(wrapper.text()).toContain('预览图片：想 / 喝 / 饮料');
 
     expect(wrapper.text()).toContain('所选图卡尚未核对为等义');
-    expect(
-      wrapper
-        .find('ForwardRef(Button)')
-        .filterWhere(node => node.text() === '发送到输出栏')
-        .first()
-        .prop('disabled')
-    ).toBe(true);
+    expect(wrapper.text()).not.toContain('发送到输出栏');
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(onAppendHistory).not.toHaveBeenCalled();
 
@@ -1833,16 +1845,13 @@ describe('ReceiverLoopPanel', () => {
       jest.runAllTimers();
     });
     wrapper.update();
-    for (const label of ['发送到输出栏', '确认并全屏播报']) {
-      const button = wrapper
-        .find('ForwardRef(Button)')
-        .filterWhere(node => node.text() === label)
-        .first();
-      expect(button.prop('disabled')).toBe(label === '发送到输出栏');
-      await act(async () => {
-        button.prop('onClick')();
-      });
-    }
+    expect(wrapper.text()).not.toContain('发送到输出栏');
+    const button = wrapper.find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '确认并全屏播报').first();
+    expect(button.prop('disabled')).toBe(false);
+    await act(async () => {
+      button.prop('onClick')();
+    });
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(onAppendHistory).not.toHaveBeenCalled();
     wrapper.unmount();

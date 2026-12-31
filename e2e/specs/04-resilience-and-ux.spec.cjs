@@ -230,7 +230,8 @@ async function guide(page) {
   await check(page.locator('.Board--receiveMode')).toBeVisible();
   await check(intro).toHaveCount(0);
   await check(banner).toBeVisible();
-  await page.locator('#btnBoardGuide').click();
+  const menu = await openBoardMenu(page);
+  await menu.getByRole('button', { name: /^怎么用/ }).click();
   await check(family).toBeVisible();
   assert.equal(await hittable(button(family, '示范给他看')), true, '重播入口被微信提示遮挡');
   await button(family, '先不用了').click();
@@ -432,25 +433,21 @@ async function commonActionTextHitArea({ page, row }) {
   }
 
   await scan(header);
-  await clickText(header, '说出图');
+  await mode(page, 'receive');
   await check(board).toHaveClass(/Board--receiveMode/);
-  await scan(header);
-  await clickText(header, '点图说');
+  await mode(page, 'express');
   await check(board).toHaveClass(/Board--expressMode/);
-  await clickText(header, '求助');
+  await clickText(header, '紧急求助');
   const dialog = page.getByRole('dialog', { name: '紧急求助' });
   await check(dialog).toBeVisible();
   await clickText(dialog, '返回');
   await check(dialog).toBeHidden();
   const guide = page.locator('.BoardTour[data-step="family"]');
-  await clickText(header, '怎么用');
-  await check(guide).toBeVisible();
-  await button(guide, '先不用了').click();
-  await clickText(header, '设置');
+  await openMenu();
   await check(menu).toBeVisible();
   await scan(menuContent);
   await check(button(menu, '返回上级图板')).toBeDisabled();
-  await clickText(menu, '使用引导（三步入门）');
+  await clickText(menu, '怎么用（三步入门）');
   await check(guide).toBeVisible();
   await button(guide, '先不用了').click();
   await openMenu();
@@ -621,12 +618,12 @@ const cases = [
       await check(card).toHaveCount(1);
       await check(output(page)).toHaveCount(0);
       const label = await card.locator('.Symbol__label').textContent();
-      const targets = page.locator('.BoardTour button:visible, .Board__zoneA button:visible, .Tile--guide');
+      const targets = page.locator('.BoardTour button:visible, .Board__zoneABar button:visible, .Tile--guide');
       row.tapTargets = await targets.evaluateAll(nodes => nodes.map(el => {
         const { width, height } = el.getBoundingClientRect();
         return [width, height];
       }));
-      assert(row.tapTargets.length >= 7 && row.tapTargets.every(([w, h]) => w >= 56 && h >= 56));
+      assert(row.tapTargets.length === 5 && row.tapTargets.every(([w, h]) => w >= 56 && h >= 56));
       // Stall the cache only. Responses and speech completion are real.
       await page.evaluate(() => {
         window.firstTapProbe = { lookups: 0, finished: 0, failed: 0 };

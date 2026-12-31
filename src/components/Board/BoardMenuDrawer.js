@@ -142,6 +142,21 @@ export default function BoardMenuDrawer({
               </button>
             </div>
 
+            <button
+              type="button"
+              className="ExpressImeDrawerRow"
+              onClick={() => {
+                closeAll();
+                if (onOpenGuide) onOpenGuide();
+              }}
+            >
+              <span className="ExpressImeDrawerRow__lead">
+                <ExpressImeIcon kind="info" size={20} />
+                <span>怎么用（三步入门）</span>
+              </span>
+              <small>随时重新查看</small>
+            </button>
+
             {onToggleTools && (
               <button type="button" className="ExpressImeDrawerRow"
                 aria-pressed={extraTools} onClick={() => { closeAll(); onToggleTools(); }}>
@@ -522,20 +537,6 @@ export default function BoardMenuDrawer({
                 <small>语音/图库/隐私</small>
               </Link>
             )}
-            <button
-              type="button"
-              className="ExpressImeDrawerRow"
-              onClick={() => {
-                closeAll();
-                if (onOpenGuide) onOpenGuide();
-              }}
-            >
-              <span className="ExpressImeDrawerRow__lead">
-                <ExpressImeIcon kind="info" size={20} />
-                <span>使用引导（三步入门）</span>
-              </span>
-              <small>随时重新查看</small>
-            </button>
             <footer
               className={highContrast ? 'ExpressImeDrawer__release CommunicationSupportHighContrast' : 'ExpressImeDrawer__release'}
             >

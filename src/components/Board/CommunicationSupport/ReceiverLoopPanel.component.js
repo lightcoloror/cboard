@@ -234,7 +234,6 @@ const DEFAULT_COPY = {
   previewLabel: '预览图片',
   emptyPreview: '无',
   missingLabel: '缺词提示',
-  sendToOutput: '发送到输出栏',
   fullscreen: '确认并全屏播报',
   shareReceiverImage: '分享图片序列',
   recentHistoryTitle: '最近历史',
@@ -675,7 +674,6 @@ export default function ReceiverLoopPanel({
   clarificationExamples = null,
   boards,
   intl,
-  onApplyOutput,
   onJumpBoard,
   initialRecord,
   receiverRecords = [],
@@ -1381,26 +1379,6 @@ export default function ReceiverLoopPanel({
       return;
     }
     scheduleReviewForText(inputText, keyboardMatchButton);
-  }
-
-  function handleApplyReceiveOutput() {
-    if (
-      preparationMode ||
-      clarificationMode ||
-      buildReceiverMeaningAssessment(inputText, reviewItems).requiresAssistance
-    )
-      return;
-    if (reviewItems.some(item => !item.tile)) {
-      setReviewNotice('请先处理未匹配词，避免输出时遗漏原意。');
-      return;
-    }
-    const outputItems = buildReceiverOutputPreview(reviewItems);
-
-    if (!outputItems.length) {
-      return;
-    }
-
-    if (confirmDisplayOriginal()) onApplyOutput(outputItems);
   }
 
   const meaning = buildReceiverMeaningAssessment(inputText, reviewItems);
@@ -4184,40 +4162,26 @@ export default function ReceiverLoopPanel({
                 )}
               </div>
             )}
-            <div className="CommunicationSupportPanel__actions">
-              {!preparationMode && !clarificationMode && (
-                <Button
-                  color="primary"
-                  variant="contained"
-                  onClick={handleApplyReceiveOutput}
-                  disabled={
-                    !receiveOutputPreview.length ||
-                    missingTokens.length > 0 ||
-                    meaning.requiresAssistance
-                  }
-                >
-                  {copy.sendToOutput}
-                </Button>
-              )}
-              {preparationMode ? (
-                <PatientActionButton
-                  action={PATIENT_ACTION_IDS.save}
-                  label={
-                    (copyOverrides && copyOverrides.fullscreen) ||
-                    '确认存为常用语'
-                  }
-                  ariaLabel={
-                    (copyOverrides && copyOverrides.fullscreen) ||
-                    '确认存为常用语'
-                  }
-                  onClick={() => handleOpenDisplay()}
-                  disabled={
-                    !receiveOutputPreview.length ||
-                    reviewItems.some(item => !item.tile)
-                  }
-                />
-              ) : (
-                clarificationMode && (
+            {(preparationMode || clarificationMode) && (
+              <div className="CommunicationSupportPanel__actions">
+                {preparationMode ? (
+                  <PatientActionButton
+                    action={PATIENT_ACTION_IDS.save}
+                    label={
+                      (copyOverrides && copyOverrides.fullscreen) ||
+                      '确认存为常用语'
+                    }
+                    ariaLabel={
+                      (copyOverrides && copyOverrides.fullscreen) ||
+                      '确认存为常用语'
+                    }
+                    onClick={() => handleOpenDisplay()}
+                    disabled={
+                      !receiveOutputPreview.length ||
+                      reviewItems.some(item => !item.tile)
+                    }
+                  />
+                ) : (
                   <Button
                     color="primary"
                     variant="outlined"
@@ -4226,9 +4190,9 @@ export default function ReceiverLoopPanel({
                   >
                     展示这句回问
                   </Button>
-                )
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -4651,7 +4615,6 @@ ReceiverLoopPanel.propTypes = {
   receiverRecords: PropTypes.array,
   receiverHistoryCorrections: PropTypes.array,
   getHistoryRepairStatus: PropTypes.func,
-  onApplyOutput: PropTypes.func,
   onJumpBoard: PropTypes.func.isRequired,
   onAppendHistory: PropTypes.func,
   onCreateDraft: PropTypes.func,

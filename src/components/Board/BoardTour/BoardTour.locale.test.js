@@ -2,6 +2,7 @@ import React from 'react';
 import { mount, shallow } from 'enzyme';
 import BoardTour from './BoardTour';
 import Board from '../Board.component';
+import BoardMenuDrawer from '../BoardMenuDrawer';
 
 jest.mock('../CommunicationSupport', () => 'CommunicationSupportFeature');
 jest.mock('../Output', () => 'OutputContainer');
@@ -26,7 +27,7 @@ test('shows the Chinese guide, dismisses both legacy tours and can reopen for fa
     guide.find('button').filterWhere(node => node.text().includes('先不用了')).simulate('click');
     expect(disableTour).toHaveBeenCalledWith({ isRootBoardTourEnabled: false, isUnlockedTourEnabled: false });
     expect(wrapper.find(BoardTour)).toHaveLength(0);
-    wrapper.find('#btnBoardGuide').simulate('click');
+    wrapper.find(BoardMenuDrawer).prop('onOpenGuide')();
     guide.setProps({ ...wrapper.find(BoardTour).props(), paused: true });
     expect(guide.find('h2').text()).toContain('家属 30 秒上手');
     expect(guide.text()).toContain('示范给他看');

@@ -7,6 +7,8 @@ import boardsFixture from '../../../api/boards.json';
 import zhMessages from '../../../translations/zh-CN.communication';
 import { createExpressionPlaybackFrames } from '../../../common/communicationSupport/expressionPlayback';
 import Board from '../Board.component';
+import boardReducer from '../Board.reducer';
+import { toRootBoard } from '../Board.actions';
 import defaultBoards from '../../../api/boards.json';
 import Grid from '../../Grid';
 import FixedGrid from '../../FixedGrid';
@@ -137,6 +139,74 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       expect(title.find('img')).toHaveLength(0);
       expect(title.find(ExpressImeIcon).prop('kind')).toBe('folder');
     }
+    wrapper.unmount();
+  });
+
+  test('returns directly to the communicator root through native navigation', () => {
+    const communicator = { rootBoard: 'custom-home' };
+    const output = [{ id: 'water', label: '水' }];
+    const navHistory = ['alternate-gallery', 'pantry', 'snacks'];
+    const initial = { activeBoardId: 'snacks', navHistory, output };
+    let state = initial;
+    const onRequestToRootBoard = jest.fn(id =>
+      toRootBoard(id)(action => { state = boardReducer(state, action); }, () => ({ board: state }))
+    );
+    const onRequestPreviousBoard = jest.fn();
+    const wrapper = shallow(
+      <Board intl={intlMock} board={{ id: 'snacks', tiles: [] }}
+        communicator={communicator} navHistory={navHistory} output={output}
+        disableBackButton={false} onRequestPreviousBoard={onRequestPreviousBoard}
+        onRequestToRootBoard={onRequestToRootBoard} />
+    );
+    wrapper.setState({ coreMode: 'express', dTab: 'keyboard' });
+    wrapper.find('button.Board__subboardBack').first().simulate('click');
+    expect(onRequestPreviousBoard).toHaveBeenCalledTimes(1);
+    const home = wrapper.find('button.Board__subboardHome');
+    expect(home.find(ExpressImeIcon).prop('kind')).toBe('home');
+    home.simulate('click');
+    expect(onRequestToRootBoard).toHaveBeenCalledWith(communicator.rootBoard);
+    expect(state).toMatchObject({ activeBoardId: 'custom-home', navHistory: ['custom-home'] });
+    expect(state.output).toBe(output);
+    wrapper.setProps({ board: { id: 'custom-home', tiles: [] }, disableBackButton: true });
+    expect(wrapper.find('button.Board__subboardHome')).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  test('keeps menu and SOS reachable while the default mode switch collapses', () => {
+    const onOpenEmergency = jest.fn();
+    const wrapper = shallow(
+      <Board intl={intlMock} board={{ id: 'root', tiles: [] }} isLocked
+        initialCoreMode="express" onOpenEmergency={onOpenEmergency} />
+    );
+    const header = () => wrapper.find('header.Board__zoneABar');
+    expect(header().find('button').map(button => button.prop('className'))).toEqual([
+      'Board__menuBtn', 'Board__alarmBtn'
+    ]);
+    expect(header().find('#btnBoardMenu').find(ExpressImeIcon).prop('kind')).toBe('menu');
+    header().find('#btnBoardMenu').simulate('click');
+    expect(wrapper.find(BoardMenuDrawer).prop('open')).toBe(true);
+    wrapper.find(BoardMenuDrawer).prop('onClose')();
+
+    const switchTrack = () => wrapper.find(AsymmetricModeSwitch).filter('#boardCoreModeSwitch').dive();
+    expect(switchTrack().find('.is-active').prop('data-switch-key')).toBe('express');
+    const clickInactive = () => switchTrack().simulate('click', {
+      target: { closest: () => ({
+        getAttribute: () => switchTrack().find('.is-inactive').prop('data-switch-key')
+      }) }
+    });
+    clickInactive();
+    expect(switchTrack().find('.is-active').prop('data-switch-key')).toBe('receive');
+    clickInactive();
+
+    const scroller = { scrollTop: 0, scrollHeight: 600, clientHeight: 300 };
+    wrapper.instance().boardContainerRef.current = scroller;
+    wrapper.find('#BoardTilesContainer').simulate('wheel', { deltaY: 70 });
+    expect(wrapper.find('.Board__auxiliaryContent').prop('inert')).toBe('');
+    expect(header().prop('aria-hidden')).toBeUndefined();
+    header().find('.Board__alarmBtn').simulate('click');
+    expect(onOpenEmergency).toHaveBeenCalledTimes(1);
+    wrapper.find('.Board__expandTopCue').simulate('click');
+    expect(wrapper.find('.Board__auxiliaryContent').prop('inert')).toBeUndefined();
     wrapper.unmount();
   });
 
@@ -345,7 +415,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
         }}
       />
     );
-    expect(wrapper.instance().canCollapseZoneA()).toBe(false);
+    expect(wrapper.instance().canCollapseZoneA()).toBe(true);
     wrapper.find(BoardMenuDrawer).prop('onToggleTools')();
     wrapper.setState({ compactViewport: false });
     const scroller = {
@@ -1197,7 +1267,7 @@ describe('Board accessibility settings', () => {
 
   test('release mode ignores upward tap jitter and still hands larger drags to the top bar', () => {
     const wrapper = render({ isLocked: true });
-    expect(wrapper.instance().canCollapseZoneA()).toBe(false);
+    expect(wrapper.instance().canCollapseZoneA()).toBe(true);
     wrapper.find(BoardMenuDrawer).prop('onToggleTools')();
     setAccessibility(wrapper, 'touchRelease', true);
     const instance = wrapper.instance();
@@ -1310,9 +1380,8 @@ describe('Board accessibility settings', () => {
     const b2Buttons = outWrapper.find(
       '.SymbolOutput__b2Actions button.SymbolOutput__b2Btn'
     );
-    expect(b2Buttons).toHaveLength(6);
+    expect(b2Buttons).toHaveLength(5);
     expect(b2Buttons.map(btn => btn.text())).toEqual([
-      '求助',
       '播报',
       '给TA看',
       '删一个',
@@ -2003,7 +2072,7 @@ describe('Board accessibility settings', () => {
     // Open from receive mode sticky header without adding any preset example phrases
     const receiveWrapper = render({ initialCoreMode: 'receive', output: [] });
     const receivePassportBtn = receiveWrapper.find('.Board__receivePassportBtn');
-    const receiveSosBtn = receiveWrapper.find('.Board__receiveSosBtn');
+    const receiveSosBtn = receiveWrapper.find('header.Board__zoneABar .Board__alarmBtn');
     expect(receivePassportBtn).toHaveLength(1);
     expect(receiveSosBtn).toHaveLength(1);
     expect(receivePassportBtn.text()).toContain('沟通名片');

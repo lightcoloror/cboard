@@ -1727,8 +1727,10 @@ export class BoardContainer extends Component {
     this.scrollToTop();
   };
 
-  onRequestToRootBoard = () => {
-    this.props.toRootBoard();
+  onRequestToRootBoard = rootBoardId => {
+    this.props.toRootBoard(
+      typeof rootBoardId === 'string' ? rootBoardId : undefined
+    );
     this.scrollToTop();
   };
 

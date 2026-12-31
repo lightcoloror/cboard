@@ -107,7 +107,7 @@ async function checkFirstTap(page, expect) {
     };
   });
   assert.equal(audit.stroke, '4px');
-  assert.equal(audit.controls.length, 7);
+  assert.equal(audit.controls.length, 5);
   for (const item of audit.controls) {
     assert(item.width >= 56 && item.height >= 56 && item.icon && item.font >= 22,
       '首开控件尺寸、字号或图形不符合要求 ' + JSON.stringify(item));

@@ -67,6 +67,23 @@ describe('SymbolOutput tests', () => {
     wrapper.unmount();
   });
 
+  it('only highlights the first card while reordering even if the last card was just added', () => {
+    const wrapper = mount(<SymbolOutput {...props} imeLayout simpleBar symbols={[symbol]} />);
+    wrapper.setProps({ symbols: [symbol, { ...symbol, label: 'last card' }] });
+    const tokens = () => wrapper.find('button.SymbolOutput__imeToken');
+    expect(tokens().at(1).prop('data-just-added')).toBe(true);
+    tokens().at(0).simulate('click');
+    expect(tokens().at(0).hasClass('is-selected')).toBe(true);
+    expect(tokens().at(1).hasClass('is-selected')).toBe(false);
+    expect(tokens().at(1).prop('aria-pressed')).toBe(false);
+    expect(tokens().at(1).prop('data-just-added')).toBeUndefined();
+    const css = require('fs').readFileSync(
+      require('path').join(__dirname, 'SymbolOutput.css'), 'utf8'
+    );
+    expect(css).not.toMatch(/\.SymbolOutput__imeToken:last-child/);
+    wrapper.unmount();
+  });
+
   it('keeps the confirmation outline when reduced motion hides the fade', () => {
     const css = require('fs').readFileSync(
       require('path').join(__dirname, 'SymbolOutput.css'), 'utf8'
@@ -192,7 +209,7 @@ describe('SymbolOutput tests', () => {
 });
 
 test('left-handed B2 keeps playback and emergency on the left and mirrors secondary actions', () => {
-  const wrapper = mount(<SymbolOutput imeLayout symbols={[]} />);
+  const wrapper = mount(<SymbolOutput imeLayout symbols={[]} onOpenEmergency={jest.fn()} />);
   const labels = () => wrapper.find('.SymbolOutput__b2Btn').map(button => button.text());
   expect(labels()).toEqual(['求助', '播报', '给TA看', '删一个', '清空', '更多']);
   expect(wrapper.find('.SymbolOutput__b2Actions--leftHanded')).toHaveLength(0);

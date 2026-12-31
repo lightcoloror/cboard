@@ -673,7 +673,6 @@ svg.Output__icon__lg {
   max-width: 145px;
   padding: 3px;
 }
-.SymbolOutput--plain .SymbolOutput__imeToken:last-child,
 .SymbolOutput--plain .SymbolOutput__imeToken.is-selected {
   border-color: #146152;
   box-shadow: inset 0 0 0 2px #146152;

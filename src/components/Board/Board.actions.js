@@ -410,10 +410,11 @@ export function previousBoard(updateLocation = true) {
   };
 }
 
-export function toRootBoard() {
+export function toRootBoard(rootBoardId) {
   return (dispatch, getState) => {
     dispatch({
-      type: TO_ROOT_BOARD
+      type: TO_ROOT_BOARD,
+      rootBoardId
     });
     replaceHistoryWithActiveBoardId(getState);
   };

@@ -26,11 +26,10 @@ import { DEFAULT_ROWS_NUMBER, DEFAULT_COLUMNS_NUMBER } from './Board.constants';
 import messages from './Board.messages';
 import './Board.css';
 import BoardTour from './BoardTour/BoardTour';
-import { FamilyIcon, TapHand } from './BoardTour/GuideArt';
+import { TapHand } from './BoardTour/GuideArt';
 import { readGuide, recordGuide, learning } from './BoardTour/guideState';
 import { withGuidePhotos } from './BoardTour/photoCard';
 import { patientPicture } from './BoardTour/patientPictures';
-import ActionScene from './ActionScene';
 import ScrollButtons from '../ScrollButtons';
 import { NAVIGATION_BUTTONS_STYLE_SIDES } from '../Settings/Navigation/Navigation.constants';
 import CommunicationSupportFeature from './CommunicationSupport';
@@ -1155,7 +1154,7 @@ export class Board extends Component {
       !this.props.displaySettings.hideOutputActive);
 
   canCollapseZoneA = () =>
-    !this.usesSimpleBar() && !this.state.guideStage &&
+    !this.state.guideStage &&
     this.state.coreMode === 'express' &&
     !this.props.isSelecting &&
     !this.props.isSaving &&
@@ -2443,7 +2442,7 @@ export class Board extends Component {
     this.guideRef.current?.interrupt();
     if (!readGuide().patient) this.endPatientIntro('dismissed');
     this.setState({ guideStage: null }, () => {
-      this.boardRootRef.current?.querySelector('#btnBoardGuide')?.focus({ preventScroll: true });
+      this.boardRootRef.current?.querySelector('#btnBoardMenu')?.focus({ preventScroll: true });
     });
   };
 
@@ -3147,7 +3146,7 @@ export class Board extends Component {
     if (event?.detail > 0 && Date.now() < this.ignoreCueClickUntil) return;
     this.setZoneACollapsed(false, false, () => {
       this.zoneAContentRef.current
-        ?.querySelector('#btnBoardMenu')
+        ?.querySelector('#boardCoreModeSwitch')
         ?.focus({ preventScroll: true });
     });
   };
@@ -3159,7 +3158,7 @@ export class Board extends Component {
         className="Board__expandTopCue"
         disabled={!auxiliaryCollapsed}
         aria-hidden={!auxiliaryCollapsed || undefined}
-        aria-label="展开顶栏（菜单 / 我说出图）"
+        aria-label="展开模式切换"
         onClick={this.expandZoneAFromCue}
         onTouchStart={event => this.startBoardSwipe(event, true)}
         onTouchEnd={this.endBoardSwipe}
@@ -3600,7 +3599,36 @@ export class Board extends Component {
             'Board--highContrast': highContrast
           })}
         >
-          {/* L1: Zone A Single-Row Collapsible Top Bar (48x48 Menu + 84%/16% Dual-Mode Switch) */}
+          <header className="Board__zoneABar">
+            <Scannable>
+              <button
+                type="button"
+                id="btnBoardMenu"
+                className="Board__menuBtn"
+                aria-label={this.state.hasWaitingUpdate ? '更多菜单，有新版本' : '更多菜单'}
+                onClick={() => {
+                  this.refreshLocalStores();
+                  this.setState({ menuDrawerOpen: true });
+                }}
+              >
+                <ExpressImeIcon kind="menu" size={24} />
+                {this.state.hasWaitingUpdate && (
+                  <span className="Board__menuUpdateDot" aria-hidden="true" />
+                )}
+              </button>
+            </Scannable>
+            <Scannable>
+              <button
+                type="button"
+                className="Board__alarmBtn"
+                data-scanner-passthrough
+                onClick={this.handleOpenEmergency}
+              >
+                <ExpressImeIcon kind="sosBell" size={24} />
+                <span>紧急求助</span>
+              </button>
+            </Scannable>
+          </header>
           {this.renderExpandTopCue(auxiliaryCollapsed)}
           <div className="Board__auxiliary Board__zoneA Board__communicationSupport">
             <div
@@ -3609,81 +3637,31 @@ export class Board extends Component {
               inert={auxiliaryCollapsed ? '' : undefined}
               aria-hidden={auxiliaryCollapsed ? 'true' : undefined}
             >
-              <header className="Board__zoneABar">
-                <Scannable disabled={auxiliaryCollapsed}>
-                  <button
-                    type="button"
-                    id="btnBoardMenu"
-                    className="Board__menuBtn"
-                    aria-label={
-                      this.state.hasWaitingUpdate
-                        ? '更多菜单，有新版本'
-                        : '更多菜单'
-                    }
-                    onClick={() => {
-                      this.refreshLocalStores();
-                      this.setState({ menuDrawerOpen: true });
-                    }}
-                  >
-                    {simpleBar ? <span className="Board__toolbarIcon"><ExpressImeIcon kind="settings" size={40} /></span>
-                      : <ExpressImeIcon kind="menu" size={24} />}
-                    {simpleBar && <span>设置</span>}
-                    {this.state.hasWaitingUpdate && (
-                      <span className="Board__menuUpdateDot" aria-hidden="true" />
-                    )}
-                  </button>
-                </Scannable>
-                <Scannable disabled={auxiliaryCollapsed}>
-                  <button type="button" id="btnBoardGuide" className="Board__guideBtn"
-                    aria-label="怎么用 / 家属 30 秒上手" onClick={this.startGuide}>
-                    <span className="Board__toolbarIcon"><FamilyIcon /></span><span>怎么用</span>
-                  </button>
-                </Scannable>
-                {simpleBar ? (
-                  <>
-                    <Scannable disabled={auxiliaryCollapsed}>
-                      <button type="button" className="Board__directionBtn"
-                        aria-label={isReceiveMode ? '他点图，帮他说' : '我说，出图给他看'}
-                        onClick={() => this.setCoreMode(isReceiveMode ? 'express' : 'receive', false)}>
-                        <span className="Board__toolbarIcon"><ActionScene kind={isReceiveMode ? 'express' : 'voice'} width={68} /></span>
-                        <span>{isReceiveMode ? '点图说' : '说出图'}</span>
-                      </button>
-                    </Scannable>
-                    <Scannable disabled={auxiliaryCollapsed}>
-                      <button type="button" className="Board__alarmBtn" aria-label="紧急求助"
-                        data-scanner-passthrough onClick={this.handleOpenEmergency}>
-                        <span className="Board__toolbarIcon"><ExpressImeIcon kind="sosBell" size={42} /></span><span>求助</span>
-                      </button>
-                    </Scannable>
-                  </>
-                ) : (
-                <Scannable disabled={auxiliaryCollapsed}>
-                  <AsymmetricModeSwitch
-                    id="boardCoreModeSwitch"
-                    className="Board__coreModeSwitch"
-                    ariaLabel="双核心模式切换：点击或左右滑动切换他点图帮他说与我说出图给他看"
-                    value={this.state.coreMode}
-                    leftOption={{
-                      key: 'express',
-                      label: '他点图，帮他说',
-                      ariaLabel: '他点图，帮他说',
-                      activeIcon: 'expressFlow',
-                      inactiveIcon: 'expressCompact',
-                      className: 'ExpressImeSwitch__seg--express'
-                    }}
-                    rightOption={{
-                      key: 'receive',
-                      label: '我说，出图给他看',
-                      ariaLabel: '我说，出图给他看',
-                      activeIcon: 'receiveFlow',
-                      inactiveIcon: 'receiveCompact',
-                      className: 'ExpressImeSwitch__seg--receive'
-                    }}
-                    onChange={nextMode => this.setCoreMode(nextMode, true)}
-                  />
-                </Scannable>
-                )}
-              </header>
+              <Scannable disabled={auxiliaryCollapsed}>
+                <AsymmetricModeSwitch
+                  id="boardCoreModeSwitch"
+                  className="Board__coreModeSwitch Board__directionBtn"
+                  ariaLabel="双核心模式切换：点击或左右滑动切换他点图帮他说与我说出图给他看"
+                  value={this.state.coreMode}
+                  leftOption={{
+                    key: 'express',
+                    label: '点图说',
+                    ariaLabel: '他点图，帮他说',
+                    activeIcon: 'expressFlow',
+                    inactiveIcon: 'expressCompact',
+                    className: 'ExpressImeSwitch__seg--express'
+                  }}
+                  rightOption={{
+                    key: 'receive',
+                    label: '说出图',
+                    ariaLabel: '我说，出图给他看',
+                    activeIcon: 'receiveFlow',
+                    inactiveIcon: 'receiveCompact',
+                    className: 'ExpressImeSwitch__seg--receive'
+                  }}
+                  onChange={nextMode => this.setCoreMode(nextMode, true)}
+                />
+              </Scannable>
             </div>
           </div>
 
@@ -3788,15 +3766,6 @@ export class Board extends Component {
                   <ExpressImeIcon kind="passportCard" size={20} />
                   <span>沟通名片</span>
                 </button>
-                <button
-                  type="button"
-                  className="Board__receiveSosBtn"
-                  aria-label="紧急求助"
-                  onClick={this.handleOpenEmergency}
-                >
-                  <ExpressImeIcon kind="sosBell" size={22} />
-                  <span>求助</span>
-                </button>
               </div>
             </div>
             {toast}
@@ -3870,7 +3839,6 @@ export class Board extends Component {
                 personalImagePreferences={this.props.personalImagePreferences}
                 personalImageIdentity={this.props.personalImageIdentity}
                 onDeactivateScanner={() => this.handleDeactivateScanner(true)}
-                onOpenEmergency={this.handleOpenEmergency}
                 onOpenFullShow={this.handleOpenFullShow}
                 onOpenCandidates={this.handleOpenCandidates}
                 onOpenClarification={src =>
@@ -4047,6 +4015,17 @@ export class Board extends Component {
                   <ExpressImeIcon kind="back" size={18} />
                   <span>返回上一级</span>
                 </button>
+                {board.id !== rootId && onRequestToRootBoard && (
+                  <button
+                    type="button"
+                    className="Board__subboardBack Board__subboardHome"
+                    disabled={isSelecting || isSaving}
+                    onClick={() => onRequestToRootBoard(rootId)}
+                  >
+                    <ExpressImeIcon kind="home" size={20} />
+                    <span>回首页</span>
+                  </button>
+                )}
                 <span className="Board__subboardTitle">
                   {folderImage ? (
                     <img className="Board__subboardImage" src={folderImage} alt="" />

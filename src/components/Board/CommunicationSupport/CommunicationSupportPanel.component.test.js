@@ -1005,7 +1005,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     jest.useRealTimers();
   });
 
-  test('supports a closed receiver loop from text input to output apply', async () => {
+  test('offers fullscreen confirmation without sending receiver cards to output', async () => {
     const [want, water] = mockedMatches;
     const action = { id: 'drink-action', label: '喝', image: '/drink-action.png' };
     const drink = { ...want, token: '喝', tile: { ...want.tile, id: action.id, tile: action } };
@@ -1035,14 +1035,8 @@ describe('CommunicationSupportPanel receiver flow', () => {
       })
     );
 
-    const sendButton = wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '发送到输出栏')
-      .first();
-
-    sendButton.simulate('click');
-
-    expect(onApplyOutput).toHaveBeenCalledWith([action, mockedOutput[1]]);
+    expect(wrapper.text()).not.toContain('发送到输出栏');
+    expect(onApplyOutput).not.toHaveBeenCalled();
     expect(localData.confirmReceiverDraft).not.toHaveBeenCalled();
 
     wrapper
@@ -1081,11 +1075,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     const review = wrapper.find('ReceiverLoopPanel').first();
     expect(review.text()).toContain('预览图片：想 / 水');
     expect(review.text()).toContain('想做什么还不清楚');
-    const sendButton = review
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '发送到输出栏')
-      .first();
-    expect(sendButton.prop('disabled')).toBe(true);
+    expect(review.text()).not.toContain('发送到输出栏');
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(localData.confirmReceiverDraft).not.toHaveBeenCalled();
   });
@@ -1133,7 +1123,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     );
   });
 
-  test('lets the receiver reorder and replace matches before sending to output', async () => {
+  test('lets the receiver reorder and replace matches before fullscreen review', async () => {
     symbolMatching.matchTextToCommunicationTiles.mockReturnValue({
       matches: mockedEditableMatches,
       matchRate: 1
@@ -1182,13 +1172,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
         .text()
     ).toContain('预览图片：喝 / 想 / 饮料');
 
-    const sendButton = wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '发送到输出栏')
-      .first();
-    sendButton.simulate('click');
-
-    expect(sendButton.prop('disabled')).toBe(true);
+    expect(wrapper.text()).not.toContain('发送到输出栏');
     expect(onApplyOutput).not.toHaveBeenCalled();
     wrapper
       .find('ForwardRef(Button)')
