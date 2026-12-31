@@ -8,17 +8,18 @@ import boardEventsMap from './components/Board/Board.analytics';
 import speechEventsMap from './providers/SpeechProvider/SpeechProvider.analytics';
 
 const isConnected = state => state.app.isConnected;
-const offlineStorage = legacyServicesEnabled ? offlineWeb(isConnected) : null;
+const trackingId = process.env.REACT_APP_GA_TRACKING_ID || '';
+const analyticsEnabled = legacyServicesEnabled && Boolean(trackingId);
+const offlineStorage = analyticsEnabled ? offlineWeb(isConnected) : null;
 
 const eventsMap = {
   ...boardEventsMap,
   ...speechEventsMap
 };
 
-const trackingId = 'UA-108091601-1';
-const ga = legacyServicesEnabled ? GoogleAnalyticsGtag(trackingId) : null;
+const ga = analyticsEnabled ? GoogleAnalyticsGtag(trackingId) : null;
 
-const gaMiddleware = legacyServicesEnabled
+const gaMiddleware = analyticsEnabled
   ? createMiddleware(eventsMap, ga, {
       offlineStorage
     })

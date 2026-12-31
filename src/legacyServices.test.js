@@ -19,36 +19,42 @@ jest.mock('@microsoft/applicationinsights-web', () => ({
 
 describe('care build external service isolation', () => {
   const original = process.env.REACT_APP_CARE_COLLABORATION;
+  const originalGa = process.env.REACT_APP_GA_TRACKING_ID;
   afterEach(() => {
     if (original === undefined) delete process.env.REACT_APP_CARE_COLLABORATION;
     else process.env.REACT_APP_CARE_COLLABORATION = original;
+    if (originalGa === undefined) delete process.env.REACT_APP_GA_TRACKING_ID;
+    else process.env.REACT_APP_GA_TRACKING_ID = originalGa;
   });
-  test.each(['true', 'false'])('telemetry follows care flag %s', flag => {
-    jest.resetModules();
-    process.env.REACT_APP_CARE_COLLABORATION = flag;
-    const ga = require('@redux-beacon/google-analytics-gtag').default;
-    const offline = require('@redux-beacon/offline-web');
-    const middleware = require('./analytics').default;
-    const { appInsights, initializeAppInsights } = require('./appInsights');
-    const {
-      ApplicationInsights
-    } = require('@microsoft/applicationinsights-web');
-    initializeAppInsights();
-    if (flag === 'true') {
-      expect(ga).not.toHaveBeenCalled();
-      expect(offline).not.toHaveBeenCalled();
-      expect(appInsights.loadAppInsights).not.toHaveBeenCalled();
-      expect(appInsights.trackPageView).not.toHaveBeenCalled();
-      expect(ApplicationInsights.mock.calls[0][0].config.disableTelemetry).toBe(
-        true
-      );
-      const next = jest.fn(action => action);
-      const action = { type: 'CARE_LOCAL_ACTION' };
-      expect(middleware({})(next)(action)).toBe(action);
-      expect(next).toHaveBeenCalledTimes(1);
-    } else {
-      expect(ga).toHaveBeenCalledTimes(1);
-      expect(appInsights.loadAppInsights).toHaveBeenCalledTimes(1);
+  test.each([undefined, 'true', 'false'])(
+    'telemetry follows care flag %s (default off)',
+    flag => {
+      jest.resetModules();
+      if (flag === undefined) delete process.env.REACT_APP_CARE_COLLABORATION;
+      else process.env.REACT_APP_CARE_COLLABORATION = flag;
+      process.env.REACT_APP_GA_TRACKING_ID = 'test-ga-id';
+      const ga = require('@redux-beacon/google-analytics-gtag').default;
+      const offline = require('@redux-beacon/offline-web');
+      const middleware = require('./analytics').default;
+      const { appInsights, initializeAppInsights } = require('./appInsights');
+      const {
+        ApplicationInsights
+      } = require('@microsoft/applicationinsights-web');
+      initializeAppInsights();
+      if (flag !== 'false') {
+        expect(ga).not.toHaveBeenCalled();
+        expect(offline).not.toHaveBeenCalled();
+        expect(ApplicationInsights).not.toHaveBeenCalled();
+        expect(() => appInsights.trackEvent({ name: 'noop' })).not.toThrow();
+        expect(() => appInsights.trackException({ exception: new Error('x') })).not.toThrow();
+        const next = jest.fn(action => action);
+        const action = { type: 'CARE_LOCAL_ACTION' };
+        expect(middleware({})(next)(action)).toBe(action);
+        expect(next).toHaveBeenCalledTimes(1);
+      } else {
+        expect(ga).toHaveBeenCalledWith('test-ga-id');
+        expect(appInsights.loadAppInsights).toHaveBeenCalledTimes(1);
+      }
     }
-  });
+  );
 });

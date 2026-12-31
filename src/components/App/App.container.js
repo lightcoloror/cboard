@@ -93,11 +93,15 @@ export class AppContainer extends Component {
 
       if (demoMode || readRuntimeTier() === OFFLINE) return;
       if (isLogged) return loggedActions();
-      if (readRuntimeTier() === FULL) return updateUnloggedUserLocation();
+      if (legacyServicesEnabled && readRuntimeTier() === FULL) {
+        return updateUnloggedUserLocation();
+      }
 
       async function loggedActions() {
         await updateUserDataFromAPI();
-        if (readRuntimeTier() === FULL) updateLoggedUserLocation();
+        if (legacyServicesEnabled && readRuntimeTier() === FULL) {
+          updateLoggedUserLocation();
+        }
       }
     };
 

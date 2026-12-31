@@ -14,9 +14,7 @@ export const API_URL =
   RAW_API_URL[RAW_API_URL_LAST_CHAR] === '/' ? RAW_API_URL : `${RAW_API_URL}/`;
 
 // Azure related constants
-export const AZURE_INST_KEY =
-  process.env.REACT_APP_AZURE_INST_KEY ||
-  '874487ac-304c-4160-b8f3-a221541eab61';
+export const AZURE_INST_KEY = process.env.REACT_APP_AZURE_INST_KEY || '';
 export const AZURE_SPEECH_SUBSCR_KEY =
   process.env.REACT_APP_AZURE_SPEECH_KEY || '';
 export const AZURE_SPEECH_SERVICE_REGION =
@@ -50,10 +48,7 @@ export const IS_BROWSING_FROM_SAFARI =
   !navigator.userAgent.match(/Opera|OPT\//);
 
 // PayPal related constants
-export const PAYPAL_CLIENT_ID =
-  HOSTNAME === 'app.cboard.io' && NODE_ENV === 'production'
-    ? 'AVQiWeMc55uBVqvgXY2yifS6v9Pt2jYxtJhA3JV0UEhLiV4Mf5W9Hanxoix8542FYACVizlyU8M0yO0S'
-    : 'AZ2vK0luRWMX9zzwLs-Ko_B_TJxeHYvIFCgXWcNBt50wmj7oZcUw8n4cf11GgdClTVnYMuEs5vRnxVEk';
+export const PAYPAL_CLIENT_ID = process.env.REACT_APP_PAYPAL_CLIENT_ID || '';
 // Google related constants
 export const GOOGLE_FIREBASE_WEB_CLIENT_ID =
   process.env.REACT_APP_GOOGLE_FIREBASE_WEB_CLIENT_ID ||

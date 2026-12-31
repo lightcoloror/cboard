@@ -110,6 +110,31 @@ describe('AppContainer.handleDataRefresh', () => {
     }
   });
 
+  it('skips anonymous location lookup on mount when legacy services are disabled by default', () => {
+    const updateUnloggedUserLocation = jest.fn();
+    const updateLoggedUserLocation = jest.fn();
+    const wrapper = shallow(
+      <AppContainer
+        isLogged={false}
+        lang="zh-CN"
+        dir="ltr"
+        displaySettings={{}}
+        intl={{ formatMessage: descriptor => descriptor.defaultMessage }}
+        getApiObjects={jest.fn()}
+        updateConnectivity={jest.fn()}
+        updateUserDataFromAPI={jest.fn()}
+        updateLoggedUserLocation={updateLoggedUserLocation}
+        updateUnloggedUserLocation={updateUnloggedUserLocation}
+      />
+    );
+    try {
+      expect(updateUnloggedUserLocation).not.toHaveBeenCalled();
+      expect(updateLoggedUserLocation).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('keeps the throttle across a remount (new instance)', () => {
     const getApiObjects = jest.fn(() => Promise.resolve());
     const firstMount = buildInstance({ getApiObjects });

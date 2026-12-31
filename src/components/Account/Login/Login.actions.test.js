@@ -419,13 +419,13 @@ describe('actions', () => {
     expect(changeVoiceAction.type).not.toBe(CHANGE_VOICE);
   });
 });
-it('should set google analytics user id after login - WEB', async () => {
+it('does not call google analytics on web login when legacy services are disabled by default', async () => {
   window.gtag = jest.fn();
   const store = mockStore(initialState);
   const user = { email: 'test', password: '1122' };
 
   await store.dispatch(actions.login(user, 'local'));
-  expect(window.gtag).toHaveBeenCalledWith('set', { user_id: userData.id });
+  expect(window.gtag).not.toHaveBeenCalled();
 });
 
 it('should set google analytics user id after login - ANDROID IOS', async () => {
@@ -443,22 +443,20 @@ it('should set google analytics user id after login - ANDROID IOS', async () => 
   expect(window.FirebasePlugin.setUserId).toHaveBeenCalledWith(userData.id);
 });
 
-it('should set App Insights authenticated user context with the user id on login', async () => {
+it('does not set App Insights authenticated user context on login when legacy services are disabled by default', async () => {
   appInsights.setAuthenticatedUserContext.mockClear();
   const store = mockStore(initialState);
 
   store.dispatch(actions.loginSuccess(userData));
 
-  expect(appInsights.setAuthenticatedUserContext).toHaveBeenCalledWith(
-    userData.id
-  );
+  expect(appInsights.setAuthenticatedUserContext).not.toHaveBeenCalled();
 });
 
-it('should clear App Insights authenticated user context on logout', async () => {
+it('does not clear App Insights authenticated user context on logout when legacy services are disabled by default', async () => {
   appInsights.clearAuthenticatedUserContext.mockClear();
   const store = mockStore(initialState);
 
   await store.dispatch(actions.logout());
 
-  expect(appInsights.clearAuthenticatedUserContext).toHaveBeenCalled();
+  expect(appInsights.clearAuthenticatedUserContext).not.toHaveBeenCalled();
 });

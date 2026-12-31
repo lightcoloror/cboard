@@ -19,6 +19,7 @@ import { getVoiceURI } from '../../../i18n';
 import { isCordova, isElectron } from '../../../cordova-util';
 import tts from '../../../providers/SpeechProvider/tts';
 import { appInsights } from '../../../appInsights';
+import { legacyServicesEnabled } from '../../../legacyServices';
 import { FULL, OFFLINE, readRuntimeTier } from '../../../common/communicationSupport/runtimeTier';
 
 export function loginSuccess(payload) {
@@ -36,13 +37,15 @@ export function loginSuccess(payload) {
         console.error(err);
       }
     }
-    if (!isCordova() && typeof window?.gtag === 'function')
+    if (legacyServicesEnabled && !isCordova() && typeof window?.gtag === 'function')
       window.gtag('set', { user_id: payload.id });
 
-    try {
-      appInsights.setAuthenticatedUserContext(payload.id);
-    } catch (err) {
-      console.error(err);
+    if (legacyServicesEnabled) {
+      try {
+        appInsights.setAuthenticatedUserContext(payload.id);
+      } catch (err) {
+        console.error(err);
+      }
     }
   };
 }
@@ -64,14 +67,16 @@ export function logout() {
       console.error(err);
     }
 
-  if (!isCordova() && typeof window?.gtag === 'function') {
+  if (legacyServicesEnabled && !isCordova() && typeof window?.gtag === 'function') {
     window.gtag('set', { user_id: null });
   }
 
-  try {
-    appInsights.clearAuthenticatedUserContext();
-  } catch (err) {
-    console.error(err);
+  if (legacyServicesEnabled) {
+    try {
+      appInsights.clearAuthenticatedUserContext();
+    } catch (err) {
+      console.error(err);
+    }
   }
 
   return async (dispatch, getState) => {
@@ -121,7 +126,8 @@ export function logout() {
     if (!stillCurrent()) return;
     dispatch(updateNavigationSettings({ improvePhraseActive: false }));
     dispatch(setUnloggedUserLocation(null));
-    if (readRuntimeTier() === FULL) dispatch(updateUnloggedUserLocation());
+    if (legacyServicesEnabled && readRuntimeTier() === FULL)
+      dispatch(updateUnloggedUserLocation());
     dispatch(logoutSuccess());
   };
 }

@@ -7,7 +7,6 @@ import PlatformRouter from './PlatformRouter';
 import { TouchBackend } from 'react-dnd-touch-backend';
 import { DndProvider } from 'react-dnd';
 import { PersistGate } from 'redux-persist/es/integration/react';
-import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 
 import App from './components/App';
 import { isCordova, onCordovaReady, initCordovaPlugins } from './cordova-util';
@@ -72,6 +71,16 @@ function LocalBoardWarning() {
   );
 }
 
+const OptionalPayPalProvider = ({ children }) => {
+  if (!legacyServicesEnabled || !PAYPAL_CLIENT_ID) return children;
+  const { PayPalScriptProvider } = require('@paypal/react-paypal-js');
+  return (
+    <PayPalScriptProvider options={paypalOptions}>
+      {children}
+    </PayPalScriptProvider>
+  );
+};
+
 const renderApp = () => {
   if (isCordova()) {
     initCordovaPlugins();
@@ -81,10 +90,7 @@ const renderApp = () => {
       <Provider store={store}>
         <PersistGate persistor={persistor}>
           <LocalBoardWarning />
-          <PayPalScriptProvider
-            options={paypalOptions}
-            deferLoading={!legacyServicesEnabled}
-          >
+          <OptionalPayPalProvider>
             <SpeechProvider>
               <LanguageProvider>
                 <ThemeProvider>
@@ -98,7 +104,7 @@ const renderApp = () => {
                 </ThemeProvider>
               </LanguageProvider>
             </SpeechProvider>
-          </PayPalScriptProvider>
+          </OptionalPayPalProvider>
         </PersistGate>
       </Provider>
     </ErrorBoundary>,

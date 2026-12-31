@@ -12,6 +12,7 @@ import { showNotification } from '../Notifications/Notifications.actions';
 import API from '../../api';
 import messages from './Analytics.messages';
 import { isCordova } from '../../cordova-util';
+import { legacyServicesEnabled } from '../../legacyServices';
 import PremiumFeature from '../PremiumFeature';
 
 export class AnalyticsContainer extends Component {
@@ -149,12 +150,17 @@ export class AnalyticsContainer extends Component {
   };
 
   getGaClientId = async () => {
+    const gaMeasurementId = process.env.REACT_APP_GA_MEASUREMENT_ID || '';
     return new Promise((resolve, reject) => {
       this.timerId = setTimeout(() => {
         if (isCordova()) {
           resolve(this.getGaClientIdFromCookie());
-        } else if (typeof window.gtag !== 'undefined') {
-          window.gtag('get', 'G-60S79265FY', 'client_id', client_id => {
+        } else if (
+          legacyServicesEnabled &&
+          gaMeasurementId &&
+          typeof window.gtag !== 'undefined'
+        ) {
+          window.gtag('get', gaMeasurementId, 'client_id', client_id => {
             resolve(client_id);
           });
         } else {
