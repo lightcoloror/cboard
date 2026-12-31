@@ -153,6 +153,43 @@ test('keeps the text directory closed and preserves folder ancestry and output',
   wrapper.find('button').filterWhere(node => node.text() === '返回图片目录首页').simulate('click');
   expect(jump.mock.calls.map(([id]) => id)).toEqual(['food', 'drink', 'food', 'root']);
   expect(apply.mock.calls).toEqual([[[water, water]]]);
-  expect(wrapper.text()).toContain('已选：水 · 水');
+  expect(wrapper.find('[role="listitem"]').map(item => item.text())).toEqual(['水', '水']);
+  wrapper.unmount();
+});
+
+test('native output restores original repeated pictures and negation, scoped to this expression', () => {
+  const cards = ['不', '要', '水', '水'].map((label, i) => ({ id: String(i), label, image: '/' + i + '.svg' }));
+  const apply = jest.fn();
+  const wrapper = mount(<CareExpressionBoard boards={[]} output={cards} onApplyOutput={apply} />);
+  const button = label => wrapper.find('button').filterWhere(node => node.text() === label);
+  expect(wrapper.find('[role="listitem"] img').map(node => node.prop('src'))).toEqual(cards.map(c => c.image));
+  button('撤回最后一张').simulate('click');
+  expect(apply).toHaveBeenLastCalledWith(cards.slice(0, 3));
+  wrapper.setProps({ output: cards.slice(0, 3) });
+  button('撤销删除').simulate('click');
+  expect(apply).toHaveBeenLastCalledWith(cards);
+  wrapper.setProps({ output: cards });
+  button('清空已选图卡').simulate('click');
+  wrapper.setProps({ output: [] });
+  expect(button('撤销删除').prop('disabled')).toBe(false);
+  wrapper.setProps({ clarificationMode: true });
+  expect(button('撤销删除').prop('disabled')).toBe(true);
+  wrapper.unmount();
+});
+
+test('clearing clarification supplements preserves the original negative expression', () => {
+  const original = [{ id: 'no', label: '不要' }, { id: 'water', label: '水' }];
+  const output = [...original, { id: 'spill', label: '洒了', image: '/synthetic-spill.svg' }];
+  const apply = jest.fn();
+  const wrapper = mount(<CareExpressionBoard boards={[]} clarificationMode
+    originalOutput={original} output={output} onApplyOutput={apply} />);
+  const button = label => wrapper.find('button').filterWhere(node => node.text() === label);
+  expect(wrapper.find('[role="listitem"]').text()).toBe('洒了');
+  button('清空已选图卡').simulate('click');
+  expect(apply).toHaveBeenLastCalledWith(original);
+  wrapper.setProps({ output: original });
+  expect(button('撤回最后一张').prop('disabled')).toBe(true);
+  button('撤销删除').simulate('click');
+  expect(apply).toHaveBeenLastCalledWith(output);
   wrapper.unmount();
 });

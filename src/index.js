@@ -21,7 +21,8 @@ import configureStore, { getStore } from './store';
 import SubscriptionProvider from './providers/SubscriptionProvider';
 import { API_URL, PAYPAL_CLIENT_ID } from './constants';
 import { initializeAppInsights } from './appInsights';
-import { isDemoMode, setDemoModeOverride } from './demoMode';
+import history from './history';
+import { crossesDemoBoundary, isDemoMode, setDemoModeOverride } from './demoMode';
 import { legacyServicesEnabled } from './legacyServices';
 import { installBrowserAudioOutbox } from './common/communicationSupport/browserAudioOutbox';
 import { clearReleaseRefreshParam } from './components/Settings/Tuyujia/releaseChannel';
@@ -31,7 +32,10 @@ import ErrorBoundary from './ErrorBoundary';
 clearReleaseRefreshParam();
 
 const demoMode = isDemoMode();
-setDemoModeOverride(demoMode ? true : null);
+setDemoModeOverride(demoMode);
+history.listen(({ pathname }) => {
+  if (crossesDemoBoundary(pathname, demoMode)) window.location.reload();
+});
 if (!demoMode) {
   initializeAppInsights();
 }

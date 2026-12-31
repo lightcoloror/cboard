@@ -1,3 +1,4 @@
+import { DeviceSettings } from '../../Board/BoardAccessibilitySettings';
 import React from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage } from 'react-intl';
@@ -171,6 +172,7 @@ class Display extends React.Component {
         onSubmit={this.onSubmit.bind(this)}
       >
         <Paper className="Display">
+          <DeviceSettings />
           <List>
             <ListItem>
               <ListItemText

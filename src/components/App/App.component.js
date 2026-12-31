@@ -104,6 +104,12 @@ export class App extends Component {
         <div className="App__content">
           <ListenNumbersProvider>
             <Switch>
+              <Route
+                path="/demo"
+                render={props => demoMode ? <BoardContainer {...props} demoMode /> : null}
+              />
+              {demoMode && <Route render={props => <BoardContainer {...props} demoMode />} />}
+
               <RedirectIfLogged
                 component={AuthScreen}
                 isLogged={isLogged}
@@ -121,24 +127,7 @@ export class App extends Component {
               <Route path="/activate/:url" component={Activate} />
               <Route path="/reset/:userid/:url" component={ChangePassword} />
               <Route path="/login/:type/callback" component={OAuthLogin} />
-              <Route
-                exact
-                path="/demo"
-                render={routeProps => (
-                  <BoardContainer {...routeProps} demoMode />
-                )}
-              />
-              <Route
-                path="/board/:id"
-                render={props =>
-                  isLogged &&
-                  process.env.REACT_APP_CARE_COLLABORATION === 'true' ? (
-                    <CareHome {...props} />
-                  ) : (
-                    <BoardContainer {...props} />
-                  )
-                }
-              />
+              <Redirect exact from="/board" to="/" />
               {isDownloadingLang && (
                 <Route exact path={'/'}>
                   <Redirect to={'/settings/language'} />
@@ -146,7 +135,7 @@ export class App extends Component {
               )}
               <Route
                 exact
-                path="/"
+                path={['/', '/board/:id']}
                 render={routeProps => {
                   if (demoMode) {
                     return <BoardContainer {...routeProps} demoMode />;

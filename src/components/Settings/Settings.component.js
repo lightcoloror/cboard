@@ -154,21 +154,6 @@ export class Settings extends PureComponent {
         text: messages.symbols,
         url: '/settings/symbols'
       },
-      {
-        icon: <VisibilityIcon />,
-        text: messages.display,
-        url: '/settings/display'
-      },
-      {
-        icon: <ScanningIcon />,
-        text: messages.scanning,
-        url: '/settings/scanning'
-      },
-      {
-        icon: <NavigationIcon />,
-        text: messages.navigation,
-        url: '/settings/navigation'
-      }
     ];
 
     const {
@@ -195,43 +180,53 @@ export class Settings extends PureComponent {
       });
     }
 
+    const family = [{
+      icon: <ChatIcon />,
+      text: messages.communicationSupport,
+      url: `/settings/${COMMUNICATION_SUPPORT_ROUTE_SEGMENTS.default}`
+    }];
+    if (process.env.REACT_APP_CARE_COLLABORATION === 'true') {
+      family.unshift({
+        icon: <PersonIcon />,
+        text: { id: 'settings.care', defaultMessage: '患者档案与家庭协作' },
+        url: '/care'
+      });
+    }
     return [
       {
-        subheader: messages.people,
-        settings: peopleSettings
-      },
-      {
-        subheader: messages.language,
+        subheader: { id: 'settings.patient', defaultMessage: '患者使用' },
         settings: [
           {
-            icon: <LanguageIcon />,
-            text: messages.language,
-            url: '/settings/language'
+            icon: <VisibilityIcon />,
+            text: messages.display,
+            url: '/settings/display'
           },
           {
-            icon: <RecordVoiceOverIcon />,
-            text: messages.speech,
-            url: '/settings/speech'
-          }
+            icon: <ScanningIcon />,
+            text: messages.scanning,
+            url: '/settings/scanning'
+          },
+          {
+            icon: <NavigationIcon />,
+            text: messages.navigation,
+            url: '/settings/navigation'
+          },
+          { icon: <RecordVoiceOverIcon />, text: messages.speech, url: '/settings/speech' },
+          { icon: <LanguageIcon />, text: messages.language, url: '/settings/language' }
         ]
       },
       {
-        subheader: messages.system,
+        subheader: { id: 'settings.family', defaultMessage: '家庭照护' },
+        settings: family
+      },
+      {
+        subheader: { id: 'settings.advanced', defaultMessage: '系统进阶' },
         settings: systemSettings
       },
       {
-        subheader: messages.communicationSupport,
+        subheader: { id: 'settings.account', defaultMessage: '账号与关于' },
         settings: [
-          {
-            icon: <ChatIcon />,
-            text: messages.communicationSupport,
-            url: `/settings/${COMMUNICATION_SUPPORT_ROUTE_SEGMENTS.default}`
-          }
-        ]
-      },
-      {
-        subheader: messages.help,
-        settings: [
+          ...peopleSettings,
           {
             icon: <HelpIcon />,
             text: messages.userHelp,
@@ -324,11 +319,6 @@ export class Settings extends PureComponent {
         }
       >
         {/*<this.AddSense />*/}
-        {process.env.REACT_APP_CARE_COLLABORATION === 'true' && (
-          <Button component={Link} to="/care">
-            患者档案与家庭协作
-          </Button>
-        )}
         {(isDownloadingLang && (
           <div className="Settings__spinner-container">
             <CircularProgress

@@ -37,7 +37,7 @@ const make = (overrides = {}) => {
   const instance = new BoardContainer(props);
   instance.setState = jest.fn(change => Object.assign(instance.state,
     typeof change === 'function' ? change(instance.state, instance.props) : change));
-  instance.state = { ...instance.state, selectedTileIds: ['card'], isSelecting: true };
+  instance.state = { ...instance.state, selectedTileIds: ['card'], isSelecting: true, isLocked: false };
   return { instance, props };
 };
 
@@ -521,4 +521,39 @@ test('native cross-board add writes to the selected board and protects fixed lay
     [{ board: { ...target, tiles: [tile] }, expectedBoard: target }],
     expect.any(Object)
   );
+});
+
+test('edit intent waits for PIN, clears on cancel or relock and cannot bypass a save', async () => {
+  const { instance } = make({ isLogged: true, navigationSettings: { pinLockEnabled: true, pinCode: '0123' } });
+  Object.assign(instance.state, { isLocked: true, isSelecting: false });
+  instance.handleBoardEdit();
+  instance.handleSelectClick();
+  expect(instance.state.isSelecting).toBe(false);
+  await expect(instance.handleDeleteClick()).rejects.toMatchObject({ code: 'BOARD_SAVE_CANCELLED' });
+  instance.handlePinDialogClose();
+  instance.handlePinChange('0123');
+  instance.handlePinSubmit();
+  expect(instance.state.isLocked).toBe(true);
+  instance.handleBoardEdit();
+  instance.handlePinChange('0123');
+  instance.handlePinSubmit();
+  expect(instance.state).toMatchObject({ isLocked: false, isSelecting: true });
+  instance.handleLockClick();
+  expect(instance.state).toMatchObject({ isLocked: true, isSelecting: false });
+  instance.state.isSaving = true;
+  instance.handleBoardEdit();
+  expect(instance.state.pinDialogOpen).toBe(false);
+});
+
+test('guest cancellation discards intent before another unlock', () => {
+  const { instance } = make({ isLogged: false, setUnauthEditModalDismissed: jest.fn() });
+  Object.assign(instance.state, { isLocked: true, isSelecting: false });
+  instance.handleBoardEdit();
+  const dialog = React.Children.toArray(instance.render().props.children).find(c => c.props.onContinue);
+  dialog.props.onClose();
+  dialog.props.onContinue();
+  expect(instance.state).toMatchObject({ isLocked: true, isSelecting: false, pendingEdit: false });
+  instance.handleBoardEdit();
+  dialog.props.onContinue();
+  expect(instance.state).toMatchObject({ isLocked: false, isSelecting: true });
 });

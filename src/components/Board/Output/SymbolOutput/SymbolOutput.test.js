@@ -262,3 +262,25 @@ test.each([
   expect(onClearClick).toHaveBeenCalledTimes(1);
   wrapper.unmount();
 });
+
+test.each(['pointerdown', 'touchstart', 'click'])('dismisses on outside %s even if bubbling stops', type => {
+  const host = document.createElement('div');
+  const outside = document.createElement('button');
+  document.body.append(host, outside);
+  const wrapper = mount(<SymbolOutput {...props} imeLayout />, { attachTo: host });
+  try {
+    const token = wrapper.find('button.SymbolOutput__imeToken').first();
+    token.simulate('click');
+    const popover = wrapper.find('.SymbolOutput__tokenPopover').getDOMNode();
+    popover.dispatchEvent(new Event(type, { bubbles: true }));
+    expect(wrapper.update().find('.SymbolOutput__tokenPopover')).toHaveLength(1);
+    outside.addEventListener(type, event => event.stopPropagation());
+    outside.dispatchEvent(new Event(type, { bubbles: true }));
+    expect(wrapper.update().find('.SymbolOutput__tokenPopover')).toHaveLength(0);
+    expect(wrapper.find('button.SymbolOutput__imeToken').first().prop('aria-pressed')).toBe(false);
+  } finally {
+    wrapper.unmount();
+    host.remove();
+    outside.remove();
+  }
+});

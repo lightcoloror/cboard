@@ -55,3 +55,18 @@ export function createAsyncMemoryStorage() {
     }
   };
 }
+
+const demoPreferences = createMemoryKeyValueStorage();
+
+export function boardPreferenceStorage() {
+  return isDemoMode() ? demoPreferences : window.localStorage;
+}
+
+// Redux persistence is chosen at boot. Never mount a different mode in that store.
+export function crossesDemoBoundary(pathname, bootDemo) {
+  return isDemoMode({ pathname }) !== bootDemo;
+}
+
+export function boardSessionStorage() {
+  return isDemoMode() ? demoPreferences : window.sessionStorage;
+}

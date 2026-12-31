@@ -116,7 +116,7 @@ describe('U1-T07 Board Wake Lock integration & menu persistence', () => {
     expect(secondSentinel.release).toHaveBeenCalledTimes(1);
   });
 
-  test('renders clean Chinese wake lock copy in BoardMenuDrawer with icon and zero internal codes', () => {
+  test('renders clean Chinese wake lock copy in demo BoardMenuDrawer with icon and zero internal codes', () => {
     Object.defineProperty(window.navigator, 'wakeLock', {
       value: undefined,
       configurable: true
@@ -125,6 +125,7 @@ describe('U1-T07 Board Wake Lock integration & menu persistence', () => {
     const drawer = mount(
       <MemoryRouter>
         <BoardMenuDrawer
+          demoMode
           open
           onClose={jest.fn()}
           onSelectGallery={jest.fn()}

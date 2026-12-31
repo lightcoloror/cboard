@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { equals } from 'ramda';
 import Button from '@material-ui/core/Button';
 import ArrowBackIcon from '@material-ui/icons/ArrowBack';
 import HomeIcon from '@material-ui/icons/Home';
 import FolderOpenIcon from '@material-ui/icons/FolderOpen';
-import ReplayIcon from '@material-ui/icons/Replay';
-import ClearIcon from '@material-ui/icons/Clear';
+import { OutputContainer as Output } from '../Board/Output/Output.container';
 import {
   createDisplayOrderingSnapshot,
   shouldRefreshDisplayOrdering,
@@ -19,14 +19,22 @@ export default function CareExpressionBoard({
   activeBoardId,
   output,
   onApplyOutput,
+  onCancelSpeech = () => {},
   onJumpBoard,
   preferences = EMPTY_OBJECT,
   pictogramOrdering = EMPTY_OBJECT,
   onPictogramUsed = () => {},
   onRevertPictogramUsage = () => {},
   clarificationMode = false,
+  originalOutput = [],
   intl = null
 }) {
+  // The original pictures are displayed separately while clarifying. Only
+  // operate on the suffix when the current expression still has that prefix.
+  const protectedCount = clarificationMode && originalOutput.length &&
+    equals(output.slice(0, originalOutput.length), originalOutput)
+    ? originalOutput.length : 0;
+  const editableOutput = protectedCount ? output.slice(protectedCount) : output;
   const [notice, setNotice] = useState('');
   const [boardPath, setBoardPath] = useState([]);
   const [displayOrdering, setDisplayOrdering] = useState(() =>
@@ -34,6 +42,7 @@ export default function CareExpressionBoard({
   );
   const roundLockedRef = useRef(Array.isArray(output) && output.length > 0);
   const roundSelectionsRef = useRef([]);
+  const removedUsage = useRef([]);
   const prevOutputLengthRef = useRef(Array.isArray(output) ? output.length : 0);
   const prevSortModeRef = useRef(preferences.pictogramSortMode);
 
@@ -246,35 +255,27 @@ export default function CareExpressionBoard({
         </nav>
       </details>
       {notice && <p role="status">{notice}</p>}
-      <p aria-live="polite">
-        已选：
-        {output.map(tile => tile.label || tile.vocalization).join(' · ') ||
-          '尚未选图'}
-      </p>
-      <Button
-        startIcon={<ReplayIcon />}
-        disabled={!output.length}
-        onClick={() => {
-          const undone = roundSelectionsRef.current.pop();
-          if (undone) onRevertPictogramUsage(undone.boardId, undone.tileId);
-          onApplyOutput(output.slice(0, -1));
-        }}
-      >
-        撤回最后一张
-      </Button>
-      <Button
-        startIcon={<ClearIcon />}
-        disabled={!output.length}
-        onClick={() => {
-          while (roundSelectionsRef.current.length) {
-            const undone = roundSelectionsRef.current.pop();
-            onRevertPictogramUsage(undone.boardId, undone.tileId);
+      <Output
+        selectionOnly
+        outputScope={clarificationMode ? 'supplement' : 'expression'}
+        intl={intl || EMPTY_OBJECT}
+        output={editableOutput}
+        cancelSpeech={onCancelSpeech}
+        changeOutput={next => {
+          // Native deletion only removes a suffix here. Restore usage with undo.
+          const delta = next.length - editableOutput.length;
+          if (delta < 0) {
+            const removed = roundSelectionsRef.current.splice(delta);
+            removed.forEach(item => onRevertPictogramUsage(item.boardId, item.tileId));
+            removedUsage.current = [...removedUsage.current, removed].slice(-20);
+          } else if (delta > 0) {
+            const restored = removedUsage.current.pop() || [];
+            restored.forEach(item => onPictogramUsed(item.boardId, item.tileId));
+            roundSelectionsRef.current.push(...restored);
           }
-          onApplyOutput([]);
+          onApplyOutput(protectedCount ? [...originalOutput, ...next] : next);
         }}
-      >
-        清空已选图卡
-      </Button>
+      />
     </section>
   );
 }

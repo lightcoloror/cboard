@@ -1,3 +1,4 @@
+import { boardSessionStorage } from '../../../demoMode';
 import ActionScene from '../ActionScene';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import React, { useEffect, useState } from 'react';
@@ -42,7 +43,7 @@ function CopyLink() {
 
 export function WeChatBanner({ compact = false, narrate = false, volume = 1 }) {
   const [dismissed, setDismissed] = useState(() => {
-    try { return sessionStorage.getItem(sessionKey) === '1'; } catch (_) { return false; }
+    try { return boardSessionStorage().getItem(sessionKey) === '1'; } catch (_) { return false; }
   });
   const visible = isWeChatBrowser() && !dismissed;
   const { play, stop } = useGuideVoice(volume);
@@ -67,7 +68,7 @@ export function WeChatBanner({ compact = false, narrate = false, volume = 1 }) {
         </button>}
         <button type="button" className="WeChatGuidance__close" aria-label="关闭微信提示"
           onClick={() => {
-            try { sessionStorage.setItem(sessionKey, '1'); } catch (_) { /* still dismiss here */ }
+            try { boardSessionStorage().setItem(sessionKey, '1'); } catch (_) { /* still dismiss here */ }
             setDismissed(true);
           }}>
           <span className="GuideActionIcon"><ExpressImeIcon kind="handStop" size={42} /></span><span>先不用了</span>

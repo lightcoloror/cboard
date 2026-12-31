@@ -1,3 +1,4 @@
+import { DeviceSettings } from '../BoardAccessibilitySettings';
 import React from 'react';
 import { mount, shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
@@ -976,11 +977,29 @@ describe('Board accessibility settings', () => {
     wrapper.unmount();
   });
 
-  test('the drawer exposes the three settings with keyboard-operable controls', () => {
+  test('normal drawer links to native display and reads its saved device preferences', () => {
+    const drawer = mount(<MemoryRouter><BoardMenuDrawer open onClose={jest.fn()} onSelectGallery={jest.fn()} /></MemoryRouter>);
+    expect(drawer.find('a[href="/settings/display"]').exists()).toBe(true);
+    expect(drawer.find('fieldset.BoardAccessibilitySettings').exists()).toBe(false);
+    drawer.unmount();
+    const page = mount(<DeviceSettings />);
+    page.find('select').simulate('change', { target: { value: '450' } });
+    page.find('input').at(1).simulate('change', { target: { checked: true } });
+    page.find('input').last().simulate('change', { target: { checked: false } });
+    page.unmount();
+    const board = render();
+    expect(board.find(BoardMenuDrawer).prop('accessibility')).toMatchObject({
+      tapDedupMs: 450, leftHanded: true, keepScreenAwake: false
+    });
+    board.unmount();
+  });
+
+  test('the isolated demo drawer exposes the three settings with keyboard-operable controls', () => {
     const onAccessibilityChange = jest.fn();
     const drawer = mount(
       <MemoryRouter>
         <BoardMenuDrawer
+          demoMode
           open
           onClose={jest.fn()}
           onSelectGallery={jest.fn()}

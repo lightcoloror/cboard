@@ -37,6 +37,11 @@ import {
 
 import { changeOutput, clickOutput, changeLiveMode } from '../Board.actions';
 import SymbolOutput from './SymbolOutput';
+import Symbol from '../Symbol';
+import Button from '@material-ui/core/Button';
+import ReplayIcon from '@material-ui/icons/Replay';
+import ClearIcon from '@material-ui/icons/Clear';
+import UndoIcon from '@material-ui/icons/Undo';
 
 function translateOutput(output, intl) {
   const translatedOutput = output.map(value => {
@@ -56,7 +61,8 @@ export class OutputContainer extends Component {
      * @ignore
      */
     intl: intlShape,
-    clickOutput: PropTypes.func.isRequired,
+    clickOutput: PropTypes.func,
+    selectionOnly: PropTypes.bool,
     suspended: PropTypes.bool,
     leftHanded: PropTypes.bool,
     preferRealPhotos: PropTypes.bool,
@@ -91,7 +97,9 @@ export class OutputContainer extends Component {
       !equals(props.output, state.observedOutput) ||
       props.intl.messages !== state.intlMessages
     ) {
-      const translatedOutput = translateOutput(props.output, props.intl);
+      const translatedOutput = props.selectionOnly
+        ? props.output
+        : translateOutput(props.output, props.intl);
       // An unrelated new sequence must never be replaced by an old deletion.
       const retainUndo =
         !scopeChanged && equals(props.output, state.undoTarget);
@@ -116,7 +124,7 @@ export class OutputContainer extends Component {
     undoTarget: null,
     isPlaybackActive: false,
     commMethodPreferRealPhotos: Boolean(
-      loadCommunicationMethodPreferences().preferRealPhotos
+      !this.props.selectionOnly && loadCommunicationMethodPreferences().preferRealPhotos
     )
   };
 
@@ -167,6 +175,7 @@ export class OutputContainer extends Component {
 
   componentDidMount() {
     this.isMountedFlag = true;
+    if (this.props.selectionOnly) return;
     this.unsubscribeSpeech = subscribeSpeechInterruption(owner => {
       if (this.playbackActive && owner !== this.playbackOwner) {
         // The action already owns provider cancellation/start. Do not cancel
@@ -570,7 +579,40 @@ export class OutputContainer extends Component {
     this.setState({ translatedOutput: translated });
   };
 
+  renderSelection() {
+    const { output, intl } = this.props;
+    const canUndo = this.state.undoHistory.length > 0 && equals(output, this.state.undoTarget);
+    return (
+      <div className="SymbolOutput__selection">
+        <div role="list" aria-label="已选图卡" aria-live="polite"
+          style={{ display: 'flex', overflowX: 'auto' }}>
+          {output.map((tile, index) => (
+            <div role="listitem" key={index} style={{ flex: '0 0 88px', position: 'relative', height: 110 }}>
+              <Symbol
+                className="SymbolOutput__symbol"
+                image={tile.image}
+                mediaType={tile.mediaType}
+                video={tile.video}
+                label={tile.label || tile.vocalization || ''}
+                labelpos="Below"
+                intl={intl}
+              />
+            </div>
+          ))}
+        </div>
+        {!output.length && <span>尚未选图</span>}
+        <Button startIcon={<ReplayIcon />} disabled={!output.length}
+          onClick={this.handleBackspaceClick}>撤回最后一张</Button>
+        <Button startIcon={<ClearIcon />} disabled={!output.length}
+          onClick={this.handleClearClick}>清空已选图卡</Button>
+        <Button startIcon={<UndoIcon />} disabled={!canUndo}
+          onClick={this.handleUndoDelete}>撤销删除</Button>
+      </div>
+    );
+  }
+
   render() {
+    if (this.props.selectionOnly) return this.renderSelection();
     const {
       output,
       navigationSettings,

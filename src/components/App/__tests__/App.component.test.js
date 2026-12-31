@@ -99,7 +99,7 @@ describe('App offline readiness', () => {
 
 test('a first-time guest can speak at / without the account screen and still open sign-in', () => {
   const wrapper = shallow(<App {...props} isFirstVisit />);
-  const root = wrapper.find(Route).filterWhere(route => route.prop('path') === '/');
+  const root = wrapper.find(Route).filterWhere(route => Array.isArray(route.prop('path')) && route.prop('path').includes('/'));
   expect(root.prop('render')({}).type).toBe('BoardContainer');
   expect(wrapper.find('[path="/login-signup"]').exists()).toBe(true);
 });

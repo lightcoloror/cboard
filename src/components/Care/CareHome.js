@@ -71,7 +71,15 @@ async function readStartup(path) {
   }
 }
 
-function CareHome({ intl }) {
+export function resolveCareBoard(boards, requestedId) {
+  const requested = boards.find(board => board.id === requestedId);
+  return {
+    activeBoardId: requested?.id || boards[0]?.id,
+    missing: Boolean(requestedId && !requested)
+  };
+}
+
+function CareHome({ intl, match, history }) {
   const builtinBoards = useMemo(() => createCareBuiltinBoards(intl), [intl]);
   const builtinImages = useMemo(() => createCareBuiltinImages(builtinBoards), [
     builtinBoards
@@ -95,7 +103,7 @@ function CareHome({ intl }) {
   const [speechSettings, setSpeechSettings] = useState(() =>
     runtime.speechSettings()
   );
-  const [selectedBoard, setSelectedBoard] = useState(null);
+
   const engine = useRef(null);
   const settingsOpen = useRef(false);
   const syncing = useRef(Promise.resolve());
@@ -112,7 +120,7 @@ function CareHome({ intl }) {
     setActive({ ...profile, accountId: identity.id });
     setSnapshot(null);
     setOutput([]);
-    setSelectedBoard(null);
+
     const instance = createCareSync({
       accountId: identity.id,
       profileId: profile.id,
@@ -539,6 +547,12 @@ function CareHome({ intl }) {
   const boards = builtinBoards
     .filter(board => !patientBoardIds.has(board.id))
     .concat(patientBoards);
+  const { activeBoardId, missing } = resolveCareBoard(boards, match?.params?.id);
+  const jumpBoard = id => {
+    if (id !== activeBoardId && boards.some(board => board.id === id)) {
+      history?.push('/board/' + encodeURIComponent(id));
+    }
+  };
   async function updateBoard(board) {
     const next = patientBoards.filter(b => b.id !== board.id).concat(board);
     const instance = engine.current;
@@ -618,6 +632,8 @@ function CareHome({ intl }) {
         (snapshot.locked ? (
           <p>此档案的访问已撤销。</p>
         ) : (
+          <>
+          {missing && <p role="status">当前档案没有这张图板，已显示首页。</p>}
           <CommunicationSupportPanel
             key={`${who.id}:${active.id}`}
             intl={intl}
@@ -637,7 +653,7 @@ function CareHome({ intl }) {
             }
             boards={boards}
             output={output}
-            activeBoardId={selectedBoard || boards[0]?.id}
+            activeBoardId={activeBoardId}
             onApplyOutput={setOutput}
             careDataVersion={JSON.stringify([
               projectionVersion,
@@ -709,7 +725,7 @@ function CareHome({ intl }) {
               runtime.changeSpeechRate(value);
               setSpeechSettings(runtime.speechSettings());
             }}
-            onJumpBoard={setSelectedBoard}
+            onJumpBoard={jumpBoard}
             onCreateCommunicationBoard={updateBoard}
             onUpdateCommunicationBoard={updateBoard}
             onCareFavoritesChanged={favoritesChanged}
@@ -741,6 +757,7 @@ function CareHome({ intl }) {
             }
             onCancelSpeech={runtime.cancelSpeech}
           />
+          </>
         ))}
     </main>
   );

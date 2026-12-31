@@ -1,3 +1,4 @@
+import { boardPreferenceStorage } from '../../demoMode';
 import { getPersonalImagePreferencesForIdentity } from './personalImagePreferences';
 
 function getCommunicationStorageScopeKey() {
@@ -125,7 +126,7 @@ function getDegradedMap(store) {
 function resolveBrowserStorage(storage) {
   if (storage !== undefined) return storage;
   try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
+    return typeof window !== 'undefined' ? boardPreferenceStorage() : null;
   } catch (_) {
     return null;
   }

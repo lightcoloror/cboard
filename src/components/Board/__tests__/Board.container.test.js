@@ -234,6 +234,7 @@ describe('Board.container', () => {
         setIsSaving: jest.fn()
       };
       const instance = new BoardContainer(props);
+      instance.state.isLocked = false;
       instance.setState = jest.fn();
       return { instance, props };
     };
@@ -345,6 +346,7 @@ test('never writes projected, stale, duplicate or incomplete layout ids back int
   const instance = new BoardContainer({ board, updateBoard, replaceBoard, navigationSettings: {} });
   instance.saveApiBoardOperation = jest.fn();
   instance.updateIfFeaturedBoard = next => next;
+  instance.state.isLocked = false;
   const apply = (...ids) => instance.handleLayoutChange(ids.map((i, x) => ({ i, x, y: 0 })));
   apply('water', 'device_private_guide_photo', 'rest');
   apply('water', 'stale');

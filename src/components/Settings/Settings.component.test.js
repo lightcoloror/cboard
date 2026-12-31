@@ -117,7 +117,7 @@ describe('Settings component', () => {
       .findWhere(
         section =>
           section.prop('subheader') &&
-          section.prop('subheader').id === messages.communicationSupport.id
+          section.prop('subheader').defaultMessage === '家庭照护'
       )
       .first();
 
@@ -130,13 +130,13 @@ describe('Settings component', () => {
     ]);
   });
 
-  test('renders communication support section in settings list', () => {
+  test('groups native settings in four sections', () => {
     const wrapper = shallow(<Settings {...COMPONENT_PROPS} />);
     const sectionIds = wrapper
       .find('SettingsSection')
-      .map(section => section.prop('subheader').id);
+      .map(section => section.prop('subheader').defaultMessage);
 
-    expect(sectionIds).toContain(messages.communicationSupport.id);
+    expect(sectionIds).toEqual(['患者使用', '家庭照护', '系统进阶', '账号与关于']);
   });
 
   test('shows only the masked account phone in settings', () => {

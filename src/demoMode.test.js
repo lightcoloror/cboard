@@ -1,9 +1,14 @@
 import {
+  boardPreferenceStorage,
+  crossesDemoBoundary,
   createAsyncMemoryStorage,
   createMemoryKeyValueStorage,
   isDemoMode,
   setDemoModeOverride
 } from './demoMode';
+
+import { loadCommunicationMethodPreferences, updateCommunicationMethodPreferences } from './common/communicationSupport/communicationMethodPreferences';
+import { loadBoardAccessibility, saveBoardAccessibility } from './components/Board/boardAccessibility';
 
 describe('demo mode', () => {
   afterEach(() => {
@@ -46,4 +51,25 @@ describe('demo mode', () => {
     await storage.removeItem('persist:root');
     expect(await storage.getItem('persist:root')).toBeNull();
   });
+});
+
+test('demo mode keeps last tab and touch preferences out of the regular store', () => {
+  setDemoModeOverride(false);
+  saveBoardAccessibility({ leftHanded: false, tapDedupMs: 450 });
+  boardPreferenceStorage().setItem('tuyujia-last-tab', 'receive');
+  expect(crossesDemoBoundary('/demo', false)).toBe(true);
+  setDemoModeOverride(true);
+  expect(boardPreferenceStorage().getItem('tuyujia-last-tab')).toBeNull();
+  expect(loadBoardAccessibility().tapDedupMs).toBe(350);
+  boardPreferenceStorage().setItem('tuyujia-last-tab', 'simple');
+  saveBoardAccessibility({ leftHanded: true });
+  expect(loadBoardAccessibility().leftHanded).toBe(true);
+  updateCommunicationMethodPreferences({ inputMode: 'scan' }, { scopeKey: 'synthetic' });
+  expect(loadCommunicationMethodPreferences({ scopeKey: 'synthetic' }).inputMode).toBe('scan');
+  expect(crossesDemoBoundary('/', true)).toBe(true);
+  setDemoModeOverride(false);
+  expect(boardPreferenceStorage().getItem('tuyujia-last-tab')).toBe('receive');
+  expect(loadCommunicationMethodPreferences({ scopeKey: 'synthetic' }).inputMode).toBe('direct');
+  expect(loadBoardAccessibility()).toMatchObject({ leftHanded: false, tapDedupMs: 450 });
+  setDemoModeOverride(null);
 });

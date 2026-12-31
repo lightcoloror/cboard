@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { UPDATE_STATUS_MESSAGES } from '../Settings/Tuyujia/releaseChannel';
 import BoardMotionDialog from './BoardMotionDialog';
 import { DEFAULT_BOARD_ACCESSIBILITY } from './boardAccessibility';
-import { isScreenWakeLockSupported } from '../../common/communicationSupport/screenWakeLock';
+import BoardAccessibilitySettings from './BoardAccessibilitySettings';
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import { handleDialogInput } from './externalInputGuard';
@@ -71,15 +71,7 @@ export default function BoardMenuDrawer({
     if (activeTool) lastTool.current = activeTool;
   }, [activeTool]);
   const visibleTool = activeTool || lastTool.current;
-  const {
-    tapDedupMs,
-    touchRelease,
-    leftHanded,
-    beginnerMask,
-    keepScreenAwake
-  } = accessibility;
-  const screenAwakeEnabled = keepScreenAwake !== false;
-  const wakeLockSupported = isScreenWakeLockSupported();
+  const { leftHanded } = accessibility;
   const handClass = leftHanded ? ' ExpressImeMenu--leftHanded' : '';
 
   function closeAll() {
@@ -349,69 +341,20 @@ export default function BoardMenuDrawer({
                   : '只增强对比度和字号，图卡位置不变'}
               </small>
             </button>
-            <fieldset className="BoardAccessibilitySettings">
-              <legend>图卡操作与新手模式</legend>
-              <label className="BoardAccessibilitySettings__row">
-                <span>防手抖重复点按</span>
-                <select
-                  value={tapDedupMs}
-                  onChange={event => onAccessibilityChange('tapDedupMs', Number(event.target.value))}
-                >
-                  <option value={0}>关闭</option>
-                  <option value={250}>轻度（250 ms）</option>
-                  <option value={350}>标准（350 ms）</option>
-                  <option value={450}>重度（450 ms）</option>
-                </select>
-              </label>
-              <label className="BoardAccessibilitySettings__row">
-                <input
-                  type="checkbox"
-                  checked={touchRelease}
-                  onChange={event => onAccessibilityChange('touchRelease', event.target.checked)}
-                />
-                <span>抬手才选中</span>
-              </label>
-              {touchRelease && (
-                <small>按住片刻再滑向目标图卡，抬手选中。直接滑动可滚动图板。</small>
-              )}
-              <label className="BoardAccessibilitySettings__row">
-                <input
-                  type="checkbox"
-                  checked={leftHanded}
-                  onChange={event => onAccessibilityChange('leftHanded', event.target.checked)}
-                />
-                <span>右偏瘫左手单手模式</span>
-              </label>
-              <label className="BoardAccessibilitySettings__row">
-                <input
-                  type="checkbox"
-                  checked={beginnerMask}
-                  onChange={event => onAccessibilityChange('beginnerMask', event.target.checked)}
-                />
-                <span>新手精简（关闭即全显）</span>
-              </label>
-              <label
-                className="BoardAccessibilitySettings__row"
-                style={{ minHeight: 48 }}
-              >
-                <input
-                  type="checkbox"
-                  checked={screenAwakeEnabled}
-                  onChange={event =>
-                    onAccessibilityChange('keepScreenAwake', event.target.checked)
-                  }
-                />
-                <ExpressImeIcon kind="screenAwake" size={20} />
-                <span>沟通时屏幕常亮</span>
-              </label>
-              <small role="note">
-                {!screenAwakeEnabled
-                  ? '已关闭，按设备系统设置自动熄屏'
-                  : wakeLockSupported
-                  ? '指图和等对方看屏时不熄屏，离开沟通页自动恢复'
-                  : '当前浏览器暂不支持自动常亮，点图与播报正常可用'}
-              </small>
-            </fieldset>
+            {demoMode ? (
+              <BoardAccessibilitySettings
+                accessibility={accessibility}
+                onAccessibilityChange={onAccessibilityChange}
+              />
+            ) : (
+              <Link to="/settings/display" className="ExpressImeDrawerRow ExpressImeDrawerLink" onClick={closeAll}>
+                <span className="ExpressImeDrawerRow__lead">
+                  <ExpressImeIcon kind="settings" size={20} />
+                  <span>图卡操作与显示</span>
+                </span>
+                <small>防手抖 / 单手 / 常亮</small>
+              </Link>
+            )}
             <button
               type="button"
               className="ExpressImeDrawerRow"

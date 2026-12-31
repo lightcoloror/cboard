@@ -1,3 +1,4 @@
+import { boardPreferenceStorage } from '../../../demoMode';
 import {
   filterPublicPictureTokens,
   getPersonalPersonTerms
@@ -23,12 +24,9 @@ import MicIcon from '@material-ui/icons/Mic';
 import TouchAppIcon from '@material-ui/icons/TouchApp';
 import LocalHospitalIcon from '@material-ui/icons/LocalHospital';
 import shortid from 'shortid';
+import { DISPLAY_SIZE_STANDARD } from '../../Settings/Display/Display.constants';
 import API from '../../../api';
-import {
-  DISPLAY_SIZE_EXTRALARGE,
-  DISPLAY_SIZE_LARGE,
-  DISPLAY_SIZE_STANDARD
-} from '../../Settings/Display/Display.constants';
+import { commitPreferences, mergeCboardPreferences } from './nativePreferences';
 import {
   createCommunicationSupportSettingsPatch,
   getCommunicationSupportSettings
@@ -82,7 +80,6 @@ import {
   reviewMissingToken,
   saveExpressionCandidateFeedbackDraft,
   savePersonalImagePreference,
-  saveCommunicationPreferences,
   syncHighContrastBodyClass,
   updateReceiverDraft,
   loadRemotePreparedBoardsState,
@@ -418,27 +415,6 @@ const DEFAULT_COPY = {
   receiveHistoryLabel: '接收'
 };
 
-const COMMUNICATION_FONT_TO_CBOARD = {
-  normal: DISPLAY_SIZE_STANDARD,
-  large: DISPLAY_SIZE_LARGE,
-  'extra-large': DISPLAY_SIZE_EXTRALARGE
-};
-const CBOARD_FONT_TO_COMMUNICATION = {
-  [DISPLAY_SIZE_STANDARD]: 'normal',
-  [DISPLAY_SIZE_LARGE]: 'large',
-  [DISPLAY_SIZE_EXTRALARGE]: 'extra-large'
-};
-const COMMUNICATION_GRID_TO_CBOARD = {
-  2: DISPLAY_SIZE_EXTRALARGE,
-  3: DISPLAY_SIZE_LARGE,
-  4: DISPLAY_SIZE_STANDARD
-};
-const CBOARD_GRID_TO_COMMUNICATION = {
-  [DISPLAY_SIZE_STANDARD]: 4,
-  [DISPLAY_SIZE_LARGE]: 3,
-  [DISPLAY_SIZE_EXTRALARGE]: 2
-};
-
 async function loadMergedReceiverCloudData() {
   const requestScope = getCommunicationStorageScopeKey();
   const localRecords = loadReceiverRecords();
@@ -461,26 +437,6 @@ async function loadMergedReceiverCloudData() {
   ).history;
 
   return { receiverRecords, history };
-}
-
-function mergeCboardPreferences(
-  localPreferences,
-  speechRate,
-  displayFontSize,
-  displayUiSize
-) {
-  return {
-    ...localPreferences,
-    speechRate: Number.isFinite(Number(speechRate))
-      ? Number(speechRate)
-      : localPreferences.speechRate,
-    fontSize:
-      CBOARD_FONT_TO_COMMUNICATION[displayFontSize] ||
-      localPreferences.fontSize,
-    gridColumns:
-      CBOARD_GRID_TO_COMMUNICATION[displayUiSize] ||
-      localPreferences.gridColumns
-  };
 }
 
 export default function CommunicationSupportPanel(props) {
@@ -585,7 +541,7 @@ function CommunicationSupportWorkspace({
   const cboardUiSize = displaySettings && displaySettings.uiSize;
   const [savedMode] = useState(() => {
     if (!simplified) return initialMode;
-    try { return window.localStorage.getItem('tuyujia-last-tab') === 'express' ? 'express' : 'receive'; }
+    try { return boardPreferenceStorage().getItem('tuyujia-last-tab') === 'express' ? 'express' : 'receive'; }
     catch (_) { return 'receive'; }
   });
   const [isExpanded, setIsExpanded] = useState(
@@ -783,7 +739,7 @@ function CommunicationSupportWorkspace({
     if (clarificationOpen) closeClarification();
     setIsExpanded(boardWorkspace || mode === 'express');
     setShowReceiver(mode === 'receive');
-    try { window.localStorage.setItem('tuyujia-last-tab', mode); } catch (_) {}
+    try { boardPreferenceStorage().setItem('tuyujia-last-tab', mode); } catch (_) {}
   }
 
   const dualClarifyOpen = Boolean(dualClarifyState);
@@ -823,7 +779,9 @@ function CommunicationSupportWorkspace({
       const nextPreferences =
         (event && event.detail) || loadCommunicationPreferences();
       if (!nextPreferences) return;
-      setPreferences(nextPreferences);
+      setPreferences(mergeCboardPreferences(
+        nextPreferences, cboardSpeechRate, cboardFontSize, cboardUiSize
+      ));
     };
     window.addEventListener(
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
@@ -835,7 +793,7 @@ function CommunicationSupportWorkspace({
         handlePreferencesChanged
       );
     };
-  }, []);
+  }, [cboardSpeechRate, cboardFontSize, cboardUiSize]);
 
   useEffect(
     () => {
@@ -1803,36 +1761,11 @@ function CommunicationSupportWorkspace({
     return browserLocalDeviceDataPort.clearAllLocalData();
   }
 
-  async function handlePreferencesChange(nextPreferences) {
-    const savedPreferences = saveCommunicationPreferences(nextPreferences);
-    const nextDisplaySettings = {
-      ...displaySettings,
-      fontSize: COMMUNICATION_FONT_TO_CBOARD[savedPreferences.fontSize],
-      uiSize: COMMUNICATION_GRID_TO_CBOARD[savedPreferences.gridColumns]
-    };
-    const speechChanged =
-      Number(speechSettings.rate) !== savedPreferences.speechRate;
-    const displayChanged =
-      displaySettings.fontSize !== nextDisplaySettings.fontSize ||
-      displaySettings.uiSize !== nextDisplaySettings.uiSize;
-
-    setPreferences(savedPreferences);
-    if (speechChanged) onChangeSpeechRate(savedPreferences.speechRate);
-    if (displayChanged) onChangeDisplaySettings(nextDisplaySettings);
-
-    if (isLogged && !careMode && (speechChanged || displayChanged)) {
-      try {
-        await API.updateSettings({
-          display: nextDisplaySettings,
-          speech: {
-            ...speechSettings,
-            rate: savedPreferences.speechRate
-          }
-        });
-      } catch (error) {
-        // Redux and local preferences remain available offline.
-      }
-    }
+  function handlePreferencesChange(next) {
+    return commitPreferences(preferences, next, {
+      displaySettings, speechSettings, isLogged, careMode, demoMode,
+      onChangeSpeechRate, onChangeDisplaySettings
+    }, setPreferences, setSessionNotice);
   }
 
   function handleCompleteOnboarding() {
@@ -2145,6 +2078,8 @@ function CommunicationSupportWorkspace({
           <div role={clarificationOpen ? 'region' : undefined} aria-label={clarificationOpen ? '患者补充图卡' : undefined}>
           {(careMode || clarificationOpen) && isExpanded && (
             <CareExpressionBoard
+              key={JSON.stringify([clarificationContext, clarificationOpen])}
+              onCancelSpeech={onCancelSpeech}
               preferences={preferences}
               pictogramOrdering={pictogramOrdering}
               onPictogramUsed={onPictogramUsed}
@@ -2155,6 +2090,7 @@ function CommunicationSupportWorkspace({
               onApplyOutput={onApplyOutput}
               onJumpBoard={onJumpBoard}
               clarificationMode={clarificationOpen}
+              originalOutput={clarificationOpen ? clarification.original : undefined}
               intl={intl}
             />
           )}

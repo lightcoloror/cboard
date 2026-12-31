@@ -110,45 +110,34 @@ class SymbolOutput extends PureComponent {
   componentDidMount() {
     this.bindTokenTouchMove();
     this.scrollToLastSymbol();
-    if (this.props.imeLayout && typeof document !== 'undefined') {
-      document.addEventListener('click', this.handleDocumentClick);
-    }
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps, prevState) {
     this.bindTokenTouchMove();
     if (prevProps.symbols !== this.props.symbols) this.cancelTokenTouch();
-    const { symbols, imeLayout } = this.props;
-    if (prevProps.symbols.length < symbols.length) this.scrollToLastSymbol();
-    if (!prevProps.imeLayout && imeLayout && typeof document !== 'undefined') {
-      document.addEventListener('click', this.handleDocumentClick);
-    } else if (
-      prevProps.imeLayout &&
-      !imeLayout &&
-      typeof document !== 'undefined'
-    ) {
-      document.removeEventListener('click', this.handleDocumentClick);
+    if (prevProps.symbols.length < this.props.symbols.length) this.scrollToLastSymbol();
+    if (prevState.selectedIndex !== this.state.selectedIndex) {
+      this.listenOutside(this.state.selectedIndex !== null);
     }
   }
 
   componentWillUnmount() {
     clearTimeout(this.tokenHoldTimer);
     this.tokenScrollNode?.removeEventListener('touchmove', this.moveTokenTouch);
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('click', this.handleDocumentClick);
+    this.listenOutside(false);
+  }
+
+  listenOutside(active) {
+    const method = active ? 'addEventListener' : 'removeEventListener';
+    for (const type of ['pointerdown', 'touchstart', 'click']) {
+      document[method](type, this.handleDocumentClick, true);
     }
   }
 
   handleDocumentClick = event => {
-    if (this.state.selectedIndex === null) return;
-    const target = event.target;
-    if (
-      target?.closest?.('.SymbolOutput__tokenPopover') ||
-      target?.closest?.('.SymbolOutput__imeToken')
-    ) {
-      return;
+    if (!this.outputNode?.contains(event.target)) {
+      this.setState({ selectedIndex: null });
     }
-    this.setState({ selectedIndex: null });
   };
 
   handleTokenSelect = (index, event) => {
@@ -583,7 +572,7 @@ class SymbolOutput extends PureComponent {
       : ['emergency', 'playback', 'show', 'backspace', 'clear', 'more'];
 
     return (
-      <div className={classNames('SymbolOutput SymbolOutput--ime', {
+      <div ref={node => { this.outputNode = node; }} className={classNames('SymbolOutput SymbolOutput--ime', {
         'SymbolOutput--plain': simpleBar,
         'SymbolOutput--plainLeft': simpleBar && leftHanded
       })}>

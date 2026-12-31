@@ -1,3 +1,5 @@
+import { commitPreferences, mergeCboardPreferences } from './CommunicationSupport/nativePreferences';
+import { boardPreferenceStorage, boardSessionStorage } from '../../demoMode';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
@@ -186,8 +188,8 @@ const draftDocumentId = String(
 function claimDraftStartupCheck(scope) {
   try {
     const key = `tuyujia-draft-startup:${scope}`;
-    if (window.sessionStorage.getItem(key) === draftDocumentId) return false;
-    window.sessionStorage.setItem(key, draftDocumentId);
+    if (boardSessionStorage().getItem(key) === draftDocumentId) return false;
+    boardSessionStorage().setItem(key, draftDocumentId);
     return true;
   } catch (_) {
     if (checkedDraftScopes.has(scope)) return false;
@@ -263,7 +265,7 @@ function readSavedCoreMode(initialCoreMode) {
     return initialCoreMode;
   }
   try {
-    const mode = window.localStorage.getItem(CORE_MODE_STORAGE_KEY);
+    const mode = boardPreferenceStorage().getItem(CORE_MODE_STORAGE_KEY);
     return mode === 'receive' || mode === 'simple' ? mode : 'express';
   } catch (_) {
     return 'express';
@@ -272,7 +274,7 @@ function readSavedCoreMode(initialCoreMode) {
 
 function persistCoreMode(mode) {
   try {
-    window.localStorage.setItem(CORE_MODE_STORAGE_KEY, mode);
+    boardPreferenceStorage().setItem(CORE_MODE_STORAGE_KEY, mode);
   } catch (_) {}
 }
 
@@ -2499,6 +2501,11 @@ export class Board extends Component {
 
   resetSimpleTaps = () => this.recentTileActivations.clear();
 
+  currentPreferences = () => mergeCboardPreferences(
+    this.state.preferences, this.props.speechSettings?.rate,
+    this.props.displaySettings.fontSize, this.props.displaySettings.uiSize
+  );
+
   updateBoardAccessibility = (key, value) => {
     this.clearTileRelease();
     this.recentTileActivations.clear();
@@ -2506,7 +2513,11 @@ export class Board extends Component {
       ({ boardAccessibility }) => ({
         boardAccessibility: { ...boardAccessibility, [key]: value }
       }),
-      () => saveBoardAccessibility(this.state.boardAccessibility)
+      () => {
+        if (!saveBoardAccessibility(this.state.boardAccessibility)) {
+          this.showToast('设备偏好仅本次生效，未保存');
+        }
+      }
     );
   };
 
@@ -3975,7 +3986,7 @@ export class Board extends Component {
 
             {toast}
             {/* Caregiver board editing bar appears ONLY when unlocked/editing (0px in patient browsing!) */}
-            {(!isLocked || isSelecting) && (
+            {!isLocked && (
               <div className="Board__editingBar">
                 <EditToolbar
                   board={board}
@@ -4286,10 +4297,7 @@ export class Board extends Component {
             isLocked={isLocked}
             isSelecting={isSelecting}
             onToggleLock={onLockClick}
-            onToggleBoardEdit={() => {
-              if (isLocked && onLockClick) onLockClick();
-              if (onSelectClick) onSelectClick();
-            }}
+            onToggleBoardEdit={this.props.onBoardEdit}
             navigationMenu={navbarElement}
             onOpenAccessibility={() =>
               this.setState({ accessibilityOpen: true })
@@ -4431,17 +4439,15 @@ export class Board extends Component {
               onReplayOnboarding={this.startGuide}
               boards={boards && boards.length ? boards : [board]}
               intl={intl}
-              value={this.state.preferences}
-              onChange={nextPrefs => {
-                try {
-                  saveCommunicationPreferences(nextPrefs);
-                } catch (_) {}
-                this.setState({
-                  preferences: nextPrefs,
-                  autoReadEnabled:
-                    nextPrefs.selectedTileAutoReadEnabled === true
-                });
-              }}
+              value={this.currentPreferences()}
+              onChange={next => commitPreferences(
+                this.currentPreferences(), next, this.props,
+                preferences => this.setState({
+                  preferences,
+                  autoReadEnabled: preferences.selectedTileAutoReadEnabled === true
+                }),
+                message => this.showToast(message)
+              )}
             />
           )}
 

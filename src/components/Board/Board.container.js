@@ -25,6 +25,7 @@ import {
 } from '../../providers/ScannerProvider/ScannerProvider.actions';
 import {
   speak,
+  changeRate,
   cancelSpeech
 } from '../../providers/SpeechProvider/SpeechProvider.actions';
 import { getTilesListForNewOrder, moveOrderItem } from '../FixedGrid/utils';
@@ -56,7 +57,7 @@ import {
   verifyAndAddBoardCommunicator,
   verifyAndUpsertCommunicator
 } from '../Communicator/Communicator.actions';
-import { disableTour, setUnauthEditModalDismissed } from '../App/App.actions';
+import { updateDisplaySettings, disableTour, setUnauthEditModalDismissed } from '../App/App.actions';
 import { isLogged, isUnauthEditModalDismissed } from '../App/App.selectors';
 import { showPremiumRequired } from '../../providers/SubscriptionProvider/SubscriptionProvider.actions';
 import { isSubscriptionRequired } from '../../providers/SubscriptionProvider/SubscriptionProvider.selectors';
@@ -374,6 +375,10 @@ export class BoardContainer extends Component {
         selectedTileIds: [],
         isSelectAll: false,
         isSelecting: false,
+        pendingEdit: false,
+        pinDialogOpen: false,
+        pinAttempt: '',
+        showUnauthEditModal: false,
         tileEditorOpen: false
       });
     }
@@ -403,6 +408,7 @@ export class BoardContainer extends Component {
   }
 
   toggleSelectMode() {
+    if (this.state.isLocked) return;
     this.nativeSelectionRevision += 1;
     this.setState(prevState => ({
       isSelecting: !prevState.isSelecting,
@@ -550,6 +556,7 @@ export class BoardContainer extends Component {
   }
 
   handleEditBoardTitle = name => {
+    if (this.state.isLocked || this.state.isSaving) return;
     const { board, updateBoard } = this.props;
     const titledBoard = {
       ...board,
@@ -624,11 +631,13 @@ export class BoardContainer extends Component {
   };
 
   handleEditClick = () => {
+    if (this.state.isLocked || this.state.isSaving) return;
     this.captureNativeEditor();
     this.setState({ tileEditorOpen: true });
   };
 
   handleBoardTypeChange = async () => {
+    if (this.state.isLocked || this.state.isSaving) return;
     const { board, updateBoard } = this.props;
 
     this.setState({ isFixedBoard: !this.state.isFixedBoard });
@@ -768,6 +777,9 @@ export class BoardContainer extends Component {
   // unconfirmed write. Rebuilding from already-mutated Redux state would append
   // a duplicate card or silently accept a later edit as our own retry.
   saveNativeChange = (kind, value, { guard = () => true, destinationBoardId } = {}) => {
+    if (this.state.isLocked) {
+      return Promise.reject(this.nativeSaveError('请先解锁编辑。', 'BOARD_SAVE_CANCELLED'));
+    }
     let payload;
     try {
       payload = JSON.parse(JSON.stringify(value));
@@ -783,6 +795,7 @@ export class BoardContainer extends Component {
         : this.nativeEditorRevision;
     const current = () =>
       !this.nativeSaveDisposed &&
+      !this.state.isLocked &&
       guard() &&
       this.nativeSaveContextKey() === context &&
       (kind === 'delete'
@@ -1023,6 +1036,7 @@ export class BoardContainer extends Component {
   };
 
   handleAddClick = () => {
+    if (this.state.isLocked || this.state.isSaving) return;
     this.captureNativeEditor();
     this.setState({
       tileEditorOpen: true,
@@ -1032,6 +1046,7 @@ export class BoardContainer extends Component {
   };
 
   handleAddRemoveRow = async (isAdd, isLeftOrTop) => {
+    if (this.state.isLocked || this.state.isSaving) return;
     const { board, updateBoard } = this.props;
     if ((!isAdd && board.grid.rows > 1) || (isAdd && board.grid.rows < 12)) {
       let newOrder = [];
@@ -1066,6 +1081,7 @@ export class BoardContainer extends Component {
   };
 
   handleAddRemoveColumn = async (isAdd, isLeftOrTop) => {
+    if (this.state.isLocked || this.state.isSaving) return;
     const { board, updateBoard } = this.props;
     if (
       (!isAdd && board.grid.columns > 1) ||
@@ -1136,6 +1152,7 @@ export class BoardContainer extends Component {
       this.setIsScroll(isScroll, totalRows);
     }
 
+    if (this.state.isLocked || this.state.isSaving) return;
     // A layout can arrive late, after a board switch, or contain local-only
     // photo cards. Only a complete permutation of this board can be saved.
     if (tiles.length !== board.tiles.length || tiles.some(tile => !tile) ||
@@ -1154,6 +1171,7 @@ export class BoardContainer extends Component {
   };
 
   handleTileDrop = async (tile, position) => {
+    if (this.state.isLocked || this.state.isSaving) return;
     const { board, updateBoard } = this.props;
     const newOrder = moveOrderItem(tile.id, position, board.grid.order);
 
@@ -1169,12 +1187,15 @@ export class BoardContainer extends Component {
     this.saveApiBoardOperation(processedBoard);
   };
 
-  handleLockClick = () => {
-    const {
-      showPremiumRequired,
-      isSubscriptionRequired,
-      setIsSaving
-    } = this.props;
+  handleLockClick = () => this.requestLockChange(false);
+
+  handleBoardEdit = () => {
+    if (this.state.isLocked) this.requestLockChange(true);
+    else this.handleSelectClick();
+  };
+
+  requestLockChange = pendingEdit => {
+    if (this.state.isSaving || this.state.pinDialogOpen || this.state.showUnauthEditModal) return;
     const { pinLockEnabled, pinCode } = this.props.navigationSettings || {};
 
     const hasValidPinCode =
@@ -1183,6 +1204,7 @@ export class BoardContainer extends Component {
     if (pinLockEnabled && this.state.isLocked) {
       if (!this.state.pinDialogOpen) {
         this.setState({
+          pendingEdit,
           pinDialogOpen: true,
           pinAttempt: '',
           pinError: !hasValidPinCode
@@ -1196,20 +1218,32 @@ export class BoardContainer extends Component {
       !this.props.isLogged &&
       !this.props.unauthEditModalDismissed
     ) {
-      this.setState({ showUnauthEditModal: true });
+      this.setState({ showUnauthEditModal: true, ...(pendingEdit && { pendingEdit }) });
       return;
     }
 
+    this.finishLockChange(!this.state.isLocked, pendingEdit);
+  };
+
+  finishLockChange = (isLocked, enterEdit) => {
+    const { setIsSaving, isSubscriptionRequired, showPremiumRequired } = this.props;
+    this.nativeSelectionRevision += 1;
     this.setState(
-      prevState => ({
-        isLocked: !prevState.isLocked,
-        isSaving: false,
-        isSelecting: false,
+      () => ({
+        isLocked,
+        pendingEdit: false,
+        pinDialogOpen: false,
+        pinAttempt: '',
+        pinError: false,
+        showUnauthEditModal: false,
+        tileEditorOpen: false,
+        isSelectAll: false,
+        isSelecting: !isLocked && Boolean(enterEdit),
         selectedTileIds: []
       }),
       () => {
         setIsSaving(false);
-        if (!this.state.isLocked && isSubscriptionRequired) {
+        if (!isLocked && isSubscriptionRequired) {
           showPremiumRequired({ showTryPeriodFinishedMessages: true });
         }
       }
@@ -1217,10 +1251,12 @@ export class BoardContainer extends Component {
   };
 
   handleSelectClick = () => {
+    if (this.state.isLocked || this.state.isSaving) return;
     this.toggleSelectMode();
   };
 
   handleSelectAllToggle = () => {
+    if (this.state.isLocked || this.state.isSaving) return;
     this.nativeSelectionRevision += 1;
     if (this.state.isSelectAll) {
       this.setState({ selectedTileIds: [] });
@@ -1343,14 +1379,8 @@ export class BoardContainer extends Component {
     }
 
     if (pinLockEnabled && pinCode && pinCode.length === 4) {
-      if (!this.state.pinDialogOpen) {
-        hideNotification();
-        this.setState({
-          pinDialogOpen: true,
-          pinAttempt: '',
-          pinError: false
-        });
-      }
+      hideNotification();
+      this.handleLockClick();
       return;
     }
 
@@ -1376,6 +1406,7 @@ export class BoardContainer extends Component {
 
   handlePinDialogClose = () => {
     this.setState({
+      pendingEdit: false,
       pinDialogOpen: false,
       pinAttempt: '',
       pinError: false
@@ -1390,25 +1421,10 @@ export class BoardContainer extends Component {
   };
 
   handlePinSubmit = () => {
-    const { showPremiumRequired, isSubscriptionRequired } = this.props;
     const { pinCode } = this.props.navigationSettings || {};
-    if (this.state.pinAttempt === pinCode) {
-      this.setState(
-        {
-          pinDialogOpen: false,
-          pinAttempt: '',
-          pinError: false,
-          isLocked: false,
-          isSaving: false,
-          isSelecting: false,
-          selectedTileIds: []
-        },
-        () => {
-          if (isSubscriptionRequired) {
-            showPremiumRequired({ showTryPeriodFinishedMessages: true });
-          }
-        }
-      );
+    if (!this.state.pinDialogOpen || this.state.isSaving || !this.state.isLocked) return;
+    if (/^\d{4}$/.test(pinCode) && this.state.pinAttempt === pinCode) {
+      this.finishLockChange(false, this.state.pendingEdit);
     } else {
       this.setState({
         pinError: true,
@@ -1922,6 +1938,7 @@ export class BoardContainer extends Component {
   };
 
   publishBoard = () => {
+    if (this.state.isLocked || this.state.isSaving) return;
     const { board, updateBoard } = this.props;
     const newBoard = {
       ...board,
@@ -1942,6 +1959,7 @@ export class BoardContainer extends Component {
   };
 
   handlePasteTiles = async () => {
+    if (this.state.isLocked || this.state.isSaving) return;
     const {
       board,
       intl,
@@ -2161,6 +2179,7 @@ export class BoardContainer extends Component {
           onEditClick={this.handleEditClick}
           onSelectAllToggle={this.handleSelectAllToggle}
           onFocusTile={focusTile}
+          onBoardEdit={this.handleBoardEdit}
           onLockClick={this.handleLockClick}
           onLockNotify={this.handleLockNotify}
           onScannerActive={this.handleScannerStrategyNotification}
@@ -2172,6 +2191,10 @@ export class BoardContainer extends Component {
           editBoardTitle={this.handleEditBoardTitle}
           selectedTileIds={this.state.selectedTileIds}
           displaySettings={this.props.displaySettings}
+          speechSettings={this.props.speechSettings}
+          isLogged={this.props.isLogged}
+          onChangeSpeechRate={this.props.changeRate}
+          onChangeDisplaySettings={this.props.updateDisplaySettings}
           navigationSettings={this.props.navigationSettings}
           navHistory={this.props.navHistory}
           publishBoard={this.publishBoard}
@@ -2316,30 +2339,11 @@ export class BoardContainer extends Component {
         />
         <UnauthenticatedEditModal
           open={this.state.showUnauthEditModal}
-          onClose={() => this.setState({ showUnauthEditModal: false })}
+          onClose={() => this.setState({ showUnauthEditModal: false, pendingEdit: false })}
           onContinue={() => {
-            const {
-              showPremiumRequired,
-              isSubscriptionRequired,
-              setIsSaving,
-              setUnauthEditModalDismissed
-            } = this.props;
-            setUnauthEditModalDismissed(true);
-            this.setState(
-              {
-                showUnauthEditModal: false,
-                isLocked: false,
-                isSaving: false,
-                isSelecting: false,
-                selectedTileIds: []
-              },
-              () => {
-                setIsSaving(false);
-                if (isSubscriptionRequired) {
-                  showPremiumRequired({ showTryPeriodFinishedMessages: true });
-                }
-              }
-            );
+            if (!this.state.showUnauthEditModal || this.state.isSaving || !this.state.isLocked) return;
+            this.props.setUnauthEditModalDismissed(true);
+            this.finishLockChange(false, this.state.pendingEdit);
           }}
         />
         <PinDialog
@@ -2388,6 +2392,7 @@ export const mapStateToProps = state => {
     board: getVisibleBoards(state).find(board => board.id === activeBoardId),
     boards: getVisibleBoards(state),
     output: board.output,
+    speechSettings: speech.options,
     isSpeaking: Boolean(speech && speech.isSpeaking),
     speechVolume:
       typeof speech?.options?.volume === 'number' &&
@@ -2440,6 +2445,8 @@ const mapDispatchToProps = {
   clickSymbol,
   changeOutput,
   speak,
+  changeRate,
+  updateDisplaySettings,
   cancelSpeech,
   showNotification,
   hideNotification,

@@ -1,3 +1,4 @@
+import { boardPreferenceStorage } from '../../demoMode';
 const STORAGE_KEY = 'tuyujia-board-accessibility';
 
 export const DEFAULT_BOARD_ACCESSIBILITY = Object.freeze({
@@ -10,7 +11,7 @@ export const DEFAULT_BOARD_ACCESSIBILITY = Object.freeze({
 
 export function loadBoardAccessibility() {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    const saved = JSON.parse(boardPreferenceStorage().getItem(STORAGE_KEY));
     return {
       tapDedupMs: [0, 250, 350, 450].includes(saved?.tapDedupMs)
         ? saved.tapDedupMs : DEFAULT_BOARD_ACCESSIBILITY.tapDedupMs,
@@ -26,9 +27,10 @@ export function loadBoardAccessibility() {
 
 export function saveBoardAccessibility(settings) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    boardPreferenceStorage().setItem(STORAGE_KEY, JSON.stringify(settings));
+    return true;
   } catch (_) {
-    // Keep the controls usable for the current session if storage is blocked.
+    return false;
   }
 }
 

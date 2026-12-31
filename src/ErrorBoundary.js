@@ -1,3 +1,4 @@
+import { boardPreferenceStorage, boardSessionStorage } from './demoMode';
 import React from 'react';
 
 export default class ErrorBoundary extends React.Component {
@@ -9,8 +10,8 @@ export default class ErrorBoundary extends React.Component {
 
   reset = () => {
     try {
-      localStorage.removeItem('tuyujia-last-tab');
-      sessionStorage.removeItem('tuyujia-wechat-guidance-dismissed');
+      boardPreferenceStorage().removeItem('tuyujia-last-tab');
+      boardSessionStorage().removeItem('tuyujia-wechat-guidance-dismissed');
     } catch (_) {
       // Remount even when browser storage is disabled.
     }

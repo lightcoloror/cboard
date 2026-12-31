@@ -145,6 +145,25 @@ describe('patient collaboration home', () => {
     wrapper.update();
     return wrapper;
   }
+  test('uses the visible route ID, pushes jumps and follows back without changing profiles', async () => {
+    const wrapper = await render('patient');
+    const history = { push: jest.fn() };
+    const route = id => wrapper.setProps({ match: { params: { id } }, history });
+    const panel = () => wrapper.find(CommunicationSupportPanel);
+    route('board');
+    expect(panel().prop('activeBoardId')).toBe('board');
+    panel().prop('onJumpBoard')('root');
+    expect(history.push).toHaveBeenCalledWith('/board/root');
+    route('root');
+    expect(panel().prop('activeBoardId')).toBe('root');
+    route('board');
+    expect(panel().prop('activeBoardId')).toBe('board');
+    route('other-profile-only');
+    expect(wrapper.text()).toContain('当前档案没有这张图板');
+    expect(panel().prop('activeBoardId')).toBe(panel().prop('boards')[0].id);
+    wrapper.unmount();
+  });
+
   test('an existing patient keeps its own library while seeing the 15 updated bundled words', async () => {
     const messages = require('../../translations/zh-CN.communication').default;
     const intl = { messages, formatMessage: ({ id }) => messages[id] || id };
