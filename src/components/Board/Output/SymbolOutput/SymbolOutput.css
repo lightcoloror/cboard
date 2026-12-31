@@ -668,18 +668,16 @@ svg.Output__icon__lg {
   }
 }
 .SymbolOutput--plain .SymbolOutput__imeToken {
-  border: 2px solid #58756b;
   height: 88px;
   min-width: 78px;
   max-width: 145px;
   padding: 3px;
-  color: #112c26;
 }
 .SymbolOutput--plain .SymbolOutput__imeToken:last-child,
 .SymbolOutput--plain .SymbolOutput__imeToken.is-selected {
-  border-color: #00483a;
-  box-shadow: inset 0 0 0 2px #00483a;
-  background: #e2f6ed;
+  border-color: #146152;
+  box-shadow: inset 0 0 0 2px #146152;
+  background: #e3f2ee;
 }
 .SymbolOutput--plain .SymbolOutput__imeToken .Symbol {
   flex-direction: column;
@@ -704,7 +702,7 @@ svg.Output__icon__lg {
   max-width: 130px;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #112c26;
+  color: inherit;
 }
 .SymbolOutput--ime.SymbolOutput--plain .SymbolOutput__b2Actions {
   height: auto;
@@ -719,23 +717,12 @@ svg.Output__icon__lg {
   height: 100%;
   min-height: 64px;
   font-size: clamp(13px, 5vw, 1.375rem);
-  border: 2px solid #56736b;
-  color: #102b30;
+  border-width: 2px;
 }
 @media (min-width: 620px) {
   .SymbolOutput--ime.SymbolOutput--plain .SymbolOutput__b2Actions {
     grid-template-columns: repeat(6, 60px);
   }
-}
-.SymbolOutput--plain .SymbolOutput__b2Btn--speak {
-  color: white;
-  background: #00483a;
-  border-color: #00483a;
-}
-.SymbolOutput--plain .SymbolOutput__b2Btn--speaking {
-  color: white;
-  background: #8b1121;
-  border-color: #8b1121;
 }
 .SymbolOutput--plain .SymbolOutput__b2Btn svg {
   width: 32px !important;

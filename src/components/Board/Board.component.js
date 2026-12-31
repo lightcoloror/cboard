@@ -3399,6 +3399,7 @@ export class Board extends Component {
       userData,
       output,
       disableBackButton,
+      navHistory,
       isLocked,
       isSaving,
       isSelectAll,
@@ -3438,6 +3439,20 @@ export class Board extends Component {
       activePictogramSortMode
     );
     const { leftHanded, touchRelease } = this.state.boardAccessibility;
+    const showSubboardNavigation = !disableBackButton && this.state.dTab === 'keyboard';
+    const parentBoard = showSubboardNavigation && navHistory?.length > 1
+      ? boards.find(item => item.id === navHistory.at(-2))
+      : null;
+    const folderTile = parentBoard?.tiles?.find(tile => tile?.loadBoard === board.id) ||
+      parentBoard?.tiles?.find(tile => tile?.loadBoard &&
+        !boards.some(item => item.id === tile.loadBoard) &&
+        resolveTileLabel(tile, intl) === board.name);
+    const folderImage = folderTile && this.projectRealPhotosForItems(
+      applyPersonalImagePreferencesToItems(
+        [folderTile], this.props.personalImagePreferences, this.props.personalImageIdentity
+      ),
+      parentBoard.id
+    )[0]?.image;
     const beginnerMask = this.isBeginnerMaskActive();
     const rootId = this.props.communicator?.rootBoard || 'root';
     const onHome = board.id === rootId && !board.isFixed && !isSelecting && !isSaving;
@@ -4021,7 +4036,7 @@ export class Board extends Component {
             )}
 
             {/* Top-left Subboard Back Bar (ONLY on subboards in keyboard tab; hidden on root board) */}
-            {!disableBackButton && this.state.dTab === 'keyboard' && (
+            {showSubboardNavigation && (
               <div className="Board__subboardNavigation">
                 <button
                   type="button"
@@ -4033,7 +4048,11 @@ export class Board extends Component {
                   <span>返回上一级</span>
                 </button>
                 <span className="Board__subboardTitle">
-                  <ExpressImeIcon kind="folder" size={18} />
+                  {folderImage ? (
+                    <img className="Board__subboardImage" src={folderImage} alt="" />
+                  ) : (
+                    <ExpressImeIcon kind="folder" size={18} />
+                  )}
                   <strong>{resolveBoardName(board, intl)}</strong>
                 </span>
                 {board?.id === 'tyj-clinic-pack-v1' && (

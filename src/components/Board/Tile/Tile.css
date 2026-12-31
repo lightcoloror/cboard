@@ -80,7 +80,6 @@
 .TileShape--folder::after {
   content: '';
   width: 55%;
-  background: #f5bd52;
   height: var(--folder-flap-height);
   border-radius: 0 20px 0 0;
   position: absolute;

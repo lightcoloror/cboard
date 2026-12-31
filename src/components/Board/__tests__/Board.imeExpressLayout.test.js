@@ -103,6 +103,43 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     jest.useRealTimers();
   });
 
+  test.each([
+    ['pantry', '/symbols/snacks.png'],
+    ['favorites', '/symbols/favorite-snacks.png'],
+    ['legacy', '/symbols/old-snacks.png'],
+    ['no-image', null]
+  ])('uses the current folder card from %s in the breadcrumb', (parentId, image) => {
+    const board = { id: 'snacks', name: '零食', tiles: [] };
+    const boards = [
+      { id: 'pantry', tiles: [{ loadBoard: board.id, image: '/symbols/snacks.png' }] },
+      { id: 'favorites', tiles: [{ loadBoard: board.id, image: '/symbols/favorite-snacks.png' }] },
+      { id: 'legacy', tiles: [{ loadBoard: 'old-snacks', label: '零食', image: '/symbols/old-snacks.png' }] },
+      { id: 'no-image', tiles: [{ loadBoard: board.id }] },
+      board
+    ];
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        board={board}
+        boards={boards}
+        navHistory={[parentId, board.id]}
+        disableBackButton={false}
+      />
+    );
+    wrapper.setState({ coreMode: 'express', dTab: 'keyboard' });
+
+    const title = wrapper.find('.Board__subboardTitle');
+    expect(title.find('strong').text()).toBe('零食');
+    if (image) {
+      expect(title.find('img').props()).toMatchObject({ src: image, alt: '' });
+      expect(title.find(ExpressImeIcon)).toHaveLength(0);
+    } else {
+      expect(title.find('img')).toHaveLength(0);
+      expect(title.find(ExpressImeIcon).prop('kind')).toBe('folder');
+    }
+    wrapper.unmount();
+  });
+
   test('the Zone C floor holder speaks once and preserves the selected cards', () => {
     const output = Object.freeze([
       Object.freeze({ id: 'i', label: '我' }),

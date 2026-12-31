@@ -244,7 +244,7 @@ describe('E2 outdoor high-contrast large-text mode', () => {
     wrapper.unmount();
   });
 
-  test('E2-J05: preserves [hidden] rule, 10px SOS clearance, and folder flap border-bottom: 0', () => {
+  test('E2-J05: preserves [hidden], spacing between output actions, and the folder flap border', () => {
     const boardCss = readCssFile('../Board.css');
     expect(boardCss).toMatch(/\.Board\s+\[hidden\][\s\S]*?display:\s*none\s*!important/);
     const hcBoard = extractHighContrastBlocks(boardCss).join('\n');
@@ -252,7 +252,7 @@ describe('E2 outdoor high-contrast large-text mode', () => {
 
     const outputCss = readCssFile('../Output/SymbolOutput/SymbolOutput.css');
     expect(outputCss).toMatch(
-      /\.SymbolOutput__b2Actions\s*>\s*:first-child\s*\{[^}]*width:\s*calc\(100%\s*-\s*10px\)/
+      /\.SymbolOutput--ime\s+\.SymbolOutput__b2Actions\s*\{[^}]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\);[^}]*gap:\s*4px;/
     );
 
     const tileCss = readCssFile('../Tile/Tile.css');
