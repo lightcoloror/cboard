@@ -1,5 +1,11 @@
 /* Shared Web/WeChat collaboration engine. Storage contains patient data: never log it. */
 import { careMediaIds } from './careMediaValues.js';
+import {
+  GENERAL_PICTURE_BOARD_ID,
+  areTilesDuplicate,
+  isFolderTile,
+  isManualMultiEntityTile
+} from './tileDeduplication.cjs';
 const copy = value => JSON.parse(JSON.stringify(value));
 const resourceKey = r => `${r.kind}:${r.id || r.resourceId}`;
 const storageQueues = new WeakMap();
@@ -339,7 +345,7 @@ export function createCareSync({
     addBoardTile: (boardId, tileId, value, media) =>
       serial(async () => {
         checkEdit('tile');
-        const { resources } = visible();
+        const { resources, media: visibleMedia } = visible();
         const board = resources['board:' + boardId]?.value || {
           name: '常用图板',
           tileIds: []
@@ -350,6 +356,7 @@ export function createCareSync({
           throw new Error('图片与图卡不匹配，请重新选择。');
         const next = copy(state);
         let card = value;
+        let candidateMedia = media || null;
         if (media) {
           // Match the board editor's family image keys before either device
           // goes online. A temporary picker ID must never decide which bytes
@@ -368,9 +375,61 @@ export function createCareSync({
               cached.data !== media.data)
           )
             throw new Error('图片编号重复，请重新选择。');
-          if (!cached)
-            next.media[mediaId] = { ...media, mediaId, pending: true };
+          candidateMedia = cached || { ...media, mediaId };
           card = { ...value, mediaId };
+        } else if (card?.mediaId) {
+          candidateMedia = visibleMedia?.[card.mediaId] || next.media[card.mediaId] || null;
+        }
+        if (card && !isFolderTile(card) && !isManualMultiEntityTile(card)) {
+          const boardsToCheck = [
+            { id: boardId, tileIds: Array.isArray(board.tileIds) ? board.tileIds : [] }
+          ];
+          if (boardId === GENERAL_PICTURE_BOARD_ID) {
+            for (const resource of Object.values(resources)) {
+              if (
+                resource &&
+                resource.kind === 'board' &&
+                !resource.deleted &&
+                resource.id !== boardId &&
+                Array.isArray(resource.value?.tileIds)
+              ) {
+                boardsToCheck.push({
+                  id: resource.id,
+                  tileIds: resource.value.tileIds
+                });
+              }
+            }
+          }
+          for (const candidateBoard of boardsToCheck) {
+            for (const existingId of candidateBoard.tileIds) {
+              const existing = resources['tile:' + existingId];
+              if (!existing || existing.deleted || !existing.value) continue;
+              const existingMedia = existing.value.mediaId
+                ? visibleMedia?.[existing.value.mediaId] ||
+                  next.media[existing.value.mediaId] ||
+                  null
+                : null;
+              if (
+                areTilesDuplicate(card, existing.value, {
+                  aMedia: candidateMedia,
+                  bMedia: existingMedia
+                })
+              ) {
+                return {
+                  reused: true,
+                  tileId: existing.id,
+                  boardId: candidateBoard.id
+                };
+              }
+            }
+          }
+        }
+        if (media && !next.media[card.mediaId]) {
+          next.media[card.mediaId] = {
+            ...media,
+            mediaId: card.mediaId,
+            pending: true
+          };
         }
         await queueEdit(next, 'tile', tileId, card);
         await queueEdit(next, 'board', boardId, {

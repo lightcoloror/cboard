@@ -9,6 +9,7 @@ import {
   normalizePictogramAttribution
 } from './pictogramAttribution';
 import { suggestPictureClassification } from './pictureDestination';
+import { areTilesDuplicate } from './tileDeduplication.cjs';
 
 export const PICTOGRAM_METADATA_SUGGESTION_LIMITS = Object.freeze({
   labelLength: 40,
@@ -164,12 +165,20 @@ export function appendPersonalPictogramToBoard(boards, boardId, tile) {
   }
 
   let found = false;
+  let deduplicated = false;
   const nextBoards = sourceBoards.map(board => {
     if (board.id !== normalizedBoardId) return board;
     found = true;
     const nextTile = createTileDTO(tile, {
       boardId: normalizedBoardId
     });
+    if (
+      Array.isArray(board.tiles) &&
+      board.tiles.some(existing => areTilesDuplicate(nextTile, existing))
+    ) {
+      deduplicated = true;
+      return board;
+    }
     const tileIds = [...board.layout.tileIds, nextTile.id];
     return assertBoardDTO({
       ...board,
@@ -182,7 +191,7 @@ export function appendPersonalPictogramToBoard(boards, boardId, tile) {
     });
   });
   if (!found) throw new TypeError('Target board was not found');
-  return nextBoards;
+  return deduplicated ? sourceBoards : nextBoards;
 }
 
 function privatePictogramSourceKey(tile) {

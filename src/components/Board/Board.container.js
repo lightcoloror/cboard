@@ -93,6 +93,11 @@ import { saveVerifiedBoards } from '../../common/communicationSupport/verifiedBo
 import { getGalleryTileUndo } from '../../common/communicationSupport/webGalleryTileUndo';
 import GalleryTileUndoControl from './CommunicationSupport/GalleryTileUndoControl.component';
 import { currentImageOperationEpoch } from '../../common/communicationSupport/imageOperationEpoch';
+import { findDuplicateTileInBoards } from '../../common/communicationSupport/tileDeduplication.cjs';
+import {
+  GENERAL_PICTURE_BOARD_ID,
+  suggestPictureClassification
+} from '../../common/communicationSupport/pictureDestination';
 //import { isAndroid } from '../../cordova-util';
 
 const ogv = require('ogv');
@@ -861,6 +866,27 @@ export class BoardContainer extends Component {
               '图卡身份已存在，请重新查看当前图板。',
               'BOARD_SAVE_CONFLICT'
             );
+          if (!payload.loadBoard && payload.type !== 'board') {
+            const liveBoards = Array.isArray(this.props.boards)
+              ? this.props.boards
+              : [board];
+            const semanticBoardIds = suggestPictureClassification(
+              payload.label || payload.vocalization || ''
+            ).candidateBoardIds.filter(id => id !== GENERAL_PICTURE_BOARD_ID);
+            const duplicateMatch = findDuplicateTileInBoards(
+              payload,
+              board,
+              liveBoards,
+              {
+                semanticBoardIds,
+                checkSemanticBoards: true
+              }
+            );
+            if (duplicateMatch) {
+              this.nativePendingOperation = null;
+              return Promise.resolve(true);
+            }
+          }
           if (payload.loadBoard && !payload.linkedBoard) {
             const child = {
               id: payload.loadBoard,
@@ -1359,7 +1385,26 @@ export class BoardContainer extends Component {
   };
 
   handleAddTile = (tile, boardId) => {
-    const { intl, createTile, showNotification } = this.props;
+    const { intl, createTile, showNotification, boards, board } = this.props;
+    const liveBoards = Array.isArray(boards)
+      ? boards
+      : board
+      ? [board]
+      : [];
+    const targetBoard = liveBoards.find(item => item && item.id === boardId);
+    if (targetBoard && tile && !tile.loadBoard && tile.type !== 'board') {
+      const semanticBoardIds = suggestPictureClassification(
+        tile.label || tile.vocalization || ''
+      ).candidateBoardIds.filter(id => id !== GENERAL_PICTURE_BOARD_ID);
+      if (
+        findDuplicateTileInBoards(tile, targetBoard, liveBoards, {
+          semanticBoardIds,
+          checkSemanticBoards: true
+        })
+      ) {
+        return;
+      }
+    }
     createTile(tile, boardId);
     showNotification(intl.formatMessage(messages.tilesCreated));
   };

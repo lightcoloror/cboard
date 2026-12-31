@@ -1,5 +1,9 @@
 import { findChineseCommunicationEntry } from './chineseLexicon';
 import {
+  findDuplicateTileInBoards,
+  isManualMultiEntityTile
+} from './tileDeduplication.cjs';
+import {
   PASTEL_FITZGERALD_COLORS,
   PASTEL_FITZGERALD_SLOTS,
   mapPredictionRoleToFitzgeraldSlot
@@ -738,4 +742,63 @@ export function resolveStoredPictureDestination(record, options) {
   return options.some(option => option.id === saved)
     ? saved
     : GENERAL_PICTURE_BOARD_ID;
+}
+
+export function resolvePictureInsertionTarget(
+  candidateTile,
+  boards,
+  { destinationBoardId = '', syncMeta = {} } = {}
+) {
+  const liveBoards = Array.isArray(boards) ? boards : [];
+  const options = getPictureDestinationOptions(
+    liveBoards.filter(board => board && !syncMeta[board.id]?.isDeleted)
+  );
+  const label = candidateTile?.label || candidateTile?.vocalization || '';
+  const classification = suggestPictureClassification(label, options);
+  const resolvedBoardId = resolvePictureDestination(
+    label,
+    options,
+    destinationBoardId
+  );
+
+  if (isManualMultiEntityTile(candidateTile)) {
+    return {
+      reused: false,
+      boardId: resolvedBoardId,
+      existingTile: null
+    };
+  }
+
+  const targetBoard =
+    liveBoards.find(board => board && board.id === resolvedBoardId) || {
+      id: resolvedBoardId,
+      tiles: []
+    };
+  const semanticBoardIds = classification.candidateBoardIds.filter(
+    id => id && id !== GENERAL_PICTURE_BOARD_ID
+  );
+  const duplicate = findDuplicateTileInBoards(
+    candidateTile,
+    targetBoard,
+    liveBoards,
+    {
+      syncMeta,
+      semanticBoardIds,
+      checkSemanticBoards: true
+    }
+  );
+  if (duplicate) {
+    return {
+      reused: true,
+      boardId: duplicate.boardId,
+      existingTile: duplicate.tile,
+      reason: duplicate.reason
+    };
+  }
+
+  return {
+    reused: false,
+    boardId: resolvedBoardId,
+    existingTile: null
+  };
 }

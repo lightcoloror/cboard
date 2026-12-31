@@ -52,6 +52,11 @@ import {
   SET_IS_SAVING
 } from './Board.constants';
 import { LOGOUT, LOGIN_SUCCESS } from '../Account/Login/Login.constants';
+import { findDuplicateTileInBoards } from '../../common/communicationSupport/tileDeduplication.cjs';
+import {
+  GENERAL_PICTURE_BOARD_ID,
+  suggestPictureClassification
+} from '../../common/communicationSupport/pictureDestination';
 
 const initialBoardsState = [
   ...DEFAULT_BOARDS.advanced,
@@ -373,7 +378,34 @@ function boardReducer(state = initialState, action) {
       };
     }
 
-    case CREATE_TILE:
+    case CREATE_TILE: {
+      const targetBoard = state.boards.find(board => board.id === action.boardId);
+      if (targetBoard && action.tile) {
+        const semanticBoardIds = suggestPictureClassification(
+          action.tile.label || action.tile.vocalization || ''
+        ).candidateBoardIds.filter(id => id !== GENERAL_PICTURE_BOARD_ID);
+        if (
+          findDuplicateTileInBoards(action.tile, targetBoard, state.boards, {
+            syncMeta: state.syncMeta,
+            semanticBoardIds,
+            checkSemanticBoards: true
+          })
+        ) {
+          return state;
+        }
+      }
+      return {
+        ...state,
+        boards: state.boards.map(board =>
+          board.id !== action.boardId
+            ? board
+            : { ...tileReducer(board, action), lastEdited: moment().format() }
+        ),
+        syncMeta: setSyncMeta(state.syncMeta, action.boardId, {
+          status: SYNC_STATUS.PENDING
+        })
+      };
+    }
     case DELETE_TILES:
     case EDIT_TILES:
       return {

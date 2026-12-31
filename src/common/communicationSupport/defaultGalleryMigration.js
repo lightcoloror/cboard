@@ -3,6 +3,7 @@ import pictureUpdates from './reviewedPictureUpdates.json';
 
 export { defaultsBeforeGalleryV18, migrateDefaultGalleryV18 } from './defaultGalleryV18.cjs';
 export { defaultsBeforeGalleryV19, migrateDefaultGalleryV19 } from './defaultGalleryV19.cjs';
+export { migrateDefaultGalleryV20 } from './defaultGalleryV20.cjs';
 
 const previousNeedPicture = {
   version: 17,

@@ -122,7 +122,8 @@ import {
   normalizeMissingTokenSuggestions,
   normalizeMissingTokenText
 } from '../../../common/communicationSupport/missingTokens';
-import { GENERAL_PICTURE_BOARD_ID, getPictureDestinationOptions, resolveStoredPictureDestination } from '../../../common/communicationSupport/pictureDestination';
+import { GENERAL_PICTURE_BOARD_ID, getPictureDestinationOptions, resolvePictureInsertionTarget, resolveStoredPictureDestination } from '../../../common/communicationSupport/pictureDestination';
+import { deduplicateLocalPictures } from '../../../common/communicationSupport/tileDeduplication.cjs';
 import { buildRuntimeCommunicationCatalogItem, getRuntimePictogramStorageState, normalizeRuntimePictogram } from '../../../common/communicationSupport/runtimePictogram';
 import { createBoardDTO } from '../../../common/communicationSupport/dto';
 import {
@@ -1335,7 +1336,34 @@ function CommunicationSupportWorkspace({
 
   function handleReviewMissingToken(recordId, review) {
     if (scopeKey !== getCommunicationStorageScopeKey()) return null;
-    const updated = reviewMissingToken(recordId, review);
+    let normalizedReview = review;
+    if (
+      review &&
+      review.status === 'resolved' &&
+      review.resolvedPictogram &&
+      !review.manualMultiEntity
+    ) {
+      const existingRecord = missingTokenRecords.find(item => item.id === recordId);
+      const tokenLabel =
+        existingRecord?.normalizedToken || review.resolvedPictogram.label || '';
+      const target = resolvePictureInsertionTarget(
+        {
+          ...review.resolvedPictogram,
+          label: tokenLabel,
+          vocalization: tokenLabel,
+          source: review.source || review.resolvedPictogram.source?.provider
+        },
+        communicationBoards,
+        { destinationBoardId: review.destinationBoardId || '' }
+      );
+      if (target.reused && target.boardId) {
+        normalizedReview = {
+          ...review,
+          destinationBoardId: target.boardId
+        };
+      }
+    }
+    const updated = reviewMissingToken(recordId, normalizedReview);
     if (!updated) {
       return null;
     }
@@ -1818,16 +1846,20 @@ function CommunicationSupportWorkspace({
     [remotePreparedState, boards]
   );
   const localPictures = !demoMode && simplified && isExpanded
-    ? filterMissingTokenResolutionsByCorrectionMemory(missingTokenRecords, correctionMemory)
-        .filter(record => {
-          if (record.status !== 'resolved' || !record.reviewedByCaregiver ||
-            !['embedded', 'local-file'].includes(getRuntimePictogramStorageState(record.resolvedPictogram)))
-            return false;
-          const destination = resolveStoredPictureDestination(record, destinations);
-          return activeBoardId === destination ||
-            (destination === GENERAL_PICTURE_BOARD_ID && !generalBoardVisible &&
-              activeBoardId === destinations[0]?.id);
-        })
+    ? deduplicateLocalPictures(
+        filterMissingTokenResolutionsByCorrectionMemory(missingTokenRecords, correctionMemory)
+          .filter(record => {
+            if (record.status !== 'resolved' || !record.reviewedByCaregiver ||
+              !['embedded', 'local-file'].includes(getRuntimePictogramStorageState(record.resolvedPictogram)))
+              return false;
+            const destination = resolveStoredPictureDestination(record, destinations);
+            return activeBoardId === destination ||
+              (destination === GENERAL_PICTURE_BOARD_ID && !generalBoardVisible &&
+                activeBoardId === destinations[0]?.id);
+          }),
+        communicationBoards,
+        activeBoardId
+      )
     : [];
 
   const expressionContext = useMemo(() => {
