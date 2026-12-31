@@ -299,7 +299,7 @@ if (require.main === module) {
     ['⑦ 弱网及离线语音', checkSpeech],
     ['⑧ 安全扫描', checkSecurity],
     ['⑨ AAC 小图、补图台账与同义禁多图', async () => report(await checkAacReadability({ build }))],
-    ['⑩ 永久防回归铁门禁（8 条红线）', () => checkUiRegressionGate(root)]
+    ['⑩ 永久防回归铁门禁（13 条红线）', () => checkUiRegressionGate(root)]
   ]).then(code => { process.exitCode = code; });
 }
 

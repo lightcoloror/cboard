@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const {
   defaultsBeforeGalleryV19,
   migrateDefaultGalleryV19
@@ -10,6 +11,83 @@ const {
 
 const defaultRoot = path.resolve(__dirname, '..');
 const RETIRED_BLACKLIST_PATTERN = /(?:^|\/)39610\.png(?:[?#]|$)/i;
+
+let cachedBabelTools = null;
+
+function getBabelTools() {
+  if (cachedBabelTools) return cachedBabelTools;
+  const babel = require(require.resolve('@babel/core', { paths: [defaultRoot] }));
+  const transformModules = require.resolve(
+    '@babel/plugin-transform-modules-commonjs',
+    { paths: [defaultRoot] }
+  );
+  const transformReact = require.resolve('@babel/plugin-transform-react-jsx', {
+    paths: [defaultRoot]
+  });
+  cachedBabelTools = { babel, transformModules, transformReact };
+  return cachedBabelTools;
+}
+
+function createWorkspaceLoader(root = defaultRoot) {
+  const { babel, transformModules, transformReact } = getBabelTools();
+  const cache = new Map();
+
+  function resolveLocalFile(fromDir, spec) {
+    const base = path.resolve(fromDir, spec);
+    const candidates = [
+      base,
+      base + '.js',
+      base + '.cjs',
+      base + '.json',
+      path.join(base, 'index.js')
+    ];
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
+    }
+    throw new Error(`无法解析本地模块 ${spec}（基目录 ${fromDir}）`);
+  }
+
+  function loadAbs(absPath) {
+    const normalized = path.resolve(absPath);
+    if (cache.has(normalized)) return cache.get(normalized).exports;
+    if (normalized.endsWith('.json')) {
+      const mod = { exports: JSON.parse(fs.readFileSync(normalized, 'utf8')) };
+      cache.set(normalized, mod);
+      return mod.exports;
+    }
+    const raw = fs.readFileSync(normalized, 'utf8');
+    const mod = { exports: {} };
+    cache.set(normalized, mod);
+    const code = normalized.endsWith('.cjs')
+      ? raw
+      : babel.transformSync(raw, {
+          filename: normalized,
+          babelrc: false,
+          configFile: false,
+          plugins: [transformModules, transformReact]
+        }).code;
+    const dir = path.dirname(normalized);
+    const localRequire = spec => {
+      if (spec.startsWith('.')) {
+        return loadAbs(resolveLocalFile(dir, spec));
+      }
+      const resolved = require.resolve(spec, {
+        paths: [root, defaultRoot, dir]
+      });
+      return require(resolved);
+    };
+    const wrapper = new vm.Script(
+      `(function(exports, require, module, __filename, __dirname){\n${code}\n})`,
+      { filename: normalized }
+    ).runInThisContext();
+    wrapper(mod.exports, localRequire, mod, normalized, dir);
+    return mod.exports;
+  }
+
+  return relPath => loadAbs(path.join(root, relPath));
+}
 
 function readUtf8(root, relPath) {
   return fs.readFileSync(path.join(root, relPath), 'utf8');
@@ -320,6 +398,971 @@ function checkRetiredPictogramBlacklist(root = defaultRoot) {
   return '⑧ 淘汰黑名单图（39610.png）在模板与 v19 迁移结果中 0 命中';
 }
 
+function checkRuntimePastelColorAndV21Migration(root = defaultRoot) {
+  const runtimeWriteTargets = [
+    'src/components/Board/Board.reducer.js',
+    'src/components/Board/Board.container.js',
+    'src/components/Board/TileEditor/TileEditor.component.js',
+    'src/components/Board/BoardTour/photoCard.js',
+    'src/components/Board/CommunicationSupport/CommunicationSupportPanel.component.js',
+    'src/components/Board/CommunicationSupport/MissingTokenQueue.component.js',
+    'src/common/communicationSupport/receiverPipeline.js',
+    'src/common/communicationSupport/careSync.js'
+  ];
+  for (const relPath of runtimeWriteTargets) {
+    const src = readUtf8(root, relPath);
+    assert.match(
+      src,
+      /\bensureTilePastelBackgroundColor\s*\(/,
+      `红线⑨失败：运行时入板路径 ${relPath} 未调用 ensureTilePastelBackgroundColor`
+    );
+  }
+
+  const load = createWorkspaceLoader(root);
+  const { ensureTilePastelBackgroundColor } = load(
+    'src/common/communicationSupport/pastelColorGate.js'
+  );
+  const { migrateDefaultGalleryV21 } = load(
+    'src/common/communicationSupport/defaultGalleryV21.js'
+  );
+
+  const washMissing = ensureTilePastelBackgroundColor({
+    id: 'gate-wash-missing',
+    label: '洗脸'
+  });
+  assert.equal(
+    washMissing.backgroundColor,
+    '#DCF2E1',
+    `红线⑨失败：「洗脸」缺色图卡未自动补为动作绿 #DCF2E1（实得 ${washMissing.backgroundColor}）`
+  );
+
+  const washWhite = ensureTilePastelBackgroundColor({
+    id: 'gate-wash-white',
+    label: '洗脸',
+    backgroundColor: '#ffffff'
+  });
+  assert.equal(
+    washWhite.backgroundColor,
+    '#DCF2E1',
+    `红线⑨失败：「洗脸」纯白图卡未自动补为 #DCF2E1（实得 ${washWhite.backgroundColor}）`
+  );
+
+  const preservedCustom = ensureTilePastelBackgroundColor({
+    id: 'gate-wash-custom',
+    label: '洗脸',
+    backgroundColor: '#E0F2FE'
+  });
+  assert.equal(
+    preservedCustom.backgroundColor,
+    '#E0F2FE',
+    '红线⑨失败：非白色自定义背景被意外覆盖'
+  );
+
+  const folderColored = ensureTilePastelBackgroundColor({
+    id: 'gate-folder',
+    label: '日常护理',
+    loadBoard: 'sub-daily'
+  });
+  assert.equal(
+    folderColored.backgroundColor,
+    '#E3ECE9',
+    `红线⑨失败：文件夹图卡未自动补为 #E3ECE9（实得 ${folderColored.backgroundColor}）`
+  );
+
+  const legacyState = {
+    _persist: { version: 20 },
+    board: {
+      syncMeta: {},
+      boards: [
+        {
+          id: 'H1iZY6DnvT-',
+          tiles: [
+            {
+              id: 't-wash-1',
+              label: '洗脸',
+              image: '/symbols/picom/59359.png'
+            },
+            {
+              id: 'device_private_selfie_v21',
+              label: '洗脸',
+              scope: 'device-private',
+              image: 'data:image/png;base64,iVBORw0KGgo=',
+              backgroundColor: '#ffffff'
+            }
+          ]
+        }
+      ]
+    }
+  };
+  const migrated = migrateDefaultGalleryV21(legacyState);
+  const migratedTiles = migrated.board.boards[0].tiles;
+  assert.equal(
+    migratedTiles[0].backgroundColor,
+    '#DCF2E1',
+    '红线⑨失败：v21 迁移未将缺色「洗脸」补为 #DCF2E1'
+  );
+  assert.equal(
+    migratedTiles[1].backgroundColor,
+    '#DCF2E1',
+    '红线⑨失败：v21 迁移未将纯白自拍「洗脸」补为 #DCF2E1'
+  );
+  assert.equal(
+    migratedTiles[1].image,
+    'data:image/png;base64,iVBORw0KGgo=',
+    '红线⑨失败：v21 迁移破坏了用户自拍图片数据'
+  );
+  assert.strictEqual(
+    migrateDefaultGalleryV21(migrated),
+    migrated,
+    '红线⑨失败：v21 迁移不满足幂等性'
+  );
+
+  const reducersJs = readUtf8(root, 'src/reducers.js');
+  assert.match(
+    reducersJs,
+    /\bmigrateDefaultGalleryV21\b/,
+    '红线⑨失败：src/reducers.js 未引入 migrateDefaultGalleryV21'
+  );
+  assert.match(
+    reducersJs,
+    /\b21:\s*state\s*=>\s*migrateDefaultGalleryV21\(state\)/,
+    '红线⑨失败：src/reducers.js 的 boardMigrations 未挂接 v21 补色迁移'
+  );
+  const versionMatch = /\bversion:\s*(\d+)\s*,/.exec(reducersJs);
+  assert(
+    versionMatch && Number(versionMatch[1]) >= 21,
+    `红线⑨失败：src/reducers.js 持久化版本号必须 >= 21（实得 ${versionMatch ? versionMatch[1] : '缺失'}）`
+  );
+
+  return '⑨ 运行态补色接入 + 洗脸=#DCF2E1 + v21 迁移挂接';
+}
+
+function checkBaseNativeIntegrationNoSidecar(root = defaultRoot) {
+  // 1. 统一编辑锁单源
+  const boardContainerJs = readUtf8(root, 'src/components/Board/Board.container.js');
+  assert.match(
+    boardContainerJs,
+    /\bhandleLockClick\s*=\s*\(\)\s*=>\s*this\.requestLockChange\(false\)/,
+    '红线⑩失败：Board.container 缺少统一锁切换入口 requestLockChange'
+  );
+  assert.match(
+    boardContainerJs,
+    /\bhandleBoardEdit\s*=\s*\(\)\s*=>\s*\{\s*if\s*\(this\.state\.isLocked\)\s*this\.requestLockChange\(true\);/,
+    '红线⑩失败：Board.container 的 handleBoardEdit 未经统一锁单源 requestLockChange(true)'
+  );
+  assert.match(
+    boardContainerJs,
+    /\bfinishLockChange\s*=\s*\(isLocked,\s*enterEdit\)\s*=>/,
+    '红线⑩失败：Board.container 缺少统一锁提交方法 finishLockChange'
+  );
+  const lockedGuardedHandlers = [
+    'toggleSelectMode',
+    'handleEditBoardTitle',
+    'handleEditClick',
+    'handleBoardTypeChange',
+    'saveNativeChange',
+    'handleAddClick',
+    'handleAddRemoveRow',
+    'handleAddRemoveColumn',
+    'handleTileDrop',
+    'handleSelectClick',
+    'handleSelectAllToggle'
+  ];
+  for (const handlerName of lockedGuardedHandlers) {
+    const methodRe = new RegExp(
+      `\\b${handlerName}\\b[\\s\\S]{0,220}if\\s*\\(this\\.state\\.isLocked\\b`
+    );
+    assert.match(
+      boardContainerJs,
+      methodRe,
+      `红线⑩失败：Board.container.${handlerName} 缺少 this.state.isLocked 统一编辑锁守卫`
+    );
+  }
+  const drawerJs = readUtf8(root, 'src/components/Board/BoardMenuDrawer.js');
+  assert.match(
+    drawerJs,
+    /if\s*\(onToggleBoardEdit\)\s*onToggleBoardEdit\(\)/,
+    '红线⑩失败：BoardMenuDrawer 图板编辑按钮未复用统一 onToggleBoardEdit'
+  );
+  assert.match(
+    drawerJs,
+    /if\s*\(onToggleLock\)\s*onToggleLock\(\)/,
+    '红线⑩失败：BoardMenuDrawer 锁定按钮未复用统一 onToggleLock'
+  );
+
+  // 2. 演示模式偏好隔离
+  const load = createWorkspaceLoader(root);
+  const demoMode = load('src/demoMode.js');
+  const demoKey = '__ui_regression_gate_demo_probe__';
+  try {
+    demoMode.setDemoModeOverride(true);
+    const prefStore = demoMode.boardPreferenceStorage();
+    const sessStore = demoMode.boardSessionStorage();
+    assert(
+      prefStore && typeof prefStore.setItem === 'function' && prefStore === sessStore,
+      '红线⑩失败：演示模式下 boardPreferenceStorage/boardSessionStorage 未返回隔离内存存储'
+    );
+    prefStore.setItem(demoKey, 'isolated-ok');
+    assert.equal(
+      prefStore.getItem(demoKey),
+      'isolated-ok',
+      '红线⑩失败：演示模式内存存储读写异常'
+    );
+    prefStore.removeItem(demoKey);
+  } finally {
+    demoMode.setDemoModeOverride(null);
+  }
+
+  const demoStorageUsers = [
+    'src/components/Board/boardAccessibility.js',
+    'src/components/Board/Board.component.js',
+    'src/common/communicationSupport/communicationMethodPreferences.js',
+    'src/common/communicationSupport/emergencyCommunication.js',
+    'src/common/communicationSupport/receiverPreferences.js'
+  ];
+  for (const relPath of demoStorageUsers) {
+    assert.match(
+      readUtf8(root, relPath),
+      /\bboardPreferenceStorage\s*\(/,
+      `红线⑩失败：${relPath} 未使用 boardPreferenceStorage() 做演示模式偏好隔离`
+    );
+  }
+  const nativePrefsJs = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/nativePreferences.js'
+  );
+  assert.match(
+    nativePrefsJs,
+    /if\s*\(\s*isLogged\s*&&\s*!careMode\s*&&\s*!demoMode\b[\s\S]{0,120}API\.updateSettings/,
+    '红线⑩失败：nativePreferences.commitPreferences 未在演示/照护模式下阻断云端偏好覆盖'
+  );
+
+  // 3. 协作模式图板深链不回首板
+  const appJs = readUtf8(root, 'src/components/App/App.component.js');
+  assert.match(
+    appJs,
+    /path=\{\s*\[\s*['"]\/['"]\s*,\s*['"]\/board\/:id['"]\s*\]\s*\}[\s\S]{0,420}<CareHome\s+\{\.\.\.routeProps\}\s*\/>/,
+    '红线⑩失败：App.component 未将 /board/:id 深链透传给 CareHome'
+  );
+  const careHomeJs = readUtf8(root, 'src/components/Care/CareHome.js');
+  assert.match(
+    careHomeJs,
+    /const\s+\{\s*activeBoardId,\s*missing\s*\}\s*=\s*resolveCareBoard\(\s*boards,\s*match\?\.params\?\.id\s*\)/,
+    '红线⑩失败：CareHome 未使用 match?.params?.id 解析协作模式图板深链'
+  );
+  assert.match(
+    careHomeJs,
+    /history\?\.push\(\s*['"]\/board\/['"]\s*\+\s*encodeURIComponent\(id\)\s*\)/,
+    '红线⑩失败：CareHome 图板跳转未同步写入 /board/:id 深链'
+  );
+  const resolveMatch =
+    /export\s+function\s+resolveCareBoard\s*\(([^)]*)\)\s*\{([\s\S]*?)\r?\n\}/.exec(
+      careHomeJs
+    );
+  assert(resolveMatch, '红线⑩失败：CareHome 缺少导出函数 resolveCareBoard');
+  const resolveCareBoard = new vm.Script(
+    `(function(${resolveMatch[1]}) {${resolveMatch[2]}\n})`
+  ).runInThisContext();
+  assert.deepEqual(
+    resolveCareBoard([{ id: 'root' }, { id: 'sub-med' }], 'sub-med'),
+    { activeBoardId: 'sub-med', missing: false },
+    '红线⑩失败：resolveCareBoard 实测深链 sub-med 被错误回退首板'
+  );
+  assert.deepEqual(
+    resolveCareBoard([{ id: 'root' }, { id: 'sub-med' }], 'non-existent'),
+    { activeBoardId: 'root', missing: true },
+    '红线⑩失败：resolveCareBoard 缺失图板时未正确回退首板并标注 missing'
+  );
+
+  // 4. Care 已选条复用原生 Output
+  const outputContainerJs = readUtf8(root, 'src/components/Board/Output/Output.container.js');
+  assert.match(
+    outputContainerJs,
+    /if\s*\(\s*this\.props\.selectionOnly\s*\)\s*return\s+this\.renderSelection\(\);/,
+    '红线⑩失败：OutputContainer 缺少 selectionOnly 复用分支'
+  );
+  assert.match(
+    outputContainerJs,
+    /renderSelection\(\)\s*\{[\s\S]{0,900}<Symbol\b[\s\S]{0,600}handleBackspaceClick[\s\S]{0,300}handleClearClick[\s\S]{0,300}handleUndoDelete/,
+    '红线⑩失败：OutputContainer.renderSelection 未复用原生 Symbol 及撤回/清空/撤销逻辑'
+  );
+  const careExprBoardJs = readUtf8(root, 'src/components/Care/CareExpressionBoard.js');
+  assert.match(
+    careExprBoardJs,
+    /import\s*\{\s*OutputContainer\s+as\s+Output\s*\}\s*from\s*['"]\.\.\/Board\/Output\/Output\.container['"]/,
+    '红线⑩失败：CareExpressionBoard 未导入原生 OutputContainer'
+  );
+  assert.match(
+    careExprBoardJs,
+    /<Output\s+selectionOnly\b/,
+    '红线⑩失败：CareExpressionBoard 已选条未以 <Output selectionOnly /> 复用原生 Output'
+  );
+
+  return '⑩ 统一编辑锁单源 + 演示偏好隔离 + Care 深链 + 原生 Output 复用';
+}
+
+function checkNavigationEmptyStateFullscreenAndMotion(root = defaultRoot) {
+  // 1. 输出栏 0 卡空态常驻与按钮占位
+  const symbolOutputJs = readUtf8(
+    root,
+    'src/components/Board/Output/SymbolOutput/SymbolOutput.js'
+  );
+  const symbolOutputCss = readUtf8(
+    root,
+    'src/components/Board/Output/SymbolOutput/SymbolOutput.css'
+  );
+  assert.match(
+    symbolOutputJs,
+    /isEmpty\s*&&\s*symbols\.length\s*===\s*0\s*\?\s*\(\s*<div\s+className=["']SymbolOutput__b1Empty["']/,
+    '红线⑪失败：SymbolOutput 缺少 0 卡空态常驻容器 SymbolOutput__b1Empty'
+  );
+  assert.match(
+    symbolOutputJs,
+    /<ActionScene\s+kind=["']express["']/,
+    '红线⑪失败：SymbolOutput 空态提示缺少表达引导图示 ActionScene'
+  );
+  assert.match(
+    symbolOutputJs,
+    /SymbolOutput__b2Actions[\s\S]{0,220}actionOrder\.map\(action\s*=>\s*actions\[action\]\)/,
+    '红线⑪失败：SymbolOutput 操作栏未保持固定顺序常驻占位'
+  );
+  assert.match(
+    symbolOutputJs,
+    /SymbolOutput__b2Btn--show[\s\S]{0,160}disabled=\{isEmpty\}/,
+    '红线⑪失败：SymbolOutput 空态按钮未通过 disabled={isEmpty} 保持占位'
+  );
+  assert.match(
+    symbolOutputCss,
+    /\.SymbolOutput__b1Empty\s*\{/,
+    '红线⑪失败：SymbolOutput.css 缺少 .SymbolOutput__b1Empty 占位样式'
+  );
+
+  // 2. 子板一键回首页（rootBoard）+ 父板原图卡面包屑
+  const boardJs = readUtf8(root, 'src/components/Board/Board.component.js');
+  assert.match(
+    boardJs,
+    /const\s+rootId\s*=\s*this\.props\.communicator\?\.rootBoard\s*\|\|\s*['"]root['"]/,
+    '红线⑪失败：Board.component 未按 communicator?.rootBoard 解析首页 rootId'
+  );
+  assert.match(
+    boardJs,
+    /onClick=\{\(\)\s*=>\s*onRequestToRootBoard\(rootId\)\}[\s\S]{0,140}<span>回首页<\/span>/,
+    '红线⑪失败：Board.component 子板导航缺少一键回首页（onRequestToRootBoard(rootId)）'
+  );
+  assert.match(
+    boardJs,
+    /const\s+folderTile\s*=\s*parentBoard\?\.tiles\?\.find\(tile\s*=>\s*tile\?\.loadBoard\s*===\s*board\.id\)/,
+    '红线⑪失败：Board.component 子板面包屑未从 parentBoard 查找父板原图卡'
+  );
+  assert.match(
+    boardJs,
+    /<span\s+className=["']Board__subboardTitle["']>\s*\{folderImage\s*\?\s*\(\s*<img\s+className=["']Board__subboardImage["']\s+src=\{folderImage\}/,
+    '红线⑪失败：Board.component 子板标题面包屑未展示父板原图卡缩略图'
+  );
+
+  // 3. 全屏滑切与横竖屏自适应滚动
+  const navJs = readUtf8(root, 'src/components/Board/fullscreenPictureNavigation.js');
+  assert.match(
+    navJs,
+    /const\s+SWIPE_MIN_DISTANCE\s*=\s*40\s*;/,
+    '红线⑪失败：fullscreenPictureNavigation 缺少滑切阈值 SWIPE_MIN_DISTANCE'
+  );
+  assert.match(
+    navJs,
+    /export\s+function\s+usePortraitViewport[\s\S]{0,400}orientationchange/,
+    '红线⑪失败：fullscreenPictureNavigation 缺少横竖屏监听 usePortraitViewport'
+  );
+  assert.match(
+    navJs,
+    /export\s+function\s+usePictureSwipe[\s\S]{0,1200}onPointerDown[\s\S]{0,600}onTouchStart[\s\S]{0,600}onTouchEnd/,
+    '红线⑪失败：fullscreenPictureNavigation 缺少 pointer/touch 滑切处理 usePictureSwipe'
+  );
+
+  const fullScreenJs = readUtf8(root, 'src/components/Board/FullScreenSentenceDialog.js');
+  assert.match(
+    fullScreenJs,
+    /usePortraitViewport\([\s\S]{0,80}\)\s*;[\s\S]{0,160}usePictureSwipe\(/,
+    '红线⑪失败：FullScreenSentenceDialog 未同时接入横竖屏适配与滑切手势'
+  );
+  assert.match(
+    fullScreenJs,
+    /ExpressImeFullscreen__body--\$\{portrait\s*\?\s*['"]portrait['"]\s*:\s*['"]landscape['"]\}/,
+    '红线⑪失败：FullScreenSentenceDialog 未按横竖屏切换自适应滚动类名'
+  );
+
+  const receiverDisplayJs = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/ReceiverDisplay.component.js'
+  );
+  assert.match(
+    receiverDisplayJs,
+    /usePortraitViewport\(open\)[\s\S]{0,220}usePictureSwipe\(/,
+    '红线⑪失败：ReceiverDisplay 未同时接入横竖屏适配与滑切手势'
+  );
+  assert.match(
+    receiverDisplayJs,
+    /CommunicationSupportPanel__displayOverlay--\$\{portrait\s*\?\s*['"]portrait['"]\s*:\s*['"]landscape['"]\}/,
+    '红线⑪失败：ReceiverDisplay 未按横竖屏切换序列容器布局类名'
+  );
+
+  const boardCss = readUtf8(root, 'src/components/Board/Board.css');
+  const panelCss = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/CommunicationSupportPanel.css'
+  );
+  assert(
+    extractCssBlock(boardCss, /\.ExpressImeFullscreen__body--portrait/) &&
+      /\.ExpressImeFullscreen__body--landscape\b/.test(boardCss),
+    '红线⑪失败：Board.css 缺少全屏横竖屏自适应滚动样式'
+  );
+  assert(
+    extractCssBlock(panelCss, /\.CommunicationSupportPanel__displayBody--portrait/) &&
+      extractCssBlock(panelCss, /\.CommunicationSupportPanel__displayOverlay--portrait/) &&
+      extractCssBlock(panelCss, /\.CommunicationSupportPanel__displayOverlay--landscape/),
+    '红线⑪失败：CommunicationSupportPanel.css 缺少接收全屏横竖屏自适应滚动样式'
+  );
+
+  // 4. 全站浮窗 200ms 平滑收起（BoardMotionDialog）
+  const motionJs = readUtf8(root, 'src/components/Board/BoardMotionDialog.js');
+  assert.match(
+    motionJs,
+    /export\s+const\s+BOARD_DIALOG_TRANSITION_MS\s*=\s*200\s*;/,
+    '红线⑪失败：BoardMotionDialog 动效时长必须锁定 200ms'
+  );
+  assert.match(
+    motionJs,
+    /BoardMotionSurface[\s\S]{0,160}BoardMotionSurface--\$\{state\}/,
+    '红线⑪失败：BoardMotionDialog 缺少 BoardMotionSurface 状态类切换'
+  );
+  assert.match(
+    motionJs,
+    /prefersReducedMotion\(\)\s*\?\s*0\s*:\s*BOARD_DIALOG_TRANSITION_MS/,
+    '红线⑪失败：BoardMotionDialog 缺少 prefers-reduced-motion 0ms 降级'
+  );
+  assert.match(
+    boardCss,
+    /\.BoardMotionSurface\s*\{[^}]*200ms[^}]*transform\s+200ms/,
+    '红线⑪失败：Board.css 缺少 .BoardMotionSurface 200ms 平滑收起过渡'
+  );
+  assert.match(
+    boardCss,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,200}\.BoardMotionSurface/,
+    '红线⑪失败：Board.css 缺少 BoardMotionSurface 减动效降级'
+  );
+
+  const motionDialogConsumers = [
+    'src/components/Board/BoardMenuDrawer.js',
+    'src/components/Board/Output/SymbolOutput/SymbolOutput.js',
+    'src/components/Board/CandidateSentencesDialog.js',
+    'src/components/Board/FullScreenSentenceDialog.js',
+    'src/components/Board/CommunicationSupport/EmergencyCommunicationDialog.component.js',
+    'src/components/Board/CommunicationSupport/DualClarificationDialog.component.js',
+    'src/components/Board/CommunicationSupport/ReceiverDisplay.component.js',
+    'src/components/Board/CommunicationSupport/ReceiverLoopPanel.component.js'
+  ];
+  for (const relPath of motionDialogConsumers) {
+    assert.match(
+      readUtf8(root, relPath),
+      /\b(?:BoardMotionDialog|instantBoardDialog|smoothBoardDialog|getBoardDialogTransitionDuration)\b/,
+      `红线⑪失败：浮窗组件 ${relPath} 未接入 BoardMotionDialog 统一 200ms 平滑动效`
+    );
+  }
+
+  return '⑪ 空态常驻占位 + rootBoard/原图面包屑 + 全屏滑切横竖屏 + 200ms BoardMotionDialog';
+}
+
+function checkRuntimeV20DedupAndAacSourceFilter(root = defaultRoot) {
+  const load = createWorkspaceLoader(root);
+  const {
+    GENERAL_PICTURE_BOARD_ID,
+    areTilesDuplicate,
+    isUserCustomPhotoTile
+  } = load('src/common/communicationSupport/tileDeduplication.cjs');
+  const { migrateDefaultGalleryV20 } = load(
+    'src/common/communicationSupport/defaultGalleryV20.cjs'
+  );
+  const {
+    getAacSourcePriority,
+    isExternalNonAacPhotoCandidate,
+    isStandardAacLibraryCandidate,
+    isUserPrivatePhotoCandidate
+  } = load('src/common/communicationSupport/aacSourcePolicy.js');
+
+  const boardsJson = JSON.parse(readUtf8(root, 'src/api/boards.json'));
+  const coreJson = JSON.parse(readUtf8(root, 'src/api/corePicSeePal.json'));
+  const defaults = [...boardsJson.advanced, ...coreJson];
+
+  const wantA = {
+    id: 'pi-home-want',
+    label: '要',
+    image: '/symbols/tuyujia/want.svg'
+  };
+  const wantB = {
+    id: 'pi-core-want',
+    label: '要',
+    image: '/symbols/tuyujia/want.svg'
+  };
+  const repeat1 = {
+    id: 'pi-home-repeat',
+    label: '再说一次',
+    image: '/symbols/tuyujia/say-it-again.svg'
+  };
+  const repeat2 = {
+    id: 'pi-quick-repeat',
+    label: '再说一次',
+    image: '/symbols/tuyujia/say-it-again.svg'
+  };
+  const repeat3 = {
+    id: 'pi-repair-repeat',
+    label: '再说一次',
+    image: '/symbols/tuyujia/say-it-again.svg'
+  };
+  const washSys1 = {
+    id: 'tuyujia-builtin-wash-face',
+    label: '洗脸',
+    image: '/symbols/picom/59359.png'
+  };
+  const washSysDup = {
+    id: 'wash-face-dup-clone',
+    label: '洗脸',
+    image: '/symbols/picom/59359.png'
+  };
+  const userSelfie = {
+    id: 'device_private_selfie_wash',
+    label: '洗脸',
+    scope: 'device-private',
+    image: 'data:image/png;base64,iVBORw0KGgo='
+  };
+
+  assert.equal(
+    areTilesDuplicate(wantA, wantB),
+    true,
+    '红线⑫失败：tileDeduplication.areTilesDuplicate 未识别同图同义「要」重复'
+  );
+  assert.equal(
+    areTilesDuplicate(washSys1, userSelfie),
+    false,
+    '红线⑫失败：tileDeduplication 误将用户自拍与系统卡判为重复'
+  );
+  assert.equal(
+    isUserCustomPhotoTile(userSelfie),
+    true,
+    '红线⑫失败：tileDeduplication 未将自拍识别为用户私照'
+  );
+
+  // 实测场景 1：通用补图含 要×2 + 再说一次×3 + 洗脸 + 自拍，且主/语义板已含规范 要/再说一次
+  const stateWithDuplicates = {
+    _persist: { version: 19 },
+    board: {
+      syncMeta: {},
+      boards: [
+        { id: 'pi-core-words-v1', tiles: [{ ...wantB }] },
+        { id: 'pi-repair-v1', tiles: [{ ...repeat3 }] },
+        {
+          id: GENERAL_PICTURE_BOARD_ID,
+          tiles: [
+            { ...wantA },
+            { ...wantB },
+            { ...repeat1 },
+            { ...repeat2 },
+            { ...repeat3 },
+            { ...washSys1 },
+            { ...washSysDup },
+            { ...userSelfie }
+          ]
+        }
+      ]
+    }
+  };
+  const migratedV20 = migrateDefaultGalleryV20(stateWithDuplicates, defaults);
+  const galleryBoard = migratedV20.board.boards.find(
+    b => b.id === GENERAL_PICTURE_BOARD_ID
+  );
+  assert(galleryBoard, '红线⑫失败：v20 迁移后通用补图丢失');
+  const galleryWants = galleryBoard.tiles.filter(t => t.label === '要');
+  const galleryRepeats = galleryBoard.tiles.filter(t => t.label === '再说一次');
+  const galleryWashSys = galleryBoard.tiles.filter(
+    t => t.label === '洗脸' && !isUserCustomPhotoTile(t)
+  );
+  const gallerySelfies = galleryBoard.tiles.filter(
+    t => t.id === userSelfie.id
+  );
+  assert.equal(
+    galleryWants.length,
+    0,
+    `红线⑫失败：v20 未归零通用补图中「要×2」重复残留（剩 ${galleryWants.length} 张）`
+  );
+  assert.equal(
+    galleryRepeats.length,
+    0,
+    `红线⑫失败：v20 未归零通用补图中「再说一次×3」重复残留（剩 ${galleryRepeats.length} 张）`
+  );
+  assert.equal(
+    galleryWashSys.length,
+    1,
+    `红线⑫失败：v20 去重后「洗脸」系统卡应恰好留 1 张（实得 ${galleryWashSys.length} 张）`
+  );
+  assert.equal(
+    gallerySelfies.length,
+    1,
+    '红线⑫失败：v20 迁移误删了用户自拍照'
+  );
+  assert.equal(
+    gallerySelfies[0].image,
+    userSelfie.image,
+    '红线⑫失败：v20 迁移修改了用户自拍图源'
+  );
+  assert.strictEqual(
+    migrateDefaultGalleryV20(migratedV20, defaults),
+    migratedV20,
+    '红线⑫失败：v20 迁移不满足幂等性'
+  );
+
+  // 实测场景 2：AAC 图源策略硬过滤 ai-realistic-symbols-a-picom-collection 与外部 JPEG 写实照
+  const picomRealistic = {
+    provider: 'globalsymbols',
+    repoKey: 'ai-realistic-symbols-a-picom-collection',
+    image: 'https://cdn.globalsymbols.com/picom/realistic-wash.png'
+  };
+  const externalJpeg = {
+    provider: 'globalsymbols',
+    repoKey: 'community-photos',
+    image: 'https://cdn.example.com/wash-face.jpg',
+    native_format: 'jpg'
+  };
+  const externalJpegSourceUrl = {
+    provider: 'globalsymbols',
+    sourceUrl: 'https://cdn.example.com/real-photo.jpeg',
+    image: 'https://cdn.example.com/proxy?id=1'
+  };
+  const standardArasaac = {
+    provider: 'arasaac',
+    image: '/symbols/arasaac/picinterpreter-care/6632.png'
+  };
+  const privateJpegPhoto = {
+    scope: 'device-private',
+    image: 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='
+  };
+
+  assert.equal(
+    isExternalNonAacPhotoCandidate(picomRealistic),
+    true,
+    '红线⑫失败：aacSourcePolicy 未过滤 ai-realistic-symbols-a-picom-collection'
+  );
+  assert.equal(
+    isExternalNonAacPhotoCandidate(externalJpeg),
+    true,
+    '红线⑫失败：aacSourcePolicy 未过滤外部 JPEG 写实照（.jpg/native_format）'
+  );
+  assert.equal(
+    isExternalNonAacPhotoCandidate(externalJpegSourceUrl),
+    true,
+    '红线⑫失败：aacSourcePolicy 未过滤 sourceUrl 为 .jpeg 的外部写实照'
+  );
+  assert.equal(
+    isExternalNonAacPhotoCandidate(standardArasaac),
+    false,
+    '红线⑫失败：aacSourcePolicy 误杀标准 ARASAAC 图源'
+  );
+  assert.equal(
+    isStandardAacLibraryCandidate(standardArasaac),
+    true,
+    '红线⑫失败：aacSourcePolicy 未将 ARASAAC 识别为标准 AAC 图库'
+  );
+  assert.equal(
+    isUserPrivatePhotoCandidate(privateJpegPhoto),
+    true,
+    '红线⑫失败：aacSourcePolicy 未识别用户私照'
+  );
+  assert.equal(
+    isExternalNonAacPhotoCandidate(privateJpegPhoto),
+    false,
+    '红线⑫失败：aacSourcePolicy 误杀用户私有 JPEG 自拍照'
+  );
+  assert(
+    getAacSourcePriority(standardArasaac) === 0 &&
+      getAacSourcePriority(picomRealistic) === 9 &&
+      getAacSourcePriority(externalJpeg) === 9,
+    '红线⑫失败：aacSourcePolicy 优先级排序未确保标准 AAC(0) 优于外部写实照(9)'
+  );
+
+  // 源码接线核验
+  const semanticsJs = readUtf8(root, 'src/common/communicationSupport/pictogramSemantics.js');
+  assert.match(
+    semanticsJs,
+    /if\s*\(\s*!allowExternalPhotos\s*&&\s*isExternalNonAacPhotoCandidate\(pictogram\)\s*\)\s*return\s+reject\(['"]external-non-aac-photo['"]\)/,
+    '红线⑫失败：pictogramSemantics 自动补图未硬过滤 external-non-aac-photo'
+  );
+  assert.match(
+    readUtf8(root, 'src/common/communicationSupport/missingTokens.js'),
+    /\bgetAacSourcePriority\b/,
+    '红线⑫失败：missingTokens 未接入 getAacSourcePriority 排序'
+  );
+  assert.match(
+    readUtf8(root, 'src/components/Board/SymbolSearch/SymbolSearch.component.js'),
+    /\bisExternalNonAacPhotoCandidate\b/,
+    '红线⑫失败：SymbolSearch 未接入 isExternalNonAacPhotoCandidate 降权外部写实照'
+  );
+  for (const relPath of [
+    'src/components/Board/Board.reducer.js',
+    'src/components/Board/Board.container.js',
+    'src/components/Board/CommunicationSupport/CommunicationSupportPanel.component.js',
+    'src/common/communicationSupport/careSync.js'
+  ]) {
+    assert.match(
+      readUtf8(root, relPath),
+      /tileDeduplication\.cjs/,
+      `红线⑫失败：运行态入板路径 ${relPath} 未接入 tileDeduplication.cjs 去重`
+    );
+  }
+  assert.match(
+    readUtf8(root, 'src/reducers.js'),
+    /\b20:\s*state\s*=>\s*migrateDefaultGalleryV20\(state,\s*galleryDefaults\)/,
+    '红线⑫失败：src/reducers.js 未挂接 v20 无损去重迁移'
+  );
+
+  return '⑫ v20 实测去重保自拍 + AAC 图源硬过滤 picom/JPEG';
+}
+
+function checkP0WordlessBlindspotClosure(root = defaultRoot) {
+  const load = createWorkspaceLoader(root);
+
+  // 1. 320px 快捷卡防裁切与语义兜底
+  const quickTrackJs = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/QuickSuggestionTrack.js'
+  );
+  assert.match(
+    quickTrackJs,
+    /<PatientPictogram\s+image=\{item\.image\}\s+label=\{item\.label\}\s+size=\{40\}\s*\/>/,
+    '红线⑬失败：QuickSuggestionTrack 缺少 PatientPictogram 语义兜底'
+  );
+  assert.match(
+    quickTrackJs,
+    /Board__quickTrack[\s\S]{0,600}Board__quickPager/,
+    '红线⑬失败：QuickSuggestionTrack 缺少横向轨道或翻页器'
+  );
+  assert.match(
+    readUtf8(root, 'src/components/Board/Board.component.js'),
+    /<QuickSuggestionTrack\b/,
+    '红线⑬失败：Board.component 未接入 QuickSuggestionTrack'
+  );
+  const boardCss = readUtf8(root, 'src/components/Board/Board.css');
+  assert.match(
+    boardCss,
+    /@media\s*\(max-width:\s*480px\)\s*\{[\s\S]{0,400}\.Board__quickTrack\s*\{[^}]*grid-auto-columns:\s*calc\(\(100%\s*-\s*6px\)\s*\/\s*2\);[\s\S]{0,200}\.Board__zoneCItem\s*\{[^}]*min-height:\s*70px;/,
+    '红线⑬失败：Board.css 缺少 320px 窄屏快捷卡防裁切布局规则'
+  );
+  const { patientPictogramFor } = load(
+    'src/components/Board/CommunicationSupport/PatientPictogram.js'
+  );
+  assert.equal(
+    patientPictogramFor('我要喝水'),
+    'wantWater',
+    '红线⑬失败：PatientPictogram 语义兜底未能命中「我要喝水」'
+  );
+  assert.equal(
+    patientPictogramFor('不'),
+    'negative',
+    '红线⑬失败：PatientPictogram 语义兜底未能命中「不」'
+  );
+
+  // 2. Care 档案大人物图
+  const carePicJs = readUtf8(root, 'src/components/Care/CareProfilePicture.js');
+  assert.match(
+    carePicJs,
+    /width="76"\s+height="76"/,
+    '红线⑬失败：CareProfilePicture 缺少 76×76 大人物图尺寸'
+  );
+  assert.doesNotMatch(
+    carePicJs,
+    /<(?:text|tspan)\b/i,
+    '红线⑬失败：CareProfilePicture 人物图 SVG 禁含文字节点'
+  );
+  const { assignCareProfilePictures } = load(
+    'src/components/Care/CareProfilePicture.js'
+  );
+  const assigned = assignCareProfilePictures([
+    { id: 'care-p1' },
+    { id: 'care-p2' },
+    { id: 'care-p3' }
+  ]);
+  assert.equal(
+    new Set(assigned.values()).size,
+    3,
+    '红线⑬失败：assignCareProfilePictures 未为不同患者档案分配区分人物图'
+  );
+  assert.match(
+    readUtf8(root, 'src/components/Care/CareHome.js'),
+    /<CareProfilePicture\s+index=\{profilePictures\.get\(profile\.id\)\}\s*\/>/,
+    '红线⑬失败：CareHome 未在档案入口展示 CareProfilePicture 大人物图'
+  );
+
+  // 3. 接收全屏缺图兜底
+  const receiverDisplayJs = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/ReceiverDisplay.component.js'
+  );
+  assert.match(
+    receiverDisplayJs,
+    /function\s+UnresolvedPicture\([\s\S]{0,400}<PatientPictogram\s+label=\{label\}\s+size=\{72\}/,
+    '红线⑬失败：ReceiverDisplay 缺少 UnresolvedPicture 缺图语义大图兜底'
+  );
+  assert.match(
+    receiverDisplayJs,
+    /<UnresolvedPicture\s+label=\{sourceWord\}\s*\/>/,
+    '红线⑬失败：ReceiverDisplay 无图项未使用 UnresolvedPicture 兜底'
+  );
+  assert.match(
+    receiverDisplayJs,
+    /fallback=\{<UnresolvedPicture\s+label=\{sourceWord\}\s+unavailable\s*\/>\}/,
+    '红线⑬失败：ReceiverDisplay 只读快照失载未使用 UnresolvedPicture 兜底'
+  );
+  assert.match(
+    receiverDisplayJs,
+    /localImageFallback=\{<UnresolvedPicture\s+label=\{sourceWord\}\s+unavailable\b/,
+    '红线⑬失败：ReceiverDisplay Symbol 失载未使用 UnresolvedPicture 兜底'
+  );
+
+  // 4. 候选句差异标识
+  const { candidatePicturePreview } = load(
+    'src/components/Board/CommunicationSupport/candidatePicturePreview.js'
+  );
+  const selectedPhone = [
+    { id: 't-i', label: '我', image: '/symbols/arasaac/picinterpreter-care/6632.png' },
+    { id: 't-phone', label: '手机', image: '/symbols/tuyujia/phone.svg' }
+  ];
+  const holdPreview = candidatePicturePreview(
+    {
+      text: '我拿手机。',
+      pictureChoice: [
+        selectedPhone[0],
+        { label: '拿手机', image: '/symbols/tuyujia/hold-phone.svg' }
+      ]
+    },
+    selectedPhone
+  );
+  const callPreview = candidatePicturePreview(
+    {
+      text: '我打电话。',
+      pictureChoice: [
+        selectedPhone[0],
+        { label: '打电话', image: '/symbols/tuyujia/call-family.svg' }
+      ]
+    },
+    selectedPhone
+  );
+  assert.notEqual(
+    holdPreview.map(item => item.label).join('|'),
+    callPreview.map(item => item.label).join('|'),
+    '红线⑬失败：candidatePicturePreview 未保留对立候选句的差异图示'
+  );
+  const unknownPreview = candidatePicturePreview(
+    { text: '请帮我调整呼吸机参数' },
+    []
+  );
+  assert(
+    unknownPreview.some(item => item.needsPartner === true),
+    '红线⑬失败：candidatePicturePreview 未给未图示词标记 needsPartner'
+  );
+  const candidateDialogJs = readUtf8(root, 'src/components/Board/CandidateSentencesDialog.js');
+  assert(
+    /\bcandidatePicturePreview\(item,\s*symbols\)/.test(candidateDialogJs) &&
+      /<PatientPictogram\s+image=\{tk\.image\}\s+label=\{tk\.label\}\s+kind=\{tk\.kind\}/.test(
+        candidateDialogJs
+      ),
+    '红线⑬失败：CandidateSentencesDialog 未用 candidatePicturePreview + PatientPictogram 展示候选差异图示'
+  );
+  const fullScreenDialogJs = readUtf8(root, 'src/components/Board/FullScreenSentenceDialog.js');
+  assert(
+    /\bcandidatePicturePreview\(currentCandidate,/.test(fullScreenDialogJs) &&
+      /renderSequence\(candidatePictures\)/.test(fullScreenDialogJs),
+    '红线⑬失败：FullScreenSentenceDialog 候选全屏未接入 candidatePicturePreview'
+  );
+
+  // 5. 紧急求助各子项独立失载 SVG
+  const emergencyDialogJs = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/EmergencyCommunicationDialog.component.js'
+  );
+  assert.match(
+    emergencyDialogJs,
+    /<PatientPictogram\s+image=\{failedImages\[selected\.id\]\s*\?\s*null\s*:\s*selected\.image\}\s+kind=\{selected\.id\}/,
+    '红线⑬失败：紧急求助置顶大图未按 selected.id 独立失载兜底'
+  );
+  assert.match(
+    emergencyDialogJs,
+    /<PatientVisualIcon\s+kind=\{phrase\.id\}\s+size=\{44\}/,
+    '红线⑬失败：紧急求助网格项未按 phrase.id 渲染独立失载 SVG'
+  );
+  const patientScenesJs = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/PatientScenes.js'
+  );
+  const visualIconsJs = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/PatientVisualIcons.js'
+  );
+  assert.doesNotMatch(
+    patientScenesJs,
+    /<(?:text|tspan)\b/i,
+    '红线⑬失败：PatientScenes 失载 SVG 禁含文字节点'
+  );
+  const emergencyIds = [
+    'breath',
+    'help',
+    'pain',
+    'doctor',
+    'stop',
+    'callFamily',
+    'uncomfortable',
+    'scared',
+    'custom'
+  ];
+  for (const id of emergencyIds) {
+    const inScenes = new RegExp(`\\b${id}\\s*:`).test(patientScenesJs);
+    const inIcons = new RegExp(`case\\s+['"]${id}['"]\\s*:`).test(visualIconsJs);
+    assert(
+      inScenes || inIcons,
+      `红线⑬失败：紧急求助子项 ${id} 缺少独立失载 SVG 定义`
+    );
+  }
+
+  // 6. 逐图「不懂」标记常显
+  assert.match(
+    receiverDisplayJs,
+    /CommunicationSupportPanel__markPicture[\s\S]{0,420}<span\s+className=["']CommunicationSupportPanel__markBadge["']>\s*<PatientVisualIcon\s+kind=["']confused["']\s+size=\{32\}\s*\/>\s*<span>不懂<\/span>/,
+    '红线⑬失败：ReceiverDisplay 逐图修复模式缺少常显「不懂」图标徽标'
+  );
+  const panelCss = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/CommunicationSupportPanel.css'
+  );
+  const markBadgeBlock = extractCssBlock(panelCss, /\.CommunicationSupportPanel__markBadge/);
+  assert(
+    markBadgeBlock && /display:\s*inline-flex\s*;/.test(markBadgeBlock),
+    '红线⑬失败：CommunicationSupportPanel.css 缺少常显 .CommunicationSupportPanel__markBadge 样式'
+  );
+
+  // 7. 照护联想看图展开
+  const exprLoopJs = readUtf8(
+    root,
+    'src/components/Board/CommunicationSupport/ExpressionLoopPanel.component.js'
+  );
+  assert.match(
+    exprLoopJs,
+    /<PatientVisualIcon\s+kind=\{showPictogramSuggestions\s*\?\s*['"]chevronUp['"]\s*:\s*['"]chevronDown['"]\}\s+size=\{24\}\s*\/>/,
+    '红线⑬失败：ExpressionLoopPanel 联想展开/收起按钮缺少方向图标'
+  );
+  assert.match(
+    exprLoopJs,
+    /<PatientPictogram\s+key=\{`\$\{tile\.boardId\}:\$\{tile\.id\}`\}\s+image=\{tile\.image\}\s+label=\{tile\.label\}\s+render=\{\(visual,\s*needsPartner\)\s*=>/,
+    '红线⑬失败：ExpressionLoopPanel 照护联想项未使用 PatientPictogram 看图渲染及伙伴确认分支'
+  );
+
+  return '⑬ 8 项 P0 无字盲区闭环（快捷卡/Care人物/接收兜底/候选差异/急救SVG/不懂常显/照护联想）';
+}
+
 function checkUiRegressionGate(root = defaultRoot) {
   const details = [
     checkBoardMenuDrawer(root),
@@ -329,9 +1372,18 @@ function checkUiRegressionGate(root = defaultRoot) {
     checkStartupLoadingWordlessSvgAndAnimation(root),
     checkD765PaletteLock(root),
     checkEmergencyNineGridAndPinnedFilter(root),
-    checkRetiredPictogramBlacklist(root)
+    checkRetiredPictogramBlacklist(root),
+    checkRuntimePastelColorAndV21Migration(root),
+    checkBaseNativeIntegrationNoSidecar(root),
+    checkNavigationEmptyStateFullscreenAndMotion(root),
+    checkRuntimeV20DedupAndAacSourceFilter(root),
+    checkP0WordlessBlindspotClosure(root)
   ];
-  return '8/8 永久红线通过（' + details.map(item => item.slice(0, 1)).join('') + '）';
+  return (
+    '13/13 永久红线通过（' +
+    details.map(item => item.slice(0, 1)).join('') +
+    '）'
+  );
 }
 
 if (require.main === module) {
@@ -345,6 +1397,7 @@ if (require.main === module) {
 
 module.exports = {
   RETIRED_BLACKLIST_PATTERN,
+  createWorkspaceLoader,
   checkBoardMenuDrawer,
   checkSymbolOutputMoreSheet,
   checkNoDefaultPersistentBoardTour,
@@ -353,5 +1406,10 @@ module.exports = {
   checkD765PaletteLock,
   checkEmergencyNineGridAndPinnedFilter,
   checkRetiredPictogramBlacklist,
+  checkRuntimePastelColorAndV21Migration,
+  checkBaseNativeIntegrationNoSidecar,
+  checkNavigationEmptyStateFullscreenAndMotion,
+  checkRuntimeV20DedupAndAacSourceFilter,
+  checkP0WordlessBlindspotClosure,
   checkUiRegressionGate
 };
