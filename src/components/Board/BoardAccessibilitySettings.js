@@ -23,7 +23,8 @@ export default function BoardAccessibilitySettings({ accessibility, onAccessibil
     touchRelease,
     leftHanded,
     beginnerMask,
-    keepScreenAwake
+    keepScreenAwake,
+    animatedTilesStill
   } = accessibility;
   const screenAwakeEnabled = keepScreenAwake !== false;
   const wakeLockSupported = isScreenWakeLockSupported();
@@ -53,6 +54,16 @@ export default function BoardAccessibilitySettings({ accessibility, onAccessibil
       {touchRelease && (
         <small>按住片刻再滑向目标图卡，抬手选中。直接滑动可滚动图板。</small>
       )}
+      <label className="BoardAccessibilitySettings__row">
+        <span>动图播放</span>
+        <select
+          value={animatedTilesStill ? 'still' : 'interactive'}
+          onChange={event => onAccessibilityChange('animatedTilesStill', event.target.value === 'still')}
+        >
+          <option value="interactive">点击/悬停时播放（推荐）</option>
+          <option value="still">全部静止</option>
+        </select>
+      </label>
       <label className="BoardAccessibilitySettings__row">
         <input
           type="checkbox"

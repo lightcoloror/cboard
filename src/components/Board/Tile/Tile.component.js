@@ -1,9 +1,10 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { Scannable } from 'react-scannable';
 
 import { touchPressHandlers } from '../touchPressHandlers';
+import { AnimatedPlaybackContext, AnimatedTileContext, touchPoint } from '../AnimatedTilePlayback';
 import './Tile.css';
 
 const propTypes = {
@@ -49,13 +50,41 @@ const Tile = props => {
     id,
     onClick,
     touchRelease,
+    'data-tile-id': tileId,
     ...other
   } = props;
 
   const touchStart = useRef(null);
+  const buttonRef = useRef(null);
+  const suppressTouchClickUntil = useRef(0);
+  const player = useContext(AnimatedPlaybackContext);
+  const controller = player?.controller;
+  const tiles = player?.tiles;
+  const [media, setMedia] = useState(null);
+  const registerMedia = useCallback(info => {
+    const element = buttonRef.current;
+    if (!element || !tiles) return undefined;
+    const tile = { ...info, element };
+    tiles.set(element, tile);
+    setMedia(tile);
+    return () => {
+      tiles.delete(element);
+      controller.removeTile(tile);
+      setMedia(current => current === tile ? null : current);
+    };
+  }, [controller, tiles]);
+  const playback = useMemo(() => ({
+    registerMedia,
+    playing: Boolean(media && player?.active?.tile === media && player.active.mode !== 'preview')
+  }), [registerMedia, media, player?.active]);
 
   function trackTouch(event) {
+    suppressTouchClickUntil.current = 0;
     touchStart.current = event.touches.length === 1 ? event.touches[0] : null;
+    if (!touchStart.current) controller?.touchCancel();
+    else if (media && !other.disabled) {
+      controller.touchStart(media, touchPoint(touchStart.current), { confirmation: touchRelease });
+    }
   }
 
   function cancelTouch() {
@@ -73,12 +102,37 @@ const Tile = props => {
     const button = event.currentTarget;
     const tap = isTap(touch);
     cancelTouch();
+    if (touch && controller?.touchEnd(touch.identifier)) {
+      if (event.cancelable) event.preventDefault();
+      event.stopPropagation();
+      suppressTouchClickUntil.current = Date.now() + 750;
+      return;
+    }
+    if (touchRelease) return;
     if (tap && onClick && !button.disabled && event.cancelable &&
         button.contains(document.elementFromPoint(touch.clientX, touch.clientY))) {
       // Use the same activation path as keyboard/scanning, suppressing a second compatibility click.
       event.preventDefault();
       button.click();
     }
+  }
+
+  function activate(event) {
+    const native = event.nativeEvent;
+    if (Date.now() < suppressTouchClickUntil.current &&
+        (native?.pointerType === 'touch' || native?.sourceCapabilities?.firesTouchEvents)) {
+      event.preventDefault();
+      event.stopPropagation();
+      suppressTouchClickUntil.current = 0;
+      return;
+    }
+    if (media && !other.disabled) controller.tap(media);
+    onClick?.(event);
+  }
+
+  function cancelGesture() {
+    cancelTouch();
+    controller?.touchCancel();
   }
 
   const folder = variant === 'folder';
@@ -115,18 +169,31 @@ const Tile = props => {
         type="button"
         key={id}
         {...touchPressHandlers}
-        onClick={onClick}
+        onClick={controller ? activate : onClick}
+        ref={buttonRef}
+        data-tile-id={tileId}
+        data-animated-tile={media ? '' : undefined}
         data-board-touch-release={touchRelease ? '' : undefined}
-        onContextMenu={touchRelease ? event => event.preventDefault() : undefined}
-        onTouchStart={touchRelease ? undefined : trackTouch}
+        onContextMenu={touchRelease || media ? event => {
+          if (touchRelease || touchStart.current || event.nativeEvent?.pointerType === 'touch') {
+            event.preventDefault();
+          }
+        } : undefined}
+        onTouchStart={!touchRelease || controller ? trackTouch : undefined}
         onTouchMove={event => {
           if (event.touches.length !== 1 || !isTap(event.touches[0])) cancelTouch();
         }}
-        onTouchCancel={cancelTouch}
-        onTouchEnd={touchRelease ? undefined : activateTouch}
+        onTouchCancel={cancelGesture}
+        onTouchEnd={!touchRelease || controller ? activateTouch : undefined}
+        onPointerEnter={media ? event => {
+          if (event.pointerType === 'mouse' && !other.disabled) controller.mouseEnter(media);
+        } : undefined}
+        onPointerLeave={media ? event => {
+          if (event.pointerType === 'mouse') controller.mouseLeave(media);
+        } : undefined}
         onPointerCancel={event => {
           touchPressHandlers.onPointerCancel(event);
-          cancelTouch();
+          cancelGesture();
         }}
         {...other}
       >
@@ -144,7 +211,9 @@ const Tile = props => {
             />
           </svg>
         )}
-        {children}
+        {player && tileId ? (
+          <AnimatedTileContext.Provider value={playback}>{children}</AnimatedTileContext.Provider>
+        ) : children}
       </button>
     </Scannable>
   );

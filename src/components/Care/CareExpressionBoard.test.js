@@ -1,5 +1,6 @@
 import React from 'react';
 import { mount } from 'enzyme';
+import { act } from 'react-dom/test-utils';
 import CareExpressionBoard from './CareExpressionBoard';
 import { recordPictogramUsage } from '../../common/communicationSupport/pictogramOrdering';
 
@@ -157,10 +158,31 @@ test('keeps the text directory closed and preserves folder ancestry and output',
   wrapper.unmount();
 });
 
-test('native output restores original repeated pictures and negation, scoped to this expression', () => {
+test('native output restores original repeated pictures and negation, scoped to this expression', async () => {
   const cards = ['不', '要', '水', '水'].map((label, i) => ({ id: String(i), label, image: '/' + i + '.svg' }));
   const apply = jest.fn();
-  const wrapper = mount(<CareExpressionBoard boards={[]} output={cards} onApplyOutput={apply} />);
+  const fetchBefore = global.fetch;
+  const svg = require('fs').readFileSync(
+    require('path').resolve(__dirname, '../../../public/symbols/tuyujia/want.svg'),
+    'utf8'
+  );
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    blob: async () => ({
+      type: 'image/svg+xml',
+      arrayBuffer: async () => Uint8Array.from(svg, char => char.charCodeAt(0)).buffer,
+      text: async () => svg
+    })
+  }));
+  let wrapper;
+  try {
+    await act(async () => {
+      wrapper = mount(<CareExpressionBoard boards={[]} output={cards} onApplyOutput={apply} />);
+    });
+    wrapper.update();
+  } finally {
+    global.fetch = fetchBefore;
+  }
   const button = label => wrapper.find('button').filterWhere(node => node.text() === label);
   expect(wrapper.find('[role="listitem"] img').map(node => node.prop('src'))).toEqual(cards.map(c => c.image));
   button('撤回最后一张').simulate('click');

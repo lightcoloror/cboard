@@ -1097,7 +1097,8 @@ describe('Board accessibility settings', () => {
       touchRelease: false,
       leftHanded: false,
       beginnerMask: false,
-      keepScreenAwake: true
+      keepScreenAwake: true,
+      animatedTilesStill: false
     });
     expect(wrapper.find('.Board--leftHanded')).toHaveLength(0);
     expect(keys(gridChildren(wrapper))).toEqual(tiles.map(tile => tile.id));
@@ -1138,13 +1139,14 @@ describe('Board accessibility settings', () => {
     drawer.unmount();
 
     const page = mount(<DeviceSettings />);
-    page.find('select').simulate('change', { target: { value: '450' } });
+    page.find('select').at(0).simulate('change', { target: { value: '450' } });
+    page.find('select').at(1).simulate('change', { target: { value: 'still' } });
     page.find('input').at(1).simulate('change', { target: { checked: true } });
     page.find('input').last().simulate('change', { target: { checked: false } });
     page.unmount();
     const board = render();
     expect(board.find(BoardMenuDrawer).prop('accessibility')).toMatchObject({
-      tapDedupMs: 450, leftHanded: true, keepScreenAwake: false
+      tapDedupMs: 450, leftHanded: true, keepScreenAwake: false, animatedTilesStill: true
     });
     board.unmount();
   });
@@ -1155,7 +1157,7 @@ describe('Board accessibility settings', () => {
       accessibility={{tapDedupMs:350,touchRelease:false,leftHanded:false,beginnerMask:false,keepScreenAwake:true}}
       onAccessibilityChange={onAccessibilityChange} />);
     const settings = drawer.find('fieldset.BoardAccessibilitySettings');
-    const levels = settings.find('select');
+    const levels = settings.find('select').at(0);
     expect(levels.prop('value')).toBe(350);
     expect(levels.find('option').map(option => option.prop('value'))).toEqual([
       0,
@@ -1303,7 +1305,8 @@ describe('Board accessibility settings', () => {
       touchRelease: true,
       leftHanded: true,
       beginnerMask: true,
-      keepScreenAwake: true
+      keepScreenAwake: true,
+      animatedTilesStill: false
     });
     setAccessibility(restored, 'leftHanded', false);
     expect(restored.find('.Board--leftHanded')).toHaveLength(0);

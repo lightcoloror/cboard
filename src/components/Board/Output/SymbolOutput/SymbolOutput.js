@@ -18,6 +18,8 @@ import UndoIcon from '@material-ui/icons/Undo';
 import { Scannable } from 'react-scannable';
 
 import Symbol from '../../Symbol';
+import useAnimatedTileMedia from '../../animatedTileMedia';
+import useAccountMediaSource from '../../useAccountMediaSource';
 import ExpressImeIcon from '../../ExpressImeIcons';
 import BackspaceButton from './BackspaceButton';
 import ClearButton from './ClearButton';
@@ -34,6 +36,13 @@ import './SymbolOutput.css';
 import { injectIntl } from 'react-intl';
 
 const TOKEN_POPOVER_CLOSE_MS = 200;
+
+function TokenPopoverImage({ symbol }) {
+  const source = useAccountMediaSource(symbol.image);
+  const media = useAnimatedTileMedia(source, symbol.mediaType);
+  const image = media.fixed || media.source;
+  return image ? <img src={image} alt="" /> : null;
+}
 
 function prefersReducedMotion() {
   return Boolean(
@@ -927,7 +936,7 @@ class SymbolOutput extends PureComponent {
           >
             <span className="SymbolOutput__tokenPopInfo">
               {displayPopoverSymbol.image ? (
-                <img src={displayPopoverSymbol.image} alt="" />
+                <TokenPopoverImage symbol={displayPopoverSymbol} />
               ) : (
                 <ExpressImeIcon kind="textCard" size={24} />
               )}

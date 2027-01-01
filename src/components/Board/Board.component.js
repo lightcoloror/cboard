@@ -93,6 +93,7 @@ import {
   RELEASE_HOLD_MS,
   saveBoardAccessibility
 } from './boardAccessibility';
+import AnimatedTilePlayback from './AnimatedTilePlayback';
 import { refreshRelease } from '../Settings/Tuyujia/releaseChannel';
 import {
   checkForServiceWorkerUpdate,
@@ -1481,6 +1482,7 @@ export class Board extends Component {
   };
 
   moveBoardSwipe = event => {
+    if (event.defaultPrevented) return;
     if (this.tileRelease && this.moveTileRelease(event)) return;
     const { touches } = event;
     const swipe = this.boardSwipe;
@@ -3312,6 +3314,7 @@ export class Board extends Component {
         <div key={tile.id}>
           <Tile
             aria-label={tile.label}
+            data-tile-id={tile.id}
             className={tile.id === guideId ? 'Tile--guide' : undefined}
             backgroundColor={tileBackgroundColor}
             dark={this.props.displaySettings?.darkThemeActive}
@@ -3394,6 +3397,7 @@ export class Board extends Component {
         borderColor={tile.borderColor}
         variant={variant}
         aria-label={tile.label}
+        data-tile-id={tile.id}
         className={tile.id === guideId ? 'Tile--guide' : undefined}
         touchRelease={this.usesTileRelease()}
         onClick={e => {
@@ -4375,6 +4379,15 @@ export class Board extends Component {
                   }
                   ref={this.boardContainerRef}
                 >
+                  <AnimatedTilePlayback
+                    key={JSON.stringify([board.id, this.state.dTab,
+                      this.props.personalImageIdentity?.patientId,
+                      this.props.personalImageIdentity?.workspaceId])}
+                    blocked={isSelecting || isSaving || this.isAnyOverlayLocked() ||
+                      this.state.dTab !== 'keyboard'}
+                    still={this.state.boardAccessibility.animatedTilesStill}
+                    onPreview={this.cancelBoardSwipe}
+                  >
                   {!board.isFixed &&
                     (tiles.length ? (
                       <Grid
@@ -4417,6 +4430,7 @@ export class Board extends Component {
                     />
                   )}
 
+                  </AnimatedTilePlayback>
                   <EditGridButtons
                     active={
                       isFixedBoard && isSelecting && !isSaving ? true : false

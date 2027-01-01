@@ -1,0 +1,53 @@
+.AnimatedTilePreview {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 1450;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: min(172px, calc(100vw - 16px));
+  padding: 12px;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border: 1px solid #d5e5df;
+  border-radius: 20px;
+  background: #fff;
+  color: #213f37;
+  box-shadow: 0 8px 26px rgba(24, 57, 48, .22);
+  transition: transform 120ms ease-out;
+}
+
+.AnimatedTilePreview img {
+  width: 100%;
+  height: min(116px, 28vh);
+  object-fit: contain;
+}
+
+.AnimatedTilePreview strong {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.Tile[data-animated-tile] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.Symbol__motionBadge {
+  position: absolute;
+  inset: 3px 4px auto auto;
+  color: #315850;
+  background: rgba(255, 255, 255, .85);
+  border-radius: 3px;
+  padding-inline: 2px;
+  font-size: 9px;
+  line-height: 1.2;
+  pointer-events: none;
+}

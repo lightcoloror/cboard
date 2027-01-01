@@ -6,7 +6,8 @@ export const DEFAULT_BOARD_ACCESSIBILITY = Object.freeze({
   touchRelease: false,
   leftHanded: false,
   beginnerMask: false,
-  keepScreenAwake: true
+  keepScreenAwake: true,
+  animatedTilesStill: false
 });
 
 export function loadBoardAccessibility() {
@@ -18,7 +19,8 @@ export function loadBoardAccessibility() {
       touchRelease: saved?.touchRelease === true,
       leftHanded: saved?.leftHanded === true,
       beginnerMask: saved?.beginnerMask === true,
-      keepScreenAwake: saved?.keepScreenAwake !== false
+      keepScreenAwake: saved?.keepScreenAwake !== false,
+      animatedTilesStill: saved?.animatedTilesStill === true
     };
   } catch (_) {
     return { ...DEFAULT_BOARD_ACCESSIBILITY };

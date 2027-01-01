@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useContext } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { isCordova } from '../../../cordova-util';
@@ -9,10 +9,11 @@ import { LABEL_POSITION_BELOW } from '../../Settings/Display/Display.constants';
 import './Symbol.css';
 import { Typography } from '@material-ui/core';
 import { getArasaacDB } from '../../../idb/arasaac/arasaacdb';
-import useMediaQuery from '@material-ui/core/useMediaQuery';
 import LocalSnapshotImage from '../CommunicationSupport/LocalSnapshotImage.component';
 import ExpressImeIcon from '../ExpressImeIcons';
 import useAccountMediaSource from '../useAccountMediaSource';
+import { AnimatedTileContext } from '../AnimatedTilePlayback';
+import useAnimatedTileMedia from '../animatedTileMedia';
 
 const propTypes = {
   /**
@@ -146,24 +147,17 @@ function Symbol(props) {
   const visualSrc = useAccountMediaSource(src, !localOnly);
   const videoSrc = useAccountMediaSource(video ? formatSrc(video) : '',
     !localOnly && mediaType === 'video' && (videoAutoPlay || videoControls));
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const isAnimated = mediaType === 'gif' || /^data:image\/gif;/i.test(image || '');
-  const stillCanvas = useRef(null);
-
+  const animatedTile = useContext(AnimatedTileContext);
+  const registerMedia = animatedTile?.registerMedia;
+  const embeddedLocal = localOnly && /^data:image\//i.test(image || '');
+  const media = useAnimatedTileMedia(localOnly && !embeddedLocal ? null : visualSrc, mediaType);
+  const { animated, source, fixed } = media;
+  const labelText = typeof label === 'string' ? label : '';
   useEffect(() => {
-    const canvas = stillCanvas.current;
-    if (!canvas || !visualSrc) return;
-    const frame = new Image();
-    frame.onload = () => {
-      // A single draw snapshots the current frame without a playback loop.
-      const scale = Math.min(1, 800 / Math.max(frame.naturalWidth, frame.naturalHeight));
-      canvas.width = Math.max(1, Math.round(frame.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(frame.naturalHeight * scale));
-      canvas.getContext('2d')?.drawImage(frame, 0, 0, canvas.width, canvas.height);
-    };
-    frame.src = visualSrc;
-    return () => { frame.onload = null; };
-  }, [reduceMotion, isAnimated, visualSrc]);
+    if (animated && registerMedia) return registerMedia({ source, label: labelText });
+  }, [animated, labelText, registerMedia, source]);
+  const playing = animated && animatedTile?.playing;
+  const displayedImage = animated && !playing ? fixed : source;
 
   const shouldRenderVideo =
     mediaType === 'video' && videoSrc && (videoAutoPlay || videoControls);
@@ -216,15 +210,11 @@ function Symbol(props) {
             poster={visualSrc}
             src={videoSrc}
           />
-        ) : reduceMotion && isAnimated && (!localOnly || /^data:image\//i.test(image || '')) ? (
-          <canvas className="Symbol__image" ref={stillCanvas} role="img"
-            aria-label={typeof label === 'string' ? label : undefined}
-          />
-        ) : localOnly ? (
+        ) : localOnly && !animated && !embeddedLocal ? (
           <LocalSnapshotImage
             className="Symbol__image"
             src={image}
-            allowEmbeddedSvg={isAnimated}
+            allowEmbeddedSvg={mediaType === 'gif'}
             alt={typeof label === 'string' ? label : ''}
             fallback={localImageFallback || (
               <span className="Symbol__fallback" role="status">
@@ -238,12 +228,15 @@ function Symbol(props) {
             )}
           />
         ) : (
-          visualSrc && <img className="Symbol__image" src={visualSrc} alt=""
-            style={failedSource === visualSrc ? { display: 'none' } : undefined}
+          displayedImage && <img key={displayedImage} className="Symbol__image" src={displayedImage} alt=""
+            data-tile-playing={playing ? '' : undefined}
+            style={failedSource === displayedImage ? { display: 'none' } : undefined}
             onLoad={() => setFailedSource('')}
-            onError={() => setFailedSource(visualSrc)} />
+            onError={() => setFailedSource(displayedImage)} />
         )}
-        {!shouldRenderVideo && !localOnly && (!visualSrc || failedSource === visualSrc) && (
+        {animated && registerMedia && !playing && <span aria-hidden="true" className="Symbol__motionBadge">▶</span>}
+        {!shouldRenderVideo && (!localOnly || embeddedLocal) &&
+          (!visualSrc || media.unavailable || (displayedImage && failedSource === displayedImage)) && (
           <span className="Symbol__fallback" role="status">
             <ExpressImeIcon kind="textCard" size={24} />
             <span>
