@@ -19,7 +19,8 @@ export function PatientVisualIcon({ kind, size = 20, className = '' }) {
   };
 
   if (Object.prototype.hasOwnProperty.call(patientScenes, kind)) {
-    return <svg {...common} viewBox="0 0 48 48" fill="none" stroke="#283d37"
+    return <svg {...common} viewBox={kind === 'breath' ? '0 0 128 128' : '0 0 48 48'}
+      fill="none" stroke="#283d37"
       strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       {patientScenes[kind]}
     </svg>;

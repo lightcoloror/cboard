@@ -33,8 +33,10 @@ export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = fal
       tr { break-inside:avoid }
       td { border:1px solid #444; padding:1mm; text-align:center; overflow-wrap:anywhere }
       img { display:block; width:100%; height:24mm; object-fit:contain }
+      .emergency-help-image { box-sizing:border-box; padding:2mm }
       footer { display:flex; align-items:center; margin-top:4mm; justify-content:space-between }
       footer img { width:29mm; height:29mm }
+      .emergency-disclaimer { margin:4mm 0 0; color:#111; font-size:12pt; font-weight:600 }
     `;
     doc.head.appendChild(style);
     for (const board of boards) {
@@ -57,6 +59,7 @@ export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = fal
           cell.textContent = tile.label || (tile.labelKey && intl.formatMessage({ id: tile.labelKey })) || '';
           if (!tile.image) return;
           const img = doc.createElement('img');
+          if (emergencySheet && tile.id === 'help') img.className = 'emergency-help-image';
           cell.prepend(img);
           img.src = await localPicture(tile.image);
           if (img.src.startsWith('blob:') && img.src !== tile.image) urls.push(img.src);
@@ -75,6 +78,9 @@ export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = fal
         await image.decode();
         link.appendChild(doc.createElement('span')).textContent = image.alt;
       }
+      const disclaimer = doc.body.appendChild(doc.createElement('p'));
+      disclaimer.className = 'emergency-disclaimer';
+      disclaimer.textContent = '本工具仅作辅助沟通，不替代医疗诊断或急救，危急请立即拨打 120';
     }
     const target = frame.contentWindow;
     target.addEventListener('afterprint', cleanup, { once: true });

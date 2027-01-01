@@ -39,8 +39,25 @@ export const patientScenes = {
     <path d="M5 25h13m-9-13h4m7 8h21" stroke="#12497a" /></>,
   family: people,
   callFamily: <>{people}{signal}</>,
-  breath: <><path d="M23 5v15m2-15v15M23 18C12 8 6 17 4 32c-1 10 13 9 18 4V23m3-5c11-10 17-1 19 14 1 10-13 9-18 4V23"
-    fill="#fee2e2" /><path d="M9 34l6-11h7l5 7 5-5h7" stroke="#b91c1c" strokeWidth="3" /></>,
+  breath: <>
+    <g stroke="#1A1A1A" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round">
+      <path fill="#E9A34D" d="M13 110c1-23 12-36 31-41h25c19 4 31 19 32 41-11 5-28 7-44 7s-33-2-44-7Z"/>
+      <path fill="#FFD0A3" d="M44 57h23v13c0 5-5 10-11 10s-12-4-12-10Z"/>
+      <path fill="#FFD0A3" d="M35 32c1-13 11-21 24-20 15 1 25 11 24 25l-1 5 5 6c2 3 0 5-4 5-2 11-11 18-22 18-12 0-20-8-23-18-11 0-12-13-4-15Z"/>
+      <path fill="#54352C" d="M34 39c-5-10-2-22 6-27 8-5 20-5 26-1 9 0 16 6 17 15-9 2-17-2-24-7-4 8-11 12-20 14l-1 8Z"/>
+      <path fill="none" d="m53 31 9 4m10 1 7-3m-24 9 6 1m11 0 5-1"/>
+      <path fill="#713029" strokeWidth="3.5" d="M65 49c5-3 10 0 10 5 0 5-3 9-7 8s-6-9-3-13Z"/>
+      <path fill="#FFD0A3" d="M27 85c5-6 13-11 21-15l4-6c1-3 5-3 6 0l-1 4 5-3c4-2 7 2 4 5l-7 5c0 4-3 8-8 10l-15 11Z"/>
+      <path fill="#E9A34D" d="M18 91l12-10 11 15-11 10"/>
+      <path fill="#FFD0A3" d="M87 89 71 84c-4-2-6 2-3 5l5 3-13-2c-4-1-6 4-2 6 6 4 13 7 22 8l6 3 9-13Z"/>
+      <path fill="#E9A34D" d="m96 88-9 2-8 15 9 7c4 1 8 0 12-2"/>
+    </g>
+    <g fill="none" stroke="#B83232" strokeWidth="3.5" strokeLinecap="round">
+      <path d="m94 45 5-3m6-3 4-2"/>
+      <path d="m94 54 6 0m6 0 5 0"/>
+      <path d="m94 63 5 3m6 3 4 2"/>
+    </g>
+  </>,
   explain: <>{people}{question}<path d="M4 7h16" stroke="#146152" strokeDasharray="2 4" /></>,
   question: <><path d="M24 5c-11 0-19 7-19 16s8 15 15 15l8 7v-7c9-1 15-7 15-15S35 5 24 5z" fill="#edf4fb" />
     <path d="M18 17a6 6 0 1111 4c-2 2-5 2-5 6m0 5h.1" stroke="#12497a" strokeWidth="3" /></>,
