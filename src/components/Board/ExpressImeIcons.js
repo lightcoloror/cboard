@@ -1,9 +1,10 @@
 import ActionScene from './ActionScene';
+import { semanticPictogram } from '../../common/communicationSupport/semanticPictograms.cjs';
 import React from 'react';
 import PropTypes from 'prop-types';
 
 /**
- * Distinct semantic inline SVG icons for the Patient Expression IME UI.
+ * Interface icons for the Patient Expression IME UI.
  * All icons are aria-hidden decorative supplements paired with labels
  * (or sole visual cue on the 16% collapsed asymmetric switch segment).
  */
@@ -11,6 +12,9 @@ export default function ExpressImeIcon({ kind, className, size }) {
   const style = size
     ? { width: size, height: size, flex: `0 0 ${size}px` }
     : undefined;
+
+  const image = kind?.startsWith('passport') && semanticPictogram(kind);
+  if (image) return <img className={className} style={{ ...style, objectFit: 'contain' }} src={image} alt="" aria-hidden="true" />;
 
   switch (kind) {
     case 'menu':
@@ -1061,217 +1065,6 @@ export default function ExpressImeIcon({ kind, className, size }) {
             strokeWidth="3.4"
             strokeLinecap="round"
             strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'passportSlow':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 48 48"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle
-            cx="24"
-            cy="24"
-            r="17"
-            fill="#ffffff"
-            stroke="#1f2933"
-            strokeWidth="2.8"
-          />
-          <path
-            d="M24 14v10l7 5"
-            fill="none"
-            stroke="#1b5e3c"
-            strokeWidth="3.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'passportOneQuestion':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 48 48"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <rect
-            x="6"
-            y="8"
-            width="36"
-            height="26"
-            rx="8"
-            fill="#ffffff"
-            stroke="#1f2933"
-            strokeWidth="2.8"
-          />
-          <path
-            d="M16 34l-3 7 9-7"
-            fill="#ffffff"
-            stroke="#1f2933"
-            strokeWidth="2.8"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M20 16l3.5-2.2V28"
-            fill="none"
-            stroke="#b45309"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M30 16.5a3.2 3.2 0 0 1 6.2 1c0 2-3 2.6-3 4.5"
-            fill="none"
-            stroke="#1f2933"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-          <circle cx="33.2" cy="26.8" r="1.7" fill="#1f2933" />
-        </svg>
-      );
-    case 'passportPointCard':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 48 48"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <rect
-            x="8"
-            y="6"
-            width="26"
-            height="22"
-            rx="4"
-            fill="#ffffff"
-            stroke="#1f2933"
-            strokeWidth="2.8"
-          />
-          <circle
-            cx="16"
-            cy="14"
-            r="3"
-            fill="#fce4f0"
-            stroke="#9d174d"
-            strokeWidth="2.2"
-          />
-          <path
-            d="M11 24l6-6 5 4 4-3 5 5"
-            fill="none"
-            stroke="#1f2933"
-            strokeWidth="2.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M26 24v12c0 3 2 5 5 5h5c3 0 5-2 5-5v-6a2.5 2.5 0 0 0-5 0v-2a2.5 2.5 0 0 0-5 0v-4a2.5 2.5 0 0 0-5 0Z"
-            fill="#fde8d0"
-            stroke="#1f2933"
-            strokeWidth="2.6"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'passportConfirm':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 48 48"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path
-            d="M37 22a13 13 0 0 0-22.4-9L11 16.5M11 10v7h7"
-            fill="none"
-            stroke="#5b21b6"
-            strokeWidth="3.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M11 26a13 13 0 0 0 22.4 9L37 31.5M37 38v-7h-7"
-            fill="none"
-            stroke="#1f2933"
-            strokeWidth="3.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="m19 24.5 3.6 3.6 7-7.4"
-            fill="none"
-            stroke="#1b5e3c"
-            strokeWidth="3.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'passportWrite':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 48 48"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <rect
-            x="8"
-            y="8"
-            width="24"
-            height="32"
-            rx="4"
-            fill="#ffffff"
-            stroke="#1f2933"
-            strokeWidth="2.8"
-          />
-          <path
-            d="M13 17h14M13 25h10"
-            fill="none"
-            stroke="#1f2933"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-          <path
-            d="M28 33l10-14 4 3-10 14-5 1 1-4Z"
-            fill="#faf3c0"
-            stroke="#1f2933"
-            strokeWidth="2.6"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'passportQuiet':
-      return (
-        <svg
-          className={className}
-          style={style}
-          viewBox="0 0 48 48"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle
-            cx="24"
-            cy="24"
-            r="17"
-            fill="#ffffff"
-            stroke="#1f2933"
-            strokeWidth="2.8"
-          />
-          <path
-            d="M24 14v20M17 19v10M31 20v8"
-            fill="none"
-            stroke="#1a4f8a"
-            strokeWidth="3.2"
-            strokeLinecap="round"
           />
         </svg>
       );

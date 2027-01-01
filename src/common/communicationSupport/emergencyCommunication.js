@@ -10,6 +10,7 @@ export const EMERGENCY_CUSTOM_SLOT_MAX_LENGTH = 40;
 export const FIXED_EMERGENCY_COMMUNICATION_PHRASES = Object.freeze([
   Object.freeze({
     id: 'breath',
+    image: pictograms.breath,
     label: '呼吸困难',
     text: '我呼吸困难',
     tone: 'critical'
@@ -71,6 +72,7 @@ export const EMERGENCY_CUSTOM_SLOT_PRESETS = Object.freeze({
     title: '居家预设',
     label: '快打 120',
     text: '快打 120，请帮我叫救护车',
+    image: pictograms.custom,
     tone: 'need'
   }),
   hospital: Object.freeze({
@@ -171,6 +173,7 @@ export function buildEmergencyCustomPhrase(slot = loadEmergencyCustomSlot()) {
   const preset = EMERGENCY_CUSTOM_SLOT_PRESETS.home;
   return Object.freeze({
     id: EMERGENCY_CUSTOM_SLOT_ID,
+    image: preset.image,
     label: preset.label,
     text: preset.text,
     tone: preset.tone,

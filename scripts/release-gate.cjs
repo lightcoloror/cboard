@@ -25,6 +25,7 @@ const betaTests = [
   'src/components/Board/CommunicationSupport/WeChatGuidance.test.js',
   'src/components/Board/CommunicationSupport/ProgressiveActionIcon.test.js',
   'src/common/communicationSupport/emergencyCommunication.test.js',
+  'src/common/communicationSupport/visualInventoryGate.test.js',
   'src/components/Board/CommunicationSupport/EmergencyCommunicationDialog.component.test.js',
   'src/components/Settings/EmergencyCustomSlotSettings.component.test.js',
   'src/components/Settings/Tuyujia/ReleaseChannel.component.test.js'

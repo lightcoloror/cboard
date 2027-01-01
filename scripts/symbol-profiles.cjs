@@ -15,6 +15,8 @@ const vocabulary = require(base + 'mulberryVocabulary.json');
 const indexReview = require(base + 'mulberryIndexReview.json');
 const direct = require(base + 'directCardEnglish.json');
 const updates = require(base + 'reviewedPictureUpdates.json');
+const semanticPictograms = require(base + 'semanticPictograms.json');
+const emergencyPictograms = require(base + 'emergencyPictograms.json');
 const supplementalVectorSymbols = require(base + 'supplementalVectorSymbols.cjs');
 const zh = { ...require('../src/translations/zh-CN.json'),
   ...require('../src/translations/zh-CN.aac-review.json') };
@@ -22,6 +24,7 @@ const en = require('../src/translations/en-US.json');
 
 // Assets retained after replacement and library covers have no current tile.
 const retained = {
+  'arasaac/family.png': ['家人', 'family', 'people'],
   'arasaac/kids.png': ['孩子们', 'kids', 'pronouns'],
   'arasaac/whoever.png': ['任何人', 'whoever', 'pronouns'],
   'arasaac/reviewed-common/12252.png': ['帮忙', 'help', 'actions'],
@@ -186,6 +189,12 @@ function buildProfiles() {
     if (!asset) throw new Error('Missing bundled image: ' + image);
     const hint = getCboardCommunicationConceptProfile(labelKey, image) || {};
     const checked = evidence[image] || {};
+    const replacementDescriptions = {
+      '/symbols/arasaac/family.png': '数位成人和儿童组成的家庭。',
+      '/symbols/cboard/cboardRoot.png': '带三列两行图卡的蓝灰色图板缩略图。',
+      '/symbols/cboard/picseepal.png': '带四列两行图卡的薄荷色图板缩略图。',
+      '/symbols/tuyujia/call-family.svg': '家庭成员与旁边带呼叫提示线的手机。'
+    };
     const isIndex = boardId === 'mulberry-index';
     const file = image.split('/').pop();
     const rule = asset.library === 'mulberry' ? vocabulary.entries[file] : null;
@@ -201,7 +210,7 @@ function buildProfiles() {
       (tile.loadBoard ? 'navigation' : boardCategory);
     const synonymList = v => Array.isArray(v) ? v : String(v || '').split(/[,，]/);
     const record = createSemanticRecord({
-      visualDescription: asset.visualDescription,
+      visualDescription: asset.visualDescription || replacementDescriptions[image],
       ...checked, source, category,
       zh: checked.zh || tile.label || indexRule?.zh || hint.label || zh[labelKey],
       en: checked.en || tile.english || direct[tile.label] || indexRule?.en || en[labelKey],
@@ -244,14 +253,23 @@ function buildProfiles() {
     if (image) add({ image, id, label: zh, english: en, communicationCategory: category,
       communicationSynonyms: terms }, 'supplemental');
   }
+  for (const [kind, { image, zh, en, category }] of Object.entries(semanticPictograms)) {
+    const url = image || emergencyPictograms[kind];
+    const asset = profiles.get(url);
+    if (!asset) throw new Error('Missing semantic pictogram: ' + kind);
+    if (!asset.senses.length) {
+      asset.visualDescription = semanticPictograms[kind].visualDescription;
+      add({ image: url, id: kind, label: zh, english: en, communicationCategory: category }, 'retained');
+    }
+  }
   for (const asset of profiles.values()) {
     asset.multipleLabels = new Set(asset.senses.map(s => s.labels.zh)).size > 1;
     if (!asset.senses.length) throw new Error('Uncatalogued asset: ' + asset.image);
     const modelReview = modelReviews[asset.image];
     const finalReview = finalReviews[asset.image];
     const alternateDigest = alternateDigests.get(asset.image);
-    if (modelReview) attachModelReview(asset, modelReview, finalReview, alternateDigest);
-    if (finalReview) attachFinalReview(asset, finalReview, alternateDigest);
+    if (modelReview && !modelReview.supersededBy) attachModelReview(asset, modelReview, finalReview, alternateDigest);
+    if (finalReview && !finalReview.supersededBy) attachFinalReview(asset, finalReview, alternateDigest);
   }
   const assets = [...profiles.values()];
   const summary = {

@@ -139,14 +139,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 21 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 22 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(21);
+  expect(rootConfig.version).toBe(22);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -168,7 +168,12 @@ test('v18 upgrades the stock templates to the shipped categories and fixed grid'
   expect(JSON.stringify(original)).toBe(snapshot);
   expect(boardMigrations[18](result)).toBe(result);
   const migratedToV19 = await rootConfig.migrate(original, 19);
-  expect(migratedToV19.board.boards).toEqual(latest);
+  expect(migratedToV19.board.boards).toEqual(defaultsBeforeGalleryV19(latest, '/symbols/arasaac/family.png'));
+  const migratedToV22 = await rootConfig.migrate(original, 22);
+  const tileImages = snapshot => snapshot.board.boards.flatMap(board => board.tiles)
+    .filter(tile => /pi-(?:home|quick)-call-family/.test(tile?.id))
+    .map(tile => tile.image);
+  expect(tileImages(migratedToV22)).toEqual(Array(2).fill('/symbols/tuyujia/call-family.svg'));
 });
 
 test('v18 preserves edited cards, personal photos, intentional duplicates and deletions', () => {

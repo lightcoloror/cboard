@@ -192,9 +192,9 @@
   "/symbols/tuyujia/pain-general.svg": {
     "zh": "我这里疼",
     "en": "general pain",
-    "visualDescription": "双手自然下垂的中性全身站立人物，外侧手臂旁有红色箭头指向通用痛感星芒，不指向胸口。",
+    "visualDescription": "皱眉闭眼咬牙的人按住对侧肩膀，肩外红色星芒提示疼痛。",
     "category": "medical",
-    "sha256": "22d7bf6ec35cd59177d0842939ff937923beaa80e28df62df21e38fdcbe2b50e"
+    "sha256": "579044a56f9dc025f137bd6d36b3ec27c9aa2551af969400a46d01064bc2f2d0"
   },
   "/symbols/tuyujia/drop-item.svg": {
     "zh": "掉了",

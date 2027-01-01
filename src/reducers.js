@@ -26,6 +26,7 @@ import {
   defaultsBeforeGalleryV19,
   migrateDefaultGalleryV18,
   migrateDefaultGalleryV19,
+  V19_CALL_FAMILY_IMAGE,
   migrateDefaultGalleryV20,
   migrateDefaultGalleryV21,
   defaultsBeforeWave27g,
@@ -180,6 +181,7 @@ export function createOrderedStorage(backend) {
 }
 
 const galleryDefaults = [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal];
+const galleryDefaultsV19 = defaultsBeforeGalleryV19(galleryDefaults, V19_CALL_FAMILY_IMAGE);
 const galleryDefaultsV18 = defaultsBeforeGalleryV19(galleryDefaults);
 const advancedDefaultsV18 = defaultsBeforeGalleryV19(DEFAULT_BOARDS.advanced);
 const picSeePalDefaultsV18 = defaultsBeforeGalleryV19(DEFAULT_BOARDS.picSeePal);
@@ -281,9 +283,10 @@ export const boardMigrations = {
     ),
   17: state => migrateWave27gPictures(state, advancedDefaultsV17),
   18: state => migrateDefaultGalleryV18(state, galleryDefaultsV18),
-  19: state => migrateDefaultGalleryV19(state, galleryDefaults),
+  19: state => migrateDefaultGalleryV19(state, galleryDefaultsV19),
   20: state => migrateDefaultGalleryV20(state, galleryDefaults),
-  21: state => migrateDefaultGalleryV21(state)
+  21: state => migrateDefaultGalleryV21(state),
+  22: state => migrateDefaultGalleryV19(state, galleryDefaults, V19_CALL_FAMILY_IMAGE)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -320,7 +323,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 21,
+    version: 22,
     async migrate(state, version) {
       // redux-persist treats a fulfilled read as safe to write back, even for
       // valid JSON whose board slice cannot be used by the board reducer.

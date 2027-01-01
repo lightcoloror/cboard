@@ -39,7 +39,7 @@ function resolveParticipantCard(participant, items) {
     findMatchingItem(participant.localRef, items) ||
     findMatchingItem(participant.label, items);
   const fallbackImage =
-    participant.localRef === 'SELF' ? '/symbols/mulberry/i_,_me.svg' : null;
+    participant.localRef === 'SELF' ? '/symbols/arasaac/picinterpreter-care/6632.png' : null;
   return {
     label:
       (matched && (matched.originalToken || matched.label)) ||
@@ -201,7 +201,7 @@ export default function ClauseBoardRenderer({
                   <div className="ClauseBoardRenderer__transferCenter">
                     <LocalSnapshotImage allowPackaged fallback={<span aria-hidden="true" />}
                       className="ClauseBoardRenderer__arrowIcon"
-                      src={'/symbols/cboard/hand_over_right.svg'}
+                      src={'/symbols/tuyujia/hand-to-me.svg'}
                       alt=""
                     />
                     {centerItem?.image && !centerItem.textOnly ? (

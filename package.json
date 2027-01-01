@@ -164,6 +164,8 @@
     "build-cordova-debug": "craco build --verbose --cordova-debug",
     "predeploy": "yarn build && npm run verify:predeploy",
     "verify:render-overflow": "node scripts/check-render-overflow.cjs",
+    "verify:visual-inventory": "node scripts/verify-visual-inventory.cjs",
+    "visual:blind-grid": "node scripts/render-visual-blind-grid.cjs",
     "verify:predeploy": "node scripts/verify-predeploy.cjs",
     "deploy": "gh-pages -d build",
     "serve:offline-build": "node scripts/serve-offline-build.mjs",

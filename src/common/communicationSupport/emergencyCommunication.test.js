@@ -46,13 +46,13 @@ describe('emergency communication contract (9-grid 3x3)', () => {
     ).toBe(9);
   });
 
-  test('binds distinct, nonempty local files for pictured phrases and inline SVGs for breath and default custom slot', () => {
+  test('binds distinct, nonempty local files for all nine default phrases', () => {
     const images = EMERGENCY_COMMUNICATION_PHRASES.map(item => item.image).filter(
       Boolean
     );
-    expect(new Set(images).size).toBe(7);
-    expect(getEmergencyCommunicationPhrase('breath').image).toBeUndefined();
-    expect(getEmergencyCommunicationPhrase('custom').image).toBeUndefined();
+    expect(new Set(images).size).toBe(9);
+    expect(getEmergencyCommunicationPhrase('breath').image).toBe('/symbols/tuyujia/breathing-difficulty.svg');
+    expect(getEmergencyCommunicationPhrase('custom').image).toBe('/symbols/tuyujia/call-ambulance.svg');
     for (const image of images) {
       expect(image).toMatch(/^\/symbols\/[\w/-]+\.(?:png|svg)$/);
       const file = statSync(

@@ -284,7 +284,7 @@ test('gate ⑫ catches disabled v20 deduplication and bypassed AAC photo source 
   );
 });
 
-test('gate ⑬ catches missing emergency fallback SVG and hidden confused badge', () => {
+test('gate ⑬ catches missing emergency fallback asset and hidden confused badge', () => {
   const { checkP0WordlessBlindspotClosure } = require('./check-ui-regression-gate.cjs');
   const files = [
     'src/common/accountMedia.js',
@@ -296,7 +296,7 @@ test('gate ⑬ catches missing emergency fallback SVG and hidden confused badge'
     'src/components/Board/useAccountMediaSource.js',
     'src/components/Board/CommunicationSupport/QuickSuggestionTrack.js',
     'src/components/Board/CommunicationSupport/PatientPictogram.js',
-    'src/components/Board/CommunicationSupport/PatientScenes.js',
+    ...Object.values(require('../src/common/communicationSupport/emergencyPictograms.json')).map(image => 'public' + image),
     'src/components/Board/CommunicationSupport/PatientVisualIcons.js',
     'src/components/Board/CommunicationSupport/candidatePicturePreview.js',
     'src/components/Board/CommunicationSupport/ReceiverDisplay.component.js',
@@ -309,8 +309,8 @@ test('gate ⑬ catches missing emergency fallback SVG and hidden confused badge'
   withMutatedWorkspace(
     files,
     root =>
-      patchFile(root, 'src/components/Board/CommunicationSupport/PatientScenes.js', text =>
-        text.replace(/\bbreath:\s*<>/, 'removedBreath: <>')
+      patchFile(root, 'src/common/communicationSupport/emergencyPictograms.json', text =>
+        text.replace('/symbols/tuyujia/breathing-difficulty.svg', '/symbols/tuyujia/missing-breath.svg')
       ),
     root => assert.throws(() => checkP0WordlessBlindspotClosure(root), /红线⑬失败/)
   );

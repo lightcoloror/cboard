@@ -4,7 +4,7 @@
     "src/api/corePicSeePal.json"
   ],
   "exceptions": {
-    "/symbols/cboard/cboardRoot.png": "CBoard 图板预览截图，保留完整布局与底色。",
-    "/symbols/cboard/picseepal.png": "PicSeePal 图板预览截图，保留完整布局与底色。"
+    "/symbols/cboard/cboardRoot.png": "CBoard 无文字图板缩略图，保留卡格底色。",
+    "/symbols/cboard/picseepal.png": "PicSeePal 无文字图板缩略图，保留卡格底色。"
   }
 }

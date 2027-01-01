@@ -58,7 +58,7 @@ test('keeps index, navigation, use and test target separate', () => {
 
 test('model-only observations stay separate from previous target tests', () => {
   const reviewed = data.assets.filter(a => a.modelReview);
-  assert.equal(reviewed.length, Object.keys(require('./symbol-model-reviews.json')).length);
+  assert.equal(reviewed.length, Object.values(require('./symbol-model-reviews.json')).filter(review => !review.supersededBy).length);
   assert.equal(new Set(reviewed.map(a => a.modelReview.id)).size, reviewed.length);
   assert.equal(data.summary.withDescription, data.summary.files);
   for (const asset of reviewed) {

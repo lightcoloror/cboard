@@ -25,7 +25,7 @@ const cases = [
   ['洗脸', 'tuyujia-builtin-wash-face', '/symbols/picom/59359.png', '洗脸'],
   ['不舒服', 'pi-home-uncomfortable', `${care}/38481.png`, '我不舒服'],
   ['叫医生', 'pi-home-call-doctor', '/symbols/tuyujia/call-doctor.svg', '请叫医生'],
-  ['叫家人', 'pi-home-call-family', '/symbols/arasaac/family.png', '请叫家人'],
+  ['叫家人', 'pi-home-call-family', '/symbols/tuyujia/call-family.svg', '请叫家人'],
   ['护士', 'S1SiXR9TXcFZ', '/symbols/jellow/6308.png', '护士']
 ];
 

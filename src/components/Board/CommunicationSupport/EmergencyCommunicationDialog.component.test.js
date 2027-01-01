@@ -139,12 +139,13 @@ describe('EmergencyCommunicationDialog', () => {
         onConfirm={jest.fn()}
       />
     );
-    const drawings = EMERGENCY_COMMUNICATION_PHRASES.map(({ id, text }) => {
+    const fallbackImages = EMERGENCY_COMMUNICATION_PHRASES.map(({ id, text, image }) => {
       const card = () => wrapper.find(`button[data-emergency-phrase="${id}"]`);
       if (card().find('img').exists()) card().find('img').simulate('error');
-      const svg = card().find(`svg[data-patient-icon="${id}"]`);
-      expect(svg.exists()).toBe(true);
-      const html = svg.getDOMNode().innerHTML;
+      const fallback = card().find('img.CommunicationSupportPanel__emergencyFallbackIcon').prop('src');
+      expect(fallback).toMatch(/^data:image\/(svg\+xml|png);base64,/);
+      expect(fallback).toBe(global.__TYJ_EMERGENCY_FALLBACKS__[image]);
+      expect(card().find('img').first().prop('hidden')).toBe(true);
       card().simulate('click');
       const display = wrapper.find('.CommunicationSupportPanel__emergencyDisplay');
       expect(display.text()).toBe(text);
@@ -158,9 +159,9 @@ describe('EmergencyCommunicationDialog', () => {
       );
       expect(cards.filterWhere(tile => tile.prop('aria-pressed')).getDOMNode())
         .toBe(card().getDOMNode());
-      return html;
+      return fallback;
     });
-    expect(new Set(drawings).size).toBe(EMERGENCY_COMMUNICATION_PHRASES.length);
+    expect(new Set(fallbackImages).size).toBe(9);
     wrapper.unmount();
   });
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import PatientVisualIcon from './PatientVisualIcons';
 import pictureGroups from '../../../common/communicationSupport/patientSemanticPictures.json';
+import { semanticPictogram } from '../../../common/communicationSupport/semanticPictograms.cjs';
 import useAccountMediaSource from '../useAccountMediaSource';
 
 // Exact labels only. These display aids never become stored matches.
@@ -20,13 +21,15 @@ function PictogramSource({ image, label, kind, size = 44, className = '', render
   const [failed, setFailed] = useState([]);
   const fallback = kind || patientPictogramFor(label);
   const imageSource = useAccountMediaSource(image);
-  const src = [imageSource, fallback?.startsWith('/') && fallback]
+  const fallbackSource = fallback?.startsWith('/') ? fallback : semanticPictogram(fallback);
+  const src = [imageSource, fallbackSource, semanticPictogram('explain')]
     .find(url => url && !failed.includes(url));
-  const icon = fallback && !fallback.startsWith('/') ? fallback : 'explain';
+  const icon = fallback && !fallbackSource ? fallback : 'textCard';
   const visual = src ? (
-    <img key={src} className={className} src={src} alt="" width={size} height={size}
+    <img key={src} data-patient-icon={src === imageSource ? undefined :
+      src === fallbackSource ? fallback : 'explain'} className={className} src={src} alt="" width={size} height={size}
       style={{ objectFit: 'contain' }} draggable={false}
       onError={() => setFailed(current => [...current, src])} />
   ) : <PatientVisualIcon kind={icon} size={size} className={className} />;
-  return render ? render(visual, !src && icon === 'explain') : visual;
+  return render ? render(visual, !src || (src !== imageSource && src !== fallbackSource)) : visual;
 }

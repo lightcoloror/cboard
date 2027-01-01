@@ -3,8 +3,10 @@
   "pain": "/symbols/tuyujia/pain-general.svg",
   "doctor": "/symbols/tuyujia/call-doctor.svg",
   "stop": "/symbols/tuyujia/clinic/clinic-pause.svg",
-  "callFamily": "/symbols/arasaac/family.png",
+  "callFamily": "/symbols/tuyujia/call-family.svg",
   "uncomfortable": "/symbols/arasaac/picinterpreter-care/38481.png",
   "scared": "/symbols/tuyujia/afraid.png",
-  "hospitalCustom": "/symbols/tuyujia/clinic/clinic-suction.svg"
+  "hospitalCustom": "/symbols/tuyujia/clinic/clinic-suction.svg",
+  "breath": "/symbols/tuyujia/breathing-difficulty.svg",
+  "custom": "/symbols/tuyujia/call-ambulance.svg"
 }

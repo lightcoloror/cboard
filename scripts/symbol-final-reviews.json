@@ -458,6 +458,7 @@
     ]
   },
   "/symbols/arasaac/family.png": {
+    "supersededBy": "sitewide-icon-inventory-20270101",
     "decision": "保留原义",
     "partition": "拟合并2552",
     "bucket": "拟合并·交叉通过",
@@ -3111,6 +3112,7 @@
     ]
   },
   "/symbols/cboard/cboardRoot.png": {
+    "supersededBy": "sitewide-icon-inventory-20270101",
     "decision": "保留原义",
     "partition": "拟合并2552",
     "bucket": "拟合并·前轮验收",
@@ -3238,6 +3240,7 @@
     ]
   },
   "/symbols/cboard/picseepal.png": {
+    "supersededBy": "sitewide-icon-inventory-20270101",
     "decision": "保留原义",
     "partition": "拟合并2552",
     "bucket": "拟合并·交叉通过",
@@ -62352,6 +62355,7 @@
     ]
   },
   "/symbols/tuyujia/pain-general.svg": {
+    "supersededBy": "sitewide-icon-inventory-20270101",
     "decision": "用户确认换图",
     "sha256": "22d7bf6ec35cd59177d0842939ff937923beaa80e28df62df21e38fdcbe2b50e",
     "visualDescription": "双手自然下垂的中性全身站立人物，外侧手臂旁有红色箭头指向通用痛感星芒，不指向胸口。",

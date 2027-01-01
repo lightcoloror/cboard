@@ -1,5 +1,7 @@
 const NodePolyfillPlugin = require('node-polyfill-webpack-plugin');
 const path = require('path');
+const webpack = require('webpack');
+const { readEmergencyFallbacks } = require('./scripts/emergency-image-fallbacks.cjs');
 
 module.exports = {
   webpack: {
@@ -22,6 +24,12 @@ module.exports = {
         include: path.resolve(__dirname, 'src'),
         type: 'javascript/auto'
       });
+
+      // The nine SOS cards must remain distinguishable if the asset request fails.
+      // Compile the existing public files into the app, without maintaining a second drawing.
+      webpackConfig.plugins.push(new webpack.DefinePlugin({
+        __TYJ_EMERGENCY_FALLBACKS__: JSON.stringify(readEmergencyFallbacks(__dirname))
+      }));
 
       if (env === 'production') {
         const html = webpackConfig.plugins.find(

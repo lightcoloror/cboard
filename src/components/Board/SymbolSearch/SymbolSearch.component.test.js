@@ -104,7 +104,7 @@ describe('SymbolSearch tests', () => {
     ['冰水', '冰水', '/symbols/tuyujia/ice-water.svg', 'tuyujia', 'ice-water'],
     ['不舒服', '我不舒服', '/symbols/arasaac/picinterpreter-care/38481.png', 'arasaac', '38481'],
     ['叫医生', '请叫医生', '/symbols/tuyujia/call-doctor.svg', 'tuyujia', 'call-doctor'],
-    ['叫家人', '请叫家人', '/symbols/arasaac/family.png', 'arasaac', 'family.png'],
+    ['叫家人', '请叫家人', '/symbols/tuyujia/call-family.svg', 'tuyujia', 'call-family'],
     ['护士', '护士', '/symbols/jellow/6308.png', 'globalsymbols', '6308'],
     ['再说一遍', '再说一次', '/symbols/tuyujia/say-it-again.svg', 'tuyujia', 'say-it-again'],
     ['递给我', '递给我', '/symbols/tuyujia/hand-to-me.svg', 'tuyujia', 'hand-to-me'],

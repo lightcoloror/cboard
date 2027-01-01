@@ -664,7 +664,7 @@ describe('patient collaboration home', () => {
       wrapper.update();
       expect(wrapper.find('svg.CareProfilePicture').exists()).toBe(true);
       const entries = wrapper.find('button.CareProfilePicker__entry');
-      expect(entries.map(entry => entry.find('svg').prop('data-patient-icon')))
+      expect(entries.map(entry => entry.find('[data-patient-icon]').prop('data-patient-icon')))
         .toEqual(['expressRole', 'receiveRole']);
     } finally {
       wrapper.unmount();

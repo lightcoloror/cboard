@@ -1310,48 +1310,20 @@ function checkP0WordlessBlindspotClosure(root = defaultRoot) {
     '红线⑬失败：FullScreenSentenceDialog 候选全屏未接入 candidatePicturePreview'
   );
 
-  // 5. 紧急求助各子项独立失载 SVG
+  // 5. 紧急求助各子项从单一真源取得独立失载图。
   const emergencyDialogJs = readUtf8(
     root,
     'src/components/Board/CommunicationSupport/EmergencyCommunicationDialog.component.js'
   );
   assert.match(
     emergencyDialogJs,
-    /<PatientVisualIcon\s+kind=\{phrase\.id\}\s+size=\{44\}/,
-    '红线⑬失败：紧急求助网格项未按 phrase.id 渲染独立失载 SVG'
+    /failedImages\[phrase\.image\][\s\S]{0,90}<img\s+src=\{__TYJ_EMERGENCY_FALLBACKS__\[phrase\.image\]\}/,
+    '红线⑬失败：紧急求助网格未按原图路径渲染独立失载图'
   );
-  const patientScenesJs = readUtf8(
-    root,
-    'src/components/Board/CommunicationSupport/PatientScenes.js'
+  assert.doesNotThrow(
+    () => require('./emergency-image-fallbacks.cjs').readEmergencyFallbacks(root),
+    '红线⑬失败：紧急求助失载图缺少有效的无字真源'
   );
-  const visualIconsJs = readUtf8(
-    root,
-    'src/components/Board/CommunicationSupport/PatientVisualIcons.js'
-  );
-  assert.doesNotMatch(
-    patientScenesJs,
-    /<(?:text|tspan)\b/i,
-    '红线⑬失败：PatientScenes 失载 SVG 禁含文字节点'
-  );
-  const emergencyIds = [
-    'breath',
-    'help',
-    'pain',
-    'doctor',
-    'stop',
-    'callFamily',
-    'uncomfortable',
-    'scared',
-    'custom'
-  ];
-  for (const id of emergencyIds) {
-    const inScenes = new RegExp(`\\b${id}\\s*:`).test(patientScenesJs);
-    const inIcons = new RegExp(`case\\s+['"]${id}['"]\\s*:`).test(visualIconsJs);
-    assert(
-      inScenes || inIcons,
-      `红线⑬失败：紧急求助子项 ${id} 缺少独立失载 SVG 定义`
-    );
-  }
 
   // 6. 逐图「不懂」标记常显
   assert.match(

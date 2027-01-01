@@ -17,9 +17,9 @@ test('quick chips keep the complete intrinsic picture box and use a family scene
       src: family.image, width: 40, height: 40, style: { objectFit: 'contain' }
     });
     chips().at(0).find('img').simulate('error');
-    expect(chips().at(0).find('svg[data-patient-icon="callFamily"]').prop('viewBox')).toBe('0 0 48 48');
+    expect(chips().at(0).find('img[data-patient-icon="callFamily"]').prop('src')).toBe('/symbols/tuyujia/call-family.svg');
     expect(chips().at(1).find('img').prop('src')).toBe('/symbols/mulberry/water.svg');
-    expect(chips().at(2).find('svg[data-patient-icon="callFamily"]').exists()).toBe(true);
+    expect(chips().at(2).find('img[data-patient-icon="callFamily"]').exists()).toBe(true);
     chips().at(0).simulate('click');
     expect(onSelect).toHaveBeenCalledWith(family);
   } finally {
@@ -31,12 +31,12 @@ test('unknown or unavailable words keep a partner-assistance visual', () => {
   const wrapper = mount(<PatientPictogram image="/bad.png" label="陌生专名" />);
   try {
     wrapper.find('img').simulate('error');
-    expect(wrapper.find('svg[data-patient-icon="explain"]').exists()).toBe(true);
+    expect(wrapper.find('img[data-patient-icon="explain"]').exists()).toBe(true);
     wrapper.setProps({ label: '水', image: undefined });
     wrapper.find('img').simulate('error');
-    expect(wrapper.find('svg[data-patient-icon="explain"]').exists()).toBe(true);
+    expect(wrapper.find('img[data-patient-icon="explain"]').exists()).toBe(true);
     wrapper.setProps({ label: '呼吸困难' });
-    expect(wrapper.find('svg[data-patient-icon="breath"]').exists()).toBe(true);
+    expect(wrapper.find('img[data-patient-icon="breath"]').exists()).toBe(true);
   } finally {
     wrapper.unmount();
   }

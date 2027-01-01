@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { patientScenes } from './PatientScenes';
+import { semanticPictogram } from '../../../common/communicationSupport/semanticPictograms.cjs';
 
 const BASE_PROPS = {
   'aria-hidden': 'true',
@@ -18,12 +18,10 @@ export function PatientVisualIcon({ kind, size = 20, className = '' }) {
     viewBox: '0 0 24 24'
   };
 
-  if (Object.prototype.hasOwnProperty.call(patientScenes, kind)) {
-    return <svg {...common} viewBox={kind === 'breath' ? '0 0 128 128' : '0 0 48 48'}
-      fill="none" stroke="#283d37"
-      strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      {patientScenes[kind]}
-    </svg>;
+  const image = semanticPictogram(kind);
+  if (image) {
+    return <img className={cls} data-patient-icon={kind} src={image} alt=""
+      aria-hidden="true" width={size} height={size} style={{ objectFit: 'contain' }} />;
   }
 
   switch (kind) {
@@ -254,72 +252,11 @@ export function PatientVisualIcon({ kind, size = 20, className = '' }) {
           />
         </svg>
       );
-    case 'yes':
-      return (
-        <svg {...common}>
-          <circle
-            cx="12"
-            cy="12"
-            r="9.5"
-            fill="currentColor"
-            opacity="0.16"
-            stroke="currentColor"
-            strokeWidth="2.2"
-          />
-          <path
-            d="M7.5 12.5l3 3 6-6.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'no':
-      return (
-        <svg {...common}>
-          <circle
-            cx="12"
-            cy="12"
-            r="9.5"
-            fill="#ffffff"
-            stroke="currentColor"
-            strokeWidth="2.2"
-          />
-          <path
-            d="M8.5 8.5l7 7M15.5 8.5l-7 7"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
     case 'swap':
       return (
         <svg {...common}>
           <path
             d="M5 9h12m0 0l-3-3m3 3l-3 3M19 15H7m0 0l3-3m-3 3l3 3"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'repeat':
-      return (
-        <svg {...common}>
-          <path
-            d="M6.5 12a5.5 5.5 0 019.6-3.7l1.4 1.4M17.5 12a5.5 5.5 0 01-9.6 3.7l-1.4-1.4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M17.5 6v4h-4M6.5 18v-4h4"
             fill="none"
             stroke="currentColor"
             strokeWidth="2.2"
@@ -338,65 +275,6 @@ export function PatientVisualIcon({ kind, size = 20, className = '' }) {
             strokeWidth="2.3"
             strokeLinecap="round"
             strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'gestureNod':
-      return (
-        <svg {...common}>
-          <circle
-            cx="12"
-            cy="11"
-            r="6"
-            fill="#e3f2ee"
-            stroke="#146152"
-            strokeWidth="1.9"
-          />
-          <path
-            d="M12 2v3M12 19v3M9.5 11.5l1.8 1.8 3.5-3.5"
-            fill="none"
-            stroke="#146152"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'gestureShake':
-      return (
-        <svg {...common}>
-          <circle
-            cx="12"
-            cy="12"
-            r="6"
-            fill="#fee2e2"
-            stroke="#b91c1c"
-            strokeWidth="1.9"
-          />
-          <path
-            d="M2 12h3M19 12h3M9.5 9.5l5 5M14.5 9.5l-5 5"
-            stroke="#b91c1c"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-    case 'gesturePoint':
-      return (
-        <svg {...common}>
-          <rect
-            x="3"
-            y="4"
-            width="11"
-            height="10"
-            rx="2.5"
-            fill="#edf4fb"
-            stroke="#12497a"
-            strokeWidth="1.8"
-          />
-          <path
-            d="M11 11v8l2-1.3 1.7 3 1.7-1-1.7-3 2.5-.5z"
-            fill="#12497a"
           />
         </svg>
       );

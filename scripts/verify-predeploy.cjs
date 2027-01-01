@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { checkVisualInventory } = require('./verify-visual-inventory.cjs');
 const { checkAssets } = require('./check-symbol-transparency.cjs');
 const { checkAacReadability, report } = require('./check-aac-readability.cjs');
 const { verifyUiRegressionGate } = require('./check-ui-regression-gate.cjs');
@@ -342,6 +343,7 @@ if (require.main === module) {
       checkBundledModules(JSON.parse(read(path.join(build, 'asset-manifest.json'))).files);
       return checkHtml(read(path.join(build, 'index.html')));
     }],
+    ['全站视觉资源盘点', () => checkVisualInventory(root)],
     ['② SVG 资产与登记', checkSvg],
     ['③ 语义及用药安全', checkSemantics],
     ['④ 崩溃自救与合规', checkRecovery],

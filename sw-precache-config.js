@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const boards = require('./src/api/boards.json');
 const emergencyPictograms = require('./src/common/communicationSupport/emergencyPictograms.json');
+const semanticPictograms = require('./src/common/communicationSupport/semanticPictograms.json');
 const patientSemanticPictures = require('./src/common/communicationSupport/patientSemanticPictures.json');
 const updates = require('./src/common/communicationSupport/reviewedPictureUpdates.json');
 const corePicSeePal = require('./src/api/corePicSeePal.json');
@@ -279,7 +280,8 @@ function createSwPrecacheConfig(options = {}) {
       ),
       ...Object.values(require('./src/common/communicationSupport/cueFinderLocationPictures.json'))
         .map(image => currentBuildPath + image),
-      ...Object.values(emergencyPictograms).map(
+      ...[...new Set([...Object.values(emergencyPictograms),
+        ...Object.values(semanticPictograms).map(card => card.image).filter(Boolean)])].map(
         image => `${currentBuildPath}${image}`
       ),
       ...patientSemanticPictures

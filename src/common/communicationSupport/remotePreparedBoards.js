@@ -403,7 +403,7 @@ export function createSimulatedHospitalPreparedBoard() {
         id: 'remote_hospital_blood_test',
         label: '抽血检查',
         vocalization: '要做抽血检查',
-        image: '/symbols/mulberry/hospital.svg'
+        image: '/symbols/tuyujia/hospital.svg'
       },
       {
         id: 'remote_hospital_pharmacy',

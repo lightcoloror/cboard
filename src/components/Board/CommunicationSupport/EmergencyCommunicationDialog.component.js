@@ -1,3 +1,4 @@
+/* global __TYJ_EMERGENCY_FALLBACKS__ */
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
@@ -82,9 +83,9 @@ export default function EmergencyCommunicationDialog({
     onClose();
   }
 
-  function markImageFailed(id) {
+  function markImageFailed(image) {
     setFailedImages(current =>
-      current[id] ? current : { ...current, [id]: true }
+      current[image] ? current : { ...current, [image]: true }
     );
   }
 
@@ -206,19 +207,23 @@ export default function EmergencyCommunicationDialog({
                   className="CommunicationSupportPanel__emergencyPictogram"
                   src={phrase.image}
                   alt=""
-                  hidden={Boolean(failedImages[phrase.id])}
+                  hidden={Boolean(failedImages[phrase.image])}
                   onError={event => {
                     if (event?.currentTarget) event.currentTarget.hidden = true;
-                    markImageFailed(phrase.id);
+                    markImageFailed(phrase.image);
                   }}
                 />
               )}
-              {(!phrase.image || failedImages[phrase.id]) && (
-                <PatientVisualIcon
-                  kind={phrase.id}
-                  size={44}
+              {phrase.image && failedImages[phrase.image] && (
+                <img
+                  src={__TYJ_EMERGENCY_FALLBACKS__[phrase.image]}
                   className="CommunicationSupportPanel__emergencyPictogram CommunicationSupportPanel__emergencyFallbackIcon"
+                  alt=""
                 />
+              )}
+              {!phrase.image && (
+                <PatientVisualIcon kind="textCard" size={44}
+                  className="CommunicationSupportPanel__emergencyPictogram" />
               )}
               <span className="CommunicationSupportPanel__emergencyPhraseLabel">
                 {phrase.label}

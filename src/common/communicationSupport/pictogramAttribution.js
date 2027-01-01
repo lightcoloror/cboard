@@ -1,4 +1,5 @@
 import supplementalVectorSymbols from './supplementalVectorSymbols.cjs';
+import { semanticPictogram, semanticPictograms } from './semanticPictograms.cjs';
 
 const PUBLIC_PICTOGRAM_PROVIDERS = new Set([
   'arasaac',
@@ -41,7 +42,12 @@ const TUYUJIA_BUNDLED_VECTOR_IDS = [
   'folder-supplement',
   'cold-water',
   'ice-water',
-  ...Object.keys(supplementalVectorSymbols)
+  ...Object.keys(supplementalVectorSymbols),
+  ...Object.keys(semanticPictograms).flatMap(kind => {
+    const image = semanticPictogram(kind);
+    const id = /^\/symbols\/tuyujia\/([^/]+)\.svg$/.exec(image)?.[1];
+    return id ? [id] : [];
+  })
 ];
 
 const TUYUJIA_CLINIC_VECTOR_IDS = [

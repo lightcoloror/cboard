@@ -5,6 +5,9 @@ import 'fake-indexeddb/auto';
 
 configure({ adapter: new Adapter() });
 
+global.__TYJ_EMERGENCY_FALLBACKS__ = require('../scripts/emergency-image-fallbacks.cjs')
+  .readEmergencyFallbacks(process.cwd());
+
 //window global object
 global.window = Object.create(window);
 

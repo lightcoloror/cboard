@@ -1,0 +1,226 @@
+{
+  "src/StartupLoading.js": {
+    "kind": "startup mark",
+    "hashes": [
+      "15507cbc5f9b5b58e44000a7d3e039ece316cb7ca2599ed0296651d006ee21a3"
+    ]
+  },
+  "src/api/communicationApi.test.js": {
+    "kind": "test fixture",
+    "hashes": [
+      "d4dc56669143034f31aa309635d4113d9ad76a02b1739da22c965ed2049be9e6"
+    ]
+  },
+  "src/common/communicationSupport/symbolTransparency.test.js": {
+    "kind": "test fixture",
+    "hashes": [
+      "665d98cd521ea0bd39dacaa1cf8fdeaf61c5085eb822d90c1df3c7e229fc7014"
+    ]
+  },
+  "src/components/Board/ActionScene.js": {
+    "kind": "interface",
+    "hashes": [
+      "4f504a6fdd8383efeb4d385333388c86fbf4166fa8ff5971c66cd189c339c970"
+    ]
+  },
+  "src/components/Board/ExpressImeIcons.js": {
+    "kind": "interface",
+    "hashes": [
+      "aa4928cddd957dd2c7c4f1876292e8b39b3f9473ed92605da31847580575b02a",
+      "68cf17be39194be6886e95898b50f1048dacb4bbfbf00242192f7228391bf1b0",
+      "451ae12b8f0a482ea50c7a2aca39eefc2df4a334e1bbd538ae29d0846f31d3a0",
+      "77699d99f49066932c534cbe04129b330af4ff5f38d1b48a834aaa7771a97cc7",
+      "daad7f575d160bdc508bbb66cf30e6ef6d21c3378b5b9502054db0ad18e5d9a5",
+      "a66c9a68051178d8ac1cb03e861494bac7718f228b3eea1fe687b8fe24a77043",
+      "b87bfea0037a622a5ae9f859db1af840611b3ff8513dba518f84c5dc30f13c99",
+      "4c8ef1418faa6b9c202e90e5cff5b0094a2856c61bfca3667e174e5d57509c4b",
+      "266c41feea3b7f133247f00bea2c4f48f7c0b4e5c028c0fa94d907962b33418c",
+      "13b76b2b056d2bd5df22e80d3d9c29c7173c411b376c23a02fde09bff15c9429",
+      "3aac9741272622dd78865a2e408a51f14416d67d3d1cb16761deaa8d8c93312e",
+      "57866ee5fb5282948747185df349b446b4f3dc606876d5f179a68c9d3107edab",
+      "75063fbfa0da8b0ce620bb2f410d4a1fbc2ab003c5ac135615866ef667ae9cde",
+      "bd9a183431cdcb6382302df8f917fe3d7304c5e98538db053e55ecbb22b2a7d2",
+      "cf3d40bb7354c28f70e757b8de5bce2cff4785cee40acc5e9cec9d3ab2b2cf00",
+      "52897a8c7f8bc8bf758a38682a4cfe4b2fad293aa07f8917908a73681e5b8ad6",
+      "25543e0369d904a825d718e230a22bf23b30c37581493fec074b552178cfd761",
+      "1f0992be07cb652726d57f503fbd71fdb93d8bb8100b28dc7c472ff43f119a73",
+      "f77ba00de3508bcbb64ee38b10a829a187838fca052a23114d88ea2e4e715a0c",
+      "bc3f05ddcb5575ef606aa33ad4701b698e0dc4837f0da3890c23f32796fb8bbb",
+      "068b4509a2db97f230ef5a11a4d3d3a4578c26bb5593f4f280438086cf95735c",
+      "ba54f61f524587672eb69791e56b4f8b40a504b6d216677dc31ee57d0f5e066b",
+      "47d3cd25b2ea3401bd0cfbba0b69356d393160941e72776e68c1ce34c7c50c10",
+      "2eede468d98accccd596a1417a1dc7f9069c51660a7028c4cabf36a9a8e8832e",
+      "f4c42ed4bc0135df3a9a791fcd6d3314f3cb76798c097c25e42d21f81942ae25",
+      "07f91a206706cda8a42352edf763be87ca5f898900dde5c5a0daea4e08bc5f4c",
+      "3babbe0473bb32b80c8375f4fe1c2b816ebc59fa0eaaed8cc841fcfb4b00ad34",
+      "7653aaa7b5584400cacc7b83c4e8916d273625d4cb66ff04ace796f806855350",
+      "816e670e8ea640321e05704381180b124bdd971245b73d306758464f4da64c78",
+      "b5e46e4307247732f9093336b33cfcc0b8db957a00070ca8606ad0c100dddd44",
+      "41f1fb359ed68c3479ab893bc198e064a0d3673b27e4c38b726676a859dac267",
+      "7b6a02ced8473585d51b42d4268fb26b02de724d48ccb18f92d06f075d75051d",
+      "c7d37be97ea96668dc68979a0a55c776d088bad5cb16963161d5eb3a963aba72",
+      "0bbb54cf389fb571858e2df03fa929f80c4994624227c594c28fe213797ffff3",
+      "258f922f88fb5dad42df34ce4c254d37d8e0c34e59cbf895aae491b3ccea75d5",
+      "580f5dbe58ccd9e6275d65878485e745b06d063e95e0ac00609deddfcf7ad386",
+      "a36292dbe0cbb7701c67c43a3a474895c43bc2125b132cf245a8961fc03824ec",
+      "7d6599af0743a3d5039a69e1a251b1d3f59d131a01136b0df235a554eafe3153",
+      "4af6494c032a1679de814b6d6a6e07a4acede0999e7a5fb086c6a6a3c7ba5398",
+      "fe1939d2569bf848553a7f6fcc878a421463b4f148b4d3cc9219f853188d39cd",
+      "1aa67aca5ad79ef3099c178d3ee1a1769971da47e74810215d8ab7422e81ef8d",
+      "e1c3d05f10d226ae545a3ca8b00229fad23b410cc2742180571643748759cbe2",
+      "bc4064a270e2fe5eb67aca75d3b775b61e5c06a7f8a264817af160b55111c923",
+      "190cdddb9ca23da9f4ff7a3c79f2b8f840f08258e00c449f81f630eb8841a980",
+      "d4c0e090c75318c267da0e7e6b246f3a7b849ff1315f80ef62e9aa8bbfc660a9",
+      "17f61e819cb61986cb2cfc0b6c878169dd39ee8a95557ea05cc33f3aa419d06d",
+      "ad05b02eb94d56899d1f4a84481e19bd5ab48ccb2fcacfb78e1de828cefa4b67",
+      "95ad2635cc048b1e882b96d45d35a2dcf3f0a6943114baa04c9b90b9ee48292d",
+      "018dd87cb7ae89dea3fcde7c6f7cd0cda071c5c2400caa2cb7bf5463b43c2e5f"
+    ]
+  },
+  "src/components/Care/CareProfilePicture.js": {
+    "kind": "interface",
+    "hashes": [
+      "dc744ab1f0955a04121cf0ae6319dcdcc194eac1687202f6a38327bcefccfdc3"
+    ]
+  },
+  "src/components/Settings/SettingsPreview.js": {
+    "kind": "instructional illustration",
+    "hashes": [
+      "7013e614ff45693c54f0f65c41a205138d37628ba30b586d58c0806aec88bdf8"
+    ]
+  },
+  "src/components/Board/BoardTour/BrowserSteps.js": {
+    "kind": "instructional illustration",
+    "hashes": [
+      "f4018a73444212902ea2ecdeae15636aad0e67a67763a4370cee9b09d0a57710"
+    ]
+  },
+  "src/components/Board/BoardTour/GuideArt.js": {
+    "kind": "instructional illustration",
+    "hashes": [
+      "aa8b30394d64065f561591b137dcae5eb3c2d1527ae1c314e5c9a77115395157",
+      "27f9f37ecbbaca253fbe41a0f6d80fbac3af778bb8d38389b5013c6906a75c47"
+    ]
+  },
+  "src/components/Board/CommunicationSupport/ActionPictogramIcon.js": {
+    "kind": "interface",
+    "hashes": [
+      "092691db5a5a7ace47a70491f2c63c8826e81dde0928949f12caeef567d7fe82"
+    ]
+  },
+  "src/components/Board/CommunicationSupport/ExplanationModeSwitcher.component.js": {
+    "kind": "interface",
+    "hashes": [
+      "cd7599dbdc429e93da1c7aa2e7610efbbe13f2256bb07ed38ba5fc43dfe25ee5"
+    ]
+  },
+  "src/components/Board/CommunicationSupport/ExpressionLoopPanel.draft.test.js": {
+    "kind": "test fixture",
+    "hashes": [
+      "3574863522cb05ffb9a289ef779120c6c1a75110ba3f91e5ba42e4b173faef7d"
+    ]
+  },
+  "src/components/Board/CommunicationSupport/LocalSnapshotImage.component.js": {
+    "kind": "test fixture",
+    "hashes": [
+      "f0885f0bdcd60ae0b6a0bf1f44eb3d8b545ebe3d296bbd7ef7d4244fe97fbb42"
+    ]
+  },
+  "src/components/Board/CommunicationSupport/PatientVisualIcons.js": {
+    "kind": "interface",
+    "hashes": [
+      "0c8c9cbb032ca245f7119cb370625f311c08d73deb338cfae1ddeedc848f0e94",
+      "fb00946ac622d69c560c684c6ab5a85fc9b637096f6e5354ce8bf1d6f6f4b07b",
+      "ab5c3f25969281c6fc27f55d2840c52c23e05e1eff03f2efc997cdd7dc1bc686",
+      "e0520ec04f72e5750e86aba0112ea5a6e0b22ecc0822a4680f6c31f775151c00",
+      "295d114961d6210c811b3d8f6462cd0fdda50eb5a00c9a157cb00e930aa3677a",
+      "7d845fe42eba81b950764d1601fd6970239a20fae8d3185c754c3671b93d1ba6",
+      "0b771382fe494b7dfe5aaafeeefa63d0ca2b0c8802a6dd2c0f1de025e68c7b8e",
+      "1966e54047d7e3b8a940e6921aec60f8032d0b5001caf106ac634b9bf461d3b1",
+      "851af7931318bb6f0b3d4326ee7fd836f8fd6d9d45ee3328ddb5ff79788fc2bf",
+      "14c333eebd37e882f3b4ae30a4ed47a44c1489e6d0285968286a9a1f4c1f5e8e",
+      "ed6bb307e876a0e206fed488caeb0fe8dcc7c92b91728948a2a97bba8f635613",
+      "e033b7e67044b80efe0f82d7ba3f78ba2be3657268b75fdf8d20dd6ac5164cb4",
+      "1680747dd5dd1aa56be110411d4af7053d5297f9dfe9c11d75fb79a5512d19bc",
+      "33e4a697283adf37c30a79989c6365fbe3e6b1579ca593ee053ddaec224d5f1f",
+      "6287005ecd543b7fa9497aa8f1a9424dfee9968db925296f71a7b7b9a23b4e39",
+      "52b8485ebd5417093f2d2fddc47a42132aa314e4084ebf59c4c2ad0655497070",
+      "917dbab7efd516391bb253350f71e90ae9c264c6d19b7dae0a834e552e5cdb62",
+      "3b2aa2fdb41bb3ae9c93cb7edce15ef60d2ede8529de0ca39c6cffaffbfe8fd2",
+      "a240a6889f5267edb06a726e5bda3edfe209a5efb7c95f9205bfb36ff244995c",
+      "219a3cb7e15ecbc609220174362db5e9f8e5dbddd4275fc8f5b6c5abf2b4c7cb",
+      "e9d756b1289078cb936a44b33af7f64a334445c1d5b94fc48b00d95035f5a469",
+      "ef1b17f9391608686dee710d532ca13e0da5d26698aaeebb2f2a5b5894568462",
+      "c2ef099c5c35005609e5f9fca0aa245c9388b0f62887ba8e606b9ddf48a343b7",
+      "8a3d0d5453c39077d6460ab03ca2bfbe7c7bd75ccc365f776a10e0aaea2ac20c",
+      "8558403e5e3f1e22da3a3e5c99b842516066057a69fab9f640ba4f1a74fb8726"
+    ]
+  },
+  "src/components/Board/CommunicationSupport/ReceiverEmptyAnimation.component.js": {
+    "kind": "interface",
+    "hashes": [
+      "a4acc33072b154ee68bfdec1d44834b7e03254dbe1cfbcc45d535be7a684ade4"
+    ]
+  },
+  "src/components/Board/CommunicationSupport/ReceiverLoopPanel.component.js": {
+    "kind": "interface",
+    "hashes": [
+      "1a959843585cf19cc2b6e1fb7162f13d2b4d2a308a935403d3c52cf7c6a94a91",
+      "aaed90ac3c3eb5a6ae4be9792f1476c28c2c904ef8fa5bab8514a76fca456478",
+      "6f767b179093ebd6fc3ef6b9c64fde0019d54edfd9be9fb628bf078dc682bd1a",
+      "89595da8235aa1cf006e4d37d2ff0c1fc333d73a8b460f60c696daec5bb1a94f"
+    ]
+  },
+  "src/components/Board/Navbar/clickHitArea.test.js": {
+    "kind": "test fixture",
+    "hashes": [
+      "b12e0d83ce2357d80b89c57694814d0a3abdaf8c40724f2049af8b7f01b7812b"
+    ]
+  },
+  "src/components/Board/Navbar/Navbar.test.js": {
+    "kind": "test fixture",
+    "hashes": [
+      "f68e724d27d8f77658c3fefb57fba1f236c3f0592e66bfbaac3547ffdcdadc8b"
+    ]
+  },
+  "src/components/Board/Tile/Tile.component.js": {
+    "kind": "interface",
+    "hashes": [
+      "edb8e93e18211a7f7cb1a3b84ab721d5bec02d95ee1c48d64e8e59f3c715897f"
+    ]
+  },
+  "src/components/UI/InputImage/InputImage.test.js": {
+    "kind": "test fixture",
+    "hashes": [
+      "5782e8e0c55fc339d80788f13b20ca277272b8b96030b785f141010e561a7764",
+      "a7eacb3f70a51a9b307c3ab30fd754514d8d26c92903560d13293524c52001c4"
+    ]
+  },
+  "src/components/UI/ColorSelect/Circle/Circle.js": {
+    "kind": "interface",
+    "hashes": [
+      "87cbe37c4a8ea06f9d11444ccde80dbb3c55ba81f66bd9198042cb36dd67905e"
+    ]
+  },
+  "src/components/UI/ColorSelect/Circle/__snapshots__/Circle.test.js.snap": {
+    "kind": "test fixture",
+    "hashes": [
+      "e68b111ef6122f488e90648486be0cf98c8acfe07718fe3d74e2ae8d8330091b"
+    ]
+  },
+  "public/index.html": {
+    "kind": "startup mark",
+    "hashes": [
+      "144d480dd07562d05b096e3b9adcd9feaf1aa40b582b8f2273f03dbafe7fcbbd"
+    ]
+  },
+  "src/common/communicationSupport/visualInventoryGate.test.js": {
+    "kind": "test fixture",
+    "hashes": [
+      "1df80ea71c0d1e964363b67ce4a01ee42ee456cc860ec45d37bc528e3d26c296",
+      "afa9ab29362729d4da651806c713be5460e0a0aaefa34d48c373a8315542581a",
+      "c9bc4dffe6d79ff1c7d2d252be7781ae349b080a3afe52001d9eeedaed531d89",
+      "f68e724d27d8f77658c3fefb57fba1f236c3f0592e66bfbaac3547ffdcdadc8b"
+    ]
+  }
+}

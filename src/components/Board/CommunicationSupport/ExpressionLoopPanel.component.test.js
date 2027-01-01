@@ -708,7 +708,7 @@ describe('ExpressionLoopPanel', () => {
       const suggestion = () => wrapper.find('button.CommunicationSupportPanel__pictogramSuggestion')
         .filterWhere(node => node.text() === '家里的花杯');
       suggestion().find('img').simulate('error');
-      expect(suggestion().find('svg[data-patient-icon="explain"]').exists()).toBe(true);
+      expect(suggestion().find('img[data-patient-icon="explain"]').exists()).toBe(true);
       suggestion().simulate('click');
       expect(onApplyOutput).not.toHaveBeenCalled();
       expect(onPictogramUsed).not.toHaveBeenCalled();

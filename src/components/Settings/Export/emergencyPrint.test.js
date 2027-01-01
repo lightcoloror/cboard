@@ -1,3 +1,4 @@
+import { EMERGENCY_COMMUNICATION_PHRASES } from '../../../common/communicationSupport/emergencyCommunication';
 import { printEmergencySheet } from './emergencyPrint';
 import { pdfExportAdapter } from './nativePrint';
 
@@ -19,13 +20,8 @@ test('prints all nine pictograms and a vector QR on the emergency sheet', () => 
     'breath', 'help', 'pain', 'doctor', 'stop', 'callFamily',
     'uncomfortable', 'scared', 'custom'
   ]);
-  expect(tiles.every(tile => Boolean(tile.image))).toBe(true);
-  for (const tile of [tiles[0], tiles[8]]) {
-    const svg = readSvg(tile.image);
-    expect(svg.namespaceURI).toBe('http://www.w3.org/2000/svg');
-    expect(svg.getAttribute('data-patient-icon')).toBe(tile.id);
-    expect(svg.querySelector('path')).not.toBeNull();
-  }
+  expect(tiles.map(tile => tile.image)).toEqual(EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.image));
+  expect(tiles.every(tile => tile.image?.startsWith('/symbols/'))).toBe(true);
   expect(options.emergencySheet).toBe(true);
   const qr = readSvg(options.qrImage);
   expect(qr.namespaceURI).toBe('http://www.w3.org/2000/svg');

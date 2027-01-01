@@ -1,0 +1,155 @@
+{
+  "help": {},
+  "pain": {},
+  "doctor": {},
+  "uncomfortable": {},
+  "scared": {},
+  "quiet": {
+    "image": "/symbols/tuyujia/quiet.svg",
+    "zh": "请保持安静",
+    "en": "please keep quiet",
+    "category": "repair",
+    "visualDescription": "人物举起食指放在闭合嘴唇前。"
+  },
+  "water": {
+    "image": "/symbols/mulberry/drink_,_to.svg"
+  },
+  "wantWater": {
+    "image": "/symbols/arasaac/picinterpreter-care/37207.png"
+  },
+  "toilet": {
+    "image": "/symbols/arasaac/picinterpreter-care/37331.png"
+  },
+  "family": {
+    "image": "/symbols/arasaac/family.png"
+  },
+  "question": {
+    "image": "/symbols/tuyujia/question.svg"
+  },
+  "confused": {
+    "image": "/symbols/tuyujia/clinic/clinic-dont-understand.svg"
+  },
+  "negative": {
+    "image": "/symbols/tuyujia/forbid.svg"
+  },
+  "lack": {
+    "image": "/symbols/tuyujia/search-missing.svg"
+  },
+  "repeat": {
+    "image": "/symbols/tuyujia/say-it-again.svg"
+  },
+  "gestureNod": {
+    "image": "/symbols/mulberry/nod_,_to.svg"
+  },
+  "gesturePoint": {
+    "image": "/symbols/tuyujia/point-show.svg"
+  },
+  "callFamily": {
+    "zh": "请叫家人",
+    "en": "please call my family",
+    "category": "people",
+    "visualDescription": "家庭成员旁有带呼叫提示的手机。"
+  },
+  "explain": {
+    "image": "/symbols/tuyujia/explain.svg",
+    "zh": "解释",
+    "en": "explain",
+    "category": "repair",
+    "visualDescription": "人物面对含两条说明线的对话气泡。"
+  },
+  "unable": {
+    "image": "/symbols/tuyujia/unable.svg",
+    "zh": "不能",
+    "en": "unable",
+    "category": "core",
+    "visualDescription": "手形上叠红色禁止斜线。"
+  },
+  "yes": {
+    "image": "/symbols/tuyujia/communicate-yes.svg",
+    "zh": "是",
+    "en": "yes",
+    "category": "core",
+    "visualDescription": "绿色圆圈内的勾。"
+  },
+  "no": {
+    "image": "/symbols/tuyujia/communicate-no.svg",
+    "zh": "不是",
+    "en": "no",
+    "category": "core",
+    "visualDescription": "红色圆圈内的叉。"
+  },
+  "gestureShake": {
+    "image": "/symbols/tuyujia/gesture-shake-head.svg",
+    "zh": "摇头",
+    "en": "shake head",
+    "category": "repair",
+    "visualDescription": "人脸下方是左右双向箭头。"
+  },
+  "emergencyCall": {
+    "image": "/symbols/tuyujia/emergency-call.svg",
+    "zh": "紧急呼叫",
+    "en": "emergency call",
+    "category": "medical",
+    "visualDescription": "电话听筒旁是两道发出呼叫的线。"
+  },
+  "custom": {
+    "zh": "叫救护车",
+    "en": "call ambulance",
+    "category": "medical",
+    "visualDescription": "车顶警示灯闪亮的救护车。"
+  },
+  "breath": {
+    "zh": "呼吸困难",
+    "en": "difficulty breathing",
+    "category": "medical",
+    "visualDescription": "人物张口按胸，三道气流短线贴近口部。"
+  },
+  "expressRole": {
+    "image": "/symbols/tuyujia/express-role.svg",
+    "zh": "表达端",
+    "en": "expression mode",
+    "category": "navigation",
+    "visualDescription": "指向图卡的手和扬声器。"
+  },
+  "receiveRole": {
+    "image": "/symbols/tuyujia/receive-role.svg",
+    "zh": "接收端",
+    "en": "receiver mode",
+    "category": "navigation",
+    "visualDescription": "人物、对话气泡与图片。"
+  },
+  "passportSlow": {
+    "image": "/symbols/tuyujia/passport-slow.svg",
+    "zh": "请慢一点",
+    "en": "please slow down",
+    "category": "repair",
+    "visualDescription": "对话气泡前是钟面。"
+  },
+  "passportOneQuestion": {
+    "image": "/symbols/tuyujia/passport-one-question.svg",
+    "zh": "一次问一个问题",
+    "en": "one question at a time",
+    "category": "repair",
+    "visualDescription": "单个气泡内只有一个问号。"
+  },
+  "passportPointCard": {
+    "image": "/symbols/tuyujia/point-show.svg"
+  },
+  "passportConfirm": {
+    "image": "/symbols/tuyujia/passport-confirm.svg",
+    "zh": "请确认理解",
+    "en": "confirm understanding",
+    "category": "repair",
+    "visualDescription": "两个对话气泡各有一枚确认勾。"
+  },
+  "passportWrite": {
+    "image": "/symbols/tuyujia/passport-write.svg",
+    "zh": "可以写下来",
+    "en": "write it down",
+    "category": "repair",
+    "visualDescription": "铅笔落在有行线的纸张上。"
+  },
+  "passportQuiet": {
+    "image": "/symbols/tuyujia/quiet.svg"
+  }
+}

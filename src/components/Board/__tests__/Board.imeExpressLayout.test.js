@@ -679,7 +679,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       '不'
     ]);
     expect(wrapper.find('.ExpressImeCandCard').everyWhere(card =>
-      card.find('svg[data-patient-icon="negative"]').exists() ||
+      card.find('img[data-patient-icon="negative"]').exists() ||
       card.find('img[src="/symbols/tuyujia/dont-want.svg"]').exists()
     )).toBe(true);
     wrapper.unmount();
