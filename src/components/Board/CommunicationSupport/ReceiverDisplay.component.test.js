@@ -333,6 +333,20 @@ describe('picture-first fullscreen reception', () => {
     expect(track().find('[data-picture-index]').map(card => card.prop('data-picture-index'))).toEqual([0, 1, 2]);
   });
 
+  test('keyboard paging and replay work without sending feedback', () => {
+    const onReplay = jest.fn();
+    const onFeedback = jest.fn();
+    wrapper = mountPictures(undefined, { onReplay, onFeedback });
+    const key = value => wrapper.find('.CommunicationSupportPanel__displayOverlay').simulate('keydown', { key: value });
+    key('ArrowRight');
+    expect(wrapper.find('[data-picture-index]').prop('data-picture-index')).toBe(1);
+    key('ArrowLeft');
+    expect(wrapper.find('[data-picture-index]').prop('data-picture-index')).toBe(0);
+    key(' ');
+    expect(onReplay).toHaveBeenCalledTimes(1);
+    expect(onFeedback).not.toHaveBeenCalled();
+  });
+
   test('supports touch and pointer paging, ignores diagonal motion, and keeps both buttons', () => {
     wrapper = mountPictures();
     wrapper.find('button').filterWhere(node => node.text() === '逐张放大').simulate('click');

@@ -74,6 +74,9 @@ describe('SymbolSearch tests', () => {
     search.fetchCboardSymbolsSuggestions = jest.fn();
     props.onChange.mockResolvedValue();
     search.getSuggestions(label);
+    expect(search.fetchArasaacSuggestions).not.toHaveBeenCalled();
+    expect(search.fetchGlobalsymbolsSuggestions).not.toHaveBeenCalled();
+    expect(search.fetchCboardSymbolsSuggestions).not.toHaveBeenCalled();
     const suggestion = wrapper.state('suggestions')[0];
     await search.handleSuggestionSelected(null, { suggestion });
     expect(props.onChange).toHaveBeenCalledWith(expect.objectContaining({
@@ -217,6 +220,7 @@ describe('SymbolSearch tests', () => {
     props.onChange.mockResolvedValue();
     const wrapper = shallow(<SymbolSearchComponent {...props} />);
 
+    wrapper.setState({ online: true });
     await wrapper.instance().fetchGlobalsymbolsSuggestions('apple');
     const suggestion = wrapper.state('suggestions')[0];
     await wrapper.instance().handleSuggestionSelected(null, { suggestion });

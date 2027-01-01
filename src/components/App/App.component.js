@@ -9,7 +9,6 @@ import messages from './App.messages';
 
 import Activate from '../Account/Activate';
 import ChangePassword from '../Account/ChangePassword';
-import OAuthLogin from '../Account/OAuthLogin';
 import AuthScreen, { RedirectIfLogged } from '../AuthScreen';
 import BoardContainer from '../Board';
 import { ListenNumbersProvider } from '../ListenNumbers/ListenNumbersContext';
@@ -126,7 +125,7 @@ export class App extends Component {
               <Route path="/analytics" component={Analytics} />
               <Route path="/activate/:url" component={Activate} />
               <Route path="/reset/:userid/:url" component={ChangePassword} />
-              <Route path="/login/:type/callback" component={OAuthLogin} />
+
               <Redirect exact from="/board" to="/" />
               <Route
                 exact

@@ -1,5 +1,6 @@
 import TransferCue from './TransferCue.component';
 import { WeChatSpeechHint } from './WeChatGuidance';
+import { pictureKeys, horizontalWheel } from '../pictureControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { buildReceiverReading, getReceiverRetraction } from '../../../common/communicationSupport/receiverReading';
 import { getReceiverChoiceGroups } from '../../../common/communicationSupport/receiverChoice';
@@ -405,6 +406,11 @@ export default function ReceiverDisplay({
   }
 
   function handleReceiverInput(event) {
+    if (!previewIsCurrent && !repairMode && !readOnly && !closedRef.current &&
+        pictureKeys(event, pictures.length > 1 && (delta => {
+          if (displayMode !== 'single') changeDisplayMode('single');
+          stepPicture(flipped ? -delta : delta);
+        }), () => segment ? onReplay(segment.text) : onReplay())) return;
     const canReject = !readOnly && !repairMode && displayMode !== 'single' &&
       onAnswer && groups.length > 0 && !answer?.rejected;
     handleDialogInput(event, {
@@ -605,6 +611,7 @@ export default function ReceiverDisplay({
             role="list"
             aria-label={sequenceLabel}
             ref={trackRef}
+            onWheel={showSequence && !portrait ? horizontalWheel : undefined}
             tabIndex={showSequence && !portrait ? 0 : undefined}
             {...(displayMode === 'scroll' ? {
               onPointerDown: startDrag,

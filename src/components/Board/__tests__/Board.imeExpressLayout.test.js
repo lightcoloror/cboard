@@ -1230,8 +1230,9 @@ describe('Board accessibility settings', () => {
     const fixedBoard = {
       ...board,
       isFixed: true,
-      grid: { rows: 1, columns: 3, order: [['water', 'sports', 'help']] }
+      grid: { rows: 2, columns: 2, order: [['water', null], ['sports', 'help']] }
     };
+    wrapper.setState({ pictogramSortMode: 'popularity' });
     wrapper.setProps({ board: fixedBoard });
     const fixed = wrapper.find(FixedGrid);
     expect(fixed.prop('order')).toEqual(fixedBoard.grid.order);

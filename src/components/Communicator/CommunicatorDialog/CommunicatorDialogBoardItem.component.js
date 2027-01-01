@@ -75,7 +75,6 @@ class CommunicatorDialogBoardItem extends React.Component {
 
       openBoardInfo: false,
       openDeleteBoard: false,
-      openPublishBoard: false,
       openCopyBoard: false,
       openImageBoard: false,
       openEditBoardTitle: false,
@@ -135,26 +134,16 @@ class CommunicatorDialogBoardItem extends React.Component {
     this.setState({ imageBoard: image });
   }
 
-  async handleBoardPublishOpen(board) {
-    if (!board.isPublic && !board.description) {
-      this.setState({
-        openPublishBoard: true
-      });
-    } else {
-      this.setState({ loading: true });
-      try {
-        if (this.state.editBoardDescriptionDialogValue) {
-          board.description = this.state.editBoardDescriptionDialogValue;
-        }
-        await this.props.publishBoard(board);
-      } catch (err) {
-      } finally {
-        this.setState({
-          loading: false
-        });
-      }
+  async withdrawBoard(board) {
+    if (board.isPublic !== true || this.state.loading) return;
+    this.setState({ loading: true });
+    try {
+      await this.props.publishBoard(board);
+    } finally {
+      this.setState({ loading: false });
     }
   }
+
 
   handleBoardCopyOpen() {
     this.setState({
@@ -308,31 +297,6 @@ class CommunicatorDialogBoardItem extends React.Component {
     }
   }
 
-  async handleBoardPublish(board) {
-    this.setState({
-      openPublishBoard: false,
-      loading: true
-    });
-
-    try {
-      if (this.state.editBoardDescriptionDialogValue) {
-        const newBoard = {
-          ...board,
-          description: this.state.editBoardDescriptionDialogValue
-        };
-        await this.props.updateMyBoard(newBoard);
-        await this.props.publishBoard(newBoard);
-      } else {
-        await this.props.publishBoard(board);
-      }
-    } catch (err) {
-    } finally {
-      this.setState({
-        editBoardDescriptionDialogValue: '',
-        loading: false
-      });
-    }
-  }
 
   handleDialogClose() {
     this.setState({
@@ -340,7 +304,6 @@ class CommunicatorDialogBoardItem extends React.Component {
       openBoardInfo: false,
       openCopyBoard: false,
       openDeleteBoard: false,
-      openPublishBoard: false,
       openEditBoardTitle: false,
       openImageBoard: false
     });
@@ -384,20 +347,6 @@ class CommunicatorDialogBoardItem extends React.Component {
         ? `.${this.state.imageBoard}`
         : this.state.imageBoard;
 
-    const PublishBoardButton = (
-      <IconButton
-        label={
-          board.isPublic
-            ? intl.formatMessage(messages.menuUnpublishOption)
-            : intl.formatMessage(messages.menuPublishOption)
-        }
-        onClick={() => {
-          this.handleBoardPublishOpen(board);
-        }}
-      >
-        {board.isPublic ? <KeyIcon /> : <PublicIcon />}
-      </IconButton>
-    );
 
     const PublicBoardInfo = () => {
       const boardInfoLocale = (
@@ -930,59 +879,12 @@ class CommunicatorDialogBoardItem extends React.Component {
                       <InputIcon />
                     )}
                   </IconButton>
-                  {board.description || board.isPublic ? (
-                    <PremiumFeature>{PublishBoardButton}</PremiumFeature>
-                  ) : (
-                    PublishBoardButton
+                  {board.isPublic === true && (
+                    <IconButton label="取消公开，设为私有" disabled={this.state.loading}
+                      onClick={() => this.withdrawBoard(board)}>
+                      <KeyIcon />
+                    </IconButton>
                   )}
-                  <Dialog
-                    onClose={this.handleDialogClose.bind(this)}
-                    aria-labelledby="board-publish-dialog"
-                    open={this.state.openPublishBoard}
-                    TransitionComponent={Transition}
-                    aria-describedby="board-publish-desc"
-                  >
-                    <DialogTitle
-                      id="board-publish-title"
-                      onClose={this.handleDialogClose.bind(this)}
-                    >
-                      {intl.formatMessage(messages.publishBoard)}
-                    </DialogTitle>
-                    <DialogContent>
-                      <DialogContentText id="dialog-publish-board-desc">
-                        {intl.formatMessage(messages.publishBoardDescription)}
-                      </DialogContentText>
-                      <TextField
-                        autoFocus
-                        margin="dense"
-                        id="description"
-                        label={intl.formatMessage(messages.publishBoard)}
-                        type="text"
-                        fullWidth
-                        value={this.state.editBoardDescriptionDialogValue}
-                        onChange={this.handleBoardDescriptionChange}
-                      />
-                    </DialogContent>
-                    <DialogActions>
-                      <Button
-                        onClick={this.handleDialogClose.bind(this)}
-                        color="primary"
-                      >
-                        {intl.formatMessage(messages.close)}
-                      </Button>
-                      <PremiumFeature>
-                        <Button
-                          onClick={() => {
-                            this.handleBoardPublish(board);
-                          }}
-                          variant="contained"
-                          color="primary"
-                        >
-                          {intl.formatMessage(messages.accept)}
-                        </Button>
-                      </PremiumFeature>
-                    </DialogActions>
-                  </Dialog>
                   <IconButton
                     disabled={
                       communicator.rootBoard === board.id ||

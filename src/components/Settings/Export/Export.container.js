@@ -52,8 +52,8 @@ export class ExportContainer extends PureComponent {
           return false;
         }
 
-        if (type === 'openboard' && singleBoard) {
-          await EXPORT_HELPERS.openboardExportAdapter(singleBoard, intl);
+        if (type === 'openboard') {
+          await EXPORT_HELPERS.openboardExportAdapter(singleBoard || boards, intl);
         } else if (type === 'cboard') {
           await EXPORT_HELPERS.cboardExportAdapter(boards, singleBoard);
         } else if (type === 'picsee_pdf') {
@@ -99,6 +99,10 @@ export class ExportContainer extends PureComponent {
             );
           }
         }
+      }
+      if (type === 'pdf' || type === 'picsee_pdf') {
+        showNotification('已请求打印，可在打印窗口选择另存为 PDF');
+        return true;
       }
       const showBoardDowloadedNotification = () => {
         if (isAndroid())

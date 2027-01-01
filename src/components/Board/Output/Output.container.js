@@ -519,6 +519,8 @@ export class OutputContainer extends Component {
   };
 
   handleOutputKeyDown = event => {
+    if (event.isComposing || event.nativeEvent?.isComposing ||
+        event.keyCode === 229 || event.nativeEvent?.keyCode === 229) return;
     if (event.keyCode === keycode('enter')) {
       const targetEl = event.target;
       if (targetEl.tagName.toLowerCase() === 'div' && this.props.output.length) {

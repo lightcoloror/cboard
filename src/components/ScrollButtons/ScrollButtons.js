@@ -94,14 +94,14 @@ const ScrollButtons = props => {
       >
         {(!isScrollTop || props.isNavigationButtonsOnTheSide) && (
           <div className={classScrollUp}>
-            <button onClick={scrollUp}>
+            <button type="button" aria-label="上一页" disabled={!props.isScroll || props.isSaving || isScrollTop} onClick={scrollUp}>
               <KeyboardArrowUpIcon />
             </button>
           </div>
         )}
         {(!isScrollDown || props.isNavigationButtonsOnTheSide) && (
           <div className={classScrollDown}>
-            <button onClick={scrollDown}>
+            <button type="button" aria-label="下一页" disabled={!props.isScroll || props.isSaving || isScrollDown} onClick={scrollDown}>
               <KeyboardArrowDownIcon />
             </button>
           </div>

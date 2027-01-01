@@ -55,6 +55,19 @@ describe('fullscreen sentence pictures', () => {
     viewport(originalWidth, originalHeight);
   });
 
+  test('arrow keys page from the sequence and Space reads the sentence', () => {
+    render();
+    const onSpeak = jest.fn();
+    wrapper.setProps({ onSpeak, sentence: '我想喝水' });
+    const key = value => wrapper.find('.ExpressImeFullscreen').simulate('keydown', { key: value });
+    key('ArrowRight');
+    expect(currentCard()).toBe('图卡 2');
+    key('ArrowLeft');
+    expect(currentCard()).toBe('图卡 1');
+    key(' ');
+    expect(onSpeak).toHaveBeenCalledWith('我想喝水');
+  });
+
   test('uses pointer swipes in both directions and rejects short and mostly vertical motion', () => {
     render();
     single();

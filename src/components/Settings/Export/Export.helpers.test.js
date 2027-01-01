@@ -147,3 +147,20 @@ test('single board download keeps Unicode without filename punctuation', async (
   );
   expect(require('file-saver').saveAs.mock.calls.at(-1)[1]).toMatch(/喝水家人 board\.obf$/);
 });
+
+test('all-board export writes labeled boards and a valid manifest root', async () => {
+  const { ExportContainer } = require('./Export.container');
+  const { saveAs } = require('file-saver');
+  saveAs.mockClear();
+  const boards = ['root', 'daily'].map(id => ({
+    id, name: id, tiles: [{ id: 'a', label: '水' }]
+  }));
+  const intl = { locale: 'zh-CN', formatMessage: ({ id }) => id };
+  const view = new ExportContainer({ boards, intl, showNotification: jest.fn() });
+  await view.handleExportClick('openboard', '', 16, jest.fn());
+  const zip = await JSZip.loadAsync(saveAs.mock.calls[0][0]);
+  const manifest = JSON.parse(await zip.file('manifest.json').async('string'));
+  expect(Object.keys(manifest.paths.boards)).toEqual(['root', 'daily']);
+  expect(zip.file(manifest.root)).toBeTruthy();
+});
+jest.mock('./Export.messages', () => ({ boardDownloaded: {}, boardDownloadError: {} }));

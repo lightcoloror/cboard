@@ -3,7 +3,13 @@ import { shallow } from 'enzyme';
 import { Settings } from './Settings.component';
 import messages from './Settings.messages';
 
-jest.mock('./SettingsTour.component', () => 'SettingsTour');
+
+jest.mock('./Tuyujia/Tuyujia.messages', () => ({
+  releaseTitle: { id: 'releaseTitle' },
+  betaChannel: { id: 'betaChannel' },
+  stableChannel: { id: 'stableChannel' }
+}));
+
 jest.mock('./Settings.messages', () => ({
   __esModule: true,
   default: {
@@ -110,6 +116,14 @@ const COMPONENT_PROPS = {
 };
 
 describe('Settings component', () => {
+  test('Care actions arrive at the native board with state intact', () => {
+    const history = { replace: jest.fn() };
+    const view = new Settings({ ...COMPONENT_PROPS, history, isLogged: true });
+    view.navigateWithBoardAction('passport');
+    expect(history.replace).toHaveBeenCalledWith({
+      pathname: '/native-board', state: { boardAction: 'passport' }
+    });
+  });
   test('includes communication support section entry', () => {
     const wrapper = shallow(<Settings {...COMPONENT_PROPS} />);
     const communicationSection = wrapper

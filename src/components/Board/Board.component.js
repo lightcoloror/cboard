@@ -1195,8 +1195,7 @@ export class Board extends Component {
 
   usesSimpleBar = () =>
     Boolean(this.props.isLocked && !this.props.isSelecting && !this.props.isSaving &&
-      !this.isEffectiveScannerActive() && !this.state.extraTools &&
-      !this.props.displaySettings.hideOutputActive);
+      !this.isEffectiveScannerActive() && !this.state.extraTools);
 
   canCollapseZoneA = () =>
     !this.state.guideStage &&
@@ -2797,14 +2796,6 @@ export class Board extends Component {
     );
   }
 
-  buildFixedGridOrder(tiles, rows, columns) {
-    const firstPageIds = tiles.slice(0, rows * columns).map(tile => tile.id);
-    let tileIndex = 0;
-    return [...Array(rows)].map(() =>
-      [...Array(columns)].map(() => firstPageIds[tileIndex++] || null)
-    );
-  }
-
   getCachedBoardDTOs(boardList, primaryBoard, intl) {
     const messagesRef = intl && intl.messages;
     if (
@@ -2976,6 +2967,9 @@ export class Board extends Component {
       this.isAnyOverlayLocked() || targetInDialog || hasOpenDialog();
     const isScannerActive = this.isBoardScannerActive();
     const isSwitchNavActive = Boolean(this.props.scannerSettings?.active);
+    if (!overlayLocked && !isScannerActive && !isSwitchNavActive &&
+        ['ArrowLeft', 'ArrowRight', 'Delete', 'Escape'].includes(event.key) &&
+        root.querySelector?.('.SymbolOutput__imeToken.is-selected')) return;
     const simple = !overlayLocked && this.simpleExpressionRef.current;
     const isSpeaking = Boolean(this.props.isSpeaking || this.state.localSpeaking || simple?.pending);
     const action = resolveExternalInputAction(event, {
@@ -3073,7 +3067,7 @@ export class Board extends Component {
   };
 
   handleBoardTitleClick = () => {
-    if (!this.props.userData.email) {
+    if (!this.props.isLogged && !this.props.userData?.email) {
       return false;
     }
     this.setState({
@@ -3149,6 +3143,7 @@ export class Board extends Component {
             aria-label={tile.label}
             className={tile.id === guideId ? 'Tile--guide' : undefined}
             backgroundColor={tileBackgroundColor}
+            dark={this.props.displaySettings?.darkThemeActive}
             borderColor={tile.borderColor}
             variant={variant}
             touchRelease={this.usesTileRelease()}
@@ -3224,6 +3219,7 @@ export class Board extends Component {
     return (
       <Tile
         backgroundColor={tileBackgroundColor}
+        dark={this.props.displaySettings?.darkThemeActive}
         borderColor={tile.borderColor}
         variant={variant}
         aria-label={tile.label}
@@ -3507,7 +3503,6 @@ export class Board extends Component {
       selectedTileIds,
       navigationSettings,
       deactivateScanner,
-      publishBoard,
       onAddRemoveRow,
       onAddRemoveColumn,
       onTileDrop,
@@ -3519,7 +3514,7 @@ export class Board extends Component {
       totalRows
     } = this.props;
 
-    const activePictogramSortMode = isSelecting
+    const activePictogramSortMode = board.isFixed || isSelecting
       ? 'manual'
       : this.state.pictogramSortMode;
     const displayBoardTiles = this.getDisplayBoardTiles(
@@ -3581,7 +3576,7 @@ export class Board extends Component {
       patientBrowsing && displayCols?.xxs === 1
         ? { ...displayCols, xs: 2, xxs: 2 }
         : displayCols;
-    const isLoggedIn = Boolean(userData && userData.email);
+    const isLoggedIn = Boolean(this.props.isLogged || userData?.email);
     const isNavigationButtonsOnTheSide =
       navigationSettings.navigationButtonsStyle === undefined ||
       navigationSettings.navigationButtonsStyle ===
@@ -3655,7 +3650,6 @@ export class Board extends Component {
         title={resolveBoardName(board, intl)}
         board={board}
         userData={userData}
-        publishBoard={publishBoard}
         showNotification={this.props.showNotification}
         demoMode={this.props.demoMode}
       />
@@ -3760,7 +3754,7 @@ export class Board extends Component {
               onSimple={this.guideSimple} />
           )}
           {!isReceiveMode && !showAudioNotice && !simpleBar && !guideStage && <WeChatBanner compact />}
-          {this.state.offline && !showAudioNotice && (
+          {(this.state.offline || this.props.offlineVoiceAlert) && !showAudioNotice && (
             <div className="Board__offlineHint" role="status">
               已离线，未缓存的语音可能无法播放。听不到时请给对方看大字。
             </div>
@@ -4200,9 +4194,6 @@ export class Board extends Component {
                         board={board}
                         edit={isSelecting && !isSaving}
                         cols={cols}
-                        rowSizingHeight={
-                          this.isPatientBrowsing() ? 450 : undefined
-                        }
                         onLayoutChange={projected === displayBoardTiles ? onLayoutChange : undefined}
                         setIsScroll={setIsScroll}
                         isBigScrollBtns={
@@ -4218,26 +4209,8 @@ export class Board extends Component {
                   {board.isFixed && (
                     <FixedGrid
                       className="Board__fixedPage"
-                      order={
-                        activePictogramSortMode === 'popularity'
-                          ? this.buildFixedGridOrder(
-                              displayBoardTiles,
-                              board.grid
-                                ? board.grid.rows
-                                : DEFAULT_ROWS_NUMBER,
-                              board.grid
-                                ? board.grid.columns
-                                : DEFAULT_COLUMNS_NUMBER
-                            )
-                          : board.grid
-                          ? board.grid.order
-                          : []
-                      }
-                      items={
-                        activePictogramSortMode === 'popularity'
-                          ? displayBoardTiles
-                          : board.tiles
-                      }
+                      order={board.grid?.order || []}
+                      items={board.tiles}
                       columns={
                         board.grid ? board.grid.columns : DEFAULT_COLUMNS_NUMBER
                       }
@@ -4300,6 +4273,8 @@ export class Board extends Component {
 
           {/* Secondary Overlays (0px main-screen footprint when closed) */}
           <BoardMenuDrawer
+            signedIn={isLoggedIn && !this.props.demoMode}
+            quickUnlock={navigationSettings.quickUnlockActive && !navigationSettings.pinLockEnabled}
             showSignIn={!isLoggedIn && !this.props.demoMode}
             extraTools={this.state.extraTools}
             onToggleTools={isLocked && !isSelecting && !isSaving ? () => {

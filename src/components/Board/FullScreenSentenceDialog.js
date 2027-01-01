@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
+import { pictureKeys, horizontalWheel } from './pictureControls';
 import { handleDialogInput } from './externalInputGuard';
 import { instantBoardDialog } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
@@ -94,6 +95,7 @@ export default function FullScreenSentenceDialog({
   const renderSequence = items => (
     <div
       className="ExpressImeShowCards ExpressImeShowCards--sequence"
+      onWheel={portrait ? undefined : horizontalWheel}
       tabIndex={portrait ? undefined : 0}
       role={portrait ? undefined : 'region'}
       aria-label={portrait ? undefined : '整句图片序列'}
@@ -117,14 +119,21 @@ export default function FullScreenSentenceDialog({
       open={Boolean(open && !suspended)}
       onClose={onClose}
       disableEscapeKeyDown
-      onKeyDown={event =>
+      onKeyDown={event => {
+        if (!isScannerActive && pictureKeys(event, total > 1 && (offset => {
+          if (!isCandidateMode) setPaged(true);
+          stepCard(offset);
+        }), () => {
+          if (isSpeaking) onStop?.();
+          else if (activeText && (!isCandidateMode || isCandidateLocked)) onSpeak?.(activeText);
+        })) return;
         handleDialogInput(event, {
           onBack: onClose,
           onStop,
           isSpeaking,
           isScannerActive
-        })
-      }
+        });
+      }}
       aria-labelledby="expression-show-title"
       className="ExpressImeOverlayDialog"
     >

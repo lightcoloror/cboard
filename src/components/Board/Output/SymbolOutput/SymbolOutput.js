@@ -27,6 +27,8 @@ import {
   normalizeSharePhraseText,
   shareExpressionPhrase
 } from '../../../../common/communicationSupport/shareExpressionPhrase';
+import { horizontalWheel } from '../../pictureControls';
+import { isEditableTarget, shouldIgnoreKeyEvent, consumeInput, hasOpenDialog } from '../../externalInputGuard';
 import Scroll from './Scroll';
 import './SymbolOutput.css';
 import { injectIntl } from 'react-intl';
@@ -152,6 +154,7 @@ class SymbolOutput extends PureComponent {
     clearTimeout(this.tokenHoldTimer);
     clearTimeout(this.popoverCloseTimer);
     this.popoverCloseTimer = null;
+    this.tokenScrollNode?.removeEventListener('wheel', horizontalWheel);
     this.tokenScrollNode?.removeEventListener('touchmove', this.moveTokenTouch);
     this.listenOutside(false);
   }
@@ -216,10 +219,29 @@ class SymbolOutput extends PureComponent {
 
   listenOutside(active) {
     const method = active ? 'addEventListener' : 'removeEventListener';
+    document[method]('keydown', this.handleSelectedKey, true);
     for (const type of ['pointerdown', 'touchstart', 'click']) {
       document[method](type, this.handleDocumentClick, true);
     }
   }
+
+  handleSelectedKey = event => {
+    if (!Number.isInteger(this.state.selectedIndex) || event.defaultPrevented ||
+        this.state.confirmClear || this.props.isScannerActive || hasOpenDialog() ||
+        event.altKey || event.metaKey || event.shiftKey || event.ctrlKey ||
+        shouldIgnoreKeyEvent(event) || isEditableTarget(event.target)) return;
+    const actions = new Map([
+      ['ArrowLeft', () => this.handleTokenMove(-1)],
+      ['ArrowRight', () => this.handleTokenMove(1)],
+      ['Delete', this.handleTokenDelete],
+      ['Escape', this.closeTokenPopover]
+    ]);
+    const action = actions.get(event.key);
+    if (action) {
+      consumeInput(event);
+      action();
+    }
+  };
 
   handleDocumentClick = event => {
     if (!this.outputNode?.contains(event.target)) {
@@ -239,8 +261,10 @@ class SymbolOutput extends PureComponent {
   bindTokenTouchMove = () => {
     const element = this.props.imeLayout ? this.scrollContainerRef.current : null;
     if (this.tokenScrollNode === element) return;
+    this.tokenScrollNode?.removeEventListener('wheel', horizontalWheel);
     this.tokenScrollNode?.removeEventListener('touchmove', this.moveTokenTouch);
     this.tokenScrollNode = element;
+    element?.addEventListener('wheel', horizontalWheel, { passive: false });
     element?.addEventListener('touchmove', this.moveTokenTouch, { passive: false });
   };
 

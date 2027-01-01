@@ -73,6 +73,7 @@ import {
 } from '../Settings/Scanning/Scanning.constants';
 import { NOTIFICATION_DELAY } from '../Notifications/Notifications.constants';
 import { EMPTY_VOICES } from '../../providers/SpeechProvider/SpeechProvider.constants';
+import { toggleFixedLayout } from './fixedLayout';
 import { DEFAULT_ROWS_NUMBER, DEFAULT_COLUMNS_NUMBER } from './Board.constants';
 import { getVisibleBoards } from './Board.selectors';
 import PremiumFeature from '../PremiumFeature';
@@ -685,18 +686,7 @@ export class BoardContainer extends Component {
     const { board, updateBoard } = this.props;
 
     this.setState({ isFixedBoard: !this.state.isFixedBoard });
-    const newBoard = {
-      ...board,
-      isFixed: !this.state.isFixedBoard
-    };
-    if (!board.grid) {
-      const defaultGrid = {
-        rows: DEFAULT_ROWS_NUMBER,
-        columns: DEFAULT_COLUMNS_NUMBER,
-        order: this.getDefaultOrdering(board.tiles)
-      };
-      newBoard.grid = defaultGrid;
-    }
+    const newBoard = toggleFixedLayout(board);
     const processedBoard = this.updateIfFeaturedBoard(newBoard);
     await updateBoard(processedBoard);
     this.saveApiBoardOperation(processedBoard);
@@ -2055,18 +2045,6 @@ export class BoardContainer extends Component {
     });
   };
 
-  publishBoard = () => {
-    if (this.state.isLocked || this.state.isSaving) return;
-    const { board, updateBoard } = this.props;
-    const newBoard = {
-      ...board,
-      isPublic: !board.isPublic
-    };
-    const processedBoard = this.updateIfFeaturedBoard(newBoard);
-    updateBoard(processedBoard);
-    this.saveApiBoardOperation(processedBoard);
-  };
-
   handleCopyTiles = () => {
     const { intl, showNotification } = this.props;
     const copiedTiles = this.selectedTiles();
@@ -2322,7 +2300,6 @@ export class BoardContainer extends Component {
           onChangeDisplaySettings={this.props.updateDisplaySettings}
           navigationSettings={this.props.navigationSettings}
           navHistory={this.props.navHistory}
-          publishBoard={this.publishBoard}
           showNotification={this.props.showNotification}
           emptyVoiceAlert={this.props.emptyVoiceAlert}
           offlineVoiceAlert={this.props.offlineVoiceAlert}

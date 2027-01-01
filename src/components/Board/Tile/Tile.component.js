@@ -40,6 +40,7 @@ const defaultProps = {};
 
 const Tile = props => {
   const {
+    dark,
     backgroundColor,
     borderColor,
     children,
@@ -93,6 +94,7 @@ const Tile = props => {
 
   if (borderColor) {
     tileShapeStyles.borderColor = borderColor;
+    tileShapeStyles['--tile-border'] = borderColor;
   }
 
   if (backgroundColor) {
@@ -108,6 +110,7 @@ const Tile = props => {
   return (
     <Scannable onSelect={onSelect} id={'scannable'}>
       <button
+        data-dark={dark || undefined}
         className={className}
         type="button"
         key={id}

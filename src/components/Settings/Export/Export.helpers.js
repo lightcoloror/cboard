@@ -1,31 +1,14 @@
+import { pdfExportAdapter } from './nativePrint';
 import JSZip from 'jszip';
 import axios from 'axios';
 import moment from 'moment';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from '../../../vfs_fonts';
 import { saveAs } from 'file-saver';
 import {
   EXPORT_CONFIG_BY_TYPE,
   CBOARD_OBF_CONSTANTS,
   CBOARD_COLUMNS,
-  CBOARD_ROWS,
-  CBOARD_ZIP_OPTIONS,
-  NOT_FOUND_IMAGE,
-  EMPTY_IMAGE,
-  PDF_GRID_BORDER,
-  FONTS,
-  PICSEEPAL_GRID_WIDTH,
-  PDF_GRID_WIDTH,
-  PDF_BORDER_WIDTH,
-  PICSEEPAL_IMAGES_WIDTH,
-  PDF_IMAGES_WIDTH,
-  SMALL_FONT_SIZE,
-  LARGE_FONT_SIZE
+  CBOARD_ZIP_OPTIONS
 } from './Export.constants';
-import {
-  LABEL_POSITION_ABOVE,
-  LABEL_POSITION_BELOW
-} from '../Display/Display.constants';
 import {
   isAndroid,
   isCordova,
@@ -33,16 +16,11 @@ import {
   requestCvaWritePermissions,
   writeCvaFile
 } from '../../../cordova-util';
-import { getStore } from '../../../store';
 import * as _ from 'lodash';
 import mime from 'mime-types';
 import mongoose from 'mongoose';
-import * as utils from '../../../components/FixedGrid/utils';
 import { getCboardOpenBoardExtensions } from './openBoardExtensions';
 
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
-
-const imageElement = new Image();
 
 function getOBFButtonProps(tile = {}, intl) {
   const button = getCboardOpenBoardExtensions(tile);
@@ -151,7 +129,7 @@ export async function boardToOBF(
   intl,
   { embed = false }
 ) {
-  if (!board.tiles || board.tiles.length < 1) {
+  if (!Array.isArray(board.tiles)) {
     return { obf: null, images: null, sounds: null };
   }
   const columns =
@@ -163,8 +141,8 @@ export async function boardToOBF(
   const fetchedSounds = {};
   const grid =
     board.isFixed && board.grid && board.grid.order
-      ? board.grid.order
-      : new Array(Math.ceil(board.tiles.length / columns));
+      ? board.grid.order.map(row => row.slice())
+      : board.tiles.length ? new Array(Math.ceil(board.tiles.length / columns)) : [Array(columns).fill(null)];
   let currentRow = 0;
   const buttons = await Promise.all(
     board.tiles.map(async (tile, i) => {
@@ -310,438 +288,6 @@ export async function boardToOBF(
   }
 }
 
-function getPDFTileData(tile, intl) {
-  const label = tile.label || tile.labelKey || '';
-  return {
-    label: label.length ? intl.formatMessage({ id: label }) : label,
-    image: tile.image || '',
-    backgroundColor: tile.backgroundColor || ''
-  };
-}
-
-async function toDataURL(url, styles = {}, outputFormat = 'image/jpeg') {
-  return new Promise((resolve, reject) => {
-    imageElement.crossOrigin = 'Anonymous';
-    imageElement.onload = function() {
-      const canvas = document.createElement('CANVAS');
-      const ctx = canvas.getContext('2d');
-      const backgroundColor =
-        styles.backgroundColor === '#d9d9d9'
-          ? 'white'
-          : styles.backgroundColor || 'white';
-      const borderColor = styles.borderColor || null;
-      canvas.height = 150;
-      canvas.width = 150;
-
-      ctx.fillStyle = backgroundColor;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      if (borderColor) {
-        ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(0, 0, canvas.width, canvas.height);
-      }
-
-      let widthFix = 1;
-      let heightFix = 1;
-      const needToScale = this.naturalWidth > 150 || this.naturalHeight > 150;
-      if (needToScale) {
-        widthFix = 150 / this.naturalWidth;
-        heightFix = 150 / this.naturalHeight;
-      }
-
-      ctx.drawImage(
-        this,
-        0,
-        0,
-        this.naturalWidth * widthFix,
-        this.naturalHeight * heightFix
-      );
-
-      if (borderColor) {
-        ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(0, 0, 150, 150);
-      }
-      const dataURL = canvas.toDataURL(outputFormat);
-      resolve(dataURL);
-    };
-    imageElement.onerror = function() {
-      reject(new Error('Getting remote image failed'));
-    };
-    // Cordova path cannot be absolute
-    const imageUrl =
-      isCordova() && url && url.search('/') === 0 ? `.${url}` : url;
-    if (url) {
-      imageElement.src = imageUrl;
-    } else {
-      imageElement.src = EMPTY_IMAGE;
-    }
-    if (imageElement.complete || imageElement.complete === undefined) {
-      if (url) {
-        imageElement.src = imageUrl;
-      } else {
-        imageElement.src = EMPTY_IMAGE;
-      }
-    }
-  });
-}
-
-pdfMake.tableLayouts = {
-  pdfGridLayout: {
-    hLineWidth: function(i, node) {
-      return PDF_BORDER_WIDTH;
-    },
-    vLineWidth: function(i) {
-      return PDF_BORDER_WIDTH;
-    },
-    hLineColor: function(i) {
-      return '#ffffff';
-    },
-    vLineColor: function(i) {
-      return '#ffffff';
-    },
-    paddingLeft: function(i) {
-      return 0;
-    },
-    paddingRight: function(i, node) {
-      return 0;
-    }
-  }
-};
-
-function getCellWidths(columns, picsee = false) {
-  const GRID_WIDTH = picsee ? PICSEEPAL_GRID_WIDTH : PDF_GRID_WIDTH;
-  const cellWidht = (GRID_WIDTH - PDF_BORDER_WIDTH * columns) / columns;
-  const cellWidths = new Array(columns).fill(cellWidht);
-  return cellWidths;
-}
-
-async function generatePDFBoard(
-  board,
-  intl,
-  breakPage = true,
-  picsee = false,
-  labelFontSize
-) {
-  const header = {
-    absolutePosition: { x: 0, y: 5 },
-    text: board.name || '',
-    alignment: 'center',
-    fontSize: 8
-  };
-
-  const columns =
-    board.isFixed && board.grid ? board.grid.columns : CBOARD_COLUMNS;
-  const rows = board.isFixed && board.grid ? board.grid.rows : CBOARD_ROWS;
-
-  const cellWidths = getCellWidths(columns, picsee);
-
-  const table = {
-    table: {
-      widths: cellWidths,
-      body: [{}]
-    },
-    layout: 'pdfGridLayout'
-  };
-
-  if (breakPage) {
-    picsee ? (table.pageBreak = 'before') : (header.pageBreak = 'before');
-  }
-
-  if (!board.tiles || !board.tiles.length) {
-    return picsee ? [table] : [header, table];
-  }
-
-  const grid = board.isFixed
-    ? await generateFixedBoard(
-        board,
-        rows,
-        columns,
-        intl,
-        picsee,
-        labelFontSize
-      )
-    : await generateNonFixedBoard(
-        board,
-        rows,
-        columns,
-        intl,
-        picsee,
-        labelFontSize
-      );
-
-  const lastGridRowDiff = columns - grid[grid.length - 2].length; // labels row
-  if (lastGridRowDiff > 0) {
-    const emptyCells = new Array(lastGridRowDiff).fill('');
-    grid[grid.length - 2] = grid[grid.length - 2].concat(emptyCells); // labels
-    grid[grid.length - 1] = grid[grid.length - 1].concat(emptyCells); // images
-  }
-
-  table.table.body = grid;
-
-  return picsee ? [table] : [header, table];
-}
-
-function chunks(array, size) {
-  const newArray = [...array];
-  const results = [];
-
-  while (newArray.length) {
-    results.push(newArray.splice(0, size));
-  }
-
-  return results;
-}
-
-async function generateFixedBoard(
-  board,
-  rows,
-  columns,
-  intl,
-  picsee = false,
-  labelFontSize
-) {
-  let currentRow = 0;
-  let cont = 0;
-
-  const defaultTile = {
-    label: '',
-    labelKey: '',
-    image: '',
-    backgroundColor: '#d9d9d9'
-  };
-
-  const itemsPerPage = rows * columns;
-  const pages = chunks(board.tiles, itemsPerPage);
-  const grid = new Array(board.grid.rows * 2 * pages.length);
-
-  for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
-    const items = pages[pageIndex];
-    const order = utils.getNewOrder({
-      columns,
-      rows,
-      order: board.grid.order,
-      items
-    });
-    for (let rowIndex = 0; rowIndex < order.length; rowIndex++) {
-      for (
-        let columnIndex = 0;
-        columnIndex < order[rowIndex].length;
-        columnIndex++
-      ) {
-        const tileId = order[rowIndex][columnIndex];
-        let tile = board.tiles.find(tile => tile.id === tileId);
-        if (tile === undefined) {
-          tile = defaultTile;
-        }
-        currentRow =
-          cont >= (currentRow + 1) * columns ? currentRow + 1 : currentRow;
-        let pageBreak = false;
-
-        if (
-          (currentRow + 1) % rows === 1 &&
-          pages.length > 0 &&
-          currentRow + 1 < pages.length * rows &&
-          currentRow !== 0
-        ) {
-          pageBreak = true;
-        }
-
-        await addTileToGrid(
-          tile,
-          intl,
-          grid,
-          rows,
-          columns,
-          currentRow,
-          pageBreak,
-          picsee,
-          labelFontSize
-        );
-        cont++;
-      }
-    }
-  }
-  return grid;
-}
-
-async function generateNonFixedBoard(
-  board,
-  rows,
-  columns,
-  intl,
-  picsee = false,
-  labelFontSize
-) {
-  // Do a grid with 2n rows
-  const grid = new Array(Math.ceil(board.tiles.length / columns) * 2);
-  let currentRow = 0;
-
-  await board.tiles.reduce(async (prev, tile, i) => {
-    // Wait for previous tile
-    await prev;
-    currentRow = i >= (currentRow + 1) * columns ? currentRow + 1 : currentRow;
-
-    // Add a page break when we reach the maximum number of rows on the
-    // current page.
-    let pageBreak = false;
-    if (
-      (currentRow + 1) % rows === 1 &&
-      currentRow + 1 > rows &&
-      currentRow !== 0
-    ) {
-      pageBreak = true;
-    }
-
-    return await addTileToGrid(
-      tile,
-      intl,
-      grid,
-      rows,
-      columns,
-      currentRow,
-      pageBreak,
-      picsee,
-      labelFontSize
-    );
-  }, Promise.resolve());
-  return grid;
-}
-
-const addTileToGrid = async (
-  tile,
-  intl,
-  grid,
-  rows,
-  columns,
-  currentRow,
-  pageBreak = false,
-  picsee = false,
-  labelFontSize
-) => {
-  const { label, image } = getPDFTileData(tile, intl);
-  const fixedRow = currentRow * 2;
-  let imageData = '';
-  let dataURL = image;
-  if (
-    !image.startsWith('data:') ||
-    image.startsWith('data:image/svg+xml') ||
-    image.startsWith('data:image/png')
-  ) {
-    let url = image;
-    const styles = {};
-    if (tile.backgroundColor) {
-      styles.backgroundColor = tile.backgroundColor;
-    }
-    if (tile.borderColor) {
-      styles.borderColor = tile.borderColor;
-    }
-    try {
-      dataURL = await toDataURL(url, styles);
-    } catch (err) {
-      console.log(err.message);
-      dataURL = NOT_FOUND_IMAGE;
-    }
-  }
-
-  const rgbToHex = rgbBackgroundColor => {
-    return (
-      '#' +
-      rgbBackgroundColor
-        .slice(4, -1)
-        .split(',')
-        .map(x => (+x).toString(16).padStart(2, 0))
-        .join('')
-    );
-  };
-
-  const hexBackgroundColor = tile.backgroundColor.startsWith('#')
-    ? tile.backgroundColor === '#d9d9d9'
-      ? '#FFFFFF'
-      : tile.backgroundColor
-    : rgbToHex(tile.backgroundColor);
-
-  const labelPosition =
-    getDisplaySettings().labelPosition || LABEL_POSITION_BELOW;
-
-  imageData = {
-    image: dataURL,
-    alignment: 'center',
-    width: '100',
-    fillColor: hexBackgroundColor,
-    border: PDF_GRID_BORDER[labelPosition].imageData
-  };
-
-  const labelData = {
-    text: label,
-    alignment: 'center',
-    fontSize: labelFontSize,
-    fillColor: hexBackgroundColor,
-    border: PDF_GRID_BORDER[labelPosition].labelData
-  };
-
-  const IMG_WIDTH = picsee ? PICSEEPAL_IMAGES_WIDTH : PDF_IMAGES_WIDTH;
-
-  imageData.width = Math.min(IMG_WIDTH.column[columns], IMG_WIDTH.row[rows]);
-
-  if (imageData.width <= 45) {
-    if (imageData.width <= 37) {
-      labelData.fontSize = 7;
-    } else if (imageData.width <= 40) {
-      labelData.fontSize = 8;
-    } else if (imageData.width <= 45) {
-      labelData.fontSize = 9;
-    }
-
-    if (labelFontSize === SMALL_FONT_SIZE)
-      labelData.fontSize = labelData.fontSize - 2;
-    if (labelFontSize === LARGE_FONT_SIZE)
-      labelData.fontSize = labelData.fontSize + 2;
-  }
-
-  let value1,
-    value2 = {};
-  if (labelPosition === LABEL_POSITION_BELOW) {
-    value1 = imageData;
-    value2 = labelData;
-  } else if (labelPosition === LABEL_POSITION_ABOVE) {
-    value2 = imageData;
-    value1 = labelData;
-  } else {
-    // Add an empty label to have more vertical space between tiles.
-    value1 = { text: ' ' };
-    value2 = imageData;
-  }
-
-  // Add a page break when we reach the maximum number of rows on the
-  // current page.
-  if (pageBreak) {
-    value1.pageBreak = 'before';
-  }
-
-  if (grid[fixedRow]) {
-    grid[fixedRow].push(value1);
-    grid[fixedRow + 1].push(value2);
-  } else {
-    grid[fixedRow] = [value1];
-    grid[fixedRow + 1] = [value2];
-  }
-  return grid;
-};
-
-const getDisplaySettings = () => {
-  const store = getStore();
-  const {
-    app: { displaySettings }
-  } = store.getState();
-
-  return displaySettings;
-};
-
-/**
- * Get a filename prefix with the current date and time.
- */
 const getDatetimePrefix = () => moment().format('YYYY-MM-DD_HH-mm-ss-');
 
 /**
@@ -796,16 +342,10 @@ export async function openboardExportManyAdapter(boards = [], intl) {
   for (let i = 0; i < boardsLength; i++) {
     const board = boards[i];
     const boardMapFilename = `boards/${board.id}.obf`;
-    let result;
-    try {
-      result = await boardToOBF(boardsMap, board, intl, { embed: false });
-    } catch (err) {
-      console.warn(`Skipping board ${board.id} during OpenBoard export.`, err);
-      continue;
-    }
+    const result = await boardToOBF(boardsMap, board, intl, { embed: false });
 
     const { obf, images, sounds } = result;
-    if (!obf) continue;
+    if (!obf) throw new Error('Missing board document');
 
     zip.file(boardMapFilename, JSON.stringify(obf, null, 2));
 
@@ -827,6 +367,7 @@ export async function openboardExportManyAdapter(boards = [], intl) {
     boardsForManifest[board.id] = boardMapFilename;
   }
 
+  if (!boardsLength) throw new Error('No boards to export');
   const root = boardsForManifest.root
     ? boardsForManifest.root
     : boardsForManifest[Object.keys(boardsMap)[0]];
@@ -945,185 +486,7 @@ export async function cboardExportAdapter(allBoards = [], board) {
   }
 }
 
-export async function pdfExportAdapter(
-  boards = [],
-  labelFontSize,
-  intl,
-  picsee = false
-) {
-  const font = definePDFfont(intl);
-  const docDefinition = {
-    pageSize: 'A4',
-    pageOrientation: 'landscape',
-    pageMargins: [20, 20],
-    content: [],
-    defaultStyle: {
-      font: font
-    }
-  };
-  if (picsee) {
-    docDefinition.background = function() {
-      return {
-        stack: [
-          {
-            absolutePosition: { x: 0, y: 3 },
-            text: [
-              {
-                text: '\nPicseePal compatible PDF',
-                fontSize: 18,
-                alignment: 'center'
-              }
-            ]
-          },
-          {
-            absolutePosition: { x: 0, y: 48 },
-            canvas: [
-              {
-                // rectangle showing PicseePal viewable area
-                type: 'rect',
-                x: 137.5,
-                y: 48,
-                w: 567,
-                h: 374.22,
-                r: 5,
-                lineColor: 'black'
-              },
-              {
-                // dashed line rectangle to cut
-                type: 'rect',
-                x: 101.65,
-                y: 11.5,
-                w: 638.7,
-                h: 447,
-                r: 55,
-                dash: { length: 5 },
-                lineColor: 'black'
-              }
-            ]
-          },
-          {
-            absolutePosition: {
-              x: 0,
-              y: 500
-            },
-            text: [
-              {
-                text: `\nPlease print on A4 / US Letter paper at 100% scale.
-                          Cut along dashed line before inserting into PicseePal device.`,
-                fontSize: 15,
-                alignment: 'center'
-              }
-            ]
-          }
-        ]
-      };
-    };
-
-    docDefinition.pageMargins = [144, 100, 144, 120];
-  }
-
-  const content = await boards.reduce(async (prev, board, i) => {
-    const prevContent = await prev;
-    const breakPage = i !== 0;
-    const boardPDFData = await generatePDFBoard(
-      board,
-      intl,
-      breakPage,
-      picsee,
-      labelFontSize
-    );
-    return prevContent.concat(boardPDFData);
-  }, Promise.resolve([]));
-
-  docDefinition.content = content;
-  const pdfObj = pdfMake.createPdf(docDefinition);
-
-  if (pdfObj) {
-    let prefix = getDatetimePrefix();
-    if (content.length === 2) {
-      prefix = prefix + content[0].text + ' ';
-    } else {
-      prefix = prefix + 'boardsset ';
-    }
-    if (isAndroid() || isIOS()) {
-      requestCvaWritePermissions();
-      const getBuffer = callback => {
-        pdfObj.getBuffer(buffer => {
-          var blob = new Blob([buffer], { type: 'application/pdf' });
-          const name =
-            'Download/' + prefix + EXPORT_CONFIG_BY_TYPE.pdf.filename;
-          writeCvaFile(name, blob);
-          callback();
-        });
-      };
-      await generatePDF(getBuffer);
-    } else {
-      // On a browser simply use download!
-      const dowloadPDF = callback =>
-        pdfObj.download(prefix + EXPORT_CONFIG_BY_TYPE.pdf.filename, callback);
-      await generatePDF(dowloadPDF);
-    }
-  }
-}
-
-//To handle PDF generation errors
-function generatePDF(callback) {
-  return new Promise((resolve, reject) => {
-    function unhandled(e) {
-      reject(e);
-    }
-    setTimeout(() => {
-      window.removeEventListener('unhandledrejection', unhandled);
-      reject(new Error('timeout'));
-    }, 20000);
-    window.addEventListener('unhandledrejection', unhandled);
-    callback(resolve);
-  });
-}
-
-function definePDFfont(intl) {
-  const pdfFonts = { Roboto: FONTS['Roboto'] };
-  // change font according to locale
-  let font = 'Roboto';
-  switch (intl?.locale) {
-    case 'km':
-      font = 'Khmer';
-      break;
-    case 'ar':
-      font = 'Tajawal';
-      break;
-    case 'th':
-      font = 'Sarabun';
-      break;
-    case 'hi':
-      font = 'Hind';
-      break;
-    case 'he':
-      font = 'NotoSansHebrew';
-      break;
-    case 'ja':
-      font = 'NotoSansJP';
-      break;
-    case 'ko':
-      font = 'NotoSansKR';
-      break;
-    case 'ne':
-      font = 'AnekDevanagari';
-      break;
-    case 'zh':
-      font = 'NotoSansSC';
-      break;
-    case 'bn':
-      font = 'NotoSerifBengali';
-      break;
-    default:
-      font = 'Roboto';
-  }
-  pdfFonts[font] = FONTS[font];
-  pdfMake.fonts = pdfFonts;
-  return font;
-}
-
+export { pdfExportAdapter };
 const exportHelpers = {
   openboardExportAdapter,
   cboardExportAdapter,

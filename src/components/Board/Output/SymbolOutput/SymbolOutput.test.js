@@ -326,3 +326,24 @@ test('skips token popover exit delay under prefers-reduced-motion and removes du
     window.matchMedia = originalMatchMedia;
   }
 });
+
+test('selected output handles arrows, Escape and Delete', () => {
+  const onMoveSymbol = jest.fn();
+  const remove = jest.fn();
+  const wrapper = mount(<SymbolOutput {...props} imeLayout symbols={[symbol, symbol]}
+    onMoveSymbol={onMoveSymbol} onRemoveClick={() => remove} />);
+  const key = value => document.dispatchEvent(new KeyboardEvent('keydown', { key: value, cancelable: true }));
+  try {
+    wrapper.find('button.SymbolOutput__imeToken').first().simulate('click');
+    key('ArrowRight');
+    expect(onMoveSymbol).toHaveBeenCalledWith(0, 1);
+    key('Escape');
+    key('Delete');
+    expect(remove).not.toHaveBeenCalled();
+    wrapper.find('button.SymbolOutput__imeToken').first().simulate('click');
+    key('Delete');
+    expect(remove).toHaveBeenCalledTimes(1);
+  } finally {
+    wrapper.unmount();
+  }
+});

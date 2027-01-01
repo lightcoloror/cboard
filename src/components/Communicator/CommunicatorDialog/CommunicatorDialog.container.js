@@ -455,31 +455,22 @@ export class CommunicatorDialogContainer extends React.Component {
 
   async publishBoard(board) {
     const { userData, replaceBoard, showNotification, intl } = this.props;
-    const boardData = {
-      ...board,
-      isPublic: !board.isPublic
-    };
-    const sBoards = this.state.boards;
-    const index = sBoards.findIndex(b => board.id === b.id);
-    sBoards.splice(index, 1, boardData);
-    replaceBoard(board, boardData);
-    this.setState({
-      boards: sBoards
-    });
-    boardData.isPublic
-      ? showNotification(intl.formatMessage(messages.boardPublished))
-      : showNotification(intl.formatMessage(messages.boardUnpublished));
-
-    // Loggedin user?
-    if ('name' in userData && 'email' in userData) {
-      try {
-        const { board: sanitized } = await API.uploadBoardLocalMedia(boardData);
-        replaceBoard(boardData, sanitized);
-        const boardResponse = await API.updateBoard(sanitized);
-        replaceBoard(sanitized, boardResponse);
-      } catch (err) {}
+    if (board.isPublic !== true) return;
+    try {
+      if (!(userData?.id || userData?._id || userData?.email)) throw new Error();
+      const saved = await API.updateBoard({ ...board, isPublic: false });
+      if (saved?.isPublic !== false) throw new Error();
+      const updated = { ...board, ...saved };
+      replaceBoard(board, updated);
+      this.setState(({ boards }) => ({
+        boards: boards.map(item => item.id === board.id ? updated : item)
+      }));
+      showNotification(intl.formatMessage(messages.boardUnpublished));
+    } catch (_) {
+      showNotification('取消公开未确认，请检查网络和登录状态后重试');
     }
   }
+
 
   async boardReport(reportedBoardData) {
     const {

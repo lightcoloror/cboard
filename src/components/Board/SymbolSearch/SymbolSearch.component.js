@@ -32,7 +32,6 @@ import { LABEL_POSITION_BELOW } from '../../Settings/Display/Display.constants';
 import messages from './SymbolSearch.messages';
 import './SymbolSearch.css';
 import SymbolNotFound from './SymbolNotFound';
-import SymbolSearchTour from './SymbolSearchTour.component';
 import SkinToneSelect from '../../UI/ColorSelect/SkinToneSelect';
 import HairColorSelect from '../../UI/ColorSelect/HairColorSelect';
 
@@ -79,7 +78,7 @@ const symbolSetsOptions = [
   },
   {
     id: SymbolSets.cboard,
-    text: 'Cboard Symbols',
+    text: '图语家 / Cboard',
     enabled: true
   }
 ];
@@ -169,7 +168,7 @@ export class SymbolSearch extends PureComponent {
 
     if (open === true && wasOpen === false)
       return { value: autoFill, openMirror: true };
-    if (open === false) return { openMirror: false };
+    if (open === false) return { openMirror: false, online: false, suggestions: [] };
     return null;
   }
 
@@ -263,6 +262,7 @@ export class SymbolSearch extends PureComponent {
       const imagesFromDB = await arasaacDB.getImagesByKeyword(
         searchText.trim()
       );
+      if (!this.state.online) return [];
       if (imagesFromDB.length) {
         const suggestions = [
           ...this.state.suggestions.filter(
@@ -292,7 +292,8 @@ export class SymbolSearch extends PureComponent {
         });
       } else {
         const data = await API.arasaacPictogramsSearch(locale, searchText);
-        if (data.length) {
+        if (!this.state.online) return [];
+      if (data.length) {
           const suggestions = [
             ...this.state.suggestions.filter(
               suggestion => !suggestion.fromArasaac
@@ -346,6 +347,7 @@ export class SymbolSearch extends PureComponent {
         language,
         searchText
       );
+      if (!this.state.online) return [];
       if (data.length) {
         const suggestions = [
           ...this.state.suggestions.filter(
@@ -431,6 +433,7 @@ export class SymbolSearch extends PureComponent {
 
       const data = await searchCboardSymbols(locale, searchText);
 
+      if (!this.state.online) return [];
       if (data.length) {
         const suggestions = [
           ...this.state.suggestions.filter(
@@ -495,6 +498,7 @@ export class SymbolSearch extends PureComponent {
     }));
     if (sets[SymbolSets.mulberry].enabled) suggestions.push(...this.getMulberrySuggestions(value));
     this.setState({ suggestions: sortSymbolSearchSuggestions(suggestions) });
+    if (!this.state.online || !value.trim()) return;
     if (this.state.symbolSets[SymbolSets.global].enabled) {
       this.fetchGlobalsymbolsSuggestions(value);
     }
@@ -636,9 +640,7 @@ export class SymbolSearch extends PureComponent {
 
   render() {
     const {
-      disableTour,
       intl,
-      isSymbolSearchTourEnabled,
       open,
       onClose
     } = this.props;
@@ -717,18 +719,17 @@ export class SymbolSearch extends PureComponent {
           transition="fade"
           onClose={onClose}
         >
+          <label>
+            <input type="checkbox" checked={Boolean(this.state.online)}
+              onChange={event => this.setState({ online: event.target.checked },
+                () => this.getSuggestions(this.state.value))} />
+            联网搜图（将发送搜索词）
+          </label>
           <FilterBar
             options={this.state.symbolSets}
             onChange={this.handleChangeOption}
           />
           {symbolNotFound}
-          {isSymbolSearchTourEnabled && (
-            <SymbolSearchTour
-              disableTour={disableTour}
-              intl={intl}
-              isSymbolSearchTourEnabled={isSymbolSearchTourEnabled}
-            />
-          )}
         </FullScreenDialog>
       </div>
     );

@@ -328,34 +328,6 @@ exports[`Navigation tests switchs behavior 1`] = `
             />
           </WithStyles(ForwardRef(ListItemSecondaryAction))>
         </WithStyles(ForwardRef(ListItem))>
-        <WithStyles(ForwardRef(Divider)) />
-        <WithStyles(ForwardRef(ListItem))>
-          <WithStyles(ForwardRef(ListItemText))
-            className="Display__ListItemText"
-            primary={
-              <FormattedMessage
-                values={Object {}}
-              />
-            }
-            secondary={
-              <FormattedMessage
-                values={Object {}}
-              />
-            }
-          />
-          <WithStyles(ForwardRef(ListItemSecondaryAction))>
-            <PremiumFeature
-              isLoginRequired={true}
-            >
-              <WithStyles(ForwardRef(Switch))
-                checked={false}
-                color="secondary"
-                onChange={[Function]}
-                value="active"
-              />
-            </PremiumFeature>
-          </WithStyles(ForwardRef(ListItemSecondaryAction))>
-        </WithStyles(ForwardRef(ListItem))>
       </WithStyles(ForwardRef(List))>
     </WithStyles(ForwardRef(Paper))>
   </WithStyles(FullScreenDialog)>
@@ -659,34 +631,6 @@ exports[`Navigation tests switchs behavior 2`] = `
               onChange={[Function]}
               value="active"
             />
-          </WithStyles(ForwardRef(ListItemSecondaryAction))>
-        </WithStyles(ForwardRef(ListItem))>
-        <WithStyles(ForwardRef(Divider)) />
-        <WithStyles(ForwardRef(ListItem))>
-          <WithStyles(ForwardRef(ListItemText))
-            className="Display__ListItemText"
-            primary={
-              <FormattedMessage
-                values={Object {}}
-              />
-            }
-            secondary={
-              <FormattedMessage
-                values={Object {}}
-              />
-            }
-          />
-          <WithStyles(ForwardRef(ListItemSecondaryAction))>
-            <PremiumFeature
-              isLoginRequired={true}
-            >
-              <WithStyles(ForwardRef(Switch))
-                checked={false}
-                color="secondary"
-                onChange={[Function]}
-                value="active"
-              />
-            </PremiumFeature>
           </WithStyles(ForwardRef(ListItemSecondaryAction))>
         </WithStyles(ForwardRef(ListItem))>
       </WithStyles(ForwardRef(List))>

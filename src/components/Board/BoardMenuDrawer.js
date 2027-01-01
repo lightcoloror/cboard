@@ -1,3 +1,4 @@
+import SyncButton from '../Communicator/CommunicatorToolbar/SyncButton/SyncButton';
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { UPDATE_STATUS_MESSAGES } from '../Settings/Tuyujia/releaseChannel';
@@ -60,7 +61,12 @@ const DRAWER_EMERGENCY_MODES = [
  * Low-frequency board/print/scanner/edit/account settings live in /settings.
  * Zero engineering issue codes in any visible label or aria-label.
  */
+
 export default function BoardMenuDrawer({
+  signedIn,
+  quickUnlock,
+  isLocked,
+  onToggleLock,
   open,
   initialTool,
   onClose,
@@ -242,6 +248,12 @@ export default function BoardMenuDrawer({
             aria-label="更多与设置面板"
           >
             <div className="ExpressImeDrawer__head">
+              {signedIn && <SyncButton />}
+              {quickUnlock && onToggleLock && (
+                <button type="button" onClick={() => { closeAll(); onToggleLock(); }}>
+                  {isLocked ? '一键解锁' : '锁定图板'}
+                </button>
+              )}
               <strong className="ExpressImeDrawer__brand">
                 <ExpressImeIcon kind="menu" size={20} />
                 <span>更多与设置</span>

@@ -21,7 +21,6 @@ import FeedbackIcon from '@material-ui/icons/Feedback';
 import PersonIcon from '@material-ui/icons/Person';
 import MonetizationOnIcon from '@material-ui/icons/MonetizationOn';
 import HelpIcon from '@material-ui/icons/Help';
-import LiveHelpIcon from '@material-ui/icons/LiveHelp';
 import ChatIcon from '@material-ui/icons/Chat';
 import DashboardIcon from '@material-ui/icons/Dashboard';
 import EditIcon from '@material-ui/icons/Edit';
@@ -33,7 +32,6 @@ import ContactMailIcon from '@material-ui/icons/ContactMail';
 import FullscreenIcon from '@material-ui/icons/Fullscreen';
 import VolumeUpIcon from '@material-ui/icons/VolumeUp';
 import AppsIcon from '@material-ui/icons/Apps';
-import IconButton from '../UI/IconButton';
 import PrintBoardButton from '../UI/PrintBoardButton';
 import CommunicatorDialog from '../Communicator/CommunicatorDialog';
 import CommunicationMethodPreferencesSection from '../Board/CommunicationSupport/CommunicationMethodPreferencesSection.component';
@@ -45,7 +43,7 @@ import EmergencyCustomSlotSettings from './EmergencyCustomSlotSettings.component
 import FullScreenDialog from '../UI/FullScreenDialog';
 import Paper from '@material-ui/core/Paper';
 import UserIcon from '../UI/UserIcon';
-import SettingsTour from './SettingsTour.component';
+import { toggleFixedLayout } from '../Board/fixedLayout';
 import { isCordova, isAndroid } from '../../cordova-util';
 
 import './Settings.css';
@@ -139,7 +137,7 @@ export class Settings extends PureComponent {
     const { history } = this.props;
     if (!history) return;
     const target = {
-      pathname: '/',
+      pathname: '/native-board',
       state: { boardAction: action }
     };
     if (typeof history.replace === 'function') {
@@ -218,23 +216,19 @@ export class Settings extends PureComponent {
   handleToggleFixedGrid = () => {
     const { activeBoard, updateBoard } = this.props;
     if (activeBoard && updateBoard) {
-      updateBoard({
-        ...activeBoard,
-        isFixed: !activeBoard.isFixed
-      });
+      updateBoard(toggleFixedLayout(activeBoard));
     } else {
       this.navigateWithBoardAction('edit');
     }
   };
 
-  handleToggleFullscreen = () => {
+  handleToggleFullscreen = async () => {
     try {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.();
-      } else {
-        document.exitFullscreen?.();
-      }
-    } catch (_) {}
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch (_) {
+      window.alert('无法进入或退出全屏，请检查浏览器是否支持全屏并允许操作。');
+    }
   };
 
   handleScrollToSection = sectionId => {
@@ -782,10 +776,6 @@ export class Settings extends PureComponent {
     history.replace('/');
   };
 
-  enableTour = () => {
-    const { disableTour } = this.props;
-    disableTour({ isSettingsTourEnabled: true });
-  };
 
   AddSense = () => {
     return (
@@ -869,9 +859,6 @@ export class Settings extends PureComponent {
 
   render() {
     const {
-      intl,
-      disableTour,
-      isSettingsTourEnabled,
       location,
       isDownloadingLang
     } = this.props;
@@ -892,21 +879,6 @@ export class Settings extends PureComponent {
           )
         }
         onClose={this.handleGoBack}
-        buttons={
-          isSettingsLocation &&
-          !advancedOnly &&
-          !isSettingsTourEnabled &&
-          !isDownloadingLang && (
-            <div className="Settings_EnableTour_Button">
-              <IconButton
-                label={intl.formatMessage(messages.enableTour)}
-                onClick={this.enableTour} //Enable tour
-              >
-                <LiveHelpIcon />
-              </IconButton>
-            </div>
-          )
-        }
       >
         {/*<this.AddSense />*/}
         {isSettingsLocation &&
@@ -953,13 +925,6 @@ export class Settings extends PureComponent {
           />
         )}
 
-        {isSettingsLocation && !advancedOnly && isSettingsTourEnabled && (
-          <SettingsTour
-            intl={intl}
-            disableTour={disableTour}
-            isSettingsTourEnabled={isSettingsTourEnabled}
-          />
-        )}
       </FullScreenDialog>
     );
   }

@@ -1,3 +1,4 @@
+import { recordGuide } from '../../Board/BoardTour/guideState';
 import React, { useState } from 'react';
 import { injectIntl, intlShape, FormattedMessage } from 'react-intl';
 import PropTypes from 'prop-types';
@@ -18,6 +19,7 @@ function ResetToursItem(props) {
   const [openDialogToursState, setOpenDialogToursState] = useState(false);
 
   const handleOnClickOk = () => {
+    recordGuide({ patient: null, family: null });
     props.enableAllTours();
     handleClose();
   };

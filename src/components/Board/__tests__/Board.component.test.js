@@ -385,15 +385,15 @@ it('renders a private image overlay but clicks the unchanged CBoard tile', () =>
   );
 });
 
-it('orders expression tiles by actual usage without moving folder positions', () => {
+it('ranks fluid tiles by usage but preserves fixed coordinates including gaps', () => {
   const board = {
     id: 'root',
     name: 'home',
     isFixed: true,
     grid: {
       rows: 1,
-      columns: 3,
-      order: [['folder', 'water', 'rice']]
+      columns: 4,
+      order: [['folder', 'water', null, 'rice']]
     },
     tiles: [
       { id: 'folder', label: '饮食', loadBoard: 'food' },
@@ -427,10 +427,13 @@ it('orders expression tiles by actual usage without moving folder positions', ()
       .find(FixedGrid)
       .prop('items')
       .map(tile => tile.id)
-  ).toEqual(['folder', 'rice', 'water']);
+  ).toEqual(['folder', 'water', 'rice']);
   expect(wrapper.find(FixedGrid).prop('order')).toEqual([
-    ['folder', 'rice', 'water']
+    ['folder', 'water', null, 'rice']
   ]);
+  const fluid = { ...board, isFixed: false, grid: undefined };
+  expect(wrapper.instance().getDisplayBoardTiles(fluid, 'popularity').map(tile => tile.id))
+    .toEqual(['folder', 'rice', 'water']);
 });
 
 it('counts only actual expression tile clicks and reacts to ordering changes', () => {

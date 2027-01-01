@@ -49,6 +49,7 @@ export class PrintBoardButtonContainer extends React.Component {
         boardData.boards.find(item => item.id === boardData.activeBoardId));
 
     if (!currentBoard) {
+      showNotification('找不到当前图板，无法打印');
       this.setState({ loading: false });
       return;
     }
@@ -57,8 +58,9 @@ export class PrintBoardButtonContainer extends React.Component {
       const { pdfExportAdapter } = await this.getExportHelpers();
       await pdfExportAdapter([currentBoard], MEDIUM_FONT_SIZE, intl);
       this.setState({ loading: false });
-      showNotification(intl.formatMessage(messages.boardDownloaded));
+      showNotification('已请求打印，可在打印窗口选择另存为 PDF');
     } catch (err) {
+      showNotification('无法打开打印窗口，请检查浏览器打印权限后重试');
       this.setState({ loading: false });
     }
   }

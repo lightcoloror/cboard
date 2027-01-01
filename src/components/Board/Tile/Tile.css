@@ -70,7 +70,7 @@
 }
 
 .TileShape:not(.TileShape--folder)::before {
-  border: 1px solid #76828a;
+  border: 1px solid var(--tile-border, #76828a);
 }
 
 .TileShape--folder::before {
@@ -78,6 +78,7 @@
   border-radius: 0 8px 8px 8px;
   border-top-left-radius: 0;
   border: var(--folder-border-width) solid #6e8b83;
+  border-color: var(--tile-border, #6e8b83);
 }
 
 .Tile--folder .TileShape--folder::before {
@@ -93,6 +94,7 @@
   top: 0;
   left: 0;
   border: var(--folder-border-width) solid #6e8b83;
+  border-color: var(--tile-border, #6e8b83);
   border-bottom: 0;
   z-index: -1;
 }
@@ -109,17 +111,17 @@
 
 .Tile:focus-visible .TileShape::before,
 .Tile:focus-visible .TileShape--folder::after {
-  border-color: #101c2d;
+  border-color: var(--tile-feedback, #101c2d);
 }
 
 .Tile:is(:active, [data-touch-pressed]) .TileShape::before {
-  border-color: #101c2d;
+  border-color: var(--tile-feedback, #101c2d);
   box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #101c2d;
   transition: none;
 }
 
 .Tile:is(:active, [data-touch-pressed]) .TileShape--folder::after {
-  border-color: #101c2d;
+  border-color: var(--tile-feedback, #101c2d);
   box-shadow: none;
   transition: none;
 }
@@ -135,7 +137,7 @@
 
   .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape::before,
   .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape--folder::after {
-    border-color: #101c2d;
+    border-color: var(--tile-feedback, #101c2d);
   }
 }
 
@@ -177,4 +179,13 @@
 .Board--highContrast .Tile:is(:active, [data-touch-pressed]) .TileShape--folder::after {
   border-color: #000000;
   box-shadow: none;
+}
+
+.Tile:not(.scanner__focused):focus-visible {
+  outline: 3px solid var(--tile-feedback, #101c2d);
+  outline-offset: -3px;
+}
+.Tile[data-dark] {
+  --tile-feedback: #ffe580;
+  --tile-border: #b6cadb;
 }

@@ -75,17 +75,6 @@ exports[`CommunicatorDialog tests default renderer 1`] = `
                 values={Object {}}
               />
             </div>
-            <CommunicatorDialogTour
-              communicatorTour={Object {}}
-              disableTour={[MockFunction]}
-              intl={
-                Object {
-                  "formatMessage": [Function],
-                }
-              }
-              selectedTab={0}
-              showPublicBoardsTab={false}
-            />
           </div>
         </React.Fragment>
       </div>
@@ -166,17 +155,6 @@ exports[`CommunicatorDialog tests loading behavior 1`] = `
               values={Object {}}
             />
           </div>
-          <CommunicatorDialogTour
-            communicatorTour={Object {}}
-            disableTour={[MockFunction]}
-            intl={
-              Object {
-                "formatMessage": [Function],
-              }
-            }
-            selectedTab={0}
-            showPublicBoardsTab={false}
-          />
         </div>
       </div>
     </FullScreenDialogContent>
@@ -315,17 +293,6 @@ exports[`CommunicatorDialog tests tabs behavior 1`] = `
               values={Object {}}
             />
           </div>
-          <CommunicatorDialogTour
-            communicatorTour={Object {}}
-            disableTour={[MockFunction]}
-            intl={
-              Object {
-                "formatMessage": [Function],
-              }
-            }
-            selectedTab={0}
-            showPublicBoardsTab={false}
-          />
         </div>
       </div>
     </FullScreenDialogContent>
@@ -391,17 +358,6 @@ exports[`CommunicatorDialog tests tabs behavior 2`] = `
               values={Object {}}
             />
           </div>
-          <CommunicatorDialogTour
-            communicatorTour={Object {}}
-            disableTour={[MockFunction]}
-            intl={
-              Object {
-                "formatMessage": [Function],
-              }
-            }
-            selectedTab={2}
-            showPublicBoardsTab={false}
-          />
         </div>
       </div>
     </FullScreenDialogContent>

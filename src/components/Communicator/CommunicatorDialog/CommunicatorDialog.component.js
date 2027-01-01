@@ -17,7 +17,6 @@ import './CommunicatorDialog.css';
 import CommunicatorDialogButtons from './CommunicatorDialogButtons.component';
 import { Button } from '@material-ui/core';
 
-import CommunicatorDialogTour from './CommunicatorDialogTour.component';
 
 export const PUBLIC_BOARDS_TAB_ENABLED = false;
 
@@ -163,13 +162,6 @@ const CommunicatorDialog = ({
                   />
                 ))}
 
-                <CommunicatorDialogTour
-                  communicatorTour={communicatorTour}
-                  selectedTab={selectedTab}
-                  disableTour={disableTour}
-                  intl={intl}
-                  showPublicBoardsTab={showPublicBoardsTab}
-                />
 
                 {page < totalPages && (
                   <Button color="primary" onClick={loadNextPage}>
