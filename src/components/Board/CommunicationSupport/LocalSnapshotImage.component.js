@@ -1,5 +1,6 @@
 /* global globalThis */
 import React, { useEffect, useState } from 'react';
+import './LocalSnapshotImage.css';
 import { classifyImageReference } from '../../../common/communicationSupport/imageAvailability';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import {
@@ -17,7 +18,10 @@ export default function LocalSnapshotImage({
   allowPackaged = false,
   caption,
   fallback,
-  pendingIndicator,
+  className,
+  style,
+  width,
+  height,
   cacheTimeoutMs = DEFAULT_IMAGE_CACHE_TIMEOUT_MS,
   ...props
 }) {
@@ -78,7 +82,32 @@ export default function LocalSnapshotImage({
     };
   }, [src, allowPackaged, cacheTimeoutMs, cacheRevision]);
   const resolved = local && local.original === src && local.allowPackaged === allowPackaged;
-  const checking = pendingIndicator ?? <span role="status" aria-busy="true">正在检查本机图片…</span>;
+  const checking = (
+    <>
+      <svg
+        className={['LocalSnapshotImage__placeholder', className].filter(Boolean).join(' ')}
+        style={style}
+        width={width ?? 44}
+        height={height ?? 44}
+        viewBox="0 0 44 44"
+        role="status"
+        aria-label="正在加载图片"
+        aria-busy="true"
+      >
+        <g className="LocalSnapshotImage__pulse" aria-hidden="true">
+          <rect width="44" height="44" rx="8" fill="#e3f2ee" />
+          <rect x="11" y="13" width="22" height="18" rx="3" fill="none" stroke="#749c92" strokeWidth="1.5" />
+          <circle cx="26" cy="19" r="2" fill="#749c92" />
+          <path d="m12 27 6-6 6 7 4-4 4 4v2H12z" fill="#749c92" />
+        </g>
+      </svg>
+      {caption && (
+        <span aria-hidden="true" style={{ display: 'contents', visibility: 'hidden' }}>
+          {caption}
+        </span>
+      )}
+    </>
+  );
   const unavailableText = alt
     ? `${alt} · 本机图片暂不可用，请重新检查或选择图片`
     : '本机图片暂不可用，请重新检查或选择图片';
@@ -87,6 +116,9 @@ export default function LocalSnapshotImage({
   if (!local.source || local.epoch !== currentImageOperationEpoch()) return unavailable;
   return <>
     <img {...props} key={local.source} src={local.source} alt={alt}
+      className={className} width={width} height={height}
+      style={local.loaded ? style : { ...style, display: 'none' }}
+      data-local-snapshot-ready={local.loaded ? '' : undefined}
       onLoad={() => setLocal(current => current === local ? { ...local, loaded: true } : current)}
       onError={() => setLocal(current => current === local ? { ...local, source: null } : current)} />
     {local.loaded ? caption : checking}

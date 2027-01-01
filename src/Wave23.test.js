@@ -7,20 +7,21 @@ import { cachedMandarinClips, playStaticMandarin } from './providers/SpeechProvi
 
 const read = path => require('fs').readFileSync(require('path').resolve(__dirname, path), 'utf8');
 
-test('viewport, scalable SOS, safe area, emergency guidance, startup SVG loader and tracking guard', () => {
+test('viewport, scalable SOS, safe area, emergency guidance, wordless startup grid and tracking guard', () => {
   const html = read('../public/index.html');
   expect(html).toContain('viewport-fit=cover');
   expect(html).not.toMatch(/gtag|googletagmanager/i);
   expect(html).toContain('class="startup-loader__emblem"');
   expect(html).toContain('@keyframes tyjStartupSpin');
   expect(html).toContain('prefers-reduced-motion: reduce');
-  const svgBlock = html.match(/<svg[^>]*class="startup-loader__emblem"[\s\S]*?<\/svg>/);
-  expect(svgBlock).not.toBeNull();
-  expect(svgBlock[0]).not.toMatch(/<text\b/i);
+  const shell = html.match(/<section\b[^>]*id="startup"[\s\S]*?<\/section>/)[0];
+  expect(shell.match(/class="startup-loader__tile"/g)).toHaveLength(9);
+  expect(shell.replace(/<[^>]+>/g, '').trim()).toBe('');
   const loader = mount(<StartupLoading />);
-  expect(loader.find('.StartupLoading').prop('aria-busy')).toBe('true');
-  expect(loader.find('svg.StartupLoading__emblem')).toHaveLength(1);
-  expect(loader.find('svg text')).toHaveLength(0);
+  expect(loader.find('.startup-loader').prop('aria-busy')).toBe('true');
+  expect(loader.find('.startup-loader__tile')).toHaveLength(9);
+  expect(loader.find('svg.startup-loader__emblem')).toHaveLength(1);
+  expect(loader.text()).toBe('');
   loader.unmount();
   const board = read('components/Board/Board.css');
   expect(board).toMatch(/ExpressImeTopBtn--sos[^{}]*\{[^}]*font-size: clamp\([^)]*rem/);

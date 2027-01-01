@@ -253,55 +253,34 @@ function checkTileFolderBorder(root = defaultRoot) {
 
 function checkStartupLoadingWordlessSvgAndAnimation(root = defaultRoot) {
   const html = readUtf8(root, 'public/index.html');
-  const startupJs = readUtf8(root, 'src/StartupLoading.js');
-  const indexCss = readUtf8(root, 'src/index.css');
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const StartupLoading = createWorkspaceLoader(root)('src/StartupLoading.js').default;
+  const shell = /<section\b[^>]*\bid="startup"[^>]*>[\s\S]*?<\/section>/i.exec(html);
+  assert(shell, '红线⑤失败：public/index.html 缺少启动骨架屏');
 
-  const htmlSvg = /<svg\b[\s\S]*?<\/svg>/i.exec(html);
-  assert(htmlSvg, '红线⑤失败：public/index.html 缺少启动加载 SVG');
-  assert.doesNotMatch(
-    htmlSvg[0],
-    /<(?:text|tspan)\b/i,
-    '红线⑤失败：public/index.html 启动 SVG 禁含文字节点'
-  );
-  assert.match(
-    html,
-    /@keyframes\s+tyjStartupSpin\b/,
-    '红线⑤失败：public/index.html 缺少启动加载动画 keyframes'
-  );
-  assert.match(
-    html,
-    /\.startup-loader__ring\s*\{[^}]*animation:\s*tyjStartupSpin\b/,
-    '红线⑤失败：public/index.html 缺少启动加载圆环动画绑定'
-  );
-  assert.match(
-    html,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)/,
-    '红线⑤失败：public/index.html 缺少 prefers-reduced-motion 降级'
-  );
-
-  const jsSvg = /<svg\b[\s\S]*?<\/svg>/i.exec(startupJs);
-  assert(jsSvg, '红线⑤失败：src/StartupLoading.js 缺少启动加载 SVG');
-  assert.doesNotMatch(
-    jsSvg[0],
-    /<(?:text|tspan)\b/i,
-    '红线⑤失败：src/StartupLoading.js 启动 SVG 禁含文字节点'
-  );
-  assert.match(
-    indexCss,
-    /@keyframes\s+startupLoadingSpin\b/,
-    '红线⑤失败：src/index.css 缺少 StartupLoading 动画 keyframes'
-  );
-  assert.match(
-    indexCss,
-    /\.StartupLoading__ring\s*\{[^}]*animation:\s*startupLoadingSpin\b/,
-    '红线⑤失败：src/index.css 缺少 StartupLoading__ring 动画绑定'
-  );
-  assert.match(
-    indexCss,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.StartupLoading__ring/,
-    '红线⑤失败：src/index.css 缺少 StartupLoading 减动效降级'
-  );
-  return '⑤ public/index.html 与 StartupLoading 无字 SVG + 加载动画';
+  for (const [file, markup] of [
+    ['public/index.html', shell[0]],
+    ['src/StartupLoading.js', renderToStaticMarkup(React.createElement(StartupLoading))]
+  ]) {
+    const gate = '红线⑤失败：' + file;
+    assert.match(markup, /<svg\b[^>]*\bstartup-loader__emblem\b/, gate + ' 缺少启动加载 SVG');
+    assert.match(markup, /class="startup-loader__topbar"/, gate + ' 缺少顶栏占位');
+    assert.equal([...markup.matchAll(/class="startup-loader__tile"/g)].length, 9, gate + ' 必须有九张骨架卡');
+    assert.doesNotMatch(markup, /<(?:text|tspan|strong|p|small|script)\b/i, gate + ' 禁止纯文字等待卡');
+    assert.equal(markup.replace(/<[^>]+>/g, '').trim(), '', gate + ' 禁止可见等待文字');
+  }
+  assert.doesNotMatch(html, /\b(?:startup-default|startup-simple|data-simple-start)\b/, '红线⑤失败：遗留纯文字等待卡');
+  assert.match(html, /\.startup-loader__grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,/,
+    '红线⑤失败：启动骨架必须为三列');
+  assert.match(html, /\.startup-loader__ring\s*\{[^}]*animation:\s*tyjStartupSpin\b/,
+    '红线⑤失败：启动加载圆环缺少旋转');
+  assert.match(html, /\.startup-loader__tile\s*\{[^}]*animation:\s*tyjStartupTile\b/,
+    '红线⑤失败：启动骨架缺少脉冲');
+  assert.match(html,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.startup-loader__ring\s*,\s*\.startup-loader__board\s*,\s*\.startup-loader__tile\s*\{\s*animation:\s*none\s*\}/,
+    '红线⑤失败：启动加载缺少减弱动效');
+  return '⑤ 冷启与恢复阶段无字九宫格、加载徽标及减弱动效';
 }
 
 function checkD765PaletteLock(root = defaultRoot) {

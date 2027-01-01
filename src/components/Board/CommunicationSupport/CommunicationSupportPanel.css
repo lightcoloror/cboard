@@ -460,7 +460,7 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.CommunicationSupportPanel__clarificationPictures img {
+.CommunicationSupportPanel__clarificationPictures :is(img, .LocalSnapshotImage__placeholder) {
   width: 64px;
   max-width: 100%;
   height: 64px;
@@ -1605,7 +1605,7 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   border-radius: 6px;
 }
 
-.CommunicationSupportPanel__candidatePictogram img {
+.CommunicationSupportPanel__candidatePictogram :is(img, .LocalSnapshotImage__placeholder) {
   display: block;
   width: 40px;
   height: 40px;
@@ -1619,13 +1619,9 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   visibility: hidden;
 }
 
-.CommunicationSupportPanel__candidatePictograms:not(:has(.CommunicationSupportPanel__candidatePictogramPending, .CommunicationSupportPanel__candidatePictogramUnavailable))
+.CommunicationSupportPanel__candidatePictograms:not(:has(.LocalSnapshotImage__placeholder, .CommunicationSupportPanel__candidatePictogramUnavailable))
   .CommunicationSupportPanel__candidateTransferArrow {
   visibility: visible;
-}
-
-.CommunicationSupportPanel__candidatePictogramPending::before {
-  content: '…';
 }
 
 .CommunicationSupportPanel__candidatePictogramUnavailable::before {
@@ -2267,8 +2263,9 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   min-width: 0;
 }
 
-.CommunicationSupportPanel__answerPictures img {
+.CommunicationSupportPanel__answerPictures :is(img, .LocalSnapshotImage__placeholder) {
   width: min(50%, 5.5rem);
+  height: auto;
   aspect-ratio: 1;
   object-fit: contain;
 }

@@ -1,0 +1,22 @@
+.LocalSnapshotImage__pulse {
+  animation: localSnapshotPulse 1.8s ease-in-out infinite;
+}
+
+img[data-local-snapshot-ready] {
+  animation: localSnapshotReveal 160ms ease-out;
+}
+
+@keyframes localSnapshotPulse {
+  50% { opacity: .62; }
+}
+
+@keyframes localSnapshotReveal {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .LocalSnapshotImage__pulse,
+  img[data-local-snapshot-ready] {
+    animation: none;
+  }
+}

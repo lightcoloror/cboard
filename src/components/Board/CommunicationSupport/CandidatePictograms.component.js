@@ -56,7 +56,6 @@ export default function CandidatePictograms({ pictures }) {
               src={image}
               alt={token}
               allowPackaged
-              pendingIndicator={<span className="CommunicationSupportPanel__candidatePictogramPending" aria-label="正在检查本机图片" />}
               fallback={<span className="CommunicationSupportPanel__candidatePictogramUnavailable" role="img" aria-label={`${token}图卡不可用，请家属协助`} />}
             />
           </span>

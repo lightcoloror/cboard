@@ -108,8 +108,10 @@ describe('LocalSnapshotImage local-only and slow-cache resilience', () => {
       caches: { [CACHE_NAME]: [{ url: KEY, response: imageResponse() }] }
     });
     globalThis.caches = storage;
-    const wrapper = mount(<LocalSnapshotImage src={SOURCE} alt="猫" />);
-    expect(wrapper.text()).toContain('正在检查本机图片');
+    const wrapper = mount(<LocalSnapshotImage src={SOURCE} alt="猫" className="tileImage" />);
+    const placeholder = 'svg.LocalSnapshotImage__placeholder.tileImage';
+    expect(wrapper.find(placeholder)).toHaveLength(1);
+    expect(wrapper.text()).toBe('');
     expect(wrapper.text()).not.toContain('本机图片暂不可用');
     await flush();
     wrapper.update();
@@ -123,8 +125,12 @@ describe('LocalSnapshotImage local-only and slow-cache resilience', () => {
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     expect(wrapper.find('img').prop('src')).toBe('blob:local-image-1');
     expect(wrapper.find('img').prop('alt')).toBe('猫');
+    expect(wrapper.find('img').prop('style')).toMatchObject({ display: 'none' });
+    expect(wrapper.find(placeholder)).toHaveLength(1);
     wrapper.find('img').simulate('load');
     wrapper.update();
+    expect(wrapper.find('img').prop('data-local-snapshot-ready')).toBe('');
+    expect(wrapper.find(placeholder)).toHaveLength(0);
     expect(wrapper.find('[role="status"]')).toHaveLength(0);
 
     wrapper.unmount();
@@ -227,7 +233,8 @@ describe('LocalSnapshotImage local-only and slow-cache resilience', () => {
     const strictLocal = mount(
       <LocalSnapshotImage src={SOURCE} alt="水" cacheTimeoutMs={25} />
     );
-    expect(strictLocal.text()).toContain('正在检查本机图片');
+    expect(strictLocal.find('svg.LocalSnapshotImage__placeholder')).toHaveLength(1);
+    expect(strictLocal.text()).toBe('');
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 45));
     });

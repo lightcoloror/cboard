@@ -723,6 +723,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     channel: { type: 'string', default: 'beta' },
     'skip-build': { type: 'boolean' },
+    'no-screenshots': { type: 'boolean' },
     'skip-e2e': { type: 'boolean' },
     'full-local-e2e': { type: 'boolean' },
     'output-dir': { type: 'string', default: 'release-gate-output' }
@@ -778,7 +779,7 @@ async function main() {
       await check('Chromium 双视口文字溢出', async () => {
         const { probe } = require('./check-render-overflow.cjs');
         const outputDir = path.join(out, 'render-overflow-' + Date.now());
-        const result = await probe({ root, build, outputDir });
+        const result = await probe({ root, build, outputDir, screenshots: !values['no-screenshots'] });
         assert(result.passed, 'Chromium 溢出检查未通过，详见 ' + path.join(outputDir, 'manifest.json'));
         return { scenes: result.scenes.length, manifest: path.join(outputDir, 'manifest.json') };
       });

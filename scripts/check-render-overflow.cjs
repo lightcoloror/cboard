@@ -170,7 +170,7 @@ async function checkEmergency(dialog) {
   return state;
 }
 
-async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || 'build-beta', outputDir, fault = false } = {}) {
+async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || 'build-beta', outputDir, fault = false, screenshots = true } = {}) {
   root = path.resolve(root);
   build = fs.realpathSync(path.resolve(root, build));
   outputDir = path.resolve(outputDir || 'release-gate-output/render-overflow-' + Date.now());
@@ -204,7 +204,7 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
     }
   });
   const report = {
-    build, artifact, browser: null, thresholdPx: 2, deviceScaleFactor: 2,
+    build, artifact, screenshots, browser: null, thresholdPx: 2, deviceScaleFactor: 2,
     expected: SIZES.length * SCENES.length, scenes: [], forbiddenRequests: [], errors: []
   };
   let browser;
@@ -485,17 +485,21 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
               assert(previewBounds.length === (scene === 'settings' ? 5 : 3) && previewBounds.every(preview => preview.visible),
                 '截图未完整覆盖设置 SVG');
             }
-            result.screenshots = await capturePage(page, outputDir, filename, previewBounds);
-            if (result.screenshots.length === 1) result.screenshot = filename;
+            if (screenshots) {
+              result.screenshots = await capturePage(page, outputDir, filename, previewBounds);
+              if (result.screenshots.length === 1) result.screenshot = filename;
+            }
             if (scene === 'express' && width === 390) {
               const folder = page.locator('.Board--expressMode .Tile--folder:visible').first();
               await folder.evaluate(tile => tile.scrollIntoView({ block: 'center', behavior: 'instant' }));
               await expect(folder).toBeInViewport({ ratio: 1 });
-              const bounds = await folder.boundingBox();
-              const file = viewport + '-express-folder.png';
-              const png = await page.screenshot({ path: path.join(outputDir, file), timeout: 10000 });
-              result.screenshots.push({ file, pixelHeight: png.readUInt32BE(20), folderBounds: bounds });
-              result.screenshot = null;
+              if (screenshots) {
+                const bounds = await folder.boundingBox();
+                const file = viewport + '-express-folder.png';
+                const png = await page.screenshot({ path: path.join(outputDir, file), timeout: 10000 });
+                result.screenshots.push({ file, pixelHeight: png.readUInt32BE(20), folderBounds: bounds });
+                result.screenshot = null;
+              }
             }
           } catch (error) {
             result.issues.push('PNG_CAPTURE ' + error.message);
@@ -534,9 +538,10 @@ module.exports = { probe, measureOverflow };
 
 if (require.main === module) {
   const { values } = parseArgs({ options: {
-    root: { type: 'string' }, build: { type: 'string' }, 'output-dir': { type: 'string' }, 'inject-overflow': { type: 'boolean' }
+    root: { type: 'string' }, build: { type: 'string' }, 'output-dir': { type: 'string' }, 'inject-overflow': { type: 'boolean' }, 'no-screenshots': { type: 'boolean' }
   } });
-  probe({ root: values.root, build: values.build, outputDir: values['output-dir'], fault: values['inject-overflow'] }).then(report => {
+  probe({ root: values.root, build: values.build, outputDir: values['output-dir'], fault: values['inject-overflow'],
+    screenshots: !values['no-screenshots'] }).then(report => {
     for (const scene of report.scenes) {
       console.log(scene.status + ' ' + scene.viewport + ' ' + scene.scene +
         (scene.issues.length ? ' ' + scene.issues.join(' | ') : ''));

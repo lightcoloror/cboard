@@ -59,68 +59,119 @@
   <title>图语家辅助沟通</title>
   <style>
     #root:not(:empty) + #startup { display: none }
-    #startup {
-      position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: auto;
-      color: #183047; background: #f4f7fa; font: 18px/1.5 system-ui, sans-serif;
-      text-align: center; padding: 6vh 12px
-    }
     .startup-loader {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 10px; margin: 0 auto 14px
+      position: fixed;
+      inset: 0;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      overflow: auto;
+      background: #f4f7fa;
+    }
+    .startup-loader__topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: calc(14px + env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
+      background: #f8fbfa;
+      border-bottom: 1px solid #d5dfdc;
+    }
+    .startup-loader__topbar span {
+      display: block;
+      width: min(24%, 160px);
+      height: 16px;
+      border-radius: 8px;
+      background: #dceae6;
+    }
+    .startup-loader__topbar span:first-child {
+      width: 32px;
+      height: 32px;
+    }
+    .startup-loader__topbar span:nth-child(2) {
+      margin-inline-end: auto;
+    }
+    .startup-loader__topbar span:last-child {
+      width: min(18%, 96px);
+    }
+    .startup-loader__grid {
+      box-sizing: border-box;
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: clamp(84px, 22vh, 200px);
+      align-self: center;
+      gap: clamp(8px, 2vw, 20px);
+      width: min(100%, 1040px);
+      margin-inline: auto;
+      padding: 16px max(12px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+    .startup-loader__tile {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: clamp(8px, 1.5vh, 16px);
+      border-radius: clamp(12px, 2vw, 22px);
+      background: #e3f2ee;
+      border: 1px solid rgba(24, 48, 71, .08);
+      animation: tyjStartupTile 2.4s ease-in-out infinite;
+    }
+    .startup-loader__tile:nth-child(3n + 2) { animation-delay: -.4s }
+    .startup-loader__tile:nth-child(3n) { animation-delay: -.8s }
+    .startup-loader__tile:nth-child(3n + 2),
+    .startup-loader__tile:nth-child(6) { background: #edf4fb }
+    .startup-loader__tile:nth-child(3),
+    .startup-loader__tile:nth-child(7) { background: #fcf1e4 }
+    .startup-loader__tile:nth-child(4),
+    .startup-loader__tile:nth-child(9) { background: #f7edf4 }
+    .startup-loader__tile:not(:nth-child(5))::before,
+    .startup-loader__tile:not(:nth-child(5))::after {
+      content: "";
+      display: block;
+      background: rgba(24, 48, 71, .09);
+    }
+    .startup-loader__tile::before {
+      width: min(45%, 68px);
+      aspect-ratio: 1;
+      border-radius: 22%;
+    }
+    .startup-loader__tile::after {
+      width: min(62%, 104px);
+      height: 8px;
+      border-radius: 4px;
     }
     .startup-loader__emblem {
-      width: 84px; height: 84px; display: block
+      display: block;
+      grid-area: 2 / 2;
+      place-self: center;
+      z-index: 1;
+      width: clamp(64px, 11vw, 96px);
+      height: auto;
+      background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 3px 14px rgba(24, 48, 71, .13);
     }
-    .startup-loader__ring {
-      transform-origin: 48px 48px;
-      animation: tyjStartupSpin 1.15s linear infinite
-    }
-    .startup-loader__board {
-      transform-origin: 48px 48px;
-      animation: tyjStartupPulse 1.8s ease-in-out infinite
-    }
-    .startup-loader__dots {
-      display: inline-flex; align-items: center; gap: 7px; height: 10px
-    }
-    .startup-loader__dots i {
-      display: block; width: 8px; height: 8px; border-radius: 999px;
-      background: #146152; opacity: 0.3;
-      animation: tyjStartupDot 1.2s ease-in-out infinite
-    }
-    .startup-loader__dots i:nth-child(2) { animation-delay: 0.2s }
-    .startup-loader__dots i:nth-child(3) { animation-delay: 0.4s }
+    .startup-loader__tile:nth-child(5) { grid-area: 2 / 2 }
+    .startup-loader__ring,
+    .startup-loader__board { transform-origin: 48px 48px }
+    .startup-loader__ring { animation: tyjStartupSpin 1.15s linear infinite }
+    .startup-loader__board { animation: tyjStartupPulse 1.8s ease-in-out infinite }
     @keyframes tyjStartupSpin {
       to { transform: rotate(360deg) }
     }
     @keyframes tyjStartupPulse {
-      0%, 100% { transform: scale(1); opacity: 0.96 }
-      50% { transform: scale(1.06); opacity: 1 }
+      0%, 100% { transform: scale(1) }
+      50% { transform: scale(1.06) }
     }
-    @keyframes tyjStartupDot {
-      0%, 80%, 100% { transform: scale(0.8); opacity: 0.28 }
-      40% { transform: scale(1.2); opacity: 1 }
+    @keyframes tyjStartupTile {
+      0%, 100% { opacity: 1 }
+      50% { opacity: .65 }
     }
     @media (prefers-reduced-motion: reduce) {
       .startup-loader__ring,
       .startup-loader__board,
-      .startup-loader__dots i { animation: none }
-      .startup-loader__dots i { opacity: 0.78 }
-    }
-    #startup p { margin: 0 auto 1em; font-weight: 700 }
-    #startup div { max-width: 30em; margin: auto }
-    #startup strong {
-      display: inline-block; width: 45%; margin: 1%; padding: .65em 0;
-      font-size: 1.5em; border: 2px solid #56758c; border-radius: .5em; background: white
-    }
-    #startup-simple span {
-      display: block; margin: .35em auto; padding: .35em;
-      font-size: clamp(1.5rem, 6vmin, 2rem); font-weight: bold;
-      color: #102e2b; background: white; border-left: .25em solid #006150
-    }
-    #startup-simple small { display: block; margin-top: 1em }
-    html[data-simple-start] #startup {
-      padding: max(3vh, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-        max(3vh, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))
+      .startup-loader__tile { animation: none }
     }
   </style>
 </head>
@@ -130,8 +181,20 @@
     You need to enable JavaScript to run this app.
   </noscript>
   <div id="root"></div>
-  <section id="startup" lang="zh-CN" aria-label="临时沟通卡">
-    <div class="startup-loader" aria-hidden="true">
+  <section id="startup" class="startup-loader" lang="zh-CN" aria-label="正在加载图板" aria-busy="true">
+    <div class="startup-loader__topbar" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <div class="startup-loader__grid" aria-hidden="true">
+      <span class="startup-loader__tile"></span>
+      <span class="startup-loader__tile"></span>
+      <span class="startup-loader__tile"></span>
+      <span class="startup-loader__tile"></span>
+      <span class="startup-loader__tile"></span>
+      <span class="startup-loader__tile"></span>
+      <span class="startup-loader__tile"></span>
+      <span class="startup-loader__tile"></span>
+      <span class="startup-loader__tile"></span>
       <svg class="startup-loader__emblem" viewBox="0 0 96 96" fill="none" role="presentation">
         <circle cx="48" cy="48" r="40" stroke="#cde2dc" stroke-width="5" />
         <circle
@@ -152,25 +215,7 @@
           <circle cx="60" cy="60" r="3.4" fill="#ffffff" />
         </g>
       </svg>
-      <span class="startup-loader__dots"><i /><i /><i /></span>
     </div>
-    <p role="status">正在打开图板，可以先指给对方看</p>
-    <div id="startup-default"><strong>是</strong><strong>不是</strong><strong>等一下</strong><strong>帮帮我</strong></div>
-    <div id="startup-simple" hidden>
-      <span>我要去厕所</span><span>我想换个姿势</span><span>我想休息</span>
-      <small>仅作辅助沟通，紧急情况请直接拨打 120</small>
-    </div>
-    <script>
-      // Point-only while the bundle loads. Never queue a gesture for playback.
-      try {
-        if ((location.pathname === '/' || /^\/board(?:\/|$)/.test(location.pathname)) &&
-            localStorage.getItem('tuyujia-last-tab') === 'simple') {
-          document.documentElement.setAttribute('data-simple-start', '');
-          document.getElementById('startup-default').hidden = true;
-          document.getElementById('startup-simple').hidden = false;
-        }
-      } catch (_) {}
-    </script>
   </section>
 </body>
 

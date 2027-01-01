@@ -392,11 +392,6 @@ function CueGuidedFinderContent({
                       alt=""
                       allowPackaged
                       className="CueGuidedFinder__candidateImg"
-                      pendingIndicator={
-                        <span className="CueGuidedFinder__candidateLabel">
-                          {item.displayLabel}
-                        </span>
-                      }
                       fallback={
                         <span className="CueGuidedFinder__candidateLabel">
                           {item.displayLabel}
