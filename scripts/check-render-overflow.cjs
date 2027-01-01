@@ -487,6 +487,16 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
             }
             result.screenshots = await capturePage(page, outputDir, filename, previewBounds);
             if (result.screenshots.length === 1) result.screenshot = filename;
+            if (scene === 'express' && width === 390) {
+              const folder = page.locator('.Board--expressMode .Tile--folder:visible').first();
+              await folder.evaluate(tile => tile.scrollIntoView({ block: 'center', behavior: 'instant' }));
+              await expect(folder).toBeInViewport({ ratio: 1 });
+              const bounds = await folder.boundingBox();
+              const file = viewport + '-express-folder.png';
+              const png = await page.screenshot({ path: path.join(outputDir, file), timeout: 10000 });
+              result.screenshots.push({ file, pixelHeight: png.readUInt32BE(20), folderBounds: bounds });
+              result.screenshot = null;
+            }
           } catch (error) {
             result.issues.push('PNG_CAPTURE ' + error.message);
           } finally {

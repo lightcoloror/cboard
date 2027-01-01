@@ -240,7 +240,7 @@ export class Settings extends PureComponent {
             data-testid="settings-advanced-live-mode"
           >
             <ListItemText
-              primary="实时打字混排朗读（LiveMode）"
+              primary="实时打字模式"
               secondary="默认关闭，不占用主输出栏；开启后可在表达栏实时输入文字混排朗读"
             />
             <Switch

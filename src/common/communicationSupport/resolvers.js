@@ -4,6 +4,11 @@ export function getCommunicationMatchingVocalization(tile) {
 }
 
 export function resolveCommunicationBoardName(board = {}, intl) {
+  if (/^zh(?:-|$)/i.test(intl?.locale || '')) {
+    if (board.name === 'Cboard Classic Home') return '经典通用主图板';
+    if (board.name === 'Universal Core 11x6') return '通用核心 11×6 词板';
+  }
+
   if (board.name) {
     return board.name;
   }

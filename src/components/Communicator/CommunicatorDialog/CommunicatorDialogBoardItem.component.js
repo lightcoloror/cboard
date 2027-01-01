@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage, intlShape } from 'react-intl';
+import { resolveCommunicationBoardName } from '../../../common/communicationSupport/resolvers';
 import moment from 'moment';
 import PublicIcon from '@material-ui/icons/Public';
 import KeyIcon from '@material-ui/icons/VpnKey';
@@ -324,7 +325,8 @@ class CommunicatorDialogBoardItem extends React.Component {
       addOrRemoveBoard
     } = this.props;
     const { reportDialogState } = this.state;
-    const title = board.name || board.id;
+    const displayName = resolveCommunicationBoardName(board, intl);
+    const title = displayName || board.id;
     const boardUrl =
       window.location.origin +
       '/' +
@@ -363,13 +365,13 @@ class CommunicatorDialogBoardItem extends React.Component {
             id="board-info-title"
             onClose={this.handleDialogClose.bind(this)}
           >
-            {board.name}
+            {displayName}
           </DialogTitle>
           <DialogContent>
             <DialogContentText>
               <Typography variant="body1" gutterBottom>
                 <b>{intl.formatMessage(messages.boardInfoName)}:</b>{' '}
-                {board.name}
+                {displayName}
               </Typography>
               <Typography variant="body1" gutterBottom>
                 <b>{intl.formatMessage(messages.boardInfoAuthor)}:</b>{' '}
@@ -449,7 +451,7 @@ class CommunicatorDialogBoardItem extends React.Component {
               <br />
               {intl.formatMessage(messages.boardInfoName)}
               <br />
-              <b>{board.name}</b>
+              <b>{displayName}</b>
             </DialogContentText>
             <TextField
               autoFocus
@@ -599,7 +601,7 @@ class CommunicatorDialogBoardItem extends React.Component {
               </Button>
               <InputImage onChange={this.handleBoardImageChange.bind(this)} />
               {!!this.state.imageBoard && (
-                <img src={imageBoard} alt={board.name} />
+                <img src={imageBoard} alt={displayName} />
               )}
             </DialogContent>
             <DialogActions>
