@@ -67,6 +67,8 @@ import TileEditor from './TileEditor';
 import messages from './Board.messages';
 import Board from './Board.component';
 import API from '../../api';
+import { acquireAccountMedia, mediaUploadLimitMessage, protectedAccountMediaUrl } from '../../common/accountMedia';
+import { browserTurnInterruptCoordinator } from '../../common/communicationSupport/turnInterruptCoordinator';
 import {
   SCANNING_METHOD_AUTOMATIC,
   SCANNING_METHOD_MANUAL
@@ -555,16 +557,18 @@ export class BoardContainer extends Component {
 
   tilePlaybackGeneration = 0;
   tilePlaybackActive = false;
-  tileAudio = createBrowserExpressionAudio(source => {
+  tileAudio = createBrowserExpressionAudio((source, type) => {
     const safariNeedHelp =
       (IS_BROWSING_FROM_SAFARI || IS_BROWSING_FROM_APPLE_TOUCH) &&
-      /\.ogg(?:[?#]|$)/i.test(source);
+      (/\.ogg(?:[?#]|$)/i.test(source) || /^(audio|application)\/ogg\b/i.test(type || ''));
     return safariNeedHelp ? new ogv.OGVPlayer() : new Audio();
   });
 
   stopTileAudio = () => {
     this.tilePlaybackGeneration += 1;
     this.tilePlaybackActive = false;
+    this.tileMediaLease?.release();
+    this.tileMediaLease = null;
     this.tileAudio.stop();
   };
 
@@ -575,8 +579,28 @@ export class BoardContainer extends Component {
     this.tilePlaybackScope = this.props.playbackScope;
     this.tilePlaybackBoardId = boardId;
     this.tilePlaybackActive = true;
+    let lease;
     try {
-      const result = await this.tileAudio.play(src);
+      let result;
+      if (protectedAccountMediaUrl(src)) {
+        lease = acquireAccountMedia(src);
+        this.tileMediaLease = lease;
+        const unregister = browserTurnInterruptCoordinator.registerPlayback(this.stopTileAudio);
+        if (!unregister) return { ok: false, reason: 'stopped' };
+        let media;
+        try {
+          media = await lease?.ready;
+        } finally {
+          unregister();
+        }
+        if (generation !== this.tilePlaybackGeneration || (lease && !lease.current()))
+          return { ok: false, reason: 'stopped' };
+        result = media
+          ? await this.tileAudio.play(media.url, { type: media.type })
+          : { ok: false, reason: 'playback' };
+      } else {
+        result = await this.tileAudio.play(src);
+      }
       if (onGuideEnd && generation === this.tilePlaybackGeneration && result.ok) {
         onGuideEnd();
       }
@@ -600,6 +624,8 @@ export class BoardContainer extends Component {
       }
       return result;
     } finally {
+      lease?.release();
+      if (this.tileMediaLease === lease) this.tileMediaLease = null;
       if (generation === this.tilePlaybackGeneration)
         this.tilePlaybackActive = false;
     }
@@ -672,7 +698,9 @@ export class BoardContainer extends Component {
         }
         this.historyReplaceBoardId(boardId);
       } catch (err) {
-        console.log(err.message);
+        const limit = mediaUploadLimitMessage(err);
+        if (limit && this.props.userData === userData) this.props.showNotification(limit);
+        else if (!limit) console.log(err.message);
       } finally {
         this.setState({ isSaving: false });
         this.props.setIsSaving(false);
@@ -1647,10 +1675,10 @@ export class BoardContainer extends Component {
       });
       this.props.setIsSaving(true);
 
-      if (tile && tile.sound && tile.sound.startsWith('data')) {
+      if (!nativeSave?.localCommitted && tile?.sound?.startsWith('data')) {
         tile = await this.uploadTileSound(tile);
       }
-      if (editedTiles) {
+      if (editedTiles && !nativeSave?.localCommitted) {
         let _editedTiles = [];
         for (let _tile of editedTiles) {
           assertNativePending();

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { mediaUploadLimitMessage } from '../common/accountMedia';
 import { OFFLINE, ECONOMY, readRuntimeTier } from '../common/communicationSupport/runtimeTier';
 import { browserTurnInterruptCoordinator } from '../common/communicationSupport/turnInterruptCoordinator';
 import history from '../history';
@@ -1741,7 +1742,8 @@ class API {
       return { url, unrecoverable: false };
     } catch (e) {
       if (e.code === 'BOARD_SAVE_CANCELLED') throw e;
-      return { url: null, unrecoverable: false };
+      const limit = mediaUploadLimitMessage(e);
+      return { url: null, unrecoverable: false, ...(limit ? { limit } : {}) };
     }
   }
 
@@ -1757,13 +1759,13 @@ class API {
   async uploadTileImageMedia(tile, options) {
     assertNativeMediaCurrent(options);
     if (isDataURL(tile.image)) {
-      const { url, unrecoverable } = await this.tryUploadDataURL(
+      const result = await this.tryUploadDataURL(
         tile.image,
         tile.id,
         true,
         ...(options ? [options] : [])
       );
-      return { attempted: true, url, unrecoverable };
+      return { attempted: true, ...result };
     }
 
     if (isLocalFileURL(tile.image) && isAndroid()) {
@@ -1805,7 +1807,8 @@ class API {
         return { attempted: true, url, unrecoverable: false };
       } catch (e) {
         if (e.code === 'BOARD_SAVE_CANCELLED') throw e;
-        return { attempted: true, url: null, unrecoverable: false };
+        const limit = mediaUploadLimitMessage(e);
+        return { attempted: true, url: null, unrecoverable: false, ...(limit ? { limit } : {}) };
       }
     }
 
@@ -1815,12 +1818,12 @@ class API {
   async uploadTileSoundMedia(tile, options) {
     assertNativeMediaCurrent(options);
     if (isDataURL(tile.sound)) {
-      const { url, unrecoverable } = await this.tryUploadDataURL(
+      const result = await this.tryUploadDataURL(
         tile.sound,
         `${tile.id}.${tileSoundFileExtension(tile.sound)}`,
         ...(options ? [false, options] : [])
       );
-      return { attempted: true, url, unrecoverable };
+      return { attempted: true, ...result };
     }
 
     return { attempted: false, url: null, unrecoverable: false };
@@ -1829,13 +1832,13 @@ class API {
   async uploadBoardCaptionMedia(board, options) {
     assertNativeMediaCurrent(options);
     if (isDataURL(board?.caption)) {
-      const { url, unrecoverable } = await this.tryUploadDataURL(
+      const result = await this.tryUploadDataURL(
         board.caption,
         board.id,
         true,
         ...(options ? [options] : [])
       );
-      return { attempted: true, url, unrecoverable };
+      return { attempted: true, ...result };
     }
 
     return { attempted: false, url: null, unrecoverable: false };
@@ -1860,12 +1863,16 @@ class API {
 
     const tileUpdates = {};
     let hadFailure = false;
+    let uploadLimitMessage = '';
 
     const applyMedia = (result, apply) => {
       if (!result.attempted) return;
       if (result.url) apply(result.url);
       else if (result.unrecoverable) apply('');
-      else hadFailure = true;
+      else {
+        hadFailure = true;
+        uploadLimitMessage ||= result.limit || '';
+      }
     };
 
     const captionPromise = captionIsTarget
@@ -1933,7 +1940,11 @@ class API {
     }
 
     assertNativeMediaCurrent(options);
-    return { board: sanitizedBoard, hadFailure };
+    return {
+      board: sanitizedBoard,
+      hadFailure,
+      ...(uploadLimitMessage ? { uploadLimitMessage } : {})
+    };
   }
 
   async uploadFile(file, filename) {

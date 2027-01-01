@@ -287,11 +287,13 @@ test('gate ⑫ catches disabled v20 deduplication and bypassed AAC photo source 
 test('gate ⑬ catches missing emergency fallback SVG and hidden confused badge', () => {
   const { checkP0WordlessBlindspotClosure } = require('./check-ui-regression-gate.cjs');
   const files = [
+    'src/common/accountMedia.js',
     ...listFilesInDir('src/common/communicationSupport'),
     'src/components/Board/Board.component.js',
     'src/components/Board/Board.css',
     'src/components/Board/CandidateSentencesDialog.js',
     'src/components/Board/FullScreenSentenceDialog.js',
+    'src/components/Board/useAccountMediaSource.js',
     'src/components/Board/CommunicationSupport/QuickSuggestionTrack.js',
     'src/components/Board/CommunicationSupport/PatientPictogram.js',
     'src/components/Board/CommunicationSupport/PatientScenes.js',

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { getProductLinks } from '../../../productLinks';
 import PropTypes from 'prop-types';
 import { FormattedMessage, injectIntl, intlShape } from 'react-intl';
@@ -41,6 +41,8 @@ export function SignUp(props) {
 
   const [isSigningUp, setIsSigningUp] = useState(false);
   const [signUpStatus, setSignUpStatus] = useState({});
+  const [showInviteCode, setShowInviteCode] = useState(false);
+  const inviteInput = useRef(null);
   const [
     phoneVerificationConfiguration,
     setPhoneVerificationConfiguration
@@ -57,10 +59,15 @@ export function SignUp(props) {
 
   const isButtonDisabled = isSigningUp || !!signUpStatus.success;
 
+  useEffect(() => {
+    if (signUpStatus.inviteError) inviteInput.current?.focus();
+  }, [signUpStatus]);
+
   useEffect(
     () => {
       if (isDialogOpen) {
         setSignUpStatus({});
+        setShowInviteCode(false);
         setPhoneChallenge(null);
         setPhoneCode('');
         setVerifiedPhone('');
@@ -174,10 +181,12 @@ export function SignUp(props) {
   async function handleSubmit(values) {
     if (!productLinks.registrationReady) return;
     const normalizedPhone = normalizeMainlandChinaPhone(values.phone);
-    const formValues = buildRegistrationPayload(values, {
-      verifiedPhone,
-      verificationToken: phoneVerificationToken
-    });
+    const { inviteCode, ...registrationValues } = values;
+    const code = (inviteCode || '').trim();
+    const formValues = buildRegistrationPayload(
+      { ...registrationValues, ...(code ? { inviteCode: code } : {}) },
+      { verifiedPhone, verificationToken: phoneVerificationToken }
+    );
 
     if (
       normalizedPhone &&
@@ -202,11 +211,17 @@ export function SignUp(props) {
       const res = await signUp(formValues);
       setSignUpStatus(res);
     } catch (err) {
-      const responseMessage = err?.response?.data?.message;
-      const message = responseMessage
-        ? responseMessage
-        : intl.formatMessage(messages.noConnection);
-      setSignUpStatus({ success: false, message });
+      const { status, data } = err.response || {};
+      const errorCode = data?.error?.code || data?.code;
+      const inviteRequired = status === 403 && errorCode === 'INVITE_CODE_REQUIRED';
+      const inviteInvalid = status === 403 && errorCode === 'INVITE_CODE_INVALID';
+      if (inviteRequired || inviteInvalid) setShowInviteCode(true);
+      const notice = inviteRequired ? messages.inviteCodeRequired :
+        inviteInvalid ? messages.inviteCodeInvalid :
+        status === 429 ? messages.registrationRateLimited : null;
+      const message = notice ? intl.formatMessage(notice) :
+        data?.message || intl.formatMessage(messages.noConnection);
+      setSignUpStatus({ success: false, message, inviteError: inviteRequired || inviteInvalid });
     } finally {
       setIsSigningUp(false);
     }
@@ -219,6 +234,7 @@ export function SignUp(props) {
     phone: '',
     password: '',
     passwordConfirm: '',
+    inviteCode: '',
     isTermsAccepted: false
   };
 
@@ -239,7 +255,7 @@ export function SignUp(props) {
             'SignUp__status--success': signUpStatus.success
           })}
         >
-          <Typography color="inherit">{signUpStatus.message}</Typography>
+          <Typography color="inherit" role="status">{signUpStatus.message}</Typography>
         </div>
         {signUpStatus && !signUpStatus.success && (
           <Formik
@@ -391,6 +407,18 @@ export function SignUp(props) {
                     name="passwordConfirm"
                     onChange={handleChange}
                   />
+                  {showInviteCode && (
+                    <TextField
+                      id="signup-invite-code"
+                      name="inviteCode"
+                      label={intl.formatMessage(messages.inviteCode)}
+                      placeholder={intl.formatMessage(messages.inviteCodePlaceholder)}
+                      value={formValues.inviteCode}
+                      onChange={handleChange}
+                      autoComplete="off"
+                      inputRef={inviteInput}
+                    />
+                  )}
                   <FormControlLabel
                     disabled={!productLinks.registrationReady}
                     control={

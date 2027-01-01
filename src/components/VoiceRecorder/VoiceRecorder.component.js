@@ -41,6 +41,14 @@ class VoiceRecorder extends Component {
     this.isMountedComponent = true;
   }
 
+  componentDidUpdate(prevProps) {
+    if (prevProps.src !== this.props.src && this.audio) {
+      this.audio.pause();
+      this.audio = null;
+      this.setState({ isPlaying: false });
+    }
+  }
+
   componentWillUnmount() {
     this.isMountedComponent = false;
     this.clearRecordingTimeout();

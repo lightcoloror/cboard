@@ -17,6 +17,26 @@ export default defineMessages({
     id: 'cboard.components.SignUp.phoneOptional',
     defaultMessage: 'Mainland China phone (optional)'
   },
+  inviteCode: {
+    id: 'cboard.components.SignUp.inviteCode',
+    defaultMessage: '内测邀请码'
+  },
+  inviteCodePlaceholder: {
+    id: 'cboard.components.SignUp.inviteCodePlaceholder',
+    defaultMessage: '请输入收到的内测邀请码'
+  },
+  inviteCodeRequired: {
+    id: 'cboard.components.SignUp.inviteCodeRequired',
+    defaultMessage: '注册内测账号需要邀请码，请填写后提交。'
+  },
+  inviteCodeInvalid: {
+    id: 'cboard.components.SignUp.inviteCodeInvalid',
+    defaultMessage: '内测邀请码不正确，请核对后重新提交。'
+  },
+  registrationRateLimited: {
+    id: 'cboard.components.SignUp.registrationRateLimited',
+    defaultMessage: '注册尝试过于频繁，请稍后再试。'
+  },
   sendPhoneCode: {
     id: 'cboard.components.SignUp.sendPhoneCode',
     defaultMessage: 'Send code'

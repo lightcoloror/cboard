@@ -39,6 +39,7 @@ import VideocamIcon from '@material-ui/icons/Videocam';
 import ImageEditor from '../ImageEditor';
 
 import API from '../../../api';
+import { mediaUploadLimitMessage } from '../../../common/accountMedia';
 import {
   COMMUNICATION_TILE_METADATA_KEYS,
   getCommunicationTileMetadata,
@@ -516,7 +517,12 @@ export class TileEditor extends Component {
       this.props.onClose({ saved: true });
       return true;
     } catch (error) {
-      if (guard()) this.setState({ saveStatus: '保存未确认，输入和图片已保留。请重试保存。' }, () => {
+      const limitMessage = mediaUploadLimitMessage(error);
+      if (guard()) this.setState({
+        saveStatus: limitMessage
+          ? `${limitMessage}输入和媒体已保留。`
+          : '保存未确认，输入和图片已保留。请重试保存。'
+      }, () => {
         // The fixed save button remains visible while fields scroll. Reveal the
         // verified failure without clearing input or moving keyboard focus.
         if (current() && this.saveStatusNode && this.saveStatusNode.scrollIntoView)
@@ -563,6 +569,7 @@ export class TileEditor extends Component {
       try {
         return await API.uploadFile(blob, fileName);
       } catch (error) {
+        if (mediaUploadLimitMessage(error)) throw error;
         return await this.blobToBase64(blob);
       }
     }

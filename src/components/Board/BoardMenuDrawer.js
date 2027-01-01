@@ -8,6 +8,7 @@ import { DEFAULT_BOARD_ACCESSIBILITY } from './boardAccessibility';
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import { handleDialogInput } from './externalInputGuard';
+import { renderAccountMediaImage } from './useAccountMediaSource';
 import CueGuidedFinderDialog from './CommunicationSupport/CueGuidedFinderDialog.component';
 export default function BoardMenuDrawer({
   signedIn,
@@ -408,7 +409,7 @@ export default function BoardMenuDrawer({
                             }}
                           >
                             {tile.image ? (
-                              <img src={tile.image} alt="" />
+                              renderAccountMediaImage({ src: tile.image, alt: '' })
                             ) : (
                               <ExpressImeIcon kind="textCard" size={36} />
                             )}

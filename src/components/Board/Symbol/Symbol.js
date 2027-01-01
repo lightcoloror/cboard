@@ -12,6 +12,7 @@ import { getArasaacDB } from '../../../idb/arasaac/arasaacdb';
 import useMediaQuery from '@material-ui/core/useMediaQuery';
 import LocalSnapshotImage from '../CommunicationSupport/LocalSnapshotImage.component';
 import ExpressImeIcon from '../ExpressImeIcons';
+import useAccountMediaSource from '../useAccountMediaSource';
 
 const propTypes = {
   /**
@@ -142,14 +143,16 @@ function Symbol(props) {
   const symbolClassName = classNames('Symbol', className, {
     'Symbol--compactCjk': typeof label === 'string' && /^[\p{Script=Han}]{5,6}$/u.test(label)
   });
-  const videoSrc = video ? formatSrc(video) : '';
+  const visualSrc = useAccountMediaSource(src, !localOnly);
+  const videoSrc = useAccountMediaSource(video ? formatSrc(video) : '',
+    !localOnly && mediaType === 'video' && (videoAutoPlay || videoControls));
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const isAnimated = mediaType === 'gif' || /^data:image\/gif;/i.test(image || '');
   const stillCanvas = useRef(null);
 
   useEffect(() => {
     const canvas = stillCanvas.current;
-    if (!canvas || !src) return;
+    if (!canvas || !visualSrc) return;
     const frame = new Image();
     frame.onload = () => {
       // A single draw snapshots the current frame without a playback loop.
@@ -158,9 +161,9 @@ function Symbol(props) {
       canvas.height = Math.max(1, Math.round(frame.naturalHeight * scale));
       canvas.getContext('2d')?.drawImage(frame, 0, 0, canvas.width, canvas.height);
     };
-    frame.src = src;
+    frame.src = visualSrc;
     return () => { frame.onload = null; };
-  }, [reduceMotion, isAnimated, src]);
+  }, [reduceMotion, isAnimated, visualSrc]);
 
   const shouldRenderVideo =
     mediaType === 'video' && videoSrc && (videoAutoPlay || videoControls);
@@ -173,7 +176,7 @@ function Symbol(props) {
   };
 
   return (
-    <div className={symbolClassName} image={src} {...other}>
+    <div className={symbolClassName} image={visualSrc} {...other}>
       {props.type === 'live' && (
         <OutlinedInput
           id="outlined-live-input"
@@ -210,7 +213,7 @@ function Symbol(props) {
             loop={videoLoop}
             muted
             playsInline
-            poster={src}
+            poster={visualSrc}
             src={videoSrc}
           />
         ) : reduceMotion && isAnimated && (!localOnly || /^data:image\//i.test(image || '')) ? (
@@ -235,12 +238,12 @@ function Symbol(props) {
             )}
           />
         ) : (
-          src && <img className="Symbol__image" src={src} alt=""
-            style={failedSource === src ? { display: 'none' } : undefined}
+          visualSrc && <img className="Symbol__image" src={visualSrc} alt=""
+            style={failedSource === visualSrc ? { display: 'none' } : undefined}
             onLoad={() => setFailedSource('')}
-            onError={() => setFailedSource(src)} />
+            onError={() => setFailedSource(visualSrc)} />
         )}
-        {!shouldRenderVideo && !localOnly && (!src || failedSource === src) && (
+        {!shouldRenderVideo && !localOnly && (!visualSrc || failedSource === visualSrc) && (
           <span className="Symbol__fallback" role="status">
             <ExpressImeIcon kind="textCard" size={24} />
             <span>

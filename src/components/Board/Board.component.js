@@ -21,6 +21,8 @@ import { Link } from 'react-router-dom';
 import FixedGrid from '../FixedGrid';
 import Grid from '../Grid';
 import Symbol from './Symbol';
+import { renderAccountMediaImage } from './useAccountMediaSource';
+import { protectedAccountMediaUrl } from '../../common/accountMedia';
 import OutputContainer from './Output';
 import Navbar from './Navbar';
 import EditToolbar from './EditToolbar';
@@ -3507,7 +3509,7 @@ export class Board extends Component {
                           )}
                           <span className="Board__phraseSeqChip">
                             {tk.image ? (
-                              <img src={tk.image} alt="" />
+                              renderAccountMediaImage({ src: tk.image, alt: '' })
                             ) : (
                               <ExpressImeIcon kind="textCard" size={18} />
                             )}
@@ -3697,12 +3699,14 @@ export class Board extends Component {
       parentBoard?.tiles?.find(tile => tile?.loadBoard &&
         !boards.some(item => item.id === tile.loadBoard) &&
         resolveTileLabel(tile, intl) === board.name);
-    const folderImage = folderTile && this.projectRealPhotosForItems(
+    const folderImageSource = folderTile && this.projectRealPhotosForItems(
       applyPersonalImagePreferencesToItems(
         [folderTile], this.props.personalImagePreferences, this.props.personalImageIdentity
       ),
       parentBoard.id
     )[0]?.image;
+    const protectedFolderImage = protectedAccountMediaUrl(folderImageSource);
+    const folderImage = protectedFolderImage ? null : folderImageSource;
     const beginnerMask = this.isBeginnerMaskActive();
     const rootId = this.props.communicator?.rootBoard || 'root';
     const onHome = board.id === rootId && !board.isFixed && !isSelecting && !isSaving;
@@ -4286,6 +4290,10 @@ export class Board extends Component {
                 <span className="Board__subboardTitle">
                   {folderImage ? (
                     <img className="Board__subboardImage" src={folderImage} alt="" />
+                  ) : protectedFolderImage ? (
+                    renderAccountMediaImage({
+                      className: 'Board__subboardImage', src: protectedFolderImage, alt: ''
+                    })
                   ) : (
                     <ExpressImeIcon kind="folder" size={18} />
                   )}

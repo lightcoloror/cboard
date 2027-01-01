@@ -55,6 +55,7 @@ import {
 } from './Board.constants';
 
 import API from '../../api';
+import { showNotification } from '../Notifications/Notifications.actions';
 import {
   isLocalBoard,
   isServerBoard,
@@ -1185,7 +1186,7 @@ export function sanitizeBoardMedia(board, options) {
       const sameRevision = captureRevision(getState, board.id);
       if (!connected()) throw superseded();
       const scope = dispatch[BOARD_SYNC_GUARD];
-      const { board: sanitized, hadFailure } = await API.uploadBoardLocalMedia(board, {
+      const { board: sanitized, hadFailure, uploadLimitMessage } = await API.uploadBoardLocalMedia(board, {
         guard: () => (!scope || scope.isCurrent()) &&
           connected() && sameAccount() && sameRevision()
       });
@@ -1195,7 +1196,8 @@ export function sanitizeBoardMedia(board, options) {
         dispatch(updateBoard(sanitized));
       }
       if (hadFailure) {
-        throw new Error('media upload failed');
+        if (uploadLimitMessage) dispatch(showNotification(uploadLimitMessage));
+        throw new Error(uploadLimitMessage || 'media upload failed');
       }
       return sanitized;
     }

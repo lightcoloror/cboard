@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import PatientVisualIcon from './PatientVisualIcons';
 import pictureGroups from '../../../common/communicationSupport/patientSemanticPictures.json';
+import useAccountMediaSource from '../useAccountMediaSource';
 
 // Exact labels only. These display aids never become stored matches.
 const pictures = new Map(pictureGroups.flatMap(([visual, labels]) =>
@@ -18,7 +19,8 @@ export default function PatientPictogram(props) {
 function PictogramSource({ image, label, kind, size = 44, className = '', render }) {
   const [failed, setFailed] = useState([]);
   const fallback = kind || patientPictogramFor(label);
-  const src = [image, fallback?.startsWith('/') && fallback]
+  const imageSource = useAccountMediaSource(image);
+  const src = [imageSource, fallback?.startsWith('/') && fallback]
     .find(url => url && !failed.includes(url));
   const icon = fallback && !fallback.startsWith('/') ? fallback : 'explain';
   const visual = src ? (

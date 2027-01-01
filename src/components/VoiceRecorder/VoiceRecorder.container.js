@@ -1,8 +1,10 @@
 import React from 'react';
 import { connect } from 'react-redux';
 import VoiceRecorder from './VoiceRecorder.component';
+import useAccountMediaSource from '../Board/useAccountMediaSource';
 
-const VoiceRecorderContainer = props => <VoiceRecorder {...props} />;
+const VoiceRecorderContainer = ({ src, ...props }) =>
+  <VoiceRecorder {...props} src={useAccountMediaSource(src)} />;
 
 const mapStateToProps = ({ app: { userData } }, ownProps) => ({
   ...ownProps,

@@ -59,6 +59,7 @@ describe('SignUp actions', () => {
       email: 'care@example.test',
       phone: '13800138000',
       phoneVerificationToken: 'a'.repeat(64),
+      inviteCode: 'demo-registration-code',
       password: 'secret'
     };
     axios.post.mockResolvedValueOnce({ data: { success: 1 } });

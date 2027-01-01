@@ -10,7 +10,7 @@ export function createBrowserExpressionAudio(createAudio = () => new Audio()) {
   };
   return {
     stop,
-    play(source, { rate = 1 } = {}) {
+    play(source, { rate = 1, type } = {}) {
       stop();
       return new Promise(resolve => {
         const token = turns.playbackToken();
@@ -47,7 +47,7 @@ export function createBrowserExpressionAudio(createAudio = () => new Audio()) {
         try {
           // Let existing callers retain a format-specific decoder (CBoard's
           // Safari OGV path); ordinary Audio factories may ignore the source.
-          audio = createAudio(source);
+          audio = createAudio(source, type);
           audio.onended = () => finish({ ok: true, message: '录音已播报。' });
           audio.onerror = () =>
             finish({

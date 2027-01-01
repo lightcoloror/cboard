@@ -1121,6 +1121,25 @@ describe('Cboard API calls', () => {
       expect(sanitized.tiles[1].image).toBe('data:image/png;base64,BBBB');
     });
 
+    it('preserves a successful image and local recording on a quota rejection', async () => {
+      jest.spyOn(API, 'uploadFile')
+        .mockResolvedValueOnce('/api/media/saved-photo')
+        .mockRejectedValueOnce({
+          response: { status: 413, data: { code: 'MEDIA_QUOTA_EXCEEDED' } }
+        });
+      const sound = 'data:audio/wav;base64,AAAA';
+      const board = {
+        id: 'b1',
+        tiles: [{ id: 't1', image: 'data:image/png;base64,AAAA', sound }]
+      };
+
+      const result = await API.uploadBoardLocalMedia(board);
+
+      expect(result.board.tiles[0]).toMatchObject({ image: '/api/media/saved-photo', sound });
+      expect(result.hadFailure).toBe(true);
+      expect(result.uploadLimitMessage).toContain('150 MB');
+    });
+
     it('leaves file images untouched on non-android platforms', async () => {
       isAndroid.mockReturnValue(false);
       const uploadFile = jest.spyOn(API, 'uploadFile');
