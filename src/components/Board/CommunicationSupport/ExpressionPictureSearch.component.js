@@ -11,7 +11,7 @@ import { isPictogramAllowedInContext } from '../../../common/communicationSuppor
 import { createImageRepairOperation } from '../../../common/communicationSupport/imageRepair';
 import { readPersonalImageBlob } from './PersonalImageManager.component';
 
-export default function ExpressionPictureSearch({ boards, intl, output, onAdd, onOnlineSearch, onPreparingChange, confirmedPicture, onRejectPicture }) {
+export default function ExpressionPictureSearch({ boards, intl, output, onAdd, onOnlineSearch, onPreparingChange, confirmedPicture, onRejectPicture, expanded }) {
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState('');
   const [choices, setChoices] = useState([]);
@@ -119,8 +119,7 @@ export default function ExpressionPictureSearch({ boards, intl, output, onAdd, o
     }
   }
 
-  return <details className="ExpressionPictureSearch">
-    <summary>找图或补图</summary>
+  const searchContent = <>
     <form onSubmit={search}>
       <label htmlFor="expression-picture-query">要找的图卡词</label>
       <input id="expression-picture-query" value={query} maxLength={48} disabled={saving} onChange={event => {
@@ -156,6 +155,11 @@ export default function ExpressionPictureSearch({ boards, intl, output, onAdd, o
     }}>
       保留文字：{searched}
     </Button>}
+  </>;
+  if (expanded) return <section className="ExpressionPictureSearch" aria-label="按词找图">{searchContent}</section>;
+  return <details className="ExpressionPictureSearch">
+    <summary>找图或补图</summary>
+    {searchContent}
   </details>;
 }
 
@@ -167,5 +171,6 @@ ExpressionPictureSearch.propTypes = {
   onOnlineSearch: PropTypes.func,
   confirmedPicture: PropTypes.func,
   onRejectPicture: PropTypes.func,
+  expanded: PropTypes.bool,
   onPreparingChange: PropTypes.func
 };

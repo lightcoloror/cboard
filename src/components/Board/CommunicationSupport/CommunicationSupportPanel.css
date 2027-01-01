@@ -786,46 +786,48 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
 }
 
 .CommunicationSupportPanel__emergencyDisplay {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin: 0 auto 24px;
+  box-sizing: border-box;
+  block-size: clamp(5rem, 18vh, 10rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 0 auto clamp(8px, 2vw, 20px);
   max-width: 960px;
-  border: 4px solid #b42318;
-  border-radius: 20px;
+  border: 3px solid #b42318;
+  border-radius: 16px;
   background: #fff;
   color: #7a1710;
-  padding: clamp(20px, 5vw, 56px);
-  font-size: clamp(36px, 8vw, 96px);
+  padding: clamp(6px, 2vw, 20px);
+  font-size: clamp(1.5rem, 4.6vw, 3.75rem);
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.15;
   text-align: center;
 }
 
-.CommunicationSupportPanel__emergencyDisplayPictogram {
-  width: clamp(64px, 14vw, 112px);
-  height: clamp(64px, 14vw, 112px);
-  object-fit: contain;
-  border-radius: 16px;
-  border: 2px solid #f0bcbc;
-  background: #fff8f8;
-  padding: 4px;
+.CommunicationSupportPanel__emergencyDisplay[data-selected='false'] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.CommunicationSupportPanel__emergencyDisplay .CommunicationSupportPanel__emergencyHint {
+  margin: 0;
 }
 
 .CommunicationSupportPanel__emergencyGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 1.5vw, 16px);
   max-width: 960px;
   margin: 0 auto;
 }
 
-@media (min-width: 720px) {
-  .CommunicationSupportPanel__emergencyGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.CommunicationSupportPanel__emergencyPhrase[aria-pressed='true'] {
+  outline: 3px solid #71291e;
+  outline-offset: -6px;
+  box-shadow: inset 0 0 0 3px #fff;
+  text-shadow: 0.025em 0 currentColor;
+  text-decoration: underline;
 }
 
 .CommunicationSupportPanel__emergencyPhrase {
@@ -835,8 +837,9 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   border-radius: 18px;
   background: #fff;
   color: #4f1712;
-  padding: 18px;
-  font-size: clamp(24px, 4vw, 42px);
+  min-width: 0;
+  padding: clamp(4px, 1.5vw, 18px);
+  font-size: clamp(1rem, 2.8vw, 2.125rem);
   font-weight: 800;
   cursor: pointer;
   align-items: center;
@@ -847,8 +850,9 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
 
 .CommunicationSupportPanel__emergencyPictogram {
   box-sizing: border-box;
-  width: clamp(72px, 12vw, 128px);
-  height: clamp(72px, 12vw, 128px);
+  width: clamp(32px, 10vw, 88px);
+  max-width: 100%;
+  height: clamp(32px, 10vw, 88px);
   border: 3px solid currentColor;
   border-radius: 18px;
   background: #fff;

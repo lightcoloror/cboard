@@ -13,7 +13,7 @@ import water from './illustrations/want.svg';
 import prompts from './prompts.json';
 import './BoardTour.css';
 
-export function GuideControls({ replay, close, blocked }) {
+export function GuideControls({ replay, close, blocked, skip }) {
   return (
     <div className="BoardTour__controls">
       <Scannable>
@@ -22,6 +22,14 @@ export function GuideControls({ replay, close, blocked }) {
           <span>再听一遍</span>
         </button>
       </Scannable>
+      {skip && (
+        <Scannable>
+          <button type="button" onClick={skip}>
+            <span className="GuideActionIcon"><ExpressImeIcon kind="forward" size={42} /></span>
+            <span>跳过这一步</span>
+          </button>
+        </Scannable>
+      )}
       <Scannable>
         <button type="button" onClick={close}>
           <span className="GuideActionIcon"><ExpressImeIcon kind="handStop" size={42} /></span>
@@ -35,7 +43,8 @@ export function GuideControls({ replay, close, blocked }) {
 GuideControls.propTypes = {
   replay: PropTypes.func.isRequired,
   close: PropTypes.func.isRequired,
-  blocked: PropTypes.bool
+  blocked: PropTypes.bool,
+  skip: PropTypes.func
 };
 
 const titles = {
@@ -44,7 +53,15 @@ const titles = {
   demo: '请看手指点图',
   practice: '轮到你了，点一张图试试',
   photo: '加一张常用照片卡',
-  simple: '已保存。试试三张大卡'
+  simple: '试试三张大卡'
+};
+
+const nextGuideStage = {
+  first: 'demo',
+  family: 'demo',
+  demo: 'practice',
+  practice: 'photo',
+  photo: 'simple'
 };
 
 const BoardTour = forwardRef(function BoardTour({
@@ -170,7 +187,11 @@ const BoardTour = forwardRef(function BoardTour({
           </button>
         </Scannable>
       )}
-      <GuideControls replay={replay} close={onClose} blocked={blocked} />
+      <GuideControls replay={replay} close={onClose} blocked={blocked}
+        skip={nextGuideStage[stage] ? () => {
+          interrupt();
+          onStage(nextGuideStage[stage]);
+        } : undefined} />
       {showSample && (
         <Scannable>
           <button type="button" className="BoardTour__sample" onClick={() => {

@@ -122,8 +122,14 @@ export async function shareExpressionPhrase(rawPhrase, deps = {}) {
       ? null
       : navigator;
 
+  const mobile =
+    nav?.userAgentData?.mobile === true ||
+    /Android|iPhone|iPad|iPod|Windows Phone/i.test(nav?.userAgent || '') ||
+    (/^Mac/.test(nav?.platform || '') && nav?.maxTouchPoints > 1);
+  const copyDirectly = deps.preferDesktopClipboard && !mobile;
+
   let fallbackReason = 'unsupported';
-  if (nav && typeof nav.share === 'function') {
+  if (!copyDirectly && nav && typeof nav.share === 'function') {
     try {
       await nav.share({ text });
       return {
@@ -144,12 +150,12 @@ export async function shareExpressionPhrase(rawPhrase, deps = {}) {
   if (copied) {
     return {
       ok: true,
-      mode:
+      mode: copyDirectly ? 'copied' :
         fallbackReason === 'cancelled'
           ? 'copied_after_cancel'
           : 'copied_fallback',
       text,
-      message:
+      message: copyDirectly ? '已复制，可去微信粘贴' :
         fallbackReason === 'cancelled'
           ? '已取消系统分享，这句话也帮你复制到剪贴板了，可直接粘贴发送。'
           : '当前浏览器不支持直接分享，已把这句话复制到剪贴板，去微信或短信里粘贴即可。'

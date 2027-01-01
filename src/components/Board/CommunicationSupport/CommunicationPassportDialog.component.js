@@ -5,6 +5,7 @@ import TextField from '@material-ui/core/TextField';
 import Button from '@material-ui/core/Button';
 import { instantBoardDialog } from '../BoardMotionDialog';
 import ExpressImeIcon from '../ExpressImeIcons';
+import floorHolder from '../../../common/communicationSupport/floorHolder.json';
 import {
   PASSPORT_EMERGENCY_FIELD_LIMITS,
   PASSPORT_PRESET_TIPS,
@@ -207,6 +208,7 @@ export default function CommunicationPassportDialog({
   onClose,
   onEmergency,
   onSpeak,
+  onAskToWait,
   onStop,
   onOpenManagement
 }) {
@@ -643,6 +645,11 @@ export default function CommunicationPassportDialog({
         </main>
 
         <footer className="CommunicationPassport__footer">
+          {onAskToWait && (
+            <Button onClick={onAskToWait} aria-label={floorHolder.text} startIcon={<ExpressImeIcon kind="speak" size={22} />}>
+              {floorHolder.text}
+            </Button>
+          )}
           <button
             type="button"
             className="CommunicationPassport__speakBtn"
@@ -672,6 +679,7 @@ CommunicationPassportDialog.propTypes = {
   onClose: PropTypes.func.isRequired,
   onEmergency: PropTypes.func,
   onSpeak: PropTypes.func,
+  onAskToWait: PropTypes.func,
   onStop: PropTypes.func,
   onOpenManagement: PropTypes.func
 };

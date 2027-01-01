@@ -22,6 +22,7 @@ export const PUBLIC_BOARDS_TAB_ENABLED = false;
 
 const CommunicatorDialog = ({
   open,
+  embedded,
   intl,
   selectedTab,
   loading,
@@ -55,23 +56,18 @@ const CommunicatorDialog = ({
   isSymbolSearchTourEnabled,
   disableTour,
   showPublicBoardsTab
-}) => (
-  <FullScreenDialog
-    disableSubmit={true}
-    open={open}
-    title={intl.formatMessage(messages.title)}
-    onClose={onClose}
-    buttons={
-      <CommunicatorDialogButtons
-        intl={intl}
-        onSearch={onSearch}
-        openSearchBar={openSearchBar}
-        isSearchOpen={isSearchOpen}
-        searchValue={search}
-        dark={dark}
-      />
-    }
-  >
+}) => {
+  const controls = (
+    <CommunicatorDialogButtons
+      intl={intl}
+      onSearch={onSearch}
+      openSearchBar={openSearchBar}
+      isSearchOpen={isSearchOpen}
+      searchValue={search}
+      dark={dark}
+    />
+  );
+  const content = (
     <Paper className={dark ? 'is-dark' : ''}>
       <FullScreenDialogContent className="CommunicatorDialog__container">
         <Tabs
@@ -190,8 +186,28 @@ const CommunicatorDialog = ({
         </div>
       </FullScreenDialogContent>
     </Paper>
-  </FullScreenDialog>
-);
+  );
+  if (embedded) {
+    return (
+      <section className="CommunicatorDialog--embedded">
+        <div className="CommunicatorDialog__inlineControls">{controls}</div>
+        {content}
+      </section>
+    );
+  }
+
+  return (
+    <FullScreenDialog
+      disableSubmit
+      open={open}
+      title={intl.formatMessage(messages.title)}
+      onClose={onClose}
+      buttons={controls}
+    >
+      {content}
+    </FullScreenDialog>
+  );
+};
 
 CommunicatorDialog.defaultProps = {
   open: false,
@@ -220,6 +236,7 @@ CommunicatorDialog.propTypes = {
   totalPages: PropTypes.number,
   total: PropTypes.number,
   open: PropTypes.bool,
+  embedded: PropTypes.bool,
   loading: PropTypes.bool,
   selectedTab: PropTypes.number,
   communicator: PropTypes.object,

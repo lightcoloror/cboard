@@ -537,21 +537,11 @@ export class Settings extends PureComponent {
         icon: <SearchIcon />,
         text: {
           id: 'settings.boards.pictureFinder',
-          defaultMessage: '按线索找图与按词搜图'
+          defaultMessage: '找图'
         },
-        secondary: '不知道名字时按线索找图，或直接按词搜图入句',
+        secondary: '输入词语，或用地点、用途和相关物找图',
         testId: 'settings-picture-finder-btn',
-        onClick: () => this.navigateWithBoardAction('tool:cues'),
-        rightContent: (
-          <Button
-            color="primary"
-            variant="outlined"
-            size="small"
-            onClick={() => this.navigateWithBoardAction('tool:search')}
-          >
-            按词搜图
-          </Button>
-        )
+        onClick: () => this.navigateWithBoardAction('tool:finder')
       },
       {
         icon: <AppsIcon />,
@@ -863,6 +853,8 @@ export class Settings extends PureComponent {
       isDownloadingLang
     } = this.props;
     const advancedOnly = this.isAdvancedView();
+    const managingBoards = this.state.communicatorDialogOpen;
+    const closeBoardManagement = () => this.setState({ communicatorDialogOpen: false });
     const isSettingsLocation =
       location.pathname === '/settings' ||
       location.pathname === '/settings/advanced';
@@ -872,57 +864,59 @@ export class Settings extends PureComponent {
         className="Settings"
         open
         title={
-          advancedOnly ? (
+          managingBoards ? (
+            '管理我的多图板集'
+          ) : advancedOnly ? (
             '高级设置'
           ) : (
             <FormattedMessage {...messages.settings} />
           )
         }
-        onClose={this.handleGoBack}
+        onClose={managingBoards ? closeBoardManagement : this.handleGoBack}
+        fullWidth
+        contentClassName="Settings__content"
       >
-        {/*<this.AddSense />*/}
-        {isSettingsLocation &&
-          !isDownloadingLang &&
-          this.renderCategoryBar(advancedOnly)}
+        {managingBoards ? (
+          <CommunicatorDialog open embedded onClose={closeBoardManagement} />
+        ) : (
+          <>
+            {isSettingsLocation &&
+              !isDownloadingLang &&
+              this.renderCategoryBar(advancedOnly)}
 
-        {(isDownloadingLang && (
-          <div className="Settings__spinner-container">
-            <CircularProgress
-              size={60}
-              className="Settings__loading-Spinner"
-              thickness={4}
-            />
-          </div>
-        )) ||
-          this.getSettingsSections().map(
-            ({ subheader, settings, sectionId, testId, id }, index) => (
-              <SettingsSection
-                subheader={subheader}
-                settings={settings}
-                sectionId={sectionId}
-                testId={testId}
-                key={id || index}
-              >
-                {id === 'settings.patient' && (
-                  <div className="Settings__patientExtras">
-                    <ReceiverSettings />
-                    <div className="Settings__methodPrefsWrap">
-                      <CommunicationMethodPreferencesSection />
-                    </div>
-                  </div>
-                )}
-                {id === 'settings.family' && <EmergencyCustomSlotSettings />}
-                {id === 'settings.advanced' &&
-                  this.renderAdvancedInlineControls()}
-              </SettingsSection>
-            )
-          )}
-
-        {this.state.communicatorDialogOpen && (
-          <CommunicatorDialog
-            open
-            onClose={() => this.setState({ communicatorDialogOpen: false })}
-          />
+            {(isDownloadingLang && (
+              <div className="Settings__spinner-container">
+                <CircularProgress
+                  size={60}
+                  className="Settings__loading-Spinner"
+                  thickness={4}
+                />
+              </div>
+            )) ||
+              this.getSettingsSections().map(
+                ({ subheader, settings, sectionId, testId, id }, index) => (
+                  <SettingsSection
+                    subheader={subheader}
+                    settings={settings}
+                    sectionId={sectionId}
+                    testId={testId}
+                    key={id || index}
+                  >
+                    {id === 'settings.patient' && (
+                      <div className="Settings__patientExtras">
+                        <ReceiverSettings />
+                        <div className="Settings__methodPrefsWrap">
+                          <CommunicationMethodPreferencesSection />
+                        </div>
+                      </div>
+                    )}
+                    {id === 'settings.family' && <EmergencyCustomSlotSettings />}
+                    {id === 'settings.advanced' &&
+                      this.renderAdvancedInlineControls()}
+                  </SettingsSection>
+                )
+              )}
+          </>
         )}
 
       </FullScreenDialog>

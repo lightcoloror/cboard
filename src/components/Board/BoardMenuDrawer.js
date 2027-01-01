@@ -9,7 +9,6 @@ import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import { handleDialogInput } from './externalInputGuard';
 import CueGuidedFinderDialog from './CommunicationSupport/CueGuidedFinderDialog.component';
-import ExpressionPictureSearch from './CommunicationSupport/ExpressionPictureSearch.component';
 import {
   DEFAULT_COMMUNICATION_PREFERENCES,
   updateCommunicationPreferences
@@ -104,6 +103,7 @@ export default function BoardMenuDrawer({
   demoMode
 }) {
   const [activeTool, setActiveTool] = useState(initialTool || null);
+  const pictureFinderOpen = ['finder', 'cues', 'search'].includes(activeTool);
   const [localPrefs, setLocalPrefs] = useState(loadCommunicationPreferences);
   const [receiverPrefs, setReceiverPrefs] = useState(loadReceiverPreferences);
   const [emergencySlot, setEmergencySlot] = useState(loadEmergencyCustomSlot);
@@ -667,7 +667,7 @@ export default function BoardMenuDrawer({
         </div>
       </BoardMotionDialog>
 
-      {open && activeTool === 'cues' && (
+      {open && pictureFinderOpen && (
         <CueGuidedFinderDialog
           open
           boards={boards}
@@ -677,6 +677,10 @@ export default function BoardMenuDrawer({
             .map(item => item.label || item.vocalization)
             .join('')}
           onReturn={closeTool}
+          onAddSearchResult={tile => {
+            onAddSymbolToOutput?.(tile);
+            closeAll();
+          }}
           onConfirm={({ tile, candidate }) => {
             if (onAddSymbolToOutput) {
               onAddSymbolToOutput({
@@ -692,7 +696,7 @@ export default function BoardMenuDrawer({
 
       <BoardMotionDialog
         fullScreen
-        open={Boolean(open && activeTool && activeTool !== 'cues')}
+        open={Boolean(open && activeTool && !pictureFinderOpen)}
         onClose={closeTool}
         aria-label="辅助工具与设置"
         className={`ExpressImeOverlayDialog${darkClass}`}
@@ -719,19 +723,11 @@ export default function BoardMenuDrawer({
             </button>
             <strong className="ExpressImeFullscreen__title">
               <ExpressImeIcon
-                kind={
-                  visibleTool === 'search'
-                    ? 'search'
-                    : visibleTool === 'remote'
-                    ? 'folder'
-                    : 'muteToPicture'
-                }
+                kind={visibleTool === 'remote' ? 'folder' : 'muteToPicture'}
                 size={20}
               />
               <span>
-                {visibleTool === 'search'
-                  ? '按词搜图入句'
-                  : visibleTool === 'remote'
+                {visibleTool === 'remote'
                   ? '家属远程备好图组'
                   : '微信/离线与语音状态'}
               </span>
@@ -740,26 +736,6 @@ export default function BoardMenuDrawer({
           </header>
 
           <div className="ExpressImeCandMain">
-            {visibleTool === 'search' && (
-              <div className="ExpressImeToolCard">
-                <p className="ExpressImeHintLine">
-                  <ExpressImeIcon kind="info" size={18} />
-                  <span>
-                    本机图库优先匹配；点选图卡可直接加入当前表达句栏。
-                  </span>
-                </p>
-                <ExpressionPictureSearch
-                  boards={boards}
-                  intl={intl}
-                  output={output}
-                  onAdd={tile => {
-                    if (onAddSymbolToOutput) onAddSymbolToOutput(tile);
-                    closeAll();
-                  }}
-                />
-              </div>
-            )}
-
             {visibleTool === 'remote' && (
               <div className="ExpressImeToolCard">
                 <p className="ExpressImeHintLine">

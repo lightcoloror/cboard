@@ -101,20 +101,29 @@ test.each(['simple', 'receive'])('does not override stored %s or expose hidden n
   expect(playStaticMandarin).not.toHaveBeenCalled();
 });
 
-test('guide never exposes a next button, modal, unlabelled icon or tiny close affordance', () => {
+test('can skip individual stages or exit the whole guide using large labelled controls', () => {
   wrapper = mount(<BoardTour {...props} />);
+  const nextStage = { first: 'demo', family: 'demo', demo: 'practice', practice: 'photo', photo: 'simple' };
   for (const stage of ['first','family','photo','simple','demo','practice']) {
     wrapper.setProps({ stage, allowPhoto: true });
     expect(wrapper.text()).not.toMatch(/下一步|×/);
     expect(wrapper.getDOMNode().querySelectorAll('[role="dialog"],svg text')).toHaveLength(0);
-    expect(wrapper.find('.BoardTour__controls button')).toHaveLength(2);
+    const controls = wrapper.find('.BoardTour__controls button');
+    const skip = controls.filterWhere(button => button.text().includes('跳过这一步'));
+    if (nextStage[stage]) {
+      expect(skip).toHaveLength(1);
+      skip.simulate('click');
+      expect(props.onStage).toHaveBeenLastCalledWith(nextStage[stage]);
+      expect(props.onSpoken).not.toHaveBeenCalled();
+      expect(props.onSaved).not.toHaveBeenCalled();
+    } else expect(skip).toHaveLength(0);
     expect(wrapper.find('.BoardTour__controls').text()).toContain('先不用了');
     expect(wrapper.find('.BoardTour__primary').length).toBeLessThanOrEqual(1);
     wrapper.find('button').forEach(button => {
       expect(button.getDOMNode().querySelectorAll('svg,img').length).toBeGreaterThan(0);
       expect(button.text().trim()).not.toBe('');
     });
-    wrapper.find('.BoardTour__controls button').last().simulate('click');
+    controls.filterWhere(button => button.text().includes('先不用了')).simulate('click');
   }
   expect(props.onClose).toHaveBeenCalledTimes(6);
 });

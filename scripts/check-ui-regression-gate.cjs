@@ -363,12 +363,13 @@ function checkEmergencyNineGridAndPinnedFilter(root = defaultRoot) {
     /EMERGENCY_CUSTOM_SLOT_ID\s*=\s*['"]custom['"]/,
     '红线⑦失败：紧急求助缺少第 9 格 custom 槽位'
   );
-  assert.match(
-    dialogJs,
-    /phrases\.filter\(\s*phrase\s*=>\s*phrase\.id\s*!==\s*selected\?\.id\s*\)/,
-    '红线⑦失败：EmergencyCommunicationDialog 网格必须过滤已置顶选中项'
-  );
-  return '⑦ 紧急求助严格 9 格且网格过滤置顶项';
+  assert.match(dialogJs, /phrases\.map\(phrase =>/, '红线⑦失败：紧急求助必须按原顺序展示全部九格');
+  assert.doesNotMatch(dialogJs, /phrases\.filter\(/, '红线⑦失败：紧急求助网格不能移除选中格');
+  assert.match(dialogJs, /aria-pressed=\{selected\?\.id === phrase\.id\}/);
+  assert.match(dialogJs, /aria-live="assertive"[\s\S]*?<span>\{selected\?\.text\}<\/span>/);
+  const css = readUtf8(root, 'src/components/Board/CommunicationSupport/CommunicationSupportPanel.css');
+  assert.match(css, /__emergencyGrid\s*\{[^}]*grid-template-columns:\s*repeat\(3,/);
+  return '⑦ 紧急求助九格固定且选中原地高亮';
 }
 
 function collectImageStrings(node, acc = []) {
@@ -1332,11 +1333,6 @@ function checkP0WordlessBlindspotClosure(root = defaultRoot) {
   const emergencyDialogJs = readUtf8(
     root,
     'src/components/Board/CommunicationSupport/EmergencyCommunicationDialog.component.js'
-  );
-  assert.match(
-    emergencyDialogJs,
-    /<PatientPictogram\s+image=\{failedImages\[selected\.id\]\s*\?\s*null\s*:\s*selected\.image\}\s+kind=\{selected\.id\}/,
-    '红线⑬失败：紧急求助置顶大图未按 selected.id 独立失载兜底'
   );
   assert.match(
     emergencyDialogJs,

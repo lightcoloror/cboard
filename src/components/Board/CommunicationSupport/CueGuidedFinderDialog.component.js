@@ -3,8 +3,10 @@ import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
 import { instantBoardDialog } from '../BoardMotionDialog';
 import ExpressImeIcon from '../ExpressImeIcons';
+import ExpressionPictureSearch from './ExpressionPictureSearch.component';
 import LocalSnapshotImage from './LocalSnapshotImage.component';
 import defaultCuePilotIndex from '../../../common/communicationSupport/cuePilotIndex.json';
+import locationPictures from '../../../common/communicationSupport/cueFinderLocationPictures.json';
 import {
   CUE_STEPS,
   CUE_STEP_LABELS,
@@ -19,6 +21,12 @@ import {
 } from '../../../common/communicationSupport/cueGuidedFinder';
 import './CueGuidedFinderDialog.css';
 
+const clueIcons = {
+  location: 'home',
+  purpose: 'edit',
+  related: 'savedPhrases'
+};
+
 function CueGuidedFinderContent({
   boards,
   catalog,
@@ -28,6 +36,7 @@ function CueGuidedFinderContent({
   originalItems,
   initialStep,
   onConfirm,
+  onAddSearchResult,
   onReturn,
   onRecordMissingPicture
 }) {
@@ -138,6 +147,7 @@ function CueGuidedFinderContent({
     }
   }, [
     onConfirm,
+  onAddSearchResult,
     state.candidatePool,
     state.filters,
     state.originalItems,
@@ -164,7 +174,7 @@ function CueGuidedFinderContent({
       <header className="CueGuidedFinder__header">
         <h2 id="cue-guided-finder-title" className="CueGuidedFinder__title">
           <ExpressImeIcon kind="search" size={22} />
-          <span>不知道名字？按线索找图</span>
+          <span>找图</span>
         </h2>
         <button
           type="button"
@@ -177,6 +187,16 @@ function CueGuidedFinderContent({
         </button>
       </header>
 
+      {onAddSearchResult && (
+        <ExpressionPictureSearch
+          expanded
+          boards={boards}
+          intl={intl}
+          output={originalItems}
+          onAdd={onAddSearchResult}
+        />
+      )}
+
       {state.originalSentence ? (
         <p
           className="CueGuidedFinder__sentenceBanner"
@@ -186,13 +206,14 @@ function CueGuidedFinderContent({
         </p>
       ) : null}
 
+      <h3 className="CueGuidedFinder__question">按线索找图</h3>
       <nav className="CueGuidedFinder__stepBar" aria-label="线索步骤">
         {CUE_STEPS.map(dim => {
           const isCurrent = state.step === dim;
           const selectedValue = state.filters[dim];
           const isSkipped = state.skippedSteps.includes(dim);
           const className = [
-            'CueGuidedFinder__btn',
+            'CueGuidedFinder__btn CueGuidedFinder__optionBtn',
             isCurrent ? 'CueGuidedFinder__stepBtn--active' : '',
             selectedValue ? 'CueGuidedFinder__stepBtn--selected' : ''
           ]
@@ -207,6 +228,7 @@ function CueGuidedFinderContent({
               data-testid={`cue-step-${dim}`}
               onClick={() => dispatch({ type: 'RESET_TO_STEP', step: dim })}
             >
+              <ExpressImeIcon kind={clueIcons[dim]} size={48} />
               <span>
                 {CUE_STEP_LABELS[dim]}
                 {selectedValue ? `：${selectedValue}` : isSkipped ? '（已跳过）' : ''}
@@ -217,7 +239,7 @@ function CueGuidedFinderContent({
         <button
           type="button"
           className={[
-            'CueGuidedFinder__btn',
+            'CueGuidedFinder__btn CueGuidedFinder__optionBtn',
             state.step === 'candidates' ? 'CueGuidedFinder__stepBtn--active' : ''
           ]
             .filter(Boolean)
@@ -228,6 +250,7 @@ function CueGuidedFinderContent({
             dispatch({ type: 'RESET_TO_STEP', step: 'candidates' })
           }
         >
+          <ExpressImeIcon kind="search" size={48} />
           <span>看候选（{state.candidatePool.length}）</span>
         </button>
       </nav>
@@ -265,6 +288,11 @@ function CueGuidedFinderContent({
                       })
                     }
                   >
+                    {state.step === 'location' && locationPictures[option.value] ? (
+                      <img className="CueGuidedFinder__cluePicture" src={locationPictures[option.value]} alt="" />
+                    ) : (
+                      <ExpressImeIcon kind={clueIcons[state.step]} size={48} />
+                    )}
                     <span>{option.value}</span>
                     <span className="CueGuidedFinder__optionCount">
                       约 {option.count} 张
@@ -290,6 +318,7 @@ function CueGuidedFinderContent({
                         setOptionPage(prev => Math.max(0, prev - 1))
                       }
                     >
+                      <ExpressImeIcon kind="back" size={18} />
                       <span>上一批</span>
                     </button>
                   )}
@@ -535,6 +564,7 @@ CueGuidedFinderContent.propTypes = {
   originalItems: PropTypes.arrayOf(PropTypes.object),
   initialStep: PropTypes.oneOf(CUE_STEPS),
   onConfirm: PropTypes.func,
+  onAddSearchResult: PropTypes.func,
   onReturn: PropTypes.func,
   onRecordMissingPicture: PropTypes.func
 };
@@ -549,6 +579,7 @@ export default function CueGuidedFinderDialog({
   originalItems,
   initialStep,
   onConfirm,
+  onAddSearchResult,
   onReturn,
   onRecordMissingPicture
 }) {
@@ -566,7 +597,7 @@ export default function CueGuidedFinderDialog({
           }
         }
       }}
-      maxWidth="sm"
+      maxWidth="md"
       fullWidth
       aria-labelledby="cue-guided-finder-title"
       {...instantBoardDialog}
@@ -581,6 +612,7 @@ export default function CueGuidedFinderDialog({
           originalItems={originalItems}
           initialStep={initialStep}
           onConfirm={onConfirm}
+          onAddSearchResult={onAddSearchResult}
           onReturn={onReturn}
           onRecordMissingPicture={onRecordMissingPicture}
         />
@@ -599,6 +631,7 @@ CueGuidedFinderDialog.propTypes = {
   originalItems: PropTypes.arrayOf(PropTypes.object),
   initialStep: PropTypes.oneOf(CUE_STEPS),
   onConfirm: PropTypes.func,
+  onAddSearchResult: PropTypes.func,
   onReturn: PropTypes.func,
   onRecordMissingPicture: PropTypes.func
 };

@@ -413,23 +413,6 @@
   gap: 6px;
 }
 
-.Board__floorHolder {
-  display: inline-grid;
-  place-items: center;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 0;
-  border: 2px solid #285675;
-  border-radius: 12px;
-  background: #eff8ff;
-  color: #153e5c;
-  cursor: pointer;
-}
-
-.Board__floorHolder:active {
-  background: #d5ebfc;
-}
-
 .Board__zoneCTag {
   font-size: 12px;
   font-weight: 800;
@@ -1699,6 +1682,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  width: min(100%, 960px);
+  margin-inline: auto;
 }
 
 .ExpressImeCandOrigStrip,
@@ -3195,7 +3180,6 @@ button.Board__releaseTarget .TileShape::before {
   color: #b7ccc6;
 }
 
-.is-dark .Board__floorHolder,
 .is-dark .Board__zoneCItem {
   background: #22302c;
   border-color: #39504a;

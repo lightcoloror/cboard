@@ -295,3 +295,47 @@
   margin-bottom: 30px;
   color: rgba(7, 148, 77, 0.918);
 }
+
+.CommunicatorDialog--embedded {
+  margin-top: clamp(10px, 3vw, 24px);
+}
+
+.CommunicatorDialog--embedded .CommunicatorDialog__container,
+.CommunicatorDialog--embedded .CommunicatorDialog__content {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+.CommunicatorDialog__inlineControls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: 8px;
+}
+
+.CommunicatorDialog--embedded .CommunicatorDialog__tabs {
+  background: transparent;
+  color: inherit;
+  border-bottom: 1px solid currentColor;
+}
+
+.CommunicatorDialog--embedded .CommunicatorDialog__boards {
+  padding: clamp(8px, 2vw, 20px);
+}
+
+@media (max-width: 480px) {
+  .CommunicatorDialog--embedded .CommunicatorDialog__boards__item {
+    flex-wrap: wrap;
+  }
+
+  .CommunicatorDialog--embedded .CommunicatorDialog__boards__item__image,
+  .CommunicatorDialog--embedded .CommunicatorDialog__boards__item__data {
+    max-width: 100%;
+    flex: 1 1 120px;
+  }
+
+  .CommunicatorDialog--embedded .CommunicatorDialog__boards__item__actions {
+    width: auto;
+  }
+}

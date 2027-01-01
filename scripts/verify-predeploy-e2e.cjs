@@ -374,10 +374,14 @@ async function waveform(page, context, fixture) {
   await expandTools(page);
   await boardTile(page, '我要喝水', false).first().click();
   const before = await output(page).allTextContents();
-  const floor = page.locator('.Board__floorHolder:visible');
+  await page.getByRole('button', { name: /更多句子操作/ }).click();
+  await page.getByRole('button', { name: /亮出沟通护照/ }).click();
+  const passport = page.getByRole('dialog', { name: '请这样和我交流' });
+  const floor = passport.getByRole('button', { name: '等一下，我在找图，请别急' });
   const phrase = (await floor.getAttribute('aria-label')).replace(/[，,]\s*/g, ',').replace(/[。！!]$/, '');
   assert(entries[phrase], '稳住对方缺静态语音路径：' + phrase);
   const sound = await played(page, phrase, floor);
+  await passport.getByRole('button', { name: /返回/ }).first().click();
   assert.deepEqual(await output(page).allTextContents(), before);
   await sosButton(page).click();
   const dialog = page.getByRole('dialog', { name: '紧急求助' });

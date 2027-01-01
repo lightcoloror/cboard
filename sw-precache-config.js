@@ -279,6 +279,8 @@ function createSwPrecacheConfig(options = {}) {
       ...['me', 'you', 'no', 'water', 'was'].map(
         name => `${currentBuildPath}/symbols/arasaac/${name}.png`
       ),
+      ...Object.values(require('./src/common/communicationSupport/cueFinderLocationPictures.json'))
+        .map(image => currentBuildPath + image),
       ...Object.values(emergencyPictograms).map(
         image => `${currentBuildPath}${image}`
       ),

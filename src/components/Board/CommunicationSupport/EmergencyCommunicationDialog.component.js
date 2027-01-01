@@ -13,7 +13,6 @@ import {
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
 import PatientVisualIcon from './PatientVisualIcons';
-import PatientPictogram from './PatientPictogram';
 import {
   attachExternalInputLifecycle,
   handleDialogInput
@@ -178,48 +177,24 @@ export default function EmergencyCommunicationDialog({
           <PatientVisualIcon kind="emergencyCall" size={28} />
           <span>仅作辅助沟通，非医疗诊断；紧急情况请直接拨打 120</span>
         </div>
-        <p className="CommunicationSupportPanel__emergencyHint">
-          <PatientVisualIcon kind="speak" size={22} />
-          <span>点击一句即可放大并尝试朗读。如果听不到，请直接向对方展示大字。</span>
-        </p>
-        {stoppedNotice && (
-          <div className="CommunicationSupportPanel__emergencySafeToast" aria-live="polite">
-            <PatientVisualIcon kind="stop" size={18} />
-            <span>已立即停止播报，急救大字保持显示</span>
-          </div>
-        )}
-        {speechFailure && (
-          <p role="status" className="CommunicationSupportPanel__emergencyHint CommunicationSupportPanel__emergencyHint--silent">
-            <PatientVisualIcon kind="silentScreen" size={22} />
-            <span>
-              {speechFailure.message || '暂时无法播放声音，请直接向对方展示大字。'}{' '}
-              {speechFailure.suggestLogin && speechFailure.hint}
-              {speechFailure.suggestEnableCloud && <a href="/settings/speech">开启云端朗读</a>}
-            </span>
-          </p>
-        )}
-        {selected && (
-          <div
-            className="CommunicationSupportPanel__emergencyDisplay"
-            role="status"
-            aria-live="assertive"
-          >
-            <PatientPictogram image={failedImages[selected.id] ? null : selected.image}
-              kind={selected.id} size={112}
-              className="CommunicationSupportPanel__emergencyDisplayPictogram" />
-            <span>{selected.text}</span>
-          </div>
-        )}
+        <div
+          className="CommunicationSupportPanel__emergencyDisplay"
+          role="status"
+          aria-live="assertive"
+          data-selected={Boolean(selected)}
+        >
+          <span>{selected?.text}</span>
+          {!selected && <p className="CommunicationSupportPanel__emergencyHint">点选短句，放大并朗读</p>}
+        </div>
         <div className="CommunicationSupportPanel__emergencyGrid">
-          {phrases.filter(
-            phrase => phrase.id !== selected?.id
-          ).map(phrase => (
+          {phrases.map(phrase => (
             <button
               className={`CommunicationSupportPanel__emergencyPhrase CommunicationSupportPanel__emergencyPhrase--${
                 phrase.tone
               }`}
               key={phrase.id}
               data-emergency-phrase={phrase.id}
+              aria-pressed={selected?.id === phrase.id}
               aria-label={`显示并朗读紧急短句：${phrase.text}`}
               onClick={() => selectPhrase(phrase)}
             >
@@ -248,6 +223,22 @@ export default function EmergencyCommunicationDialog({
             </button>
           ))}
         </div>
+        {stoppedNotice && (
+          <div className="CommunicationSupportPanel__emergencySafeToast" aria-live="polite">
+            <PatientVisualIcon kind="stop" size={18} />
+            <span>已立即停止播报，急救大字保持显示</span>
+          </div>
+        )}
+        {speechFailure && (
+          <p role="status" className="CommunicationSupportPanel__emergencyHint CommunicationSupportPanel__emergencyHint--silent">
+            <PatientVisualIcon kind="silentScreen" size={22} />
+            <span>
+              {speechFailure.message || '暂时无法播放声音，请直接向对方展示大字。'}{' '}
+              {speechFailure.suggestLogin && speechFailure.hint}
+              {speechFailure.suggestEnableCloud && <a href="/settings/speech">开启云端朗读</a>}
+            </span>
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );

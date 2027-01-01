@@ -235,12 +235,8 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     );
     wrapper.setState({ coreMode: 'express' });
 
-    const button = wrapper
-      .find('.Board__zoneC')
-      .find('button.Board__floorHolder');
-    expect(button.find(ExpressImeIcon).prop('kind')).toBe('floorHolder');
-    expect(button.find('span')).toHaveLength(0);
-    button.simulate('click');
+    expect(wrapper.find('.Board__zoneC button.Board__floorHolder')).toHaveLength(0);
+    wrapper.find('CommunicationPassportDialog').prop('onAskToWait')();
     expect(speak).toHaveBeenCalledTimes(1);
     expect(speak).toHaveBeenCalledWith(
       '等一下，我在找图，请别急',
@@ -882,7 +878,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     );
     expect(tour.find('[role="dialog"]')).toHaveLength(0);
     expect(tour.find('.TuyujiaWelcome__pathBtn')).toHaveLength(0);
-    expect(tour.find('button')).toHaveLength(3);
+    expect(tour.find('button')).toHaveLength(4);
     expect(tour.find('svg text')).toHaveLength(0);
     expect(tour.text()).not.toContain('下一步');
     tour.find('.BoardTour__demo').simulate('click');

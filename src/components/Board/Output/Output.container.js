@@ -447,14 +447,15 @@ export class OutputContainer extends Component {
     return copied;
   };
 
-  handleSharePhrase = async phraseOverride => {
+  handleSharePhrase = async (phraseOverride, options) => {
     const { onNotify, showNotification } = this.props;
     const raw =
       phraseOverride !== undefined
         ? phraseOverride
         : this.handlePhraseToShare();
     const result = await shareExpressionPhrase(raw, {
-      useCordova: isAndroid()
+      useCordova: isAndroid(),
+      ...options
     });
     if (result && result.message) {
       if (typeof onNotify === 'function') {
@@ -627,7 +628,6 @@ export class OutputContainer extends Component {
       onDeactivateScanner,
       onOpenEmergency,
       onOpenFullShow,
-      onOpenCandidates,
       onOpenClarification,
       highlightClarification,
       clarificationHint,
@@ -660,7 +660,6 @@ export class OutputContainer extends Component {
         onMoveSymbol={this.handleMoveSymbol}
         onOpenEmergency={onOpenEmergency}
         onOpenFullShow={onOpenFullShow}
-        onOpenCandidates={onOpenCandidates}
         onOpenClarification={onOpenClarification}
         highlightClarification={highlightClarification}
         clarificationHint={clarificationHint}

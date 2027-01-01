@@ -3916,7 +3916,6 @@ export class Board extends Component {
                 personalImageIdentity={this.props.personalImageIdentity}
                 onDeactivateScanner={() => this.handleDeactivateScanner(true)}
                 onOpenFullShow={this.handleOpenFullShow}
-                onOpenCandidates={this.handleOpenCandidates}
                 onOpenClarification={src =>
                   this.handleOpenClarification(src || 'more')
                 }
@@ -3947,15 +3946,6 @@ export class Board extends Component {
             aria-label="候选与联想图卡"
           >
             <div className="Board__zoneCActions">
-              <button
-                type="button"
-                className="Board__floorHolder"
-                aria-label={floorHolder.text}
-                title={floorHolder.text}
-                onClick={this.speakFloorHolder}
-              >
-                <ExpressImeIcon kind="floorHolder" size={34} />
-              </button>
               {hasSelectedOutput ? (
                 <>
                   <Scannable>
@@ -4492,6 +4482,7 @@ export class Board extends Component {
               this.handleOpenEmergency();
             }}
             onSpeak={this.speakText}
+            onAskToWait={this.speakFloorHolder}
             onStop={() => this.stopAllSpeech(false)}
             onOpenManagement={
               !this.props.demoMode

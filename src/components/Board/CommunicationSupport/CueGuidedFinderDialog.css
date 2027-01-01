@@ -4,7 +4,7 @@
   border-radius: 16px;
   background: #ffffff;
   color: #1c2430;
-  padding: 16px;
+  padding: clamp(12px, 3vw, 28px);
 }
 
 .CueGuidedFinder__header {
@@ -36,8 +36,8 @@
 }
 
 .CueGuidedFinder__stepBar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 114px), 1fr));
   gap: 8px;
   margin-bottom: 14px;
 }
@@ -97,13 +97,14 @@
 
 .CueGuidedFinder__optionGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
   gap: 10px;
   margin-bottom: 14px;
 }
 
 .CueGuidedFinder__optionBtn {
-  min-height: 56px;
+  min-height: 96px;
+  padding-inline: 6px;
   flex-direction: column;
   gap: 2px;
 }
@@ -213,4 +214,43 @@
 
 .CueGuidedFinder__returnBtn {
   margin-left: auto;
+}
+
+.CueGuidedFinder__cluePicture {
+  width: clamp(52px, 10vw, 84px);
+  height: clamp(52px, 10vw, 84px);
+  object-fit: contain;
+}
+
+.CueGuidedFinder__paper > .ExpressionPictureSearch {
+  margin-block: 0 16px;
+  padding: 12px;
+  background: #f4f8f6;
+  border-radius: 12px;
+}
+
+.CueGuidedFinder__paper .ExpressionPictureSearch form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.CueGuidedFinder__paper .ExpressionPictureSearch label {
+  flex: 0 0 100%;
+}
+
+.CueGuidedFinder__paper .ExpressionPictureSearch input {
+  flex: 1 1 120px;
+  min-width: 0;
+  min-height: 48px;
+  border: 2px solid #526b63;
+  border-radius: 10px;
+  font: inherit;
+  padding-inline: 10px;
+}
+
+.CueGuidedFinder__paper .ExpressionPictureSearch button[type='submit'] {
+  min-height: 48px;
+  border: 2px solid #526b63;
+  border-radius: 10px;
 }

@@ -187,6 +187,8 @@ async function core(page, base, expect, check, label) {
     await press(page, drawer.getByRole('button', { name: /怎么用（三步入门）/ }));
     const guide = page.locator('.BoardTour');
     await expect(guide).toBeVisible();
+    await press(page, button(guide, '跳过这一步'));
+    await expect(guide).toHaveAttribute('data-step', 'demo');
     await press(page, button(guide, '先不用了'));
     await expect(guide).toHaveCount(0);
     return {
@@ -310,6 +312,18 @@ async function core(page, base, expect, check, label) {
     await expect(dialog.locator('[data-emergency-phrase="toilet"]')).toHaveCount(0);
     await expect(dialog.locator('[data-emergency-phrase="quiet"]')).toHaveCount(0);
     await expect(dialog.locator('[data-emergency-phrase="custom"]')).toHaveCount(1);
+    const orderedIds = () => cards.evaluateAll(nodes => nodes.map(node => node.dataset.emergencyPhrase));
+    const initialOrder = await orderedIds();
+    const grid = dialog.locator('.CommunicationSupportPanel__emergencyGrid');
+    const initialTop = (await grid.boundingBox()).y;
+    const help = dialog.locator('[data-emergency-phrase="help"]');
+    await press(page, help);
+    await expect(help).toHaveAttribute('aria-pressed', 'true');
+    assert.deepEqual(await orderedIds(), initialOrder, '选择紧急求助后九格顺序发生变化');
+    assert.equal((await grid.boundingBox()).y, initialTop, '选择紧急求助后九格垂直跳位');
+    const banner = dialog.locator('.CommunicationSupportPanel__emergencyDisplay');
+    await expect(banner).toHaveText('帮帮我');
+    await expect(banner.locator('img, svg')).toHaveCount(0);
     const back = button(dialog, '返回沟通');
     const box = await back.boundingBox();
     const paper = await dialog.boundingBox();
@@ -365,6 +379,42 @@ async function probeBrowser(base, channel, check, report) {
       await withPage(width, height, {}, async (page, errors) => {
         await core(page, base, expect, check, label);
         await check(label + ' 无 pageerror', () => assert.deepEqual(errors, []));
+      });
+    }
+
+    for (const [width, height] of [[360, 640], [768, 1024], [1280, 800]]) {
+      await check(width + '×' + height + ' 找图、图板集设置与听数字布局', async () => {
+        await withPage(width, height, {}, async page => {
+          await openBoard(page, base, expect);
+          await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
+          await press(page, page.locator('[data-testid="settings-picture-finder-btn"]'));
+          const finder = page.getByRole('dialog', { name: '找图' });
+          await expect(finder.getByRole('textbox', { name: '要找的图卡词' })).toBeVisible();
+          await expect(finder.locator('[data-testid="cue-step-location"] svg')).toBeVisible();
+          const picture = finder.locator('.CueGuidedFinder__cluePicture').first();
+          await expect(picture).toBeVisible();
+          await expect.poll(() => picture.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+          await press(page, button(finder, '关闭并回原板'));
+
+          await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
+          await press(page, page.locator('[data-testid="settings-manage-boards-btn"]'));
+          await expect(page.locator('.FullScreenDialog__title')).toHaveText('管理我的多图板集');
+          await expect(page.locator('.CommunicatorDialog--embedded')).toBeVisible();
+          await expect(page.getByRole('dialog')).toHaveCount(1);
+          await press(page, page.locator('#back-button'));
+          await expect(page.locator('[data-testid="settings-manage-boards-btn"]')).toBeVisible();
+
+          await page.goto(base + '/listen-numbers', { waitUntil: 'domcontentloaded' });
+          const numbers = page.locator('.listen-numbers-page');
+          await expect(numbers.locator('.listen-numbers-action-btn').first()).toBeVisible();
+          const layout = await numbers.evaluate(root => {
+            const questions = root.querySelector('.listen-numbers-questions').getBoundingClientRect();
+            const actions = root.querySelector('.listen-numbers-footer').getBoundingClientRect();
+            return { distance: actions.top - questions.bottom, overflow: root.scrollWidth > root.clientWidth };
+          });
+          assert(!layout.overflow && layout.distance >= 0 && layout.distance < 260,
+            JSON.stringify(layout));
+        });
       });
     }
 
@@ -560,13 +610,16 @@ async function probeBrowser(base, channel, check, report) {
           await expect(banner).toHaveCount(0);
           const largeText = dialog.getByRole('status').filter({ hasText: /^帮帮我$/ });
           await expect(largeText).toBeVisible();
-          await expect(speak).toHaveCount(0);
+          await expect(speak).toHaveAttribute('aria-pressed', 'true');
+          await expect(dialog.locator('button[data-emergency-phrase]')).toHaveCount(9);
           await page.route(mandarinClip, route => route.fulfill({ status: 404 }));
           const secondPhrase = button(dialog, '显示并朗读紧急短句：我很痛');
           await secondPhrase.tap();
           const secondLargeText = dialog.getByRole('status').filter({ hasText: /^我很痛$/ });
           await expect(secondLargeText).toBeVisible();
-          await expect(speak).toHaveCount(1);
+          await expect(speak).toHaveAttribute('aria-pressed', 'false');
+          await expect(secondPhrase).toHaveAttribute('aria-pressed', 'true');
+          await expect(dialog.locator('button[data-emergency-phrase]')).toHaveCount(9);
           await expect(dialog.getByText(staticSpeechFailure)).toBeVisible();
           const stop = button(dialog, '停止播报');
           await expect(stop).toBeEnabled();

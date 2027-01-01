@@ -130,7 +130,7 @@ describe('EmergencyCommunicationDialog', () => {
     wrapper.unmount();
   });
 
-  test('uses visually distinct inline fallbacks in both the grid and enlarged display', () => {
+  test('keeps all nine cards in their original order and only shows text above the grid', () => {
     const wrapper = mount(
       <EmergencyCommunicationDialog
         open
@@ -139,20 +139,22 @@ describe('EmergencyCommunicationDialog', () => {
         onConfirm={jest.fn()}
       />
     );
-    const drawings = EMERGENCY_COMMUNICATION_PHRASES.map(({ id }) => {
+    const drawings = EMERGENCY_COMMUNICATION_PHRASES.map(({ id, text }) => {
       const card = () => wrapper.find(`button[data-emergency-phrase="${id}"]`);
       if (card().find('img').exists()) card().find('img').simulate('error');
       const svg = card().find(`svg[data-patient-icon="${id}"]`);
       expect(svg.exists()).toBe(true);
       const html = svg.getDOMNode().innerHTML;
       card().simulate('click');
-      expect(
-        wrapper
-          .find(
-            `.CommunicationSupportPanel__emergencyDisplay svg[data-patient-icon="${id}"]`
-          )
-          .exists()
-      ).toBe(true);
+      const display = wrapper.find('.CommunicationSupportPanel__emergencyDisplay');
+      expect(display.text()).toBe(text);
+      expect(display.getDOMNode().querySelectorAll('img, svg')).toHaveLength(0);
+      const cards = wrapper.find('button[data-emergency-phrase]');
+      expect(cards.map(tile => tile.prop('data-emergency-phrase'))).toEqual(
+        EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.id)
+      );
+      expect(cards.filterWhere(tile => tile.prop('aria-pressed')).getDOMNode())
+        .toBe(card().getDOMNode());
       return html;
     });
     expect(new Set(drawings).size).toBe(EMERGENCY_COMMUNICATION_PHRASES.length);
@@ -218,7 +220,7 @@ describe('EmergencyCommunicationDialog', () => {
     wrapper.unmount();
   });
 
-  test('omits the currently pinned phrase from the grid and restores it when switching phrases', () => {
+  test('moves the pressed state between fixed cards and permits selecting a previous phrase again', () => {
     const wrapper = mount(
       <EmergencyCommunicationDialog
         open
@@ -240,25 +242,25 @@ describe('EmergencyCommunicationDialog', () => {
     expect(
       wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
     ).toBe('帮帮我');
-    expect(gridButtons()).toHaveLength(8);
-    expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(0);
+    expect(gridButtons()).toHaveLength(9);
+    expect(gridButtons().filter('[data-emergency-phrase="help"]').prop('aria-pressed')).toBe(true);
 
     wrapper.find('button[data-emergency-phrase="stop"]').simulate('click');
     wrapper.update();
     expect(
       wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
     ).toBe('停下来');
-    expect(gridButtons()).toHaveLength(8);
-    expect(gridButtons().find('[data-emergency-phrase="stop"]')).toHaveLength(0);
-    expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(1);
+    expect(gridButtons()).toHaveLength(9);
+    expect(gridButtons().filter('[data-emergency-phrase="stop"]').prop('aria-pressed')).toBe(true);
+    expect(gridButtons().filter('[data-emergency-phrase="help"]').prop('aria-pressed')).toBe(false);
 
     wrapper.find('button[data-emergency-phrase="help"]').simulate('click');
     wrapper.update();
     expect(
       wrapper.find('.CommunicationSupportPanel__emergencyDisplay').text()
     ).toBe('帮帮我');
-    expect(gridButtons().find('[data-emergency-phrase="help"]')).toHaveLength(0);
-    expect(gridButtons().find('[data-emergency-phrase="stop"]')).toHaveLength(1);
+    expect(gridButtons().filter('[data-emergency-phrase="help"]').prop('aria-pressed')).toBe(true);
+    expect(gridButtons().filter('[data-emergency-phrase="stop"]').prop('aria-pressed')).toBe(false);
     wrapper.unmount();
   });
 

@@ -25,13 +25,17 @@ describe('SymbolOutput IME drawer share and anti-reentry behavior', () => {
   let wrapper = null;
   let originalShare;
   let originalClipboard;
+  let originalMobile;
 
   beforeEach(() => {
     originalShare = navigator.share;
     originalClipboard = navigator.clipboard;
+    originalMobile = Object.getOwnPropertyDescriptor(navigator, 'userAgentData');
   });
 
   afterEach(() => {
+    if (originalMobile) Object.defineProperty(navigator, 'userAgentData', originalMobile);
+    else delete navigator.userAgentData;
     if (wrapper) {
       wrapper.unmount();
       wrapper = null;
@@ -61,19 +65,20 @@ describe('SymbolOutput IME drawer share and anti-reentry behavior', () => {
       actionButtons.at(4).simulate('click');
     });
     mounted.update();
+    expect(mounted.find('button.ExpressImeSheetItem').map(button => button.text()).join('')).not.toContain('候选句播报');
     return mounted
       .find('button.ExpressImeSheetItem')
       .filterWhere(btn => btn.text().includes('复制 / 分享此句'))
       .first();
   }
 
-  test('calls navigator.share directly on guest IME drawer without pre-copying and guards against double clicks', async () => {
-    let resolveShare;
-    const sharePromise = new Promise(resolve => {
-      resolveShare = resolve;
+  test('copies on the desktop IME drawer without invoking system share and guards against double clicks', async () => {
+    let resolveCopy;
+    const copyPromise = new Promise(resolve => {
+      resolveCopy = resolve;
     });
-    const shareSpy = jest.fn(() => sharePromise);
-    const writeTextSpy = jest.fn().mockResolvedValue(undefined);
+    const shareSpy = jest.fn();
+    const writeTextSpy = jest.fn(() => copyPromise);
     const onCopyClick = jest.fn();
     const onNotify = jest.fn();
 
@@ -111,20 +116,24 @@ describe('SymbolOutput IME drawer share and anti-reentry behavior', () => {
       secondTask = clickHandler();
     });
 
-    expect(shareSpy).toHaveBeenCalledTimes(1);
-    expect(shareSpy).toHaveBeenCalledWith({ text: '我想 喝温水' });
+    expect(shareSpy).not.toHaveBeenCalled();
+    expect(writeTextSpy).toHaveBeenCalledTimes(1);
+    expect(writeTextSpy).toHaveBeenCalledWith('我想 喝温水');
     expect(onCopyClick).not.toHaveBeenCalled();
 
     await act(async () => {
-      resolveShare();
+      resolveCopy();
       await Promise.all([firstTask, secondTask]);
     });
 
-    expect(writeTextSpy).not.toHaveBeenCalled();
-    expect(onNotify).toHaveBeenCalledWith('已打开系统分享。', 'check');
+    expect(onNotify).toHaveBeenCalledWith('已复制，可去微信粘贴', 'check');
   });
 
-  test('falls back to clipboard automatically when system share is cancelled or unsupported', async () => {
+  test('falls back to clipboard on mobile when system share is cancelled or unsupported', async () => {
+    Object.defineProperty(navigator, 'userAgentData', {
+      value: { mobile: true },
+      configurable: true
+    });
     const cancelErr = new Error('canceled');
     cancelErr.name = ['Abort', 'Error'].join('');
     const shareSpy = jest.fn().mockRejectedValueOnce(cancelErr);

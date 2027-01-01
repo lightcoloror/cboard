@@ -1,5 +1,7 @@
-.Settings__content {
-  max-width: min(680px, 100%);
+.Settings__content > div {
+  width: 100%;
+  max-width: min(900px, 100%);
+  padding-inline: clamp(8px, 2vw, 20px);
   margin: 0 auto;
   box-sizing: border-box;
 }

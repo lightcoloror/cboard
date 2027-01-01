@@ -18,7 +18,7 @@ describe('Board menu clue search', () => {
       <MemoryRouter>
         <BoardMenuDrawer
           open
-          initialTool="cues"
+          initialTool="finder"
           boards={boardsData.advanced}
           intl={{ locale: 'zh-CN', messages, formatMessage: ({ id }) => messages[id] || id }}
           output={output}
@@ -37,6 +37,19 @@ describe('Board menu clue search', () => {
     tap('cue-option-purpose-看电视与通讯');
     tap('cue-option-related-电视');
   }
+
+  it('accepts a word search from the same dialog and appends the chosen card', () => {
+    expect(drawer.find('input#expression-picture-query')).toHaveLength(1);
+    expect(drawer.find('button[data-testid^="cue-step-"]').find('svg')).toHaveLength(4);
+    expect(drawer.find('button[data-testid="cue-option-location-客厅"] img').prop('src'))
+      .toBe('/symbols/mulberry/settee_1.svg');
+    drawer.find('input#expression-picture-query').simulate('change', { target: { value: '遥控器' } });
+    drawer.find('.ExpressionPictureSearch form').simulate('submit');
+    expect(add).not.toHaveBeenCalled();
+    drawer.find('button[aria-label="加入图卡：遥控器"]').first().simulate('click');
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ label: '遥控器' }));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 
   it('only appends the single remaining tile after explicit confirmation', () => {
     narrow();

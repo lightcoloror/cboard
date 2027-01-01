@@ -5,6 +5,28 @@ import {
 } from './shareExpressionPhrase';
 
 describe('shareExpressionPhrase system share and three-tier clipboard fallback', () => {
+  test.each([
+    ['Windows', { userAgent: 'Windows NT 10.0', platform: 'Win32' }, false],
+    ['macOS', { userAgent: 'Macintosh', platform: 'MacIntel' }, false],
+    ['iPadOS desktop UA', { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5 }, true],
+    ['Android', { userAgent: 'Android' }, true]
+  ])('uses the right share path for %s', async (_, device, mobile) => {
+    const share = jest.fn().mockResolvedValue(undefined);
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    const result = await shareExpressionPhrase('帮帮我', {
+      preferDesktopClipboard: true,
+      navigatorRef: { ...device, share, clipboard: { writeText } }
+    });
+    if (mobile) {
+      expect(share).toHaveBeenCalledWith({ text: '帮帮我' });
+      expect(writeText).not.toHaveBeenCalled();
+    } else {
+      expect(share).not.toHaveBeenCalled();
+      expect(writeText).toHaveBeenCalledWith('帮帮我');
+      expect(result.message).toBe('已复制，可去微信粘贴');
+    }
+  });
+
   test('calls navigator.share directly with plain { text } payload and no external URL', async () => {
     const share = jest.fn().mockResolvedValue(undefined);
     const writeText = jest.fn().mockResolvedValue(undefined);

@@ -371,16 +371,16 @@ class SymbolOutput extends PureComponent {
     );
   };
 
-  runPhraseShare = async () => {
+  runPhraseShare = async options => {
     if (this.isSharingPhrase) return null;
     const { onSharePhrase, onNotify } = this.props;
     const resolvedPhrase = this.resolvePhraseText();
     this.isSharingPhrase = true;
     try {
       if (typeof onSharePhrase === 'function') {
-        return await onSharePhrase(resolvedPhrase);
+        return await onSharePhrase(resolvedPhrase, options);
       }
-      const result = await shareExpressionPhrase(resolvedPhrase);
+      const result = await shareExpressionPhrase(resolvedPhrase, options);
       if (onNotify && result && result.message) {
         onNotify(result.message, result.ok ? 'check' : 'info');
       }
@@ -409,7 +409,7 @@ class SymbolOutput extends PureComponent {
         message: emptyMessage
       };
     }
-    return this.runPhraseShare();
+    return this.runPhraseShare({ preferDesktopClipboard: true });
   };
 
   renderClearDialog(onClearClick) {
@@ -518,7 +518,6 @@ class SymbolOutput extends PureComponent {
       onMoveSymbol,
       onOpenEmergency,
       onOpenFullShow,
-      onOpenCandidates,
       onOpenClarification,
       onOpenPassport,
       onSavePhrase,
@@ -948,22 +947,6 @@ class SymbolOutput extends PureComponent {
             <div className="ExpressImeSheet__handle" aria-hidden="true" />
             <button
               type="button"
-              className="ExpressImeSheetItem ExpressImeSheetItem--highlight"
-              disabled={isEmpty}
-              onClick={() => {
-                this.setState({ moreSheetOpen: false });
-                if (onOpenCandidates) onOpenCandidates();
-              }}
-            >
-              <span className="ExpressImeSheetItem__lead">
-                <ExpressImeIcon kind="spark" size={22} />
-                <span>整理成一句话（候选句播报）</span>
-              </span>
-              <small>2–3 句选播</small>
-            </button>
-
-            <button
-              type="button"
               className={classNames('ExpressImeSheetItem', {
                 'ExpressImeSheetItem--highlight': Boolean(
                   highlightClarification && !isEmpty
@@ -1034,7 +1017,6 @@ class SymbolOutput extends PureComponent {
                 <ExpressImeIcon kind="shareUp" size={22} />
                 <span>复制 / 分享此句</span>
               </span>
-              <small>复制与系统分享</small>
             </button>
 
             {showLiveModeToggle && (
@@ -1107,7 +1089,6 @@ class SymbolOutput extends PureComponent {
       onMoveSymbol,
       onOpenEmergency,
       onOpenFullShow,
-      onOpenCandidates,
       onOpenClarification,
       onOpenPassport,
       onSavePhrase,
