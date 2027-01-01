@@ -186,7 +186,7 @@ export default function EmergencyCommunicationDialog({
           aria-live="assertive"
           data-selected={Boolean(selected)}
         >
-          <span role="status"><span>{selected?.text}</span></span>
+          <span role="status">{selected?.text}</span>
           {!selected && <p className="CommunicationSupportPanel__emergencyHint">点选短句，放大并朗读</p>}
         </button>
         <div className="CommunicationSupportPanel__emergencyGrid">

@@ -14,7 +14,6 @@ export const API_URL =
   RAW_API_URL[RAW_API_URL_LAST_CHAR] === '/' ? RAW_API_URL : `${RAW_API_URL}/`;
 
 // Azure related constants
-export const AZURE_INST_KEY = process.env.REACT_APP_AZURE_INST_KEY || '';
 export const AZURE_SPEECH_SUBSCR_KEY =
   process.env.REACT_APP_AZURE_SPEECH_KEY || '';
 export const AZURE_SPEECH_SERVICE_REGION =

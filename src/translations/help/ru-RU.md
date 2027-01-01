@@ -61,7 +61,6 @@
 
 Cboard - это бесплатное веб-приложение для детей и взрослых с нарушениями речи и языка, облегчающее общение с изображениями и преобразованием текста в речь.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Регистрация и вход
 
@@ -143,7 +142,6 @@ This information is only held by the company to support use of Cboard and offer 
 
 Cboard поставляется с поддержкой 33 языков. Чтобы выбрать другой язык, перейдите в SETTINGS – выберите LANGUAGE и доступные варианты. Сделайте выбор и «так» появится рядом с языком.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Можно ли прочитать мое сообщение вслух?
 
@@ -199,7 +197,6 @@ Cboard поставляется с поддержкой 33 языков. Что�
 
 Чтобы открыть общий доступ к доске, разблокируйте экран, нажав на символ замка с правой стороны, затем на самом верхнем ряду (чёрный стол), Третий символ справа дает вам возможность поделиться своей доской по электронной почте, Facebook, Twitter или скопируйте ссылку, чтобы отправить кому-то.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Как поделиться фразами?
 
@@ -233,7 +230,6 @@ Cboard поставляется с поддержкой 33 языков. Что�
     
     Если вы выбрали несколько символов, используйте NEXT, чтобы перейти к следующему символу и повторить процесс.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Как переключиться на другой голос?
 
@@ -257,7 +253,6 @@ Cboard поставляется с поддержкой 33 языков. Что�
 
 После того как вы назвали папку, вы можете загрузить изображение аналогичным образом для создания плитки с цветовой настройкой и меткой. Эта новая папка будет автоматически ссылаться на доску выше (если включена ряд плитки). Он появится в списке ваших досок как пустая доска до тех пор, пока не будет заполнена символами и метками.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Как персонализировать существующую доску в Cboard?
 
@@ -267,7 +262,6 @@ Cboard поставляется с поддержкой 33 языков. Что�
 
 Чтобы персонализировать доску, выберите карандаш и вы сможете изменить метку, загрузить изображение и добавить вокализацию.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Могу ли я использовать свои фотографии при редактировании форума?
 
@@ -281,13 +275,11 @@ Cboard поставляется с поддержкой 33 языков. Что�
 
 Так же вы меняете порядок элементов в доске, , но вместо выделения и перетаскивания, вы выбираете круг внутри квадрата пиктограммы/символа. Чтобы отредактировать множество символов, вы можете выбрать более одного. После этого выберите значок PENCIL с правой стороны и это позволит вам редактировать выбранные элементы.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Как я могу найти новые символы при редактировании плитки?
 
 Выберите значок блока EDIT с левой стороны панели и выберите пиктограмму/символ, который вы хотите изменить. Выберите его и когда синее кольцо имеет тик, перейдите на значок PENCIL справа. Выбрав карандаш, вы заметите, что есть значок MAGNIFYING GLASS для поиска символов. Когда функция поиска активирована, вы увидите ПОИСК SYMBOL LIBRARY в строке редактирования. Введите понятие / метка / слово, которое вы ищете, и символы появятся. Как только вы выбрали один символ, он автоматически вернёт вас на редактируемую страницу TILE.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Можно ли размещать плитки на плате в фиксированных позициях?
 
@@ -305,7 +297,6 @@ By default, when a new board is created, Cboard will add a **fluent board**. Any
 
 Во-первых, вы должны преобразовать доску в **фиксированную плату** (см. предыдущую тему). В режиме редактирования на вашей доске будут показаны строки и колонки. Вы можете взаимодействовать с этими элементами управления для увеличения или уменьшения количества строк и столбцов.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Экспорт и импорт
 

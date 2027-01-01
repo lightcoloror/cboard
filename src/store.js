@@ -1,7 +1,6 @@
 import { createStore, applyMiddleware, compose } from 'redux';
 import thunk from 'redux-thunk';
 import { persistStore } from 'redux-persist';
-import googleAnalytics from './analytics';
 import createReducer, { createPersistenceContext } from './reducers';
 import { createVerifiedBoardPersistence } from './common/communicationSupport/verifiedBoardPersistence';
 import { createWebGalleryTileUndo } from './common/communicationSupport/webGalleryTileUndo';
@@ -10,8 +9,7 @@ let store;
 export default function configureStore(initialState = {}, options = {}) {
   const services = {};
   const boundThunk = thunk.withExtraArgument(services);
-  const middlewares = options.demoMode ? [boundThunk] : [boundThunk, googleAnalytics];
-  const enhancers = [applyMiddleware(...middlewares)];
+  const enhancers = [applyMiddleware(boundThunk)];
 
   // If Redux DevTools Extension is installed use it, otherwise use Redux compose
   /* eslint-disable no-underscore-dangle */

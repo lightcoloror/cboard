@@ -384,17 +384,23 @@ function checkCboardParityGate(root = defaultRoot, options = {}) {
   );
 }
 
+async function verifyCboardParityGate(root = defaultRoot) {
+  const summary = checkCboardParityGate(root);
+  const hardening = await require('./parity-hardening-rules.cjs').requireHardening(root, 'parity');
+  return summary + ' · ' + hardening;
+}
+
 if (require.main === module) {
-  try {
-    const summary = checkCboardParityGate(defaultRoot);
-    console.log('[cboard-parity-gate] PASS · ' + summary);
-  } catch (error) {
-    console.error('[cboard-parity-gate] FAIL · ' + error.message);
+  verifyCboardParityGate().then(summary => {
+    console.log('[parity-gate] PASS ' + summary);
+  }).catch(error => {
+    console.error('[parity-gate] FAIL ' + error.message);
     process.exitCode = 1;
-  }
+  });
 }
 
 module.exports = {
+  verifyCboardParityGate,
   checkCboardParityGate,
   validateManifestSchema,
   loadManifest,

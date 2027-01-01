@@ -313,6 +313,13 @@ async function core(page, base, expect, check, label) {
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveCSS('opacity', '1');
     await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    // Grid coordinates must be sampled after the containing dialog stops translating.
+    await expect.poll(() => dialog.evaluate(element => {
+      const surface = element.closest('[data-motion-state]');
+      if (surface?.dataset.motionState !== 'entered') return false;
+      const transform = getComputedStyle(surface).transform;
+      return transform === 'none' || new DOMMatrixReadOnly(transform).isIdentity;
+    })).toBe(true);
     const cards = dialog.locator('button[data-emergency-phrase]');
     await expect(cards).toHaveCount(9);
     await expect(cards.first()).toHaveAttribute('data-emergency-phrase', 'breath');
@@ -765,6 +772,13 @@ async function main() {
         await runCommand(process.execPath, ['scripts/verify-predeploy.cjs'],
           { ...process.env, BUILD_PATH: build });
         return scanBuild();
+      });
+      await check('Chromium 双视口文字溢出', async () => {
+        const { probe } = require('./check-render-overflow.cjs');
+        const outputDir = path.join(out, 'render-overflow-' + Date.now());
+        const result = await probe({ root, build, outputDir });
+        assert(result.passed, 'Chromium 溢出检查未通过，详见 ' + path.join(outputDir, 'manifest.json'));
+        return { scenes: result.scenes.length, manifest: path.join(outputDir, 'manifest.json') };
       });
       await check('发布产物身份', () => {
         report.artifact = JSON.parse(fs.readFileSync(path.join(build, 'version.json'), 'utf8'));

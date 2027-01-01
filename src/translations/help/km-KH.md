@@ -61,7 +61,6 @@
 
 ខាសគឺជាកម្មវិធីគេហទំព័រឥតគិតថ្លៃសម្រាប់កុមារនិងមនុស្សពេញវ័យដែលមានបញ្ហាអន់ថយផ្នែកភាសាការសម្របសម្រួលទំនាក់ទំនងជាមួយរូបភាពនិងអត្ថបទទៅការនិយាយ។
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>ការចុះឈ្មោះនិងចូល។
 
@@ -143,7 +142,6 @@ Because Cboard is a web based app it will respond to the settings provided by th
 
 Cboard comes with support for 33 languages. To select a different language go to SETTINGS – select LANGUAGE and those available will appear. Make a choice and a ‘tick’ will appear beside the language.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>តើ Cboard អាចអានសាររបស់ខ្ញុំ al ៗ បានទេ?
 
@@ -199,7 +197,6 @@ To print your board, press the printer logo on the left hand side of the black H
 
 ដើម្បីចែករំលែកក្តារសូមដោះសោអេក្រង់ដោយចុចសញ្ញាចាក់សោរនៅខាងស្តាំដៃបន្ទាប់មកនៅជួរខ្ពស់បំផុត (របារខ្មៅ) និមិត្តសញ្ញាទី ៣ ពីខាងស្តាំផ្តល់ឱ្យអ្នកនូវជម្រើសក្នុងការចែករំលែកក្តាររបស់អ្នកទាំងអ៊ីមែលអ៊ីមែលហ្វេសប៊ុក។ Twitter ឬចម្លងតំណដើម្បីផ្ញើទៅនរណាម្នាក់។
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>How do I share a phrase?
 
@@ -233,7 +230,6 @@ Assemble a phrase. Then press the share icon that appears on the right of the ou
     
     ប្រសិនបើអ្នកបានជ្រើសរើសនិមិត្តសញ្ញាច្រើនប្រើ NEXT ដើម្បីចូលទៅនិមិត្តសញ្ញាបន្ទាប់ហើយដំណើរការម្តងទៀត។
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>How do I switch to a different voice?
 
@@ -257,7 +253,6 @@ To create a new folder, begin by unlocking the screen selecting the lock button 
 
 Once you have named the folder you can upload an image in a similar manner to making a tile with a color setting and label. This new folder will automatically link to a board above it (if included a row of tiles). It will appear in your list of boards as an empty board until it is populated with symbols and labels.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>How do I personalize an existing board in Cboard?
 
@@ -267,7 +262,6 @@ In order to personalize an existing board, select the LOCK on the top right hand
 
 In order to personalize the board, select the pencil and you will be able to change the label, upload an image, and add Vocalization.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Can I use my own pictures when editing a board?
 
@@ -281,13 +275,11 @@ Yes! When you are editing a board, unlock the screen using the LOCK symbol. Then
 
 The same way you change the ordering of elements in a board, but instead of selecting and dragging, you choose the circle inside the pictogram/symbol square. To edit many symbols you can choose more than one. After doing so, select the PENCIL icon on the right hand side and this will allow you to edit the elements selected.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>How can I find new symbols when I am editing a tile?
 
 Select the EDIT block icon on the left hand side of the board bar and choose the pictogram/symbol you wish to change. Select it and once the blue ring has a tick, go to the PENCIL icon on the right. Having selected the pencil you will notice that there is a MAGNIFYING GLASS icon for symbol searching. When the search feature is activated you will see SEARCH SYMBOL LIBRARY in an edit bar. Type in the concept / label / word you are looking for and symbols will appear. Once you have selected one symbol it will automatically return you to the edit TILE page.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Can I place board tiles in fixed positions?
 
@@ -305,7 +297,6 @@ To convert a board into a fixed board, simply edit the board and switch the opti
 
 First, you have to transform the board into a **fixed board** (see previous topic). In edition mode, your board will display rows and columns indicators. You can interact with these controls in order to increase or decrease the number of rows and columns you want.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>នាំចេញនិងនាំចូល។
 

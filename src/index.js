@@ -19,7 +19,6 @@ import ThemeProvider from './providers/ThemeProvider';
 import configureStore, { getStore } from './store';
 import SubscriptionProvider from './providers/SubscriptionProvider';
 import { API_URL, PAYPAL_CLIENT_ID } from './constants';
-import { initializeAppInsights } from './appInsights';
 import history from './history';
 import { crossesDemoBoundary, isDemoMode, setDemoModeOverride } from './demoMode';
 import { legacyServicesEnabled } from './legacyServices';
@@ -37,7 +36,6 @@ history.listen(({ pathname }) => {
   if (crossesDemoBoundary(pathname, demoMode)) window.location.reload();
 });
 if (!demoMode) {
-  initializeAppInsights();
 }
 const { persistor, isRootUnavailable } = configureStore({}, { demoMode });
 const store = getStore();

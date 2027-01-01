@@ -199,7 +199,7 @@ describe('Top 8 restored Cboard native capabilities', () => {
     drawerWrapper.unmount();
   });
 
-  test('4. PrintBoardButton is reachable from Settings, BoardMenuDrawer, and unlocked editing bar', async () => {
+  test('4. PrintBoardButton is reachable from Advanced Settings and the unlocked editing bar', async () => {
     const settingsWrapper = shallow(
       <Settings
         isLogged={false}
@@ -211,13 +211,13 @@ describe('Top 8 restored Cboard native capabilities', () => {
         isInFreeCountry={true}
         disableTour={jest.fn()}
         history={{ replace: jest.fn() }}
-        location={{ pathname: '/settings' }}
+        location={{ pathname: '/settings/advanced' }}
       />
     );
     const boardsSection = settingsWrapper
       .find('SettingsSection')
       .findWhere(
-        s => s.prop('subheader')?.defaultMessage === '图库与图板管理'
+        s => s.prop('sectionId') === 'settings-section-advanced'
       )
       .first();
     const exportItem = boardsSection
@@ -450,7 +450,7 @@ describe('Top 8 restored Cboard native capabilities', () => {
     );
     const boardsSec = settingsForBoards
       .find('SettingsSection')
-      .findWhere(s => s.prop('subheader')?.defaultMessage === '图库与图板管理')
+      .findWhere(s => s.prop('sectionId') === 'settings-section-boards')
       .first();
     const manageBoardsItem = boardsSec
       .prop('settings')

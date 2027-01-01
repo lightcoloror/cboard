@@ -4,8 +4,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { checkAssets } = require('./check-symbol-transparency.cjs');
 const { checkAacReadability, report } = require('./check-aac-readability.cjs');
-const { checkUiRegressionGate } = require('./check-ui-regression-gate.cjs');
-const { checkCboardParityGate } = require('./check-cboard-parity-gate.cjs');
+const { verifyUiRegressionGate } = require('./check-ui-regression-gate.cjs');
+const { verifyCboardParityGate } = require('./check-cboard-parity-gate.cjs');
 const ledger = require('./aac-symbol-ledger.json');
 const { createHash } = require('node:crypto');
 
@@ -303,8 +303,8 @@ if (require.main === module) {
     ['⑦ 弱网及离线语音', checkSpeech],
     ['⑧ 安全扫描', checkSecurity],
     ['⑨ AAC 小图、补图台账与同义禁多图', async () => report(await checkAacReadability({ build }))],
-    ['⑩ 永久防回归铁门禁（13 条红线）', () => checkUiRegressionGate(root)],
-    ['⑪ Cboard 基座能力白名单与取舍门禁', () => checkCboardParityGate(root)]
+    ['⑩ 永久防回归铁门禁（13 条红线）', () => verifyUiRegressionGate(root)],
+    ['⑪ Cboard 基座能力白名单与取舍门禁', () => verifyCboardParityGate(root)]
   ]).then(code => { process.exitCode = code; });
 }
 

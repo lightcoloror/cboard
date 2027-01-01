@@ -61,7 +61,6 @@
 
 Cboard - це безкоштовний веб-додаток для дітей та дорослих з порушеннями мови та мови, що полегшує спілкування з картинками та текстовим мовленням.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Реєстрація та вхід
 
@@ -143,7 +142,6 @@ Cboard доступний онлайн з використанням багат�
 
 Дошка має підтримку з 33 мовами. Щоб вибрати іншу мову, перейдіть до SETTINGS - виберіть БАЗОВО, і вони будуть доступні. Зробити вибір і „галочка“ з'явиться поруч із мовою.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Чи може Cboard читати моє повідомлення?
 
@@ -199,7 +197,6 @@ Cboard доступний онлайн з використанням багат�
 
 Щоб поділитися дошкою, розблокуйте екран, натиснувши символ блокування правою частиною, а потім на верхньому рядку (чорна смуга), третій символ праворуч дає вам можливість поділитися вашою дошки на будь-якому листі, Facebook, Twitter або скопіюйте посилання, щоб відправити комусь.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Як я можу поділитися цією фразою?
 
@@ -233,7 +230,6 @@ Cboard доступний онлайн з використанням багат�
     
     Якщо ви вибрали кілька символів, використовуйте НАДКЛЮЧЕНО, щоб перейти до наступного символу та повторити процес.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Як мені змінити голос на інший?
 
@@ -257,7 +253,6 @@ Cboard доступний онлайн з використанням багат�
 
 Як тільки ви назвали папку, ви можете завантажити зображення подібним чином, щоб зробити плитку з настройкою кольору і мітки. Ця нова папка автоматично посилатиметься на форум вище за нею (якщо включено рядок плитки). Він з'явиться у вашому списку дошок як порожня дошка, поки не заповниться символами і мітками.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Як я персоналізую існуючу дошку на дошці?
 
@@ -267,7 +262,6 @@ Cboard доступний онлайн з використанням багат�
 
 Для того, щоб персоналізувати дошку, виберіть олівець і Ви зможете змінити ярлик, загрузіть зображення і додайте Вокалізацію.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Чи можу я використовувати власні фотографії при редагуванні дошки?
 
@@ -281,13 +275,11 @@ Cboard доступний онлайн з використанням багат�
 
 Так само як змінити впорядкування елементів на дошці, але замість вибору і перетягування, ви обираєте коло всередині квадрату до піктограми/символу. Редагувати багато символів, ви можете вибрати більше одного. Після цього виберіть піктограму PENCIL справа і це дозволить вам редагувати вибрані елементи.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Як я можу знаходити нові символи при редагуванні плитки?
 
 Виберіть піктограму блоку EDIT в лівій частині панелі дошки та виберіть значок піктограм/символ, які ви хочете змінити. Виділіть її, як тільки синє кільце має галочку, перейдіть до піктограми PENCIL справа. Вибравши олівець, ви помітите, що для пошуку символів є піктограма MAGNIFYING GLASS. Коли функція пошуку буде активована, ви побачите SEARCH SYMBOL LIBRARY в панелі редагування. Введіть концепцію / мітку / слово, яке ви шукаєте, і символи з'являться. Як тільки ви виділили один символ, він автоматично поверне вас до редагування TILE.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Чи можна розміщувати плитки у фіксованих позиціях?
 
@@ -305,7 +297,6 @@ By default, when a new board is created, Cboard will add a **fluent board**. Any
 
 First, you have to transform the board into a **fixed board** (see previous topic). In edition mode, your board will display rows and columns indicators. You can interact with these controls in order to increase or decrease the number of rows and columns you want.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Експорт та імпорт
 

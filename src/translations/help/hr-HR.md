@@ -61,7 +61,6 @@
 
 Cboard je besplatna web i mobilna aplikacija za djecu i odrasle osobe s oštećenjem govora i jezika koja olakšava komunikaciju sa simbolima/slikama i pretvorbom teksta u govor.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Registracija i prijava
 
@@ -143,7 +142,6 @@ Molimo vas, pitajte Cboard o korištenju načina visokog kontrasta za korisnike 
 
 Cboard dolazi s podrškom za 33 jezika. Za odabir drugog jezika idite na POSTAVKE – odaberite JEZIK i pojavit će se oni dostupni. Odaberite željeni te će se pokraj jezika pojaviti kvačica.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Može li Cboard naglas pročitati moju poruku?
 
@@ -199,7 +197,6 @@ Kako biste prikazali Cboard u punom zaslonu, otključajte zaslon pritiskom na si
 
 Da biste podijelili ploču, otključajte zaslon pritiskom na simbol lokota s desne strane, zatim na najvišem redu (crna traka), treći simbol s desne strane daje vam mogućnost dijeljenja ploče putem e-maila, Facebooka, Twittera, ili kopirajte poveznicu da biste je nekome poslali.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Kako mogu podijeliti frazu?
 
@@ -233,7 +230,6 @@ Sastavite izraz. Zatim pritisnite ikonu dijeljenja koja se pojavljuje s desne st
     
     Ako ste odabrali više simbola, pritiskom na SLJEDEĆI prijeđite na sljedeći simbol i ponovite postupak.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Kako mogu odabrati drugi glas?
 
@@ -257,7 +253,6 @@ Da biste stvorili novu mapu, započnite otključavanjem zaslona odabirom gumba z
 
 Nakon što ste imenovali mapu, možete prenijeti sliku na sličan način kao što pravite pločicu s postavkom boje i oznakom. Ova nova mapa automatski će se povezati s pločom iznad nje (ako je uključen red pločica). Pojavit će se na vašem popisu ploča kao prazna ploča dok se ne popuni simbolima i oznakama.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Kako personalizirati postojeću ploču u Cboardu?
 
@@ -267,7 +262,6 @@ Kako biste personalizirali postojeću ploču, odaberite LOKOT u gornjem desnom k
 
 Da biste personalizirali ploču, odaberite olovku i moći ćete mijenjati tipku/pločicu/mapu, učitati sliku i dodati zvučni zapis.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Mogu li koristiti svoje slike pri uređivanju ploče?
 
@@ -281,13 +275,11 @@ Da! Kada uređujete ploču, otključajte zaslon pomoću simbola LOKOTA. Zatim od
 
 Na isti način mijenjate redoslijed elemenata na ploči, ali umjesto odabira i povlačenja elementa, odabirete krug unutar kvadrata piktograma/simbola. Za uređivanje više simbola možete odabrati više od jednog. Nakon što to učinite, odaberite ikonu OLOVKA na desnoj strani i to će vam omogućiti uređivanje odabranih elemenata.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Kako mogu pronaći nove simbole kada uređujem pločicu?
 
 Odaberite ikonu bloka UREDI na lijevoj strani trake ploče i odaberite piktogram/simbol koji želite promijeniti. Odaberite ga i kada plavi prsten ima kvačicu, idite na ikonu OLOVKA s desne strane. Odabirom olovke primijetit ćete da postoji ikona POVEĆALA za traženje simbola. Kada je značajka pretraživanja aktivirana, vidjet ćete KNJIŽNICU SIMBOLA PRETRAŽIVANJA u traci za uređivanje. Upišite koncept / oznaku / riječ koju tražite i pojavit će se simboli. Nakon što odaberete jedan simbol, on će vas automatski vratiti na stranicu za uređivanje PLOČICE.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Mogu li postaviti ploče ploče na fiksne položaje?
 
@@ -305,7 +297,6 @@ Da biste ploču pretvorili u fiksnu ploču, jednostavno uredite ploču i prebaci
 
 Prvo morate transformirati ploču u **fiksnu ploču** (pogledajte prethodnu temu). U načinu uređivanja, vaša ploča će prikazati indikatore redaka i stupaca. Možete upravljati ovim kontrolama kako biste povećali ili smanjili broj redaka i stupaca koje želite.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Izvoz i učitavanje
 

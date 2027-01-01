@@ -1246,11 +1246,10 @@
       "name": "Google Analytics (gtag.js) / Firebase Analytics",
       "status": "intentionally_excluded",
       "priority": "excluded",
-      "decision_reason": "国内网络不可达且失语患者沟通行为属敏感个人隐私，严禁外传境外分析服务；保持 legacyServicesEnabled 默认关闭且入口 HTML 零 gtag 注入。",
+      "decision_reason": "国内网络不可达且失语患者沟通行为属敏感个人隐私，严禁外传境外分析服务；移除 Google Analytics 与 Firebase Analytics 的初始化和上报。",
       "decision_date": "2026-12-31",
       "files": [
         "public/index.html",
-        "src/analytics.js",
         "src/components/App/App.container.js",
         "src/legacyServices.js"
       ],
@@ -1269,16 +1268,10 @@
           "message": "已取舍能力防回流失效：legacyServicesEnabled 不再默认为关闭（仅显式 false 才启用）"
         },
         {
-          "type": "match",
-          "file": "src/analytics.js",
-          "pattern": "const\\s+analyticsEnabled\\s*=\\s*legacyServicesEnabled\\s*&&\\s*Boolean\\(trackingId\\)",
-          "message": "已取舍能力回流：src/analytics.js 脱离 legacyServicesEnabled 门控"
-        },
-        {
-          "type": "match",
+          "type": "not_match",
           "file": "src/components/App/App.container.js",
-          "pattern": "const\\s+initGoogleAnalytics\\s*=\\s*\\(\\)\\s*=>\\s*\\{\\s*if\\s*\\(\\s*demoMode\\s*\\|\\|\\s*!legacyServicesEnabled\\s*\\)\\s*return\\s*;",
-          "message": "已取舍能力回流：App.container.initGoogleAnalytics 脱离 !legacyServicesEnabled 守卫"
+          "pattern": "FirebasePlugin|gtag",
+          "message": "已取舍能力回流：App 启动重新初始化境外分析"
         }
       ]
     },
@@ -1288,7 +1281,7 @@
       "name": "Azure App Insights 遥测 & 启动 IP 地理定位",
       "status": "intentionally_excluded",
       "priority": "excluded",
-      "decision_reason": "消除首屏无意义 /api/location 境外外呼报错与隐私暴露，不再按国家 IP 判定付费墙。",
+      "decision_reason": "移除 Azure App Insights，保留 IP 地理定位的旧版显式开关约束。",
       "decision_date": "2026-12-31",
       "files": [
         "src/appInsights.js",
@@ -1296,16 +1289,10 @@
       ],
       "assertions": [
         {
-          "type": "match",
+          "type": "not_match",
           "file": "src/appInsights.js",
-          "pattern": "const\\s+shouldEnableAppInsights\\s*=\\s*legacyServicesEnabled\\s*&&\\s*Boolean\\(AZURE_INST_KEY\\)",
-          "message": "已取舍能力回流：src/appInsights.js 脱离 legacyServicesEnabled 门控"
-        },
-        {
-          "type": "match",
-          "file": "src/appInsights.js",
-          "pattern": "createNoopAppInsights",
-          "message": "已取舍能力防回流失效：src/appInsights.js 缺少空实现降级"
+          "pattern": "instrumentationKey|applicationinsights-web",
+          "message": "已取舍能力回流：Azure App Insights 初始化"
         },
         {
           "type": "match",

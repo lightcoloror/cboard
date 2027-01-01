@@ -428,7 +428,7 @@ it('does not call google analytics on web login when legacy services are disable
   expect(window.gtag).not.toHaveBeenCalled();
 });
 
-it('should set google analytics user id after login - ANDROID IOS', async () => {
+it('does not send the login identity to native analytics', async () => {
   window.cordova = jest.fn(() => true);
   window.cordova.platformId = 'notElectron';
   window.FirebasePlugin = {
@@ -440,7 +440,7 @@ it('should set google analytics user id after login - ANDROID IOS', async () => 
   const user = { email: 'test', password: '1122' };
 
   await store.dispatch(actions.login(user, 'local'));
-  expect(window.FirebasePlugin.setUserId).toHaveBeenCalledWith(userData.id);
+  expect(window.FirebasePlugin.setUserId).not.toHaveBeenCalled();
 });
 
 it('does not set App Insights authenticated user context on login when legacy services are disabled by default', async () => {

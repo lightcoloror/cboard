@@ -16,9 +16,7 @@ import {
   updateNavigationSettings
 } from '../../App/App.actions';
 import { getVoiceURI } from '../../../i18n';
-import { isCordova, isElectron } from '../../../cordova-util';
 import tts from '../../../providers/SpeechProvider/tts';
-import { appInsights } from '../../../appInsights';
 import { legacyServicesEnabled } from '../../../legacyServices';
 import { FULL, OFFLINE, readRuntimeTier } from '../../../common/communicationSupport/runtimeTier';
 
@@ -29,24 +27,6 @@ export function loginSuccess(payload) {
       payload
     });
     if (payload.isFirstLogin) firstLoginActions(dispatch, payload);
-
-    if (isCordova() && !isElectron()) {
-      try {
-        window.FirebasePlugin?.setUserId?.(payload.id);
-      } catch (err) {
-        console.error(err);
-      }
-    }
-    if (legacyServicesEnabled && !isCordova() && typeof window?.gtag === 'function')
-      window.gtag('set', { user_id: payload.id });
-
-    if (legacyServicesEnabled) {
-      try {
-        appInsights.setAuthenticatedUserContext(payload.id);
-      } catch (err) {
-        console.error(err);
-      }
-    }
   };
 }
 
@@ -60,25 +40,6 @@ async function firstLoginActions(dispatch, payload) {
 }
 
 export function logout() {
-  if (isCordova() && !isElectron())
-    try {
-      window.FirebasePlugin?.setUserId?.(undefined);
-    } catch (err) {
-      console.error(err);
-    }
-
-  if (legacyServicesEnabled && !isCordova() && typeof window?.gtag === 'function') {
-    window.gtag('set', { user_id: null });
-  }
-
-  if (legacyServicesEnabled) {
-    try {
-      appInsights.clearAuthenticatedUserContext();
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
   return async (dispatch, getState) => {
     const user = getState?.().app?.userData;
     const token = user?.authToken;

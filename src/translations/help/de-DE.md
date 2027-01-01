@@ -61,7 +61,6 @@
 
 Cboard ist eine kostenlose Webanwendung für Kinder und Erwachsene mit Sprach- und Sprachbehinderungen, die die Kommunikation mit Bildern und Text zu Sprache erleichtert.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Registrierung und Login
 
@@ -143,7 +142,6 @@ Bitte fragen Sie Cboard nach der Verwendung des kontrastreichen Modus für Benut
 
 Cboard bietet Unterstützung für 33 Sprachen. Um eine andere Sprache auszuwählen, gehen Sie zu EINSTELLUNGEN – wählen Sie LANGUAGE und die verfügbaren Sprachen werden angezeigt. Entscheiden Sie sich und ein „Tick“ erscheint neben der Sprache.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Kann Cboard meine Nachricht laut vorlesen?
 
@@ -199,7 +197,6 @@ Um Cboard im Vollbildmodus anzuzeigen, entsperren Sie den Bildschirm, indem Sie 
 
 Um ein Board freizugeben, entsperren Sie den Bildschirm, indem Sie auf das Schlosssymbol auf der rechten Seite und dann auf das dritte Symbol in der obersten Zeile (der schwarzen Leiste) klicken. Twitter, oder kopieren Sie den Link, um ihn an jemanden zu senden.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Wie teile ich einen Satz?
 
@@ -233,7 +230,6 @@ Fügen Sie eine Phrase hinzu. Dann drücken Sie das Teilen-Symbol, das rechts ne
     
     Wenn Sie mehrere Symbole ausgewählt haben, wechseln Sie mit NEXT zum nächsten Symbol und wiederholen Sie den Vorgang.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Wie wechsele ich zu einer anderen Stimme?
 
@@ -257,7 +253,6 @@ Um einen neuen Ordner zu erstellen, entsperren Sie zunächst den Bildschirm und 
 
 Sobald Sie den Ordner benannt haben, können Sie ein Bild in ähnlicher Weise hochladen wie eine Kachel mit einer Farbeinstellung und Beschriftung. Dieser neue Ordner wird automatisch auf ein Board oberhalb verlinken (falls eine Reihe von Fliesen enthalten). Es wird in Ihrer Liste der Boards als leeres Board angezeigt, bis es mit Symbolen und Labels bestückt ist.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Wie personalisiere ich ein bestehendes Board in Cboard?
 
@@ -267,7 +262,6 @@ Um ein bestehendes Board zu personalisieren wählen Sie den LOCK in der oberen r
 
 Um das Board zu personalisieren, wählen Sie den Bleistift aus und Sie können das Label ändern, ein Bild hochladen und Vocalisierung hinzufügen.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Kann ich meine eigenen Bilder beim Bearbeiten eines Boards verwenden?
 
@@ -281,13 +275,11 @@ Ja! Wenn Sie ein Board bearbeiten, entsperren Sie den Bildschirm mit dem LOCK-Sy
 
 Ebenso ändern Sie die Reihenfolge der Elemente in einem Board aber anstatt zu selektieren und zu ziehen, wählen Sie den Kreis innerhalb des Piktogramm/Symbol-Quadrate. Um viele Symbole zu bearbeiten, können Sie mehr als eins auswählen. Danach wählen Sie das PENCIL Symbol auf der rechten Seite aus und so können Sie die ausgewählten Elemente bearbeiten.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Wie finde ich neue Symbole, wenn ich eine Kachel bearbeite?
 
 Wählen Sie auf der linken Seite der Boardleiste das Button-Symbol EDIT und wählen Sie das Piktogramm/Symbol aus, das Sie ändern möchten. Wählen Sie es aus und sobald der blaue Ring einen Tick hat, gehen Sie zum PENCIL Symbol auf der rechten Seite. Wenn Sie den Bleistift ausgewählt haben, werden Sie feststellen, dass es ein MAGNIFYING GLASS Symbol für die Symbolsuche gibt. Wenn die Suchfunktion aktiviert ist, sehen Sie SEARCH SYMBOL LIBRARY in einer Bearbeitungsleiste. Geben Sie das Konzept / Label / Wort nach dem Sie suchen und Symbole erscheinen. Sobald Sie ein Symbol ausgewählt haben, werden Sie automatisch zur Seite TILE bearbeiten.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Kann ich Kacheln in festen Positionen platzieren?
 
@@ -305,7 +297,6 @@ Um ein Board in ein festes Board zu konvertieren, bearbeiten Sie einfach das Boa
 
 Zuerst müssen Sie das Board in ein **Board** umwandeln (siehe vorheriges Thema). Im Edition-Modus zeigt Ihr Board Zeilen und Spalten an. Sie können mit diesen Steuerelementen interagieren, um die Anzahl der Zeilen und Spalten zu erhöhen oder zu verringern.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Export und Import
 

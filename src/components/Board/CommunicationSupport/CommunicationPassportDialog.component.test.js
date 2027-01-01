@@ -204,36 +204,27 @@ describe('U2 CommunicationPassportDialog UI, zero-DOM lock, flip, and offline ch
     }
   });
 
-  test('P2-2: cancels standalone fallback speechSynthesis on close or backgrounding and opens CommunicationManagementDialog directly on passport tab', () => {
+  test('P2-2: uses shared playback callbacks and opens the passport settings tab', () => {
     const CommunicationManagementDialog = require('./CommunicationManagementDialog.component')
       .default;
     const origSpeechSynthesis = window.speechSynthesis;
-    const origUtterance = window.SpeechSynthesisUtterance;
-    const cancel = jest.fn();
-    const speak = jest.fn();
-
-    window.speechSynthesis = { cancel, speak, speaking: false, pending: false };
-    window.SpeechSynthesisUtterance = function MockUtterance(text) {
-      this.text = text;
-    };
+    const nativeSpeak = jest.fn();
+    window.speechSynthesis = { speak: nativeSpeak };
 
     try {
       const onClose = jest.fn();
+      const onSpeak = jest.fn();
+      const onStop = jest.fn();
       const wrapper = mount(
-        <CommunicationPassportDialog open onClose={onClose} />
+        <CommunicationPassportDialog open onClose={onClose} onStop={onStop} />
       );
 
-      // Start built-in speechSynthesis fallback (no onSpeak / onStop props)
-      act(() => {
-        wrapper
-          .find('button.CommunicationPassport__speakBtn')
-          .simulate('click');
-      });
-      wrapper.update();
-      expect(speak).toHaveBeenCalledTimes(1);
-      cancel.mockClear();
+      wrapper.find('button.CommunicationPassport__speakBtn').simulate('click');
+      expect(nativeSpeak).not.toHaveBeenCalled();
+      wrapper.setProps({ onSpeak });
+      wrapper.find('button.CommunicationPassport__speakBtn').simulate('click');
+      expect(onSpeak).toHaveBeenCalledTimes(1);
 
-      // Backgrounding without onStop cancels fallback speechSynthesis
       const origVisibility = Object.getOwnPropertyDescriptor(
         document,
         'visibilityState'
@@ -256,21 +247,9 @@ describe('U2 CommunicationPassportDialog UI, zero-DOM lock, flip, and offline ch
           });
         }
       }
-      expect(cancel).toHaveBeenCalledTimes(1);
-
-      // Speak again, then click Return -> cancels fallback speechSynthesis
-      act(() => {
-        wrapper
-          .find('button.CommunicationPassport__speakBtn')
-          .simulate('click');
-      });
-      cancel.mockClear();
-      act(() => {
-        wrapper
-          .find('button.CommunicationPassport__topBtn--back')
-          .simulate('click');
-      });
-      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(onStop).toHaveBeenCalledTimes(1);
+      expect(nativeSpeak).not.toHaveBeenCalled();
+      wrapper.find('button.CommunicationPassport__topBtn--back').simulate('click');
       expect(onClose).toHaveBeenCalledTimes(1);
       wrapper.unmount();
 
@@ -296,7 +275,6 @@ describe('U2 CommunicationPassportDialog UI, zero-DOM lock, flip, and offline ch
       mgmt.unmount();
     } finally {
       window.speechSynthesis = origSpeechSynthesis;
-      window.SpeechSynthesisUtterance = origUtterance;
     }
   });
 });

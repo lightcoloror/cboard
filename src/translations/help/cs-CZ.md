@@ -61,7 +61,6 @@
 
 Cboard je bezplatná webová aplikace pro děti a dospělé s poruchami řeči a jazyka, usnadňující komunikaci s obrázky a převod textu na řeč.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Registrace a přihlášení
 
@@ -143,7 +142,6 @@ Zeptejte se Cboardu, jak používat režim s vysokým kontrastem pro osoby se zr
 
 Cboard je podporován pro 33 jazyků. Chcete-li vybrat jiný jazyk, přejděte na SETTINGS – vyberte JAZYK a objeví se ty dostupné jazyky. V tomto jazyce se zobrazí možnost volby a možnost „zaškrtnout“.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Dokáže Cboard nahlas přečíst zprávu?
 
@@ -199,7 +197,6 @@ Chcete-li vidět Cboard na celé obrazovce, odemkněte obrazovku stisknutím sym
 
 Chcete-li sdílet desku, odemkněte obrazovku stisknutím symbolu zámku na pravé straně, poté v nejvyšší řadě (černý pruh), třetí symbol zprava vám dává možnost sdílet vaši desku na e-mailu, Facebooku, Twitter nebo zkopírujte odkaz a pošlete je někomu.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Jak mohu sdílet frázi?
 
@@ -233,7 +230,6 @@ Sestavte frázi. Poté stiskněte ikonu sdílení, která se zobrazí vpravo od 
     
     Pokud jste vybrali více symbolů, použijte NEXT pro přechod na další symbol a opakujte postup.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Jak přepnout na jiný hlas?
 
@@ -257,7 +253,6 @@ Chcete-li vytvořit novou složku, začněte odemknutím obrazovky klepnutím na
 
 Jakmile pojmenujete složku, můžete nahrát obrázek podobným způsobem jako vytvořit dlaždici s nastavením barev a štítkem. Tato nová složka se automaticky připojí k desce nad ní (pokud obsahuje řadu dlaždic). Ve vašem seznamu desek se zobrazí jako prázdná deska, dokud nebude naplněna symboly a štítky.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Jak mám přizpůsobit existující desku v Cboardu?
 
@@ -267,7 +262,6 @@ Chcete-li přizpůsobit stávající šachovnici, vyberte LOCK v pravém horním
 
 Chcete-li přizpůsobit tabuli, vyberte tužku a budete moci změnit štítek, nahrát obrázek a přidat okalizaci.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Mohu použít vlastní obrázky při úpravách desky?
 
@@ -281,13 +275,11 @@ Ano! Když upravujete tabuli, odemkněte obrazovku pomocí LOCK symbolu. Poté v
 
 Stejným způsobem změníte pořadí prvků ve šachovnici. místo výběru a přetažení zvolíte kruh uvnitř čtverce piktogramu/symbolu. Pro úpravu mnoha symbolů si můžete vybrat více než jeden. Poté vyberte ikonu PENCIL na pravé straně, což vám umožní upravit vybrané prvky.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Jak mohu najít nové symboly, když upravuji dlaždice?
 
 Vyberte ikonu bloku EDIT na levé straně pruhu a vyberte piktogram/symbol, který chcete změnit. Vyberte si ji a jakmile má modrý kruh tick, přejděte na ikonu PENCIL vpravo. Po vybrání tužky si všimnete, že existuje ikona MAGNIFYING GLASS pro vyhledávání symbolů. Když je aktivována funkce vyhledávání, uvidíte SEARCH SYMBOL LIBRARY v editačním řádku. Zadejte koncept / štítek / slovo, které hledáte, a objeví se symboly. Po vybrání jednoho symbolu vás automaticky vrátí na stránku TILE.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Mohu umístit desku do fixních poloh?
 
@@ -305,7 +297,6 @@ Chcete-li převést desku na fixní desku, jednoduše upravte desku a přepněte
 
 Nejprve musíte převést desku na **fixní desku** (viz předchozí téma). V režimu edice bude zobrazovat indikátory řádků a sloupců. S těmito ovládacími prvky můžete komunikovat, abyste zvýšili nebo snížili počet požadovaných řádků a sloupců.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Export a import
 

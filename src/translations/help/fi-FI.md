@@ -61,7 +61,6 @@
 
 Cboard on ilmainen verkkosovellus lapsille ja aikuisille, joilla on puhe- ja kielivaikeuksia, helpottaen kommunikointia kuvien kanssa ja tekstistä puheeksi.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Rekisteröinti ja kirjautuminen
 
@@ -143,7 +142,6 @@ Kysy Cboardilta korkean kontrastitilan käyttämisestä näkövammaisille, koska
 
 Cboard mukana tukea 33 kielellä. Valitaksesi eri kieli mene ASETUKSET – valitse KIELI ja käytettävissä olevat näkyvät. Tee valinta, ja “rasti” näkyy vieressä kieli.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Voiko Cboard lukea viestini ääneen?
 
@@ -199,7 +197,6 @@ Jos haluat nähdä Cboard-koko näytössä, avaa näyttö avaamalla painamalla l
 
 Jos haluat jakaa taulun, avaa näyttö napsauttamalla oikealla puolella olevaa lukkosymbolia, sitten korkeimmalla rivillä (musta palkki), oikealla oleva kolmas symboli antaa sinulle mahdollisuuden jakaa taulusi joko sähköpostilla, Facebookissa, Twitter tai kopioi linkki lähettääksesi jollekin.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Miten voin yhtyä lauseeseen?
 
@@ -233,7 +230,6 @@ Kokoa lause. Paina sitten jakokuvaketta, joka ilmestyy tulostuslausekkeen oikeal
     
     Jos olet valinnut useita symboleja, siirry seuraavaan symboliin NEXT-painikkeella ja toista prosessi.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Miten voin vaihtaa toiseen ääneen?
 
@@ -257,7 +253,6 @@ Luodaksesi uuden kansion voit aloittaa avaamalla näytön lukituksen oikealla pu
 
 Kun olet nimennyt kansion, voit ladata kuvan samalla tavalla kuin tehdä laatta väriasetukset ja etiketti. Tämä uusi kansio linkittää automaattisesti sen yläpuolella olevaan tauluun (jos mukana on rivi tiiliä). Se näkyy listassa levyt kuin tyhjä lauta, kunnes se on asuttu symbolit ja tunnisteet.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Miten voin personoida olemassa olevan hallituksen Cboardissa?
 
@@ -267,7 +262,6 @@ Jotta voidaan muokata olemassa olevaa hallitusta valitse LOCK oikeassa yläkulma
 
 Jotta voit muokata lautaa, valitse lyijykynä ja voit vaihtaa etiketin, ladata kuvan ja lisätä äänen.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Voinko käyttää omia kuviani laudan muokkauksessa?
 
@@ -281,13 +275,11 @@ Kyllä! Kun olet muokkaamassa lautaa, avaa näytön lukitus käyttäen LOCK symb
 
 Sama tapa voit muuttaa järjestys elementtien hallituksen , mutta sen sijaan, että valitsisit ja vetämisen, valitset ympyrän kuvamerkin / symbolin neliöön. Voit muokata monia symboleja voit valita enemmän kuin yksi. Kun olet tehnyt niin, valitse PENCIL kuvake oikealla puolella ja tämän avulla voit muokata valittuja elementtejä.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Miten voin löytää uusia symboleja, kun olen muokkaamassa tiiliä?
 
 Valitse levypalkin vasemmalla puolella oleva EDIT lohkon kuvake ja valitse haluamasi kuvamerkki tai symboli. Valitse se ja kun sinisellä sormuksella on rasti, mene oikealla olevaan PENCIL kuvakkeeseen. Valittuasi lyijykynän huomaat, että on olemassa MAGNIFYING GLASS -kuvake symbolien hakua varten. Kun haun toiminto on aktivoitu, näet hakukoneen SYMBOL LIBRARY muokkauspalkissa. Kirjoita konsepti / etiketti / sana olet etsimässä ja symbolit näkyvät. Kun olet valinnut yhden symbolin, se palauttaa sinut automaattisesti muokkaa TILE sivulle.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Voinko laittaa lautalaatat kiinteisiin paikkoihin?
 
@@ -305,7 +297,6 @@ Voit muuntaa laudan kiinteäksi laudalle, muokkaa laudaa ja kytke työkaluriviss
 
 Ensinnäkin, sinun täytyy muuttaa hallituksen **kiinteä hallitus** (ks. edellinen aihe). Painostustilassa laudasi näyttää rivejä ja sarakkeita mittareita. Voit olla vuorovaikutuksessa näiden hallintalaitteiden kanssa, jotta voit lisätä tai vähentää haluamiasi rivejä ja sarakkeita.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Vienti ja tuonti
 

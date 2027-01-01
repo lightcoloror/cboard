@@ -12,7 +12,6 @@ import {
 } from '../constants';
 import { getStore } from '../store';
 import {
-  convertMediaUrlToCDN,
   dataURLtoBlob,
   isDataURL,
   isLocalFileURL
@@ -1953,8 +1952,7 @@ class API {
       headers
     });
 
-    const url = response.data.url;
-    return (url && convertMediaUrlToCDN(url)) || url;
+    return response.data.url;
   }
 
   async createCommunicator(communicator) {

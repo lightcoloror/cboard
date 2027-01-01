@@ -389,7 +389,7 @@
       "email": "support@cboard.io",
       "isPublic": false,
       "hidden": true,
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763450_9b1b336c1684_quick%20chat.png",
+      "caption": "/symbols/mulberry/correct.svg",
       "tiles": [
         {
           "labelKey": "cboard.symbol.yes",
@@ -585,7 +585,7 @@
       "email": "support@cboard.io",
       "isPublic": false,
       "hidden": true,
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763465_9b1b336c1684_food.png",
+      "caption": "/symbols/mulberry/soup.svg",
       "tiles": [
         {
           "labelKey": "symbol.foodMealsAndSnacks.soup",
@@ -1002,7 +1002,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763474_9b1b336c1684_vegetables.png"
+      "caption": "/symbols/mulberry/vegetables.svg"
     },
     {
       "id": "HJmKTw2vT-",
@@ -1171,7 +1171,7 @@
           "pictogramOriginalId": "63000"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763506_9b1b336c1684_drinks.png"
+      "caption": "/symbols/mulberry/thirsty.svg"
     },
     {
       "id": "SkEF6D2DaW",
@@ -1180,7 +1180,7 @@
       "email": "support@cboard.io",
       "isPublic": false,
       "hidden": true,
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763468_9b1b336c1684_soup.png",
+      "caption": "/symbols/mulberry/soup.svg",
       "tiles": [
         {
           "labelKey": "symbol.foodMealsAndSnacks.soup",
@@ -1342,7 +1342,7 @@
           "reviewedAt": "2026-10-15"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763513_9b1b336c1684_snacks.png"
+      "caption": "/symbols/mulberry/want_,_to.svg"
     },
     {
       "id": "S1It6P2Pp-",
@@ -1451,7 +1451,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763480_9b1b336c1684_fruit.png"
+      "caption": "/symbols/mulberry/strawberry.svg"
     },
     {
       "id": "HkYF6DnP6-",
@@ -1558,7 +1558,7 @@
           "backgroundColor": "#E2EEFB"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763531_9b1b336c1684_emotions.png"
+      "caption": "/symbols/arasaac/i_am.png"
     },
     {
       "id": "BJ5KawhwTZ",
@@ -1661,7 +1661,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763575_9b1b336c1684_clothing.png"
+      "caption": "/symbols/cboard/clothing_accessories.svg"
     },
     {
       "id": "HJiKTPnv6Z",
@@ -1786,7 +1786,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763583_9b1b336c1684_clothing%20accessories.png"
+      "caption": "/symbols/mulberry/glasses.svg"
     },
     {
       "id": "rJ3FTw2D6b",
@@ -2063,7 +2063,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763540_9b1b336c1684_body.png"
+      "caption": "/symbols/mulberry/neutral_face.svg"
     },
     {
       "id": "Bk6tTD2vaZ",
@@ -2146,7 +2146,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763547_9b1b336c1684_face.png"
+      "caption": "/symbols/mulberry/neutral_face.svg"
     },
     {
       "id": "BJRtpPnP6b",
@@ -2155,7 +2155,7 @@
       "email": "support@cboard.io",
       "isPublic": false,
       "hidden": true,
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763458_9b1b336c1684_time.png",
+      "caption": "/symbols/mulberry/clock.svg",
       "tiles": [
         {
           "labelKey": "cboard.symbol.time",
@@ -2484,7 +2484,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763725_9b1b336c1684_animals.png"
+      "caption": "/symbols/cboard/wild_animals.svg"
     },
     {
       "id": "HJgeKTv3vpW",
@@ -2549,7 +2549,7 @@
           "backgroundColor": "#F4F5F2"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763594_9b1b336c1684_colours.png"
+      "caption": "/symbols/mulberry/black.svg"
     },
     {
       "id": "H1bgYTD2DaW",
@@ -2620,7 +2620,7 @@
           "backgroundColor": "#F4F5F2"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763914_9b1b336c1684_numbers.png"
+      "caption": "/symbols/mulberry/zero.svg"
     },
     {
       "id": "HkfgYpv2vaW",
@@ -2697,7 +2697,7 @@
           "backgroundColor": "#E2EEFB"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763678_9b1b336c1684_shapes.png"
+      "caption": "/symbols/mulberry/circle.svg"
     },
     {
       "id": "BkmeFaw3DpZ",
@@ -2864,7 +2864,7 @@
           "backgroundColor": "#DCF2E1"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763522_9b1b336c1684_activities.png"
+      "caption": "/symbols/mulberry/want_,_to.svg"
     },
     {
       "id": "S1VlYTPnwTZ",
@@ -2972,7 +2972,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763700_9b1b336c1684_school.png"
+      "caption": "/symbols/mulberry/class_room.svg"
     },
     {
       "id": "Hyrgt6D2D6W",
@@ -3049,7 +3049,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763706_9b1b336c1684_class%20room.png"
+      "caption": "/symbols/mulberry/algebra_class.svg"
     },
     {
       "id": "SkUlYTw3wT-",
@@ -3166,7 +3166,7 @@
           "backgroundColor": "#FAF3C0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763605_9b1b336c1684_people.png"
+      "caption": "/symbols/mulberry/family.svg"
     },
     {
       "id": "SywlK6Phv6Z",
@@ -3622,7 +3622,7 @@
           "pictogramOriginalId": "hand-to-me"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763873_9b1b336c1684_actions.png"
+      "caption": "/symbols/mulberry/get_,_to.svg"
     },
     {
       "id": "S1uxKpvhPpb",
@@ -3732,7 +3732,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763831_9b1b336c1684_places.png"
+      "caption": "/symbols/arasaac/countries.png"
     },
     {
       "id": "BkFxtpD3wpW",
@@ -3875,7 +3875,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763839_9b1b336c1684_countries.png"
+      "caption": "/symbols/mulberry/flag_argentina.svg"
     },
     {
       "id": "HkclK6DnDTb",
@@ -4138,7 +4138,7 @@
           "backgroundColor": "#E2EEFB"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763662_9b1b336c1684_describe.png"
+      "caption": "/symbols/mulberry/artist_palette.svg"
     },
     {
       "id": "HkslFaD3PTZ",
@@ -4293,7 +4293,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763859_9b1b336c1684_toys.png"
+      "caption": "/symbols/mulberry/want_,_to.svg"
     },
     {
       "id": "BJ2lK6v3DaZ",
@@ -4400,7 +4400,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763690_9b1b336c1684_kitchen.png"
+      "caption": "/symbols/mulberry/where.svg"
     },
     {
       "id": "rypgFTD3wT-",
@@ -4543,7 +4543,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763776_9b1b336c1684_technology.png"
+      "caption": "/symbols/tuyujia/want.svg"
     },
     {
       "id": "H1y-FaPnvaW",
@@ -4608,7 +4608,7 @@
           "backgroundColor": "#E2EEFB"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763786_9b1b336c1684_weather.png"
+      "caption": "/symbols/mulberry/rain.svg"
     },
     {
       "id": "Bye-FTD2vpZ",
@@ -4781,7 +4781,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763808_9b1b336c1684_plants.png"
+      "caption": "/symbols/mulberry/potted_plant.svg"
     },
     {
       "id": "Hy-bFTw3vT-",
@@ -4912,7 +4912,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763816_9b1b336c1684_sports.png"
+      "caption": "/symbols/mulberry/judo.svg"
     },
     {
       "id": "HJfWFav3vp-",
@@ -5091,7 +5091,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763823_9b1b336c1684_transport.png"
+      "caption": "/symbols/arasaac/go.png"
     },
     {
       "id": "SkmWY6DhwpW",
@@ -5295,7 +5295,7 @@
           "backgroundColor": "#FADAD8"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763557_9b1b336c1684_medical.png"
+      "caption": "/symbols/mulberry/body_outline.svg"
     },
     {
       "id": "SkNbtaP3vaZ",
@@ -5414,7 +5414,7 @@
           "backgroundColor": "#E2EEFB"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763849_9b1b336c1684_position.png"
+      "caption": "/symbols/mulberry/in.svg"
     },
     {
       "id": "B1SWKaDhPpZ",
@@ -5467,7 +5467,7 @@
           "backgroundColor": "#EDE4FA"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763887_9b1b336c1684_questions.png"
+      "caption": "/symbols/mulberry/what.svg"
     },
     {
       "id": "ryLbKpv3PpZ",
@@ -5550,7 +5550,7 @@
           "backgroundColor": "#FAF3C0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763640_9b1b336c1684_family.png"
+      "caption": "/symbols/arasaac/my.png"
     },
     {
       "id": "ryvbt6w2D6W",
@@ -5591,7 +5591,7 @@
           "backgroundColor": "#FAF3C0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763648_9b1b336c1684_characters.png"
+      "caption": "/symbols/mulberry/fairy.svg"
     },
     {
       "id": "SJO-YpP3w6b",
@@ -5752,7 +5752,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763733_9b1b336c1684_wild%20animals.png"
+      "caption": "/symbols/mulberry/tiger.svg"
     },
     {
       "id": "HkKbYpwnw6b",
@@ -5859,7 +5859,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763744_9b1b336c1684_marine%20animals.png"
+      "caption": "/symbols/mulberry/seahorse.svg"
     },
     {
       "id": "Syc-KawhDa-",
@@ -5990,7 +5990,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763897_9b1b336c1684_furniture.png"
+      "caption": "/symbols/mulberry/chair.svg"
     },
     {
       "id": "H1iZY6DnvT-",
@@ -6162,7 +6162,7 @@
           "backgroundColor": "#DCF2E1"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763906_9b1b336c1684_hygiene.png"
+      "caption": "/symbols/mulberry/liquid_soap.svg"
     },
     {
       "id": "BJ3Wt6whwaW",
@@ -6257,7 +6257,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763754_9b1b336c1684_insects.png"
+      "caption": "/symbols/mulberry/snail.svg"
     },
     {
       "id": "Bk6-t6vnva-",
@@ -6382,7 +6382,7 @@
           "backgroundColor": "#FDE8D0"
         }
       ],
-      "caption": "https://cboardgroupdiag483.blob.core.windows.net/cblob/1536763764_9b1b336c1684_birds.png"
+      "caption": "/symbols/mulberry/owl.svg"
     },
     {
       "id": "pi-core-words-v1",

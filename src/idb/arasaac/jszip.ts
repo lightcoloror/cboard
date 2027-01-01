@@ -12,52 +12,27 @@ interface ParsedZip {
 }
 
 async function parseZip(zip: JSZip): Promise<ParsedZip> {
+  const parsedZip: ParsedZip = { data: [], symbols: [] };
 
-  return new Promise(resolve => {
-    const parsedZip: ParsedZip = {
-      data: [],
-      symbols: [],
-    };
+  for (const file of Object.values(zip.files)) {
+    if (file.dir) continue;
+    const id = file.name.match(/[^\\/]+?(?=\.\w+$)/)?.[0] || '';
+    const type = mime.lookup(file.name);
+    if (!type) continue;
 
-    let counter = 0;
+    if (id && type.startsWith('image/')) {
+      const data = await file.async('arraybuffer');
+      parsedZip.symbols.push({ id, type, data });
+    } else if (type === 'application/json') {
+      const data = JSON.parse(await file.async('text')).map(
+        (item: { id: string; kw: string[] }) => ({
+          ...item,
+          kw: item.kw.map(kw => kw ? kw.trim().toLowerCase() : ''),
+        })
+      );
+      parsedZip.data.push({ id, data });
+    }
+  }
 
-    zip.forEach(async (relativePath, file) => {
-      if (file.dir) return;
-      counter++;
-      const regex = /[^\\/]+?(?=\.\w+$)/;
-
-      const match = file.name.match(regex);
-      const id = match ? match[0] : '';
-      const mediatype = mime.lookup(file.name);
-      let data = null;
-
-      if (id && mediatype && mediatype.includes('image')) {
-        data = await file.async('arraybuffer');
-        parsedZip.symbols.push({ id, type: mediatype, data });
-      }
-
-      if (mediatype && mediatype.includes('json')) {
-        const dataString = await file.async('text');
-        const data = JSON.parse(dataString).map(
-          (item: { id: string; kw: string[] }) => {
-            return {
-              ...item,
-              kw: item.kw.map((kw: string | undefined) =>
-                kw ? kw.trim().toLowerCase() : '',
-              ),
-            };
-          },
-        );
-
-        parsedZip.data.push({
-          data,
-          id,
-        });
-      }
-
-      if (!--counter) {
-        resolve(parsedZip);
-      }
-    });
-  });
+  return parsedZip;
 }

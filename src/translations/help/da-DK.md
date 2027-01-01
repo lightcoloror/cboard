@@ -61,7 +61,6 @@
 
 Cboard er en gratis webapplikation for børn og voksne med tale- og sprogsvækkelser, der letter kommunikationen med billeder og tekst-til-tale.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Registrering og login
 
@@ -143,7 +142,6 @@ Spørg Cboard om brug af tilstand med høj kontrast til personer med synshandica
 
 Cboard leveres med understøttelse af 33 sprog. For at vælge et andet sprog gå til INDSTILLINGER – vælg SPROG og de tilgængelige vil vises. Foretag et valg og en ‘tick’ vises ved siden af sproget.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Kan Cboard læse min besked højt?
 
@@ -199,7 +197,6 @@ For at se Cboard på fuldskærm skal du låse skærmen op ved at trykke på lås
 
 For at dele et bræt skal du låse skærmen op ved at trykke på låsesymbolet i højre side og derefter på den højeste række (den sorte bjælke) giver det tredje symbol fra højre dig muligheden for at dele dit bord på enten e-mail, Facebook, Twitter, eller kopier linket, der skal sendes til nogen.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Hvordan deler jeg en sætning?
 
@@ -233,7 +230,6 @@ Saml et udtryk. Tryk derefter på del-ikonet, der vises til højre for output-ud
     
     Hvis du har valgt flere symboler, skal du bruge NÆSTE til at gå til det næste symbol og gentage processen.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Hvordan skifter jeg til en anden stemme?
 
@@ -257,7 +253,6 @@ For at oprette en ny mappe, skal du starte med at låse skærmen op ved at vælg
 
 Når du har navngivet mappen kan du uploade et billede på en lignende måde til at lave en flise med en farve indstilling og etiket. Denne nye mappe vil automatisk linke til en tavle over den (hvis inkluderet en række fliser). Det vil fremgå af din liste over tavler som en tom tavle, indtil det er befolket med symboler og etiketter.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Hvordan personliggør jeg en eksisterende bestyrelse i Cboard?
 
@@ -267,7 +262,6 @@ For at personliggøre en eksisterende bestyrelse vælg LÅSE øverst til højre 
 
 For at personliggøre tavlen, skal du vælge blyanten og du vil være i stand til at ændre etiketten, uploade et billede, og tilføje Vocalization.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Kan jeg bruge mine egne billeder, når jeg redigerer en tavle?
 
@@ -281,13 +275,11 @@ Ja! Når du redigerer et bord, skal du låse skærmen op ved hjælp af LOCK symb
 
 På samme måde ændrer du rækkefølgen af elementer i en tavle, men i stedet for at vælge og trække, vælger du cirklen inde i piktogrammet/symbol firkant. For at redigere mange symboler kan du vælge mere end én. Efter at gøre det, skal du vælge PENCIL ikonet på højre side og dette vil tillade dig at redigere de valgte elementer.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Hvordan kan jeg finde nye symboler, når jeg redigerer en flise?
 
 Vælg ikonet EDIT blok i venstre side af brætbjælken og vælg det piktogram/symbol, du ønsker at ændre. Vælg det, og når den blå ring har et flåt, gå til PENCIL ikonet til højre. Efter at have valgt blyanten vil du bemærke, at der er et MAGNIFYING GLASS ikon til symbolsøgning. Når søgefunktionen er aktiveret, vil du se SØG SYMBOL LIBRARY i en redigeringsbjælke. Skriv det begreb / etiket / ord du leder efter og symboler vises. Når du har valgt et symbol, vil det automatisk returnere dig til redigering TILE siden.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Kan jeg placere brætfliser i faste positioner?
 
@@ -305,7 +297,6 @@ At konvertere en tavle til en fast bord, skal du blot redigere tavlen og skifte 
 
 Først skal du omdanne tavlen til en **fast tavle** (se tidligere emne). I redigeringstilstand vil dit bord vise rækker og kolonner indikatorer. Du kan interagere med disse kontroller for at øge eller mindske antallet af rækker og kolonner, du ønsker.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Eksport og import
 

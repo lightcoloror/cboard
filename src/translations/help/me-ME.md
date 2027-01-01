@@ -61,7 +61,6 @@
 
 Cboardje besplatna veb aplikacija za đecu i odrasle osobe sa teškoćama govora i jezika, koja olakšava komunikaciju uz pomoć slika i prvođenjem teksta u govor.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Registrovanje i prijavljivanje
 
@@ -143,7 +142,6 @@ Za one koji imaju smetnje vida treba pitati Cboard o korišćenju režima visok
 
 Cboard comes with support for 33 languages. To select a different language go to SETTINGS – select LANGUAGE and those available will appear. Make a choice and a ‘tick’ will appear beside the language.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Može li Cboard da pročita moju poruku na glas?
 
@@ -199,7 +197,6 @@ Da bi sevvidio Cboard na cijelom ekranu, otključaj ekran pritiskom na simbol za
 
 Da bi se podijelila tabla, otključaj ekran pritiskom na simbol zaključavanja sa desne strane, a zatim u najvišem redu (crna traka), treći simbol sa desne strane daje mogućnost da zajedničku tablu dijeliš na bilo koji email, Facebook, Tvitter ili kopiraj vezu da bi se poslala nekom.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Kako dijelim fraze?
 
@@ -233,7 +230,6 @@ Assemble a phrase. Then press the share icon that appears on the right of the ou
     
     ako odabereš više simbola koristi SLJEDEĆE da bi se prešlo na sljedeći simbol i ponovi sve.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Kako da prebacim na drugi glas?
 
@@ -257,7 +253,6 @@ To create a new folder, begin by unlocking the screen selecting the lock button 
 
 Once you have named the folder you can upload an image in a similar manner to making a tile with a color setting and label. This new folder will automatically link to a board above it (if included a row of tiles). It will appear in your list of boards as an empty board until it is populated with symbols and labels.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Kako da personalizujem postojeću tablu u Cboardu
 
@@ -267,7 +262,6 @@ In order to personalize an existing board, select the LOCK on the top right hand
 
 Da bi se personalizovala tabla izaberi olovku i moći ćeš da promjeniš oznaku, staviš sliku i dodaš Vokalizaciju.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Mogu li da koristim svoje slike prilikom uređivanja table?
 
@@ -281,13 +275,11 @@ Yes! When you are editing a board, unlock the screen using the LOCK symbol. Then
 
 The same way you change the ordering of elements in a board, but instead of selecting and dragging, you choose the circle inside the pictogram/symbol square. To edit many symbols you can choose more than one. After doing so, select the PENCIL icon on the right hand side and this will allow you to edit the elements selected.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Kako mogu da pronađem nove simbole kada uređujem tablu?
 
 Select the EDIT block icon on the left hand side of the board bar and choose the pictogram/symbol you wish to change. Select it and once the blue ring has a tick, go to the PENCIL icon on the right. Having selected the pencil you will notice that there is a MAGNIFYING GLASS icon for symbol searching. When the search feature is activated you will see SEARCH SYMBOL LIBRARY in an edit bar. Type in the concept / label / word you are looking for and symbols will appear. Once you have selected one symbol it will automatically return you to the edit TILE page.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Mogu li table postaviti u fiksne položaje?
 
@@ -305,7 +297,6 @@ To convert a board into a fixed board, simply edit the board and switch the opti
 
 First, you have to transform the board into a **fixed board** (see previous topic). In edition mode, your board will display rows and columns indicators. You can interact with these controls in order to increase or decrease the number of rows and columns you want.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>uvoz i izvoz
 

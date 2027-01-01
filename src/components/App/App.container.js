@@ -18,12 +18,9 @@ import {
 } from '../App/App.actions';
 import { getApiObjects } from '../Board/Board.actions';
 import {
-  isCordova,
-  isElectron,
   onCvaResume,
   cleanUpCvaOnResume
 } from '../../cordova-util';
-import { appInsights } from '../../appInsights';
 import { isDemoMode } from '../../demoMode';
 import { legacyServicesEnabled } from '../../legacyServices';
 import history from '../../history';
@@ -105,41 +102,6 @@ export class AppContainer extends Component {
       }
     };
 
-    const initGoogleAnalytics = () => {
-      if (demoMode || !legacyServicesEnabled) return;
-      const { isLogged, userId } = this.props;
-      if (isCordova() && !isElectron()) {
-        try {
-          if (isLogged) {
-            window.FirebasePlugin?.setUserId?.(userId);
-          }
-          window.FirebasePlugin?.logEvent?.('page_view');
-        } catch (err) {
-          console.error(err);
-        }
-        return;
-      }
-
-      if (!isCordova() && typeof window?.gtag === 'function') {
-        window.gtag('set', { user_id: userId });
-      }
-    };
-
-    const initAppInsightsUserContext = () => {
-      if (demoMode || !legacyServicesEnabled) return;
-      const { isLogged, userId } = this.props;
-      // The App Insights authenticated user context is per-session, so it must
-      // be re-applied on each launch for returning users. Use the Mongo user
-      // _id (never the email, which is PII).
-      if (isLogged && userId) {
-        try {
-          appInsights.setAuthenticatedUserContext(userId);
-        } catch (err) {
-          console.error(err);
-        }
-      }
-    };
-
     this.stopServiceWorkerUpdates = registerServiceWorker(
       this.handleNewContentAvailable,
       this.handleContentCached,
@@ -155,10 +117,6 @@ export class AppContainer extends Component {
       }
     });
     localizeUser();
-
-    initGoogleAnalytics();
-
-    initAppInsightsUserContext();
 
     // Browser online/offline and Cordova connection changes share one listener.
     if (readRuntimeTier() === OFFLINE) {

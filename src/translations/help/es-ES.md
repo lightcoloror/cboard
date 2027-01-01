@@ -61,7 +61,6 @@
 
 Cboard es una aplicación web gratuita para niños y adultos con problemas de habla y lenguaje, que facilita la comunicación con imágenes y texto a voz.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Registro e inicio de sesión
 
@@ -143,7 +142,6 @@ Pregúntele a Cboard sobre el uso del modo de alto contraste para las personas c
 
 El tablero viene con soporte para 33 idiomas. Para seleccionar un idioma diferente, vaya a SETTINGS – seleccione LANGUAGE y los disponibles aparecerán. Elegir y un "tick" aparecerá al lado del idioma.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>¿Puede Cboard leer mi mensaje en voz alta?
 
@@ -199,7 +197,6 @@ Para ver Cboard en pantalla completa, desbloquee la pantalla presionando el sím
 
 Para compartir un tablero, desbloquee la pantalla presionando el símbolo de bloqueo en el lado derecho, luego en la fila más alta (la barra negra), el tercer símbolo de la derecha le da la opción de compartir su tablero en cualquier correo electrónico, Facebook, Twitter, o copie el enlace para enviar a alguien.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>¿Cómo comparto una frase?
 
@@ -233,7 +230,6 @@ Assemble a phrase. Then press the share icon that appears on the right of the ou
     
     Si ha seleccionado varios símbolos, use SIGUIENTE para ir al siguiente símbolo y repita el proceso.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>¿Cómo puedo cambiar a una voz diferente?
 
@@ -257,7 +253,6 @@ Para crear una nueva carpeta, comience desbloqueando la pantalla seleccionando e
 
 Una vez que haya nombrado la carpeta puede subir una imagen de una manera similar a la de hacer una baldosa con un ajuste de color y etiqueta. Esta nueva carpeta enlazará automáticamente a un tablero superior (si se incluye una fila de azulejos). Aparecerá en su lista de tableros como un tablero vacío hasta que se llene con símbolos y etiquetas.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>¿Cómo personalizo un tablero existente en el Cboard?
 
@@ -267,7 +262,6 @@ Para personalizar un foro existente, seleccione el LOCK en la esquina superior d
 
 Para personalizar el tablero, seleccione el lápiz y podrá cambiar la etiqueta, subir una imagen y añadir vocalización.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>¿Puedo usar mis propias imágenes al editar un tablero?
 
@@ -281,13 +275,11 @@ Sí, puedes usar tu propia imagen al editar un tablero. Para usar tu propia imag
 
 De la misma manera que cambia el orden de los elementos en un foro, pero en lugar de seleccionar y arrastrar, usted elige el círculo dentro del pictograma/símbolo cuadrado. Para editar muchos símbolos puedes elegir más de uno. Después de hacerlo, selecciona el icono PENCIL en el lado derecho y esto te permitirá editar los elementos seleccionados.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>¿Cómo puedo encontrar nuevos símbolos cuando estoy editando un azulejo?
 
 Seleccione el icono del bloque EDIT en el lado izquierdo de la barra del tablero y elija el pictograma/símbolo que desea cambiar. Seleccionarlo y una vez que el anillo azul tenga un tick, vaya al icono de PENCIL a la derecha. Después de seleccionar el lápiz notará que hay un icono GLASS MAGNIFIENTE para la búsqueda de símbolos. Cuando la función de búsqueda está activada, verá SEARCH SYMBOL LIBRARY en una barra de edición. Escriba el concepto / etiqueta / palabra que está buscando y los símbolos aparecerán. Una vez que haya seleccionado un símbolo le devolverá automáticamente a la página editar TILE .
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>¿Puedo colocar baldosas de tablero en posiciones fijas?
 
@@ -305,7 +297,6 @@ Para convertir un tablero en un tablero fijo, simplemente edite el tablero y cam
 
 First, you have to transform the board into a **fixed board** (see previous topic). In edition mode, your board will display rows and columns indicators. You can interact with these controls in order to increase or decrease the number of rows and columns you want.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Exportar e importar
 

@@ -61,7 +61,6 @@
 
 Cboard to darmowa aplikacja internetowa dla dzieci i dorosłych z upośledzeniem mowy i języka, ułatwiająca komunikację ze zdjęciami i zamianą tekstu na mowę.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Rejestracja i logowanie
 
@@ -143,7 +142,6 @@ Proszę zapytać dział o korzystanie z trybu wysokiego kontrastu dla osób z za
 
 Cboard obsługuje 33 języki. Aby wybrać inny język, przejdź do USTAWIENIA - wybierz JĘZYK, a pojawią się dostępne języki. Dokonaj wyboru, a obok języka pojawi się "ptaszek".
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Czy tablica może odczytywać moją wiadomość na głos?
 
@@ -199,7 +197,6 @@ Aby wyświetlić Cboard na pełnym ekranie, odblokuj ekran, naciskając symbol b
 
 Aby udostępnić planszę, odblokuj ekran, naciskając symbol blokady po prawej stronie, a następnie w najwyższym rzędzie (czarny pasek), trzeci symbol od prawej daje możliwość udostępnienia planszy za pośrednictwem poczty e-mail, Facebooka, Twittera lub skopiowania linku do wysłania komuś.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Jak mogę podzielić się zwrotem?
 
@@ -233,7 +230,6 @@ Utwórz frazę. Następnie naciśnij ikonę udostępniania, która pojawi się p
     
     Jeśli wybrałeś wiele symboli, użyj DALEJ, aby przejść do następnego symbolu i powtórzyć proces.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Jak przełączyć się na inny głos?
 
@@ -257,7 +253,6 @@ Aby utworzyć nowy folder, zacznij od odblokowania ekranu, wybierając przycisk 
 
 Po nazwaniu folderu można przesłać obraz w sposób podobny do tworzenia kafelka z ustawieniem koloru i etykietą. Nowy folder zostanie automatycznie połączony z tablicą znajdującą się nad nim (jeśli zawiera rząd płytek). Pojawi się on na liście tablic jako pusta tablica, dopóki nie zostanie wypełniona symbolami i etykietami.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Jak spersonalizować istniejący dział w tablicy?
 
@@ -267,7 +262,6 @@ Aby spersonalizować istniejącą tablicę, wybierz LOCK w prawym górnym rogu p
 
 Aby spersonalizować płytkę, wybierz ołówek i będziesz mógł zmienić etykietę, przesłać obraz i dodać Vocalizację.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Czy mogę użyć własnych zdjęć podczas edycji działu?
 
@@ -281,13 +275,11 @@ Tak! Podczas edycji tablicy odblokuj ekran za pomocą symbolu LOCK. Następnie w
 
 W ten sam sposób zmienia się kolejność elementów na tablicy, ale zamiast wybierać i przeciągać, wybiera się okrąg wewnątrz kwadratu piktogramu/symbolu. Aby edytować wiele symboli, można wybrać więcej niż jeden. Po wykonaniu tej czynności wybierz ikonę ołówka po prawej stronie, co umożliwi edycję wybranych elementów.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Jak mogę znaleźć nowe symbole podczas edycji kafelka?
 
 Wybierz ikonę EDYTUJ blok po lewej stronie paska tablicy i wybierz piktogram/symbol, który chcesz zmienić. Wybierz go i po zaznaczeniu niebieskiego pierścienia przejdź do ikony OŁÓWKA po prawej stronie. Po wybraniu ołówka zauważysz, że dostępna jest ikona LUPY do wyszukiwania symboli. Gdy funkcja wyszukiwania jest aktywna, na pasku edycji pojawi się WYSZUKIWANIE BIBLIOTEKI SYMBOLI. Wpisz pojęcie / etykietę / słowo, którego szukasz, a pojawią się symbole. Po wybraniu jednego symbolu nastąpi automatyczny powrót do strony edycji KAFELKA.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Czy mogę umieścić płytki płytki w stałych pozycjach?
 
@@ -305,7 +297,6 @@ Aby przekształcić tablicę w tablicę stałą, wystarczy edytować tablicę i 
 
 Najpierw należy przekształcić tablicę w **tablicę stałą** (patrz poprzedni temat). W trybie edycji na tablicy będą wyświetlane wskaźniki wierszy i kolumn. Możesz wchodzić w interakcje z tymi kontrolkami, aby zwiększać lub zmniejszać żądaną liczbę wierszy i kolumn.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Eksport i import
 

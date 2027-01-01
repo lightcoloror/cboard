@@ -61,7 +61,6 @@
 
 Cboard este o aplicație web gratuită pentru copii și adulți cu deficiențe de vorbire și limbaj, facilitând comunicarea cu imagini și text-în-vorbire.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Înregistrare și autentificare
 
@@ -143,7 +142,6 @@ Vă rugăm să întrebați Cboard despre utilizarea modului de contrast ridicat 
 
 Cboard vine cu suport pentru 33 de limbi. Pentru a selecta o altă limbă mergeți la SETTINGS – selectați LANGUAGE și cele disponibile vor apărea. Faceți o alegere și un „bif” va apărea alături de limbă.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Poate Cboard să-mi citească mesajul cu voce tare?
 
@@ -199,7 +197,6 @@ Pentru a vedea Cboard pe ecran complet, deblocați ecranul apăsând simbolul de
 
 Pentru a partaja o placă, deblocați ecranul apăsând simbolul de blocare din partea dreaptă, apoi pe rândul cel mai înalt (bara neagră), cel de-al treilea simbol din dreapta vă oferă opțiunea de a partaja placa dvs. fie pe e-mail, Facebook, Twitter, sau copiați linkul pentru a trimite cuiva.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Cum îmi împărtășesc o frază?
 
@@ -233,7 +230,6 @@ Asamblează o frază. Apoi apasă pictograma de partajare care apare în dreapta
     
     Dacă ați selectat mai multe simboluri, utilizați NEXT pentru a merge la simbolul următor și a repeta procesul.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Cum pot trece la o altă voce?
 
@@ -257,7 +253,6 @@ Pentru a crea un nou dosar, începeți prin deblocarea ecranului selectând buto
 
 Odată ce ați numit folderul, puteți încărca o imagine într-un mod similar pentru a face o dală cu o setare de culoare și etichetă. Acest nou dosar se va conecta automat la o secţiune de mai sus (dacă este inclus un rând de dale. Va apărea în lista ta de secţiuni ca o secţiune goală până când este populată cu simboluri şi etichete.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Cum personalizez o secţiune existentă în Cboard?
 
@@ -267,7 +262,6 @@ Pentru a personaliza o secţiune existentă, selectați LOCK în colțul din dre
 
 Pentru a personaliza secţiunea, selectaţi creionul şi veţi putea schimba eticheta, să încărcaţi o imagine şi să adăugaţi Vocalizarea.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Pot folosi propriile mele imagini atunci când editez o secţiune?
 
@@ -281,13 +275,11 @@ Da! Când editezi o secţiune, deblochează ecranul folosind simbolul LOCK. Apoi
 
 În acelaşi fel în care schimbi ordinea elementelor într-o secţiune, dar în loc să selectezi şi să tragi, alegi cercul din interiorul pictogramei/simbolului. Pentru a edita mai multe simboluri, puteţi alege mai mult de unul. După ce faceți acest lucru, selectați pictograma din partea dreaptă și acest lucru vă va permite să editați elementele selectate.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Cum pot găsi simboluri noi când editez o parcelă?
 
 Selectați pictograma blocului EDIT din partea stângă a barei de bord și alegeți pictograma/simbolul pe care doriți să îl schimbați. Selectaţi-l şi o dată ce inelul albastru are o bifă, mergeţi la icoana PENouncdin dreapta. După ce aţi selectat creionul veţi observa că există o pictogramă MAGNIFYING GLASS pentru căutarea simbolurilor. Când funcţia de căutare este activată, veţi vedea SEARCH SYMBOL LIBRAR într-o bară de editare. Introduceți conceptul / eticheta / cuvântul pe care îl căutați și simbolurile vor apărea. Odată ce aţi selectat un simbol acesta vă va întoarce automat la pagina TILE de editare.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Pot plasa dale de bord în poziţii fixe?
 
@@ -305,7 +297,6 @@ Pentru a converti o secţiune într-o tablă fixă, editaţi secţiunea şi comu
 
 În primul rând, trebuie să transformi tabla într-un **fix board** (a se vedea subiectul anterior). În modul ediţie, secţiunea dvs. va afişa rânduri şi indicatori de coloane. Puteţi interacţiona cu aceste controale pentru a creşte sau micşora numărul de rânduri şi coloane dorite.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Export și import
 

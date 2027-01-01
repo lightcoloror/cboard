@@ -221,44 +221,12 @@ export default function CommunicationPassportDialog({
   // Transient in-memory state ONLY: never persisted to localStorage
   const [emergencyRevealed, setEmergencyRevealed] = useState(false);
   const [flipped, setFlipped] = useState(false);
-  const [localFallbackSpeaking, setLocalFallbackSpeaking] = useState(false);
   const [localMuteHint, setLocalMuteHint] = useState(false);
   const viewportRef = useRef(null);
-  const fallbackSpeakingRef = useRef(false);
-
   const relockSensitiveView = useCallback(() => {
     setEmergencyRevealed(false);
     setFlipped(false);
-    setLocalFallbackSpeaking(false);
-    if (
-      !onStop &&
-      typeof window !== 'undefined' &&
-      (fallbackSpeakingRef.current ||
-        window.speechSynthesis?.speaking ||
-        window.speechSynthesis?.pending)
-    ) {
-      fallbackSpeakingRef.current = false;
-      try {
-        window.speechSynthesis?.cancel?.();
-      } catch (_) {}
-    }
-  }, [onStop]);
-
-  useEffect(
-    () => () => {
-      if (
-        !onStop &&
-        typeof window !== 'undefined' &&
-        fallbackSpeakingRef.current
-      ) {
-        fallbackSpeakingRef.current = false;
-        try {
-          window.speechSynthesis?.cancel?.();
-        } catch (_) {}
-      }
-    },
-    [onStop]
-  );
+  }, []);
 
   useEffect(() => {
     relockSensitiveView();
@@ -339,19 +307,11 @@ export default function CommunicationPassportDialog({
     }
   };
 
-  const activeSpeaking = Boolean(isSpeaking || localFallbackSpeaking);
+  const activeSpeaking = Boolean(isSpeaking);
 
   const handleSpeakToggle = () => {
     if (activeSpeaking) {
-      fallbackSpeakingRef.current = false;
-      setLocalFallbackSpeaking(false);
-      if (onStop) {
-        onStop();
-      } else if (typeof window !== 'undefined') {
-        try {
-          window.speechSynthesis?.cancel?.();
-        } catch (_) {}
-      }
+      onStop?.();
       return;
     }
 
@@ -365,35 +325,6 @@ export default function CommunicationPassportDialog({
       setLocalMuteHint(false);
       onSpeak(text);
       return;
-    }
-
-    if (
-      typeof window !== 'undefined' &&
-      window.speechSynthesis &&
-      typeof window.SpeechSynthesisUtterance === 'function'
-    ) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new window.SpeechSynthesisUtterance(text);
-        utterance.lang = 'zh-CN';
-        utterance.rate = 0.88;
-        utterance.onend = () => {
-          fallbackSpeakingRef.current = false;
-          setLocalFallbackSpeaking(false);
-        };
-        utterance.onerror = () => {
-          fallbackSpeakingRef.current = false;
-          setLocalFallbackSpeaking(false);
-          setLocalMuteHint(true);
-        };
-        setLocalMuteHint(false);
-        fallbackSpeakingRef.current = true;
-        setLocalFallbackSpeaking(true);
-        window.speechSynthesis.speak(utterance);
-        return;
-      } catch (_) {
-        fallbackSpeakingRef.current = false;
-      }
     }
 
     setLocalMuteHint(true);

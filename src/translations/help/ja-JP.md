@@ -61,7 +61,6 @@
 
 Cboardは、音声や言語に障害のある子供や大人向けの無料のWebアプリケーションで、写真や音声合成とのコミュニケーションを促進します。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>登録とログイン
 
@@ -143,7 +142,6 @@ CboardはWebベースのアプリであるため、個々のブラウザが提�
 
 Cboardには33の言語がサポートされています。別の言語を選択するには、言語を選択してください。 言語の横に「ティック」が表示されます。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Cboardはメッセージを読み上げることができますか？
 
@@ -199,7 +197,6 @@ Cboardをフルスクリーンで表示するには、右側のロックシン�
 
 ボードを共有するには、右側のロックシンボルを押して画面のロックを解除します。次に、一番上の行（黒いバー）で、右側から3番目のシンボルで、メール、Facebook、 Twitter、またはリンクをコピーして誰かに送信します。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>フレーズを共有するにはどうすればいいですか?
 
@@ -233,7 +230,6 @@ Cboardをフルスクリーンで表示するには、右側のロックシン�
     
     複数のシンボルを選択した場合は、NEXTを使用して次のシンボルに移動し、プロセスを繰り返します。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>別の声に切り替えるにはどうすればいいですか?
 
@@ -257,7 +253,6 @@ Cboardでは、空のボードはフォルダと同等です。
 
 フォルダに名前を付けたら、色の設定とラベルを持つタイルを作るのと同様の方法で画像をアップロードできます。 この新しいフォルダは、自動的にその上にボードにリンクします(タイルの行が含まれている場合)。 シンボルとラベルが入力されるまで、ボードのリストに空のボードとして表示されます。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Cboardに既存のボードをパーソナライズするにはどうすればよいですか?
 
@@ -267,7 +262,6 @@ Cboardでは、空のボードはフォルダと同等です。
 
 ボードをパーソナライズするには、鉛筆を選択し、ラベルを変更したり、画像をアップロードしたり、Vocalizationを追加することができます。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>ボード編集時に自分の写真を使うことはできますか?
 
@@ -281,13 +275,11 @@ Cboardでは、空のボードはフォルダと同等です。
 
 ボード内の要素の順序を変更するのと同じ方法です。 しかし、選択とドラッグの代わりに、ピクトグラム/シンボルの正方形内の円を選択します。 多くの記号を編集するには、複数の記号を選択できます。 その後、右側の PENCIL アイコンを選択すると、選択した要素を編集できます。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>タイルを編集中に新しいシンボルを見つけるにはどうすればいいですか?
 
 ボードバーの左側にあるEDITブロックアイコンを選択し、変更するピクトグラム/シンボルを選択します。 それを選択し、青いリングにティックが付いたら、右側のPENCILアイコンに移動します。 鉛筆を選択すると、シンボル検索用のMAGNIFYING GLASSアイコンがあることがわかります。 検索機能を有効にすると、編集バーに同期ライブラリの検索が表示されます。 探しているコンセプト/ラベル/単語を入力し、シンボルが表示されます。 1つのシンボルを選択すると、自動的に編集タイルページに戻ります。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>ボードタイルを固定位置に配置できますか?
 
@@ -305,7 +297,6 @@ By default, when a new board is created, Cboard will add a **fluent board**. Any
 
 まず、ボードを **固定ボード** に変換する必要があります(前のトピックを参照)。 エディションモードでは、ボードに行と列のインジケーターが表示されます。 必要な行と列の数を増減するために、これらのコントロールを操作できます。
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>エクスポートとインポート
 

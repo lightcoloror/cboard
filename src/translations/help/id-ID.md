@@ -61,7 +61,6 @@
 
 Cboard adalah aplikasi web gratis untuk anak-anak dan orang dewasa dengan gangguan bicara dan bahasa, memfasilitasi komunikasi dengan gambar dan text-to-speech.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Registrasi dan login
 
@@ -143,7 +142,6 @@ Silakan tanyakan Cboard tentang penggunaan mode kontras tinggi bagi mereka yang 
 
 Cboard hadir dengan dukungan untuk 33 bahasa. Untuk memilih bahasa lain, buka PENGATURAN – pilih BAHASA dan bahasa yang tersedia akan muncul. Tentukan pilihan dan 'centang' akan muncul di samping bahasa yang dipilih.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Bisakah Cboard membaca pesan saya dengan lantang?
 
@@ -199,7 +197,6 @@ Untuk melihat Cboard dalam layar penuh, buka kunci layar dengan menekan simbol k
 
 Untuk berbagi papan, buka kunci layar dengan menekan simbol kunci di sisi kanan, lalu di baris paling atas (bilah hitam), simbol ketiga dari kanan memberi Anda opsi untuk membagikan papan Anda di email, Facebook, Twitter, atau salin tautan untuk dikirim ke seseorang.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Bagaimana cara membagikan frasa?
 
@@ -233,7 +230,6 @@ Susun sebuah frasa. Kemudian tekan ikon bagikan yang muncul di sebelah kanan bil
     
     Jika Anda telah memilih banyak simbol, gunakan BERIKUTNYA untuk pergi ke simbol berikutnya dan ulangi prosesnya.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Bagaimana cara beralih ke suara lain?
 
@@ -257,7 +253,6 @@ Untuk membuat folder baru, mulailah dengan membuka kunci layar dengan memilih to
 
 Setelah Anda memberi nama folder, Anda dapat mengunggah gambar dengan cara yang mirip dengan membuat ubin dengan pengaturan warna dan label. Folder baru ini secara otomatis akan tertaut ke papan di atasnya (jika disertakan deretan ubin). Ini akan muncul di daftar papan Anda sebagai papan kosong hingga diisi dengan simbol dan label.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Bagaimana cara mempersonalisasi papan yang ada di Cboard?
 
@@ -267,7 +262,6 @@ Untuk mempersonalisasi papan yang ada, pilih KUNCI di sudut kanan atas bilah di 
 
 Untuk mempersonalisasi papan, pilih pensil dan Anda akan dapat mengubah label, mengunggah gambar, dan menambahkan Vokalisasi.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Bisakah saya menggunakan gambar saya sendiri saat mengedit papan?
 
@@ -281,13 +275,11 @@ Ya! Saat Anda mengedit papan, buka kunci layar menggunakan simbol KUNCI. Kemudia
 
 Cara yang sama dengan cara Anda mengubah urutan elemen di papan, namun alih-alih memilih dan menyeret, Anda memilih lingkaran di dalam kotak piktogram/simbol. Untuk mengedit banyak simbol, Anda dapat memilih lebih dari satu. Setelah melakukannya, pilih ikon PENSIL di sisi kanan dan ini akan memungkinkan Anda untuk mengedit elemen yang dipilih.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Bagaimana cara menemukan simbol baru saat saya mengedit ubin?
 
 Pilih ikon blok EDIT di sisi kiri bilah papan dan pilih piktogram/simbol yang ingin Anda ubah. Pilih dan setelah cincin biru dicentang, buka ikon PENSIL di sebelah kanan. Setelah memilih pensil, Anda akan melihat ada ikon KACA PEMBESAR untuk pencarian simbol. Saat fitur pencarian diaktifkan, Anda akan melihat PERPUSTAKAAN SIMBOL PENCARIAN di bilah edit. Ketikkan konsep/label/kata yang dicari dan akan muncul simbol. Setelah Anda memilih satu simbol maka secara otomatis Anda akan kembali ke halaman edit UBIN.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Bisakah saya menempatkan ubin papan pada posisi tetap?
 
@@ -305,7 +297,6 @@ Untuk mengubah papan menjadi papan tetap, cukup edit papan dan alihkan opsi di t
 
 Pertama, Anda harus mengubah papan menjadi **papan tetap** (lihat topik sebelumnya). Dalam mode edit, papan Anda akan menampilkan indikator baris dan kolom. Anda dapat berinteraksi dengan kendali-kendali ini untuk menambah atau mengurangi jumlah baris dan kolom yang Anda inginkan.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Ekspor dan impor
 

@@ -7,8 +7,6 @@ import { readFile } from '../../../idb/arasaac/jszip';
 import { getArasaacDB, clearArasaacDB } from '../../../idb/arasaac/arasaacdb';
 
 import Symbols from './Symbols.component';
-import DownloadArasaacDialog from './DownloadArasaacDialog';
-import NoConnectionDialog from './NoConnectionDialog';
 import DeleteArasaacDialog from './DeleteArasaacDialog';
 import { updateSymbolsSettings } from '../../App/App.actions';
 
@@ -20,23 +18,13 @@ export class SymbolsContainer extends PureComponent {
   constructor(props) {
     super(props);
     this.state = {
-      openArasaacDialog: false,
       arasaacProcess: '',
-      openNoConnectionDialog: false,
       openDeleteArasaacDialog: false,
       isDeleting: false
     };
-
-    this.arasaacDownload = {};
   }
 
   handleOpenDialogs = dialog => {
-    if (dialog.openDownloadArasaacDialog) {
-      this.setState({
-        ...this.state,
-        openArasaacDialog: true
-      });
-    }
     if (dialog.openDeleteArasaacDialog) {
       this.setState({
         ...this.state,
@@ -48,35 +36,7 @@ export class SymbolsContainer extends PureComponent {
   handleCloseDialogs = () => {
     this.setState({
       ...this.state,
-      openArasaacDialog: false,
-      openNoConnectionDialog: false,
       openDeleteArasaacDialog: false
-    });
-  };
-
-  handleNoConnection = status => {
-    this.setState({
-      ...this.state,
-      openNoConnectionDialog: status ? true : false
-    });
-  };
-
-  handleDialogArasaacAcepted = () => {
-    const arasaacFiles = [
-      {
-        name: 'ARASAAC',
-        thumb: 'https://app.cboard.io/symbols/arasaac/arasaac.svg',
-        file:
-          'https://cboardgroupqadiag.blob.core.windows.net/arasaac/arasaac.zip',
-        filename: 'arasaac.zip'
-      }
-    ];
-    this.arasaacDownload.files = arasaacFiles;
-    this.arasaacDownload.started = true;
-
-    this.setState({
-      ...this.state,
-      openArasaacDialog: false
     });
   };
 
@@ -108,6 +68,7 @@ export class SymbolsContainer extends PureComponent {
     });
     try {
       const content = await readFile(file);
+      if (!content.symbols.length) throw new Error('No symbols found in archive');
       const arasaacDB = await getArasaacDB();
       await arasaacDB.importContent(content);
       await arasaacDB.initTextStore(this.props.lang.slice(0, 2));
@@ -128,13 +89,6 @@ export class SymbolsContainer extends PureComponent {
     }
   };
 
-  handleDownloadError = () => {
-    this.setState({
-      ...this.state,
-      arasaacProcess: 'error'
-    });
-  };
-
   render() {
     const { history, symbolsSettings } = this.props;
 
@@ -144,26 +98,14 @@ export class SymbolsContainer extends PureComponent {
           onClose={history.goBack}
           handleOpenDialogs={this.handleOpenDialogs}
           symbolsSettings={symbolsSettings}
-          arasaacDownload={this.arasaacDownload}
           onCompleted={this.handleCompleted}
           arasaacProcess={this.state.arasaacProcess}
-          noConnection={this.handleNoConnection}
-          onDownloadError={this.handleDownloadError}
-        />
-        <DownloadArasaacDialog
-          onClose={this.handleCloseDialogs}
-          onDialogAcepted={this.handleDialogArasaacAcepted}
-          open={this.state.openArasaacDialog}
         />
         <DeleteArasaacDialog
           onClose={this.handleCloseDialogs}
           onDialogAcepted={this.handleDeleteDialogAcepted}
           open={this.state.openDeleteArasaacDialog}
           isDeleting={this.state.isDeleting}
-        />
-        <NoConnectionDialog
-          onClose={this.handleCloseDialogs}
-          open={this.state.openNoConnectionDialog}
         />
       </>
     );

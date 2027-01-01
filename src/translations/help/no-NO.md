@@ -61,7 +61,6 @@
 
 Cboard er en gratis nettapplikasjon for barn og voksne med tale- og språkvansker, som letter kommunikasjon med bilder og tekst-til-tale.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Registrering og innlogging
 
@@ -143,7 +142,6 @@ Spør Cboard om bruk av høykontrastmodus for de med synshemming, da nettleserba
 
 Cboard kommer med støtte for 33 språk. Hvis du vil velge et annet språk gå til INNSTILLINGS - velg SPRÅK og de tilgjengelige språkene vil de vises. Lag et valg, og et ‘tick’ vises ved siden av språket.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Kan Cboard lese meldingen høyt?
 
@@ -199,7 +197,6 @@ For å se Cboard på fullskjerm, låser du opp skjermen ved å trykke på låses
 
 For å dele et brett, låser du opp skjermen ved å trykke på låsesymbolet på høyre side, deretter på den høyeste raden (den svarte linjen), gir det tredje symbolet fra høyre deg muligheten til å dele brettet ditt på enten e-post, Facebook, Twitter, eller kopier lenken du vil sende til noen.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Hvordan deler jeg en setning?
 
@@ -233,7 +230,6 @@ Sett sammen en tekst. Trykk så på deleikonet som vises til høyre for utskrift
     
     Hvis du har valgt flere symboler, bruk NESTE for å gå til neste symbol og gjenta prosessen.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Hvordan bytter jeg til en annen stemme?
 
@@ -257,7 +253,6 @@ For å opprette en ny mappe, start med å låse opp skjermen ved å velge låsek
 
 Når du har navngitt mappen kan du laste opp et bilde på samme måte som du gjør en flis med fargeinnstilling og -etikett. Denne nye mappen vil automatisk kobles til en tavle over (dersom det følger med en rad med fliser). Det vil dukke opp i din tavliste som en tom tavle inntil det er fylt med symboler og etiketter.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Hvordan tilpasser jeg en tavle for eksisterende tavle?
 
@@ -267,7 +262,6 @@ For å tilpasse et eksisterende styre velg LOCK på øverste høyre hjørne av l
 
 For å tilpasse brettet, velg blyanten, og du vil kunne endre etiketten, laste opp et bilde og legge til Vocalizing.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Kan jeg bruke mine egne bilder ved redigering av tavlen?
 
@@ -281,13 +275,11 @@ Ja! Når du redigerer et bord, låser du opp skjermen ved å bruke LOCK symbolet
 
 På samme måte som du endrer rekkefølgen av elementer i en tavle men i stedet for å velge og dra, velger du sirkelen inni piktogrammen/symbol-firkanten. Hvis du vil redigere mange symboler, kan du velge flere enn ett symboler. Når du har gjort det, velg PENCIL-ikonet på høyre side, og det vil gjøre det mulig for deg å redigere de valgte elementene.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Hvordan finner jeg nye symboler når jeg redigerer en felle?
 
 Velg EDIT-blokkikonet på venstre side av tavlen og velg piktogrammen/symbolet du ønsker å endre. Velg den og når den blå ringen har en hakk, gå til PENCIL-ikonet til høyre. Å velge blyant vil du legge merke til at det finnes et MAGNIFYING AV GLASS-ikonet for symbolsøking. Når søkefunksjonen er aktivert vil du se SEARCH SYMBOL LIBRARY i en redigeringslinje. Skriv inn begrepet / etikett / ord du leter etter og symboler vil dukke opp. Når du har valgt ett symbol, vil det automatisk returnere deg til redigeringsTILE-siden.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Kan jeg plassere bordfliser i faste posisjoner?
 
@@ -305,7 +297,6 @@ For å konvertere en tavle til et fast brett, rediger du ganske enkelt tavlen og
 
 For det første må du forvandle styret til en **fast tavle** (se tidligere tema). I referansemodus vil tavlen vise rad- og kolonneindikatorer. Du kan samhandle med disse sikringstiltakene for å øke eller redusere antall rader og kolonner du ønsker.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Eksport og import
 

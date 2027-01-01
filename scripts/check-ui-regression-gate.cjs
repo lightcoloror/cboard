@@ -366,7 +366,10 @@ function checkEmergencyNineGridAndPinnedFilter(root = defaultRoot) {
   assert.match(dialogJs, /phrases\.map\(phrase =>/, '红线⑦失败：紧急求助必须按原顺序展示全部九格');
   assert.doesNotMatch(dialogJs, /phrases\.filter\(/, '红线⑦失败：紧急求助网格不能移除选中格');
   assert.match(dialogJs, /aria-pressed=\{selected\?\.id === phrase\.id\}/);
-  assert.match(dialogJs, /aria-live="assertive"[\s\S]*?<span>\{selected\?\.text\}<\/span>/);
+  assert.match(
+    dialogJs,
+    /aria-live="assertive"\s+data-selected=\{Boolean\(selected\)\}\s*>\s*<span role="status">\{selected\?\.text\}<\/span>/
+  );
   const css = readUtf8(root, 'src/components/Board/CommunicationSupport/CommunicationSupportPanel.css');
   assert.match(css, /__emergencyGrid\s*\{[^}]*grid-template-columns:\s*repeat\(3,/);
   return '⑦ 紧急求助九格固定且选中原地高亮';
@@ -1430,16 +1433,23 @@ function checkUiRegressionGate(root = defaultRoot) {
   );
 }
 
+async function verifyUiRegressionGate(root = defaultRoot) {
+  const summary = checkUiRegressionGate(root);
+  const hardening = await require('./parity-hardening-rules.cjs').requireHardening(root, 'ui');
+  return summary + ' · ' + hardening;
+}
+
 if (require.main === module) {
-  try {
-    console.log('[ui-regression-gate] PASS ' + checkUiRegressionGate());
-  } catch (error) {
-    console.error('[ui-regression-gate] FAIL ' + error.message);
+  verifyUiRegressionGate().then(summary => {
+    console.log('[ui-gate] PASS ' + summary);
+  }).catch(error => {
+    console.error('[ui-gate] FAIL ' + error.message);
     process.exitCode = 1;
-  }
+  });
 }
 
 module.exports = {
+  verifyUiRegressionGate,
   RETIRED_BLACKLIST_PATTERN,
   createWorkspaceLoader,
   checkBoardMenuDrawer,

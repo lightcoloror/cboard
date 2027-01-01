@@ -28,26 +28,6 @@ export const dataURLtoBlob = dataurl => {
   return new Blob([u8arr], { type });
 };
 
-export const convertMediaUrlToCDN = imageUrl => {
-  const CBOARD_PRODUCTION_BLOB_CONTAINER_HOSTNAME =
-    'cboardgroupdiag483.blob.core.windows.net';
-  const PROTOCOL_LENGHT = 8;
-  const isCboardProductionBlobContainer = imageUrl.startsWith(
-    CBOARD_PRODUCTION_BLOB_CONTAINER_HOSTNAME,
-    PROTOCOL_LENGHT
-  );
-  const cboardBlobUsingCDN = imageUrl => {
-    const CDN_HOSTNAME = 'cdncboard.azureedge.net';
-    return imageUrl.replace(
-      CBOARD_PRODUCTION_BLOB_CONTAINER_HOSTNAME,
-      CDN_HOSTNAME
-    );
-  };
-
-  if (isCboardProductionBlobContainer) return cboardBlobUsingCDN(imageUrl);
-  return null;
-};
-
 export const resolveBoardName = ({ name, nameKey }, intl) => {
   if (name) return name;
   if (nameKey && intl?.messages?.[nameKey]) {

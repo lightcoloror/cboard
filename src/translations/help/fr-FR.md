@@ -61,7 +61,6 @@
 
 Cboard est une application Web gratuite pour les enfants et les adultes ayant des troubles de la parole et du langage, facilitant la communication avec des images et la synthèse vocale.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Inscription et connexion
 
@@ -143,7 +142,6 @@ Veuillez interroger Cboard sur l'utilisation du mode contraste élevé pour les 
 
 Cboard est fourni avec le support pour 33 langues. Pour sélectionner une autre langue, allez dans PARAMÈTRES – sélectionnez LANGUE et celles disponibles apparaîtront. Faites un choix et un « ticket » apparaîtra à côté de la langue.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Cboard peut-il lire mon message à voix haute ?
 
@@ -199,7 +197,6 @@ Pour voir Cboard en plein écran, déverrouillez l'écran en appuyant sur le sym
 
 Pour partager un tableau, déverrouillez l'écran en appuyant sur le symbole de verrouillage situé à droite, puis sur la rangée la plus élevée (la barre noire), le troisième symbole à droite vous permet de partager votre tableau par courrier électronique, Facebook, Twitter ou copiez le lien pour l'envoyer à quelqu'un.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Comment puis-je partager une phrase ?
 
@@ -233,7 +230,6 @@ Assemble a phrase. Then press the share icon that appears on the right of the ou
     
     Si vous avez sélectionné plusieurs symboles, utilisez NEXT pour passer au symbole suivant et répétez le processus.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Comment puis-je passer à une autre voix?
 
@@ -257,7 +253,6 @@ Pour créer un nouveau dossier, commencez par déverrouiller l'écran en sélect
 
 Une fois que vous avez nommé le dossier, vous pouvez télécharger une image de manière similaire à faire une tuile avec un paramètre de couleur et un étiquette. Ce nouveau dossier sera automatiquement lié à un tableau au-dessus de lui (si inclus une ligne de tuiles). Il apparaîtra dans votre liste de tableaux sous forme de tableau vide jusqu'à ce qu'il soit rempli de symboles et d'étiquettes.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Comment puis-je personnaliser une carte existante dans Cboard ?
 
@@ -267,7 +262,6 @@ Afin de personnaliser une carte existante, sélectionnez le VERROUILLAGE en haut
 
 Afin de personnaliser le tableau, sélectionnez le crayon et vous pourrez changer l'étiquette, télécharger une image et ajouter la vocation.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Puis-je utiliser mes propres images lors de l'édition d'un tableau?
 
@@ -281,13 +275,11 @@ Oui ! Lorsque vous modifiez un tableau, déverrouillez l'écran en utilisant le 
 
 De la même manière que vous changez l'ordre des éléments dans un tableau, mais au lieu de sélectionner et de glisser, vous choisissez le cercle à l'intérieur du pictogramme/symbole carré. Pour éditer plusieurs symboles, vous pouvez en choisir plusieurs. Après avoir fait cela, sélectionnez l'icône PENCIL sur le côté droit et cela vous permettra de modifier les éléments sélectionnés.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Comment puis-je trouver de nouveaux symboles lorsque je modifie une tuile ?
 
 Sélectionnez l'icône du bloc ÉDIT sur le côté gauche de la barre de tableau et choisissez le pictogramme/symbole que vous souhaitez modifier. Sélectionnez-le et une fois que l'anneau bleu a un tick, allez à l'icône PENCIL sur la droite. Après avoir sélectionné le crayon, vous remarquerez qu'il y a une icône MAGNIFYING GLASS pour la recherche de symboles. Lorsque la fonction de recherche est activée, vous verrez la RECHERCHE SYMBOL LIBRARY dans une barre d'édition. Tapez le concept / label / mot que vous recherchez et les symboles apparaîtront. Une fois que vous avez sélectionné un symbole, il vous renverra automatiquement à la page d'édition de la TILE.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Puis-je placer des tuiles de planche en position fixe ?
 
@@ -305,7 +297,6 @@ Pour convertir un tableau en un tableau fixe, il suffit de modifier le tableau e
 
 Tout d'abord, vous devez transformer le tableau en un tableau **fixe** (voir le sujet précédent). En mode édition, votre tableau affichera des indicateurs de lignes et de colonnes. Vous pouvez interagir avec ces contrôles afin d'augmenter ou de diminuer le nombre de lignes et de colonnes que vous voulez.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Exporter et importer
 

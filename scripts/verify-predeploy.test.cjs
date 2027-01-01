@@ -546,3 +546,56 @@ test('cboard parity gate catches injected regressions across layout, top-8 capab
     );
   }
 });
+
+const hardeningFaults = [
+  ['MOUNT_SYNC', 'parity', 'src/components/Board/BoardMenuDrawer.js',
+    'signedIn && <SyncButton />', 'false && <SyncButton />'],
+  ['OBZ_ALL', 'parity', 'src/components/Settings/Export/Export.container.js',
+    'openboardExportAdapter(singleBoard || boards, intl)', 'openboardExportAdapter(singleBoard || [], intl)'],
+  ['OVERSEAS', 'parity', 'public/index.html',
+    '</body>', '<iframe src="https://www.youtube-nocookie.com/embed/fixture"></iframe></body>'],
+  ['PUBLIC_BOARD', 'parity', 'src/components/Communicator/CommunicatorDialog/CommunicatorDialogBoardItem.component.js',
+    'board.isPublic !== true || this.state.loading', 'this.state.loading'],
+  ['SPEECH_ROUTE', 'ui', 'src/components/Board/CommunicationSupport/CommunicationPassportDialog.component.js',
+    'onSpeak(text);', 'window.speechSynthesis.speak(text);']
+];
+
+for (const [rule, group, file, before, after] of hardeningFaults) {
+  test('predeploy hardening rejects synthetic ' + rule + ' with process exit 1', () => {
+    const child = require('node:child_process').spawnSync(process.execPath, ['-e', `
+      const assert = require('node:assert/strict');
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const [rule, group, target, before, after] = process.argv.slice(1);
+      const { checkParityHardening } = require('./scripts/parity-hardening-rules.cjs');
+      const { runChecks } = require('./scripts/verify-predeploy.cjs');
+      let applied = false;
+      runChecks([[rule, async () => {
+        const report = await checkParityHardening({ group, read(file) {
+          const source = fs.readFileSync(file, 'utf8');
+          if (file !== path.resolve(target)) return source;
+          assert.equal(source.split(before).length, 2, 'fixture must match exactly once');
+          applied = true;
+          return source.replace(before, after);
+        } });
+        assert(applied, 'fixture was never read');
+        const failures = report.checks.filter(check => check.status === 'FAIL');
+        if (failures.length === 1 && failures[0].id === rule) {
+          throw new Error('fixture rejected: ' + failures[0].message);
+        }
+        console.error(JSON.stringify(report));
+        return 'fixture did not uniquely trigger the expected check';
+      }]]).then(code => { process.exitCode = code; });
+    `, rule, group, file, before, after], { cwd: repoRoot, encoding: 'utf8', timeout: 45000 });
+    assert.ifError(child.error);
+    assert.equal(child.status, 1, child.stdout + child.stderr);
+    assert.match(child.stdout, new RegExp('FAIL ' + rule + ' · fixture rejected:'));
+  });
+}
+
+test('predeploy entry points pass both hardening groups after synthetic faults', async () => {
+  const { verifyCboardParityGate } = require('./check-cboard-parity-gate.cjs');
+  const { verifyUiRegressionGate } = require('./check-ui-regression-gate.cjs');
+  assert.match(await verifyCboardParityGate(), /7\/7 防假绿检查通过/);
+  assert.match(await verifyUiRegressionGate(), /4\/4 防假绿检查通过/);
+});

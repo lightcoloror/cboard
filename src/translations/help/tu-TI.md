@@ -61,7 +61,6 @@
 
 Aplikasaun web ba labarik no ema adultu ho defisiénsia ba ko'alia no lingua, tulun komunikasaun ho símbolu no tekstu-ba-ko'alia
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/pjoLEtiFf2A" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Registrationandlogin'></a>Rejistrasaun no login
 
@@ -143,7 +142,6 @@ Favór husu Cboard kona-ba uza moda kontras aas ba sira ne'ebé mak iha defisié
 
 Cboard suporta lingua 33. Atu hili lingua diferente ba iha KONFIGURASAUN - hili LINGUA no sei mosu lingua hirak ne'ebé disponivel. Hili ida no sinál 'tíkue' sei mosu iha lingua ne'e nia sorin.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/HHq9b3dJ0zM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanCboardreadmymessageoutaloud'></a>Cboard bele lee ha'u nia mensajen ho moos no lian maka'as ka lae?
 
@@ -199,7 +197,6 @@ In order to see Cboard in fullscreen, unlock the screen by pressing the lock sym
 
 To share a board, unlock the screen by pressing the lock symbol on the right hand side, then on the highest row (the black bar), the third symbol from the right gives you the option to share your board on either email, Facebook, Twitter, or copy the link to send to someone.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/fE0R6HzZ9O4" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIshareaphrase'></a>Oinsá ha'u fahe liafuan ida?
 
@@ -233,7 +230,6 @@ Tau hamutuk halo liafuan kompleta ida. Hafoin hanehan ikonu fahe ne'ebé mosu ih
     
     Se ita hili ona símbolu barak uza TUIR MAI ba iha símbolu tuir mai no repete nia prosesu
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/KZwCP4PkM4I" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIswitchtoadifferentvoice'></a>Oinsá ha'u muda ba lian diferente ida?
 
@@ -257,7 +253,6 @@ Atu kria pasta folder ida, hahú ho loke lai ekran hili butaun xave iha parte li
 
 Bainhira ita tau ona folder nia naran ita bele upload imajen ida ho dalan ne'ebé hanesan halo tella ida ho konfigurasaun ba kór no label. Folder foun ne'e sei automatikamente konekta ba kuadru iha nia leten (se inklui ba liña tella sira). Nune'e sei mosu iha ita nia lista kuadru sira nu'udar kuadru mamuk antes enxe ho símbolu no label sira. 
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/FPfbrAtj1Zg" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='HowdoIpersonalizeanexistingboardinCboard'></a>Oinsá ha'u personaliza kuadru ida ne'ebé eziste hela iha Cboard?
 
@@ -267,7 +262,6 @@ Atu personaliza kuadru ne'ebé eziste tiha ona, hili XAVE/ LOCK iha kantu liman 
 
 Atu modifika ita nia kuadru, hili lapíz no ita sei bele halo mudansa ba label, upload imajen ida, no aumenta vokalizasaun.
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/sRnVvafKBLM" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='CanIusemyownpictureswheneditingaboard'></a>Bele ka lae ha'u uza ha'u nia imajen rasik bainhira halo edisaun ba kuadru ida?
 
@@ -281,13 +275,11 @@ Sim! Bainhira ita halo edisaun ba ita nia kuadru ida, loke tiha xave ekran uza s
 
 Ita uza maneira hanesan hodi halo mudansa ba tau hamutuk elementu sira iha kuadru ida nia laran, maibé la'ós ho dalan selesiona no dada tama ba, ita hili sírkuluk refere iha símbolu/ piktograma nia laran. Atu halo edisaun ba símbolu barak ita bele hili liuhosi ida. Hafoin halo ida ne'e, selesiona ikonu LAPÍZ iha parte liman loos no ida ne'e sei loke dalan ba ita hodi halo edisaun ba elementu hirak ne'ebé ita hili ona. 
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/ZgRUamoF8Vk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FindSymbols'></a>Oinsá mak ha'u bele hetan símbolu foun bainhira ha'u halo hela edisaun ka edit tella ida?
 
 Hili ikonu bloku EDISAUN iha parte liman karuk iha bar kuadru refere no hili símbolu/ piktograma ne'ebé ita hakarak atu muda. Hili nia no bainhira kadeli azul ne'e iha ona sinál tíke, ba iha ikonu LAPÍZ iha parte liman loos. Se ita hili ona lapíz refere, ita sei nota katak iha ikonu LENTI ba funsaun buka símbolu sira. Bainhira fitura ne'e ativadu ona ita sei haree LIBRARIA BUKA SÍMBOLU iha bar edisaun ida. Hakerek ba konseitu/ label/ liafuan ne'ebé ita buka no símbolu sira sei mosu. Bainhira ita hili ona símbolu ida, automatikamente nia sei lori ita fila ba pájina edisaun ba TELLA. 
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/-8OXT3b4Flk" frameborder="0" allowfullscreen></iframe></div>
 
 ### <a name='FixedBoards'></a>Bele ka lae ha'u tau kuadru tela ida iha pozisaun ne'ebé fiksu ona?
 
@@ -305,7 +297,6 @@ Atu konverta ka muda kuadru ida hodi sai kuadru fiksu ida, simplemente halo edis
 
 Fofoun, ita tenke transforma ita nia kuadru refere ba iha kuadru fiksu ida (haree tópiku antes ne'e). Iha moda edisaun nia laran, ita nia kuadru seit hatudu indikadór liña no koluna sira. Ita bele halo interasaun ho kontrolu hirak ne'e hodi hasa'e ka hamenus númeru liña no koluna sira ne'ebé ita hakarak. 
 
-<div><iframe width="420" height="315" src="https://www.youtube.com/embed/XEAz85zrZ70" frameborder="0" allowfullscreen></iframe></div>
 
 ## <a name='Exportandimport-1'></a>Esporta no importa
 

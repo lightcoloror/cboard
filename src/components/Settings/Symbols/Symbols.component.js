@@ -8,7 +8,6 @@ import ListItemText from '@material-ui/core/ListItemText';
 import ListItemSecondaryAction from '@material-ui/core/ListItemSecondaryAction';
 import Button from '@material-ui/core/Button';
 import FullScreenDialog from '../../UI/FullScreenDialog';
-import Downloader from './../../UI/Downloader';
 import messages from './Symbols.messages';
 import './Symbols.css';
 
@@ -16,35 +15,17 @@ const propTypes = {
   onClose: PropTypes.func.isRequired,
   onCompleted: PropTypes.func.isRequired,
   handleOpenDialogs: PropTypes.func.isRequired,
-  arasaacDownload: PropTypes.object,
   arasaacProcess: PropTypes.string,
-  symbolsSettings: PropTypes.object.isRequired,
-  noConnection: PropTypes.func.isRequired
+  symbolsSettings: PropTypes.object.isRequired
 };
 
 class Symbols extends React.Component {
-  constructor(props) {
-    super(props);
+  archiveInput = React.createRef();
 
-    this.state = {
-      noConnectionEnabled: false
-    };
-  }
-
-  downloadArasaacSymbols = () => {
-    if (window.navigator.onLine) {
-      this.setState({
-        noConnectionEnabled: false
-      });
-      this.props.handleOpenDialogs({
-        openDownloadArasaacDialog: true
-      });
-    } else {
-      this.setState({
-        noConnectionEnabled: true
-      });
-      this.props.noConnection(true);
-    }
+  importArchive = event => {
+    const file = event.target.files[0];
+    if (file) this.props.onCompleted(file);
+    event.target.value = '';
   };
 
   deleteArasaacSymbols = () => {
@@ -53,15 +34,9 @@ class Symbols extends React.Component {
     });
   };
 
-  handleError = () => {
-    this.props.onDownloadError();
-  };
-
   render() {
     const {
       onClose,
-      arasaacDownload,
-      onCompleted,
       arasaacProcess,
       symbolsSettings
     } = this.props;
@@ -78,16 +53,10 @@ class Symbols extends React.Component {
               <ListItem style={{ paddingRight: 0 }}>
                 <ListItemText
                   className="Symbols__ListItemText"
-                  primary={<FormattedMessage {...messages.downloadArasaac} />}
-                  secondary={
-                    <FormattedMessage {...messages.downloadArasaacSecondary} />
-                  }
+                  primary="ARASAAC 离线图库"
+                  secondary="从本机选择 ARASAAC ZIP 图库"
                 />
-                <ListItemSecondaryAction
-                  style={{
-                    visibility: arasaacDownload.started ? 'hidden' : 'visible'
-                  }}
-                >
+                <ListItemSecondaryAction>
                   {symbolsSettings.arasaacActive ? (
                     <Button
                       onClick={this.deleteArasaacSymbols}
@@ -97,25 +66,29 @@ class Symbols extends React.Component {
                       <FormattedMessage {...messages.delete} />
                     </Button>
                   ) : (
-                    <Button
-                      onClick={this.downloadArasaacSymbols}
-                      variant="contained"
-                      color="primary"
-                    >
-                      <FormattedMessage {...messages.download} />
-                    </Button>
+                    <>
+                      <Button
+                        onClick={() => this.archiveInput.current?.click()}
+                        disabled={arasaacProcess === 'doing'}
+                        variant="contained"
+                        color="primary"
+                      >
+                        导入图库
+                      </Button>
+                      <input
+                        ref={this.archiveInput}
+                        hidden
+                        type="file"
+                        accept=".zip,application/zip"
+                        onChange={this.importArchive}
+                      />
+                    </>
                   )}
                 </ListItemSecondaryAction>
               </ListItem>
             </List>
-            {arasaacDownload.started && (
-              <Downloader
-                files={arasaacDownload.files}
-                completed={onCompleted}
-                processing={arasaacProcess}
-                onError={this.handleError}
-              />
-            )}
+            {arasaacProcess === 'doing' && <p role="status">正在导入图库…</p>}
+            {arasaacProcess === 'error' && <p role="alert">无法导入，请检查 ZIP 文件后重试。</p>}
             <div className="Symbols__HelpText">
               <div>
                 <FormattedMessage {...messages.symbolsArasaacHelp} />
