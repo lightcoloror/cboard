@@ -184,6 +184,10 @@ async function core(page, base, expect, check, label) {
       drawerGeometry.backdropWidth >= drawerGeometry.viewportWidth * 0.18,
       '右侧露出图板区域不足: ' + JSON.stringify(drawerGeometry)
     );
+    const overflow = await drawer.locator('.ExpressImeDrawerRow').evaluateAll(rows =>
+      rows.filter(row => row.scrollHeight > row.clientHeight + 1 || row.scrollWidth > row.clientWidth + 1)
+        .map(row => row.textContent));
+    assert.deepEqual(overflow, [], '抽屉文字溢出');
     await press(page, drawer.getByRole('button', { name: /怎么用（三步入门）/ }));
     const guide = page.locator('.BoardTour');
     await expect(guide).toBeVisible();
@@ -291,7 +295,11 @@ async function core(page, base, expect, check, label) {
     await press(page, button(page, '生成图片序列'));
     const results = page.locator('.CommunicationSupportPanel__results');
     await expect(results).toBeVisible();
-    await expect(results.locator('img').first()).toBeVisible();
+    await expect(results.locator('.ReceiverCards img').first()).toBeVisible();
+    await expect(results.locator('details').first()).not.toHaveAttribute('open', '');
+    await expect(results).not.toContainText('图片匹配：');
+    await expect(results).not.toContainText('预览图片：');
+    await expect(results.getByText('全屏给 TA 看', {exact:true})).toBeVisible();
     await expect.poll(() => results.locator('img').evaluateAll(images =>
       images.some(image => image.complete && image.naturalWidth > 0))).toBe(true);
     await checkLayout(page, expect);
@@ -319,6 +327,9 @@ async function core(page, base, expect, check, label) {
     const help = dialog.locator('[data-emergency-phrase="help"]');
     await press(page, help);
     await expect(help).toHaveAttribute('aria-pressed', 'true');
+    const repeat = dialog.locator('button.CommunicationSupportPanel__emergencyDisplay');
+    await expect(repeat).toBeEnabled();
+    await press(page, repeat);
     assert.deepEqual(await orderedIds(), initialOrder, '选择紧急求助后九格顺序发生变化');
     assert.equal((await grid.boundingBox()).y, initialTop, '选择紧急求助后九格垂直跳位');
     const banner = dialog.locator('.CommunicationSupportPanel__emergencyDisplay');
@@ -386,8 +397,8 @@ async function probeBrowser(base, channel, check, report) {
       await check(width + '×' + height + ' 找图、图板集设置与听数字布局', async () => {
         await withPage(width, height, {}, async page => {
           await openBoard(page, base, expect);
-          await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
-          await press(page, page.locator('[data-testid="settings-picture-finder-btn"]'));
+          await press(page, page.locator('#btnBoardMenu'));
+          await press(page, page.locator('[data-testid="drawer-picture-finder-btn"]'));
           const finder = page.getByRole('dialog', { name: '找图' });
           await expect(finder.getByRole('textbox', { name: '要找的图卡词' })).toBeVisible();
           await expect(finder.locator('[data-testid="cue-step-location"] svg')).toBeVisible();

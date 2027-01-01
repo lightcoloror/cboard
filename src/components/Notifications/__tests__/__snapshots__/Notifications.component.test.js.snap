@@ -18,5 +18,10 @@ exports[`Notifications tests default renderer 1`] = `
   }
   onClose={[Function]}
   open={true}
+  transitionDuration={
+    Object {
+      "exit": 280,
+    }
+  }
 />
 `;

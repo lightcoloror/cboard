@@ -84,7 +84,7 @@ test('manual rewrite persists across unmount, cancel restores original, reconfir
   await click(w, '取消修改');
   expect(f.repo.loadResumableReceiverRecord().id).toBe(f.original.id);
   await click(w, '调整图片');
-  await click(w, '确认并全屏播报');
+  await click(w, '全屏给 TA 看');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(1);
   expect(w.find('ForwardRef(Dialog)').filterWhere(n => n.prop('aria-labelledby') === 'receiver-assistance-title').prop('open')).toBe(true);
   await click(w, '我会辅助解释，继续展示');
@@ -103,7 +103,7 @@ test('a confirmed repair remains linked in history while the next draft opens in
   const f = fixture();
   let w = f.open();
   await click(w, '调整图片');
-  await click(w, '确认并全屏播报');
+  await click(w, '全屏给 TA 看');
   await click(w, '我会辅助解释，继续展示');
   const repair = f.repo.loadCommunicationHistory().find(row => row.id !== f.original.id);
   expect(repair.repairOfRecordId).toBe(f.original.id);
@@ -111,7 +111,7 @@ test('a confirmed repair remains linked in history while the next draft opens in
 
   await act(async () => { w.find(ReceiverDisplay).prop('onClose')(); });
   w.update();
-  await click(w, '确认并全屏播报');
+  await click(w, '全屏给 TA 看');
   await click(w, '我会辅助解释，继续展示');
   expect(f.repo.loadCommunicationHistory()).toHaveLength(2);
   await act(async () => { w.find(ReceiverDisplay).prop('onClose')(); });

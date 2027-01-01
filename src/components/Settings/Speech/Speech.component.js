@@ -1,3 +1,4 @@
+import InlineSettings from '../InlineSettings';
 import React from 'react';
 import { FormattedMessage, intlShape } from 'react-intl';
 import PropTypes from 'prop-types';
@@ -103,6 +104,7 @@ const Speech = ({
   handleVoiceClose,
   intl,
   langVoices,
+  embedded,
   onClose,
   pitch,
   rate,
@@ -112,7 +114,7 @@ const Speech = ({
   elevenLabsSettings
 }) => (
   <div className="Speech">
-    <FullScreenDialog
+    <SettingsFrame embedded={embedded}
       open
       title={<FormattedMessage {...messages.speech} />}
       onClose={onClose}
@@ -348,10 +350,14 @@ const Speech = ({
           })}
         </Menu>
       )}
-    </FullScreenDialog>
+    </SettingsFrame>
   </div>
 );
 
 Speech.propTypes = propTypes;
 
 export default withStyles(styles)(Speech);
+
+function SettingsFrame({embedded, ...props}) {
+  return embedded ? <InlineSettings {...props} /> : <FullScreenDialog {...props} />;
+}

@@ -1,3 +1,5 @@
+import { fetchReleaseManifest, resolveReleaseChannel, isReleaseUpdateAvailable } from '../Settings/Tuyujia/releaseChannel';
+import { reserveNotice, NOTICE_MS, EXIT_MS } from '../Notifications/noticeSlot';
 import { commitPreferences, mergeCboardPreferences } from './CommunicationSupport/nativePreferences';
 import { boardPreferenceStorage, boardSessionStorage } from '../../demoMode';
 import React, { Component } from 'react';
@@ -47,7 +49,6 @@ import {
   createScreenWakeLockController,
   shouldHoldCommunicationWakeLock
 } from '../../common/communicationSupport/screenWakeLock';
-import CommunicationAccessibilityDialog from './CommunicationSupport/CommunicationAccessibilityDialog.component';
 import { WeChatBanner, WeChatSpeechHint } from './CommunicationSupport/WeChatGuidance';
 
 import ExpressImeIcon from './ExpressImeIcons';
@@ -561,9 +562,12 @@ export class Board extends Component {
     this.refreshPredictionQuestion();
     this.refreshLocalStores();
     if (this.state.fullBoardReady) this.initializeFullBoard();
+    this.checkVersion();
+    this.versionTimer = setInterval(this.checkVersion, 30 * 60 * 1000);
+    window.addEventListener('online', this.checkVersion);
     this.stopWaitingUpdates = subscribeWaitingServiceWorker(
       ({ hasWaitingUpdate }) => {
-        this.setState({ hasWaitingUpdate });
+        if (hasWaitingUpdate) this.markUpdate();
       }
     );
     this.wakeLockController = createScreenWakeLockController();
@@ -616,6 +620,13 @@ export class Board extends Component {
   }
 
   componentDidUpdate(previousProps, previousState) {
+    if (previousState.draftModalOpen !== this.state.draftModalOpen) {
+      reserveNotice(this, this.state.draftModalOpen || Boolean(this.state.toastMessage));
+      if (!this.state.draftModalOpen && this.deferVersionNotice) {
+        this.deferVersionNotice = false;
+        this.showToast('有新版本，可在高级设置中更新', 'info', 2);
+      }
+    }
     if (
       this.props.pendingBoardAction &&
       this.props.pendingBoardAction !== previousProps.pendingBoardAction
@@ -794,6 +805,10 @@ export class Board extends Component {
     );
     this.clearTileRelease();
     this.clearTouchScroll();
+    clearInterval(this.versionTimer);
+    window.removeEventListener('online', this.checkVersion);
+    this.versionAbort?.abort();
+    reserveNotice(this, false);
     this.stopWaitingUpdates?.();
     this.stopWaitingUpdates = null;
     this.stopExternalInputLifecycle?.();
@@ -932,6 +947,8 @@ export class Board extends Component {
     });
   };
 
+  deferDraft = () => this.setState({draftModalOpen:false, hasDeferredDraft:true});
+
   handleDraftContinue = () => {
     const record = this.state.pendingDraftRecord;
     if (!record || !this.state.draftModalOpen) return;
@@ -989,13 +1006,48 @@ export class Board extends Component {
     this.showToast('已丢弃草稿，开始新表达', 'undo');
   };
 
-  showToast = (message, kind = 'check') => {
+  checkVersion = async () => {
+    const {commit, channel} = resolveReleaseChannel();
+    if (!commit || document.hidden || this.versionPending) return;
+    this.versionPending = true;
+    this.versionAbort = typeof AbortController === 'function' ? new AbortController() : null;
+    const latestManifest = await fetchReleaseManifest({ cacheBust:true, signal:this.versionAbort?.signal });
+    this.versionPending = false;
+    if (this.stopWaitingUpdates && !this.versionAbort?.signal.aborted && isReleaseUpdateAvailable({
+      currentCommit:commit, currentChannel:channel, latestManifest
+    })) this.markUpdate(latestManifest.commit);
+  };
+
+  markUpdate = target => {
+    if (this.state.hasWaitingUpdate) return;
+    this.setState({hasWaitingUpdate:true}, () => {
+      if (target) {
+        try {
+          const key = 'tyj-notified-release';
+          if (sessionStorage.getItem(key) === target) return;
+          sessionStorage.setItem(key, target);
+        } catch (_) {}
+      }
+      if (this.state.draftModalOpen) this.deferVersionNotice = true;
+      else this.showToast('有新版本，可在高级设置中更新', 'info', 2);
+    });
+  };
+
+  showToast = (message, kind = 'check', priority = 1) => {
+    if (this.state.draftModalOpen || this.toastPriority > priority) return;
+    this.toastPriority = priority;
+    reserveNotice(this,true);
     if (!message) return;
     clearTimeout(this.toastTimer);
-    this.setState({ toastMessage: message, toastKind: kind });
+    this.setState({ toastMessage: message, toastKind: kind, toastLeaving:false });
     this.toastTimer = setTimeout(() => {
-      this.setState({ toastMessage: '' });
-    }, 2200);
+      this.setState({toastLeaving:true});
+      this.toastTimer = setTimeout(() => {
+        this.toastPriority = 0;
+        reserveNotice(this,this.state.draftModalOpen);
+        this.setState({toastMessage:'',toastLeaving:false});
+      },EXIT_MS);
+    },priority === 2 ? 6000 : NOTICE_MS);
   };
 
   setCoreMode = (nextMode, announce = true) => {
@@ -3562,8 +3614,8 @@ export class Board extends Component {
       DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const patientBrowsing = this.isPatientBrowsing();
     const isReceiveMode = this.state.coreMode === 'receive';
-    const toast = this.state.toastMessage && (
-      <div className="Board__toast" role="status" aria-live="polite">
+    const toast = !this.state.draftModalOpen && this.state.toastMessage && (
+      <div className="Board__toast" data-leaving={this.state.toastLeaving} role="status" aria-live="polite">
         <ExpressImeIcon kind={this.state.toastKind} size={18} />
         <span>{this.state.toastMessage}</span>
       </div>
@@ -4467,6 +4519,7 @@ export class Board extends Component {
             isSpeaking={isSpeakingNow}
             isScannerActive={Boolean(this.props.scannerSettings.active)}
             onStop={() => this.stopAllSpeech(false)}
+            onDefer={this.deferDraft}
             onContinue={this.handleDraftContinue}
             onDiscard={this.handleDraftDiscard}
           />
@@ -4499,24 +4552,6 @@ export class Board extends Component {
             }
           />
 
-          {this.state.accessibilityOpen && (
-            <CommunicationAccessibilityDialog
-              open={this.state.accessibilityOpen}
-              onClose={() => this.setState({ accessibilityOpen: false })}
-              onReplayOnboarding={this.startGuide}
-              boards={boards && boards.length ? boards : [board]}
-              intl={intl}
-              value={this.currentPreferences()}
-              onChange={next => commitPreferences(
-                this.currentPreferences(), next, this.props,
-                preferences => this.setState({
-                  preferences,
-                  autoReadEnabled: preferences.selectedTileAutoReadEnabled === true
-                }),
-                message => this.showToast(message)
-              )}
-            />
-          )}
 
           {this.props.renderClarificationOverlay?.({
             open: Boolean(this.state.clarificationRequest),

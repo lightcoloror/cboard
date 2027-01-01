@@ -1,4 +1,4 @@
-import { DeviceSettings } from '../BoardAccessibilitySettings';
+import BoardAccessibilitySettings, { DeviceSettings } from '../BoardAccessibilitySettings';
 import React from 'react';
 import { mount, shallow } from 'enzyme';
 import { act } from 'react-dom/test-utils';
@@ -701,7 +701,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
   });
 
   test.each([false, true])(
-    'shows draft pictures and auto-continues at 5 seconds (rehydrated: %s)',
+    'defers draft until explicit continuation (rehydrated: %s)',
     rehydrated => {
       jest.useFakeTimers('modern');
       const draftService = createLocalExpressionDraft();
@@ -738,7 +738,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
 
       const continueButton = () =>
         wrapper.find('button#express-ime-draft-continue');
-      expect(continueButton().text()).toContain('继续这句（5s）');
+      expect(continueButton().text()).toContain('继续这句');
       expect(
         wrapper.find('.ExpressImeDraftSeq img').map(img => img.prop('src'))
       ).toEqual(['/want.svg', '/water.svg']);
@@ -748,17 +748,25 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
           .find(ExpressImeIcon)
           .prop('kind')
       ).toBe('trash');
-      expect(wrapper.find('.ExpressImeModalBtns button')).toHaveLength(2);
+      expect(wrapper.find('.DraftNotice .ExpressImeModalBtns button')).toHaveLength(3);
       assertAllPatientControlsIconPairedAndClean(document.body);
 
-      act(() => jest.advanceTimersByTime(4999));
+      act(() => jest.advanceTimersByTime(7999));
       wrapper.update();
-      expect(continueButton().text()).toContain('继续这句（1s）');
+      expect(wrapper.find('.DraftNotice').text()).toContain('1 秒后收起');
       expect(changeOutput).not.toHaveBeenCalled();
       act(() => jest.advanceTimersByTime(1));
       wrapper.update();
 
+      expect(wrapper.find('.DraftNotice').prop('data-leaving')).toBe(true);
+      act(() => jest.advanceTimersByTime(280));
+      wrapper.update();
       expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
+      expect(changeOutput).not.toHaveBeenCalled();
+      expect(wrapper.find(BoardMenuDrawer).prop('hasDeferredDraft')).toBe(true);
+      act(() => wrapper.find(BoardMenuDrawer).prop('onOpenDeferredDraft')());
+      wrapper.update();
+      continueButton().simulate('click');
       if (rehydrated) {
         expect(changeOutput).not.toHaveBeenCalled();
         expect(wrapper.find(Board).prop('output')).toBe(liveOutput);
@@ -810,18 +818,13 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       expect(wrapper.instance().props.output).toBe(output);
       expect(wrapper.find(BoardMenuDrawer).prop('open')).toBe(false);
       expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
-      expect(wrapper.state('toastMessage')).toBeFalsy();
+      expect(wrapper.state('toastMessage')).toContain('有新版本');
       expect(apply).not.toHaveBeenCalled();
 
       wrapper.find('#btnBoardMenu').simulate('click');
       const drawer = () => wrapper.find(BoardMenuDrawer);
       const safeUpdate = () => drawer().prop('onSafeUpdate')();
-      expect(
-        drawer()
-          .dive()
-          .find('.ExpressImeDrawer__safeUpdate')
-          .text()
-      ).toContain('立即切新版');
+      expect(drawer().prop('hasWaitingUpdate')).toBe(true);
 
       wrapper.setState({
         fullShowOpen: true,
@@ -858,15 +861,31 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       });
       await safeUpdate();
       expect(wrapper.find('.Board__menuUpdateDot')).toHaveLength(0);
-      expect(
-        drawer()
-          .dive()
-          .find('.ExpressImeDrawer__release [role="status"]')
-          .text()
-      ).toContain('更新未完成');
+      expect(wrapper.state('updateStatus')).toBe('error');
     } finally {
       apply.mockRestore();
       wrapper.unmount();
+    }
+  });
+
+  test('update notice wins over mode and stays mounted for the 280ms exit', () => {
+    jest.useFakeTimers();
+    const wrapper = shallow(<Board intl={intlMock} initialCoreMode="express"
+      board={{ id:'root', tiles:[] }} />);
+    try {
+      wrapper.instance().markUpdate();
+      wrapper.instance().showToast('操作');
+      expect(wrapper.state('toastMessage')).toContain('有新版本');
+      jest.advanceTimersByTime(6000);
+      expect(wrapper.state('toastLeaving')).toBe(true);
+      jest.advanceTimersByTime(279);
+      expect(wrapper.state('toastMessage')).toBeTruthy();
+      jest.advanceTimersByTime(1);
+      expect(wrapper.state('toastMessage')).toBe('');
+      expect(wrapper.state('hasWaitingUpdate')).toBe(true);
+    } finally {
+      wrapper.unmount();
+      jest.useRealTimers();
     }
   });
 
@@ -993,16 +1012,8 @@ describe('Board accessibility settings', () => {
     expect(drawer.find('[data-testid="drawer-print-board-btn"]')).toHaveLength(0);
     expect(drawer.find('[data-testid="drawer-manage-boards-btn"]')).toHaveLength(0);
     expect(drawer.find('[data-testid="drawer-scanner-entry"]')).toHaveLength(0);
-    expect(drawer.find('fieldset.BoardAccessibilitySettings').exists()).toBe(true);
-    expect(drawer.find('[data-testid="drawer-font-size"]').exists()).toBe(true);
-    expect(drawer.find('[data-testid="drawer-speech-rate"]').exists()).toBe(true);
-    expect(drawer.find('[data-testid="drawer-receiver-language"]').exists()).toBe(true);
-    expect(drawer.find('[data-testid="drawer-emergency-slot"]').exists()).toBe(true);
-
-    drawer.find('[data-testid="drawer-font-size"] button').at(1).simulate('click');
-    expect(onPreferencesChange).toHaveBeenCalledWith(expect.objectContaining({ fontSize: 'large' }));
-    drawer.find('[data-testid="drawer-speech-rate"] button').at(0).simulate('click');
-    expect(onPreferencesChange).toHaveBeenCalledWith(expect.objectContaining({ speechRate: 0.7 }));
+    expect(drawer.find('[data-testid="drawer-picture-finder-btn"]').exists()).toBe(true);
+    ['fieldset','select','input'].forEach(tag => expect(drawer.find(tag).exists()).toBe(false));
     drawer.unmount();
 
     const page = mount(<DeviceSettings />);
@@ -1017,19 +1028,11 @@ describe('Board accessibility settings', () => {
     board.unmount();
   });
 
-  test('the isolated demo drawer exposes the three settings with keyboard-operable controls', () => {
+  test('the inline operation section exposes device settings with keyboard-operable controls', () => {
     const onAccessibilityChange = jest.fn();
-    const drawer = mount(
-      <MemoryRouter>
-        <BoardMenuDrawer
-          demoMode
-          open
-          onClose={jest.fn()}
-          onSelectGallery={jest.fn()}
-          onAccessibilityChange={onAccessibilityChange}
-        />
-      </MemoryRouter>
-    );
+    const drawer = mount(<BoardAccessibilitySettings
+      accessibility={{tapDedupMs:350,touchRelease:false,leftHanded:false,beginnerMask:false,keepScreenAwake:true}}
+      onAccessibilityChange={onAccessibilityChange} />);
     const settings = drawer.find('fieldset.BoardAccessibilitySettings');
     const levels = settings.find('select');
     expect(levels.prop('value')).toBe(350);

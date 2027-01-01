@@ -24,6 +24,7 @@ const INPUT_MODE_ITEMS = [
 ];
 
 export default function CommunicationMethodPreferencesSection({
+  view = 'all',
   storage,
   scopeKey,
   onPreferencesChange
@@ -173,11 +174,12 @@ export default function CommunicationMethodPreferencesSection({
 
   return (
     <fieldset className="CommunicationMethodPrefsSection">
-      <legend>好用的沟通办法（按需勾选 · 免填问卷）</legend>
+      <legend>{view === 'profiles' ? '本机沟通档案' : '好用的沟通办法'}</legend>
       <p className="CommunicationMethodPrefsSection__hint">
         只记录用起来顺手的沟通办法，不用填表，随时可改；仅保存在本机，绝不挪动熟悉的图卡位置。
       </p>
 
+      {view !== 'methods' && (
       <div
         className="CommunicationMethodPrefsSection__profiles"
         role="radiogroup"
@@ -209,7 +211,9 @@ export default function CommunicationMethodPreferencesSection({
           );
         })}
       </div>
+      )}
 
+      {view !== 'profiles' && (
       <div
         className="CommunicationMethodPrefsSection__list"
         role="group"
@@ -235,7 +239,9 @@ export default function CommunicationMethodPreferencesSection({
           </label>
         ))}
       </div>
+      )}
 
+      {view === 'all' && (
       <div
         className="CommunicationMethodPrefsSection__modes"
         role="radiogroup"
@@ -267,7 +273,9 @@ export default function CommunicationMethodPreferencesSection({
           );
         })}
       </div>
+      )}
 
+      {view !== 'methods' && (
       <div className="CommunicationMethodPrefsSection__actions">
         <button
           type="button"
@@ -281,6 +289,7 @@ export default function CommunicationMethodPreferencesSection({
         </button>
       </div>
 
+      )}
       {statusMsg && (
         <div
           className={

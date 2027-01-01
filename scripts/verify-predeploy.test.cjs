@@ -495,7 +495,7 @@ test('cboard parity gate catches injected regressions across layout, top-8 capab
     trackedFiles,
     root =>
       patchFile(root, 'src/components/Settings/Settings.component.js', text =>
-        text.replace("url: '/settings/speech'", "url: '/settings/speech' }, { url: '/settings/language'")
+        text.replace("url: '/settings/help'", "url: '/settings/help' }, { url: '/settings/language'")
       ),
     root => assert.throws(() => checkCboardParityGate(root), /tier2-08:language_and_offline_symbols/)
   );

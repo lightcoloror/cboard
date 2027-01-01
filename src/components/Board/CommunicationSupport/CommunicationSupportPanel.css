@@ -789,6 +789,9 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   display: grid;
   align-items: center;
   box-sizing: border-box;
+  width: 100%;
+  flex: none;
+  cursor: pointer;
   block-size: clamp(5rem, 18vh, 10rem);
   overflow: auto;
   overflow-wrap: anywhere;
@@ -806,8 +809,8 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
 }
 
 .CommunicationSupportPanel__emergencyDisplay[data-selected='false'] {
-  border-color: transparent;
-  background: transparent;
+  border-color: #efd2cd;
+  background: #fff8f6;
 }
 
 .CommunicationSupportPanel__emergencyDisplay .CommunicationSupportPanel__emergencyHint {
@@ -4960,139 +4963,6 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   overflow: visible;
 }
 
-.tyj-rx-empty-anim .rx-wave-1 {
-  transform-origin: 64px 72px;
-  animation: tyjRxWave 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  animation-delay: 0s;
-}
-.tyj-rx-empty-anim .rx-wave-2 {
-  transform-origin: 64px 72px;
-  animation: tyjRxWave 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  animation-delay: 0.14s;
-}
-.tyj-rx-empty-anim .rx-wave-3 {
-  transform-origin: 64px 72px;
-  animation: tyjRxWave 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  animation-delay: 0.28s;
-}
-.tyj-rx-empty-anim .rx-mic {
-  transform-origin: 84px 86px;
-  animation: tyjRxMicPulse 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.tyj-rx-empty-anim .rx-trail-dot-1 {
-  animation: tyjRxTrail 3.8s ease-in-out infinite;
-  animation-delay: 0s;
-}
-.tyj-rx-empty-anim .rx-trail-dot-2 {
-  animation: tyjRxTrail 3.8s ease-in-out infinite;
-  animation-delay: 0.12s;
-}
-.tyj-rx-empty-anim .rx-trail-dot-3 {
-  animation: tyjRxTrail 3.8s ease-in-out infinite;
-  animation-delay: 0.24s;
-}
-.tyj-rx-empty-anim .rx-card-1 {
-  transform-origin: 158px 88px;
-  animation: tyjRxCard1 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.tyj-rx-empty-anim .rx-card-2 {
-  transform-origin: 186px 82px;
-  animation: tyjRxCard2 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.tyj-rx-empty-anim .rx-card-3 {
-  transform-origin: 214px 84px;
-  animation: tyjRxCard3Hero 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.tyj-rx-empty-anim .rx-halo {
-  transform-origin: 224px 84px;
-  animation: tyjRxHalo 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.tyj-rx-empty-anim .rx-patient {
-  transform-origin: 304px 88px;
-  animation: tyjRxPatient 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.tyj-rx-empty-anim .rx-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 10px;
-}
-.tyj-rx-empty-anim .rx-dots i {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #c8daec;
-}
-.tyj-rx-empty-anim .rx-dots i:nth-child(1) {
-  animation: tyjRxDot1 3.8s ease-in-out infinite;
-}
-.tyj-rx-empty-anim .rx-dots i:nth-child(2) {
-  animation: tyjRxDot2 3.8s ease-in-out infinite;
-}
-.tyj-rx-empty-anim .rx-dots i:nth-child(3) {
-  animation: tyjRxDot3 3.8s ease-in-out infinite;
-}
-
-@keyframes tyjRxWave {
-  0%, 2% { opacity: 0; transform: scale(0.76); }
-  12%, 28% { opacity: 1; transform: scale(1.06); }
-  40%, 92% { opacity: 0.22; transform: scale(1.12); }
-  100% { opacity: 0; transform: scale(0.76); }
-}
-@keyframes tyjRxMicPulse {
-  0%, 6% { transform: scale(1); }
-  18% { transform: scale(1.07); }
-  32%, 100% { transform: scale(1); }
-}
-@keyframes tyjRxTrail {
-  0%, 16% { opacity: 0.15; transform: translateX(-2px); }
-  32%, 48% { opacity: 1; transform: translateX(2px); }
-  64%, 100% { opacity: 0.18; transform: translateX(4px); }
-}
-@keyframes tyjRxCard1 {
-  0%, 24% { opacity: 0; transform: translate(-24px, 14px) scale(0.55) rotate(-14deg); }
-  40%, 58% { opacity: 1; transform: translate(0px, 0px) scale(1) rotate(-9deg); }
-  72%, 90% { opacity: 0.34; transform: translate(-10px, 6px) scale(0.84) rotate(-12deg); }
-  100% { opacity: 0; transform: translate(-24px, 14px) scale(0.55) rotate(-14deg); }
-}
-@keyframes tyjRxCard2 {
-  0%, 30% { opacity: 0; transform: translate(-18px, 16px) scale(0.55) rotate(8deg); }
-  46%, 60% { opacity: 1; transform: translate(0px, -10px) scale(1) rotate(5deg); }
-  72%, 90% { opacity: 0.38; transform: translate(-6px, -14px) scale(0.84) rotate(8deg); }
-  100% { opacity: 0; transform: translate(-18px, 16px) scale(0.55) rotate(8deg); }
-}
-@keyframes tyjRxCard3Hero {
-  0%, 35% { opacity: 0; transform: translate(-20px, 16px) scale(0.52) rotate(0deg); }
-  50%, 58% { opacity: 1; transform: translate(0px, 0px) scale(1) rotate(2deg); }
-  70%, 90% { opacity: 1; transform: translate(12px, -4px) scale(1.26) rotate(0deg); }
-  100% { opacity: 0; transform: translate(12px, -4px) scale(1.12) rotate(0deg); }
-}
-@keyframes tyjRxHalo {
-  0%, 60% { opacity: 0; transform: scale(0.86); }
-  72%, 88% { opacity: 1; transform: scale(1.06); }
-  100% { opacity: 0; transform: scale(1.14); }
-}
-@keyframes tyjRxPatient {
-  0%, 52% { opacity: 0.55; transform: translateX(4px) scale(0.96); }
-  68%, 90% { opacity: 1; transform: translateX(0px) scale(1); }
-  100% { opacity: 0.55; transform: translateX(4px) scale(0.96); }
-}
-@keyframes tyjRxDot1 {
-  0%, 34% { background: #0f4c81; transform: scale(1.25); }
-  38%, 100% { background: #c8daec; transform: scale(1); }
-}
-@keyframes tyjRxDot2 {
-  0%, 31% { background: #c8daec; transform: scale(1); }
-  35%, 62% { background: #0f4c81; transform: scale(1.25); }
-  66%, 100% { background: #c8daec; transform: scale(1); }
-}
-@keyframes tyjRxDot3 {
-  0%, 60% { background: #c8daec; transform: scale(1); }
-  64%, 93% { background: #146152; transform: scale(1.25); }
-  97%, 100% { background: #c8daec; transform: scale(1); }
-}
-
 .CommunicationSupportPanel__rxComposerCard {
   background: #ffffff;
   border: 1.5px solid #d7e5f2;
@@ -6390,3 +6260,14 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   overflow-wrap: anywhere;
 }
 .WeChatGuidance__buttons [role="status"] { flex-basis: 100%; }
+
+.ReceiverCards {
+  display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: 10px;
+}
+.ReceiverCards li {
+  display: grid; justify-items: center; align-content: center;
+  width: clamp(112px, 35vw, 196px); min-height: 96px;
+  padding: 8px; border: 2px solid #9bcfc0; border-radius: 16px;
+  font-size: 1.35rem; overflow-wrap: anywhere;
+}
+.ReceiverCards img { width: 100%; aspect-ratio: 1; object-fit: contain; }

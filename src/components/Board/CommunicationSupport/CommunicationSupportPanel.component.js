@@ -142,7 +142,6 @@ import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patient
 import ExpressionLoopPanel from './ExpressionLoopPanel.component';
 import ExpressionPictureSearch from './ExpressionPictureSearch.component';
 import { resolveBoardName } from '../../../helpers';
-import CommunicationAccessibilityDialog from './CommunicationAccessibilityDialog.component';
 import CommunicationManagementDialog from './CommunicationManagementDialog.component';
 import CommunicationOnboardingDialog from './CommunicationOnboardingDialog.component';
 import CommunicationWorkspaceDrawer from './CommunicationWorkspaceDrawer.component';
@@ -372,7 +371,7 @@ const DEFAULT_COPY = {
   reuse: '重用',
   noSavedPhrases: '还没有收藏的短句。',
   receiveSectionTitle: '文字转图片',
-  receiveHint: '使用当前已加载 boards 内的 tiles 做匹配',
+  receiveHint: '用现有图卡配图',
   listening: '聆听中...',
   receivePlaceholder: '哪里不舒服？',
   generateSequence: '生成图片序列',
@@ -396,10 +395,9 @@ const DEFAULT_COPY = {
   receiverDialogTitle: '接收理解',
   receiverDialogSubtitle: '照护者输入或说出一句话，再核对需要展示的图片。',
   returnToBoard: '返回图板',
-  previewLabel: '预览图片',
   emptyPreview: '无',
   missingLabel: '缺词提示',
-  fullscreen: '确认并全屏播报',
+  fullscreen: '全屏给 TA 看',
   recentHistoryTitle: '最近历史',
   historyHint: '表达与接收都会记录',
   noHistory: '还没有本地历史。',
@@ -412,7 +410,7 @@ const DEFAULT_COPY = {
   moveLeft: '左移',
   moveRight: '右移',
   remove: '删除',
-  unmatched: '未匹配',
+  unmatched: '还没有图',
   expressHistoryLabel: '表达',
   receiveHistoryLabel: '接收'
 };
@@ -605,7 +603,6 @@ function CommunicationSupportWorkspace({
   const [showPreparation, setShowPreparation] = useState(false);
   const [preparationRequest, setPreparationRequest] = useState(null);
   const [preparedSelection, setPreparedSelection] = useState(null);
-  const [showAccessibility, setShowAccessibility] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [preferences, setPreferences] = useState(() =>
     mergeCboardPreferences(
@@ -731,7 +728,7 @@ function CommunicationSupportWorkspace({
   }, [simplified, showReceiver, onModeChange]);
 
   const overlayOpen = workspaceOpen || showEmergency || Boolean(dualClarifyState) || showManagement ||
-    showAccessibility || showPreparation || showOnboarding;
+    showPreparation || showOnboarding;
   useEffect(() => {
     onOverlayChange?.(overlayOpen);
   }, [onOverlayChange, overlayOpen]);
@@ -1831,10 +1828,7 @@ function CommunicationSupportWorkspace({
     });
   }
 
-  function handleReplayOnboarding() {
-    setShowAccessibility(false);
-    setShowOnboarding(true);
-  }
+
 
   function toggleExpressionPanel() {
     if (isExpanded) {
@@ -2020,10 +2014,11 @@ function CommunicationSupportWorkspace({
           color="primary"
           size="small"
           variant="outlined"
-          onClick={() => setShowAccessibility(true)}
+          href="/settings"
         >
           {copy.accessibility}
         </Button>
+        <Button size="small" onClick={() => setShowOnboarding(true)}>重看沟通演示</Button>
         {!demoMode && (
           <Button
             color="primary"
@@ -2728,15 +2723,6 @@ function CommunicationSupportWorkspace({
           setPreparedSelection({ ...item, cleanupPending });
           setShowPreparation(false); setShowManagement(true);
         }} />}
-      <CommunicationAccessibilityDialog
-        open={showAccessibility}
-        onClose={() => setShowAccessibility(false)}
-        onReplayOnboarding={handleReplayOnboarding}
-        boards={boards}
-        intl={intl}
-        value={preferences}
-        onChange={handlePreferencesChange}
-      />
       <CommunicationOnboardingDialog
         open={showOnboarding}
         onComplete={handleCompleteOnboarding}

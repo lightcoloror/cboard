@@ -1020,8 +1020,8 @@ describe('CommunicationSupportPanel receiver flow', () => {
       wrapper
         .find('ReceiverLoopPanel')
         .first()
-        .text()
-    ).toContain('预览图片：喝 / 水');
+        .find('.ReceiverCards strong').map(n=>n.text()).join(' / ')
+    ).toBe('喝 / 水');
     expect(
       wrapper
         .find('ReceiverLoopPanel')
@@ -1041,7 +1041,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '确认并全屏播报')
+      .filterWhere(node => node.text() === '全屏给 TA 看')
       .first()
       .simulate('click');
 
@@ -1073,7 +1073,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     await openReceiveReview(wrapper, '想水');
 
     const review = wrapper.find('ReceiverLoopPanel').first();
-    expect(review.text()).toContain('预览图片：想 / 水');
+    expect(review.find('.ReceiverCards strong').map(n=>n.text())).toEqual(['想','水']);
     expect(review.text()).toContain('想做什么还不清楚');
     expect(review.text()).not.toContain('发送到输出栏');
     expect(onApplyOutput).not.toHaveBeenCalled();
@@ -1107,7 +1107,8 @@ describe('CommunicationSupportPanel receiver flow', () => {
     wrapper.update();
     expect(wrapper.find('ReceiverLoopPanel')).toHaveLength(1);
     expect(wrapper.find('CommunicationOnboardingDialog').prop('open')).toBe(false);
-    act(() => wrapper.find('CommunicationAccessibilityDialog').prop('onReplayOnboarding')());
+    act(() => wrapper.find('ForwardRef(Button)')
+      .filterWhere(node => node.text() === '重看沟通演示').first().simulate('click'));
     wrapper.update();
     expect(wrapper.find('CommunicationOnboardingDialog').prop('open')).toBe(true);
     act(() => {
@@ -1136,8 +1137,8 @@ describe('CommunicationSupportPanel receiver flow', () => {
       wrapper
         .find('ReceiverLoopPanel')
         .first()
-        .text()
-    ).toContain('预览图片：想 / 喝 / 水');
+        .find('.ReceiverCards strong').map(n=>n.text()).join(' / ')
+    ).toBe('想 / 喝 / 水');
 
     const rightButtons = wrapper
       .find('ForwardRef(Button)')
@@ -1149,8 +1150,8 @@ describe('CommunicationSupportPanel receiver flow', () => {
       wrapper
         .find('ReceiverLoopPanel')
         .first()
-        .text()
-    ).toContain('预览图片：喝 / 想 / 水');
+        .find('.ReceiverCards strong').map(n=>n.text()).join(' / ')
+    ).toBe('喝 / 想 / 水');
 
     const replaceButtons = wrapper
       .find('ForwardRef(Button)')
@@ -1169,14 +1170,14 @@ describe('CommunicationSupportPanel receiver flow', () => {
       wrapper
         .find('ReceiverLoopPanel')
         .first()
-        .text()
-    ).toContain('预览图片：喝 / 想 / 饮料');
+        .find('.ReceiverCards strong').map(n=>n.text()).join(' / ')
+    ).toBe('喝 / 想 / 饮料');
 
     expect(wrapper.text()).not.toContain('发送到输出栏');
     expect(onApplyOutput).not.toHaveBeenCalled();
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '确认并全屏播报')
+      .filterWhere(node => node.text() === '全屏给 TA 看')
       .first()
       .simulate('click');
 
@@ -1227,7 +1228,7 @@ describe('CommunicationSupportPanel receiver flow', () => {
     });
     const receiver = wrapper.find('ReceiverLoopPanel').first();
     expect(receiver.text()).toContain('缺词提示：头晕');
-    expect(receiver.text()).toContain('尚有意思未图示，需要伙伴解释');
+    expect(receiver.text()).toContain('尚需解释：');
   });
 
   test('exposes the local missing-token queue only in caregiver receive mode', () => {
@@ -2142,34 +2143,9 @@ describe('CommunicationSupportPanel receiver flow', () => {
     expect(wrapper.find('CommunicationManagementDialog').prop('intl')).toBe(
       intl
     );
-    wrapper
-      .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '显示与易用性')
-      .first()
-      .simulate('click');
-    wrapper.update();
-    const accessibility = wrapper
-      .find('CommunicationAccessibilityDialog')
-      .first();
-
-    expect(accessibility.prop('open')).toBe(true);
-    act(() => {
-      accessibility.prop('onChange')({
-        ...accessibility.prop('value'),
-        fontSize: 'extra-large',
-        gridColumns: 2,
-        speechRate: 0.7
-      });
-    });
-
-    expect(localData.saveCommunicationPreferences).toHaveBeenCalled();
-    expect(props.onChangeSpeechRate).toHaveBeenCalledWith(0.7);
-    expect(props.onChangeDisplaySettings).toHaveBeenCalledWith(
-      expect.objectContaining({
-        fontSize: 'ExtraLarge',
-        uiSize: 'ExtraLarge'
-      })
-    );
+    expect(wrapper.find('ForwardRef(Button)').filterWhere(node =>
+      node.text() === '显示与易用性').first().prop('href')).toBe('/settings');
+    expect(wrapper.find('CommunicationAccessibilityDialog')).toHaveLength(0);
   });
 
   test('loads legacy tuyujia remote settings and syncs them back through communicationSupport', async () => {

@@ -4,7 +4,7 @@ import Snackbar from '@material-ui/core/Snackbar';
 import Alert from '@material-ui/lab/Alert';
 import Button from '@material-ui/core/Button';
 import OfflinePinIcon from '@material-ui/icons/OfflinePin';
-import { NOTIFICATION_DELAY } from './Notifications.constants';
+import { subscribeNotice, isReserved, NOTICE_MS, EXIT_MS } from './noticeSlot';
 import { FormattedMessage } from 'react-intl';
 import messages from './Notifications.messages';
 import { Link } from 'react-router-dom';
@@ -28,12 +28,14 @@ const Notifications = ({
   open,
   kind
 }) => {
-  const showOfflineReady = open && kind === 'offlineReady';
+  const [reserved,setReserved] = React.useState(isReserved);
+  useEffect(() => subscribeNotice(setReserved), []);
+  const showOfflineReady = !reserved && open && kind === 'offlineReady';
   useEffect(() => {
     if (!showOfflineReady) return undefined;
     const timer = setTimeout(
       () => handleNotificationDismissal(undefined, 'timeout'),
-      NOTIFICATION_DELAY
+      NOTICE_MS
     );
     return () => clearTimeout(timer);
   }, [showOfflineReady, handleNotificationDismissal]);
@@ -41,6 +43,7 @@ const Notifications = ({
   if (showOfflineReady) {
     return (
       <Alert
+        style={{animation:'tyjNoticeOut 280ms ease 4720ms forwards'}}
         className="App__offlineReadyBanner"
         icon={<OfflinePinIcon aria-hidden="true" />}
         role="status"
@@ -111,13 +114,14 @@ const Notifications = ({
   return (
     <Snackbar
       {...config}
-      open={open}
+      open={open && !reserved}
+      transitionDuration={{exit:EXIT_MS}}
       ContentProps={{
         variant: 'elevation',
         'aria-describedby': 'message-id'
       }}
       message={<span id="message-id">{message}</span>}
-      autoHideDuration={NOTIFICATION_DELAY}
+      autoHideDuration={NOTICE_MS}
       onClose={handleNotificationDismissal}
     >
       {childrenDependKind(kind)}

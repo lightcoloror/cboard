@@ -384,32 +384,51 @@ function endSpeech() {
 const pendingSpeech = new Set();
 
 export function cancelSpeech() {
-  return dispatch => {
-    interruptSpeechQueues();
-    const canceled = [...pendingSpeech];
-    canceled.forEach(request => {
-      request.canceled = true;
-    });
-    dispatch({
-      type: CANCEL_SPEECH,
-      isSpeaking: false
-    });
-    try {
-      tts.cancel();
-    } catch (error) {
-      console.error(error);
-    } finally {
-      canceled.forEach(request =>
-        request.finish({ error: true, reason: 'stopped' })
-      );
-    }
-  };
+  return dispatch => stopPlayback(dispatch);
+}
+
+function stopPlayback(dispatch, owner) {
+  interruptSpeechQueues(owner);
+  const canceled = [...pendingSpeech];
+  pendingSpeech.clear();
+  canceled.forEach(request => {
+    request.canceled = true;
+  });
+  dispatch({
+    type: CANCEL_SPEECH,
+    isSpeaking: false
+  });
+  try {
+    tts.cancel();
+  } catch (error) {
+    console.error(error);
+  } finally {
+    canceled.forEach(request =>
+      request.finish({ error: true, reason: 'stopped' })
+    );
+  }
+}
+
+function notifyEnd(callback, event) {
+  try {
+    callback(event);
+  } catch (_) {
+    console.error('Speech completion callback failed');
+  }
 }
 
 export function speak(text, onend = () => {}, overrides = {}) {
   return (dispatch, getState) => {
     const { playbackOwner, onSpeechStatus, ...speechOverrides } = overrides;
-    interruptSpeechQueues(playbackOwner);
+    const [current] = pendingSpeech;
+    if (current && current.text === text && current.owner === playbackOwner) {
+      const displaced = current.replay;
+      current.replay = { onend, overrides };
+      if (displaced) notifyEnd(displaced.onend, { error: true, reason: 'stopped' });
+      return Promise.resolve();
+    }
+    if (current) stopPlayback(dispatch, playbackOwner);
+    else interruptSpeechQueues(playbackOwner);
     const state = getState();
     const options = state.speech.options;
     const isAuthenticated = Boolean(
@@ -418,6 +437,8 @@ export function speak(text, onend = () => {}, overrides = {}) {
     );
     let finished = false;
     const request = {
+      text,
+      owner: playbackOwner,
       canceled: false,
       finish: event => {
         if (finished) return;
@@ -456,11 +477,15 @@ export function speak(text, onend = () => {}, overrides = {}) {
             }
           }
         }
-        try {
-          onend(deliveredEvent);
-        } catch (_) {
-          console.error('Speech completion callback failed');
+        const replay = request.replay;
+        if (replay) {
+          if (request.canceled || event?.error) {
+            notifyEnd(replay.onend, deliveredEvent);
+          } else {
+            speak(text, replay.onend, replay.overrides)(dispatch, getState);
+          }
         }
+        notifyEnd(onend, deliveredEvent);
       }
     };
     pendingSpeech.add(request);

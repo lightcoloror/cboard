@@ -117,7 +117,7 @@ import {
   deleteReceiverReviewItem,
   insertReceiverReviewItem,
   moveReceiverReviewItem,
-  normalizeReceiverMatchType,
+
   replaceReceiverReviewItem,
   retainReceiverReviewItemAsText,
   restoreReceiverReviewOrder,
@@ -164,7 +164,7 @@ const CAREGIVER_SAMPLE_QUESTIONS = [
 
 const DEFAULT_COPY = {
   receiveSectionTitle: '文字转图片',
-  receiveHint: '使用当前已加载 boards 内的 tiles 做匹配',
+  receiveHint: '用现有图卡配图',
   listening: '聆听中...',
   liveAudioLevel: '实时麦克风音量',
   liveAudioPrivacy: '音量只在本机计算，不保存',
@@ -246,10 +246,10 @@ const DEFAULT_COPY = {
   imageOcrRateLimited: '图片识字请求较多，请稍后重试；当前仍可手工输入文字。',
   imageOcrMonthlyQuota: '本月增强服务额度已用完；当前仍可手工输入文字。',
   resetInput: '重新输入',
-  previewLabel: '预览图片',
+
   emptyPreview: '无',
   missingLabel: '缺词提示',
-  fullscreen: '确认并全屏播报',
+  fullscreen: '全屏给 TA 看',
   shareReceiverImage: '分享图片序列',
   recentHistoryTitle: '最近历史',
   historyHint: '表达与接收都会记录',
@@ -266,27 +266,16 @@ const DEFAULT_COPY = {
   moveLeft: '左移',
   moveRight: '右移',
   remove: '删除',
-  unmatched: '未匹配',
-  matchSummaryLabel: '图片匹配',
-  reviewRecommended: '请重点复核未匹配或部分匹配项',
-  reviewReady: '已全部配图，发送前请确认',
-  textReady: '文字仅供伙伴核对，仍需解释未图示的意思',
+  unmatched: '还没有图',
+
   voiceUnavailable: '当前环境不支持浏览器语音输入，请使用文字输入。',
-  matchTypeExact: '精确匹配',
-  matchTypeSynonym: '同义词匹配',
-  matchTypeLexicon: '词典匹配',
-  matchTypePartial: '部分匹配',
-  matchTypeOnline: '在线补图',
-  matchTypeAi: '智能重分词',
-  matchTypeManual: '手工选择',
-  matchTypeMissing: '未匹配',
-  segmentationLabel: '分词结果（可修改）',
+  segmentationLabel: '分开或合并词语',
   segmentationHint:
-    '用 / 分开词语；引号内的标点和空白属于原文，请保留。修改后请重新应用。',
-  applySegmentation: '按此分词重新匹配',
+    '用 / 分开词语，改好后点应用。',
+  applySegmentation: '应用并重新配图',
   segmentationRequired: '请至少保留一个词语。',
-  segmentationApplied: '已按人工分词重新匹配，可以继续确认。',
-  segmentationNeedsReview: '已按人工分词重新匹配，请继续处理未匹配词。',
+  segmentationApplied: '已重新配图。',
+  segmentationNeedsReview: '还有词没有图，可以手动选图。',
   aiResegment: 'AI 优化分词',
   aiResegmenting: 'AI 分词中...',
   aiLoginRequired: '登录后可使用 AI 增强，当前结果仍可人工修改。',
@@ -308,9 +297,9 @@ const DEFAULT_COPY = {
   feedbackSavedNotUnderstood: '患者反馈：未理解，请继续修改图片序列。',
   feedbackSavedRepeat: '患者请求再说一次。',
   feedbackSaveFailed: '患者反馈未能保存，仍可继续沟通。',
-  receiverDraftRestored: '已恢复上次未完成的图片复核。',
+  receiverDraftRestored: '已恢复上次的配图。',
   learnFromCorrections: '提交本次人工换图和删除供审核',
-  learnFromCorrectionsHint: '由照护者在修正记忆中批准后生效。',
+  learnFromCorrectionsHint: '家人确认后，下次会用这张图。',
   expressHistoryLabel: '表达',
   receiveHistoryLabel: '接收'
 };
@@ -319,15 +308,6 @@ function getCatalogItemDisplayLabel(item) {
   return (item && (item.displayLabel || (item.tile && item.tile.label))) || '';
 }
 
-function getMatchTypeLabel(matchType, copy) {
-  const normalizedMatchType = normalizeReceiverMatchType(matchType);
-  const copyKey =
-    'matchType' +
-    normalizedMatchType.charAt(0).toUpperCase() +
-    normalizedMatchType.slice(1);
-
-  return copy[copyKey] || copy.matchTypeMissing;
-}
 
 function getAiFailureMessage(error, copy) {
   const limitScope = getCommunicationEnhancementLimitScope(error);
@@ -541,18 +521,12 @@ function MatchRow({
               ? match.tile.textOnly
                 ? isReceiverPunctuation(match.token)
                   ? '原文标点'
-                  : '文字参照，仍需伙伴解释'
+                  : '暂用文字'
                 : matchedLabel
               : grammarText
               ? '保留原词，无需搜图'
               : copy.unmatched}
           </span>
-          {hasMatch && (
-            <span className="CommunicationSupportPanel__meta">
-              {getMatchTypeLabel(match.matchType, copy)} ·{' '}
-              {match.tile.boardName}
-            </span>
-          )}
         </div>
       </div>
       {repairTarget !== false && <div className="CommunicationSupportPanel__matchActions">
@@ -1220,10 +1194,6 @@ export default function ReceiverLoopPanel({
   );
 
   const missingTokens = useMemo(() => getReceiverMissingTokens(reviewItems), [
-    reviewItems
-  ]);
-
-  const matchQuality = useMemo(() => buildReceiverMatchQuality(reviewItems), [
     reviewItems
   ]);
 
@@ -4068,32 +4038,14 @@ export default function ReceiverLoopPanel({
         {receivePhase === 'review' && (
           <div className="CommunicationSupportPanel__results">
             {preparationMode && <p aria-label="待收藏完整句子">{inputText}</p>}
-            <div
-              className={
-                matchQuality.needsReview || meaning.requiresAssistance
-                  ? 'CommunicationSupportPanel__quality CommunicationSupportPanel__quality--review'
-                  : 'CommunicationSupportPanel__quality CommunicationSupportPanel__quality--ready'
-              }
-              role="status"
-              aria-live="polite"
-            >
-              <strong>{copy.matchSummaryLabel}：</strong>
-              {meaning.pictureCount}/{meaning.meaningfulCount}
-              （不含标点；不是理解程度）
-              {matchQuality.textOnlyCount > 0 && (
-                <span> · 保留文字 {matchQuality.textOnlyCount} 项</span>
-              )}
-              <span>
-                {' · '}
-                {meaning.requiresAssistance
-                  ? '尚有意思未图示，需要伙伴解释'
-                  : matchQuality.needsReview
-                  ? copy.reviewRecommended
-                  : matchQuality.textOnlyCount > 0
-                  ? copy.textReady
-                  : copy.reviewReady}
-              </span>
-            </div>
+            <ol className="ReceiverCards" aria-label="配图">
+              {receiveOutputPreview.map((item, index) => (
+                <li key={index}>
+                  {item.image && <Symbol localOnly image={item.image} keyPath={item.keyPath} label={item.label} labelpos="Hidden" />}
+                  <strong>{item.label}</strong>
+                </li>
+              ))}
+            </ol>
             {!preparationMode && !clarificationMode && (
               <>
                 <div className="CommunicationSupportPanel__receiverDisplayActions">
@@ -4124,9 +4076,16 @@ export default function ReceiverLoopPanel({
                       }
                     >
                       <PatientVisualIcon kind="clarify" size={20} />
-                      <span>有歧义？进「一起澄清」专页</span>
+                      <span>一起澄清</span>
                     </button>
                   )}
+                </div>
+              </>
+            )}
+            <details key={inputText} open={repairTargets ? true : undefined}>
+              <summary style={{cursor:'pointer', padding:'14px 0'}}>调整配图 ▾</summary>
+              {!preparationMode && !clarificationMode && (
+                <>
                   {typeof onShareReceiver === 'function' &&
                     receiveOutputPreview.length > 0 && (
                       <PatientActionButton
@@ -4139,7 +4098,6 @@ export default function ReceiverLoopPanel({
                         ariaLabel="分享整句"
                       />
                     )}
-                </div>
                 {typeof onShareReceiver === 'function' &&
                   (carePreviewCurrent || careShareNotice) && (
                     <section
@@ -4294,8 +4252,9 @@ export default function ReceiverLoopPanel({
                   尚需解释：
                   {meaning.unresolvedMeaningItems
                     .map(
-                      item =>
-                        `${item.token}（${item.explanation || item.role}）`
+                      item => item.reason === 'manual-picture-unverified'
+                        ? '请看看换的图是不是这个意思：' + item.token
+                        : item.role === '完整原句' ? '完整原句：' + item.token : item.explanation || item.token
                     )
                     .join('、')}
                 </p>
@@ -4447,11 +4406,6 @@ export default function ReceiverLoopPanel({
               )}
             </div>
             </>}
-            <div className="CommunicationSupportPanel__resultMeta">
-              {copy.previewLabel}：
-              {receiveOutputPreview.map(item => item.label).join(' / ') ||
-                copy.emptyPreview}
-            </div>
             <div className="CommunicationSupportPanel__matches">
               {reviewItems
                 .filter(match => !isReceiverPunctuation(match.token))
@@ -4565,6 +4519,7 @@ export default function ReceiverLoopPanel({
                 )}
               </div>
             )}
+            </details>
             {(preparationMode || clarificationMode) && (
               <div className="CommunicationSupportPanel__actions">
                 {preparationMode ? (

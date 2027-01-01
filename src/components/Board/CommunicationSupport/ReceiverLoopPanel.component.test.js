@@ -248,7 +248,7 @@ describe('ReceiverLoopPanel', () => {
     await click('生成图片序列');
     await act(async () => jest.runAllTimers());
     wrapper.update();
-    await click('确认并全屏播报');
+    await click('全屏给 TA 看');
     expect(
       wrapper
         .find('ForwardRef(Dialog)')
@@ -268,15 +268,15 @@ describe('ReceiverLoopPanel', () => {
         .prop('open')
     ).toBe(false);
     await click('保留文字');
-    expect(wrapper.text()).toContain('尚有意思未图示');
+    expect(wrapper.find('section[aria-label="尚需伙伴解释"]').exists()).toBe(true);
     expect(wrapper.text()).not.toContain('本机图片暂不可用');
-    await click('确认并全屏播报');
+    await click('全屏给 TA 看');
     fail = true;
     await click('我会辅助解释，继续展示');
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('尚未保存');
     fail = false;
-    await click('确认并全屏播报');
+    await click('全屏给 TA 看');
     const confirm = wrapper
       .find('ForwardRef(Button)')
       .filterWhere(n => n.text() === '我会辅助解释，继续展示')
@@ -309,7 +309,7 @@ describe('ReceiverLoopPanel', () => {
     );
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(0);
     expect(speak).not.toHaveBeenCalled();
-    await click('确认并全屏播报');
+    await click('全屏给 TA 看');
     await click('我会辅助解释，继续展示');
     expect(repo.loadCommunicationHistory()).toEqual(records);
     expect(repo.loadReceiverRecords()).toHaveLength(1);
@@ -406,7 +406,7 @@ describe('ReceiverLoopPanel', () => {
     await click('生成图片序列');
     await act(async () => jest.runAllTimers());
     wrapper.update();
-    await click('确认并全屏播报');
+    await click('全屏给 TA 看');
     await click('我会辅助解释，继续展示');
     const fullscreen = wrapper
       .find('MockReceiverDisplay')
@@ -482,9 +482,9 @@ describe('ReceiverLoopPanel', () => {
     await act(async () => jest.runAllTimers());
     wrapper.update();
 
-    expect(wrapper.text()).toContain('预览图片：想 / 喝 / 水');
+    expect(wrapper.find('.ReceiverCards strong').map(node => node.text()).join(' / ')).toBe('想 / 喝 / 水');
     expect(action('发送到输出栏')).toHaveLength(0);
-    action('确认并全屏播报').first().simulate('click');
+    action('全屏给 TA 看').first().simulate('click');
     expect(wrapper.find('.MockReceiverDisplay')).toHaveLength(1);
     wrapper.unmount();
   });
@@ -514,10 +514,10 @@ describe('ReceiverLoopPanel', () => {
     });
     wrapper.update();
 
-    expect(wrapper.text()).toContain('图片匹配：3/3');
-    expect(wrapper.text()).toContain('已全部配图，发送前请确认');
-    expect(wrapper.text()).toContain('精确匹配');
-    expect(wrapper.text()).toContain('预览图片：想 / 喝 / 水');
+    expect(wrapper.find('.ReceiverCards li')).toHaveLength(3);
+    expect(wrapper.text()).not.toMatch(/图片匹配：|预览图片：|精确匹配/);
+    expect(wrapper.find('summary').filterWhere(n=>n.text().includes('调整配图')).first().parent().prop('open')).toBeFalsy();
+    expect(wrapper.find('.ReceiverCards strong').map(node => node.text()).join(' / ')).toBe('想 / 喝 / 水');
     expect(
       wrapper.find('div.MockSymbol.CommunicationSupportPanel__symbol--preview')
     ).toHaveLength(3);
@@ -535,7 +535,7 @@ describe('ReceiverLoopPanel', () => {
       .simulate('click');
     wrapper.update();
 
-    expect(wrapper.text()).toContain('预览图片：喝 / 想 / 水');
+    expect(wrapper.find('.ReceiverCards strong').map(node => node.text()).join(' / ')).toBe('喝 / 想 / 水');
     expect(wrapper.text()).toContain('完整原句');
     wrapper
       .find('ForwardRef(Button)')
@@ -563,16 +563,16 @@ describe('ReceiverLoopPanel', () => {
       .simulate('click');
     wrapper.update();
 
-    expect(wrapper.text()).toContain('预览图片：想 / 喝 / 饮料');
+    expect(wrapper.find('.ReceiverCards strong').map(node => node.text()).join(' / ')).toBe('想 / 喝 / 饮料');
 
-    expect(wrapper.text()).toContain('所选图卡尚未核对为等义');
+    expect(wrapper.text()).toContain('请看看换的图是不是这个意思：水');
     expect(wrapper.text()).not.toContain('发送到输出栏');
     expect(onApplyOutput).not.toHaveBeenCalled();
     expect(onAppendHistory).not.toHaveBeenCalled();
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '确认并全屏播报')
+      .filterWhere(node => node.text() === '全屏给 TA 看')
       .first()
       .simulate('click');
     wrapper.update();
@@ -641,7 +641,7 @@ describe('ReceiverLoopPanel', () => {
         correctionMemory: null
       })
     );
-    expect(wrapper.text()).toContain('图片匹配：3/3');
+    expect(wrapper.find('.ReceiverCards li')).toHaveLength(3);
 
     await setInput(wrapper, '我想喝苹果');
     expect(
@@ -672,7 +672,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '按此分词重新匹配')
+      .filterWhere(node => node.text() === '应用并重新配图')
       .first()
       .simulate('click');
     wrapper.update();
@@ -686,7 +686,7 @@ describe('ReceiverLoopPanel', () => {
         preSegmented: ['我想', '喝', '苹果']
       })
     );
-    expect(wrapper.text()).toContain('已按人工分词重新匹配，可以继续确认。');
+    expect(wrapper.text()).toContain('已重新配图。');
     wrapper.unmount();
   });
 
@@ -1270,7 +1270,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '确认并全屏播报')
+      .filterWhere(node => node.text() === '全屏给 TA 看')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1302,7 +1302,7 @@ describe('ReceiverLoopPanel', () => {
 
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '确认并全屏播报')
+      .filterWhere(node => node.text() === '全屏给 TA 看')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1360,8 +1360,8 @@ describe('ReceiverLoopPanel', () => {
         .at(0)
         .prop('value')
     ).toBe('想喝水');
-    expect(wrapper.text()).toContain('已恢复上次未完成的图片复核。');
-    expect(wrapper.text()).toContain('图片匹配：1/1');
+    expect(wrapper.text()).toContain('已恢复上次的配图。');
+    expect(wrapper.find('.ReceiverCards li')).toHaveLength(1);
 
     wrapper
       .find('.CommunicationSupportPanel__rxInlineClear')
@@ -1435,7 +1435,7 @@ describe('ReceiverLoopPanel', () => {
       .simulate('click');
     wrapper.update();
 
-    expect(wrapper.text()).toContain('预览图片：想 / 饮料 / 喝 / 水');
+    expect(wrapper.find('.ReceiverCards strong').map(node => node.text()).join(' / ')).toBe('想 / 饮料 / 喝 / 水');
     expect(onRecordCorrection).toHaveBeenCalledWith(
       expect.objectContaining({
         expressionId: 'receiver-1',
@@ -1559,7 +1559,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
     wrapper
       .find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '按此分词重新匹配')
+      .filterWhere(node => node.text() === '应用并重新配图')
       .first()
       .simulate('click');
     wrapper.update();
@@ -1573,7 +1573,7 @@ describe('ReceiverLoopPanel', () => {
         preSegmented: ['我想', '喝', '水']
       })
     );
-    expect(wrapper.text()).toContain('已按人工分词重新匹配，可以继续确认。');
+    expect(wrapper.text()).toContain('已重新配图。');
   });
 
   test('applies optional AI resegmentation only through the review flow', async () => {
@@ -1846,7 +1846,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
     expect(wrapper.text()).not.toContain('发送到输出栏');
     const button = wrapper.find('ForwardRef(Button)')
-      .filterWhere(node => node.text() === '确认并全屏播报').first();
+      .filterWhere(node => node.text() === '全屏给 TA 看').first();
     expect(button.prop('disabled')).toBe(false);
     await act(async () => {
       button.prop('onClick')();
@@ -1899,7 +1899,7 @@ describe('ReceiverLoopPanel', () => {
     wrapper.update();
 
     expect(wrapper.text()).toContain('本月 AI 增强额度已用完');
-    expect(wrapper.text()).toContain('分词结果（可修改）');
+    expect(wrapper.text()).toContain('分开或合并词语');
   });
 
   test('fills editable input from image OCR without matching automatically', async () => {

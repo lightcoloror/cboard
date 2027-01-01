@@ -88,7 +88,7 @@ export default function EmergencyCommunicationDialog({
     );
   }
 
-  function selectPhrase(phrase) {
+  function selectPhrase(phrase, replay = false) {
     const fallback = buildEmergencyCommunicationFallback(phrase.id, customSlot);
     if (!fallback) return;
     setSelected(phrase);
@@ -100,6 +100,7 @@ export default function EmergencyCommunicationDialog({
         setSpeechFailure(event);
       }
     });
+    if (replay) return;
     onConfirm({
       contractVersion: 1,
       direction: 'express',
@@ -177,15 +178,17 @@ export default function EmergencyCommunicationDialog({
           <PatientVisualIcon kind="emergencyCall" size={28} />
           <span>仅作辅助沟通，非医疗诊断；紧急情况请直接拨打 120</span>
         </div>
-        <div
+        <button
+          type="button"
+          disabled={!selected}
+          onClick={() => selectPhrase(selected, true)}
           className="CommunicationSupportPanel__emergencyDisplay"
-          role="status"
           aria-live="assertive"
           data-selected={Boolean(selected)}
         >
-          <span>{selected?.text}</span>
+          <span role="status"><span>{selected?.text}</span></span>
           {!selected && <p className="CommunicationSupportPanel__emergencyHint">点选短句，放大并朗读</p>}
-        </div>
+        </button>
         <div className="CommunicationSupportPanel__emergencyGrid">
           {phrases.map(phrase => (
             <button

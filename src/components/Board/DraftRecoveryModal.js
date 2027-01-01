@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import BoardMotionDialog from './BoardMotionDialog';
+import { EXIT_MS } from '../Notifications/noticeSlot';
 import ExpressImeIcon from './ExpressImeIcons';
 import { handleDialogInput } from './externalInputGuard';
 
-const RECOVERY_SECONDS = 5;
+const RECOVERY_SECONDS = 8;
 
 /**
  * Exit & Reopen One-Time Lightweight Draft Recovery Modal.
@@ -17,38 +17,48 @@ export default function DraftRecoveryModal({
   isSpeaking,
   isScannerActive,
   onStop,
+  onDefer,
   onContinue,
   onDiscard
 }) {
   const [seconds, setSeconds] = useState(RECOVERY_SECONDS);
-  const continueRef = useRef(onContinue);
-  useEffect(() => {
-    continueRef.current = onContinue;
-  }, [onContinue]);
+  const [leaving, setLeaving] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const remaining = useRef(0);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) return;
+    remaining.current = RECOVERY_SECONDS * 1000;
     setSeconds(RECOVERY_SECONDS);
-    const deadline = Date.now() + RECOVERY_SECONDS * 1000;
+    setLeaving(false);
+    setPaused(document.hidden);
+    const visibility = () => setPaused(document.hidden);
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || paused) return undefined;
+    const deadline = Date.now() + remaining.current;
     const tick = setInterval(() => {
       setSeconds(Math.max(1, Math.ceil((deadline - Date.now()) / 1000)));
     }, 1000);
-    const expiry = setTimeout(() => continueRef.current(), RECOVERY_SECONDS * 1000);
+    let exit;
+    const expiry = setTimeout(() => {
+      setLeaving(true);
+      exit = setTimeout(onDefer, EXIT_MS);
+    }, remaining.current);
     return () => {
+      remaining.current = Math.max(1200, deadline - Date.now());
       clearInterval(tick);
       clearTimeout(expiry);
+      clearTimeout(exit);
     };
-  }, [open]);
+  }, [open, paused, onDefer]);
 
-  const lastOpenDraft = useRef({ cards: [], sentence: '' });
-  const currentDraft = {
-    cards: Array.isArray(draftCards) ? draftCards : [],
-    sentence: draftSentence
-  };
-  useEffect(() => {
-    if (open) lastOpenDraft.current = currentDraft;
-  });
-  const { cards, sentence } = open ? currentDraft : lastOpenDraft.current;
+  if (!open) return null;
+  const cards = draftCards;
+  const sentence = draftSentence;
   const summaryText =
     sentence ||
     cards
@@ -57,15 +67,18 @@ export default function DraftRecoveryModal({
       .join(' · ');
 
   return (
-    <BoardMotionDialog
-      open={open}
-      onClose={onContinue}
+    <aside
+      className="DraftNotice"
+      data-leaving={leaving}
+      data-paused={paused}
+      onMouseEnter={() => { setPaused(true); setLeaving(false); }}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => { setPaused(true); setLeaving(false); }}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}
       aria-labelledby="draft-recovery-title"
-      className="ExpressImeModalDialog"
-      disableEscapeKeyDown
       onKeyDown={event =>
         handleDialogInput(event, {
-          onBack: onContinue,
+          onBack: onDefer,
           onStop,
           isSpeaking,
           isScannerActive
@@ -77,7 +90,7 @@ export default function DraftRecoveryModal({
           <ExpressImeIcon kind="inbox" size={38} />
           <div>
             <h2 id="draft-recovery-title">有 1 份未完成的表达</h2>
-            <p>5 秒后自动继续这句</p>
+            <p>{seconds} 秒后收起，可在菜单里继续</p>
           </div>
         </div>
 
@@ -122,7 +135,7 @@ export default function DraftRecoveryModal({
             onClick={onContinue}
           >
             <ExpressImeIcon kind="play" size={20} />
-            <span>{'继续这句（' + seconds + 's）'}</span>
+            <span>继续这句</span>
             <span className="ExpressImeDraftContinue__progress" aria-hidden="true" />
           </button>
           <button
@@ -134,9 +147,12 @@ export default function DraftRecoveryModal({
             <ExpressImeIcon kind="trash" size={20} />
             <span>清空重来</span>
           </button>
+          <button type="button" className="ExpressImeModalBtn" onClick={onDefer}>
+            <ExpressImeIcon kind="close" size={20} /><span>稍后</span>
+          </button>
         </div>
       </div>
-    </BoardMotionDialog>
+    </aside>
   );
 }
 
@@ -147,6 +163,7 @@ DraftRecoveryModal.propTypes = {
   isSpeaking: PropTypes.bool,
   isScannerActive: PropTypes.bool,
   onStop: PropTypes.func,
+  onDefer: PropTypes.func,
   onContinue: PropTypes.func.isRequired,
   onDiscard: PropTypes.func.isRequired
 };
@@ -157,5 +174,6 @@ DraftRecoveryModal.defaultProps = {
   draftSentence: '',
   isSpeaking: false,
   isScannerActive: false,
+  onDefer: () => {},
   onStop: null
 };

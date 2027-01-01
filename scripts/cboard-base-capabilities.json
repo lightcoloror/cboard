@@ -534,7 +534,7 @@
         {
           "type": "match",
           "file": "src/components/Settings/Settings.wrapper.js",
-          "pattern": "path=\\{`\\$\\{match\\.url\\}/scanning`\\}\\s+component=\\{Scanning\\}",
+          "pattern": "path=\\{`\\$\\{match\\.url\\}/scanning`\\}\\s+render=.*?<Redirect to=\"/settings/advanced\"",
           "message": "Settings.wrapper 缺少 /settings/scanning 路由"
         }
       ]
@@ -839,14 +839,14 @@
         {
           "type": "match",
           "file": "src/components/Settings/Settings.wrapper.js",
-          "pattern": "path=\\{`\\$\\{match\\.url\\}/display`\\}\\s+component=\\{Display\\}",
+          "pattern": "path=\\{`\\$\\{match\\.url\\}/display`\\}\\s+render=.*?<Redirect to=\"/settings\"",
           "message": "Settings.wrapper 缺少 /settings/display 路由"
         },
         {
           "type": "match",
           "file": "src/components/Settings/Settings.component.js",
-          "pattern": "url:\\s*['\"]/settings/display['\"]",
-          "message": "Settings 列表缺少 /settings/display 入口"
+          "pattern": "<Display embedded",
+          "message": "Settings 缺少内联 display 控件"
         },
         {
           "type": "match",
@@ -889,14 +889,14 @@
         {
           "type": "match",
           "file": "src/components/Settings/Settings.wrapper.js",
-          "pattern": "path=\\{`\\$\\{match\\.url\\}/speech`\\}\\s+component=\\{Speech\\}",
+          "pattern": "path=\\{`\\$\\{match\\.url\\}/speech`\\}\\s+render=.*?<Redirect to=\"/settings\"",
           "message": "Settings.wrapper 缺少 /settings/speech 路由"
         },
         {
           "type": "match",
           "file": "src/components/Settings/Settings.component.js",
-          "pattern": "url:\\s*['\"]/settings/speech['\"]",
-          "message": "Settings 列表缺少 /settings/speech 入口"
+          "pattern": "<Speech embedded",
+          "message": "Settings 缺少内联 speech 控件"
         },
         {
           "type": "match",
@@ -938,14 +938,14 @@
         {
           "type": "match",
           "file": "src/components/Settings/Settings.wrapper.js",
-          "pattern": "path=\\{`\\$\\{match\\.url\\}/navigation`\\}\\s+component=\\{Navigation\\}",
+          "pattern": "path=\\{`\\$\\{match\\.url\\}/navigation`\\}\\s+render=.*?<Redirect to=\"/settings\"",
           "message": "Settings.wrapper 缺少 /settings/navigation 路由"
         },
         {
           "type": "match",
           "file": "src/components/Settings/Settings.component.js",
-          "pattern": "url:\\s*['\"]/settings/navigation['\"]",
-          "message": "Settings 列表缺少 /settings/navigation 入口"
+          "pattern": "<Navigation embedded",
+          "message": "Settings 缺少内联 navigation 控件"
         },
         {
           "type": "match",

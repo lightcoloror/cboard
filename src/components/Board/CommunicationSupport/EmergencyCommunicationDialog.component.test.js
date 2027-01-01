@@ -220,6 +220,20 @@ describe('EmergencyCommunicationDialog', () => {
     wrapper.unmount();
   });
 
+  test('replaying the large phrase does not confirm twice', () => {
+    const onSpeak = jest.fn();
+    const onConfirm = jest.fn();
+    const wrapper = mount(<EmergencyCommunicationDialog open onClose={jest.fn()}
+      onSpeak={onSpeak} onStop={jest.fn()} onConfirm={onConfirm} />);
+    const display = () => wrapper.find('button.CommunicationSupportPanel__emergencyDisplay');
+    expect(display().prop('disabled')).toBe(true);
+    wrapper.find('button[data-emergency-phrase="help"]').simulate('click');
+    display().simulate('click');
+    expect(onSpeak.mock.calls[1][0]).toBe(onSpeak.mock.calls[0][0]);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
   test('moves the pressed state between fixed cards and permits selecting a previous phrase again', () => {
     const wrapper = mount(
       <EmergencyCommunicationDialog

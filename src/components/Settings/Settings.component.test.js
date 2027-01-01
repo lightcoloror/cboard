@@ -149,17 +149,14 @@ describe('Settings component', () => {
     ).toBe(true);
   });
 
-  test('groups native settings in four organized sections', () => {
+  test('groups native settings in five everyday sections', () => {
     const wrapper = shallow(<Settings {...COMPONENT_PROPS} />);
     const sectionIds = wrapper
       .find('SettingsSection')
       .map(section => section.prop('subheader').defaultMessage);
 
     expect(sectionIds).toEqual([
-      '图库与图板管理',
-      '患者与语音',
-      '家庭照护',
-      '高级设置'
+      '显示','操作','朗读与接收','家庭照护','图板管理'
     ]);
   });
 
@@ -174,7 +171,7 @@ describe('Settings component', () => {
       advancedByPath
         .find('SettingsSection')
         .map(section => section.prop('subheader').defaultMessage)
-    ).toEqual(['高级设置']);
+    ).toEqual(['开关与自动扫描','沟通档案','打字与布局','账号、备份、诊断与更新']);
     expect(
       advancedByPath.find('[data-testid="settings-advanced-panel"]').exists()
     ).toBe(true);
@@ -192,7 +189,7 @@ describe('Settings component', () => {
       advancedByQuery
         .find('SettingsSection')
         .map(section => section.prop('subheader').defaultMessage)
-    ).toEqual(['高级设置']);
+    ).toEqual(['开关与自动扫描','沟通档案','打字与布局','账号、备份、诊断与更新']);
   });
 
   test('shows only the masked account phone in settings', () => {
@@ -200,6 +197,7 @@ describe('Settings component', () => {
       <Settings
         {...COMPONENT_PROPS}
         isLogged
+        location={{pathname:"/settings/advanced"}}
         user={{
           name: '照护者',
           phoneMasked: '138****8000',
@@ -236,8 +234,10 @@ describe('Settings component', () => {
 
     expect(allUrls).not.toContain('/settings/language');
     expect(allUrls).not.toContain('/settings/symbols');
-    expect(allUrls).toContain('/settings/display');
-    expect(allUrls).toContain('/settings/navigation');
-    expect(allUrls).toContain('/settings/speech');
+    expect(wrapper.find('[embedded=true]')).toHaveLength(3);
+    expect(wrapper.find('SettingsPreview')).toHaveLength(5);
+    wrapper.setProps({location:{pathname:'/settings/advanced'}});
+    expect(wrapper.find('SettingsPreview')).toHaveLength(3);
+    expect(wrapper.find('[data-testid="settings-scanner-toggle"]')).toHaveLength(1);
   });
 });

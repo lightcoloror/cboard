@@ -1,3 +1,11 @@
+import Display from './Display';
+import Navigation from './Navigation';
+import Speech from './Speech';
+import ReadingPreferences from './ReadingPreferences';
+import { DeviceSettings } from '../Board/BoardAccessibilitySettings';
+import { updateCommunicationMethodPreferences } from '../../common/communicationSupport/localData';
+import ReleaseChannelSettings from './Tuyujia/ReleaseChannel.component';
+import SettingsPreview from './SettingsPreview';
 import React, { PureComponent } from 'react';
 import { legacyServicesEnabled } from '../../legacyServices';
 import { getProductLinks } from '../../productLinks';
@@ -10,13 +18,9 @@ import Divider from '@material-ui/core/Divider';
 import List from '@material-ui/core/List';
 import ListItem from '@material-ui/core/ListItem';
 import ListItemText from '@material-ui/core/ListItemText';
-import RecordVoiceOverIcon from '@material-ui/icons/RecordVoiceOver';
 import InfoOutlinedIcon from '@material-ui/icons/InfoOutlined';
 import CloudDownloadIcon from '@material-ui/icons/CloudDownload';
 import CloudUploadIcon from '@material-ui/icons/CloudUpload';
-import VisibilityIcon from '@material-ui/icons/Visibility';
-import ScanningIcon from '@material-ui/icons/CenterFocusStrong';
-import NavigationIcon from '@material-ui/icons/ChevronRight';
 import FeedbackIcon from '@material-ui/icons/Feedback';
 import PersonIcon from '@material-ui/icons/Person';
 import MonetizationOnIcon from '@material-ui/icons/MonetizationOn';
@@ -26,11 +30,9 @@ import DashboardIcon from '@material-ui/icons/Dashboard';
 import EditIcon from '@material-ui/icons/Edit';
 import LockIcon from '@material-ui/icons/Lock';
 import PhotoLibraryIcon from '@material-ui/icons/PhotoLibrary';
-import SearchIcon from '@material-ui/icons/Search';
 import FolderSpecialIcon from '@material-ui/icons/FolderSpecial';
 import ContactMailIcon from '@material-ui/icons/ContactMail';
 import FullscreenIcon from '@material-ui/icons/Fullscreen';
-import VolumeUpIcon from '@material-ui/icons/VolumeUp';
 import AppsIcon from '@material-ui/icons/Apps';
 import PrintBoardButton from '../UI/PrintBoardButton';
 import CommunicatorDialog from '../Communicator/CommunicatorDialog';
@@ -56,13 +58,6 @@ import {
   ADD_SLOT_SETTINGS_TOP
 } from '../../constants';
 import { COMMUNICATION_SUPPORT_ROUTE_SEGMENTS } from '../../common/communicationSupport/legacy';
-import tuyujiaMessages from './Tuyujia/Tuyujia.messages';
-import {
-  loadRuntimeReleaseChannel,
-  RELEASE_SETTINGS_PATH,
-  resolveReleaseChannel
-} from './Tuyujia/releaseChannel';
-
 const SCANNER_DELAY_OPTIONS = [
   { value: 750, label: '0.75秒' },
   { value: 1000, label: '1秒' },
@@ -97,28 +92,7 @@ const propTypes = {
 };
 
 export class Settings extends PureComponent {
-  state = {
-    releaseInfo: resolveReleaseChannel(),
-    communicatorDialogOpen: false
-  };
-
-  componentDidMount() {
-    this._releaseUnmounted = false;
-    const { releaseInfo } = this.state;
-    if (!isCordova() && releaseInfo.source === 'default') {
-      loadRuntimeReleaseChannel()
-        .then(({ manifest, release }) => {
-          if (!this._releaseUnmounted && manifest) {
-            this.setState({ releaseInfo: release });
-          }
-        })
-        .catch(() => {});
-    }
-  }
-
-  componentWillUnmount() {
-    this._releaseUnmounted = true;
-  }
+  state = { communicatorDialogOpen: false };
 
   isAdvancedView() {
     const { location } = this.props;
@@ -193,6 +167,7 @@ export class Settings extends PureComponent {
       deactivateScanner,
       updateScannerSettings
     } = this.props;
+    updateCommunicationMethodPreferences({ inputMode: scannerSettings.active ? 'direct' : 'scan' });
     if (scannerSettings.active) {
       if (deactivateScanner) {
         deactivateScanner();
@@ -239,7 +214,7 @@ export class Settings extends PureComponent {
     }
   };
 
-  renderAdvancedInlineControls() {
+  renderAdvancedInlineControls(scannerOnly) {
     const {
       displaySettings = {},
       navigationSettings = {},
@@ -254,10 +229,11 @@ export class Settings extends PureComponent {
     return (
       <div
         className="Settings__advancedControls"
-        data-testid="settings-advanced-panel"
+        data-testid={scannerOnly ? "settings-scanner-panel" : "settings-advanced-panel"}
       >
         <Divider />
         <List disablePadding>
+          {!scannerOnly && <>
           <ListItem
             divider
             className="Settings__advancedRow"
@@ -331,7 +307,8 @@ export class Settings extends PureComponent {
               onChange={this.handleToggleFixedGrid}
             />
           </ListItem>
-
+          </>}
+          {scannerOnly && (
           <ListItem
             className="Settings__advancedScannerBlock"
             data-testid="settings-advanced-scanner"
@@ -422,6 +399,7 @@ export class Settings extends PureComponent {
               </div>
             </div>
           </ListItem>
+          )}
         </List>
       </div>
     );
@@ -534,16 +512,6 @@ export class Settings extends PureComponent {
         onClick: () => this.navigateWithBoardAction('management:personal-images')
       },
       {
-        icon: <SearchIcon />,
-        text: {
-          id: 'settings.boards.pictureFinder',
-          defaultMessage: '找图'
-        },
-        secondary: '输入词语，或用地点、用途和相关物找图',
-        testId: 'settings-picture-finder-btn',
-        onClick: () => this.navigateWithBoardAction('tool:finder')
-      },
-      {
         icon: <AppsIcon />,
         text: {
           id: 'settings.boards.simpleMode',
@@ -563,37 +531,6 @@ export class Settings extends PureComponent {
             听数字
           </Button>
         )
-      }
-    ];
-
-    const patientSettings = [
-      {
-        icon: <VisibilityIcon />,
-        text: messages.display,
-        secondary: '字号、字体、标签位置、放大输出栏、防手抖/单手/常亮',
-        url: '/settings/display'
-      },
-      {
-        icon: <RecordVoiceOverIcon />,
-        text: messages.speech,
-        secondary: '朗读语速、音调与本机音色选择',
-        url: '/settings/speech'
-      },
-      {
-        icon: <NavigationIcon />,
-        text: messages.navigation,
-        secondary: '返回/翻页大按钮、文件夹朗读、静默拼句与 4 位 PIN 锁',
-        url: '/settings/navigation'
-      },
-      {
-        icon: <VolumeUpIcon />,
-        text: {
-          id: 'settings.patient.audioStatus',
-          defaultMessage: '微信/离线与语音状态检测'
-        },
-        secondary: '核查离线可用性并试听播报音量',
-        testId: 'settings-audio-status-btn',
-        onClick: () => this.navigateWithBoardAction('tool:network')
       }
     ];
 
@@ -646,12 +583,6 @@ export class Settings extends PureComponent {
 
     const advancedLinks = [
       {
-        icon: <ScanningIcon />,
-        text: messages.scanning,
-        secondary: '扫描模式完整参数与外接开关详细配置',
-        url: '/settings/scanning'
-      },
-      {
         icon: <FullscreenIcon />,
         text: {
           id: 'settings.advanced.fullscreen',
@@ -662,31 +593,6 @@ export class Settings extends PureComponent {
         onClick: this.handleToggleFullscreen
       }
     ];
-
-    const {
-      channel,
-      alternateUrl,
-      commit,
-      hasRuntimeManifest
-    } = this.state.releaseInfo;
-    if (
-      !isCordova() &&
-      (commit || alternateUrl || channel === 'beta' || hasRuntimeManifest)
-    ) {
-      advancedLinks.push({
-        icon: <InfoOutlinedIcon />,
-        text: tuyujiaMessages.releaseTitle,
-        secondary: (
-          <FormattedMessage
-            {...(channel === 'beta'
-              ? tuyujiaMessages.betaChannel
-              : tuyujiaMessages.stableChannel)}
-          />
-        ),
-        url: RELEASE_SETTINGS_PATH
-      });
-    }
-
     advancedLinks.push(
       ...[
         ...peopleSettings,
@@ -714,41 +620,29 @@ export class Settings extends PureComponent {
       ].filter(item => legacyServicesEnabled || item.text !== messages.donate)
     );
 
-    const allSections = [
-      {
-        id: 'settings.boards',
-        sectionId: 'settings-section-boards',
-        testId: 'settings-section-boards',
-        subheader: { id: 'settings.boards', defaultMessage: '图库与图板管理' },
-        settings: boardManagementSettings
-      },
-      {
-        id: 'settings.patient',
-        sectionId: 'settings-section-patient',
-        testId: 'settings-section-patient',
-        subheader: { id: 'settings.patient', defaultMessage: '患者与语音' },
-        settings: patientSettings
-      },
-      {
-        id: 'settings.family',
-        sectionId: 'settings-section-family',
-        testId: 'settings-section-family',
-        subheader: { id: 'settings.family', defaultMessage: '家庭照护' },
-        settings: familySettings
-      },
-      {
-        id: 'settings.advanced',
-        sectionId: 'settings-section-advanced',
-        testId: 'settings-section-advanced',
-        subheader: { id: 'settings.advanced', defaultMessage: '高级设置' },
-        settings: advancedLinks
-      }
+    const section = (key, title, settings = []) => ({
+      id: 'settings.' + key,
+      sectionId: 'settings-section-' + key,
+      testId: 'settings-section-' + key,
+      subheader: {id:'settings.group.'+key, defaultMessage:title},
+      settings
+    });
+    const backup = boardManagementSettings.filter(item => item.url);
+    return this.isAdvancedView() ? [
+      section('scanner','开关与自动扫描'),
+      section('profiles','沟通档案'),
+      section('layout','打字与布局',advancedLinks.slice(0,1)),
+      section('advanced','账号、备份、诊断与更新',[...backup, {
+        icon:<InfoOutlinedIcon />, text:{id:'settings.diagnostics',defaultMessage:'设备与语音诊断'},
+        onClick:() => this.navigateWithBoardAction('tool:network')
+      },...advancedLinks.slice(1)])
+    ] : [
+      section('display','显示'),
+      section('operation','操作'),
+      section('patient','朗读与接收'),
+      section('family','家庭照护',familySettings),
+      section('boards','图板管理',boardManagementSettings.filter(item => !item.url))
     ];
-
-    if (this.isAdvancedView()) {
-      return allSections.filter(section => section.id === 'settings.advanced');
-    }
-    return allSections;
   }
 
   handleFeedbackClick = () => {
@@ -784,69 +678,12 @@ export class Settings extends PureComponent {
   };
 
   renderCategoryBar(advancedOnly) {
-    if (advancedOnly) {
-      return (
-        <nav
-          className="Settings__categoryBar"
-          aria-label="设置视图切换"
-          data-testid="settings-category-nav"
-        >
-          <Link
-            to="/settings"
-            className="Settings__categoryPill"
-            data-testid="settings-nav-all"
-          >
-            全部设置
-          </Link>
-          <span
-            className="Settings__categoryPill is-active"
-            aria-current="page"
-            data-testid="settings-nav-advanced"
-          >
-            高级设置
-          </span>
-        </nav>
-      );
-    }
-
-    return (
-      <nav
-        className="Settings__categoryBar"
-        aria-label="设置分类导航"
-        data-testid="settings-category-nav"
-      >
-        <button
-          type="button"
-          className="Settings__categoryPill"
-          onClick={() => this.handleScrollToSection('settings-section-boards')}
-        >
-          图库与图板
-        </button>
-        <button
-          type="button"
-          className="Settings__categoryPill"
-          onClick={() => this.handleScrollToSection('settings-section-patient')}
-        >
-          患者与语音
-        </button>
-        <button
-          type="button"
-          className="Settings__categoryPill"
-          onClick={() => this.handleScrollToSection('settings-section-family')}
-        >
-          家庭照护
-        </button>
-        <Link
-          to="/settings/advanced"
-          className="Settings__categoryPill Settings__categoryPill--advanced"
-          data-testid="settings-nav-advanced"
-        >
-          高级设置
-        </Link>
-      </nav>
-    );
+    return <nav className="Settings__categoryBar" data-testid="settings-category-nav" aria-label="设置分类导航">
+      {this.getSettingsSections().map(({sectionId,subheader}) =>
+        <button key={sectionId} className="Settings__categoryPill" onClick={() => this.handleScrollToSection(sectionId)}>{subheader.defaultMessage}</button>)}
+      <Link className="Settings__categoryPill" data-testid={advancedOnly ? 'settings-nav-all' : 'settings-nav-advanced'} to={advancedOnly ? '/settings' : '/settings/advanced'}>{advancedOnly ? '更多设置' : '高级设置'}</Link>
+    </nav>;
   }
-
   render() {
     const {
       location,
@@ -869,7 +706,7 @@ export class Settings extends PureComponent {
           ) : advancedOnly ? (
             '高级设置'
           ) : (
-            <FormattedMessage {...messages.settings} />
+            '更多设置'
           )
         }
         onClose={managingBoards ? closeBoardManagement : this.handleGoBack}
@@ -883,6 +720,9 @@ export class Settings extends PureComponent {
             {isSettingsLocation &&
               !isDownloadingLang &&
               this.renderCategoryBar(advancedOnly)}
+
+            {!advancedOnly && <Button color="primary" data-testid="settings-audio-status-btn"
+              onClick={() => this.navigateWithBoardAction('tool:network')}>没声音？试听排查</Button>}
 
             {(isDownloadingLang && (
               <div className="Settings__spinner-container">
@@ -902,17 +742,31 @@ export class Settings extends PureComponent {
                     testId={testId}
                     key={id || index}
                   >
-                    {id === 'settings.patient' && (
-                      <div className="Settings__patientExtras">
-                        <ReceiverSettings />
-                        <div className="Settings__methodPrefsWrap">
-                          <CommunicationMethodPreferencesSection />
-                        </div>
-                      </div>
-                    )}
+
+                    {id !== 'settings.advanced' && <SettingsPreview kind={id.split('.')[1]} delay={this.props.scannerSettings?.delay} />}
+                    {id === 'settings.display' && <Display embedded history={this.props.history} />}
+                    {id === 'settings.operation' && <>
+                      <DeviceSettings />
+                      <Navigation embedded history={this.props.history} />
+                      <CommunicationMethodPreferencesSection view="methods" />
+                    </>}
+                    {id === 'settings.patient' && <>
+                      <Speech embedded history={this.props.history} />
+                      <ReceiverSettings />
+                      <ReadingPreferences boards={this.props.boards} intl={this.props.intl} />
+                    </>}
+                    {id === 'settings.scanner' && this.renderAdvancedInlineControls(true)}
+                    {id === 'settings.profiles' && <CommunicationMethodPreferencesSection view="profiles"
+                      onPreferencesChange={(_, {switchedProfile, reset}) => {
+                        if (switchedProfile || reset) {
+                          this.props.cancelSpeech?.();
+                          this.props.deactivateScanner?.();
+                          if (switchedProfile) updateCommunicationMethodPreferences({inputMode:'direct'});
+                        }
+                      }} />}
+                    {id === 'settings.layout' && this.renderAdvancedInlineControls(false)}
+                    {id === 'settings.advanced' && <ReleaseChannelSettings embedded history={this.props.history} />}
                     {id === 'settings.family' && <EmergencyCustomSlotSettings />}
-                    {id === 'settings.advanced' &&
-                      this.renderAdvancedInlineControls()}
                   </SettingsSection>
                 )
               )}

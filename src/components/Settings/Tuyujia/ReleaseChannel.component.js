@@ -1,3 +1,4 @@
+import InlineSettings from '../InlineSettings';
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage } from 'react-intl';
@@ -86,7 +87,7 @@ function useReleaseChannelState() {
   return { release, hasUpdate };
 }
 
-export default function ReleaseChannelSettings({ history, onRefresh }) {
+export default function ReleaseChannelSettings({ history, onRefresh, embedded }) {
   const { release, hasUpdate } = useReleaseChannelState();
   const { channel, alternateUrl } = release;
   const isBeta = channel === 'beta';
@@ -114,7 +115,7 @@ export default function ReleaseChannelSettings({ history, onRefresh }) {
   }
 
   return (
-    <FullScreenDialog
+    <SettingsFrame embedded={embedded}
       open
       title={<FormattedMessage {...messages.releaseTitle} />}
       onClose={() => history.replace('/settings')}
@@ -138,6 +139,10 @@ export default function ReleaseChannelSettings({ history, onRefresh }) {
           </>
         )}
         <div className="TuyujiaSettings__releaseUpdate" aria-live="polite">
+          {embedded && release.commit && <span>当前版本 {release.commit.slice(0,7)}</span>}
+          {embedded && !(hasUpdate || hasWaitingUpdate) && (
+            <Button color="primary" onClick={handleRefresh} disabled={busy}>检查更新</Button>
+          )}
           {(hasUpdate || hasWaitingUpdate) && (
             <Button color="primary" onClick={handleRefresh} disabled={busy}>
               <FormattedMessage {...messages.releaseRefresh} />
@@ -146,7 +151,7 @@ export default function ReleaseChannelSettings({ history, onRefresh }) {
           {UPDATE_STATUS_MESSAGES[updateStatus]}
         </div>
       </Paper>
-    </FullScreenDialog>
+    </SettingsFrame>
   );
 }
 
@@ -156,3 +161,7 @@ ReleaseChannelSettings.propTypes = {
 };
 
 ReleaseChannelSettings.defaultProps = { onRefresh: checkForServiceWorkerUpdate };
+
+function SettingsFrame({embedded, ...props}) {
+  return embedded ? <InlineSettings {...props} /> : <FullScreenDialog {...props} />;
+}

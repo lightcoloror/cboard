@@ -1,66 +1,14 @@
 import SyncButton from '../Communicator/CommunicatorToolbar/SyncButton/SyncButton';
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { UPDATE_STATUS_MESSAGES } from '../Settings/Tuyujia/releaseChannel';
+
 import BoardMotionDialog from './BoardMotionDialog';
 import { DEFAULT_BOARD_ACCESSIBILITY } from './boardAccessibility';
-import BoardAccessibilitySettings from './BoardAccessibilitySettings';
+
 import { Link } from 'react-router-dom';
 import ExpressImeIcon from './ExpressImeIcons';
 import { handleDialogInput } from './externalInputGuard';
 import CueGuidedFinderDialog from './CommunicationSupport/CueGuidedFinderDialog.component';
-import {
-  DEFAULT_COMMUNICATION_PREFERENCES,
-  updateCommunicationPreferences
-} from '../../common/communicationSupport/communicationPreferences';
-import {
-  loadCommunicationPreferences,
-  saveCommunicationPreferences
-} from '../../common/communicationSupport/localData';
-import {
-  loadReceiverPreferences,
-  RECEIVER_LANGUAGE_OPTIONS,
-  RECEIVER_PREFERENCES_CHANGED_EVENT,
-  updateReceiverPreferences
-} from '../../common/communicationSupport/receiverPreferences';
-import {
-  buildEmergencyCustomPhrase,
-  EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT,
-  EMERGENCY_CUSTOM_SLOT_MAX_LENGTH,
-  EMERGENCY_CUSTOM_SLOT_PRESETS,
-  loadEmergencyCustomSlot,
-  saveEmergencyCustomSlot
-} from '../../common/communicationSupport/emergencyCommunication';
-
-const DRAWER_FONT_OPTIONS = [
-  { value: 'normal', label: '正常' },
-  { value: 'large', label: '大' },
-  { value: 'extra-large', label: '超大' }
-];
-
-const DRAWER_SPEECH_RATE_OPTIONS = [
-  { value: 0.7, label: '慢速' },
-  { value: 1, label: '正常' },
-  { value: 1.3, label: '快速' }
-];
-
-const DRAWER_EMERGENCY_MODES = [
-  { value: 'home', label: '居家' },
-  { value: 'hospital', label: '医院' },
-  { value: 'custom', label: '自定义' }
-];
-
-/**
- * Three-layer "☰ 更多与设置" Side Drawer + Secondary Tool Modal.
- * - Block 1 (常用设置): High-frequency patient controls only (guide, sentence tools,
- *   high contrast, font size, speech rate, anti-shake/one-hand/keep-awake,
- *   recognition language, emergency slot #9).
- * - Block 2 (更多设置 ›): Collapsed card entry to /settings.
- * - Block 3 (高级设置 ›): Collapsed card entry to /settings/advanced.
- * Low-frequency board/print/scanner/edit/account settings live in /settings.
- * Zero engineering issue codes in any visible label or aria-label.
- */
-
 export default function BoardMenuDrawer({
   signedIn,
   quickUnlock,
@@ -104,15 +52,8 @@ export default function BoardMenuDrawer({
 }) {
   const [activeTool, setActiveTool] = useState(initialTool || null);
   const pictureFinderOpen = ['finder', 'cues', 'search'].includes(activeTool);
-  const [localPrefs, setLocalPrefs] = useState(loadCommunicationPreferences);
-  const [receiverPrefs, setReceiverPrefs] = useState(loadReceiverPreferences);
-  const [emergencySlot, setEmergencySlot] = useState(loadEmergencyCustomSlot);
-  const [emergencyDraft, setEmergencyDraft] = useState(
-    () => loadEmergencyCustomSlot().customText
-  );
-  const [emergencyNotice, setEmergencyNotice] = useState('');
   const lastTool = useRef(null);
-  const version = process.env.REACT_APP_RELEASE_COMMIT?.slice(0, 7);
+
 
   useEffect(() => {
     if (open && initialTool) {
@@ -126,88 +67,10 @@ export default function BoardMenuDrawer({
     if (activeTool) lastTool.current = activeTool;
   }, [activeTool]);
 
-  useEffect(() => {
-    const syncReceiver = event => {
-      setReceiverPrefs(event?.detail || loadReceiverPreferences());
-    };
-    const syncEmergency = event => {
-      const next = event?.detail || loadEmergencyCustomSlot();
-      setEmergencySlot(next);
-      setEmergencyDraft(next.customText || '');
-    };
-    window.addEventListener(RECEIVER_PREFERENCES_CHANGED_EVENT, syncReceiver);
-    window.addEventListener(EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT, syncEmergency);
-    return () => {
-      window.removeEventListener(
-        RECEIVER_PREFERENCES_CHANGED_EVENT,
-        syncReceiver
-      );
-      window.removeEventListener(
-        EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT,
-        syncEmergency
-      );
-    };
-  }, []);
-
-  const effectivePrefs =
-    preferences || localPrefs || DEFAULT_COMMUNICATION_PREFERENCES;
   const visibleTool = activeTool || lastTool.current;
   const { leftHanded } = accessibility;
   const handClass = leftHanded ? ' ExpressImeMenu--leftHanded' : '';
   const darkClass = isDark ? ' is-dark' : '';
-  const activeEmergencyPhrase = buildEmergencyCustomPhrase(emergencySlot);
-
-  function patchPreferences(changes) {
-    const next = updateCommunicationPreferences(effectivePrefs, changes);
-    if (onPreferencesChange) {
-      onPreferencesChange(next);
-    } else {
-      try {
-        setLocalPrefs(saveCommunicationPreferences(next));
-      } catch (_) {}
-    }
-  }
-
-  function handleSelectReceiverLanguage(langValue) {
-    const saved = updateReceiverPreferences({ recognitionLanguage: langValue });
-    setReceiverPrefs(saved.preferences);
-  }
-
-  function handleEmergencyModeChange(mode) {
-    const result = saveEmergencyCustomSlot({
-      ...emergencySlot,
-      mode,
-      customText: emergencyDraft
-    });
-    setEmergencySlot(result.slot);
-    setEmergencyDraft(result.slot.customText);
-    setEmergencyNotice(
-      result.ok
-        ? mode === 'custom'
-          ? ''
-          : `第 9 格已设为「${buildEmergencyCustomPhrase(result.slot).label}」`
-        : '偏好未保存，请重试'
-    );
-  }
-
-  function handleEmergencyCustomSubmit(event) {
-    event.preventDefault();
-    const trimmed = String(emergencyDraft || '').trim();
-    const result = saveEmergencyCustomSlot({
-      mode: 'custom',
-      customText: trimmed
-    });
-    setEmergencySlot(result.slot);
-    setEmergencyDraft(result.slot.customText);
-    setEmergencyNotice(
-      result.ok
-        ? trimmed
-          ? '已保存自定义紧急短句'
-          : '自定义短句为空，当前回退居家预设'
-        : '偏好未保存，请重试'
-    );
-  }
-
   function closeAll() {
     setActiveTool(null);
     onClose();
@@ -313,14 +176,16 @@ export default function BoardMenuDrawer({
               >
                 <span className="ExpressImeDrawerRow__lead">
                   <ExpressImeIcon kind="inbox" size={20} />
-                  <span>待恢复草稿箱</span>
+                  <span>继续上次表达</span>
                 </span>
                 <small>查看未完成句</small>
               </button>
             )}
 
             <div data-testid="drawer-common-settings">
-              <h3>常用设置</h3>
+              <button type="button" className="ExpressImeDrawerRow" data-testid="drawer-picture-finder-btn" onClick={() => setActiveTool('finder')}>
+                <span className="ExpressImeDrawerRow__lead"><ExpressImeIcon kind="search" size={20} />找图</span>
+              </button>
             </div>
             <button
               type="button"
@@ -376,209 +241,6 @@ export default function BoardMenuDrawer({
               </small>
             </button>
 
-            <div
-              className="ExpressImeDrawerCard"
-              data-testid="drawer-font-size"
-            >
-              <div className="ExpressImeDrawerCard__head">
-                <ExpressImeIcon kind="allCards" size={18} />
-                <span>字体大小</span>
-              </div>
-              <div
-                className="ExpressImeDrawerSegGroup"
-                role="group"
-                aria-label="字体大小"
-              >
-                {DRAWER_FONT_OPTIONS.map(option => {
-                  const active =
-                    (effectivePrefs.fontSize || 'normal') === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={
-                        active
-                          ? 'ExpressImeDrawerSegBtn is-active'
-                          : 'ExpressImeDrawerSegBtn'
-                      }
-                      aria-pressed={active}
-                      onClick={() =>
-                        patchPreferences({ fontSize: option.value })
-                      }
-                    >
-                      <ExpressImeIcon
-                        kind={active ? 'check' : 'allCards'}
-                        size={16}
-                      />
-                      <span>{option.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div
-              className="ExpressImeDrawerCard"
-              data-testid="drawer-speech-rate"
-            >
-              <div className="ExpressImeDrawerCard__head">
-                <ExpressImeIcon kind="speak" size={18} />
-                <span>朗读语速</span>
-              </div>
-              <div
-                className="ExpressImeDrawerSegGroup"
-                role="group"
-                aria-label="朗读语速"
-              >
-                {DRAWER_SPEECH_RATE_OPTIONS.map(option => {
-                  const active =
-                    Number(effectivePrefs.speechRate ?? 1) === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={
-                        active
-                          ? 'ExpressImeDrawerSegBtn is-active'
-                          : 'ExpressImeDrawerSegBtn'
-                      }
-                      aria-pressed={active}
-                      onClick={() =>
-                        patchPreferences({ speechRate: option.value })
-                      }
-                    >
-                      <ExpressImeIcon
-                        kind={active ? 'check' : 'speak'}
-                        size={16}
-                      />
-                      <span>{option.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <BoardAccessibilitySettings
-              accessibility={accessibility}
-              onAccessibilityChange={onAccessibilityChange}
-            />
-
-            <div
-              className="ExpressImeDrawerCard"
-              data-testid="drawer-receiver-language"
-            >
-              <div className="ExpressImeDrawerCard__head">
-                <ExpressImeIcon kind="receiveCompact" size={18} />
-                <span>默认语音识别语言</span>
-              </div>
-              <div
-                className="ExpressImeDrawerSegGroup"
-                role="group"
-                aria-label="默认语音识别语言"
-              >
-                {RECEIVER_LANGUAGE_OPTIONS.map(option => {
-                  const active =
-                    receiverPrefs.recognitionLanguage === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={
-                        active
-                          ? 'ExpressImeDrawerSegBtn is-active'
-                          : 'ExpressImeDrawerSegBtn'
-                      }
-                      aria-pressed={active}
-                      onClick={() => handleSelectReceiverLanguage(option.value)}
-                    >
-                      <ExpressImeIcon
-                        kind={active ? 'check' : 'receiveCompact'}
-                        size={16}
-                      />
-                      <span>{option.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div
-              className="ExpressImeDrawerCard"
-              data-testid="drawer-emergency-slot"
-            >
-              <div className="ExpressImeDrawerCard__head">
-                <ExpressImeIcon kind="sosBell" size={18} />
-                <span>紧急求助第 9 格</span>
-              </div>
-              <small className="ExpressImeDrawerCard__sub">
-                当前：「{activeEmergencyPhrase.label}」
-              </small>
-              <div
-                className="ExpressImeDrawerSegGroup"
-                role="group"
-                aria-label="紧急求助第 9 格"
-              >
-                {DRAWER_EMERGENCY_MODES.map(option => {
-                  const active = emergencySlot.mode === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={
-                        active
-                          ? 'ExpressImeDrawerSegBtn is-active'
-                          : 'ExpressImeDrawerSegBtn'
-                      }
-                      aria-pressed={active}
-                      title={
-                        EMERGENCY_CUSTOM_SLOT_PRESETS[option.value]?.text ||
-                        '家属自定义紧急短句'
-                      }
-                      onClick={() => handleEmergencyModeChange(option.value)}
-                    >
-                      <ExpressImeIcon
-                        kind={active ? 'check' : 'sosBell'}
-                        size={16}
-                      />
-                      <span>{option.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {emergencySlot.mode === 'custom' && (
-                <form
-                  className="ExpressImeDrawerCustomForm"
-                  onSubmit={handleEmergencyCustomSubmit}
-                >
-                  <input
-                    type="text"
-                    className="ExpressImeDrawerCustomInput"
-                    aria-label="自定义紧急求助短句"
-                    placeholder="例如：我有低血糖，请给我糖"
-                    maxLength={EMERGENCY_CUSTOM_SLOT_MAX_LENGTH}
-                    value={emergencyDraft}
-                    onChange={event => {
-                      setEmergencyDraft(event.target.value);
-                      setEmergencyNotice('');
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    className="ExpressImeDrawerSegBtn is-active"
-                  >
-                    <ExpressImeIcon kind="check" size={16} />
-                    <span>保存</span>
-                  </button>
-                </form>
-              )}
-              {emergencyNotice && (
-                <div className="ExpressImeHintLine" role="status">
-                  <ExpressImeIcon kind="info" size={16} />
-                  <span>{emergencyNotice}</span>
-                </div>
-              )}
-            </div>
-
             {!demoMode && (
               <div
                 className="ExpressImeDrawer__navCards"
@@ -615,7 +277,7 @@ export default function BoardMenuDrawer({
                     <ExpressImeIcon kind="sliders" size={20} />
                     <span className="ExpressImeDrawerRow__text">
                       <span>高级设置</span>
-                      <small>实时打字、暗黑模式、扫描与网格</small>
+                      <small>{hasWaitingUpdate ? '有新版' : '扫描、档案、备份与更新'}</small>
                     </span>
                   </span>
                   <span
@@ -628,35 +290,6 @@ export default function BoardMenuDrawer({
               </div>
             )}
 
-            <footer
-              className={
-                highContrast
-                  ? 'ExpressImeDrawer__release CommunicationSupportHighContrast'
-                  : 'ExpressImeDrawer__release'
-              }
-            >
-              <div>{version ? `当前版本 ${version}` : '当前版本未知'}</div>
-              <button
-                type="button"
-                className="ExpressImeModalBtn ExpressImeDrawer__safeUpdate"
-                onClick={onSafeUpdate}
-                disabled={updateInProgress}
-              >
-                <ExpressImeIcon kind="refresh" size={20} />
-                <span>{hasWaitingUpdate ? '立即切新版' : '检查更新'}</span>
-              </button>
-              <div className="ExpressImeHintLine" role="status">
-                <ExpressImeIcon
-                  kind={
-                    updateStatus === 'error' || updateStatus === 'offline'
-                      ? 'warn'
-                      : 'info'
-                  }
-                  size={18}
-                />
-                <span>{UPDATE_STATUS_MESSAGES[updateStatus]}</span>
-              </div>
-            </footer>
           </div>
           <button
             type="button"

@@ -538,3 +538,23 @@
   border-color: #49b098;
   color: #e4fbf4;
 }
+
+.SettingsPreview { display: block; margin: auto; color: #148572; }
+@keyframes settingZoom { 0%,100% {transform:scale(.7)} 50% {transform:scale(1)} }
+@keyframes settingSlide { from {transform:translateX(-62px)} 70%,100% {transform:none} }
+@keyframes settingRead { from {stroke-dashoffset:80} 80%,100% {stroke-dashoffset:0} }
+@keyframes settingScan { to {transform:translateX(124px)} }
+@keyframes settingProfile { 50%,100% {transform:translateX(77px)} }
+@media (prefers-reduced-motion:no-preference) {
+  .PreviewZoom { transform-origin:center; transform-box:fill-box; animation:settingZoom 4s ease-in-out 2; }
+  .PreviewTouch, .PreviewMove { animation:settingSlide 3s ease-in-out 2; }
+  .PreviewRead { stroke-dasharray:80; animation:settingRead 3s linear 2; }
+  .PreviewScan { animation:settingScan var(--scan-cycle) steps(4,end) 2; }
+  .PreviewProfile { animation:settingProfile 4s steps(1,end) 2; }
+}
+.Settings__inline { padding: 8px; overflow-wrap: anywhere; }
+.Settings__inline .MuiListItem-container { display:flex; align-items:center; flex-wrap:wrap; }
+.Settings__inline .MuiListItem-secondaryAction { flex:1 1 12em; padding-right:12px; }
+.Settings__inline .MuiListItemSecondaryAction-root { position:static; transform:none; margin:8px; }
+.Settings__inline .MuiListItemText-root { min-width:0; }
+.Settings__section .MuiListSubheader-root { white-space:normal; line-height:1.5; padding-block:12px; }

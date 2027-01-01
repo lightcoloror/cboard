@@ -1,4 +1,4 @@
-import { DeviceSettings } from '../../Board/BoardAccessibilitySettings';
+import InlineSettings from '../InlineSettings';
 import React from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage } from 'react-intl';
@@ -71,7 +71,10 @@ class Display extends React.Component {
     const {
       target: { value }
     } = event;
-    this.setState({ [displaySetting]: value });
+    const patch = { [displaySetting]: value };
+    if (displaySetting === 'fontSize' && this.state.followFont !== false) patch.uiSize = value;
+    if (displaySetting === 'uiSize') patch.followFont = false;
+    this.setState(patch);
   }
 
   renderFontFamilySelect() {
@@ -163,21 +166,26 @@ class Display extends React.Component {
   }
 
   render() {
-    const { onClose } = this.props;
+    const { onClose, embedded } = this.props;
     return (
-      <FullScreenDialog
+      <SettingsFrame embedded={embedded}
         open
         title={<FormattedMessage {...messages.display} />}
         onClose={onClose}
         onSubmit={this.onSubmit.bind(this)}
       >
         <Paper className="Display">
-          <DeviceSettings />
+
           <List>
+            <ListItem>
+              <ListItemText primary="图卡大小跟随字号" secondary="也可以单独调整图卡大小" />
+              <Switch checked={this.state.followFont !== false}
+                onChange={(_, followFont) => this.setState({ followFont, ...(followFont ? {uiSize:this.state.fontSize} : {}) })} />
+            </ListItem>
             <ListItem>
               <ListItemText
                 className="Display__ListItemText"
-                primary={<FormattedMessage {...messages.uiSize} />}
+                primary="图卡大小"
                 secondary={<FormattedMessage {...messages.uiSizeSecondary} />}
               />
               <ListItemSecondaryAction className="Display__Options">
@@ -208,24 +216,7 @@ class Display extends React.Component {
                 {this.renderSelect('fontSize')}
               </ListItemSecondaryAction>
             </ListItem>
-            <Divider />
-            <ListItem>
-              <ListItemText
-                className="Display__ListItemText"
-                primary={<FormattedMessage {...messages.outputHide} />}
-                secondary={
-                  <FormattedMessage {...messages.outputHideSecondary} />
-                }
-              />
-              <ListItemSecondaryAction>
-                <Switch
-                  checked={this.state.hideOutputActive}
-                  onChange={this.toggleHideOutput}
-                  value="active"
-                  color="secondary"
-                />
-              </ListItemSecondaryAction>
-            </ListItem>
+
             <Divider />
             <ListItem>
               <ListItemText
@@ -261,27 +252,10 @@ class Display extends React.Component {
                 {this.renderSelect('labelPosition')}
               </ListItemSecondaryAction>
             </ListItem>
-            <Divider />
-            <ListItem>
-              <ListItemText
-                className="Display__ListItemText"
-                primary={<FormattedMessage {...messages.darkTheme} />}
-                secondary={
-                  <FormattedMessage {...messages.darkThemeSecondary} />
-                }
-              />
-              <ListItemSecondaryAction className="Display__Options">
-                <Switch
-                  checked={this.state.darkThemeActive}
-                  onChange={this.toggleDarkTheme}
-                  value="active"
-                  color="secondary"
-                />
-              </ListItemSecondaryAction>
-            </ListItem>
+
           </List>
         </Paper>
-      </FullScreenDialog>
+      </SettingsFrame>
     );
   }
 }
@@ -289,3 +263,7 @@ class Display extends React.Component {
 Display.propTypes = propTypes;
 
 export default Display;
+
+function SettingsFrame({embedded, ...props}) {
+  return embedded ? <InlineSettings {...props} /> : <FullScreenDialog {...props} />;
+}

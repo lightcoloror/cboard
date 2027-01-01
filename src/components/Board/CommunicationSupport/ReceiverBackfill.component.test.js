@@ -59,7 +59,7 @@ test('real matching queues grapefruit and a confirmed image updates the current 
       expect.objectContaining({ tokens: ['葡萄柚'] }),
       false
     );
-    expect(wrapper.text()).toContain('图片匹配：0/1');
+    expect(wrapper.find('.ReceiverCards img')).toHaveLength(0);
     const gap = repo.loadMissingTokens()[0];
     repo.reviewMissingToken(gap.id, {
       status: 'suggested',
@@ -70,7 +70,7 @@ test('real matching queues grapefruit and a confirmed image updates the current 
       wrapper.setProps({ missingTokenRecords: repo.loadMissingTokens() });
     });
     wrapper.update();
-    expect(wrapper.text()).toContain('图片匹配：0/1');
+    expect(wrapper.find('.ReceiverCards img')).toHaveLength(0);
     repo.reviewMissingToken(gap.id, {
       status: 'resolved',
       resolvedPictogram: candidate,
@@ -82,7 +82,7 @@ test('real matching queues grapefruit and a confirmed image updates the current 
       wrapper.setProps({ missingTokenRecords: repo.loadMissingTokens() });
     });
     wrapper.update();
-    expect(wrapper.text()).toContain('图片匹配：1/1');
+    expect(wrapper.find('.ReceiverCards img')).toHaveLength(1);
     expect(
       wrapper.find('img').someWhere(n => n.prop('src') === candidate.image)
     ).toBe(true);

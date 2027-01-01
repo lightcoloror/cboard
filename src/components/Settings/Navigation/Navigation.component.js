@@ -1,3 +1,4 @@
+import InlineSettings from '../InlineSettings';
 import React from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage, injectIntl, intlShape } from 'react-intl';
@@ -151,10 +152,10 @@ class Navigation extends React.Component {
   }
 
   render() {
-    const { onClose } = this.props;
+    const { onClose, embedded } = this.props;
     return (
       <div className="Navigation">
-        <FullScreenDialog
+        <SettingsFrame embedded={embedded}
           open
           title={<FormattedMessage {...messages.navigation} />}
           onClose={onClose}
@@ -360,27 +361,10 @@ class Navigation extends React.Component {
               </ListItem>
               <Divider />
               <ResetToursItem />
-              <Divider />
-              <ListItem>
-                <ListItemText
-                  className="Display__ListItemText"
-                  primary={<FormattedMessage {...messages.showLiveMode} />}
-                  secondary={
-                    <FormattedMessage {...messages.showLiveModeSecondary} />
-                  }
-                />
-                <ListItemSecondaryAction>
-                  <Switch
-                    checked={this.state.liveMode || false}
-                    onChange={this.toggleLiveMode}
-                    value="active"
-                    color="secondary"
-                  />
-                </ListItemSecondaryAction>
-              </ListItem>
+
             </List>
           </Paper>
-        </FullScreenDialog>
+        </SettingsFrame>
       </div>
     );
   }
@@ -389,3 +373,7 @@ class Navigation extends React.Component {
 Navigation.propTypes = propTypes;
 
 export default injectIntl(Navigation);
+
+function SettingsFrame({embedded, ...props}) {
+  return embedded ? <InlineSettings {...props} /> : <FullScreenDialog {...props} />;
+}

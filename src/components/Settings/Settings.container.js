@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import { cancelSpeech } from '../../providers/SpeechProvider/SpeechProvider.actions';
 import { connect } from 'react-redux';
 import { PropTypes } from 'prop-types';
 
@@ -51,6 +52,7 @@ const mapStateToProps = state => {
   const activeBoard =
     boards.find(board => board && board.id === activeBoardId) || null;
   return {
+    boards,
     isLogged: isLogged(state),
     user: getUser(state),
     isSettingsTourEnabled: state.app.liveHelp.isSettingsTourEnabled,
@@ -69,6 +71,7 @@ const mapStateToProps = state => {
 };
 
 const mapDispatchToProps = {
+  cancelSpeech,
   logout,
   disableTour,
   updateDisplaySettings,

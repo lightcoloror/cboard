@@ -2159,7 +2159,7 @@
 }
 
 .ExpressImeDrawer {
-  width: min(352px, 80vw);
+  width: min(360px, 80vw);
   max-width: 360px;
   height: 100%;
   background: #ffffff;
@@ -2181,7 +2181,7 @@
   border: 0;
   padding: 0;
   margin: 0;
-  background: rgba(15, 23, 42, 0.22);
+  background: rgba(15, 23, 42, 0.20);
   cursor: pointer;
 }
 
@@ -3422,3 +3422,31 @@ button.Board__releaseTarget .TileShape::before {
 .is-dark .ExpressImeSheetItem small {
   color: #b4c8c3;
 }
+
+.ExpressImeDrawer > *, .ExpressImeDrawerRow { flex-shrink: 0; }
+.ExpressImeDrawer__head, .ExpressImeDrawerRow { flex-wrap: wrap; height: auto; }
+.ExpressImeDrawerRow__lead { flex: 1 1 9em; }
+.ExpressImeDrawerRow svg { flex: none; }
+.ExpressImeDrawerRow span, .ExpressImeDrawerRow small {
+  min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.45;
+}
+.ExpressImeDrawer__navCards { margin-top: auto; }
+
+@keyframes tyjNoticeOut { to {opacity:0; transform:translateY(-10px)} }
+.Board__toast[data-leaving="true"] { animation: tyjNoticeOut 280ms ease forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .Board__toast, .App__offlineReadyBanner { transform: none !important; }
+}
+
+.ReceiverCards .Symbol { width:100%; height:auto; max-width:100%; }
+.ReceiverCards .Symbol__image { width:100%; height:auto; aspect-ratio:1; object-fit:contain; }
+
+.DraftNotice {
+  position:fixed; inset: 72px 8px auto; z-index: 1100;
+  max-width: 540px; margin:auto; border-radius: 18px; background:white;
+  box-shadow:0 6px 30px #0f352f33; max-height:50vh; overflow:auto;
+}
+.DraftNotice .ExpressImeModalBtns { display:flex; flex-wrap:wrap; }
+.DraftNotice .ExpressImeModalBtn { flex:1 1 auto; min-height:48px; }
+.DraftNotice[data-leaving="true"] { animation:tyjNoticeOut 280ms ease forwards; }
+.DraftNotice[data-paused="true"] .ExpressImeDraftContinue__progress { animation-play-state:paused; }

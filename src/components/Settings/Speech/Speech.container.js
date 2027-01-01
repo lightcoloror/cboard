@@ -53,10 +53,13 @@ export class SpeechContainer extends Component {
     anchorEl: undefined
   };
 
+  componentWillUnmount() {
+    this.speakSample.cancel();
+  }
+
   speakSample = debounce(() => {
-    const { cancelSpeech, intl, speak } = this.props;
+    const { intl, speak } = this.props;
     const text = intl.formatMessage(messages.sampleSentence);
-    cancelSpeech();
     speak(text);
   }, 500);
 
@@ -206,7 +209,7 @@ export class SpeechContainer extends Component {
     const elevenLabsSettings = this.getElevenLabsSettings();
 
     return (
-      <Speech
+      <Speech embedded={this.props.embedded}
         {...this.state}
         cloudFallbackSetting={this.props.cloudSpeechAccountId ? (
           <div style={{ padding: 16 }}>
