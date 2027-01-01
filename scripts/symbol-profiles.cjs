@@ -12,7 +12,7 @@ const finalReviews = require('./symbol-final-reviews.json');
 const evidence = require(base + 'reviewedCardEvidence.json');
 const backgroundEdits = require('./symbol-background-edits.json');
 const vocabulary = require(base + 'mulberryVocabulary.json');
-const indexReview = require(base + 'mulberryIndexReview.json');
+const { mulberrySearchRule } = require(base + 'mulberrySearchRules.cjs');
 const direct = require(base + 'directCardEnglish.json');
 const updates = require(base + 'reviewedPictureUpdates.json');
 const semanticPictograms = require(base + 'semanticPictograms.json');
@@ -65,6 +65,7 @@ const retained = {
   'tuyujia/dont-want.svg': ['不要', 'do not want', 'core'],
   'tuyujia/clinic/clinic-dont-understand.svg': ['听不懂', 'do not understand', 'repair'],
   'tuyujia/fill-up.svg': ['装满', 'fill up', 'actions'],
+  'tuyujia/fill-up.png': ['装满', 'fill up', 'actions'],
   'tuyujia/hold-phone.svg': ['拿手机', 'hold a mobile phone', 'actions']
 };
 
@@ -198,7 +199,7 @@ function buildProfiles() {
     const isIndex = boardId === 'mulberry-index';
     const file = image.split('/').pop();
     const rule = asset.library === 'mulberry' ? vocabulary.entries[file] : null;
-    const indexRule = isIndex ? { ...rule, ...indexReview[file] } : null;
+    const indexRule = isIndex ? mulberrySearchRule(file) : null;
     const source = image === '/symbols/tuyujia/fill-up.svg'
       ? getPictogramAttribution({ image: '/symbols/tuyujia/fill-up.png' })
       : getPictogramAttribution({ ...tile, id: image.split('/').pop(),
@@ -214,13 +215,13 @@ function buildProfiles() {
       ...checked, source, category,
       zh: checked.zh || tile.label || indexRule?.zh || hint.label || zh[labelKey],
       en: checked.en || tile.english || direct[tile.label] || indexRule?.en || en[labelKey],
-      zhSynonyms: (isIndex && indexReview[file]?.synonymsZh) ||
+      zhSynonyms: (isIndex && indexRule?.synonymsZh) ||
         [...synonymList(tile.communicationSynonyms), ...(hint.synonyms || []),
           ...(indexRule?.synonymsZh || []), ...(updates[id]?.terms || []), ...(checked.zhSynonyms || [])],
       relatedTerms: [...synonymList(tile.communicationRelatedTerms), ...(hint.relatedTerms || []),
         ...(indexRule?.relatedTerms || [])],
       excludeTokens: [...synonymList(tile.communicationExcludeTokens),
-        ...(rule?.excludeQueries || []), ...(hint.excludeTokens || []), ...(checked.excludeTokens || [])]
+        ...((indexRule || rule)?.excludeQueries || []), ...(hint.excludeTokens || []), ...(checked.excludeTokens || [])]
     });
     if (!/[\u3400-\u9fff0-9]/.test(record.labels.zh) || !/[a-z]/i.test(record.labels.en) ||
         !source || !record.category) throw new Error('Missing metadata: ' + image + JSON.stringify(record.labels));

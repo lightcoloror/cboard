@@ -171,16 +171,18 @@
   "/symbols/tuyujia/want.svg": {
     "zh": "要",
     "en": "want",
-    "visualDescription": "上方琥珀色圆球，两条绿色箭头指向下方两只向内张开承接的手掌。",
+    "visualDescription": "人物托起双掌，弯箭头把注意力引向红苹果。",
     "category": "core",
-    "sha256": "fce2198c5a4f0d6c3b75eee2b308f8fea556c05879ef55f6cb37b0f0df897f94"
+    "sha256": "7ff1123cadd12624e4abbf0b84350f721d8e167e8d6e1e1b7d8337dc9ea44a31",
+    "visualReview": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md"
   },
   "/symbols/tuyujia/decline.svg": {
     "zh": "不要",
     "en": "do not want",
-    "visualDescription": "人物转头并举掌拒绝，手掌右侧有杯子。",
+    "visualDescription": "人物扭头举掌拒绝，右上角红圆内为白色叉号。",
     "category": "core",
-    "sha256": "5dad29d207afe53bf2e52c37835cc592292e3a7004cd1a88fe75a7de686313b8"
+    "sha256": "bf0647e929f84a0c6c7b0fa3cadf2aeee9b989b5b5b81529b5d51885e2ce137c",
+    "visualReview": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md"
   },
   "/symbols/tuyujia/dont-want.svg": {
     "zh": "不要",
@@ -220,9 +222,10 @@
   "/symbols/tuyujia/find.svg": {
     "zh": "找",
     "en": "to find",
-    "visualDescription": "蓝色手柄放大镜镜片内有向右注视的眼睛，向右发散虚线寻物视线指向星芒目标，无向下拾取手势。",
+    "visualDescription": "抽屉半开，放大镜沿虚线寻找，问号表示仍在寻找。",
     "category": "actions",
-    "sha256": "e60bdadfa3b048eac02d5979dfbc117876d1a7f056f412f6032b062a8d819400"
+    "sha256": "373dba8a5a65e6ebb8fe4e3ce4df8c3a7903f4ee6c68be86dc31d0a549f8142a",
+    "visualReview": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md"
   },
   "/symbols/tuyujia/back-ache.svg": {
     "zh": "腰背痛",
@@ -328,5 +331,26 @@
     "visualDescription": "倒悬透明淡蓝输液袋挂在短杆上，经滴壶软管通向手背固定贴，透明背景。",
     "category": "medical",
     "sha256": "ddff41b418c07817a7fb573843eac0628a30c6fbd1c42d4b2fb8a85c89473308"
+  },
+  "/symbols/tuyujia/cant-speak.svg": {
+    "visualDescription": "皱眉张口的侧脸旁有红叉对话气泡。",
+    "sha256": "047fc6139a740aa1c44a9a6fe4dd5728f0d966389cb5782244d22b16b108823d",
+    "visualReview": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md"
+  },
+  "/symbols/tuyujia/fill-up-static.svg": {
+    "zh": "装满",
+    "en": "fill up",
+    "visualDescription": "带把手的水壶往杯内倾倒，液面及标记指向满位。",
+    "category": "actions",
+    "sha256": "2c01e03d893c02fa66f8e424bb1d40019f3107a3bf9316d4b9ba35108444c883",
+    "visualReview": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md",
+    "zhSynonyms": [
+      "加满",
+      "倒满"
+    ],
+    "excludeTokens": [
+      "倒空",
+      "喝水"
+    ]
   }
 }

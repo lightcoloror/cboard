@@ -1,3 +1,5 @@
+import { reviewedTerms as reviewedMulberryTerms } from './mulberrySearchRules.cjs';
+
 const CBOARD_COMMUNICATION_CONCEPT_PROFILES = {
   'symbol.descriptivePosition.open': {
     label: '敞开',
@@ -33,9 +35,15 @@ const CBOARD_COMMUNICATION_CONCEPT_PROFILES = {
   },
   'symbol.descriptiveQuantity.full': {
     label: '满',
-    synonyms: ['装满'],
+    synonyms: ['装满', '加满', '倒满'],
     excludeTokens: ['空', '空杯'],
     category: 'description'
+  },
+  'symbol.peopleActions.toFind': {
+    label: '找',
+    synonyms: ['寻找', '找东西'],
+    excludeTokens: ['找到'],
+    category: 'actions'
   },
   'symbol.peopleActions.toOpen': {
     label: '拧开盖子',
@@ -298,7 +306,7 @@ const FLATSCREEN_TV_PROFILE = {
 };
 
 const GRAPEFRUIT_PROFILE = {
-  label: '柚子',
+  label: '西柚',
   synonyms: ['葡萄柚'],
   excludeTokens: [],
   category: 'food'
@@ -313,7 +321,16 @@ export function getCboardCommunicationConceptProfile(labelKey, image) {
   if (labelKey === 'symbol.foodFruit.grapefruit' && image === '/symbols/mulberry/grapefruit.svg') {
     return GRAPEFRUIT_PROFILE;
   }
-  return CBOARD_COMMUNICATION_CONCEPT_PROFILES[labelKey] || null;
+  const profile = CBOARD_COMMUNICATION_CONCEPT_PROFILES[labelKey];
+  const file = /^\/symbols\/mulberry\/([^/?#]+\.svg)$/.exec(image || '')?.[1];
+  const reviewed = labelKey && reviewedMulberryTerms[file];
+  if (!reviewed) return profile || null;
+  return {
+    ...profile,
+    label: reviewed.zh || profile?.label,
+    synonyms: [...new Set([...(profile?.synonyms || []), ...(reviewed.synonymsZh || [])])],
+    excludeTokens: [...new Set([...(profile?.excludeTokens || []), ...(reviewed.excludeQueries || [])])]
+  };
 }
 
 export function getCboardCommunicationConceptProfileLabelKeys() {

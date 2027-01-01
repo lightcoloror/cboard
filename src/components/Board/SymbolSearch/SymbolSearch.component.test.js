@@ -2,6 +2,7 @@ import React from 'react';
 import { shallow } from 'enzyme';
 import API from '../../../api';
 import zhMessages from '../../../translations/zh-CN.communication';
+import reviewedMulberryTerms from '../../../common/communicationSupport/reviewedMulberryTerms.json';
 import SymbolSearch, {
   SymbolSearch as SymbolSearchComponent
 } from './SymbolSearch.component';
@@ -53,7 +54,6 @@ describe('SymbolSearch tests', () => {
   });
 
   test.each([
-    ['装满', 'tuyujia', 'fill-up', '3'],
     ['打开盒子', 'tuyujia', 'open-box', '3'],
     ['你', 'tuyujia', 'you', '3'],
     ['帮帮我', 'tuyujia', 'help-me', '3'],
@@ -99,6 +99,10 @@ describe('SymbolSearch tests', () => {
   });
 
   test.each([
+    ['装满', '装满', '/symbols/tuyujia/fill-up-static.svg', 'tuyujia', 'fill-up-static'],
+    ['倒满', '装满', '/symbols/tuyujia/fill-up-static.svg', 'tuyujia', 'fill-up-static'],
+    ['说不出话', '我说不出话', '/symbols/tuyujia/cant-speak.svg', 'tuyujia', 'cant-speak'],
+    ['寻找', '找', '/symbols/tuyujia/find.svg', 'tuyujia', 'find'],
     ['冷水', '冷水', '/symbols/tuyujia/cold-water.svg', 'tuyujia', 'cold-water'],
     ['凉白开', '冷水', '/symbols/tuyujia/cold-water.svg', 'tuyujia', 'cold-water'],
     ['冰水', '冰水', '/symbols/tuyujia/ice-water.svg', 'tuyujia', 'ice-water'],
@@ -120,6 +124,31 @@ describe('SymbolSearch tests', () => {
     expect(wrapper.state('suggestions')[0]).toMatchObject({
       translatedId: label, src, pictogramAttribution: { provider, originalId }
     });
+  });
+
+  test('finds reviewed Chinese aliases and orders the three reviewed inventory candidates before truncation', () => {
+    const search = new SymbolSearchComponent({ ...props,
+      intl: { locale: 'zh-CN', formatMessage: ({ id }) => zhMessages[id] || id },
+      maxSuggestions: 100
+    });
+    search.symbols = search.translateSymbols(jest.requireActual('../../../api/mulberry-symbols.json'));
+    for (const [file, { zh, synonymsZh = [], excludeQueries = [] }] of Object.entries(reviewedMulberryTerms)) {
+      const src = `/symbols/mulberry/${file}`;
+      for (const query of [...(zh ? [zh] : []), ...synonymsZh]) {
+        expect(search.getMulberrySuggestions(query)).toContainEqual(expect.objectContaining({ src }));
+      }
+      for (const query of excludeQueries) {
+        expect(search.getMulberrySuggestions(query)).not.toContainEqual(expect.objectContaining({ src }));
+      }
+    }
+    expect(search.getMulberrySuggestions('猫饼图')).toEqual([]);
+    const limited = new SymbolSearchComponent({ ...search.props, maxSuggestions: 1 });
+    limited.symbols = search.symbols;
+    for (const [query, file] of [['香肠', 'sausages_2.svg'], ['指甲锉', 'nail_file.svg'], ['薯条', 'chips_packet.svg']]) {
+      expect(limited.getMulberrySuggestions(query)).toEqual([
+        expect.objectContaining({ src: `/symbols/mulberry/${file}` })
+      ]);
+    }
   });
 
   test.each([

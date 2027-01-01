@@ -20,12 +20,13 @@ it('shows candidate-specific time, polarity, question, action and object picture
     visual => visual.getAttribute('src') || visual.dataset.patientIcon
   );
   const expected = [
-    expect.arrayContaining(['/symbols/mulberry/today.svg', 'water']),
-    expect.arrayContaining(['/symbols/mulberry/tomorrow.svg', 'negative', 'water', 'question']),
+    expect.arrayContaining(['/symbols/mulberry/today.svg', '/symbols/mulberry/drink_,_to.svg']),
+    expect.arrayContaining(['/symbols/mulberry/tomorrow.svg', '/symbols/tuyujia/forbid.svg',
+      '/symbols/mulberry/drink_,_to.svg', '/symbols/tuyujia/question.svg']),
     expect.arrayContaining(['/symbols/mulberry/give_,_to.svg', '/symbols/mulberry/tea.svg']),
-    expect.arrayContaining(['/symbols/tuyujia/dont-want.svg', '/local/1.png']),
-    expect.arrayContaining(['lack', '/local/1.png']),
-    expect.arrayContaining(['wantWater'])
+    expect.arrayContaining(['/symbols/tuyujia/decline.svg', '/local/1.png']),
+    expect.arrayContaining(['/symbols/tuyujia/search-missing.svg', '/local/1.png']),
+    expect.arrayContaining(['/symbols/arasaac/picinterpreter-care/37207.png'])
   ];
   const dialog = mount(<CandidateSentencesDialog open symbols={symbols} candidates={candidates} />);
   try {

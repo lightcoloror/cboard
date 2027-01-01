@@ -1,25 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="要">
-  <title>要</title>
-  <!-- Desired amber object hovering ahead above welcoming cupped hands -->
-  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="64" cy="34" r="19" fill="#E8A838"/>
-    <path d="M55 25 C58 21 63 19 68 20" fill="none" stroke="#F7F1E3" stroke-width="4"/>
-  </g>
-  <!-- Two crisp green inward/downward beckoning arrows toward the hands -->
-  <g stroke="#1A1A1A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M40 44 C36 53 38 61 42 68" fill="none" stroke="#2F855A" stroke-width="4.8"/>
-    <polygon points="45,74 34,68 45,62" fill="#2F855A"/>
-    <path d="M88 44 C92 53 90 61 86 68" fill="none" stroke="#2F855A" stroke-width="4.8"/>
-    <polygon points="83,74 83,62 94,68" fill="#2F855A"/>
-  </g>
-  <!-- Two open warm cupped hands reaching inward ("I want this") -->
-  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Left hand -->
-    <path d="M16 108 L16 92 C16 82 22 76 29 79 L41 86 C48 89 55 89 61 85 C64 83 66 89 61 94 C54 100 45 103 36 102 L34 108 Z" fill="#F5CFA6"/>
-    <!-- Right hand -->
-    <path d="M112 108 L112 92 C112 82 106 76 99 79 L87 86 C80 89 73 89 67 85 C64 83 62 89 67 94 C74 100 83 103 92 102 L94 108 Z" fill="#F5CFA6"/>
-    <!-- Cuffs -->
-    <rect x="11" y="102" width="28" height="12" rx="4" fill="#2B6CB0" stroke-width="4"/>
-    <rect x="89" y="102" width="28" height="12" rx="4" fill="#2B6CB0" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title description">
+  <title id="title">要</title>
+  <desc id="description">人物注视苹果，双手摊开向胸前迎接。</desc>
+  <g stroke="#192936" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 116Q11 92 29 87H42Q61 87 71 106L64 116Z" fill="#387EB5"/>
+    <path d="M14 53C10 32 24 21 40 23C54 24 61 33 61 45L68 51L61 56C61 73 51 81 37 81C23 81 15 72 14 53Z" fill="#F8C392"/>
+    <path d="M14 54C6 40 13 23 30 21C44 18 55 23 59 35C50 34 42 31 37 29C31 40 23 43 20 54Z" fill="#574139"/>
+    <path d="M48 42L55 40M55 48H56M44 64Q50 68 55 62" fill="none"/>
+    <path d="M44 89L58 90L65 81Q68 77 73 79Q76 83 69 89L83 86Q88 85 89 90Q90 96 76 101Q69 104 61 102L46 101Z" fill="#F8C392"/>
+    <path d="M65 107L79 107L86 98Q89 94 94 96Q98 99 91 105L106 101Q111 100 113 104Q115 110 101 116Q93 120 84 119L65 119Z" fill="#F8C392"/>
+    <path d="M97 24Q87 15 81 24C72 34 83 54 93 51Q97 48 101 51C111 54 122 34 113 24Q107 16 97 24Z" fill="#CC444A"/>
+    <path d="M97 22Q97 11 107 9" fill="none"/>
+    <path d="M110 63Q100 72 86 69M91 63L84 68L90 75" stroke="#214F70" fill="none"/>
   </g>
 </svg>

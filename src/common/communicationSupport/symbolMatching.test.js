@@ -22,6 +22,16 @@ const intl = {
   formatMessage: ({ id }) => zhMessages[id] || id
 };
 
+test('matches a reviewed board alias and keeps its translated display label', () => {
+  const result = matchTextToCommunicationTiles('插排', boards, {
+    intl, preSegmented: ['插排']
+  });
+  expect(result.matches[0].tile).toMatchObject({
+    displayLabel: '插线板',
+    tile: { image: '/symbols/mulberry/extension_lead.svg' }
+  });
+});
+
 test.each(['打针', '别打针'])('%s is not an IV drip', text => {
   const { matches } = matchTextToCommunicationTiles(text, boards, { intl });
   const injection = matches.find(item => item.token === '打针');
@@ -1059,7 +1069,10 @@ test('keeps light controls separate from the object and from each other', () => 
   }
 });
 
-test.each([['装满', 'fill-up'], ['你', 'you'], ['打开盒子', 'open-box']])(
+test.each([
+  ['装满', 'fill-up-static.svg'], ['加满', 'fill-up-static.svg'],
+  ['寻找', 'find.svg'], ['你', 'you.png'], ['打开盒子', 'open-box.png']
+])(
   'uses reviewed picture for %s',
   (token, id) => {
     const result = matchTextToCommunicationTiles(
@@ -1071,7 +1084,7 @@ test.each([['装满', 'fill-up'], ['你', 'you'], ['打开盒子', 'open-box']])
       }
     );
     expect(findMatch(result, token).tile.tile.image).toBe(
-      '/symbols/tuyujia/' + id + '.png'
+      '/symbols/tuyujia/' + id
     );
   }
 );

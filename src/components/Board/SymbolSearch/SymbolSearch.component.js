@@ -15,8 +15,7 @@ import {
   mapArasaacToCboardSkinTone
 } from '../../../api/cboard-symbols';
 import { DEFAULT_BOARDS } from '../../../helpers';
-import vocabulary from '../../../common/communicationSupport/mulberryVocabulary.json';
-import indexReview from '../../../common/communicationSupport/mulberryIndexReview.json';
+import { mulberrySearchRule } from '../../../common/communicationSupport/mulberrySearchRules.cjs';
 import pictureUpdates from '../../../common/communicationSupport/reviewedPictureUpdates.json';
 import { formatPictogramAttribution, getPictogramAttribution } from '../../../common/communicationSupport/pictogramAttribution';
 import {
@@ -49,6 +48,8 @@ const additionalBundledTerms = {
   'tuyujia-builtin-ice-water': ['冰水', '冰开水', '加冰水', '冰镇水'],
   'pi-home-call-doctor': ['请叫医生', '叫医生', '找医生'],
   'pi-home-call-family': ['请叫家人', '叫家人', '找家人'],
+  'pi-repair-cannot-speak': ['我说不出话', '说不出话', '说不出来', '表达不了'],
+  S1QA7CcTQ9YW: ['找', '寻找', '找东西'],
   'tuyujia-hand-to-me': ['递给我', '给我', '拿给我', '递过来'],
   S1SiXR9TXcFZ: ['护士']
 };
@@ -192,7 +193,7 @@ export class SymbolSearch extends PureComponent {
   translateSymbols(symbols = []) {
     return symbols.map(symbol => {
       const file = symbol.src?.split('/').pop();
-      const { zh, en } = { ...vocabulary.entries[file], ...indexReview[file] };
+      const { zh, en } = mulberrySearchRule(file);
       const { locale, formatMessage } = this.props.intl;
       const reviewedLabel = locale === 'zh-CN' ? zh : /^en(-|$)/i.test(locale) ? en : undefined;
       const translatedId = reviewedLabel || formatMessage({ id: symbol.id })
@@ -211,17 +212,14 @@ export class SymbolSearch extends PureComponent {
     const { maxSuggestions } = this.props;
     const inputValue = value.trim().toLowerCase();
     const inputLength = inputValue.length;
-    let count = 0;
-
-    return this.symbols.filter(symbol => {
-      if (count >= maxSuggestions) {
-        return false;
-      }
+    const preferred = [];
+    const matches = [];
+    for (const symbol of this.symbols) {
       const translatedId = symbol.translatedId.toLowerCase();
       const file = symbol.src?.split('/').pop();
-      const rule = { ...vocabulary.entries[file], ...indexReview[file] };
+      const rule = mulberrySearchRule(file);
       if (inputLength && rule.excludeQueries?.some(x => x.toLowerCase() === inputValue)) {
-        return false;
+        continue;
       }
       let keep = translatedId.slice(0, inputLength) === inputValue ||
         [rule.zh, ...(rule.synonymsZh || []), ...(rule.relatedTerms || [])]
@@ -240,10 +238,11 @@ export class SymbolSearch extends PureComponent {
       }
 
       if (keep) {
-        count += 1;
+        const results = rule.preferredQueriesZh?.includes(inputValue) ? preferred : matches;
+        if (results.length < maxSuggestions) results.push(symbol);
       }
-      return keep;
-    });
+    }
+    return [...preferred, ...matches].slice(0, maxSuggestions);
   }
 
   fetchArasaacSuggestions = async searchText => {

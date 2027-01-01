@@ -431,7 +431,7 @@
         },
         {
           "labelKey": "cboard.symbol.iCantSpeak",
-          "image": "/symbols/mulberry/non_speaking.svg",
+          "image": "/symbols/tuyujia/cant-speak.svg",
           "id": "BJwSGCc675tb",
           "backgroundColor": "#FADAD8"
         },
@@ -4021,7 +4021,7 @@
         },
         {
           "labelKey": "symbol.descriptiveQuantity.full",
-          "image": "/symbols/tuyujia/fill-up.png",
+          "image": "/symbols/tuyujia/fill-up-static.svg",
           "id": "Sk7zER5Tmqtb",
           "backgroundColor": "#E2EEFB",
           "pictogramProvider": "tuyujia",
@@ -6682,11 +6682,13 @@
           "label": "我说不出话",
           "labelKey": "cboard.symbol.iCantSpeak",
           "vocalization": "我说不出话",
-          "image": "/symbols/mulberry/non_speaking.svg",
+          "image": "/symbols/tuyujia/cant-speak.svg",
           "id": "pi-repair-cannot-speak",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "说不出来,表达不了",
-          "communicationCategory": "repair"
+          "communicationCategory": "repair",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "cant-speak"
         }
       ]
     },

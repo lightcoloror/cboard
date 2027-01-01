@@ -27,6 +27,7 @@ const TUYUJIA_BUNDLED_VECTOR_IDS = [
   'want',
   'dont-want',
   'decline',
+  'fill-up-static',
   'pain-general',
   'drop-item',
   'call-doctor',

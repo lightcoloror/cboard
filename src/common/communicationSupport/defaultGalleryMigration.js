@@ -30,6 +30,26 @@ export const defaultsBeforeWave27g = defaults =>
 export const migrateWave27gPictures = (state, defaults) =>
   migrateReviewedPictures(state, defaults, 17, wave27gPictureUpdates);
 
+const reviewedStaticPictureUpdates = {
+  Sk7zER5Tmqtb: {
+    version: 23,
+    previous: '/symbols/tuyujia/fill-up.png',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'fill-up' }
+  },
+  BJwSGCc675tb: {
+    version: 23,
+    previous: '/symbols/mulberry/non_speaking.svg'
+  },
+  'pi-repair-cannot-speak': {
+    version: 23,
+    previous: '/symbols/mulberry/non_speaking.svg'
+  }
+};
+export const defaultsBeforeReviewedStaticPictures = defaults =>
+  defaults.map(board => templateBeforeReview(board, 23, reviewedStaticPictureUpdates));
+export const migrateReviewedStaticPictures = (state, defaults) =>
+  migrateReviewedPictures(state, defaults, 23, reviewedStaticPictureUpdates);
+
 // Add a reviewed supplement through redux-persist's existing migration. Never
 // merge a default tile over a user's same-ID tile or rewrite a saved record.
 export const REVIEWED_GALLERY_BOARD_ID = 'tuyujia-reviewed-common-v1';

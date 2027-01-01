@@ -7,6 +7,7 @@ import {
   defaultsBeforeWave27g,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
+  defaultsBeforeReviewedStaticPictures,
   migrateReviewedDefaultGallery,
   migrateV10StockBoards,
   REVIEWED_GALLERY_BOARD_ID
@@ -16,7 +17,8 @@ import boards from '../../api/boards.json';
 import liveCore from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const advancedV18 = defaultsBeforeGalleryV19(boards.advanced);
+const advancedV22 = defaultsBeforeReviewedStaticPictures(boards.advanced);
+const advancedV18 = defaultsBeforeGalleryV19(advancedV22);
 const advancedV17 = defaultsBeforeGalleryV18(advancedV18);
 const core = defaultsBeforeGalleryV18(defaultsBeforeGalleryV19(liveCore));
 const preClinicDefaults = defaultsBeforeClinicPack(advancedV17);
@@ -25,6 +27,23 @@ const defaults = defaultsBeforeSpokenVocabulary(preWave10Defaults);
 const supplement = defaults.find(
   board => board.id === REVIEWED_GALLERY_BOARD_ID
 );
+
+test('v23 replaces exact stock images while preserving custom and deleted cards', () => {
+  const ids = ['Sk7zER5Tmqtb', 'pi-repair-cannot-speak'];
+  const stockBoards = advancedV22.filter(board => board.tiles.some(tile => ids.includes(tile.id)));
+  const state = { board: { boards: stockBoards } };
+  const migrated = boardMigrations[23](state);
+  const targetTiles = migrated.board.boards.flatMap(board => board.tiles.filter(tile => ids.includes(tile.id)));
+  expect(targetTiles.map(tile => tile.image)).toEqual([
+    '/symbols/tuyujia/fill-up-static.svg', '/symbols/tuyujia/cant-speak.svg'
+  ]);
+  expect(boardMigrations[23](migrated)).toBe(migrated);
+  const custom = { ...stockBoards[0], tiles: stockBoards[0].tiles.map(tile =>
+    tile.id === ids[0] ? { ...tile, image: 'device-private://personal-image/custom' } : tile) };
+  const protectedState = { board: { boards: [custom, stockBoards[1]],
+    syncMeta: { [stockBoards[1].id]: { isDeleted: true } } } };
+  expect(boardMigrations[23](protectedState)).toBe(protectedState);
+});
 const legacy = () => ({
   _persist: { version: 1, rehydrated: true },
   app: { userData: { id: 'synthetic' } },
@@ -139,14 +158,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 22 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 23 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(22);
+  expect(rootConfig.version).toBe(23);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);
@@ -158,7 +177,7 @@ test('the root persistence migration uses version 22 and a repeat reload does no
 
 test('v18 upgrades the stock templates to the shipped categories and fixed grid', async () => {
   const latestV18 = [...advancedV18, ...defaultsBeforeGalleryV19(liveCore)];
-  const latest = [...boards.advanced, ...liveCore];
+  const latest = [...advancedV22, ...liveCore];
   const original = { ...legacy(), _persist: { version: 17 },
     board: { boards: [...advancedV17, ...core] } };
   const snapshot = JSON.stringify(original);

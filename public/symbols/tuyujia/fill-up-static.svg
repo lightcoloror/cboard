@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title description">
+  <title id="title">装满</title>
+  <desc id="description">有把手和壶嘴的水壶倒水，杯中液面到杯口。</desc>
+  <defs>
+    <clipPath id="cup-interior">
+      <path d="M55 66H118L110 108Q109 116 100 116H73Q64 116 62 108Z"/>
+    </clipPath>
+  </defs>
+  <g stroke="#192936" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 16C4 7 2 36 24 39L28 31C16 31 17 20 25 24Z" fill="#DAEDF5"/>
+    <path d="M32 10L66 26L83 28L76 38L66 37L54 54Q50 59 43 56L23 47Q17 44 20 37Z" fill="#FFF9EB"/>
+    <path d="M25 37L32 23L59 35L50 48Q47 51 42 49L28 43Q24 41 25 37Z" fill="#328FBE" stroke="none"/>
+    <path d="M33 11L66 26" fill="none"/>
+    <path d="M77 40C78 47 82 48 84 54Q87 62 85 74" stroke="#19516F" stroke-width="11" fill="none"/>
+    <path d="M77 40C78 47 82 48 84 54Q87 62 85 74" stroke="#53B8DD" stroke-width="5" fill="none"/>
+    <path d="M55 66H118L110 108Q109 116 100 116H73Q64 116 62 108Z" fill="#FFFDF6"/>
+  </g>
+  <g clip-path="url(#cup-interior)">
+    <g>
+      <path d="M53 68Q66 64 78 68Q89 72 100 68Q110 65 121 68V119H53Z" fill="#328FBE"/>
+      <path d="M62 73Q71 70 78 73M92 73Q101 70 111 72" fill="none" stroke="#F1FBFF" stroke-width="3.8" stroke-linecap="round"/>
+    </g>
+  </g>
+  <path d="M55 66H118L110 108Q109 116 100 116H73Q64 116 62 108Z" fill="none" stroke="#192936" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M112 58L116 51M121 62L125 59" fill="none" stroke="#19516F" stroke-width="4" stroke-linecap="round">
+  </path>
+</svg>

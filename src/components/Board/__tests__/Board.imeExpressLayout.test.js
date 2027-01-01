@@ -680,7 +680,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     ]);
     expect(wrapper.find('.ExpressImeCandCard').everyWhere(card =>
       card.find('img[data-patient-icon="negative"]').exists() ||
-      card.find('img[src="/symbols/tuyujia/dont-want.svg"]').exists()
+      card.find('img[src="/symbols/tuyujia/decline.svg"]').exists()
     )).toBe(true);
     wrapper.unmount();
   });

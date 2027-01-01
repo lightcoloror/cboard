@@ -43,6 +43,8 @@ import {
   migrateDefaultMedicalLink,
   migrateConfirmedPictureChoices,
   migrateReviewedPictures,
+  defaultsBeforeReviewedStaticPictures,
+  migrateReviewedStaticPictures,
   migrateDownstairsAndColdDrink,
   migrateDefaultNurse,
   migrateReviewedDefaultGallery
@@ -180,10 +182,11 @@ export function createOrderedStorage(backend) {
   return storage;
 }
 
-const galleryDefaults = [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal];
+const currentGalleryDefaults = [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal];
+const galleryDefaults = defaultsBeforeReviewedStaticPictures(currentGalleryDefaults);
 const galleryDefaultsV19 = defaultsBeforeGalleryV19(galleryDefaults, V19_CALL_FAMILY_IMAGE);
 const galleryDefaultsV18 = defaultsBeforeGalleryV19(galleryDefaults);
-const advancedDefaultsV18 = defaultsBeforeGalleryV19(DEFAULT_BOARDS.advanced);
+const advancedDefaultsV18 = defaultsBeforeGalleryV19(defaultsBeforeReviewedStaticPictures(DEFAULT_BOARDS.advanced));
 const picSeePalDefaultsV18 = defaultsBeforeGalleryV19(DEFAULT_BOARDS.picSeePal);
 const advancedDefaultsV17 = defaultsBeforeGalleryV18(advancedDefaultsV18);
 const picSeePalDefaultsV17 = defaultsBeforeGalleryV18(picSeePalDefaultsV18);
@@ -286,7 +289,8 @@ export const boardMigrations = {
   19: state => migrateDefaultGalleryV19(state, galleryDefaultsV19),
   20: state => migrateDefaultGalleryV20(state, galleryDefaults),
   21: state => migrateDefaultGalleryV21(state),
-  22: state => migrateDefaultGalleryV19(state, galleryDefaults, V19_CALL_FAMILY_IMAGE)
+  22: state => migrateDefaultGalleryV19(state, galleryDefaults, V19_CALL_FAMILY_IMAGE),
+  23: state => migrateReviewedStaticPictures(state, currentGalleryDefaults)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -323,7 +327,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 22,
+    version: 23,
     async migrate(state, version) {
       // redux-persist treats a fulfilled read as safe to write back, even for
       // valid JSON whose board slice cannot be used by the board reducer.

@@ -108,7 +108,7 @@ module.exports = {
     zh: '说不出话',
     en: 'cannot speak',
     category: 'medical',
-    visualDescription: '手指喉咙，张口前方有碎裂气泡'
+    visualDescription: '皱眉张口的侧脸旁有红叉对话气泡。'
   },
   'not-right': {
     zh: '不对',

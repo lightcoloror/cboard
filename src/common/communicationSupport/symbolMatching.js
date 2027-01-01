@@ -191,9 +191,7 @@ function normalizeTile(tile, board, intl) {
     ? null
     : getCboardCommunicationConceptProfile(tile.labelKey, tile.image);
   const matchingVocalization = getCommunicationMatchingVocalization(tile);
-  const displayLabel = conceptProfile
-    ? conceptProfile.label
-    : resolvedLabel || tile.label || matchingVocalization;
+  const displayLabel = conceptProfile?.label || resolvedLabel || tile.label || matchingVocalization;
   const isReviewedBackAche =
     displayLabel === '背痛' && isReviewedBackAcheTile(tile);
   const labels = uniqueStrings([

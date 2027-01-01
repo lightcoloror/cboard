@@ -10758,7 +10758,11 @@
         "tileId": "symbol.animalActivityFeeding.catBiscuits",
         "usage": "index",
         "id": "G33-086-0809",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "猫饼干",
+          "en": "cat biscuits"
+        }
       }
     ]
   },
@@ -28368,7 +28372,11 @@
         "tileId": "symbol.foodMealsAndSnacks.foodCold",
         "usage": "index",
         "id": "G36-035-2054",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "冷食",
+          "en": "food cold"
+        }
       }
     ]
   },
@@ -31002,14 +31010,22 @@
         "tileId": "symbol.foodFruit.grapefruit",
         "usage": "index",
         "id": "G11-096-2247",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "西柚",
+          "en": "grapefruit"
+        }
       },
       {
         "boardId": "S1It6P2Pp-",
         "tileId": "BkC2MRcam5tb",
         "usage": "card",
         "id": "G11-096-2248",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "西柚",
+          "en": "grapefruit"
+        }
       }
     ]
   },
@@ -33665,14 +33681,22 @@
         "tileId": "symbol.drinkType.hotChocolate",
         "usage": "index",
         "id": "G12-091-2446",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "热巧克力",
+          "en": "hot chocolate"
+        }
       },
       {
         "boardId": "HJmKTw2vT-",
         "tileId": "rJVcfA9aQcK-",
         "usage": "card",
         "id": "G12-091-2447",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "热巧克力",
+          "en": "hot chocolate"
+        }
       }
     ]
   },
@@ -40454,20 +40478,6 @@
         "usage": "index",
         "id": "G01-018-2956",
         "decision": "保留原义"
-      },
-      {
-        "boardId": "BJgYav2vp-",
-        "tileId": "BJwSGCc675tb",
-        "usage": "card",
-        "id": "G01-018-2957",
-        "decision": "保留原义"
-      },
-      {
-        "boardId": "pi-repair-v1",
-        "tileId": "pi-repair-cannot-speak",
-        "usage": "card",
-        "id": "G01-018-2958",
-        "decision": "保留原义"
       }
     ],
     "priorUses": [
@@ -40478,6 +40488,22 @@
         "id": "G01-018-2959",
         "decision": "保留原义",
         "labelIndex": 3
+      },
+      {
+        "boardId": "pi-repair-v1",
+        "tileId": "pi-repair-cannot-speak",
+        "usage": "card",
+        "id": "G01-018-2958",
+        "decision": "保留原义",
+        "labelIndex": 2
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "BJwSGCc675tb",
+        "usage": "card",
+        "id": "G01-018-2957",
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -50274,14 +50300,22 @@
         "tileId": "symbol.leisureToys.shapePuzzle",
         "usage": "index",
         "id": "G06-060-3678",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "形状拼板",
+          "en": "shape puzzle"
+        }
       },
       {
         "boardId": "HkslFaD3PTZ",
         "tileId": "Hk3m4R9TQctb",
         "usage": "card",
         "id": "G06-060-3679",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "形状拼板",
+          "en": "shape puzzle"
+        }
       }
     ]
   },
@@ -52497,7 +52531,11 @@
         "tileId": "symbol.foodKitchenItems.spatula",
         "usage": "index",
         "id": "G24-054-3844",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "刮刀",
+          "en": "spatula"
+        }
       }
     ]
   },
@@ -52512,7 +52550,11 @@
         "tileId": "symbol.foodKitchenItems.spatula",
         "usage": "index",
         "id": "G28-019-3845",
-        "decision": "保留原义"
+        "decision": "保留原义",
+        "approvedLabels": {
+          "zh": "锅铲",
+          "en": "spatula"
+        }
       }
     ]
   },
@@ -62245,6 +62287,7 @@
     ]
   },
   "/symbols/tuyujia/want.svg": {
+    "supersededBy": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md",
     "decision": "用户确认换图",
     "sha256": "fce2198c5a4f0d6c3b75eee2b308f8fea556c05879ef55f6cb37b0f0df897f94",
     "visualDescription": "上方琥珀色圆球，两条绿色箭头指向下方两只向内张开承接的手掌。",
@@ -62508,6 +62551,7 @@
     ]
   },
   "/symbols/tuyujia/find.svg": {
+    "supersededBy": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md",
     "decision": "用户确认换图",
     "sha256": "e60bdadfa3b048eac02d5979dfbc117876d1a7f056f412f6032b062a8d819400",
     "visualDescription": "蓝色手柄放大镜镜片内有向右注视的眼睛，向右发散虚线寻物视线指向星芒目标，无向下拾取手势。",
