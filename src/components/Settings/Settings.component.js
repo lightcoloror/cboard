@@ -751,15 +751,17 @@ export class Settings extends PureComponent {
                       <div><DeviceSettings /><CommunicationMethodPreferencesSection view="methods" /></div>
                       <Navigation embedded history={this.props.history} />
                     </>}
-                    {id === 'settings.patient' && <>
-                      <div>
+                    {id === 'settings.patient' && (
+                      <ReadingPreferences
+                        boards={this.props.boards}
+                        intl={this.props.intl}
+                        receiverSettings={<ReceiverSettings />}
+                      >
                         <Button color="primary" data-testid="settings-audio-status-btn"
                           onClick={() => this.navigateWithBoardAction('tool:network')}>没声音？试听排查</Button>
                         <Speech embedded history={this.props.history} />
-                        <ReadingPreferences boards={this.props.boards} intl={this.props.intl} />
-                      </div>
-                      <ReceiverSettings />
-                    </>}
+                      </ReadingPreferences>
+                    )}
                     {id === 'settings.scanner' && this.renderAdvancedInlineControls(true)}
                     {id === 'settings.scanner' && <CommunicationMethodPreferencesSection view="profiles"
                       onPreferencesChange={(_, {switchedProfile, reset}) => {

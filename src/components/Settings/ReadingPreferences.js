@@ -8,8 +8,9 @@ import {
 } from '../../common/communicationSupport/communicationPreferences';
 import { resolveCommunicationBoardName } from '../../common/communicationSupport/resolvers';
 
-export default function ReadingPreferences({boards = [], intl}) {
+export default function ReadingPreferences({ boards = [], intl, children, receiverSettings }) {
   const [value,setValue] = React.useState(loadCommunicationPreferences);
+  const [expanded, setExpanded] = React.useState(false);
   const [error,setError] = React.useState(false);
   function onChange(next) {
     try {
@@ -26,10 +27,10 @@ export default function ReadingPreferences({boards = [], intl}) {
     onChange(updateCommunicationPreferences(value, changes));
   }
 
-
   return <>
-    {error && <p role="alert">偏好未保存，请重试</p>}
-    <section>
+    <div>
+      {children}
+      <section>
           <div className="CommunicationSupportPanel__preferenceRow">
             <strong>亲选图卡自动朗读</strong>
             <Button
@@ -73,42 +74,59 @@ export default function ReadingPreferences({boards = [], intl}) {
               ))}
             </div>
           </div>
-        </section>
+      </section>
+    </div>
+    {receiverSettings}
 
-        <section className="CommunicationSupportPanel__preferenceSection">
-          <h4>接收匹配板块</h4>
-          <p className="CommunicationSupportPanel__hint">
-            隐藏只影响图语家双向沟通的文字匹配，不删除 CBoard 板块。
-          </p>
-          <div className="CommunicationSupportPanel__boardVisibilityList">
-            {boards.map(board => {
-              const hidden = hiddenBoardIds.has(board.id);
-              const boardName =
-                resolveCommunicationBoardName(board, intl) || board.id;
-              return (
-                <div
-                  className="CommunicationSupportPanel__boardVisibilityRow"
-                  key={board.id}
-                >
-                  <strong>{boardName}</strong>
-                  <Button
-                    color="primary"
-                    size="small"
-                    variant={hidden ? 'outlined' : 'contained'}
-                    disabled={!hidden && visibleBoardCount <= 1}
-                    onClick={() =>
-                      onChange(
-                        toggleCommunicationBoardVisibility(value, board.id)
-                      )
-                    }
-                  >
-                    {hidden ? '恢复' : '隐藏'}
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+    <section className="CommunicationSupportPanel__preferenceSection Settings__matchingBoards">
+      <h4>接收匹配板块</h4>
+      <p className="CommunicationSupportPanel__hint">
+        隐藏只影响图语家双向沟通的文字匹配，不删除 CBoard 板块。
+      </p>
+      <Button
+        color="primary"
+        variant="outlined"
+        aria-expanded={expanded}
+        aria-controls="settings-matching-board-list"
+        onClick={() => setExpanded(!expanded)}
+      >
+        选择参与匹配的图板（已选 {visibleBoardCount} 项）
+        <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
+      </Button>
+      {error && <p role="alert">偏好未保存，请重试</p>}
+      <div
+        id="settings-matching-board-list"
+        className="CommunicationSupportPanel__boardVisibilityList"
+        hidden={!expanded}
+      >
+        {expanded && boards.map(board => {
+          const hidden = hiddenBoardIds.has(board.id);
+          const boardName =
+            resolveCommunicationBoardName(board, intl) || board.id;
+          return (
+            <div
+              className="CommunicationSupportPanel__boardVisibilityRow"
+              key={board.id}
+            >
+              <strong>{boardName}</strong>
+              <Button
+                color="primary"
+                size="small"
+                variant={hidden ? 'outlined' : 'contained'}
+                disabled={!hidden && visibleBoardCount <= 1}
+                onClick={() =>
+                  onChange(
+                    toggleCommunicationBoardVisibility(value, board.id)
+                  )
+                }
+              >
+                {hidden ? '恢复' : '隐藏'}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
 
   </>;
 }

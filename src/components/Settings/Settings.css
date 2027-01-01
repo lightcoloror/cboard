@@ -576,3 +576,21 @@
   #settings-section-display .Settings__cards { grid-template-rows: max-content 1fr; }
   #settings-section-display .Settings__cards > :first-child { grid-row: span 2; }
 }
+
+.Settings__matchingBoards {
+  grid-column: 1 / -1;
+}
+
+.Settings__matchingBoards .CommunicationSupportPanel__boardVisibilityList:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+
+.Settings__matchingBoards .CommunicationSupportPanel__boardVisibilityList[hidden] {
+  display: none;
+}
+
+.Settings__matchingBoards .CommunicationSupportPanel__boardVisibilityRow strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
