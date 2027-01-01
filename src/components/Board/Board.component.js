@@ -3758,6 +3758,7 @@ export class Board extends Component {
             <Scannable>
               <AsymmetricModeSwitch
                 id="boardCoreModeSwitch"
+                showInactiveLabel
                 className="Board__coreModeSwitch Board__directionBtn"
                 ariaLabel="双核心模式切换：点击或左右滑动切换他点图帮他说与我说出图给他看"
                 value={this.state.coreMode}

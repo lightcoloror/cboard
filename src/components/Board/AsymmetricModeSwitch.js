@@ -9,7 +9,7 @@ const SWIPE_THRESHOLD_PX = 24;
 /**
  * Isomorphic 84% / 16% Asymmetric Big-Icon Switch Bar (used in L1 Zone A & L4 Zone D).
  * - Active 84% side: Big flow/category SVG icon + small auxiliary label.
- * - Inactive 16% side (>= 48x48px): ONLY big SVG icon, ZERO visible text (Redline #1).
+ * - Inactive side shows its icon and can also show its label for the main communication modes.
  * - Supports 3-way switching: click whole bar, click 16% icon, or horizontal drag >= 24px.
  */
 export default function AsymmetricModeSwitch({
@@ -19,6 +19,7 @@ export default function AsymmetricModeSwitch({
   value,
   leftOption,
   rightOption,
+  showInactiveLabel,
   onChange
 }) {
   const gestureRef = useRef(null);
@@ -132,7 +133,7 @@ export default function AsymmetricModeSwitch({
           kind={active ? option.activeIcon : option.inactiveIcon}
           className="ExpressImeSwitch__icon"
         />
-        {active && (
+        {(active || showInactiveLabel) && (
           <span className="ExpressImeSwitch__label">{option.label}</span>
         )}
       </div>
@@ -179,10 +180,12 @@ AsymmetricModeSwitch.propTypes = {
   value: PropTypes.string.isRequired,
   leftOption: optionShape.isRequired,
   rightOption: optionShape.isRequired,
+  showInactiveLabel: PropTypes.bool,
   onChange: PropTypes.func.isRequired
 };
 
 AsymmetricModeSwitch.defaultProps = {
   id: undefined,
-  className: ''
+  className: '',
+  showInactiveLabel: false
 };

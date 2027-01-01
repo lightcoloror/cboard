@@ -11,6 +11,10 @@
 
 .App__offlineReadyBanner {
   flex: 0 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  margin-inline: auto;
 }
 
 .App__offlineReadyBanner ~ .App__content > .BoardFullHost > .Scanner__Container,

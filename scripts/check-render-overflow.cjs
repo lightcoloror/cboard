@@ -76,6 +76,62 @@ function measureOverflow(selector) {
   return { controls, textNodes, failures };
 }
 
+async function sampleAnimations(locator, sampleMs) {
+  return locator.evaluateAll((elements, time) => elements.map(element => {
+    const animations = element.getAnimations({ subtree: true });
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = time;
+    }
+    return { label: element.getAttribute('aria-label'), animations: animations.length };
+  }), sampleMs);
+}
+
+async function checkDrawer(dialog, expect, width) {
+  const panel = dialog.getByRole('region', { name: '更多与设置面板' });
+  await expect(dialog.locator('..')).toHaveAttribute('data-motion-state', 'entered');
+  await expect(dialog.locator('..')).toHaveCSS('opacity', '1');
+  await expect(panel).toHaveCSS('opacity', '1');
+  const geometry = await dialog.evaluate(paper => {
+    const rect = paper.getBoundingClientRect();
+    const backdrop = paper.querySelector('.ExpressImeDrawerBackdrop');
+    const shade = backdrop.getBoundingClientRect();
+    const shadeAlpha = Number(getComputedStyle(backdrop).backgroundColor.match(/, ([\d.]+)\)$/)?.[1]);
+    const boardVisible = [...document.querySelectorAll('.Board__tiles .Tile')].some(tile => {
+      const tileRect = tile.getBoundingClientRect();
+      const x = (tileRect.right + Math.max(rect.right, tileRect.left)) / 2;
+      const y = (tileRect.top + tileRect.bottom) / 2;
+      if (x <= rect.right || x >= innerWidth || y <= 0 || y >= innerHeight) return false;
+      const stack = document.elementsFromPoint(x, y);
+      return stack[0] === backdrop && stack.some(element => tile.contains(element));
+    });
+    return { width: rect.width, left: rect.left, exposedWidth: shade.width, shadeAlpha, boardVisible };
+  });
+  assert(geometry.width >= 200 && geometry.width <= width * 0.82 && Math.abs(geometry.left) < 2,
+    '抽屉 paper 未贴左或宽度越界：' + JSON.stringify(geometry));
+  assert(geometry.exposedWidth >= width * 0.18 && geometry.shadeAlpha > 0 &&
+    geometry.shadeAlpha <= 0.35 && geometry.boardVisible,
+    '抽屉右侧图板被挡住：' + JSON.stringify(geometry));
+  return geometry;
+}
+
+async function checkEmergency(dialog) {
+  const state = await dialog.evaluate(paper => {
+    const display = paper.querySelector('.CommunicationSupportPanel__emergencyDisplay');
+    const targets = [display, paper.querySelector('[data-emergency-phrase]')];
+    const topmost = targets.every(target => {
+      const rect = target.getBoundingClientRect();
+      return target.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    });
+    let opacity = 1;
+    for (let node = display; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+    return { topmost, opacity, top: paper.getBoundingClientRect().top };
+  });
+  assert(state.topmost && state.opacity === 1 && Math.abs(state.top) <= 1,
+    '紧急求助正文被遮挡或半透明：' + JSON.stringify(state));
+  return state;
+}
+
 async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || 'build-beta', outputDir, fault = false } = {}) {
   root = path.resolve(root);
   build = fs.realpathSync(path.resolve(root, build));
@@ -158,7 +214,7 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
         };
         const openReceiver = async () => {
           await board();
-          await press(direction);
+          await press(direction.locator('[data-switch-key="receive"]'));
           await page.locator('.Board--receiveMode').waitFor({ state: 'visible' });
         };
         const scenes = {
@@ -191,9 +247,6 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
             await press(exactButton('生成图片序列'));
             const results = page.locator('.CommunicationSupportPanel__results');
             await results.waitFor({ state: 'visible' });
-            await results.locator('img').first().waitFor({ state: 'visible' });
-            await page.waitForFunction(() => [...document.querySelectorAll('.CommunicationSupportPanel__results img')]
-              .some(image => image.complete && image.naturalWidth > 0));
             return results;
           },
           emergency: async () => {
@@ -202,6 +255,8 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
             const dialog = page.getByRole('dialog', { name: '紧急求助' });
             const phrases = dialog.locator('button[data-emergency-phrase]');
             await phrases.nth(8).waitFor({ state: 'visible' });
+            await expect(dialog.locator('..')).toHaveAttribute('data-motion-state', 'entered');
+            await expect(dialog.locator('..')).toHaveCSS('opacity', '1');
             assert.equal(await phrases.count(), 9, '紧急求助必须为 3×3');
             await press(phrases.first());
             await dialog.locator('.CommunicationSupportPanel__emergencyDisplay[data-selected="true"]').waitFor();
@@ -213,6 +268,7 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
           const result = { viewport, scene, status: 'FAIL', screenshot: null, issues: [] };
           report.scenes.push(result);
           console.log('[chromium] ' + viewport + ' ' + scene);
+          const settingsScene = scene === 'settings' || scene === 'advanced';
           try {
             const landmark = await scenes[scene]();
             await landmark.waitFor({ state: 'visible' });
@@ -228,34 +284,59 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
               await document.fonts.ready;
               await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             });
-            if (scene === 'settings' || scene === 'advanced') {
-              // The settings dialog slides in while its instructional SVGs keep animating.
-              await expect(page.locator('.MuiDialog-paperFullScreen')).toHaveCSS('transform', 'none', { timeout: 5000 });
+            if (scene === 'express' && width === 390) {
+              const label = landmark.locator('.Tile .Symbol__label').filter({ hasText: /^我想上厕所$/ });
+              const lines = await label.evaluate(element => {
+                const range = document.createRange();
+                range.selectNodeContents(element);
+                return new Set([...range.getClientRects()].map(rect => rect.top)).size;
+              });
+              assert.equal(lines, 1, '窄屏「我想上厕所」标签挤占图标空间');
+            }
+            if (scene === 'drawer') result.drawer = await checkDrawer(landmark, expect, width);
+            if (scene === 'emergency') result.emergency = await checkEmergency(landmark);
+            if (settingsScene) {
+              const appBar = page.locator('.MuiDialog-paperFullScreen .MuiAppBar-root');
+              await expect.poll(async () => (await appBar.boundingBox())?.y).toBeLessThanOrEqual(8);
+              result.settingsAppBarTop = (await appBar.boundingBox()).y;
+              assert.equal(new URL(page.url()).pathname, scene === 'settings' ? '/settings' : '/settings/advanced');
+              const previews = page.locator('svg.SettingsPreview');
+              await expect(previews).toHaveCount(scene === 'settings' ? 5 : 3);
+              result.previews = await sampleAnimations(previews, 1200);
+              assert(result.previews.every(preview => preview.animations > 0), '设置分组缺少 SVG 动画');
             }
             if (scene.startsWith('receiver')) {
               const receiver = page.locator('.Board--receiveMode');
               if (INTERNAL_COPY.test(await receiver.innerText())) result.issues.push('RECEIVER_COPY');
             }
-            if (scene === 'settings' || scene === 'receiver-empty') {
-              const selector = scene === 'settings' ? '.SettingsPreview' : '.tyj-rx-empty-anim';
-              const animationCount = await page.locator(selector).first().evaluate((element, sampleMs) => {
-                const animations = element.getAnimations({ subtree: true });
-                for (const animation of animations) {
-                  animation.pause();
-                  animation.currentTime = sampleMs;
-                }
-                return animations.length;
-              }, scene === 'settings' ? 1200 : 3500);
-              if (!animationCount) result.issues.push('MISSING_SVG_ANIMATION');
-              result.animationCount = animationCount;
+            if (scene === 'receiver-empty') {
+              const [preview] = await sampleAnimations(page.locator('.tyj-rx-empty-anim'), 3500);
+              result.animationCount = preview.animations;
+              assert(result.animationCount > 0, '接收端空态缺少 SVG 动画');
             }
-            if (scene === 'emergency') {
-              await landmark.locator('.CommunicationSupportPanel__emergencyScreen').evaluate(element => {
-                element.scrollTop = 0;
-              });
-            }
-            if (scene === 'settings' || scene === 'advanced') {
-              assert.equal(new URL(page.url()).pathname, scene === 'settings' ? '/settings' : '/settings/advanced');
+            if (scene === 'receiver') {
+              const cards = landmark.locator('.ReceiverCards > li');
+              await expect(cards).toHaveText(['想', '喝', '水']);
+              const readCards = () => cards.evaluateAll(elements => elements.map(card => {
+                const image = card.querySelector('img');
+                const cardRect = card.getBoundingClientRect();
+                const rect = image?.getBoundingClientRect();
+                const fits = rect && rect.width >= 32 && rect.height >= 32 &&
+                  rect.left >= cardRect.left && rect.right <= cardRect.right &&
+                  rect.top >= cardRect.top && rect.bottom <= cardRect.bottom;
+                return {
+                  label: card.textContent,
+                  loaded: Boolean(image?.complete && image.naturalWidth > 0 && fits),
+                  inViewport: cardRect.top >= 0 && cardRect.bottom <= innerHeight
+                };
+              }));
+              await expect.poll(async () => (await readCards()).every(card => card.loaded)).toBe(true);
+              result.cards = await readCards();
+              assert(result.cards.every(card => card.inViewport), '接收结果卡未完整显示在首屏');
+              for (const name of ['全屏给 TA 看', '一起澄清']) {
+                const bounds = await exactButton(name).boundingBox();
+                assert(bounds && bounds.y >= 0 && bounds.y + bounds.height <= height, name + '未完整显示在首屏');
+              }
             }
             result.geometry = await page.evaluate(measureOverflow, CONTROLS);
             if (!result.geometry.controls || !result.geometry.textNodes) result.issues.push('EMPTY_MEASUREMENT');
@@ -265,10 +346,31 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
           }
           try {
             const filename = viewport + '-' + scene + '.png';
+            if (settingsScene) {
+              // fullPage alone cannot see through the MUI dialog's nested scroll container.
+              const content = page.locator('.Settings__content');
+              const extra = await content.evaluate(node => node.scrollHeight - node.clientHeight);
+              const captureHeight = height + Math.max(0, extra);
+              await page.setViewportSize({ width, height: captureHeight });
+              result.captureHeight = captureHeight;
+              assert(await content.evaluate(node => node.scrollHeight <= node.clientHeight + 1),
+                '设置滚动区未完整展开');
+              const previews = await page.locator('svg.SettingsPreview').evaluateAll(elements =>
+                elements.map(element => {
+                  const rect = element.getBoundingClientRect();
+                  const center = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+                  return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight &&
+                    element.contains(center);
+                }));
+              assert(previews.length === (scene === 'settings' ? 5 : 3) && previews.every(Boolean),
+                '截图未完整覆盖设置 SVG');
+            }
             await page.screenshot({ path: path.join(outputDir, filename), fullPage: true, timeout: 10000 });
             result.screenshot = filename;
           } catch (error) {
             result.issues.push('PNG_CAPTURE ' + error.message);
+          } finally {
+            if (settingsScene) await page.setViewportSize({ width, height });
           }
           if (!result.issues.length) result.status = 'PASS';
         }

@@ -147,10 +147,9 @@ function checkBoardMenuDrawer(root = defaultRoot) {
     paperBlock && /background:\s*transparent\s*!important/i.test(paperBlock),
     '红线①失败：Board.css .ExpressImeDrawerPaper 必须透明以露出右侧图板'
   );
-  const drawerBlock = extractCssBlock(css, /\.ExpressImeDrawer/);
   assert(
-    drawerBlock && /width:\s*min\(\s*3[456]\dpx\s*,\s*80vw\s*\)/i.test(drawerBlock),
-    '红线①失败：Board.css .ExpressImeDrawer 宽度必须约束在 340–360px / <=80vw'
+    /width:\s*min\(\s*3[456]\dpx\s*,\s*80vw\s*\)/i.test(paperBlock),
+    '红线①失败：Board.css .ExpressImeDrawerPaper 宽度必须约束在 340–360px / <=80vw'
   );
   const backdropBlock = extractCssBlock(css, /\.ExpressImeDrawerBackdrop/);
   assert(

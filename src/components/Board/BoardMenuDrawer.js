@@ -87,7 +87,7 @@ export default function BoardMenuDrawer({
   return (
     <>
       <BoardMotionDialog
-        fullScreen
+        maxWidth={false}
         open={open && !activeTool}
         onClose={closeAll}
         aria-label="更多功能与设置"

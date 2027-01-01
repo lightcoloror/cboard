@@ -12,7 +12,7 @@ const previews = {
   display: ['字号与图卡同步放大', <>
     <path d="M10 28h22l-3 26H13Z M12 39h18" />
     <g className="PreviewZoom"><path d="M65 14h36l-5 41H70Z M68 31h30" />
-      <path d="M115 19h36m-18 0v35m-15 0h30" strokeWidth="6" /></g>
+      <text x="112" y="49" fontSize="36" fontWeight="700" fill="currentColor" stroke="none">字</text></g>
     <path d="M43 34h12l-6-6m6 6-6 6" />
   </>],
   operation: ['滑到目标，抬手选中', <>
@@ -47,6 +47,7 @@ const previews = {
       <rect width="70" height="57" rx="9" fill={color} />
       <g transform="translate(3 5)">{cards(4,2,1)}</g>
     </g>)}
+    <rect className="PreviewLayout" x="42" y="15" width="33" height="25" rx="6" stroke="#b42318" />
   </>]
 };
 

@@ -919,7 +919,9 @@
    ========================================================================== */
 .Board__toast {
   flex: 0 0 auto;
-  margin: 4px 12px;
+  width: min(calc(100% - 24px), 560px);
+  box-sizing: border-box;
+  margin: 4px auto;
   background: rgba(16, 32, 29, 0.95);
   color: #ffffff;
   border-radius: 12px;
@@ -2146,9 +2148,22 @@
   background-color: transparent;
 }
 
+.ExpressImeDrawerDialog .MuiDialog-container {
+  justify-content: flex-start;
+}
+
 .ExpressImeDrawerPaper {
+  width: min(360px, 80vw);
   background: transparent !important;
   box-shadow: none !important;
+}
+
+.ExpressImeDrawerDialog .ExpressImeDrawerPaper {
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  overflow: visible;
 }
 
 .ExpressImeDrawerLayout {
@@ -2159,8 +2174,7 @@
 }
 
 .ExpressImeDrawer {
-  width: min(360px, 80vw);
-  max-width: 360px;
+  width: 100%;
   height: 100%;
   background: #ffffff;
   color: #122320;
@@ -2175,9 +2189,9 @@
 }
 
 .ExpressImeDrawerBackdrop {
-  flex: 1 1 auto;
-  min-width: 20vw;
-  height: 100%;
+  position: absolute;
+  inset: 0 auto 0 100%;
+  width: calc(100vw - 100%);
   border: 0;
   padding: 0;
   margin: 0;
@@ -2995,14 +3009,20 @@ button.Board__releaseTarget .TileShape::before {
 }
 
 .Board__coreModeSwitch .is-inactive {
-  flex: 0 0 48px;
-  min-width: 48px;
+  flex: 0 0 78px;
+  min-width: 72px;
   color: #12497a;
 }
 
-.Board--auxiliaryCollapsed .Board__coreModeSwitch .is-inactive {
-  flex: 0 0 42px;
-  min-width: 42px;
+@media (min-width: 720px) {
+  .Board__zoneABar {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 440px) 1fr;
+  }
+
+  .Board__alarmBtn {
+    justify-self: end;
+  }
 }
 
 .Board--auxiliaryCollapsed .Board__coreModeSwitch .ExpressImeSwitch__label {
@@ -3026,8 +3046,8 @@ button.Board__releaseTarget .TileShape::before {
   }
 
   .Board__coreModeSwitch .is-inactive {
-    flex: 0 0 44px;
-    min-width: 44px;
+    flex: 0 0 68px;
+    min-width: 68px;
   }
 
   .Board__coreModeSwitch .ExpressImeSwitch__icon.ExpressImeIcon__flow svg {
@@ -3074,6 +3094,13 @@ button.Board__releaseTarget .TileShape::before {
   color: #102323;
   margin: 2px auto 0;
 }
+@media (max-width: 420px) {
+  .Board--simpleBar:not(.Board--highContrast) .Tile .Symbol--compactCjk .Symbol__label {
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+}
+
 .Board--simpleBar .TileShape::before {
   box-shadow: none;
   border-radius: 12px;
@@ -3437,9 +3464,6 @@ button.Board__releaseTarget .TileShape::before {
 @media (prefers-reduced-motion: reduce) {
   .Board__toast, .App__offlineReadyBanner { transform: none !important; }
 }
-
-.ReceiverCards .Symbol { width:100%; height:auto; max-width:100%; }
-.ReceiverCards .Symbol__image { width:100%; height:auto; aspect-ratio:1; object-fit:contain; }
 
 .DraftNotice {
   position:fixed; inset: 72px 8px auto; z-index: 1100;

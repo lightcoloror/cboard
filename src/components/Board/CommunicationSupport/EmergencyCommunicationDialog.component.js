@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import Dialog from '@material-ui/core/Dialog';
-import { instantBoardDialog } from '../BoardMotionDialog';
 import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import {
@@ -13,6 +12,7 @@ import {
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
 import PatientVisualIcon from './PatientVisualIcons';
+import { instantBoardDialog } from '../BoardMotionDialog';
 import {
   attachExternalInputLifecycle,
   handleDialogInput
@@ -126,13 +126,14 @@ export default function EmergencyCommunicationDialog({
   return (
     <Dialog
       {...instantBoardDialog}
+      className="CommunicationSupportPanel__emergencyDialog"
+      hideBackdrop
       // Keep transient scanner notifications behind urgent actions.
       style={{ zIndex: 1500 }}
       fullScreen
       PaperProps={{
         style: { backgroundColor: '#ffffff' }
       }}
-      BackdropProps={{ style: { backgroundColor: '#283d37' } }}
       open={open}
       onClose={closeDialog}
       disableEscapeKeyDown
@@ -174,7 +175,7 @@ export default function EmergencyCommunicationDialog({
         />
       </div>
       <DialogContent className="CommunicationSupportPanel__emergencyScreen">
-        <div role="note" className="CommunicationSupportPanel__iconStatus">
+        <div role="note" className="CommunicationSupportPanel__iconStatus CommunicationSupportPanel__emergencyNote">
           <PatientVisualIcon kind="emergencyCall" size={28} />
           <span>仅作辅助沟通，非医疗诊断；紧急情况请直接拨打 120</span>
         </div>

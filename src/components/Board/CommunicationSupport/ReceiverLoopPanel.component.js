@@ -34,7 +34,6 @@ import ActionPictogramIcon from './ActionPictogramIcon';
 import ProgressiveActionIcon from './ProgressiveActionIcon';
 import KeyboardIcon from '@material-ui/icons/Keyboard';
 import PhotoLibraryIcon from '@material-ui/icons/PhotoLibrary';
-import TuneIcon from '@material-ui/icons/Tune';
 import ImageIcon from '@material-ui/icons/Image';
 import GetAppIcon from '@material-ui/icons/GetApp';
 import HistoryIcon from '@material-ui/icons/History';
@@ -3496,7 +3495,7 @@ export default function ReceiverLoopPanel({
                 </Button>
               </div>
             )}
-          {!preparationMode && !clarificationMode && !repairTargets && (
+          {!preparationMode && !clarificationMode && !repairTargets && receivePhase !== 'review' && (
             <div
               className="CommunicationSupportPanel__rxSampleChips"
               role="group"
@@ -3518,7 +3517,7 @@ export default function ReceiverLoopPanel({
               ))}
             </div>
           )}
-          {!preparationMode && !clarificationMode && (
+          {!preparationMode && !clarificationMode && receivePhase !== 'review' && (
             <div className="CommunicationSupportPanel__rxMetaRow">
               <span className="CommunicationSupportPanel__iconStatus">
                 <PatientVisualIcon
@@ -4083,7 +4082,7 @@ export default function ReceiverLoopPanel({
               </>
             )}
             <details key={inputText} open={repairTargets ? true : undefined}>
-              <summary style={{cursor:'pointer', padding:'14px 0'}}>调整配图 ▾</summary>
+              <summary style={{cursor:'pointer', padding:'14px 0'}}>调整配图</summary>
               {!preparationMode && !clarificationMode && (
                 <>
                   {typeof onShareReceiver === 'function' &&
@@ -4611,7 +4610,7 @@ export default function ReceiverLoopPanel({
           className="CommunicationSupportPanel__section CommunicationSupportPanel__receiverTools"
           ref={missingToolsRef}
         >
-          <summary><ImageIcon aria-hidden="true" /><TuneIcon aria-hidden="true" />缺图维护</summary>
+          <summary><ImageIcon aria-hidden="true" />缺图维护</summary>
           {allowAutomaticOnlineSearch && (
             <FormControlLabel
               control={

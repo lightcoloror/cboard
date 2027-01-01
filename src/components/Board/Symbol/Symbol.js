@@ -138,7 +138,9 @@ function Symbol(props) {
     [fetchArasaacImagefromIndexedDB, idbTimeoutMs, image, keyPath]
   );
 
-  const symbolClassName = classNames('Symbol', className);
+  const symbolClassName = classNames('Symbol', className, {
+    'Symbol--compactCjk': typeof label === 'string' && /^[\p{Script=Han}]{5,6}$/u.test(label)
+  });
   const videoSrc = video ? formatSrc(video) : '';
   const shouldRenderVideo =
     mediaType === 'video' && videoSrc && (videoAutoPlay || videoControls);

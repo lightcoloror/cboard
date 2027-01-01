@@ -700,6 +700,8 @@ export class Settings extends PureComponent {
       <FullScreenDialog
         className="Settings"
         open
+        transition="fade"
+        transitionDuration={0}
         title={
           managingBoards ? (
             '管理我的多图板集'
