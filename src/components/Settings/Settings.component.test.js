@@ -67,7 +67,7 @@ jest.mock('./Settings.messages', () => ({
     },
     communicationSupport: {
       id: 'cboard.components.Settings.communicationSupport',
-      defaultMessage: 'Communication Support'
+      defaultMessage: '沟通辅助与照护协作'
     },
     help: {
       id: 'cboard.components.Settings.help',

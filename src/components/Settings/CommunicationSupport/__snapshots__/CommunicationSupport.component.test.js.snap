@@ -6,7 +6,7 @@ exports[`CommunicationSupport settings default renderer 1`] = `
   open={true}
   title={
     <FormattedMessage
-      defaultMessage="Communication Support"
+      defaultMessage="沟通辅助与照护协作"
       id="cboard.components.Settings.CommunicationSupport.title"
       values={Object {}}
     />

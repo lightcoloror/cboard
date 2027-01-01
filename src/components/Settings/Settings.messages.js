@@ -221,7 +221,7 @@ export default defineMessages({
   },
   communicationSupport: {
     id: 'cboard.components.Settings.communicationSupport',
-    defaultMessage: 'Communication Support'
+    defaultMessage: '沟通辅助与照护协作'
   },
   tuyujia: {
     id: 'cboard.components.Settings.tuyujia',

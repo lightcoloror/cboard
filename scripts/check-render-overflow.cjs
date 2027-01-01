@@ -12,6 +12,7 @@ const { INTERNAL_COPY, OVERSEAS } = require('./parity-hardening-rules.cjs');
 
 const SCENES = ['express', 'drawer', 'settings', 'advanced', 'receiver-empty', 'receiver', 'emergency'];
 const SIZES = [[390, 844], [1440, 900]];
+const MAX_CAPTURE_PIXELS = 12000;
 const CONTROLS = [
   'button', '[role="button"]', 'a[href]', '[role="menuitem"]', '[role="option"]',
   '.MuiListItem-root', 'label', '.CommunicationSupportPanel__results > *',
@@ -85,6 +86,43 @@ async function sampleAnimations(locator, sampleMs) {
     }
     return { label: element.getAttribute('aria-label'), animations: animations.length };
   }), sampleMs);
+}
+
+async function capturePage(page, outputDir, filename, previews) {
+  const { width, height, dpr } = await page.evaluate(() => {
+    const root = document.documentElement;
+    const body = document.body;
+    return {
+      width: Math.max(root.scrollWidth, body.scrollWidth, innerWidth),
+      height: Math.max(root.scrollHeight, body.scrollHeight, innerHeight),
+      dpr: devicePixelRatio
+    };
+  });
+  const segmented = height * dpr > MAX_CAPTURE_PIXELS;
+  const maxHeight = Math.floor((MAX_CAPTURE_PIXELS - 1) / dpr);
+  const screenshots = [];
+  for (let top = 0; top < height;) {
+    let bottom = segmented ? Math.min(top + maxHeight, height) : height;
+    for (const preview of [...previews].reverse()) {
+      if (preview.top < bottom && preview.bottom > bottom) bottom = preview.top;
+    }
+    assert(bottom > top, '设置 SVG 超过截图分段高度');
+    const file = segmented ? filename.replace(/\.png$/, '-part' + (screenshots.length + 1) + '.png') : filename;
+    const png = await page.screenshot({
+      path: path.join(outputDir, file), fullPage: true, timeout: 10000,
+      ...(segmented ? { clip: { x: 0, y: top, width, height: bottom - top } } : {})
+    });
+    const pixelHeight = png.readUInt32BE(20);
+    assert.equal(pixelHeight, Math.round(bottom * dpr) - Math.round(top * dpr), 'PNG 高度与截图范围不符');
+    assert(segmented ? pixelHeight < MAX_CAPTURE_PIXELS : pixelHeight <= MAX_CAPTURE_PIXELS);
+    screenshots.push({
+      file, top, bottom, pixelHeight,
+      previews: previews.filter(preview => top <= preview.top && preview.bottom <= bottom).map(preview => preview.label)
+    });
+    top = bottom;
+  }
+  assert.equal(screenshots.flatMap(part => part.previews).length, previews.length, '设置 SVG 被截图分段切断');
+  return screenshots;
 }
 
 async function checkDrawer(dialog, expect, width) {
@@ -304,6 +342,20 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
               await expect(previews).toHaveCount(scene === 'settings' ? 5 : 3);
               result.previews = await sampleAnimations(previews, 1200);
               assert(result.previews.every(preview => preview.animations > 0), '设置分组缺少 SVG 动画');
+              if (scene === 'settings') {
+                await expect(page.getByText('沟通辅助与照护协作', { exact: true })).toBeVisible();
+              }
+            }
+            if (scene === 'express' || scene === 'receiver-empty') {
+              const labels = direction.locator('.ExpressImeSwitch__label');
+              await expect(labels).toHaveText(['点图说', '说出图']);
+              await expect.poll(async () => labels.evaluateAll(elements => elements.every(label => {
+                const bounds = label.getBoundingClientRect();
+                const segment = label.parentElement.getBoundingClientRect();
+                const switchBounds = label.closest('.Board__coreModeSwitch').getBoundingClientRect();
+                return label.scrollWidth <= label.clientWidth && bounds.left >= Math.max(segment.left, switchBounds.left) &&
+                  bounds.right <= Math.min(segment.right, switchBounds.right);
+              }))).toBe(true);
             }
             if (scene.startsWith('receiver')) {
               const receiver = page.locator('.Board--receiveMode');
@@ -346,6 +398,7 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
           }
           try {
             const filename = viewport + '-' + scene + '.png';
+            let previewBounds = [];
             if (settingsScene) {
               // fullPage alone cannot see through the MUI dialog's nested scroll container.
               const content = page.locator('.Settings__content');
@@ -355,18 +408,23 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
               result.captureHeight = captureHeight;
               assert(await content.evaluate(node => node.scrollHeight <= node.clientHeight + 1),
                 '设置滚动区未完整展开');
-              const previews = await page.locator('svg.SettingsPreview').evaluateAll(elements =>
+              previewBounds = await page.locator('svg.SettingsPreview').evaluateAll(elements =>
                 elements.map(element => {
                   const rect = element.getBoundingClientRect();
                   const center = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-                  return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight &&
-                    element.contains(center);
+                  return {
+                    label: element.getAttribute('aria-label'),
+                    top: Math.floor(rect.top + scrollY),
+                    bottom: Math.ceil(rect.bottom + scrollY),
+                    visible: rect.width > 0 && rect.height > 0 && rect.top >= 0 &&
+                      rect.bottom <= innerHeight && element.contains(center)
+                  };
                 }));
-              assert(previews.length === (scene === 'settings' ? 5 : 3) && previews.every(Boolean),
+              assert(previewBounds.length === (scene === 'settings' ? 5 : 3) && previewBounds.every(preview => preview.visible),
                 '截图未完整覆盖设置 SVG');
             }
-            await page.screenshot({ path: path.join(outputDir, filename), fullPage: true, timeout: 10000 });
-            result.screenshot = filename;
+            result.screenshots = await capturePage(page, outputDir, filename, previewBounds);
+            if (result.screenshots.length === 1) result.screenshot = filename;
           } catch (error) {
             result.issues.push('PNG_CAPTURE ' + error.message);
           } finally {
@@ -393,7 +451,7 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
         !report.errors.length && !report.forbiddenRequests.length;
       report.cleanup = { browserClosed: !browser?.isConnected(), serverClosed: !server.listening };
       report.totalOverflows = report.scenes.reduce((total, scene) => total + (scene.geometry?.failures.length || 0), 0);
-      report.screenshotCount = report.scenes.filter(scene => scene.screenshot).length;
+      report.screenshotCount = report.scenes.reduce((total, scene) => total + (scene.screenshots?.length || 0), 0);
       fs.writeFileSync(path.join(outputDir, 'manifest.json'), JSON.stringify(report, null, 2) + '\n');
     }
   }

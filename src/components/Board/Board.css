@@ -3009,9 +3009,13 @@ button.Board__releaseTarget .TileShape::before {
 }
 
 .Board__coreModeSwitch .is-inactive {
-  flex: 0 0 78px;
-  min-width: 72px;
+  flex: 0 0 auto;
+  min-width: 78px;
   color: #12497a;
+}
+
+.Board__coreModeSwitch .ExpressImeSwitch__label {
+  flex: none;
 }
 
 @media (min-width: 720px) {
@@ -3046,7 +3050,6 @@ button.Board__releaseTarget .TileShape::before {
   }
 
   .Board__coreModeSwitch .is-inactive {
-    flex: 0 0 68px;
     min-width: 68px;
   }
 
