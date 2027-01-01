@@ -124,10 +124,18 @@
   transition: none;
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) {
+  .Tile.Tile--folder:not(:focus-visible):not(:active):not([data-touch-pressed]):hover {
+    --folder-border-width: 3px;
+  }
+
+  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape:not(.TileShape--folder)::before {
+    border-width: 3px;
+  }
+
   .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape::before,
   .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape--folder::after {
-    border-color: rgba(0, 0, 0, 0.5);
+    border-color: #101c2d;
   }
 }
 
@@ -136,14 +144,21 @@
   --folder-border-width: 2.5px;
 }
 
-.Board--highContrast .TileShape:not(.TileShape--folder)::before,
-.Board--highContrast .TileShape--folder::before {
+.Board--highContrast .TileShape:not(.TileShape--folder)::before {
   border: 2.5px solid #000000;
   box-shadow: 0 2px 0 #000000;
 }
 
+.Board--highContrast .TileShape--folder::before,
 .Board--highContrast .TileShape--folder::after {
-  border: 2.5px solid #000000;
+  border: var(--folder-border-width) solid #000000;
+}
+
+.Board--highContrast .TileShape--folder::before {
+  box-shadow: 0 2px 0 #000000;
+}
+
+.Board--highContrast .TileShape--folder::after {
   border-bottom: 0;
 }
 

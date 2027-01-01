@@ -145,4 +145,13 @@ it('keeps continuous border-box folder flap geometry and preserves d765e3e2 pale
   expect(css).toMatch(/\.Tile--folder\s+\.TileShape--folder::before\s*\{[^}]*border-top-left-radius:\s*0\s*;/);
   expect(css).toMatch(/\.TileShape--folder::after\s*\{[^}]*height:\s*calc\(var\(--folder-flap-height\)\s*\+\s*var\(--folder-border-width\)\);[^}]*border-bottom:\s*0;/);
   expect(boardCss).toMatch(/\.Board--simpleBar\s+\.Tile--folder\s+\.TileShape--folder::before\s*\{[^}]*border-top-left-radius:\s*0\s*;/);
+
+  const hoverCss = css.split('@media (hover: hover) {')[1]
+    .split(/\n\}/)[0];
+  const hover = ':not(:focus-visible):not(:active):not([data-touch-pressed]):hover';
+  expect(hoverCss).toContain(`.Tile.Tile--folder${hover} {\n    --folder-border-width: 3px;`);
+  expect(hoverCss).toContain(`.Tile${hover} .TileShape:not(.TileShape--folder)::before {\n    border-width: 3px;`);
+  expect(hoverCss).toContain(
+    `.Tile${hover} .TileShape::before,\n  .Tile${hover} .TileShape--folder::after {\n    border-color: #101c2d;`
+  );
 });
