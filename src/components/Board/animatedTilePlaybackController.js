@@ -101,6 +101,8 @@ export function createAnimatedTilePlaybackController({
 }
 
 export function previewPlacement(anchor, viewport, panel, gap = 8) {
+  if (panel.height > viewport.bottom - viewport.top ||
+      panel.width > viewport.right - viewport.left) return null;
   const above = anchor.top - gap - panel.height;
   const side = above >= viewport.top ? 'above' : 'below';
   const desiredTop = side === 'above' ? above : anchor.bottom + gap;

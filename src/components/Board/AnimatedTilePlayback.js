@@ -9,6 +9,9 @@ import './AnimatedTilePlayback.css';
 
 export const AnimatedPlaybackContext = createContext(null);
 export const AnimatedTileContext = createContext(null);
+const VIEWPORT_GAP = 8;
+// 26px blur with an 8px downward offset. Leave room for its upper edge.
+const SHADOW_TOP = 26;
 export const touchPoint = touch => ({
   id: touch.identifier,
   x: touch.clientX,
@@ -19,25 +22,38 @@ function AnimatedTilePreview({ tile }) {
   const [position, setPosition] = useState(null);
   const panel = React.useRef(null);
   useLayoutEffect(() => {
+    const header = tile.element.closest('.Board')?.querySelector('.Board__zoneABar');
+    const alarm = header?.querySelector('.Board__alarmBtn');
     function place() {
       const viewport = window.visualViewport;
       const left = viewport?.offsetLeft || 0;
       const top = viewport?.offsetTop || 0;
+      const protectedBottom = Math.max(
+        header?.getBoundingClientRect().bottom ?? top,
+        alarm?.getBoundingClientRect().bottom ?? top
+      );
       const bounds = {
-        left: left + 8, top: top + 8,
-        right: left + (viewport?.width || window.innerWidth) - 8,
-        bottom: top + (viewport?.height || window.innerHeight) - 8
+        left: left + VIEWPORT_GAP,
+        top: Math.max(top, protectedBottom + (header ? SHADOW_TOP : 0)) + VIEWPORT_GAP,
+        right: left + (viewport?.width || window.innerWidth) - VIEWPORT_GAP,
+        bottom: top + (viewport?.height || window.innerHeight) - VIEWPORT_GAP
       };
       setPosition(previewPlacement(
         tile.element.getBoundingClientRect(), bounds, panel.current.getBoundingClientRect()
       ));
     }
     place();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    if (header) observer?.observe(header);
+    if (alarm) observer?.observe(alarm);
     window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
     window.visualViewport?.addEventListener('resize', place);
     window.visualViewport?.addEventListener('scroll', place);
     return () => {
+      observer?.disconnect();
       window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
       window.visualViewport?.removeEventListener('resize', place);
       window.visualViewport?.removeEventListener('scroll', place);
     };
@@ -46,7 +62,7 @@ function AnimatedTilePreview({ tile }) {
   return createPortal(
     <div aria-hidden="true" className="AnimatedTilePreview" ref={panel}
       data-placement={position?.side}
-      style={position ? { transform: `translate3d(${position.left}px, ${position.top}px, 0)` }
+      style={position ? { left: position.left, top: position.top }
         : { visibility: 'hidden' }}>
       <img key={tile.source} src={tile.source} alt="" data-tile-playing="" />
       <strong>{tile.label}</strong>

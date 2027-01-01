@@ -2,6 +2,7 @@ import React, { useContext, useEffect } from 'react';
 import { act } from 'react-dom/test-utils';
 import { mount } from 'enzyme';
 import AnimatedTilePlayback, { AnimatedTileContext } from './AnimatedTilePlayback';
+import { previewPlacement } from './animatedTilePlaybackController';
 import Tile from './Tile/Tile.component';
 
 function Media({ label }) {
@@ -66,13 +67,17 @@ describe('animated tile touch gestures', () => {
     act(() => jest.advanceTimersByTime(350));
     const preview = () => document.querySelector('.AnimatedTilePreview');
     expect(preview().textContent).toBe('one');
+    first.setAttribute('data-touch-pressed', '1');
     expect(dispatch(first, touch('touchmove', 99)).defaultPrevented).toBe(true);
     expect(preview()).toBeNull();
+    expect(first.hasAttribute('data-touch-pressed')).toBe(false);
+    expect(first.hasAttribute('data-touch-preview-departed')).toBe(true);
     expect(dispatch(first, touch('touchmove', 50)).defaultPrevented).toBe(true);
     expect(preview().textContent).toBe('two');
     expect(preview().querySelector('img').getAttribute('src')).toBe('/two.gif');
     expect(dispatch(first, touch('touchend', 50, true)).defaultPrevented).toBe(true);
     expect(preview()).toBeNull();
+    expect(first.hasAttribute('data-touch-preview-departed')).toBe(false);
     const compatibility = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
     Object.defineProperty(compatibility, 'sourceCapabilities', { value: { firesTouchEvents: true } });
     dispatch(first, compatibility);
@@ -98,4 +103,18 @@ describe('animated tile touch gestures', () => {
     expect(select).toHaveBeenCalledWith('one');
     expect(first.querySelector('span[data-playing]').dataset.playing).toBe('false');
   });
+});
+
+test('preview flips below a tile when its upper position would overlap the protected area', () => {
+  const safeArea = { left: 8, top: 88, right: 382, bottom: 836 };
+  const panel = { width: 172, height: 172 };
+  const firstRow = { left: 263, right: 379, top: 234, bottom: 383 };
+  const secondRow = { left: 133, right: 249, top: 394, bottom: 543 };
+  expect(previewPlacement(firstRow, safeArea, panel)).toEqual({
+    left: 210, top: 391, side: 'below'
+  });
+  expect(previewPlacement(secondRow, safeArea, panel)).toEqual({
+    left: 105, top: 214, side: 'above'
+  });
+  expect(previewPlacement(secondRow, { ...safeArea, bottom: 150 }, panel)).toBeNull();
 });

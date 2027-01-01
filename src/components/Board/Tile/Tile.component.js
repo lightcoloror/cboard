@@ -79,6 +79,7 @@ const Tile = props => {
   }), [registerMedia, media, player?.active]);
 
   function trackTouch(event) {
+    event.currentTarget.removeAttribute('data-touch-preview-departed');
     suppressTouchClickUntil.current = 0;
     touchStart.current = event.touches.length === 1 ? event.touches[0] : null;
     if (!touchStart.current) controller?.touchCancel();
@@ -100,6 +101,7 @@ const Tile = props => {
   function activateTouch(event) {
     const touch = event.changedTouches[0];
     const button = event.currentTarget;
+    button.removeAttribute('data-touch-preview-departed');
     const tap = isTap(touch);
     cancelTouch();
     if (touch && controller?.touchEnd(touch.identifier)) {
@@ -131,6 +133,7 @@ const Tile = props => {
   }
 
   function cancelGesture() {
+    buttonRef.current?.removeAttribute('data-touch-preview-departed');
     cancelTouch();
     controller?.touchCancel();
   }
@@ -181,6 +184,10 @@ const Tile = props => {
         } : undefined}
         onTouchStart={!touchRelease || controller ? trackTouch : undefined}
         onTouchMove={event => {
+          if (media && event.defaultPrevented && controller.getActive()?.tile !== media) {
+            event.currentTarget.removeAttribute('data-touch-pressed');
+            event.currentTarget.setAttribute('data-touch-preview-departed', '');
+          }
           if (event.touches.length !== 1 || !isTap(event.touches[0])) cancelTouch();
         }}
         onTouchCancel={cancelGesture}

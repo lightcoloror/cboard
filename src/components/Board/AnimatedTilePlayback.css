@@ -15,7 +15,6 @@
   background: #fff;
   color: #213f37;
   box-shadow: 0 8px 26px rgba(24, 57, 48, .22);
-  transition: transform 120ms ease-out;
 }
 
 .AnimatedTilePreview img {

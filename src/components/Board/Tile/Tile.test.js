@@ -144,7 +144,7 @@ it('keeps continuous border-box folder flap geometry and preserves d765e3e2 pale
 
   const hoverCss = css.split('@media (hover: hover) {')[1]
     .split(/\n\}/)[0];
-  const hover = ':not(:focus-visible):not(:active):not([data-touch-pressed]):hover';
+  const hover = ':not(:focus-visible):not(:active):not([data-touch-pressed]):not([data-touch-preview-departed]):hover';
   expect(hoverCss).toContain(`.Tile.Tile--folder${hover} {\n    --folder-border-width: 3px;`);
   expect(hoverCss).toContain(`.Tile${hover} .TileShape:not(.TileShape--folder)::before {\n    border-width: 3px;`);
   expect(hoverCss).toContain(

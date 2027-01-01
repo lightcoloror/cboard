@@ -114,29 +114,29 @@
   border-color: var(--tile-feedback, #101c2d);
 }
 
-.Tile:is(:active, [data-touch-pressed]) .TileShape::before {
+.Tile:is(:active:not([data-touch-preview-departed]), [data-touch-pressed]) .TileShape::before {
   border-color: var(--tile-feedback, #101c2d);
   box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #101c2d;
   transition: none;
 }
 
-.Tile:is(:active, [data-touch-pressed]) .TileShape--folder::after {
+.Tile:is(:active:not([data-touch-preview-departed]), [data-touch-pressed]) .TileShape--folder::after {
   border-color: var(--tile-feedback, #101c2d);
   box-shadow: none;
   transition: none;
 }
 
 @media (hover: hover) {
-  .Tile.Tile--folder:not(:focus-visible):not(:active):not([data-touch-pressed]):hover {
+  .Tile.Tile--folder:not(:focus-visible):not(:active):not([data-touch-pressed]):not([data-touch-preview-departed]):hover {
     --folder-border-width: 3px;
   }
 
-  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape:not(.TileShape--folder)::before {
+  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):not([data-touch-preview-departed]):hover .TileShape:not(.TileShape--folder)::before {
     border-width: 3px;
   }
 
-  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape::before,
-  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):hover .TileShape--folder::after {
+  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):not([data-touch-preview-departed]):hover .TileShape::before,
+  .Tile:not(:focus-visible):not(:active):not([data-touch-pressed]):not([data-touch-preview-departed]):hover .TileShape--folder::after {
     border-color: var(--tile-feedback, #101c2d);
   }
 }
@@ -171,12 +171,12 @@
   border-color: #000000;
 }
 
-.Board--highContrast .Tile:is(:active, [data-touch-pressed]) .TileShape::before {
+.Board--highContrast .Tile:is(:active:not([data-touch-preview-departed]), [data-touch-pressed]) .TileShape::before {
   border-color: #000000;
   box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 5px #000000;
 }
 
-.Board--highContrast .Tile:is(:active, [data-touch-pressed]) .TileShape--folder::after {
+.Board--highContrast .Tile:is(:active:not([data-touch-preview-departed]), [data-touch-pressed]) .TileShape--folder::after {
   border-color: #000000;
   box-shadow: none;
 }
