@@ -78,3 +78,25 @@ it('uses 200ms smooth exit transition and collapses to 0ms under prefers-reduced
     window.matchMedia = originalMatchMedia;
   }
 });
+
+it('targets the visible state during entering and returns keyboard focus on close', () => {
+  jest.useFakeTimers();
+  const trigger = document.createElement('button');
+  document.body.appendChild(trigger);
+  trigger.focus();
+  const view = mount(<BoardMotionDialog open aria-label="更多"><button>关闭</button></BoardMotionDialog>);
+  try {
+    expect(document.querySelector('.BoardMotionSurface').getAttribute('data-motion-state')).toBe('entering');
+    const css = require('fs').readFileSync(require('path').join(__dirname, '../Board.css'), 'utf8');
+    expect(css).toMatch(/\.BoardMotionSurface--entering,\s*\.BoardMotionSurface--entered\s*\{[^}]*opacity:\s*1/);
+    jest.advanceTimersByTime(100);
+    expect(document.querySelector('.BoardMotionSurface').contains(document.activeElement)).toBe(true);
+    view.setProps({ open: false });
+    jest.advanceTimersByTime(280);
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    view.unmount();
+    trigger.remove();
+    jest.useRealTimers();
+  }
+});

@@ -73,6 +73,31 @@ describe('Board menu clue search', () => {
 });
 
 describe('Board menu release controls', () => {
+  it('restores focus to the finder trigger after the finder finishes exiting', () => {
+    jest.useFakeTimers();
+    const close = jest.fn();
+    const view = mount(<MemoryRouter>
+      <BoardMenuDrawer open onClose={close} onSelectGallery={jest.fn()} />
+    </MemoryRouter>);
+    try {
+      const trigger = () => view.find('button[data-testid="drawer-picture-finder-btn"]');
+      trigger().getDOMNode().focus();
+      trigger().simulate('click');
+      jest.advanceTimersByTime(300);
+      view.update();
+      expect(trigger()).toHaveLength(0);
+      view.find('button[aria-label="关闭并回原板"]').simulate('click');
+      jest.advanceTimersByTime(350);
+      view.update();
+      expect(view.find('button[aria-label="关闭并回原板"]')).toHaveLength(0);
+      expect(document.activeElement).toBe(trigger().getDOMNode());
+      expect(close).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      jest.useRealTimers();
+    }
+  });
+
   it('routes updates through advanced settings and marks a waiting update', () => {
     const onClose = jest.fn();
     const drawer = shallow(<BoardMenuDrawer

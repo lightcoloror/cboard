@@ -581,6 +581,7 @@ export default function CueGuidedFinderDialog({
   onConfirm,
   onAddSearchResult,
   onReturn,
+  onExited,
   onRecordMissingPicture
 }) {
   return (
@@ -601,22 +602,21 @@ export default function CueGuidedFinderDialog({
       fullWidth
       aria-labelledby="cue-guided-finder-title"
       {...instantBoardDialog}
+      TransitionProps={{ onExited }}
     >
-      {open ? (
-        <CueGuidedFinderContent
-          boards={boards}
-          catalog={catalog}
-          intl={intl}
-          pilotIndex={pilotIndex}
-          originalSentence={originalSentence}
-          originalItems={originalItems}
-          initialStep={initialStep}
-          onConfirm={onConfirm}
-          onAddSearchResult={onAddSearchResult}
-          onReturn={onReturn}
-          onRecordMissingPicture={onRecordMissingPicture}
-        />
-      ) : null}
+      <CueGuidedFinderContent
+        boards={boards}
+        catalog={catalog}
+        intl={intl}
+        pilotIndex={pilotIndex}
+        originalSentence={originalSentence}
+        originalItems={originalItems}
+        initialStep={initialStep}
+        onConfirm={onConfirm}
+        onAddSearchResult={onAddSearchResult}
+        onReturn={onReturn}
+        onRecordMissingPicture={onRecordMissingPicture}
+      />
     </Dialog>
   );
 }
@@ -633,6 +633,7 @@ CueGuidedFinderDialog.propTypes = {
   onConfirm: PropTypes.func,
   onAddSearchResult: PropTypes.func,
   onReturn: PropTypes.func,
+  onExited: PropTypes.func,
   onRecordMissingPicture: PropTypes.func
 };
 
@@ -646,5 +647,6 @@ CueGuidedFinderDialog.defaultProps = {
   initialStep: 'location',
   onConfirm: undefined,
   onReturn: undefined,
+  onExited: undefined,
   onRecordMissingPicture: undefined
 };

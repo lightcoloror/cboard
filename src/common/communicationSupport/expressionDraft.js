@@ -98,7 +98,7 @@ export function normalizeExpressionDraftSnapshot(value) {
   return snapshot;
 }
 
-export function normalizeExpressionDraft(value) {
+export function normalizeExpressionDraft(value, includeRecovery = true) {
   if (!value) return null;
   if (value.version !== 1 || !value.id || !Number.isInteger(value.revision) ||
       value.revision < 1 || !['draft', 'cleared', 'confirmed'].includes(value.status) ||
@@ -106,9 +106,20 @@ export function normalizeExpressionDraft(value) {
       !Number.isFinite(value.updatedAt)) {
     throw failure('表达草稿版本或内容不可用，原数据已保留。', 'EXPRESSION_DRAFT_INVALID');
   }
+  const recovery = {};
+  if (includeRecovery) {
+    for (const slot of ['deferred', 'discarded']) {
+      if (!value.recovery?.[slot]) continue;
+      const record = normalizeExpressionDraft(value.recovery[slot], false);
+      if (record.scope !== value.scope || !hasResumableExpressionDraft(record))
+        throw failure('待恢复草稿与当前档案不一致。', 'EXPRESSION_DRAFT_INVALID');
+      recovery[slot] = record;
+    }
+  }
   return { version: 1, id: String(value.id), revision: value.revision,
     status: value.status, scope: value.scope, createdAt: value.createdAt, updatedAt: value.updatedAt,
     snapshot: normalizeExpressionDraftSnapshot(value.snapshot),
+    ...(Object.keys(recovery).length ? { recovery } : {}),
     ...(value.confirmedRecordId ? { confirmedRecordId: String(value.confirmedRecordId) } : {}) };
 }
 
@@ -198,8 +209,15 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     attemptedWrite = undefined;
     return clone(head);
   };
-  const save = (value, { startNew = false } = {}) => {
+  const save = (value, { startNew = false, recovery, deferSnapshot } = {}) => {
     const previous = current();
+    recovery = recovery ?? previous?.recovery ?? {};
+    if (deferSnapshot) {
+      const time = now();
+      const deferred = { version: 1, id: createId(), revision: 1, scope, status: 'draft',
+        snapshot: normalizeExpressionDraftSnapshot(deferSnapshot), createdAt: time, updatedAt: time };
+      recovery = { ...recovery, deferred };
+    }
     const snapshot = normalizeExpressionDraftSnapshot(value);
     if (!Object.prototype.hasOwnProperty.call(value, 'pendingAi') && (previous && previous.snapshot.pendingAi) &&
         equal(previous.snapshot.pipeline.outputSnapshot, snapshot.pipeline.outputSnapshot)) {
@@ -207,18 +225,20 @@ export function createExpressionDraftService({ repository, getScopeKey = () => '
     }
     const isEmpty = !snapshot.pipeline.outputSnapshot.length && !snapshot.pipeline.candidateSentences.length;
     if (previous && equal(previous.snapshot, snapshot) &&
+        equal(previous.recovery || {}, recovery) &&
         !(startNew && previous.status === 'confirmed')) return clone(previous);
-    const continuing = previous && previous.status === 'draft';
+    const continuing = previous && previous.status === 'draft' && !startNew;
     return write({ version: 1, id: continuing ? previous.id : createId(),
       revision: previous ? previous.revision + 1 : 1, scope,
       status: isEmpty ? 'cleared' : 'draft', snapshot,
-      createdAt: continuing ? previous.createdAt : now(), updatedAt: now() });
+      createdAt: continuing ? previous.createdAt : now(), updatedAt: now(), recovery });
   };
-  const discard = () => {
+  const discard = ({ recovery } = {}) => {
     const previous = current();
     return write({ version: 1, id: (previous && previous.id) || createId(),
       revision: previous ? previous.revision + 1 : 1, scope, status: 'cleared',
-      snapshot: emptySnapshot(), createdAt: (previous && previous.createdAt) || now(), updatedAt: now() });
+      snapshot: emptySnapshot(), createdAt: (previous && previous.createdAt) || now(), updatedAt: now(),
+      recovery: recovery ?? previous?.recovery });
   };
   const confirm = (entry, selectedIndex) => {
     const previous = current();

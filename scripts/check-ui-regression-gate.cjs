@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { spawnSync } = require('node:child_process');
 const {
   defaultsBeforeGalleryV19,
   migrateDefaultGalleryV19
@@ -1432,10 +1433,27 @@ function checkUiRegressionGate(root = defaultRoot) {
   );
 }
 
+function checkInteractionBehavior(root) {
+  const pkg = require.resolve('@craco/craco/package.json', { paths: [root] });
+  const craco = path.resolve(path.dirname(pkg), require(pkg).bin.craco);
+  const result = spawnSync(process.execPath, [craco, 'test', '--watchAll=false', '--runInBand',
+    '--silent', '--runTestsByPath',
+    'src/components/Board/__tests__/Board.imeExpressLayout.test.js',
+    'src/components/Board/__tests__/BoardMotionDialog.test.js',
+    'src/components/Board/__tests__/BoardMenuDrawer.cues.test.js',
+    'src/components/Board/Output/SymbolOutput/SymbolOutput.test.js',
+    'src/components/Board/CommunicationSupport/nativePreferences.test.js',
+    'src/common/communicationSupport/expressionDraft.test.js'
+  ], { cwd: root, encoding: 'utf8', timeout: 120000, env: { ...process.env, CI: 'true' } });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, 'AAC 交互回归失败\n' + result.stdout + result.stderr);
+  return '草稿清空和恢复、暂存隔离、持久化反馈、移词释放、即时入场、减弱动效和焦点归还';
+}
+
 async function verifyUiRegressionGate(root = defaultRoot) {
   const summary = checkUiRegressionGate(root);
   const hardening = await require('./parity-hardening-rules.cjs').requireHardening(root, 'ui');
-  return summary + ' · ' + hardening;
+  return summary + ' · ' + hardening + ' · ' + checkInteractionBehavior(root);
 }
 
 if (require.main === module) {

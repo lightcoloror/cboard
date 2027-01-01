@@ -41,7 +41,7 @@ test('reports failed local persistence and keeps demo updates offline', async ()
   const apply = jest.fn();
   saveCommunicationPreferences.mockImplementationOnce(() => { throw new Error('quota'); });
   await commitPreferences({}, { speechRate: 1.3 }, native, apply, notify);
-  expect(notify).toHaveBeenCalledWith(expect.stringContaining('未保存'));
+  expect(notify).toHaveBeenCalledWith(expect.stringContaining('未保存'), 'local-save-failed');
   expect(apply).not.toHaveBeenCalled();
   await commitPreferences({}, { speechRate: 1.3 }, { ...native, demoMode: true }, apply, notify);
   expect(native.onChangeSpeechRate).toHaveBeenCalledWith(1.3);

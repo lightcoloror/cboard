@@ -60,7 +60,7 @@ export async function commitPreferences(previous, next, {
   try {
     saved = saveCommunicationPreferences({ ...loadCommunicationPreferences(), ...changes });
   } catch (_) {
-    notify('偏好未保存，请重试');
+    notify('偏好未保存，请重试', 'local-save-failed');
     return;
   }
   const patch = {};

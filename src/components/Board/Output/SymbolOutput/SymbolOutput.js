@@ -157,6 +157,7 @@ class SymbolOutput extends PureComponent {
     this.tokenScrollNode?.removeEventListener('wheel', horizontalWheel);
     this.tokenScrollNode?.removeEventListener('touchmove', this.moveTokenTouch);
     this.listenOutside(false);
+    document.removeEventListener('touchstart', this.checkOtherTokenTouch, true);
   }
 
   startPopoverCloseTransition = () => {
@@ -181,7 +182,14 @@ class SymbolOutput extends PureComponent {
     }, TOKEN_POPOVER_CLOSE_MS);
   };
 
-  closeTokenPopover = () => {
+  closeTokenPopover = (restoreFocus = false) => {
+    const index = this.state.selectedIndex;
+    const focusInPopover = this.outputNode?.querySelector('.SymbolOutput__tokenPopover')
+      ?.contains(document.activeElement);
+    if (restoreFocus === true || focusInPopover) {
+      this.tokenScrollNode?.querySelector(`button[data-token-index="${index}"]`)
+        ?.focus({ preventScroll: true });
+    }
     if (this.state.selectedIndex === null && !this.state.popoverSymbol) return;
     clearTimeout(this.popoverCloseTimer);
     if (prefersReducedMotion() || !this.state.popoverSymbol) {
@@ -234,7 +242,7 @@ class SymbolOutput extends PureComponent {
       ['ArrowLeft', () => this.handleTokenMove(-1)],
       ['ArrowRight', () => this.handleTokenMove(1)],
       ['Delete', this.handleTokenDelete],
-      ['Escape', this.closeTokenPopover]
+      ['Escape', () => this.closeTokenPopover(true)]
     ]);
     const action = actions.get(event.key);
     if (action) {
@@ -251,6 +259,10 @@ class SymbolOutput extends PureComponent {
 
   handleTokenSelect = (index, event) => {
     if (event) event.stopPropagation();
+    const suppressed = this.suppressedTokenClick;
+    this.suppressedTokenClick = null;
+    if (suppressed?.index === index && Date.now() < suppressed.until &&
+        event?.detail > 0 && event.sourceCapabilities?.firesTouchEvents !== false) return;
     if (this.state.selectedIndex === index) {
       this.closeTokenPopover();
     } else {
@@ -271,14 +283,29 @@ class SymbolOutput extends PureComponent {
   startTokenTouch = (event, index) => {
     this.cancelTokenTouch();
     if (event.touches.length !== 1) return;
+    this.suppressedTokenClick = null;
+    document.addEventListener('touchstart', this.checkOtherTokenTouch, true);
     const { identifier, clientX, clientY } = event.touches[0];
-    const drag = { index, identifier, clientX, clientY, to: index, active: false };
+    const drag = { index, identifier, clientX, clientY, active: false };
     this.tokenTouch = drag;
     this.tokenHoldTimer = setTimeout(() => {
       if (this.tokenTouch !== drag) return;
       drag.active = true;
       this.setState({ dragIndex: index, dragOverIndex: index });
     }, 280);
+  };
+
+  checkOtherTokenTouch = event => {
+    if (event.touches.length > 1) this.cancelTokenTouch();
+  };
+
+  hitTokenIndex = point => {
+    if (!point) return null;
+    const token = document.elementFromPoint(point.clientX, point.clientY)
+      ?.closest('button.SymbolOutput__imeToken[data-token-index]');
+    if (!token || !this.tokenScrollNode?.contains(token)) return null;
+    const index = Number(token.dataset.tokenIndex);
+    return Number.isInteger(index) && this.props.symbols[index] ? index : null;
   };
 
   moveTokenTouch = event => {
@@ -300,12 +327,7 @@ class SymbolOutput extends PureComponent {
       return;
     }
     event.preventDefault();
-    const target = document.elementFromPoint(point.clientX, point.clientY)
-      ?.closest('.SymbolOutput__imeToken');
-    const index = target && this.tokenScrollNode?.contains(target)
-      ? Number(target.dataset.tokenIndex)
-      : null;
-    drag.to = index;
+    const index = this.hitTokenIndex(point);
     if (index !== this.state.dragOverIndex) this.setState({ dragOverIndex: index });
   };
 
@@ -314,10 +336,13 @@ class SymbolOutput extends PureComponent {
     this.cancelTokenTouch();
     if (!drag?.active) return;
     if (event.cancelable) event.preventDefault();
-    if (event.cancelable && Number.isInteger(drag.to) && drag.to !== drag.index &&
-        this.props.onMoveSymbol) {
-      this.props.onMoveSymbol(drag.index, drag.to);
-      this.openTokenPopover(drag.to);
+    if (!event.cancelable || event.touches.length !== 0 ||
+        event.changedTouches.length !== 1 ||
+        event.changedTouches[0].identifier !== drag.identifier) return;
+    const index = this.hitTokenIndex(event.changedTouches[0]);
+    if (index !== null && index !== drag.index && this.props.onMoveSymbol) {
+      this.props.onMoveSymbol(drag.index, index);
+      this.openTokenPopover(index);
     }
   };
 
@@ -325,7 +350,11 @@ class SymbolOutput extends PureComponent {
     clearTimeout(this.tokenHoldTimer);
     const drag = this.tokenTouch;
     this.tokenTouch = null;
-    if (drag?.active) this.resetTokenDrag();
+    document.removeEventListener('touchstart', this.checkOtherTokenTouch, true);
+    if (drag?.active) {
+      this.suppressedTokenClick = { index: drag.index, until: Date.now() + 500 };
+      this.resetTokenDrag();
+    }
   };
 
   resetTokenDrag = () => this.setState({ dragIndex: null, dragOverIndex: null });
@@ -657,7 +686,11 @@ class SymbolOutput extends PureComponent {
             className="SymbolOutput__b2Btn SymbolOutput__b2Btn--clear"
             aria-label="清空图卡"
             disabled={isEmpty}
-            onClick={() => !isEmpty && this.setState({ confirmClear: true })}
+            onClick={event => {
+              if (isEmpty) return;
+              event?.currentTarget?.focus({ preventScroll: true });
+              this.setState({ confirmClear: true });
+            }}
           >
             <ClearIcon />
             <span>清空</span>
@@ -673,7 +706,10 @@ class SymbolOutput extends PureComponent {
             data-clarify-hint={
               highlightClarification && !isEmpty ? 'true' : undefined
             }
-            onClick={() => this.setState({ moreSheetOpen: true })}
+            onClick={event => {
+              event?.currentTarget?.focus({ preventScroll: true });
+              this.setState({ moreSheetOpen: true });
+            }}
           >
             <ExpressImeIcon kind={highlightClarification && !isEmpty ? 'clarifyDual' : 'moreDots'} size={22} />
             <span>更多</span>

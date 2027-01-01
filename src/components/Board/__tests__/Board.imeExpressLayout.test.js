@@ -782,6 +782,105 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     }
   );
 
+  function mountPendingDraft(output = []) {
+    const cards = [{ id: 'no', label: '不' }, { id: 'water', label: '水' }];
+    const service = createLocalExpressionDraft();
+    service.save({ pipeline: { contractVersion: 1, outputSnapshot: cards, candidateSentences: [] } });
+    const changeOutput = jest.fn();
+    const view = shallow(<Board intl={intlMock} board={{ id: 'root', tiles: [] }}
+      output={output} changeOutput={changeOutput} />);
+    return { view, cards, service, changeOutput };
+  }
+
+  test('failed discard keeps both sentences and reports failure until verified', () => {
+    const current = [{ id: 'pain', label: '疼' }];
+    const { view, cards, service, changeOutput } = mountPendingDraft(current);
+    const board = view.instance();
+    const write = jest.spyOn(board.draftService, 'save').mockImplementationOnce(() => {
+      throw new Error('quota');
+    });
+    board.handleDraftDiscard();
+    expect(changeOutput).not.toHaveBeenCalled();
+    expect(view.state('pendingDraftRecord').snapshot.pipeline.outputSnapshot)
+      .toEqual(expect.arrayContaining(cards.map(card => expect.objectContaining(card))));
+    expect(view.state('draftSaveError')).toBeTruthy();
+    expect(view.state('toastMessage')).not.toMatch(/已丢弃/);
+    board.handleDraftDiscard();
+    expect(view.state('draftSaveError')).toBeFalsy();
+    expect(changeOutput).not.toHaveBeenCalled();
+    expect(service.load().snapshot.pipeline.outputSnapshot[0].label).toBe('疼');
+    board.handleDraftUndo();
+    expect(changeOutput).toHaveBeenCalledWith(
+      expect.arrayContaining(cards.map(card => expect.objectContaining(card)))
+    );
+    write.mockRestore();
+    view.unmount();
+  });
+
+  test('later keeps the old negation and new sentence across local reload', () => {
+    const { view, service } = mountPendingDraft();
+    view.instance().deferDraft();
+    view.setProps({ output: [{ id: 'pain', label: '疼' }] });
+    const saved = service.load();
+    expect(saved.snapshot.pipeline.outputSnapshot.map(card => card.label)).toEqual(['疼']);
+    expect(saved.recovery.deferred.snapshot.pipeline.outputSnapshot.map(card => card.label))
+      .toEqual(['不', '水']);
+    expect(view.state('pendingDraftRecord').snapshot.pipeline.outputSnapshot[0].label).toBe('不');
+    view.unmount();
+  });
+
+  test('draft write errors persist through toast expiry and clear on a successful retry', () => {
+    jest.useFakeTimers();
+    const { view } = mountPendingDraft();
+    const board = view.instance();
+    board.deferDraft();
+    const write = jest.spyOn(board.draftService, 'save').mockImplementationOnce(() => {
+      throw new Error('quota');
+    });
+    view.setProps({ output: [{ id: 'pain', label: '疼' }] });
+    board.showToast('测试提醒');
+    jest.advanceTimersByTime(10000);
+    expect(view.state('draftSaveError')).toBeTruthy();
+    board.persistActiveExpressionDraft(board.props.output);
+    expect(view.state('draftSaveError')).toBeFalsy();
+    write.mockRestore();
+    view.unmount();
+    jest.useRealTimers();
+  });
+
+  test('cancel keeps the draft, reduced motion removes progress and defers once', () => {
+    jest.useFakeTimers('modern');
+    const media = window.matchMedia;
+    const hidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    window.matchMedia = () => ({ matches: true });
+    const onDiscard = jest.fn();
+    const onDefer = jest.fn();
+    const view = mount(<DraftRecoveryModal open draftCards={[{ id: 'no', label: '不' }]}
+      onDiscard={onDiscard} onContinue={jest.fn()} onDefer={onDefer} />);
+    try {
+      view.find('#express-ime-draft-discard').simulate('click');
+      expect(view.text()).toContain('不');
+      view.find('button').filterWhere(button => button.text() === '保留草稿').simulate('click');
+      view.find('aside').simulate('blur', { relatedTarget: document.body });
+      expect(onDiscard).not.toHaveBeenCalled();
+      expect(view.find('#express-ime-draft-discard')).toHaveLength(1);
+      const css = require('fs').readFileSync(require('path').join(__dirname, '../Board.css'), 'utf8');
+      expect(css).toMatch(/prefers-reduced-motion: reduce[^}]+\.ExpressImeDraftContinue__progress\s*\{[^}]+animation: none/);
+      expect(css).toMatch(/prefers-reduced-motion: reduce[^}]+\.DraftNotice\[data-leaving="true"\]\s*\{[^}]+transform: none/);
+      act(() => jest.advanceTimersByTime(8000));
+      expect(onDefer).toHaveBeenCalledTimes(1);
+      act(() => jest.advanceTimersByTime(500));
+      expect(onDefer).toHaveBeenCalledTimes(1);
+    } finally {
+      view.unmount();
+      if (hidden) Object.defineProperty(document, 'hidden', hidden);
+      else delete document.hidden;
+      window.matchMedia = media;
+      jest.useRealTimers();
+    }
+  });
+
   test('a waiting worker only marks the menu and activation requires a successful draft save', async () => {
     const output = [{ id: 'w2', label: '喝水', image: '/water.svg' }];
     const wrapper = shallow(

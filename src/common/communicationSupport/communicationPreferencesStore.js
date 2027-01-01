@@ -34,10 +34,11 @@ export function createCommunicationPreferencesStore(storage) {
 
   function save(value) {
     const normalized = normalizeCommunicationPreferences(value);
-    storage.setItem(
-      COMMUNICATION_PREFERENCES_STORAGE_KEY,
-      JSON.stringify(normalized)
-    );
+    const serialized = JSON.stringify(normalized);
+    storage.setItem(COMMUNICATION_PREFERENCES_STORAGE_KEY, serialized);
+    if (storage.getItem(COMMUNICATION_PREFERENCES_STORAGE_KEY) !== serialized) {
+      throw new Error('Communication preferences read-back failed');
+    }
     return normalized;
   }
 

@@ -27,8 +27,10 @@ export function loadBoardAccessibility() {
 
 export function saveBoardAccessibility(settings) {
   try {
-    boardPreferenceStorage().setItem(STORAGE_KEY, JSON.stringify(settings));
-    return true;
+    const storage = boardPreferenceStorage();
+    const serialized = JSON.stringify(settings);
+    storage.setItem(STORAGE_KEY, serialized);
+    return storage.getItem(STORAGE_KEY) === serialized;
   } catch (_) {
     return false;
   }

@@ -1425,7 +1425,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ExpressImeDraftContinue__progress {
-    animation-timing-function: steps(5, end);
+    animation: none;
+    display: none;
   }
 }
 
@@ -1529,7 +1530,6 @@
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.BoardMotionSurface--entering,
 .BoardMotionSurface--exiting,
 .BoardMotionSurface--exited {
   opacity: 0;
@@ -1541,30 +1541,31 @@
   pointer-events: none;
 }
 
+.BoardMotionSurface--entering,
 .BoardMotionSurface--entered {
   opacity: 1;
   transform: translate3d(0, 0, 0);
 }
 
-.ExpressImeSheetDialog .BoardMotionSurface--entering,
 .ExpressImeSheetDialog .BoardMotionSurface--exiting,
 .ExpressImeSheetDialog .BoardMotionSurface--exited {
   opacity: 0;
   transform: translate3d(0, 24px, 0);
 }
 
+.ExpressImeSheetDialog .BoardMotionSurface--entering,
 .ExpressImeSheetDialog .BoardMotionSurface--entered {
   opacity: 1;
   transform: translate3d(0, 0, 0);
 }
 
-.ExpressImeDrawerDialog .BoardMotionSurface--entering,
 .ExpressImeDrawerDialog .BoardMotionSurface--exiting,
 .ExpressImeDrawerDialog .BoardMotionSurface--exited {
   opacity: 0;
   transform: none;
 }
 
+.ExpressImeDrawerDialog .BoardMotionSurface--entering,
 .ExpressImeDrawerDialog .BoardMotionSurface--entered {
   opacity: 1;
   transform: none;
@@ -1576,13 +1577,13 @@
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.ExpressImeDrawerDialog .BoardMotionSurface--entering .ExpressImeDrawer,
 .ExpressImeDrawerDialog .BoardMotionSurface--exiting .ExpressImeDrawer,
 .ExpressImeDrawerDialog .BoardMotionSurface--exited .ExpressImeDrawer {
   opacity: 0;
   transform: translate3d(-24px, 0, 0);
 }
 
+.ExpressImeDrawerDialog .BoardMotionSurface--entering .ExpressImeDrawer,
 .ExpressImeDrawerDialog .BoardMotionSurface--entered .ExpressImeDrawer {
   opacity: 1;
   transform: translate3d(0, 0, 0);
@@ -3477,3 +3478,34 @@ button.Board__releaseTarget .TileShape::before {
 .DraftNotice .ExpressImeModalBtn { flex:1 1 auto; min-height:48px; }
 .DraftNotice[data-leaving="true"] { animation:tyjNoticeOut 280ms ease forwards; }
 .DraftNotice[data-paused="true"] .ExpressImeDraftContinue__progress { animation-play-state:paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .DraftNotice[data-leaving="true"] { animation: none; transform: none; }
+}
+
+.Board__persistenceStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 4px 8px;
+  color: #71380e;
+  background: #fff4df;
+  overflow-wrap: anywhere;
+}
+.Board__persistenceStatus > div,
+.Board__persistenceStatus span,
+.Board__persistenceStatus button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.Board__persistenceStatus button {
+  color: #71380e;
+  background: #fff;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}

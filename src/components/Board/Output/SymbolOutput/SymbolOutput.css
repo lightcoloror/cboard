@@ -699,10 +699,10 @@ svg.Output__icon__lg {
   }
 }
 .SymbolOutput--plain .SymbolOutput__imeToken {
-  height: 88px;
+  height: 90px;
   min-width: 78px;
   max-width: 145px;
-  padding: 3px;
+  padding: 1px 3px;
 }
 .SymbolOutput--plain .SymbolOutput__imeToken.is-selected {
   border-color: #146152;
@@ -726,7 +726,8 @@ svg.Output__icon__lg {
 }
 .SymbolOutput--plain .SymbolOutput__imeToken .Symbol .Symbol__label {
   font-size: max(22px, 1.375rem);
-  line-height: 1.1;
+  line-height: 1.25;
+  flex-shrink: 0;
   padding: 0;
   margin: 0;
   max-width: 130px;

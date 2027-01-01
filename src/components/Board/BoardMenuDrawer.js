@@ -53,6 +53,8 @@ export default function BoardMenuDrawer({
   const [activeTool, setActiveTool] = useState(initialTool || null);
   const pictureFinderOpen = ['finder', 'cues', 'search'].includes(activeTool);
   const lastTool = useRef(null);
+  const finderButton = useRef(null);
+  const restoreFinderFocus = useRef(false);
 
 
   useEffect(() => {
@@ -80,6 +82,7 @@ export default function BoardMenuDrawer({
     if (initialTool) {
       closeAll();
     } else {
+      restoreFinderFocus.current = pictureFinderOpen;
       setActiveTool(null);
     }
   }
@@ -183,7 +186,7 @@ export default function BoardMenuDrawer({
             )}
 
             <div data-testid="drawer-common-settings">
-              <button type="button" className="ExpressImeDrawerRow" data-testid="drawer-picture-finder-btn" onClick={() => setActiveTool('finder')}>
+              <button type="button" className="ExpressImeDrawerRow" data-testid="drawer-picture-finder-btn" ref={finderButton} onClick={() => setActiveTool('finder')}>
                 <span className="ExpressImeDrawerRow__lead"><ExpressImeIcon kind="search" size={20} />找图</span>
               </button>
             </div>
@@ -300,32 +303,35 @@ export default function BoardMenuDrawer({
         </div>
       </BoardMotionDialog>
 
-      {open && pictureFinderOpen && (
-        <CueGuidedFinderDialog
-          open
-          boards={boards}
-          intl={intl}
-          originalItems={output}
-          originalSentence={output
-            .map(item => item.label || item.vocalization)
-            .join('')}
-          onReturn={closeTool}
-          onAddSearchResult={tile => {
-            onAddSymbolToOutput?.(tile);
-            closeAll();
-          }}
-          onConfirm={({ tile, candidate }) => {
-            if (onAddSymbolToOutput) {
-              onAddSymbolToOutput({
-                ...tile,
-                boardId: candidate.boardId || tile.boardId,
-                label: candidate.displayLabel
-              });
-            }
-            closeAll();
-          }}
-        />
-      )}
+      <CueGuidedFinderDialog
+        open={open && pictureFinderOpen}
+        boards={boards}
+        intl={intl}
+        originalItems={output}
+        originalSentence={output
+          .map(item => item.label || item.vocalization)
+          .join('')}
+        onReturn={closeTool}
+        onExited={() => {
+          if (!restoreFinderFocus.current) return;
+          restoreFinderFocus.current = false;
+          requestAnimationFrame(() => finderButton.current?.focus({ preventScroll: true }));
+        }}
+        onAddSearchResult={tile => {
+          onAddSymbolToOutput?.(tile);
+          closeAll();
+        }}
+        onConfirm={({ tile, candidate }) => {
+          if (onAddSymbolToOutput) {
+            onAddSymbolToOutput({
+              ...tile,
+              boardId: candidate.boardId || tile.boardId,
+              label: candidate.displayLabel
+            });
+          }
+          closeAll();
+        }}
+      />
 
       <BoardMotionDialog
         fullScreen

@@ -347,3 +347,44 @@ test('selected output handles arrows, Escape and Delete', () => {
     wrapper.unmount();
   }
 });
+
+test.each(['outside', 'wrong finger', 'remaining finger', 'cancel', 'second finger', 'valid'])(
+  'long press reorders only on a valid final release (%s)', release => {
+    jest.useFakeTimers();
+    const onMoveSymbol = jest.fn();
+    const view = mount(<SymbolOutput {...props} imeLayout
+      symbols={[symbol, { ...symbol, id: 'water', label: '水' }]} onMoveSymbol={onMoveSymbol} />);
+    const originalHitTest = document.elementFromPoint;
+    try {
+      const tokens = view.find('button.SymbolOutput__imeToken');
+      const instance = view.find('SymbolOutput').last().instance();
+      const point = (identifier, clientX) => ({ identifier, clientX, clientY: 5 });
+      document.elementFromPoint = x => x === 20 ? tokens.at(1).getDOMNode() : null;
+      instance.startTokenTouch({ touches: [point(1, 5)] }, 0);
+      jest.advanceTimersByTime(281);
+      instance.moveTokenTouch({ touches: [point(1, 20)], cancelable: true, preventDefault: jest.fn() });
+      if (release === 'cancel') instance.cancelTokenTouch();
+      if (release === 'second finger') {
+        const event = new Event('touchstart', { bubbles: true });
+        Object.defineProperty(event, 'touches', { value: [point(1, 20), point(2, 25)] });
+        document.dispatchEvent(event);
+      }
+      instance.endTokenTouch({
+        cancelable: true, preventDefault: jest.fn(),
+        touches: release === 'remaining finger' ? [point(2, 20)] : [],
+        changedTouches: [point(release === 'wrong finger' ? 2 : 1, release === 'outside' ? 100 : 20)]
+      });
+      expect(onMoveSymbol).toHaveBeenCalledTimes(release === 'valid' ? 1 : 0);
+      if (release === 'valid') {
+        expect(onMoveSymbol).toHaveBeenCalledWith(0, 1);
+        instance.handleTokenSelect(0, { detail: 1, sourceCapabilities: { firesTouchEvents: true },
+          stopPropagation: jest.fn() });
+        expect(instance.state.selectedIndex).toBe(1);
+      }
+    } finally {
+      document.elementFromPoint = originalHitTest;
+      view.unmount();
+      jest.useRealTimers();
+    }
+  }
+);

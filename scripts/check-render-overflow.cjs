@@ -10,7 +10,7 @@ const { createRequire } = require('node:module');
 const { parseArgs } = require('node:util');
 const { INTERNAL_COPY, OVERSEAS } = require('./parity-hardening-rules.cjs');
 
-const SCENES = ['express', 'drawer', 'settings', 'advanced', 'receiver-empty', 'receiver', 'emergency'];
+const SCENES = ['express', 'drawer', 'settings', 'advanced', 'receiver-empty', 'receiver', 'emergency', 'draft-confirm', 'draft-save-error'];
 const SIZES = [[390, 844], [1440, 900]];
 const MAX_CAPTURE_PIXELS = 12000;
 const CONTROLS = [
@@ -262,8 +262,36 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
           },
           drawer: async () => {
             await board();
-            await press(page.locator('#btnBoardMenu'));
-            return page.getByRole('dialog', { name: '更多功能与设置' });
+            const trigger = page.locator('#btnBoardMenu');
+            await press(trigger);
+            const dialog = page.getByRole('dialog', { name: '更多功能与设置' });
+            await expect(dialog).toBeVisible();
+            const surface = dialog.locator('..');
+            const firstVisible = await surface.evaluate(node => new Promise(resolve => {
+              let frames = 0;
+              const sample = () => {
+                if (Number(getComputedStyle(node).opacity) > 0 || ++frames >= 4) {
+                  resolve(Number(getComputedStyle(node).opacity));
+                } else requestAnimationFrame(sample);
+              };
+              sample();
+            }));
+            assert(firstVisible > 0, '抽屉前四帧仍全透明');
+            await page.keyboard.press('Tab');
+            await expect(dialog.locator(':focus')).toHaveCount(1);
+            await page.keyboard.press('Escape');
+            await expect(dialog).toHaveCount(0);
+            await expect(trigger).toBeFocused();
+            await press(trigger);
+            const finderButton = dialog.getByTestId('drawer-picture-finder-btn');
+            await press(finderButton);
+            const finderClose = page.getByRole('button', { name: '关闭并回原板' });
+            await expect(finderClose).toBeVisible();
+            await expect(dialog).toHaveCount(0);
+            await press(finderClose);
+            await expect(finderClose).toHaveCount(0);
+            await expect(finderButton).toBeFocused();
+            return dialog;
           },
           settings: async () => {
             await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
@@ -286,6 +314,39 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
             const results = page.locator('.CommunicationSupportPanel__results');
             await results.waitFor({ state: 'visible' });
             return results;
+          },
+          'draft-confirm': async () => {
+            await board();
+            await press(page.locator('.Tile').filter({ has: page.getByText('我想上厕所', { exact: true }) }).first());
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            const notice = page.locator('.DraftNotice');
+            await expect(notice).toBeVisible();
+            await press(notice.getByRole('button', { name: '清空重来' }));
+            await expect(notice.getByRole('button', { name: '保留草稿' })).toBeFocused();
+            await expect(notice.locator('.ExpressImeDraftChip')).toHaveText('我想上厕所');
+            return notice;
+          },
+          'draft-save-error': async () => {
+            const notice = page.locator('.DraftNotice');
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            try {
+              await press(notice.getByRole('button', { name: '保留草稿' }));
+              await expect(notice.locator('.ExpressImeDraftContinue__progress')).toHaveCSS('animation-name', 'none');
+              await press(notice.getByRole('button', { name: '清空重来' }));
+              await page.evaluate(() => {
+                const set = Storage.prototype.setItem;
+                Storage.prototype.setItem = function(key, value) {
+                  if (key === 'cboard_communication_expression_draft_v1') throw new Error('Synthetic quota failure');
+                  return set.call(this, key, value);
+                };
+              });
+              await press(notice.getByRole('button', { name: '确认清空草稿' }));
+              await expect(notice.getByText(/草稿未清空/)).toBeVisible();
+              await expect(notice.locator('.ExpressImeDraftChip')).toHaveText('我想上厕所');
+              return notice;
+            } finally {
+              await page.emulateMedia({ reducedMotion: 'no-preference' });
+            }
           },
           emergency: async () => {
             await board();

@@ -308,6 +308,26 @@ function hasOutputSequenceChanged(prevOutput, nextOutput) {
   return false;
 }
 
+function getDraftCards(record) {
+  const { outputSnapshot, candidateSentences, selectedIndex } = record.snapshot.pipeline;
+  const sentence = candidateSentences[selectedIndex ?? 0];
+  return outputSnapshot.length || !sentence
+    ? outputSnapshot
+    : [{ id: record.id, label: sentence, vocalization: sentence }];
+}
+
+function matchesDraftOutput(record, output) {
+  const cards = getDraftCards(record);
+  return cards.length === output.length && cards.every((card, index) => {
+    const current = output[index];
+    return current &&
+      card.id === (current.id || current.label) && card.label === current.label &&
+      (card.image || '') === (current.image || '') &&
+      (card.vocalization || '') === (current.vocalization || '') &&
+      Boolean(card.standaloneVocalization) === Boolean(current.standaloneVocalization);
+  });
+}
+
 export class Board extends Component {
   static propTypes = {
     board: PropTypes.shape({
@@ -451,6 +471,11 @@ export class Board extends Component {
       communicatorDialogOpen: false,
       printBoardDialogOpen: false,
       draftModalOpen: false,
+      draftSaveError: '',
+      draftSaveAction: null,
+      preferencesSaveError: false,
+      accessibilitySaveError: false,
+      discardedDraftRecord: null,
       pendingDraftRecord: null,
       hasDeferredDraft: false,
       localSpeaking: false,
@@ -622,6 +647,10 @@ export class Board extends Component {
   componentDidUpdate(previousProps, previousState) {
     if (previousState.draftModalOpen !== this.state.draftModalOpen) {
       reserveNotice(this, this.state.draftModalOpen || Boolean(this.state.toastMessage));
+      if (!this.state.draftModalOpen && this.draftOpenedFromMenu) {
+        this.draftOpenedFromMenu = false;
+        this.focusBoardMenu();
+      }
       if (!this.state.draftModalOpen && this.deferVersionNotice) {
         this.deferVersionNotice = false;
         this.showToast('有新版本，可在高级设置中更新', 'info', 2);
@@ -878,132 +907,176 @@ export class Board extends Component {
 
   initializeDraftRecovery = () => {
     try {
-      if (typeof createLocalExpressionDraft !== 'function') return;
       this.draftService = createLocalExpressionDraft();
-      if (!this.draftService || typeof this.draftService.load !== 'function') {
-        return;
-      }
-      const checkStartup = claimDraftStartupCheck(
-        getCommunicationStorageScopeKey()
-      );
+      const coldStart = claimDraftStartupCheck(getCommunicationStorageScopeKey());
       const loaded = this.draftService.load();
-      if (hasResumableExpressionDraft(loaded)) {
-        // Redux rehydrates the visible cards before Board mounts on a refresh.
-        const show = checkStartup;
-        this.setState({
-          pendingDraftRecord: loaded,
-          draftModalOpen: show,
-          hasDeferredDraft: !show
-        });
-      }
-    } catch (_) {}
+      const pending = loaded?.recovery?.deferred ||
+        (hasResumableExpressionDraft(loaded) ? loaded : null);
+      this.setState({
+        pendingDraftRecord: pending,
+        draftModalOpen: Boolean(pending && coldStart),
+        hasDeferredDraft: Boolean(pending && !coldStart),
+        discardedDraftRecord: loaded?.recovery?.discarded || null,
+        draftSaveError: '',
+        draftSaveAction: null
+      }, () => {
+        if (loaded?.recovery?.deferred && hasResumableExpressionDraft(loaded) &&
+            !this.props.output?.length) {
+          this.props.changeOutput?.(getDraftCards(loaded));
+        }
+      });
+    } catch (error) {
+      this.reportDraftSaveError(error, this.initializeDraftRecovery);
+    }
   };
 
-  persistActiveExpressionDraft = outputItems => {
-    if (
-      !this.draftService ||
-      this.state.draftModalOpen ||
+  reportDraftSaveError = (error, retry, message = '本句未保存') => {
+    const detail = error?.code === 'EXPRESSION_DRAFT_CONFLICT'
+      ? '请重新打开页面，避免覆盖其他页面的表达。'
+      : '原图卡仍在，可以重试。';
+    this.setState({ draftSaveError: message + '。' + detail, draftSaveAction: retry });
+  };
+
+  persistActiveExpressionDraft = (outputItems, throwOnFailure = false) => {
+    if (!this.draftService ||
       (this.confirmedDraftOutput &&
-        !hasOutputSequenceChanged(this.confirmedDraftOutput, outputItems))
-    ) {
-      return;
-    }
+        !hasOutputSequenceChanged(this.confirmedDraftOutput, outputItems))) return;
     const list = Array.isArray(outputItems)
       ? outputItems.filter(item => item && typeof item.label === 'string')
       : [];
+    const pending = this.state.pendingDraftRecord;
+    const current = this.draftService.getCurrent?.();
+    if (pending && !current?.recovery?.deferred && matchesDraftOutput(pending, list)) return;
+    if (!this.state.draftSaveError &&
+        ((!list.length && current?.status === 'cleared') ||
+          (hasResumableExpressionDraft(current) && matchesDraftOutput(current, list)))) return;
+    const recovery = {
+      ...current?.recovery,
+      ...(pending ? { deferred: pending } : {})
+    };
     try {
-      if (!list.length) {
-        if (!this.state.hasDeferredDraft) {
-          this.draftService.discard();
-        }
-        return;
-      }
-      const saved = this.saveExpressionDraft(list);
-      if (this.state.hasDeferredDraft) {
-        this.setState({ pendingDraftRecord: saved });
-      }
-    } catch (_) {}
+      if (list.length) this.saveExpressionDraft(list, recovery, Boolean(pending && !current?.recovery?.deferred));
+      else this.draftService.discard({ recovery });
+      this.setState({ draftSaveError: '', draftSaveAction: null });
+    } catch (error) {
+      this.reportDraftSaveError(error, this.retryActiveExpressionDraft);
+      if (throwOnFailure) throw error;
+    }
   };
 
-  saveExpressionDraft = list => {
+  retryActiveExpressionDraft = () => this.persistActiveExpressionDraft(this.props.output);
+
+  buildExpressionDraftSnapshot = list => {
     const sentence = synthesizeNaturalBaseSentence(list);
-    return this.draftService.save({
+    return {
       pipeline: {
         contractVersion: 1,
         outputSnapshot: list.map(item => ({
+          ...item,
           id: item.id || item.label,
           label: item.label,
           image: item.image || '',
-          vocalization: item.vocalization || '',
-          ...(item.standaloneVocalization
-            ? { standaloneVocalization: true }
-            : {})
+          vocalization: item.vocalization || ''
         })),
         candidateSentences: sentence ? [sentence] : [],
         selectedIndex: null
       },
       rejected: false,
       candidateFeedbackEntries: []
-    });
+    };
   };
 
-  deferDraft = () => this.setState({draftModalOpen:false, hasDeferredDraft:true});
+  saveExpressionDraft = (list, recovery, startNew) => {
+    return this.draftService.save(this.buildExpressionDraftSnapshot(list), { recovery, startNew });
+  };
+
+  focusBoardMenu = () => this.boardRootRef.current?.querySelector('#btnBoardMenu')
+    ?.focus({ preventScroll: true });
+
+  openDeferredDraft = () => {
+    this.draftOpenedFromMenu = true;
+    this.setState({ draftModalOpen: true });
+  };
+
+  deferDraft = () => this.setState({ draftModalOpen: false, hasDeferredDraft: true });
 
   handleDraftContinue = () => {
-    const record = this.state.pendingDraftRecord;
-    if (!record || !this.state.draftModalOpen) return;
-    const {
-      outputSnapshot,
-      candidateSentences,
-      selectedIndex
-    } = record.snapshot.pipeline;
-    const sentence = candidateSentences[selectedIndex ?? 0];
-    const cards =
-      outputSnapshot.length || !sentence
-        ? outputSnapshot
-        : [{ id: record.id, label: sentence, vocalization: sentence }];
-    if (!this.props.changeOutput) {
-      this.setState({ draftModalOpen: false, hasDeferredDraft: true });
-      return;
+    if (this.state.draftModalOpen) {
+      this.restoreDraftRecord(this.state.pendingDraftRecord, this.handleDraftContinue);
     }
-    this.setState({
-      draftModalOpen: false,
-      pendingDraftRecord: null,
-      hasDeferredDraft: false
-    });
+  };
+
+  handleDraftUndo = () => this.restoreDraftRecord(this.state.discardedDraftRecord, this.handleDraftUndo);
+
+  restoreDraftRecord = (record, retry) => {
+    if (!record || !this.props.changeOutput) return;
     const output = this.props.output || [];
-    const alreadyRestored =
-      cards.length === output.length &&
-      cards.every((card, index) => {
-        const current = output[index];
-        return (
-          current &&
-          card.id === (current.id || current.label) &&
-          card.label === current.label &&
-          (card.image || '') === (current.image || '') &&
-          (card.vocalization || '') === (current.vocalization || '') &&
-          Boolean(card.standaloneVocalization) ===
-            Boolean(current.standaloneVocalization)
-        );
-      });
-    if (cards.length && !alreadyRestored) this.props.changeOutput(cards);
-    this.setCoreMode('express', false);
-    this.showToast('已恢复未完成表达', 'check');
+    const alreadyRestored = matchesDraftOutput(record, output);
+    const current = this.draftService.getCurrent?.();
+    const recovery = { ...current?.recovery };
+    if (retry === this.handleDraftUndo) delete recovery.discarded;
+    else delete recovery.deferred;
+    try {
+      const deferSnapshot = output.length && !alreadyRestored
+        ? this.buildExpressionDraftSnapshot(output)
+        : null;
+      if (deferSnapshot && recovery.deferred) {
+        this.setState({ draftSaveError: '请先处理菜单里的待恢复草稿，再撤销清空。', draftSaveAction: null });
+        return;
+      }
+      const saved = this.draftService.save(record.snapshot, { recovery, startNew: true, deferSnapshot });
+      this.finishDraftAction(saved);
+      if (!alreadyRestored) this.props.changeOutput(getDraftCards(record));
+      this.setCoreMode('express', false);
+      this.showToast('已恢复未完成表达', 'check');
+    } catch (error) {
+      this.reportDraftSaveError(error, retry, '草稿未恢复');
+    }
   };
 
   handleDraftDiscard = () => {
+    const record = this.state.pendingDraftRecord;
+    if (!record || !this.state.draftModalOpen) return;
+    const output = this.props.output || [];
+    const clearOutput = matchesDraftOutput(record, output);
+    const recovery = { discarded: record };
     try {
-      this.draftService?.discard?.();
-    } catch (_) {}
+      if (clearOutput && !this.props.changeOutput) return;
+      const saved = output.length && !clearOutput
+        ? this.saveExpressionDraft(output, recovery, true)
+        : this.draftService.discard({ recovery });
+      this.finishDraftAction(saved);
+      if (clearOutput && output.length) this.props.changeOutput([]);
+      this.showToast('已清空草稿，可撤销', 'undo');
+    } catch (error) {
+      this.reportDraftSaveError(error, this.openDeferredDraft, '草稿未清空');
+    }
+  };
+
+  finishDraftAction = saved => {
+    const pending = saved.recovery?.deferred || null;
     this.setState({
       draftModalOpen: false,
-      pendingDraftRecord: null,
-      hasDeferredDraft: false
+      pendingDraftRecord: pending,
+      hasDeferredDraft: Boolean(pending),
+      discardedDraftRecord: saved.recovery?.discarded || null,
+      draftSaveError: '',
+      draftSaveAction: null
     });
-    if (this.props.changeOutput && (this.props.output || []).length) {
-      this.props.changeOutput([]);
+  };
+
+  clearConfirmedExpressionDraft = () => {
+    if (!this.draftService) return;
+    const pending = this.state.pendingDraftRecord;
+    const recovery = {
+      ...this.draftService.getCurrent()?.recovery,
+      ...(pending ? { deferred: pending } : {})
+    };
+    try {
+      this.finishDraftAction(this.draftService.discard({ recovery }));
+    } catch (error) {
+      this.reportDraftSaveError(error, this.clearConfirmedExpressionDraft, '旧草稿未清理');
     }
-    this.showToast('已丢弃草稿，开始新表达', 'undo');
   };
 
   checkVersion = async () => {
@@ -1216,7 +1289,7 @@ export class Board extends Component {
         if (!this.canApplyBoardUpdate()) throw new Error('Update menu closed');
         savedOutput = this.props.output;
         if (savedOutput?.length && savedOutput !== this.confirmedDraftOutput) {
-          this.saveExpressionDraft(savedOutput);
+          this.persistActiveExpressionDraft(savedOutput, true);
         }
       },
       onSwitching: () => this.setState({ updateStatus: 'switching' }),
@@ -1500,14 +1573,60 @@ export class Board extends Component {
     syncHighContrastBodyClass(this, Boolean(enabled));
   };
 
+  persistBoardPreferences = preferences => {
+    try {
+      saveCommunicationPreferences(preferences);
+      this.setState({ preferencesSaveError: false });
+    } catch (_) {
+      this.setState({ preferencesSaveError: true });
+    }
+  };
+
+  persistBoardAccessibility = () => {
+    this.setState({ accessibilitySaveError: !saveBoardAccessibility(this.state.boardAccessibility) });
+  };
+
+  renderPersistenceStatus = () => {
+    const { draftSaveError, draftSaveAction, draftModalOpen, discardedDraftRecord,
+      preferencesSaveError, accessibilitySaveError } = this.state;
+    if ((!draftSaveError || draftModalOpen) && !discardedDraftRecord &&
+        !preferencesSaveError && !accessibilitySaveError) return null;
+    return (
+      <div className="Board__persistenceStatus">
+        {!draftModalOpen && draftSaveError && (
+          <div>
+            <span role="status"><ExpressImeIcon kind="warn" size={18} />{draftSaveError}</span>
+            {draftSaveAction && <button type="button" onClick={draftSaveAction}>重试</button>}
+          </div>
+        )}
+        {(preferencesSaveError || accessibilitySaveError) && (
+          <div>
+            <span role="status"><ExpressImeIcon kind="warn" size={18} />偏好未保存</span>
+            <button type="button" onClick={() => {
+              if (preferencesSaveError) {
+                if (this.retryBoardPreferences) this.retryBoardPreferences();
+                else this.persistBoardPreferences(this.state.preferences);
+              }
+              if (accessibilitySaveError) this.persistBoardAccessibility();
+            }}>重试偏好保存</button>
+          </div>
+        )}
+        {discardedDraftRecord && !draftModalOpen && (
+          <button type="button" onClick={this.handleDraftUndo}>
+            <ExpressImeIcon kind="undo" size={18} />撤销清空
+          </button>
+        )}
+      </div>
+    );
+  };
+
   handleToggleHighContrast = () => {
     const nextEnabled = !this.state.preferences?.highContrast;
     const nextPrefs = updateCommunicationPreferences(this.state.preferences, {
       highContrast: nextEnabled
     });
-    try {
-      saveCommunicationPreferences(nextPrefs);
-    } catch (_) {}
+    this.retryBoardPreferences = null;
+    this.persistBoardPreferences(nextPrefs);
     this.syncHighContrastBodyClass(nextEnabled);
     this.setState({ preferences: nextPrefs });
     this.showToast(
@@ -2367,9 +2486,8 @@ export class Board extends Component {
       ...this.state.preferences,
       selectedTileAutoReadEnabled: nextEnabled
     };
-    try {
-      saveCommunicationPreferences(nextPrefs);
-    } catch (_) {}
+    this.retryBoardPreferences = null;
+    this.persistBoardPreferences(nextPrefs);
     this.setState({ autoReadEnabled: nextEnabled, preferences: nextPrefs });
     this.showToast(
       nextEnabled ? '已开启亲选自动朗读（仅读原选图卡）' : '已关闭亲选自动朗读',
@@ -2424,10 +2542,7 @@ export class Board extends Component {
       candidateAuditionId: null
     });
     this.confirmedDraftOutput = this.props.output;
-    try {
-      this.draftService?.discard();
-      this.setState({ pendingDraftRecord: null, hasDeferredDraft: false });
-    } catch (_) {}
+    this.clearConfirmedExpressionDraft();
     this.showToast(`TA 本人已锁定确认：「${cur.text}」（可随时改口）`, 'check');
   };
 
@@ -2518,11 +2633,7 @@ export class Board extends Component {
       this.confirmedDraftOutput = result.output;
       this.commitConfirmedOutputSequence(result.output);
       this.cachedZoneCSignature = '';
-      try {
-        this.draftService?.discard?.();
-        nextState.pendingDraftRecord = null;
-        nextState.hasDeferredDraft = false;
-      } catch (_) {}
+      this.clearConfirmedExpressionDraft();
       if (this.state.candidatesOpen || source === 'candidates') {
         nextState.candidatesOpen = false;
         nextState.candidateBatch = 0;
@@ -2648,11 +2759,22 @@ export class Board extends Component {
     this.currentPreferences(),
     next,
     this.props,
-    preferences => this.setState({
-      preferences,
-      autoReadEnabled: preferences.selectedTileAutoReadEnabled === true
-    }),
-    message => this.showToast(message)
+    preferences => {
+      this.retryBoardPreferences = null;
+      this.setState({
+        preferences,
+        preferencesSaveError: false,
+        autoReadEnabled: preferences.selectedTileAutoReadEnabled === true
+      });
+    },
+    (message, kind) => {
+      if (kind !== 'local-save-failed') {
+        this.showToast(message);
+        return;
+      }
+      this.retryBoardPreferences = () => this.handleBoardPreferencesChange(next);
+      this.setState({ preferencesSaveError: true });
+    }
   );
 
   updateBoardAccessibility = (key, value) => {
@@ -2662,11 +2784,7 @@ export class Board extends Component {
       ({ boardAccessibility }) => ({
         boardAccessibility: { ...boardAccessibility, [key]: value }
       }),
-      () => {
-        if (!saveBoardAccessibility(this.state.boardAccessibility)) {
-          this.showToast('设备偏好仅本次生效，未保存');
-        }
-      }
+      this.persistBoardAccessibility
     );
   };
 
@@ -3744,7 +3862,8 @@ export class Board extends Component {
                 id="btnBoardMenu"
                 className="Board__menuBtn"
                 aria-label={this.state.hasWaitingUpdate ? '更多菜单，有新版本' : '更多菜单'}
-                onClick={() => {
+                onClick={event => {
+                  event?.currentTarget?.focus({ preventScroll: true });
                   this.refreshLocalStores();
                   this.setState({ menuDrawerOpen: true });
                 }}
@@ -3898,6 +4017,7 @@ export class Board extends Component {
               </div>
             </div>
             {toast}
+            {this.renderPersistenceStatus()}
             {this.props.renderReceiveWorkspace
               ? this.props.renderReceiveWorkspace({
                   onOpenEmergency: this.handleOpenEmergency,
@@ -4081,6 +4201,7 @@ export class Board extends Component {
             </div>
 
             {toast}
+            {this.renderPersistenceStatus()}
             {/* Caregiver board editing bar appears ONLY when unlocked/editing (0px in patient browsing!) */}
             {!isLocked && (
               <div className="Board__editingBar">
@@ -4385,7 +4506,7 @@ export class Board extends Component {
               }
             }}
             hasDeferredDraft={this.state.hasDeferredDraft}
-            onOpenDeferredDraft={() => this.setState({ draftModalOpen: true })}
+            onOpenDeferredDraft={this.openDeferredDraft}
             isScannerActive={effectiveScannerActive}
             scannerSettings={this.props.scannerSettings}
             onActivateScanner={this.handleActivateScanner}
@@ -4523,6 +4644,8 @@ export class Board extends Component {
             onDefer={this.deferDraft}
             onContinue={this.handleDraftContinue}
             onDiscard={this.handleDraftDiscard}
+            saveError={this.state.draftSaveError}
+            onRestoreFocus={this.focusBoardMenu}
           />
 
           <CommunicationPassportDialog
