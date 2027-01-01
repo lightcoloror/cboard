@@ -158,6 +158,7 @@ test('gate ⑩ catches broken Care deep-link resolution and non-native Care outp
     'src/components/Board/Board.container.js',
     'src/components/Board/Board.component.js',
     'src/components/Board/BoardMenuDrawer.js',
+    'src/components/Settings/Settings.component.js',
     'src/components/Board/boardAccessibility.js',
     'src/components/Board/Output/Output.container.js',
     'src/components/Board/CommunicationSupport/nativePreferences.js',
@@ -447,7 +448,7 @@ test('cboard parity gate catches injected regressions across layout, top-8 capab
     trackedFiles,
     root =>
       patchFile(root, 'src/components/Board/BoardMenuDrawer.js', text =>
-        text.replace('data-testid="drawer-manage-boards-btn"', 'data-testid="drawer-manage-boards-btn" data-leak="drawer-default-board-selector-btn"')
+        text.replace('data-testid="drawer-more-settings-link"', 'data-testid="drawer-more-settings-link" data-leak="drawer-default-board-selector-btn"')
       ),
     root => assert.throws(() => checkCboardParityGate(root), /tier1-08:default_board_selector/)
   );

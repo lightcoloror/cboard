@@ -18,6 +18,7 @@ describe('Board menu clue search', () => {
       <MemoryRouter>
         <BoardMenuDrawer
           open
+          initialTool="cues"
           boards={boardsData.advanced}
           intl={{ locale: 'zh-CN', messages, formatMessage: ({ id }) => messages[id] || id }}
           output={output}
@@ -27,7 +28,6 @@ describe('Board menu clue search', () => {
         />
       </MemoryRouter>
     );
-    drawer.find('button').filterWhere(b => b.text().includes('按线索找图')).simulate('click');
     expect(drawer.find('.CueGuidedFinder__sentenceBanner').text()).toContain('帮我拿');
   });
   afterEach(() => drawer.unmount());

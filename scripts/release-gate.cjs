@@ -147,21 +147,54 @@ function press(page, locator) {
 }
 
 async function core(page, base, expect, check, label) {
-  await check(label + ' 首次直达表达无常驻引导卡，菜单可按需触发新手引导与两层设置', async () => {
+  await check(label + ' 首次直达表达无常驻引导卡，侧边抽屉轻遮罩露出右侧图板并展示三层设置', async () => {
     await openBoard(page, base, expect);
     await reloadBoard(page, expect);
     await press(page, page.locator('#btnBoardMenu'));
     const drawer = page.getByRole('dialog', { name: '更多功能与设置' });
     await expect(drawer).toBeVisible();
     await expect(drawer.locator('.ExpressImeDrawer__navbarBox')).toHaveCount(0);
-    await expect(drawer.locator('a[href^="/settings"]')).toHaveCount(1);
+    await expect(drawer.locator('a[href^="/settings"]')).toHaveCount(2);
     await expect(drawer.locator('[data-testid="drawer-more-settings-link"]')).toContainText('更多设置');
+    await expect(drawer.locator('[data-testid="drawer-advanced-settings-link"]')).toContainText('高级设置');
+    const drawerGeometry = await drawer.evaluate(node => {
+      const panel = node.querySelector('.ExpressImeDrawer');
+      const backdrop = node.querySelector('.ExpressImeDrawerBackdrop');
+      const panelRect = panel ? panel.getBoundingClientRect() : null;
+      const backdropRect = backdrop ? backdrop.getBoundingClientRect() : null;
+      return {
+        viewportWidth: window.innerWidth,
+        panelWidth: panelRect ? panelRect.width : 0,
+        panelRatio: panelRect ? panelRect.width / window.innerWidth : 1,
+        backdropWidth: backdropRect ? backdropRect.width : 0,
+        backdropBg: backdrop ? getComputedStyle(backdrop).backgroundColor : ''
+      };
+    });
+    const maxRatio =
+      drawerGeometry.viewportWidth <= 640
+        ? 0.82
+        : drawerGeometry.viewportWidth < 1024
+        ? 0.5
+        : 0.4;
+    assert(
+      drawerGeometry.panelWidth > 0 && drawerGeometry.panelRatio <= maxRatio + 0.005,
+      '抽屉宽度占比超标: ' + JSON.stringify(drawerGeometry)
+    );
+    assert(
+      drawerGeometry.backdropWidth >= drawerGeometry.viewportWidth * 0.18,
+      '右侧露出图板区域不足: ' + JSON.stringify(drawerGeometry)
+    );
     await press(page, drawer.getByRole('button', { name: /怎么用（三步入门）/ }));
     const guide = page.locator('.BoardTour');
     await expect(guide).toBeVisible();
     await press(page, button(guide, '先不用了'));
     await expect(guide).toHaveCount(0);
-    return { directToCards: true, triggeredGuideClosed: true, singleMoreSettingsLink: true };
+    return {
+      directToCards: true,
+      triggeredGuideClosed: true,
+      settingsLinks: 2,
+      drawerRatio: Number(drawerGeometry.panelRatio.toFixed(3))
+    };
   });
   await check(label + ' 初始布局', () => checkLayout(page, expect));
   await check(label + ' 单行三合一顶栏与下滑微缩', async () => {

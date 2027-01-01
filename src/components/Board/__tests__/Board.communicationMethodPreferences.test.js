@@ -177,29 +177,12 @@ describe('P0 Communication Method Preferences UI & Dual Synthetic Profile Accept
       );
       boardWrapper.unmount();
 
-      // Audit BoardMenuDrawer preferences UI
-      const drawer = mount(
-        <MemoryRouter>
-          <BoardMenuDrawer
-            open
-            onClose={jest.fn()}
-            galleries={[
-              {
-                id: 'root',
-                boardId: 'root',
-                name: '默认图库',
-                description: '高频词卡'
-              }
-            ]}
-            activeGalleryId="root"
-            onSelectGallery={jest.fn()}
-          />
-        </MemoryRouter>
-      );
+      // Audit CommunicationMethodPreferencesSection (now mounted in /settings 患者与语音)
+      const drawer = mount(<CommunicationMethodPreferencesSection />);
 
-      const prefFieldset = document.querySelector(
-        'fieldset.CommunicationMethodPrefsSection'
-      );
+      const prefFieldset = drawer
+        .find('fieldset.CommunicationMethodPrefsSection')
+        .getDOMNode();
       expect(prefFieldset).not.toBeNull();
       expect(FORBIDDEN_MEDICAL_SUBTYPE_RE.test(prefFieldset.textContent)).toBe(
         false
@@ -256,16 +239,8 @@ describe('P0 Communication Method Preferences UI & Dual Synthetic Profile Accept
     const activateScanner = jest.fn();
     const deactivateScanner = jest.fn();
 
-    // Mount drawer UI to configure profile-a and profile-b interactively
-    const drawer = mount(
-      <MemoryRouter>
-        <BoardMenuDrawer
-          open
-          onClose={jest.fn()}
-          onSelectGallery={jest.fn()}
-        />
-      </MemoryRouter>
-    );
+    // Mount CommunicationMethodPreferencesSection UI (in /settings 患者与语音) to configure profile-a and profile-b interactively
+    const drawer = mount(<CommunicationMethodPreferencesSection />);
 
     const clickProfile = id => {
       act(() => {

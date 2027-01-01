@@ -361,3 +361,178 @@
 .list_item_left {
   max-width: 50%;
 }
+
+/* Unified 3-layer Settings category navigation & Advanced inline panel */
+.Settings__categoryBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: #f8fbfa;
+  border-bottom: 1px solid #d5dfdc;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+.Settings__categoryPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #c5d4d0;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.Settings__categoryPill.is-active {
+  border-color: #146152;
+  background: #146152;
+  color: #ffffff;
+}
+
+.Settings__categoryPill--advanced {
+  border-color: #12497a;
+  background: #edf4fb;
+  color: #12497a;
+}
+
+.Settings__patientExtras {
+  padding: 0 0 8px;
+}
+
+.Settings__patientExtras .Settings__receiverSection {
+  margin-bottom: 0;
+  box-shadow: none;
+  border-top: 1px solid #e3ebe9;
+  border-radius: 0;
+}
+
+.Settings__methodPrefsWrap {
+  padding: 10px 14px 12px;
+  border-top: 1px solid #e3ebe9;
+}
+
+.Settings__advancedControls {
+  background: #f8fbfa;
+}
+
+.Settings__advancedRow.MuiListItem-root {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.Settings__advancedScannerBlock.MuiListItem-root {
+  display: block;
+  padding-top: 12px;
+  padding-bottom: 14px;
+}
+
+.Settings__advancedScannerInner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.Settings__advancedScannerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.Settings__advancedSegRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.Settings__advancedSegLabel {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #3e544f;
+}
+
+.Settings__advancedSegBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.Settings__segBtn {
+  min-height: 44px;
+  min-width: 68px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1.5px solid #c5d4d0;
+  background: #ffffff;
+  color: #122320;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.Settings__segBtn.is-active {
+  border-color: #146152;
+  background: #e3f2ee;
+  color: #0d4f43;
+  font-weight: 800;
+}
+
+.is-dark .Settings__categoryBar {
+  background: #17211f;
+  border-bottom-color: #2f423d;
+}
+
+.is-dark .Settings__categoryPill {
+  background: #212f2b;
+  border-color: #344a44;
+  color: #eef6f4;
+}
+
+.is-dark .Settings__categoryPill.is-active {
+  background: #1e4b40;
+  border-color: #49b098;
+  color: #ffffff;
+}
+
+.is-dark .Settings__categoryPill--advanced {
+  background: #182f46;
+  border-color: #3b6f9c;
+  color: #d9ecff;
+}
+
+.is-dark .Settings__advancedControls {
+  background: #1b2724;
+}
+
+.is-dark .Settings__advancedSegLabel {
+  color: #b4c8c3;
+}
+
+.is-dark .Settings__segBtn {
+  background: #253632;
+  border-color: #3c544d;
+  color: #eaf3f0;
+}
+
+.is-dark .Settings__segBtn.is-active {
+  background: #1e4b40;
+  border-color: #49b098;
+  color: #e4fbf4;
+}

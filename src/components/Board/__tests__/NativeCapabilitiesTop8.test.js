@@ -214,13 +214,13 @@ describe('Top 8 restored Cboard native capabilities', () => {
         location={{ pathname: '/settings' }}
       />
     );
-    const advancedSection = settingsWrapper
+    const boardsSection = settingsWrapper
       .find('SettingsSection')
       .findWhere(
-        s => s.prop('subheader')?.defaultMessage === '系统进阶'
+        s => s.prop('subheader')?.defaultMessage === '图库与图板管理'
       )
       .first();
-    const exportItem = advancedSection
+    const exportItem = boardsSection
       .prop('settings')
       .find(item => item.url === '/settings/export');
     expect(exportItem.rightContent).toBeTruthy();
@@ -348,42 +348,42 @@ describe('Top 8 restored Cboard native capabilities', () => {
     expect(outputCss).toContain('.is-dark .SymbolOutput--ime');
   });
 
-  test('7. Scanner panel in BoardMenuDrawer supports start, stop, delay speed, and strategy selection', () => {
-    const onActivateScanner = jest.fn();
-    const onDeactivateScanner = jest.fn();
-    const onUpdateScannerSettings = jest.fn();
-    const onClose = jest.fn();
+  test('7. Scanner panel in Settings /settings/advanced supports start, stop, delay speed, and strategy selection', () => {
+    const activateScanner = jest.fn();
+    const deactivateScanner = jest.fn();
+    const updateScannerSettings = jest.fn();
 
-    const wrapper = mount(
-      <MemoryRouter>
-        <BoardMenuDrawer
-          open
-          onClose={onClose}
-          onSelectGallery={jest.fn()}
-          isScannerActive={false}
-          scannerSettings={{ active: false, delay: 2000, strategy: 'automatic' }}
-          onActivateScanner={onActivateScanner}
-          onDeactivateScanner={onDeactivateScanner}
-          onUpdateScannerSettings={onUpdateScannerSettings}
-        />
-      </MemoryRouter>
+    const wrapper = shallow(
+      <Settings
+        isLogged={false}
+        logout={jest.fn()}
+        user={{}}
+        intl={intlMock}
+        isDownloadingLang={false}
+        isSettingsTourEnabled={false}
+        isInFreeCountry={true}
+        disableTour={jest.fn()}
+        history={{ replace: jest.fn() }}
+        location={{ pathname: '/settings/advanced', search: '' }}
+        scannerSettings={{ active: false, delay: 2000, strategy: 'automatic' }}
+        activateScanner={activateScanner}
+        deactivateScanner={deactivateScanner}
+        updateScannerSettings={updateScannerSettings}
+      />
     );
 
-    wrapper.find('[data-testid="drawer-scanner-entry"]').simulate('click');
-    wrapper.update();
-
-    const delayButtons = wrapper.find('[data-testid="drawer-scanner-delay"] button');
+    const delayButtons = wrapper.find('[data-testid="settings-scanner-delay"] button');
     expect(delayButtons).toHaveLength(5);
     delayButtons.at(0).simulate('click');
-    expect(onUpdateScannerSettings).toHaveBeenCalledWith({ delay: 750 });
+    expect(updateScannerSettings).toHaveBeenCalledWith({ delay: 750 });
 
-    const strategyButtons = wrapper.find('[data-testid="drawer-scanner-strategy"] button');
+    const strategyButtons = wrapper.find('[data-testid="settings-scanner-strategy"] button');
     expect(strategyButtons).toHaveLength(2);
     strategyButtons.at(1).simulate('click');
-    expect(onUpdateScannerSettings).toHaveBeenCalledWith({ strategy: 'manual' });
+    expect(updateScannerSettings).toHaveBeenCalledWith({ strategy: 'manual' });
 
-    wrapper.find('[data-testid="drawer-scanner-toggle"]').simulate('click');
-    expect(onActivateScanner).toHaveBeenCalledTimes(1);
+    wrapper.find('[data-testid="settings-scanner-toggle"]').simulate('click');
+    expect(activateScanner).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
 
@@ -414,7 +414,7 @@ describe('Top 8 restored Cboard native capabilities', () => {
     expect(defaultBoard.find('.Board__output.Board__zoneB').hasClass('hidden')).toBe(true);
     defaultBoard.unmount();
 
-    // #1, #2, #3: Drawer exposes only my boards manager without public library / template selector / board share
+    // #1, #2, #3: Drawer stays lean (no low-frequency clutter), while /settings exposes my boards manager without public library / template selector / board share
     const drawerWrapper = mount(
       <MemoryRouter>
         <BoardMenuDrawer
@@ -425,11 +425,43 @@ describe('Top 8 restored Cboard native capabilities', () => {
         />
       </MemoryRouter>
     );
-    expect(drawerWrapper.find('[data-testid="drawer-manage-boards-btn"]').text()).toContain('管理我的多图板集');
-    expect(drawerWrapper.find('[data-testid="drawer-manage-boards-btn"]').text()).not.toContain('公开图板库');
+    expect(drawerWrapper.find('[data-testid="drawer-manage-boards-btn"]')).toHaveLength(0);
+    expect(drawerWrapper.find('[data-testid="drawer-print-board-btn"]')).toHaveLength(0);
+    expect(drawerWrapper.find('[data-testid="drawer-scanner-entry"]')).toHaveLength(0);
     expect(drawerWrapper.find('[data-testid="drawer-default-board-selector-btn"]')).toHaveLength(0);
     expect(drawerWrapper.find('[data-testid="drawer-share-board-btn"]')).toHaveLength(0);
+    expect(drawerWrapper.find('a[data-testid="drawer-more-settings-link"]').prop('href')).toBe('/settings');
+    expect(drawerWrapper.find('a[data-testid="drawer-advanced-settings-link"]').prop('href')).toBe('/settings/advanced');
     drawerWrapper.unmount();
+
+    const settingsForBoards = shallow(
+      <Settings
+        isLogged={false}
+        logout={jest.fn()}
+        user={{}}
+        intl={intlMock}
+        isDownloadingLang={false}
+        isSettingsTourEnabled={false}
+        isInFreeCountry={true}
+        disableTour={jest.fn()}
+        history={{ replace: jest.fn() }}
+        location={{ pathname: '/settings', search: '' }}
+      />
+    );
+    const boardsSec = settingsForBoards
+      .find('SettingsSection')
+      .findWhere(s => s.prop('subheader')?.defaultMessage === '图库与图板管理')
+      .first();
+    const manageBoardsItem = boardsSec
+      .prop('settings')
+      .find(item => item.testId === 'settings-manage-boards-btn');
+    expect(manageBoardsItem.text.defaultMessage).toContain('管理我的多图板集');
+    expect(manageBoardsItem.text.defaultMessage).not.toContain('公开图板库');
+    manageBoardsItem.onClick();
+    settingsForBoards.update();
+    expect(settingsForBoards.state('communicatorDialogOpen')).toBe(true);
+    expect(settingsForBoards.find('MockCommunicatorDialog').exists()).toBe(true);
+    settingsForBoards.unmount();
 
     // #1: CommunicatorDialog hides public boards tab by default while preserving container architecture
     expect(PUBLIC_BOARDS_TAB_ENABLED).toBe(false);

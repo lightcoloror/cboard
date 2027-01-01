@@ -1359,6 +1359,26 @@ export default function ExpressImeIcon({ kind, className, size }) {
           />
         </svg>
       );
+    case 'sliders':
+      return (
+        <svg
+          className={className}
+          style={style}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M4 7h16M4 12h16M4 17h16"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+          <circle cx="9" cy="7" r="2.2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2.2" fill="currentColor" />
+          <circle cx="10" cy="17" r="2.2" fill="currentColor" />
+        </svg>
+      );
     case 'info':
     default:
       return (

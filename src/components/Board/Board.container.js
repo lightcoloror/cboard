@@ -245,7 +245,8 @@ export class BoardContainer extends Component {
     pinDialogOpen: false,
     pinAttempt: '',
     pinError: false,
-    showUnauthEditModal: false
+    showUnauthEditModal: false,
+    pendingBoardAction: null
   };
 
   getBoardBasePath = () =>
@@ -279,6 +280,7 @@ export class BoardContainer extends Component {
   }
 
   async componentDidMount() {
+    const incomingBoardAction = this.props.location?.state?.boardAction || null;
     this.unsubscribeTileSpeech = subscribeSpeechInterruption(() => {
       // Another speech owner/cancel action already controls TTS. Release only
       // this recording so cleanup cannot cancel the newly requested speech.
@@ -357,8 +359,31 @@ export class BoardContainer extends Component {
     //set board type
     this.setState({ isFixedBoard: !!boardExists.isFixed });
 
+    if (incomingBoardAction) {
+      this.applyIncomingBoardAction(incomingBoardAction);
+    }
+
     // if (isAndroid()) downloadImages();
   }
+
+  applyIncomingBoardAction = action => {
+    if (!action) return;
+    if (action === 'edit') {
+      this.handleBoardEdit();
+      return;
+    }
+    if (action === 'toggleLock') {
+      this.handleLockClick();
+      return;
+    }
+    this.setState({ pendingBoardAction: action });
+  };
+
+  consumePendingBoardAction = () => {
+    if (this.state.pendingBoardAction) {
+      this.setState({ pendingBoardAction: null });
+    }
+  };
 
   UNSAFE_componentWillReceiveProps(nextProps) {
     const boardId = nextProps.match.params.id;
@@ -2279,6 +2304,8 @@ export class BoardContainer extends Component {
           onFocusTile={focusTile}
           onBoardEdit={this.handleBoardEdit}
           onLockClick={this.handleLockClick}
+          pendingBoardAction={this.state.pendingBoardAction}
+          onConsumePendingBoardAction={this.consumePendingBoardAction}
           onLockNotify={this.handleLockNotify}
           onScannerActive={this.handleScannerStrategyNotification}
           onRequestPreviousBoard={this.onRequestPreviousBoard}

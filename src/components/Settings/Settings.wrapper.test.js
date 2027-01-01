@@ -97,6 +97,16 @@ describe('Settings wrapper', () => {
     expect(rootRoute.prop('path')).toBeUndefined();
   });
 
+  test('mounts Settings on /settings/advanced route', () => {
+    const wrapper = mount(
+      <MemoryRouter initialEntries={['/settings/advanced']}>
+        <Route path="/settings" component={SettingsWrapper} />
+      </MemoryRouter>
+    );
+    expect(wrapper.find('Settings')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   test.each(['language', 'symbols'])(
     'redirects excluded /settings/%s route back to /settings',
     async segment => {

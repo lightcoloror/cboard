@@ -17,20 +17,28 @@ import './Settings.css';
 export class SettingsSection extends PureComponent {
   static propTypes = {
     settings: PropTypes.array,
-    children: PropTypes.node
+    children: PropTypes.node,
+    sectionId: PropTypes.string,
+    testId: PropTypes.string
   };
 
   static defaultProps = {
     settings: [],
-    children: null
+    children: null,
+    sectionId: undefined,
+    testId: undefined
   };
 
   render() {
-    const { subheader, settings, children } = this.props;
+    const { subheader, settings, children, sectionId, testId } = this.props;
     //const settingsLength = settings.length;
 
     return (
-      <Paper className="Settings__section">
+      <Paper
+        id={sectionId}
+        data-testid={testId}
+        className="Settings__section"
+      >
         <List
           subheader={
             <ListSubheader>
@@ -49,6 +57,10 @@ export class SettingsSection extends PureComponent {
                 button: true,
                 onClick: item.onClick
               };
+
+              if (item.testId) {
+                listItemProps['data-testid'] = item.testId;
+              }
 
               if (item.url) {
                 listItemProps.component = Link;

@@ -421,6 +421,7 @@ export class Board extends Component {
       dTab: 'keyboard',
       phraseContext: '全部',
       menuDrawerOpen: false,
+      drawerInitialTool: null,
       boardAccessibility: loadBoardAccessibility(),
       commMethodPrefs,
       commMethodHasStored,
@@ -573,6 +574,33 @@ export class Board extends Component {
     this.stopExternalInputLifecycle = attachExternalInputLifecycle({
       onSafeSuspend: reason => this.handleSafeExternalSuspend(reason)
     });
+    this.consumePendingBoardAction();
+  }
+
+  consumePendingBoardAction() {
+    const action = this.props.pendingBoardAction;
+    if (!action) return;
+    if (action === 'passport') {
+      this.handleOpenPassport();
+    } else if (action === 'simpleExpression') {
+      this.openSimpleExpression();
+    } else if (action.startsWith('management:')) {
+      const tab = action.slice('management:'.length) || 'phrases';
+      this.refreshLocalStores();
+      this.setState({
+        managementInitialTab: tab,
+        managementOpen: true
+      });
+    } else if (action.startsWith('tool:')) {
+      const toolKey = action.slice('tool:'.length);
+      if (toolKey) {
+        this.setState({
+          menuDrawerOpen: true,
+          drawerInitialTool: toolKey
+        });
+      }
+    }
+    this.props.onConsumePendingBoardAction?.();
   }
 
   initializeFullBoard() {
@@ -588,6 +616,12 @@ export class Board extends Component {
   }
 
   componentDidUpdate(previousProps, previousState) {
+    if (
+      this.props.pendingBoardAction &&
+      this.props.pendingBoardAction !== previousProps.pendingBoardAction
+    ) {
+      this.consumePendingBoardAction();
+    }
     if (!previousState.fullBoardReady && this.state.fullBoardReady) {
       this.initializeFullBoard();
     }
@@ -2536,6 +2570,7 @@ export class Board extends Component {
     persistCoreMode(enabled ? 'simple' : 'express');
     this.setState({
       menuDrawerOpen: false,
+      drawerInitialTool: null,
       guideStage: null,
       ...(!enabled ? { simpleIntro: false } : {}),
       simpleExpression: enabled,
@@ -4282,13 +4317,16 @@ export class Board extends Component {
             audioStatus={audioStatus}
             onTestSpeech={this.handleTestSpeech}
             open={this.state.menuDrawerOpen}
+            initialTool={this.state.drawerInitialTool}
             hasWaitingUpdate={
               this.state.hasWaitingUpdate && !this.isAnyOverlayLocked(false)
             }
             updateInProgress={this.state.updateInProgress}
             updateStatus={this.state.updateStatus}
             onSafeUpdate={this.handleSafeUpdate}
-            onClose={() => this.setState({ menuDrawerOpen: false })}
+            onClose={() =>
+              this.setState({ menuDrawerOpen: false, drawerInitialTool: null })
+            }
             onStopSpeech={() => this.stopAllSpeech(false)}
             isSpeaking={isSpeakingNow}
             galleries={this.getAvailableGalleries()}

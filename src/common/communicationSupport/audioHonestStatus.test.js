@@ -110,6 +110,7 @@ describe('E1 honest audio status and offline audition', () => {
       <MemoryRouter>
         <BoardMenuDrawer
           open
+          initialTool="network"
           onClose={jest.fn()}
           onSelectGallery={jest.fn()}
           audioStatus={status}
@@ -117,10 +118,6 @@ describe('E1 honest audio status and offline audition', () => {
         />
       </MemoryRouter>
     );
-    drawer
-      .find('button.ExpressImeDrawerRow')
-      .filterWhere(btn => btn.text().includes('微信/离线与语音状态'))
-      .simulate('click');
 
     const networkCard = drawer.find('.ExpressImeToolCard');
     expect(networkCard.exists()).toBe(true);

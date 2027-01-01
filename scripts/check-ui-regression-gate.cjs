@@ -117,20 +117,47 @@ function checkBoardMenuDrawer(root = defaultRoot) {
   const settingsLinks = [...js.matchAll(/\bto=["']\/settings(?:\/[^"']*)?["']/g)];
   assert.equal(
     settingsLinks.length,
-    1,
-    '红线①失败：BoardMenuDrawer 必须仅含唯一一层 /settings 入口（实得 ' + settingsLinks.length + ' 个）'
+    2,
+    '红线①失败：BoardMenuDrawer 必须仅含「更多设置(/settings)」与「高级设置(/settings/advanced)」两个收起入口（实得 ' +
+      settingsLinks.length +
+      ' 个）'
   );
   assert.match(
     js,
-    /data-testid=["']drawer-more-settings-link["']/,
-    '红线①失败：BoardMenuDrawer 缺少唯一更多设置锚点'
+    /to=["']\/settings["'][\s\S]{0,160}data-testid=["']drawer-more-settings-link["']/,
+    '红线①失败：BoardMenuDrawer 缺少「更多设置」入口锚点'
+  );
+  assert.match(
+    js,
+    /to=["']\/settings\/advanced["'][\s\S]{0,160}data-testid=["']drawer-advanced-settings-link["']/,
+    '红线①失败：BoardMenuDrawer 缺少「高级设置」入口锚点'
   );
   assert.doesNotMatch(
     js,
     /ExpressImeDrawer__settingsGroup|嵌套设置|二级设置菜单/,
     '红线①失败：BoardMenuDrawer 禁含嵌套设置子菜单'
   );
-  return '① BoardMenuDrawer 无黑底旧 Navbar/嵌套设置';
+  assert.doesNotMatch(
+    js,
+    /drawer-print-board-btn|drawer-manage-boards-btn|drawer-scanner-entry|ExpressImeGalleryPicker/,
+    '红线①失败：BoardMenuDrawer 精简抽屉禁止堆砌打印/图板集/扫描等低频项'
+  );
+  const paperBlock = extractCssBlock(css, /\.ExpressImeDrawerPaper/);
+  assert(
+    paperBlock && /background:\s*transparent\s*!important/i.test(paperBlock),
+    '红线①失败：Board.css .ExpressImeDrawerPaper 必须透明以露出右侧图板'
+  );
+  const drawerBlock = extractCssBlock(css, /\.ExpressImeDrawer/);
+  assert(
+    drawerBlock && /width:\s*min\(\s*3[456]\dpx\s*,\s*80vw\s*\)/i.test(drawerBlock),
+    '红线①失败：Board.css .ExpressImeDrawer 宽度必须约束在 340–360px / <=80vw'
+  );
+  const backdropBlock = extractCssBlock(css, /\.ExpressImeDrawerBackdrop/);
+  assert(
+    backdropBlock && /background:\s*rgba\(\s*15\s*,\s*23\s*,\s*42\s*,\s*0\.2[0-5]\s*\)/i.test(backdropBlock),
+    '红线①失败：Board.css .ExpressImeDrawerBackdrop 必须为轻半透明遮罩（绝不黑屏）'
+  );
+  return '① BoardMenuDrawer 轻遮罩侧边抽屉 + 精简三块结构（无黑底旧 Navbar/嵌套/低频堆砌）';
 }
 
 function checkSymbolOutputMoreSheet(root = defaultRoot) {
@@ -578,16 +605,26 @@ function checkBaseNativeIntegrationNoSidecar(root = defaultRoot) {
       `红线⑩失败：Board.container.${handlerName} 缺少 this.state.isLocked 统一编辑锁守卫`
     );
   }
-  const drawerJs = readUtf8(root, 'src/components/Board/BoardMenuDrawer.js');
+  const settingsJs = readUtf8(root, 'src/components/Settings/Settings.component.js');
   assert.match(
-    drawerJs,
-    /if\s*\(onToggleBoardEdit\)\s*onToggleBoardEdit\(\)/,
-    '红线⑩失败：BoardMenuDrawer 图板编辑按钮未复用统一 onToggleBoardEdit'
+    settingsJs,
+    /testId:\s*['"]settings-board-edit-btn['"][\s\S]{0,160}navigateWithBoardAction\(\s*['"]edit['"]\s*\)/,
+    '红线⑩失败：Settings 图板编辑入口未通过 boardAction(edit) 复用统一锁单源'
   );
   assert.match(
-    drawerJs,
-    /if\s*\(onToggleLock\)\s*onToggleLock\(\)/,
-    '红线⑩失败：BoardMenuDrawer 锁定按钮未复用统一 onToggleLock'
+    settingsJs,
+    /testId:\s*['"]settings-board-lock-btn['"][\s\S]{0,160}navigateWithBoardAction\(\s*['"]toggleLock['"]\s*\)/,
+    '红线⑩失败：Settings 锁定入口未通过 boardAction(toggleLock) 复用统一锁单源'
+  );
+  assert.match(
+    boardContainerJs,
+    /if\s*\(\s*action\s*===\s*['"]edit['"]\s*\)\s*\{\s*this\.handleBoardEdit\(\);/,
+    '红线⑩失败：Board.container 未将 settings edit 意图路由至统一 handleBoardEdit'
+  );
+  assert.match(
+    boardContainerJs,
+    /if\s*\(\s*action\s*===\s*['"]toggleLock['"]\s*\)\s*\{\s*this\.handleLockClick\(\);/,
+    '红线⑩失败：Board.container 未将 settings toggleLock 意图路由至统一 handleLockClick'
   );
 
   // 2. 演示模式偏好隔离

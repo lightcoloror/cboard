@@ -49,12 +49,14 @@
       "decision_date": "2027-01-01",
       "decision_note": "用户 2027-01-01 拍板（#1）：公开图板库前端入口/Tab 暂缓隐藏，仅保留「我的多图板集」管理，保留底层组件/逻辑以便后续审图后按需开启。",
       "entryPoints": [
-        "BoardMenuDrawer[data-testid=drawer-manage-boards-btn]",
+        "Settings[data-testid=settings-manage-boards-btn]",
+        "Settings.component -> <CommunicatorDialog>",
         "Board.component -> <CommunicatorDialog>"
       ],
       "files": [
         "src/components/Board/Board.component.js",
         "src/components/Board/BoardMenuDrawer.js",
+        "src/components/Settings/Settings.component.js",
         "src/components/Communicator/CommunicatorDialog/CommunicatorDialog.component.js",
         "src/components/Communicator/CommunicatorDialog/CommunicatorDialog.container.js"
       ],
@@ -73,21 +75,27 @@
         },
         {
           "type": "match",
-          "file": "src/components/Board/Board.component.js",
-          "pattern": "onOpenCommunicatorDialog\\s*=\\s*\\{",
-          "message": "Board.component 未向抽屉透传 onOpenCommunicatorDialog"
+          "file": "src/components/Settings/Settings.component.js",
+          "pattern": "<CommunicatorDialog\\b",
+          "message": "Settings.component 未挂载 <CommunicatorDialog>"
         },
         {
           "type": "match",
-          "file": "src/components/Board/BoardMenuDrawer.js",
-          "pattern": "data-testid=[\"']drawer-manage-boards-btn[\"']",
-          "message": "BoardMenuDrawer 缺少管理我的多图板集入口按钮"
+          "file": "src/components/Settings/Settings.component.js",
+          "pattern": "testId:\\s*['\"]settings-manage-boards-btn['\"]",
+          "message": "Settings.component 缺少管理我的多图板集入口按钮"
         },
         {
           "type": "not_match",
           "file": "src/components/Board/BoardMenuDrawer.js",
           "pattern": "公开图板库",
           "message": "暂缓隐藏能力回流：BoardMenuDrawer 重新暴露了公开图板库入口文案"
+        },
+        {
+          "type": "not_match",
+          "file": "src/components/Settings/Settings.component.js",
+          "pattern": "公开图板库",
+          "message": "暂缓隐藏能力回流：Settings.component 重新暴露了公开图板库入口文案"
         },
         {
           "type": "match",
@@ -163,11 +171,11 @@
     {
       "id": "print_board_button",
       "auditRef": "tier1-03",
-      "name": "一键打印图板（PrintBoardButton 脱离死链 Navbar，挂载抽屉/编辑条/导出页）",
+      "name": "一键打印图板（PrintBoardButton 脱离死链 Navbar，挂载统一设置页/编辑条/导出页）",
       "status": "required_reachable",
       "priority": "P0",
       "entryPoints": [
-        "BoardMenuDrawer[data-testid=drawer-print-board-btn]",
+        "Settings[data-testid=settings-print-board-btn] -> PrintBoardButton",
         "Board__editingExtraActions[data-testid=editbar-print-board-btn]",
         "Settings /settings/export -> PrintBoardButton"
       ],
@@ -175,7 +183,6 @@
         "src/components/UI/PrintBoardButton/PrintBoardButton.container.js",
         "src/components/UI/PrintBoardButton/PrintBoardDialog.component.js",
         "src/components/Board/Board.component.js",
-        "src/components/Board/BoardMenuDrawer.js",
         "src/components/Settings/Settings.component.js"
       ],
       "assertions": [
@@ -205,15 +212,9 @@
         },
         {
           "type": "match",
-          "file": "src/components/Board/BoardMenuDrawer.js",
-          "pattern": "data-testid=[\"']drawer-print-board-btn[\"']",
-          "message": "BoardMenuDrawer 缺少打印当前图板入口"
-        },
-        {
-          "type": "match",
           "file": "src/components/Settings/Settings.component.js",
-          "pattern": "<PrintBoardButton\\b",
-          "message": "Settings.component 导出项缺少 PrintBoardButton 快捷入口"
+          "pattern": "testId:\\s*['\"]settings-print-board-btn['\"][\\s\\S]{0,120}<PrintBoardButton\\b",
+          "message": "Settings.component 图库与图板管理缺少 PrintBoardButton 快捷入口"
         }
       ]
     },
@@ -486,16 +487,16 @@
     {
       "id": "scanner_drawer_control",
       "auditRef": "tier1-09",
-      "name": "扫描模式启停、调速与方式切换（抽屉工具页 + /settings/scanning）",
+      "name": "扫描模式启停、调速与方式切换（/settings/advanced 高级设置 + /settings/scanning）",
       "status": "required_reachable",
       "priority": "P1",
       "entryPoints": [
-        "BoardMenuDrawer[data-testid=drawer-scanner-entry]",
+        "Settings[data-testid=settings-advanced-scanner] (/settings/advanced)",
         "/settings/scanning"
       ],
       "files": [
         "src/components/Board/Board.component.js",
-        "src/components/Board/BoardMenuDrawer.js",
+        "src/components/Settings/Settings.component.js",
         "src/components/Settings/Scanning/Scanning.component.js",
         "src/components/Settings/Settings.wrapper.js"
       ],
@@ -514,21 +515,21 @@
         },
         {
           "type": "match",
-          "file": "src/components/Board/BoardMenuDrawer.js",
-          "pattern": "data-testid=[\"']drawer-scanner-toggle[\"']",
-          "message": "BoardMenuDrawer 扫描页缺少开启/急停按钮"
+          "file": "src/components/Settings/Settings.component.js",
+          "pattern": "data-testid=[\"']settings-scanner-toggle[\"']",
+          "message": "Settings 高级设置扫描区缺少开启/停止按钮"
         },
         {
           "type": "match",
-          "file": "src/components/Board/BoardMenuDrawer.js",
-          "pattern": "data-testid=[\"']drawer-scanner-delay[\"']",
-          "message": "BoardMenuDrawer 扫描页缺少扫描调速控件"
+          "file": "src/components/Settings/Settings.component.js",
+          "pattern": "data-testid=[\"']settings-scanner-delay[\"']",
+          "message": "Settings 高级设置扫描区缺少扫描调速控件"
         },
         {
           "type": "match",
-          "file": "src/components/Board/BoardMenuDrawer.js",
-          "pattern": "data-testid=[\"']drawer-scanner-strategy[\"']",
-          "message": "BoardMenuDrawer 扫描页缺少自动/手动方式切换控件"
+          "file": "src/components/Settings/Settings.component.js",
+          "pattern": "data-testid=[\"']settings-scanner-strategy[\"']",
+          "message": "Settings 高级设置扫描区缺少自动/手动方式切换控件"
         },
         {
           "type": "match",
@@ -618,14 +619,14 @@
       "priority": "P1",
       "entryPoints": [
         "/settings/navigation -> quickUnlockActive",
-        "BoardMenuDrawer -> onToggleLock",
+        "Settings[data-testid=settings-board-lock-btn]",
         "Board.container -> requestLockChange"
       ],
       "files": [
         "src/components/UI/LockToggle/LockToggle.js",
         "src/components/Settings/Navigation/Navigation.component.js",
-        "src/components/Board/Board.container.js",
-        "src/components/Board/BoardMenuDrawer.js"
+        "src/components/Settings/Settings.component.js",
+        "src/components/Board/Board.container.js"
       ],
       "assertions": [
         {
@@ -642,9 +643,9 @@
         },
         {
           "type": "match",
-          "file": "src/components/Board/BoardMenuDrawer.js",
-          "pattern": "onToggleLock",
-          "message": "BoardMenuDrawer 缺少锁定入口"
+          "file": "src/components/Settings/Settings.component.js",
+          "pattern": "testId:\\s*['\"]settings-board-lock-btn['\"]",
+          "message": "Settings.component 缺少防误触锁定入口"
         }
       ]
     },
@@ -723,13 +724,14 @@
       "status": "required_reachable",
       "priority": "P0",
       "entryPoints": [
-        "BoardMenuDrawer -> onToggleBoardEdit",
+        "Settings[data-testid=settings-board-edit-btn]",
+        "Settings[data-testid=settings-advanced-fixed-grid]",
         "Board.component -> EditToolbar / Grid / FixedGrid"
       ],
       "files": [
         "src/components/Board/EditToolbar/EditToolbar.component.js",
         "src/components/Board/Board.component.js",
-        "src/components/Board/BoardMenuDrawer.js"
+        "src/components/Settings/Settings.component.js"
       ],
       "assertions": [
         {

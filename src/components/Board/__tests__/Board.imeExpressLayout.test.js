@@ -975,7 +975,7 @@ describe('Board accessibility settings', () => {
     wrapper.unmount();
   });
 
-  test('normal drawer renders two-layer settings directly with unified persistence and single more-settings entry', () => {
+  test('normal drawer renders three-layer settings directly with unified persistence and collapsed more/advanced entries', () => {
     const onPreferencesChange = jest.fn();
     const drawer = mount(
       <MemoryRouter>
@@ -989,9 +989,14 @@ describe('Board accessibility settings', () => {
     );
     expect(drawer.find('.ExpressImeDrawer__navbarBox')).toHaveLength(0);
     expect(drawer.find('a[href="/settings/display"]').exists()).toBe(false);
-    expect(drawer.find('a[href^="/settings"]')).toHaveLength(1);
+    expect(drawer.find('a[href^="/settings"]')).toHaveLength(2);
     expect(drawer.find('a[data-testid="drawer-more-settings-link"]').prop('href')).toBe('/settings');
     expect(drawer.find('a[data-testid="drawer-more-settings-link"]').text()).toContain('更多设置');
+    expect(drawer.find('a[data-testid="drawer-advanced-settings-link"]').prop('href')).toBe('/settings/advanced');
+    expect(drawer.find('a[data-testid="drawer-advanced-settings-link"]').text()).toContain('高级设置');
+    expect(drawer.find('[data-testid="drawer-print-board-btn"]')).toHaveLength(0);
+    expect(drawer.find('[data-testid="drawer-manage-boards-btn"]')).toHaveLength(0);
+    expect(drawer.find('[data-testid="drawer-scanner-entry"]')).toHaveLength(0);
     expect(drawer.find('fieldset.BoardAccessibilitySettings').exists()).toBe(true);
     expect(drawer.find('[data-testid="drawer-font-size"]').exists()).toBe(true);
     expect(drawer.find('[data-testid="drawer-speech-rate"]').exists()).toBe(true);
@@ -2063,31 +2068,14 @@ describe('Board accessibility settings', () => {
     expect(onOpenPassport).toHaveBeenCalledTimes(1);
     symbolBar.unmount();
 
-    // Open from L1 drawer when output is empty
-    const onDrawerPassport = jest.fn();
-    const drawerDom = mount(
-      <MemoryRouter>
-        <BoardMenuDrawer
-          open
-          output={[]}
-          onClose={jest.fn()}
-          onSelectGallery={jest.fn()}
-          onOpenPassport={onDrawerPassport}
-        />
-      </MemoryRouter>
-    );
-    const drawerPassportBtn = drawerDom
-      .find('button.ExpressImeDrawerRow')
-      .filterWhere(node => node.text().includes('沟通护照（给对方看）'));
-    expect(drawerPassportBtn).toHaveLength(1);
-    drawerPassportBtn.simulate('click');
-    expect(onDrawerPassport).toHaveBeenCalledTimes(1);
-    drawerDom.unmount();
-
-    const CommunicationPassportDialog = require('../CommunicationSupport/CommunicationPassportDialog.component').default;
+    // Open from /settings family care section via boardAction('passport') when output is empty
     const expressWrapper = render({ output: [] });
-    expressWrapper.find(BoardMenuDrawer).prop('onOpenPassport')();
+    expressWrapper.setProps({
+      pendingBoardAction: 'passport',
+      onConsumePendingBoardAction: jest.fn()
+    });
     expressWrapper.update();
+    const CommunicationPassportDialog = require('../CommunicationSupport/CommunicationPassportDialog.component').default;
     expect(expressWrapper.state('passportOpen')).toBe(true);
     expect(
       expressWrapper.find(CommunicationPassportDialog).prop('open')

@@ -2157,8 +2157,13 @@
 }
 
 /* Side Drawer ("☰ 更多与设置") */
+.ExpressImeDrawerDialog .MuiBackdrop-root {
+  background-color: transparent;
+}
+
 .ExpressImeDrawerPaper {
-  background: #283d37 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .ExpressImeDrawerLayout {
@@ -2169,13 +2174,15 @@
 }
 
 .ExpressImeDrawer {
-  width: 84%;
-  max-width: 320px;
+  width: min(352px, 80vw);
+  max-width: 360px;
   height: 100%;
   background: #ffffff;
   color: #122320;
   padding: 14px 12px 22px;
   box-sizing: border-box;
+  border-right: 1px solid #d5dfdc;
+  box-shadow: 8px 0 28px rgba(15, 23, 42, 0.16);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2183,10 +2190,13 @@
 }
 
 .ExpressImeDrawerBackdrop {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 20vw;
   height: 100%;
   border: 0;
-  background: transparent;
+  padding: 0;
+  margin: 0;
+  background: rgba(15, 23, 42, 0.22);
   cursor: pointer;
 }
 
@@ -2344,11 +2354,54 @@
   font-size: 13px;
 }
 
-.ExpressImeDrawerRow--moreSettings {
+.ExpressImeDrawer__navCards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #d5dfdc;
+}
+
+.ExpressImeDrawerRow__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.ExpressImeDrawerRow__text small {
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: normal;
+  line-height: 1.3;
+}
+
+.ExpressImeDrawerRow__chevron {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.78;
+}
+
+.ExpressImeDrawerRow--moreSettings {
+  min-height: 54px;
   border: 1.5px solid #146152;
   background: #edf6f3;
   color: #0d4f43;
+}
+
+.ExpressImeDrawerRow--advancedSettings {
+  min-height: 54px;
+  border: 1.5px solid #12497a;
+  background: #edf4fb;
+  color: #12497a;
+}
+
+.ExpressImeDrawerRow--danger {
+  border: 1.5px solid #b91c1c;
+  background: #fef2f2;
+  color: #991b1b;
 }
 
 .ExpressImeGalleryPicker {
@@ -3190,13 +3243,26 @@ button.Board__releaseTarget .TileShape::before {
 
 .is-dark .ExpressImeDrawerPaper,
 .ExpressImeDrawerPaper.is-dark {
-  background: #0f1715 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .is-dark .ExpressImeDrawer,
 .ExpressImeDrawer.is-dark {
   background: #17211f;
+  border-right-color: #2f423d;
+  box-shadow: 8px 0 28px rgba(0, 0, 0, 0.35);
   color: #eaf3f0;
+}
+
+.is-dark .ExpressImeDrawerBackdrop,
+.ExpressImeDrawerLayout.is-dark .ExpressImeDrawerBackdrop {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.is-dark .ExpressImeDrawer__navCards,
+.ExpressImeDrawer.is-dark .ExpressImeDrawer__navCards {
+  border-top-color: #2f423d;
 }
 
 .is-dark .ExpressImeDrawer__brand,
@@ -3226,6 +3292,13 @@ button.Board__releaseTarget .TileShape::before {
   background: #1b3b34;
   border-color: #3b8070;
   color: #d6f5ec;
+}
+
+.is-dark .ExpressImeDrawerRow--advancedSettings,
+.ExpressImeDrawer.is-dark .ExpressImeDrawerRow--advancedSettings {
+  background: #182f46;
+  border-color: #3b6f9c;
+  color: #d9ecff;
 }
 
 .is-dark .ExpressImeDrawerCard,

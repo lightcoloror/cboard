@@ -122,24 +122,63 @@ describe('Settings component', () => {
       .first();
 
     expect(communicationSection.exists()).toBe(true);
-    expect(communicationSection.prop('settings')).toEqual([
-      expect.objectContaining({
-        url: '/settings/communication-support',
-        text: messages.communicationSupport
-      })
-    ]);
+    expect(communicationSection.prop('settings')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          url: '/settings/communication-support',
+          text: messages.communicationSupport
+        })
+      ])
+    );
     expect(
       communicationSection.find('EmergencyCustomSlotSettings').exists()
     ).toBe(true);
   });
 
-  test('groups native settings in four sections', () => {
+  test('groups native settings in four organized sections', () => {
     const wrapper = shallow(<Settings {...COMPONENT_PROPS} />);
     const sectionIds = wrapper
       .find('SettingsSection')
       .map(section => section.prop('subheader').defaultMessage);
 
-    expect(sectionIds).toEqual(['患者使用', '家庭照护', '系统进阶', '账号与关于']);
+    expect(sectionIds).toEqual([
+      '图库与图板管理',
+      '患者与语音',
+      '家庭照护',
+      '高级设置'
+    ]);
+  });
+
+  test('focuses on advanced settings when visiting /settings/advanced or ?section=advanced', () => {
+    const advancedByPath = shallow(
+      <Settings
+        {...COMPONENT_PROPS}
+        location={{ pathname: '/settings/advanced', search: '' }}
+      />
+    );
+    expect(
+      advancedByPath
+        .find('SettingsSection')
+        .map(section => section.prop('subheader').defaultMessage)
+    ).toEqual(['高级设置']);
+    expect(
+      advancedByPath.find('[data-testid="settings-advanced-panel"]').exists()
+    ).toBe(true);
+    expect(
+      advancedByPath.find('[data-testid="settings-nav-all"]').prop('to')
+    ).toBe('/settings');
+
+    const advancedByQuery = shallow(
+      <Settings
+        {...COMPONENT_PROPS}
+        location={{ pathname: '/settings', search: '?section=advanced' }}
+      />
+    );
+    expect(
+      advancedByQuery
+        .find('SettingsSection')
+        .map(section => section.prop('subheader').defaultMessage)
+    ).toEqual(['高级设置']);
   });
 
   test('shows only the masked account phone in settings', () => {
