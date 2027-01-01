@@ -221,11 +221,11 @@
     {
       "id": "live_mode_typing",
       "auditRef": "tier1-04",
-      "name": "实时打字混排朗读（LiveMode 仅放 /settings 高级设置，默认关闭不占主输出栏）",
+      "name": "实时打字混排朗读（LiveMode 仅放 /settings 全部设置，默认关闭不占主输出栏）",
       "status": "required_reachable",
       "priority": "P0",
       "decision_date": "2027-01-01",
-      "decision_note": "用户 2027-01-01 拍板（#5）：受 /settings/navigation 高级设置开关控制，默认关闭不占主输出栏，开启后生效。",
+      "decision_note": "用户 2027-01-01 拍板（#5）：受 /settings 显示与外观开关控制，默认关闭不占主输出栏，开启后生效。",
       "entryPoints": [
         "/settings/navigation -> liveMode (default false)",
         "SymbolOutput[data-testid=ime-live-mode-toggle] (when enabled)",
@@ -257,7 +257,7 @@
           "type": "not_match",
           "file": "src/components/Board/BoardMenuDrawer.js",
           "pattern": "\\bliveMode\\b|\\bisLiveMode\\b",
-          "message": "LiveMode 仅放 /settings 高级设置，禁止暴露在侧边抽屉主菜单"
+          "message": "LiveMode 仅放 /settings 全部设置，禁止暴露在侧边抽屉主菜单"
         },
         {
           "type": "match",
@@ -487,11 +487,11 @@
     {
       "id": "scanner_drawer_control",
       "auditRef": "tier1-09",
-      "name": "扫描模式启停、调速与方式切换（/settings/advanced 高级设置 + /settings/scanning）",
+      "name": "扫描模式启停、调速与方式切换（/settings#settings-section-scanner 全部设置 + /settings/scanning）",
       "status": "required_reachable",
       "priority": "P1",
       "entryPoints": [
-        "Settings[data-testid=settings-advanced-scanner] (/settings/advanced)",
+        "Settings[data-testid=settings-advanced-scanner] (/settings#settings-section-scanner)",
         "/settings/scanning"
       ],
       "files": [
@@ -517,24 +517,24 @@
           "type": "match",
           "file": "src/components/Settings/Settings.component.js",
           "pattern": "data-testid=[\"']settings-scanner-toggle[\"']",
-          "message": "Settings 高级设置扫描区缺少开启/停止按钮"
+          "message": "Settings 全部设置扫描区缺少开启/停止按钮"
         },
         {
           "type": "match",
           "file": "src/components/Settings/Settings.component.js",
           "pattern": "data-testid=[\"']settings-scanner-delay[\"']",
-          "message": "Settings 高级设置扫描区缺少扫描调速控件"
+          "message": "Settings 全部设置扫描区缺少扫描调速控件"
         },
         {
           "type": "match",
           "file": "src/components/Settings/Settings.component.js",
           "pattern": "data-testid=[\"']settings-scanner-strategy[\"']",
-          "message": "Settings 高级设置扫描区缺少自动/手动方式切换控件"
+          "message": "Settings 全部设置扫描区缺少自动/手动方式切换控件"
         },
         {
           "type": "match",
           "file": "src/components/Settings/Settings.wrapper.js",
-          "pattern": "path=\\{`\\$\\{match\\.url\\}/scanning`\\}\\s+render=.*?<Redirect to=\"/settings/advanced\"",
+          "pattern": "path=\\{`\\$\\{match\\.url\\}/scanning`\\}\\s+render=.*?<Redirect to=\"/settings#settings-section-scanner\"",
           "message": "Settings.wrapper 缺少 /settings/scanning 路由"
         }
       ]

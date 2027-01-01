@@ -131,7 +131,7 @@ describe('Settings component', () => {
       .findWhere(
         section =>
           section.prop('subheader') &&
-          section.prop('subheader').defaultMessage === '家庭照护'
+          section.prop('subheader').defaultMessage === '家庭照护与急救'
       )
       .first();
 
@@ -149,47 +149,23 @@ describe('Settings component', () => {
     ).toBe(true);
   });
 
-  test('groups native settings in five everyday sections', () => {
+  test('groups native settings in seven unified sections', () => {
     const wrapper = shallow(<Settings {...COMPONENT_PROPS} />);
     const sectionIds = wrapper
       .find('SettingsSection')
       .map(section => section.prop('subheader').defaultMessage);
 
     expect(sectionIds).toEqual([
-      '显示','操作','朗读与接收','家庭照护','图板管理'
+      '显示与外观','操作与防误触','朗读与说出图','家庭照护与急救','图板与备份','开关扫描与档案','账号、诊断与更新'
     ]);
   });
 
-  test('focuses on advanced settings when visiting /settings/advanced or ?section=advanced', () => {
-    const advancedByPath = shallow(
-      <Settings
-        {...COMPONENT_PROPS}
-        location={{ pathname: '/settings/advanced', search: '' }}
-      />
-    );
-    expect(
-      advancedByPath
-        .find('SettingsSection')
-        .map(section => section.prop('subheader').defaultMessage)
-    ).toEqual(['开关与自动扫描','沟通档案','打字与布局','账号、备份、诊断与更新']);
-    expect(
-      advancedByPath.find('[data-testid="settings-advanced-panel"]').exists()
-    ).toBe(true);
-    expect(
-      advancedByPath.find('[data-testid="settings-nav-all"]').prop('to')
-    ).toBe('/settings');
-
-    const advancedByQuery = shallow(
-      <Settings
-        {...COMPONENT_PROPS}
-        location={{ pathname: '/settings', search: '?section=advanced' }}
-      />
-    );
-    expect(
-      advancedByQuery
-        .find('SettingsSection')
-        .map(section => section.prop('subheader').defaultMessage)
-    ).toEqual(['开关与自动扫描','沟通档案','打字与布局','账号、备份、诊断与更新']);
+  test('legacy query keeps all controls without a second settings page', () => {
+    const wrapper = shallow(<Settings {...COMPONENT_PROPS} location={{pathname:'/settings', search:'?section=advanced'}} />);
+    expect(wrapper.find('SettingsSection')).toHaveLength(7);
+    expect(wrapper.find('[data-testid="settings-advanced-panel"]')).toHaveLength(1);
+    expect(wrapper.find('[data-testid="settings-nav-all"]')).toHaveLength(0);
+    expect(wrapper.find('[data-testid="settings-nav-advanced"]')).toHaveLength(0);
   });
 
   test('shows only the masked account phone in settings', () => {
@@ -234,10 +210,10 @@ describe('Settings component', () => {
 
     expect(allUrls).not.toContain('/settings/language');
     expect(allUrls).not.toContain('/settings/symbols');
-    expect(wrapper.find('[embedded=true]')).toHaveLength(3);
-    expect(wrapper.find('SettingsPreview')).toHaveLength(5);
-    wrapper.setProps({location:{pathname:'/settings/advanced'}});
-    expect(wrapper.find('SettingsPreview')).toHaveLength(3);
+    expect(wrapper.find('[embedded=true]')).toHaveLength(4);
+    const previews = wrapper.find('SettingsSection').map(node =>
+      React.Children.toArray(node.prop('previews')?.props?.children).map(child => child.props.kind));
+    expect(new Set(previews.flat()).size).toBe(8);
     expect(wrapper.find('[data-testid="settings-scanner-toggle"]')).toHaveLength(1);
   });
 });

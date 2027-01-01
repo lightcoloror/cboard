@@ -27,7 +27,7 @@
 }
 
 .BoardTour > * {
-  max-width: 640px;
+  max-width: 1600px;
   margin-inline: auto;
 }
 
@@ -46,7 +46,7 @@
 .BoardTour__controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr));
-  max-width: 460px;
+  max-width: 100%;
   gap: clamp(4px, 2vw, 18px);
   background: transparent;
 }

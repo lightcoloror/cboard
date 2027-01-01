@@ -98,7 +98,7 @@ describe('Board menu release controls', () => {
     }
   });
 
-  it('routes updates through advanced settings and marks a waiting update', () => {
+  it('routes updates through unified settings and marks a waiting update', () => {
     const onClose = jest.fn();
     const drawer = shallow(<BoardMenuDrawer
       open
@@ -106,13 +106,13 @@ describe('Board menu release controls', () => {
       onClose={onClose}
       onSelectGallery={jest.fn()}
     />);
-    const advancedLink = () => drawer.find('[data-testid="drawer-advanced-settings-link"]');
-    expect(advancedLink().prop('to')).toBe('/settings/advanced');
-    expect(advancedLink().find('small').text()).toBe('扫描、档案、备份与更新');
+    const settingsLink = () => drawer.find('[data-testid="drawer-more-settings-link"]');
+    expect(settingsLink().prop('to')).toBe('/settings');
+    expect(settingsLink().find('small').text()).toBe('显示、操作、语音、照护、图板、扫描与系统');
 
     drawer.setProps({ hasWaitingUpdate: true });
-    expect(advancedLink().find('small').text()).toBe('有新版');
-    advancedLink().simulate('click');
+    expect(settingsLink().find('small').text()).toBe('有新版');
+    settingsLink().simulate('click');
     expect(onClose).toHaveBeenCalledTimes(1);
     drawer.unmount();
   });

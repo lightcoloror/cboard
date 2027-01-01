@@ -94,17 +94,21 @@ const propTypes = {
 export class Settings extends PureComponent {
   state = { communicatorDialogOpen: false };
 
-  isAdvancedView() {
-    const { location } = this.props;
-    const pathname = location?.pathname || '';
-    const search = location?.search || '';
-    if (pathname === '/settings/advanced') return true;
-    try {
-      const params = new URLSearchParams(search);
-      return params.get('section') === 'advanced';
-    } catch (_) {
-      return false;
+  componentDidMount() {
+    this.restoreSection();
+  }
+
+  componentDidUpdate(previous) {
+    if (previous.location !== this.props.location || (previous.isDownloadingLang && !this.props.isDownloadingLang)) {
+      this.restoreSection();
     }
+  }
+
+  restoreSection() {
+    const { hash, search } = this.props.location;
+    const section = new URLSearchParams(search).get('section');
+    const target = section === 'advanced' ? 'settings-section-scanner' : hash?.slice(1);
+    if (target?.startsWith('settings-section-')) this.handleScrollToSection(target);
   }
 
   navigateWithBoardAction = action => {
@@ -210,6 +214,7 @@ export class Settings extends PureComponent {
     if (typeof document === 'undefined') return;
     const target = document.getElementById(sectionId);
     if (target && typeof target.scrollIntoView === 'function') {
+      target.focus({ preventScroll: true });
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
@@ -627,21 +632,17 @@ export class Settings extends PureComponent {
       subheader: {id:'settings.group.'+key, defaultMessage:title},
       settings
     });
-    const backup = boardManagementSettings.filter(item => item.url);
-    return this.isAdvancedView() ? [
-      section('scanner','开关与自动扫描'),
-      section('profiles','沟通档案'),
-      section('layout','打字与布局',advancedLinks.slice(0,1)),
-      section('advanced','账号、备份、诊断与更新',[...backup, {
+    return [
+      section('display','显示与外观',advancedLinks.slice(0,1)),
+      section('operation','操作与防误触'),
+      section('patient','朗读与说出图'),
+      section('family','家庭照护与急救',familySettings),
+      section('boards','图板与备份',boardManagementSettings),
+      section('scanner','开关扫描与档案'),
+      section('system','账号、诊断与更新',[{
         icon:<InfoOutlinedIcon />, text:{id:'settings.diagnostics',defaultMessage:'设备与语音诊断'},
         onClick:() => this.navigateWithBoardAction('tool:network')
       },...advancedLinks.slice(1)])
-    ] : [
-      section('display','显示'),
-      section('operation','操作'),
-      section('patient','朗读与接收'),
-      section('family','家庭照护',familySettings),
-      section('boards','图板管理',boardManagementSettings.filter(item => !item.url))
     ];
   }
 
@@ -677,11 +678,10 @@ export class Settings extends PureComponent {
     );
   };
 
-  renderCategoryBar(advancedOnly) {
+  renderCategoryBar(sections) {
     return <nav className="Settings__categoryBar" data-testid="settings-category-nav" aria-label="设置分类导航">
-      {this.getSettingsSections().map(({sectionId,subheader}) =>
+      {sections.map(({sectionId,subheader}) =>
         <button key={sectionId} className="Settings__categoryPill" onClick={() => this.handleScrollToSection(sectionId)}>{subheader.defaultMessage}</button>)}
-      <Link className="Settings__categoryPill" data-testid={advancedOnly ? 'settings-nav-all' : 'settings-nav-advanced'} to={advancedOnly ? '/settings' : '/settings/advanced'}>{advancedOnly ? '更多设置' : '高级设置'}</Link>
     </nav>;
   }
   render() {
@@ -689,12 +689,10 @@ export class Settings extends PureComponent {
       location,
       isDownloadingLang
     } = this.props;
-    const advancedOnly = this.isAdvancedView();
+    const sections = this.getSettingsSections();
     const managingBoards = this.state.communicatorDialogOpen;
     const closeBoardManagement = () => this.setState({ communicatorDialogOpen: false });
-    const isSettingsLocation =
-      location.pathname === '/settings' ||
-      location.pathname === '/settings/advanced';
+    const isSettingsLocation = location.pathname === '/settings';
 
     return (
       <FullScreenDialog
@@ -702,15 +700,7 @@ export class Settings extends PureComponent {
         open
         transition="fade"
         transitionDuration={0}
-        title={
-          managingBoards ? (
-            '管理我的多图板集'
-          ) : advancedOnly ? (
-            '高级设置'
-          ) : (
-            '更多设置'
-          )
-        }
+        title={managingBoards ? '管理我的多图板集' : '全部设置'}
         onClose={managingBoards ? closeBoardManagement : this.handleGoBack}
         fullWidth
         contentClassName="Settings__content"
@@ -718,14 +708,12 @@ export class Settings extends PureComponent {
         {managingBoards ? (
           <CommunicatorDialog open embedded onClose={closeBoardManagement} />
         ) : (
-          <>
+          <div className="Settings__workspace">
             {isSettingsLocation &&
               !isDownloadingLang &&
-              this.renderCategoryBar(advancedOnly)}
+              this.renderCategoryBar(sections)}
 
-            {!advancedOnly && <Button color="primary" data-testid="settings-audio-status-btn"
-              onClick={() => this.navigateWithBoardAction('tool:network')}>没声音？试听排查</Button>}
-
+            <div className="Settings__groups">
             {(isDownloadingLang && (
               <div className="Settings__spinner-container">
                 <CircularProgress
@@ -735,7 +723,7 @@ export class Settings extends PureComponent {
                 />
               </div>
             )) ||
-              this.getSettingsSections().map(
+              sections.map(
                 ({ subheader, settings, sectionId, testId, id }, index) => (
                   <SettingsSection
                     subheader={subheader}
@@ -743,22 +731,32 @@ export class Settings extends PureComponent {
                     sectionId={sectionId}
                     testId={testId}
                     key={id || index}
+                    previews={id !== 'settings.system' && <>
+                      <SettingsPreview kind={id.split('.')[1]} delay={this.props.scannerSettings?.delay} />
+                      {id === 'settings.display' && <SettingsPreview kind="layout" />}
+                      {id === 'settings.scanner' && <SettingsPreview kind="profiles" />}
+                    </>}
                   >
 
-                    {id !== 'settings.advanced' && <SettingsPreview kind={id.split('.')[1]} delay={this.props.scannerSettings?.delay} />}
-                    {id === 'settings.display' && <Display embedded history={this.props.history} />}
+                    {id === 'settings.display' && <>
+                      <Display embedded history={this.props.history} />
+                      {this.renderAdvancedInlineControls(false)}
+                    </>}
                     {id === 'settings.operation' && <>
-                      <DeviceSettings />
+                      <div><DeviceSettings /><CommunicationMethodPreferencesSection view="methods" /></div>
                       <Navigation embedded history={this.props.history} />
-                      <CommunicationMethodPreferencesSection view="methods" />
                     </>}
                     {id === 'settings.patient' && <>
-                      <Speech embedded history={this.props.history} />
+                      <div>
+                        <Button color="primary" data-testid="settings-audio-status-btn"
+                          onClick={() => this.navigateWithBoardAction('tool:network')}>没声音？试听排查</Button>
+                        <Speech embedded history={this.props.history} />
+                        <ReadingPreferences boards={this.props.boards} intl={this.props.intl} />
+                      </div>
                       <ReceiverSettings />
-                      <ReadingPreferences boards={this.props.boards} intl={this.props.intl} />
                     </>}
                     {id === 'settings.scanner' && this.renderAdvancedInlineControls(true)}
-                    {id === 'settings.profiles' && <CommunicationMethodPreferencesSection view="profiles"
+                    {id === 'settings.scanner' && <CommunicationMethodPreferencesSection view="profiles"
                       onPreferencesChange={(_, {switchedProfile, reset}) => {
                         if (switchedProfile || reset) {
                           this.props.cancelSpeech?.();
@@ -766,13 +764,13 @@ export class Settings extends PureComponent {
                           if (switchedProfile) updateCommunicationMethodPreferences({inputMode:'direct'});
                         }
                       }} />}
-                    {id === 'settings.layout' && this.renderAdvancedInlineControls(false)}
-                    {id === 'settings.advanced' && <ReleaseChannelSettings embedded history={this.props.history} />}
+                    {id === 'settings.system' && <ReleaseChannelSettings embedded history={this.props.history} />}
                     {id === 'settings.family' && <EmergencyCustomSlotSettings />}
                   </SettingsSection>
                 )
               )}
-          </>
+            </div>
+          </div>
         )}
 
       </FullScreenDialog>

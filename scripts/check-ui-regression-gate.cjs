@@ -118,8 +118,8 @@ function checkBoardMenuDrawer(root = defaultRoot) {
   const settingsLinks = [...js.matchAll(/\bto=["']\/settings(?:\/[^"']*)?["']/g)];
   assert.equal(
     settingsLinks.length,
-    2,
-    '红线①失败：BoardMenuDrawer 必须仅含「更多设置(/settings)」与「高级设置(/settings/advanced)」两个收起入口（实得 ' +
+    1,
+    '红线①失败：BoardMenuDrawer 必须仅含「全部设置(/settings)」唯一入口（实得 ' +
       settingsLinks.length +
       ' 个）'
   );
@@ -128,11 +128,7 @@ function checkBoardMenuDrawer(root = defaultRoot) {
     /to=["']\/settings["'][\s\S]{0,160}data-testid=["']drawer-more-settings-link["']/,
     '红线①失败：BoardMenuDrawer 缺少「更多设置」入口锚点'
   );
-  assert.match(
-    js,
-    /to=["']\/settings\/advanced["'][\s\S]{0,160}data-testid=["']drawer-advanced-settings-link["']/,
-    '红线①失败：BoardMenuDrawer 缺少「高级设置」入口锚点'
-  );
+  assert.doesNotMatch(js, /drawer-advanced-settings-link/, '抽屉禁止独立高级入口');
   assert.doesNotMatch(
     js,
     /ExpressImeDrawer__settingsGroup|嵌套设置|二级设置菜单/,

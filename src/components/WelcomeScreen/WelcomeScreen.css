@@ -16,7 +16,7 @@
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  max-width: 680px;
+  max-width: 1600px;
   margin: 0 auto;
   text-align: center;
   font-family: 'Catamaran', 'Helvetica', 'Arial', 'sans-serif';
@@ -51,7 +51,7 @@
 }
 
 .WelcomeScreen__cloud-trial {
-  max-width: 680px;
+  max-width: 1600px;
   margin: 0 auto 0.5rem;
   padding: 0 1rem;
   color: #fff;

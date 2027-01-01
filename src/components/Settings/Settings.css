@@ -1,6 +1,6 @@
 .Settings__content > div {
   width: 100%;
-  max-width: min(900px, 100%);
+  max-width: min(1600px, 100%);
   padding-inline: clamp(8px, 2vw, 20px);
   margin: 0 auto;
   box-sizing: border-box;
@@ -367,7 +367,7 @@
 /* Unified 3-layer Settings category navigation & Advanced inline panel */
 .Settings__categoryBar {
   display: flex;
-  flex-wrap: wrap;
+  overflow-x: auto;
   gap: 8px;
   padding: 10px 12px;
   margin-bottom: 10px;
@@ -402,11 +402,6 @@
   color: #ffffff;
 }
 
-.Settings__categoryPill--advanced {
-  border-color: #12497a;
-  background: #edf4fb;
-  color: #12497a;
-}
 
 .Settings__patientExtras {
   padding: 0 0 8px;
@@ -513,11 +508,6 @@
   color: #ffffff;
 }
 
-.is-dark .Settings__categoryPill--advanced {
-  background: #182f46;
-  border-color: #3b6f9c;
-  color: #d9ecff;
-}
 
 .is-dark .Settings__advancedControls {
   background: #1b2724;
@@ -561,3 +551,27 @@
 .Settings__inline .MuiListItemSecondaryAction-root { position:static; transform:none; margin:8px; }
 .Settings__inline .MuiListItemText-root { min-width:0; }
 .Settings__section .MuiListSubheader-root { white-space:normal; line-height:1.5; padding-block:12px; }
+
+.Settings__workspace, .Settings__groups, .Settings__cards > * { min-width: 0; }
+.Settings__workspace .Settings__categoryPill { flex: none; white-space: nowrap; }
+.Settings__groups > section { scroll-margin-top: 80px; margin-block-end: 24px; }
+.Settings__heading { display: flex; align-items: center; gap: 8px; padding: 8px; }
+.Settings__heading h2 { flex: 1; font-size: 1.15rem; margin: 0; }
+.Settings__heading svg { width: min(24%, 140px); height: auto; margin: 0; }
+.Settings__cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.Settings__cards > * { background: white; border-radius: 12px; margin: 0; }
+.is-dark .Settings__cards > * { background: #1b2724; }
+.Settings__cards .MuiPaper-root { box-shadow: none; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .Settings__categoryBar { gap: 4px; padding: 6px; }
+  .Settings__categoryBar .Settings__categoryPill { padding-inline: 8px; font-size: 14px; }
+}
+@media (min-width: 1024px) {
+  .Settings__workspace { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 24px; }
+  .Settings__categoryBar { align-self: start; flex-direction: column; max-height: 85vh; }
+  .Settings__groups > section { scroll-margin-top: 8px; }
+}
+@media (min-width: 1440px) {
+  .Settings__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  #settings-section-display .Settings__cards > :first-child { grid-row: span 2; }
+}

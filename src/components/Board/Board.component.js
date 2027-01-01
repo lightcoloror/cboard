@@ -659,7 +659,7 @@ export class Board extends Component {
       }
       if (!this.state.draftModalOpen && this.deferVersionNotice) {
         this.deferVersionNotice = false;
-        this.showToast('有新版本，可在高级设置中更新', 'info', 2);
+        this.showToast('有新版本，可在全部设置中更新', 'info', 2);
       }
     }
     if (
@@ -1107,7 +1107,7 @@ export class Board extends Component {
         } catch (_) {}
       }
       if (this.state.draftModalOpen) this.deferVersionNotice = true;
-      else this.showToast('有新版本，可在高级设置中更新', 'info', 2);
+      else this.showToast('有新版本，可在全部设置中更新', 'info', 2);
     });
   };
 

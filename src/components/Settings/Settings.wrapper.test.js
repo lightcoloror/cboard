@@ -97,13 +97,16 @@ describe('Settings wrapper', () => {
     expect(rootRoute.prop('path')).toBeUndefined();
   });
 
-  test('mounts Settings on /settings/advanced route', () => {
+  test.each(['advanced', 'scanning'])('redirects /settings/%s to scanner on the unified page', segment => {
     const wrapper = mount(
-      <MemoryRouter initialEntries={['/settings/advanced']}>
+      <MemoryRouter initialEntries={['/settings/' + segment]}>
         <Route path="/settings" component={SettingsWrapper} />
       </MemoryRouter>
     );
     expect(wrapper.find('Settings')).toHaveLength(1);
+    expect(wrapper.find('Settings').prop('location')).toMatchObject({
+      pathname: '/settings', hash: '#settings-section-scanner'
+    });
     wrapper.unmount();
   });
 

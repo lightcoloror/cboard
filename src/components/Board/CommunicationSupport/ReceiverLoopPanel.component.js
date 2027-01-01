@@ -2966,7 +2966,8 @@ export default function ReceiverLoopPanel({
           <Button onClick={confirmAssistance}>我会辅助解释，继续展示</Button>
         </DialogActions>
       </Dialog>
-      <div className="CommunicationSupportPanel__section">
+      <div className={'CommunicationSupportPanel__section' +
+        (!preparationMode && !clarificationMode && !repairTargets ? ' ReceiverWorkspace' : '')}>
         {!preparationMode && !clarificationMode && (
           <div className={externalEmergencyEntry
             ? 'CommunicationSupportPanel__rxStickyHead CommunicationSupportPanel__rxStickyHead--inline'
@@ -3103,6 +3104,7 @@ export default function ReceiverLoopPanel({
             )}
           </section>
         )}
+        <div className="ReceiverInput">
         {!preparationMode && speechState && speechState.onDeviceSupported && (
           <div className="CommunicationSupportPanel__environmentNotice CommunicationSupportPanel__onDeviceSpeech">
             <strong>{copy.onDeviceSpeechTitle}</strong>
@@ -4025,6 +4027,7 @@ export default function ReceiverLoopPanel({
               ))}
             </div>
           )}
+        </div>
         {receivePhase === 'review' && (
           <div className="CommunicationSupportPanel__results">
             {preparationMode && <p aria-label="待收藏完整句子">{inputText}</p>}

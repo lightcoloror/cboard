@@ -40,7 +40,8 @@ const SettingsWrapper = ({ match }) => (
       <Route path={`${match.url}/display`} render={() => <Redirect to="/settings" />} />
       <Route path={`${match.url}/about`} component={About} />
       <Route path={`${match.url}/help`} component={Help} />
-      <Route path={`${match.url}/scanning`} render={() => <Redirect to="/settings/advanced" />} />
+      <Route path={`${match.url}/advanced`} render={() => <Redirect to="/settings#settings-section-scanner" />} />
+      <Route path={`${match.url}/scanning`} render={() => <Redirect to="/settings#settings-section-scanner" />} />
       <Route path={`${match.url}/navigation`} render={() => <Redirect to="/settings" />} />
       <Route
         path={`${match.url}/symbols`}

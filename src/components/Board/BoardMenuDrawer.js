@@ -136,7 +136,7 @@ export default function BoardMenuDrawer({
               )}
               <strong className="ExpressImeDrawer__brand">
                 <ExpressImeIcon kind="menu" size={20} />
-                <span>更多与设置</span>
+                <span>常用设置</span>
               </strong>
               <button
                 type="button"
@@ -275,29 +275,8 @@ export default function BoardMenuDrawer({
                   <span className="ExpressImeDrawerRow__lead">
                     <ExpressImeIcon kind="settings" size={20} />
                     <span className="ExpressImeDrawerRow__text">
-                      <span>更多设置</span>
-                      <small>图板管理、打印导入、照护与语音</small>
-                    </span>
-                  </span>
-                  <span
-                    className="ExpressImeDrawerRow__chevron"
-                    aria-hidden="true"
-                  >
-                    <ExpressImeIcon kind="forward" size={18} />
-                  </span>
-                </Link>
-
-                <Link
-                  to="/settings/advanced"
-                  data-testid="drawer-advanced-settings-link"
-                  className="ExpressImeDrawerRow ExpressImeDrawerLink ExpressImeDrawerRow--advancedSettings"
-                  onClick={closeAll}
-                >
-                  <span className="ExpressImeDrawerRow__lead">
-                    <ExpressImeIcon kind="sliders" size={20} />
-                    <span className="ExpressImeDrawerRow__text">
-                      <span>高级设置</span>
-                      <small>{hasWaitingUpdate ? '有新版' : '扫描、档案、备份与更新'}</small>
+                      <span>全部设置（更多设置）</span>
+                      <small>{hasWaitingUpdate ? '有新版' : '显示、操作、语音、照护、图板、扫描与系统'}</small>
                     </span>
                   </span>
                   <span

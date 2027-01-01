@@ -593,7 +593,7 @@ export default function CueGuidedFinderDialog({
           }
         }
       }}
-      maxWidth="md"
+      maxWidth={false}
       fullWidth
       aria-labelledby="cue-guided-finder-title"
       {...instantBoardDialog}

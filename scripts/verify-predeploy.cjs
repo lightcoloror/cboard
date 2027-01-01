@@ -172,13 +172,13 @@ async function checkRecovery() {
   assert.match(commit, /^[a-f0-9]{40,64}$/i, 'version.json 缺少提交号');
   await withBoard(async ({ page, button }) => {
     await page.getByRole('button', { name: /^更多菜单/ }).click();
-    await page.locator('[data-testid="drawer-advanced-settings-link"]').click();
-    await expect(page.locator('.SettingsPreview')).toHaveCount(3);
+    await page.locator('[data-testid="drawer-more-settings-link"]').click();
+    await expect(page.locator('.SettingsPreview')).toHaveCount(8);
     await expect(page.locator('[data-testid="settings-scanner-toggle"]')).toHaveCount(1);
     await expect(page.getByText('当前版本 ' + commit.slice(0, 7), { exact: true })).toBeVisible({ timeout: 5000 });
     await expect(button(page, '检查更新')).toBeVisible({ timeout: 5000 });
   });
-  return '根 ErrorBoundary、高级设置短版本与检查更新、SKIP_WAITING、急救 120 免责';
+  return '根 ErrorBoundary、全部设置短版本与检查更新、SKIP_WAITING、急救 120 免责';
 }
 
 function checkTap() {

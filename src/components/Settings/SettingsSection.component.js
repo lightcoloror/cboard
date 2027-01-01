@@ -6,9 +6,7 @@ import List from '@material-ui/core/List';
 import ListItem from '@material-ui/core/ListItem';
 import ListItemIcon from '@material-ui/core/ListItemIcon';
 import ListItemText from '@material-ui/core/ListItemText';
-import ListSubheader from '@material-ui/core/ListSubheader';
 import ListItemSecondaryAction from '@material-ui/core/ListItemSecondaryAction';
-import Paper from '@material-ui/core/Paper';
 import Divider from '@material-ui/core/Divider';
 import { isAndroid, isIOS } from '../../cordova-util';
 
@@ -31,22 +29,9 @@ export class SettingsSection extends PureComponent {
 
   render() {
     const { subheader, settings, children, sectionId, testId } = this.props;
-    //const settingsLength = settings.length;
-
-    return (
-      <Paper
-        id={sectionId}
-        data-testid={testId}
-        className="Settings__section"
-      >
-        <List
-          subheader={
-            <ListSubheader>
-              <FormattedMessage {...subheader} />
-            </ListSubheader>
-          }
-        >
-          {settings
+    const renderList = items => items.length > 0 && (
+        <List>
+          {items
             .filter(item =>
               (isAndroid() || isIOS()) && item.text.defaultMessage === 'Donate'
                 ? false
@@ -94,8 +79,24 @@ export class SettingsSection extends PureComponent {
               );
             })}
         </List>
-        {children}
-      </Paper>
+    );
+    const boards = sectionId === 'settings-section-boards';
+    const display = sectionId === 'settings-section-display';
+    return (
+      <section id={sectionId} tabIndex={-1} data-testid={testId} className="Settings__section">
+        <header className="Settings__heading">
+          <h2><FormattedMessage {...subheader} /></h2>
+          {this.props.previews}
+        </header>
+        <div className="Settings__cards">
+          {boards ? <>
+            {renderList(settings.filter(item => !item.url))}
+            {renderList(settings.filter(item => item.url))}
+          </> : !display && renderList(settings)}
+          {children}
+          {display && renderList(settings)}
+        </div>
+      </section>
     );
   }
 }

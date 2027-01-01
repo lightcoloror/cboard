@@ -211,13 +211,13 @@ describe('Top 8 restored Cboard native capabilities', () => {
         isInFreeCountry={true}
         disableTour={jest.fn()}
         history={{ replace: jest.fn() }}
-        location={{ pathname: '/settings/advanced' }}
+        location={{ pathname: '/settings' }}
       />
     );
     const boardsSection = settingsWrapper
       .find('SettingsSection')
       .findWhere(
-        s => s.prop('sectionId') === 'settings-section-advanced'
+        s => s.prop('sectionId') === 'settings-section-boards'
       )
       .first();
     const exportItem = boardsSection
@@ -348,7 +348,7 @@ describe('Top 8 restored Cboard native capabilities', () => {
     expect(outputCss).toContain('.is-dark .SymbolOutput--ime');
   });
 
-  test('7. Scanner panel in Settings /settings/advanced supports start, stop, delay speed, and strategy selection', () => {
+  test('7. Scanner panel in Settings /settings supports start, stop, delay speed, and strategy selection', () => {
     const activateScanner = jest.fn();
     const deactivateScanner = jest.fn();
     const updateScannerSettings = jest.fn();
@@ -364,7 +364,7 @@ describe('Top 8 restored Cboard native capabilities', () => {
         isInFreeCountry={true}
         disableTour={jest.fn()}
         history={{ replace: jest.fn() }}
-        location={{ pathname: '/settings/advanced', search: '' }}
+        location={{ pathname: '/settings', search: '' }}
         scannerSettings={{ active: false, delay: 2000, strategy: 'automatic' }}
         activateScanner={activateScanner}
         deactivateScanner={deactivateScanner}
@@ -431,7 +431,7 @@ describe('Top 8 restored Cboard native capabilities', () => {
     expect(drawerWrapper.find('[data-testid="drawer-default-board-selector-btn"]')).toHaveLength(0);
     expect(drawerWrapper.find('[data-testid="drawer-share-board-btn"]')).toHaveLength(0);
     expect(drawerWrapper.find('a[data-testid="drawer-more-settings-link"]').prop('href')).toBe('/settings');
-    expect(drawerWrapper.find('a[data-testid="drawer-advanced-settings-link"]').prop('href')).toBe('/settings/advanced');
+    expect(drawerWrapper.find('a[data-testid="drawer-advanced-settings-link"]').exists()).toBe(false);
     drawerWrapper.unmount();
 
     const settingsForBoards = shallow(

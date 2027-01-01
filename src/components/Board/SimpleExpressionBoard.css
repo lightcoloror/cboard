@@ -12,7 +12,7 @@
   --edge: #a2b8b1;
   --gap: clamp(6px, 1.5vmin, 14px);
   width: 100%;
-  max-width: 960px;
+  max-width: 1600px;
   height: 100%;
   margin: 0 auto;
   padding: max(var(--gap), env(safe-area-inset-top))

@@ -10,11 +10,11 @@ const { createRequire } = require('node:module');
 const { parseArgs } = require('node:util');
 const { INTERNAL_COPY, OVERSEAS } = require('./parity-hardening-rules.cjs');
 
-const SCENES = ['express', 'drawer', 'settings', 'advanced', 'receiver-empty', 'receiver', 'emergency', 'draft-confirm', 'draft-save-error'];
+const SCENES = ['express', 'drawer', 'finder', 'guide', 'help', 'numbers', 'print', 'settings', 'advanced', 'receiver-empty', 'receiver', 'emergency', 'draft-confirm', 'draft-save-error'];
 const SIZES = [[390, 844], [1440, 900]];
 const MAX_CAPTURE_PIXELS = 12000;
 const CONTROLS = [
-  'button', '[role="button"]', 'a[href]', '[role="menuitem"]', '[role="option"]',
+  '.Help h2', '.Help p', 'button', '[role="button"]', 'a[href]', '[role="menuitem"]', '[role="option"]',
   '.MuiListItem-root', 'label', '.CommunicationSupportPanel__results > *',
   '.CommunicationSupportPanel__emergencyDisplay', 'article', '[class*="__card" i]', '.Tile',
   '[class~="MuiCard-root"]', '[data-emergency-phrase]', '[data-testid*="card" i]'
@@ -293,6 +293,33 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
             await expect(finderButton).toBeFocused();
             return dialog;
           },
+          finder: async () => {
+            await board();
+            await press(page.locator('#btnBoardMenu'));
+            await press(page.getByTestId('drawer-picture-finder-btn'));
+            const finder = page.getByRole('dialog', { name: '找图' });
+            await expect(finder.getByRole('textbox', { name: '要找的图卡词' })).toBeVisible();
+            return finder;
+          },
+          guide: async () => {
+            await board();
+            await press(page.locator('#btnBoardMenu'));
+            await press(page.getByText('怎么用（三步入门）', { exact: true }));
+            return page.locator('.BoardTour');
+          },
+          help: async () => {
+            await page.goto(base + '/settings/help', { waitUntil: 'domcontentloaded' });
+            return page.locator('.Help');
+          },
+          numbers: async () => {
+            await page.goto(base + '/listen-numbers', { waitUntil: 'domcontentloaded' });
+            return page.locator('.listen-numbers-questions');
+          },
+          print: async () => {
+            await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
+            await press(page.getByText('打印图板', { exact: true }));
+            return page.locator('.PrintBoardDialog__container');
+          },
           settings: async () => {
             await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
             const navigation = page.locator('[data-testid="settings-category-nav"]');
@@ -384,6 +411,32 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
               await document.fonts.ready;
               await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             });
+            const primarySelector = {
+              express: '.Board--expressMode .Board__tiles',
+              settings: '.Settings__groups',
+              'receiver-empty': '.Board--receiveMode .ReceiverWorkspace',
+              receiver: '.Board--receiveMode .ReceiverWorkspace'
+            }[scene];
+            if (primarySelector) {
+              const primary = page.locator(primarySelector);
+              await expect(primary).toHaveCount(1);
+              await expect(primary).toBeVisible();
+              result.widthRatio = await primary.evaluate(node => {
+                const { left, right } = node.getBoundingClientRect();
+                return Math.max(0, Math.min(right, innerWidth) - Math.max(0, left)) / innerWidth;
+              });
+              if (width === 1440 && height === 900) {
+                assert(result.widthRatio >= 0.75, '桌面主内容可见宽度不足 75%');
+                if (scene.startsWith('receiver')) {
+                  const left = await primary.locator('.ReceiverInput').boundingBox();
+                  const right = await primary.locator(scene === 'receiver' ? '.ReceiverCards' : '.CommunicationSupportPanel__rxStageCard').boundingBox();
+                  result.columns = { left, right };
+                  assert(left && right && left.x + left.width <= right.x && right.width > 620 &&
+                    Math.max(left.y, right.y) < Math.min(left.y + left.height, right.y + right.height),
+                    '接收输入与预览未左右分栏或图卡仍限宽');
+                }
+              }
+            }
             if (scene === 'express' && width === 390) {
               const label = landmark.locator('.Tile .Symbol__label').filter({ hasText: /^我想上厕所$/ });
               const lines = await label.evaluate(element => {
@@ -399,9 +452,14 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
               const appBar = page.locator('.MuiDialog-paperFullScreen .MuiAppBar-root');
               await expect.poll(async () => (await appBar.boundingBox())?.y).toBeLessThanOrEqual(8);
               result.settingsAppBarTop = (await appBar.boundingBox()).y;
-              assert.equal(new URL(page.url()).pathname, scene === 'settings' ? '/settings' : '/settings/advanced');
+              assert.equal(new URL(page.url()).pathname, '/settings');
+              await expect(page.locator('.Settings__categoryPill')).toHaveCount(7);
+              if (scene === 'advanced') {
+                assert.equal(new URL(page.url()).hash, '#settings-section-scanner');
+                await expect(page.locator('#settings-section-scanner')).toBeInViewport();
+              }
               const previews = page.locator('svg.SettingsPreview');
-              await expect(previews).toHaveCount(scene === 'settings' ? 5 : 3);
+              await expect(previews).toHaveCount(8);
               result.previews = await sampleAnimations(previews, 1200);
               assert(result.previews.every(preview => preview.animations > 0), '设置分组缺少 SVG 动画');
               if (scene === 'settings') {
@@ -482,7 +540,7 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
                       rect.bottom <= innerHeight && element.contains(center)
                   };
                 }));
-              assert(previewBounds.length === (scene === 'settings' ? 5 : 3) && previewBounds.every(preview => preview.visible),
+              assert(previewBounds.length === 8 && previewBounds.every(preview => preview.visible),
                 '截图未完整覆盖设置 SVG');
             }
             if (screenshots) {
