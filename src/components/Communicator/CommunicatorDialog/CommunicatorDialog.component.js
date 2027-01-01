@@ -40,6 +40,7 @@ const CommunicatorDialog = ({
   isSearchOpen,
   loadNextPage,
   onClose,
+  onOpenBoard,
   onTabChange,
   onSearch,
   openSearchBar,
@@ -134,9 +135,9 @@ const CommunicatorDialog = ({
                   </div>
                 )}
 
-                {boards.slice(0, limit).map((board, i) => (
+                {boards.slice(0, limit).map(board => (
                   <CommunicatorDialogBoardItem
-                    key={i}
+                    key={board.id}
                     board={board}
                     intl={intl}
                     selectedTab={selectedTab}
@@ -152,6 +153,7 @@ const CommunicatorDialog = ({
                     communicator={communicator}
                     showNotification={showNotification}
                     activeBoardId={activeBoardId}
+                    onOpenBoard={communicatorBoardsIds.includes(board.id) ? onOpenBoard : undefined}
                     dark={dark}
                     isSymbolSearchTourEnabled={isSymbolSearchTourEnabled}
                     disableTour={disableTour}
@@ -245,6 +247,7 @@ CommunicatorDialog.propTypes = {
   intl: intlShape,
   loadNextPage: PropTypes.func,
   onClose: PropTypes.func,
+  onOpenBoard: PropTypes.func,
   onTabChange: PropTypes.func,
   onSearch: PropTypes.func,
   addOrRemoveBoard: PropTypes.func.isRequired,

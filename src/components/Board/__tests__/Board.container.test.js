@@ -180,6 +180,19 @@ describe('Board.container', () => {
       expect(props.history.replace).not.toHaveBeenCalled();
     });
 
+    it('waits for the target board before opening a guest edit prompt from settings', async () => {
+      const { instance, props } = buildInstance(false);
+      const previous = { ...props, board: { id: 'old' }, location: { state: { boardAction: 'edit' } } };
+      instance.props = previous;
+      instance.setState = jest.fn((update, done) => done?.());
+      await instance.componentDidMount();
+      expect(instance.setState).not.toHaveBeenCalledWith(expect.objectContaining({ pendingEdit: true }));
+
+      instance.props = props;
+      instance.componentDidUpdate(previous);
+      expect(instance.setState).toHaveBeenCalledWith({ showUnauthEditModal: true, pendingEdit: true });
+    });
+
     it('keeps the dedicated demo URL during internal board navigation', () => {
       const { instance, props } = buildInstance(true);
 

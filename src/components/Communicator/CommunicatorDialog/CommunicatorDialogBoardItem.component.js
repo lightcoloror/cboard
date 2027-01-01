@@ -322,6 +322,7 @@ class CommunicatorDialogBoardItem extends React.Component {
       userData,
       communicator,
       activeBoardId,
+      onOpenBoard,
       addOrRemoveBoard
     } = this.props;
     const { reportDialogState } = this.state;
@@ -716,9 +717,11 @@ class CommunicatorDialogBoardItem extends React.Component {
               </Button>
             </DialogActions>
           </Dialog>
-          <div className="CommunicatorDialog__boards__item__data__author">
-            {intl.formatMessage(messages.author, { author: board.author })}
-          </div>
+          {board.author && (
+            <div className="CommunicatorDialog__boards__item__data__author">
+              {intl.formatMessage(messages.author, { author: board.author })}
+            </div>
+          )}
           <div className="CommunicatorDialog__boards__item__data__date">
             {moment(board.lastEdited).format('DD/MM/YYYY')}
           </div>
@@ -762,6 +765,13 @@ class CommunicatorDialogBoardItem extends React.Component {
           {this.state.loading && <CircularProgress size={25} thickness={7} />}
         </div>
         <div className="CommunicatorDialog__boards__item__actions">
+          {onOpenBoard && (
+            <Button color="primary" variant="outlined" onClick={() => onOpenBoard(board.id)}
+              aria-label={intl.formatMessage(messages.openBoardNamed, { name: title })}
+            >
+              {intl.formatMessage(messages.openBoard)}
+            </Button>
+          )}
           {displayActions && (
             <div>
               {selectedTab === TAB_INDEXES.COMMUNICATOR_BOARDS && (
@@ -956,6 +966,7 @@ CommunicatorDialogBoardItem.propTypes = {
   intl: intlShape,
   communicator: PropTypes.object,
   activeBoardId: PropTypes.string,
+  onOpenBoard: PropTypes.func,
   selectedTab: PropTypes.number,
   board: PropTypes.object,
   userData: PropTypes.object,

@@ -126,6 +126,11 @@ export class Settings extends PureComponent {
     }
   };
 
+  openManagedBoard = boardId => {
+    this.setState({ communicatorDialogOpen: false });
+    this.props.history.replace('/native-board/' + encodeURIComponent(boardId));
+  };
+
   handleToggleLiveMode = () => {
     const {
       navigationSettings = {},
@@ -711,7 +716,8 @@ export class Settings extends PureComponent {
         contentClassName="Settings__content"
       >
         {managingBoards ? (
-          <CommunicatorDialog open embedded onClose={closeBoardManagement} />
+          <CommunicatorDialog open embedded onClose={closeBoardManagement}
+            onOpenBoard={this.openManagedBoard} />
         ) : (
           <div className="Settings__workspace">
             {isSettingsLocation &&

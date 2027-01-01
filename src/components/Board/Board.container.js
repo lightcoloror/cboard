@@ -83,7 +83,7 @@ import {
 } from '../../constants';
 import LoadingIcon from '../UI/LoadingIcon';
 import PinDialog from '../UI/PinDialog';
-import { resolveTileLabel } from '../../helpers';
+import { dataURLtoBlob, tileSoundFileExtension, resolveTileLabel } from '../../helpers';
 import { getTileSpeechText } from '../../common/communicationSupport/expressionPlayback';
 import {
   getCommunicationStorageScopeKey,
@@ -347,6 +347,7 @@ export class BoardContainer extends Component {
       }
     }
     const boardId = boardExists.id;
+    this.incomingBoardAction = incomingBoardAction && { boardId, action: incomingBoardAction };
     changeBoard(boardId);
     const basePath = this.getBoardBasePath();
     const goTo =
@@ -358,14 +359,17 @@ export class BoardContainer extends Component {
     this.replaceBoardLocation(goTo);
 
     //set board type
-    this.setState({ isFixedBoard: !!boardExists.isFixed });
-
-    if (incomingBoardAction) {
-      this.applyIncomingBoardAction(incomingBoardAction);
-    }
+    this.setState({ isFixedBoard: !!boardExists.isFixed }, this.applyReadyBoardAction);
 
     // if (isAndroid()) downloadImages();
   }
+
+  applyReadyBoardAction = () => {
+    const pending = this.incomingBoardAction;
+    if (!pending || pending.boardId !== this.props.board?.id) return;
+    this.incomingBoardAction = null;
+    this.applyIncomingBoardAction(pending.action);
+  };
 
   applyIncomingBoardAction = action => {
     if (!action) return;
@@ -425,7 +429,7 @@ export class BoardContainer extends Component {
         pinAttempt: '',
         showUnauthEditModal: false,
         tileEditorOpen: false
-      });
+      }, this.applyReadyBoardAction);
     }
     if (
       this.tilePlaybackActive &&
@@ -441,6 +445,7 @@ export class BoardContainer extends Component {
   }
 
   componentWillUnmount() {
+    this.incomingBoardAction = null;
     if (
       this.nativeCloudRequestId &&
       this.state.isSaving &&
@@ -1558,30 +1563,14 @@ export class BoardContainer extends Component {
     if (tile && tile.sound && tile.sound.startsWith('data')) {
       const { userData } = this.props;
       try {
-        var blob = new Blob([this.convertDataURIToBinary(tile.sound)], {
-          type: 'audio/mp3; codecs=opus'
-        });
-        const audioUrl = await API.uploadFile(blob, userData.email + '.mp3');
+        const extension = tileSoundFileExtension(tile.sound);
+        const audioUrl = await API.uploadFile(dataURLtoBlob(tile.sound), userData.email + '.' + extension);
         tile.sound = audioUrl;
       } catch (err) {
         console.log(err.message);
       }
     }
     return tile;
-  }
-
-  convertDataURIToBinary(dataURI) {
-    var BASE64_MARKER = ';base64,';
-    var base64Index = dataURI.indexOf(BASE64_MARKER) + BASE64_MARKER.length;
-    var base64 = dataURI.substring(base64Index);
-    var raw = window.atob(base64);
-    var rawLength = raw.length;
-    var array = new Uint8Array(new ArrayBuffer(rawLength));
-
-    for (let i = 0; i < rawLength; i++) {
-      array[i] = raw.charCodeAt(i);
-    }
-    return array;
   }
 
   handleApiUpdates = async (

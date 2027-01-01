@@ -116,7 +116,11 @@
 
 .CommunicatorDialog__boards__item__actions {
   position: relative;
-  width: 10%;
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   color: #838383;
 }
 

@@ -13,6 +13,7 @@ import {
 import { getStore } from '../store';
 import {
   dataURLtoBlob,
+  tileSoundFileExtension,
   isDataURL,
   isLocalFileURL
 } from '../helpers';
@@ -1731,7 +1732,7 @@ class API {
     }
     let name = filename;
     if (checkExtension) {
-      const extension = (blob.type.split('/')[1] || 'png').toLowerCase();
+      const extension = blob.type === 'image/svg+xml' ? 'svg' : (blob.type.split('/')[1] || 'png').toLowerCase();
       name = `${filename}.${extension}`;
     }
     try {
@@ -1816,7 +1817,7 @@ class API {
     if (isDataURL(tile.sound)) {
       const { url, unrecoverable } = await this.tryUploadDataURL(
         tile.sound,
-        `${tile.id}.mp3`,
+        `${tile.id}.${tileSoundFileExtension(tile.sound)}`,
         ...(options ? [false, options] : [])
       );
       return { attempted: true, url, unrecoverable };

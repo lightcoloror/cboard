@@ -9,6 +9,7 @@ import { LABEL_POSITION_BELOW } from '../../Settings/Display/Display.constants';
 import './Symbol.css';
 import { Typography } from '@material-ui/core';
 import { getArasaacDB } from '../../../idb/arasaac/arasaacdb';
+import useMediaQuery from '@material-ui/core/useMediaQuery';
 import LocalSnapshotImage from '../CommunicationSupport/LocalSnapshotImage.component';
 import ExpressImeIcon from '../ExpressImeIcons';
 
@@ -142,6 +143,25 @@ function Symbol(props) {
     'Symbol--compactCjk': typeof label === 'string' && /^[\p{Script=Han}]{5,6}$/u.test(label)
   });
   const videoSrc = video ? formatSrc(video) : '';
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const isAnimated = mediaType === 'gif' || /^data:image\/gif;/i.test(image || '');
+  const stillCanvas = useRef(null);
+
+  useEffect(() => {
+    const canvas = stillCanvas.current;
+    if (!canvas || !src) return;
+    const frame = new Image();
+    frame.onload = () => {
+      // A single draw snapshots the current frame without a playback loop.
+      const scale = Math.min(1, 800 / Math.max(frame.naturalWidth, frame.naturalHeight));
+      canvas.width = Math.max(1, Math.round(frame.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(frame.naturalHeight * scale));
+      canvas.getContext('2d')?.drawImage(frame, 0, 0, canvas.width, canvas.height);
+    };
+    frame.src = src;
+    return () => { frame.onload = null; };
+  }, [reduceMotion, isAnimated, src]);
+
   const shouldRenderVideo =
     mediaType === 'video' && videoSrc && (videoAutoPlay || videoControls);
 
@@ -193,10 +213,15 @@ function Symbol(props) {
             poster={src}
             src={videoSrc}
           />
+        ) : reduceMotion && isAnimated && (!localOnly || /^data:image\//i.test(image || '')) ? (
+          <canvas className="Symbol__image" ref={stillCanvas} role="img"
+            aria-label={typeof label === 'string' ? label : undefined}
+          />
         ) : localOnly ? (
           <LocalSnapshotImage
             className="Symbol__image"
             src={image}
+            allowEmbeddedSvg={isAnimated}
             alt={typeof label === 'string' ? label : ''}
             fallback={localImageFallback || (
               <span className="Symbol__fallback" role="status">

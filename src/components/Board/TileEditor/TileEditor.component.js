@@ -31,6 +31,8 @@ import InputImage, { isAnimatedGifFile } from '../../UI/InputImage';
 import IconButton from '../../UI/IconButton';
 import ColorSelect from '../../UI/ColorSelect';
 import VoiceRecorder from '../../VoiceRecorder';
+import { AUDIO_IMPORT_ACCEPT, readTileAudioFile } from './tileAudioImport';
+import { resolveCommunicationBoardName } from '../../../common/communicationSupport/resolvers';
 import './TileEditor.css';
 import EditIcon from '@material-ui/icons/Edit';
 import VideocamIcon from '@material-ui/icons/Videocam';
@@ -210,12 +212,6 @@ export class TileEditor extends Component {
     this.mediaIds = new WeakMap();
     this.nextMediaId = 0;
 
-    this.defaultimageUploadedData = {
-      isUploaded: false,
-      fileName: '',
-      blobHQ: null,
-      blob: null
-    };
     this.defaultVideoUploadedData = {
       isUploaded: false,
       fileName: '',
@@ -373,14 +369,16 @@ export class TileEditor extends Component {
   }
 
   invalidateTileSave = () => {
+    this.clearImagePreviews();
     this.saveEpoch += 1;
     this.activeSave = null;
     this.preparedMedia.clear();
+    this.audioImportRevision += 1;
   };
 
   resetMediaState = () => ({
     isEditImageBtnActive: false, openImageEditor: false, isSymbolSearchOpen: false,
-    isLoading: false, videoUploadStatus: '', metadataSuggestionConsent: false,
+    isLoading: false, isAudioImporting: false, audioImportStatus: '', videoUploadStatus: '', metadataSuggestionConsent: false,
     metadataSuggestionStatus: '', isMetadataSuggestionLoading: false,
     backgroundRemovalStatus: '', isBackgroundRemovalLoading: false,
     hasBackgroundRemovalOriginal: false
@@ -406,7 +404,8 @@ export class TileEditor extends Component {
 
   beginMediaChange = () => {
     this.invalidateEditorMedia();
-    this.setState({ isLoading: false, isMetadataSuggestionLoading: false,
+    this.audioImportRevision += 1;
+    this.setState({ isLoading: false, isAudioImporting: false, audioImportStatus: '', isMetadataSuggestionLoading: false,
       isBackgroundRemovalLoading: false, hasBackgroundRemovalOriginal: false });
     return this.editorMediaGuard();
   };
@@ -420,7 +419,7 @@ export class TileEditor extends Component {
   pictureDestinationOptions = () => getPictureDestinationOptions(
     (this.props.boards || []).filter(board => board.id === this.props.currentBoardId ||
       (!board.isFixed && !board.grid && (!board.isPublic || !board.email || board.email === this.props.userData?.email))),
-    board => resolveBoardName(board, this.props.intl)
+    board => resolveCommunicationBoardName(board, this.props.intl) || resolveBoardName(board, this.props.intl)
   );
 
   pictureDestination = () => {
@@ -454,7 +453,7 @@ export class TileEditor extends Component {
     let pending = this.preparedMedia.get(key);
     if (!pending) {
       pending = kind === 'image'
-        ? this.updateTileImgURL(data.blob, data.fileName)
+        ? (data.animated ? this.blobToBase64(data.blob) : this.updateTileImgURL(data.blob, data.fileName))
         : this.updateTileVideoURL(data.blob, data.fileName);
       this.preparedMedia.set(key, pending);
     }
@@ -470,7 +469,8 @@ export class TileEditor extends Component {
   };
 
   handleSubmit = async () => {
-    if (this.activeSave || this.saveUnmounted || this.props.open === false) return false;
+    if (this.activeSave || this.saveUnmounted || this.props.open === false ||
+      this.state.isLoading || this.state.isAudioImporting) return false;
     const token = { epoch: this.saveEpoch, scope: this.props.saveContextKey,
       user: this.saveUserKey(), input: this.saveInputKey() };
     this.activeSave = token;
@@ -491,6 +491,10 @@ export class TileEditor extends Component {
           tiles[index].image = await this.prepareTileMedia(images[index], 'image', guard);
         if (videos[index] && videos[index].isUploaded)
           tiles[index].video = await this.prepareTileMedia(videos[index], 'video', guard);
+      }
+      if (tiles.some(tile => [tile.image, tile.video].some(value =>
+        typeof value === 'string' && value.startsWith('blob:')))) {
+        throw new Error('图片或视频尚未保存，请重新选择。');
       }
       if (!editing && this.state.selectedBackgroundColor)
         tiles[0].backgroundColor = this.state.selectedBackgroundColor;
@@ -577,6 +581,13 @@ export class TileEditor extends Component {
     });
   };
 
+  imagePreviewUrls = new Set();
+
+  clearImagePreviews = () => {
+    this.imagePreviewUrls.forEach(url => URL.revokeObjectURL?.(url));
+    this.imagePreviewUrls.clear();
+  };
+
   handleCancel = () => {
     const { onClose } = this.props;
     this.invalidateTileSave();
@@ -604,40 +615,27 @@ export class TileEditor extends Component {
     onClose();
   };
 
-  createimageUploadedDataArray() {
-    if (this.editingTile()) {
-      let imageUploadedDataArray = new Array(this.state.editingTiles.length);
-      imageUploadedDataArray.fill(this.defaultimageUploadedData);
-      this.setState({ imageUploadedData: imageUploadedDataArray });
-    } else {
-      this.setState({
-        imageUploadedData: new Array(this.defaultimageUploadedData)
-      });
-    }
-  }
-
-  handleInputImageChange = async (blob, fileName, blobHQ) => {
+  handleInputImageChange = async (blob, fileName, blobHQ, animatedType) => {
     this.metadataSuggestionRequestId += 1;
-    const isAnimatedGif = isAnimatedGifFile(blob, fileName);
+    const isAnimatedImage = Boolean(animatedType || isAnimatedGifFile(blob, fileName));
     this.invalidateBackgroundRemoval();
     this.setState({
       backgroundRemovalStatus: '',
       isBackgroundRemovalLoading: false,
       hasBackgroundRemovalOriginal: false
     });
-    if (!this.state.imageUploadedData.length) {
-      this.createimageUploadedDataArray();
-    }
-    this.setimageUploadedData(true, fileName, blobHQ, blob);
+    this.setimageUploadedData(true, fileName, blobHQ, blob, isAnimatedImage);
     this.clearActiveVideoUpload();
     this.revokeVideoPreview();
-    this.setState({ isEditImageBtnActive: !isAnimatedGif });
+    this.setState({ isEditImageBtnActive: !isAnimatedImage });
     const image = URL.createObjectURL(blob);
+    this.imagePreviewUrls.add(image);
     this.updateTileProperty('image', image);
-    this.updateTileProperty('mediaType', isAnimatedGif ? 'gif' : 'image');
+    this.updateTileProperty('keyPath', '');
+    this.updateTileProperty('mediaType', isAnimatedImage ? 'gif' : 'image');
     this.updateTileProperty('video', '');
-    this.pendingMetadataSuggestionBlob = isAnimatedGif ? null : blob;
-    if (isAnimatedGif) {
+    this.pendingMetadataSuggestionBlob = isAnimatedImage ? null : blob;
+    if (isAnimatedImage) {
       this.setState({
         metadataSuggestionStatus: this.props.intl.formatMessage(
           messages.animatedImagePreserved
@@ -970,22 +968,12 @@ export class TileEditor extends Component {
     this.setState({ isLoading: isLoading });
   };
 
-  setimageUploadedData = (isUploaded, fileName, blobHQ = null, blob = null) => {
-    const { activeStep } = this.state;
-    let imageUploadedData = this.state.imageUploadedData.map((item, indx) => {
-      if (indx === activeStep) {
-        return {
-          ...item,
-          isUploaded: isUploaded,
-          fileName: fileName,
-          blobHQ: blobHQ,
-          blob: blob
-        };
-      } else {
-        return item;
-      }
+  setimageUploadedData = (isUploaded, fileName, blobHQ = null, blob = null, animated = false) => {
+    this.setState(({ activeStep, imageUploadedData }) => {
+      const images = imageUploadedData.slice();
+      images[activeStep] = { isUploaded, fileName, blobHQ, blob, animated };
+      return { imageUploadedData: images };
     });
-    this.setState({ imageUploadedData: imageUploadedData });
   };
 
   handleSymbolSearchChange = ({
@@ -1089,8 +1077,41 @@ export class TileEditor extends Component {
       event.target.value
     );
   };
+  audioImportRevision = 0;
+
   handleSoundChange = sound => {
+    this.audioImportRevision += 1;
+    this.setState({ audioImportStatus: '', isAudioImporting: false });
     this.updateTileProperty('sound', sound);
+  };
+
+  handleAudioImport = async event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const guard = this.editorMediaGuard();
+    const revision = ++this.audioImportRevision;
+    const current = () => guard() && revision === this.audioImportRevision;
+    const { intl } = this.props;
+    this.setState({ isAudioImporting: true, audioImportStatus: '' });
+    try {
+      const { blob, error } = await readTileAudioFile(file);
+      if (!current()) return;
+      if (error) {
+        const message = error === 'size' ? messages.audioImportTooLarge : messages.audioImportFormat;
+        this.setState({ audioImportStatus: intl.formatMessage(message) });
+        return;
+      }
+      const sound = await this.blobToBase64(blob);
+      if (!current()) return;
+      this.updateTileProperty('sound', sound);
+      this.setState({ audioImportStatus: intl.formatMessage(messages.audioImportReady) });
+    } catch (error) {
+      if (current()) this.setState({ audioImportStatus: intl.formatMessage(messages.audioImportUnreadable) });
+    } finally {
+      if (current()) this.setState({ isAudioImporting: false });
+    }
   };
   handleTypeChange = (event, type) => {
     this.beginMediaChange();
@@ -1304,10 +1325,7 @@ export class TileEditor extends Component {
     const uploadedImageData = this.state.imageUploadedData[
       this.state.activeStep
     ];
-    const isAnimatedImage = Boolean(
-      uploadedImageData &&
-        isAnimatedGifFile(uploadedImageData.blob, uploadedImageData.fileName)
-    );
+    const isAnimatedImage = tileInView.mediaType === 'gif';
     const isVideo = tileInView.mediaType === 'video';
     const destinationBoardId = this.pictureDestination();
     const destinationOptions = destinationBoardId ? this.pictureDestinationOptions() : [];
@@ -1345,13 +1363,13 @@ export class TileEditor extends Component {
       : null;
 
     const loadBoardName =
-      loadBoardData && resolveBoardName(loadBoardData, intl);
+      loadBoardData && (resolveCommunicationBoardName(loadBoardData, intl) || resolveBoardName(loadBoardData, intl));
     const isLocalLoadBoard = loadBoard && isLocalBoard({ id: loadBoard });
 
     return (
       <div className="TileEditor">
         <FullScreenDialog
-          disableSubmit={!currentLabel || this.state.isSavingTile || this.state.isLoading}
+          disableSubmit={!currentLabel || this.state.isSavingTile || this.state.isLoading || this.state.isAudioImporting}
           closeOnSubmit={false}
           buttons={buttons}
           open={open}
@@ -1509,6 +1527,7 @@ export class TileEditor extends Component {
                         setIsLoadingImage={this.handleLoadingStateChange}
                         createChangeGuard={this.beginMediaChange}
                         checkSymbolTransparency
+                        allowCapture
                       />
                     </div>
                     {this.currentTileProp('type') === 'button' && (
@@ -1805,6 +1824,18 @@ export class TileEditor extends Component {
                           onChange={this.handleSoundChange}
                         />
                       </PremiumFeature>
+                      <Button component="label" variant="outlined">
+                        {intl.formatMessage(messages.audioImport)}
+                        <input type="file" className="InputImage__input"
+                          accept={AUDIO_IMPORT_ACCEPT} onChange={this.handleAudioImport}
+                          disabled={this.state.isSavingTile}
+                        />
+                      </Button>
+                      {this.state.audioImportStatus && (
+                        <Typography variant="body2" role="status">
+                          {this.state.audioImportStatus}
+                        </Typography>
+                      )}
                     </div>
                   )}
                 </div>

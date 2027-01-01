@@ -33,6 +33,14 @@ export default defineMessages({
     id: 'cboard.components.CommunicatorDialog.search',
     defaultMessage: 'Search'
   },
+  openBoard: {
+    id: 'cboard.components.CommunicatorDialog.openBoard',
+    defaultMessage: 'Open board'
+  },
+  openBoardNamed: {
+    id: 'cboard.components.CommunicatorDialog.openBoardNamed',
+    defaultMessage: 'Open board: {name}'
+  },
   author: {
     id: 'cboard.components.CommunicatorDialog.author',
     defaultMessage: 'By {author}'

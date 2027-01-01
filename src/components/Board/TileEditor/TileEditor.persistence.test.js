@@ -56,8 +56,8 @@ test.each(['reject','false','undefined'])('keeps input, image, identity after %s
 });
 
 test('retains same-label distinct identities and ordered snapshots through failure, refresh and retry',async()=>{
-  const tiles=[{id:'person-a',label:'合成甲',image:'one',personId:'a'},
-    {id:'person-b',label:'合成甲',image:'two',personId:'b'}];
+  const tiles=[{id:'person-a',label:'合成甲',image:'one',personId:'a',backgroundColor:'#F4F5F2'},
+    {id:'person-b',label:'合成甲',image:'two',personId:'b',backgroundColor:'#F4F5F2'}];
   const {props,wrapper,instance}=setup({editingTiles:tiles,onEditSubmit:jest.fn().mockRejectedValueOnce(new Error('readback')).mockResolvedValue(true)});
   const before=JSON.parse(JSON.stringify(wrapper.state('editingTiles')));
   await instance.handleSubmit();

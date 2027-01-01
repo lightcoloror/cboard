@@ -14,6 +14,12 @@ export const isDataURL = str =>
 export const isLocalFileURL = str =>
   typeof str === 'string' && /^(file|cdvfile):/i.test(str);
 
+export const tileSoundFileExtension = source => {
+  if (/^data:audio\/(?:x-)?wav[;,]/i.test(source)) return 'wav';
+  if (/^data:audio\/(?:mp4|x-m4a)[;,]/i.test(source)) return 'm4a';
+  return 'mp3';
+};
+
 export const dataURLtoBlob = dataurl => {
   const arr = dataurl.split(',');
   const type = arr[0].match(/:(.*?);/)[1];

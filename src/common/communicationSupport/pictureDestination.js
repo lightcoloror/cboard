@@ -335,9 +335,9 @@ export function getPictureDestinationOptions(boards, resolveName = () => '') {
     .map(board => ({
       id: board.id,
       label:
+        resolveName(board) ||
         board.name ||
         namesById.get(board.id) ||
-        resolveName(board) ||
         board.id
     }));
 }

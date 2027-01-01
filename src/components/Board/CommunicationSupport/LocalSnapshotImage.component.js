@@ -16,6 +16,7 @@ export default function LocalSnapshotImage({
   src,
   alt = '',
   allowPackaged = false,
+  allowEmbeddedSvg = false,
   caption,
   fallback,
   className,
@@ -35,7 +36,9 @@ export default function LocalSnapshotImage({
         : null;
     const signal = controller ? controller.signal : null;
     const epoch = currentImageOperationEpoch();
-    const kind = classifyImageReference(src);
+    // Imported animated SVG remains in image context. Do not open it as a document.
+    const kind = allowEmbeddedSvg && /^data:image\/svg\+xml;base64,/i.test(src)
+      ? 'embedded' : classifyImageReference(src);
     setLocal(null);
     const isCurrent = () => alive && epoch === currentImageOperationEpoch();
     const finish = source => {
@@ -80,7 +83,7 @@ export default function LocalSnapshotImage({
       if (controller) controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src, allowPackaged, cacheTimeoutMs, cacheRevision]);
+  }, [src, allowPackaged, allowEmbeddedSvg, cacheTimeoutMs, cacheRevision]);
   const resolved = local && local.original === src && local.allowPackaged === allowPackaged;
   const checking = (
     <>

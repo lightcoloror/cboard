@@ -21,6 +21,7 @@ const API = require('../../../api').default;
 
 jest.mock('./TileEditor.messages', () => {
   const mockedMessages = {
+    ...jest.requireActual('./TileEditor.messages').default,
     createTile: {
       id: 'cboard.components.Board.TileEditor.createTile',
       defaultMessage: 'Create tile'
@@ -406,22 +407,52 @@ describe('TileEditor tests', () => {
     expect(API.removeCommunicationImageBackground).not.toHaveBeenCalled();
   });
 
-  test('uploads the original GIF when the caregiver saves the tile', async () => {
+  test('persists the original GIF locally even with an authenticated caregiver', async () => {
     const gif = new Blob(['GIF89a'], { type: 'image/gif' });
-    API.uploadFile.mockResolvedValue('https://cdn.example.test/drink.gif');
     const wrapper = shallow(<TileEditorComponent {...props} />);
     const instance = wrapper.instance();
 
     await instance.handleInputImageChange(gif, 'drink.gif', gif);
     await instance.handleSubmit();
 
-    expect(API.uploadFile).toHaveBeenCalledWith(gif, 'drink.gif');
+    expect(API.uploadFile).not.toHaveBeenCalled();
     expect(props.onAddSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
-        image: 'https://cdn.example.test/drink.gif'
+        image: 'data:image/gif;base64,R0lGODlh',
+        mediaType: 'gif'
       }),
       expect.objectContaining({ guard: expect.any(Function) })
     );
+  });
+
+  test.each([
+    ['mp3', 'ID3abcdefghi', 'audio/mpeg'],
+    ['wav', 'RIFFxxxxWAVE', 'audio/wav'],
+    ['m4a', 'xxxxftypM4A ', 'audio/mp4']
+  ])('stores %s imports on tile.sound with the correct MIME type', async (ext, bytes, mime) => {
+    const wrapper = shallow(<TileEditorComponent {...props} />);
+    const instance = wrapper.instance();
+    const file = new File([bytes], 'voice.' + ext);
+    await instance.handleAudioImport({ target: { files: [file] } });
+    await instance.handleSubmit();
+    expect(props.onAddSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ sound: 'data:' + mime + ';base64,' + btoa(bytes) }),
+      expect.objectContaining({ guard: expect.any(Function) })
+    );
+  });
+
+  test('rejects mislabeled or oversized audio without replacing a recording', async () => {
+    const wrapper = shallow(<TileEditorComponent {...props} intl={{ ...props.intl, formatMessage: message => message?.id }} />);
+    const instance = wrapper.instance();
+    instance.handleSoundChange('data:audio/webm;base64,YQ==');
+    for (const file of [
+      new File(['not audio'], 'voice.wav'),
+      new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'voice.wav')
+    ]) {
+      await instance.handleAudioImport({ target: { files: [file] } });
+      expect(wrapper.state('tile').sound).toBe('data:audio/webm;base64,YQ==');
+      expect(wrapper.state('audioImportStatus')).not.toBe('');
+    }
   });
 
   test('validates short video format, size and duration', () => {
@@ -446,7 +477,7 @@ describe('TileEditor tests', () => {
   });
 
   test('keeps the image locally when public trial rejects legacy upload', async () => {
-    const gif = new Blob(['GIF89a'], { type: 'image/gif' });
+    const image = new Blob(['static'], { type: 'image/png' });
     API.uploadFile.mockRejectedValue({
       response: {
         status: 403,
@@ -454,11 +485,11 @@ describe('TileEditor tests', () => {
       }
     });
     const wrapper = shallow(<TileEditorComponent {...props} />);
-    await wrapper.instance().handleInputImageChange(gif, 'drink.gif', gif);
+    await wrapper.instance().handleInputImageChange(image, 'still.png', image);
     await wrapper.instance().handleSubmit();
 
     expect(props.onAddSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ image: 'data:image/gif;base64,R0lGODlh' }),
+      expect.objectContaining({ image: 'data:image/png;base64,c3RhdGlj' }),
       expect.objectContaining({ guard: expect.any(Function) })
     );
     expect(API.uploadFile).toHaveBeenCalledTimes(1);

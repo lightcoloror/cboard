@@ -5,6 +5,13 @@ import { reviewMissingTokenRecord } from './missingTokens';
 
 const options = getPictureDestinationOptions(advanced);
 
+test('uses the display name returned by the caller for a named board', () => {
+  const boards = [{ id: 'root', name: 'Cboard Classic Home' }];
+  expect(getPictureDestinationOptions(boards, () => '经典通用主图板')).toEqual([
+    { id: 'root', label: '经典通用主图板' }
+  ]);
+});
+
 test.each([
   ['奶茶', 'HJmKTw2vT-'], ['果汁', 'HJmKTw2vT-'], ['牛奶', 'HJmKTw2vT-'],
   ['面条', 'r1-FTvnvaW'], ['鸡蛋', 'r1-FTvnvaW'],

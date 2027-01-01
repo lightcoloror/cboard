@@ -53,6 +53,47 @@ export function isAnimatedGifFile(file, imageName = '') {
   return mediaType === 'image/gif' || fileName.endsWith('.gif');
 }
 
+export const ANIMATED_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+function readImageFile(blob, asText) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    if (asText) reader.readAsText(blob);
+    else reader.readAsArrayBuffer(blob);
+  });
+}
+
+export async function detectAnimatedImage(file, fileName) {
+  if (isAnimatedGifFile(file, fileName)) return 'image/gif';
+  const type = file.type.toLowerCase();
+  const name = fileName.toLowerCase();
+  const webp = type === 'image/webp' || name.endsWith('.webp');
+  const svg = type === 'image/svg+xml' || name.endsWith('.svg');
+  if (!webp && !svg) return '';
+  if (file.size > ANIMATED_IMAGE_MAX_BYTES) return 'tooLarge';
+
+  if (svg) {
+    const markup = await readImageFile(file, true);
+    return /<(?:[\w.-]+:)?animate\b|<(?:[\w.-]+:)?animate(?:Motion|Transform)\b|@(?:-webkit-)?keyframes\b/i.test(markup)
+      ? 'image/svg+xml' : '';
+  }
+
+  const buffer = await readImageFile(file, false);
+  const bytes = new Uint8Array(buffer);
+  const tag = offset => String.fromCharCode(...bytes.subarray(offset, offset + 4));
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WEBP') return '';
+  const view = new DataView(buffer);
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const size = view.getUint32(offset + 4, true);
+    if (offset + 8 + size > bytes.length) break;
+    if (tag(offset) === 'ANIM' || tag(offset) === 'ANMF') return 'image/webp';
+    offset += 8 + size + (size % 2);
+  }
+  return '';
+}
+
 export class InputImage extends Component {
   static propTypes = {
     /**
@@ -68,7 +109,8 @@ export class InputImage extends Component {
      */
     setIsLoadingImage: PropTypes.func.isRequired,
     createChangeGuard: PropTypes.func,
-    checkSymbolTransparency: PropTypes.bool
+    checkSymbolTransparency: PropTypes.bool,
+    allowCapture: PropTypes.bool
   };
 
   state = { transparencyNotice: null };
@@ -94,11 +136,18 @@ export class InputImage extends Component {
       if (!guard()) return;
       const fileName = imageName || file.name;
       if (checkSymbolTransparency) this.setState({ transparencyNotice: null });
-      if (isAnimatedGifFile(file, fileName)) {
-        if (checkSymbolTransparency) {
-          this.setState({ transparencyNotice: { message: messages.transparencyUnverified, guard } });
-        }
-        onChange(file, fileName, file);
+      // Keep the synchronous GIF branch covered. All media entry points share
+      // the same upload bookkeeping, regardless of how quickly they resolve.
+      const animatedType = isAnimatedGifFile(file, fileName)
+        ? 'image/gif' : await detectAnimatedImage(file, fileName);
+      if (!guard()) return;
+      if (animatedType === 'tooLarge' || (animatedType && file.size > ANIMATED_IMAGE_MAX_BYTES)) {
+        this.setState({ transparencyNotice: { message: messages.animationTooLarge, guard } });
+        return;
+      }
+      if (animatedType) {
+        const original = file.type === animatedType ? file : file.slice(0, file.size, animatedType);
+        onChange(original, fileName, original, animatedType);
         return;
       }
       if (!checkSymbolTransparency || /^image\/jpeg$/i.test(file.type)) {
@@ -118,7 +167,7 @@ export class InputImage extends Component {
       }
       onChange(resizedBlob, fileName, blobHQ);
     } catch (err) {
-      if (this.props.checkSymbolTransparency && guard()) {
+      if (guard()) {
         this.setState({ transparencyNotice: { message: messages.imageReadError, guard } });
       } else {
         console.error(err);
@@ -172,6 +221,7 @@ export class InputImage extends Component {
     const guard = this.beginChange();
     setIsLoadingImage(true);
     const file = event.target.files[0];
+    event.target.value = '';
     if (file) {
       //if you cancel the image uploaded, the event is dispached and the file is null
       await this.resizeImage(file, null, guard);
@@ -179,7 +229,7 @@ export class InputImage extends Component {
     if (guard()) setIsLoadingImage(false);
   };
   render() {
-    const { intl } = this.props;
+    const { intl, allowCapture } = this.props;
     const { transparencyNotice } = this.state;
     return (
       <div>
@@ -206,6 +256,18 @@ export class InputImage extends Component {
                 onChange={this.handleChange}
               />
             </label>
+          </div>
+        )}
+        {allowCapture && (
+          <div className="InputImage__buttonContainer">
+            <Button component="label" variant="outlined" startIcon={<PhotoCameraIcon />}
+              className="InputImage__button"
+            >
+              {intl.formatMessage(messages.capturePhoto)}
+              <input className="InputImage__input" type="file" accept="image/*"
+                capture="environment" onChange={this.handleChange}
+              />
+            </Button>
           </div>
         )}
         {transparencyNotice?.guard() && (

@@ -57,6 +57,26 @@ export default defineMessages({
     defaultMessage:
       'Optional category override used to improve receiver-side matching'
   },
+  audioImport: {
+    id: 'cboard.components.Board.TileEditor.audioImport',
+    defaultMessage: 'Import audio file'
+  },
+  audioImportFormat: {
+    id: 'cboard.components.Board.TileEditor.audioImportFormat',
+    defaultMessage: 'Choose a valid MP3, WAV or M4A audio file.'
+  },
+  audioImportTooLarge: {
+    id: 'cboard.components.Board.TileEditor.audioImportTooLarge',
+    defaultMessage: 'Choose an audio file no larger than 5 MB.'
+  },
+  audioImportUnreadable: {
+    id: 'cboard.components.Board.TileEditor.audioImportUnreadable',
+    defaultMessage: 'Could not read the audio file. Please try again.'
+  },
+  audioImportReady: {
+    id: 'cboard.components.Board.TileEditor.audioImportReady',
+    defaultMessage: 'Audio imported. Save to use it on this tile.'
+  },
   voiceRecorder: {
     id: 'cboard.components.Board.TileEditor.voiceRecorder',
     defaultMessage: 'Voice Recorder'

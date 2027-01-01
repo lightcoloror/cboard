@@ -34,6 +34,14 @@ class CommunicatorContainer extends React.Component {
     this.setState({ openDialog: false });
   }
 
+  openManagedBoard = boardId => {
+    const { history, location, switchBoard } = this.props;
+    const base = location.pathname.startsWith('/native-board') ? '/native-board' : '/board';
+    switchBoard(boardId);
+    this.closeCommunicatorDialog();
+    history.replace(base + '/' + encodeURIComponent(boardId));
+  };
+
   editCommunicatorTitle = async name => {
     const { currentCommunicator, pushCommunicator } = this.props;
 
@@ -64,6 +72,7 @@ class CommunicatorContainer extends React.Component {
           <CommunicatorDialog
             open={this.state.openDialog}
             onClose={this.closeCommunicatorDialog.bind(this)}
+            onOpenBoard={this.openManagedBoard}
           />
         )}
       </React.Fragment>

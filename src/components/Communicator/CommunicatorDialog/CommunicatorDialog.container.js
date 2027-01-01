@@ -27,6 +27,7 @@ import {
 } from '../../Board/Board.actions';
 import { disableTour } from '../../App/App.actions';
 import messages from './CommunicatorDialog.messages';
+import { resolveCommunicationBoardName } from '../../../common/communicationSupport/resolvers';
 
 const BOARDS_PAGE_LIMIT = 10;
 const INITIAL_STATE = {
@@ -36,7 +37,9 @@ const INITIAL_STATE = {
   data: []
 };
 
-const findBoards = (boards, criteria, page, search = '') => {
+const normalizeBoardSearch = value => String(value || '').normalize('NFKC').trim().toLowerCase();
+
+const findBoards = (boards, criteria, page, search = '', intl) => {
   let result = boards;
   for (let [key, value] of Object.entries(criteria)) {
     result = result.filter(
@@ -45,10 +48,11 @@ const findBoards = (boards, criteria, page, search = '') => {
         !board.hasOwnProperty(key)
     );
   }
-  if (search) {
-    let re = new RegExp(search);
-    result = result.filter(
-      board => re.test(board.name) || re.test(board.author)
+  const query = normalizeBoardSearch(search);
+  if (query) {
+    result = result.filter(board =>
+      [resolveCommunicationBoardName(board, intl), board.name, board.author]
+        .some(value => normalizeBoardSearch(value).includes(query))
     );
   }
   return {
@@ -78,6 +82,10 @@ export class CommunicatorDialogContainer extends React.Component {
       isSearchOpen: false,
       communicatorBoards: findBoards(props.communicatorBoards, {}, 1)
     };
+  }
+
+  componentWillUnmount() {
+    clearTimeout(this.searchTimeout);
   }
 
   async onTabChange(event, selectedTab = TAB_INDEXES.COMMUNICATOR_BOARDS) {
@@ -128,7 +136,8 @@ export class CommunicatorDialogContainer extends React.Component {
           this.props.communicatorBoards,
           {},
           page,
-          search
+          search,
+          this.props.intl
         );
         boards = boards.concat(commState.data);
         total = commState.total;
@@ -150,7 +159,8 @@ export class CommunicatorDialogContainer extends React.Component {
               hidden: false
             },
             page,
-            search
+            search,
+            this.props.intl
           );
         }
         boards = boards.concat(externalState.data);
@@ -173,7 +183,8 @@ export class CommunicatorDialogContainer extends React.Component {
               hidden: false
             },
             page,
-            search
+            search,
+            this.props.intl
           );
         }
         boards = boards.concat(myBoardsResponse.data);

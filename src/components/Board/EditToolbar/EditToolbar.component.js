@@ -24,6 +24,7 @@ import './EditToolbar.css';
 import { FormControlLabel } from '@material-ui/core';
 import PremiumFeature from '../../PremiumFeature';
 import { resolveBoardName } from '../../../helpers';
+import { resolveCommunicationBoardName } from '../../../common/communicationSupport/resolvers';
 
 EditToolbar.propTypes = {
   /**
@@ -183,7 +184,7 @@ function EditToolbar({
     >
       {(isSaving || !isLoggedIn) && (
         <span className="EditToolbar__BoardTitle">
-          {resolveBoardName(board, intl)}
+          {resolveCommunicationBoardName(board, intl) || resolveBoardName(board, intl)}
         </span>
       )}
 
@@ -194,7 +195,7 @@ function EditToolbar({
           })}
           onClick={onBoardTitleClick}
         >
-          {resolveBoardName(board, intl)}
+          {resolveCommunicationBoardName(board, intl) || resolveBoardName(board, intl)}
         </Button>
       )}
 

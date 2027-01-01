@@ -35,6 +35,18 @@ const createState = (boards, syncMeta = {}) => ({
 });
 
 describe('CommunicatorDialog.container', () => {
+  it('searches displayed Chinese names, original names and literal punctuation', async () => {
+    const classic = { id: 'root', name: 'Cboard Classic Home' };
+    const other = { id: 'other', name: '交流［测试］' };
+    const dialog = new CommunicatorDialogContainer({
+      communicatorBoards: [classic, other],
+      intl: { locale: 'zh-CN' }
+    });
+    expect((await dialog.doSearch('经典通用主图板')).boards).toEqual([classic]);
+    expect((await dialog.doSearch('CLASSIC')).boards).toEqual([classic]);
+    expect((await dialog.doSearch('[测试]')).boards).toEqual([other]);
+  });
+
   describe('public board copy', () => {
     const createProps = availableBoards => ({
       availableBoards,

@@ -2,7 +2,8 @@ import React from 'react';
 import { shallowMatchSnapshot } from '../../../common/test_utils';
 import { mount, shallow } from 'enzyme';
 import InputImage, {
-  InputImage as InputImageComponent
+  ANIMATED_IMAGE_MAX_BYTES,
+  InputImage as InputImageComponent, detectAnimatedImage
 } from './InputImage.component';
 import { compressPhoto } from '../../../common/communicationSupport/photoCompressGuard';
 import { readAndCompressImage } from 'browser-image-resizer';
@@ -18,6 +19,7 @@ jest.mock('../../../api/api');
 
 jest.mock('./InputImage.messages', () => {
   return {
+    animationTooLarge: { id: 'test.animationTooLarge' },
     opaqueBackground: { id: 'test.opaqueBackground' },
     transparencyUnverified: { id: 'test.transparencyUnverified' },
     uploadImage: {
@@ -75,7 +77,38 @@ describe('InputImage tests', () => {
     await input.resizeImage(gif);
 
     expect(readAndCompressImage).not.toHaveBeenCalled();
-    expect(onChange).toHaveBeenCalledWith(gif, 'drink.gif', gif);
+    expect(onChange).toHaveBeenCalledWith(gif, 'drink.gif', gif, 'image/gif');
+  });
+
+  test.each([
+    ['motion.webp', 'image/webp', ['RIFF', new Uint8Array([12, 0, 0, 0]), 'WEBPANMF', new Uint8Array(4)]],
+    ['motion.svg', 'image/svg+xml', ['<svg xmlns="http://www.w3.org/2000/svg"><animateMotion/></svg>']],
+    ['motion.svg', 'image/svg+xml', ['<svg xmlns="http://www.w3.org/2000/svg"><style>@keyframes move{}</style></svg>']]
+  ])('passes through %s with its original bytes', async (name, type, bytes) => {
+    const file = new File(bytes, name, { type });
+    const onChange = jest.fn();
+    const input = new InputImageComponent({ onChange });
+    await input.resizeImage(file);
+    expect(onChange).toHaveBeenCalledWith(file, name, file, type);
+    expect(readAndCompressImage).not.toHaveBeenCalled();
+    expect(compressPhoto).not.toHaveBeenCalled();
+  });
+
+  test('does not mistake ANIM text inside a static chunk for a WebP animation', async () => {
+    const file = new File(['RIFF', new Uint8Array([16, 0, 0, 0]), 'WEBPVP8 ',
+      new Uint8Array([4, 0, 0, 0]), 'ANIM'], 'static.webp', { type: 'image/webp' });
+    await expect(detectAnimatedImage(file, file.name)).resolves.toBe('');
+  });
+
+  test.each(['gif', 'webp', 'svg'])('rejects oversized %s before processing', async extension => {
+    const onChange = jest.fn();
+    const wrapper = shallow(<InputImageComponent
+      intl={{ formatMessage: message => message.id }}
+      onChange={onChange} setIsLoadingImage={jest.fn()} />);
+    const file = new File([new Uint8Array(ANIMATED_IMAGE_MAX_BYTES + 1)], 'large.' + extension);
+    await wrapper.instance().resizeImage(file);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(wrapper.find('[role="status"]').text()).toBe('test.animationTooLarge');
   });
 
   test.each(['scope','unmount','newer'])('ignores delayed compressed image and loading result after %s', async mode => {
@@ -86,6 +119,7 @@ describe('InputImage tests', () => {
     const input=new InputImageComponent({onChange,setIsLoadingImage,createChangeGuard:()=>()=>current});
     const file=new File(['geometry'],'synthetic.png',{type:'image/png'});
     const pending=input.handleChange({target:{files:[file]}});
+    await Promise.resolve();
     if(mode==='scope') current=false;
     if(mode==='unmount') input.componentWillUnmount();
     if(mode==='newer') input.beginChange();
