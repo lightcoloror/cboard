@@ -33,7 +33,7 @@ export class PrintBoardButtonContainer extends React.Component {
   }
 
   closePrintBoardDialog() {
-    this.setState({ openDialog: false });
+    if (typeof this.props.open !== 'boolean') this.setState({ openDialog: false });
     if (typeof this.props.onClose === 'function') {
       this.props.onClose();
     }

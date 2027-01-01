@@ -354,7 +354,8 @@ async function probe({ root = process.cwd(), build = process.env.BUILD_PATH || '
             const dialog = page.getByRole('dialog', { name: '紧急求助' });
             const phrases = dialog.locator('button[data-emergency-phrase]');
             await phrases.nth(8).waitFor({ state: 'visible' });
-            await expect(dialog.locator('..')).toHaveAttribute('data-motion-state', 'entered');
+            await expect(dialog.locator('..')).toHaveClass(/MuiDialog-container/);
+            await expect(dialog.locator('.CommunicationSupportPanel__emergencyDisplay')).not.toHaveAttribute('aria-live', 'assertive');
             await expect(dialog.locator('..')).toHaveCSS('opacity', '1');
             assert.equal(await phrases.count(), 9, '紧急求助必须为 3×3');
             await press(phrases.first());

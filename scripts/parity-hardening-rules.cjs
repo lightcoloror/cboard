@@ -422,26 +422,19 @@ function checkNotice(ctx, graph) {
   const file = NOTICES + 'Notifications.component.js';
   assert(graph.has(file), '全站通知未挂载');
   assert.match(ctx.source(NOTICES + 'noticeSlot.js'), /export\s+const\s+EXIT_MS\s*=\s*280\s*;/);
-  assert(attr(graph.get(BOARD), 'data-leaving', p => expressionHas(p, 'toastLeaving')), '板面轻提示未接退场状态');
+  assert(attr(graph.get(BOARD), 'transitionDuration', p => expressionHas(p, 'EXIT_MS')), '板面提示未用 280ms 退出');
   assert(attr(graph.get(file), 'transitionDuration', p => expressionHas(p, 'EXIT_MS')), '全站通知未用 280ms 退出');
   assert(graph.get(file).live.some(p => p.isStringLiteral() &&
     /^tyjNoticeOut\s+280ms\b/.test(p.node.value)), '离线就绪轻提示动画未采用 280ms');
-  let removalAfterExit = false;
-  ctx.traverse(ctx.visited(BOARD).ast, {
-    CallExpression(p) {
-      if (!p.get('callee').isIdentifier({ name: 'setTimeout' }) || name(p.node.arguments[1]) !== 'EXIT_MS') return;
-      const method = p.findParent(parent => parent.isClassProperty({ static: false }));
-      // Object keys are not references. Require the actual state clear.
-      if (name(method?.node.key) === 'showToast') p.get('arguments.0').traverse({
-        ObjectProperty(property) {
-          if (name(property.node.key) === 'toastMessage' && property.node.value.value === '') removalAfterExit = true;
-        }
-      });
-    }
-  });
-  assert(removalAfterExit, '轻提示在 EXIT_MS 后移除的计时器未接线');
-  assert.match(ctx.source('src/components/Board/Board.css').replace(/\/\*[\s\S]*?\*\//g, ''),
-    /\.Board__toast\[data-leaving=["']true["']\]\s*\{[^}]*animation\s*:\s*tyjNoticeOut\s+280ms\b/);
+  assert(attr(graph.get(BOARD), 'onExited', p => {
+    let cleared = false;
+    p.traverse({
+      ObjectProperty(property) {
+        if (name(property.node.key) === 'toastMessage' && property.node.value.value === '') cleared = true;
+      }
+    });
+    return cleared;
+  }), '板面提示须在退出后清空');
   assert.match(ctx.source('src/components/Board/Board.css'), /@keyframes\s+tyjNoticeOut\s*\{\s*(?:to|100%)\s*\{[^}]*opacity\s*:\s*0\b/);
 }
 

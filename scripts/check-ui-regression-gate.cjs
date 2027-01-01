@@ -230,11 +230,14 @@ function checkTileFolderBorder(root = defaultRoot) {
     /\.Tile--folder\s+\.TileShape--folder::before\s*\{[^}]*border-top-left-radius:\s*0\s*;/,
     '红线④失败：Tile.css .Tile--folder 主卡片缺少 border-top-left-radius: 0（左上角会与耳标产生缺口）'
   );
-  assert.match(
+  assert.doesNotMatch(
     boardCss,
-    /\.Board--simpleBar\s+\.Tile--folder\s+\.TileShape--folder::before\s*\{[^}]*border-top-left-radius:\s*0\s*;/,
-    '红线④失败：Board.css .Board--simpleBar .Tile--folder 主卡片缺少 border-top-left-radius: 0（simpleBar 圆角会覆盖文件夹左上直角）'
+    /\.Board--simpleBar\s+(?:\.Tile--folder\s+)?\.TileShape(?:--folder)?::before\s*\{/,
+    '红线④失败：简化栏须沿用原卡片与文件夹外形'
   );
+  assert.match(css, /:hover\s*\{[^}]*--folder-border-width:\s*3px;/);
+  assert.match(css, /:hover\s+\.TileShape:not\(\.TileShape--folder\)::before\s*\{[^}]*border-width:\s*3px;/);
+  assert.match(css, /:hover\s+\.TileShape--folder::after\s*\{[^}]*border-color:\s*var\(--tile-feedback, #101c2d\)/);
   assert.match(
     css,
     /\.TileShape--folder::after\s*\{[^}]*height:\s*calc\(var\(--folder-flap-height\)\s*\+\s*var\(--folder-border-width\)\);[^}]*border-bottom:\s*0;/,
@@ -368,7 +371,7 @@ function checkEmergencyNineGridAndPinnedFilter(root = defaultRoot) {
   assert.match(dialogJs, /aria-pressed=\{selected\?\.id === phrase\.id\}/);
   assert.match(
     dialogJs,
-    /aria-live="assertive"\s+data-selected=\{Boolean\(selected\)\}\s*>\s*<span role="status">\{selected\?\.text\}<\/span>/
+    /data-selected=\{Boolean\(selected\)\}\s*>\s*<span>\{selected\?\.text\}<\/span>/
   );
   const css = readUtf8(root, 'src/components/Board/CommunicationSupport/CommunicationSupportPanel.css');
   assert.match(css, /__emergencyGrid\s*\{[^}]*grid-template-columns:\s*repeat\(3,/);
@@ -1440,6 +1443,7 @@ function checkInteractionBehavior(root) {
     '--silent', '--runTestsByPath',
     'src/components/Board/__tests__/Board.imeExpressLayout.test.js',
     'src/components/Board/__tests__/BoardMotionDialog.test.js',
+    'src/components/Board/CommunicationSupport/ReceiverLoopPanel.component.test.js',
     'src/components/Board/__tests__/BoardMenuDrawer.cues.test.js',
     'src/components/Board/Output/SymbolOutput/SymbolOutput.test.js',
     'src/components/Board/CommunicationSupport/nativePreferences.test.js',
@@ -1451,7 +1455,7 @@ function checkInteractionBehavior(root) {
 }
 
 async function verifyUiRegressionGate(root = defaultRoot) {
-  const summary = checkUiRegressionGate(root);
+  const summary = checkUiRegressionGate(root) + ' ' + require('./batch11-rules.cjs').assertBatch11(root);
   const hardening = await require('./parity-hardening-rules.cjs').requireHardening(root, 'ui');
   return summary + ' · ' + hardening + ' · ' + checkInteractionBehavior(root);
 }

@@ -45,12 +45,13 @@ it('uses 200ms smooth exit transition and collapses to 0ms under prefers-reduced
     </BoardMotionDialog>
   );
   try {
-    expect(document.querySelector('.BoardMotionSurface')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     view.setProps({ open: false });
     view.update();
-    const exiting = document.querySelector('.BoardMotionSurface--exiting');
+    const exiting = document.querySelector('.MuiDialog-container');
     expect(exiting).not.toBeNull();
-    expect(exiting.getAttribute('data-motion-state')).toBe('exiting');
+    expect(exiting.style.opacity).toBe('0');
+    expect(exiting.style.transition).toContain('200ms');
     jest.advanceTimersByTime(220);
     view.update();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -86,11 +87,9 @@ it('targets the visible state during entering and returns keyboard focus on clos
   trigger.focus();
   const view = mount(<BoardMotionDialog open aria-label="更多"><button>关闭</button></BoardMotionDialog>);
   try {
-    expect(document.querySelector('.BoardMotionSurface').getAttribute('data-motion-state')).toBe('entering');
-    const css = require('fs').readFileSync(require('path').join(__dirname, '../Board.css'), 'utf8');
-    expect(css).toMatch(/\.BoardMotionSurface--entering,\s*\.BoardMotionSurface--entered\s*\{[^}]*opacity:\s*1/);
+    expect(document.querySelector('.MuiDialog-container').style.opacity).toBe('1');
     jest.advanceTimersByTime(100);
-    expect(document.querySelector('.BoardMotionSurface').contains(document.activeElement)).toBe(true);
+    expect(document.querySelector('.MuiDialog-container').contains(document.activeElement)).toBe(true);
     view.setProps({ open: false });
     jest.advanceTimersByTime(280);
     expect(document.activeElement).toBe(trigger);

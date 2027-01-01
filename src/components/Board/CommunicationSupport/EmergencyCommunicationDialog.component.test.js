@@ -148,6 +148,9 @@ describe('EmergencyCommunicationDialog', () => {
       card().simulate('click');
       const display = wrapper.find('.CommunicationSupportPanel__emergencyDisplay');
       expect(display.text()).toBe(text);
+      expect(display.prop('aria-live')).toBeUndefined();
+      expect(display.find('[role="status"]')).toHaveLength(0);
+      expect(wrapper.find('[role="status"]')).toHaveLength(1);
       expect(display.getDOMNode().querySelectorAll('img, svg')).toHaveLength(0);
       const cards = wrapper.find('button[data-emergency-phrase]');
       expect(cards.map(tile => tile.prop('data-emergency-phrase'))).toEqual(

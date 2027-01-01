@@ -6,6 +6,7 @@ import {
   saveReceiverPreferences
 } from '../../../common/communicationSupport/receiverPreferences';
 import ReceiverLoopPanel from './ReceiverLoopPanel.component';
+import * as imageVerification from '../../../common/communicationSupport/browserImageVerification';
 import * as symbolMatching from '../../../common/communicationSupport/symbolMatching';
 import { createCommunicationRepository } from '../../../common/communicationSupport/repository';
 
@@ -471,6 +472,35 @@ describe('ReceiverLoopPanel', () => {
     jest.useRealTimers();
   });
 
+  test('publishes review while image preparation is stalled and invalidates it on edit', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'caches');
+    Object.defineProperty(window, 'caches', { configurable: true, value: {} });
+    let rejectImages;
+    const warm = jest.spyOn(imageVerification, 'prepareSelectedPackagedImages')
+      .mockImplementation(() => new Promise((_, reject) => { rejectImages = reject; }));
+    const wrapper = mount(<ReceiverLoopPanel boards={[]} onJumpBoard={jest.fn()} />);
+    try {
+      await setInput(wrapper, '想喝水');
+      wrapper.find('ForwardRef(Button)').filterWhere(button => button.text() === '生成图片序列')
+        .first().simulate('click');
+      await act(async () => { jest.runAllTimers(); });
+      wrapper.update();
+      expect(warm).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('.ReceiverCards li')).toHaveLength(3);
+      const { isCurrent } = warm.mock.calls[0][1];
+      expect(isCurrent()).toBe(true);
+      await setInput(wrapper, '新文字');
+      expect(isCurrent()).toBe(false);
+      await act(async () => { rejectImages(new Error('offline')); });
+      expect(wrapper.find('ForwardRef(TextField)').first().prop('value')).toBe('新文字');
+    } finally {
+      wrapper.unmount();
+      warm.mockRestore();
+      if (original) Object.defineProperty(window, 'caches', original);
+      else delete window.caches;
+    }
+  });
+
   test('patient receive review opens fullscreen without offering to send cards to output', async () => {
     const wrapper = mount(
       <ReceiverLoopPanel simplified boards={[]} onJumpBoard={jest.fn()} />
@@ -643,6 +673,14 @@ describe('ReceiverLoopPanel', () => {
     );
     expect(wrapper.find('.ReceiverCards li')).toHaveLength(3);
 
+    for (const error of ['not-allowed', 'network', 'no-speech']) {
+      wrapper.find('ForwardRef(Button)').filterWhere(node => node.text() === '按一下对着说')
+        .first().simulate('click');
+      wrapper.setProps({ speech: { ...speech, error } });
+      expect(deliverFinalSpeech('  ')).toBe(false);
+      expect(wrapper.find('ForwardRef(TextField)').first().prop('value')).toBe('我想喝水');
+      expect(wrapper.find('.ReceiverCards li')).toHaveLength(3);
+    }
     await setInput(wrapper, '我想喝苹果');
     expect(
       wrapper

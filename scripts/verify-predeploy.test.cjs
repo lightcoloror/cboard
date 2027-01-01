@@ -125,10 +125,7 @@ test('gate ④ catches missing border-top-left-radius: 0 on .Tile--folder in Til
     files,
     root =>
       patchFile(root, 'src/components/Board/Board.css', text =>
-        text.replace(
-          '.Board--simpleBar .Tile--folder .TileShape--folder::before {\n  border-top-left-radius: 0;\n}',
-          '.Board--simpleBar .Tile--folder .TileShape--folder::before {\n  border-top-left-radius: 12px;\n}'
-        )
+        text + '\n.Board--simpleBar .Tile--folder .TileShape--folder::before { border-top-left-radius: 12px; }'
       ),
     root => assert.throws(() => checkTileFolderBorder(root), /红线④失败/)
   );

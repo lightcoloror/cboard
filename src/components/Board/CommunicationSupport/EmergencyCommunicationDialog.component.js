@@ -49,13 +49,13 @@ export default function EmergencyCommunicationDialog({
 
   useEffect(() => {
     if (open) {
+      setSelected(null);
+      setSpeechFailure(null);
+      setStoppedNotice(false);
+      setFailedImages({});
       setCustomSlot(loadEmergencyCustomSlot());
       return () => { speechRun.current += 1; };
     }
-    setSelected(null);
-    setSpeechFailure(null);
-    setStoppedNotice(false);
-    setFailedImages({});
     return () => {
       speechRun.current += 1;
     };
@@ -184,10 +184,9 @@ export default function EmergencyCommunicationDialog({
           disabled={!selected}
           onClick={() => selectPhrase(selected, true)}
           className="CommunicationSupportPanel__emergencyDisplay"
-          aria-live="assertive"
           data-selected={Boolean(selected)}
         >
-          <span role="status">{selected?.text}</span>
+          <span>{selected?.text}</span>
           {!selected && <p className="CommunicationSupportPanel__emergencyHint">点选短句，放大并朗读</p>}
         </button>
         <div className="CommunicationSupportPanel__emergencyGrid">
@@ -227,14 +226,15 @@ export default function EmergencyCommunicationDialog({
             </button>
           ))}
         </div>
+        <div role="status">
         {stoppedNotice && (
-          <div className="CommunicationSupportPanel__emergencySafeToast" aria-live="polite">
+          <div className="CommunicationSupportPanel__emergencySafeToast">
             <PatientVisualIcon kind="stop" size={18} />
             <span>已立即停止播报，急救大字保持显示</span>
           </div>
         )}
         {speechFailure && (
-          <p role="status" className="CommunicationSupportPanel__emergencyHint CommunicationSupportPanel__emergencyHint--silent">
+          <p className="CommunicationSupportPanel__emergencyHint CommunicationSupportPanel__emergencyHint--silent">
             <PatientVisualIcon kind="silentScreen" size={22} />
             <span>
               {speechFailure.message || '暂时无法播放声音，请直接向对方展示大字。'}{' '}
@@ -243,6 +243,7 @@ export default function EmergencyCommunicationDialog({
             </span>
           </p>
         )}
+        </div>
       </DialogContent>
     </Dialog>
   );

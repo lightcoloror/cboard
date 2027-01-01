@@ -6,7 +6,7 @@ import classNames from 'classnames';
 
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
-import BoardMotionDialog, { instantBoardDialog } from '../../BoardMotionDialog';
+import BoardMotionDialog, { instantBoardDialog, SmoothBoardTransition } from '../../BoardMotionDialog';
 import DialogActions from '@material-ui/core/DialogActions';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import ClearIcon from '@material-ui/icons/Clear';
@@ -975,6 +975,7 @@ class SymbolOutput extends PureComponent {
           open={moreSheetOpen}
           onClose={() => this.setState({ moreSheetOpen: false })}
           aria-label="更多句子操作"
+          TransitionComponent={SmoothBoardTransition}
           className="ExpressImeSheetDialog"
         >
           <div className={classNames('ExpressImeSheet', {

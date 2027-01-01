@@ -28,6 +28,9 @@ import QuickSuggestionTrack from '../CommunicationSupport/QuickSuggestionTrack';
 import * as serviceWorker from '../../../registerServiceWorker';
 import { createLocalExpressionDraft } from '../../../common/communicationSupport/localData';
 
+jest.mock('../../Communicator/CommunicatorDialog', () => 'mock-communicator-dialog');
+jest.mock('../../UI/PrintBoardButton', () => 'mock-print-board');
+
 jest.mock('react-intl', () => {
   const React = require('react');
   return {
@@ -967,6 +970,24 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     }
   });
 
+  test('empty notices never reserve a slot and a stale exit cannot clear a replacement', () => {
+    const wrapper = shallow(<Board intl={intlMock} initialCoreMode="express" board={{ id:'root', tiles:[] }} />);
+    try {
+      const board = wrapper.instance();
+      board.showToast('  ', 'info', 2);
+      board.showToast('提示');
+      const first = wrapper.find(require('@material-ui/core/Snackbar').default).first();
+      expect(first.prop('open')).toBe(true);
+      first.prop('onClose')(null, 'timeout');
+      board.showToast('提示');
+      first.prop('onExited')();
+      expect(wrapper.state('toastMessage')).toBe('提示');
+      expect(wrapper.state('toastOpen')).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('update notice wins over mode and stays mounted for the 280ms exit', () => {
     jest.useFakeTimers();
     const wrapper = shallow(<Board intl={intlMock} initialCoreMode="express"
@@ -975,11 +996,13 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       wrapper.instance().markUpdate();
       wrapper.instance().showToast('操作');
       expect(wrapper.state('toastMessage')).toContain('有新版本');
-      jest.advanceTimersByTime(6000);
-      expect(wrapper.state('toastLeaving')).toBe(true);
-      jest.advanceTimersByTime(279);
+      const toast = wrapper.find(require('@material-ui/core/Snackbar').default).first();
+      expect(toast.prop('autoHideDuration')).toBe(6000);
+      expect(toast.prop('transitionDuration').exit).toBe(280);
+      toast.prop('onClose')(null, 'timeout');
+      expect(wrapper.state('toastOpen')).toBe(false);
       expect(wrapper.state('toastMessage')).toBeTruthy();
-      jest.advanceTimersByTime(1);
+      toast.prop('onExited')();
       expect(wrapper.state('toastMessage')).toBe('');
       expect(wrapper.state('hasWaitingUpdate')).toBe(true);
     } finally {
@@ -1918,7 +1941,7 @@ describe('Board accessibility settings', () => {
     wrapper.unmount();
   });
 
-  test('Wave 13F: Board.css truncates ExpressImeFullscreen__title cleanly under 360px and CandidateSentencesDialog exposes 1-tap stop in confirmed playback state', () => {
+  test('Wave 13F: Board.css wraps ExpressImeFullscreen__title under 360px and CandidateSentencesDialog exposes 1-tap stop in confirmed playback state', () => {
     const fs = require('fs');
     const path = require('path');
     const postcss = require('postcss');
@@ -1945,23 +1968,19 @@ describe('Board accessibility settings', () => {
       });
     });
 
+    expect(baseRules.get('.ExpressImeFullscreen__head')).toMatchObject({
+      'min-height': '56px', flex: '0 0 auto'
+    });
     expect(baseRules.get('.ExpressImeFullscreen__title')).toMatchObject({
-      'min-width': '0',
-      overflow: 'hidden',
-      'text-overflow': 'ellipsis',
-      'white-space': 'nowrap'
+      'min-width': '0', 'white-space': 'normal'
     });
     expect(baseRules.get('.ExpressImeFullscreen__title > span')).toMatchObject({
-      'min-width': '0',
-      overflow: 'hidden',
-      'text-overflow': 'ellipsis'
+      'min-width': '0', 'overflow-wrap': 'anywhere'
     });
     expect(compactRules.get('.ExpressImeFullscreen__title')).toMatchObject({
-      flex: '1 1 auto',
-      'min-width': '0',
-      overflow: 'hidden',
-      'text-overflow': 'ellipsis'
+      flex: '1 1 auto', 'min-width': '0'
     });
+    expect(compactRules.get('.ExpressImeFullscreen__title')).not.toHaveProperty('text-overflow');
     expect(
       compactRules.get('.ExpressImeFullscreen__head .ExpressImeTopBtn')
     ).toMatchObject({

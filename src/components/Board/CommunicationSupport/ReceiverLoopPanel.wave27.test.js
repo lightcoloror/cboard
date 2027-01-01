@@ -117,11 +117,10 @@ describe('ReceiverLoopPanel Wave 27 redesign', () => {
     const anim = wrapper.find('.tyj-rx-empty-anim');
     expect(anim).toHaveLength(1);
     expect(anim.prop('role')).toBe('img');
-    expect(anim.prop('aria-label')).toContain('对着麦克风说话');
+    expect(anim.prop('aria-label')).toContain('左边的人说话，图卡依次出现');
     expect(anim.find('svg text')).toHaveLength(0);
-    expect(anim.find('.rx-card-1')).toHaveLength(1);
-    expect(anim.find('.rx-card-2')).toHaveLength(1);
-    expect(anim.find('.rx-card-3')).toHaveLength(1);
+    const cards = anim.find('g[data-motion]').filterWhere(node => node.prop('style')['--motion'] === 'rxPop');
+    expect(cards).toHaveLength(3);
     wrapper.unmount();
   });
 

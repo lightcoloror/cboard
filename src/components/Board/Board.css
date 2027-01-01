@@ -917,8 +917,15 @@
 /* ==========================================================================
    Safe-Slot Non-Occluding Toast & Speech Fallback Notice
    ========================================================================== */
-.Board__toast {
+.Board__toastSlot.MuiSnackbar-root {
+  position: static;
+  transform: none;
+  pointer-events: none;
   flex: 0 0 auto;
+}
+.Board__toast.MuiSnackbarContent-root {
+  flex: 0 1 auto;
+  min-width: 0;
   width: min(calc(100% - 24px), 560px);
   box-sizing: border-box;
   margin: 4px auto;
@@ -928,10 +935,12 @@
   padding: 9px 12px;
   font-size: .75rem;
   font-weight: 700;
-  pointer-events: none;
+  justify-content: center;
+}
+.Board__toast .MuiSnackbarContent-message {
+  padding: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 7px;
 }
 
@@ -1067,9 +1076,12 @@
 }
 
 .ExpressImeFullscreen__head {
-  flex: 0 0 56px;
-  height: 56px;
-  padding: 4px 10px;
+  --head-gap: 10px;
+  flex: 0 0 auto;
+  min-height: 56px;
+  padding: calc(4px + env(safe-area-inset-top, 0px))
+    calc(var(--head-gap) + env(safe-area-inset-right, 0px)) 4px
+    calc(var(--head-gap) + env(safe-area-inset-left, 0px));
   box-sizing: border-box;
   border-bottom: 1.5px solid #d5dfdc;
   background: #ffffff;
@@ -1083,25 +1095,22 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 900;
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.1;
-  white-space: nowrap;
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .ExpressImeFullscreen__title > span {
+  overflow-wrap: anywhere;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 @media (max-width: 420px) {
   .ExpressImeFullscreen__head {
-    padding: 4px 6px;
+    --head-gap: 6px;
     gap: 4px;
   }
 
@@ -1116,10 +1125,8 @@
   .ExpressImeFullscreen__title {
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
     justify-content: center;
-    font-size: 14px;
+    font-size: .875rem;
     gap: 4px;
   }
 
@@ -1532,19 +1539,7 @@
 
 .BoardMotionSurface--exiting,
 .BoardMotionSurface--exited {
-  opacity: 0;
-  transform: translate3d(0, 12px, 0);
-}
-
-.BoardMotionSurface--exiting,
-.BoardMotionSurface--exited {
   pointer-events: none;
-}
-
-.BoardMotionSurface--entering,
-.BoardMotionSurface--entered {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
 }
 
 .ExpressImeSheetDialog .BoardMotionSurface--exiting,
@@ -3105,13 +3100,6 @@ button.Board__releaseTarget .TileShape::before {
   }
 }
 
-.Board--simpleBar .TileShape::before {
-  box-shadow: none;
-  border-radius: 12px;
-}
-.Board--simpleBar .Tile--folder .TileShape--folder::before {
-  border-top-left-radius: 0;
-}
 .Board--simpleBar .Tile:not(.Tile--guide):focus-visible .TileShape::before {
   box-shadow: inset 0 0 0 4px #052c58;
 }
@@ -3464,9 +3452,8 @@ button.Board__releaseTarget .TileShape::before {
 .ExpressImeDrawer__navCards { margin-top: auto; }
 
 @keyframes tyjNoticeOut { to {opacity:0; transform:translateY(-10px)} }
-.Board__toast[data-leaving="true"] { animation: tyjNoticeOut 280ms ease forwards; }
 @media (prefers-reduced-motion: reduce) {
-  .Board__toast, .App__offlineReadyBanner { transform: none !important; }
+  .App__offlineReadyBanner { transform: none !important; }
 }
 
 .DraftNotice {

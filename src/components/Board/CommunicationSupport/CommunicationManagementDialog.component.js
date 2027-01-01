@@ -220,6 +220,9 @@ export default function CommunicationManagementDialog({
     () => normalizeManagedCommunicationHistory(historyItems),
     [historyItems]
   );
+  const closePictureReview = () => setPictureReview(current =>
+    current && { ...current, closing: true }
+  );
   const pictureRecord = open && activeTab === 'history' && pictureReview &&
     pictureReview.scope === getCommunicationStorageScopeKey()
     ? managedHistory.find(item => item.id === pictureReview.id && item.direction === 'express' &&
@@ -1583,10 +1586,15 @@ export default function CommunicationManagementDialog({
           </div>
         )}
       </DialogContent>
-      {pictureRecord && (
-        <Dialog {...instantBoardDialog} fullScreen open onClose={() => setPictureReview(null)}
-          aria-labelledby="communication-confirmed-history-title">
-          <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={() => setPictureReview(null)} style={{ minHeight: 44 }}>返回历史</Button><DialogTitle id="communication-confirmed-history-title" style={{ padding: 0 }}>已确认图序回看</DialogTitle></div>
+      <Dialog {...instantBoardDialog} fullScreen
+        open={Boolean(pictureRecord && !pictureReview.closing)}
+        onClose={closePictureReview}
+        TransitionProps={{
+          onExited: () => setPictureReview(current => current?.closing ? null : current)
+        }}
+        aria-labelledby="communication-confirmed-history-title">
+        {pictureRecord && <>
+          <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 8 }}><Button startIcon={<ArrowBackIcon />} color="primary" variant="contained" onClick={closePictureReview} style={{ minHeight: 44 }}>返回历史</Button><DialogTitle id="communication-confirmed-history-title" style={{ padding: 0 }}>已确认图序回看</DialogTitle></div>
           <DialogContent className="CommunicationSupportPanel__playbackScreen">
             <div className="CommunicationSupportPanel__playbackCard">
               <div className="CommunicationSupportPanel__confirmedHistoryPictures">
@@ -1595,8 +1603,8 @@ export default function CommunicationManagementDialog({
               <p className="CommunicationSupportPanel__playbackSentence">{pictureRecord.sentence}</p>
             </div>
           </DialogContent>
-        </Dialog>
-      )}
+        </>}
+      </Dialog>
     </Dialog>
   );
 }

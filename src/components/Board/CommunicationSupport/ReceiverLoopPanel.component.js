@@ -1272,12 +1272,6 @@ export default function ReceiverLoopPanel({
     if (guarded && isCurrent()) {
       result = guarded;
     }
-    // Matching is a user action. Cache only its selected bundled public assets,
-    // never private references or a whole library, before the local-only viewer.
-    if (typeof window !== 'undefined' && window.caches) {
-      await prepareSelectedPackagedImages(result.reviewItems, { isCurrent });
-      if (!isCurrent()) return;
-    }
     setReviewItems(result.reviewItems);
     setSegmentationDraft(
       formatCommunicationSegmentation(
@@ -1294,6 +1288,11 @@ export default function ReceiverLoopPanel({
     receiverReviewFocusRef.current = keyboardMatchButton || null;
     setReceivePhase('review');
     closeSymbolPicker();
+
+    // Public bundled images only. Cache failures must not block text review.
+    if (typeof window !== 'undefined' && window.caches) {
+      prepareSelectedPackagedImages(result.reviewItems, { isCurrent }).catch(() => {});
+    }
 
     if (result.missingTokens.length && onRecordMissingTokens) {
       try {
@@ -3630,18 +3629,10 @@ export default function ReceiverLoopPanel({
                   const speechGeneration = invalidatePendingMatch();
                   const speechScope = getCommunicationStorageScopeKey();
                   dialectGenerationRef.current += 1;
-                  if (!simplified) {
-                    setInputText('');
-                    setDialectSourceText('');
-                    setAsrSuggestions([]);
-                    setCorrectionOriginText('');
-                    setInputNotice('');
-                    setReviewItems([]);
-                    setReceivePhase('idle');
-                  }
                   speechState.startListening(
                     (finalText, metadata) => {
                       if (
+                        !finalText?.trim() ||
                         matchGenerationRef.current !== speechGeneration ||
                         speechScope !== getCommunicationStorageScopeKey()
                       ) {

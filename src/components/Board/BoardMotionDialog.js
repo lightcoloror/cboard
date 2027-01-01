@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import Fade from '@material-ui/core/Fade';
 import Dialog from '@material-ui/core/Dialog';
 import { Transition } from 'react-transition-group';
 import classNames from 'classnames';
@@ -18,7 +19,7 @@ export function getBoardDialogTransitionDuration() {
   return prefersReducedMotion() ? 0 : BOARD_DIALOG_TRANSITION_MS;
 }
 
-const SmoothBoardTransition = React.forwardRef(function SmoothBoardTransition(
+export const SmoothBoardTransition = React.forwardRef(function SmoothBoardTransition(
   {
     children,
     in: inProp,
@@ -77,8 +78,8 @@ const SmoothBoardTransition = React.forwardRef(function SmoothBoardTransition(
 
 // Unified 200ms opacity + transform dialog lifecycle (respects prefers-reduced-motion).
 export const smoothBoardDialog = {
-  TransitionComponent: SmoothBoardTransition,
-  transitionDuration: BOARD_DIALOG_TRANSITION_MS
+  TransitionComponent: Fade,
+  get transitionDuration() { return getBoardDialogTransitionDuration(); }
 };
 
 // Backwards-compatible alias used across Board & CommunicationSupport dialogs.
@@ -91,6 +92,7 @@ export default function BoardMotionDialog({
   'aria-label': label,
   PaperProps,
   transitionDuration,
+  TransitionComponent = Fade,
   ...props
 }) {
   const duration =
@@ -105,7 +107,7 @@ export default function BoardMotionDialog({
       {...props}
       PaperProps={label ? { ...PaperProps, 'aria-label': label } : PaperProps}
       className={classNames('BoardMotionDialog', className)}
-      TransitionComponent={SmoothBoardTransition}
+      TransitionComponent={TransitionComponent}
       transitionDuration={duration}
     />
   );
@@ -114,6 +116,7 @@ export default function BoardMotionDialog({
 BoardMotionDialog.propTypes = {
   'aria-label': PropTypes.string,
   PaperProps: PropTypes.object,
+  TransitionComponent: PropTypes.elementType,
   className: PropTypes.string,
   transitionDuration: PropTypes.oneOfType([
     PropTypes.number,

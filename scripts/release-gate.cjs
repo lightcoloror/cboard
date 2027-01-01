@@ -315,8 +315,8 @@ async function core(page, base, expect, check, label) {
     await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     // Grid coordinates must be sampled after the containing dialog stops translating.
     await expect.poll(() => dialog.evaluate(element => {
-      const surface = element.closest('[data-motion-state]');
-      if (surface?.dataset.motionState !== 'entered') return false;
+      const surface = element.closest('.MuiDialog-container');
+      if (!surface || getComputedStyle(surface).opacity !== '1') return false;
       const transform = getComputedStyle(surface).transform;
       return transform === 'none' || new DOMMatrixReadOnly(transform).isIdentity;
     })).toBe(true);
@@ -626,14 +626,16 @@ async function probeBrowser(base, channel, check, report) {
           await Promise.all([clipResponse, speak.tap()]);
           await expect.poll(() => page.evaluate(() => window.gateStaticCompletions)).toBe(1);
           await expect(banner).toHaveCount(0);
-          const largeText = dialog.getByRole('status').filter({ hasText: /^帮帮我$/ });
+          const largeText = dialog.locator('.CommunicationSupportPanel__emergencyDisplay').filter({ hasText: /^帮帮我$/ });
+          await expect(dialog.getByRole('status')).toHaveCount(1);
+          await expect(dialog.getByRole('status')).not.toContainText('帮帮我');
           await expect(largeText).toBeVisible();
           await expect(speak).toHaveAttribute('aria-pressed', 'true');
           await expect(dialog.locator('button[data-emergency-phrase]')).toHaveCount(9);
           await page.route(mandarinClip, route => route.fulfill({ status: 404 }));
           const secondPhrase = button(dialog, '显示并朗读紧急短句：我很痛');
           await secondPhrase.tap();
-          const secondLargeText = dialog.getByRole('status').filter({ hasText: /^我很痛$/ });
+          const secondLargeText = dialog.locator('.CommunicationSupportPanel__emergencyDisplay').filter({ hasText: /^我很痛$/ });
           await expect(secondLargeText).toBeVisible();
           await expect(speak).toHaveAttribute('aria-pressed', 'false');
           await expect(secondPhrase).toHaveAttribute('aria-pressed', 'true');

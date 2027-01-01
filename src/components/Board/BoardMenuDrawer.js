@@ -2,7 +2,7 @@ import SyncButton from '../Communicator/CommunicatorToolbar/SyncButton/SyncButto
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 
-import BoardMotionDialog from './BoardMotionDialog';
+import BoardMotionDialog, { SmoothBoardTransition } from './BoardMotionDialog';
 import { DEFAULT_BOARD_ACCESSIBILITY } from './boardAccessibility';
 
 import { Link } from 'react-router-dom';
@@ -16,6 +16,7 @@ export default function BoardMenuDrawer({
   onToggleLock,
   open,
   initialTool,
+  onRestoreBoardFocus,
   onClose,
   onStopSpeech,
   isSpeaking,
@@ -55,9 +56,12 @@ export default function BoardMenuDrawer({
   const lastTool = useRef(null);
   const finderButton = useRef(null);
   const restoreFinderFocus = useRef(false);
+  const restoreBoardFocus = useRef(false);
 
 
   useEffect(() => {
+    if (!open || initialTool) restoreFinderFocus.current = false;
+    if (open) restoreBoardFocus.current = false;
     if (open && initialTool) {
       setActiveTool(initialTool);
     } else if (!open) {
@@ -73,7 +77,15 @@ export default function BoardMenuDrawer({
   const { leftHanded } = accessibility;
   const handClass = leftHanded ? ' ExpressImeMenu--leftHanded' : '';
   const darkClass = isDark ? ' is-dark' : '';
+  function restoreFinderButtonFocus() {
+    if (!restoreFinderFocus.current || !open || activeTool || !finderButton.current?.isConnected) return;
+    finderButton.current.focus({ preventScroll: true });
+    if (document.activeElement === finderButton.current) restoreFinderFocus.current = false;
+  }
+
   function closeAll() {
+    restoreBoardFocus.current = pictureFinderOpen;
+    restoreFinderFocus.current = false;
     setActiveTool(null);
     onClose();
   }
@@ -92,8 +104,10 @@ export default function BoardMenuDrawer({
       <BoardMotionDialog
         maxWidth={false}
         open={open && !activeTool}
+        TransitionProps={{ onEntered: restoreFinderButtonFocus }}
         onClose={closeAll}
         aria-label="更多功能与设置"
+        TransitionComponent={SmoothBoardTransition}
         className={`ExpressImeDrawerDialog${darkClass}`}
         disableEscapeKeyDown
         BackdropProps={{ style: { backgroundColor: 'transparent' } }}
@@ -186,7 +200,10 @@ export default function BoardMenuDrawer({
             )}
 
             <div data-testid="drawer-common-settings">
-              <button type="button" className="ExpressImeDrawerRow" data-testid="drawer-picture-finder-btn" ref={finderButton} onClick={() => setActiveTool('finder')}>
+              <button type="button" className="ExpressImeDrawerRow" data-testid="drawer-picture-finder-btn" ref={finderButton} onClick={() => {
+                restoreFinderFocus.current = false;
+                setActiveTool('finder');
+              }}>
                 <span className="ExpressImeDrawerRow__lead"><ExpressImeIcon kind="search" size={20} />找图</span>
               </button>
             </div>
@@ -313,9 +330,12 @@ export default function BoardMenuDrawer({
           .join('')}
         onReturn={closeTool}
         onExited={() => {
-          if (!restoreFinderFocus.current) return;
-          restoreFinderFocus.current = false;
-          requestAnimationFrame(() => finderButton.current?.focus({ preventScroll: true }));
+          if (!open && restoreBoardFocus.current) {
+            restoreBoardFocus.current = false;
+            onRestoreBoardFocus?.();
+          } else {
+            restoreFinderButtonFocus();
+          }
         }}
         onAddSearchResult={tile => {
           onAddSymbolToOutput?.(tile);
@@ -484,6 +504,7 @@ BoardMenuDrawer.propTypes = {
   open: PropTypes.bool,
   initialTool: PropTypes.string,
   onClose: PropTypes.func.isRequired,
+  onRestoreBoardFocus: PropTypes.func,
   onStopSpeech: PropTypes.func,
   isSpeaking: PropTypes.bool,
   hasWaitingUpdate: PropTypes.bool,

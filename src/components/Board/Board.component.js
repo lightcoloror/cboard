@@ -1,3 +1,6 @@
+import Snackbar from '@material-ui/core/Snackbar';
+import Fade from '@material-ui/core/Fade';
+import { prefersReducedMotion } from './BoardMotionDialog';
 import { fetchReleaseManifest, resolveReleaseChannel, isReleaseUpdateAvailable } from '../Settings/Tuyujia/releaseChannel';
 import { reserveNotice, NOTICE_MS, EXIT_MS } from '../Notifications/noticeSlot';
 import { commitPreferences, mergeCboardPreferences } from './CommunicationSupport/nativePreferences';
@@ -469,6 +472,7 @@ export class Board extends Component {
       managementOpen: false,
       managementInitialTab: 'phrases',
       communicatorDialogOpen: false,
+      communicatorSession: 0,
       printBoardDialogOpen: false,
       draftModalOpen: false,
       draftSaveError: '',
@@ -480,6 +484,8 @@ export class Board extends Component {
       hasDeferredDraft: false,
       localSpeaking: false,
       offline: navigator.onLine === false,
+      toastKey: 0,
+      toastOpen: false,
       toastMessage: '',
       toastKind: 'check',
       savedPhrases: [],
@@ -517,7 +523,7 @@ export class Board extends Component {
     this.scannerRef = React.createRef();
     this.scannerInputTarget = document.createElement('div');
     this.patientScroll = startPatientBoardScroll();
-    this.toastTimer = null;
+    this.toastPriority = 0;
     this.autoCountdownTimer = null;
     this.localSpeakTimer = null;
     this.draftService = null;
@@ -851,7 +857,6 @@ export class Board extends Component {
     window.removeEventListener('contextmenu', this.handleScannerPointerInput, true);
     this.unsubscribeConversationChanges?.();
     clearTimeout(this.predictionQuestionTimer);
-    clearTimeout(this.toastTimer);
     clearTimeout(this.localSpeakTimer);
     this.testSpeechToken += 1;
     if (this.testSpeechCleanup) {
@@ -1107,20 +1112,15 @@ export class Board extends Component {
   };
 
   showToast = (message, kind = 'check', priority = 1) => {
-    if (this.state.draftModalOpen || this.toastPriority > priority) return;
+    if (!message?.trim() || this.state.draftModalOpen || this.toastPriority > priority) return;
     this.toastPriority = priority;
-    reserveNotice(this,true);
-    if (!message) return;
-    clearTimeout(this.toastTimer);
-    this.setState({ toastMessage: message, toastKind: kind, toastLeaving:false });
-    this.toastTimer = setTimeout(() => {
-      this.setState({toastLeaving:true});
-      this.toastTimer = setTimeout(() => {
-        this.toastPriority = 0;
-        reserveNotice(this,this.state.draftModalOpen);
-        this.setState({toastMessage:'',toastLeaving:false});
-      },EXIT_MS);
-    },priority === 2 ? 6000 : NOTICE_MS);
+    reserveNotice(this, true);
+    this.setState(state => ({
+      toastKey: state.toastKey + 1,
+      toastOpen: true,
+      toastMessage: message,
+      toastKind: kind
+    }));
   };
 
   setCoreMode = (nextMode, announce = true) => {
@@ -3624,23 +3624,21 @@ export class Board extends Component {
             </Scanner>
           </div>
         )}
-        {this.state.emergencyOpen && (
-          <EmergencyCommunicationDialog
-            open={this.state.emergencyOpen}
-            isScannerActive={Boolean(this.props.scannerSettings.active)}
-            onClose={() => {
-              this.stopAllSpeech(false);
-              this.setState({ emergencyOpen: false });
-            }}
-            onSpeak={this.speakText}
-            onStop={() => this.stopAllSpeech(false)}
-            onConfirm={entry => {
-              try {
-                appendCommunicationHistory(entry);
-              } catch (_) {}
-            }}
-          />
-        )}
+        <EmergencyCommunicationDialog
+          open={this.state.emergencyOpen}
+          isScannerActive={Boolean(this.props.scannerSettings.active)}
+          onClose={() => {
+            this.stopAllSpeech(false);
+            this.setState({ emergencyOpen: false });
+          }}
+          onSpeak={this.speakText}
+          onStop={() => this.stopAllSpeech(false)}
+          onConfirm={entry => {
+            try {
+              appendCommunicationHistory(entry);
+            } catch (_) {}
+          }}
+        />
       </>
     );
   }
@@ -3732,11 +3730,29 @@ export class Board extends Component {
       DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const patientBrowsing = this.isPatientBrowsing();
     const isReceiveMode = this.state.coreMode === 'receive';
-    const toast = !this.state.draftModalOpen && this.state.toastMessage && (
-      <div className="Board__toast" data-leaving={this.state.toastLeaving} role="status" aria-live="polite">
-        <ExpressImeIcon kind={this.state.toastKind} size={18} />
-        <span>{this.state.toastMessage}</span>
-      </div>
+    const { toastKey, toastOpen, toastMessage, toastKind } = this.state;
+    const toast = (
+      <Snackbar
+        key={toastKey}
+        className="Board__toastSlot"
+        open={toastOpen && !this.state.draftModalOpen}
+        autoHideDuration={this.toastPriority === 2 ? 6000 : NOTICE_MS}
+        TransitionComponent={Fade}
+        transitionDuration={prefersReducedMotion() ? 0 : { enter: 200, exit: EXIT_MS }}
+        onClose={(_, reason) => {
+          if (reason !== 'clickaway' && this.state.toastKey === toastKey) {
+            this.setState({ toastOpen: false });
+          }
+        }}
+        onExited={() => {
+          if (this.state.toastKey !== toastKey) return;
+          this.toastPriority = 0;
+          reserveNotice(this, this.state.draftModalOpen);
+          this.setState({ toastOpen: false, toastMessage: '' });
+        }}
+        ContentProps={{ className: 'Board__toast', role: 'status' }}
+        message={<><ExpressImeIcon kind={toastKind} size={18} /><span>{toastMessage}</span></>}
+      />
     );
     const auxiliaryCollapsed =
       this.canCollapseZoneA() && this.state.boardAuxiliaryCollapsed;
@@ -4457,6 +4473,7 @@ export class Board extends Component {
             onTestSpeech={this.handleTestSpeech}
             open={this.state.menuDrawerOpen}
             initialTool={this.state.drawerInitialTool}
+            onRestoreBoardFocus={this.focusBoardMenu}
             hasWaitingUpdate={
               this.state.hasWaitingUpdate && !this.isAnyOverlayLocked(false)
             }
@@ -4517,7 +4534,7 @@ export class Board extends Component {
             onToggleLock={onLockClick}
             onToggleBoardEdit={this.props.onBoardEdit}
             onOpenCommunicatorDialog={() =>
-              this.setState({ communicatorDialogOpen: true })
+              this.setState(state => ({ communicatorDialogOpen: true, communicatorSession: state.communicatorSession + 1 }))
             }
             onOpenPrintBoard={() =>
               this.setState({ printBoardDialogOpen: true })
@@ -4538,21 +4555,18 @@ export class Board extends Component {
             demoMode={this.props.demoMode}
           />
 
-          {this.state.communicatorDialogOpen && (
-            <CommunicatorDialog
-              open
-              onClose={() => this.setState({ communicatorDialogOpen: false })}
-            />
-          )}
+          <CommunicatorDialog
+            key={this.state.communicatorSession}
+            open={this.state.communicatorDialogOpen}
+            onClose={() => this.setState({ communicatorDialogOpen: false })}
+          />
 
-          {this.state.printBoardDialogOpen && (
-            <PrintBoardButton
-              hideTrigger
-              open
-              board={board}
-              onClose={() => this.setState({ printBoardDialogOpen: false })}
-            />
-          )}
+          <PrintBoardButton
+            hideTrigger
+            open={this.state.printBoardDialogOpen}
+            board={board}
+            onClose={() => this.setState({ printBoardDialogOpen: false })}
+          />
 
           <FullScreenSentenceDialog
             open={this.state.fullShowOpen}
