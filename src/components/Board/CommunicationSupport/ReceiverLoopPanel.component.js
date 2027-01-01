@@ -24,6 +24,7 @@ import {
   RECEIVER_LANGUAGE_PERSISTENCE_MODES,
   RECEIVER_PREFERENCES_CHANGED_EVENT
 } from '../../../common/communicationSupport/receiverPreferences';
+import { isLinguisticSupportLoaded, loadLinguisticSupport } from '../../../common/communicationSupport/linguisticSupport';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import PropTypes from 'prop-types';
@@ -930,6 +931,15 @@ export default function ReceiverLoopPanel({
     },
     [receivePhase]
   );
+  const [, setRestoredLinguisticsLoaded] = useState(isLinguisticSupportLoaded);
+  useEffect(() => {
+    if (!restoredReceiverState || isLinguisticSupportLoaded()) return;
+    let current = true;
+    loadLinguisticSupport().then(ready => {
+      if (current && ready) setRestoredLinguisticsLoaded(true);
+    });
+    return () => { current = false; };
+  }, [restoredReceiverState]);
   const [reviewNotice, setReviewNotice] = useState(() => {
     if (!restoredReceiverState) return '';
     return initialRecord && initialRecord.recordStatus === 'confirmed'
@@ -1262,6 +1272,8 @@ export default function ReceiverLoopPanel({
       scope === getCommunicationStorageScopeKey() &&
       epoch === currentImageOperationEpoch() &&
       equals(boards, matchBoardsRef.current);
+    const linguisticSupportReady = isLinguisticSupportLoaded() || await loadLinguisticSupport();
+    if (!isCurrent()) return;
     const options = { intl, missingTokenRecords, correctionMemory, isCurrent };
     let result =
       !speechConcepts?.length && !preparationMode && typeof onInferContext === 'function'
@@ -1283,6 +1295,7 @@ export default function ReceiverLoopPanel({
     setReviewNotice(
       speechConcepts?.length
         ? `语音概念建议（请核对原话）：${speechConcepts.join('、')}`
+        : !linguisticSupportReady ? '词库暂未加载，请核对原话；可重新匹配。'
         : result.contextInference?.status === 'unavailable' ? '本地结果' : ''
     );
     receiverReviewFocusRef.current = keyboardMatchButton || null;

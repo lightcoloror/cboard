@@ -1,5 +1,5 @@
 export const RECEIVER_PARTNER_GUIDANCE =
-  '等对方回应；一次说一个意思；可以用指图、手势或是／否回答；核对理解，不替对方作答。';
+  '一次说一件事，等对方回应。指回那张图问「是这个吗？」对方也可以说不、换一张或停止。';
 
 export function getReceiverRepairSource(record, records = []) {
   if (!record || !record.repairOfRecordId) return null;

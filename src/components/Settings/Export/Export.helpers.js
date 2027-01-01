@@ -127,7 +127,7 @@ export async function boardToOBF(
   boardsMap,
   board = {},
   intl,
-  { embed = false }
+  { embed = false, publicMediaOnly = false }
 ) {
   if (!Array.isArray(board.tiles)) {
     return { obf: null, images: null, sounds: null };
@@ -159,7 +159,11 @@ export async function boardToOBF(
           ...getOBFButtonProps(tile, intl)
         };
 
-        if (tile.image && tile.image.length) {
+        if (tile.image && (!publicMediaOnly || (
+          !tile.localOnly && !tile.private && tile.scope !== 'device-private' &&
+          /^\/(?:symbols\/(?:mulberry|arasaac|cboard|tuyujia|picom|jellow)\/)\S+\.(?:svg|png|jpe?g|webp)$/i.test(tile.image) &&
+          !/[?#%\\]/.test(tile.image) && !tile.image.split('/').includes('..')
+        ))) {
           // Cordova path cannot be absolute
           const image =
             isCordova() && tile.image && tile.image.search('/') === 0
@@ -197,7 +201,7 @@ export async function boardToOBF(
           }
         }
 
-        if (tile.sound && tile.sound.length) {
+        if (!publicMediaOnly && tile.sound && tile.sound.length) {
           const sound = tile.sound;
           let soundResponse = null;
           try {
@@ -307,7 +311,7 @@ export async function openboardExportAdapter(boardOrBoards, intl) {
 
 export async function openboardExportOneAdapter(board, intl) {
   const { obf } = await boardToOBF({ [board.id]: board }, board, intl, {
-    embed: true
+    embed: true, publicMediaOnly: true
   });
   const content = new Blob([JSON.stringify(obf, null, 2)], {
     type: 'application/json'
@@ -342,7 +346,7 @@ export async function openboardExportManyAdapter(boards = [], intl) {
   for (let i = 0; i < boardsLength; i++) {
     const board = boards[i];
     const boardMapFilename = `boards/${board.id}.obf`;
-    const result = await boardToOBF(boardsMap, board, intl, { embed: false });
+    const result = await boardToOBF(boardsMap, board, intl, { embed: false, publicMediaOnly: true });
 
     const { obf, images, sounds } = result;
     if (!obf) throw new Error('Missing board document');

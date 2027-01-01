@@ -199,28 +199,26 @@ function resolveStaticPrecacheGlobs(resolvedBuildPath, globPrefix) {
     ];
   }
 
-  const jsDir = path.join(staticDir, 'js');
-  let foreignChunkIds = new Set();
-  if (fs.existsSync(jsDir)) {
-    const mainBundle = fs
-      .readdirSync(jsDir)
-      .sort()
-      .find(
-        file =>
-          /^main\..*\.js$/i.test(file) &&
-          !/\.map$/i.test(file) &&
-          !/\.license\.txt$/i.test(file)
-      );
-    if (mainBundle) {
-      const source = fs.readFileSync(path.join(jsDir, mainBundle), 'utf8');
-      foreignChunkIds = extractForeignLocaleChunkIds(source);
-    }
-  }
-
+  const manifestPath = path.join(resolvedBuildPath, 'asset-manifest.json');
+  const manifest = fs.existsSync(manifestPath)
+    ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+    : null;
+  const entries = new Set((manifest?.entrypoints || []).map(url => url.replace(/^\//, '')));
+  const mainBundle = manifest?.files?.['main.js'] ||
+    listFilesRelative(staticDir).find(file => /^js\/main\.[a-f0-9]+\.js$/.test(file));
+  const foreignChunkIds = mainBundle
+    ? extractForeignLocaleChunkIds(fs.readFileSync(
+        path.join(resolvedBuildPath, manifest ? mainBundle : 'static/' + mainBundle), 'utf8'
+      ))
+    : new Set();
   return listFilesRelative(staticDir)
-    .filter(relFromStatic =>
-      shouldPrecacheStaticAsset(relFromStatic, foreignChunkIds)
-    )
+    .filter(file => {
+      if (!shouldPrecacheStaticAsset(file, foreignChunkIds)) return false;
+      if (!manifest || !file.startsWith('js/')) return true;
+      return entries.has('static/' + file) ||
+        /^js\/receiver-linguistics\.[a-f0-9]+\.chunk\.js$/.test(file) ||
+        /^js\/(?:zh-[A-Z]{2}|en-US)\.[a-f0-9]+\.chunk\.js$/.test(file);
+    })
     .map(relFromStatic => `${globPrefix}static/${relFromStatic}`);
 }
 
@@ -254,7 +252,7 @@ function createSwPrecacheConfig(options = {}) {
     tiles: board.tiles.filter(tile => updates[tile.id])
   }));
   const boardImages = mapImagesToGlobs(
-    [...boards.advanced, ...reviewedCore],
+    [...boards.advanced.filter(board => board.id === 'root'), ...reviewedCore],
     currentBuildPrefix
   );
   const staticAssetGlobs = resolveStaticPrecacheGlobs(
@@ -309,6 +307,9 @@ function createSwPrecacheConfig(options = {}) {
       ].map(name => `${currentBuildPrefix}symbols/mulberry/${name}.svg`),
       `${currentBuildPrefix}symbols/arasaac/i_am_pain.png`,
       ...boardImages,
+      ...Object.entries(require('./scripts/aac-symbol-ledger.json').records)
+        .filter(([, record]) => record.wave27g?.outcome === 'original_preferred')
+        .map(([file]) => currentBuildPrefix + file.replace(/^public\//, '')),
       ...Object.values(supplementalVectorSymbols)
         .filter(({ image }) => image)
         .map(({ image }) => currentBuildPath + image)
@@ -362,7 +363,7 @@ function createSwPrecacheConfig(options = {}) {
         }
       },
       {
-        urlPattern: /\/static\/(?:js|media)\//,
+        urlPattern: /\/static\/(?:js|css|media)\//,
         handler: 'cacheFirst',
         options: {
           cache: {

@@ -39,6 +39,19 @@ export class PrintBoardButtonContainer extends React.Component {
     }
   }
 
+  async onPrintEmergency() {
+    const { intl, showNotification } = this.props;
+    this.setState({ loading: true });
+    try {
+      const { printEmergencySheet } = await import('../../Settings/Export/emergencyPrint');
+      await printEmergencySheet(intl);
+    } catch (error) {
+      showNotification('无法准备应急单页，请检查浏览器打印权限及可用图卡后重试');
+    } finally {
+      this.setState({ loading: false });
+    }
+  }
+
   async onPrintCurrentBoard() {
     this.setState({ loading: true });
     const { board, boardData, intl, showNotification } = this.props;
@@ -84,6 +97,7 @@ export class PrintBoardButtonContainer extends React.Component {
           loading={this.state.loading}
           open={isDialogOpen}
           onClose={this.closePrintBoardDialog.bind(this)}
+          onPrintEmergency={this.onPrintEmergency.bind(this)}
           onPrintCurrentBoard={this.onPrintCurrentBoard.bind(this)}
         />
       </div>

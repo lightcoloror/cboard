@@ -35,6 +35,7 @@ import ContactMailIcon from '@material-ui/icons/ContactMail';
 import FullscreenIcon from '@material-ui/icons/Fullscreen';
 import AppsIcon from '@material-ui/icons/Apps';
 import PrintBoardButton from '../UI/PrintBoardButton';
+import StorageProtection from './StorageProtection';
 import CommunicatorDialog from '../Communicator/CommunicatorDialog';
 import CommunicationMethodPreferencesSection from '../Board/CommunicationSupport/CommunicationMethodPreferencesSection.component';
 
@@ -642,7 +643,11 @@ export class Settings extends PureComponent {
       section('system','账号、诊断与更新',[{
         icon:<InfoOutlinedIcon />, text:{id:'settings.diagnostics',defaultMessage:'设备与语音诊断'},
         onClick:() => this.navigateWithBoardAction('tool:network')
-      },...advancedLinks.slice(1)])
+      }, {
+        icon: <FolderSpecialIcon />,
+        text: { id: 'settings.deviceData', defaultMessage: '本机数据与清除' },
+        onClick: () => this.navigateWithBoardAction('management:device-data')
+      }, ...advancedLinks.slice(1)])
     ];
   }
 
@@ -766,6 +771,9 @@ export class Settings extends PureComponent {
                       }} />}
                     {id === 'settings.system' && <ReleaseChannelSettings embedded history={this.props.history} />}
                     {id === 'settings.family' && <EmergencyCustomSlotSettings />}
+                    {id === 'settings.boards' && (
+                      <StorageProtection onBackup={() => this.navigateWithBoardAction('management:device-data')} />
+                    )}
                   </SettingsSection>
                 )
               )}

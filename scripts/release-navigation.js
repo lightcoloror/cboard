@@ -1,6 +1,36 @@
 /* global cacheName, urlsToCacheKeys */
 'use strict';
 
+let wipeClient;
+let finishWipe;
+self.addEventListener('message', event => {
+  const client = event.source;
+  if (event.data?.type === 'TUYUJIA_LOCAL_WIPE_END' && wipeClient === client?.id) {
+    finishWipe();
+    return;
+  }
+  if (event.data?.type !== 'TUYUJIA_LOCAL_WIPE' || !client?.url || !event.ports[0]) return;
+  const url = new URL(client.url);
+  if (url.origin !== self.location.origin || !url.searchParams.has('tuyujia-local-wipe')) return;
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ includeUncontrolled: true, type: 'all' });
+    if (wipeClient || clients.some(item => item.id !== client.id)) {
+      event.ports[0].postMessage(false);
+      return;
+    }
+    wipeClient = client.id;
+    await new Promise(resolve => {
+      finishWipe = () => {
+        clearTimeout(timeout);
+        wipeClient = null;
+        resolve();
+      };
+      const timeout = setTimeout(finishWipe, 120000);
+      event.ports[0].postMessage(true);
+    });
+  })());
+});
+
 // Controlled safe activation: a newly installed worker remains in `waiting`
 // until the client explicitly sends SKIP_WAITING at a non-disruptive moment.
 self.addEventListener('message', event => {
@@ -80,6 +110,12 @@ function fetchNavigationWithTimeout(request, cacheMode, timeoutMs) {
 }
 
 self.addEventListener('fetch', event => {
+  if (wipeClient) {
+    event.respondWith(Promise.resolve(new Response('图语家正在清除本机资料，请稍后重开。', {
+      status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    })));
+    return;
+  }
   const request = event.request;
   if (request.method !== 'GET' || request.mode !== 'navigate') return;
 

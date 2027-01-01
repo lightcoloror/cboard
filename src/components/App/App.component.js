@@ -20,9 +20,10 @@ import NotFound from '../NotFound';
 import Settings from '../Settings';
 import Care from '../Care/Care';
 import CareHome from '../Care/CareHome';
-import Analytics from '../Analytics';
 import './App.css';
 import LoginRequiredModal from '../LoggedInFeature/LoginRequiredModal';
+
+const Analytics = React.lazy(() => import(/* webpackChunkName: "analytics" */ '../Analytics'));
 
 export class App extends Component {
   static propTypes = {
@@ -122,7 +123,11 @@ export class App extends Component {
                 path="/listen-numbers"
                 component={ListenNumbersPage}
               />
-              <Route path="/analytics" component={Analytics} />
+              <Route path="/analytics" render={() => (
+                <React.Suspense fallback={<p role="status">正在加载使用统计…</p>}>
+                  <Analytics />
+                </React.Suspense>
+              )} />
               <Route path="/activate/:url" component={Activate} />
               <Route path="/reset/:userid/:url" component={ChangePassword} />
 

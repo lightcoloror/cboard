@@ -1,4 +1,6 @@
 import { addLocaleData } from 'react-intl';
+import zhRules from 'react-intl/locale-data/zh';
+import enRules from 'react-intl/locale-data/en';
 import { alpha3TToAlpha2 } from '@cospired/i18n-iso-languages';
 import { alpha3ToAlpha2 } from 'i18n-iso-countries';
 
@@ -15,23 +17,21 @@ export function startupMessages(lang) {
 
 const splitLangRgx = /[_-]+/;
 
-APP_LANGS.forEach(lang => {
-  const locale = lang.slice(0, 2);
-  var localeData = null;
-  try {
-    localeData = require(`react-intl/locale-data/${locale}`);
-  } catch (err) {
-    console.log(err.message);
-    console.log(locale);
-  }
-  if (localeData) {
-    addLocaleData(localeData);
-  }
-});
+addLocaleData(zhRules);
+addLocaleData(enRules);
 
 export async function importTranslation(lang) {
   if (lang === 'zh-CN' || lang === 'en-US') return startupMessages(lang);
-  const importedMessages = await import(`./translations/${lang}.json`);
+  const locale = stripRegionCode(lang);
+  const [importedMessages] = await Promise.all([
+    import(`./translations/${lang}.json`),
+    ['zh', 'en'].includes(locale) ? null :
+      import(`react-intl/locale-data/${locale}.js`)
+        .then(module => addLocaleData(module.default || module))
+        .catch(error => {
+          if (error.code !== 'MODULE_NOT_FOUND') throw error;
+        })
+  ]);
   return importedMessages.default || importedMessages;
 }
 

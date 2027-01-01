@@ -209,7 +209,7 @@ const BoardTour = forwardRef(function BoardTour({
       )}
       {stage === 'photo' && (
         <PhotoStep key={boardId} boardId={boardId} allowed={allowPhoto}
-          onSaved={onSaved} announce={message => {
+          onSaved={onSaved} onTry={onClose} announce={message => {
             taps.current = new WeakMap();
             photoPrompt.current = message;
             play(message);

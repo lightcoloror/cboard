@@ -33,45 +33,63 @@ interface ArasaacDB extends DBSchema {
 const DB_NAME = 'arasaac';
 const DB_VERSION = 1;
 
-const dbPromise = openDB<ArasaacDB>(DB_NAME, DB_VERSION, {
-  upgrade(db: IDBPDatabase<ArasaacDB>): void {
-    db.createObjectStore('images', { keyPath: 'id' });
-    db.createObjectStore('keywords', { keyPath: 'langCode' });
+let dbPromise: Promise<IDBPDatabase<ArasaacDB>> | undefined;
 
-    const textStore = db.createObjectStore('text', { keyPath: 'imageId' });
-    textStore.createIndex('by_keyword', 'keywords', { multiEntry: true });
-  },
-});
+function openArasaacDatabase(): Promise<IDBPDatabase<ArasaacDB>> {
+  if (!dbPromise) {
+    const connection = openDB<ArasaacDB>(DB_NAME, DB_VERSION, {
+      upgrade(db: IDBPDatabase<ArasaacDB>): void {
+        db.createObjectStore('images', { keyPath: 'id' });
+        db.createObjectStore('keywords', { keyPath: 'langCode' });
+
+        const textStore = db.createObjectStore('text', { keyPath: 'imageId' });
+        textStore.createIndex('by_keyword', 'keywords', { multiEntry: true });
+      },
+      blocking() {
+        void connection.then(db => db.close());
+        if (dbPromise === connection) dbPromise = undefined;
+      },
+      terminated() {
+        if (dbPromise === connection) dbPromise = undefined;
+      }
+    });
+    dbPromise = connection;
+    void connection.catch(() => {
+      if (dbPromise === connection) dbPromise = undefined;
+    });
+  }
+  return dbPromise;
+}
 
 async function clearDataBase(): Promise<void> {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   await db.clear('images');
   await db.clear('text');
   await db.clear('keywords');
 }
 
 async function getAllImages(): Promise<Image[]> {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   return db.getAll('images');
 }
 
 async function getImageById(id: string): Promise<Image | undefined> {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   return db.get('images', id);
 }
 
 async function addImage(symbol: Image): Promise<string> {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   return db.add('images', symbol);
 }
 
 async function addText(langCode: string, text: Text): Promise<string> {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   return db.add('text', text, langCode);
 }
 
 async function addKeyword(langCode: string, keywords: Text[]): Promise<string> {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   return db.add('keywords', { langCode, data: keywords });
 }
 
@@ -84,7 +102,7 @@ async function getImagesByKeyword(
     src: unknown;
   } | null)[]
 > {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   const lowerCaseKeyword = keyword.toLowerCase();
 
   const textByKeyword = keyword
@@ -118,7 +136,7 @@ async function getImagesByKeyword(
 }
 
 async function getTextByLangCode(langCode: string): Promise<Text | undefined> {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   return db.get('text', langCode);
 }
 
@@ -129,7 +147,7 @@ async function importContent({
   symbols?: { id: string; type: string; data: ArrayBuffer }[];
   data?: { id: string; data: { id: string; kw: string[] }[] }[];
 }): Promise<void> {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   const tx = db.transaction(['images', 'text', 'keywords'], 'readwrite');
 
   const symbolsStore = await tx.objectStore('images');
@@ -157,7 +175,7 @@ async function importContent({
 
 async function initTextStore(lang: string): Promise<void> {
 
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   const tx = db.transaction(['text', 'keywords'], 'readwrite');
 
   const keywordsStore = await tx.objectStore('keywords');
@@ -194,7 +212,7 @@ async function getImagesText(
     keywords: string[];
   }[]
 > {
-  const db = await dbPromise;
+  const db = await openArasaacDatabase();
   const tx = db.transaction(['text', 'images'], 'readonly');
   const imageStore = await tx.objectStore('images');
   let cursor = await tx

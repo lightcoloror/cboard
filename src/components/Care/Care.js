@@ -1,3 +1,4 @@
+import { compressPhoto } from '../../common/communicationSupport/photoCompressGuard';
 import React from 'react';
 import CarePanel from '../../common/communicationSupport/CarePanel';
 import CareTrialApprovals from './CareTrialApprovals';
@@ -257,8 +258,11 @@ export const runtime = {
   async chooseImage() {
     const file = await chooseCareBrowserFile('image/png,image/jpeg,image/webp');
     if (!file) return null;
-    if (file.size > 4 * 1024 * 1024) throw new Error('请选择不超过4 MiB的图片');
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const identity = localCareIdentity()?.id;
+    const compressed = await compressPhoto(file, {
+      isCurrent: () => identity === localCareIdentity()?.id
+    });
+    const bytes = new Uint8Array(await compressed.arrayBuffer());
     const sha256 = Array.from(
       new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
       b => b.toString(16).padStart(2, '0')
@@ -267,9 +271,9 @@ export const runtime = {
       const r = new FileReader();
       r.onerror = reject;
       r.onload = () => resolve(String(r.result).split(',')[1]);
-      r.readAsDataURL(file);
+      r.readAsDataURL(compressed);
     });
-    return { data, type: file.type, sha256 };
+    return { data, type: compressed.type, sha256, localOnly: true };
   },
   async chooseArchive() {
     const file = await chooseCareBrowserFile('.zip');

@@ -1,3 +1,5 @@
+import { writeLocalStoragePhotoValue } from '../photoCompressGuard';
+
 const personalImagesKey = /cboard_communication_personal_image_preferences$/;
 
 export function createUnavailableKeyValueStore() {
@@ -45,7 +47,11 @@ export function createBrowserKeyValueStore(browserWindow) {
       },
       setItem: (key, value) => {
         try {
-          storage.setItem(key, value);
+          if (personalImagesKey.test(key)) {
+            writeLocalStoragePhotoValue(storage, key, value);
+          } else {
+            storage.setItem(key, value);
+          }
           return true;
         } catch (error) {
           return false;

@@ -7,7 +7,10 @@ const projectRoot = path.resolve(__dirname, '..');
 
 async function packageRelease(manifest) {
   // Load the config after BUILD_PATH and the release environment are set.
-  const { swFilePath, ...config } = require('../sw-precache-config');
+  const { createSwPrecacheConfig } = require('../sw-precache-config');
+  const { swFilePath, ...config } = createSwPrecacheConfig({
+    buildPath: path.resolve(projectRoot, process.env.BUILD_PATH || 'build')
+  });
   const worker = await generate({ ...config, skipWaiting: false });
   const refreshHandler = fs.readFileSync(
     path.join(__dirname, 'release-navigation.js'),

@@ -51,7 +51,8 @@ async function serve(request, response) {
     const file = path.resolve(build, '.' + pathname);
     assert(file === build || file.startsWith(build + path.sep), '请求超出 build 目录');
     const navigation = request.headers.accept?.includes('text/html');
-    const target = navigation && !path.extname(file) ? path.join(build, 'index.html') : file;
+    const target = file === build || (navigation && !path.extname(file))
+      ? path.join(build, 'index.html') : file;
     const data = await fs.promises.readFile(target);
     response.writeHead(200, {
       'Content-Type': mime.lookup(target) || 'application/octet-stream',
@@ -400,6 +401,43 @@ async function probeBrowser(base, channel, check, report) {
         await check(label + ' 无 pageerror', () => assert.deepEqual(errors, []));
       });
     }
+
+    await check('冷装断网后首页、首次接收和应急图音', async () => {
+      await withPage(360, 640, { serviceWorkers: 'allow' }, async (page, errors, requests) => {
+        await openBoard(page, base, expect);
+        await page.waitForFunction(() => navigator.serviceWorker?.controller, undefined, { timeout: 30000 });
+        assert(!requests.some(url => /\/(?:receiver-linguistics|analytics)\.[^/]+\.chunk\.js$/.test(url)),
+          '首屏提前执行了分词或图表包');
+        await page.context().setOffline(true);
+        await openBoard(page, base, expect);
+        await expect(page.locator('button.Tile:visible').first()).toBeVisible();
+        await press(page, button(page, '紧急求助'));
+        const dialog = page.getByRole('dialog', { name: '紧急求助' });
+        await expect(dialog.locator('button[data-emergency-phrase]')).toHaveCount(9);
+        const image = dialog.locator('[data-emergency-phrase="help"] img');
+        await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+        await expect.poll(() => page.evaluate(async () => {
+          const manifest = await (await fetch('/audio/zh-CN/manifest.json')).json();
+          return Promise.all(manifest.emergency.map(async text => {
+            const clip = await fetch('/audio/zh-CN/' + manifest.entries[text]);
+            return clip.ok && (await clip.arrayBuffer()).byteLength > 0;
+          })).then(results => results.every(Boolean));
+        })).toBe(true);
+        await openBoard(page, base, expect);
+        await press(page, direction(page));
+        await expect(page.locator('.Board--receiveMode')).toBeVisible();
+        await page.locator('#receiver-input').fill('我不想喝水');
+        const [dictionary] = await Promise.all([
+          page.waitForResponse(response =>
+            /\/receiver-linguistics\.[^/]+\.chunk\.js$/.test(new URL(response.url()).pathname),
+          { timeout: 10000 }),
+          press(page, page.locator('.CommunicationSupportPanel__matchButton'))
+        ]);
+        assert(dictionary.ok() && dictionary.fromServiceWorker(), '首次接收没有从离线包读取词库');
+        await expect(page.locator('.CommunicationSupportPanel__results')).toBeVisible();
+        assert.deepEqual(errors, []);
+      });
+    });
 
     for (const [width, height] of [[360, 640], [768, 1024], [1280, 800]]) {
       await check(width + '×' + height + ' 找图、图板集设置与听数字布局', async () => {

@@ -363,7 +363,7 @@ export function createCareSync({
           // goes online. A temporary picker ID must never decide which bytes
           // a shared card displays. Existing private media keeps its own key.
           const addressed =
-            media.visibility !== 'private' &&
+            !media.localOnly && media.visibility !== 'private' &&
             /^[a-f0-9]{64}$/.test(media.sha256);
           const mediaId = addressed ? `image-${media.sha256}` : media.mediaId;
           const cached = next.media[mediaId];
@@ -582,6 +582,7 @@ export function createCareSync({
             return true;
           };
           for (const [mediaId, asset] of uploads) {
+            if (asset.localOnly) continue;
             if (skipMediaUploads || quotaPaused) break;
             if (!canUpload) break;
             if (!asset.pending) continue;

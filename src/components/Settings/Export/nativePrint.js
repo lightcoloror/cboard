@@ -8,7 +8,7 @@ async function localPicture(src) {
   return URL.createObjectURL(await cached.blob());
 }
 
-export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = false) {
+export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = false, { emergencySheet = false, qrImage } = {}) {
   if (!boards?.length) throw new Error('没有可打印的图板');
   const frame = document.createElement('iframe');
   frame.title = '图板打印预览';
@@ -33,6 +33,8 @@ export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = fal
       tr { break-inside:avoid }
       td { border:1px solid #444; padding:1mm; text-align:center; overflow-wrap:anywhere }
       img { display:block; width:100%; height:24mm; object-fit:contain }
+      footer { display:flex; align-items:center; margin-top:4mm; justify-content:space-between }
+      footer img { width:29mm; height:29mm }
     `;
     doc.head.appendChild(style);
     for (const board of boards) {
@@ -40,9 +42,9 @@ export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = fal
       section.appendChild(doc.createElement('h1')).textContent = board.name ||
         (board.nameKey && intl.formatMessage({ id: board.nameKey })) || '图语家';
       const table = section.appendChild(doc.createElement('table'));
-      const tiles = board.tiles.filter(Boolean);
+      const tiles = board.tiles.filter(Boolean).slice(0, emergencySheet ? 9 : undefined);
       const lookup = new Map(tiles.map(tile => [tile.id, tile]));
-      const columns = picsee ? 4 : 6;
+      const columns = emergencySheet ? 3 : picsee ? 4 : 6;
       const rows = board.isFixed && board.grid?.order?.length
         ? board.grid.order.map(row => row.map(id => lookup.get(id)))
         : Array.from({ length: Math.ceil(tiles.length / columns) }, (_, i) =>
@@ -60,6 +62,18 @@ export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = fal
           if (img.src.startsWith('blob:') && img.src !== tile.image) urls.push(img.src);
           await img.decode();
         }));
+      }
+    }
+    if (emergencySheet) {
+      const footer = doc.body.appendChild(doc.createElement('footer'));
+      footer.appendChild(doc.createElement('p')).textContent = '请指给我看。可以说不，也可以让我停下来。';
+      if (qrImage) {
+        const link = footer.appendChild(doc.createElement('div'));
+        const image = link.appendChild(doc.createElement('img'));
+        image.alt = '回图语家首页';
+        image.src = qrImage;
+        await image.decode();
+        link.appendChild(doc.createElement('span')).textContent = image.alt;
       }
     }
     const target = frame.contentWindow;

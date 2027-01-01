@@ -2710,9 +2710,8 @@ export class Board extends Component {
   guidePhotoSaved = () => {
     recordGuide({ family: 'simple' });
     // The connected container reads the verified private preference back on
-    // this Redux change. A subsequent full-board visit can use the new card.
+    // this Redux change. Closing the guide returns to the current board.
     this.props.disableTour?.({ isRootBoardTourEnabled: false });
-    this.changeGuide('simple');
   };
 
   guideSimple = () => {

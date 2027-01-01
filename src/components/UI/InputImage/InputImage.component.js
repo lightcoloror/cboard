@@ -4,6 +4,7 @@ import { injectIntl, intlShape } from 'react-intl';
 import { isAndroid } from '../../../cordova-util';
 import PhotoCameraIcon from '@material-ui/icons/PhotoCamera';
 import { readAndCompressImage } from 'browser-image-resizer';
+import { compressPhoto } from '../../../common/communicationSupport/photoCompressGuard';
 import messages from './InputImage.messages';
 import './InputImage.css';
 import Button from '@material-ui/core/Button';
@@ -98,6 +99,11 @@ export class InputImage extends Component {
           this.setState({ transparencyNotice: { message: messages.transparencyUnverified, guard } });
         }
         onChange(file, fileName, file);
+        return;
+      }
+      if (!checkSymbolTransparency || /^image\/jpeg$/i.test(file.type)) {
+        const photo = await compressPhoto(file, { isCurrent: guard });
+        if (guard()) onChange(photo, fileName, photo);
         return;
       }
       const resizedBlob = await readAndCompressImage(file, configLQ);

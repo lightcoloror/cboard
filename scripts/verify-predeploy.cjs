@@ -7,6 +7,7 @@ const { checkAacReadability, report } = require('./check-aac-readability.cjs');
 const { verifyUiRegressionGate } = require('./check-ui-regression-gate.cjs');
 const { verifyCboardParityGate } = require('./check-cboard-parity-gate.cjs');
 const ledger = require('./aac-symbol-ledger.json');
+const { gzipSync } = require('node:zlib');
 const { createHash } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
@@ -36,6 +37,52 @@ function precachePaths(worker) {
   const manifest = /\bprecacheConfig\s*=\s*(\[[^\r\n]*\])\s*;/u.exec(worker);
   assert(manifest, 'service-worker.js 缺少可解析的 precacheConfig');
   return new Set(JSON.parse(manifest[1]).map(([url]) => '/' + url.replace(/^\.?\//, '')));
+}
+
+const bundleBudgets = { main: 6300000, entrypoints: 6700000, gzip: 2700000, precache: 19500000 };
+
+function checkBundleBudget(directory = build, budgets = bundleBudgets) {
+  const manifest = JSON.parse(read(path.join(directory, 'asset-manifest.json')));
+  const worker = precachePaths(read(path.join(directory, 'service-worker.js')));
+  const html = read(path.join(directory, 'index.html'));
+  const main = manifest.files?.['main.js'];
+  const normalize = url => {
+    assert(typeof url === 'string' && /^\/?[a-z0-9_./~-]/i.test(url) &&
+      !/[:?#%\\]/.test(url) && !url.startsWith('//') &&
+      !url.split('/').some(part => part === '..'), '构建路径不合法：' + url);
+    return '/' + url.replace(/^\/?/, '');
+  };
+  function file(url) {
+    const normalized = normalize(url);
+    const name = normalized === '/' ? 'index.html' : normalized.slice(1);
+    const target = path.join(directory, name);
+    assert(fs.statSync(target).isFile(), '非文件：' + url);
+    return target;
+  }
+  const size = url => fs.statSync(file(url)).size;
+  const synced = [...html.matchAll(/\b(?:src|href)\s*=\s*["']?([^\s"'<>]+\.(?:js|css))(?=[\s"'<>])/gi)]
+    .map(([, url]) => url);
+  assert(main && manifest.entrypoints?.length, '缺少入口清单');
+  const entries = [...new Set([...manifest.entrypoints, ...synced].map(normalize))];
+  const required = [
+    '/', '/index.html', ...entries,
+    ...Object.values(require('../src/common/communicationSupport/emergencyPictograms.json')),
+    '/audio/zh-CN/manifest.json'
+  ];
+  for (const url of required) assert(worker.has(url), '缺少核心预缓存：' + url);
+  assert([...worker].some(url => /\/receiver-linguistics\.[a-f0-9]+\.chunk\.js$/.test(url)),
+    '缺少离线首次接收词库');
+  assert(entries.includes(normalize(main)), '主入口未列入 entrypoints');
+  const totals = {
+    main: size(main),
+    entrypoints: entries.reduce((bytes, url) => bytes + size(url), 0),
+    gzip: entries.reduce((bytes, url) => bytes + gzipSync(fs.readFileSync(file(url)), { level: 9 }).length, 0),
+    precache: [...worker].reduce((bytes, url) => bytes + size(url), 0)
+  };
+  for (const [metric, bytes] of Object.entries(totals)) {
+    assert(bytes > 0 && bytes <= budgets[metric], metric + ' ' + bytes + ' B 超出 ' + budgets[metric] + ' B');
+  }
+  return totals;
 }
 
 function checkBundledModules(files) {
@@ -304,8 +351,15 @@ if (require.main === module) {
     ['⑧ 安全扫描', checkSecurity],
     ['⑨ AAC 小图、补图台账与同义禁多图', async () => report(await checkAacReadability({ build }))],
     ['⑩ 永久防回归铁门禁（13 条红线）', () => verifyUiRegressionGate(root)],
-    ['⑪ Cboard 基座能力白名单与取舍门禁', () => verifyCboardParityGate(root)]
+    ['⑪ Cboard 基座能力白名单与取舍门禁', () => verifyCboardParityGate(root)],
+    ['⑫ 首包与离线首装预算', () => JSON.stringify(checkBundleBudget())],
+    ['⑬ 存储保活、照片配额与本机清除', () => {
+      jest(['storagePersistence', 'photoCompressGuard', 'fullLocalDataWipe', 'bundleBudget']
+        .map(name => 'src/common/communicationSupport/' + name + '.test.js')
+        .concat('src/components/Settings/Export/Export.helpers.test.js', 'src/idb/arasaac/arasaacdb.test.js'));
+      return '6 项定向 Jest 套件通过';
+    }]
   ]).then(code => { process.exitCode = code; });
 }
 
-module.exports = { checkHtml, precachePaths, checkBundledModules, isGeneratedArtifact, runChecks };
+module.exports = { checkHtml, precachePaths, checkBundledModules, isGeneratedArtifact, runChecks, checkBundleBudget };

@@ -21,7 +21,7 @@ export const PASSPORT_PRESET_TIPS = Object.freeze([
     tone: 'green',
     title: '请慢一点说',
     subtitle: '正常音量就可以，不用大声喊',
-    spokenText: '我心里明白，只是说话有困难。请慢一点跟我说。',
+    spokenText: '请直接跟我说，慢一点。',
     defaultEnabled: true
   }),
   Object.freeze({
@@ -39,7 +39,7 @@ export const PASSPORT_PRESET_TIPS = Object.freeze([
     tone: 'pink',
     title: '请等我指图或点头',
     subtitle: '找图需要一点时间，请先别替我猜',
-    spokenText: '请等我指图卡或者点头。',
+    spokenText: '请等我用自己的方式回应，比如指图或点头。',
     defaultEnabled: true
   }),
   Object.freeze({
@@ -47,8 +47,8 @@ export const PASSPORT_PRESET_TIPS = Object.freeze([
     iconKind: 'passportConfirm',
     tone: 'lavender',
     title: '请把我的意思复述确认',
-    subtitle: '猜对了我会点头或点确认键',
-    spokenText: '请把我的意思复述一遍，跟我确认。',
+    subtitle: '指给我看，等我确认或纠正',
+    spokenText: '请指给我看，等我确认或纠正。',
     defaultEnabled: true
   }),
   Object.freeze({

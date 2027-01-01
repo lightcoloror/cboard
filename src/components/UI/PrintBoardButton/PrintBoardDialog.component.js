@@ -18,7 +18,8 @@ const PrintBoardDialog = ({
   open,
   loading,
   onClose,
-  onPrintCurrentBoard
+  onPrintCurrentBoard,
+  onPrintEmergency
 }) => (
   <FullScreenDialog
     disableSubmit={true}
@@ -54,6 +55,11 @@ const PrintBoardDialog = ({
               </Button>
             </ListItemSecondaryAction>
           </ListItem>
+          <ListItem>
+            <ListItemText primary="应急单页" secondary="A4 横向九格，可在离线时指给对方看" />
+            <Button color="primary" variant="outlined" onClick={onPrintEmergency}
+              disabled={loading}>打印应急单页</Button>
+          </ListItem>
         </List>
       </FullScreenDialogContent>
     </Paper>
@@ -72,6 +78,7 @@ PrintBoardDialog.propTypes = {
   open: PropTypes.bool,
   loading: PropTypes.bool,
   onClose: PropTypes.func,
+  onPrintEmergency: PropTypes.func,
   onPrintCurrentBoard: PropTypes.func
 };
 

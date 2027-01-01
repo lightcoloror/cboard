@@ -4,8 +4,12 @@ import { mount, shallow } from 'enzyme';
 import InputImage, {
   InputImage as InputImageComponent
 } from './InputImage.component';
+import { compressPhoto } from '../../../common/communicationSupport/photoCompressGuard';
 import { readAndCompressImage } from 'browser-image-resizer';
 
+jest.mock('../../../common/communicationSupport/photoCompressGuard', () => ({
+  compressPhoto: jest.fn(file => Promise.resolve(file))
+}));
 jest.mock('browser-image-resizer', () => ({
   readAndCompressImage: jest.fn(file => Promise.resolve(file))
 }));
@@ -76,7 +80,7 @@ describe('InputImage tests', () => {
 
   test.each(['scope','unmount','newer'])('ignores delayed compressed image and loading result after %s', async mode => {
     let finish;
-    readAndCompressImage.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    compressPhoto.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
     let current=true;
     const onChange=jest.fn(),setIsLoadingImage=jest.fn();
     const input=new InputImageComponent({onChange,setIsLoadingImage,createChangeGuard:()=>()=>current});

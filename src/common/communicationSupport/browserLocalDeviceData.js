@@ -65,4 +65,39 @@ export function createBrowserLocalDeviceDataPort({
   };
 }
 
-export const browserLocalDeviceDataPort = createBrowserLocalDeviceDataPort();
+const wipeUrlKey = 'tuyujia-local-wipe';
+let pausePersistence;
+
+export function configureBrowserLocalWipe(persistor) {
+  pausePersistence = async () => {
+    persistor.pause();
+    await persistor.flush();
+  };
+}
+
+export const isBrowserLocalWipePage = () =>
+  new URL(window.location.href).searchParams.has(wipeUrlKey) &&
+  window.sessionStorage.getItem(wipeUrlKey) === 'confirmed';
+
+export const browserLocalDeviceDataPort = {
+  async clearAllLocalData() {
+    const dedicated = window.location.origin === 'https://app.tuyujia.com.cn' ||
+      window.location.origin === process.env.REACT_APP_DEDICATED_STORAGE_ORIGIN;
+    if (!dedicated || !navigator.serviceWorker?.controller || !pausePersistence) {
+      return { ok: false, message: '当前页面无法安全清除全部本机资料。请从已安装的图语家专用站点打开。' };
+    }
+    try {
+      await pausePersistence();
+      invalidateImageOperations();
+      clearSavedPhraseUndoSession();
+      window.__activeSenseVoiceRecognition?.abort();
+      window.sessionStorage.setItem(wipeUrlKey, 'confirmed');
+      const target = new URL('/board/root', window.location.origin);
+      target.searchParams.set(wipeUrlKey, '1');
+      window.location.replace(target.href);
+      return { ok: false, message: '正在打开本机清除页面。' };
+    } catch {
+      return { ok: false, message: '未能进入本机清除页面，请重新打开图语家后重试。' };
+    }
+  }
+};

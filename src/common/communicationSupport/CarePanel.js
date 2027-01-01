@@ -794,7 +794,7 @@ export default function CarePanel({ runtime, ui }) {
                     添加文字图卡
                   </Button>
                   <Button disabled={busy} onClick={() => run(photo)}>
-                    选择个人图片并添加图卡
+                    选择个人图片并添加图卡（默认仅本机）
                   </Button>
                   {lastMove?.boardId === boardId && (
                     <Button disabled={busy} onClick={() => run(async () => {

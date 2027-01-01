@@ -101,6 +101,7 @@ function CareHome({ intl, match, history }) {
   const [settings, setSettings] = useState(false);
   const [notice, setNotice] = useState('正在读取患者档案');
   const [output, setOutput] = useState([]);
+  const [expressionBoards, setExpressionBoards] = useState(null);
   const [display, setDisplay] = useState({});
   const [ordering, setOrdering] = useState({});
   const [localMediaBoards, setLocalMediaBoards] = useState([]);
@@ -548,10 +549,22 @@ function CareHome({ intl, match, history }) {
       : [];
   // Display-only catalog: never pass bundled boards to the patient upload queue.
   const patientBoardIds = new Set(patientBoards.map(board => board.id));
-  const boards = builtinBoards
+  const liveBoards = builtinBoards
     .filter(board => !patientBoardIds.has(board.id))
     .concat(patientBoards);
+  const scope = JSON.stringify([who?.id, active?.familyId, active?.id]);
+  const held = output.length && valid && active && snapshot && !snapshot.locked &&
+    expressionBoards?.scope === scope ? expressionBoards : null;
+  const boards = held?.boards || liveBoards;
   const { activeBoardId, missing } = resolveCareBoard(boards, match?.params?.id);
+  const applyOutput = next => {
+    setOutput(next);
+    setExpressionBoards(next.length ? held || { scope, boards } : null);
+  };
+  useEffect(() => {
+    setExpressionBoards(null);
+    setOutput([]);
+  }, [scope, valid, snapshot?.locked]);
   const jumpBoard = id => {
     if (id !== activeBoardId && boards.some(board => board.id === id)) {
       history?.push('/board/' + encodeURIComponent(id));
@@ -662,6 +675,9 @@ function CareHome({ intl, match, history }) {
           <p>此档案的访问已撤销。</p>
         ) : (
           <>
+          {held && !liveBoards.some(board => board.id === activeBoardId) && (
+            <p role="status">图板有更新，本次表达结束后显示最新图板。</p>
+          )}
           {missing && <p role="status">当前档案没有这张图板，已显示首页。</p>}
           <CommunicationSupportPanel
             key={`${who.id}:${active.id}`}
@@ -683,7 +699,7 @@ function CareHome({ intl, match, history }) {
             boards={boards}
             output={output}
             activeBoardId={activeBoardId}
-            onApplyOutput={setOutput}
+            onApplyOutput={applyOutput}
             careDataVersion={JSON.stringify([
               projectionVersion,
               Object.values(snapshot.resources).map(r => [

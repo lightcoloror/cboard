@@ -87,6 +87,8 @@ test('guest goes directly to real cards without persistent intro card and can op
   expect(readGuide()).toEqual({ patient: 'spoken', family: 'photo' });
   expect(wrapper.find(BoardTour).prop('stage')).toBe('photo');
   wrapper.find(BoardTour).prop('onSaved')();
+  expect(wrapper.find(BoardTour).prop('stage')).toBe('photo');
+  wrapper.find(BoardTour).prop('onStage')('simple');
   expect(wrapper.find(BoardTour).prop('stage')).toBe('simple');
   wrapper.find(BoardTour).prop('onSimple')();
   expect(wrapper.find('.SimpleExpressionHost')).toHaveLength(1);
@@ -356,7 +358,7 @@ test('photo captions can be filled without typing', async () => {
   try {
     wrapper = mount(<BoardTour {...props} stage="photo" allowPhoto />);
     await act(async () => {
-      wrapper.find('input[type="file"]').simulate('change', { target: { files: [{}] } });
+      wrapper.find('input[aria-label="常用照片"]').simulate('change', { target: { files: [{}] } });
     });
     wrapper.update();
     for (const word of ['喝水', '疼', '上厕所', '呼叫家人']) {

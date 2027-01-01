@@ -46,6 +46,19 @@ exports[`PrintBoardDialog tests default renderer 1`] = `
             </WithStyles(ForwardRef(Button))>
           </WithStyles(ForwardRef(ListItemSecondaryAction))>
         </WithStyles(ForwardRef(ListItem))>
+        <WithStyles(ForwardRef(ListItem))>
+          <WithStyles(ForwardRef(ListItemText))
+            primary="应急单页"
+            secondary="A4 横向九格，可在离线时指给对方看"
+          />
+          <WithStyles(ForwardRef(Button))
+            color="primary"
+            disabled={false}
+            variant="outlined"
+          >
+            打印应急单页
+          </WithStyles(ForwardRef(Button))>
+        </WithStyles(ForwardRef(ListItem))>
       </WithStyles(ForwardRef(List))>
     </FullScreenDialogContent>
   </WithStyles(ForwardRef(Paper))>
@@ -103,6 +116,19 @@ exports[`PrintBoardDialog tests loading renderer 1`] = `
             </WithStyles(ForwardRef(Button))>
           </WithStyles(ForwardRef(ListItemSecondaryAction))>
         </WithStyles(ForwardRef(ListItem))>
+        <WithStyles(ForwardRef(ListItem))>
+          <WithStyles(ForwardRef(ListItemText))
+            primary="应急单页"
+            secondary="A4 横向九格，可在离线时指给对方看"
+          />
+          <WithStyles(ForwardRef(Button))
+            color="primary"
+            disabled={true}
+            variant="outlined"
+          >
+            打印应急单页
+          </WithStyles(ForwardRef(Button))>
+        </WithStyles(ForwardRef(ListItem))>
       </WithStyles(ForwardRef(List))>
     </FullScreenDialogContent>
   </WithStyles(ForwardRef(Paper))>
@@ -154,6 +180,19 @@ exports[`PrintBoardDialog tests open dialog 1`] = `
               />
             </WithStyles(ForwardRef(Button))>
           </WithStyles(ForwardRef(ListItemSecondaryAction))>
+        </WithStyles(ForwardRef(ListItem))>
+        <WithStyles(ForwardRef(ListItem))>
+          <WithStyles(ForwardRef(ListItemText))
+            primary="应急单页"
+            secondary="A4 横向九格，可在离线时指给对方看"
+          />
+          <WithStyles(ForwardRef(Button))
+            color="primary"
+            disabled={false}
+            variant="outlined"
+          >
+            打印应急单页
+          </WithStyles(ForwardRef(Button))>
         </WithStyles(ForwardRef(ListItem))>
       </WithStyles(ForwardRef(List))>
     </FullScreenDialogContent>

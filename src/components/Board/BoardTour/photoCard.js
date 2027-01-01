@@ -1,5 +1,5 @@
 import shortid from 'shortid';
-import { readAndCompressImage } from 'browser-image-resizer';
+import { compressPhoto } from '../../../common/communicationSupport/photoCompressGuard';
 import {
   getCommunicationGalleryIdentity,
   loadPersonalImagePreferences,
@@ -8,8 +8,6 @@ import {
 } from '../../../common/communicationSupport/localData';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import { getPersonalImagePreferencesForIdentity, DEFAULT_PERSONAL_IMAGE_PREFERENCE_LIMIT } from '../../../common/communicationSupport/personalImagePreferences';
-import { verifyBrowserLocalImage } from '../../../common/communicationSupport/browserImageVerification';
-import { requireAvailableImage } from '../../../common/communicationSupport/imageAvailability';
 import {
   ensureTilePastelBackgroundColor,
   resolveRuntimeTilePastelHex
@@ -53,15 +51,15 @@ export function photoScope() {
   return JSON.stringify([getCommunicationGalleryIdentity(), currentImageOperationEpoch()]);
 }
 
-export async function prepareGuidePhoto(file, boardId) {
+export async function prepareGuidePhoto(file, boardId, isCurrent = () => true) {
   if (!boardId || !file || !/^image\/(?:jpeg|png|webp)$/i.test(file.type) ||
       !file.size || file.size > 12 * 1024 * 1024) throw new Error('Invalid photo');
   const scope = photoScope();
   // Re-encode locally, just as the image editor does. Do not keep the
   // original filename or EXIF in the private store.
-  const blob = await readAndCompressImage(file, {
-    maxWidth: 600, maxHeight: 600, quality: 0.88,
-    autoRotate: true, debug: false, mimeType: 'image/png'
+  const blob = await compressPhoto(file, {
+    maxEdge: 600, maxBytes: 131072,
+    isCurrent: () => isCurrent() && photoScope() === scope
   });
   const image = await new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -70,7 +68,6 @@ export async function prepareGuidePhoto(file, boardId) {
     reader.readAsDataURL(blob);
   });
   if (!isPhoto(image)) throw new Error('Invalid photo');
-  requireAvailableImage(await verifyBrowserLocalImage(image));
   if (photoScope() !== scope) throw new Error('Gallery changed');
   return { scope, entry: { boardId, image, tileId: prefix + shortid.generate() } };
 }

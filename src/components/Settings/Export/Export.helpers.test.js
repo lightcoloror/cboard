@@ -108,15 +108,18 @@ describe('Open Board communication metadata export', () => {
     expect(archivedBinary.ab.byteLength).toBe(3);
   });
 
-  test('packages recording bytes and manifest sound paths in an OBZ archive', async () => {
+  test('omits device media from OBZ and preserves the original expression', async () => {
     const board = {
       id: 'daily-needs',
       name: '日常需求',
       tiles: [
         {
           id: 'water',
-          label: '喝水',
-          sound: 'data:audio/mpeg;base64,SUQz'
+          label: '不要喝水',
+          image: 'data:image/jpeg;base64,cHJpdmF0ZS1waG90bw==',
+          sound: 'data:audio/mpeg;base64,SUQz',
+          localOnly: true,
+          privateNote: 'fixture-identity'
         }
       ]
     };
@@ -131,11 +134,14 @@ describe('Open Board communication metadata export', () => {
     const boardDocument = JSON.parse(
       await archive.file('boards/daily-needs.obf').async('text')
     );
-    const sound = boardDocument.sounds[0];
-
-    expect(boardDocument.buttons[0].sound_id).toBe(sound.id);
-    expect(manifest.paths.sounds[sound.id]).toBe(sound.path);
-    expect(await archive.file(sound.path).async('text')).toBe('ID3');
+    expect(boardDocument.buttons[0].label).toBe('不要喝水');
+    expect(boardDocument.buttons[0].sound_id).toBeUndefined();
+    expect(boardDocument.buttons[0].image_id).toBeUndefined();
+    expect(boardDocument.sounds).toEqual([]);
+    expect(boardDocument.images).toEqual([]);
+    expect(Object.keys(manifest.paths.sounds || {})).toHaveLength(0);
+    expect(Object.keys(archive.files).some(name => /^(sounds|images)\//.test(name))).toBe(false);
+    expect(JSON.stringify(boardDocument)).not.toMatch(/fixture-identity|cHJpdmF0ZS1waG90bw|SUQz/);
   });
 });
 
