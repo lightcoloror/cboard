@@ -5,6 +5,7 @@ import { currentImageOperationEpoch } from '../../../common/communicationSupport
 import {
   DEFAULT_IMAGE_CACHE_TIMEOUT_MS,
   findLocalImageResponse,
+  watchPackagedImage,
   withCacheTimeout
 } from '../../../common/communicationSupport/browserImageVerification';
 
@@ -21,6 +22,7 @@ export default function LocalSnapshotImage({
   ...props
 }) {
   const [local, setLocal] = useState(null);
+  const [cacheRevision, setCacheRevision] = useState(0);
   useEffect(() => {
     let alive = true, objectUrl;
     const controller =
@@ -35,6 +37,9 @@ export default function LocalSnapshotImage({
     const finish = source => {
       if (alive) setLocal({ original: src, allowPackaged, epoch, source: isCurrent() ? source : null });
     };
+    const unsubscribe = kind === 'packaged' && watchPackagedImage(src, () => {
+      if (isCurrent()) setCacheRevision(value => value + 1);
+    });
     // Only the explicit allowPackaged boundary may use a bundled path.
     const finishWithPackagedFallback = () => {
       if (!alive) return;
@@ -67,10 +72,11 @@ export default function LocalSnapshotImage({
     } else finishWithPackagedFallback();
     return () => {
       alive = false;
+      if (unsubscribe) unsubscribe();
       if (controller) controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src, allowPackaged, cacheTimeoutMs]);
+  }, [src, allowPackaged, cacheTimeoutMs, cacheRevision]);
   const resolved = local && local.original === src && local.allowPackaged === allowPackaged;
   const checking = pendingIndicator ?? <span role="status" aria-busy="true">正在检查本机图片…</span>;
   const unavailableText = alt

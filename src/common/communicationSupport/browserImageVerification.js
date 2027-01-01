@@ -261,6 +261,24 @@ export async function verifyBrowserLocalImage(source, {
   return { status: kind === 'packaged' || kind === 'local-file' ? 'unverified' : kind };
 }
 
+// Already-mounted local-only views may have missed the cache before a match
+// finishes preparing its public image. Notify only subscribers to that source.
+const packagedImageReaders = new Map();
+export function watchPackagedImage(source, refresh) {
+  const readers = packagedImageReaders.get(source) || new Set();
+  readers.add(refresh);
+  packagedImageReaders.set(source, readers);
+  return () => {
+    readers.delete(refresh);
+    if (!readers.size) packagedImageReaders.delete(source);
+  };
+}
+
+function refreshPackagedImage(source) {
+  const readers = packagedImageReaders.get(source);
+  if (readers) Array.from(readers).forEach(refresh => refresh());
+}
+
 // Called only for the images selected by an explicit match action. Restore and
 // availability checks must remain local-only. Reuse the existing symbol cache.
 export async function prepareSelectedPackagedImages(items, {
@@ -328,6 +346,7 @@ export async function prepareSelectedPackagedImages(items, {
         cacheTimeoutMs,
         'Image cache lookup timed out'
       )) {
+        if (isCurrent()) refreshPackagedImage(source);
         results.push({ source, status: 'existing-cache' });
         continue;
       }
@@ -338,7 +357,10 @@ export async function prepareSelectedPackagedImages(items, {
         'Image cache write timed out'
       );
       if (!isCurrent()) break;
-      results.push({ source, ...(await verifyBrowserLocalImage(source, { cacheStorage, decode, baseUrl, cacheTimeoutMs })) });
+      const result = await verifyBrowserLocalImage(source, { cacheStorage, decode, baseUrl, cacheTimeoutMs });
+      if (!isCurrent()) break;
+      results.push({ source, ...result });
+      if (result.status === 'available') refreshPackagedImage(source);
     } catch (_) { results.push({ source, status: 'check-failed' }); }
     finally { clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); }
   }

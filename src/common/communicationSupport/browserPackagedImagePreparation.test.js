@@ -1,4 +1,4 @@
-import { prepareSelectedPackagedImages, verifyBrowserLocalImage } from './browserImageVerification';
+import { prepareSelectedPackagedImages, verifyBrowserLocalImage, watchPackagedImage } from './browserImageVerification';
 
 const source = '/symbols/mulberry/no.svg';
 const item = { tile: { id: 'no', image: source } };
@@ -10,6 +10,23 @@ function ports() {
     fetchImage: jest.fn(async () => response()), decode: jest.fn(async () => ({ width: 8, height: 8 })) };
 }
 beforeEach(() => { URL.createObjectURL = jest.fn(() => 'blob:synthetic'); URL.revokeObjectURL = jest.fn(); });
+
+test('only refreshes a subscribed image after verified cache availability', async () => {
+  const refresh = jest.fn();
+  const stop = watchPackagedImage(source, refresh);
+  try {
+    const failed = ports();
+    failed.put.mockImplementation(async () => {});
+    await prepareSelectedPackagedImages([item], failed);
+    expect(refresh).not.toHaveBeenCalled();
+    await prepareSelectedPackagedImages([item], ports());
+    expect(refresh).toHaveBeenCalledTimes(1);
+  } finally {
+    stop();
+  }
+  await prepareSelectedPackagedImages([item], ports());
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
 
 test('explicit matching loads only selected packaged images and reads/decodes final cached bytes', async () => {
   const p = ports();
