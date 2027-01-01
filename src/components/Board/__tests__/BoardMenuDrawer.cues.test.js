@@ -73,34 +73,22 @@ describe('Board menu clue search', () => {
 });
 
 describe('Board menu release controls', () => {
-  it('has an always-present update button, short build version and accessible status', () => {
-    const priorCommit = process.env.REACT_APP_RELEASE_COMMIT;
-    process.env.REACT_APP_RELEASE_COMMIT = '3583d13e7df4a5af820f864b2446a864e62f9e28';
-    const onSafeUpdate = jest.fn();
+  it('routes updates through advanced settings and marks a waiting update', () => {
+    const onClose = jest.fn();
     const drawer = shallow(<BoardMenuDrawer
       open
       highContrast
-      onSafeUpdate={onSafeUpdate}
-      onClose={jest.fn()}
+      onClose={onClose}
       onSelectGallery={jest.fn()}
     />);
-    try {
-      const footer = () => drawer.find('footer.CommunicationSupportHighContrast');
-      const button = () => footer().find('button');
-      expect(footer().text()).toContain('当前版本 3583d13');
-      expect(button().text()).toContain('检查更新');
-      button().simulate('click');
-      expect(onSafeUpdate).toHaveBeenCalledTimes(1);
-      drawer.setProps({ hasWaitingUpdate: true, updateInProgress: true, updateStatus: 'checking' });
-      expect(button().text()).toContain('立即切新版');
-      expect(button().prop('disabled')).toBe(true);
-      expect(footer().find('[role="status"] span').text()).toBe('正在检查更新…');
-      drawer.setProps({ updateInProgress: false, updateStatus: 'offline' });
-      expect(footer().find('[role="status"] span').text()).toBe('当前离线，联网后再试');
-    } finally {
-      drawer.unmount();
-      if (priorCommit === undefined) delete process.env.REACT_APP_RELEASE_COMMIT;
-      else process.env.REACT_APP_RELEASE_COMMIT = priorCommit;
-    }
+    const advancedLink = () => drawer.find('[data-testid="drawer-advanced-settings-link"]');
+    expect(advancedLink().prop('to')).toBe('/settings/advanced');
+    expect(advancedLink().find('small').text()).toBe('扫描、档案、备份与更新');
+
+    drawer.setProps({ hasWaitingUpdate: true });
+    expect(advancedLink().find('small').text()).toBe('有新版');
+    advancedLink().simulate('click');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    drawer.unmount();
   });
 });

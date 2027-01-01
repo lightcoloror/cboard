@@ -301,6 +301,13 @@
   3. **彻底剔除 UI 入口 / 清无效空开关（6 项）**：`#2` 移除 `DefaultBoardSelector` 欧美模板选择器入口、`#3` 移除 `BoardShare` 公开图板链接分享入口（防 P03 私图外泄）、`#4` 移除 `/settings/language` 与 `/settings/symbols` 入口并路由重定向回 `/settings`、`#7` 保留主屏大热区删卡与「更多→复制/分享此句」并从 `Navigation` 清除无效空开关 `removeOutputActive`/`shareShowActive`、`#9` 从语音设置移除前端手填 ElevenLabs API Key 表单（保留本机音色/音调/语速）、`#10` 全环境彻底禁用 Google/Facebook/Apple 境外 OAuth 登录按钮与处理逻辑。
 - **必补防回归测试**：`NativeCapabilitiesTop8.test.js`、`Settings.component.test.js`、`Settings.wrapper.test.js`、`Navigation.test.js`、`Speech.component.test.js`、`WelcomeScreen.test.js`、`CommunicatorDialog.test.js`、`CommunicatorToolbar.test.js` 与 `scripts/verify-predeploy.test.cjs`（15 项含 10 项拍板防回流故障注入）、`npm run verify:predeploy`（11/11 PASS）与 `npm run verify:release-gate:beta`（GO）。
 
+### R-039 · 2027-01-01 · UI 视觉盲审拦截四项 P0
+
+- **踩坑现象**：本次收尾任务记录，独立视觉盲审拦下四项 P0。Jest 可覆盖组件行为，实际入口的渲染与交互状态须由 Chromium 探针和逐图复审共同验收。
+- **正确规范**：按现行规则 V03 保存手机与桌面全页证据及展开态。出现 P0 即阻断发版，修复后以新证据复审至 `READY_FOR_BETA`。
+- **必补防回归断言**：点击入口后可见抽屉须实际展开；遮罩只覆盖预期区域，正文亮度符合当前状态；顶栏与首个内容块的间距符合布局预期；可见图卡成功解码且有非零固有尺寸；页面无横向溢出且文字不越出容器。两种视口均触发受影响状态并断言结果。
+- **验收范围**：本条登记门控与断言要求，本轮执行受影响 Jest 套件。记录于 2027-01-01 11:45:08 +0800，Codex (gpt-6.2-sol)。
+
 ## 新增纠错条目模板
 
 将新条目追加到所涉模块，使用未占用的编号。注明决策日期、证据位置、适用版本及仍待核的根因。

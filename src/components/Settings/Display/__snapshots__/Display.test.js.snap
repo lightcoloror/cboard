@@ -1,7 +1,7 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
 exports[`Display tests default renderer 1`] = `
-<WithStyles(FullScreenDialog)
+<SettingsFrame
   onClose={[Function]}
   onSubmit={[Function]}
   open={true}
@@ -16,18 +16,21 @@ exports[`Display tests default renderer 1`] = `
   <WithStyles(ForwardRef(Paper))
     className="Display"
   >
-    <DeviceSettings />
     <WithStyles(ForwardRef(List))>
       <WithStyles(ForwardRef(ListItem))>
         <WithStyles(ForwardRef(ListItemText))
+          primary="图卡大小跟随字号"
+          secondary="也可以单独调整图卡大小"
+        />
+        <WithStyles(ForwardRef(Switch))
+          checked={true}
+          onChange={[Function]}
+        />
+      </WithStyles(ForwardRef(ListItem))>
+      <WithStyles(ForwardRef(ListItem))>
+        <WithStyles(ForwardRef(ListItemText))
           className="Display__ListItemText"
-          primary={
-            <FormattedMessage
-              defaultMessage="UI Size"
-              id="cboard.components.Settings.Display.uiSize"
-              values={Object {}}
-            />
-          }
+          primary="图卡大小"
           secondary={
             <FormattedMessage
               defaultMessage="Elements size"
@@ -254,29 +257,6 @@ exports[`Display tests default renderer 1`] = `
         />
         <WithStyles(ForwardRef(ListItemSecondaryAction))>
           <WithStyles(ForwardRef(Switch))
-            color="secondary"
-            onChange={[Function]}
-            value="active"
-          />
-        </WithStyles(ForwardRef(ListItemSecondaryAction))>
-      </WithStyles(ForwardRef(ListItem))>
-      <WithStyles(ForwardRef(Divider)) />
-      <WithStyles(ForwardRef(ListItem))>
-        <WithStyles(ForwardRef(ListItemText))
-          className="Display__ListItemText"
-          primary={
-            <FormattedMessage
-              values={Object {}}
-            />
-          }
-          secondary={
-            <FormattedMessage
-              values={Object {}}
-            />
-          }
-        />
-        <WithStyles(ForwardRef(ListItemSecondaryAction))>
-          <WithStyles(ForwardRef(Switch))
             checked={false}
             color="secondary"
             onChange={[Function]}
@@ -321,32 +301,7 @@ exports[`Display tests default renderer 1`] = `
           </WithStyles(ForwardRef(FormControl))>
         </WithStyles(ForwardRef(ListItemSecondaryAction))>
       </WithStyles(ForwardRef(ListItem))>
-      <WithStyles(ForwardRef(Divider)) />
-      <WithStyles(ForwardRef(ListItem))>
-        <WithStyles(ForwardRef(ListItemText))
-          className="Display__ListItemText"
-          primary={
-            <FormattedMessage
-              values={Object {}}
-            />
-          }
-          secondary={
-            <FormattedMessage
-              values={Object {}}
-            />
-          }
-        />
-        <WithStyles(ForwardRef(ListItemSecondaryAction))
-          className="Display__Options"
-        >
-          <WithStyles(ForwardRef(Switch))
-            color="secondary"
-            onChange={[Function]}
-            value="active"
-          />
-        </WithStyles(ForwardRef(ListItemSecondaryAction))>
-      </WithStyles(ForwardRef(ListItem))>
     </WithStyles(ForwardRef(List))>
   </WithStyles(ForwardRef(Paper))>
-</WithStyles(FullScreenDialog)>
+</SettingsFrame>
 `;
