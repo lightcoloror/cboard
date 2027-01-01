@@ -76,7 +76,12 @@
 .TileShape--folder::before {
   top: var(--folder-flap-height);
   border-radius: 0 8px 8px 8px;
+  border-top-left-radius: 0;
   border: var(--folder-border-width) solid #6e8b83;
+}
+
+.Tile--folder .TileShape--folder::before {
+  border-top-left-radius: 0;
 }
 
 .TileShape--folder::after {

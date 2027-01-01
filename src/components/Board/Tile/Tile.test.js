@@ -135,8 +135,14 @@ it('keeps continuous border-box folder flap geometry and preserves d765e3e2 pale
     require('path').join(__dirname, 'Tile.css'),
     'utf8'
   );
+  const boardCss = require('fs').readFileSync(
+    require('path').join(__dirname, '..', 'Board.css'),
+    'utf8'
+  );
   expect(css).toContain('--folder-border-width: 1.5px;');
   expect(css).toMatch(/\.TileShape::before,\s*\.TileShape--folder::after\s*\{[^}]*box-sizing:\s*border-box;/);
   expect(css).toMatch(/\.TileShape--folder::before\s*\{[^}]*top:\s*var\(--folder-flap-height\);[^}]*#6e8b83/);
+  expect(css).toMatch(/\.Tile--folder\s+\.TileShape--folder::before\s*\{[^}]*border-top-left-radius:\s*0\s*;/);
   expect(css).toMatch(/\.TileShape--folder::after\s*\{[^}]*height:\s*calc\(var\(--folder-flap-height\)\s*\+\s*var\(--folder-border-width\)\);[^}]*border-bottom:\s*0;/);
+  expect(boardCss).toMatch(/\.Board--simpleBar\s+\.Tile--folder\s+\.TileShape--folder::before\s*\{[^}]*border-top-left-radius:\s*0\s*;/);
 });

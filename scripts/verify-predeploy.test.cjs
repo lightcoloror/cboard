@@ -107,6 +107,33 @@ test('permanent UI regression gate enforces all 13 redlines on the live workspac
   assert.match(checkUiRegressionGate(), /13\/13 永久红线通过（①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬）/);
 });
 
+test('gate ④ catches missing border-top-left-radius: 0 on .Tile--folder in Tile.css and Board.css', () => {
+  const { checkTileFolderBorder } = require('./check-ui-regression-gate.cjs');
+  const files = ['src/components/Board/Tile/Tile.css', 'src/components/Board/Board.css'];
+  withMutatedWorkspace(
+    files,
+    root =>
+      patchFile(root, 'src/components/Board/Tile/Tile.css', text =>
+        text.replace(
+          '.Tile--folder .TileShape--folder::before {\n  border-top-left-radius: 0;\n}',
+          '.Tile--folder .TileShape--folder::before {\n  border-top-left-radius: 8px;\n}'
+        )
+      ),
+    root => assert.throws(() => checkTileFolderBorder(root), /红线④失败/)
+  );
+  withMutatedWorkspace(
+    files,
+    root =>
+      patchFile(root, 'src/components/Board/Board.css', text =>
+        text.replace(
+          '.Board--simpleBar .Tile--folder .TileShape--folder::before {\n  border-top-left-radius: 0;\n}',
+          '.Board--simpleBar .Tile--folder .TileShape--folder::before {\n  border-top-left-radius: 12px;\n}'
+        )
+      ),
+    root => assert.throws(() => checkTileFolderBorder(root), /红线④失败/)
+  );
+});
+
 function listFilesInDir(relDir) {
   const absDir = path.join(repoRoot, relDir);
   return fs

@@ -204,6 +204,7 @@ function checkNoDefaultPersistentBoardTour(root = defaultRoot) {
 
 function checkTileFolderBorder(root = defaultRoot) {
   const css = readUtf8(root, 'src/components/Board/Tile/Tile.css');
+  const boardCss = readUtf8(root, 'src/components/Board/Board.css');
   assert.match(
     css,
     /--folder-flap-height:\s*12px\s*;/,
@@ -226,6 +227,16 @@ function checkTileFolderBorder(root = defaultRoot) {
   );
   assert.match(
     css,
+    /\.Tile--folder\s+\.TileShape--folder::before\s*\{[^}]*border-top-left-radius:\s*0\s*;/,
+    '红线④失败：Tile.css .Tile--folder 主卡片缺少 border-top-left-radius: 0（左上角会与耳标产生缺口）'
+  );
+  assert.match(
+    boardCss,
+    /\.Board--simpleBar\s+\.Tile--folder\s+\.TileShape--folder::before\s*\{[^}]*border-top-left-radius:\s*0\s*;/,
+    '红线④失败：Board.css .Board--simpleBar .Tile--folder 主卡片缺少 border-top-left-radius: 0（simpleBar 圆角会覆盖文件夹左上直角）'
+  );
+  assert.match(
+    css,
     /\.TileShape--folder::after\s*\{[^}]*height:\s*calc\(var\(--folder-flap-height\)\s*\+\s*var\(--folder-border-width\)\);[^}]*border-bottom:\s*0;/,
     '红线④失败：Tile.css 文件夹折耳边框未与主框无缝连续'
   );
@@ -234,7 +245,7 @@ function checkTileFolderBorder(root = defaultRoot) {
     /#fff176|#ffeb3b|#ffd54f|#facc15|#eab308|rgb\(\s*255\s*,\s*241\s*,\s*118\s*\)|border-top\s*:[^;]*(?:yellow|#ff[de])/i,
     '红线④失败：Tile.css 禁含硬编码黄顶条'
   );
-  return '④ Tile.css 文件夹边框连续且无硬编码黄顶条';
+  return '④ Tile.css 文件夹边框连续（含 .Tile--folder border-top-left-radius: 0）且无硬编码黄顶条';
 }
 
 function checkStartupLoadingWordlessSvgAndAnimation(root = defaultRoot) {
