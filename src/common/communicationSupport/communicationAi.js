@@ -106,15 +106,71 @@ export function isCommunicationAiFallbackError(error) {
   return false;
 }
 
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+const FORBIDDEN_TILE_URI_RE = /(?:data:[a-z0-9.+-]+\/[a-z0-9.+-]+|https?:\/\/|blob:|file:\/\/|wxfile:\/\/|javascript:)/i;
+const FORBIDDEN_TILE_IDS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf'
+]);
+
+export function truncateCodePoints(value, maxLength) {
+  const limit = Math.max(0, Number(maxLength) || 0);
+  const chars = Array.from(String(value || ''));
+  return chars.length <= limit ? chars.join('') : chars.slice(0, limit).join('');
+}
+
+export function isForbiddenTileUri(value) {
+  return FORBIDDEN_TILE_URI_RE.test(String(value || ''));
+}
+
+export function isSafeRecommendTileId(value) {
+  const raw = String(value || '');
+  if (!raw || CONTROL_CHAR_RE.test(raw)) return false;
+  const trimmed = raw.trim();
+  if (!trimmed || Array.from(trimmed).length > 64) return false;
+  if (FORBIDDEN_TILE_IDS.has(trimmed)) return false;
+  return !isForbiddenTileUri(trimmed);
+}
+
+export function isSafeRecommendTileLabel(value) {
+  const raw = String(value || '');
+  if (!raw || CONTROL_CHAR_RE.test(raw)) return false;
+  const normalized = raw.trim().replace(/\s+/g, ' ');
+  if (!normalized) return false;
+  return !isForbiddenTileUri(normalized);
+}
+
 const CLARIFICATION_REDACTION_PATTERNS = [
+  /data:[a-z0-9.+-]+\/[a-z0-9.+-]+(?:;[^,\s"'<>)]*)*,[^\s"'<>)]*/gi,
+  /blob:[^\s"'<>)]+/gi,
+  /\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi,
+  /\bAuthorization\s*[:=]\s*(?:Bearer\s+)?[^\s,;'"&}\]]+/gi,
+  /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,
+  /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|session[_-]?id|token|secret|password|passwd|pwd)\s*[:=]\s*[^\s,;'"&}\]]+/gi,
+  /\b(?:sk|pk|ak|ghp|gho|ghu|ghs|xox[baprs]|AKID|AIza)[A-Za-z0-9_-]{10,}\b/g,
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
   /https?:\/\/\S+/gi,
-  /(?<!\d)\d{17}[\dXx](?!\d)/g,
-  /(?<!\d)1[3-9]\d{9}(?!\d)/g,
+  /(?<!\d)[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![\dA-Za-z])/g,
+  /(?<!\d)\d{17}[\dXx](?![\dA-Za-z])/g,
+  /(?<!\d)(?:\+?86[- ]?)?1[3-9]\d(?:[- ]\d{4}[- ]\d{4}|[- ]\d{8}|[- ]\d{3,4}[- ]\d{3,4})(?!\d)/g,
+  /(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/g,
+  /(?<!\d)\d{3,4}[- ]\d{3,4}[- ]\d{3,4}(?!\d)/g,
   /(?<!\d)\d{3,4}-\d{7,8}(?!\d)/g,
-  /(?:病房|房号|门牌|单元|住院号|床号)[A-Za-z0-9#-]{1,12}(?:室|床|号)?/g,
-  /[A-Za-z]?\d{2,4}(?:室|床|病房|病床)/g
+  /(?:病历号|病歷號|住院号|住院號|门诊号|門診號|就诊号|就診號|医保号|醫保號|登记号|登記號|病房|房号|门牌|单元|床号)\s*[:：=]?\s*[A-Za-z0-9#_-]{1,24}(?:室|床|号)?/g,
+  /\b(?:mrn|patient[_-]?id|hosp(?:ital)?[_-]?id)\s*[:：=]?\s*[A-Za-z0-9_-]{3,24}\b/gi,
+  /\b(?:MRN|HOSP|ZY|MZ|BL)[-_]?(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{4,20}\b/gi,
+  /[A-Za-z]?\d{2,4}(?:室|床|病房|病床)/g,
+  /(?:姓名|患者|病人|家属|家屬|联系人|聯繫人|用户名|用戶名|昵称|暱稱|收件人)\s*[:：=]\s*[\u4e00-\u9fffA-Za-z·]{1,16}(?:\s+[A-Z][a-z]{1,16})?/g,
+  /\b(?:patient|name|caregiver|contact|recipient)\s*[:=]\s*(?:[A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2}|[^\s,;，。！？]{1,24})/gi
 ];
+
+const UNREGISTERED_CN_ROLE_PREFIX_NAME_RE = /(患者|病人|家属|家屬|联系人|聯繫人|我叫|名叫|叫我)(?!(?:医生|大夫|护士|护工|家人|家属|爸爸|妈妈|爷爷|奶奶|阿姨|叔叔|儿子|女儿|老公|老婆|老伴|老师|朋友|同学|大家|我们|你们|他们|自己|别人|一下|什么|这个|那个))([\u4e00-\u9fff]{2,3})(?=[，。！？、；\s,.!?;]|电话|手机|病历|住院|问|说|来|去|了|的|在|刚|吧|吗|$)/g;
+const UNREGISTERED_CN_HONORIFIC_NAME_RE = /[赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐邱骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣贲邓郁单杭洪包诸左石崔吉钮龚程嵇邢滑裴陆荣翁荀羊於惠甄曲家封芮羿储靳汲邴糜松井段富巫乌焦巴弓牧隗山谷车侯全郗班仰秋仲伊宫宁仇栾暴甘钭厉戎祖武符刘景詹束龙叶幸司韶郜黎蓟薄印宿白怀蒲邰从鄂索咸籍赖卓蔺屠蒙池乔阴胥能苍双闻莘党翟谭贡劳逄姬申扶堵冉宰郦雍却璩桑桂濮牛寿通边扈燕冀郏浦尚农温别庄晏柴瞿阎充慕连茹习宦艾鱼容向古易慎戈廖庾终暨居衡步都耿满弘匡国文寇广禄阙东欧殳沃利蔚越夔隆师巩厍聂晁勾敖融冷訾辛阚那简饶空曾毋沙乜养鞠须丰巢关蒯相查后荆红游竺权逯盖益桓公](?:[\u4e00-\u9fff]{1,2}(?:先生|女士|小姐|医生|大夫|护士|阿姨|叔叔|师傅|老师|奶奶|爷爷)|(?:先生|女士|小姐|医生|大夫|护士|阿姨|叔叔|师傅|老师))/g;
+const UNREGISTERED_EN_NAME_PAIR_RE = /\b[A-Z][a-z]{1,18}\s+[A-Z][a-z]{1,18}\b/g;
 
 export function sanitizeClarificationContextSentence(
   value,
@@ -159,9 +215,14 @@ export function sanitizeClarificationContextSentence(
     allowedMarkers.has(token) ? token : '某人'
   );
 
+  text = text
+    .replace(UNREGISTERED_CN_ROLE_PREFIX_NAME_RE, '$1[已脱敏]')
+    .replace(UNREGISTERED_CN_HONORIFIC_NAME_RE, '某人');
+
   CLARIFICATION_REDACTION_PATTERNS.forEach(pattern => {
     text = text.replace(pattern, '[已脱敏]');
   });
+  text = text.replace(UNREGISTERED_EN_NAME_PAIR_RE, '[已脱敏]');
 
   const bounded = Math.max(
     1,
@@ -331,10 +392,12 @@ function normalizeStringList(values, maxItems, maxLength) {
 
   return (Array.isArray(values) ? values : [])
     .map(value =>
-      String(value || '')
-        .trim()
-        .replace(/\s+/g, ' ')
-        .slice(0, maxLength)
+      truncateCodePoints(
+        String(value || '')
+          .trim()
+          .replace(/\s+/g, ' '),
+        maxLength
+      )
     )
     .filter(value => {
       if (!value || seen.has(value)) return false;
@@ -413,10 +476,12 @@ export function buildCommunicationAiSentenceRequest({
             ),
             String(item.label || '')
           )
-        : String(item.label || '')
-            .trim()
-            .replace(/\s+/g, ' ')
-            .slice(0, 24);
+        : truncateCodePoints(
+            String(item.label || '')
+              .trim()
+              .replace(/\s+/g, ' '),
+            24
+          );
     })
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS);
@@ -490,7 +555,7 @@ export function applyCommunicationAiSentenceResponse(
     labels,
     response && response.candidates
   )
-    .filter(candidate => candidate.length <= 120)
+    .filter(candidate => Array.from(candidate).length <= 120)
     .slice(0, normalizeCandidateCount(candidateCount));
 
   if (!localState || !candidates.length) return localState;
@@ -747,13 +812,24 @@ function isNavigableBoardTile(tile) {
 
 function isPrivateRecommendationTile(tile, catalogEntry) {
   if (!tile) return true;
-  if (tile.personId) return true;
+  if (tile.personId || tile.isPrivate === true) return true;
   if (catalogEntry && isPrivatePerson(catalogEntry)) return true;
-  const attribution = getPictogramAttribution(tile);
+  const declaredProvider = String(
+    tile.pictogramProvider ||
+      tile.privacyScope ||
+      tile.pictogramAttribution?.provider ||
+      tile.attribution?.provider ||
+      catalogEntry?.tile?.pictogramProvider ||
+      ''
+  )
+    .trim()
+    .toLowerCase();
+  if (declaredProvider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER) return true;
+  const attribution =
+    getPictogramAttribution(tile) ||
+    (catalogEntry?.tile ? getPictogramAttribution(catalogEntry.tile) : null);
   return Boolean(
-    attribution &&
-      attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER &&
-      tile.communicationCategory === 'people'
+    attribution && attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER
   );
 }
 
@@ -812,12 +888,17 @@ export function collectRecommendCandidateTiles({
   const seenIds = new Set();
   const result = [];
   for (const tile of pool) {
+    if (!isSafeRecommendTileId(tile.id) || !isSafeRecommendTileLabel(tile.label)) {
+      continue;
+    }
     const id = String(tile.id || '').trim();
-    const label = String(tile.label || '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 24);
-    if (!id || id.length > 64 || !label) continue;
+    const label = truncateCodePoints(
+      String(tile.label || '')
+        .trim()
+        .replace(/\s+/g, ' '),
+      24
+    );
+    if (!id || !label) continue;
     if (seenIds.has(id) || selectedIds.has(id)) continue;
     if (isNavigableBoardTile(tile)) continue;
     if (
@@ -852,7 +933,9 @@ export function buildCommunicationAiRecommendTilesRequest({
       ? aiContextDataMode
       : 'off';
   const selectedTileIds = normalizeStringList(
-    (Array.isArray(output) ? output : []).map(item => item?.id),
+    (Array.isArray(output) ? output : [])
+      .map(item => item?.id)
+      .filter(isSafeRecommendTileId),
     MAX_COMMUNICATION_AI_LABELS,
     64
   );
@@ -877,10 +960,13 @@ export function buildCommunicationAiRecommendTilesRequest({
           String(item.label || '')
         );
       }
-      return String(item.label || '')
-        .trim()
-        .replace(/\s+/g, ' ')
-        .slice(0, 24);
+      if (!isSafeRecommendTileLabel(item.label)) return '';
+      return truncateCodePoints(
+        String(item.label || '')
+          .trim()
+          .replace(/\s+/g, ' '),
+        24
+      );
     })
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS);
@@ -897,15 +983,17 @@ export function buildCommunicationAiRecommendTilesRequest({
 
   // Never include image/photo/audio fields in candidates — strictly { id, label, role? }.
   const candidates = localCandidates.map(tile => {
-    const id = String(tile.id || '').trim().slice(0, 64);
-    const label = String(tile.label || '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 24);
+    const id = truncateCodePoints(String(tile.id || '').trim(), 64);
+    const label = truncateCodePoints(
+      String(tile.label || '')
+        .trim()
+        .replace(/\s+/g, ' '),
+      24
+    );
     let role = '';
     try {
       const inferred = inferPictogramRole({ tile, label, labelKeyNorm: label });
-      role = typeof inferred === 'string' ? inferred.slice(0, 24) : '';
+      role = typeof inferred === 'string' ? truncateCodePoints(inferred, 24) : '';
     } catch (_) {
       role = '';
     }
@@ -916,7 +1004,27 @@ export function buildCommunicationAiRecommendTilesRequest({
     };
   });
 
-  const personalNames = getPersonalPersonTerms(catalog);
+  const explicitPersonNames = [];
+  const collectPrivateTileName = item => {
+    if (!item || !item.label) return;
+    const known = catalog.find(tile => tile.id === item.id);
+    if (item.personId || isPrivateRecommendationTile(item, known)) {
+      const cleanLabel = String(item.label).trim();
+      if (cleanLabel) explicitPersonNames.push(cleanLabel);
+    }
+  };
+  (Array.isArray(output) ? output : []).forEach(collectPrivateTileName);
+  (Array.isArray(candidateTiles) ? candidateTiles : []).forEach(
+    collectPrivateTileName
+  );
+  (Array.isArray(boards) ? boards : []).forEach(board => {
+    (Array.isArray(board?.tiles) ? board.tiles : []).forEach(
+      collectPrivateTileName
+    );
+  });
+  const personalNames = Array.from(
+    new Set([...getPersonalPersonTerms(catalog), ...explicitPersonNames])
+  ).filter(Boolean);
   const recentSentences =
     effectiveContextMode === 'raw'
       ? extractRawClarificationContext(context)

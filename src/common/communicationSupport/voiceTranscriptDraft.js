@@ -18,7 +18,7 @@ const HOMOPHONE_REPAIRS = [
   [/^((?:我)?)不[药藥]([冷热温]水)$/, '$1不要$2']
 ];
 
-const POSSIBLY_MISHEARD = /合水|上[测測]所|度子[疼痛]|不[药藥]/;
+const POSSIBLY_MISHEARD = /合水|上[测測]所|度子[疼痛]|不[药藥]|[饮飲]水[机機]/;
 const AMBIGUOUS_WATER = /^(?:我?(?:不想|想|要))?(?:河水|[药藥]水)$/;
 
 // The general dialect lexicon uses substring replacements. Only use its

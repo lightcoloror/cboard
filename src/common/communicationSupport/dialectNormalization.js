@@ -66,6 +66,11 @@ export const CANTONESE_PRE_SIMPLIFY_REPLACEMENTS = Object.freeze([
   ['冇飲', '没喝'],
   ['冇瞓', '没睡'],
   ['咪動', '别动'],
+  ['咪停藥', '别停药'],
+  ['咪停', '别停'],
+  ['未食藥', '未吃药'],
+  ['未食飯', '未吃饭'],
+  ['未食', '未吃'],
   ['咪驚', '别怕'],
   ['咪話', '别说'],
   ['咪睇', '别看'],
@@ -169,6 +174,7 @@ export const CANTONESE_PRE_SIMPLIFY_REPLACEMENTS = Object.freeze([
   ['飲凍水', '喝冷水'],
   ['飲冷水', '喝冷水'],
   ['飲溫水', '喝温水'],
+  ['飲暖水', '喝温水'],
   ['飲果汁', '喝果汁'],
   ['飲咖啡', '喝咖啡'],
   ['飲茶', '喝茶'],
@@ -321,6 +327,11 @@ export const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
   ['咪走', '别走'],
   ['咪郁', '别动'],
   ['咪动', '别动'],
+  ['咪停药', '别停药'],
+  ['咪停', '别停'],
+  ['未食药', '未吃药'],
+  ['未食饭', '未吃饭'],
+  ['未食', '未吃'],
   ['咪急', '别急'],
   ['咪惊', '别怕'],
   ['咪怕', '别怕'],
@@ -490,6 +501,7 @@ export const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
   ['饮冻水', '喝冷水'],
   ['饮冷水', '喝冷水'],
   ['饮温水', '喝温水'],
+  ['饮暖水', '喝温水'],
   ['饮果汁', '喝果汁'],
   ['饮咖啡', '喝咖啡'],
   ['饮茶', '喝茶'],
@@ -558,37 +570,42 @@ export const CANTONESE_CONTEXTUAL_REPLACEMENTS = Object.freeze([
     source: '想呕',
     traditionalSources: Object.freeze(['想嘔']),
     target: '恶心',
+    blockedPrevChars: '不没沒冇唔别別未勿莫非否',
     blockedNextChars: '吐'
   }),
   Object.freeze({
     source: '遥控',
     traditionalSources: Object.freeze(['遙控']),
     target: '遥控器',
+    blockedPrevChars: '',
     blockedNextChars: '器'
   }),
   Object.freeze({
     source: '饮水',
     traditionalSources: Object.freeze(['飲水']),
     target: '喝水',
+    blockedPrevChars: '',
     blockedNextChars: '机機瓶杯皿'
   }),
   Object.freeze({
     source: '洗面',
     traditionalSources: Object.freeze([]),
     target: '洗脸',
+    blockedPrevChars: '',
     blockedNextChars: '奶乳皂盆巾'
   }),
   Object.freeze({
     source: '暖水',
     traditionalSources: Object.freeze([]),
     target: '温水',
+    blockedPrevChars: '',
     blockedNextChars: '袋瓶壶壺'
   })
 ]);
 
 export function matchContextualCantoneseReplacement(
   tail,
-  { includeTraditional = false, skipSources = [] } = {}
+  { includeTraditional = false, skipSources = [], prevChar = '' } = {}
 ) {
   const text = String(tail || '');
   if (!text) return null;
@@ -601,6 +618,13 @@ export function matchContextualCantoneseReplacement(
       const source = sources[j];
       if (skipSources.indexOf(source) >= 0) continue;
       if (!text.startsWith(source)) continue;
+      if (
+        prevChar &&
+        rule.blockedPrevChars &&
+        rule.blockedPrevChars.indexOf(prevChar) >= 0
+      ) {
+        return null;
+      }
       const nextChar = text.charAt(source.length);
       if (nextChar && rule.blockedNextChars.indexOf(nextChar) >= 0) {
         return null;
@@ -616,7 +640,7 @@ export function replaceContextualCantoneseTerms(value) {
   if (!text) return '';
   let result = text;
   for (let i = 0; i < CANTONESE_CONTEXTUAL_REPLACEMENTS.length; i += 1) {
-    const { source, target, blockedNextChars } =
+    const { source, target, blockedPrevChars, blockedNextChars } =
       CANTONESE_CONTEXTUAL_REPLACEMENTS[i];
     if (result.indexOf(source) < 0) continue;
     let out = '';
@@ -628,8 +652,14 @@ export function replaceContextualCantoneseTerms(value) {
         break;
       }
       out += result.slice(cursor, index);
+      const prevChar = index > 0 ? result.charAt(index - 1) : '';
       const nextChar = result.charAt(index + source.length);
-      if (nextChar && blockedNextChars.indexOf(nextChar) >= 0) {
+      if (
+        (prevChar &&
+          blockedPrevChars &&
+          blockedPrevChars.indexOf(prevChar) >= 0) ||
+        (nextChar && blockedNextChars.indexOf(nextChar) >= 0)
+      ) {
         out += source;
       } else {
         out += target;
@@ -736,10 +766,13 @@ function normalizeVocabulary(values) {
   const seen = new Set();
   return (Array.isArray(values) ? values : [])
     .map(value =>
-      String(value || '')
-        .trim()
-        .replace(/\s+/g, ' ')
+      Array.from(
+        String(value || '')
+          .trim()
+          .replace(/\s+/g, ' ')
+      )
         .slice(0, 24)
+        .join('')
     )
     .filter(value => {
       if (!value || seen.has(value)) return false;

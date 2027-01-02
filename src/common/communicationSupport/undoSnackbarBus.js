@@ -69,6 +69,11 @@ export function showUndoSnackbar({
     clearEntry(currentEntry, { runExpire: true });
   }
 
+  const safeDuration =
+    Number.isFinite(durationMs) && durationMs > 0
+      ? durationMs
+      : UNDO_SNACKBAR_DURATION_MS;
+
   const id = ++sequence;
   const entry = {
     id,
@@ -76,13 +81,9 @@ export function showUndoSnackbar({
     actionLabel: String(actionLabel || '撤销'),
     onUndo,
     onExpire: typeof onExpire === 'function' ? onExpire : null,
+    expiresAt: Date.now() + safeDuration,
     timer: null
   };
-
-  const safeDuration =
-    Number.isFinite(durationMs) && durationMs > 0
-      ? durationMs
-      : UNDO_SNACKBAR_DURATION_MS;
 
   entry.timer = setTimeout(() => {
     if (currentEntry === entry) {
@@ -99,6 +100,10 @@ export function triggerUndoSnackbar(expectedId) {
   const entry = currentEntry;
   if (!entry) return false;
   if (expectedId != null && entry.id !== expectedId) return false;
+  if (Number.isFinite(entry.expiresAt) && Date.now() >= entry.expiresAt) {
+    clearEntry(entry, { runExpire: true });
+    return false;
+  }
 
   const undoFn = entry.onUndo;
   clearEntry(entry, { runExpire: false });

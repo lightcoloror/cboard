@@ -220,6 +220,12 @@ export function enforceNegationPolarityGuard(labels, choiceResult) {
   if (!choiceResult || !Array.isArray(labels) || !labels.length) {
     return choiceResult;
   }
+  if (
+    choiceResult.isSelfCorrection === true ||
+    /[，,]改口[:：]/u.test(String(choiceResult.localSentence || ''))
+  ) {
+    return choiceResult;
+  }
   const normalizedLabels = labels
     .map(label => String(label || '').trim())
     .filter(Boolean);
@@ -260,8 +266,8 @@ export function enforceNegationPolarityGuard(labels, choiceResult) {
 }
 
 const SAFE_CLAUSE_PAUSE_SPLIT_RE = /(?<!\d),(?!\d)|[，、]/;
-const DANGLING_NEGATION_LABEL_RE = /^(?:不|不要|不用|不想|不能|没|没有|别|別|勿|未|无|無|唔|唔好|冇|咪|停止|禁止|避免|拒绝|拒絕)$/;
-const PURE_NEGATION_PREFIX_RE = /^(?:不|不要|不用|不想|不能|不可以|不是|不对|没|没有|别|別|勿|未|无|無|否|唔|唔好|唔要|唔想|冇|咪|停止|禁止|避免|拒绝|拒絕)$/u;
+const DANGLING_NEGATION_LABEL_RE = /^(?:不|不要|不用|不想|不能|不可以|不是|不对|不對|不会|不會|没|没有|沒有|别|別|勿|未|无|無|非|否|莫|忌|免|唔|唔好|唔系|唔係|唔想|唔要|唔使|唔驶|唔駛|毋须|毋須|冇|咪|停止|禁止|避免|拒绝|拒絕)$/;
+const PURE_NEGATION_PREFIX_RE = /^(?:不是|不要|不用|不想|不能|不会|不會|不可以|不对|不對|没有|沒有|唔好|唔系|唔係|唔想|唔要|唔使|唔驶|唔駛|毋须|毋須|停止|禁止|避免|拒绝|拒絕|[不没沒别別勿未无無唔冇咪非否毋莫忌免])+$/u;
 const DIGIT_OR_CN_NUM_RE = /[0-9零〇一二兩两俩倆三四五六七八九十廿百千万萬亿億半]/;
 const QUANTITY_UNIT_RE = /(?:[+-]?(?:\d+(?:[.,]\d+)?|[零〇一二兩两俩倆三四五六七八九十廿百千万萬亿億半]+))\s*(?:毫克|毫[升昇]|微克|克|[μµ]g|mcg|mg|ml|片|粒|顆|颗|滴|錠|锭|單位|单位|杯|碗|口|瓶|次)/gi;
 
@@ -436,7 +442,7 @@ export function generateCommunicationCandidateSentences(
 
 const drinkable = /^(水|温水|开水|温开水|凉水|茶|咖啡|牛奶|豆浆|果汁|橙汁|苹果汁|汤)$/;
 const edible = /^(鸡蛋|苹果|香蕉|面包|米饭|面条|饼干|馒头|包子|橙子|葡萄|鱼|肉|蔬菜|水果)$/;
-const medicine = /^(药|药物|药片|药丸|口服药)$/;
+const medicine = /^(?:药|药物|药片|药丸|口服药|胶囊|救心丸|速效救心丸|阿司匹林|布洛芬|二甲双胍|拜新同|氯吡格雷|氨氯地平|硝苯地平|阿托伐他汀|美托洛尔|华法林|奥美拉唑|优甲乐|钙片|维生素|抗生素|[\u4e00-\u9fff]{1,4}药)$/u;
 const person = /^(我|你|他|她|爸爸|妈妈|爷爷|奶奶|外公|外婆|哥哥|姐姐|弟弟|妹妹|医生|护士)$/;
 const standaloneLocation = /^(外面|里面|楼上|楼下)$/u;
 const firstPersonDesire = /^我(想要|想|要|需要)(.+)$/u;
@@ -593,7 +599,9 @@ export function filterExpressionClarificationCandidates(allowed, candidates) {
   );
   const accepted = new Set();
   for (const candidate of Array.isArray(candidates) ? candidates : []) {
-    if (typeof candidate !== 'string' || candidate.length > 120) continue;
+    if (typeof candidate !== 'string' || Array.from(candidate).length > 120) {
+      continue;
+    }
     const sentence = canonical.get(normalizeExpressionText(candidate));
     if (sentence) accepted.add(sentence);
   }
@@ -609,7 +617,7 @@ const DRINK_QUESTION = /(?:想|要).{0,6}(?:喝|饮|飲)|(?:喝|饮|飲)(?:点|�
 const FOOD_QUESTION = /(?:想|要).{0,6}(?:吃|食)|(?:吃|食)(?:点|些)?(?:什么|啥|乜嘢)/u;
 const GENERIC_DRINK_QUESTION = /(?:喝|饮|飲)(?:点|些)?(?:什么|啥|乜嘢)/u;
 const GENERIC_FOOD_QUESTION = /(?:吃|食)(?:点|些)?(?:什么|啥|乜嘢)/u;
-const MEDICINE_IN_CONTEXT = /药(?!盒)|胶囊/u;
+const MEDICINE_IN_CONTEXT = /药(?!盒)|胶囊|阿司匹林|布洛芬|二甲双胍|拜新同|氯吡格雷/u;
 
 const THIRD_PARTY_RECIPIENT = /(?:给|畀|帮|[拿递送交]到)\s*(?:他|她|别人|其他人|你们|你?(?:父亲|母亲|爸爸|妈妈|爷爷|奶奶|外公|外婆|姐姐|妹妹|哥哥|弟弟|朋友|同事|同学|老师|医生|护士|叔叔|阿姨|儿子|女儿|家人))/u;
 
@@ -735,7 +743,7 @@ export function evaluateClarificationContextEligibility(
 
 // These action cards already express a complete activity. Keep particles,
 // subjects and split verb/object sequences on the existing composition path.
-const completeAction = /^(?:骑自行车|去洗澡|洗澡|喝(?:水|牛奶|茶|果汁)|吃(?:饭|面包|苹果)|洗手|刷牙|穿衣服|上厕所|睡觉|散步|看书|做作业)$/u;
+const completeAction = /^(?:摇高床头|放低床头|骑自行车|去洗澡|洗澡|喝(?:水|温水|热水|冷水|牛奶|茶|果汁)|吃(?:饭|面包|苹果)|洗手|刷牙|穿衣服|上厕所|睡觉|散步|看书|做作业)$/u;
 
 export function buildLocalActionSequence(labels) {
   const stop = labels[0] === '停止';
@@ -778,7 +786,8 @@ export function buildPartnerExpressionChoices(output, findEntry) {
     return {
       localSentence: correction[1] + '，改口：' + correction[2].replace(/[。.]?$/, '。'),
       candidates: [],
-      needsPartnerChoice: true
+      needsPartnerChoice: true,
+      isSelfCorrection: true
     };
   }
   if (labels[0] === '不要' && labels[1] === '不要' && labels.length > 2) {

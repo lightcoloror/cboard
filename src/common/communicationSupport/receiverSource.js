@@ -96,14 +96,15 @@ export function projectReceiverSource(value, names = []) {
     const name = terms.find(term => tail.startsWith(term));
     const drinkVerb =
       !name &&
-      /^[饮飲][水茶](?=$|[\s\p{P}定还還啦咗了嘅咧喎呀啫先再和同食吃返冲沖瞓睡睇去上落坐行攞拎搵俾畀就而依唔冇咪佢我你])/u.exec(
+      /^[饮飲][水茶](?=$|[\s\p{P}吗嗎吧呢啊好前后前後定还還啦咗了嘅咧喎呀啫先再和同食吃返冲沖瞓睡睇去上落坐行攞拎搵俾畀就而依唔冇咪佢我你])/u.exec(
         tail
       )?.[0];
     const cantoneseMatch = !name && !drinkVerb
       ? CANTONESE_SOURCE_ENTRIES.find(([src]) => tail.startsWith(src)) ||
         matchContextualCantoneseReplacement(tail, {
           includeTraditional: true,
-          skipSources: ['饮水', '飲水']
+          skipSources: ['饮水', '飲水'],
+          prevChar: i > 0 ? points[i - 1] : ''
         })
       : null;
     const standaloneMie = !name && !drinkVerb && !cantoneseMatch &&

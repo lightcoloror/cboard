@@ -27,6 +27,85 @@ const SECRET_KV_RE =
   /\b(token|authToken|auth_token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?id|cookie)\s*[:=]\s*[^\s,;'"&}\]]+/gi;
 const HTTP_URL_RE = /https?:\/\/[^\s"'<>()]+/gi;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const CN_ID_CARD_18_RE = /(?<!\d)[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![\dA-Za-z])/g;
+const CN_ID_CARD_FALLBACK_RE = /(?<!\d)\d{17}[Xx](?![\dA-Za-z])/g;
+const SEGMENTED_PHONE_RE = /(?<!\d)(?:\+?86[- ]?)?1[3-9]\d(?:[- ]\d{4}[- ]\d{4}|[- ]\d{8}|[- ]\d{3,4}[- ]\d{3,4})(?!\d)/g;
+const LANDLINE_SEGMENTED_PHONE_RE = /(?<!\d)(?:\+\d{1,3}[- ]?)?\d{3,4}[- ]\d{3,4}[- ]\d{3,4}(?!\d)/g;
+const LABELED_MRN_RE = /(?:病历号|病歷號|住院号|住院號|门诊号|門診號|就诊号|就診號|医保号|醫保號|登记号|登記號|\bmrn|\bmedical[_-]?record(?:[_-]?no|[_-]?id|[_-]?num)?|\bpatient[_-]?id|\bhosp(?:ital)?[_-]?id)\s*[:：=]?\s*[A-Za-z0-9][A-Za-z0-9_-]{3,24}/gi;
+const STANDALONE_MRN_RE = /\b(?:MRN|HOSP|ZY|MZ|BL)[-_]?(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{4,20}\b/gi;
+const LABELED_NAME_RE = /(?:姓名|患者|病人|家属|家屬|联系人|聯繫人|用户名|用戶名|昵称|暱稱|收件人|\b(?:patient|name|caregiver|contact|recipient))\s*[:：=]\s*(?:[A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2}|[^\s,;，。！？()]{1,24})/gi;
+const TITLE_CASE_NAME_PAIR_RE = /\b([A-Z][a-z]{1,18})\s+([A-Z][a-z]{1,18})\b/g;
+const TECHNICAL_TITLE_CASE_WORDS = new Set([
+  'Error',
+  'Exception',
+  'Object',
+  'Array',
+  'String',
+  'Number',
+  'Boolean',
+  'Promise',
+  'Function',
+  'Event',
+  'Window',
+  'Document',
+  'Element',
+  'Node',
+  'React',
+  'Redux',
+  'Script',
+  'Type',
+  'Syntax',
+  'Range',
+  'Reference',
+  'Network',
+  'Fetch',
+  'Abort',
+  'Timeout',
+  'Request',
+  'Response',
+  'Server',
+  'Client',
+  'Service',
+  'Worker',
+  'Storage',
+  'Quota',
+  'Cache',
+  'Audio',
+  'Speech',
+  'Voice',
+  'Media',
+  'Image',
+  'Canvas',
+  'Web',
+  'Chrome',
+  'Safari',
+  'Firefox',
+  'Edge',
+  'Android',
+  'Windows',
+  'Linux',
+  'Unknown',
+  'Cannot',
+  'Failed',
+  'Invalid',
+  'Missing',
+  'Unexpected',
+  'Unhandled',
+  'Illegal',
+  'Internal',
+  'Not',
+  'Bad',
+  'Too',
+  'Gateway',
+  'Content',
+  'User',
+  'Agent',
+  'Render',
+  'After',
+  'Sample',
+  'Rejection',
+  'Local'
+]);
 const LONG_QUOTED_RE = /(["'])(?:\\.|(?!\1)[^\\\r\n]){24,}\1/g;
 const CJK_RUN_RE = /[\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]+/g;
 const LONG_DIGITS_RE = /\b\d{7,}\b/g;
@@ -140,6 +219,19 @@ export function sanitizeErrorText(rawValue, maxLen = MAX_MESSAGE_LEN) {
     .replace(SECRET_KV_RE, '$1=[REDACTED]')
     .replace(HTTP_URL_RE, match => stripUrlQueryAndHash(match))
     .replace(EMAIL_RE, '[REDACTED_EMAIL]')
+    .replace(CN_ID_CARD_18_RE, '[REDACTED_ID]')
+    .replace(CN_ID_CARD_FALLBACK_RE, '[REDACTED_ID]')
+    .replace(SEGMENTED_PHONE_RE, '[REDACTED_PHONE]')
+    .replace(LANDLINE_SEGMENTED_PHONE_RE, '[REDACTED_PHONE]')
+    .replace(LABELED_MRN_RE, '[REDACTED_MRN]')
+    .replace(STANDALONE_MRN_RE, '[REDACTED_MRN]')
+    .replace(LABELED_NAME_RE, '[REDACTED_NAME]')
+    .replace(TITLE_CASE_NAME_PAIR_RE, (match, first, second) =>
+      TECHNICAL_TITLE_CASE_WORDS.has(first) ||
+      TECHNICAL_TITLE_CASE_WORDS.has(second)
+        ? match
+        : '[REDACTED_NAME]'
+    )
     .replace(WIN_USER_PATH_RE, '[REDACTED_PATH]')
     .replace(POSIX_USER_PATH_RE, '[REDACTED_PATH]')
     .replace(LONG_QUOTED_RE, '"[REDACTED_TEXT]"')
@@ -149,8 +241,9 @@ export function sanitizeErrorText(rawValue, maxLen = MAX_MESSAGE_LEN) {
     .replace(/\s+/g, ' ')
     .trim();
 
-  if (text.length > maxLen) {
-    return `${text.slice(0, Math.max(0, maxLen - 1))}…`;
+  const chars = Array.from(text);
+  if (chars.length > maxLen) {
+    return `${chars.slice(0, Math.max(0, maxLen - 1)).join('')}…`;
   }
   return text;
 }
@@ -171,14 +264,38 @@ function sanitizeErrorType(rawType) {
   return (safe || 'Error').slice(0, 48);
 }
 
+function sanitizeAppVersionIdentifier(rawValue) {
+  const cleaned = String(rawValue || '')
+    .trim()
+    .replace(/@+/g, '-')
+    .replace(/[^0-9A-Za-z._-]/g, '')
+    .slice(0, 48);
+  return cleaned || 'unknown-local';
+}
+
+export function resolveClientErrorChannel() {
+  try {
+    const release = resolveReleaseChannel();
+    return release?.channel === 'beta' ? 'beta' : 'web';
+  } catch (_) {
+    return 'web';
+  }
+}
+
 export function getAppBuildIdentifier() {
   try {
     const release = resolveReleaseChannel();
-    const channel = release?.channel || 'stable';
-    const commit = release?.commit ? release.commit.slice(0, 7) : 'local';
-    return `${channel}@${commit}`;
+    const channel =
+      String(release?.channel || 'stable').replace(/[^0-9A-Za-z._-]/g, '') ||
+      'stable';
+    const commit = release?.commit
+      ? String(release.commit)
+          .replace(/[^0-9A-Za-z._-]/g, '')
+          .slice(0, 7)
+      : 'local';
+    return sanitizeAppVersionIdentifier(`${channel}-${commit || 'local'}`);
   } catch (_) {
-    return 'unknown@local';
+    return 'unknown-local';
   }
 }
 
@@ -243,15 +360,28 @@ export function buildSanitizedErrorEntry({
     'Unknown client error';
   const rawStack = stack || errObj?.stack || componentStack || '';
 
+  const channel = resolveClientErrorChannel();
+  const device = getDeviceSummary(win);
+  const safeSource = sanitizeErrorType(source);
+  const safeErrorType = sanitizeErrorType(rawType);
+  const platform = sanitizeErrorText(
+    `${device.os} ${device.browser}`.trim(),
+    64
+  );
+
   return {
     timestamp: String(timestamp),
+    channel,
     appVersion: getAppBuildIdentifier(),
     route: sanitizeRoutePath(route),
-    source: sanitizeErrorType(source),
-    errorType: sanitizeErrorType(rawType),
+    source: safeSource,
+    errorType: safeErrorType,
+    errorName: safeErrorType,
+    errorCode: safeSource,
     message: sanitizeErrorText(rawMessage, MAX_MESSAGE_LEN),
     stack: sanitizeStack(rawStack),
-    device: getDeviceSummary(win)
+    platform,
+    device
   };
 }
 
@@ -268,12 +398,21 @@ export function readClientErrorLogs(storageOverride) {
       .slice(-MAX_CLIENT_ERROR_LOGS)
       .map(item => ({
         timestamp: String(item.timestamp || ''),
-        appVersion: sanitizeErrorText(item.appVersion || '', 48),
+        channel:
+          item.channel === 'beta' ||
+          item.channel === 'weapp' ||
+          item.channel === 'web'
+            ? item.channel
+            : resolveClientErrorChannel(),
+        appVersion: sanitizeAppVersionIdentifier(item.appVersion || ''),
         route: sanitizeRoutePath(item.route || '/'),
         source: sanitizeErrorType(item.source || 'runtime'),
-        errorType: sanitizeErrorType(item.errorType || 'Error'),
+        errorType: sanitizeErrorType(item.errorType || item.errorName || 'Error'),
+        errorName: sanitizeErrorType(item.errorName || item.errorType || 'Error'),
+        errorCode: sanitizeErrorType(item.errorCode || item.source || 'runtime'),
         message: sanitizeErrorText(item.message || '', MAX_MESSAGE_LEN),
         stack: sanitizeStack(item.stack || ''),
+        platform: sanitizeErrorText(item.platform || '', 64),
         device:
           item.device && typeof item.device === 'object'
             ? {
@@ -389,6 +528,30 @@ export function sendAnonymousErrorReport(
   }
 
   const endpoint = resolveClientErrorsEndpoint(apiUrl);
+  const wirePayload = {
+    channel:
+      entry.channel === 'beta' ||
+      entry.channel === 'weapp' ||
+      entry.channel === 'web'
+        ? entry.channel
+        : resolveClientErrorChannel(),
+    appVersion: sanitizeAppVersionIdentifier(
+      entry.appVersion || getAppBuildIdentifier()
+    ),
+    route: sanitizeRoutePath(entry.route),
+    errorName: sanitizeErrorType(entry.errorName || entry.errorType || 'Error'),
+    errorCode: sanitizeErrorType(entry.errorCode || entry.source || 'runtime'),
+    message: sanitizeErrorText(entry.message, MAX_MESSAGE_LEN),
+    stack: sanitizeStack(entry.stack),
+    platform: sanitizeErrorText(
+      entry.platform ||
+        (entry.device
+          ? `${entry.device.os || 'unknown'} ${entry.device.browser || 'unknown'}`
+          : ''),
+      64
+    ),
+    timestamp: String(entry.timestamp || new Date(ts).toISOString())
+  };
   try {
     return Promise.resolve(
       fetchImpl(endpoint, {
@@ -396,7 +559,7 @@ export function sendAnonymousErrorReport(
         headers: { 'Content-Type': 'application/json' },
         credentials: 'omit',
         keepalive: true,
-        body: JSON.stringify(entry)
+        body: JSON.stringify(wirePayload)
       })
     )
       .then(res => ({ sent: Boolean(res && res.ok !== false) }))

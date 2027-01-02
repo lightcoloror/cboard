@@ -558,6 +558,11 @@ export function evaluateClarificationHighlightSignal(
     (COMPLETE_NEGATED_VERB_RE.test(labels[1]) ||
       isClarificationPredicateOrStateLabel(labels[2]) ||
       /^(?:要|想|想要|需要|能|可以|会|敢|去|来|在|有|是)$/u.test(labels[2]));
+  const doubleNegation =
+    negIndices.length >= 2 &&
+    negIndices.some(
+      (idx, pos) => pos > 0 && labels[idx] !== labels[negIndices[pos - 1]]
+    );
   const sandwichedNeg =
     hasNegCard &&
     labels.length >= 3 &&
@@ -569,6 +574,7 @@ export function evaluateClarificationHighlightSignal(
   if (
     candidateDroppedNeg ||
     (hasNegCard && hasDesireCard && labels.some(l => l === '不要')) ||
+    doubleNegation ||
     sandwichedNeg
   ) {
     return {

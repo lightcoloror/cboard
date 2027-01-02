@@ -3,13 +3,16 @@
 export const RESEGMENT_CONTRACT_VERSION = 2;
 export const MAX_RESEGMENT_SOURCE_LENGTH = 120;
 
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+const ZERO_WIDTH_AND_INVISIBLE_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD]/g;
+
 export function validateResegmentSource(text) {
-  return (
-    typeof text === 'string' &&
-    Boolean(text.trim()) &&
-    !text.includes('\u0000') &&
-    Array.from(text).length <= MAX_RESEGMENT_SOURCE_LENGTH
-  );
+  if (typeof text !== 'string') return false;
+  if (CONTROL_CHAR_RE.test(text)) return false;
+  const visible = text.replace(ZERO_WIDTH_AND_INVISIBLE_RE, '').trim();
+  if (!visible) return false;
+  return Array.from(text).length <= MAX_RESEGMENT_SOURCE_LENGTH;
 }
 
 // Token lists are ordered occurrences, never sets. Invalid/oversized values
@@ -24,6 +27,7 @@ export function readResegmentTokens(value) {
       token =>
         typeof token !== 'string' ||
         !token.length ||
+        CONTROL_CHAR_RE.test(token) ||
         Array.from(token).length > MAX_RESEGMENT_SOURCE_LENGTH
     )
   ) {

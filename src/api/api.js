@@ -34,8 +34,11 @@ import {
   MAX_CLARIFICATION_CONTEXT_SENTENCES,
   MAX_RECOMMEND_CANDIDATE_TILES,
   MAX_RECOMMEND_RETURN_TILES,
+  isSafeRecommendTileId,
+  isSafeRecommendTileLabel,
   raceWithCommunicationRequestTimeout,
-  resolveCommunicationRequestTimeout
+  resolveCommunicationRequestTimeout,
+  truncateCodePoints
 } from '../common/communicationSupport/communicationAi';
 import {
   buildCommunicationSavedPhraseSyncPayload,
@@ -1075,17 +1078,28 @@ class API {
     const selectedTileIds = Array.from(
       new Set(
         (Array.isArray(request?.selectedTileIds) ? request.selectedTileIds : [])
-          .map(id => String(id || '').trim().slice(0, 64))
+          .filter(isSafeRecommendTileId)
+          .map(id => truncateCodePoints(String(id || '').trim(), 64))
           .filter(Boolean)
       )
     ).slice(0, 12);
     const selectedTileIdSet = new Set(selectedTileIds);
     const candidates = (Array.isArray(request?.candidates) ? request.candidates : [])
+      .filter(
+        item =>
+          isSafeRecommendTileId(item?.id) &&
+          isSafeRecommendTileLabel(item?.label)
+      )
       .map(item => ({
-        id: String(item?.id || '').trim().slice(0, 64),
-        label: String(item?.label || '').trim().replace(/\s+/g, ' ').slice(0, 24),
+        id: truncateCodePoints(String(item?.id || '').trim(), 64),
+        label: truncateCodePoints(
+          String(item?.label || '')
+            .trim()
+            .replace(/\s+/g, ' '),
+          24
+        ),
         ...(typeof item?.role === 'string' && item.role.trim()
-          ? { role: item.role.trim().slice(0, 24) }
+          ? { role: truncateCodePoints(item.role.trim(), 24) }
           : {})
       }))
       .filter(item => item.id && item.label && !selectedTileIdSet.has(item.id))
@@ -1142,7 +1156,15 @@ class API {
         ? request.selectedLabels
         : []
       )
-        .map(label => String(label || '').trim().replace(/\s+/g, ' ').slice(0, 24))
+        .filter(isSafeRecommendTileLabel)
+        .map(label =>
+          truncateCodePoints(
+            String(label || '')
+              .trim()
+              .replace(/\s+/g, ' '),
+            24
+          )
+        )
         .filter(Boolean)
         .slice(0, 12),
       selectedTileIds,
