@@ -15,6 +15,8 @@ import ClearIcon from '@material-ui/icons/Clear';
 import AppsIcon from '@material-ui/icons/Apps';
 import SwapHorizIcon from '@material-ui/icons/SwapHoriz';
 import FilterCenterFocusIcon from '@material-ui/icons/FilterCenterFocus';
+import ImageIcon from '@material-ui/icons/Image';
+import WechatExportDialog from './WechatExportDialog.component';
 import {
   createReceiverSharePermission,
   getReceiverShareImageKind,
@@ -207,6 +209,7 @@ export default function ReceiverDisplay({
   const [sharePreview, setSharePreview] = useState(null);
   const [privateSelections, setPrivateSelections] = useState([]);
   const [shareNotice, setShareNotice] = useState('');
+  const [showWechatExport, setShowWechatExport] = useState(false);
   const [speechFailed, setSpeechFailed] = useState(false);
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [animatedOrder, setAnimatedOrder] = useState([]);
@@ -384,6 +387,7 @@ export default function ReceiverDisplay({
       setPrivateSelections([]);
       setIsSharing(false);
       setShareNotice('');
+      setShowWechatExport(false);
       return () => {
         closedRef.current = true;
         if (open && onStop) onStop();
@@ -903,6 +907,24 @@ export default function ReceiverDisplay({
               </ul>
             </details>
           )}
+          {!repairMode && displayMode !== 'single' && items.length > 0 && !answer?.rejected && (
+            <div className="CommunicationSupportPanel__displayWechatExport">
+              <button
+                type="button"
+                className="CommunicationSupportPanel__wechatExportBtn"
+                onClick={() => setShowWechatExport(true)}
+              >
+                <ImageIcon aria-hidden="true" fontSize="small" />
+                <span>导出微信图</span>
+              </button>
+            </div>
+          )}
+          <WechatExportDialog
+            open={showWechatExport}
+            onClose={() => setShowWechatExport(false)}
+            items={items}
+            speechText={speechText}
+          />
           {!hideShare && !repairMode && displayMode !== 'single' && onShare && !answer?.rejected && (
             <section className="CommunicationSupportPanel__displayShare">
               <PatientActionButton

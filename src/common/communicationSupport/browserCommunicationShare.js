@@ -1,11 +1,15 @@
 import {
+  RECEIVER_WECHAT_EXPORT_MODES,
   buildExpressionSharePayload,
   buildReceiverShareDocument,
   buildReceiverShareLayout,
-  renderReceiverShareLayout
+  buildReceiverWechatExportLayout,
+  renderReceiverShareLayout,
+  renderReceiverWechatExportLayout
 } from './communicationShare';
 import {
   claimReceiverSharePermission,
+  getReceiverShareImageKind,
   projectReceiverShareItems
 } from './receiverSharePrivacy';
 
@@ -81,6 +85,285 @@ function createBrowserFile(blob, fileName) {
   return typeof File === 'function'
     ? new File([blob], fileName, { type: 'image/png' })
     : null;
+}
+
+function isSameOriginOrLocalUrl(source) {
+  const value = String(source || '').trim();
+  if (!value) return false;
+  if (/^(?:data:image\/|blob:|\/(?!\/))/i.test(value)) return true;
+  if (typeof window !== 'undefined' && window.location && window.location.origin) {
+    try {
+      return new URL(value, window.location.href).origin === window.location.origin;
+    } catch (_) {
+      return false;
+    }
+  }
+  return false;
+}
+
+function captureVideoFirstFrame(videoSource, documentRef, isCurrent = () => true) {
+  return new Promise((resolve, reject) => {
+    if (!documentRef || typeof documentRef.createElement !== 'function') {
+      reject(new Error('Document unavailable for video frame capture'));
+      return;
+    }
+    const video = documentRef.createElement('video');
+    let settled = false;
+    const cleanup = () => {
+      clearTimeout(timer);
+      video.onloadeddata = null;
+      video.onseeked = null;
+      video.onerror = null;
+      try {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      } catch (_) {
+        // Ignore cleanup failures
+      }
+    };
+    const finish = (err, drawable) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (err || !isCurrent()) reject(err || new Error('cancelled'));
+      else resolve(drawable);
+    };
+    const timer = setTimeout(() => finish(new Error('Video frame timeout')), 6000);
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    if (!isSameOriginOrLocalUrl(videoSource)) {
+      video.crossOrigin = 'anonymous';
+    }
+    const drawFrame = () => {
+      try {
+        const w = Number(video.videoWidth);
+        const h = Number(video.videoHeight);
+        if (!(w > 0) || !(h > 0)) {
+          finish(new Error('Video frame empty'));
+          return;
+        }
+        const frameCanvas = documentRef.createElement('canvas');
+        frameCanvas.width = w;
+        frameCanvas.height = h;
+        const frameCtx = frameCanvas.getContext('2d');
+        if (!frameCtx) {
+          finish(new Error('Video canvas unavailable'));
+          return;
+        }
+        frameCtx.drawImage(video, 0, 0, w, h);
+        // Probe taint immediately before handing back
+        if (typeof frameCtx.getImageData === 'function') {
+          frameCtx.getImageData(0, 0, 1, 1);
+        }
+        finish(null, frameCanvas);
+      } catch (error) {
+        finish(error);
+      }
+    };
+    video.onloadeddata = () => {
+      try {
+        if (Number(video.currentTime) === 0) drawFrame();
+        else {
+          video.onseeked = drawFrame;
+          video.currentTime = 0;
+        }
+      } catch (_) {
+        drawFrame();
+      }
+    };
+    video.onerror = err => finish(err || new Error('Video load failed'));
+    video.src = videoSource;
+  });
+}
+
+async function loadSafeExportMedia(block, dependencies = {}) {
+  const isCurrent = dependencies.isCurrent || (() => true);
+  const loadImage = dependencies.loadImage || loadBrowserImage;
+  const documentRef =
+    dependencies.documentRef ||
+    (typeof document === 'undefined' ? null : document);
+  const urlRef =
+    dependencies.urlRef || (typeof URL === 'undefined' ? null : URL);
+  const fetchRef =
+    dependencies.fetchRef || (typeof fetch === 'function' ? fetch : null);
+
+  if (block.source) {
+    if (isSameOriginOrLocalUrl(block.source)) {
+      return loadImage(block.source, isCurrent);
+    }
+    try {
+      return await loadImage(block.source, isCurrent);
+    } catch (_) {
+      if (fetchRef && urlRef && typeof urlRef.createObjectURL === 'function') {
+        let objectUrl = null;
+        try {
+          const response = await fetchRef(block.source, { mode: 'cors' });
+          if (!response || !response.ok) throw new Error('Image fetch failed');
+          const blob = await response.blob();
+          objectUrl = urlRef.createObjectURL(blob);
+          return await loadImage(objectUrl, isCurrent);
+        } finally {
+          if (objectUrl && typeof urlRef.revokeObjectURL === 'function') {
+            urlRef.revokeObjectURL(objectUrl);
+          }
+        }
+      }
+      throw new Error('Cross-origin image unavailable');
+    }
+  }
+
+  if (block.isAnimated && block.videoSource) {
+    return captureVideoFirstFrame(block.videoSource, documentRef, isCurrent);
+  }
+  return null;
+}
+
+export function projectWechatExportItems(items, { includePrivate = false } = {}) {
+  if (!Array.isArray(items)) return [];
+  return items.map(item => {
+    if (!item || typeof item !== 'object') return item;
+    const kind = getReceiverShareImageKind(item);
+    if (kind === 'private' && !includePrivate) {
+      return {
+        id: item.id,
+        label: item.label,
+        image: '',
+        textOnly: true
+      };
+    }
+    return item;
+  });
+}
+
+export async function renderReceiverWechatPngBlob(items, options = {}) {
+  const {
+    speechText = '',
+    title = '图语家 · 微信图卡',
+    mode = RECEIVER_WECHAT_EXPORT_MODES.grid,
+    includePrivate = false,
+    isCurrent = () => true,
+    dependencies = {}
+  } = options;
+  const documentRef =
+    dependencies.documentRef ||
+    (typeof document === 'undefined' ? null : document);
+  const createCanvas =
+    dependencies.createCanvas ||
+    (() => documentRef && documentRef.createElement('canvas'));
+  const canvasToBlob = dependencies.canvasToBlob || browserCanvasToBlob;
+  const loadMedia =
+    dependencies.loadMedia ||
+    (block => loadSafeExportMedia(block, { ...dependencies, isCurrent }));
+
+  const safeItems = projectWechatExportItems(items, { includePrivate });
+  const doc = buildReceiverShareDocument(safeItems, { title, speechText });
+  const layout = buildReceiverWechatExportLayout(doc, { mode });
+  if (!layout) {
+    return { ok: false, message: '请先生成图卡后再导出。' };
+  }
+
+  const canvas = createCanvas();
+  if (!canvas) {
+    return { ok: false, message: '当前浏览器不支持生成导出图片。' };
+  }
+  canvas.width = layout.width;
+  canvas.height = layout.height;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    return { ok: false, message: '无法创建画布，请重试。' };
+  }
+
+  const renderResult = await renderReceiverWechatExportLayout(
+    context,
+    layout,
+    async block => {
+      if (!isCurrent()) throw new Error('cancelled');
+      const drawable = await loadMedia(block);
+      if (!isCurrent()) throw new Error('cancelled');
+      return drawable;
+    }
+  );
+  if (!isCurrent()) {
+    return { ok: false, cancelled: true, message: '已取消导出。' };
+  }
+
+  let blob;
+  try {
+    blob = await canvasToBlob(canvas);
+  } catch (error) {
+    const isTainted =
+      error &&
+      (error.name === 'SecurityError' ||
+        /tainted|cross-origin/i.test(String(error.message || '')));
+    return {
+      ok: false,
+      message: isTainted
+        ? '部分外部图片受跨域限制，未能导出，请重试。'
+        : '图片生成失败，请重试。'
+    };
+  }
+
+  return {
+    ok: true,
+    blob,
+    width: layout.width,
+    height: layout.height,
+    mode: layout.mode,
+    columns: layout.columns,
+    itemCount: layout.itemCount,
+    loadedImageCount: renderResult.loadedImageCount,
+    fallbackTextCount: renderResult.fallbackTextCount,
+    fileName:
+      layout.mode === RECEIVER_WECHAT_EXPORT_MODES.vertical
+        ? '图语家-单列大字竖图.png'
+        : '图语家-自适应宫格.png'
+  };
+}
+
+export async function shareOrDownloadWechatBlob(
+  blob,
+  fileName,
+  { destination = 'download', navigatorRef, documentRef, urlRef } = {}
+) {
+  const nav =
+    navigatorRef || (typeof navigator === 'undefined' ? null : navigator);
+  const doc =
+    documentRef || (typeof document === 'undefined' ? null : document);
+  const url = urlRef || (typeof URL === 'undefined' ? null : URL);
+
+  if (destination === 'share') {
+    const file = createBrowserFile(blob, fileName);
+    const canShareFile = Boolean(
+      file &&
+        nav &&
+        typeof nav.share === 'function' &&
+        typeof nav.canShare === 'function' &&
+        nav.canShare({ files: [file] })
+    );
+    if (canShareFile) {
+      try {
+        await nav.share({ title: '图语家沟通图卡', files: [file] });
+        return { ok: true, mode: 'shared', message: '已打开分享面板。' };
+      } catch (error) {
+        if (isShareCancellation(error)) {
+          return { ok: false, cancelled: true, message: '已取消分享。' };
+        }
+      }
+    }
+    return {
+      ok: false,
+      message: '当前浏览器不支持直接分享图片，请点击「下载 PNG」或长按预览图保存。'
+    };
+  }
+
+  try {
+    downloadBrowserBlob(blob, fileName, doc, url);
+    return { ok: true, mode: 'downloaded', message: '已发起 PNG 下载。' };
+  } catch (_) {
+    return { ok: false, message: '下载失败，请长按预览图保存。' };
+  }
 }
 
 export function createBrowserCommunicationSharePort(dependencies = {}) {

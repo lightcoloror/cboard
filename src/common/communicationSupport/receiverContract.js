@@ -22,7 +22,7 @@ export function isReceiverPunctuation(token) {
   );
 }
 
-const GRAMMATICAL_FUNCTION_WORDS = /^(在|把|我把|着|吗|呢|了|的|地|得|一点|有点|吧|啊|呀)$/u;
+const GRAMMATICAL_FUNCTION_WORDS = /^(在|把|我把|着|吗|呢|了|的|地|得|一点|有点|吧|啊|呀|嘅|啦|咧|喎|啫)$/u;
 export function isGrammaticalFunctionWord(token) {
   return GRAMMATICAL_FUNCTION_WORDS.test(String(token || '').trim());
 }

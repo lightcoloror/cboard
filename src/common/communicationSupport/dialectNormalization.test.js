@@ -1,11 +1,13 @@
 import {
+  CANTONESE_LOCAL_REPLACEMENTS,
   buildDialectNormalizationRequest,
   buildLocalDialectNormalization,
   hasLocalDialectNormalization,
   normalizeCommunicationDialect,
   normalizeDialectNormalizationResponse,
   normalizeDialectText,
-  simplifyTraditionalChineseText
+  simplifyTraditionalChineseText,
+  stripCantoneseTrailingParticles
 } from './dialectNormalization';
 import { buildReceiverLoopState } from './receiverPipeline';
 import defaultBoards from '../../api/boards.json';
@@ -217,5 +219,95 @@ describe('dialect normalization contract', () => {
     ).toBeNull();
     expect(normalizeCommunicationDialect('unknown')).toBeNull();
     expect(normalizeDialectText(' 饮\u0000水\n 食饭 ')).toBe('饮水 食饭');
+  });
+
+  test('covers 150-250+ offline Cantonese care entries, strips trailing particles, and strictly protects negations', () => {
+    const uniqueKeys = new Set(CANTONESE_LOCAL_REPLACEMENTS.map(([src]) => src));
+    expect(uniqueKeys.size).toBeGreaterThanOrEqual(150);
+
+    // Requested household & daily-care mappings
+    expect(buildLocalDialectNormalization('而家饮水食药啦', 'cantonese').normalizedText).toBe(
+      '现在喝水吃药'
+    );
+    expect(buildLocalDialectNormalization('返屋企冲凉瞓觉嘅', 'cantonese').normalizedText).toBe(
+      '回家洗澡睡觉'
+    );
+    expect(buildLocalDialectNormalization('攞嗰啲睇下喎', 'cantonese').normalizedText).toBe(
+      '拿那些看下'
+    );
+    expect(buildLocalDialectNormalization('落床行路呀', 'cantonese').normalizedText).toBe(
+      '下床走路'
+    );
+    expect(buildLocalDialectNormalization('肚饿，想食饭啫', 'cantonese').normalizedText).toBe(
+      '饿，想吃饭'
+    );
+    expect(buildLocalDialectNormalization('边度痛咧？', 'cantonese').normalizedText).toBe(
+      '哪里痛？'
+    );
+    expect(buildLocalDialectNormalization('嗰啲咩？', 'cantonese').normalizedText).toBe(
+      '那些什么？'
+    );
+
+    // Strict negation protection: 唔/冇/咪/唔好/唔想 must NEVER be stripped or dropped
+    const negations = [
+      ['唔好食药啦', '不要吃药'],
+      ['我唔想饮水喎', '我不想喝水'],
+      ['冇肚痛嘅', '没有肚子疼'],
+      ['咪郁，咪走呀', '别动，别走'],
+      ['唔舒服，边度痛？', '不舒服，哪里痛？'],
+      ['唔', '不'],
+      ['冇', '没有']
+    ];
+    negations.forEach(([source, expected]) => {
+      const result = buildLocalDialectNormalization(source, 'cantonese');
+      expect(result.normalizedText).toBe(expected);
+    });
+
+    // Mandarin preservation: 咩咩 (sheep sound), 哎呀, 猫咪 must stay untouched
+    expect(buildLocalDialectNormalization('哎呀', 'cantonese').normalizedText).toBe('哎呀');
+    expect(buildLocalDialectNormalization('猫咪', 'cantonese').normalizedText).toBe('猫咪');
+    expect(buildLocalDialectNormalization('小羊咩咩叫', 'cantonese').normalizedText).toBe(
+      '小羊咩咩叫'
+    );
+    expect(stripCantoneseTrailingParticles('唔啦')).toBe('唔');
+    expect(stripCantoneseTrailingParticles('冇呀')).toBe('冇');
+    expect(stripCantoneseTrailingParticles('咪嘅')).toBe('咪');
+  });
+
+  test('matches pure Cantonese sentences directly in offline receiver pipeline', () => {
+    const cases = [
+      {
+        text: '而家饮水食药',
+        expectedLookupTokens: ['现在', '喝', '水', '吃药']
+      },
+      {
+        text: '唔舒服边度痛',
+        expectedLookupTokens: ['不舒服', '哪里', '痛']
+      },
+      {
+        text: '而家饮水啦',
+        expectedLookupTokens: ['现在', '喝', '水'],
+        expectNoMissing: true
+      }
+    ];
+
+    cases.forEach(({ text, expectedLookupTokens, expectNoMissing }) => {
+      const state = buildReceiverLoopState(text, defaultBoards.advanced, {
+        intl: zhIntl
+      });
+      const lookupTokens = state.reviewItems.map(
+        item => item.lookupToken || item.token
+      );
+      expectedLookupTokens.forEach(token => {
+        expect(lookupTokens).toContain(token);
+      });
+      const matchedImageItems = state.reviewItems.filter(
+        item => item.tile && !item.tile.textOnly && item.tile.tile?.image
+      );
+      expect(matchedImageItems.length).toBeGreaterThanOrEqual(2);
+      if (expectNoMissing) {
+        expect(state.missingTokens).toEqual([]);
+      }
+    });
   });
 });

@@ -101,6 +101,7 @@ import {
 } from '../../../common/communicationSupport/receiverSharePrivacy';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ReceiverDisplay from './ReceiverDisplay.component';
+import WechatExportDialog from './WechatExportDialog.component';
 import MissingTokenQueue from './MissingTokenQueue.component';
 import { getPictureDestinationOptions } from '../../../common/communicationSupport/pictureDestination';
 import { resolveCommunicationBoardName as resolveDestinationName } from '../../../common/communicationSupport/resolvers';
@@ -991,6 +992,7 @@ export default function ReceiverLoopPanel({
   const [carePrivateSelections, setCarePrivateSelections] = useState([]);
   const [isCareSharing, setIsCareSharing] = useState(false);
   const [careShareNotice, setCareShareNotice] = useState('');
+  const [showWechatExport, setShowWechatExport] = useState(false);
   const careShareGenRef = useRef(0);
   const careSharePendingRef = useRef(false);
   const inputComposingRef = useRef(false);
@@ -2630,8 +2632,10 @@ export default function ReceiverLoopPanel({
       scope === getCommunicationStorageScopeKey();
     const timeoutMs = resolveCommunicationRequestTimeout(
       aiRequestTimeoutMs,
-      DEFAULT_COMMUNICATION_AI_TIMEOUT_MS
+      COMMUNICATION_AI_SOFT_TIMEOUT_MS
     );
+    const abortController =
+      typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false;
     dialectGenerationRef.current = generation;
     setIsDialectNormalizing(true);
@@ -2647,10 +2651,19 @@ export default function ReceiverLoopPanel({
       try {
         result = normalizeDialectNormalizationResponse(
           await raceWithCommunicationRequestTimeout(
-            onNormalizeDialectText(request, { isCurrent, timeout: timeoutMs }),
+            onNormalizeDialectText(request, {
+              isCurrent,
+              timeout: timeoutMs,
+              ...(abortController ? { signal: abortController.signal } : {})
+            }),
             timeoutMs,
             {
               onTimeout: () => {
+                try {
+                  abortController?.abort();
+                } catch (_) {
+                  // Ignore abort cleanup failures on timeout.
+                }
                 if (dialectGenerationRef.current === generation) {
                   timedOut = true;
                   dialectGenerationRef.current += 1;
@@ -4412,7 +4425,23 @@ export default function ReceiverLoopPanel({
                       <span>一起澄清</span>
                     </button>
                   )}
+                  {receiveOutputPreview.length > 0 && (
+                    <button
+                      type="button"
+                      className="CommunicationSupportPanel__wechatExportBtn"
+                      onClick={() => setShowWechatExport(true)}
+                    >
+                      <ImageIcon aria-hidden="true" fontSize="small" />
+                      <span>导出微信图</span>
+                    </button>
+                  )}
                 </div>
+                <WechatExportDialog
+                  open={showWechatExport}
+                  onClose={() => setShowWechatExport(false)}
+                  items={receiveOutputPreview}
+                  speechText={inputText}
+                />
               </>
             )}
             <details key={inputText} open={repairTargets ? true : undefined}>

@@ -1,4 +1,8 @@
-import { simplifyTraditionalChineseText } from './dialectNormalization';
+import {
+  CANTONESE_LOCAL_REPLACEMENTS,
+  CANTONESE_PRE_SIMPLIFY_REPLACEMENTS,
+  simplifyTraditionalChineseText
+} from './dialectNormalization';
 
 export const drinkChoice = /^(?:你)?(?:想|要)?[喝饮飲]([水茶])(?:还是|還是|定[係系]?)(?:[喝饮飲])?([水茶])[？?]?$/u;
 const toiletQuestion = /^(?:你)?(?:(?:去|上)厕所吗|(?:是不是|係唔係|系唔系)(?:去|上)厕所)[？?]?$/u;
@@ -55,6 +59,28 @@ export function receiverStructuralToken(text, token, start) {
   }
 }
 
+const CANTONESE_SOURCE_ENTRIES = (() => {
+  const map = new Map();
+  CANTONESE_LOCAL_REPLACEMENTS.forEach(([src, dst]) => {
+    // Skip Mandarin-only helper rewrites and preserve contextual 饮水/饮茶 handling below (e.g. keep 饮水机 intact).
+    if (
+      src === '饮水' ||
+      src === '饮茶' ||
+      src === '洗澡同睡觉' ||
+      src === '吃药同喝水' ||
+      src === dst
+    ) {
+      return;
+    }
+    map.set(src, dst);
+  });
+  CANTONESE_PRE_SIMPLIFY_REPLACEMENTS.forEach(([src, dst]) => {
+    if (src === '飲水' || src === '飲茶') return;
+    map.set(src, dst);
+  });
+  return Array.from(map.entries()).sort((a, b) => b[0].length - a[0].length);
+})();
+
 // Each replacement maps to its original Unicode positions. An expanded word
 // can only be matched as a whole, so no row can claim a partial source span.
 export function projectReceiverSource(value, names = []) {
@@ -67,12 +93,27 @@ export function projectReceiverSource(value, names = []) {
   for (let i = 0; i < points.length;) {
     const tail = points.slice(i).join('');
     const name = terms.find(term => tail.startsWith(term));
-    const word = name || /^(?:係唔係|系唔系|唔係|唔系|唔要|唔想|唔舒服|唔好意思|去[厕廁]所|凍水|冻水)/u.exec(tail)?.[0] ||
-      (isDrinkQuestion && /^定[係系]?/u.exec(tail)?.[0]) || points[i];
+    const drinkVerb =
+      !name &&
+      /^[饮飲][水茶](?=$|[\s\p{P}定还還啦咗了嘅咧喎呀啫先再和同食吃返冲沖瞓睡睇去上落坐行攞拎搵俾畀就而依唔冇咪佢我你])/u.exec(
+        tail
+      )?.[0];
+    const cantoneseMatch = !name && !drinkVerb
+      ? CANTONESE_SOURCE_ENTRIES.find(([src]) => tail.startsWith(src))
+      : null;
+    const standaloneMie = !name && !drinkVerb && !cantoneseMatch &&
+      points[i] === '咩' && points[i - 1] !== '咩' && points[i + 1] !== '咩';
+    const word = name ||
+      (drinkVerb ? points[i] : null) ||
+      (cantoneseMatch ? cantoneseMatch[0] : null) ||
+      (isDrinkQuestion && /^定[係系]?/u.exec(tail)?.[0]) ||
+      points[i];
     let normalized = word;
     if (!name) {
       if (isDrinkQuestion && /^定[係系]?$/u.test(word)) normalized = '还是';
-      else if (/^[饮飲][水茶](?=$|[\s\p{P}定还還啦咗了先再和同])/u.test(tail)) normalized = '喝';
+      else if (drinkVerb) normalized = '喝';
+      else if (cantoneseMatch) normalized = cantoneseMatch[1];
+      else if (standaloneMie) normalized = '什么';
       else normalized = aliases.get(word) || simplifyTraditionalChineseText(word);
     }
     const size = Array.from(word).length;

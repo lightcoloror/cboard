@@ -1,4 +1,8 @@
-import { createBrowserCommunicationSharePort } from './browserCommunicationShare';
+import {
+  createBrowserCommunicationSharePort,
+  projectWechatExportItems,
+  renderReceiverWechatPngBlob
+} from './browserCommunicationShare';
 
 function createCanvas() {
   const context = {
@@ -114,5 +118,60 @@ describe('browser communication share port', () => {
       message: '已取消分享。'
     });
     expect(downloadBlob).not.toHaveBeenCalled();
+  });
+
+  test('exports WeChat PNG blob, hides private photos unless opted in, and catches canvas taint errors', async () => {
+    const privateItem = {
+      id: 'device_private_1',
+      label: '家人',
+      image: 'blob:http://localhost/private-1',
+      source: 'device-private'
+    };
+    const publicItem = {
+      id: 'water',
+      label: '水',
+      image: '/symbols/water.svg'
+    };
+
+    expect(projectWechatExportItems([privateItem, publicItem])[0]).toMatchObject({
+      image: '',
+      textOnly: true
+    });
+    expect(
+      projectWechatExportItems([privateItem, publicItem], { includePrivate: true })[0].image
+    ).toBe('blob:http://localhost/private-1');
+
+    const canvas = createCanvas();
+    const okResult = await renderReceiverWechatPngBlob([publicItem, privateItem], {
+      speechText: '而家饮水',
+      mode: 'grid',
+      dependencies: {
+        createCanvas: () => canvas,
+        loadMedia: () => Promise.resolve({ width: 120, height: 120 }),
+        canvasToBlob: () => Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+      }
+    });
+    expect(okResult).toMatchObject({
+      ok: true,
+      mode: 'grid',
+      columns: 2,
+      loadedImageCount: 1,
+      fallbackTextCount: 1,
+      fileName: '图语家-自适应宫格.png'
+    });
+
+    const taintedError = Object.assign(new Error('Tainted canvases may not be exported'), {
+      name: 'SecurityError'
+    });
+    const taintedResult = await renderReceiverWechatPngBlob([publicItem], {
+      speechText: '饮水',
+      dependencies: {
+        createCanvas: () => createCanvas(),
+        loadMedia: () => Promise.resolve({ width: 120, height: 120 }),
+        canvasToBlob: () => Promise.reject(taintedError)
+      }
+    });
+    expect(taintedResult.ok).toBe(false);
+    expect(taintedResult.message).toContain('跨域限制');
   });
 });

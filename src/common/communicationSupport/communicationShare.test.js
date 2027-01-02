@@ -1,9 +1,15 @@
 import {
   MAX_RECEIVER_SHARE_ITEMS,
+  RECEIVER_WECHAT_EXPORT_MODES,
   buildExpressionSharePayload,
   buildReceiverShareDocument,
   buildReceiverShareLayout,
-  renderReceiverShareLayout
+  buildReceiverWechatExportLayout,
+  formatCardIndexBadge,
+  getReceiverGridColumns,
+  isAnimatedShareItem,
+  renderReceiverShareLayout,
+  renderReceiverWechatExportLayout
 } from './communicationShare';
 
 const arasaacAttribution = {
@@ -201,5 +207,100 @@ describe('communication sharing core', () => {
     expect(layout.imageBlocks[0].source).toBe(longDataUri);
     expect(document.items[1].image).toBe('');
     expect(layout.imageBlocks[1].source).toBe('');
+  });
+
+  test('computes adaptive WeChat grid columns, circled badges, and animated detection', () => {
+    expect(getReceiverGridColumns(1)).toBe(1);
+    expect(getReceiverGridColumns(2)).toBe(2);
+    expect(getReceiverGridColumns(3)).toBe(3);
+    expect(getReceiverGridColumns(4)).toBe(2);
+    expect(getReceiverGridColumns(5)).toBe(3);
+    expect(getReceiverGridColumns(6)).toBe(3);
+    expect(getReceiverGridColumns(9)).toBe(3);
+    expect(getReceiverGridColumns(12)).toBe(3);
+
+    expect(formatCardIndexBadge(0)).toBe('①');
+    expect(formatCardIndexBadge(1)).toBe('②');
+    expect(formatCardIndexBadge(5)).toBe('⑥');
+    expect(formatCardIndexBadge(20)).toBe('21');
+
+    expect(isAnimatedShareItem({ mediaType: 'video', image: '/a.svg' })).toBe(true);
+    expect(isAnimatedShareItem({ video: '/a.webm', image: '' })).toBe(true);
+    expect(isAnimatedShareItem({ image: '/a.gif' })).toBe(true);
+    expect(isAnimatedShareItem({ image: '/a.svg' })).toBe(false);
+  });
+
+  test('builds adaptive 6-card grid and single-column vertical WeChat export layouts with badges and text fallback', async () => {
+    const items = [
+      { id: '1', label: '现在', image: '/symbols/now.svg' },
+      { id: '2', label: '喝', image: '/symbols/drink.svg', mediaType: 'video', video: '/symbols/drink.webm' },
+      { id: '3', label: '水', image: '/symbols/water.svg' },
+      { id: '4', label: '吃药', image: '/symbols/medicine.svg' },
+      { id: '5', label: '不舒服', image: '', textOnly: true },
+      { id: '6', label: '回家', image: '/symbols/home.svg' }
+    ];
+    const doc = buildReceiverShareDocument(items, { speechText: '而家饮水食药，唔舒服返屋企' });
+
+    const gridLayout = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.grid
+    });
+    expect(gridLayout.mode).toBe('grid');
+    expect(gridLayout.columns).toBe(3);
+    expect(gridLayout.imageBlocks).toHaveLength(6);
+    expect(gridLayout.badgeBlocks.filter(b => b.kind === 'index').map(b => b.text)).toEqual([
+      '①', '②', '③', '④', '⑤', '⑥'
+    ]);
+    expect(gridLayout.badgeBlocks.filter(b => b.kind === 'motion')).toHaveLength(1);
+    // Row 0 shares y; Row 1 sits below Row 0
+    expect(gridLayout.imageBlocks[0].y).toBe(gridLayout.imageBlocks[1].y);
+    expect(gridLayout.imageBlocks[3].y).toBeGreaterThan(gridLayout.imageBlocks[0].y);
+
+    const verticalLayout = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.vertical
+    });
+    expect(verticalLayout.mode).toBe('vertical');
+    expect(verticalLayout.columns).toBe(1);
+    expect(verticalLayout.height).toBeGreaterThan(gridLayout.height);
+    for (let i = 1; i < 6; i += 1) {
+      expect(verticalLayout.imageBlocks[i].y).toBeGreaterThan(
+        verticalLayout.imageBlocks[i - 1].y
+      );
+    }
+
+    const context = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      font: '',
+      textAlign: '',
+      fillRect: jest.fn(),
+      strokeRect: jest.fn(),
+      fillText: jest.fn(),
+      drawImage: jest.fn()
+    };
+    const renderResult = await renderReceiverWechatExportLayout(
+      context,
+      gridLayout,
+      block =>
+        block.source === '/symbols/home.svg'
+          ? Promise.reject(new Error('network fail'))
+          : Promise.resolve({ width: 200, height: 200 })
+    );
+    expect(renderResult).toEqual({
+      loadedImageCount: 4,
+      fallbackTextCount: 2
+    });
+    expect(context.fillText).toHaveBeenCalledWith(
+      '不舒服',
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number)
+    );
+    expect(context.fillText).toHaveBeenCalledWith(
+      '回家',
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number)
+    );
   });
 });
