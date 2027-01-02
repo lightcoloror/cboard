@@ -45,29 +45,38 @@ export function createBrowserExpressionAudio(createAudio = () => new Audio()) {
         };
         finishActive = finish;
         try {
-          // Let existing callers retain a format-specific decoder (CBoard's
-          // Safari OGV path); ordinary Audio factories may ignore the source.
-          audio = createAudio(source, type);
-          audio.onended = () => finish({ ok: true, message: '录音已播报。' });
-          audio.onerror = () =>
-            finish({
-              ok: false,
-              reason: 'playback',
-              message: '录音无法播放。'
-            });
-          audio.src = source;
-          audio.playbackRate = rate;
-          timer = setTimeout(
-            () =>
+          const attachAndPlay = created => {
+            if (done) return;
+            audio = created;
+            audio.onended = () => finish({ ok: true, message: '录音已播报。' });
+            audio.onerror = () =>
               finish({
                 ok: false,
-                reason: 'timeout',
-                message: '录音播报超时。'
-              }),
-            60000
-          );
-          const playing = audio.play();
-          if (playing?.catch) playing.catch(failPlayback);
+                reason: 'playback',
+                message: '录音无法播放。'
+              });
+            audio.src = source;
+            audio.playbackRate = rate;
+            timer = setTimeout(
+              () =>
+                finish({
+                  ok: false,
+                  reason: 'timeout',
+                  message: '录音播报超时。'
+                }),
+              60000
+            );
+            const playing = audio.play();
+            if (playing?.catch) playing.catch(failPlayback);
+          };
+          // Let existing callers retain a format-specific decoder (CBoard's
+          // Safari OGV path); ordinary Audio factories may ignore the source.
+          const created = createAudio(source, type);
+          if (created && typeof created.then === 'function') {
+            created.then(attachAndPlay, failPlayback);
+          } else {
+            attachAndPlay(created);
+          }
         } catch (error) {
           failPlayback(error);
         }

@@ -64,7 +64,9 @@ const retained = {
   'mulberry/tuyujia-b1-only-two-waters.png': ['只喝两杯水', 'only two glasses of water', 'quantity'],
   'mulberry/tuyujia-b1-more-than-two-waters.png': ['不只两杯水', 'more than two glasses of water', 'quantity'],
   'mulberry/tuyujia-b1-only-a-water.png': ['只想喝杯水', 'just want a glass of water', 'quantity'],
-  'tuyujia/dont-want.svg': ['不要', 'do not want', 'core'],
+  'tuyujia/decline.svg': ['不要', 'do not want', 'core'],
+  'tuyujia/find.svg': ['找', 'to find', 'actions'],
+  'tuyujia/fill-up-static.svg': ['装满', 'fill up', 'actions'],
   'tuyujia/clinic/clinic-dont-understand.svg': ['听不懂', 'do not understand', 'repair'],
   'tuyujia/clinic/clinic-turn-over.svg': ['翻身', 'turn over', 'actions'],
   'tuyujia/breathing-difficulty.svg': ['呼吸困难', 'difficulty breathing', 'medical'],
@@ -219,7 +221,14 @@ function buildProfiles() {
       '/symbols/tuyujia/help-me.webp': '半身人物高举手掌呼喊求助，伴柔和浅橙呼唤圆弧。',
       '/symbols/tuyujia/say-again.webp': '左侧说话人物向右发出声波气泡，外围圆形循环箭头依次亮起。',
       '/symbols/tuyujia/slow-down.webp': '人物双掌朝下轻柔下压放缓，配缓动波纹与乌龟速度示意。',
-      '/symbols/tuyujia/turn-over.webp': '卧床人物沿上方弧形箭头从仰卧翻为侧卧再对称乒乓回程。'
+      '/symbols/tuyujia/turn-over.webp': '卧床人物沿上方弧形箭头从仰卧翻为侧卧再对称乒乓回程。',
+      '/symbols/tuyujia/find.webp': '手持放大镜沿搜寻轨迹探查问号目标再对称返回的透明动图。',
+      '/symbols/tuyujia/fill-up.webp': '透明水杯从空杯单向注水至满杯并短暂保持的透明动图。',
+      '/symbols/tuyujia/cough.webp': '侧脸人物掩口前倾咳嗽并伴柔和气流散开的透明动图。',
+      '/symbols/tuyujia/sit-up.webp': '卧床人物沿上方弧形箭头撑床坐起再平稳回躺的透明动图。',
+      '/symbols/tuyujia/fill-up-static.svg': '旧版静态装满矢量图（留存对照）。',
+      '/symbols/tuyujia/find.svg': '旧版静态找矢量图（留存对照）。',
+      '/symbols/tuyujia/decline.svg': '旧版静态不要矢量图（留存对照）。'
     };
     const isIndex = boardId === 'mulberry-index';
     const file = image.split('/').pop();

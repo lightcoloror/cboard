@@ -1,13 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title description">
-  <title id="title">说不出话</title>
-  <desc id="description">皱眉的人侧脸张口用力，对话气泡中有一个红色叉。</desc>
-  <g stroke="#192936" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M9 118Q11 93 32 87H51Q67 91 73 118Z" fill="#387EB5"/>
-    <path d="M15 67Q10 42 25 31Q46 17 62 35Q67 41 67 51L76 58L67 64Q67 83 54 87L55 94H32L31 83Q18 80 15 67Z" fill="#F8C392"/>
-    <path d="M15 62Q4 34 27 25Q51 15 63 37Q52 32 43 35Q34 45 25 45L22 62Z" fill="#574139"/>
-    <path d="M45 48L56 52M46 57L55 56" fill="none"/>
-    <path d="M56 70Q62 65 68 66Q67 74 63 79Q56 82 54 77Q53 73 56 70Z" fill="#73313D"/>
-    <path d="M86 50Q77 48 77 38V23Q77 12 89 12H110Q122 12 122 24V38Q122 51 109 51H99L82 60Z" fill="#FFFCF3"/>
-    <path d="M93 24L106 38M106 24L93 38" fill="none" stroke="#AE2736" stroke-width="7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-6">
+  <g stroke="#1F2937" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Torso shifted slightly left for clean gap before red muted-voice circle -->
+    <path d="M38 264 L42 218 C46 188 66 174 98 170 L136 170 C168 174 186 188 190 218 L194 264 Z" fill="#A5B4CB"/>
+    <!-- Neck (clearly visible target for pointing finger) -->
+    <path d="M98 154 L136 154 L136 182 Q117 194 98 182 Z" fill="#FAD2B2"/>
+    <path d="M90 176 Q117 198 144 176" fill="none" stroke-width="7.5"/>
+
+    <!-- Ears & Head -->
+    <circle cx="66" cy="112" r="12.5" fill="#FAD2B2"/>
+    <circle cx="168" cy="112" r="12.5" fill="#FAD2B2"/>
+    <ellipse cx="117" cy="108" rx="51" ry="53" fill="#FAD2B2"/>
+    <!-- Hair cap -->
+    <path d="M66 104 C64 64 88 43 117 43 C146 43 170 64 168 104 C160 84 148 74 134 70 C119 82 94 85 75 80 C70 86 67 94 66 104 Z" fill="#5B4033"/>
+
+    <!-- Worried / trying-hard eyebrows -->
+    <path d="M86 98 Q97 94 107 88" fill="none" stroke-width="7"/>
+    <path d="M148 98 Q137 94 127 88" fill="none" stroke-width="7"/>
+    <!-- Anxious open eyes -->
+    <circle cx="97" cy="110" r="5.8" fill="#1F2937" stroke="none"/>
+    <circle cx="137" cy="110" r="5.8" fill="#1F2937" stroke="none"/>
+    <!-- WIDE OPEN mouth trying to vocalize -->
+    <ellipse cx="120" cy="138" rx="13" ry="11" fill="#991B1B" stroke="#1F2937" stroke-width="7"/>
+    <path d="M112 144 Q120 140 128 144" fill="#F87171" stroke="none"/>
+
+    <!-- Hand clearly pointing to THROAT (strictly below chin, NEVER touching lips!) -->
+    <path d="M166 264 L170 228 C172 214 166 206 156 204 L140 206 C136 226 138 248 144 264 Z" fill="#A5B4CB"/>
+    <path d="M160 208 L134 190 L124 184 C118 180 114 188 120 193 L136 204 C130 208 131 216 138 218 C136 225 144 230 152 228 L162 224 C168 220 167 212 160 208 Z" fill="#FAD2B2" stroke="#1F2937" stroke-width="8"/>
+
+    <!-- Voice / Sound Waves emerging from mouth on right, BLOCKED by bold Red Prohibition Circle -->
+    <g transform="translate(228 128)">
+      <circle cx="0" cy="0" r="34" fill="#FEE2E2" stroke="none"/>
+      <path d="M-19 -10 Q-11 0 -19 10" fill="none" stroke="#1D4ED8" stroke-width="6.5"/>
+      <path d="M-6 -17 Q6 0 -6 17" fill="none" stroke="#1D4ED8" stroke-width="7"/>
+      <path d="M9 -23 Q23 0 9 23" fill="none" stroke="#1D4ED8" stroke-width="7"/>
+      <circle cx="0" cy="0" r="34" fill="none" stroke="#DC2626" stroke-width="9.5"/>
+      <line x1="-24" y1="-24" x2="24" y2="24" stroke="#DC2626" stroke-width="9.5"/>
+    </g>
+
+    <!-- Clean left sleeve & baseline -->
+    <path d="M64 228 L64 264" fill="none" stroke-width="8.5"/>
+    <path d="M38 264 L194 264" fill="none" stroke-width="9.5"/>
   </g>
 </svg>

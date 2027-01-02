@@ -6,11 +6,21 @@ const { readEmergencyFallbacks } = require('./scripts/emergency-image-fallbacks.
 module.exports = {
   webpack: {
     entry: './src/index.js',
-    plugins: [new NodePolyfillPlugin({ excludeAliases: ['console'] })],
+    plugins: [new NodePolyfillPlugin({ excludeAliases: ['console', 'crypto'] })],
     resolve: {
       extensions: ['.web.js', '.mjs', '.js', '.json', '.web.jsx', '.jsx']
     },
     configure: (webpackConfig, { env, paths }) => {
+      const cryptoShim = path.resolve(__dirname, 'src/shims/webCryptoShim.js');
+      webpackConfig.resolve = webpackConfig.resolve || {};
+      webpackConfig.resolve.alias = {
+        ...(webpackConfig.resolve.alias || {}),
+        crypto: cryptoShim
+      };
+      webpackConfig.resolve.fallback = {
+        ...(webpackConfig.resolve.fallback || {}),
+        crypto: cryptoShim
+      };
       // CRA's fallback emits .cjs imports as file URLs. The browser needs the
       // same CommonJS pictogram maps that the Node catalog and tests consume.
       const rules = webpackConfig.module.rules.find(rule =>

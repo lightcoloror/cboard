@@ -112,7 +112,6 @@ import {
 } from '../../../common/communicationSupport/externalSharePrivateMediaPolicy';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ReceiverDisplay from './ReceiverDisplay.component';
-import WechatExportDialog from './WechatExportDialog.component';
 import MissingTokenQueue from './MissingTokenQueue.component';
 import { getPictureDestinationOptions } from '../../../common/communicationSupport/pictureDestination';
 import { resolveCommunicationBoardName as resolveDestinationName } from '../../../common/communicationSupport/resolvers';
@@ -176,6 +175,10 @@ import {
   buildAsrCorrectionSuggestions,
   extractBoardHotwords
 } from '../../../common/communicationSupport/asrConfidenceCorrection';
+
+const WechatExportDialog = React.lazy(() =>
+  import(/* webpackChunkName: "wechat-export" */ './WechatExportDialog.component')
+);
 
 const MAX_RECEIVER_TEXT_LENGTH = 80;
 const AUTO_ONLINE_SEARCH_STORAGE_KEY = 'tuyujia-receiver-auto-online-search';
@@ -4652,12 +4655,16 @@ export default function ReceiverLoopPanel({
                     </button>
                   )}
                 </div>
-                <WechatExportDialog
-                  open={showWechatExport}
-                  onClose={() => setShowWechatExport(false)}
-                  items={receiveOutputPreview}
-                  speechText={inputText}
-                />
+                {showWechatExport && (
+                  <React.Suspense fallback={null}>
+                    <WechatExportDialog
+                      open={showWechatExport}
+                      onClose={() => setShowWechatExport(false)}
+                      items={receiveOutputPreview}
+                      speechText={inputText}
+                    />
+                  </React.Suspense>
+                )}
               </>
             )}
             <details key={inputText} open={repairTargets ? true : undefined}>

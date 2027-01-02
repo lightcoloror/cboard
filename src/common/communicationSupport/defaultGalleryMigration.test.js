@@ -8,6 +8,8 @@ import {
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   defaultsBeforeReviewedStaticPictures,
+  defaultsBeforeBatch18Pictures,
+  defaultsBeforeBatch2NinePictures,
   migrateReviewedDefaultGallery,
   migrateV10StockBoards,
   REVIEWED_GALLERY_BOARD_ID
@@ -17,7 +19,10 @@ import boards from '../../api/boards.json';
 import liveCore from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const advancedV22 = defaultsBeforeReviewedStaticPictures(boards.advanced);
+const advancedV24 = defaultsBeforeBatch2NinePictures(boards.advanced);
+const advancedV22 = defaultsBeforeReviewedStaticPictures(
+  defaultsBeforeBatch18Pictures(advancedV24)
+);
 const advancedV18 = defaultsBeforeGalleryV19(advancedV22);
 const advancedV17 = defaultsBeforeGalleryV18(advancedV18);
 const core = defaultsBeforeGalleryV18(defaultsBeforeGalleryV19(liveCore));
@@ -43,6 +48,27 @@ test('v23 replaces exact stock images while preserving custom and deleted cards'
   const protectedState = { board: { boards: [custom, stockBoards[1]],
     syncMeta: { [stockBoards[1].id]: { isDeleted: true } } } };
   expect(boardMigrations[23](protectedState)).toBe(protectedState);
+});
+
+test('v25 mounts batch-2 high-freq assets while preserving custom and deleted cards', () => {
+  const ids = ['pi-home-dont-want', 'S1QA7CcTQ9YW', 'Sk7zER5Tmqtb'];
+  const stockBoards = advancedV24.filter(board =>
+    board.tiles.some(tile => ids.includes(tile.id))
+  );
+  const state = { board: { boards: stockBoards } };
+  const migrated = boardMigrations[25](state);
+  const byId = new Map(
+    migrated.board.boards.flatMap(board =>
+      board.tiles
+        .filter(tile => ids.includes(tile.id))
+        .map(tile => [board.id + ':' + tile.id, tile.image])
+    )
+  );
+  expect(byId.get('root:pi-home-dont-want')).toBe('/symbols/tuyujia/dont-want.svg');
+  expect(byId.get('tyj-clinic-pack-v1:pi-home-dont-want')).toBe('/symbols/tuyujia/dont-want.svg');
+  expect(byId.get('SywlK6Phv6Z:S1QA7CcTQ9YW')).toBe('/symbols/tuyujia/find.webp');
+  expect(byId.get('HkclK6DnDTb:Sk7zER5Tmqtb')).toBe('/symbols/tuyujia/fill-up.webp');
+  expect(boardMigrations[25](migrated)).toBe(migrated);
 });
 const legacy = () => ({
   _persist: { version: 1, rehydrated: true },
@@ -158,14 +184,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 23 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 25 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(23);
+  expect(rootConfig.version).toBe(25);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);

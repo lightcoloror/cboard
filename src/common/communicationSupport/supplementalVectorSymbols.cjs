@@ -1,10 +1,12 @@
 // Matching-only project vectors shared by the catalog, attribution, and precache.
 module.exports = {
   'sit-up': {
+    image: '/symbols/tuyujia/sit-up.webp',
+    terms: ['坐起来'],
     zh: '坐起来',
     en: 'sit up',
     category: 'actions',
-    visualDescription: '床上仰卧虚影、弧形上举箭头及撑床坐起的人'
+    visualDescription: '卧床人物沿上方弧形箭头撑床坐起再平稳回躺的对称动图'
   },
   'exit-out': {
     zh: '出去',
@@ -16,13 +18,15 @@ module.exports = {
     zh: '发烧',
     en: 'fever',
     category: 'medical',
-    visualDescription: '额头泛红、体温计与热浪'
+    visualDescription: '面颊泛红贴退热贴并配红色高热体温计与热浪波纹的人物'
   },
   'cough': {
+    image: '/symbols/tuyujia/cough.webp',
+    terms: ['咳嗽'],
     zh: '咳嗽',
     en: 'cough',
     category: 'medical',
-    visualDescription: '侧脸以手掩口，三束飞沫向外散开'
+    visualDescription: '侧脸人物掩口前倾咳嗽并伴柔和气流散开的对称动图'
   },
   'medical-check': {
     zh: '检查',

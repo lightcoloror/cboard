@@ -68,7 +68,11 @@ const TUYUJIA_BUNDLED_ANIMATED_IDS = [
   'help-me',
   'turn-over',
   'pat-back',
-  'slow-down'
+  'slow-down',
+  'find',
+  'fill-up',
+  'cough',
+  'sit-up'
 ];
 
 const TUYUJIA_CLINIC_VECTOR_IDS = [
@@ -425,6 +429,18 @@ function buildDeclaredPublicAttribution(value) {
     return buildBundledAttribution({
       id: originalId,
       image: `/symbols/${provider}/${originalId}`
+    });
+  }
+
+  const declaredImage = normalizeString(value && value.image).toLocaleLowerCase();
+  if (
+    provider === 'tuyujia' &&
+    TUYUJIA_BUNDLED_ANIMATED_IDS.includes(originalId) &&
+    (!declaredImage || declaredImage.endsWith('.webp'))
+  ) {
+    return buildBundledAttribution({
+      id: originalId,
+      image: `/symbols/tuyujia/${originalId}.webp`
     });
   }
 

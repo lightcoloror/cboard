@@ -14,7 +14,7 @@ const root = path.resolve(__dirname, '..');
 const base = 'dadcff7e6722f68537c784c7189b231b77a5dad1';
 // Includes path, content, use, label, speech, attribution and slot. It works
 // without Git history in a shallow clone. New approvals have separate checks.
-const frozenCatalog = 'a64b13639a79514746aab48cba5c63c1ec8bf07be451fddf4e4216203272b3af';
+const frozenCatalog = 'ccfb44d112824466c5b3ed387c26520583b0b67c4588c789151d15674f1516d7';
 
 function artifactIssues(files, profiles, build) {
   const failures = [];

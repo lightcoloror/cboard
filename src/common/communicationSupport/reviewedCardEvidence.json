@@ -171,10 +171,10 @@
   "/symbols/tuyujia/want.svg": {
     "zh": "要",
     "en": "want",
-    "visualDescription": "人物托起双掌，弯箭头把注意力引向红苹果。",
+    "visualDescription": "人物伸出双手迎向并拉近暖色中性方块，清晰表达想要与意愿。",
     "category": "core",
-    "sha256": "7ff1123cadd12624e4abbf0b84350f721d8e167e8d6e1e1b7d8337dc9ea44a31",
-    "visualReview": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md"
+    "sha256": "426c6b46d5bab5662dae1e91cf9aed6ced43da548d95c3550a417cf160411c2d",
+    "visualReview": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102/manifest.json"
   },
   "/symbols/tuyujia/decline.svg": {
     "zh": "不要",
@@ -189,7 +189,8 @@
     "en": "do not want",
     "visualDescription": "左侧人物微侧转头并向右推出手掌拒绝，右上角有醒目的红底叉号徽标。",
     "category": "core",
-    "sha256": "15e80d8691397866cd885a505f3c6f499002072766ad9534fc48d989081445f9"
+    "sha256": "7698a8ddfbdc941a7cc0ceb14e05cef26f66ed9424919b422cdccf76ac05cbdd",
+    "visualReview": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102/manifest.json"
   },
   "/symbols/tuyujia/pain-general.svg": {
     "zh": "我这里疼",
@@ -210,7 +211,8 @@
     "en": "please call a doctor",
     "visualDescription": "左侧倾斜红色电话听筒发出三道呼叫声波，右侧单名穿白大褂挂听诊器戴青绿医帽的医生，无心电图、红十字与家庭群像。",
     "category": "medical",
-    "sha256": "da75ffe7b59e59c2c58576b2805ffde88e0d5a5f414d8c396ac805edff4c7205"
+    "sha256": "db7a6fc59a7d93143024d0784ef27bc56e089bc7602bb83264b36cfb99c79208",
+    "visualReview": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102/manifest.json"
   },
   "/symbols/tuyujia/happy.svg": {
     "zh": "开心",
@@ -333,9 +335,9 @@
     "sha256": "ddff41b418c07817a7fb573843eac0628a30c6fbd1c42d4b2fb8a85c89473308"
   },
   "/symbols/tuyujia/cant-speak.svg": {
-    "visualDescription": "皱眉张口的侧脸旁有红叉对话气泡。",
-    "sha256": "047fc6139a740aa1c44a9a6fe4dd5728f0d966389cb5782244d22b16b108823d",
-    "visualReview": "ab24-remaining-7-pack-20270101-r2/neon-blind-review-r2.md"
+    "visualDescription": "张口尝试发声却说不出来的人物，旁配带警示叉号的空白对话气泡。",
+    "sha256": "600cf69111bf8966f64afd3393c65244a0d5a017d1eb1580e6d62c85cc4e57d6",
+    "visualReview": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102/manifest.json"
   },
   "/symbols/tuyujia/fill-up-static.svg": {
     "zh": "装满",
@@ -352,5 +354,25 @@
       "倒空",
       "喝水"
     ]
+  },
+  "/symbols/tuyujia/fill-up.webp": {
+    "zh": "装满",
+    "en": "fill up",
+    "zhSynonyms": [
+      "加满",
+      "倒满",
+      "斟满"
+    ],
+    "enSynonyms": [
+      "fill"
+    ],
+    "visualDescription": "透明水杯从空杯单向注水至满杯并短暂保持的透明动图。",
+    "excludeTokens": [
+      "倒空",
+      "喝水"
+    ],
+    "category": "actions",
+    "sha256": "78e11c0b6f8dd3d05c8e0a3522770bbc4c99e4a4e53a2627dff94270bf21e1b3",
+    "visualReview": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102/manifest.json"
   }
 }

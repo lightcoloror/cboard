@@ -40,8 +40,8 @@ const LOCAL_CANDIDATE_LINKS = [
   // Wave 27 zero-draw 23-item alias links (verified on-disk bundled assets).
   { tokens: ['指给我看', '指俾我睇', '指出来'], provider: 'arasaac', source: '6612', image: '/symbols/arasaac/picinterpreter-care/6612.png', label: '指给我看', relation: 'equivalent', hint: '指向目标示意，含粤语别名' },
   { tokens: ['一点', '少一点', '啲咁多', '少少'], source: 'little.svg', image: '/symbols/mulberry/little.svg', label: '一点', relation: 'equivalent', hint: '少量示意，含粤语别名' },
-  { tokens: ['不要', '唔要', '唔想', '不用', '不需要'], provider: 'tuyujia', source: 'decline', image: '/symbols/tuyujia/decline.svg', label: '不要', relation: 'equivalent', hint: '拒绝示意，含粤语与近义词' },
-  { tokens: ['装满', '加满', '倒满', '斟满'], provider: 'tuyujia', source: 'fill-up-static', image: '/symbols/tuyujia/fill-up-static.svg', label: '装满', relation: 'equivalent', hint: '杯满示意，去重合并旧图' },
+  { tokens: ['不要', '唔要', '唔想', '不用', '不需要'], provider: 'tuyujia', source: 'dont-want', image: '/symbols/tuyujia/dont-want.svg', label: '不要', relation: 'equivalent', hint: '拒绝示意，含粤语与近义词' },
+  { tokens: ['装满', '加满', '倒满', '斟满'], provider: 'tuyujia', source: 'fill-up', image: '/symbols/tuyujia/fill-up.webp', label: '装满', relation: 'equivalent', hint: '杯满动图示意，去重合并旧图' },
   { tokens: ['不对', '唔啱', '不是这个', '讲错了'], provider: 'arasaac', source: '22198', image: '/symbols/arasaac/picinterpreter-care/22198.png', label: '不对', relation: 'equivalent', hint: '修正澄清/不对，含粤语别名' },
   { tokens: ['明晚', '听晚', '明天晚上'], source: 'tuyujia-b1-tomorrow-night.png', image: '/symbols/mulberry/tuyujia-b1-tomorrow-night.png', label: '明晚', relation: 'equivalent', hint: '明天晚上时间示意，含粤语别名' },
   { tokens: ['停止', '停', '停低', '唔好郁', '停一下'], provider: 'tuyujia', source: 'clinic-pause', image: '/symbols/tuyujia/clinic/clinic-pause.svg', label: '停一下', relation: 'equivalent', hint: '暂停/停止手势，含粤语别名' },

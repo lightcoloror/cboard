@@ -294,8 +294,8 @@ describe('Wave 27 70-item zero-draw ledger closure and 23 alias mappings', () =>
   test.each([
     ['指俾我睇', '/symbols/arasaac/picinterpreter-care/6612.png', '/symbols/arasaac/picinterpreter-care/6612.png'],
     ['少少', '/symbols/mulberry/little.svg', '/symbols/mulberry/little.svg'],
-    ['唔要', '/symbols/tuyujia/decline.svg', '/symbols/tuyujia/decline.svg'],
-    ['加满', '/symbols/tuyujia/fill-up-static.svg', '/symbols/tuyujia/fill-up-static.svg'],
+    ['唔要', '/symbols/tuyujia/dont-want.svg', '/symbols/tuyujia/dont-want.svg'],
+    ['加满', '/symbols/tuyujia/fill-up.webp', '/symbols/tuyujia/fill-up.webp'],
     ['唔啱', '/symbols/arasaac/picinterpreter-care/22198.png', '/symbols/arasaac/picinterpreter-care/22198.png'],
     ['听晚', '/symbols/mulberry/tuyujia-b1-tomorrow-night.png', '/symbols/mulberry/tuyujia-b1-tomorrow-night.png'],
     ['停低', '/symbols/arasaac/picinterpreter-care/7196.png', '/symbols/tuyujia/clinic/clinic-pause.svg'],

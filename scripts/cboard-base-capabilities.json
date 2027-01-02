@@ -64,7 +64,7 @@
         {
           "type": "match",
           "file": "src/components/Board/Board.component.js",
-          "pattern": "import\\s+CommunicatorDialog\\s+from\\s+['\"]\\.\\.\\/Communicator\\/CommunicatorDialog['\"]",
+          "pattern": "(?:import\\s+CommunicatorDialog\\s+from\\s+|const\\s+CommunicatorDialog\\s*=\\s*React\\.lazy\\([\\s\\S]{0,120}import\\([\\s\\S]{0,80})['\"]\\.\\.\\/Communicator\\/CommunicatorDialog['\"]",
           "message": "Board.component 缺少 CommunicatorDialog 导入"
         },
         {
@@ -195,7 +195,7 @@
         {
           "type": "match",
           "file": "src/components/Board/Board.component.js",
-          "pattern": "import\\s+PrintBoardButton\\s+from\\s+['\"]\\.\\.\\/UI\\/PrintBoardButton['\"]",
+          "pattern": "(?:import\\s+PrintBoardButton\\s+from\\s+|const\\s+PrintBoardButton\\s*=\\s*React\\.lazy\\([\\s\\S]{0,120}import\\([\\s\\S]{0,80})['\"]\\.\\.\\/UI\\/PrintBoardButton['\"]",
           "message": "Board.component 缺少 PrintBoardButton 导入"
         },
         {

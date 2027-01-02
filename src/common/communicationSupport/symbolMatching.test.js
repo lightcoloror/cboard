@@ -1070,8 +1070,8 @@ test('keeps light controls separate from the object and from each other', () => 
 });
 
 test.each([
-  ['装满', 'fill-up-static.svg'], ['加满', 'fill-up-static.svg'],
-  ['寻找', 'find.svg'], ['你', 'you.png'], ['打开盒子', 'open-box.png']
+  ['装满', 'fill-up.webp'], ['加满', 'fill-up.webp'],
+  ['寻找', 'find.webp'], ['你', 'you.png'], ['打开盒子', 'open-box.png']
 ])(
   'uses reviewed picture for %s',
   (token, id) => {
@@ -1314,7 +1314,7 @@ describe('Wave 10B symbolMatching enhancements and anti-regression guards', () =
       intl
     });
     expect(findMatch(dontGoOut, '不要')?.tile?.tile.image).toBe(
-      '/symbols/tuyujia/decline.svg'
+      '/symbols/tuyujia/dont-want.svg'
     );
 
     const noPain = matchTextToCommunicationTiles('我不痛', boards, { intl });

@@ -31,8 +31,6 @@ import { protectedAccountMediaUrl } from '../../common/accountMedia';
 import OutputContainer from './Output';
 import Navbar from './Navbar';
 import EditToolbar from './EditToolbar';
-import PrintBoardButton from '../UI/PrintBoardButton';
-import CommunicatorDialog from '../Communicator/CommunicatorDialog';
 import Tile from './Tile';
 import EmptyBoard from './EmptyBoard';
 import { DISPLAY_SIZE_GRID_COLS } from '../Settings/Display/Display.constants';
@@ -41,7 +39,6 @@ import EditGridButtons from '../EditGridButtons';
 import { DEFAULT_ROWS_NUMBER, DEFAULT_COLUMNS_NUMBER } from './Board.constants';
 import messages from './Board.messages';
 import './Board.css';
-import BoardTour from './BoardTour/BoardTour';
 import { TapHand } from './BoardTour/GuideArt';
 import { readGuide, recordGuide, learning } from './BoardTour/guideState';
 import { withGuidePhotos } from './BoardTour/photoCard';
@@ -176,6 +173,17 @@ import {
   updateCommunicationMethodPreferences
 } from '../../common/communicationSupport/localData';
 import { resolveItemsWithRealPhotoPreference } from '../../common/communicationSupport/communicationMethodPreferences';
+import LazyDialogMount from '../UI/LazyDialogMount';
+
+const PrintBoardButton = React.lazy(() =>
+  import(/* webpackChunkName: "print-board" */ '../UI/PrintBoardButton')
+);
+const CommunicatorDialog = React.lazy(() =>
+  import(/* webpackChunkName: "communicator-dialog" */ '../Communicator/CommunicatorDialog')
+);
+const BoardTour = React.lazy(() =>
+  import(/* webpackChunkName: "board-tour" */ './BoardTour/BoardTour')
+);
 
 const AUXILIARY_SWIPE_THRESHOLD = 12;
 const BOARD_TOP_TOLERANCE = 1;
@@ -4069,18 +4077,20 @@ export class Board extends Component {
             </Scannable>
           </header>
 
-          {guideStage && (
-            <BoardTour ref={this.guideRef} key={board.id} stage={guideStage}
-              boardId={rootId} volume={this.props.speechVolume}
-              paused={this.isAnyOverlayLocked() || this.state.accessibilityOpen}
-              allowPhoto={Boolean(canManageCommunicationLibrary() &&
-                !(navigationSettings.pinLockEnabled && isLocked) &&
-                (boards.find(item => item.id === rootId) || board)?.isFixed !== true)}
-              example={safeExample} sampleOnly={!guideTarget}
-              onStage={this.changeGuide} onClose={this.dismissGuide}
-              onSpoken={this.guideSpoken} onSaved={this.guidePhotoSaved}
-              onSimple={this.guideSimple} />
-          )}
+          <React.Suspense fallback={null}>
+            {guideStage && (
+              <BoardTour ref={this.guideRef} key={board.id} stage={guideStage}
+                boardId={rootId} volume={this.props.speechVolume}
+                paused={this.isAnyOverlayLocked() || this.state.accessibilityOpen}
+                allowPhoto={Boolean(canManageCommunicationLibrary() &&
+                  !(navigationSettings.pinLockEnabled && isLocked) &&
+                  (boards.find(item => item.id === rootId) || board)?.isFixed !== true)}
+                example={safeExample} sampleOnly={!guideTarget}
+                onStage={this.changeGuide} onClose={this.dismissGuide}
+                onSpoken={this.guideSpoken} onSaved={this.guidePhotoSaved}
+                onSimple={this.guideSimple} />
+            )}
+          </React.Suspense>
           {!isReceiveMode && !showAudioNotice && !simpleBar && !guideStage && <WeChatBanner compact />}
           {(this.state.offline || this.props.offlineVoiceAlert) && !showAudioNotice && (
             <div className="Board__offlineHint" role="status">
@@ -4709,18 +4719,26 @@ export class Board extends Component {
             demoMode={this.props.demoMode}
           />
 
-          <CommunicatorDialog
-            key={this.state.communicatorSession}
-            open={this.state.communicatorDialogOpen}
-            onClose={() => this.setState({ communicatorDialogOpen: false })}
-          />
+          <LazyDialogMount active={this.state.communicatorDialogOpen}>
+            {() => (
+              <CommunicatorDialog
+                key={this.state.communicatorSession}
+                open={this.state.communicatorDialogOpen}
+                onClose={() => this.setState({ communicatorDialogOpen: false })}
+              />
+            )}
+          </LazyDialogMount>
 
-          <PrintBoardButton
-            hideTrigger
-            open={this.state.printBoardDialogOpen}
-            board={board}
-            onClose={() => this.setState({ printBoardDialogOpen: false })}
-          />
+          <LazyDialogMount active={this.state.printBoardDialogOpen}>
+            {() => (
+              <PrintBoardButton
+                hideTrigger
+                open={this.state.printBoardDialogOpen}
+                board={board}
+                onClose={() => this.setState({ printBoardDialogOpen: false })}
+              />
+            )}
+          </LazyDialogMount>
 
           <FullScreenSentenceDialog
             open={this.state.fullShowOpen}

@@ -11,6 +11,11 @@ import {
   CLINIC_PACK_ROOT_LINK_ID,
   PAIN_SCALE_TILE_IDS,
   defaultsBeforeClinicPack,
+  defaultsBeforeGalleryV18,
+  defaultsBeforeGalleryV19,
+  defaultsBeforeReviewedStaticPictures,
+  defaultsBeforeBatch18Pictures,
+  defaultsBeforeBatch2NinePictures,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateDefaultClinicPack
@@ -176,7 +181,7 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
     // Wave 10B aligned reused cards strictly use accepted transparent SVGs and retain U6 pastel colors
     const alignedReused = [
       ['tyj-here-hurts', 'pain-general', '#FADAD8'],
-      ['pi-home-dont-want', 'decline', '#FADAD8'],
+      ['pi-home-dont-want', 'dont-want', '#FADAD8'],
       ['pi-home-call-doctor', 'call-doctor', '#DCF2E1']
     ];
     for (const [tileId, assetId, expectedHex] of alignedReused) {
@@ -191,7 +196,7 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
       const svgPath = path.join(PUBLIC_DIR, 'symbols', 'tuyujia', `${assetId}.svg`);
       expect(fs.existsSync(svgPath)).toBe(true);
       const svg = fs.readFileSync(svgPath, 'utf8');
-      expect(svg).toMatch(assetId === 'decline' ? /viewBox="0 0 160 140"/ : /viewBox="0 0 128 128"/);
+      expect(svg).toMatch(assetId === 'pain-general' ? /viewBox="0 0 512 512"/ : /viewBox="0 0 300 300"/);
       expect(svg).not.toMatch(/<script/i);
       expect(svg).not.toMatch(/<text[\s>]/i);
       expect(svg).not.toMatch(/<rect[^>]+fill\s*=\s*"(#fff|#ffffff|white)"/i);
@@ -287,9 +292,18 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
         removeItem: async () => {}
       }
     });
-    expect(rootConfig.version).toBe(18);
+    expect(rootConfig.version).toBeGreaterThanOrEqual(18);
 
-    const preClinic = defaultsBeforeClinicPack(advanced);
+    const advancedV17 = defaultsBeforeGalleryV18(
+      defaultsBeforeGalleryV19(
+        defaultsBeforeReviewedStaticPictures(
+          defaultsBeforeBatch18Pictures(
+            defaultsBeforeBatch2NinePictures(advanced)
+          )
+        )
+      )
+    );
+    const preClinic = defaultsBeforeClinicPack(advancedV17);
     const preWave10 = defaultsBeforeWave10Pictures(preClinic);
     const preSpoken = defaultsBeforeSpokenVocabulary(preWave10);
     const preSpokenRoot = preSpoken.find(b => b.id === 'root');

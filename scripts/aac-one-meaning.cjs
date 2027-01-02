@@ -104,7 +104,7 @@ function boardMeaningIssues(boards, items = new Map()) {
 
 // Pin the exact legacy memberships. An existing label cannot grandfather a
 // different path, even when the number of paths stays the same.
-const frozenDigest = '9a1bf4492b0f05efd6d62caa092fa96de130904092fa2b2c80ed0f79442dacd7';
+const frozenDigest = '796df1449c419cff8a99614cf45cb6d5f4598769e8415a0a36871b8260e56581';
 
 function oneMeaningIssues(meanings) {
   const digest = createHash('sha256').update(JSON.stringify(legacy)).digest('hex');

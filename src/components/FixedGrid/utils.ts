@@ -1,4 +1,4 @@
-import lodash from 'lodash';
+import chunk from 'lodash/chunk';
 import { TileItem } from './../../types';
 export interface Grid {
   rows: number;
@@ -170,7 +170,7 @@ function getDeprecatedOrderedPages({
     });
 
   const size = firstPageIds.length;
-  const restOfPages = lodash.chunk(restOfTiles, size);
+  const restOfPages = chunk(restOfTiles, size);
   
   return [deprecatedFirstPage, ...restOfPages];
 }

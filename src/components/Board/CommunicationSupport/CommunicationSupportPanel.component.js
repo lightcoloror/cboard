@@ -143,7 +143,6 @@ import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patient
 import ExpressionLoopPanel from './ExpressionLoopPanel.component';
 import ExpressionPictureSearch from './ExpressionPictureSearch.component';
 import { resolveBoardName } from '../../../helpers';
-import CommunicationManagementDialog from './CommunicationManagementDialog.component';
 import CommunicationOnboardingDialog from './CommunicationOnboardingDialog.component';
 import CommunicationWorkspaceDrawer from './CommunicationWorkspaceDrawer.component';
 import CommunicationReceiverDialog from './CommunicationReceiverDialog.component';
@@ -163,6 +162,12 @@ import {
   extractClarificationReplyChoices,
   getClarificationQuestionExamples
 } from '../../../common/communicationSupport/clarificationFollowups';
+
+const CommunicationManagementDialog = React.lazy(() =>
+  import(
+    /* webpackChunkName: "communication-management" */ './CommunicationManagementDialog.component'
+  )
+);
 
 function ClarificationPictures({ items, label }) {
   return (
@@ -2696,64 +2701,66 @@ function CommunicationSupportWorkspace({
         onEmergency={onOpenEmergency}
         onClose={closeDualClarification}
       />
-      {!demoMode && (
-        <CommunicationManagementDialog
-          key={`management-${scopeKey}`}
-          stuckWordsRevision={stuckWordsRevision}
-          onSavedPhraseAction={(item, mode) => {
-            setShowManagement(false);
-            if (onManagedPhraseAction) {
-              onManagedPhraseAction(item, mode);
-              return;
+      {!demoMode && showManagement && (
+        <React.Suspense fallback={null}>
+          <CommunicationManagementDialog
+            key={`management-${scopeKey}`}
+            stuckWordsRevision={stuckWordsRevision}
+            onSavedPhraseAction={(item, mode) => {
+              setShowManagement(false);
+              if (onManagedPhraseAction) {
+                onManagedPhraseAction(item, mode);
+                return;
+              }
+              setIsExpanded(true);
+              setSavedPhraseRequest({ item, mode, requestId: shortid.generate(), scopeKey });
+            }}
+            preparedSelection={preparedSelection}
+            onPrepareSavedPhrase={request => { setPreparationRequest(request || null); setShowManagement(false); setShowPreparation(true); }}
+            open={showManagement}
+            initialTab={managementRequested ? managementInitialTab : 'phrases'}
+            onClose={() => {
+              setShowManagement(false);
+              onCloseManagement?.();
+            }}
+            boards={communicationBoards}
+            editableBoards={boards}
+            intl={intl}
+            savedPhrases={savedPhrases}
+            historyItems={historyItems}
+            personalImagePreferences={personalImagePreferences}
+            personalImageError={personalImageError}
+            correctionMemory={correctionMemory}
+            receiverCorrections={receiverCorrections}
+            candidateFeedbackSyncAvailable={isLogged}
+            onSavedPhrasesChange={handleManagedSavedPhrasesChange}
+            onSaveHistoryPhrase={handleSavePhrase}
+            onSavedPhrasesCommitted={handleCommittedSavedPhrases}
+            onSavedPhraseContextChange={handleSavedPhraseContextChange}
+            onHistoryChange={handleManagedHistoryChange}
+            onPersonalImageSave={handlePersonalImageSave}
+            onPersonalImageRemove={handlePersonalImageRemove}
+            onCuratedBoardSave={handleCuratedBoardSave}
+            galleryUndo={getGalleryTileUndo && getGalleryTileUndo()}
+            onCreatePersonalBoard={handleCreatePersonalBoard}
+            onForgetCorrectionMemory={handleForgetCorrectionMemory}
+            onApproveCorrection={handleApproveCorrection}
+            onRevokeCorrection={id =>
+              saveCorrectionRevocation(revokeWorkspaceCorrectionRule, id)
             }
-            setIsExpanded(true);
-            setSavedPhraseRequest({ item, mode, requestId: shortid.generate(), scopeKey });
-          }}
-          preparedSelection={preparedSelection}
-          onPrepareSavedPhrase={request => { setPreparationRequest(request || null); setShowManagement(false); setShowPreparation(true); }}
-          open={showManagement}
-          initialTab={managementRequested ? managementInitialTab : 'phrases'}
-          onClose={() => {
-            setShowManagement(false);
-            onCloseManagement?.();
-          }}
-          boards={communicationBoards}
-          editableBoards={boards}
-          intl={intl}
-          savedPhrases={savedPhrases}
-          historyItems={historyItems}
-          personalImagePreferences={personalImagePreferences}
-          personalImageError={personalImageError}
-          correctionMemory={correctionMemory}
-          receiverCorrections={receiverCorrections}
-          candidateFeedbackSyncAvailable={isLogged}
-          onSavedPhrasesChange={handleManagedSavedPhrasesChange}
-          onSaveHistoryPhrase={handleSavePhrase}
-          onSavedPhrasesCommitted={handleCommittedSavedPhrases}
-          onSavedPhraseContextChange={handleSavedPhraseContextChange}
-          onHistoryChange={handleManagedHistoryChange}
-          onPersonalImageSave={handlePersonalImageSave}
-          onPersonalImageRemove={handlePersonalImageRemove}
-          onCuratedBoardSave={handleCuratedBoardSave}
-          galleryUndo={getGalleryTileUndo && getGalleryTileUndo()}
-          onCreatePersonalBoard={handleCreatePersonalBoard}
-          onForgetCorrectionMemory={handleForgetCorrectionMemory}
-          onApproveCorrection={handleApproveCorrection}
-          onRevokeCorrection={id =>
-            saveCorrectionRevocation(revokeWorkspaceCorrectionRule, id)
-          }
-          onReceiverCorrection={handleReceiverCorrection}
-          onExportDeviceData={handleExportDeviceData}
-          onClearPrivatePictograms={handleClearPrivatePictograms}
-          onClearAllLocalData={handleClearAllLocalData}
-          remotePreparedState={remotePreparedState}
-          onGrantRemotePreparedBoard={() =>
-            handleGrantAndStageRemotePreparedBoard()
-          }
-          onRevokeRemotePreparedBoard={handleRevokeRemotePreparedBoardPermission}
-          onApplyOutput={onApplyOutput}
-          onSpeak={onSpeak}
-        />
+            onReceiverCorrection={handleReceiverCorrection}
+            onExportDeviceData={handleExportDeviceData}
+            onClearPrivatePictograms={handleClearPrivatePictograms}
+            onClearAllLocalData={handleClearAllLocalData}
+            remotePreparedState={remotePreparedState}
+            onGrantRemotePreparedBoard={() =>
+              handleGrantAndStageRemotePreparedBoard()
+            }
+            onRevokeRemotePreparedBoard={handleRevokeRemotePreparedBoardPermission}
+            onApplyOutput={onApplyOutput}
+            onSpeak={onSpeak}
+          />
+        </React.Suspense>
       )}
       {showPreparation && <SavedPhrasePreparation
         key={`prepare-${scopeKey}`} initialRequest={preparationRequest}

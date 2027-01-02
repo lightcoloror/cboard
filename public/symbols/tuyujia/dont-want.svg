@@ -1,25 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="不要">
-  <title>不要</title>
-  <!-- Calm person on left turning slightly away (classic AAC refusal) -->
-  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Shoulders -->
-    <path d="M12 114 C12 89 24 77 41 77 C58 77 70 89 70 114 Z" fill="#5B9BD5"/>
-    <!-- Head turned gently left -->
-    <circle cx="40" cy="54" r="19" fill="#F5CFA6"/>
-    <path d="M23 48 C26 36 35 32 45 34 C54 36 59 43 59 53 C53 45 45 41 35 42 C29 43 25 45 23 48 Z" fill="#334155" stroke-width="3.2"/>
-    <!-- Eyes & firm flat mouth looking slightly away -->
-    <circle cx="31" cy="54" r="2.4" fill="#1A1A1A" stroke="none"/>
-    <circle cx="43" cy="54" r="2.4" fill="#1A1A1A" stroke="none"/>
-    <line x1="30" y1="64" x2="41" y2="64" stroke-width="3.4"/>
-  </g>
-  <!-- Refusing open palm pushing outward to the right -->
-  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M64 102 L64 91 C59 88 57 83 57 77 L58 69 C58 65 63 65 64 69 L65 73 L66 56 C66 52 71 52 72 56 L73 69 L76 53 C77 49 82 49 82 54 L81 69 L85 57 C86 53 91 55 90 59 L86 80 C84 91 79 97 76 102 Z" fill="#F5CFA6"/>
-    <rect x="61" y="99" width="20" height="12" rx="3" fill="#2B6CB0" stroke-width="3.8"/>
-  </g>
-  <!-- Bold coral-red X badge (top-right, unmistakable refusal) -->
-  <g stroke="#1A1A1A" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="99" cy="30" r="19" fill="#B83232"/>
-    <path d="M90 21 L108 39 M108 21 L90 39" fill="none" stroke="#F7F1E3" stroke-width="5.6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-8">
+  <g stroke="#1F2937" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Cool Muted Slate Torso (stark visual contrast against #7 green!) -->
+    <path d="M48 264 L52 218 C56 188 76 174 108 170 L150 170 C182 174 202 188 206 218 L210 264 Z" fill="#94A3B8"/>
+    <!-- Neck -->
+    <path d="M110 154 L146 154 L146 176 Q128 188 110 176 Z" fill="#FAD2B2"/>
+    <path d="M100 172 Q128 194 156 172" fill="none" stroke-width="8"/>
+
+    <!-- Head turned/tilted slightly away (polite-firm refusal, NOT angry!) -->
+    <g transform="rotate(-6 128 156)">
+      <circle cx="74" cy="110" r="13" fill="#FAD2B2"/>
+      <circle cx="182" cy="110" r="13" fill="#FAD2B2"/>
+      <ellipse cx="128" cy="108" rx="54" ry="54" fill="#FAD2B2"/>
+      <!-- Hair cap -->
+      <path d="M74 104 C72 64 96 42 128 42 C160 42 184 64 182 104 C174 84 162 74 148 70 C132 82 104 85 84 80 C79 86 75 94 74 104 Z" fill="#5B4033"/>
+      <!-- Calm neutral eyebrows (NOT angry scowl!) -->
+      <path d="M94 95 Q106 93 116 95" fill="none" stroke-width="7"/>
+      <path d="M140 95 Q150 93 162 95" fill="none" stroke-width="7"/>
+      <!-- Calm firm eyes looking slightly left -->
+      <circle cx="103" cy="110" r="5.8" fill="#1F2937" stroke="none"/>
+      <circle cx="147" cy="110" r="5.8" fill="#1F2937" stroke="none"/>
+      <!-- Mild firm refusal closed mouth -->
+      <path d="M110 140 Q128 134 146 140" fill="none" stroke-width="7.5"/>
+    </g>
+
+    <!-- BOTH Hands Raised Outward Pushing / Waving Away to the Right (unified strong refusal!) -->
+    <!-- Left raised stop/push palm angled right -->
+    <path d="M76 264 L82 222 C84 212 92 208 102 210 L116 216 C116 236 112 254 106 264 Z" fill="#94A3B8"/>
+    <path d="M84 218 L88 190 C89 182 97 184 97 192 L102 174 C104 166 112 168 111 176 L108 194 L116 178 C119 171 127 175 124 183 L117 198 L126 188 C131 182 137 188 132 195 L118 218 C113 225 104 228 94 226 C88 225 85 222 84 218 Z" fill="#FAD2B2" stroke="#1F2937" stroke-width="8"/>
+
+    <!-- Right raised push-away palm angled outward right -->
+    <path d="M168 264 L174 220 C176 210 184 206 194 208 L208 214 C208 234 204 252 198 264 Z" fill="#94A3B8"/>
+    <path d="M178 216 L182 188 C183 180 191 182 191 190 L196 172 C198 164 206 166 205 174 L202 192 L210 176 C213 169 221 173 218 181 L211 196 L220 186 C225 180 231 186 226 193 L212 216 C207 223 198 226 188 224 C182 223 179 220 178 216 Z" fill="#FAD2B2" stroke="#1F2937" stroke-width="8"/>
+
+    <!-- Bold Red Wave-Off / Push-Away Motion Arcs + Push Arrow outside right palm -->
+    <path d="M238 178 Q248 194 240 212" fill="none" stroke="#DC2626" stroke-width="8"/>
+    <path d="M250 170 Q262 194 252 220" fill="none" stroke="#EF4444" stroke-width="7"/>
+
+    <!-- Bold Red Prohibition X Badge (top-right, prominent double-coding opposite #7 green check) -->
+    <g transform="translate(234 68)">
+      <circle cx="0" cy="0" r="30" fill="#DC2626" stroke="#1F2937" stroke-width="7.5"/>
+      <line x1="-12" y1="-12" x2="12" y2="12" stroke="#FFFFFF" stroke-width="9"/>
+      <line x1="12" y1="-12" x2="-12" y2="12" stroke="#FFFFFF" stroke-width="9"/>
+    </g>
+
+    <!-- Clean baseline -->
+    <path d="M48 264 L210 264" fill="none" stroke-width="9.5"/>
   </g>
 </svg>

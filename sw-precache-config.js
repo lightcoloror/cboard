@@ -218,7 +218,7 @@ function resolveStaticPrecacheGlobs(resolvedBuildPath, globPrefix) {
       if (!manifest || !file.startsWith('js/')) return true;
       return entries.has('static/' + file) ||
         /^js\/receiver-linguistics\.[a-f0-9]+\.chunk\.js$/.test(file) ||
-        /^js\/(?:zh-[A-Z]{2}|en-US)\.[a-f0-9]+\.chunk\.js$/.test(file);
+        /^js\/(?:zh-[A-Z]{2}|en-US|settings|tile-editor)\.[a-f0-9]+\.chunk\.js$/.test(file);
     })
     .map(relFromStatic => `${globPrefix}static/${relFromStatic}`);
 }

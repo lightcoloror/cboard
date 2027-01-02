@@ -99,10 +99,10 @@ describe('SymbolSearch tests', () => {
   });
 
   test.each([
-    ['装满', '装满', '/symbols/tuyujia/fill-up-static.svg', 'tuyujia', 'fill-up-static'],
-    ['倒满', '装满', '/symbols/tuyujia/fill-up-static.svg', 'tuyujia', 'fill-up-static'],
+    ['装满', '装满', '/symbols/tuyujia/fill-up.webp', 'tuyujia', 'fill-up'],
+    ['倒满', '装满', '/symbols/tuyujia/fill-up.webp', 'tuyujia', 'fill-up'],
     ['说不出话', '我说不出话', '/symbols/tuyujia/cant-speak.svg', 'tuyujia', 'cant-speak'],
-    ['寻找', '找', '/symbols/tuyujia/find.svg', 'tuyujia', 'find'],
+    ['寻找', '找', '/symbols/tuyujia/find.webp', 'tuyujia', 'find'],
     ['冷水', '冷水', '/symbols/tuyujia/cold-water.svg', 'tuyujia', 'cold-water'],
     ['凉白开', '冷水', '/symbols/tuyujia/cold-water.svg', 'tuyujia', 'cold-water'],
     ['冰水', '冰水', '/symbols/tuyujia/ice-water.svg', 'tuyujia', 'ice-water'],

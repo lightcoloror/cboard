@@ -1,7 +1,9 @@
-import Intl from 'intl';
-
-if (window && !window.Intl) {
-  window.Intl = Intl;
+if (typeof window !== 'undefined' && !window.Intl) {
+  import(/* webpackChunkName: "intl-polyfill" */ 'intl').then(mod => {
+    if (!window.Intl) {
+      window.Intl = mod.default || mod;
+    }
+  });
 }
 
 // https://github.com/tc39/proposal-object-values-entries/blob/master/polyfill.js

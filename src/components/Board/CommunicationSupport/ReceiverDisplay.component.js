@@ -16,7 +16,6 @@ import AppsIcon from '@material-ui/icons/Apps';
 import SwapHorizIcon from '@material-ui/icons/SwapHoriz';
 import FilterCenterFocusIcon from '@material-ui/icons/FilterCenterFocus';
 import ImageIcon from '@material-ui/icons/Image';
-import WechatExportDialog from './WechatExportDialog.component';
 import {
   createReceiverSharePermission,
   getReceiverShareImageKind,
@@ -54,6 +53,10 @@ import {
   buildMeaningGroups,
   getNextSpotlightGroupIndex
 } from '../../../common/communicationSupport/receiverSpotlight';
+
+const WechatExportDialog = React.lazy(() =>
+  import(/* webpackChunkName: "wechat-export" */ './WechatExportDialog.component')
+);
 
 const RECEIVER_ANIMATION_PLAY_MS = 3200;
 
@@ -1169,12 +1172,16 @@ export default function ReceiverDisplay({
               </button>
             </div>
           )}
-          <WechatExportDialog
-            open={showWechatExport}
-            onClose={() => setShowWechatExport(false)}
-            items={items}
-            speechText={speechText}
-          />
+          {showWechatExport && (
+            <React.Suspense fallback={null}>
+              <WechatExportDialog
+                open={showWechatExport}
+                onClose={() => setShowWechatExport(false)}
+                items={items}
+                speechText={speechText}
+              />
+            </React.Suspense>
+          )}
           {!hideShare && !repairMode && displayMode !== 'single' && onShare && !answer?.rejected && (
             <section className="CommunicationSupportPanel__displayShare">
               <PatientActionButton

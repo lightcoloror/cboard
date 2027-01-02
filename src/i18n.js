@@ -8,11 +8,10 @@ import { APP_LANGS, DEFAULT_LANG } from './components/App/App.constants';
 import { EMPTY_VOICES } from './providers/SpeechProvider/SpeechProvider.constants';
 import reviewedZhCnAacMessages from './translations/zh-CN.aac-review.json';
 import zhCn from './translations/zh-CN.json';
-import enUs from './translations/en-US.json';
 
 const chinese = { ...zhCn, ...reviewedZhCnAacMessages };
 export function startupMessages(lang) {
-  return lang === 'zh-CN' ? chinese : enUs;
+  return lang === 'zh-CN' ? chinese : {};
 }
 
 const splitLangRgx = /[_-]+/;
@@ -21,7 +20,11 @@ addLocaleData(zhRules);
 addLocaleData(enRules);
 
 export async function importTranslation(lang) {
-  if (lang === 'zh-CN' || lang === 'en-US') return startupMessages(lang);
+  if (lang === 'zh-CN') return chinese;
+  if (lang === 'en-US') {
+    const importedEn = await import(/* webpackChunkName: "en-US" */ './translations/en-US.json');
+    return importedEn.default || importedEn;
+  }
   const locale = stripRegionCode(lang);
   const [importedMessages] = await Promise.all([
     import(`./translations/${lang}.json`),

@@ -7,23 +7,32 @@ import classNames from 'classnames';
 import { FormattedMessage } from 'react-intl';
 import messages from './App.messages';
 
-import Activate from '../Account/Activate';
-import ChangePassword from '../Account/ChangePassword';
-import AuthScreen, { RedirectIfLogged } from '../AuthScreen';
+import { RedirectIfLogged } from '../AuthScreen/Auth.helpers';
 import BoardContainer from '../Board';
 import { ListenNumbersProvider } from '../ListenNumbers/ListenNumbersContext';
-import ListenNumbersPage from '../ListenNumbers/ListenNumbersPage.component';
 import PremiumRequiredModal from '../PremiumFeature/PremiumRequiredModal';
 import OfflineNotificationModal from '../OfflineNotification';
 import Notifications from '../Notifications';
 import NotFound from '../NotFound';
-import Settings from '../Settings';
-import Care from '../Care/Care';
 import CareHome from '../Care/CareHome';
 import './App.css';
 import LoginRequiredModal from '../LoggedInFeature/LoginRequiredModal';
 
 const Analytics = React.lazy(() => import(/* webpackChunkName: "analytics" */ '../Analytics'));
+const Settings = React.lazy(() => import(/* webpackChunkName: "settings" */ '../Settings'));
+const Care = React.lazy(() => import(/* webpackChunkName: "care" */ '../Care/Care'));
+const AuthScreen = React.lazy(() => import(/* webpackChunkName: "auth" */ '../AuthScreen/AuthScreen.component'));
+const Activate = React.lazy(() => import(/* webpackChunkName: "auth" */ '../Account/Activate'));
+const ChangePassword = React.lazy(() => import(/* webpackChunkName: "auth" */ '../Account/ChangePassword'));
+const ListenNumbersPage = React.lazy(() =>
+  import(/* webpackChunkName: "listen-numbers" */ '../ListenNumbers/ListenNumbersPage.component')
+);
+
+const LazyAuthScreen = props => (
+  <React.Suspense fallback={<p role="status">正在加载…</p>}>
+    <AuthScreen {...props} />
+  </React.Suspense>
+);
 
 export class App extends Component {
   static propTypes = {
@@ -111,25 +120,57 @@ export class App extends Component {
               {demoMode && <Route render={props => <BoardContainer {...props} demoMode />} />}
 
               <RedirectIfLogged
-                component={AuthScreen}
+                component={LazyAuthScreen}
                 isLogged={isLogged}
                 path="/login-signup"
                 to="/"
               />
-              <Route path="/settings" component={Settings} />
-              <Route path="/care" component={Care} />
+              <Route
+                path="/settings"
+                render={props => (
+                  <React.Suspense fallback={<p role="status">正在加载设置…</p>}>
+                    <Settings {...props} />
+                  </React.Suspense>
+                )}
+              />
+              <Route
+                path="/care"
+                render={props => (
+                  <React.Suspense fallback={<p role="status">正在加载照护协作…</p>}>
+                    <Care {...props} />
+                  </React.Suspense>
+                )}
+              />
               <Route
                 exact
                 path="/listen-numbers"
-                component={ListenNumbersPage}
+                render={props => (
+                  <React.Suspense fallback={<p role="status">正在加载听数工具…</p>}>
+                    <ListenNumbersPage {...props} />
+                  </React.Suspense>
+                )}
               />
               <Route path="/analytics" render={() => (
                 <React.Suspense fallback={<p role="status">正在加载使用统计…</p>}>
                   <Analytics />
                 </React.Suspense>
               )} />
-              <Route path="/activate/:url" component={Activate} />
-              <Route path="/reset/:userid/:url" component={ChangePassword} />
+              <Route
+                path="/activate/:url"
+                render={props => (
+                  <React.Suspense fallback={<p role="status">正在加载…</p>}>
+                    <Activate {...props} />
+                  </React.Suspense>
+                )}
+              />
+              <Route
+                path="/reset/:userid/:url"
+                render={props => (
+                  <React.Suspense fallback={<p role="status">正在加载…</p>}>
+                    <ChangePassword {...props} />
+                  </React.Suspense>
+                )}
+              />
 
               <Redirect exact from="/board" to="/" />
               <Route

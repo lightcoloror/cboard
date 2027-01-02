@@ -2,8 +2,7 @@ import React, { Component, Fragment } from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import shortid from 'shortid';
-import { resize } from 'mathjs';
-import { isEqual } from 'lodash';
+import isEqual from 'lodash/isEqual';
 import { injectIntl, intlShape } from 'react-intl';
 import isMobile from 'ismobilejs';
 import domtoimage from 'dom-to-image';
@@ -63,7 +62,6 @@ import { isLogged, isUnauthEditModalDismissed } from '../App/App.selectors';
 import { showPremiumRequired } from '../../providers/SubscriptionProvider/SubscriptionProvider.actions';
 import { isSubscriptionRequired } from '../../providers/SubscriptionProvider/SubscriptionProvider.selectors';
 import UnauthenticatedEditModal from '../LoggedInFeature/UnauthenticatedEditModal';
-import TileEditor from './TileEditor';
 import messages from './Board.messages';
 import Board from './Board.component';
 import API from '../../api';
@@ -108,8 +106,18 @@ import {
 import { ensureTilePastelBackgroundColor } from '../../common/communicationSupport/pastelColorGate';
 //import { isAndroid } from '../../cordova-util';
 
-const ogv = require('ogv');
-ogv.OGVLoader.base = process.env.PUBLIC_URL + '/ogv';
+const TileEditor = React.lazy(() =>
+  import(/* webpackChunkName: "tile-editor" */ './TileEditor')
+);
+
+function resizeGridOrder(order, rows, cols) {
+  return Array.from({ length: rows }, (_, rowIndex) => {
+    const row = Array.isArray(order[rowIndex]) ? order[rowIndex] : [];
+    return Array.from({ length: cols }, (_, colIndex) =>
+      colIndex < row.length ? row[colIndex] : null
+    );
+  });
+}
 
 const Transition = React.forwardRef(function Transition(props, ref) {
   return <Slide direction="up" ref={ref} {...props} />;
@@ -564,7 +572,14 @@ export class BoardContainer extends Component {
     const safariNeedHelp =
       (IS_BROWSING_FROM_SAFARI || IS_BROWSING_FROM_APPLE_TOUCH) &&
       (/\.ogg(?:[?#]|$)/i.test(source) || /^(audio|application)\/ogg\b/i.test(type || ''));
-    return safariNeedHelp ? new ogv.OGVPlayer() : new Audio();
+    if (!safariNeedHelp) return new Audio();
+    return import(/* webpackChunkName: "ogv-audio" */ 'ogv').then(mod => {
+      const ogv = mod.default || mod;
+      if (ogv.OGVLoader) {
+        ogv.OGVLoader.base = process.env.PUBLIC_URL + '/ogv';
+      }
+      return new ogv.OGVPlayer();
+    });
   });
 
   stopTileAudio = () => {
@@ -1162,11 +1177,7 @@ export class BoardContainer extends Component {
       let newOrder = [];
       const newRows = isAdd ? board.grid.rows + 1 : board.grid.rows - 1;
       if (Array.isArray(board.grid.order) && board.grid.order.length) {
-        newOrder = resize(
-          board.grid.order,
-          [newRows, board.grid.columns],
-          null
-        );
+        newOrder = resizeGridOrder(board.grid.order, newRows, board.grid.columns);
       } else {
         newOrder = this.getDefaultOrdering(board.tiles);
       }
@@ -1202,11 +1213,7 @@ export class BoardContainer extends Component {
         ? board.grid.columns + 1
         : board.grid.columns - 1;
       if (Array.isArray(board.grid.order) && board.grid.order.length) {
-        newOrder = resize(
-          board.grid.order,
-          [board.grid.rows, newColumns],
-          null
-        );
+        newOrder = resizeGridOrder(board.grid.order, board.grid.rows, newColumns);
       } else {
         newOrder = this.getDefaultOrdering(board.tiles);
       }
@@ -2439,26 +2446,30 @@ export class BoardContainer extends Component {
             </Button>
           </DialogActions>
         </Dialog>
-        <TileEditor
-          saveContextKey={this.nativeSaveContextKey()}
-          currentBoardId={this.props.board?.id}
-          editingTiles={editingTiles}
-          open={this.state.tileEditorOpen}
-          onClose={this.handleTileEditorCancel}
-          onEditSubmit={this.handleEditTileEditorSubmit}
-          onAddSubmit={this.handleAddTileEditorSubmit}
-          boards={this.props.boards.filter(
-            board =>
-              board !== null &&
-              board.id !== null &&
-              this.props.communicator.boards.includes(board.id)
-          )}
-          userData={this.props.userData}
-          folders={this.props.boards}
-          onAddApiBoard={this.handleAddApiBoard}
-          isSymbolSearchTourEnabled={this.props.isSymbolSearchTourEnabled}
-          disableTour={this.props.disableTour}
-        />
+        {this.state.tileEditorOpen && (
+          <React.Suspense fallback={null}>
+            <TileEditor
+              open={this.state.tileEditorOpen}
+              saveContextKey={this.nativeSaveContextKey()}
+              currentBoardId={this.props.board?.id}
+              editingTiles={editingTiles}
+              onClose={this.handleTileEditorCancel}
+              onEditSubmit={this.handleEditTileEditorSubmit}
+              onAddSubmit={this.handleAddTileEditorSubmit}
+              boards={this.props.boards.filter(
+                board =>
+                  board !== null &&
+                  board.id !== null &&
+                  this.props.communicator.boards.includes(board.id)
+              )}
+              userData={this.props.userData}
+              folders={this.props.boards}
+              onAddApiBoard={this.handleAddApiBoard}
+              isSymbolSearchTourEnabled={this.props.isSymbolSearchTourEnabled}
+              disableTour={this.props.disableTour}
+            />
+          </React.Suspense>
+        )}
         <UnauthenticatedEditModal
           open={this.state.showUnauthEditModal}
           onClose={() => this.setState({ showUnauthEditModal: false, pendingEdit: false })}

@@ -62413,7 +62413,8 @@
         "decision": "复诊快捷包复用已审图标",
         "addedAfterReview": true
       }
-    ]
+    ],
+    "supersededBy": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102/manifest.json"
   },
   "/symbols/tuyujia/pain-general.svg": {
     "supersededBy": "sitewide-icon-inventory-20270101",
@@ -62550,7 +62551,8 @@
         "visual": "clear",
         "labelIndex": 3
       }
-    ]
+    ],
+    "supersededBy": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102/manifest.json"
   },
   "/symbols/tuyujia/happy.svg": {
     "decision": "用户确认换图",

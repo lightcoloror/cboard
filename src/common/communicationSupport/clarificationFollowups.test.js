@@ -276,7 +276,7 @@ describe('clarificationFollowups', () => {
     expect(cannotFindOutput.map(i => i.label)).toEqual(['我', '找', '不', '眼镜']);
     expect(cannotFindOutput.map(i => i.image)).toEqual([
       expect.any(String),
-      expect.stringContaining('/symbols/tuyujia/find.svg'),
+      expect.stringContaining('/symbols/tuyujia/find.webp'),
       expect.stringContaining('no.svg'),
       expect.stringContaining('glasses.svg')
     ]);

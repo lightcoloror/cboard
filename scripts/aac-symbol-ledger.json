@@ -6448,13 +6448,18 @@
       "requiresHumanReview": true,
       "blindScore": null,
       "humanReviewed": false,
-      "sha256": "da75ffe7b59e59c2c58576b2805ffde88e0d5a5f414d8c396ac805edff4c7205",
+      "sha256": "db7a6fc59a7d93143024d0784ef27bc56e089bc7602bb83264b36cfb99c79208",
       "usageSha256": "f34be9da1fa5eb66e456f50b828c4d44cc3f956154f86c006e80d084b03fd0e3",
       "wave27g": {
         "pair": 24,
         "meaning": "请叫医生",
         "status": "needs_redraw",
         "feedback": "A 小人杂乱，B 心电图多余。去掉心电图，复测单一医生与简洁的医生加电话。"
+      },
+      "batch2Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
       }
     },
     "public/symbols/tuyujia/cant-speak.svg": {
@@ -6473,13 +6478,18 @@
       "requiresHumanReview": true,
       "blindScore": null,
       "humanReviewed": false,
-      "sha256": "047fc6139a740aa1c44a9a6fe4dd5728f0d966389cb5782244d22b16b108823d",
+      "sha256": "600cf69111bf8966f64afd3393c65244a0d5a017d1eb1580e6d62c85cc4e57d6",
       "usageSha256": "7e31402d769f2015d6d449bb779caa8b473150b40c26364de997d1e8a6418722",
       "wave27g": {
         "pair": 13,
         "meaning": "说不出话",
         "status": "needs_redraw",
         "feedback": "A 难懂，B 像闭嘴。表现尝试开口却说不出来，避开禁言手势。"
+      },
+      "batch2Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
       }
     },
     "public/symbols/tuyujia/change-state.svg": {
@@ -6791,7 +6801,7 @@
       "blindScore": null,
       "humanReviewed": false,
       "sha256": "40a675e48d3897fc32e109e23370ae6557a483d83417c1785f230ef87014e37e",
-      "usageSha256": "40ef21a8493c3dfb2dbe28c00bd72e23edd38d4c7594e9c5bd021879c48bb2d9"
+      "usageSha256": "bada4f176fd6e5951f11fbb84c008f4f3bf1f9d5eca48b00737c29d7965e2d7f"
     },
     "public/symbols/tuyujia/decline.svg": {
       "status": "retained",
@@ -6808,12 +6818,25 @@
       "blindScore": null,
       "humanReviewed": false,
       "sha256": "bf0647e929f84a0c6c7b0fa3cadf2aeee9b989b5b5b81529b5d51885e2ce137c",
-      "usageSha256": "c66007cce345a7cf49427f9f233a7e38490a95f3abce1e2e50b26faad6a59f87",
+      "usageSha256": "aadfa6038d2b702a8b5679edad904c02a6983de17634249f8a03531024cf7181",
       "wave27g": {
         "pair": 6,
         "meaning": "不要",
         "status": "needs_redraw",
         "feedback": "略偏 A，但觉得奇怪。以 A 为参考，画一张 #06/#15 共用的广义拒绝图。"
+      },
+      "triage20270102": {
+        "category": "deprecated_mapped",
+        "subcategory": "2B",
+        "date": "2027-01-02",
+        "mappedTo": "/symbols/tuyujia/dont-want.svg",
+        "aliases": [
+          "唔要",
+          "唔想",
+          "不用",
+          "不需要"
+        ],
+        "remakeRequired": false
       }
     },
     "public/symbols/tuyujia/degree.svg": {
@@ -6891,20 +6914,12 @@
       "requiresHumanReview": true,
       "blindScore": null,
       "humanReviewed": false,
-      "sha256": "15e80d8691397866cd885a505f3c6f499002072766ad9534fc48d989081445f9",
-      "usageSha256": "c89ab7f6178d4c8953fa5c33b785a8353a8623d85890b9771fa1d05bdf9082ac",
-      "triage20270102": {
-        "category": "deprecated_mapped",
-        "subcategory": "2B",
+      "sha256": "7698a8ddfbdc941a7cc0ceb14e05cef26f66ed9424919b422cdccf76ac05cbdd",
+      "usageSha256": "5acb515cd457c51a4608d321763f71a374347b04fd1bb385c1c6e6867132f0c8",
+      "batch2Mount": {
         "date": "2027-01-02",
-        "mappedTo": "/symbols/tuyujia/decline.svg",
-        "aliases": [
-          "唔要",
-          "唔想",
-          "不用",
-          "不需要"
-        ],
-        "remakeRequired": false
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
       }
     },
     "public/symbols/tuyujia/drop-item.svg": {
@@ -6987,8 +7002,13 @@
       "requiresHumanReview": true,
       "blindScore": null,
       "humanReviewed": false,
-      "sha256": "3dea3c378d9a399053022f2031109f29c15264f7141c7322d898f631d59bb379",
-      "usageSha256": "429c30495ce316709c08864ebd4b34724cf09503ea243b14119270985d8a054b"
+      "sha256": "c20eb17fbd2fd62a56ef66f8f7fd1ad7e76e4d431a23cf3ff499fde56c0751c0",
+      "usageSha256": "429c30495ce316709c08864ebd4b34724cf09503ea243b14119270985d8a054b",
+      "batch2Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
+      }
     },
     "public/symbols/tuyujia/fill-up-static.svg": {
       "status": "retained",
@@ -7003,7 +7023,7 @@
       "blindScore": null,
       "humanReviewed": false,
       "sha256": "2c01e03d893c02fa66f8e424bb1d40019f3107a3bf9316d4b9ba35108444c883",
-      "usageSha256": "0df8dcd643fe43511cf142c3c27aee9d5fea5b8bbaee597df361fb3912bbb1cc"
+      "usageSha256": "f87e0aa243f6c6c11644934859b5d247f9b1a7aac62e009c49bab9d3abf4d027"
     },
     "public/symbols/tuyujia/fill-up.png": {
       "status": "retained",
@@ -7029,7 +7049,7 @@
         "category": "deprecated_mapped",
         "subcategory": "2B",
         "date": "2027-01-02",
-        "mappedTo": "/symbols/tuyujia/fill-up-static.svg",
+        "mappedTo": "/symbols/tuyujia/fill-up.webp",
         "aliases": [
           "装满",
           "加满",
@@ -7064,7 +7084,7 @@
         "category": "deprecated_mapped",
         "subcategory": "2B",
         "date": "2027-01-02",
-        "mappedTo": "/symbols/tuyujia/fill-up-static.svg",
+        "mappedTo": "/symbols/tuyujia/fill-up.webp",
         "aliases": [
           "装满",
           "加满",
@@ -7087,7 +7107,7 @@
       "blindScore": null,
       "humanReviewed": false,
       "sha256": "373dba8a5a65e6ebb8fe4e3ce4df8c3a7903f4ee6c68be86dc31d0a549f8142a",
-      "usageSha256": "135f5bde9ca4655a0941e358a5afe4c06b4175242adfd016ab0d8c14e1e454f9",
+      "usageSha256": "a1d708d4992959fae0681d33a58f6145b5520be2e2ee9a4dfebd21defd28dd7f",
       "wave27g": {
         "pair": 11,
         "meaning": "找",
@@ -7830,7 +7850,7 @@
       "blindScore": null,
       "humanReviewed": false,
       "sha256": "c1ff7e8a63fca1b60e8e36e7d83fdf962bc0ede753b1d2b5409845e3cb1b59bb",
-      "usageSha256": "8c564faa55dde30b6470a8b45097ae7bb3ce212538bad541fd3f6912607575d6"
+      "usageSha256": "c2aec77e950cd7a194e89a02a2112fab0f1f08cc2fc84ec02d93d4328e45cb6e"
     },
     "public/symbols/tuyujia/small-amount.svg": {
       "status": "retained",
@@ -7944,13 +7964,18 @@
       "requiresHumanReview": true,
       "blindScore": null,
       "humanReviewed": false,
-      "sha256": "7ff1123cadd12624e4abbf0b84350f721d8e167e8d6e1e1b7d8337dc9ea44a31",
+      "sha256": "8b5b070c3f0a0b4af68326f2a15e457f5c01f49426d2c0a47ebce7121cc9f81c",
       "usageSha256": "5cd5125665cdbf8689ee35d02101c6b68e3138a132913b91107abbfb19486583",
       "wave27g": {
         "pair": 3,
         "meaning": "要",
         "status": "needs_redraw",
         "feedback": "两张都看不出。与 #21 共用一张通用意愿图，重画后复测首义。"
+      },
+      "batch2Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
       }
     },
     "public/symbols/tuyujia/warm-water.svg": {
@@ -8528,6 +8553,88 @@
         "date": "2027-01-02",
         "sourceDir": "outputs/tyj-wave27/batch-18-highfreq-assets-20270102",
         "note": "方案 B 首批 18 张本地挂载（turn-over.webp 已修对称乒乓）"
+      }
+    },
+    "public/symbols/tuyujia/find.webp": {
+      "status": "retained",
+      "source": "pending_remake",
+      "bucket": "original",
+      "labels": [
+        "找"
+      ],
+      "risks": [],
+      "requiresBlindAB": false,
+      "requiresHumanReview": false,
+      "blindScore": null,
+      "humanReviewed": false,
+      "sha256": "054a951d4df2b05f269358b020d38477e00f5d5cece4a03077650511840e41f6",
+      "usageSha256": "135f5bde9ca4655a0941e358a5afe4c06b4175242adfd016ab0d8c14e1e454f9",
+      "batch2Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
+      }
+    },
+    "public/symbols/tuyujia/fill-up.webp": {
+      "status": "retained",
+      "source": "pending_remake",
+      "bucket": "original",
+      "labels": [
+        "装满"
+      ],
+      "risks": [],
+      "requiresBlindAB": false,
+      "requiresHumanReview": false,
+      "blindScore": null,
+      "humanReviewed": false,
+      "sha256": "78e11c0b6f8dd3d05c8e0a3522770bbc4c99e4a4e53a2627dff94270bf21e1b3",
+      "usageSha256": "6bade31f9ba81de94fb84aff333cb69d00cde9912a6eb8619e4d49493749b473",
+      "batch2Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
+      }
+    },
+    "public/symbols/tuyujia/cough.webp": {
+      "status": "retained",
+      "source": "pending_remake",
+      "bucket": "blind_ab",
+      "labels": [
+        "咳嗽"
+      ],
+      "risks": [
+        "medical"
+      ],
+      "requiresBlindAB": true,
+      "requiresHumanReview": true,
+      "blindScore": null,
+      "humanReviewed": false,
+      "sha256": "12d8b5fb230f02107313c28698f4832dd85d4c33a2e0da3862b9203fac9ebb4e",
+      "usageSha256": "40ef21a8493c3dfb2dbe28c00bd72e23edd38d4c7594e9c5bd021879c48bb2d9",
+      "batch2Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
+      }
+    },
+    "public/symbols/tuyujia/sit-up.webp": {
+      "status": "retained",
+      "source": "pending_remake",
+      "bucket": "original",
+      "labels": [
+        "坐起来"
+      ],
+      "risks": [],
+      "requiresBlindAB": false,
+      "requiresHumanReview": false,
+      "blindScore": null,
+      "humanReviewed": false,
+      "sha256": "5094cf6a70d251d4f83caf6798033ee7381feb50da014a9893c043bf01595371",
+      "usageSha256": "8c564faa55dde30b6470a8b45097ae7bb3ce212538bad541fd3f6912607575d6",
+      "batch2Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
+        "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
       }
     }
   },

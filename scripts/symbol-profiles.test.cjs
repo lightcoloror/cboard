@@ -33,7 +33,12 @@ test('catalogs each supplemental binding with its own attribution and keeps reti
     assert.deepEqual(sense.labels, { zh, en });
     if (image) {
       assert.equal(sense.source.provider, image.split('/')[2]);
-      assert.notEqual(sense.source.originalId, id);
+      if (sense.source.provider === 'tuyujia' && image.endsWith('.webp')) {
+        assert.equal(sense.source.originalId, id);
+        assert.equal(sense.source.sourceUrl, asset.image);
+      } else {
+        assert.notEqual(sense.source.originalId, id);
+      }
     } else {
       assert.equal(sense.source.provider, 'tuyujia');
       assert.equal(sense.source.originalId, id);

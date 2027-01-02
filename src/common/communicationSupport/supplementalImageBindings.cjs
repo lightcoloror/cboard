@@ -46,7 +46,6 @@ register('吃肉 肉', 'meat');
 register('同意 可以', 'correct');
 register('听音乐', 'music');
 register('熱水', 'hot_drink');
-register('坐起来', 'sit-up', 'tuyujia');
 register('加', 'more');
 register('视频通话', 'video_camera');
 register('坐车', 'car');
@@ -64,7 +63,6 @@ register('现在', 'now');
 register('稍等 请稍等 等一下 请等一下 稍等一下 请稍等一下 晚点', 'later-clock', 'tuyujia');
 register('出去', 'exit-out', 'tuyujia');
 register('发烧 发烧了', 'fever', 'tuyujia');
-register('咳嗽', 'cough', 'tuyujia');
 register('头晕', 'dizzy', 'tuyujia');
 register('检查 复查', 'medical-check', 'tuyujia');
 register('枕头', 'pillow', 'tuyujia');
@@ -133,10 +131,10 @@ images.set('好惊', '/symbols/tuyujia/scared.svg');
   images.set(term, '/symbols/mulberry/little.svg')
 );
 ['唔要', '唔想'].forEach(term =>
-  images.set(term, '/symbols/tuyujia/decline.svg')
+  images.set(term, '/symbols/tuyujia/dont-want.svg')
 );
 ['装满', '加满', '倒满', '斟满'].forEach(term =>
-  images.set(term, '/symbols/tuyujia/fill-up-static.svg')
+  images.set(term, '/symbols/tuyujia/fill-up.webp')
 );
 ['唔啱', '讲错了'].forEach(term =>
   images.set(term, '/symbols/arasaac/picinterpreter-care/22198.png')

@@ -24,7 +24,7 @@ it('shows candidate-specific time, polarity, question, action and object picture
     expect.arrayContaining(['/symbols/mulberry/tomorrow.svg', '/symbols/tuyujia/forbid.svg',
       '/symbols/mulberry/drink_,_to.svg', '/symbols/tuyujia/question.svg']),
     expect.arrayContaining(['/symbols/mulberry/give_,_to.svg', '/symbols/mulberry/tea.svg']),
-    expect.arrayContaining(['/symbols/tuyujia/decline.svg', '/local/1.png']),
+    expect.arrayContaining(['/symbols/tuyujia/dont-want.svg', '/local/1.png']),
     expect.arrayContaining(['/symbols/tuyujia/search-missing.svg', '/local/1.png']),
     expect.arrayContaining(['/symbols/arasaac/picinterpreter-care/37207.png'])
   ];

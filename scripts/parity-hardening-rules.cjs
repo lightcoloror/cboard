@@ -64,6 +64,24 @@ function createSource(root, read) {
         const target = resolve(file, p.node.source.value);
         if (target) for (const spec of p.node.specifiers) module.imports.set(spec.local.name, target);
       },
+      VariableDeclarator(p) {
+        if (!t.isIdentifier(p.node.id) || !t.isCallExpression(p.node.init)) return;
+        const callee = p.node.init.callee;
+        const isLazy =
+          (t.isIdentifier(callee, { name: 'lazy' })) ||
+          (t.isMemberExpression(callee) && name(callee.object) === 'React' && name(callee.property) === 'lazy');
+        if (!isLazy) return;
+        let lazyTarget = null;
+        p.get('init').traverse({
+          CallExpression(call) {
+            if (call.node.callee.type === 'Import' && t.isStringLiteral(call.node.arguments[0])) {
+              lazyTarget = resolve(file, call.node.arguments[0].value);
+              call.stop();
+            }
+          }
+        });
+        if (lazyTarget) module.imports.set(p.node.id.name, lazyTarget);
+      },
       ExportAllDeclaration(p) {
         const target = resolve(file, p.node.source.value);
         if (target) module.forwards.add(target);

@@ -1,15 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title description">
-  <title id="title">要</title>
-  <desc id="description">人物注视苹果，双手摊开向胸前迎接。</desc>
-  <g stroke="#192936" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9 116Q11 92 29 87H42Q61 87 71 106L64 116Z" fill="#387EB5"/>
-    <path d="M14 53C10 32 24 21 40 23C54 24 61 33 61 45L68 51L61 56C61 73 51 81 37 81C23 81 15 72 14 53Z" fill="#F8C392"/>
-    <path d="M14 54C6 40 13 23 30 21C44 18 55 23 59 35C50 34 42 31 37 29C31 40 23 43 20 54Z" fill="#574139"/>
-    <path d="M48 42L55 40M55 48H56M44 64Q50 68 55 62" fill="none"/>
-    <path d="M44 89L58 90L65 81Q68 77 73 79Q76 83 69 89L83 86Q88 85 89 90Q90 96 76 101Q69 104 61 102L46 101Z" fill="#F8C392"/>
-    <path d="M65 107L79 107L86 98Q89 94 94 96Q98 99 91 105L106 101Q111 100 113 104Q115 110 101 116Q93 120 84 119L65 119Z" fill="#F8C392"/>
-    <path d="M97 24Q87 15 81 24C72 34 83 54 93 51Q97 48 101 51C111 54 122 34 113 24Q107 16 97 24Z" fill="#CC444A"/>
-    <path d="M97 22Q97 11 107 9" fill="none"/>
-    <path d="M110 63Q100 72 86 69M91 63L84 68L90 75" stroke="#214F70" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-7">
+  <g stroke="#1F2937" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Far (left) arm extending clearly from upper chest to grab TOP-BACK of the amber cube -->
+    <path d="M128 176 L186 156 L194 176 L132 198 Z" fill="#22C55E" stroke-width="8"/>
+    <!-- Far palm & curled fingers pulling the TOP-FAR edge of the cube inward -->
+    <path d="M184 156 C192 146 206 144 218 148 C226 150 228 158 220 164 L198 172 L184 170 Z" fill="#FAD2B2" stroke-width="7.5"/>
+
+    <!-- Positive Emerald-Green Torso leaning eagerly forward (right) -->
+    <path d="M36 264 L44 206 C48 178 68 166 98 166 L124 166 C144 168 154 182 152 214 L144 264 Z" fill="#4ADE80"/>
+    <!-- Clean baseline under torso -->
+    <line x1="36" y1="264" x2="144" y2="264" stroke-width="9"/>
+
+    <!-- Neck -->
+    <path d="M84 146 L118 148 L116 174 Q98 184 82 172 Z" fill="#FAD2B2"/>
+    <path d="M74 168 Q98 186 122 170" fill="none" stroke-width="7.5"/>
+
+    <!-- Eager Head turned slightly right, looking directly at the desired cube -->
+    <g transform="rotate(8 100 112)">
+      <!-- Back/left ear -->
+      <circle cx="52" cy="106" r="12" fill="#FAD2B2"/>
+      <!-- Main head -->
+      <circle cx="102" cy="104" r="50" fill="#FAD2B2"/>
+      <!-- Hair cap matching #8 character identity -->
+      <path d="M52 100 C50 60 76 38 106 38 C134 38 154 58 154 88 C144 74 132 68 118 66 C100 76 74 78 58 78 C54 84 52 92 52 100 Z" fill="#5B4033"/>
+      <!-- Rosy eager cheeks -->
+      <ellipse cx="78" cy="120" rx="8.5" ry="5" fill="#F87171" stroke="none" opacity="0.52"/>
+      <ellipse cx="136" cy="118" rx="8" ry="4.8" fill="#F87171" stroke="none" opacity="0.52"/>
+      <!-- Hopeful lifted eyebrows -->
+      <path d="M82 86 Q94 78 104 84" fill="none" stroke-width="6.5"/>
+      <path d="M120 83 Q132 76 142 82" fill="none" stroke-width="6.5"/>
+      <!-- Bright wide eyes looking RIGHT at the cube -->
+      <circle cx="96" cy="102" r="5.8" fill="#1F2937" stroke="none"/>
+      <circle cx="133" cy="100" r="5.8" fill="#1F2937" stroke="none"/>
+      <circle cx="98" cy="100" r="1.8" fill="#FFFFFF" stroke="none"/>
+      <circle cx="135" cy="98" r="1.8" fill="#FFFFFF" stroke="none"/>
+      <!-- Eager warm smiling mouth -->
+      <path d="M100 124 Q118 140 134 122" fill="none" stroke-width="7"/>
+    </g>
+
+    <!-- Neutral Warm Golden-Amber Cube/Block right in front of the character (no ribbon, no ball stripes) -->
+    <g transform="translate(208 192)">
+      <!-- Isometric neutral rounded block -->
+      <!-- Left-front face -->
+      <path d="M-28 -14 L0 2 L0 36 L-28 20 Z" fill="#FBBF24" stroke-width="7.5"/>
+      <!-- Right-front shaded face -->
+      <path d="M0 2 L28 -14 L28 20 L0 36 Z" fill="#F59E0B" stroke-width="7.5"/>
+      <!-- Top bright face -->
+      <path d="M-28 -14 L0 -30 L28 -14 L0 2 Z" fill="#FDE68A" stroke-width="7.5"/>
+      <!-- Subtle specular highlight on top -->
+      <line x1="-13" y1="-15" x2="-1" y2="-22" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+    </g>
+
+    <!-- Visible second arm segment reaching OVER top edge of cube so BOTH arms read unmistakably! -->
+    <path d="M196 164 C205 154 218 154 224 164 C228 170 220 176 212 172 C206 169 200 169 196 172 Z" fill="#FAD2B2" stroke-width="6.5"/>
+
+    <!-- Near (right) arm extending forward & cupping FRONT-BOTTOM of cube, pulling it toward chest! -->
+    <path d="M62 214 L92 224 L172 222 L174 242 L86 250 C68 252 56 242 58 226 Z" fill="#4ADE80" stroke-width="8.5"/>
+    <!-- Front cupping hand gripping bottom-left edge of cube, pulling LEFT toward self -->
+    <path d="M168 218 C178 208 192 210 206 210 L218 208 C226 207 228 217 220 220 L226 224 C232 227 228 236 220 235 L214 238 C204 242 188 244 172 242 L166 234 Z" fill="#FAD2B2" stroke-width="7.5"/>
+    <!-- Curled thumb gripping near edge -->
+    <path d="M174 218 L182 204 C186 198 195 202 191 210 L186 220" fill="#FAD2B2" stroke-width="6.5"/>
+
+    <!-- Strong Inward Pull-Toward-Self Green Curved Arrow ABOVE the arms (unambiguous "I WANT / give to me") -->
+    <g stroke="#15803D" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M236 112 C216 90 184 90 162 110"/>
+      <polyline points="164,93 159,112 178,113"/>
+    </g>
+
+    <!-- Crisp pull-in motion speed lines on RIGHT side of cube (showing it is drawn LEFT toward the person) -->
+    <line x1="248" y1="176" x2="265" y2="176" stroke="#16A34A" stroke-width="7" stroke-linecap="round"/>
+    <line x1="250" y1="194" x2="267" y2="194" stroke="#16A34A" stroke-width="7" stroke-linecap="round"/>
+    <line x1="248" y1="212" x2="264" y2="212" stroke="#16A34A" stroke-width="6.5" stroke-linecap="round"/>
   </g>
 </svg>

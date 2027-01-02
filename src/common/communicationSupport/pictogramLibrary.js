@@ -1,5 +1,4 @@
 import zhMessages from '../../translations/zh-CN.communication';
-import englishMessages from '../../translations/en-US.json';
 import vocabulary from './mulberryVocabulary.json';
 import directEnglish from './directCardEnglish.json';
 import evidence from './reviewedCardEvidence.json';
@@ -92,7 +91,7 @@ function createConcept(tile, locale, resolveEnglishName) {
   const communication = tile.communication || {};
   const canonicalLabelEn = normalizeText(
     typeof resolveEnglishName === 'function' ? resolveEnglishName(tile) : ''
-  ) || tile.semanticRecord?.labels?.en || englishMessages[tile.keyPath] ||
+  ) || tile.semanticRecord?.labels?.en ||
     (Object.prototype.hasOwnProperty.call(directEnglish, tile.label) ? directEnglish[tile.label] : '');
   const synonyms = uniqueStrings(communication.synonyms);
   const relatedTerms = uniqueStrings(communication.relatedTerms);

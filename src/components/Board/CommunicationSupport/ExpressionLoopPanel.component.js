@@ -112,13 +112,18 @@ import {
   isAppendedOutputSequence
 } from '../../../common/communicationSupport/selectedTileAutoRead';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
-import CommunicationPlaybackDialog from './CommunicationPlaybackDialog.component';
 import CandidatePictograms, {
   buildCandidatePictureOptions
 } from './CandidatePictograms.component';
 import PatientActionButton from './PatientActionButton.component';
 import LifeContextFilter from './LifeContextFilter.component';
 import { filterSavedPhrasesByLifeContext } from '../../../common/communicationSupport/savedPhraseManagement';
+
+const CommunicationPlaybackDialog = React.lazy(() =>
+  import(
+    /* webpackChunkName: "communication-playback" */ './CommunicationPlaybackDialog.component'
+  )
+);
 
 const DEFAULT_COPY = {
   expressSectionTitle: '候选句播报',
@@ -3013,17 +3018,21 @@ export default function ExpressionLoopPanel({
             </div>
           </div>
         )}
-        <CommunicationPlaybackDialog
-          open={Boolean(playbackPhrase)}
-          item={playbackPhrase}
-          isSpeaking={candidatePhase === 'playing'}
-          statusLabel={savedPlaybackNotice}
-          replayLabel="播报整句"
-          doneLabel="返回"
-          onReplay={handleReplaySavedPhrase}
-          onStop={onCancelSpeech}
-          onClose={handleCloseSavedPhrasePlayback}
-        />
+        {Boolean(playbackPhrase) && (
+          <React.Suspense fallback={null}>
+            <CommunicationPlaybackDialog
+              open={Boolean(playbackPhrase)}
+              item={playbackPhrase}
+              isSpeaking={candidatePhase === 'playing'}
+              statusLabel={savedPlaybackNotice}
+              replayLabel="播报整句"
+              doneLabel="返回"
+              onReplay={handleReplaySavedPhrase}
+              onStop={onCancelSpeech}
+              onClose={handleCloseSavedPhrasePlayback}
+            />
+          </React.Suspense>
+        )}
       </div>
     );
   }
@@ -4331,76 +4340,80 @@ export default function ExpressionLoopPanel({
           )}
         </div>
       </details>
-      <CommunicationPlaybackDialog
-        open={Boolean(previewCandidates.length || playbackPhrase)}
-        item={playbackPhrase}
-        candidates={previewCandidates}
-        initialCandidateView={candidatePreviewRestore}
-        onCandidateViewRestored={() => setCandidatePreviewRestore(null)}
-        referenceText={
-          previewOffset && previewCandidates.length
-            ? loopState.candidateSentences[0]
-            : loopState.needsPartnerChoice &&
-              !loopState.partnerSelected &&
-              !isFollowupClarification &&
-              !isClarificationReply &&
-              !isNegationReview &&
-              previewCandidates.length > 1 &&
-              loopState.originalSentence
-            ? loopState.originalSentence
-            : undefined
-        }
-        onChooseCandidate={(index, pictureButton) => {
-          setCandidatePreviewOpen(false);
-          setCandidatePreviewRestore(null);
-          handlePlayOne(index + previewOffset, false, pictureButton);
-        }}
-        onNeitherCandidate={
-          canContinueClarification
-            ? () => {
-                setCandidatePreviewOpen(false);
-                setCandidatePreviewRestore(null);
-                handleNeitherCandidate();
-              }
-            : undefined
-        }
-        onOpenDualClarify={
-          typeof onOpenDualClarify === 'function' && previewCandidates.length
-            ? viewSnapshot => {
-                setCandidatePreviewOpen(false);
-                onOpenDualClarify({
-                  source: 'expressCandidate',
-                  items: output.slice(),
-                  sentence:
-                    (loopState.needsPartnerChoice && !loopState.partnerSelected
-                      ? loopState.originalSentence
-                      : loopState.candidateSentences[0]) ||
-                    output
-                      .map(item => item?.label)
-                      .filter(Boolean)
-                      .join(' · '),
-                  preMarked: [],
-                  onReturn: result => {
-                    if (result) return;
-                    setCandidatePreviewRestore(viewSnapshot || null);
-                    setCandidatePreviewOpen(true);
+      {Boolean(previewCandidates.length || playbackPhrase) && (
+        <React.Suspense fallback={null}>
+          <CommunicationPlaybackDialog
+            open={Boolean(previewCandidates.length || playbackPhrase)}
+            item={playbackPhrase}
+            candidates={previewCandidates}
+            initialCandidateView={candidatePreviewRestore}
+            onCandidateViewRestored={() => setCandidatePreviewRestore(null)}
+            referenceText={
+              previewOffset && previewCandidates.length
+                ? loopState.candidateSentences[0]
+                : loopState.needsPartnerChoice &&
+                  !loopState.partnerSelected &&
+                  !isFollowupClarification &&
+                  !isClarificationReply &&
+                  !isNegationReview &&
+                  previewCandidates.length > 1 &&
+                  loopState.originalSentence
+                ? loopState.originalSentence
+                : undefined
+            }
+            onChooseCandidate={(index, pictureButton) => {
+              setCandidatePreviewOpen(false);
+              setCandidatePreviewRestore(null);
+              handlePlayOne(index + previewOffset, false, pictureButton);
+            }}
+            onNeitherCandidate={
+              canContinueClarification
+                ? () => {
+                    setCandidatePreviewOpen(false);
+                    setCandidatePreviewRestore(null);
+                    handleNeitherCandidate();
                   }
-                });
-              }
-            : undefined
-        }
-        isSpeaking={candidatePhase === 'playing'}
-        statusLabel={savedPlaybackNotice}
-        replayLabel="播报整句"
-        doneLabel="返回"
-        onReplay={handleReplaySavedPhrase}
-        onStop={onCancelSpeech}
-        onClose={
-          previewCandidates.length
-            ? () => setCandidatePreviewOpen(false)
-            : handleCloseSavedPhrasePlayback
-        }
-      />
+                : undefined
+            }
+            onOpenDualClarify={
+              typeof onOpenDualClarify === 'function' && previewCandidates.length
+                ? viewSnapshot => {
+                    setCandidatePreviewOpen(false);
+                    onOpenDualClarify({
+                      source: 'expressCandidate',
+                      items: output.slice(),
+                      sentence:
+                        (loopState.needsPartnerChoice && !loopState.partnerSelected
+                          ? loopState.originalSentence
+                          : loopState.candidateSentences[0]) ||
+                        output
+                          .map(item => item?.label)
+                          .filter(Boolean)
+                          .join(' · '),
+                      preMarked: [],
+                      onReturn: result => {
+                        if (result) return;
+                        setCandidatePreviewRestore(viewSnapshot || null);
+                        setCandidatePreviewOpen(true);
+                      }
+                    });
+                  }
+                : undefined
+            }
+            isSpeaking={candidatePhase === 'playing'}
+            statusLabel={savedPlaybackNotice}
+            replayLabel="播报整句"
+            doneLabel="返回"
+            onReplay={handleReplaySavedPhrase}
+            onStop={onCancelSpeech}
+            onClose={
+              previewCandidates.length
+                ? () => setCandidatePreviewOpen(false)
+                : handleCloseSavedPhrasePlayback
+            }
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 }

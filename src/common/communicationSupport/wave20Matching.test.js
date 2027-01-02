@@ -23,7 +23,7 @@ function read(text) {
 // All 22 previous zero scores plus caregiver regressions and remaining vocabulary.
 test.each([
   ['P008', '纸巾掉了吗？', ['drop-item']],
-  ['P014', '要不要坐起来？', ['sit-up']],
+  ['P014', '要不要坐起来？', ['sit-up.webp']],
   ['P063', '请给我选项', ['options-menu']],
   ['P068', '要不要给家里人发消息？', ['send-message']],
   ['P081', '不对', ['not-right']],
@@ -31,7 +31,7 @@ test.each([
   ['P132', '明晚', ['tomorrow-night']],
   ['P142', '请带蓝色保温杯', ['bring_,_to', 'thermos']],
   ['P143', '妈妈我肚子饿了', ['change-state']],
-  ['P147', '我发烧了咳嗽', ['fever', 'cough', 'change-state']],
+  ['P147', '我发烧了咳嗽', ['fever', 'cough.webp', 'change-state']],
   ['P151', '医生要给你检查。', ['medical-check']],
   ['P160', '枕头高一点吗？', ['pillow', 'little.svg']],
   ['P179', '茶杯掉了吗？', ['drop-item']],
