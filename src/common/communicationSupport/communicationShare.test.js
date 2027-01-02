@@ -381,6 +381,82 @@ describe('communication sharing core', () => {
     expect(pureVertical.textBlocks.some(b => b.text === '吃药')).toBe(false);
   });
 
+  test('uses compact outer padding, tight card spacing, maximized pure-image area, and ultra-thin attribution footnote', () => {
+    const mulberryAttribution = {
+      provider: 'mulberry',
+      originalId: 'drink',
+      name: 'Mulberry Symbols',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      author: 'Mulberry Symbols',
+      authorUrl: 'https://mulberrysymbols.org/',
+      sourceUrl: 'https://mulberrysymbols.org/',
+      repoKey: 'mulberry'
+    };
+    const items = [
+      { id: '1', label: '而家', image: '/symbols/now.svg', attribution: mulberryAttribution },
+      { id: '2', label: '饮', image: '/symbols/drink.svg', attribution: mulberryAttribution },
+      { id: '3', label: '水', image: '/symbols/water.svg', attribution: arasaacAttribution },
+      { id: '4', label: '食药', image: '/symbols/medicine.svg', attribution: mulberryAttribution },
+      { id: '5', label: '肚痛', image: '/symbols/pain.svg', attribution: mulberryAttribution },
+      { id: '6', label: '返屋企', image: '/symbols/home.svg', attribution: mulberryAttribution }
+    ];
+    const doc = buildReceiverShareDocument(items, {
+      speechText: '而家饮水食药肚痛返屋企'
+    });
+
+    const pureLayout = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.grid,
+      showHeaderText: false,
+      showCardLabels: false,
+      showIndexBadges: false
+    });
+    // Outer padding 14px, card gap 10px, card inner padding 6px
+    expect(pureLayout.rectangles).toHaveLength(6); // no footer capsule box
+    expect(pureLayout.rectangles[0].x).toBe(14);
+    expect(pureLayout.rectangles[0].y).toBe(14);
+    expect(
+      pureLayout.rectangles[1].x -
+        (pureLayout.rectangles[0].x + pureLayout.rectangles[0].width)
+    ).toBe(10);
+    expect(pureLayout.imageBlocks[0].x - pureLayout.rectangles[0].x).toBe(6);
+    expect(pureLayout.imageBlocks[0].y - pureLayout.rectangles[0].y).toBe(6);
+
+    const lastCardBottom = Math.max(
+      ...pureLayout.rectangles.map(rect => rect.y + rect.height)
+    );
+    expect(pureLayout.height - lastCardBottom).toBeLessThanOrEqual(52);
+    expect(pureLayout.textBlocks.length).toBeLessThanOrEqual(2);
+    const footnoteJoined = pureLayout.textBlocks.map(b => b.text).join(' ');
+    expect(footnoteJoined).toContain('图语家');
+    expect(footnoteJoined).toContain('Mulberry Symbols');
+    expect(footnoteJoined).toContain('CC BY-SA 4.0');
+    expect(footnoteJoined).toContain('ARASAAC');
+    expect(footnoteJoined).toContain('Sergio Palao');
+    expect(footnoteJoined).toContain('CC BY-NC-SA 4.0');
+    // Graphic area dominates the pure-image export (> 78% of entire PNG)
+    const imageArea = pureLayout.imageBlocks.reduce(
+      (sum, b) => sum + b.width * b.height,
+      0
+    );
+    expect(imageArea / (pureLayout.width * pureLayout.height)).toBeGreaterThan(
+      0.78
+    );
+
+    const gridLayout = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.grid,
+      showHeaderText: true,
+      showCardLabels: true,
+      showIndexBadges: true
+    });
+    // 1 header banner + 6 cards, no footer capsule box
+    expect(gridLayout.rectangles).toHaveLength(7);
+    const gridLastCardBottom = Math.max(
+      ...gridLayout.rectangles.map(rect => rect.y + rect.height)
+    );
+    expect(gridLayout.height - gridLastCardBottom).toBeLessThanOrEqual(52);
+  });
+
   test('formats single-sentence and multi-candidate clarification plain text for WeChat', () => {
     expect(formatSingleCandidateWechatText('  我想喝温水。  ')).toBe('我想喝温水。');
     expect(formatSingleCandidateWechatText('   ')).toBe('');

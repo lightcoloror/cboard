@@ -506,6 +506,29 @@ function measureWrappedLines(text, maxChars) {
   return wrapCommunicationShareText(raw, maxChars);
 }
 
+function wrapTextByVisualWidth(value, maxUnits) {
+  const text = normalizeText(value, 2000);
+  if (!text) return [];
+  const limit = Math.max(8, Number(maxUnits) || 8);
+  const lines = [];
+  let current = '';
+  let units = 0;
+
+  for (const ch of Array.from(text)) {
+    const charUnits = ch.charCodeAt(0) <= 0xff ? 0.56 : 1;
+    if (current && units + charUnits > limit) {
+      lines.push(current.trimEnd());
+      current = ch.trimStart();
+      units = current ? charUnits : 0;
+    } else {
+      current += ch;
+      units += charUnits;
+    }
+  }
+  if (current) lines.push(current.trimEnd());
+  return lines;
+}
+
 function drawRoundedRectPath(context, x, y, width, height, radius) {
   const r = Math.max(0, Math.min(radius, width / 2, height / 2));
   if (
@@ -603,8 +626,11 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
     showCardLabels,
     showIndexBadges
   } = normalizeWechatExportPreferences(options);
-  const padding = 48;
-  const cardGap = 24;
+  const padding = 14;
+  const bottomPadding = 8;
+  const cardGap = 10;
+  const cardRadius = 18;
+  const cardLineWidth = 2;
   const count = document.items.length;
   const isSingleRow = exportMode === RECEIVER_WECHAT_EXPORT_MODES.singleRow;
   const isVertical = exportMode === RECEIVER_WECHAT_EXPORT_MODES.vertical;
@@ -643,19 +669,19 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
     };
     const bannerText = document.speechText || document.title || '图卡沟通';
     const bannerFontSize =
-      bannerText.length <= 16 ? 54 : bannerText.length <= 32 ? 46 : 40;
+      bannerText.length <= 16 ? 44 : bannerText.length <= 32 ? 38 : 34;
     const bannerMaxChars = isSingleRow
-      ? Math.max(16, Math.floor((innerWidth - 64) / bannerFontSize))
-      : bannerFontSize >= 54
-      ? 16
-      : bannerFontSize >= 46
-      ? 19
-      : 22;
+      ? Math.max(18, Math.floor((innerWidth - 48) / bannerFontSize))
+      : bannerFontSize >= 44
+      ? 22
+      : bannerFontSize >= 38
+      ? 25
+      : 28;
     const bannerLines = measureWrappedLines(bannerText, bannerMaxChars);
-    const bannerLineHeight = Math.round(bannerFontSize * 1.32);
-    const bannerTopPad = 34;
-    const bannerBottomPad = 32;
-    const bannerTagHeight = 40;
+    const bannerLineHeight = Math.round(bannerFontSize * 1.24);
+    const bannerTopPad = 14;
+    const bannerBottomPad = 14;
+    const bannerTagHeight = 26;
     const bannerHeight =
       bannerTopPad +
       bannerTagHeight +
@@ -667,33 +693,33 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
       y: cursorY,
       width: innerWidth,
       height: bannerHeight,
-      radius: 28,
+      radius: cardRadius,
       fill: '#ffffff',
       stroke: '#1e5b8a',
-      lineWidth: 4
+      lineWidth: 3
     });
 
     textBlocks.push({
       text: modeTagMap[exportMode] || '原句 · 图卡宫格版',
-      x: padding + 32,
-      y: cursorY + bannerTopPad + 24,
-      font: '700 26px "PingFang SC","Microsoft YaHei",sans-serif',
+      x: padding + 22,
+      y: cursorY + bannerTopPad + 18,
+      font: '700 20px "PingFang SC","Microsoft YaHei",sans-serif',
       color: '#1e5b8a',
-      maxWidth: innerWidth - 64,
+      maxWidth: innerWidth - 44,
       align: 'left'
     });
 
     appendTextLines(textBlocks, bannerLines, {
-      x: padding + 32,
-      y: cursorY + bannerTopPad + bannerTagHeight + bannerFontSize,
+      x: padding + 22,
+      y: cursorY + bannerTopPad + bannerTagHeight + bannerFontSize - 2,
       lineHeight: bannerLineHeight,
       font: `800 ${bannerFontSize}px "PingFang SC","Microsoft YaHei",sans-serif`,
       color: '#0f172a',
-      maxWidth: innerWidth - 64,
+      maxWidth: innerWidth - 44,
       align: 'left'
     });
 
-    cursorY += bannerHeight + 32;
+    cursorY += bannerHeight + cardGap;
   }
 
   const cardsTop = cursorY;
@@ -702,8 +728,8 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
     if (!showCardLabels) {
       // Pure-image vertical layout: graphic expands to occupy almost the full card.
       const cardHeight = 460;
-      const imgPadX = 32;
-      const imgPadY = 24;
+      const imgPadX = 8;
+      const imgPadY = 8;
       document.items.forEach((item, index) => {
         const y = cardsTop + index * (cardHeight + cardGap);
         const isTextOnly =
@@ -715,24 +741,24 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
           y,
           width: cardWidth,
           height: cardHeight,
-          radius: 24,
+          radius: cardRadius,
           fill: '#ffffff',
           stroke: '#94a3b8',
-          lineWidth: 3
+          lineWidth: cardLineWidth
         });
 
         if (showIndexBadges) {
           badgeBlocks.push({
             kind: 'index',
             text: formatCardIndexBadge(index),
-            x: padding + 18,
-            y: y + 18,
-            width: 60,
-            height: 60,
-            radius: 30,
+            x: padding + 10,
+            y: y + 10,
+            width: 52,
+            height: 52,
+            radius: 26,
             fill: '#12497a',
             color: '#ffffff',
-            font: '800 36px "PingFang SC","Microsoft YaHei",sans-serif'
+            font: '800 32px "PingFang SC","Microsoft YaHei",sans-serif'
           });
         }
 
@@ -740,15 +766,15 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
           badgeBlocks.push({
             kind: 'motion',
             text: '动图',
-            x: padding + cardWidth - 96,
-            y: y + 20,
-            width: 72,
-            height: 36,
-            radius: 18,
+            x: padding + cardWidth - 84,
+            y: y + 12,
+            width: 68,
+            height: 34,
+            radius: 17,
             fill: '#e0f2fe',
             stroke: '#0284c7',
             color: '#0369a1',
-            font: '700 22px "PingFang SC","Microsoft YaHei",sans-serif'
+            font: '700 20px "PingFang SC","Microsoft YaHei",sans-serif'
           });
         }
 
@@ -768,42 +794,42 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
       cursorY =
         cardsTop + count * cardHeight + Math.max(0, count - 1) * cardGap;
     } else {
-      const cardHeight = 280;
-      const imageSize = 216;
+      const cardHeight = 248;
+      const imageSize = 220;
       document.items.forEach((item, index) => {
         const y = cardsTop + index * (cardHeight + cardGap);
-        const imageX = showIndexBadges ? padding + 92 : padding + 28;
+        const imageX = showIndexBadges ? padding + 76 : padding + 14;
         const imageY = y + Math.round((cardHeight - imageSize) / 2);
-        const labelX = imageX + imageSize + 36;
-        const labelWidth = cardWidth - (imageX - padding) - imageSize - 64;
+        const labelX = imageX + imageSize + 24;
+        const labelWidth = cardWidth - (imageX - padding) - imageSize - 40;
         const isTextOnly =
           item.textOnly === true || (!item.image && !item.video);
         const isAnimated = isAnimatedShareItem(item);
-        const labelLines = measureWrappedLines(item.label, 12).slice(0, 2);
+        const labelLines = measureWrappedLines(item.label, 13).slice(0, 2);
 
         rectangles.push({
           x: padding,
           y,
           width: cardWidth,
           height: cardHeight,
-          radius: 24,
+          radius: cardRadius,
           fill: '#ffffff',
           stroke: '#94a3b8',
-          lineWidth: 3
+          lineWidth: cardLineWidth
         });
 
         if (showIndexBadges) {
           badgeBlocks.push({
             kind: 'index',
             text: formatCardIndexBadge(index),
-            x: padding + 16,
-            y: y + 16,
-            width: 56,
-            height: 56,
-            radius: 28,
+            x: padding + 10,
+            y: y + 10,
+            width: 50,
+            height: 50,
+            radius: 25,
             fill: '#12497a',
             color: '#ffffff',
-            font: '800 34px "PingFang SC","Microsoft YaHei",sans-serif'
+            font: '800 30px "PingFang SC","Microsoft YaHei",sans-serif'
           });
         }
 
@@ -811,15 +837,15 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
           badgeBlocks.push({
             kind: 'motion',
             text: '动图',
-            x: padding + cardWidth - 96,
-            y: y + 20,
-            width: 72,
-            height: 36,
-            radius: 18,
+            x: padding + cardWidth - 84,
+            y: y + 12,
+            width: 68,
+            height: 34,
+            radius: 17,
             fill: '#e0f2fe',
             stroke: '#0284c7',
             color: '#0369a1',
-            font: '700 22px "PingFang SC","Microsoft YaHei",sans-serif'
+            font: '700 20px "PingFang SC","Microsoft YaHei",sans-serif'
           });
         }
 
@@ -836,12 +862,12 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
         });
 
         const textStartY =
-          labelLines.length === 1 ? y + Math.round(cardHeight / 2) + 20 : y + 116;
+          labelLines.length === 1 ? y + Math.round(cardHeight / 2) + 18 : y + 100;
         appendTextLines(textBlocks, labelLines, {
           x: labelX,
           y: textStartY,
-          lineHeight: 68,
-          font: '800 54px "PingFang SC","Microsoft YaHei",sans-serif',
+          lineHeight: 64,
+          font: '800 52px "PingFang SC","Microsoft YaHei",sans-serif',
           color: '#0f172a',
           maxWidth: labelWidth,
           align: 'left'
@@ -857,46 +883,46 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
     const isWideStrip = isSingleRow && columns >= 4;
     const imgPadTop = showCardLabels
       ? showIndexBadges
-        ? 36
-        : 22
+        ? 22
+        : 10
       : showIndexBadges
-      ? 24
-      : 16;
-    const imgPadBottom = showCardLabels ? 0 : 16;
+      ? 8
+      : 6;
+    const imgPadBottom = showCardLabels ? 0 : 6;
     const imgPadX = showCardLabels
       ? isSingle
-        ? 48
+        ? 20
         : isWideStrip
-        ? 18
-        : 24
+        ? 10
+        : 12
       : isSingle
-      ? 28
-      : 16;
+      ? 8
+      : 6;
     const imageHeight = !showCardLabels
       ? isSingle
-        ? 520
+        ? 560
         : isDouble
-        ? 380
+        ? 460
         : isWideStrip
-        ? Math.min(320, Math.max(220, cardWidth - 16))
-        : 284
+        ? Math.min(340, Math.max(220, cardWidth - 12))
+        : 324
       : isSingle
-      ? 440
+      ? 460
       : isDouble
-      ? 290
+      ? 330
       : isWideStrip
-      ? Math.min(260, Math.max(180, cardWidth - 32))
-      : 196;
+      ? Math.min(280, Math.max(190, cardWidth - 20))
+      : 238;
     const labelAreaHeight = !showCardLabels
       ? 0
       : isSingle
-      ? 112
+      ? 92
       : isDouble
-      ? 104
-      : 96;
+      ? 84
+      : 72;
     const cardHeight = imgPadTop + imageHeight + labelAreaHeight + imgPadBottom;
-    const labelFontSize = isSingle ? 54 : isDouble ? 44 : isWideStrip ? 32 : 36;
-    const labelMaxChars = isSingle ? 14 : isDouble ? 9 : 7;
+    const labelFontSize = isSingle ? 52 : isDouble ? 44 : isWideStrip ? 32 : 36;
+    const labelMaxChars = isSingle ? 15 : isDouble ? 10 : 8;
 
     document.items.forEach((item, index) => {
       const column = index % columns;
@@ -914,42 +940,43 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
         y,
         width: cardWidth,
         height: cardHeight,
-        radius: 24,
+        radius: cardRadius,
         fill: '#ffffff',
         stroke: '#94a3b8',
-        lineWidth: 3
+        lineWidth: cardLineWidth
       });
 
       if (showIndexBadges) {
+        const badgeSize = isSingle ? 54 : showCardLabels ? 46 : 44;
         badgeBlocks.push({
           kind: 'index',
           text: formatCardIndexBadge(index),
-          x: x + 14,
-          y: y + 14,
-          width: isSingle ? 60 : 52,
-          height: isSingle ? 60 : 52,
-          radius: isSingle ? 30 : 26,
+          x: x + 8,
+          y: y + 8,
+          width: badgeSize,
+          height: badgeSize,
+          radius: Math.round(badgeSize / 2),
           fill: '#12497a',
           color: '#ffffff',
-          font: `800 ${isSingle ? 36 : 31}px "PingFang SC","Microsoft YaHei",sans-serif`
+          font: `800 ${isSingle ? 32 : 27}px "PingFang SC","Microsoft YaHei",sans-serif`
         });
       }
 
       if (isAnimated) {
-        const badgeW = isSingle ? 80 : 68;
-        const badgeH = isSingle ? 40 : 34;
+        const badgeW = isSingle ? 76 : 64;
+        const badgeH = isSingle ? 36 : 30;
         badgeBlocks.push({
           kind: 'motion',
           text: '动图',
-          x: x + cardWidth - badgeW - 14,
-          y: y + 16,
+          x: x + cardWidth - badgeW - 8,
+          y: y + 10,
           width: badgeW,
           height: badgeH,
           radius: Math.round(badgeH / 2),
           fill: '#e0f2fe',
           stroke: '#0284c7',
           color: '#0369a1',
-          font: `700 ${isSingle ? 24 : 20}px "PingFang SC","Microsoft YaHei",sans-serif`
+          font: `700 ${isSingle ? 22 : 18}px "PingFang SC","Microsoft YaHei",sans-serif`
         });
       }
 
@@ -970,7 +997,7 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
           0,
           2
         );
-        const lineHeight = Math.round(labelFontSize * 1.18);
+        const lineHeight = Math.round(labelFontSize * 1.15);
         const labelCenterY =
           imgY +
           imageHeight +
@@ -983,7 +1010,7 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
           lineHeight,
           font: `800 ${labelFontSize}px "PingFang SC","Microsoft YaHei",sans-serif`,
           color: '#0f172a',
-          maxWidth: cardWidth - 28,
+          maxWidth: cardWidth - 16,
           align: 'center'
         });
       }
@@ -994,48 +1021,36 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
       cardsTop + rowCount * cardHeight + Math.max(0, rowCount - 1) * cardGap;
   }
 
-  // Bottom lightweight footer badge
-  cursorY += 36;
-  const footerHeight = 76;
-  rectangles.push({
-    x: padding,
-    y: cursorY,
-    width: innerWidth,
-    height: footerHeight,
-    radius: 20,
-    fill: '#e6eff6',
-    stroke: '#c6d8e6',
-    lineWidth: 2
-  });
-  textBlocks.push({
-    text: `图语家 · 粤语/普通话图卡沟通 · 共 ${count} 张`,
+  // Ultra-compact bottom footnote: no capsule box, minimal height, full legal attribution
+  const footnoteFontSize = 13;
+  const footnoteLineHeight = 16;
+  const footnoteTopGap = 10;
+  const footnoteParts = [`图语家 · 共${count}张`];
+  if (document.attributionLines && document.attributionLines.length) {
+    footnoteParts.push(`图源：${document.attributionLines.join(' · ')}`);
+  }
+  const footnoteText = footnoteParts.join(' · ');
+  const footnoteMaxUnits = Math.max(
+    36,
+    Math.floor((innerWidth - 8) / (footnoteFontSize + 0.5))
+  );
+  const footnoteLines = wrapTextByVisualWidth(footnoteText, footnoteMaxUnits);
+  const footnoteStartY = cursorY + footnoteTopGap + footnoteFontSize - 1;
+
+  appendTextLines(textBlocks, footnoteLines, {
     x: width / 2,
-    y: cursorY + 47,
-    font: '700 28px "PingFang SC","Microsoft YaHei",sans-serif',
-    color: '#1e3a5f',
-    maxWidth: innerWidth - 48,
+    y: footnoteStartY,
+    lineHeight: footnoteLineHeight,
+    font: `400 ${footnoteFontSize}px "PingFang SC","Microsoft YaHei",sans-serif`,
+    color: '#94a3b8',
+    maxWidth: innerWidth,
     align: 'center'
   });
-  cursorY += footerHeight;
 
-  if (document.attributionLines && document.attributionLines.length) {
-    cursorY += 26;
-    const compactAttr = document.attributionLines.join(' · ');
-    const attrLines = measureWrappedLines(`图源：${compactAttr}`, 52).slice(
-      0,
-      4
-    );
-    appendTextLines(textBlocks, attrLines, {
-      x: width / 2,
-      y: cursorY,
-      lineHeight: 28,
-      font: '400 20px "PingFang SC","Microsoft YaHei",sans-serif',
-      color: '#475569',
-      maxWidth: innerWidth - 24,
-      align: 'center'
-    });
-    cursorY += attrLines.length * 28;
-  }
+  const footnoteBottomY =
+    footnoteStartY +
+    Math.max(0, footnoteLines.length - 1) * footnoteLineHeight +
+    4;
 
   return {
     contractVersion: COMMUNICATION_SHARE_CONTRACT_VERSION,
@@ -1046,7 +1061,7 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
     columns,
     itemCount: count,
     width,
-    height: Math.ceil(cursorY + padding),
+    height: Math.ceil(footnoteBottomY + bottomPadding),
     background: '#f2f6fa',
     rectangles,
     imageBlocks,
@@ -1125,7 +1140,8 @@ export async function renderReceiverWechatExportLayout(
     context.fillStyle = badge.color;
     context.font = badge.font;
     context.textAlign = 'center';
-    const textOffsetY = badge.kind === 'index' ? 12 : 7;
+    const textOffsetY =
+      badge.kind === 'index' ? Math.round(badge.height * 0.22) : 7;
     context.fillText(
       badge.text,
       badge.x + badge.width / 2,
