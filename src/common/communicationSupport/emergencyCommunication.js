@@ -3,9 +3,38 @@ import pictograms from './emergencyPictograms.json';
 
 export const EMERGENCY_CUSTOM_SLOT_ID = 'custom';
 export const EMERGENCY_CUSTOM_SLOT_STORAGE_KEY = 'tuyujia-emergency-custom-slot';
+export const EMERGENCY_SHEET_META_STORAGE_KEY = 'tuyujia-emergency-sheet-meta';
 export const EMERGENCY_CUSTOM_SLOT_CHANGED_EVENT =
   'tuyujia-emergency-custom-slot-changed';
 export const EMERGENCY_CUSTOM_SLOT_MAX_LENGTH = 40;
+
+export function formatEmergencySheetDate(date = new Date()) {
+  const target = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(target.getTime())) return '';
+  const year = target.getFullYear();
+  const month = String(target.getMonth() + 1).padStart(2, '0');
+  const day = String(target.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function loadEmergencySheetMeta() {
+  try {
+    const raw = boardPreferenceStorage().getItem(
+      EMERGENCY_SHEET_META_STORAGE_KEY
+    );
+    if (!raw) return { version: 1, updatedAt: '' };
+    const parsed = JSON.parse(raw);
+    const version =
+      Number.isInteger(parsed?.version) && parsed.version >= 1
+        ? parsed.version
+        : 1;
+    const updatedAt =
+      typeof parsed?.updatedAt === 'string' ? parsed.updatedAt.trim() : '';
+    return { version, updatedAt };
+  } catch (_) {
+    return { version: 1, updatedAt: '' };
+  }
+}
 
 export const FIXED_EMERGENCY_COMMUNICATION_PHRASES = Object.freeze([
   Object.freeze({
@@ -115,10 +144,20 @@ export function loadEmergencyCustomSlot() {
 
 export function saveEmergencyCustomSlot(value) {
   const normalized = normalizeEmergencyCustomSlot(value);
+  let nextMeta = loadEmergencySheetMeta();
   try {
-    boardPreferenceStorage().setItem(
+    const storage = boardPreferenceStorage();
+    storage.setItem(
       EMERGENCY_CUSTOM_SLOT_STORAGE_KEY,
       JSON.stringify(normalized)
+    );
+    nextMeta = {
+      version: nextMeta.version + 1,
+      updatedAt: formatEmergencySheetDate()
+    };
+    storage.setItem(
+      EMERGENCY_SHEET_META_STORAGE_KEY,
+      JSON.stringify(nextMeta)
     );
   } catch (_) {
     return { ok: false, slot: normalized };
@@ -134,7 +173,7 @@ export function saveEmergencyCustomSlot(value) {
       })
     );
   }
-  return { ok: true, slot: normalized };
+  return { ok: true, slot: normalized, meta: nextMeta };
 }
 
 export function buildEmergencyCustomLabel(text) {

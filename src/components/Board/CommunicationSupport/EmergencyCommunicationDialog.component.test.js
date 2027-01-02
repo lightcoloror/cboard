@@ -337,4 +337,56 @@ describe('EmergencyCommunicationDialog', () => {
     );
     wrapper.unmount();
   });
+
+  test('Q3 opens minimal secondary body-part (8) and 0-10 pain scale panel only from 我很痛', () => {
+    const onSpeak = jest.fn();
+    const wrapper = mount(
+      <EmergencyCommunicationDialog
+        open
+        onClose={jest.fn()}
+        onSpeak={onSpeak}
+        onStop={jest.fn()}
+        onConfirm={jest.fn()}
+      />
+    );
+
+    // Main screen stays minimal: no secondary entry before selecting 我很痛
+    expect(wrapper.find('[data-testid="emergency-pain-detail-entry"]')).toHaveLength(0);
+    wrapper.find('button[data-emergency-phrase="help"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('[data-testid="emergency-pain-detail-entry"]')).toHaveLength(0);
+
+    // Selecting 我很痛 reveals the compact secondary entry
+    wrapper.find('button[data-emergency-phrase="pain"]').simulate('click');
+    wrapper.update();
+    const entryBtn = wrapper.find('[data-testid="emergency-pain-detail-entry"]');
+    expect(entryBtn).toHaveLength(1);
+    expect(entryBtn.text()).toBe('指哪里痛 / 有多痛');
+
+    entryBtn.simulate('click');
+    wrapper.update();
+    expect(wrapper.find('[data-testid="emergency-pain-detail-panel"]')).toHaveLength(1);
+    expect(wrapper.find('[data-pain-part]')).toHaveLength(8);
+    expect(wrapper.find('[data-pain-score]')).toHaveLength(11);
+
+    wrapper.find('[data-pain-part="stomach"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('[data-pain-part="stomach"]').prop('aria-pressed')).toBe(true);
+    expect(onSpeak).toHaveBeenLastCalledWith('我肚子痛', expect.any(Function));
+
+    wrapper.find('[data-pain-score="7"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('[data-pain-score="7"]').prop('aria-pressed')).toBe(true);
+    expect(onSpeak).toHaveBeenLastCalledWith(
+      '我肚子痛，疼痛程度 7 分，很疼',
+      expect.any(Function)
+    );
+
+    // One-tap return restores the 9-grid emergency screen
+    wrapper.find('[data-testid="emergency-pain-detail-back"]').simulate('click');
+    wrapper.update();
+    expect(wrapper.find('[data-testid="emergency-pain-detail-panel"]')).toHaveLength(0);
+    expect(wrapper.find('button[data-emergency-phrase]')).toHaveLength(9);
+    wrapper.unmount();
+  });
 });

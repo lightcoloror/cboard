@@ -5,6 +5,7 @@ import WechatExportDialog from './WechatExportDialog.component';
 import CandidateSentencesDialog from '../CandidateSentencesDialog';
 import {
   WECHAT_EXPORT_PREFERENCES_STORAGE_KEY,
+  copyWechatBlobToClipboard,
   loadWechatExportPreferences,
   renderReceiverWechatPngBlob
 } from '../../../common/communicationSupport/browserCommunicationShare';
@@ -326,5 +327,93 @@ describe('WechatExportDialog 4 preferences and CandidateSentencesDialog plain-te
       { preferDesktopClipboard: true }
     );
     wrapper.unmount();
+  });
+
+  test('N02 paginates >9 cards with prev/next preview and maps copy image clipboard success & fallback notice', async () => {
+    const items = Array.from({ length: 11 }, (_, idx) => ({
+      id: `p-${idx}`,
+      label: idx === 10 ? '不要' : `词${idx + 1}`,
+      image: `/symbols/p-${idx}.svg`
+    }));
+    const originalClipboard = navigator.clipboard;
+    const originalClipboardItem = global.ClipboardItem;
+    const mockWrite = jest.fn().mockResolvedValue(undefined);
+    class MockClipboardItem {
+      constructor(data) {
+        this.data = data;
+      }
+    }
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { write: mockWrite }
+    });
+    global.ClipboardItem = MockClipboardItem;
+
+    let wrapper;
+    try {
+      await act(async () => {
+        wrapper = mount(
+          <WechatExportDialog
+            open
+            onClose={jest.fn()}
+            items={items}
+            speechText="多图分页测试"
+          />
+        );
+        await Promise.resolve();
+      });
+      wrapper.update();
+
+      expect(wrapper.find('[data-testid="wechat-export-pagination"]')).toHaveLength(1);
+      expect(wrapper.find('.WechatExportDialog__pageStatus').text()).toBe('1/2 页');
+      expect(renderReceiverWechatPngBlob).toHaveBeenLastCalledWith(
+        items.slice(0, 9),
+        expect.objectContaining({
+          pageIndex: 0,
+          pageCount: 2,
+          globalIndexOffset: 0
+        })
+      );
+
+      await act(async () => {
+        wrapper.find('[data-testid="wechat-export-page-next"]').simulate('click');
+        await Promise.resolve();
+      });
+      wrapper.update();
+      expect(wrapper.find('.WechatExportDialog__pageStatus').text()).toBe('2/2 页');
+      expect(renderReceiverWechatPngBlob).toHaveBeenLastCalledWith(
+        items.slice(9),
+        expect.objectContaining({
+          pageIndex: 1,
+          pageCount: 2,
+          globalIndexOffset: 9
+        })
+      );
+
+      await act(async () => {
+        wrapper
+          .find('button[data-testid="wechat-export-copy-btn"]')
+          .simulate('click');
+        await Promise.resolve();
+      });
+      wrapper.update();
+      expect(mockWrite).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('.WechatExportDialog__notice').text()).toContain('已复制图片');
+
+      // Unsupported clipboard fallback gives clear Chinese guidance
+      const fallback = await copyWechatBlobToClipboard(
+        new Blob(['png'], { type: 'image/png' }),
+        { navigatorRef: {}, clipboardItemCtor: null }
+      );
+      expect(fallback).toMatchObject({ ok: false, supported: false });
+      expect(fallback.message).toContain('不支持一键复制图片');
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: originalClipboard
+      });
+      global.ClipboardItem = originalClipboardItem;
+      if (wrapper) wrapper.unmount();
+    }
   });
 });

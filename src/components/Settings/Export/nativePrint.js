@@ -8,7 +8,7 @@ async function localPicture(src) {
   return URL.createObjectURL(await cached.blob());
 }
 
-export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = false, { emergencySheet = false, qrImage } = {}) {
+export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = false, { emergencySheet = false, qrImage, sheetVersion = 1, sheetDate = '' } = {}) {
   if (!boards?.length) throw new Error('没有可打印的图板');
   const frame = document.createElement('iframe');
   frame.title = '图板打印预览';
@@ -31,11 +31,13 @@ export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = fal
       h1 { font-size: 16pt; margin: 0 0 4mm }
       table { width:100%; table-layout:fixed; border-collapse:collapse }
       tr { break-inside:avoid }
-      td { border:1px solid #444; padding:1mm; text-align:center; overflow-wrap:anywhere }
+      td { border:1px solid #444; padding:1mm; text-align:center; overflow-wrap:anywhere; position:relative; vertical-align:middle }
       img { display:block; width:100%; height:24mm; object-fit:contain }
+      .emergency-slot-num { position:absolute; top:1.5mm; left:2mm; font-size:10pt; font-weight:700; color:#444; line-height:1 }
       .emergency-help-image { box-sizing:border-box; padding:2mm }
-      footer { display:flex; align-items:center; margin-top:4mm; justify-content:space-between }
+      footer { display:flex; align-items:center; margin-top:4mm; justify-content:space-between; gap:4mm }
       footer img { width:29mm; height:29mm }
+      .emergency-meta { margin:1.5mm 0 0; color:#444; font-size:10pt }
       .emergency-disclaimer { margin:4mm 0 0; color:#111; font-size:12pt; font-weight:600 }
     `;
     doc.head.appendChild(style);
@@ -57,19 +59,32 @@ export async function pdfExportAdapter(boards, labelFontSize, intl, picsee = fal
           const cell = row.insertCell();
           if (!tile) return;
           cell.textContent = tile.label || (tile.labelKey && intl.formatMessage({ id: tile.labelKey })) || '';
-          if (!tile.image) return;
-          const img = doc.createElement('img');
-          if (emergencySheet && tile.id === 'help') img.className = 'emergency-help-image';
-          cell.prepend(img);
-          img.src = await localPicture(tile.image);
-          if (img.src.startsWith('blob:') && img.src !== tile.image) urls.push(img.src);
-          await img.decode();
+          if (tile.image) {
+            const img = doc.createElement('img');
+            if (emergencySheet && tile.id === 'help') img.className = 'emergency-help-image';
+            cell.prepend(img);
+            img.src = await localPicture(tile.image);
+            if (img.src.startsWith('blob:') && img.src !== tile.image) urls.push(img.src);
+            await img.decode();
+          }
+          if (emergencySheet && Number.isInteger(tile.slotNumber)) {
+            const badge = doc.createElement('span');
+            badge.className = 'emergency-slot-num';
+            badge.textContent = String(tile.slotNumber);
+            cell.prepend(badge);
+          }
         }));
       }
     }
     if (emergencySheet) {
       const footer = doc.body.appendChild(doc.createElement('footer'));
-      footer.appendChild(doc.createElement('p')).textContent = '请指给我看。可以说不，也可以让我停下来。';
+      const footerText = footer.appendChild(doc.createElement('div'));
+      footerText.appendChild(doc.createElement('p')).textContent = '请指给我看。可以说不，也可以让我停下来。';
+      const versionLine = footerText.appendChild(doc.createElement('p'));
+      versionLine.className = 'emergency-meta';
+      const safeVersion = Number.isInteger(sheetVersion) && sheetVersion >= 1 ? sheetVersion : 1;
+      const safeDate = String(sheetDate || '').trim() || '未记录';
+      versionLine.textContent = `版本 v${safeVersion} · 核对日期：${safeDate}（更改第 9 格后请重印替换旧纸）`;
       if (qrImage) {
         const link = footer.appendChild(doc.createElement('div'));
         const image = link.appendChild(doc.createElement('img'));

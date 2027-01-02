@@ -900,6 +900,183 @@ button.CommunicationSupportPanel__pictogramSuggestion:focus-visible {
   background: #ffe1d6;
 }
 
+.CommunicationSupportPanel__painDetailEntryWrap {
+  display: flex;
+  justify-content: center;
+  max-width: 1600px;
+  margin: 10px auto 0;
+}
+
+.CommunicationSupportPanel__painDetailEntryBtn {
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 2px solid #812018;
+  border-radius: 999px;
+  background: #fff;
+  color: #7a1710;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__painDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.CommunicationSupportPanel__painDetailDisplay {
+  block-size: clamp(4.2rem, 12vh, 6.5rem);
+  font-size: clamp(1.25rem, 3.6vw, 2.25rem);
+  margin-bottom: 0;
+}
+
+.CommunicationSupportPanel__painDetailHeading {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #4f1712;
+}
+
+.CommunicationSupportPanel__painPartsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.CommunicationSupportPanel__painPartBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 88px;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 2.5px solid #cbd5e1;
+  border-radius: 14px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__painPartBtn.is-active {
+  border-color: #b42318;
+  background: #ffe9e6;
+  color: #7a1710;
+  box-shadow: inset 0 0 0 2px #b42318;
+}
+
+.CommunicationSupportPanel__painPartImg {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  display: block;
+}
+
+.CommunicationSupportPanel__painScaleGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 480px) {
+  .CommunicationSupportPanel__painScaleGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.CommunicationSupportPanel__painScaleBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 78px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__painScaleBtn--tier0 {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+}
+.CommunicationSupportPanel__painScaleBtn--tier1 {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+.CommunicationSupportPanel__painScaleBtn--tier2 {
+  background: #fefce8;
+  border-color: #fde047;
+}
+.CommunicationSupportPanel__painScaleBtn--tier3 {
+  background: #fff7ed;
+  border-color: #fdba74;
+}
+.CommunicationSupportPanel__painScaleBtn--tier4 {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.CommunicationSupportPanel__painScaleBtn.is-active {
+  border-color: #b42318;
+  box-shadow: inset 0 0 0 2px #b42318;
+}
+
+.CommunicationSupportPanel__painScaleImg {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+}
+
+.CommunicationSupportPanel__painScaleNum {
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.CommunicationSupportPanel__painScaleText {
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #334155;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.CommunicationSupportPanel__painDetailFooter {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.CommunicationSupportPanel__painBackBtn {
+  min-height: 48px;
+  padding: 10px 24px;
+  border: 2px solid #0f4c81;
+  border-radius: 12px;
+  background: #0f4c81;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
 .CommunicationSupportPanel__managementHead {
   display: flex;
   align-items: center;
@@ -6617,4 +6794,37 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 
 .WechatExportDialog__actions > button {
   margin-left: 0 !important;
+}
+
+.WechatExportDialog__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.WechatExportDialog__pageBtn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #12497a;
+  background: #fff;
+  color: #0c3b64;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.WechatExportDialog__pageBtn:disabled {
+  border-color: #cbd5e1;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.WechatExportDialog__pageStatus {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
 }

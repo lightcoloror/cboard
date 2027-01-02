@@ -6,6 +6,45 @@ import {
 export const COMMUNICATION_SHARE_CONTRACT_VERSION = 1;
 export const RECEIVER_SHARE_CANVAS_WIDTH = 1080;
 export const MAX_RECEIVER_SHARE_ITEMS = 40;
+export const WECHAT_EXPORT_MAX_CARDS_PER_PAGE = 9;
+const NEGATION_SHARE_ITEM_RE = /(?:不要|不想|不能|不会|不用|没有|唔好|唔想|唔要|唔系|唔得|唔|冇|没|别|勿|不)/;
+const PURE_NEGATION_LABEL_RE = /^(?:不要|不想|不能|不会|不用|没有|唔好|唔想|唔要|唔系|唔得|唔|冇|没|别|勿|不)$/;
+
+export function isNegatedShareItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  const label = typeof item.label === 'string' ? item.label.trim() : '';
+  return Boolean(label && NEGATION_SHARE_ITEM_RE.test(label));
+}
+
+export function paginateReceiverShareItems(
+  items,
+  maxPerPage = WECHAT_EXPORT_MAX_CARDS_PER_PAGE
+) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return [];
+  const safeMax = Math.max(
+    1,
+    Number.isInteger(maxPerPage)
+      ? maxPerPage
+      : WECHAT_EXPORT_MAX_CARDS_PER_PAGE
+  );
+  if (list.length <= safeMax) return [list];
+  const pages = [];
+  let start = 0;
+  while (start < list.length) {
+    let end = Math.min(list.length, start + safeMax);
+    if (
+      end < list.length &&
+      end - start > 1 &&
+      PURE_NEGATION_LABEL_RE.test(String(list[end - 1]?.label || '').trim())
+    ) {
+      end -= 1;
+    }
+    pages.push(list.slice(start, end));
+    start = end;
+  }
+  return pages;
+}
 export const RECEIVER_WECHAT_EXPORT_MODES = Object.freeze({
   grid: 'grid',
   twoCol: 'two-col',
@@ -603,13 +642,25 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
     showCardLabels,
     showIndexBadges
   } = normalizeWechatExportPreferences(options);
+  const safePageCount = Math.max(1, Number.isInteger(options.pageCount) ? options.pageCount : 1);
+  const safePageIndex = Math.min(
+    safePageCount - 1,
+    Math.max(0, Number.isInteger(options.pageIndex) ? options.pageIndex : 0)
+  );
+  const safeGlobalOffset = Math.max(
+    0,
+    Number.isInteger(options.globalIndexOffset) ? options.globalIndexOffset : 0
+  );
   const padding = 0;
   const bottomPadding = 2;
   const cardGap = 0;
   const cardRadius = 0;
   const cardLineWidth = 2;
   const cardBorderColor = '#94a3b8';
+  const negationBorderColor = '#dc2626';
+  const negationBorderWidth = 6;
   const count = document.items.length;
+  let negatedCount = 0;
   const isSingleRow = exportMode === RECEIVER_WECHAT_EXPORT_MODES.singleRow;
   const isVertical = exportMode === RECEIVER_WECHAT_EXPORT_MODES.vertical;
   const isTwoCol = exportMode === RECEIVER_WECHAT_EXPORT_MODES.twoCol;
@@ -678,7 +729,9 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
     });
 
     textBlocks.push({
-      text: modeTagMap[exportMode] || '原句 · 图卡宫格版',
+      text: `${modeTagMap[exportMode] || '原句 · 图卡宫格版'}${
+        safePageCount > 1 ? ` · 第 ${safePageIndex + 1}/${safePageCount} 页` : ''
+      }`,
       x: padding + 14,
       y: cursorY + bannerTopPad + 14,
       font: '700 16px "PingFang SC","Microsoft YaHei",sans-serif',
@@ -713,6 +766,8 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
         const isTextOnly =
           item.textOnly === true || (!item.image && !item.video);
         const isAnimated = isAnimatedShareItem(item);
+        const isNegated = isNegatedShareItem(item);
+        if (isNegated) negatedCount += 1;
 
         rectangles.push({
           x: padding,
@@ -721,15 +776,36 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
           height: cardHeight,
           radius: cardRadius,
           fill: '#ffffff',
-          stroke: cardBorderColor,
-          lineWidth: cardLineWidth
+          stroke: isNegated ? negationBorderColor : cardBorderColor,
+          lineWidth: isNegated ? negationBorderWidth : cardLineWidth,
+          isNegated
         });
+
+        if (isNegated) {
+          badgeBlocks.push({
+            kind: 'negation',
+            text: '✕',
+            x: padding + 8,
+            y: y + 8,
+            width: 52,
+            height: 52,
+            radius: 12,
+            fill: '#dc2626',
+            stroke: '#ffffff',
+            color: '#ffffff',
+            slashX1: padding + 6,
+            slashY1: y + 66,
+            slashX2: padding + 66,
+            slashY2: y + 6,
+            font: '900 32px "PingFang SC","Microsoft YaHei",sans-serif'
+          });
+        }
 
         if (showIndexBadges) {
           badgeBlocks.push({
             kind: 'index',
-            text: formatCardIndexBadge(index),
-            x: padding + 8,
+            text: formatCardIndexBadge(safeGlobalOffset + index),
+            x: isNegated ? padding + 66 : padding + 8,
             y: y + 8,
             width: 52,
             height: 52,
@@ -783,6 +859,8 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
         const isTextOnly =
           item.textOnly === true || (!item.image && !item.video);
         const isAnimated = isAnimatedShareItem(item);
+        const isNegated = isNegatedShareItem(item);
+        if (isNegated) negatedCount += 1;
         const labelLines = measureWrappedLines(item.label, 13).slice(0, 2);
 
         rectangles.push({
@@ -792,16 +870,37 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
           height: cardHeight,
           radius: cardRadius,
           fill: '#ffffff',
-          stroke: cardBorderColor,
-          lineWidth: cardLineWidth
+          stroke: isNegated ? negationBorderColor : cardBorderColor,
+          lineWidth: isNegated ? negationBorderWidth : cardLineWidth,
+          isNegated
         });
+
+        if (isNegated) {
+          badgeBlocks.push({
+            kind: 'negation',
+            text: '✕',
+            x: padding + 10,
+            y: y + 10,
+            width: 48,
+            height: 48,
+            radius: 10,
+            fill: '#dc2626',
+            stroke: '#ffffff',
+            color: '#ffffff',
+            slashX1: padding + 6,
+            slashY1: y + 64,
+            slashX2: padding + 64,
+            slashY2: y + 6,
+            font: '900 30px "PingFang SC","Microsoft YaHei",sans-serif'
+          });
+        }
 
         if (showIndexBadges) {
           badgeBlocks.push({
             kind: 'index',
-            text: formatCardIndexBadge(index),
+            text: formatCardIndexBadge(safeGlobalOffset + index),
             x: padding + 10,
-            y: y + 10,
+            y: isNegated ? y + 66 : y + 10,
             width: 50,
             height: 50,
             radius: 25,
@@ -898,6 +997,8 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
       const imgY = y + imgPadTop;
       const isTextOnly = item.textOnly === true || (!item.image && !item.video);
       const isAnimated = isAnimatedShareItem(item);
+      const isNegated = isNegatedShareItem(item);
+      if (isNegated) negatedCount += 1;
 
       rectangles.push({
         x,
@@ -906,16 +1007,37 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
         height: cardHeight,
         radius: cardRadius,
         fill: '#ffffff',
-        stroke: cardBorderColor,
-        lineWidth: cardLineWidth
+        stroke: isNegated ? negationBorderColor : cardBorderColor,
+        lineWidth: isNegated ? negationBorderWidth : cardLineWidth,
+        isNegated
       });
 
+      const badgeSize = isSingle ? 52 : showCardLabels ? 44 : 42;
+      if (isNegated) {
+        badgeBlocks.push({
+          kind: 'negation',
+          text: '✕',
+          x: x + 8,
+          y: y + 8,
+          width: badgeSize,
+          height: badgeSize,
+          radius: 10,
+          fill: '#dc2626',
+          stroke: '#ffffff',
+          color: '#ffffff',
+          slashX1: x + 4,
+          slashY1: y + badgeSize + 14,
+          slashX2: x + badgeSize + 14,
+          slashY2: y + 4,
+          font: `900 ${isSingle ? 30 : 26}px "PingFang SC","Microsoft YaHei",sans-serif`
+        });
+      }
+
       if (showIndexBadges) {
-        const badgeSize = isSingle ? 52 : showCardLabels ? 44 : 42;
         badgeBlocks.push({
           kind: 'index',
-          text: formatCardIndexBadge(index),
-          x: x + 8,
+          text: formatCardIndexBadge(safeGlobalOffset + index),
+          x: isNegated ? x + badgeSize + 14 : x + 8,
           y: y + 8,
           width: badgeSize,
           height: badgeSize,
@@ -992,7 +1114,11 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
   // Ultra-thin single-line 12px attribution footnote flush to bottom (total height <= 24px)
   const footnoteFontSize = 12;
   const footnoteBarHeight = 22;
-  const footnoteParts = [`图语家 · 共${count}张`];
+  const footnoteParts = [
+    safePageCount > 1
+      ? `图语家 · ${safePageIndex + 1}/${safePageCount} 页 · 本页${count}张`
+      : `图语家 · 共${count}张`
+  ];
   if (document.attributionLines && document.attributionLines.length) {
     footnoteParts.push(`图源：${document.attributionLines.join(' · ')}`);
   }
@@ -1017,6 +1143,9 @@ export function buildReceiverWechatExportLayout(document, options = {}) {
     showIndexBadges,
     columns,
     itemCount: count,
+    negatedCount,
+    pageIndex: safePageIndex,
+    pageCount: safePageCount,
     width,
     height: Math.ceil(cursorY + footnoteBarHeight),
     background: '#f8fafc',
@@ -1082,8 +1211,12 @@ export async function renderReceiverWechatExportLayout(
     }
   }
 
-  // Pass 3: stroke crisp 2px grid borders on top so outer edges never clip and images never mask dividers
-  layout.rectangles.forEach(rectangle => {
+  // Pass 3: stroke crisp grid borders on top (negated cards drawn last so 6px red frame never gets buried)
+  const orderedRects = [
+    ...layout.rectangles.filter(rect => !rect.isNegated),
+    ...layout.rectangles.filter(rect => rect.isNegated)
+  ];
+  orderedRects.forEach(rectangle => {
     if (!rectangle.stroke || !(rectangle.lineWidth > 0)) return;
     const half = rectangle.lineWidth / 2;
     const left = rectangle.x < half ? half : rectangle.x;
@@ -1116,8 +1249,22 @@ export async function renderReceiverWechatExportLayout(
     context.fillText(block.text, block.x, block.y, block.maxWidth);
   });
 
-  // Pass 5: draw circled index badges and motion pills
+  // Pass 5: draw negation double-coding badges (red ✕ + diagonal slash), circled index badges, and motion pills
   (layout.badgeBlocks || []).forEach(badge => {
+    if (
+      badge.kind === 'negation' &&
+      typeof context.beginPath === 'function' &&
+      typeof context.moveTo === 'function' &&
+      typeof context.lineTo === 'function' &&
+      typeof context.stroke === 'function'
+    ) {
+      context.beginPath();
+      context.moveTo(badge.slashX1, badge.slashY1);
+      context.lineTo(badge.slashX2, badge.slashY2);
+      context.strokeStyle = badge.fill;
+      context.lineWidth = 4;
+      context.stroke();
+    }
     fillAndStrokeRoundedRect(context, {
       x: badge.x,
       y: badge.y,
@@ -1132,7 +1279,11 @@ export async function renderReceiverWechatExportLayout(
     context.font = badge.font;
     context.textAlign = 'center';
     const textOffsetY =
-      badge.kind === 'index' ? Math.round(badge.height * 0.22) : 7;
+      badge.kind === 'index'
+        ? Math.round(badge.height * 0.22)
+        : badge.kind === 'negation'
+        ? Math.round(badge.height * 0.22)
+        : 7;
     context.fillText(
       badge.text,
       badge.x + badge.width / 2,

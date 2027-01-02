@@ -1156,6 +1156,9 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       expect(dualView.find('#express-ime-draft-discard')).toHaveLength(1);
       expect(dualView.find('#express-ime-draft-update-now')).toHaveLength(1);
       expect(dualView.find('#express-ime-draft-update-dismiss')).toHaveLength(1);
+      expect(dualView.find('button').filterWhere(btn => btn.text() === '暂不恢复')).toHaveLength(1);
+      expect(dualView.find('#express-ime-draft-update-dismiss').text()).toBe('稍后更新');
+      expect(dualView.find('button').filterWhere(btn => btn.text() === '稍后')).toHaveLength(0);
       dualView.unmount();
 
       const singleDraftView = mount(

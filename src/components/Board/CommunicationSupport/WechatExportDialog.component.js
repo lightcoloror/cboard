@@ -7,6 +7,7 @@ import DialogContent from '@material-ui/core/DialogContent';
 import DialogTitle from '@material-ui/core/DialogTitle';
 import GetAppIcon from '@material-ui/icons/GetApp';
 import ShareIcon from '@material-ui/icons/Share';
+import FileCopyIcon from '@material-ui/icons/FileCopy';
 import CloseIcon from '@material-ui/icons/Close';
 import AppsIcon from '@material-ui/icons/Apps';
 import ViewAgendaIcon from '@material-ui/icons/ViewAgenda';
@@ -14,9 +15,11 @@ import ViewColumnIcon from '@material-ui/icons/ViewColumn';
 import ViewStreamIcon from '@material-ui/icons/ViewStream';
 import {
   RECEIVER_WECHAT_EXPORT_MODE_OPTIONS,
-  RECEIVER_WECHAT_EXPORT_MODES
+  RECEIVER_WECHAT_EXPORT_MODES,
+  paginateReceiverShareItems
 } from '../../../common/communicationSupport/communicationShare';
 import {
+  copyWechatBlobToClipboard,
   getWechatExportFileName,
   loadWechatExportPreferences,
   renderReceiverWechatPngBlob,
@@ -80,6 +83,7 @@ export default function WechatExportDialog({
     loadExternalSharePrivateMediaPolicy()
   );
   const [selectedPrivateIndices, setSelectedPrivateIndices] = useState([]);
+  const [currentPage, setCurrentPage] = useState(0);
   const [isRendering, setIsRendering] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
   const [renderedBlob, setRenderedBlob] = useState(null);
@@ -131,8 +135,35 @@ export default function WechatExportDialog({
       setPreferences(loadWechatExportPreferences());
       setPrivatePolicy(loadExternalSharePrivateMediaPolicy());
       setSelectedPrivateIndices([]);
+      setCurrentPage(0);
     }
   }, [open, items]);
+
+  const pages = useMemo(() => paginateReceiverShareItems(items), [items]);
+  const totalPages = Math.max(1, pages.length);
+  const safePageIndex = Math.min(currentPage, totalPages - 1);
+  const pageOffset = useMemo(
+    () =>
+      pages
+        .slice(0, safePageIndex)
+        .reduce((sum, pageItems) => sum + pageItems.length, 0),
+    [pages, safePageIndex]
+  );
+  const activePageItems = useMemo(
+    () => (pages.length ? pages[safePageIndex] : []),
+    [pages, safePageIndex]
+  );
+  const pageSelectedPrivateIndices = useMemo(
+    () =>
+      selectedPrivateIndices
+        .filter(
+          globalIdx =>
+            globalIdx >= pageOffset &&
+            globalIdx < pageOffset + activePageItems.length
+        )
+        .map(globalIdx => globalIdx - pageOffset),
+    [selectedPrivateIndices, pageOffset, activePageItems.length]
+  );
 
   const privateEntries = useMemo(
     () =>
@@ -190,17 +221,20 @@ export default function WechatExportDialog({
     setNotice('');
     setRenderedBlob(null);
 
-    renderReceiverWechatPngBlob(items, {
+    renderReceiverWechatPngBlob(activePageItems, {
       speechText,
       mode,
       showHeaderText,
       showCardLabels,
       showIndexBadges,
       policy: privatePolicy,
-      selectedPrivateIndices,
+      selectedPrivateIndices: pageSelectedPrivateIndices,
       publicCatalog,
       includePrivate:
         privatePolicy === EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate,
+      pageIndex: safePageIndex,
+      pageCount: totalPages,
+      globalIndexOffset: pageOffset,
       isCurrent
     })
       .then(result => {
@@ -236,15 +270,18 @@ export default function WechatExportDialog({
     };
   }, [
     open,
-    items,
+    activePageItems,
     speechText,
     mode,
     showHeaderText,
     showCardLabels,
     showIndexBadges,
     privatePolicy,
-    selectedPrivateIndices,
-    publicCatalog
+    pageSelectedPrivateIndices,
+    publicCatalog,
+    safePageIndex,
+    totalPages,
+    pageOffset
   ]);
 
   useEffect(() => {
@@ -255,6 +292,11 @@ export default function WechatExportDialog({
 
   async function handleAction(destination) {
     if (!renderedBlob) return;
+    if (destination === 'copy') {
+      const result = await copyWechatBlobToClipboard(renderedBlob);
+      setNotice(result.message || '');
+      return;
+    }
     const result = await shareOrDownloadWechatBlob(renderedBlob, fileName, {
       destination
     });
@@ -267,6 +309,7 @@ export default function WechatExportDialog({
       onClose={onClose}
       fullWidth
       maxWidth="sm"
+      style={{ zIndex: 1450 }}
       aria-labelledby="wechat-export-dialog-title"
       className="WechatExportDialog"
     >
@@ -413,6 +456,39 @@ export default function WechatExportDialog({
           )}
         </div>
 
+        {totalPages > 1 && (
+          <div
+            className="WechatExportDialog__pagination"
+            data-testid="wechat-export-pagination"
+            role="navigation"
+            aria-label="导出图片分页"
+          >
+            <button
+              type="button"
+              data-testid="wechat-export-page-prev"
+              className="WechatExportDialog__pageBtn"
+              disabled={safePageIndex <= 0}
+              onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+            >
+              上一页
+            </button>
+            <span className="WechatExportDialog__pageStatus" role="status">
+              {`${safePageIndex + 1}/${totalPages} 页`}
+            </span>
+            <button
+              type="button"
+              data-testid="wechat-export-page-next"
+              className="WechatExportDialog__pageBtn"
+              disabled={safePageIndex >= totalPages - 1}
+              onClick={() =>
+                setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))
+              }
+            >
+              下一页
+            </button>
+          </div>
+        )}
+
         <div className="WechatExportDialog__previewBox">
           {isRendering && (
             <p className="WechatExportDialog__status" role="status">
@@ -434,6 +510,7 @@ export default function WechatExportDialog({
         <p className="WechatExportDialog__hint">
           手机端可长按图片直接保存或发送给微信好友
           {dimensions ? ` · ${dimensions.width}×${dimensions.height} PNG` : ''}
+          {totalPages > 1 ? ` · 共 ${totalPages} 页，当前第 ${safePageIndex + 1} 页` : ''}
           {fallbackCount > 0 ? ` · ${fallbackCount} 张缺图已转为大字卡` : ''}
         </p>
 
@@ -446,6 +523,16 @@ export default function WechatExportDialog({
       <DialogActions className="WechatExportDialog__actions">
         <Button onClick={onClose} startIcon={<CloseIcon aria-hidden="true" />}>
           关闭
+        </Button>
+        <Button
+          color="primary"
+          variant="outlined"
+          data-testid="wechat-export-copy-btn"
+          disabled={!renderedBlob || isRendering}
+          startIcon={<FileCopyIcon aria-hidden="true" />}
+          onClick={() => handleAction('copy')}
+        >
+          一键复制图片
         </Button>
         {webShareAvailable && (
           <Button

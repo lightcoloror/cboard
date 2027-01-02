@@ -55,11 +55,71 @@ const WECHAT_EXPORT_FILE_BASES = Object.freeze({
   [RECEIVER_WECHAT_EXPORT_MODES.singleRow]: '图语家-单行横图'
 });
 
-export function getWechatExportFileName(preferences) {
+export function getWechatExportFileName(preferences, options = {}) {
   const normalized = normalizeWechatExportPreferences(preferences);
   const base =
     WECHAT_EXPORT_FILE_BASES[normalized.mode] || '图语家-自适应宫格';
-  return normalized.showCardLabels ? `${base}.png` : `${base}-纯图.png`;
+  const suffix = normalized.showCardLabels ? '' : '-纯图';
+  const pageCount = Math.max(1, Number.isInteger(options.pageCount) ? options.pageCount : 1);
+  const pageIndex = Math.min(
+    pageCount - 1,
+    Math.max(0, Number.isInteger(options.pageIndex) ? options.pageIndex : 0)
+  );
+  const pageSuffix = pageCount > 1 ? `-第${pageIndex + 1}页-共${pageCount}页` : '';
+  return `${base}${suffix}${pageSuffix}.png`;
+}
+
+export function canCopyImageToClipboard(
+  navigatorRef,
+  clipboardItemCtor = typeof ClipboardItem === 'undefined' ? null : ClipboardItem
+) {
+  const nav =
+    navigatorRef || (typeof navigator === 'undefined' ? null : navigator);
+  return Boolean(
+    nav &&
+      nav.clipboard &&
+      typeof nav.clipboard.write === 'function' &&
+      typeof clipboardItemCtor === 'function'
+  );
+}
+
+export async function copyWechatBlobToClipboard(
+  blob,
+  { navigatorRef, clipboardItemCtor } = {}
+) {
+  if (!blob) {
+    return { ok: false, supported: false, message: '暂无可复制的图片。' };
+  }
+  const nav =
+    navigatorRef || (typeof navigator === 'undefined' ? null : navigator);
+  const ItemCtor =
+    clipboardItemCtor !== undefined
+      ? clipboardItemCtor
+      : typeof ClipboardItem === 'undefined'
+      ? null
+      : ClipboardItem;
+  if (!canCopyImageToClipboard(nav, ItemCtor)) {
+    return {
+      ok: false,
+      supported: false,
+      message:
+        '当前浏览器不支持一键复制图片，请点击「下载 PNG」或长按预览图保存后发到微信。'
+    };
+  }
+  try {
+    await nav.clipboard.write([new ItemCtor({ 'image/png': blob })]);
+    return {
+      ok: true,
+      supported: true,
+      message: '已复制图片，可直接去微信粘贴发送。'
+    };
+  } catch (_) {
+    return {
+      ok: false,
+      supported: true,
+      message: '复制图片失败，请改用「下载 PNG」或长按预览图保存。'
+    };
+  }
 }
 
 function isShareCancellation(error) {
@@ -313,6 +373,9 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
     policy = undefined,
     selectedPrivateIndices = [],
     publicCatalog = null,
+    pageIndex = 0,
+    pageCount = 1,
+    globalIndexOffset = 0,
     isCurrent = () => true,
     dependencies = {}
   } = options;
@@ -347,7 +410,12 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
     safeItems = projectWechatExportItems(items, { includePrivate });
   }
   const doc = buildReceiverShareDocument(safeItems, { title, speechText });
-  const layout = buildReceiverWechatExportLayout(doc, exportPreferences);
+  const layout = buildReceiverWechatExportLayout(doc, {
+    ...exportPreferences,
+    pageIndex,
+    pageCount,
+    globalIndexOffset
+  });
   if (!layout) {
     return { ok: false, message: '请先生成图卡后再导出。' };
   }
@@ -404,10 +472,16 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
     showIndexBadges: layout.showIndexBadges,
     columns: layout.columns,
     itemCount: layout.itemCount,
+    negatedCount: layout.negatedCount || 0,
+    pageIndex: layout.pageIndex || 0,
+    pageCount: layout.pageCount || 1,
     loadedImageCount: renderResult.loadedImageCount,
     fallbackTextCount: renderResult.fallbackTextCount,
     privatePolicyStats,
-    fileName: getWechatExportFileName(exportPreferences)
+    fileName: getWechatExportFileName(exportPreferences, {
+      pageIndex: layout.pageIndex || 0,
+      pageCount: layout.pageCount || 1
+    })
   };
 }
 

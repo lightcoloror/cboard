@@ -2,6 +2,7 @@ import {
   DEFAULT_WECHAT_EXPORT_PREFERENCES,
   MAX_RECEIVER_SHARE_ITEMS,
   RECEIVER_WECHAT_EXPORT_MODES,
+  WECHAT_EXPORT_MAX_CARDS_PER_PAGE,
   buildExpressionSharePayload,
   buildReceiverShareDocument,
   buildReceiverShareLayout,
@@ -11,7 +12,9 @@ import {
   formatSingleCandidateWechatText,
   getReceiverGridColumns,
   isAnimatedShareItem,
+  isNegatedShareItem,
   normalizeWechatExportPreferences,
+  paginateReceiverShareItems,
   renderReceiverShareLayout,
   renderReceiverWechatExportLayout
 } from './communicationShare';
@@ -488,5 +491,89 @@ describe('communication sharing core', () => {
       ].join('\n')
     );
     expect(formatClarificationCandidatesWechatText([], [])).toBe('');
+  });
+
+  test('N02 detects negation keywords and applies 6px red border + ✕ slash double coding', async () => {
+    expect(isNegatedShareItem({ label: '不要' })).toBe(true);
+    expect(isNegatedShareItem({ label: '没吃饭' })).toBe(true);
+    expect(isNegatedShareItem({ label: '别动' })).toBe(true);
+    expect(isNegatedShareItem({ label: '唔好' })).toBe(true);
+    expect(isNegatedShareItem({ label: '唔想' })).toBe(true);
+    expect(isNegatedShareItem({ label: '冇问题' })).toBe(true);
+    expect(isNegatedShareItem({ label: '喝水' })).toBe(false);
+
+    const items = [
+      { id: '1', label: '不要', image: '/symbols/no.svg' },
+      { id: '2', label: '喝水', image: '/symbols/water.svg' }
+    ];
+    const doc = buildReceiverShareDocument(items, { speechText: '不要喝水' });
+    const layout = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.grid,
+      showIndexBadges: true
+    });
+    expect(layout.negatedCount).toBe(1);
+    const negatedRect = layout.rectangles.find(r => r.isNegated);
+    expect(negatedRect).toMatchObject({ stroke: '#dc2626', lineWidth: 6 });
+    const negBadge = layout.badgeBlocks.find(b => b.kind === 'negation');
+    expect(negBadge).toMatchObject({ text: '✕', fill: '#dc2626' });
+    const firstIndexBadge = layout.badgeBlocks.find(b => b.kind === 'index');
+    expect(firstIndexBadge.x).toBeGreaterThan(negBadge.x + negBadge.width);
+
+    const context = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      font: '',
+      textAlign: '',
+      beginPath: jest.fn(),
+      moveTo: jest.fn(),
+      lineTo: jest.fn(),
+      quadraticCurveTo: jest.fn(),
+      closePath: jest.fn(),
+      fill: jest.fn(),
+      stroke: jest.fn(),
+      fillRect: jest.fn(),
+      strokeRect: jest.fn(),
+      fillText: jest.fn(),
+      drawImage: jest.fn()
+    };
+    await renderReceiverWechatExportLayout(context, layout, () =>
+      Promise.resolve({ width: 100, height: 100 })
+    );
+    expect(context.moveTo).toHaveBeenCalledWith(negBadge.slashX1, negBadge.slashY1);
+    expect(context.lineTo).toHaveBeenCalledWith(negBadge.slashX2, negBadge.slashY2);
+    expect(context.fillText).toHaveBeenCalledWith(
+      '✕',
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number)
+    );
+  });
+
+  test('N02 paginates >9 cards, keeps standalone negation with next action, and stamps page numbers', () => {
+    expect(WECHAT_EXPORT_MAX_CARDS_PER_PAGE).toBe(9);
+    const items = Array.from({ length: 12 }, (_, idx) => ({
+      id: `item-${idx}`,
+      label: idx === 8 ? '不要' : `词${idx + 1}`,
+      image: `/symbols/item-${idx}.svg`
+    }));
+    const pages = paginateReceiverShareItems(items);
+    expect(pages).toHaveLength(2);
+    // Standalone negation at index 8 moves to page 2 alongside its following action
+    expect(pages[0]).toHaveLength(8);
+    expect(pages[1]).toHaveLength(4);
+    expect(pages[1][0].label).toBe('不要');
+
+    const page2Doc = buildReceiverShareDocument(pages[1], { speechText: '测试分页' });
+    const page2Layout = buildReceiverWechatExportLayout(page2Doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.grid,
+      pageIndex: 1,
+      pageCount: 2,
+      globalIndexOffset: pages[0].length
+    });
+    expect(page2Layout.textBlocks.some(b => b.text.includes('2/2 页'))).toBe(true);
+    expect(
+      page2Layout.badgeBlocks.filter(b => b.kind === 'index').map(b => b.text)
+    ).toEqual(['⑨', '⑩', '⑪', '⑫']);
   });
 });

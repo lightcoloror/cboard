@@ -222,7 +222,7 @@ export default function DraftRecoveryModal({
             <span>清空重来</span>
           </button>
           <button type="button" className="ExpressImeModalBtn" onClick={onDefer}>
-            <ExpressImeIcon kind="close" size={20} /><span>稍后</span>
+            <ExpressImeIcon kind="close" size={20} /><span>暂不恢复</span>
           </button>
         </div>
         )}
@@ -258,7 +258,7 @@ export default function DraftRecoveryModal({
                   disabled={updateInProgress}
                   onClick={onDismissUpdate}
                 >
-                  <span>稍后</span>
+                  <span>稍后更新</span>
                 </button>
               )}
             </div>
