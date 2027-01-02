@@ -1,6 +1,7 @@
 import {
   CANTONESE_LOCAL_REPLACEMENTS,
   CANTONESE_PRE_SIMPLIFY_REPLACEMENTS,
+  matchContextualCantoneseReplacement,
   simplifyTraditionalChineseText
 } from './dialectNormalization';
 
@@ -99,7 +100,11 @@ export function projectReceiverSource(value, names = []) {
         tail
       )?.[0];
     const cantoneseMatch = !name && !drinkVerb
-      ? CANTONESE_SOURCE_ENTRIES.find(([src]) => tail.startsWith(src))
+      ? CANTONESE_SOURCE_ENTRIES.find(([src]) => tail.startsWith(src)) ||
+        matchContextualCantoneseReplacement(tail, {
+          includeTraditional: true,
+          skipSources: ['饮水', '飲水']
+        })
       : null;
     const standaloneMie = !name && !drinkVerb && !cantoneseMatch &&
       points[i] === '咩' && points[i - 1] !== '咩' && points[i + 1] !== '咩';

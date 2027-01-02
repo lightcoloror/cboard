@@ -10,6 +10,7 @@ import {
   stripCantoneseTrailingParticles
 } from './dialectNormalization';
 import { buildReceiverLoopState } from './receiverPipeline';
+import { projectReceiverSource } from './receiverSource';
 import defaultBoards from '../../api/boards.json';
 import zhCnMessages from '../../translations/zh-CN.json';
 
@@ -311,5 +312,49 @@ describe('dialect normalization contract', () => {
         expect(state.missingTokens).toEqual([]);
       }
     });
+  });
+
+  test('preserves Mandarin compounds like 想呕吐/遥控器/饮水机 while normalizing Cantonese 想呕/遥控/洗面/暖水', () => {
+    const unchangedMandarinCompounds = [
+      '我想呕吐',
+      '想呕吐',
+      '我要遥控器',
+      '饮水机',
+      '拿洗面奶',
+      '拿暖水袋',
+      '拿暖水瓶'
+    ];
+    unchangedMandarinCompounds.forEach(text => {
+      const result = buildLocalDialectNormalization(text, 'cantonese');
+      expect(result.normalizedText).toBe(text);
+      expect(result.changed).toBe(false);
+      expect(hasLocalDialectNormalization(text, 'cantonese')).toBe(false);
+      expect(projectReceiverSource(text).matchedText).toBe(text);
+    });
+
+    const contextualCases = [
+      ['我好想呕', '我好恶心'],
+      ['想呕', '恶心'],
+      ['我好想呕呀', '我好恶心'],
+      ['好想嘔', '好恶心'],
+      ['我想嘔吐', '我想呕吐'],
+      ['我想呕吐，而且好想呕', '我想呕吐，而且好恶心'],
+      ['我要遥控', '我要遥控器'],
+      ['拿遙控', '拿遥控器'],
+      ['我要遙控器', '我要遥控器'],
+      ['飲水機', '饮水机'],
+      ['我要洗面', '我要洗脸'],
+      ['我要暖水', '我要温水']
+    ];
+    contextualCases.forEach(([source, expected]) => {
+      const result = buildLocalDialectNormalization(source, 'cantonese');
+      expect(result.normalizedText).toBe(expected);
+      expect(result.changed).toBe(true);
+    });
+
+    expect(projectReceiverSource('我好想呕').matchedText).toBe('我好恶心');
+    expect(projectReceiverSource('我想嘔吐').matchedText).toBe('我想呕吐');
+    expect(projectReceiverSource('我要遙控器').matchedText).toBe('我要遥控器');
+    expect(projectReceiverSource('我要遥控').matchedText).toBe('我要遥控器');
   });
 });

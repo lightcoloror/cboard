@@ -142,7 +142,6 @@ export const CANTONESE_PRE_SIMPLIFY_REPLACEMENTS = Object.freeze([
   ['肚餓', '饿'],
   ['頸渴', '口渴'],
   ['口乾', '口干'],
-  ['想嘔', '恶心'],
   ['頭暈', '头晕'],
   ['發燒', '发烧'],
   ['發冷', '发冷'],
@@ -172,7 +171,6 @@ export const CANTONESE_PRE_SIMPLIFY_REPLACEMENTS = Object.freeze([
   ['飲溫水', '喝温水'],
   ['飲果汁', '喝果汁'],
   ['飲咖啡', '喝咖啡'],
-  ['飲水', '喝水'],
   ['飲茶', '喝茶'],
   ['飲奶', '喝牛奶'],
   ['飲湯', '喝汤'],
@@ -217,7 +215,6 @@ export const CANTONESE_PRE_SIMPLIFY_REPLACEMENTS = Object.freeze([
   ['眼鏡', '眼镜'],
   ['輪椅', '轮椅'],
   ['助聽器', '助听器'],
-  ['遙控', '遥控器'],
   ['銀包', '钱包'],
   ['枕頭', '枕头'],
   ['床單', '床单'],
@@ -235,7 +232,7 @@ export const CANTONESE_PRE_SIMPLIFY_REPLACEMENTS = Object.freeze([
 // the AAC board & lexicon vocabulary plus daily care speech. All keys are
 // strictly Traditional-only forms to avoid altering Simplified Mandarin.
 const TRADITIONAL_TO_SIMPLIFIED_PAIRS =
-  '萬万與与醜丑丟丢個个為为麼么樂乐喬乔習习書书買买雲云亞亚親亲們们衛卫優优儲储傳传傷伤體体傭佣價价儀仪兒儿兩两蘭兰關关興兴內内寫写凍冻涼凉減减幾几劃划創创劉刘劑剂辦办動动勞劳勸劝區区醫医協协單单卻却壓压廁厕厭厌厲厉參参雙双發发髮发變变敘叙葉叶號号嚇吓嗎吗聽听啟启吳吴啞哑員员喚唤鳴鸣響响嚴严囉啰蘇苏園园圍围國国圖图圓圆團团場场壞坏堅坚墊垫塊块壘垒聲声處处備备複复夠够夢梦夾夹奪夺奮奋獎奖奧奥媽妈婦妇娛娱學学寶宝實实審审寬宽寵宠尋寻對对導导專专層层屬属歲岁島岛嶺岭帳帐帶带幫帮廣广慶庆廳厅庫库應应龐庞廢废張张強强彈弹歸归錄录徑径從从復复憶忆憂忧悶闷惡恶惱恼慘惨慣惯慮虑憊惫憑凭懇恳懷怀懸悬懶懒戲戏戰战戶户撲扑擴扩掃扫揚扬換换損损搖摇搶抢擺摆擾扰攝摄攤摊攬揽攔拦攜携擇择擋挡擠挤擰拧擬拟撥拨擔担據据舉举擁拥擊击敵敌數数斷断時时晉晋晝昼暈晕暫暂曉晓曆历暢畅會会術术機机殺杀雜杂權权條条來来楊杨傑杰極极構构槍枪楓枫櫃柜檸柠標标欄栏樹树樣样橋桥檢检檯台臺台櫻樱歡欢殘残殼壳毀毁氣气氫氢氧氧漢汉湯汤沒没沖冲況况決决淨净準准湊凑溫温測测渾浑滅灭滿满漁渔漲涨漸渐漿浆潑泼潔洁潛潜潤润澀涩濕湿濟济濤涛濫滥濱滨濃浓濁浊燈灯靈灵爐炉點点煉炼爛烂燒烧熱热煙烟煩烦燙烫營营牆墙牽牵獨独獄狱獅狮獸兽獻献環环現现瑪玛瑣琐瑤瑶產产畝亩畢毕畫画異异當当療疗癢痒瘋疯癱瘫瘡疮盡尽監监盤盘盧卢眾众睜睁瞞瞒碼码磚砖確确礙碍礦矿禮礼禱祷離离種种稱称積积穩稳窮穷竊窃競竞筆笔筍笋節节範范築筑篤笃篩筛籠笼籤签簡简類类糧粮糞粪細细織织終终組组經经結结給给統统絲丝綁绑絨绒絕绝絞绞絡络繪绘維维綿绵緊紧綠绿綴缀網网綱纲緒绪線线練练編编緩缓緬缅縮缩縱纵總总績绩繃绷縫缝縷缕繞绕繳缴繼继續续纖纤纜缆羅罗罰罚罵骂罷罢義义翹翘聯联聰聪職职聾聋肅肃脅胁脈脉脫脱脹胀腎肾腫肿腳脚腸肠腦脑膚肤膠胶膩腻膽胆膿脓臉脸臍脐臘腊臟脏臥卧臨临舊旧艙舱艦舰艱艰藝艺藥药蘋苹蘆芦蒼苍蔥葱蓋盖藍蓝蓮莲蘿萝虧亏蟲虫蝦虾蟻蚁螞蚂蠔蚝蠟蜡蠅蝇補补裝装褲裤襪袜襯衬襲袭覆覆見见規规視视覺觉覽览觀观觸触計计訂订認认討讨讓让訓训議议記记講讲許许論论設设訪访證证評评識识訴诉診诊詞词詢询試试詩诗話话該该詳详語语誤误說说誰谁課课調调談谈請请諾诺讀读謝谢護护譽誉譯译豐丰豬猪貓猫貝贝貞贞負负財财貢贡貧贫貨货販贩貪贪貫贯責责貯贮貴贵貸贷費费貼贴貿贸賀贺資资賈贾賊贼賓宾賜赐賞赏賠赔賴赖賺赚賽赛贊赞贈赠贏赢趕赶趙赵趨趋跡迹躍跃軀躯車车軌轨軍军軒轩軟软較较輔辅輕轻輛辆輝辉輩辈輪轮輯辑輸输轉转轟轰辭辞農农邊边達达違违遠远適适遲迟遷迁選选遺遗還还邁迈這这進进連连運运過过遞递鄧邓鄭郑鄰邻郵邮鄉乡醬酱釀酿釋释裡里裏里針针釘钉釣钓鐘钟鋼钢欽钦錢钱鈴铃鉛铅銀银鋪铺銷销鎖锁鍋锅鋒锋錯错錫锡錦锦鍵键鍾钟鎮镇鏡镜鐵铁鑰钥鑲镶鑽钻長长門门閃闪閉闭問问閒闲間间閘闸鬧闹聞闻閣阁閱阅閹阉閻阎闊阔隊队階阶陽阳陰阴陳陈陸陆際际隨随險险隱隐隻只雖虽雞鸡難难電电霧雾靜静頁页頂顶項项順顺須须預预頑顽頓顿領领頭头頻频顆颗題题額额顏颜願愿顧顾顯显風风飄飘飛飞飯饭飲饮飾饰飽饱飼饲餅饼養养餓饿館馆餛馄餡馅餾馏馬马駁驳駐驻駝驼駕驾駛驶驗验騎骑騙骗騷骚驅驱驕骄驚惊驛驿驟骤鬆松鬱郁魚鱼魯鲁鮮鲜鯉鲤鯨鲸鳥鸟鴨鸭鵝鹅鶴鹤鷹鹰鹹咸麵面黃黄黨党齊齐齋斋齒齿齡龄龍龙龜龟愛爱別别剛刚後后無无週周爺爷盃杯灑洒開开東东紅红報报鹽盐錶表髒脏億亿曬晒傘伞樓楼師师孫孙瀉泻嘔呕廠厂賣卖頸颈嚨咙訊讯亂乱紙纸';
+  '萬万與与醜丑丟丢個个為为麼么樂乐喬乔習习書书買买雲云亞亚親亲們们衛卫優优儲储傳传傷伤體体傭佣價价儀仪兒儿兩两蘭兰關关興兴內内寫写凍冻涼凉減减幾几劃划創创劉刘劑剂辦办動动勞劳勸劝區区醫医協协單单卻却壓压廁厕厭厌厲厉參参雙双發发髮发變变敘叙葉叶號号嚇吓嗎吗聽听啟启吳吴啞哑員员喚唤鳴鸣響响嚴严囉啰蘇苏園园圍围國国圖图圓圆團团場场壞坏堅坚墊垫塊块壘垒聲声處处備备複复夠够夢梦夾夹奪夺奮奋獎奖奧奥媽妈婦妇娛娱學学寶宝實实審审寬宽寵宠尋寻對对導导專专層层屬属歲岁島岛嶺岭帳帐帶带幫帮廣广慶庆廳厅庫库應应龐庞廢废張张強强彈弹歸归錄录徑径從从復复憶忆憂忧悶闷惡恶惱恼慘惨慣惯慮虑憊惫憑凭懇恳懷怀懸悬懶懒戲戏戰战戶户撲扑擴扩掃扫揚扬換换損损搖摇搶抢擺摆擾扰攝摄攤摊攬揽攔拦攜携擇择擋挡擠挤擰拧擬拟撥拨擔担據据舉举擁拥擊击敵敌數数斷断時时晉晋晝昼暈晕暫暂曉晓曆历暢畅會会術术機机殺杀雜杂權权條条來来楊杨傑杰極极構构槍枪楓枫櫃柜檸柠標标欄栏樹树樣样橋桥檢检檯台臺台櫻樱歡欢殘残殼壳毀毁氣气氫氢氧氧漢汉湯汤沒没沖冲況况決决淨净準准湊凑溫温測测渾浑滅灭滿满漁渔漲涨漸渐漿浆潑泼潔洁潛潜潤润澀涩濕湿濟济濤涛濫滥濱滨濃浓濁浊燈灯靈灵爐炉點点煉炼爛烂燒烧熱热煙烟煩烦燙烫營营牆墙牽牵獨独獄狱獅狮獸兽獻献環环現现瑪玛瑣琐瑤瑶產产畝亩畢毕畫画異异當当療疗癢痒瘋疯癱瘫瘡疮盡尽監监盤盘盧卢眾众睜睁瞞瞒碼码磚砖確确礙碍礦矿禮礼禱祷離离種种稱称積积穩稳窮穷竊窃競竞筆笔筍笋節节範范築筑篤笃篩筛籠笼籤签簡简類类糧粮糞粪細细織织終终組组經经結结給给統统絲丝綁绑絨绒絕绝絞绞絡络繪绘維维綿绵緊紧綠绿綴缀網网綱纲緒绪線线練练編编緩缓緬缅縮缩縱纵總总績绩繃绷縫缝縷缕繞绕繳缴繼继續续纖纤纜缆羅罗罰罚罵骂罷罢義义翹翘聯联聰聪職职聾聋肅肃脅胁脈脉脫脱脹胀腎肾腫肿腳脚腸肠腦脑膚肤膠胶膩腻膽胆膿脓臉脸臍脐臘腊臟脏臥卧臨临舊旧艙舱艦舰艱艰藝艺藥药蘋苹蘆芦蒼苍蔥葱蓋盖藍蓝蓮莲蘿萝虧亏蟲虫蝦虾蟻蚁螞蚂蠔蚝蠟蜡蠅蝇補补裝装褲裤襪袜襯衬襲袭覆覆見见規规視视覺觉覽览觀观觸触計计訂订認认討讨讓让訓训議议記记講讲許许論论設设訪访證证評评識识訴诉診诊詞词詢询試试詩诗話话該该詳详語语誤误說说誰谁課课調调談谈請请諾诺讀读謝谢護护譽誉譯译豐丰豬猪貓猫貝贝貞贞負负財财貢贡貧贫貨货販贩貪贪貫贯責责貯贮貴贵貸贷費费貼贴貿贸賀贺資资賈贾賊贼賓宾賜赐賞赏賠赔賴赖賺赚賽赛贊赞贈赠贏赢趕赶趙赵趨趋跡迹躍跃軀躯車车軌轨軍军軒轩軟软較较輔辅輕轻輛辆輝辉輩辈輪轮輯辑輸输轉转轟轰辭辞農农邊边達达違违遠远適适遲迟遷迁選选遺遗還还邁迈這这進进連连運运過过遞递鄧邓鄭郑鄰邻郵邮鄉乡醬酱釀酿釋释裡里裏里針针釘钉釣钓鐘钟鋼钢欽钦錢钱鈴铃鉛铅銀银鋪铺銷销鎖锁鍋锅鋒锋錯错錫锡錦锦鍵键鍾钟鎮镇鏡镜鐵铁鑰钥鑲镶鑽钻長长門门閃闪閉闭問问閒闲間间閘闸鬧闹聞闻閣阁閱阅閹阉閻阎闊阔隊队階阶陽阳陰阴陳陈陸陆際际隨随險险隱隐隻只雖虽雞鸡難难電电霧雾靜静頁页頂顶項项順顺須须預预頑顽頓顿領领頭头頻频顆颗題题額额顏颜願愿顧顾顯显風风飄飘飛飞飯饭飲饮飾饰飽饱飼饲餅饼養养餓饿館馆餛馄餡馅餾馏馬马駁驳駐驻駝驼駕驾駛驶驗验騎骑騙骗騷骚驅驱驕骄驚惊驛驿驟骤鬆松鬱郁魚鱼魯鲁鮮鲜鯉鲤鯨鲸鳥鸟鴨鸭鵝鹅鶴鹤鷹鹰鹹咸麵面黃黄黨党齊齐齋斋齒齿齡龄龍龙龜龟愛爱別别剛刚後后無无週周爺爷盃杯灑洒開开東东紅红報报鹽盐錶表髒脏億亿曬晒傘伞樓楼師师孫孙瀉泻嘔呕廠厂賣卖頸颈嚨咙訊讯亂乱紙纸遙遥壺壶';
 
 const TRADITIONAL_TO_SIMPLIFIED_MAP = Object.freeze(
   (() => {
@@ -442,7 +439,6 @@ export const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
   ['今朝', '今天早上'],
   ['屋企', '家'],
   ['冲凉', '洗澡'],
-  ['洗面', '洗脸'],
   ['抹身', '擦身'],
   ['抹面', '擦脸'],
   ['抹嘴', '擦嘴'],
@@ -468,7 +464,6 @@ export const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
   ['背脊痛', '背疼'],
   ['心口痛', '胸口痛'],
   ['颈渴', '口渴'],
-  ['想呕', '恶心'],
   ['流鼻水', '流鼻涕'],
   ['肚泻', '拉肚子'],
   ['好攰', '很累'],
@@ -497,13 +492,11 @@ export const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
   ['饮温水', '喝温水'],
   ['饮果汁', '喝果汁'],
   ['饮咖啡', '喝咖啡'],
-  ['饮水', '喝水'],
   ['饮茶', '喝茶'],
   ['饮奶', '喝牛奶'],
   ['饮汤', '喝汤'],
   ['饮嘢', '喝东西'],
   ['冻水', '冷水'],
-  ['暖水', '温水'],
   ['滚水', '开水'],
   ['煲水', '烧水'],
   ['斟水', '倒水'],
@@ -532,7 +525,6 @@ export const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
   ['雪柜', '冰箱'],
   ['锁匙', '钥匙'],
   ['厕纸', '卫生纸'],
-  ['遥控', '遥控器'],
   ['差电', '充电'],
   ['叉电', '充电'],
   ['银包', '钱包'],
@@ -558,6 +550,96 @@ export const CANTONESE_LOCAL_REPLACEMENTS = Object.freeze([
 ].sort((a, b) => b[0].length - a[0].length));
 
 const CANTONESE_NEGATION_CHARS = new Set(['唔', '冇', '咪', '不', '没', '别']);
+
+// Context-sensitive Cantonese replacements that must not fire inside
+// standard Mandarin compound words (e.g. 想呕吐, 遥控器, 饮水机, 洗面奶, 暖水袋).
+export const CANTONESE_CONTEXTUAL_REPLACEMENTS = Object.freeze([
+  Object.freeze({
+    source: '想呕',
+    traditionalSources: Object.freeze(['想嘔']),
+    target: '恶心',
+    blockedNextChars: '吐'
+  }),
+  Object.freeze({
+    source: '遥控',
+    traditionalSources: Object.freeze(['遙控']),
+    target: '遥控器',
+    blockedNextChars: '器'
+  }),
+  Object.freeze({
+    source: '饮水',
+    traditionalSources: Object.freeze(['飲水']),
+    target: '喝水',
+    blockedNextChars: '机機瓶杯皿'
+  }),
+  Object.freeze({
+    source: '洗面',
+    traditionalSources: Object.freeze([]),
+    target: '洗脸',
+    blockedNextChars: '奶乳皂盆巾'
+  }),
+  Object.freeze({
+    source: '暖水',
+    traditionalSources: Object.freeze([]),
+    target: '温水',
+    blockedNextChars: '袋瓶壶壺'
+  })
+]);
+
+export function matchContextualCantoneseReplacement(
+  tail,
+  { includeTraditional = false, skipSources = [] } = {}
+) {
+  const text = String(tail || '');
+  if (!text) return null;
+  for (let i = 0; i < CANTONESE_CONTEXTUAL_REPLACEMENTS.length; i += 1) {
+    const rule = CANTONESE_CONTEXTUAL_REPLACEMENTS[i];
+    const sources = includeTraditional
+      ? [rule.source, ...rule.traditionalSources]
+      : [rule.source];
+    for (let j = 0; j < sources.length; j += 1) {
+      const source = sources[j];
+      if (skipSources.indexOf(source) >= 0) continue;
+      if (!text.startsWith(source)) continue;
+      const nextChar = text.charAt(source.length);
+      if (nextChar && rule.blockedNextChars.indexOf(nextChar) >= 0) {
+        return null;
+      }
+      return [source, rule.target];
+    }
+  }
+  return null;
+}
+
+export function replaceContextualCantoneseTerms(value) {
+  const text = String(value || '');
+  if (!text) return '';
+  let result = text;
+  for (let i = 0; i < CANTONESE_CONTEXTUAL_REPLACEMENTS.length; i += 1) {
+    const { source, target, blockedNextChars } =
+      CANTONESE_CONTEXTUAL_REPLACEMENTS[i];
+    if (result.indexOf(source) < 0) continue;
+    let out = '';
+    let cursor = 0;
+    while (cursor < result.length) {
+      const index = result.indexOf(source, cursor);
+      if (index < 0) {
+        out += result.slice(cursor);
+        break;
+      }
+      out += result.slice(cursor, index);
+      const nextChar = result.charAt(index + source.length);
+      if (nextChar && blockedNextChars.indexOf(nextChar) >= 0) {
+        out += source;
+      } else {
+        out += target;
+      }
+      cursor = index + source.length;
+    }
+    result = out;
+  }
+  return result;
+}
 
 // Replaces standalone Cantonese 咩 -> 什么 without altering 咩咩 (sheep sound).
 export function replaceStandaloneCantoneseMie(value) {
@@ -690,6 +772,7 @@ export function buildLocalDialectNormalization(
     normalizedText = applyReplacementTable(normalizedText, CANTONESE_PRE_SIMPLIFY_REPLACEMENTS);
     normalizedText = simplifyTraditionalChineseText(normalizedText);
     normalizedText = applyReplacementTable(normalizedText, CANTONESE_LOCAL_REPLACEMENTS);
+    normalizedText = replaceContextualCantoneseTerms(normalizedText);
     normalizedText = replaceStandaloneCantoneseMie(normalizedText);
     normalizedText = stripCantoneseTrailingParticles(normalizedText);
   }
