@@ -32,7 +32,6 @@ import {
   EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
   EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_OPTIONS,
   loadExternalSharePrivateMediaPolicy,
-  resolvePublicReplacementForPrivateItem,
   saveExternalSharePrivateMediaPolicy
 } from '../../../common/communicationSupport/externalSharePrivateMediaPolicy';
 
@@ -95,6 +94,8 @@ export default function WechatExportDialog({
   const [fallbackCount, setFallbackCount] = useState(0);
   const [privatePolicyStats, setPrivatePolicyStats] = useState(null);
   const previewUrlRef = useRef('');
+  const previewBoxRef = useRef(null);
+  const paginationRef = useRef(null);
   const generationRef = useRef(0);
 
   const { mode, showHeaderText, showCardLabels, showIndexBadges } = preferences;
@@ -169,15 +170,8 @@ export default function WechatExportDialog({
     () =>
       (Array.isArray(items) ? items : [])
         .map((item, index) => ({ item, index }))
-        .filter(({ item }) => getReceiverShareImageKind(item) === 'private')
-        .map(({ item, index }) => ({
-          item,
-          index,
-          replacement: resolvePublicReplacementForPrivateItem(item, {
-            publicCatalog
-          })
-        })),
-    [items, publicCatalog]
+        .filter(({ item }) => getReceiverShareImageKind(item) === 'private'),
+    [items]
   );
   const hasPrivateItems = privateEntries.length > 0;
 
@@ -285,10 +279,28 @@ export default function WechatExportDialog({
   ]);
 
   useEffect(() => {
+    if (open && previewBoxRef.current) {
+      previewBoxRef.current.scrollTop = 0;
+    }
+  }, [open, safePageIndex, mode, previewUrl]);
+
+  useEffect(() => {
     return () => {
       revokePreviewUrl();
     };
   }, []);
+
+  function handlePageChange(nextPageIndex) {
+    const clamped = Math.max(0, Math.min(totalPages - 1, nextPageIndex));
+    setCurrentPage(clamped);
+    if (previewBoxRef.current) {
+      previewBoxRef.current.scrollTop = 0;
+    }
+    const anchor = paginationRef.current || previewBoxRef.current;
+    if (anchor && typeof anchor.scrollIntoView === 'function') {
+      anchor.scrollIntoView({ block: 'start', behavior: 'auto' });
+    }
+  }
 
   async function handleAction(destination) {
     if (!renderedBlob) return;
@@ -414,37 +426,41 @@ export default function WechatExportDialog({
           {hasPrivateItems &&
             privatePolicy ===
               EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.askEachTime && (
-              <ul
-                className="WechatExportDialog__privateList"
-                aria-label="逐张确认私有图卡"
-              >
-                {privateEntries.map(({ item, index, replacement }) => {
-                  const checked = selectedPrivateIndices.includes(index);
-                  return (
-                    <li
-                      key={`${item.id || item.label}-private-${index}`}
-                      className="WechatExportDialog__privateItem"
-                    >
-                      <label className="WechatExportDialog__toggle">
-                        <input
-                          type="checkbox"
-                          data-testid={`wechat-export-private-item-${index}`}
-                          checked={checked}
-                          onChange={() => togglePrivateIndex(index)}
-                        />
-                        <span>
-                          {item.label || '未命名图卡'}：
-                          {checked
-                            ? '保留本机私图'
-                            : replacement.replacedWithPublic
-                            ? '替换为公有图'
-                            : '退化为文字卡'}
-                        </span>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <p
+                  className="WechatExportDialog__privateHint"
+                  data-testid="wechat-export-private-hint"
+                >
+                  勾选＝保留原私图；不勾选＝换公有图/文字卡
+                </p>
+                <ul
+                  className="WechatExportDialog__privateList"
+                  aria-label="逐张确认私有图卡"
+                >
+                  {privateEntries.map(({ item, index }) => {
+                    const checked = selectedPrivateIndices.includes(index);
+                    return (
+                      <li
+                        key={`${item.id || item.label}-private-${index}`}
+                        className="WechatExportDialog__privateItem"
+                      >
+                        <label className="WechatExportDialog__toggle">
+                          <input
+                            type="checkbox"
+                            data-testid={`wechat-export-private-item-${index}`}
+                            checked={checked}
+                            onChange={() => togglePrivateIndex(index)}
+                          />
+                          <span>
+                            {item.label || '未命名图卡'}：
+                            {checked ? '保留原私图' : '换公有图/文字卡'}
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
           {hasPrivateItems && privatePolicyStats && (
             <p className="WechatExportDialog__policySummary" role="status">
@@ -458,6 +474,7 @@ export default function WechatExportDialog({
 
         {totalPages > 1 && (
           <div
+            ref={paginationRef}
             className="WechatExportDialog__pagination"
             data-testid="wechat-export-pagination"
             role="navigation"
@@ -468,7 +485,7 @@ export default function WechatExportDialog({
               data-testid="wechat-export-page-prev"
               className="WechatExportDialog__pageBtn"
               disabled={safePageIndex <= 0}
-              onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+              onClick={() => handlePageChange(safePageIndex - 1)}
             >
               上一页
             </button>
@@ -480,16 +497,18 @@ export default function WechatExportDialog({
               data-testid="wechat-export-page-next"
               className="WechatExportDialog__pageBtn"
               disabled={safePageIndex >= totalPages - 1}
-              onClick={() =>
-                setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))
-              }
+              onClick={() => handlePageChange(safePageIndex + 1)}
             >
               下一页
             </button>
           </div>
         )}
 
-        <div className="WechatExportDialog__previewBox">
+        <div
+          ref={previewBoxRef}
+          className="WechatExportDialog__previewBox"
+          data-testid="wechat-export-preview-box"
+        >
           {isRendering && (
             <p className="WechatExportDialog__status" role="status">
               正在合成高清 PNG 预览…

@@ -196,11 +196,23 @@ describe('WechatExportDialog 4 preferences and CandidateSentencesDialog plain-te
       wrapper.find('[data-private-policy="ask-each-time"]').prop('aria-checked')
     ).toBe(true);
     expect(
+      wrapper.find('[data-testid="wechat-export-private-hint"]').text()
+    ).toBe('勾选＝保留原私图；不勾选＝换公有图/文字卡');
+    expect(
       wrapper.find('[data-testid="wechat-export-private-item-0"]')
     ).toHaveLength(1);
     expect(
       wrapper.find('[data-testid="wechat-export-private-item-1"]')
     ).toHaveLength(1);
+    expect(wrapper.find('.WechatExportDialog__privateItem').at(0).text()).toBe(
+      '喝水：换公有图/文字卡'
+    );
+    expect(wrapper.find('.WechatExportDialog__privateItem').at(1).text()).toBe(
+      '外婆家的杯子：换公有图/文字卡'
+    );
+    expect(wrapper.find('.WechatExportDialog__privateList').text()).not.toContain(
+      '退化为文字卡'
+    );
 
     await act(async () => {
       wrapper
@@ -209,6 +221,12 @@ describe('WechatExportDialog 4 preferences and CandidateSentencesDialog plain-te
       await Promise.resolve();
     });
     wrapper.update();
+    expect(wrapper.find('.WechatExportDialog__privateItem').at(0).text()).toBe(
+      '喝水：保留原私图'
+    );
+    expect(wrapper.find('.WechatExportDialog__privateItem').at(1).text()).toBe(
+      '外婆家的杯子：换公有图/文字卡'
+    );
     expect(renderReceiverWechatPngBlob).toHaveBeenLastCalledWith(
       items,
       expect.objectContaining({
@@ -375,12 +393,27 @@ describe('WechatExportDialog 4 preferences and CandidateSentencesDialog plain-te
         })
       );
 
+      const previewBox = wrapper
+        .find('[data-testid="wechat-export-preview-box"]')
+        .getDOMNode();
+      const paginationNode = wrapper
+        .find('[data-testid="wechat-export-pagination"]')
+        .getDOMNode();
+      previewBox.scrollTop = 180;
+      const scrollIntoViewMock = jest.fn();
+      paginationNode.scrollIntoView = scrollIntoViewMock;
+
       await act(async () => {
         wrapper.find('[data-testid="wechat-export-page-next"]').simulate('click');
         await Promise.resolve();
       });
       wrapper.update();
       expect(wrapper.find('.WechatExportDialog__pageStatus').text()).toBe('2/2 页');
+      expect(previewBox.scrollTop).toBe(0);
+      expect(scrollIntoViewMock).toHaveBeenCalledWith({
+        block: 'start',
+        behavior: 'auto'
+      });
       expect(renderReceiverWechatPngBlob).toHaveBeenLastCalledWith(
         items.slice(9),
         expect.objectContaining({

@@ -6702,6 +6702,14 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   font-size: 12px;
 }
 
+.WechatExportDialog__privateHint {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.4;
+}
+
 .WechatExportDialog__privateList {
   list-style: none;
   margin: 0;
@@ -6749,15 +6757,39 @@ button.CommunicationSupportPanel__pictogramSuggestion {
 
 .WechatExportDialog__previewImg {
   display: block;
+  flex-shrink: 0;
   max-width: 100%;
   max-height: calc(min(44vh, 460px) - 24px);
   width: auto;
   height: auto;
-  margin: auto;
+  margin: 0 auto;
   object-fit: contain;
   border-radius: 8px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
   -webkit-touch-callout: default;
+}
+
+@media (max-width: 480px) {
+  .WechatExportDialog__content {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .WechatExportDialog__pagination {
+    scroll-margin-top: 8px;
+  }
+
+  .WechatExportDialog__previewBox {
+    min-height: 220px;
+    max-height: min(52vh, 440px);
+    padding: 8px;
+    scroll-margin-top: 8px;
+  }
+
+  .WechatExportDialog__previewImg {
+    max-height: none;
+    margin: 0 auto;
+  }
 }
 
 .WechatExportDialog__status {
