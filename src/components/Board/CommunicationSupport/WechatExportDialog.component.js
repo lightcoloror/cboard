@@ -10,12 +10,34 @@ import ShareIcon from '@material-ui/icons/Share';
 import CloseIcon from '@material-ui/icons/Close';
 import AppsIcon from '@material-ui/icons/Apps';
 import ViewAgendaIcon from '@material-ui/icons/ViewAgenda';
-import { RECEIVER_WECHAT_EXPORT_MODES } from '../../../common/communicationSupport/communicationShare';
+import ViewColumnIcon from '@material-ui/icons/ViewColumn';
+import ViewStreamIcon from '@material-ui/icons/ViewStream';
 import {
+  RECEIVER_WECHAT_EXPORT_MODE_OPTIONS,
+  RECEIVER_WECHAT_EXPORT_MODES
+} from '../../../common/communicationSupport/communicationShare';
+import {
+  getWechatExportFileName,
+  loadWechatExportPreferences,
   renderReceiverWechatPngBlob,
+  saveWechatExportPreferences,
   shareOrDownloadWechatBlob
 } from '../../../common/communicationSupport/browserCommunicationShare';
 import { getReceiverShareImageKind } from '../../../common/communicationSupport/receiverSharePrivacy';
+
+const MODE_ICON_MAP = {
+  [RECEIVER_WECHAT_EXPORT_MODES.grid]: AppsIcon,
+  [RECEIVER_WECHAT_EXPORT_MODES.twoCol]: ViewColumnIcon,
+  [RECEIVER_WECHAT_EXPORT_MODES.vertical]: ViewAgendaIcon,
+  [RECEIVER_WECHAT_EXPORT_MODES.singleRow]: ViewStreamIcon
+};
+
+const MODE_ALT_MAP = {
+  [RECEIVER_WECHAT_EXPORT_MODES.grid]: '图语家自适应宫格预览',
+  [RECEIVER_WECHAT_EXPORT_MODES.twoCol]: '图语家 2 列大图预览',
+  [RECEIVER_WECHAT_EXPORT_MODES.vertical]: '图语家单列大图竖图预览',
+  [RECEIVER_WECHAT_EXPORT_MODES.singleRow]: '图语家单行横图预览'
+};
 
 function canUseWebShareFiles() {
   if (
@@ -42,17 +64,37 @@ export default function WechatExportDialog({
   items,
   speechText
 }) {
-  const [mode, setMode] = useState(RECEIVER_WECHAT_EXPORT_MODES.grid);
+  const [preferences, setPreferences] = useState(() =>
+    loadWechatExportPreferences()
+  );
   const [includePrivate, setIncludePrivate] = useState(false);
   const [isRendering, setIsRendering] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
   const [renderedBlob, setRenderedBlob] = useState(null);
-  const [fileName, setFileName] = useState('图语家-自适应宫格.png');
+  const [fileName, setFileName] = useState(() =>
+    getWechatExportFileName(loadWechatExportPreferences())
+  );
   const [dimensions, setDimensions] = useState(null);
   const [notice, setNotice] = useState('');
   const [fallbackCount, setFallbackCount] = useState(0);
   const previewUrlRef = useRef('');
   const generationRef = useRef(0);
+
+  const { mode, showHeaderText, showCardLabels, showIndexBadges } = preferences;
+
+  function updatePreferences(patch) {
+    setPreferences(prev => {
+      const next = { ...prev, ...patch };
+      saveWechatExportPreferences(next);
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    if (open) {
+      setPreferences(loadWechatExportPreferences());
+    }
+  }, [open]);
 
   const hasPrivateItems = useMemo(
     () =>
@@ -99,6 +141,9 @@ export default function WechatExportDialog({
     renderReceiverWechatPngBlob(items, {
       speechText,
       mode,
+      showHeaderText,
+      showCardLabels,
+      showIndexBadges,
       includePrivate,
       isCurrent
     })
@@ -132,7 +177,16 @@ export default function WechatExportDialog({
     return () => {
       generationRef.current += 1;
     };
-  }, [open, items, speechText, mode, includePrivate]);
+  }, [
+    open,
+    items,
+    speechText,
+    mode,
+    showHeaderText,
+    showCardLabels,
+    showIndexBadges,
+    includePrivate
+  ]);
 
   useEffect(() => {
     return () => {
@@ -166,28 +220,65 @@ export default function WechatExportDialog({
           role="group"
           aria-label="选择导出排版"
         >
-          <button
-            type="button"
-            className={`WechatExportDialog__modeBtn${
-              mode === RECEIVER_WECHAT_EXPORT_MODES.grid ? ' is-active' : ''
-            }`}
-            aria-pressed={mode === RECEIVER_WECHAT_EXPORT_MODES.grid}
-            onClick={() => setMode(RECEIVER_WECHAT_EXPORT_MODES.grid)}
-          >
-            <AppsIcon aria-hidden="true" fontSize="small" />
-            <span>自适应宫格（微信推荐）</span>
-          </button>
-          <button
-            type="button"
-            className={`WechatExportDialog__modeBtn${
-              mode === RECEIVER_WECHAT_EXPORT_MODES.vertical ? ' is-active' : ''
-            }`}
-            aria-pressed={mode === RECEIVER_WECHAT_EXPORT_MODES.vertical}
-            onClick={() => setMode(RECEIVER_WECHAT_EXPORT_MODES.vertical)}
-          >
-            <ViewAgendaIcon aria-hidden="true" fontSize="small" />
-            <span>单列大字竖图</span>
-          </button>
+          {RECEIVER_WECHAT_EXPORT_MODE_OPTIONS.map(option => {
+            const IconComponent = MODE_ICON_MAP[option.value] || AppsIcon;
+            const active = mode === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                data-export-mode={option.value}
+                className={`WechatExportDialog__modeBtn${
+                  active ? ' is-active' : ''
+                }`}
+                aria-pressed={active}
+                onClick={() => updatePreferences({ mode: option.value })}
+              >
+                <IconComponent aria-hidden="true" fontSize="small" />
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          className="WechatExportDialog__toggles"
+          role="group"
+          aria-label="导出显示设置"
+        >
+          <label className="WechatExportDialog__toggle">
+            <input
+              type="checkbox"
+              data-testid="wechat-export-toggle-header"
+              checked={showHeaderText}
+              onChange={event =>
+                updatePreferences({ showHeaderText: event.target.checked })
+              }
+            />
+            <span>显示顶部原句</span>
+          </label>
+          <label className="WechatExportDialog__toggle">
+            <input
+              type="checkbox"
+              data-testid="wechat-export-toggle-labels"
+              checked={showCardLabels}
+              onChange={event =>
+                updatePreferences({ showCardLabels: event.target.checked })
+              }
+            />
+            <span>显示图卡词条（关闭放大纯图）</span>
+          </label>
+          <label className="WechatExportDialog__toggle">
+            <input
+              type="checkbox"
+              data-testid="wechat-export-toggle-badges"
+              checked={showIndexBadges}
+              onChange={event =>
+                updatePreferences({ showIndexBadges: event.target.checked })
+              }
+            />
+            <span>显示 ①②③ 序号</span>
+          </label>
         </div>
 
         {hasPrivateItems && (
@@ -210,11 +301,7 @@ export default function WechatExportDialog({
           {!isRendering && previewUrl && (
             <img
               src={previewUrl}
-              alt={
-                mode === RECEIVER_WECHAT_EXPORT_MODES.vertical
-                  ? '图语家单列大字竖图预览'
-                  : '图语家自适应宫格预览'
-              }
+              alt={MODE_ALT_MAP[mode] || '图语家自适应宫格预览'}
               className="WechatExportDialog__previewImg"
             />
           )}

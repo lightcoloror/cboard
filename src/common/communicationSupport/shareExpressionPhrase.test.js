@@ -161,6 +161,31 @@ describe('shareExpressionPhrase system share and three-tier clipboard fallback',
     }
   });
 
+  test('preserves intentional newlines for multi-candidate WeChat clarification messages', async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    const raw = [
+      '【图语家 · 请帮忙核对意思】',
+      '原始点图词：我 · 水',
+      '可能的意思：',
+      '① 我想喝温水。',
+      '② 请帮我拿水。'
+    ].join('\n');
+
+    const result = await shareExpressionPhrase(raw, {
+      preferDesktopClipboard: true,
+      useCordova: false,
+      navigatorRef: {
+        userAgent: 'Windows NT 10.0',
+        platform: 'Win32',
+        clipboard: { writeText }
+      }
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.text).toBe(raw);
+    expect(writeText).toHaveBeenCalledWith(raw);
+  });
+
   test('normalizes empty phrases safely without calling share or copy', async () => {
     expect(normalizeSharePhraseText('   \n\t  ')).toBe('');
     expect(await copyPhraseToClipboard('   ')).toBe(false);

@@ -1,4 +1,5 @@
 import {
+  DEFAULT_WECHAT_EXPORT_PREFERENCES,
   MAX_RECEIVER_SHARE_ITEMS,
   RECEIVER_WECHAT_EXPORT_MODES,
   buildExpressionSharePayload,
@@ -6,8 +7,11 @@ import {
   buildReceiverShareLayout,
   buildReceiverWechatExportLayout,
   formatCardIndexBadge,
+  formatClarificationCandidatesWechatText,
+  formatSingleCandidateWechatText,
   getReceiverGridColumns,
   isAnimatedShareItem,
+  normalizeWechatExportPreferences,
   renderReceiverShareLayout,
   renderReceiverWechatExportLayout
 } from './communicationShare';
@@ -302,5 +306,99 @@ describe('communication sharing core', () => {
       expect.any(Number),
       expect.any(Number)
     );
+  });
+
+  test('supports all 4 WeChat export modes and independent header/label/badge toggles', () => {
+    expect(normalizeWechatExportPreferences({ mode: 'invalid' })).toEqual(
+      DEFAULT_WECHAT_EXPORT_PREFERENCES
+    );
+    expect(
+      normalizeWechatExportPreferences({
+        mode: RECEIVER_WECHAT_EXPORT_MODES.singleRow,
+        showHeaderText: false,
+        showCardLabels: false,
+        showIndexBadges: false
+      })
+    ).toEqual({
+      mode: 'single-row',
+      showHeaderText: false,
+      showCardLabels: false,
+      showIndexBadges: false
+    });
+
+    const items = [
+      { id: '1', label: '现在', image: '/symbols/now.svg' },
+      { id: '2', label: '喝', image: '/symbols/drink.svg', mediaType: 'video', video: '/symbols/drink.webm' },
+      { id: '3', label: '水', image: '/symbols/water.svg' },
+      { id: '4', label: '吃药', image: '/symbols/medicine.svg' },
+      { id: '5', label: '回家', image: '/symbols/home.svg' }
+    ];
+    const doc = buildReceiverShareDocument(items, { speechText: '而家饮水食药返屋企' });
+
+    const twoCol = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.twoCol
+    });
+    expect(twoCol.columns).toBe(2);
+    expect(twoCol.width).toBe(1080);
+
+    const singleRow = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.singleRow
+    });
+    expect(singleRow.columns).toBe(5);
+    expect(singleRow.width).toBeGreaterThan(1080);
+    singleRow.imageBlocks.forEach(block => {
+      expect(block.y).toBe(singleRow.imageBlocks[0].y);
+    });
+
+    const standardGrid = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.grid,
+      showHeaderText: true,
+      showCardLabels: true,
+      showIndexBadges: true
+    });
+    const pureGrid = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.grid,
+      showHeaderText: false,
+      showCardLabels: false,
+      showIndexBadges: false
+    });
+    expect(pureGrid.textBlocks.some(b => b.text === '而家饮水食药返屋企')).toBe(false);
+    expect(pureGrid.textBlocks.some(b => b.text === '现在')).toBe(false);
+    expect(pureGrid.badgeBlocks.filter(b => b.kind === 'index')).toHaveLength(0);
+    expect(pureGrid.badgeBlocks.filter(b => b.kind === 'motion')).toHaveLength(1);
+    expect(pureGrid.imageBlocks[0].height).toBeGreaterThan(standardGrid.imageBlocks[0].height);
+
+    const stdVertical = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.vertical,
+      showCardLabels: true
+    });
+    const pureVertical = buildReceiverWechatExportLayout(doc, {
+      mode: RECEIVER_WECHAT_EXPORT_MODES.vertical,
+      showCardLabels: false
+    });
+    expect(pureVertical.imageBlocks[0].width).toBeGreaterThan(stdVertical.imageBlocks[0].width);
+    expect(pureVertical.imageBlocks[0].height).toBeGreaterThan(stdVertical.imageBlocks[0].height);
+    expect(pureVertical.textBlocks.some(b => b.text === '吃药')).toBe(false);
+  });
+
+  test('formats single-sentence and multi-candidate clarification plain text for WeChat', () => {
+    expect(formatSingleCandidateWechatText('  我想喝温水。  ')).toBe('我想喝温水。');
+    expect(formatSingleCandidateWechatText('   ')).toBe('');
+
+    const clarify = formatClarificationCandidatesWechatText(
+      [{ label: '我' }, { label: '水' }, { label: '痛' }],
+      ['我想喝水，喉咙痛。', '我喝水时肚子痛。', '请拿水给我，我疼。']
+    );
+    expect(clarify).toBe(
+      [
+        '【图语家 · 请帮忙核对意思】',
+        '原始点图词：我 · 水 · 痛',
+        '可能的意思：',
+        '① 我想喝水，喉咙痛。',
+        '② 我喝水时肚子痛。',
+        '③ 请拿水给我，我疼。'
+      ].join('\n')
+    );
+    expect(formatClarificationCandidatesWechatText([], [])).toBe('');
   });
 });

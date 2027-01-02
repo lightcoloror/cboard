@@ -1,7 +1,11 @@
 import {
+  WECHAT_EXPORT_PREFERENCES_STORAGE_KEY,
   createBrowserCommunicationSharePort,
+  getWechatExportFileName,
+  loadWechatExportPreferences,
   projectWechatExportItems,
-  renderReceiverWechatPngBlob
+  renderReceiverWechatPngBlob,
+  saveWechatExportPreferences
 } from './browserCommunicationShare';
 
 function createCanvas() {
@@ -173,5 +177,68 @@ describe('browser communication share port', () => {
     });
     expect(taintedResult.ok).toBe(false);
     expect(taintedResult.message).toContain('跨域限制');
+  });
+
+  test('persists 4 WeChat export preferences via boardPreferenceStorage and names pure-image files', async () => {
+    window.localStorage.removeItem(WECHAT_EXPORT_PREFERENCES_STORAGE_KEY);
+    expect(loadWechatExportPreferences()).toEqual({
+      mode: 'grid',
+      showHeaderText: true,
+      showCardLabels: true,
+      showIndexBadges: true
+    });
+
+    const saved = saveWechatExportPreferences({
+      mode: 'vertical',
+      showHeaderText: false,
+      showCardLabels: false,
+      showIndexBadges: false
+    });
+    expect(saved.ok).toBe(true);
+    expect(loadWechatExportPreferences()).toEqual({
+      mode: 'vertical',
+      showHeaderText: false,
+      showCardLabels: false,
+      showIndexBadges: false
+    });
+    expect(getWechatExportFileName(saved.preferences)).toBe(
+      '图语家-单列大图竖图-纯图.png'
+    );
+    expect(getWechatExportFileName({ mode: 'two-col', showCardLabels: true })).toBe(
+      '图语家-2列大图.png'
+    );
+    expect(getWechatExportFileName({ mode: 'single-row', showCardLabels: true })).toBe(
+      '图语家-单行横图.png'
+    );
+
+    const pureResult = await renderReceiverWechatPngBlob(
+      [{ id: 'water', label: '水', image: '/symbols/water.svg' }],
+      {
+        speechText: '饮水',
+        ...saved.preferences,
+        dependencies: {
+          createCanvas: () => createCanvas(),
+          loadMedia: () => Promise.resolve({ width: 120, height: 120 }),
+          canvasToBlob: () => Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+        }
+      }
+    );
+    expect(pureResult).toMatchObject({
+      ok: true,
+      mode: 'vertical',
+      showHeaderText: false,
+      showCardLabels: false,
+      showIndexBadges: false,
+      fileName: '图语家-单列大图竖图-纯图.png'
+    });
+
+    window.localStorage.setItem(WECHAT_EXPORT_PREFERENCES_STORAGE_KEY, '{bad json');
+    expect(loadWechatExportPreferences()).toEqual({
+      mode: 'grid',
+      showHeaderText: true,
+      showCardLabels: true,
+      showIndexBadges: true
+    });
+    window.localStorage.removeItem(WECHAT_EXPORT_PREFERENCES_STORAGE_KEY);
   });
 });

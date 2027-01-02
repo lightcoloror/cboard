@@ -27,6 +27,12 @@ import {
   FEWER_CANDIDATES_LIMIT,
   segmentTextIntoShortPhrases
 } from '../../common/communicationSupport/communicationMethodPreferences';
+import {
+  formatCardIndexBadge,
+  formatClarificationCandidatesWechatText,
+  formatSingleCandidateWechatText
+} from '../../common/communicationSupport/communicationShare';
+import { shareExpressionPhrase } from '../../common/communicationSupport/shareExpressionPhrase';
 
 const MODAL_ONLY_SET = new Set([
   '要',
@@ -830,9 +836,30 @@ export default function CandidateSentencesDialog({
   onEscalateClarify
 }) {
   const [picked, setPicked] = useState(null);
+  const [wechatCopyNotice, setWechatCopyNotice] = useState('');
   useEffect(() => {
     setPicked(null);
+    setWechatCopyNotice('');
   }, [open, rejected, confirmedId]);
+
+  const handleCopyWechatText = async mode => {
+    const selectedItem =
+      lockedItem ||
+      candidates.find(item => item.id === picked) ||
+      candidates[0] ||
+      null;
+    const text =
+      mode === 'clarify'
+        ? formatClarificationCandidatesWechatText(symbols, candidates)
+        : formatSingleCandidateWechatText(selectedItem && selectedItem.text);
+    if (!text) return;
+    const result = await shareExpressionPhrase(text, {
+      preferDesktopClipboard: true
+    });
+    setWechatCopyNotice(
+      (result && result.message) || '已尝试复制纯文字，可去微信粘贴发送。'
+    );
+  };
 
   const restoreScrollOnMount = useCallback(
     node => {
@@ -1230,7 +1257,7 @@ export default function CandidateSentencesDialog({
                           size={15}
                         />
                         <span>
-                          {`候选 ${idx + 1} · `}
+                          {`${formatCardIndexBadge(idx)} 候选 ${idx + 1} · `}
                           <strong
                             className={pending
                               ? 'ExpressImeCandTag is-pending-clarify'
@@ -1286,6 +1313,32 @@ export default function CandidateSentencesDialog({
                   );
                 })}
               </div>
+
+              <div className="ExpressImeConfirmedGrid">
+                <button
+                  type="button"
+                  data-testid="candidate-dialog-copy-single"
+                  className="ExpressImeModalBtn"
+                  onClick={() => handleCopyWechatText('single')}
+                >
+                  <ExpressImeIcon kind="shareUp" size={20} />
+                  <span>复制这句文字</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="candidate-dialog-copy-clarify"
+                  className="ExpressImeModalBtn"
+                  onClick={() => handleCopyWechatText('clarify')}
+                >
+                  <ExpressImeIcon kind="savedPhrases" size={20} />
+                  <span>复制候选给家属核对</span>
+                </button>
+              </div>
+              {wechatCopyNotice && (
+                <p className="ExpressImeStatusLine" role="status">
+                  {wechatCopyNotice}
+                </p>
+              )}
 
               <div className="ExpressImeConfirmedGrid">
                 <button

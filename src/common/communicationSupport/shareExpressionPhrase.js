@@ -1,7 +1,10 @@
 export function normalizeSharePhraseText(raw) {
   return String(raw || '')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(line => line.replace(/[ \t\f\v]+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
 }
 
 export function isShareAbortError(error) {

@@ -1,9 +1,12 @@
+import { boardPreferenceStorage } from '../../demoMode';
 import {
+  DEFAULT_WECHAT_EXPORT_PREFERENCES,
   RECEIVER_WECHAT_EXPORT_MODES,
   buildExpressionSharePayload,
   buildReceiverShareDocument,
   buildReceiverShareLayout,
   buildReceiverWechatExportLayout,
+  normalizeWechatExportPreferences,
   renderReceiverShareLayout,
   renderReceiverWechatExportLayout
 } from './communicationShare';
@@ -12,6 +15,48 @@ import {
   getReceiverShareImageKind,
   projectReceiverShareItems
 } from './receiverSharePrivacy';
+
+export const WECHAT_EXPORT_PREFERENCES_STORAGE_KEY =
+  'tuyujia-wechat-export-preferences';
+
+export function loadWechatExportPreferences() {
+  try {
+    const raw = boardPreferenceStorage().getItem(
+      WECHAT_EXPORT_PREFERENCES_STORAGE_KEY
+    );
+    if (!raw) return { ...DEFAULT_WECHAT_EXPORT_PREFERENCES };
+    return normalizeWechatExportPreferences(JSON.parse(raw));
+  } catch (_) {
+    return { ...DEFAULT_WECHAT_EXPORT_PREFERENCES };
+  }
+}
+
+export function saveWechatExportPreferences(value) {
+  const normalized = normalizeWechatExportPreferences(value);
+  try {
+    boardPreferenceStorage().setItem(
+      WECHAT_EXPORT_PREFERENCES_STORAGE_KEY,
+      JSON.stringify(normalized)
+    );
+    return { ok: true, preferences: normalized };
+  } catch (_) {
+    return { ok: false, preferences: normalized };
+  }
+}
+
+const WECHAT_EXPORT_FILE_BASES = Object.freeze({
+  [RECEIVER_WECHAT_EXPORT_MODES.grid]: '图语家-自适应宫格',
+  [RECEIVER_WECHAT_EXPORT_MODES.twoCol]: '图语家-2列大图',
+  [RECEIVER_WECHAT_EXPORT_MODES.vertical]: '图语家-单列大图竖图',
+  [RECEIVER_WECHAT_EXPORT_MODES.singleRow]: '图语家-单行横图'
+});
+
+export function getWechatExportFileName(preferences) {
+  const normalized = normalizeWechatExportPreferences(preferences);
+  const base =
+    WECHAT_EXPORT_FILE_BASES[normalized.mode] || '图语家-自适应宫格';
+  return normalized.showCardLabels ? `${base}.png` : `${base}-纯图.png`;
+}
 
 function isShareCancellation(error) {
   const name = String(error && error.name);
@@ -241,11 +286,20 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
   const {
     speechText = '',
     title = '图语家 · 微信图卡',
-    mode = RECEIVER_WECHAT_EXPORT_MODES.grid,
+    mode = DEFAULT_WECHAT_EXPORT_PREFERENCES.mode,
+    showHeaderText = DEFAULT_WECHAT_EXPORT_PREFERENCES.showHeaderText,
+    showCardLabels = DEFAULT_WECHAT_EXPORT_PREFERENCES.showCardLabels,
+    showIndexBadges = DEFAULT_WECHAT_EXPORT_PREFERENCES.showIndexBadges,
     includePrivate = false,
     isCurrent = () => true,
     dependencies = {}
   } = options;
+  const exportPreferences = normalizeWechatExportPreferences({
+    mode,
+    showHeaderText,
+    showCardLabels,
+    showIndexBadges
+  });
   const documentRef =
     dependencies.documentRef ||
     (typeof document === 'undefined' ? null : document);
@@ -259,7 +313,7 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
 
   const safeItems = projectWechatExportItems(items, { includePrivate });
   const doc = buildReceiverShareDocument(safeItems, { title, speechText });
-  const layout = buildReceiverWechatExportLayout(doc, { mode });
+  const layout = buildReceiverWechatExportLayout(doc, exportPreferences);
   if (!layout) {
     return { ok: false, message: '请先生成图卡后再导出。' };
   }
@@ -311,14 +365,14 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
     width: layout.width,
     height: layout.height,
     mode: layout.mode,
+    showHeaderText: layout.showHeaderText,
+    showCardLabels: layout.showCardLabels,
+    showIndexBadges: layout.showIndexBadges,
     columns: layout.columns,
     itemCount: layout.itemCount,
     loadedImageCount: renderResult.loadedImageCount,
     fallbackTextCount: renderResult.fallbackTextCount,
-    fileName:
-      layout.mode === RECEIVER_WECHAT_EXPORT_MODES.vertical
-        ? '图语家-单列大字竖图.png'
-        : '图语家-自适应宫格.png'
+    fileName: getWechatExportFileName(exportPreferences)
   };
 }
 

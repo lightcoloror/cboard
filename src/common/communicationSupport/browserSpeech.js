@@ -21,7 +21,43 @@ export function shouldUseBrowserSpeechRecognition(userAgent) {
 }
 
 export function normalizeBrowserRecognitionLanguage(value) {
-  return value === 'yue-HK' ? 'yue-HK' : 'zh-CN';
+  const normalized = String(value || '')
+    .trim()
+    .toLowerCase();
+  if (
+    normalized === 'yue' ||
+    normalized === 'yue-hk' ||
+    normalized === 'yue-hant-hk' ||
+    normalized === 'zh-hk'
+  ) {
+    return 'yue-HK';
+  }
+  return 'zh-CN';
+}
+
+export function getOnDeviceLanguageCandidates(language = 'zh-CN') {
+  const normalized = normalizeBrowserRecognitionLanguage(language);
+  if (normalized === 'yue-HK') {
+    return ['yue-Hant-HK', 'yue-HK', 'zh-HK'];
+  }
+  return ['zh-CN'];
+}
+
+export function getNativeSpeechRecognitionImpl(
+  win = typeof window === 'undefined' ? null : window
+) {
+  if (!win) return null;
+  if (
+    win.__nativeSpeechRecognition &&
+    !win.__nativeSpeechRecognition.__isSenseVoice
+  ) {
+    return win.__nativeSpeechRecognition;
+  }
+  const candidate = win.SpeechRecognition || win.webkitSpeechRecognition || null;
+  if (candidate && !candidate.__isSenseVoice) {
+    return candidate;
+  }
+  return null;
 }
 
 export const ON_DEVICE_SPEECH_STATUS = Object.freeze({
@@ -55,23 +91,67 @@ export function normalizeOnDeviceSpeechStatus(value) {
     : ON_DEVICE_SPEECH_STATUS.error;
 }
 
+const ON_DEVICE_STATUS_RANK = Object.freeze({
+  [ON_DEVICE_SPEECH_STATUS.available]: 4,
+  [ON_DEVICE_SPEECH_STATUS.downloading]: 3,
+  [ON_DEVICE_SPEECH_STATUS.downloadable]: 2,
+  [ON_DEVICE_SPEECH_STATUS.unavailable]: 1,
+  [ON_DEVICE_SPEECH_STATUS.error]: 0
+});
+
+export async function resolveOnDeviceSpeechRecognition(
+  SpeechRecognitionImpl,
+  language = 'zh-CN'
+) {
+  const candidates = getOnDeviceLanguageCandidates(language);
+  if (!supportsOnDeviceSpeechRecognition(SpeechRecognitionImpl)) {
+    return {
+      status: ON_DEVICE_SPEECH_STATUS.unsupported,
+      lang: candidates[0]
+    };
+  }
+
+  let bestStatus = ON_DEVICE_SPEECH_STATUS.error;
+  let bestLang = candidates[0];
+  let bestRank = -1;
+
+  for (const candidate of candidates) {
+    try {
+      const result = await SpeechRecognitionImpl.available({
+        langs: [candidate],
+        processLocally: true
+      });
+      const status = normalizeOnDeviceSpeechStatus(result);
+      const rank = ON_DEVICE_STATUS_RANK[status] ?? 0;
+      if (status === ON_DEVICE_SPEECH_STATUS.available) {
+        return { status, lang: candidate };
+      }
+      if (rank > bestRank) {
+        bestRank = rank;
+        bestStatus = status;
+        bestLang = candidate;
+      }
+    } catch (error) {
+      if (bestRank < 0) {
+        bestRank = 0;
+        bestStatus = ON_DEVICE_SPEECH_STATUS.error;
+        bestLang = candidate;
+      }
+    }
+  }
+
+  return { status: bestStatus, lang: bestLang };
+}
+
 export async function checkOnDeviceSpeechRecognition(
   SpeechRecognitionImpl,
   language = 'zh-CN'
 ) {
-  if (!supportsOnDeviceSpeechRecognition(SpeechRecognitionImpl)) {
-    return ON_DEVICE_SPEECH_STATUS.unsupported;
-  }
-
-  try {
-    const result = await SpeechRecognitionImpl.available({
-      langs: [normalizeBrowserRecognitionLanguage(language)],
-      processLocally: true
-    });
-    return normalizeOnDeviceSpeechStatus(result);
-  } catch (error) {
-    return ON_DEVICE_SPEECH_STATUS.error;
-  }
+  const resolved = await resolveOnDeviceSpeechRecognition(
+    SpeechRecognitionImpl,
+    language
+  );
+  return resolved.status;
 }
 
 export async function installOnDeviceSpeechRecognition(
@@ -82,13 +162,29 @@ export async function installOnDeviceSpeechRecognition(
     return ON_DEVICE_SPEECH_STATUS.unsupported;
   }
 
+  const candidates = getOnDeviceLanguageCandidates(language);
+  let installedLang = null;
+  for (const candidate of candidates) {
+    try {
+      const installed = await SpeechRecognitionImpl.install({
+        langs: [candidate],
+        processLocally: true
+      });
+      if (installed) {
+        installedLang = candidate;
+        break;
+      }
+    } catch (error) {
+      // Try next BCP-47 fallback candidate.
+    }
+  }
+  if (!installedLang) return ON_DEVICE_SPEECH_STATUS.error;
   try {
-    const installed = await SpeechRecognitionImpl.install({
-      langs: [normalizeBrowserRecognitionLanguage(language)],
+    const result = await SpeechRecognitionImpl.available({
+      langs: [installedLang],
       processLocally: true
     });
-    if (!installed) return ON_DEVICE_SPEECH_STATUS.error;
-    return checkOnDeviceSpeechRecognition(SpeechRecognitionImpl, language);
+    return normalizeOnDeviceSpeechStatus(result);
   } catch (error) {
     return ON_DEVICE_SPEECH_STATUS.error;
   }
@@ -106,12 +202,19 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
     (typeof window !== 'undefined' &&
       (window.SpeechRecognition || window.webkitSpeechRecognition)) ||
     null;
+  const NativeSpeechRecognitionImpl = getNativeSpeechRecognitionImpl();
+  const OnDeviceSpeechRecognitionImpl = supportsOnDeviceSpeechRecognition(
+    NativeSpeechRecognitionImpl
+  )
+    ? NativeSpeechRecognitionImpl
+    : supportsOnDeviceSpeechRecognition(SpeechRecognitionImpl)
+    ? SpeechRecognitionImpl
+    : null;
   const isAvailable =
     enabled &&
     Boolean(SpeechRecognitionImpl) &&
     shouldUseBrowserSpeechRecognition();
-  const onDeviceSupported =
-    isAvailable && supportsOnDeviceSpeechRecognition(SpeechRecognitionImpl);
+  const onDeviceSupported = Boolean(enabled && OnDeviceSpeechRecognitionImpl);
 
   const [isListening, setIsListening] = useState(false);
   const [interimText, setInterimText] = useState('');
@@ -130,7 +233,11 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
   const [onDeviceLanguage, setOnDeviceLanguage] = useState(
     normalizeBrowserRecognitionLanguage(language)
   );
+  const onDeviceResolvedLangRef = useRef(
+    getOnDeviceLanguageCandidates(language)[0]
+  );
   const recognitionRef = useRef(null);
+  const activeIsSenseVoiceRef = useRef(false);
   const onResultRef = useRef(null);
   const mountedRef = useRef(true);
   const audioLevelMonitorRef = useRef(null);
@@ -234,21 +341,22 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       const normalizedLanguage = normalizeBrowserRecognitionLanguage(
         requestedLanguage || language
       );
-      if (!onDeviceSupported) {
+      if (!onDeviceSupported || !OnDeviceSpeechRecognitionImpl) {
         setOnDeviceStatus(ON_DEVICE_SPEECH_STATUS.unsupported);
         return ON_DEVICE_SPEECH_STATUS.unsupported;
       }
 
       setOnDeviceLanguage(normalizedLanguage);
       setOnDeviceStatus(ON_DEVICE_SPEECH_STATUS.checking);
-      const status = await checkOnDeviceSpeechRecognition(
-        SpeechRecognitionImpl,
+      const resolved = await resolveOnDeviceSpeechRecognition(
+        OnDeviceSpeechRecognitionImpl,
         normalizedLanguage
       );
-      if (mountedRef.current) setOnDeviceStatus(status);
-      return status;
+      onDeviceResolvedLangRef.current = resolved.lang;
+      if (mountedRef.current) setOnDeviceStatus(resolved.status);
+      return resolved.status;
     },
-    [SpeechRecognitionImpl, language, onDeviceSupported]
+    [OnDeviceSpeechRecognitionImpl, language, onDeviceSupported]
   );
 
   const installOnDeviceLanguage = useCallback(
@@ -256,7 +364,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       const normalizedLanguage = normalizeBrowserRecognitionLanguage(
         requestedLanguage || language
       );
-      if (!onDeviceSupported) {
+      if (!onDeviceSupported || !OnDeviceSpeechRecognitionImpl) {
         setOnDeviceStatus(ON_DEVICE_SPEECH_STATUS.unsupported);
         return ON_DEVICE_SPEECH_STATUS.unsupported;
       }
@@ -264,13 +372,20 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       setOnDeviceLanguage(normalizedLanguage);
       setOnDeviceStatus(ON_DEVICE_SPEECH_STATUS.installing);
       const status = await installOnDeviceSpeechRecognition(
-        SpeechRecognitionImpl,
+        OnDeviceSpeechRecognitionImpl,
         normalizedLanguage
       );
+      if (status === ON_DEVICE_SPEECH_STATUS.available) {
+        const resolved = await resolveOnDeviceSpeechRecognition(
+          OnDeviceSpeechRecognitionImpl,
+          normalizedLanguage
+        );
+        onDeviceResolvedLangRef.current = resolved.lang;
+      }
       if (mountedRef.current) setOnDeviceStatus(status);
       return status;
     },
-    [SpeechRecognitionImpl, language, onDeviceSupported]
+    [OnDeviceSpeechRecognitionImpl, language, onDeviceSupported]
   );
 
   useEffect(
@@ -320,13 +435,18 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         return;
       }
 
-      const recognition = SpeechRecognitionImpl.__isSenseVoice
-        ? new SpeechRecognitionImpl({
+      const ActiveRecognitionImpl =
+        processLocally && OnDeviceSpeechRecognitionImpl
+          ? OnDeviceSpeechRecognitionImpl
+          : SpeechRecognitionImpl;
+      const usingSenseVoice = Boolean(ActiveRecognitionImpl?.__isSenseVoice);
+      const recognition = usingSenseVoice
+        ? new ActiveRecognitionImpl({
             ...options.captureOptions,
             ...(!processLocally && options.omniEligible === true && { omniEligible: true }),
             ...(options.weakVoiceSafeMode !== undefined && { weakVoiceSafeMode: options.weakVoiceSafeMode })
           })
-        : new SpeechRecognitionImpl();
+        : new ActiveRecognitionImpl();
       const isCurrentRecognition = () => recognitionRef.current === recognition;
       if (
         processLocally &&
@@ -336,8 +456,16 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         setError('当前浏览器不能启动设备内语音识别');
         return;
       }
-      recognition.lang = Boolean(SpeechRecognitionImpl?.__isSenseVoice)
-        ? 'auto'
+      const onDeviceLang =
+        onDeviceLanguage === recognitionLanguage && onDeviceResolvedLangRef.current
+          ? onDeviceResolvedLangRef.current
+          : getOnDeviceLanguageCandidates(recognitionLanguage)[0];
+      recognition.lang = usingSenseVoice
+        ? recognitionLanguage === 'yue-HK'
+          ? 'yue-HK'
+          : 'auto'
+        : processLocally
+        ? onDeviceLang
         : recognitionLanguage;
       if (processLocally) recognition.processLocally = true;
       recognition.interimResults = true;
@@ -350,7 +478,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       const completedConcepts = new Set();
       let recognitionError;
 
-      if (SpeechRecognitionImpl.__isSenseVoice) {
+      if (usingSenseVoice) {
         recognition.onrecognitionstatus = ({ status }) => {
           if (mountedRef.current && isCurrentRecognition())
             setRecognitionStatus(status);
@@ -426,7 +554,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
 
         if (finalText) {
           setInterimText('');
-          if (SpeechRecognitionImpl.__isSenseVoice) {
+          if (usingSenseVoice) {
             // Manual stop can drain more than one WAV. Single-shot consumers
             // should receive the whole utterance only once, when draining ends.
             if (event.acknowledge) completedAudioAcknowledgements.push(event.acknowledge);
@@ -479,6 +607,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
 
         stopAudioLevelMonitor();
         recognitionRef.current = null;
+        activeIsSenseVoiceRef.current = false;
         const text = completedSenseVoiceText.trim();
         const consume = onResultRef.current;
         if (text && consume) {
@@ -504,11 +633,13 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       };
 
       recognitionRef.current = recognition;
+      activeIsSenseVoiceRef.current = usingSenseVoice;
 
       try {
         recognition.start();
       } catch (error) {
         recognitionRef.current = null;
+        activeIsSenseVoiceRef.current = false;
         setIsListening(false);
         setInterimText('');
         stopAudioLevelMonitor();
@@ -516,6 +647,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       }
     },
     [
+      OnDeviceSpeechRecognitionImpl,
       SpeechRecognitionImpl,
       isAvailable,
       language,
@@ -530,6 +662,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
     () => {
       const recognition = recognitionRef.current;
       recognitionRef.current = null;
+      activeIsSenseVoiceRef.current = false;
       recognition?.abort();
       stopAudioLevelMonitor();
       if (mountedRef.current) {
@@ -537,7 +670,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         setInterimText('');
       }
     },
-    [SpeechRecognitionImpl, stopAudioLevelMonitor]
+    [stopAudioLevelMonitor]
   );
 
   const stopListening = useCallback(
@@ -545,15 +678,19 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       const recognition = recognitionRef.current;
       if (!recognition || manualStopRef.current === recognition) return;
       manualStopRef.current = recognition;
-      if (!SpeechRecognitionImpl?.__isSenseVoice) recognitionRef.current = null;
+      const isActiveSenseVoice = activeIsSenseVoiceRef.current;
+      if (!isActiveSenseVoice) {
+        recognitionRef.current = null;
+        activeIsSenseVoiceRef.current = false;
+      }
       recognition.stop();
       stopAudioLevelMonitor();
-      if (mountedRef.current && !SpeechRecognitionImpl?.__isSenseVoice) {
+      if (mountedRef.current && !isActiveSenseVoice) {
         setIsListening(false);
         setInterimText('');
       }
     },
-    [SpeechRecognitionImpl, stopAudioLevelMonitor]
+    [stopAudioLevelMonitor]
   );
 
   return {

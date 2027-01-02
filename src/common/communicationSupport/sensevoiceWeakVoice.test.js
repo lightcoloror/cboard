@@ -350,3 +350,35 @@ test('quota failure ends recording without revoking the queued WAV', async () =>
   await f.outbox.retry();
   expect((await store.list('fixture'))[0]).toMatchObject({ status: 'RESULT_READY', resultPayload: { text: '待认领' } });
 });
+
+test('resolves Cantonese endpoints (?lang=yue), preserves native __nativeSpeechRecognition, and enqueues recognitionLanguage', async () => {
+  const nativeSpeechCtor = function NativeSpeechRecognition() {};
+  const location = { pathname: '/test', port: '19029' };
+  const win = { location, SpeechRecognition: nativeSpeechCtor };
+  vm.runInNewContext(source, {
+    window: win,
+    location,
+    navigator: { mediaDevices: {} },
+    Blob,
+    AbortController,
+    Event,
+    setTimeout,
+    clearTimeout,
+    console: { log() {} }
+  });
+  expect(win.__nativeSpeechRecognition).toBe(nativeSpeechCtor);
+  expect(win.SpeechRecognition.__isSenseVoice).toBe(true);
+  expect(win.SpeechRecognition.resolveEndpoint({ port: '' }, 'yue-HK')).toBe('/api/sensevoice?lang=yue');
+  expect(win.SpeechRecognition.resolveEndpoint({ port: '' }, 'zh-HK')).toBe('/api/sensevoice?lang=yue');
+  expect(win.SpeechRecognition.resolveEndpoint({ port: '19029' }, 'yue-HK')).toBe('/__sensevoice?lang=yue');
+  expect(win.SpeechRecognition.resolveEndpoint({ port: '' }, 'zh-CN')).toBe('/api/sensevoice?lang=auto');
+
+  const f = fixture({ vadMode: 'shadow-only' });
+  f.recognition.lang = 'yue-HK';
+  await f.started;
+  f.frame(0.05);
+  f.recognition.stop();
+  await f.ended;
+  const rows = await f.store.list('fixture');
+  expect(rows[0]).toMatchObject({ recognitionLanguage: 'yue-HK' });
+});

@@ -585,4 +585,71 @@ describe('ReceiverLoopPanel Wave 27 redesign', () => {
     remounted.unmount();
     window.localStorage.removeItem('tuyujia-receiver-auto-online-search');
   });
+
+  test('passes current recognitionLanguage (yue-HK) to on-device speech check/install and allows processLocally alongside SenseVoice', () => {
+    const checkOnDeviceAvailability = jest.fn();
+    const installOnDeviceLanguage = jest.fn();
+    const speech = buildSpeech({
+      isSenseVoice: true,
+      onDeviceSupported: true,
+      onDeviceStatus: 'downloadable',
+      onDeviceLanguage: 'yue-HK',
+      checkOnDeviceAvailability,
+      installOnDeviceLanguage
+    });
+
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={speech}
+      />
+    );
+
+    // Switch corner language pill to Cantonese
+    wrapper.find('[data-testid="receiver-lang-pill"]').simulate('click');
+    wrapper.update();
+    wrapper
+      .find('button.CommunicationSupportPanel__rxLangOpt')
+      .filterWhere(node => node.text().includes('粤语优先'))
+      .simulate('click');
+    wrapper.update();
+
+    // Click on-device install button -> passes 'yue-HK'
+    wrapper
+      .find('.CommunicationSupportPanel__onDeviceSpeech button')
+      .simulate('click');
+    expect(installOnDeviceLanguage).toHaveBeenCalledWith('yue-HK');
+
+    // When status becomes available for yue-HK, checkbox unlocks and startListening sets processLocally: true
+    wrapper.setProps({
+      speech: {
+        ...speech,
+        onDeviceStatus: 'available',
+        onDeviceLanguage: 'yue-HK'
+      }
+    });
+    wrapper.update();
+    wrapper
+      .find('.CommunicationSupportPanel__onDeviceSpeech button')
+      .simulate('click');
+    expect(checkOnDeviceAvailability).toHaveBeenCalledWith('yue-HK');
+
+    const toggle = wrapper.find(
+      '.CommunicationSupportPanel__onDeviceSpeech input[type="checkbox"]'
+    );
+    expect(toggle.prop('disabled')).toBe(false);
+    toggle.simulate('change', { target: { checked: true } });
+    wrapper.update();
+
+    wrapper
+      .find('button.CommunicationSupportPanel__voiceButton--hero')
+      .simulate('click');
+    expect(speech.startListening).toHaveBeenCalledWith(expect.any(Function), {
+      language: 'yue-HK',
+      processLocally: true
+    });
+    wrapper.unmount();
+  });
 });

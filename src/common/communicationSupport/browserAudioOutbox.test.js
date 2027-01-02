@@ -1,4 +1,11 @@
-import { createOmniAudioRecognizer } from './browserAudioOutbox';
+import { Blob as NodeBlob } from 'buffer';
+import { webcrypto } from 'crypto';
+import { runInThisContext } from 'vm';
+import { indexedDB } from 'fake-indexeddb';
+import {
+  createOmniAudioRecognizer,
+  installBrowserAudioOutbox
+} from './browserAudioOutbox';
 import { createOutboxHttpRequest } from './audioOutbox';
 
 const row = {
@@ -54,4 +61,112 @@ test('an Omni timeout aborts fetch and returns control to the ASR queue', async 
   await expect(recognize(row, new AbortController().signal)).resolves.toBeNull();
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(fetch.mock.calls[1][1].signal.aborted).toBe(true);
+});
+
+test('installBrowserAudioOutbox routes guest direct recognition with ?lang=yue for yue-HK/zh-HK and ?lang=auto otherwise', async () => {
+  const fetchCalls = [];
+  let configured;
+  const FakeRecognition = {
+    __isSenseVoice: true,
+    resolveEndpoint: (loc, lang) => {
+      const l = String(lang || '').toLowerCase();
+      return `/api/sensevoice?lang=${l === 'yue-hk' || l === 'zh-hk' || l === 'yue' ? 'yue' : 'auto'}`;
+    },
+    configureOutbox: deps => {
+      configured = deps;
+    }
+  };
+  const prevCrypto = global.crypto;
+  const originalClone = global.structuredClone;
+  global.structuredClone = runInThisContext('structuredClone');
+  if (!global.crypto || !global.crypto.subtle) {
+    Object.defineProperty(global, 'crypto', {
+      value: webcrypto,
+      configurable: true
+    });
+  }
+  const fakeWindow = {
+    SpeechRecognition: FakeRecognition,
+    location: { port: '' },
+    indexedDB,
+    crypto: { randomUUID: () => `uuid-${fetchCalls.length + 1}` },
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+    fetch: jest.fn(async url => {
+      fetchCalls.push(url);
+      return { ok: true, json: async () => ({ text: '饮水' }) };
+    })
+  };
+  const fakeDocument = {
+    hidden: false,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn()
+  };
+  const store = {
+    getState: () => ({ app: { userData: {} } }),
+    subscribe: jest.fn()
+  };
+  const persistor = {
+    getState: () => ({ bootstrapped: true }),
+    subscribe: jest.fn()
+  };
+
+  try {
+    installBrowserAudioOutbox({
+      window: fakeWindow,
+      document: fakeDocument,
+      store,
+      persistor,
+      apiUrl: 'https://example.test'
+    });
+
+    await configured.outbox.enqueue(
+      new NodeBlob(['wav-1'], { type: 'audio/wav' }),
+      {
+        audioId: '01-yue',
+        accountScope: 'guest',
+        draftId: 'd1',
+        draftGeneration: 1,
+        directRecognition: true,
+        recognitionLanguage: 'yue-HK'
+      }
+    );
+    await configured.outbox.enqueue(
+      new NodeBlob(['wav-2'], { type: 'audio/wav' }),
+      {
+        audioId: '02-zhhk',
+        accountScope: 'guest',
+        draftId: 'd2',
+        draftGeneration: 1,
+        directRecognition: true,
+        recognitionLanguage: 'zh-HK'
+      }
+    );
+    await configured.outbox.enqueue(
+      new NodeBlob(['wav-3'], { type: 'audio/wav' }),
+      {
+        audioId: '03-auto',
+        accountScope: 'guest',
+        draftId: 'd3',
+        draftGeneration: 1,
+        directRecognition: true,
+        recognitionLanguage: 'auto'
+      }
+    );
+    await configured.outbox.wake();
+
+    expect(fetchCalls).toEqual([
+      '/api/sensevoice?lang=yue',
+      '/api/sensevoice?lang=yue',
+      '/api/sensevoice?lang=auto'
+    ]);
+  } finally {
+    global.structuredClone = originalClone;
+    if (prevCrypto !== global.crypto) {
+      Object.defineProperty(global, 'crypto', {
+        value: prevCrypto,
+        configurable: true
+      });
+    }
+  }
 });

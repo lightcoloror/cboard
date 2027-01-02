@@ -13,8 +13,26 @@ function parseSenseVoiceDetectedLang(raw) {
   return match ? match[1].toLowerCase() : '';
 }
 
-function resolveSenseVoiceEndpoint(location = window.location) {
-  return location.port === '19029' ? '/__sensevoice?lang=auto' : '/api/sensevoice?lang=auto';
+function normalizeSenseVoiceLangParam(lang) {
+  const normalized = String(lang || '')
+    .trim()
+    .toLowerCase();
+  if (
+    normalized === 'yue' ||
+    normalized === 'yue-hk' ||
+    normalized === 'yue-hant-hk' ||
+    normalized === 'zh-hk'
+  ) {
+    return 'yue';
+  }
+  return 'auto';
+}
+
+function resolveSenseVoiceEndpoint(location = window.location, lang = 'auto') {
+  const queryLang = normalizeSenseVoiceLangParam(lang);
+  return location && location.port === '19029'
+    ? `/__sensevoice?lang=${queryLang}`
+    : `/api/sensevoice?lang=${queryLang}`;
 }
 
 function encodeWAV(samples, sampleRate) {
@@ -384,6 +402,7 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
           accountScope: turn.accountScope,
           draftId: turn.turnId,
           draftGeneration: turn.generation,
+          recognitionLanguage: this.lang || 'auto',
           directRecognition,
           ...(this._omniEligible && !directRecognition && { omniEligible: true }),
           commitHeaders: directRecognition
@@ -604,6 +623,20 @@ if (typeof window !== 'undefined') {
     } catch (e) {}
   }
 
+  // 保留浏览器原生 SpeechRecognition 引用，避免遮蔽端侧 processLocally 能力
+  const existingNative =
+    window.__nativeSpeechRecognition ||
+    (window.SpeechRecognition && !window.SpeechRecognition.__isSenseVoice
+      ? window.SpeechRecognition
+      : null) ||
+    (window.webkitSpeechRecognition &&
+    !window.webkitSpeechRecognition.__isSenseVoice
+      ? window.webkitSpeechRecognition
+      : null);
+  if (existingNative) {
+    window.__nativeSpeechRecognition = existingNative;
+  }
+
   // 挂载 SenseVoice 作为统一语音识别实现
   const Cls = createSenseVoiceRecognitionConstructor('raw');
   window.SpeechRecognition = Cls;
@@ -614,5 +647,11 @@ if (typeof window !== 'undefined') {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { createSenseVoiceRecognitionConstructor, parseSenseVoiceDetectedLang, resolveSenseVoiceEndpoint, MAX_NOISE_FLOOR };
+  module.exports = {
+    createSenseVoiceRecognitionConstructor,
+    normalizeSenseVoiceLangParam,
+    parseSenseVoiceDetectedLang,
+    resolveSenseVoiceEndpoint,
+    MAX_NOISE_FLOOR
+  };
 }

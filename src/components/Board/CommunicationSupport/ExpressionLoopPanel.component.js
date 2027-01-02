@@ -20,7 +20,13 @@ import { createPortal } from 'react-dom';
 import ImageRepairControls from './ImageRepairControls.component';
 import ExpressionSequenceSort from './ExpressionSequenceSort.component';
 import { careErrorMessage } from '../../../common/communicationSupport/careErrors';
-import { canShareExpression } from '../../../common/communicationSupport/communicationShare';
+import {
+  canShareExpression,
+  formatCardIndexBadge,
+  formatClarificationCandidatesWechatText,
+  formatSingleCandidateWechatText
+} from '../../../common/communicationSupport/communicationShare';
+import { shareExpressionPhrase } from '../../../common/communicationSupport/shareExpressionPhrase';
 import { attachExpressionDraftRequest } from '../../../common/communicationSupport/expressionDraft';
 import { normalizeConfirmedExpressionPictures } from '../../../common/communicationSupport/storage';
 import {
@@ -750,7 +756,8 @@ export default function ExpressionLoopPanel({
   const candidatePictures = useMemo(
     () => {
       if (
-        !loopState.needsPartnerChoice ||
+        (!loopState.needsPartnerChoice &&
+          loopState.candidateSentences.length < 2) ||
         loopState.outputSignature !== outputSignature
       )
         return new Map();
@@ -2316,6 +2323,32 @@ export default function ExpressionLoopPanel({
     setCandidatePhase('ready');
     setPartnerText('');
     setExpressionConfirmError('');
+  }
+
+  async function handleCopyCandidatePlainText(mode) {
+    if (candidatesRejectedRef.current || !loopState.candidateSentences.length) {
+      return;
+    }
+    const clarifyCandidates = originalWordsPending
+      ? loopState.candidateSentences.slice(1)
+      : loopState.candidateSentences;
+    const selectedCandidate =
+      loopState.candidateSentences[loopState.selectedIndex] ||
+      clarifyCandidates[0] ||
+      '';
+    const text =
+      mode === 'clarify'
+        ? formatClarificationCandidatesWechatText(output, clarifyCandidates)
+        : formatSingleCandidateWechatText(selectedCandidate);
+    if (!text) return;
+    cancelPendingAi();
+    handlePatientInteraction();
+    const result = await shareExpressionPhrase(text, {
+      preferDesktopClipboard: true
+    });
+    setExpressionShareNotice(
+      (result && result.message) || '已尝试复制纯文字，请前往微信粘贴发送。'
+    );
   }
 
   async function handleShareExpression() {
@@ -3924,6 +3957,14 @@ export default function ExpressionLoopPanel({
                         <small>图序需家属辅助解释</small>
                       </div>
                     )}
+                    {loopState.candidateSentences.length > 1 && (
+                      <span
+                        className="CommunicationSupportPanel__candidateIndexBadge"
+                        aria-hidden="true"
+                      >
+                        {formatCardIndexBadge(index - previewOffset)}
+                      </span>
+                    )}
                     <button
                       className={
                         index === loopState.selectedIndex &&
@@ -4016,6 +4057,32 @@ export default function ExpressionLoopPanel({
                   都不是／继续澄清
                 </Button>
               )}
+              <div
+                className="CommunicationSupportPanel__candidateWechatActions"
+                role="group"
+                aria-label="复制或发送微信纯文字"
+              >
+                <button
+                  type="button"
+                  data-testid="expression-copy-selected-text"
+                  className="CommunicationSupportPanel__wechatTextBtn"
+                  disabled={!loopState.candidateSentences.length || needsWording}
+                  onClick={() => handleCopyCandidatePlainText('single')}
+                >
+                  复制这句文字
+                </button>
+                {(loopState.candidateSentences.length > 1 ||
+                  loopState.needsPartnerChoice) && (
+                  <button
+                    type="button"
+                    data-testid="expression-copy-clarify-text"
+                    className="CommunicationSupportPanel__wechatTextBtn"
+                    onClick={() => handleCopyCandidatePlainText('clarify')}
+                  >
+                    复制候选给家属核对
+                  </button>
+                )}
+              </div>
               <div
                 className="CommunicationSupportPanel__candidateFeedbackStatus"
                 hidden={!showSentenceTools}

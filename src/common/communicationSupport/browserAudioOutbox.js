@@ -85,7 +85,22 @@ export function installBrowserAudioOutbox({
   });
   // Unauthenticated Listen Numbers already uses the same-origin SenseVoice
   // endpoint. It accepts a complete WAV and has no resumable protocol.
-  const directPath = Recognition.resolveEndpoint?.(window.location) || '/api/sensevoice?lang=auto';
+  const resolveDirectPath = recognitionLanguage => {
+    if (typeof Recognition.resolveEndpoint === 'function') {
+      return Recognition.resolveEndpoint(window.location, recognitionLanguage);
+    }
+    const normalized = String(recognitionLanguage || '')
+      .trim()
+      .toLowerCase();
+    const lang =
+      normalized === 'yue' ||
+      normalized === 'yue-hk' ||
+      normalized === 'yue-hant-hk' ||
+      normalized === 'zh-hk'
+        ? 'yue'
+        : 'auto';
+    return `/api/sensevoice?lang=${lang}`;
+  };
   const outbox = createAudioOutbox({
     store: createIndexedDbAudioOutboxStore(window.indexedDB),
     transport: {
@@ -93,7 +108,7 @@ export function installBrowserAudioOutbox({
       recognizeOmni,
       recognizeDirect: row =>
         request(
-          directPath,
+          resolveDirectPath(row.recognitionLanguage),
           {
             method: 'POST',
             body: row.blob,

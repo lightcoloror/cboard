@@ -8,8 +8,53 @@ export const RECEIVER_SHARE_CANVAS_WIDTH = 1080;
 export const MAX_RECEIVER_SHARE_ITEMS = 40;
 export const RECEIVER_WECHAT_EXPORT_MODES = Object.freeze({
   grid: 'grid',
-  vertical: 'vertical'
+  twoCol: 'two-col',
+  vertical: 'vertical',
+  singleRow: 'single-row'
 });
+
+export const RECEIVER_WECHAT_EXPORT_MODE_OPTIONS = Object.freeze([
+  Object.freeze({
+    value: RECEIVER_WECHAT_EXPORT_MODES.grid,
+    label: '自适应宫格（推荐）'
+  }),
+  Object.freeze({
+    value: RECEIVER_WECHAT_EXPORT_MODES.twoCol,
+    label: '2 列大图'
+  }),
+  Object.freeze({
+    value: RECEIVER_WECHAT_EXPORT_MODES.vertical,
+    label: '单列大图竖图'
+  }),
+  Object.freeze({
+    value: RECEIVER_WECHAT_EXPORT_MODES.singleRow,
+    label: '单行横图'
+  })
+]);
+
+export const DEFAULT_WECHAT_EXPORT_PREFERENCES = Object.freeze({
+  mode: RECEIVER_WECHAT_EXPORT_MODES.grid,
+  showHeaderText: true,
+  showCardLabels: true,
+  showIndexBadges: true
+});
+
+const VALID_WECHAT_EXPORT_MODES = new Set(
+  Object.values(RECEIVER_WECHAT_EXPORT_MODES)
+);
+
+export function normalizeWechatExportPreferences(input) {
+  const source = input && typeof input === 'object' ? input : {};
+  const mode = VALID_WECHAT_EXPORT_MODES.has(source.mode)
+    ? source.mode
+    : DEFAULT_WECHAT_EXPORT_PREFERENCES.mode;
+  return {
+    mode,
+    showHeaderText: source.showHeaderText !== false,
+    showCardLabels: source.showCardLabels !== false,
+    showIndexBadges: source.showIndexBadges !== false
+  };
+}
 
 const CIRCLED_NUMERALS = [
   '①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩',
@@ -79,6 +124,43 @@ export function buildExpressionSharePayload(sentence) {
     title: '图语家表达',
     text
   };
+}
+
+export function formatSingleCandidateWechatText(sentence) {
+  return normalizeText(sentence, COMMUNICATION_SHARE_TEXT_LIMIT);
+}
+
+export function formatClarificationCandidatesWechatText(
+  originalWords,
+  candidates
+) {
+  const words = (Array.isArray(originalWords) ? originalWords : [originalWords])
+    .map(item =>
+      typeof item === 'string'
+        ? normalizeText(item, 48)
+        : normalizeText(item && item.label, 48)
+    )
+    .filter(Boolean);
+  const candidateLines = (Array.isArray(candidates) ? candidates : [])
+    .map(item =>
+      typeof item === 'string'
+        ? normalizeText(item, COMMUNICATION_SHARE_TEXT_LIMIT)
+        : normalizeText(item && item.text, COMMUNICATION_SHARE_TEXT_LIMIT)
+    )
+    .filter(Boolean);
+  if (!words.length && !candidateLines.length) return '';
+
+  const lines = ['【图语家 · 请帮忙核对意思】'];
+  if (words.length) {
+    lines.push(`原始点图词：${words.join(' · ')}`);
+  }
+  if (candidateLines.length) {
+    lines.push('可能的意思：');
+    candidateLines.forEach((sentence, index) => {
+      lines.push(`${formatCardIndexBadge(index)} ${sentence}`);
+    });
+  }
+  return lines.join('\n');
 }
 
 function normalizeReceiverShareItem(item, index) {
@@ -510,27 +592,36 @@ function drawTextFallbackCard(context, block) {
   });
 }
 
-export function buildReceiverWechatExportLayout(
-  document,
-  { mode = RECEIVER_WECHAT_EXPORT_MODES.grid } = {}
-) {
+export function buildReceiverWechatExportLayout(document, options = {}) {
   if (!document || !Array.isArray(document.items) || !document.items.length) {
     return null;
   }
 
-  const exportMode =
-    mode === RECEIVER_WECHAT_EXPORT_MODES.vertical
-      ? RECEIVER_WECHAT_EXPORT_MODES.vertical
-      : RECEIVER_WECHAT_EXPORT_MODES.grid;
-  const width = RECEIVER_SHARE_CANVAS_WIDTH;
+  const {
+    mode: exportMode,
+    showHeaderText,
+    showCardLabels,
+    showIndexBadges
+  } = normalizeWechatExportPreferences(options);
   const padding = 48;
   const cardGap = 24;
-  const innerWidth = width - padding * 2;
   const count = document.items.length;
-  const columns =
-    exportMode === RECEIVER_WECHAT_EXPORT_MODES.vertical
-      ? 1
-      : getReceiverGridColumns(count);
+  const isSingleRow = exportMode === RECEIVER_WECHAT_EXPORT_MODES.singleRow;
+  const isVertical = exportMode === RECEIVER_WECHAT_EXPORT_MODES.vertical;
+  const isTwoCol = exportMode === RECEIVER_WECHAT_EXPORT_MODES.twoCol;
+  const columns = isVertical
+    ? 1
+    : isSingleRow
+    ? count
+    : isTwoCol
+    ? Math.min(2, count)
+    : getReceiverGridColumns(count);
+
+  let width = RECEIVER_SHARE_CANVAS_WIDTH;
+  if (isSingleRow && count > 4) {
+    width = padding * 2 + count * 240 + cardGap * (count - 1);
+  }
+  const innerWidth = width - padding * 2;
   const cardWidth = Math.floor(
     (innerWidth - cardGap * (columns - 1)) / columns
   );
@@ -542,144 +633,269 @@ export function buildReceiverWechatExportLayout(
 
   let cursorY = padding;
 
-  // Top large-text original sentence banner
-  const bannerText = document.speechText || document.title || '图卡沟通';
-  const bannerFontSize = bannerText.length <= 16 ? 54 : bannerText.length <= 32 ? 46 : 40;
-  const bannerMaxChars = bannerFontSize >= 54 ? 16 : bannerFontSize >= 46 ? 19 : 22;
-  const bannerLines = measureWrappedLines(bannerText, bannerMaxChars);
-  const bannerLineHeight = Math.round(bannerFontSize * 1.32);
-  const bannerTopPad = 34;
-  const bannerBottomPad = 32;
-  const bannerTagHeight = 40;
-  const bannerHeight =
-    bannerTopPad +
-    bannerTagHeight +
-    Math.max(1, bannerLines.length) * bannerLineHeight +
-    bannerBottomPad;
+  // Optional top large-text original sentence banner
+  if (showHeaderText) {
+    const modeTagMap = {
+      [RECEIVER_WECHAT_EXPORT_MODES.grid]: '原句 · 自适应宫格版',
+      [RECEIVER_WECHAT_EXPORT_MODES.twoCol]: '原句 · 2 列大图版',
+      [RECEIVER_WECHAT_EXPORT_MODES.vertical]: '原句 · 单列大图竖图版',
+      [RECEIVER_WECHAT_EXPORT_MODES.singleRow]: '原句 · 单行横图版'
+    };
+    const bannerText = document.speechText || document.title || '图卡沟通';
+    const bannerFontSize =
+      bannerText.length <= 16 ? 54 : bannerText.length <= 32 ? 46 : 40;
+    const bannerMaxChars = isSingleRow
+      ? Math.max(16, Math.floor((innerWidth - 64) / bannerFontSize))
+      : bannerFontSize >= 54
+      ? 16
+      : bannerFontSize >= 46
+      ? 19
+      : 22;
+    const bannerLines = measureWrappedLines(bannerText, bannerMaxChars);
+    const bannerLineHeight = Math.round(bannerFontSize * 1.32);
+    const bannerTopPad = 34;
+    const bannerBottomPad = 32;
+    const bannerTagHeight = 40;
+    const bannerHeight =
+      bannerTopPad +
+      bannerTagHeight +
+      Math.max(1, bannerLines.length) * bannerLineHeight +
+      bannerBottomPad;
 
-  rectangles.push({
-    x: padding,
-    y: cursorY,
-    width: innerWidth,
-    height: bannerHeight,
-    radius: 28,
-    fill: '#ffffff',
-    stroke: '#1e5b8a',
-    lineWidth: 4
-  });
-
-  textBlocks.push({
-    text:
-      exportMode === RECEIVER_WECHAT_EXPORT_MODES.vertical
-        ? '原句 · 单列大字版'
-        : '原句 · 图卡宫格版',
-    x: padding + 32,
-    y: cursorY + bannerTopPad + 24,
-    font: '700 26px "PingFang SC","Microsoft YaHei",sans-serif',
-    color: '#1e5b8a',
-    maxWidth: innerWidth - 64,
-    align: 'left'
-  });
-
-  appendTextLines(textBlocks, bannerLines, {
-    x: padding + 32,
-    y: cursorY + bannerTopPad + bannerTagHeight + bannerFontSize,
-    lineHeight: bannerLineHeight,
-    font: `800 ${bannerFontSize}px "PingFang SC","Microsoft YaHei",sans-serif`,
-    color: '#0f172a',
-    maxWidth: innerWidth - 64,
-    align: 'left'
-  });
-
-  cursorY += bannerHeight + 32;
-  const cardsTop = cursorY;
-
-  if (exportMode === RECEIVER_WECHAT_EXPORT_MODES.vertical) {
-    const cardHeight = 256;
-    const imageSize = 176;
-    document.items.forEach((item, index) => {
-      const y = cardsTop + index * (cardHeight + cardGap);
-      const imageX = padding + 92;
-      const imageY = y + Math.round((cardHeight - imageSize) / 2);
-      const labelX = imageX + imageSize + 36;
-      const labelWidth = cardWidth - (imageX - padding) - imageSize - 72;
-      const isTextOnly = item.textOnly === true || (!item.image && !item.video);
-      const isAnimated = isAnimatedShareItem(item);
-      const labelLines = measureWrappedLines(item.label, 12).slice(0, 2);
-
-      rectangles.push({
-        x: padding,
-        y,
-        width: cardWidth,
-        height: cardHeight,
-        radius: 24,
-        fill: '#ffffff',
-        stroke: '#94a3b8',
-        lineWidth: 3
-      });
-
-      badgeBlocks.push({
-        kind: 'index',
-        text: formatCardIndexBadge(index),
-        x: padding + 16,
-        y: y + 16,
-        width: 56,
-        height: 56,
-        radius: 28,
-        fill: '#12497a',
-        color: '#ffffff',
-        font: '800 34px "PingFang SC","Microsoft YaHei",sans-serif'
-      });
-
-      if (isAnimated) {
-        badgeBlocks.push({
-          kind: 'motion',
-          text: '动图',
-          x: padding + cardWidth - 96,
-          y: y + 20,
-          width: 72,
-          height: 36,
-          radius: 18,
-          fill: '#e0f2fe',
-          stroke: '#0284c7',
-          color: '#0369a1',
-          font: '700 22px "PingFang SC","Microsoft YaHei",sans-serif'
-        });
-      }
-
-      imageBlocks.push({
-        source: item.image,
-        videoSource: item.video || '',
-        isAnimated,
-        isTextOnly,
-        x: imageX,
-        y: imageY,
-        width: imageSize,
-        height: imageSize,
-        label: item.label
-      });
-
-      const textStartY =
-        labelLines.length === 1 ? y + Math.round(cardHeight / 2) + 20 : y + 108;
-      appendTextLines(textBlocks, labelLines, {
-        x: labelX,
-        y: textStartY,
-        lineHeight: 68,
-        font: '800 54px "PingFang SC","Microsoft YaHei",sans-serif',
-        color: '#0f172a',
-        maxWidth: labelWidth,
-        align: 'left'
-      });
+    rectangles.push({
+      x: padding,
+      y: cursorY,
+      width: innerWidth,
+      height: bannerHeight,
+      radius: 28,
+      fill: '#ffffff',
+      stroke: '#1e5b8a',
+      lineWidth: 4
     });
 
-    cursorY = cardsTop + count * cardHeight + Math.max(0, count - 1) * cardGap;
+    textBlocks.push({
+      text: modeTagMap[exportMode] || '原句 · 图卡宫格版',
+      x: padding + 32,
+      y: cursorY + bannerTopPad + 24,
+      font: '700 26px "PingFang SC","Microsoft YaHei",sans-serif',
+      color: '#1e5b8a',
+      maxWidth: innerWidth - 64,
+      align: 'left'
+    });
+
+    appendTextLines(textBlocks, bannerLines, {
+      x: padding + 32,
+      y: cursorY + bannerTopPad + bannerTagHeight + bannerFontSize,
+      lineHeight: bannerLineHeight,
+      font: `800 ${bannerFontSize}px "PingFang SC","Microsoft YaHei",sans-serif`,
+      color: '#0f172a',
+      maxWidth: innerWidth - 64,
+      align: 'left'
+    });
+
+    cursorY += bannerHeight + 32;
+  }
+
+  const cardsTop = cursorY;
+
+  if (isVertical) {
+    if (!showCardLabels) {
+      // Pure-image vertical layout: graphic expands to occupy almost the full card.
+      const cardHeight = 460;
+      const imgPadX = 32;
+      const imgPadY = 24;
+      document.items.forEach((item, index) => {
+        const y = cardsTop + index * (cardHeight + cardGap);
+        const isTextOnly =
+          item.textOnly === true || (!item.image && !item.video);
+        const isAnimated = isAnimatedShareItem(item);
+
+        rectangles.push({
+          x: padding,
+          y,
+          width: cardWidth,
+          height: cardHeight,
+          radius: 24,
+          fill: '#ffffff',
+          stroke: '#94a3b8',
+          lineWidth: 3
+        });
+
+        if (showIndexBadges) {
+          badgeBlocks.push({
+            kind: 'index',
+            text: formatCardIndexBadge(index),
+            x: padding + 18,
+            y: y + 18,
+            width: 60,
+            height: 60,
+            radius: 30,
+            fill: '#12497a',
+            color: '#ffffff',
+            font: '800 36px "PingFang SC","Microsoft YaHei",sans-serif'
+          });
+        }
+
+        if (isAnimated) {
+          badgeBlocks.push({
+            kind: 'motion',
+            text: '动图',
+            x: padding + cardWidth - 96,
+            y: y + 20,
+            width: 72,
+            height: 36,
+            radius: 18,
+            fill: '#e0f2fe',
+            stroke: '#0284c7',
+            color: '#0369a1',
+            font: '700 22px "PingFang SC","Microsoft YaHei",sans-serif'
+          });
+        }
+
+        imageBlocks.push({
+          source: item.image,
+          videoSource: item.video || '',
+          isAnimated,
+          isTextOnly,
+          x: padding + imgPadX,
+          y: y + imgPadY,
+          width: cardWidth - imgPadX * 2,
+          height: cardHeight - imgPadY * 2,
+          label: item.label
+        });
+      });
+
+      cursorY =
+        cardsTop + count * cardHeight + Math.max(0, count - 1) * cardGap;
+    } else {
+      const cardHeight = 280;
+      const imageSize = 216;
+      document.items.forEach((item, index) => {
+        const y = cardsTop + index * (cardHeight + cardGap);
+        const imageX = showIndexBadges ? padding + 92 : padding + 28;
+        const imageY = y + Math.round((cardHeight - imageSize) / 2);
+        const labelX = imageX + imageSize + 36;
+        const labelWidth = cardWidth - (imageX - padding) - imageSize - 64;
+        const isTextOnly =
+          item.textOnly === true || (!item.image && !item.video);
+        const isAnimated = isAnimatedShareItem(item);
+        const labelLines = measureWrappedLines(item.label, 12).slice(0, 2);
+
+        rectangles.push({
+          x: padding,
+          y,
+          width: cardWidth,
+          height: cardHeight,
+          radius: 24,
+          fill: '#ffffff',
+          stroke: '#94a3b8',
+          lineWidth: 3
+        });
+
+        if (showIndexBadges) {
+          badgeBlocks.push({
+            kind: 'index',
+            text: formatCardIndexBadge(index),
+            x: padding + 16,
+            y: y + 16,
+            width: 56,
+            height: 56,
+            radius: 28,
+            fill: '#12497a',
+            color: '#ffffff',
+            font: '800 34px "PingFang SC","Microsoft YaHei",sans-serif'
+          });
+        }
+
+        if (isAnimated) {
+          badgeBlocks.push({
+            kind: 'motion',
+            text: '动图',
+            x: padding + cardWidth - 96,
+            y: y + 20,
+            width: 72,
+            height: 36,
+            radius: 18,
+            fill: '#e0f2fe',
+            stroke: '#0284c7',
+            color: '#0369a1',
+            font: '700 22px "PingFang SC","Microsoft YaHei",sans-serif'
+          });
+        }
+
+        imageBlocks.push({
+          source: item.image,
+          videoSource: item.video || '',
+          isAnimated,
+          isTextOnly,
+          x: imageX,
+          y: imageY,
+          width: imageSize,
+          height: imageSize,
+          label: item.label
+        });
+
+        const textStartY =
+          labelLines.length === 1 ? y + Math.round(cardHeight / 2) + 20 : y + 116;
+        appendTextLines(textBlocks, labelLines, {
+          x: labelX,
+          y: textStartY,
+          lineHeight: 68,
+          font: '800 54px "PingFang SC","Microsoft YaHei",sans-serif',
+          color: '#0f172a',
+          maxWidth: labelWidth,
+          align: 'left'
+        });
+      });
+
+      cursorY =
+        cardsTop + count * cardHeight + Math.max(0, count - 1) * cardGap;
+    }
   } else {
     const isSingle = columns === 1;
     const isDouble = columns === 2;
-    const imageHeight = isSingle ? 440 : isDouble ? 290 : 196;
-    const labelAreaHeight = isSingle ? 112 : isDouble ? 104 : 96;
-    const cardHeight = 40 + imageHeight + labelAreaHeight;
-    const labelFontSize = isSingle ? 54 : isDouble ? 44 : 36;
+    const isWideStrip = isSingleRow && columns >= 4;
+    const imgPadTop = showCardLabels
+      ? showIndexBadges
+        ? 36
+        : 22
+      : showIndexBadges
+      ? 24
+      : 16;
+    const imgPadBottom = showCardLabels ? 0 : 16;
+    const imgPadX = showCardLabels
+      ? isSingle
+        ? 48
+        : isWideStrip
+        ? 18
+        : 24
+      : isSingle
+      ? 28
+      : 16;
+    const imageHeight = !showCardLabels
+      ? isSingle
+        ? 520
+        : isDouble
+        ? 380
+        : isWideStrip
+        ? Math.min(320, Math.max(220, cardWidth - 16))
+        : 284
+      : isSingle
+      ? 440
+      : isDouble
+      ? 290
+      : isWideStrip
+      ? Math.min(260, Math.max(180, cardWidth - 32))
+      : 196;
+    const labelAreaHeight = !showCardLabels
+      ? 0
+      : isSingle
+      ? 112
+      : isDouble
+      ? 104
+      : 96;
+    const cardHeight = imgPadTop + imageHeight + labelAreaHeight + imgPadBottom;
+    const labelFontSize = isSingle ? 54 : isDouble ? 44 : isWideStrip ? 32 : 36;
     const labelMaxChars = isSingle ? 14 : isDouble ? 9 : 7;
 
     document.items.forEach((item, index) => {
@@ -687,13 +903,11 @@ export function buildReceiverWechatExportLayout(
       const row = Math.floor(index / columns);
       const x = padding + column * (cardWidth + cardGap);
       const y = cardsTop + row * (cardHeight + cardGap);
-      const imgPadX = isSingle ? 48 : 24;
       const imgWidth = cardWidth - imgPadX * 2;
       const imgX = x + imgPadX;
-      const imgY = y + 36;
+      const imgY = y + imgPadTop;
       const isTextOnly = item.textOnly === true || (!item.image && !item.video);
       const isAnimated = isAnimatedShareItem(item);
-      const labelLines = measureWrappedLines(item.label, labelMaxChars).slice(0, 2);
 
       rectangles.push({
         x,
@@ -706,18 +920,20 @@ export function buildReceiverWechatExportLayout(
         lineWidth: 3
       });
 
-      badgeBlocks.push({
-        kind: 'index',
-        text: formatCardIndexBadge(index),
-        x: x + 14,
-        y: y + 14,
-        width: isSingle ? 60 : 52,
-        height: isSingle ? 60 : 52,
-        radius: isSingle ? 30 : 26,
-        fill: '#12497a',
-        color: '#ffffff',
-        font: `800 ${isSingle ? 36 : 31}px "PingFang SC","Microsoft YaHei",sans-serif`
-      });
+      if (showIndexBadges) {
+        badgeBlocks.push({
+          kind: 'index',
+          text: formatCardIndexBadge(index),
+          x: x + 14,
+          y: y + 14,
+          width: isSingle ? 60 : 52,
+          height: isSingle ? 60 : 52,
+          radius: isSingle ? 30 : 26,
+          fill: '#12497a',
+          color: '#ffffff',
+          font: `800 ${isSingle ? 36 : 31}px "PingFang SC","Microsoft YaHei",sans-serif`
+        });
+      }
 
       if (isAnimated) {
         const badgeW = isSingle ? 80 : 68;
@@ -749,26 +965,33 @@ export function buildReceiverWechatExportLayout(
         label: item.label
       });
 
-      const lineHeight = Math.round(labelFontSize * 1.18);
-      const labelCenterY =
-        imgY +
-        imageHeight +
-        (labelAreaHeight - (labelLines.length - 1) * lineHeight) / 2 +
-        Math.round(labelFontSize * 0.34);
+      if (showCardLabels) {
+        const labelLines = measureWrappedLines(item.label, labelMaxChars).slice(
+          0,
+          2
+        );
+        const lineHeight = Math.round(labelFontSize * 1.18);
+        const labelCenterY =
+          imgY +
+          imageHeight +
+          (labelAreaHeight - (labelLines.length - 1) * lineHeight) / 2 +
+          Math.round(labelFontSize * 0.34);
 
-      appendTextLines(textBlocks, labelLines, {
-        x: x + cardWidth / 2,
-        y: labelCenterY,
-        lineHeight,
-        font: `800 ${labelFontSize}px "PingFang SC","Microsoft YaHei",sans-serif`,
-        color: '#0f172a',
-        maxWidth: cardWidth - 28,
-        align: 'center'
-      });
+        appendTextLines(textBlocks, labelLines, {
+          x: x + cardWidth / 2,
+          y: labelCenterY,
+          lineHeight,
+          font: `800 ${labelFontSize}px "PingFang SC","Microsoft YaHei",sans-serif`,
+          color: '#0f172a',
+          maxWidth: cardWidth - 28,
+          align: 'center'
+        });
+      }
     });
 
     const rowCount = Math.ceil(count / columns);
-    cursorY = cardsTop + rowCount * cardHeight + Math.max(0, rowCount - 1) * cardGap;
+    cursorY =
+      cardsTop + rowCount * cardHeight + Math.max(0, rowCount - 1) * cardGap;
   }
 
   // Bottom lightweight footer badge
@@ -798,7 +1021,10 @@ export function buildReceiverWechatExportLayout(
   if (document.attributionLines && document.attributionLines.length) {
     cursorY += 26;
     const compactAttr = document.attributionLines.join(' · ');
-    const attrLines = measureWrappedLines(`图源：${compactAttr}`, 52).slice(0, 4);
+    const attrLines = measureWrappedLines(`图源：${compactAttr}`, 52).slice(
+      0,
+      4
+    );
     appendTextLines(textBlocks, attrLines, {
       x: width / 2,
       y: cursorY,
@@ -814,6 +1040,9 @@ export function buildReceiverWechatExportLayout(
   return {
     contractVersion: COMMUNICATION_SHARE_CONTRACT_VERSION,
     mode: exportMode,
+    showHeaderText,
+    showCardLabels,
+    showIndexBadges,
     columns,
     itemCount: count,
     width,

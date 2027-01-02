@@ -461,3 +461,89 @@ test('SenseVoice keeps the manual-stop result handler alive and never auto-resta
     window.SpeechRecognition = original;
   }
 });
+
+test('passes yue-HK to SenseVoice for Cantonese (yue-HK/zh-HK) and uses preserved __nativeSpeechRecognition for on-device processLocally with yue-Hant-HK -> yue-HK -> zh-HK fallback', async () => {
+  const svInstances = [];
+  const nativeInstances = [];
+  class FakeSenseVoiceRecognition {
+    static __isSenseVoice = true;
+    constructor() {
+      svInstances.push(this);
+    }
+    start() {}
+    stop() {}
+    abort() {}
+  }
+  class FakeNativeSpeechRecognition {
+    static available = jest.fn(async ({ langs }) =>
+      langs[0] === 'zh-HK' ? 'available' : 'unavailable'
+    );
+    static install = jest.fn(async ({ langs }) => langs[0] === 'zh-HK');
+    constructor() {
+      this.processLocally = false;
+      nativeInstances.push(this);
+    }
+    start() {}
+    stop() {}
+    abort() {}
+  }
+  const originalSpeechRecognition = window.SpeechRecognition;
+  const originalNative = window.__nativeSpeechRecognition;
+  let speech;
+  window.__nativeSpeechRecognition = FakeNativeSpeechRecognition;
+  window.SpeechRecognition = FakeSenseVoiceRecognition;
+
+  function CantoneseHarness({ onChange }) {
+    const state = useBrowserSpeechRecognition('yue-HK');
+    useEffect(() => {
+      onChange(state);
+    }, [onChange, state]);
+    return null;
+  }
+
+  const wrapper = mount(
+    <CantoneseHarness
+      onChange={nextSpeech => {
+        speech = nextSpeech;
+      }}
+    />
+  );
+
+  try {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    wrapper.update();
+
+    expect(speech.isSenseVoice).toBe(true);
+    expect(speech.onDeviceSupported).toBe(true);
+    expect(speech.onDeviceStatus).toBe(ON_DEVICE_SPEECH_STATUS.available);
+    expect(FakeNativeSpeechRecognition.available.mock.calls).toEqual([
+      [{ langs: ['yue-Hant-HK'], processLocally: true }],
+      [{ langs: ['yue-HK'], processLocally: true }],
+      [{ langs: ['zh-HK'], processLocally: true }]
+    ]);
+
+    act(() => {
+      speech.startListening(jest.fn(), { language: 'zh-HK' });
+    });
+    expect(svInstances).toHaveLength(1);
+    expect(svInstances[0].lang).toBe('yue-HK');
+
+    act(() => {
+      speech.startListening(jest.fn(), {
+        language: 'yue-HK',
+        processLocally: true
+      });
+    });
+    expect(nativeInstances).toHaveLength(1);
+    expect(nativeInstances[0].processLocally).toBe(true);
+    expect(nativeInstances[0].lang).toBe('zh-HK');
+  } finally {
+    wrapper.unmount();
+    window.SpeechRecognition = originalSpeechRecognition;
+    window.__nativeSpeechRecognition = originalNative;
+  }
+});

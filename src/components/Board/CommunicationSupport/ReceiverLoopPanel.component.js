@@ -1541,7 +1541,8 @@ export default function ReceiverLoopPanel({
     : 'unsupported';
   const onDeviceSpeechReady =
     onDeviceSpeechStatus === 'available' &&
-    (!speechState.onDeviceLanguage || speechState.onDeviceLanguage === 'zh-CN');
+    (!speechState.onDeviceLanguage ||
+      speechState.onDeviceLanguage === recognitionLanguage);
 
   useEffect(
     () => {
@@ -3448,54 +3449,6 @@ export default function ReceiverLoopPanel({
           </section>
         )}
         <div className="ReceiverInput">
-        {!preparationMode && speechState && speechState.onDeviceSupported && (
-          <div className="CommunicationSupportPanel__environmentNotice CommunicationSupportPanel__onDeviceSpeech">
-            <strong>{copy.onDeviceSpeechTitle}</strong>
-            <span>{copy.onDeviceSpeechHint}</span>
-            <span>
-              {getOnDeviceSpeechStatusText(onDeviceSpeechStatus, copy)}
-            </span>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  color="primary"
-                  checked={preferOnDeviceSpeech}
-                  disabled={!onDeviceSpeechReady}
-                  inputProps={{
-                    'aria-label': copy.onDeviceSpeechUse
-                  }}
-                  onChange={event =>
-                    setPreferOnDeviceSpeech(event.target.checked)
-                  }
-                />
-              }
-              label={copy.onDeviceSpeechUse}
-            />
-            <Button
-              color="primary"
-              variant="outlined"
-              disabled={
-                onDeviceSpeechStatus === 'checking' ||
-                onDeviceSpeechStatus === 'installing' ||
-                onDeviceSpeechStatus === 'downloading'
-              }
-              onClick={() => {
-                if (
-                  onDeviceSpeechStatus === 'downloadable' &&
-                  speechState.installOnDeviceLanguage
-                ) {
-                  void speechState.installOnDeviceLanguage('zh-CN');
-                  return;
-                }
-                if (speechState.checkOnDeviceAvailability) {
-                  void speechState.checkOnDeviceAvailability('zh-CN');
-                }
-              }}
-            >
-              {getOnDeviceSpeechActionLabel(onDeviceSpeechStatus, copy)}
-            </Button>
-          </div>
-        )}
         {preparationMode && (
           <section aria-label="伙伴提示">
             <Button
@@ -4043,14 +3996,17 @@ export default function ReceiverLoopPanel({
                       scheduleReviewForText(draft.text, null, metadata?.concepts);
                     },
                     {
-                      language: isSenseVoiceSpeech
-                        ? recognitionLanguage === 'yue-HK'
-                          ? 'yue-HK'
-                          : 'auto'
-                        : recognitionLanguage,
-                      ...(isSenseVoiceSpeech && { omniEligible: true }),
+                      language:
+                        isSenseVoiceSpeech && !preferOnDeviceSpeech
+                          ? recognitionLanguage === 'yue-HK'
+                            ? 'yue-HK'
+                            : 'auto'
+                          : recognitionLanguage,
+                      ...(isSenseVoiceSpeech &&
+                        !preferOnDeviceSpeech && { omniEligible: true }),
                       processLocally:
-                        !isSenseVoiceSpeech && preferOnDeviceSpeech,
+                        Boolean(speechState && speechState.onDeviceSupported) &&
+                        preferOnDeviceSpeech,
                       ...(weakVoiceSafeMode && { weakVoiceSafeMode: true })
                     }
                   );
@@ -4984,6 +4940,57 @@ export default function ReceiverLoopPanel({
           </div>
         )}
       </div>
+
+      {!preparationMode && speechState && speechState.onDeviceSupported && (
+        <div className="CommunicationSupportPanel__environmentNotice CommunicationSupportPanel__onDeviceSpeech">
+          <strong>{copy.onDeviceSpeechTitle}</strong>
+          <span>{copy.onDeviceSpeechHint}</span>
+          <span>
+            {getOnDeviceSpeechStatusText(onDeviceSpeechStatus, copy)}
+          </span>
+          <FormControlLabel
+            control={
+              <Checkbox
+                color="primary"
+                checked={preferOnDeviceSpeech}
+                disabled={!onDeviceSpeechReady}
+                inputProps={{
+                  'aria-label': copy.onDeviceSpeechUse
+                }}
+                onChange={event =>
+                  setPreferOnDeviceSpeech(event.target.checked)
+                }
+              />
+            }
+            label={copy.onDeviceSpeechUse}
+          />
+          <Button
+            color="primary"
+            variant="outlined"
+            disabled={
+              onDeviceSpeechStatus === 'checking' ||
+              onDeviceSpeechStatus === 'installing' ||
+              onDeviceSpeechStatus === 'downloading'
+            }
+            onClick={() => {
+              if (
+                onDeviceSpeechStatus === 'downloadable' &&
+                speechState.installOnDeviceLanguage
+              ) {
+                void speechState.installOnDeviceLanguage(recognitionLanguage);
+                return;
+              }
+              if (speechState.checkOnDeviceAvailability) {
+                void speechState.checkOnDeviceAvailability(
+                  recognitionLanguage
+                );
+              }
+            }}
+          >
+            {getOnDeviceSpeechActionLabel(onDeviceSpeechStatus, copy)}
+          </Button>
+        </div>
+      )}
 
       {!preparationMode && !clarificationMode && (
         <details className="CommunicationSupportPanel__section CommunicationSupportPanel__receiverTools">
