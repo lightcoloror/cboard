@@ -97,6 +97,13 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
       );
       this._omniEligible = options.omniEligible === true;
       this._shadowOnly = options.vadMode === 'shadow-only';
+      this._slowSpeechPause = options.slowSpeechPause === true;
+      this._silenceEndpointSeconds =
+        Number.isFinite(options.silenceEndpointSeconds) &&
+        options.silenceEndpointSeconds >= 0.7 &&
+        options.silenceEndpointSeconds <= 3.5
+          ? options.silenceEndpointSeconds
+          : null;
       this.captureSettings = null;
       this.vadDiagnostics = null;
       this.onrecognitionstatus = null;
@@ -305,7 +312,15 @@ function createSenseVoiceRecognitionConstructor(comparison = 'raw') {
               this._finishManualStop();
             } else if (
               inSpeech &&
-              (silenceSamples >= sampleRate * (this.continuous ? 0.7 : 1.35) ||
+              (silenceSamples >=
+                sampleRate *
+                  (this._silenceEndpointSeconds !== null
+                    ? this._silenceEndpointSeconds
+                    : this._slowSpeechPause
+                    ? 2.2
+                    : this.continuous
+                    ? 0.7
+                    : 1.35) ||
                 (!this._shadowOnly && speechSamples >= sampleRate * 7))
             ) {
               inSpeech = false;

@@ -7,6 +7,10 @@ import PatientPictogram from './PatientPictogram';
 import PatientVisualIcon from './PatientVisualIcons';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import { preservesExpressionMeaning } from '../../../common/communicationSupport/phraseSuggestions';
+import {
+  analyzeSemanticDiff,
+  shouldApplySuggestionPacket
+} from '../../../common/communicationSupport/semanticDiffGuard';
 import { touchPressHandlers } from '../touchPressHandlers';
 import React, {
   useCallback,
@@ -549,7 +553,24 @@ export default function ExpressionLoopPanel({
   );
   const recommendRunRef = useRef(0);
   const recommendAbortRef = useRef(null);
+  const suggestionFreezeRef = useRef(false);
+  const suggestionEpochRef = useRef(0);
+  const [suggestionFrozen, setSuggestionFrozen] = useState(false);
+  const [confirmedSemanticDiffs, setConfirmedSemanticDiffs] = useState({});
   const [aiRecommendedState, setAiRecommendedState] = useState(null);
+  const freezeSuggestions = useCallback(() => {
+    if (!suggestionFreezeRef.current) {
+      suggestionFreezeRef.current = true;
+      suggestionEpochRef.current += 1;
+      setSuggestionFrozen(true);
+    }
+  }, []);
+  const unfreezeSuggestions = useCallback(() => {
+    if (suggestionFreezeRef.current) {
+      suggestionFreezeRef.current = false;
+      setSuggestionFrozen(false);
+    }
+  }, []);
   const recommendRequestKey = `${activeBoardId || ''}|${outputSignature}|${
     predictionConversationContext?.scene || ''
   }`;
@@ -595,6 +616,7 @@ export default function ExpressionLoopPanel({
     }
     const runId = recommendRunRef.current + 1;
     recommendRunRef.current = runId;
+    const requestEpoch = suggestionEpochRef.current;
     const abortController =
       typeof AbortController === 'function' ? new AbortController() : null;
     recommendAbortRef.current = abortController;
@@ -628,6 +650,15 @@ export default function ExpressionLoopPanel({
       )
       .then(response => {
         if (!isCurrent()) return;
+        if (
+          !shouldApplySuggestionPacket({
+            frozen: suggestionFreezeRef.current,
+            requestEpoch,
+            currentEpoch: suggestionEpochRef.current
+          })
+        ) {
+          return;
+        }
         const verified = filterWhitelistedTileRecommendations(
           response,
           candidateTiles,
@@ -1133,6 +1164,7 @@ export default function ExpressionLoopPanel({
         setIsGeneratingAi(false);
         setAiNotice('');
         setPendingAiRecovery(null);
+        setConfirmedSemanticDiffs({});
         if (!isInitial) resetCandidateFeedback(nextState);
         const draft = findExpressionCandidateFeedbackDraft(
           candidateFeedbackDrafts,
@@ -2774,6 +2806,7 @@ export default function ExpressionLoopPanel({
       }
     }
     const runId = aiRunRef.current + 1;
+    const polishEpoch = suggestionEpochRef.current;
     const currentAiRun = () => aiRunRef.current === runId && matchesIntent();
     const timeoutMs = resolveCommunicationRequestTimeout(
       aiRequestTimeoutMs,
@@ -2816,6 +2849,15 @@ export default function ExpressionLoopPanel({
         }
       );
       if (!currentAiRun()) return;
+      if (
+        !shouldApplySuggestionPacket({
+          frozen: suggestionFreezeRef.current,
+          requestEpoch: polishEpoch,
+          currentEpoch: suggestionEpochRef.current
+        })
+      ) {
+        return;
+      }
       const nextState = applyOnlineExpressionClarifications(local, response);
       if (nextState === local) {
         setAiNotice(copy.aiNoAlternatives);
@@ -3220,6 +3262,16 @@ export default function ExpressionLoopPanel({
           className="CommunicationSupportPanel__suggestionList"
           ref={suggestionListRef}
           tabIndex={0}
+          data-suggestion-frozen={suggestionFrozen ? 'true' : 'false'}
+          data-suggestion-epoch={suggestionEpochRef.current}
+          onTouchStart={freezeSuggestions}
+          onPointerDown={freezeSuggestions}
+          onMouseEnter={freezeSuggestions}
+          onTouchEnd={unfreezeSuggestions}
+          onTouchCancel={unfreezeSuggestions}
+          onPointerUp={unfreezeSuggestions}
+          onPointerCancel={unfreezeSuggestions}
+          onMouseLeave={unfreezeSuggestions}
         >
           {pictogramSuggestions.tiles.map(tile => (
             <PatientPictogram key={`${tile.boardId}:${tile.id}`} image={tile.image} label={tile.label}
@@ -3919,8 +3971,23 @@ export default function ExpressionLoopPanel({
                   ) && ' 本机缺少能区分意思的图片，请家属协助重新选图。'}
                 </p>
               )}
-              {loopState.candidateSentences.map((sentence, index) =>
-                index === 0 && originalWordsPending ? (
+              {loopState.candidateSentences.map((sentence, index) => {
+                const sourceComparisonText =
+                  (loopState.outputSnapshot || [])
+                    .map(item => item.label)
+                    .join('') || loopState.candidateSentences[0];
+                const semanticDiff =
+                  !isNegationReview &&
+                  index > 0 &&
+                  sourceComparisonText &&
+                  sourceComparisonText !== sentence
+                    ? analyzeSemanticDiff(sourceComparisonText, sentence)
+                    : null;
+                const needsSemanticConfirm = Boolean(
+                  semanticDiff?.hasMeaningChange &&
+                    !confirmedSemanticDiffs[sentence]
+                );
+                return index === 0 && originalWordsPending ? (
                   <div
                     className="CommunicationSupportPanel__candidateRow"
                     key={sentence}
@@ -3973,9 +4040,10 @@ export default function ExpressionLoopPanel({
                           ? 'CommunicationSupportPanel__candidate CommunicationSupportPanel__candidate--active'
                           : 'CommunicationSupportPanel__candidate'
                       }
-                      onClick={event =>
-                        handlePlayOne(index, false, event.currentTarget)
-                      }
+                      onClick={event => {
+                        if (needsSemanticConfirm) return;
+                        handlePlayOne(index, false, event.currentTarget);
+                      }}
                       disabled={
                         isNegationReview &&
                         (isConfirmed ||
@@ -3999,6 +4067,63 @@ export default function ExpressionLoopPanel({
                       )}
                       {sentence}
                     </button>
+                    {needsSemanticConfirm && (
+                      <div
+                        className="CommunicationSupportPanel__semanticDiffWarning"
+                        role="alert"
+                        data-testid="semantic-diff-warning"
+                        data-changed-categories={semanticDiff.changedCategories.join(
+                          ','
+                        )}
+                      >
+                        <div className="CommunicationSupportPanel__semanticDiffTitle">
+                          关键语义变化提醒：{semanticDiff.categoryLabels.join('、')}
+                        </div>
+                        <div className="CommunicationSupportPanel__semanticDiffBody">
+                          {semanticDiff.diffSegments.map((seg, segIndex) =>
+                            seg.type === 'removed' ? (
+                              <del
+                                key={segIndex}
+                                className="CommunicationSupportPanel__diffRemoved"
+                              >
+                                {seg.text}
+                              </del>
+                            ) : seg.type === 'added' ? (
+                              <ins
+                                key={segIndex}
+                                className="CommunicationSupportPanel__diffAdded"
+                              >
+                                {seg.text}
+                              </ins>
+                            ) : (
+                              <span key={segIndex}>{seg.text}</span>
+                            )
+                          )}
+                        </div>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          color="primary"
+                          className="CommunicationSupportPanel__semanticDiffConfirmBtn"
+                          data-testid="semantic-diff-confirm-btn"
+                          onClick={event => {
+                            const row = event.currentTarget.closest(
+                              '.CommunicationSupportPanel__candidateRow'
+                            );
+                            const candidateBtn = row?.querySelector(
+                              '.CommunicationSupportPanel__candidate'
+                            );
+                            setConfirmedSemanticDiffs(current => ({
+                              ...current,
+                              [sentence]: true
+                            }));
+                            handlePlayOne(index, false, candidateBtn);
+                          }}
+                        >
+                          确认采用此句
+                        </Button>
+                      </div>
+                    )}
                     {(loopState.candidateSentences.length > 1 ||
                       ['partner', 'ai'].includes(
                         expressionProposal(loopState, index)
@@ -4046,8 +4171,8 @@ export default function ExpressionLoopPanel({
                       </button>
                     </div>
                   </div>
-                )
-              )}
+                );
+              })}
               {canContinueClarification && (
                 <Button
                   variant="outlined"

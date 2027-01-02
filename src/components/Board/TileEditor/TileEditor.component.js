@@ -32,6 +32,7 @@ import IconButton from '../../UI/IconButton';
 import ColorSelect from '../../UI/ColorSelect';
 import VoiceRecorder from '../../VoiceRecorder';
 import { AUDIO_IMPORT_ACCEPT, readTileAudioFile } from './tileAudioImport';
+import { getTileSoundBindingText } from '../../../common/communicationSupport/expressionPlayback';
 import { resolveCommunicationBoardName } from '../../../common/communicationSupport/resolvers';
 import './TileEditor.css';
 import EditIcon from '@material-ui/icons/Edit';
@@ -1049,16 +1050,44 @@ export class TileEditor extends Component {
     }
   };
 
+  invalidateSoundOnTextChange(nextText) {
+    const currentSound = this.currentTileProp('sound');
+    if (!currentSound) return;
+    const bound = String(this.currentTileProp('soundBoundText') || '').trim();
+    const normalizedNext = String(nextText || '').trim();
+    if (!bound || bound !== normalizedNext) {
+      this.audioImportRevision += 1;
+      this.updateTileProperty('sound', '');
+      this.updateTileProperty('soundBoundText', '');
+      this.updateTileProperty('soundInvalidated', true);
+      this.setState({
+        audioImportStatus: '文字已修改，原自定义配音已自动失效，请重新录制或改用系统朗读。',
+        isAudioImporting: false
+      });
+    }
+  }
+
   handleLabelChange = event => {
-    this.updateTileProperty('label', event.target.value);
+    const nextLabel = event.target.value;
+    const effectiveVocalization = String(
+      this.currentTileProp('vocalization') || ''
+    ).trim();
+    this.updateTileProperty('label', nextLabel);
     this.updateTileProperty('labelKey', '');
+    if (!effectiveVocalization) {
+      this.invalidateSoundOnTextChange(nextLabel);
+    }
   };
 
   handleVocalizationChange = event => {
+    const nextVocalization = event.target.value;
     if (this.currentTileProp('standaloneVocalization')) {
       this.updateTileProperty('standaloneVocalization', false);
     }
-    this.updateTileProperty('vocalization', event.target.value);
+    this.updateTileProperty('vocalization', nextVocalization);
+    this.invalidateSoundOnTextChange(
+      String(nextVocalization || '').trim() || this.currentTileProp('label')
+    );
   };
   handleCommunicationSynonymsChange = event => {
     this.updateTileProperty(
@@ -1090,6 +1119,16 @@ export class TileEditor extends Component {
     this.audioImportRevision += 1;
     this.setState({ audioImportStatus: '', isAudioImporting: false });
     this.updateTileProperty('sound', sound);
+    this.updateTileProperty(
+      'soundBoundText',
+      sound
+        ? getTileSoundBindingText({
+            label: this.currentTileProp('label'),
+            vocalization: this.currentTileProp('vocalization')
+          })
+        : ''
+    );
+    this.updateTileProperty('soundInvalidated', false);
   };
 
   handleAudioImport = async event => {
@@ -1113,6 +1152,14 @@ export class TileEditor extends Component {
       const sound = await this.blobToBase64(blob);
       if (!current()) return;
       this.updateTileProperty('sound', sound);
+      this.updateTileProperty(
+        'soundBoundText',
+        getTileSoundBindingText({
+          label: this.currentTileProp('label'),
+          vocalization: this.currentTileProp('vocalization')
+        })
+      );
+      this.updateTileProperty('soundInvalidated', false);
       this.setState({ audioImportStatus: intl.formatMessage(messages.audioImportReady) });
     } catch (error) {
       if (current()) this.setState({ audioImportStatus: intl.formatMessage(messages.audioImportUnreadable) });
@@ -1839,7 +1886,15 @@ export class TileEditor extends Component {
                         />
                       </Button>
                       {this.state.audioImportStatus && (
-                        <Typography variant="body2" role="status">
+                        <Typography
+                          variant="body2"
+                          role="status"
+                          data-testid={
+                            this.currentTileProp('soundInvalidated')
+                              ? 'tile-sound-invalidated-notice'
+                              : undefined
+                          }
+                        >
                           {this.state.audioImportStatus}
                         </Typography>
                       )}

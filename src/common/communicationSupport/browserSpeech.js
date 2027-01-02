@@ -218,6 +218,8 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
 
   const [isListening, setIsListening] = useState(false);
   const [interimText, setInterimText] = useState('');
+  const [lastInterimDraft, setLastInterimDraft] = useState('');
+  const latestInterimRef = useRef('');
   const [recognitionStatus, setRecognitionStatus] = useState(null);
   const [audioRecoveryAvailable, setAudioRecoveryAvailable] = useState(false);
   const [pendingAudioResults, setPendingAudioResults] = useState([]);
@@ -418,6 +420,8 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
       setRecognitionStatus(null);
       manualStopRef.current = null;
       setInterimText('');
+      setLastInterimDraft('');
+      latestInterimRef.current = '';
       onResultRef.current = onResult;
 
       const recognitionLanguage = normalizeBrowserRecognitionLanguage(
@@ -444,7 +448,11 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         ? new ActiveRecognitionImpl({
             ...options.captureOptions,
             ...(!processLocally && options.omniEligible === true && { omniEligible: true }),
-            ...(options.weakVoiceSafeMode !== undefined && { weakVoiceSafeMode: options.weakVoiceSafeMode })
+            ...(options.weakVoiceSafeMode !== undefined && { weakVoiceSafeMode: options.weakVoiceSafeMode }),
+            ...(options.slowSpeechPause !== undefined && { slowSpeechPause: options.slowSpeechPause }),
+            ...(Number.isFinite(options.silenceEndpointSeconds) && {
+              silenceEndpointSeconds: options.silenceEndpointSeconds
+            })
           })
         : new ActiveRecognitionImpl();
       const isCurrentRecognition = () => recognitionRef.current === recognition;
@@ -550,9 +558,14 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
           }
         }
 
+        if (interim) {
+          latestInterimRef.current = interim.trim();
+        }
         setInterimText(interim);
 
         if (finalText) {
+          latestInterimRef.current = '';
+          setLastInterimDraft('');
           setInterimText('');
           if (usingSenseVoice) {
             // Manual stop can drain more than one WAV. Single-shot consumers
@@ -575,6 +588,9 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
         if (recognitionError === 'no-speech' && options.onRecoverableEnd)
           return;
 
+        if (latestInterimRef.current) {
+          setLastInterimDraft(latestInterimRef.current);
+        }
         setIsListening(false);
         setInterimText('');
         stopAudioLevelMonitor();
@@ -698,6 +714,7 @@ export function useBrowserSpeechRecognition(language = 'zh-CN', options = {}) {
     isSenseVoice: Boolean(SpeechRecognitionImpl?.__isSenseVoice),
     isListening,
     interimText,
+    lastInterimDraft,
     error,
     recognitionStatus,
     audioRecoveryAvailable,

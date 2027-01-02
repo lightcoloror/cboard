@@ -425,6 +425,7 @@ describe('ReceiverLoopPanel Wave 27 redesign', () => {
     expect(loadReceiverPreferences()).toEqual({
       recognitionLanguage: 'yue-HK',
       weakVoiceSafeMode: true,
+      slowSpeechPause: false,
       imageOcrEnabled: true,
       languagePersistenceMode: RECEIVER_LANGUAGE_PERSISTENCE_MODES.rememberSwitch
     });

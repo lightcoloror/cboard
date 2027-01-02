@@ -33,6 +33,31 @@ function getPrimaryLangSubtag(lang) {
   return normalized.split(/[-_]/)[0];
 }
 
+export const CANTONESE_VOICE_MISSING_MESSAGE =
+  '当前浏览器没有粤语朗读音色，已避免用普通话冒充粤语播报；可先给对方看大字或使用急救离线音轨。';
+
+export function isCantoneseLanguage(lang) {
+  const normalized = normalizeLangTag(lang);
+  if (!normalized) return false;
+  const primary = normalized.split(/[-_]/)[0];
+  return (
+    primary === 'yue' ||
+    normalized === 'zh-hk' ||
+    normalized.startsWith('zh-hk-') ||
+    normalized.startsWith('zh-hant-hk')
+  );
+}
+
+export function isCantoneseLocalVoice(voice) {
+  return Boolean(
+    voice &&
+      voice.localService !== false &&
+      (voice.voiceURI || voice.name) &&
+      (isCantoneseLanguage(voice.lang) ||
+        /cantonese|粤语|粵語|廣東話|广东话|sin[-\s]?ji/i.test(voice.name || ''))
+  );
+}
+
 export function isChineseLanguage(lang) {
   const primary = getPrimaryLangSubtag(lang);
   return primary === 'zh' || primary === 'cmn' || primary === 'yue';
@@ -55,6 +80,7 @@ export function isChineseLocalVoice(voice) {
 
 export function getUsableLocalVoices(voices, { lang, text } = {}) {
   if (!Array.isArray(voices)) return [];
+  if (isCantoneseLanguage(lang)) return voices.filter(isCantoneseLocalVoice);
   if (hasChineseContent(text, lang)) return voices.filter(isChineseLocalVoice);
   return voices.filter(voice => voice?.localService !== false && voice?.voiceURI && voice?.lang);
 }

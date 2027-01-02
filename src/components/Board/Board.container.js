@@ -86,7 +86,10 @@ import {
 import LoadingIcon from '../UI/LoadingIcon';
 import PinDialog from '../UI/PinDialog';
 import { dataURLtoBlob, tileSoundFileExtension, resolveTileLabel } from '../../helpers';
-import { getTileSpeechText } from '../../common/communicationSupport/expressionPlayback';
+import {
+  getTileSpeechText,
+  isTileSoundValid
+} from '../../common/communicationSupport/expressionPlayback';
 import {
   getCommunicationStorageScopeKey,
   loadPersonalImageRuntime
@@ -1402,7 +1405,7 @@ export class BoardContainer extends Component {
 
     const say = (boardId = this.props.board?.id, inSequence = false) => {
       const toSpeak = !hasAction ? getTileSpeechText(tile, inSequence) : null;
-      if (tile.sound) {
+      if (isTileSoundValid(tile)) {
         if (onGuideEnd) this.playAudio(tile.sound, toSpeak, boardId, onGuideEnd);
         else this.playAudio(tile.sound, toSpeak, boardId);
       } else {
@@ -1445,7 +1448,7 @@ export class BoardContainer extends Component {
       }
       if (!navigationSettings.quietBuilderMode) {
         const inSequence = this.props.output.some(
-          item => getTileSpeechText(item) || item?.sound
+          item => getTileSpeechText(item) || isTileSoundValid(item)
         );
         say(undefined, inSequence);
       }

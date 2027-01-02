@@ -142,6 +142,20 @@ export default function ReceiverSettings() {
         </ListItem>
         <ListItem divider>
           <ListItemText
+            primary="慢语速长停顿（2.2s）"
+            secondary="说话中间停顿较长（约 1.5–2.2 秒）时开启，防止句子被提前截断；默认 1.35 秒"
+          />
+          <Switch
+            color="primary"
+            checked={prefs.slowSpeechPause}
+            inputProps={{ 'aria-label': '慢语速长停顿（2.2s）' }}
+            onChange={event =>
+              updateField('slowSpeechPause', event.target.checked)
+            }
+          />
+        </ListItem>
+        <ListItem divider>
+          <ListItemText
             primary="图片识字（OCR）"
             secondary="默认关闭；开启后在「说出图」输入框右侧显示小相机图标"
           />

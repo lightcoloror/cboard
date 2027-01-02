@@ -27,6 +27,9 @@ import {
   SPEECH_FAILURE_CODES,
   hasChineseContent,
   getUsableLocalVoices,
+  CANTONESE_VOICE_MISSING_MESSAGE,
+  isCantoneseLanguage,
+  isCantoneseLocalVoice,
   isChineseLanguage,
   resolveCloudTtsFallbackEnabled,
   persistCloudTtsFallbackEnabled,
@@ -354,6 +357,18 @@ export function selectLocalVoiceFallback(voices, lang) {
   const local = voices.filter(
     voice => voice.localService !== false && (voice.voiceURI || voice.name)
   );
+  if (isCantoneseLanguage(lang)) {
+    const cantonese = local.filter(isCantoneseLocalVoice);
+    return (
+      cantonese.find(
+        voice =>
+          String(voice.lang || '').toLowerCase() ===
+          String(lang || '').toLowerCase()
+      ) ||
+      cantonese[0] ||
+      null
+    );
+  }
   const language = (lang || 'zh').split(/[-_]/)[0].toLowerCase();
   const sameLanguage = local.filter(
     voice => (voice.lang || '').split(/[-_]/)[0].toLowerCase() === language
@@ -816,17 +831,44 @@ const tts = {
     if (!request.isCurrent()) return;
 
     const usableVoices = usable(voices);
+    const cantonese = isCantoneseLanguage(lang);
     const preferredLang = chinese && !isChineseLanguage(lang) ? 'zh-CN' : lang;
-    const localVoice = (voiceURI && usableVoices.find(voice => voice.voiceURI === voiceURI)) ||
+    const localVoice =
+      (voiceURI && usableVoices.find(voice => voice.voiceURI === voiceURI)) ||
       selectLocalVoiceFallback(usableVoices, preferredLang);
+    if (cantonese && !localVoice) {
+      if (options.staticPlan) {
+        return this._attemptStaticOrCloud(
+          text,
+          options,
+          request,
+          'cantonese_voice_missing'
+        );
+      }
+      options.onend({
+        error: true,
+        code: SPEECH_FAILURE_CODES.NO_VOICE_PACK,
+        source: 'local',
+        reason: 'cantonese_voice_missing',
+        message: CANTONESE_VOICE_MISSING_MESSAGE,
+        hint: '可在设备系统设置安装粤语语音包，或直接展示大字给对方看。',
+        canRetry: false,
+        suggestLargeText: true,
+        suggestEnableCloud: false,
+        suggestLogin: false
+      });
+      return;
+    }
     if (!localVoice && !chinese) return fallback('no_voice_pack');
     if (localVoice && chinese) silentDefaultEngines.delete(engine);
 
     const msg = new window.SpeechSynthesisUtterance(text);
     if (localVoice) msg.voice = localVoice;
-    msg.lang = localVoice?.lang && (!chinese || isChineseLanguage(localVoice.lang))
-      ? localVoice.lang : preferredLang || 'zh-CN';
-    if (!localVoice) msg.lang = 'zh-CN';
+    msg.lang =
+      localVoice?.lang && (!chinese || isChineseLanguage(localVoice.lang))
+        ? localVoice.lang
+        : preferredLang || 'zh-CN';
+    if (!localVoice && !cantonese) msg.lang = 'zh-CN';
     msg.pitch = pitch;
     msg.rate = rate;
     msg.volume = volume;

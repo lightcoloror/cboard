@@ -27,14 +27,28 @@ function createFrame(type) {
     : { type, textParts: [] };
 }
 
+export function getTileSoundBindingText(tile) {
+  if (!tile) return '';
+  return normalizeText(tile.vocalization) || normalizeText(tile.label);
+}
+
+export function isTileSoundValid(tile) {
+  if (!tile || !normalizeText(tile.sound)) return false;
+  if (tile.soundInvalidated === true) return false;
+  if (tile.soundBoundText === undefined || tile.soundBoundText === null) {
+    return true;
+  }
+  return normalizeText(tile.soundBoundText) === getTileSoundBindingText(tile);
+}
+
 export function createExpressionPlaybackFrames(output) {
   const frames = [];
 
   const tiles = (Array.isArray(output) ? output : []).filter(
-    tile => getTileSpeechText(tile) || normalizeText(tile && tile.sound)
+    tile => getTileSpeechText(tile) || isTileSoundValid(tile)
   );
   tiles.forEach(tile => {
-    const sound = normalizeText(tile.sound);
+    const sound = isTileSoundValid(tile) ? normalizeText(tile.sound) : '';
     const speechText = getTileSpeechText(tile, tiles.length > 1);
     if (!sound && !speechText) return;
 
@@ -69,7 +83,7 @@ function normalizeSentence(value) {
 
 export function canUseTileAudioForSentence(output, sentence) {
   const tiles = Array.isArray(output) ? output : [];
-  if (!tiles.some(tile => normalizeText(tile && tile.sound))) return false;
+  if (!tiles.some(tile => isTileSoundValid(tile))) return false;
   const labelSentence = tiles
     .map(tile => normalizeText(tile && tile.label))
     .join('');

@@ -37,6 +37,7 @@ export const RECEIVER_LANGUAGE_PERSISTENCE_OPTIONS = Object.freeze([
 
 export const DEFAULT_RECEIVER_PREFERENCES = Object.freeze({
   weakVoiceSafeMode: false,
+  slowSpeechPause: false,
   imageOcrEnabled: false,
   recognitionLanguage: 'zh-CN',
   languagePersistenceMode: RECEIVER_LANGUAGE_PERSISTENCE_MODES.fixedDefault
@@ -62,6 +63,7 @@ export function normalizeReceiverPreferences(value) {
   const input = value && typeof value === 'object' ? value : {};
   return {
     weakVoiceSafeMode: input.weakVoiceSafeMode === true,
+    slowSpeechPause: input.slowSpeechPause === true,
     imageOcrEnabled: input.imageOcrEnabled === true,
     recognitionLanguage: normalizeReceiverRecognitionLanguage(
       input.recognitionLanguage

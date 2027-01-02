@@ -6828,3 +6828,117 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   font-weight: 800;
   color: #0f172a;
 }
+
+.CommunicationSupportPanel__semanticDiffWarning {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 2px solid #d97706;
+  background: #fffbeb;
+  color: #1f2937;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.CommunicationSupportPanel__semanticDiffTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.CommunicationSupportPanel__semanticDiffBody {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__diffRemoved {
+  background: #fee2e2;
+  color: #991b1b;
+  text-decoration: line-through;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.CommunicationSupportPanel__diffAdded {
+  background: #dcfce7;
+  color: #166534;
+  text-decoration: none;
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.CommunicationSupportPanel__semanticDiffConfirmBtn {
+  align-self: flex-start;
+}
+
+.CommunicationSupportPanel__speechErrorCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.CommunicationSupportPanel__speechDraftRetained {
+  font-weight: 700;
+  color: #0c3b64;
+}
+
+.CommunicationSupportPanel__speechErrorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.CommunicationSupportPanel__speechKeyboardBtn {
+  flex-shrink: 0;
+}
+
+.CommunicationSupportPanel__missingMoreMenu {
+  width: 100%;
+  margin-top: 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: #f8fafc;
+  box-sizing: border-box;
+}
+
+.CommunicationSupportPanel__missingMoreMenu > summary {
+  cursor: pointer;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.CommunicationSupportPanel__missingMoreBody {
+  padding: 6px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.CommunicationSupportPanel__missingComposePreview {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.CommunicationSupportPanel__missingComposeFallback {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed #94a3b8;
+  background: #ffffff;
+  font-size: 13px;
+  color: #334155;
+}
+
+.CommunicationSupportPanel__missingComposeFallback > p {
+  margin: 0 0 8px;
+}

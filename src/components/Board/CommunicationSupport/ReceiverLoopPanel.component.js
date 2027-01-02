@@ -23,6 +23,7 @@ import { createLiveReceiverOperation } from '../../../common/communicationSuppor
 import PendingAudioResults from '../../../common/communicationSupport/PendingAudioResults';
 import TransferCue from './TransferCue.component';
 import ReceiverEmptyAnimation from './ReceiverEmptyAnimation.component';
+import MissingPictogramComposerCard from './MissingPictogramComposerCard.component';
 import {
   applyReceiverCornerLanguageSwitch,
   getReceiverLanguageShortLabel,
@@ -511,10 +512,13 @@ function MatchRow({
   quickGenerateBusy,
   onCancelQuickGenerate,
   quickFillStatus,
+  composedPictogramClient,
+  onAdoptComposedPictogram,
   copy
 }) {
   const [quickUploadOpen, setQuickUploadOpen] = useState(false);
   const [quickUploadLoading, setQuickUploadLoading] = useState(false);
+  const [autoComposeOpen, setAutoComposeOpen] = useState(false);
   const hasMatch = Boolean(match.tile);
   const grammarText =
     !hasMatch &&
@@ -709,6 +713,72 @@ function MatchRow({
             保留文字
           </Button>
         )}
+        {!hasMatch && !grammarText && (
+          <details
+            className="CommunicationSupportPanel__missingMoreMenu"
+            data-testid="missing-more-menu"
+          >
+            <summary>更多补图方式</summary>
+            <div className="CommunicationSupportPanel__missingMoreBody">
+              <Button
+                size="small"
+                variant="outlined"
+                data-testid="try-auto-compose-btn"
+                onClick={() => setAutoComposeOpen(open => !open)}
+              >
+                {autoComposeOpen ? '收起自动拼凑图' : '试试自动拼凑图'}
+              </Button>
+              {autoComposeOpen && (
+                <div
+                  className="CommunicationSupportPanel__missingComposePreview"
+                  data-testid="auto-compose-preview"
+                >
+                  {composedPictogramClient ? (
+                    <MissingPictogramComposerCard
+                      label={match.token}
+                      recordId={`compose_${match.id}`}
+                      client={composedPictogramClient}
+                      onConfirmPictogram={async (runtimePictogram, rawResult) => {
+                        if (onAdoptComposedPictogram) {
+                          await onAdoptComposedPictogram(
+                            match.id,
+                            match.token,
+                            runtimePictogram,
+                            rawResult
+                          );
+                        }
+                        setAutoComposeOpen(false);
+                      }}
+                      onFallbackTextOnly={() => {
+                        setAutoComposeOpen(false);
+                        onKeepText(match.id);
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className="CommunicationSupportPanel__missingComposeFallback"
+                      role="status"
+                    >
+                      <p>
+                        「{match.token}」当前未连接本地拼图服务，默认保留文字卡、不会自动替换。可继续拍照/选图或手动保留文字。
+                      </p>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => {
+                          setAutoComposeOpen(false);
+                          onKeepText(match.id);
+                        }}
+                      >
+                        仅使用纯文字卡
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </details>
+        )}
         <Button color="primary" size="small" onClick={() => onSwap(match.id)}>
           {copy.replaceAction}
         </Button>
@@ -815,6 +885,8 @@ export default function ReceiverLoopPanel({
   onSearchMissingTokensOnline,
   aiImageGenerationAvailable,
   onGenerateMissingTokenPictogram,
+  composedPictogramClient,
+  onAdoptComposedPictogram,
   onShareReceiver,
   correctionMemory,
   copyOverrides
@@ -832,6 +904,7 @@ export default function ReceiverLoopPanel({
   const [receiverPrefs, setReceiverPrefs] = useState(loadReceiverPreferences);
   const [sessionLanguageOverride, setSessionLanguageOverride] = useState(null);
   const weakVoiceSafeMode = receiverPrefs.weakVoiceSafeMode;
+  const slowSpeechPause = receiverPrefs.slowSpeechPause === true;
   const imageOcrEnabled = receiverPrefs.imageOcrEnabled;
   const isFixedDefaultLangMode =
     receiverPrefs.languagePersistenceMode ===
@@ -1558,6 +1631,32 @@ export default function ReceiverLoopPanel({
     inputNotice || (hasDetectedDialectText ? copy.cantoneseDetectedNotice : '');
   const isListening = Boolean(speechState && speechState.isListening);
   const speechError = speechState ? speechState.error : '';
+  const speechDraftFallback =
+    speechState && typeof speechState.lastInterimDraft === 'string'
+      ? speechState.lastInterimDraft.trim()
+      : '';
+  function focusReceiverKeyboard(seedText) {
+    if (isListening) {
+      speechState?.stopListening?.();
+    }
+    if (typeof seedText === 'string' && seedText.trim() && !inputText.trim()) {
+      handleInputTextChange(seedText.trim());
+    }
+    window.setTimeout(() => {
+      const node = receiverInputRef.current;
+      if (node && typeof node.focus === 'function') {
+        node.focus();
+        const len = String(node.value || '').length;
+        if (typeof node.setSelectionRange === 'function') {
+          try {
+            node.setSelectionRange(len, len);
+          } catch (_) {
+            // Ignore selection errors on unsupported inputs.
+          }
+        }
+      }
+    }, 0);
+  }
   const speechAudioLevel =
     speechState && Number.isFinite(speechState.audioLevel)
       ? Math.min(1, Math.max(0, speechState.audioLevel))
@@ -4073,7 +4172,8 @@ export default function ReceiverLoopPanel({
                       processLocally:
                         Boolean(speechState && speechState.onDeviceSupported) &&
                         preferOnDeviceSpeech,
-                      ...(weakVoiceSafeMode && { weakVoiceSafeMode: true })
+                      ...(weakVoiceSafeMode && { weakVoiceSafeMode: true }),
+                      ...(slowSpeechPause && { slowSpeechPause: true })
                     }
                   );
                 }}
@@ -4367,8 +4467,42 @@ export default function ReceiverLoopPanel({
           </div>
         )}
         {speechError && (
-          <div className="CommunicationSupportPanel__missing">
-            {speechError}
+          <div
+            className="CommunicationSupportPanel__missing CommunicationSupportPanel__speechErrorCard"
+            role="alert"
+            data-testid="speech-error-draft-card"
+          >
+            <div className="CommunicationSupportPanel__speechErrorText">
+              {speechError}
+              {(inputText.trim() || speechDraftFallback) && (
+                <span className="CommunicationSupportPanel__speechDraftRetained">
+                  （已保留已有输入内容，绝不清空）
+                </span>
+              )}
+            </div>
+            <div className="CommunicationSupportPanel__speechErrorActions">
+              {!inputText.trim() && speechDraftFallback && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  data-testid="speech-restore-interim-btn"
+                  onClick={() => focusReceiverKeyboard(speechDraftFallback)}
+                >
+                  填入草稿：{speechDraftFallback}
+                </Button>
+              )}
+              <Button
+                size="small"
+                variant="contained"
+                color="primary"
+                className="CommunicationSupportPanel__speechKeyboardBtn"
+                data-testid="speech-error-keyboard-btn"
+                startIcon={<KeyboardIcon fontSize="small" />}
+                onClick={() => focusReceiverKeyboard()}
+              >
+                1 键切回键盘输入
+              </Button>
+            </div>
             <WeChatSpeechHint action="录音" />
           </div>
         )}
@@ -4897,6 +5031,8 @@ export default function ReceiverLoopPanel({
                     quickFillStatus={
                       quickFillNotices[normalizeMissingTokenText(match.token)] || ''
                     }
+                    composedPictogramClient={composedPictogramClient}
+                    onAdoptComposedPictogram={onAdoptComposedPictogram}
                     copy={copy}
                   />
                 ))}
@@ -5541,6 +5677,11 @@ ReceiverLoopPanel.propTypes = {
   onSearchMissingTokensOnline: PropTypes.func,
   aiImageGenerationAvailable: PropTypes.bool,
   onGenerateMissingTokenPictogram: PropTypes.func,
+  composedPictogramClient: PropTypes.shape({
+    resolve: PropTypes.func.isRequired,
+    confirm: PropTypes.func
+  }),
+  onAdoptComposedPictogram: PropTypes.func,
   onShareReceiver: PropTypes.func,
   correctionMemory: PropTypes.shape({
     contractVersion: PropTypes.number,
@@ -5586,6 +5727,8 @@ ReceiverLoopPanel.defaultProps = {
   onSearchMissingTokensOnline: null,
   aiImageGenerationAvailable: false,
   onGenerateMissingTokenPictogram: null,
+  composedPictogramClient: null,
+  onAdoptComposedPictogram: null,
   onShareReceiver: null,
   correctionMemory: null,
   onReviewMissingToken: null,

@@ -79,6 +79,7 @@ describe('ReceiverSettings', () => {
 
     expect(loadReceiverPreferences()).toEqual({
       weakVoiceSafeMode: true,
+      slowSpeechPause: false,
       imageOcrEnabled: true,
       recognitionLanguage: 'yue-HK',
       languagePersistenceMode: 'remember-switch'
