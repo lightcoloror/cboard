@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { EXIT_MS } from '../Notifications/noticeSlot';
+import { UPDATE_STATUS_MESSAGES } from '../Settings/Tuyujia/releaseChannel';
 import { prefersReducedMotion } from './BoardMotionDialog';
 import ExpressImeIcon from './ExpressImeIcons';
 import { handleDialogInput } from './externalInputGuard';
@@ -22,7 +23,12 @@ export default function DraftRecoveryModal({
   onContinue,
   onDiscard,
   saveError,
-  onRestoreFocus
+  onRestoreFocus,
+  hasPendingUpdate,
+  updateInProgress,
+  updateStatus,
+  onUpdateNow,
+  onDismissUpdate
 }) {
   const [seconds, setSeconds] = useState(RECOVERY_SECONDS);
   const [leaving, setLeaving] = useState(false);
@@ -62,7 +68,9 @@ export default function DraftRecoveryModal({
   }, [confirmDiscard]);
 
   useEffect(() => {
-    if (!open || paused || confirmDiscard || saveError) return undefined;
+    if (!open || paused || confirmDiscard || saveError || updateInProgress) {
+      return undefined;
+    }
     const deadline = Date.now() + remaining.current;
     const tick = setInterval(() => {
       setSeconds(Math.max(1, Math.ceil((deadline - Date.now()) / 1000)));
@@ -79,7 +87,7 @@ export default function DraftRecoveryModal({
       clearTimeout(expiry);
       clearTimeout(exit);
     };
-  }, [open, paused, confirmDiscard, saveError, onDefer]);
+  }, [open, paused, confirmDiscard, saveError, updateInProgress, onDefer]);
 
   const cancelDiscard = () => {
     returnFromConfirmation.current = true;
@@ -96,12 +104,17 @@ export default function DraftRecoveryModal({
       .filter(Boolean)
       .join(' · ');
 
+  const updateMessage =
+    UPDATE_STATUS_MESSAGES[updateStatus] || '发现新版本';
+  const showUpdateSection = Boolean(hasPendingUpdate && onUpdateNow);
+
   return (
     <aside
       ref={root}
-      className="DraftNotice"
+      className={`DraftNotice${showUpdateSection ? ' DraftNotice--unified' : ''}`}
+      data-unified={showUpdateSection ? 'true' : 'false'}
       data-leaving={leaving}
-      data-paused={paused}
+      data-paused={paused || updateInProgress}
       onMouseEnter={() => { setPaused(true); setLeaving(false); }}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => { hadFocus.current = true; setPaused(true); setLeaving(false); }}
@@ -125,8 +138,20 @@ export default function DraftRecoveryModal({
         <div className="ExpressImeModalHero">
           <ExpressImeIcon kind="inbox" size={38} />
           <div>
-            <h2 id="draft-recovery-title">有 1 份未完成的表达</h2>
-            <p>{confirmDiscard ? '要清空这份草稿吗？' : saveError ? '草稿仍在' : `${seconds} 秒后收起，可在菜单里继续`}</p>
+            <h2 id="draft-recovery-title">
+              {showUpdateSection
+                ? '未完成表达与新版本提醒'
+                : '有 1 份未完成的表达'}
+            </h2>
+            <p>
+              {confirmDiscard
+                ? '要清空这份草稿吗？'
+                : updateInProgress
+                ? '正在准备更新，草稿会自动保留'
+                : saveError
+                ? '草稿仍在'
+                : `${seconds} 秒后收起，可在菜单里继续`}
+            </p>
           </div>
         </div>
 
@@ -201,6 +226,44 @@ export default function DraftRecoveryModal({
           </button>
         </div>
         )}
+
+        {showUpdateSection && (
+          <section
+            className="DraftNotice__updateSection"
+            aria-label="新版本更新提醒"
+            role="status"
+          >
+            <div className="DraftNotice__updateHeader">
+              <ExpressImeIcon kind="info" size={20} />
+              <div className="DraftNotice__updateCopy">
+                <strong>{updateMessage}</strong>
+                <span>更新前会自动保留当前草稿，不会丢失内容</span>
+              </div>
+            </div>
+            <div className="DraftNotice__updateActions">
+              <button
+                type="button"
+                id="express-ime-draft-update-now"
+                className="ExpressImeModalBtn DraftNotice__updateBtn"
+                disabled={updateInProgress}
+                onClick={onUpdateNow}
+              >
+                <span>{updateInProgress ? '更新中…' : '立即更新'}</span>
+              </button>
+              {onDismissUpdate && (
+                <button
+                  type="button"
+                  id="express-ime-draft-update-dismiss"
+                  className="ExpressImeModalBtn DraftNotice__updateDismissBtn"
+                  disabled={updateInProgress}
+                  onClick={onDismissUpdate}
+                >
+                  <span>稍后</span>
+                </button>
+              )}
+            </div>
+          </section>
+        )}
       </div>
     </aside>
   );
@@ -217,7 +280,12 @@ DraftRecoveryModal.propTypes = {
   onStop: PropTypes.func,
   onDefer: PropTypes.func,
   onContinue: PropTypes.func.isRequired,
-  onDiscard: PropTypes.func.isRequired
+  onDiscard: PropTypes.func.isRequired,
+  hasPendingUpdate: PropTypes.bool,
+  updateInProgress: PropTypes.bool,
+  updateStatus: PropTypes.string,
+  onUpdateNow: PropTypes.func,
+  onDismissUpdate: PropTypes.func
 };
 
 DraftRecoveryModal.defaultProps = {
@@ -229,5 +297,10 @@ DraftRecoveryModal.defaultProps = {
   isSpeaking: false,
   isScannerActive: false,
   onDefer: () => {},
-  onStop: null
+  onStop: null,
+  hasPendingUpdate: false,
+  updateInProgress: false,
+  updateStatus: '',
+  onUpdateNow: null,
+  onDismissUpdate: null
 };

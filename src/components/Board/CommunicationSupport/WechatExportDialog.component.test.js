@@ -8,6 +8,10 @@ import {
   loadWechatExportPreferences,
   renderReceiverWechatPngBlob
 } from '../../../common/communicationSupport/browserCommunicationShare';
+import {
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_STORAGE_KEY,
+  loadExternalSharePrivateMediaPolicy
+} from '../../../common/communicationSupport/externalSharePrivateMediaPolicy';
 import { shareExpressionPhrase } from '../../../common/communicationSupport/shareExpressionPhrase';
 
 jest.mock(
@@ -37,6 +41,9 @@ describe('WechatExportDialog 4 preferences and CandidateSentencesDialog plain-te
   beforeEach(() => {
     jest.clearAllMocks();
     window.localStorage.removeItem(WECHAT_EXPORT_PREFERENCES_STORAGE_KEY);
+    window.localStorage.removeItem(
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_STORAGE_KEY
+    );
     renderReceiverWechatPngBlob.mockResolvedValue({
       ok: true,
       blob: new Blob(['png'], { type: 'image/png' }),
@@ -55,6 +62,9 @@ describe('WechatExportDialog 4 preferences and CandidateSentencesDialog plain-te
 
   afterEach(() => {
     window.localStorage.removeItem(WECHAT_EXPORT_PREFERENCES_STORAGE_KEY);
+    window.localStorage.removeItem(
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_STORAGE_KEY
+    );
   });
 
   test('renders 4 layout modes and 3 independent switches and persists changes', async () => {
@@ -137,6 +147,127 @@ describe('WechatExportDialog 4 preferences and CandidateSentencesDialog plain-te
         .find('[data-testid="wechat-export-toggle-labels"]')
         .prop('checked')
     ).toBe(false);
+    wrapper.unmount();
+  });
+
+  test('renders 3-way private media policy selector, persists choice, and supports per-card confirm in ask-each-time mode', async () => {
+    const items = [
+      {
+        id: 'device_private_1',
+        label: '喝水',
+        image: 'blob:http://localhost/private-water',
+        source: 'device-private'
+      },
+      {
+        id: 'device_private_2',
+        label: '外婆家的杯子',
+        image: 'blob:http://localhost/private-cup',
+        source: 'device-private'
+      }
+    ];
+    const publicCatalog = [
+      {
+        label: '喝水',
+        image: '/symbols/tuyujia/drink-water.svg',
+        pictogramProvider: 'tuyujia',
+        pictogramOriginalId: 'drink-water'
+      }
+    ];
+    let wrapper;
+    await act(async () => {
+      wrapper = mount(
+        <WechatExportDialog
+          open
+          onClose={jest.fn()}
+          items={items}
+          speechText="喝水外婆家的杯子"
+          publicCatalog={publicCatalog}
+        />
+      );
+      await Promise.resolve();
+    });
+    wrapper.update();
+
+    expect(
+      wrapper.find('[data-private-policy]').map(n => n.prop('data-private-policy'))
+    ).toEqual(['ask-each-time', 'allow-private', 'replace-with-public']);
+    expect(
+      wrapper.find('[data-private-policy="ask-each-time"]').prop('aria-checked')
+    ).toBe(true);
+    expect(
+      wrapper.find('[data-testid="wechat-export-private-item-0"]')
+    ).toHaveLength(1);
+    expect(
+      wrapper.find('[data-testid="wechat-export-private-item-1"]')
+    ).toHaveLength(1);
+
+    await act(async () => {
+      wrapper
+        .find('[data-testid="wechat-export-private-item-0"]')
+        .simulate('change', { target: { checked: true } });
+      await Promise.resolve();
+    });
+    wrapper.update();
+    expect(renderReceiverWechatPngBlob).toHaveBeenLastCalledWith(
+      items,
+      expect.objectContaining({
+        policy: 'ask-each-time',
+        selectedPrivateIndices: [0]
+      })
+    );
+
+    await act(async () => {
+      wrapper
+        .find('[data-private-policy="replace-with-public"]')
+        .simulate('click');
+      await Promise.resolve();
+    });
+    wrapper.update();
+    expect(loadExternalSharePrivateMediaPolicy()).toBe('replace-with-public');
+    expect(
+      wrapper.find('[data-testid="wechat-export-private-item-0"]')
+    ).toHaveLength(0);
+    expect(renderReceiverWechatPngBlob).toHaveBeenLastCalledWith(
+      items,
+      expect.objectContaining({
+        policy: 'replace-with-public',
+        includePrivate: false
+      })
+    );
+
+    await act(async () => {
+      wrapper.find('[data-private-policy="allow-private"]').simulate('click');
+      await Promise.resolve();
+    });
+    wrapper.update();
+    expect(loadExternalSharePrivateMediaPolicy()).toBe('allow-private');
+    expect(renderReceiverWechatPngBlob).toHaveBeenLastCalledWith(
+      items,
+      expect.objectContaining({
+        policy: 'allow-private',
+        includePrivate: true
+      })
+    );
+
+    wrapper.unmount();
+
+    // Fresh mount restores persisted policy
+    await act(async () => {
+      wrapper = mount(
+        <WechatExportDialog
+          open
+          onClose={jest.fn()}
+          items={items}
+          speechText="喝水外婆家的杯子"
+          publicCatalog={publicCatalog}
+        />
+      );
+      await Promise.resolve();
+    });
+    wrapper.update();
+    expect(
+      wrapper.find('[data-private-policy="allow-private"]').prop('aria-checked')
+    ).toBe(true);
     wrapper.unmount();
   });
 

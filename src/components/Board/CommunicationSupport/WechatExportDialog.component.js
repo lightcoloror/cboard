@@ -24,6 +24,14 @@ import {
   shareOrDownloadWechatBlob
 } from '../../../common/communicationSupport/browserCommunicationShare';
 import { getReceiverShareImageKind } from '../../../common/communicationSupport/receiverSharePrivacy';
+import {
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES,
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_OPTIONS,
+  loadExternalSharePrivateMediaPolicy,
+  resolvePublicReplacementForPrivateItem,
+  saveExternalSharePrivateMediaPolicy
+} from '../../../common/communicationSupport/externalSharePrivateMediaPolicy';
 
 const MODE_ICON_MAP = {
   [RECEIVER_WECHAT_EXPORT_MODES.grid]: AppsIcon,
@@ -62,12 +70,16 @@ export default function WechatExportDialog({
   open,
   onClose,
   items,
-  speechText
+  speechText,
+  publicCatalog
 }) {
   const [preferences, setPreferences] = useState(() =>
     loadWechatExportPreferences()
   );
-  const [includePrivate, setIncludePrivate] = useState(false);
+  const [privatePolicy, setPrivatePolicy] = useState(() =>
+    loadExternalSharePrivateMediaPolicy()
+  );
+  const [selectedPrivateIndices, setSelectedPrivateIndices] = useState([]);
   const [isRendering, setIsRendering] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
   const [renderedBlob, setRenderedBlob] = useState(null);
@@ -77,6 +89,7 @@ export default function WechatExportDialog({
   const [dimensions, setDimensions] = useState(null);
   const [notice, setNotice] = useState('');
   const [fallbackCount, setFallbackCount] = useState(0);
+  const [privatePolicyStats, setPrivatePolicyStats] = useState(null);
   const previewUrlRef = useRef('');
   const generationRef = useRef(0);
 
@@ -90,19 +103,58 @@ export default function WechatExportDialog({
     });
   }
 
+  function updatePrivatePolicy(nextPolicy) {
+    const result = saveExternalSharePrivateMediaPolicy(nextPolicy);
+    setPrivatePolicy(result.policy);
+  }
+
+  useEffect(() => {
+    const sync = event => {
+      setPrivatePolicy(
+        event?.detail?.policy || loadExternalSharePrivateMediaPolicy()
+      );
+    };
+    window.addEventListener(
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+      sync
+    );
+    return () => {
+      window.removeEventListener(
+        EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+        sync
+      );
+    };
+  }, []);
+
   useEffect(() => {
     if (open) {
       setPreferences(loadWechatExportPreferences());
+      setPrivatePolicy(loadExternalSharePrivateMediaPolicy());
+      setSelectedPrivateIndices([]);
     }
-  }, [open]);
+  }, [open, items]);
 
-  const hasPrivateItems = useMemo(
+  const privateEntries = useMemo(
     () =>
-      (Array.isArray(items) ? items : []).some(
-        item => getReceiverShareImageKind(item) === 'private'
-      ),
-    [items]
+      (Array.isArray(items) ? items : [])
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) => getReceiverShareImageKind(item) === 'private')
+        .map(({ item, index }) => ({
+          item,
+          index,
+          replacement: resolvePublicReplacementForPrivateItem(item, {
+            publicCatalog
+          })
+        })),
+    [items, publicCatalog]
   );
+  const hasPrivateItems = privateEntries.length > 0;
+
+  function togglePrivateIndex(index) {
+    setSelectedPrivateIndices(prev =>
+      prev.includes(index) ? prev.filter(v => v !== index) : [...prev, index]
+    );
+  }
 
   const webShareAvailable = useMemo(() => (open ? canUseWebShareFiles() : false), [
     open
@@ -144,7 +196,11 @@ export default function WechatExportDialog({
       showHeaderText,
       showCardLabels,
       showIndexBadges,
-      includePrivate,
+      policy: privatePolicy,
+      selectedPrivateIndices,
+      publicCatalog,
+      includePrivate:
+        privatePolicy === EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate,
       isCurrent
     })
       .then(result => {
@@ -167,6 +223,7 @@ export default function WechatExportDialog({
         setFileName(result.fileName);
         setDimensions({ width: result.width, height: result.height });
         setFallbackCount(result.fallbackTextCount || 0);
+        setPrivatePolicyStats(result.privatePolicyStats || null);
       })
       .catch(() => {
         if (!isCurrent()) return;
@@ -185,7 +242,9 @@ export default function WechatExportDialog({
     showHeaderText,
     showCardLabels,
     showIndexBadges,
-    includePrivate
+    privatePolicy,
+    selectedPrivateIndices,
+    publicCatalog
   ]);
 
   useEffect(() => {
@@ -281,16 +340,78 @@ export default function WechatExportDialog({
           </label>
         </div>
 
-        {hasPrivateItems && (
-          <label className="WechatExportDialog__privateToggle">
-            <input
-              type="checkbox"
-              checked={includePrivate}
-              onChange={event => setIncludePrivate(event.target.checked)}
-            />
-            <span>本次包含本机私图（未勾选时自动改为大字文字卡）</span>
-          </label>
-        )}
+        <div
+          className="WechatExportDialog__policyGroup"
+          role="radiogroup"
+          aria-label="私有图分享策略"
+        >
+          <span className="WechatExportDialog__policyLabel">
+            私有图分享策略（自动记住）
+          </span>
+          <div className="WechatExportDialog__policyBtns">
+            {EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_OPTIONS.map(option => {
+              const active = privatePolicy === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-private-policy={option.value}
+                  className={`WechatExportDialog__modeBtn${
+                    active ? ' is-active' : ''
+                  }`}
+                  onClick={() => updatePrivatePolicy(option.value)}
+                >
+                  <span>{option.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+          {hasPrivateItems &&
+            privatePolicy ===
+              EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.askEachTime && (
+              <ul
+                className="WechatExportDialog__privateList"
+                aria-label="逐张确认私有图卡"
+              >
+                {privateEntries.map(({ item, index, replacement }) => {
+                  const checked = selectedPrivateIndices.includes(index);
+                  return (
+                    <li
+                      key={`${item.id || item.label}-private-${index}`}
+                      className="WechatExportDialog__privateItem"
+                    >
+                      <label className="WechatExportDialog__toggle">
+                        <input
+                          type="checkbox"
+                          data-testid={`wechat-export-private-item-${index}`}
+                          checked={checked}
+                          onChange={() => togglePrivateIndex(index)}
+                        />
+                        <span>
+                          {item.label || '未命名图卡'}：
+                          {checked
+                            ? '保留本机私图'
+                            : replacement.replacedWithPublic
+                            ? '替换为公有图'
+                            : '退化为文字卡'}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          {hasPrivateItems && privatePolicyStats && (
+            <p className="WechatExportDialog__policySummary" role="status">
+              {privatePolicy ===
+              EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate
+                ? `已允许直接带出 ${privatePolicyStats.includedPrivateCount} 张私图`
+                : `私图处理：保留 ${privatePolicyStats.includedPrivateCount} 张 · 换公有图 ${privatePolicyStats.replacedWithPublicCount} 张 · 文字卡 ${privatePolicyStats.fallbackTextCount} 张`}
+            </p>
+          )}
+        </div>
 
         <div className="WechatExportDialog__previewBox">
           {isRendering && (
@@ -355,9 +476,11 @@ WechatExportDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   items: PropTypes.array.isRequired,
-  speechText: PropTypes.string
+  speechText: PropTypes.string,
+  publicCatalog: PropTypes.array
 };
 
 WechatExportDialog.defaultProps = {
-  speechText: ''
+  speechText: '',
+  publicCatalog: null
 };

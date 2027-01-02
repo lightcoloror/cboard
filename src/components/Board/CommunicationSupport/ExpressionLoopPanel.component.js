@@ -3542,7 +3542,7 @@ export default function ExpressionLoopPanel({
               setShowSentenceTools(value => !value);
             }}
           >
-            {showSentenceTools ? '收起句子工具' : '确认或修改'}
+            {showSentenceTools ? '收起确认与修改' : '确认或修改'}
           </Button>
           <div
             className="CommunicationSupportPanel__actions"

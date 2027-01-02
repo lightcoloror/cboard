@@ -1088,6 +1088,117 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     }
   });
 
+  test('unified single prompt merges draft recovery and waiting update without deferVersionNotice or draft loss', async () => {
+    const Snackbar = require('@material-ui/core/Snackbar').default;
+    const draftCards = [{ id: 'water', label: '喝水', image: '/symbols/water.svg' }];
+    const draftSnapshot = {
+      pipeline: {
+        contractVersion: 1,
+        outputSnapshot: draftCards,
+        candidateSentences: ['我要喝水'],
+        selectedIndex: null
+      },
+      rejected: false,
+      candidateFeedbackEntries: []
+    };
+    const pendingDraftRecord = {
+      id: 'draft-unified-1',
+      status: 'active',
+      snapshot: draftSnapshot
+    };
+    const apply = jest
+      .spyOn(serviceWorker, 'checkForServiceWorkerUpdate')
+      .mockImplementation(async ({ beforeActivate, onSwitching }) => {
+        await beforeActivate();
+        expect(
+          createLocalExpressionDraft().load().snapshot.pipeline.outputSnapshot
+        ).toEqual([expect.objectContaining({ id: 'water', label: '喝水' })]);
+        onSwitching();
+        return { status: 'switching' };
+      });
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        output={[]}
+        initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }}
+      />
+    );
+    try {
+      wrapper.setState({ draftModalOpen: true, pendingDraftRecord });
+      wrapper.instance().markUpdate('next-commit-sha');
+      wrapper.update();
+
+      // Only one single DraftRecoveryModal renders both sections; Snackbar stays closed.
+      expect(wrapper.instance().deferVersionNotice).toBeUndefined();
+      expect(wrapper.find(DraftRecoveryModal)).toHaveLength(1);
+      expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(true);
+      expect(wrapper.find(DraftRecoveryModal).prop('hasPendingUpdate')).toBe(true);
+      expect(wrapper.find(Snackbar).first().prop('open')).toBe(false);
+
+      // Mount DraftRecoveryModal directly to verify dual-state vs single-state DOM
+      const dualView = mount(
+        <DraftRecoveryModal
+          open
+          draftCards={draftCards}
+          draftSentence="我要喝水"
+          hasPendingUpdate
+          onContinue={jest.fn()}
+          onDiscard={jest.fn()}
+          onDefer={jest.fn()}
+          onUpdateNow={jest.fn()}
+          onDismissUpdate={jest.fn()}
+        />
+      );
+      expect(dualView.find('aside.DraftNotice')).toHaveLength(1);
+      expect(dualView.find('.DraftNotice__updateSection')).toHaveLength(1);
+      expect(dualView.find('#express-ime-draft-continue')).toHaveLength(1);
+      expect(dualView.find('#express-ime-draft-discard')).toHaveLength(1);
+      expect(dualView.find('#express-ime-draft-update-now')).toHaveLength(1);
+      expect(dualView.find('#express-ime-draft-update-dismiss')).toHaveLength(1);
+      dualView.unmount();
+
+      const singleDraftView = mount(
+        <DraftRecoveryModal
+          open
+          draftCards={draftCards}
+          draftSentence="我要喝水"
+          hasPendingUpdate={false}
+          onContinue={jest.fn()}
+          onDiscard={jest.fn()}
+          onDefer={jest.fn()}
+        />
+      );
+      expect(singleDraftView.find('aside.DraftNotice')).toHaveLength(1);
+      expect(singleDraftView.find('.DraftNotice__updateSection')).toHaveLength(0);
+      singleDraftView.unmount();
+
+      // Dismissing update section hides only update section, keeping draft modal open
+      wrapper.find(DraftRecoveryModal).prop('onDismissUpdate')();
+      wrapper.update();
+      expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(true);
+      expect(wrapper.find(DraftRecoveryModal).prop('hasPendingUpdate')).toBe(false);
+      expect(wrapper.state('hasWaitingUpdate')).toBe(true);
+      expect(apply).not.toHaveBeenCalled();
+
+      // Triggering update from unified modal preserves pending draft before activation
+      wrapper.setState({ updateNoticeDismissedInDraft: false });
+      await wrapper.find(DraftRecoveryModal).prop('onUpdateNow')();
+      expect(apply).toHaveBeenCalledTimes(1);
+      expect(wrapper.state('updateStatus')).toBe('switching');
+      expect(wrapper.state('hasWaitingUpdate')).toBe(false);
+
+      // Closing draft modal never spawns a deferred second-wave update toast
+      wrapper.setState({ hasWaitingUpdate: true, toastOpen: false, toastIsUpdate: false });
+      wrapper.find(DraftRecoveryModal).prop('onDefer')();
+      wrapper.update();
+      expect(wrapper.find(Snackbar).first().prop('open')).toBe(false);
+    } finally {
+      apply.mockRestore();
+      wrapper.unmount();
+    }
+  });
+
   test('audits inline BoardTour, BoardMenuDrawer and FullScreenSentenceDialog icons and zero issue codes', () => {
     const onStage = jest.fn();
     const onClose = jest.fn();

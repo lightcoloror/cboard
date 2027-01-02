@@ -99,6 +99,12 @@ import {
   getReceiverShareImageKind,
   projectReceiverShareItems
 } from '../../../common/communicationSupport/receiverSharePrivacy';
+import {
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES,
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+  applyExternalSharePrivateMediaPolicy,
+  loadExternalSharePrivateMediaPolicy
+} from '../../../common/communicationSupport/externalSharePrivateMediaPolicy';
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import ReceiverDisplay from './ReceiverDisplay.component';
 import WechatExportDialog from './WechatExportDialog.component';
@@ -990,6 +996,27 @@ export default function ReceiverLoopPanel({
   });
   const [careSharePreview, setCareSharePreview] = useState(null);
   const [carePrivateSelections, setCarePrivateSelections] = useState([]);
+  const [carePrivatePolicy, setCarePrivatePolicy] = useState(
+    loadExternalSharePrivateMediaPolicy
+  );
+
+  useEffect(() => {
+    const syncPolicy = event => {
+      setCarePrivatePolicy(
+        event?.detail?.policy || loadExternalSharePrivateMediaPolicy()
+      );
+    };
+    window.addEventListener(
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+      syncPolicy
+    );
+    return () => {
+      window.removeEventListener(
+        EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+        syncPolicy
+      );
+    };
+  }, []);
   const [isCareSharing, setIsCareSharing] = useState(false);
   const [careShareNotice, setCareShareNotice] = useState('');
   const [showWechatExport, setShowWechatExport] = useState(false);
@@ -2128,12 +2155,38 @@ export default function ReceiverLoopPanel({
 
   const carePreviewCurrent = isCaregiverShareCurrent(careSharePreview);
   const careProjectedItems = carePreviewCurrent
-    ? projectReceiverShareItems(receiveOutputPreview, carePrivateSelections)
+    ? carePrivatePolicy ===
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.replaceWithPublic
+      ? applyExternalSharePrivateMediaPolicy(receiveOutputPreview, {
+          policy: carePrivatePolicy
+        }).items
+      : projectReceiverShareItems(
+          receiveOutputPreview,
+          carePrivatePolicy ===
+            EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate
+            ? receiveOutputPreview
+                .map((item, idx) =>
+                  getReceiverShareImageKind(item) === 'private' ? idx : -1
+                )
+                .filter(idx => idx >= 0)
+            : carePrivateSelections
+        )
     : [];
 
   function openCaregiverSharePreview() {
     if (!receiveOutputPreview.length || careSharePendingRef.current) return;
     invalidateCaregiverShare();
+    const activePolicy = loadExternalSharePrivateMediaPolicy();
+    setCarePrivatePolicy(activePolicy);
+    setCarePrivateSelections(
+      activePolicy === EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate
+        ? receiveOutputPreview
+            .map((item, idx) =>
+              getReceiverShareImageKind(item) === 'private' ? idx : -1
+            )
+            .filter(idx => idx >= 0)
+        : []
+    );
     setCareShareNotice('');
     setCareSharePreview({
       items: receiveOutputPreview,
@@ -2171,10 +2224,22 @@ export default function ReceiverLoopPanel({
     setIsCareSharing(true);
     setCareShareNotice('正在生成可分享图片…');
     try {
-      const permission = carePrivateSelections.length
+      const effectivePrivateIndices =
+        carePrivatePolicy ===
+        EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate
+          ? itemsSnapshot
+              .map((item, idx) =>
+                getReceiverShareImageKind(item) === 'private' ? idx : -1
+              )
+              .filter(idx => idx >= 0)
+          : carePrivatePolicy ===
+            EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.askEachTime
+          ? carePrivateSelections
+          : [];
+      const permission = effectivePrivateIndices.length
         ? createReceiverSharePermission(
             itemsSnapshot,
-            carePrivateSelections,
+            effectivePrivateIndices,
             destination,
             isCurrent
           )
@@ -2183,7 +2248,8 @@ export default function ReceiverLoopPanel({
         speechText: inputText,
         isCurrent,
         destination,
-        permission
+        permission,
+        privatePolicy: carePrivatePolicy
       });
       if (!isCurrent()) return;
       setCareShareNotice(result?.message || '未能分享图片。可重试或下载。');

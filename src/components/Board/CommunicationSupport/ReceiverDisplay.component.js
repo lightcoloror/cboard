@@ -22,6 +22,12 @@ import {
   getReceiverShareImageKind,
   projectReceiverShareItems
 } from '../../../common/communicationSupport/receiverSharePrivacy';
+import {
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES,
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+  applyExternalSharePrivateMediaPolicy,
+  loadExternalSharePrivateMediaPolicy
+} from '../../../common/communicationSupport/externalSharePrivateMediaPolicy';
 import { usePictureSwipe, usePortraitViewport } from '../fullscreenPictureNavigation';
 import { attachExternalInputLifecycle, handleDialogInput } from '../externalInputGuard';
 import { getBoardDialogTransitionDuration } from '../BoardMotionDialog';
@@ -208,6 +214,27 @@ export default function ReceiverDisplay({
   const [isSharing, setIsSharing] = useState(false);
   const [sharePreview, setSharePreview] = useState(null);
   const [privateSelections, setPrivateSelections] = useState([]);
+  const [privateSharePolicy, setPrivateSharePolicy] = useState(
+    loadExternalSharePrivateMediaPolicy
+  );
+
+  useEffect(() => {
+    const syncPolicy = event => {
+      setPrivateSharePolicy(
+        event?.detail?.policy || loadExternalSharePrivateMediaPolicy()
+      );
+    };
+    window.addEventListener(
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+      syncPolicy
+    );
+    return () => {
+      window.removeEventListener(
+        EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+        syncPolicy
+      );
+    };
+  }, []);
   const [shareNotice, setShareNotice] = useState('');
   const [showWechatExport, setShowWechatExport] = useState(false);
   const [speechFailed, setSpeechFailed] = useState(false);
@@ -497,12 +524,38 @@ export default function ReceiverDisplay({
 
   const previewIsCurrent = isSharePreviewCurrent(sharePreview);
   const projectedItems = previewIsCurrent
-    ? projectReceiverShareItems(items, privateSelections) : [];
+    ? privateSharePolicy ===
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.replaceWithPublic
+      ? applyExternalSharePrivateMediaPolicy(items, {
+          policy: privateSharePolicy
+        }).items
+      : projectReceiverShareItems(
+          items,
+          privateSharePolicy ===
+            EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate
+            ? items
+                .map((item, idx) =>
+                  getReceiverShareImageKind(item) === 'private' ? idx : -1
+                )
+                .filter(idx => idx >= 0)
+            : privateSelections
+        )
+    : [];
 
   function openSharePreview() {
     if (closedRef.current || !open || sharePendingRef.current) return;
     invalidateShare();
-    setPrivateSelections([]);
+    const activePolicy = loadExternalSharePrivateMediaPolicy();
+    setPrivateSharePolicy(activePolicy);
+    setPrivateSelections(
+      activePolicy === EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate
+        ? items
+            .map((item, idx) =>
+              getReceiverShareImageKind(item) === 'private' ? idx : -1
+            )
+            .filter(idx => idx >= 0)
+        : []
+    );
     setShareNotice('');
     setSharePreview({
       items,
@@ -532,10 +585,33 @@ export default function ReceiverDisplay({
     setIsSharing(true);
     setShareNotice('正在生成可分享图片…');
     try {
-      const permission = privateSelections.length
-        ? createReceiverSharePermission(items, privateSelections, destination, isCurrent)
+      const effectivePrivateIndices =
+        privateSharePolicy ===
+        EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.allowPrivate
+          ? items
+              .map((item, idx) =>
+                getReceiverShareImageKind(item) === 'private' ? idx : -1
+              )
+              .filter(idx => idx >= 0)
+          : privateSharePolicy ===
+            EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.askEachTime
+          ? privateSelections
+          : [];
+      const permission = effectivePrivateIndices.length
+        ? createReceiverSharePermission(
+            items,
+            effectivePrivateIndices,
+            destination,
+            isCurrent
+          )
         : undefined;
-      const result = await onShare(items, { speechText, isCurrent, destination, permission });
+      const result = await onShare(items, {
+        speechText,
+        isCurrent,
+        destination,
+        permission,
+        privatePolicy: privateSharePolicy
+      });
       if (!isCurrent()) return;
       setShareNotice(
         result?.message || '未能分享图片。可重试或下载。'

@@ -15,6 +15,10 @@ import {
   getReceiverShareImageKind,
   projectReceiverShareItems
 } from './receiverSharePrivacy';
+import {
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES,
+  applyExternalSharePrivateMediaPolicy
+} from './externalSharePrivateMediaPolicy';
 
 export const WECHAT_EXPORT_PREFERENCES_STORAGE_KEY =
   'tuyujia-wechat-export-preferences';
@@ -265,8 +269,23 @@ async function loadSafeExportMedia(block, dependencies = {}) {
   return null;
 }
 
-export function projectWechatExportItems(items, { includePrivate = false } = {}) {
+export function projectWechatExportItems(
+  items,
+  {
+    includePrivate = false,
+    policy = undefined,
+    selectedPrivateIndices = [],
+    publicCatalog = null
+  } = {}
+) {
   if (!Array.isArray(items)) return [];
+  if (policy !== undefined) {
+    return applyExternalSharePrivateMediaPolicy(items, {
+      policy,
+      selectedPrivateIndices,
+      publicCatalog
+    }).items;
+  }
   return items.map(item => {
     if (!item || typeof item !== 'object') return item;
     const kind = getReceiverShareImageKind(item);
@@ -291,6 +310,9 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
     showCardLabels = DEFAULT_WECHAT_EXPORT_PREFERENCES.showCardLabels,
     showIndexBadges = DEFAULT_WECHAT_EXPORT_PREFERENCES.showIndexBadges,
     includePrivate = false,
+    policy = undefined,
+    selectedPrivateIndices = [],
+    publicCatalog = null,
     isCurrent = () => true,
     dependencies = {}
   } = options;
@@ -311,7 +333,19 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
     dependencies.loadMedia ||
     (block => loadSafeExportMedia(block, { ...dependencies, isCurrent }));
 
-  const safeItems = projectWechatExportItems(items, { includePrivate });
+  let privatePolicyStats = null;
+  let safeItems;
+  if (policy !== undefined) {
+    const applied = applyExternalSharePrivateMediaPolicy(items, {
+      policy,
+      selectedPrivateIndices,
+      publicCatalog
+    });
+    safeItems = applied.items;
+    privatePolicyStats = applied.stats;
+  } else {
+    safeItems = projectWechatExportItems(items, { includePrivate });
+  }
   const doc = buildReceiverShareDocument(safeItems, { title, speechText });
   const layout = buildReceiverWechatExportLayout(doc, exportPreferences);
   if (!layout) {
@@ -372,6 +406,7 @@ export async function renderReceiverWechatPngBlob(items, options = {}) {
     itemCount: layout.itemCount,
     loadedImageCount: renderResult.loadedImageCount,
     fallbackTextCount: renderResult.fallbackTextCount,
+    privatePolicyStats,
     fileName: getWechatExportFileName(exportPreferences)
   };
 }
@@ -509,7 +544,17 @@ export function createBrowserCommunicationSharePort(dependencies = {}) {
           (destination !== undefined && !['share', 'download'].includes(destination)) ||
           (permission && !grant)
         ) return cancelled();
-        const outputItems = projectReceiverShareItems(items, grant?.selectedIndices);
+        const outputItems =
+          options.privatePolicy ===
+          EXTERNAL_SHARE_PRIVATE_MEDIA_POLICIES.replaceWithPublic
+            ? applyExternalSharePrivateMediaPolicy(
+                projectReceiverShareItems(items, grant?.selectedIndices),
+                {
+                  policy: options.privatePolicy,
+                  publicCatalog: options.publicCatalog
+                }
+              ).items
+            : projectReceiverShareItems(items, grant?.selectedIndices);
         const shareDocument = buildReceiverShareDocument(outputItems, options);
         const layout = buildReceiverShareLayout(shareDocument);
         if (!layout) {

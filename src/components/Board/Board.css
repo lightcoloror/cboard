@@ -3501,6 +3501,63 @@ button.Board__releaseTarget .TileShape::before {
 }
 .DraftNotice .ExpressImeModalBtns { display:flex; flex-wrap:wrap; }
 .DraftNotice .ExpressImeModalBtn { flex:1 1 auto; min-height:48px; }
+.DraftNotice--unified { max-height: min(72vh, 620px); }
+.DraftNotice__updateSection {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid #9bd1c8;
+  background: #edf8f6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.DraftNotice__updateHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #0f4c46;
+}
+.DraftNotice__updateCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.DraftNotice__updateCopy strong {
+  color: #0c3d38;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+.DraftNotice__updateCopy span {
+  color: #2f5e59;
+  font-size: 0.8125rem;
+}
+.DraftNotice__updateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.DraftNotice__updateBtn {
+  background: #0f6b61 !important;
+  color: #ffffff !important;
+  border-color: #0f6b61 !important;
+}
+.DraftNotice__updateBtn:hover:not(:disabled) {
+  background: #0c5850 !important;
+}
+.DraftNotice__updateBtn:disabled,
+.DraftNotice__updateDismissBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.DraftNotice__updateDismissBtn {
+  background: #ffffff !important;
+  color: #0f4c46 !important;
+  border-color: #9bd1c8 !important;
+}
 .DraftNotice[data-leaving="true"] { animation:tyjNoticeOut 280ms ease forwards; }
 .DraftNotice[data-paused="true"] .ExpressImeDraftContinue__progress { animation-play-state:paused; }
 

@@ -7,14 +7,24 @@ import {
   RECEIVER_PREFERENCES_CHANGED_EVENT,
   RECEIVER_PREFERENCES_STORAGE_KEY
 } from '../../common/communicationSupport/receiverPreferences';
+import {
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_STORAGE_KEY,
+  loadExternalSharePrivateMediaPolicy
+} from '../../common/communicationSupport/externalSharePrivateMediaPolicy';
 
 describe('ReceiverSettings', () => {
   beforeEach(() => {
     window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
+    window.localStorage.removeItem(
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_STORAGE_KEY
+    );
   });
 
   afterEach(() => {
     window.localStorage.removeItem(RECEIVER_PREFERENCES_STORAGE_KEY);
+    window.localStorage.removeItem(
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_STORAGE_KEY
+    );
   });
 
   test('defaults to Mandarin, fixed-default mode, weakVoiceSafeMode off, OCR off and persists updates', () => {
@@ -27,6 +37,8 @@ describe('ReceiverSettings', () => {
     expect(wrapper.text()).toContain('角标切换记忆模式');
     expect(wrapper.text()).toContain('说话轻时打开（收音灵敏度）');
     expect(wrapper.text()).toContain('图片识字（OCR）');
+    expect(wrapper.text()).toContain('外部分享私有图策略');
+    expect(loadExternalSharePrivateMediaPolicy()).toBe('ask-each-time');
 
     const weakSwitch = wrapper
       .find('input[aria-label="说话轻时打开（收音灵敏度）"]')
@@ -53,6 +65,17 @@ describe('ReceiverSettings', () => {
       });
     });
     wrapper.update();
+
+    act(() => {
+      wrapper
+        .find('.Settings__receiverSharePolicySelect ForwardRef(Select)')
+        .first()
+        .prop('onChange')({
+        target: { value: 'replace-with-public' }
+      });
+    });
+    wrapper.update();
+    expect(loadExternalSharePrivateMediaPolicy()).toBe('replace-with-public');
 
     expect(loadReceiverPreferences()).toEqual({
       weakVoiceSafeMode: true,

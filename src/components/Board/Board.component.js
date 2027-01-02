@@ -459,6 +459,7 @@ export class Board extends Component {
       commMethodHasStored,
       commMethodScannerSuppressed,
       hasWaitingUpdate: false,
+      updateNoticeDismissedInDraft: false,
       updateInProgress: false,
       updateStatus: null,
       fullShowOpen: false,
@@ -661,14 +662,18 @@ export class Board extends Component {
 
   componentDidUpdate(previousProps, previousState) {
     if (previousState.draftModalOpen !== this.state.draftModalOpen) {
+      if (this.state.draftModalOpen && this.state.toastIsUpdate) {
+        this.toastPriority = 0;
+        this.setState({
+          toastOpen: false,
+          toastMessage: '',
+          toastIsUpdate: false
+        });
+      }
       reserveNotice(this, this.state.draftModalOpen || Boolean(this.state.toastMessage));
       if (!this.state.draftModalOpen && this.draftOpenedFromMenu) {
         this.draftOpenedFromMenu = false;
         this.focusBoardMenu();
-      }
-      if (!this.state.draftModalOpen && this.deferVersionNotice) {
-        this.deferVersionNotice = false;
-        this.showUpdateToast();
       }
     }
     if (
@@ -1107,17 +1112,23 @@ export class Board extends Component {
 
   markUpdate = target => {
     if (this.state.hasWaitingUpdate) return;
-    this.setState({hasWaitingUpdate:true}, () => {
-      if (target) {
-        try {
-          const key = 'tyj-notified-release';
-          if (sessionStorage.getItem(key) === target) return;
-          sessionStorage.setItem(key, target);
-        } catch (_) {}
+    this.setState(
+      {
+        hasWaitingUpdate: true,
+        updateNoticeDismissedInDraft: false
+      },
+      () => {
+        if (target) {
+          try {
+            const key = 'tyj-notified-release';
+            if (sessionStorage.getItem(key) === target) return;
+            sessionStorage.setItem(key, target);
+          } catch (_) {}
+        }
+        // When draft modal is already open, render update actions inside that single modal.
+        if (!this.state.draftModalOpen) this.showUpdateToast();
       }
-      if (this.state.draftModalOpen) this.deferVersionNotice = true;
-      else this.showUpdateToast();
-    });
+    );
   };
 
   showUpdateToast = () => {
@@ -1208,7 +1219,7 @@ export class Board extends Component {
     !this.props.isSelecting &&
     !this.props.isSaving;
 
-  isAnyOverlayLocked = (includeMenu = true) =>
+  isAnyOverlayLocked = (includeMenu = true, ignoreDraftModal = false) =>
     Boolean(
       this.state.communicationOverlayOpen ||
         (includeMenu && this.state.menuDrawerOpen) ||
@@ -1217,7 +1228,7 @@ export class Board extends Component {
         this.state.emergencyOpen ||
         this.state.passportOpen ||
         this.state.clarificationRequest ||
-        this.state.draftModalOpen ||
+        (!ignoreDraftModal && this.state.draftModalOpen) ||
         this.state.managementOpen ||
         this.state.communicatorDialogOpen ||
         this.state.printBoardDialogOpen
@@ -1287,11 +1298,11 @@ export class Board extends Component {
     }
   };
 
-  canApplyBoardUpdate = (requireMenuOpen = true) =>
+  canApplyBoardUpdate = (requireMenuOpen = true, allowDraftModal = false) =>
     Boolean(
       this.stopWaitingUpdates &&
         (!requireMenuOpen || this.state.menuDrawerOpen) &&
-        !this.isAnyOverlayLocked(false)
+        !this.isAnyOverlayLocked(false, allowDraftModal)
     );
 
   handleToastUpdate = () => this.handleSafeUpdate({ fromToast: true });
@@ -1300,9 +1311,23 @@ export class Board extends Component {
     this.setState({ toastOpen: false });
   };
 
-  handleSafeUpdate = async ({ fromToast = false } = {}) => {
-    const requireMenuOpen = !fromToast;
-    if (!this.canApplyBoardUpdate(requireMenuOpen) || this.state.updateInProgress) {
+  handleDraftUpdateNow = () => this.handleSafeUpdate({ fromDraftModal: true });
+
+  handleDraftDismissUpdate = () => {
+    this.setState({
+      updateNoticeDismissedInDraft: true,
+      toastOpen: false,
+      toastIsUpdate: false
+    });
+  };
+
+  handleSafeUpdate = async ({ fromToast = false, fromDraftModal = false } = {}) => {
+    const requireMenuOpen = !fromToast && !fromDraftModal;
+    const allowDraftModal = fromDraftModal;
+    if (
+      !this.canApplyBoardUpdate(requireMenuOpen, allowDraftModal) ||
+      this.state.updateInProgress
+    ) {
       return;
     }
     this.setState({
@@ -1319,7 +1344,10 @@ export class Board extends Component {
     let savedOutput;
     let reloadDeferred = false;
     const guardReload = navigate => {
-      if (this.canApplyBoardUpdate(requireMenuOpen) && this.props.output === savedOutput) {
+      if (
+        this.canApplyBoardUpdate(requireMenuOpen, allowDraftModal) &&
+        this.props.output === savedOutput
+      ) {
         navigate();
       } else {
         reloadDeferred = true;
@@ -1328,12 +1356,23 @@ export class Board extends Component {
 
     const result = await checkForServiceWorkerUpdate({
       beforeActivate: () => {
-        if (!this.canApplyBoardUpdate(requireMenuOpen)) {
+        if (!this.canApplyBoardUpdate(requireMenuOpen, allowDraftModal)) {
           throw new Error('Update menu closed');
         }
         savedOutput = this.props.output;
         if (savedOutput?.length && savedOutput !== this.confirmedDraftOutput) {
           this.persistActiveExpressionDraft(savedOutput, true);
+        } else if (
+          fromDraftModal &&
+          this.state.pendingDraftRecord?.snapshot &&
+          this.draftService
+        ) {
+          const current = this.draftService.getCurrent?.();
+          if (!hasResumableExpressionDraft(current)) {
+            this.draftService.save(this.state.pendingDraftRecord.snapshot, {
+              recovery: current?.recovery || {}
+            });
+          }
         }
       },
       onSwitching: () =>
@@ -1353,7 +1392,9 @@ export class Board extends Component {
       this.setState({
         updateInProgress: updateStatus === 'switching',
         updateStatus,
-        ...(shouldClearWaiting ? { hasWaitingUpdate: false } : {}),
+        ...(shouldClearWaiting
+          ? { hasWaitingUpdate: false, updateNoticeDismissedInDraft: false }
+          : {}),
         ...(fromToast && updateStatus !== 'switching'
           ? {
               toastOpen: true,
@@ -4773,6 +4814,14 @@ export class Board extends Component {
             onDiscard={this.handleDraftDiscard}
             saveError={this.state.draftSaveError}
             onRestoreFocus={this.focusBoardMenu}
+            hasPendingUpdate={
+              this.state.hasWaitingUpdate &&
+              !this.state.updateNoticeDismissedInDraft
+            }
+            updateInProgress={this.state.updateInProgress}
+            updateStatus={this.state.updateStatus || ''}
+            onUpdateNow={this.handleDraftUpdateNow}
+            onDismissUpdate={this.handleDraftDismissUpdate}
           />
 
           <CommunicationPassportDialog

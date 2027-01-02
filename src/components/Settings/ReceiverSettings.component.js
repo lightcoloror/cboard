@@ -15,24 +15,52 @@ import {
   RECEIVER_PREFERENCES_CHANGED_EVENT,
   updateReceiverPreferences
 } from '../../common/communicationSupport/receiverPreferences';
+import {
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+  EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_OPTIONS,
+  loadExternalSharePrivateMediaPolicy,
+  saveExternalSharePrivateMediaPolicy
+} from '../../common/communicationSupport/externalSharePrivateMediaPolicy';
 
 export default function ReceiverSettings() {
   const [prefs, setPrefs] = useState(loadReceiverPreferences);
+  const [privateSharePolicy, setPrivateSharePolicy] = useState(
+    loadExternalSharePrivateMediaPolicy
+  );
   const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     const sync = event => {
       setPrefs(event?.detail || loadReceiverPreferences());
     };
+    const syncSharePolicy = event => {
+      setPrivateSharePolicy(
+        event?.detail?.policy || loadExternalSharePrivateMediaPolicy()
+      );
+    };
     window.addEventListener(RECEIVER_PREFERENCES_CHANGED_EVENT, sync);
+    window.addEventListener(
+      EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+      syncSharePolicy
+    );
     return () => {
       window.removeEventListener(RECEIVER_PREFERENCES_CHANGED_EVENT, sync);
+      window.removeEventListener(
+        EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_CHANGED_EVENT,
+        syncSharePolicy
+      );
     };
   }, []);
 
   function updateField(key, value) {
     const result = updateReceiverPreferences({ [key]: value });
     setPrefs(result.preferences);
+    setSaveFailed(!result.ok);
+  }
+
+  function updatePrivateSharePolicy(value) {
+    const result = saveExternalSharePrivateMediaPolicy(value);
+    setPrivateSharePolicy(result.policy);
     setSaveFailed(!result.ok);
   }
 
@@ -112,7 +140,7 @@ export default function ReceiverSettings() {
             }
           />
         </ListItem>
-        <ListItem>
+        <ListItem divider>
           <ListItemText
             primary="图片识字（OCR）"
             secondary="默认关闭；开启后在「说出图」输入框右侧显示小相机图标"
@@ -125,6 +153,24 @@ export default function ReceiverSettings() {
               updateField('imageOcrEnabled', event.target.checked)
             }
           />
+        </ListItem>
+        <ListItem>
+          <ListItemText
+            primary="外部分享私有图策略"
+            secondary="微信导出及外部图片分享遇到本机私图时的默认处理方式（自动记住）"
+          />
+          <Select
+            className="Settings__receiverSharePolicySelect"
+            inputProps={{ 'aria-label': '外部分享私有图策略' }}
+            value={privateSharePolicy}
+            onChange={event => updatePrivateSharePolicy(event.target.value)}
+          >
+            {EXTERNAL_SHARE_PRIVATE_MEDIA_POLICY_OPTIONS.map(option => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </Select>
         </ListItem>
       </List>
       {saveFailed && (

@@ -577,7 +577,7 @@ export default function CommunicationPassportDialog({
 
         <footer className="CommunicationPassport__footer">
           {onAskToWait && (
-            <Button onClick={onAskToWait} aria-label={floorHolder.text} startIcon={<ExpressImeIcon kind="speak" size={22} />}>
+            <Button onClick={onAskToWait} aria-label={floorHolder.text} startIcon={<ExpressImeIcon kind="floorHolder" size={22} />}>
               {floorHolder.text}
             </Button>
           )}
