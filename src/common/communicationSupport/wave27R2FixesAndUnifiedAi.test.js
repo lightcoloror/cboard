@@ -151,7 +151,7 @@ describe('Wave 27 batch-3 5 assets + R2 frontend fixes + overlap de-stutter + un
     expect(dedupeOverlappingLabelPrefixes(['我想', '我想上厕所'])).toEqual([
       '我想上厕所'
     ]);
-    // Preserve single-card emphasis repeat & unsafe negation merge
+    // Preserve single-card emphasis repeat & unsafe/pure negation prefix merge
     expect(dedupeOverlappingLabelPrefixes(['喝水', '喝水'])).toEqual([
       '喝水',
       '喝水'
@@ -160,6 +160,48 @@ describe('Wave 27 batch-3 5 assets + R2 frontend fixes + overlap de-stutter + un
       '不',
       '不好意思'
     ]);
+    expect(dedupeOverlappingLabelPrefixes(['不', '不痛'])).toEqual([
+      '不',
+      '不痛'
+    ]);
+    expect(dedupeOverlappingLabelPrefixes(['不要', '不要喝水'])).toEqual([
+      '不要',
+      '不要喝水'
+    ]);
+    expect(dedupeOverlappingLabelPrefixes(['没', '没痛'])).toEqual([
+      '没',
+      '没痛'
+    ]);
+    expect(dedupeOverlappingLabelPrefixes(['不是', '不是这个'])).toEqual([
+      '不是',
+      '不是这个'
+    ]);
+    expect(dedupeOverlappingLabelPrefixes(['唔', '唔痛'])).toEqual([
+      '唔',
+      '唔痛'
+    ]);
+    expect(dedupeOverlappingLabelPrefixes(['我', '不想', '我不想吃'])).toEqual([
+      '我不想吃'
+    ]);
+    expect(preservesExpressionMeaning(['不', '不痛'], '不痛。')).toBe(false);
+    expect(generateCommunicationCandidateSentences(['不', '不痛'])[0]).toBe(
+      '不不痛。'
+    );
+    expect(
+      createExpressionPlaybackFrames([
+        { id: 'n1', label: '不' },
+        { id: 'n2', label: '不痛' }
+      ])
+    ).toEqual([{ type: 'speech', text: '不 不痛' }]);
+    expect(
+      buildSelectedTileAutoReadPlan(
+        [
+          { id: 'n1', label: '不' },
+          { id: 'n2', label: '不痛' }
+        ],
+        { enabled: true }
+      ).text
+    ).toBe('不 不痛');
 
     const threeCards = [
       { id: 'c1', label: '我' },

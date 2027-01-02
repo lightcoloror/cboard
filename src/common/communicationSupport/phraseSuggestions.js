@@ -261,6 +261,7 @@ export function enforceNegationPolarityGuard(labels, choiceResult) {
 
 const SAFE_CLAUSE_PAUSE_SPLIT_RE = /(?<!\d),(?!\d)|[，、]/;
 const DANGLING_NEGATION_LABEL_RE = /^(?:不|不要|不用|不想|不能|没|没有|别|別|勿|未|无|無|唔|唔好|冇|咪|停止|禁止|避免|拒绝|拒絕)$/;
+const PURE_NEGATION_PREFIX_RE = /^(?:不|不要|不用|不想|不能|不可以|不是|不对|没|没有|别|別|勿|未|无|無|否|唔|唔好|唔要|唔想|冇|咪|停止|禁止|避免|拒绝|拒絕)$/u;
 const DIGIT_OR_CN_NUM_RE = /[0-9零〇一二兩两俩倆三四五六七八九十廿百千万萬亿億半]/;
 const QUANTITY_UNIT_RE = /(?:[+-]?(?:\d+(?:[.,]\d+)?|[零〇一二兩两俩倆三四五六七八九十廿百千万萬亿億半]+))\s*(?:毫克|毫[升昇]|微克|克|[μµ]g|mcg|mg|ml|片|粒|顆|颗|滴|錠|锭|單位|单位|杯|碗|口|瓶|次)/gi;
 
@@ -271,9 +272,13 @@ function extractQuantityTokens(text) {
 
 function canSafelyMergeOverlappingPrefix(prefix, nextLabel) {
   if (!prefix || !nextLabel || !nextLabel.startsWith(prefix)) return false;
-  // Never merge when negation polarity in prefix disappears in nextLabel
+  // Never merge pure negation prefixes (e.g. ["不", "不痛"], ["不要", "不要喝水"])
+  // or when negation polarity in prefix disappears in nextLabel
   // (e.g. ["不", "不好意思"] or ["没", "没关系"]).
-  if (hasNegationPolarityText(prefix) && !hasNegationPolarityText(nextLabel)) {
+  if (
+    PURE_NEGATION_PREFIX_RE.test(prefix) ||
+    (hasNegationPolarityText(prefix) && !hasNegationPolarityText(nextLabel))
+  ) {
     return false;
   }
   const prefixQuantities = extractQuantityTokens(prefix);
