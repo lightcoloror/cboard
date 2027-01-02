@@ -62,8 +62,10 @@ import { currentImageOperationEpoch } from '../../../common/communicationSupport
 import {
   applyCommunicationAiResegmentation,
   buildCommunicationAiResegmentRequest,
+  COMMUNICATION_AI_SOFT_TIMEOUT_MS,
   DEFAULT_COMMUNICATION_AI_TIMEOUT_MS,
   DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS,
+  isCommunicationAiFallbackError,
   isCommunicationRequestTimeoutError,
   raceWithCommunicationRequestTimeout,
   resolveCommunicationRequestTimeout,
@@ -322,6 +324,9 @@ function getAiFailureMessage(error, copy) {
     isCommunicationRequestTimeoutError(error)
   ) {
     return copy.aiTimeout || copy.aiFailed;
+  }
+  if (isCommunicationAiFallbackError(error)) {
+    return copy.aiUnavailable || copy.aiFailed;
   }
   if (
     error?.response?.data?.code ||
@@ -2758,8 +2763,10 @@ export default function ReceiverLoopPanel({
       scope === getCommunicationStorageScopeKey();
     const timeoutMs = resolveCommunicationRequestTimeout(
       aiRequestTimeoutMs,
-      DEFAULT_COMMUNICATION_AI_TIMEOUT_MS
+      COMMUNICATION_AI_SOFT_TIMEOUT_MS
     );
+    const abortController =
+      typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false;
     aiGenerationRef.current = generation;
     setPendingAiSuggestion(null);
@@ -2767,11 +2774,21 @@ export default function ReceiverLoopPanel({
     setReviewNotice('');
 
     try {
+      const requestOptions = {
+        isCurrent,
+        timeout: timeoutMs,
+        ...(abortController ? { signal: abortController.signal } : {})
+      };
       const response = await raceWithCommunicationRequestTimeout(
-        onAiResegment(request, { isCurrent, timeout: timeoutMs }),
+        onAiResegment(request, requestOptions),
         timeoutMs,
         {
           onTimeout: () => {
+            try {
+              abortController?.abort();
+            } catch (_) {
+              // Ignore abort cleanup failures on timeout.
+            }
             if (aiGenerationRef.current === generation) {
               timedOut = true;
               aiGenerationRef.current += 1;
@@ -5070,7 +5087,7 @@ ReceiverLoopPanel.defaultProps = {
   aiAvailable: false,
   aiUnavailableReason: '',
   onAiResegment: null,
-  aiRequestTimeoutMs: DEFAULT_COMMUNICATION_AI_TIMEOUT_MS,
+  aiRequestTimeoutMs: undefined,
   mediaRequestTimeoutMs: DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS,
   onInferContext: null,
   contextInferencePolicy: 'pos',

@@ -373,7 +373,7 @@ describe('P02/R-017 clarification privacy, isCurrent guard, draft defense, and t
       timeout: 3000
     });
     const caught = pending.catch(error => error);
-    await Promise.resolve();
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
     jest.advanceTimersByTime(3000);
     const timeoutError = await caught;
     expect(capturedTimeout).toBe(3000);
@@ -402,5 +402,143 @@ describe('P02/R-017 clarification privacy, isCurrent guard, draft defense, and t
     jest.advanceTimersByTime(2500);
     const careError = await careCaught;
     expect(careError).toMatchObject({ code: 'AI_REQUEST_RESULT_UNKNOWN' });
+  });
+
+  test('phase 1/2/3: aborts timed-out requests, allows opted-in sanitized clarification context, and whitelists recommend-tiles', async () => {
+    jest.useFakeTimers();
+
+    // Stage 1: AbortController signal aborts on 1500ms timeout
+    let capturedSignal;
+    adapter.mockImplementationOnce(config => {
+      capturedSignal = config.signal;
+      return new Promise(() => {});
+    });
+    const resegPending = API.resegmentCommunicationText(
+      { text: '想喝水' },
+      { isCurrent: () => true, timeout: 1500 }
+    );
+    const resegCaught = resegPending.catch(error => error);
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(capturedSignal && capturedSignal.aborted).toBe(false);
+    jest.advanceTimersByTime(1500);
+    await expect(resegCaught).resolves.toMatchObject({
+      code: 'AI_REQUEST_TIMEOUT',
+      isTimeout: true
+    });
+    expect(capturedSignal && capturedSignal.aborted).toBe(true);
+
+    // Stage 2: sanitized recentSentences allowed ONLY with allowClarificationContext: true
+    const reqWithContext = buildCommunicationAiSentenceRequest({
+      output: [
+        { id: 'me', label: '我' },
+        { id: 'water', label: '水' }
+      ],
+      candidateMode: 'clarification',
+      allowClarificationContext: true,
+      context: {
+        scene: 'hospital',
+        recentSentences: ['你要我把水递给你吗？', '还是自己喝？']
+      }
+    });
+    await expect(
+      API.generateCommunicationSentences(reqWithContext, {
+        isCurrent: () => true
+      })
+    ).rejects.toHaveProperty('code', 'AI_REQUEST_CONTEXT_CHANGED');
+    expect(adapter).toHaveBeenCalledTimes(1);
+
+    await expect(
+      API.generateCommunicationSentences(reqWithContext, {
+        isCurrent: () => true,
+        allowClarificationContext: true
+      })
+    ).resolves.toMatchObject({ candidates: ['请把水递给我。', '我想喝水。'] });
+    expect(adapter).toHaveBeenCalledTimes(2);
+
+    // Reject oversized history (>3 or >80 chars) even when opted in
+    const tooMany = {
+      ...reqWithContext,
+      context: {
+        ...reqWithContext.context,
+        recentSentences: ['一', '二', '三', '四']
+      }
+    };
+    await expect(
+      API.generateCommunicationSentences(tooMany, {
+        isCurrent: () => true,
+        allowClarificationContext: true
+      })
+    ).rejects.toHaveProperty('code', 'AI_REQUEST_CONTEXT_CHANGED');
+
+    const tooLong = {
+      ...reqWithContext,
+      context: {
+        ...reqWithContext.context,
+        recentSentences: ['字'.repeat(81)]
+      }
+    };
+    await expect(
+      API.generateCommunicationSentences(tooLong, {
+        isCurrent: () => true,
+        allowClarificationContext: true
+      })
+    ).rejects.toHaveProperty('code', 'AI_REQUEST_CONTEXT_CHANGED');
+
+    // Stage 3: recommendCommunicationTiles defaults to 1500ms, filters hallucinated IDs, aborts on hang
+    let recConfig;
+    adapter.mockImplementationOnce(async config => {
+      recConfig = config;
+      return {
+        data: {
+          tileIds: ['ghost-tile', 'water', 'drink', 'water'],
+          provider: 'fast-slm'
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config
+      };
+    });
+    const recResult = await API.recommendCommunicationTiles(
+      {
+        contractVersion: 1,
+        selectedLabels: ['我'],
+        candidates: [
+          { id: 'drink', label: '喝', role: 'verb' },
+          { id: 'water', label: '水', role: 'object' }
+        ],
+        limit: 6
+      },
+      { isCurrent: () => true }
+    );
+    expect(recConfig.url).toBe('/gpt/communication/recommend-tiles');
+    expect(recConfig.timeout).toBe(1500);
+    expect(recResult).toEqual({
+      tileIds: ['water', 'drink'],
+      provider: 'fast-slm'
+    });
+
+    let recSignal;
+    adapter.mockImplementationOnce(config => {
+      recSignal = config.signal;
+      return new Promise(() => {});
+    });
+    const recPending = API.recommendCommunicationTiles(
+      {
+        contractVersion: 1,
+        selectedLabels: ['我'],
+        candidates: [{ id: 'water', label: '水' }],
+        limit: 6
+      },
+      { isCurrent: () => true }
+    );
+    const recCaught = recPending.catch(error => error);
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    jest.advanceTimersByTime(1500);
+    await expect(recCaught).resolves.toMatchObject({
+      code: 'AI_REQUEST_TIMEOUT',
+      isTimeout: true
+    });
+    expect(recSignal && recSignal.aborted).toBe(true);
   });
 });

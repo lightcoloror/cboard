@@ -156,6 +156,7 @@ describe('communication API calls', () => {
         headers: {
           Authorization: expect.stringMatching(/^Bearer /)
         },
+        signal: expect.any(AbortSignal),
         timeout: 60000
       }
     );

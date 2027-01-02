@@ -29,6 +29,11 @@ import {
   restorePrivatePersonAiResponse
 } from '../common/communicationSupport/privatePersonAi';
 import {
+  COMMUNICATION_AI_SOFT_TIMEOUT_MS,
+  MAX_CLARIFICATION_CONTEXT_LENGTH,
+  MAX_CLARIFICATION_CONTEXT_SENTENCES,
+  MAX_RECOMMEND_CANDIDATE_TILES,
+  MAX_RECOMMEND_RETURN_TILES,
   raceWithCommunicationRequestTimeout,
   resolveCommunicationRequestTimeout
 } from '../common/communicationSupport/communicationAi';
@@ -660,9 +665,39 @@ class API {
     if (boundedTimeout > 0) {
       requestConfig.timeout = boundedTimeout;
     }
+    const externalSignal = options.signal;
+    const useAbortController =
+      typeof AbortController === 'function' &&
+      (boundedTimeout > 0 || Boolean(externalSignal));
+    const controller = useAbortController ? new AbortController() : null;
+    const onExternalAbort = () => {
+      try {
+        controller?.abort();
+      } catch (_) {
+        // Ignore abort propagation errors.
+      }
+    };
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        const abortError = new Error('Communication AI request aborted');
+        abortError.name = 'AbortError';
+        abortError.code = 'ERR_CANCELED';
+        throw abortError;
+      }
+      externalSignal.addEventListener?.('abort', onExternalAbort, {
+        once: true
+      });
+    }
+    if (controller) {
+      requestConfig.signal = controller.signal;
+    } else if (externalSignal) {
+      requestConfig.signal = externalSignal;
+    }
     const clarification =
       operation === 'communication-sentences' &&
       request.candidateMode === 'clarification';
+    const allowClarificationContext =
+      clarification && options.allowClarificationContext === true;
     const hasCurrentGuard =
       clarification || typeof options.isCurrent === 'function';
     const assertCurrent = () => {
@@ -682,12 +717,25 @@ class API {
       const context = request.context;
       const history = context?.recentSentences;
       const feedback = context?.candidateFeedback;
+      const hasValidHistory = allowClarificationContext
+        ? Array.isArray(history) &&
+          history.length <= MAX_CLARIFICATION_CONTEXT_SENTENCES &&
+          history.every(
+            item =>
+              typeof item === 'string' &&
+              item.trim().length > 0 &&
+              Array.from(item).length <= MAX_CLARIFICATION_CONTEXT_LENGTH &&
+              !Array.from(item).some(ch => {
+                const code = ch.charCodeAt(0);
+                return code <= 0x1f || code === 0x7f;
+              })
+          )
+        : Array.isArray(history) && history.length === 0;
       if (
         !context ||
         typeof context !== 'object' ||
         Array.isArray(context) ||
-        !Array.isArray(history) ||
-        history.length !== 0 ||
+        !hasValidHistory ||
         Object.keys(context).some(
           key => !['recentSentences', 'candidateFeedback', 'scene'].includes(key)
         ) ||
@@ -724,7 +772,16 @@ class API {
     try {
       const response = await raceWithCommunicationRequestTimeout(
         this.axiosInstance.post(path, request, requestConfig),
-        boundedTimeout
+        boundedTimeout,
+        {
+          onTimeout: () => {
+            try {
+              controller?.abort();
+            } catch (_) {
+              // Ignore abort cleanup failures on timeout.
+            }
+          }
+        }
       );
       if (ticket) {
         try {
@@ -779,6 +836,13 @@ class API {
       }
       assertCurrent();
       throw error;
+    } finally {
+      if (
+        externalSignal &&
+        typeof externalSignal.removeEventListener === 'function'
+      ) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
   }
 
@@ -998,6 +1062,151 @@ class API {
       request,
       options
     );
+  }
+
+  async recommendCommunicationTiles(request = {}, options = {}) {
+    const authToken = getAuthToken();
+    if (!(authToken && authToken.length)) {
+      throw new Error('Need to be authenticated to perform this request');
+    }
+    const candidates = (Array.isArray(request?.candidates) ? request.candidates : [])
+      .map(item => ({
+        id: String(item?.id || '').trim().slice(0, 80),
+        label: String(item?.label || '').trim().replace(/\s+/g, ' ').slice(0, 24),
+        ...(typeof item?.role === 'string' && item.role.trim()
+          ? { role: item.role.trim().slice(0, 24) }
+          : {})
+      }))
+      .filter(item => item.id && item.label)
+      .slice(0, MAX_RECOMMEND_CANDIDATE_TILES);
+    const allowedIds = new Set(candidates.map(item => item.id));
+    if (options.allowedTileIds) {
+      const explicitIds = new Set(
+        Array.from(options.allowedTileIds)
+          .map(id => String(id || '').trim())
+          .filter(Boolean)
+      );
+      for (const id of Array.from(allowedIds)) {
+        if (!explicitIds.has(id)) allowedIds.delete(id);
+      }
+    }
+    const limit = Math.max(
+      1,
+      Math.min(
+        MAX_RECOMMEND_RETURN_TILES,
+        Number(request?.limit) || MAX_RECOMMEND_RETURN_TILES
+      )
+    );
+    const payload = {
+      contractVersion: Number(request?.contractVersion) || 1,
+      selectedLabels: (Array.isArray(request?.selectedLabels)
+        ? request.selectedLabels
+        : []
+      )
+        .map(label => String(label || '').trim().replace(/\s+/g, ' ').slice(0, 24))
+        .filter(Boolean)
+        .slice(0, 12),
+      candidates: candidates.filter(item => allowedIds.has(item.id)),
+      limit,
+      ...(typeof request?.scene === 'string' && request.scene.trim()
+        ? { scene: request.scene.trim().slice(0, 32) }
+        : {})
+    };
+    const boundedTimeout = resolveCommunicationRequestTimeout(
+      options.timeout,
+      COMMUNICATION_AI_SOFT_TIMEOUT_MS
+    );
+    const controller =
+      typeof AbortController === 'function' ? new AbortController() : null;
+    const externalSignal = options.signal;
+    const onExternalAbort = () => {
+      try {
+        controller?.abort();
+      } catch (_) {
+        // Ignore abort propagation failures.
+      }
+    };
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        const abortError = new Error('Communication tile recommend aborted');
+        abortError.name = 'AbortError';
+        abortError.code = 'ERR_CANCELED';
+        throw abortError;
+      }
+      externalSignal.addEventListener?.('abort', onExternalAbort, {
+        once: true
+      });
+    }
+    const hasCurrentGuard = typeof options.isCurrent === 'function';
+    const assertCurrent = () => {
+      if (!hasCurrentGuard) return;
+      try {
+        if (getAuthToken() === authToken && options.isCurrent() === true) {
+          return;
+        }
+      } catch (_) {
+        // Unavailable scope cannot authorize delivery.
+      }
+      throw careAiFailure('AI_REQUEST_CONTEXT_CHANGED');
+    };
+    const requestConfig = {
+      headers: { Authorization: `Bearer ${authToken}` },
+      timeout: boundedTimeout
+    };
+    if (controller) {
+      requestConfig.signal = controller.signal;
+    } else if (externalSignal) {
+      requestConfig.signal = externalSignal;
+    }
+    if (hasCurrentGuard) {
+      assertCurrent();
+      requestConfig.assertRequestCurrent = assertCurrent;
+    }
+    try {
+      const response = await raceWithCommunicationRequestTimeout(
+        this.axiosInstance.post(
+          '/gpt/communication/recommend-tiles',
+          payload,
+          requestConfig
+        ),
+        boundedTimeout,
+        {
+          onTimeout: () => {
+            try {
+              controller?.abort();
+            } catch (_) {
+              // Ignore abort cleanup failures on timeout.
+            }
+          }
+        }
+      );
+      assertCurrent();
+      const data = response?.data;
+      const seen = new Set();
+      const tileIds = (Array.isArray(data?.tileIds) ? data.tileIds : [])
+        .filter(id => typeof id === 'string')
+        .map(id => id.trim())
+        .filter(id => {
+          if (!id || seen.has(id) || !allowedIds.has(id)) return false;
+          seen.add(id);
+          return true;
+        })
+        .slice(0, limit);
+      return {
+        tileIds,
+        provider: String(data?.provider || 'cboard-api-ai')
+      };
+    } catch (error) {
+      assertCurrent();
+      throw error;
+    } finally {
+      if (
+        externalSignal &&
+        typeof externalSignal.removeEventListener === 'function'
+      ) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    }
   }
 
   async postGuardedCommunicationRequest(path, body, headers, options = {}) {

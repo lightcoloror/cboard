@@ -32,6 +32,7 @@ import {
   RESEGMENT_CONTRACT_VERSION,
   normalizeResegmentResponse
 } from './resegmentationContract';
+import { inferPictogramRole } from './predictionSlots';
 export {
   normalizeResegmentResponse,
   validateResegmentSource
@@ -41,7 +42,13 @@ export const COMMUNICATION_AI_CONTRACT_VERSION = 1;
 export const MAX_COMMUNICATION_AI_LABELS = 12;
 export const MAX_COMMUNICATION_AI_CANDIDATES = 5;
 export const MAX_COMMUNICATION_AI_CONTEXT_TURNS = 6;
+export const MAX_CLARIFICATION_CONTEXT_SENTENCES = 3;
+export const MAX_CLARIFICATION_CONTEXT_LENGTH = 80;
 export const MAX_COMMUNICATION_AI_VOCABULARY = 200;
+export const MAX_RECOMMEND_CANDIDATE_TILES = 120;
+export const MAX_RECOMMEND_RETURN_TILES = 6;
+export const COMMUNICATION_AI_SOFT_TIMEOUT_MS = 1500;
+export const COMMUNICATION_AI_ACTIVE_TIMEOUT_MS = 4000;
 export const DEFAULT_COMMUNICATION_AI_TIMEOUT_MS = 20000;
 export const DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS = 30000;
 export const MAX_COMMUNICATION_AI_TIMEOUT_MS = 60000;
@@ -75,6 +82,138 @@ export function isCommunicationRequestTimeoutError(error) {
       code === 'ECONNABORTED' ||
       code === 'ETIMEDOUT'
   );
+}
+
+export function isCommunicationAiFallbackError(error) {
+  if (!error) return false;
+  if (isCommunicationRequestTimeoutError(error)) return true;
+  if (error.name === 'AbortError' || error.code === 'ERR_CANCELED') {
+    return true;
+  }
+  const status = Number(error.response?.status || error.status);
+  if (status === 503) return true;
+  if (!error.response) {
+    const code = String(error.code || '');
+    const message = String(error.message || '');
+    if (
+      code === 'ERR_NETWORK' ||
+      code === 'NETWORK_ERROR' ||
+      /network error|failed to fetch/i.test(message)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const CLARIFICATION_REDACTION_PATTERNS = [
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+  /https?:\/\/\S+/gi,
+  /(?<!\d)\d{17}[\dXx](?!\d)/g,
+  /(?<!\d)1[3-9]\d{9}(?!\d)/g,
+  /(?<!\d)\d{3,4}-\d{7,8}(?!\d)/g,
+  /(?:病房|房号|门牌|单元|住院号|床号)[A-Za-z0-9#-]{1,12}(?:室|床|号)?/g,
+  /[A-Za-z]?\d{2,4}(?:室|床|病房|病床)/g
+];
+
+export function sanitizeClarificationContextSentence(
+  value,
+  {
+    maxLength = MAX_CLARIFICATION_CONTEXT_LENGTH,
+    personNames = [],
+    markers = null
+  } = {}
+) {
+  let text = Array.from(String(value || ''))
+    .map(ch => {
+      const code = ch.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f ? ' ' : ch;
+    })
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return '';
+
+  // Mask known personal names before slicing to avoid leaving partial names.
+  const sortedNames = (Array.isArray(personNames) ? personNames : [])
+    .map(name => String(name || '').trim())
+    .filter(Boolean)
+    .sort((left, right) => right.length - left.length);
+  sortedNames.forEach(name => {
+    if (!text.includes(name)) return;
+    const matchedEntry =
+      markers &&
+      Array.isArray(markers.entries) &&
+      markers.entries.find(entry => entry.name === name);
+    const replacement = matchedEntry ? matchedEntry.marker : '某人';
+    text = text.split(name).join(replacement);
+  });
+
+  // Neutralize any stray marker-like brackets that were not issued here.
+  const allowedMarkers = new Set(
+    markers && Array.isArray(markers.entries)
+      ? markers.entries.map(entry => entry.marker)
+      : []
+  );
+  text = text.replace(/⟦P\d+⟧/g, token =>
+    allowedMarkers.has(token) ? token : '某人'
+  );
+
+  CLARIFICATION_REDACTION_PATTERNS.forEach(pattern => {
+    text = text.replace(pattern, '[已脱敏]');
+  });
+
+  const bounded = Math.max(
+    1,
+    Math.min(MAX_CLARIFICATION_CONTEXT_LENGTH, Number(maxLength) || MAX_CLARIFICATION_CONTEXT_LENGTH)
+  );
+  return Array.from(text)
+    .slice(0, bounded)
+    .join('')
+    .trim();
+}
+
+export function extractSanitizedClarificationContext(
+  context,
+  {
+    maxItems = MAX_CLARIFICATION_CONTEXT_SENTENCES,
+    maxLength = MAX_CLARIFICATION_CONTEXT_LENGTH,
+    personNames = [],
+    markers = null
+  } = {}
+) {
+  const limit = Math.max(
+    1,
+    Math.min(MAX_CLARIFICATION_CONTEXT_SENTENCES, Number(maxItems) || MAX_CLARIFICATION_CONTEXT_SENTENCES)
+  );
+  const rawList = [];
+  if (Array.isArray(context?.recentSentences) && context.recentSentences.length) {
+    rawList.push(...context.recentSentences);
+  } else if (Array.isArray(context?.turns) && context.turns.length) {
+    context.turns.forEach(turn => {
+      if (!turn || turn.recordStatus === 'draft') return;
+      const candidate =
+        typeof turn.text === 'string'
+          ? turn.text
+          : typeof turn.sentence === 'string'
+          ? turn.sentence
+          : '';
+      if (candidate.trim()) rawList.push(candidate);
+    });
+  }
+  const seen = new Set();
+  const sanitized = [];
+  rawList.forEach(item => {
+    const clean = sanitizeClarificationContextSentence(item, {
+      maxLength,
+      personNames,
+      markers
+    });
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    sanitized.push(clean);
+  });
+  return sanitized.slice(-limit);
 }
 
 export function raceWithCommunicationRequestTimeout(
@@ -162,11 +301,28 @@ export function buildCommunicationAiSentenceRequest({
   candidateCount,
   candidateMode,
   boards,
-  intl
+  intl,
+  allowClarificationContext = false
 } = {}) {
   const scene = normalizeConversationScene(context && context.scene);
   const catalog = buildCommunicationTileCatalog(boards || [], intl);
   const markers = createPrivatePersonMarkers();
+  const explicitPersonNames = [];
+  (Array.isArray(output) ? output : []).forEach(item => {
+    if (item && item.personId && item.label) {
+      explicitPersonNames.push(String(item.label).trim());
+    }
+  });
+  (Array.isArray(boards) ? boards : []).forEach(board => {
+    (Array.isArray(board?.tiles) ? board.tiles : []).forEach(tile => {
+      if (tile && tile.personId && tile.label) {
+        explicitPersonNames.push(String(tile.label).trim());
+      }
+    });
+  });
+  const personalNames = Array.from(
+    new Set([...getPersonalPersonTerms(catalog), ...explicitPersonNames])
+  ).filter(Boolean);
   const labels = (Array.isArray(output) ? output : [])
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS)
@@ -196,14 +352,23 @@ export function buildCommunicationAiSentenceRequest({
     })
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS);
-  // Local eligibility is not permission to transmit a conversation.
-  const recentSentences = [];
+  // Only include bounded, anonymized recent turns when explicitly authorized.
+  const recentSentences =
+    candidateMode === 'clarification' && allowClarificationContext === true
+      ? extractSanitizedClarificationContext(context, {
+          personNames: personalNames,
+          markers
+        })
+      : [];
   const candidateFeedback = [];
   return attachPrivatePersonContext(
     {
       contractVersion: COMMUNICATION_AI_CONTRACT_VERSION,
       pictogramLabels: labels,
-      candidateCount: candidateMode === 'clarification' ? 2 : normalizeCandidateCount(candidateCount),
+      candidateCount:
+        candidateMode === 'clarification'
+          ? 2
+          : normalizeCandidateCount(candidateCount),
       ...(candidateMode === 'clarification' ? { candidateMode } : {}),
       context: {
         recentSentences,
@@ -495,4 +660,266 @@ export function applyCommunicationAiResegmentation({
     segmentation: candidateTokens,
     provider: String((response && response.provider) || 'cboard-api-ai')
   };
+}
+
+function isNavigableBoardTile(tile) {
+  return Boolean(
+    tile &&
+      (String(tile.loadBoardId || '').trim() ||
+        (tile.loadBoard &&
+          (typeof tile.loadBoard === 'string'
+            ? tile.loadBoard.trim()
+            : String(tile.loadBoard.id || '').trim())))
+  );
+}
+
+function isPrivateRecommendationTile(tile, catalogEntry) {
+  if (!tile) return true;
+  if (tile.personId) return true;
+  if (catalogEntry && isPrivatePerson(catalogEntry)) return true;
+  const attribution = getPictogramAttribution(tile);
+  return Boolean(
+    attribution &&
+      attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER &&
+      tile.communicationCategory === 'people'
+  );
+}
+
+export function collectRecommendCandidateTiles({
+  candidateTiles,
+  boards,
+  intl,
+  activeBoardId,
+  output,
+  limit = MAX_RECOMMEND_CANDIDATE_TILES
+} = {}) {
+  const maxItems = Math.max(
+    1,
+    Math.min(
+      MAX_RECOMMEND_CANDIDATE_TILES,
+      Number(limit) || MAX_RECOMMEND_CANDIDATE_TILES
+    )
+  );
+  const selectedIds = new Set(
+    (Array.isArray(output) ? output : [])
+      .map(item => String(item?.id || '').trim())
+      .filter(Boolean)
+  );
+  const catalog = buildCommunicationTileCatalog(boards || [], intl);
+  const catalogById = new Map();
+  catalog.forEach(entry => {
+    const id = String(entry?.tile?.id || entry?.id || '').trim();
+    if (id && !catalogById.has(id)) catalogById.set(id, entry);
+  });
+
+  const pool = [];
+  if (Array.isArray(candidateTiles) && candidateTiles.length) {
+    candidateTiles.forEach(tile => {
+      if (tile && typeof tile === 'object') pool.push(tile);
+    });
+  } else {
+    const orderedBoards = (Array.isArray(boards) ? boards : []).slice();
+    if (activeBoardId) {
+      orderedBoards.sort((left, right) => {
+        const leftActive = left?.id === activeBoardId ? 0 : 1;
+        const rightActive = right?.id === activeBoardId ? 0 : 1;
+        return leftActive - rightActive;
+      });
+    }
+    orderedBoards.forEach(board => {
+      const boardId = String(board?.id || '').trim();
+      (Array.isArray(board?.tiles) ? board.tiles : []).forEach(tile => {
+        if (tile && typeof tile === 'object') {
+          pool.push(tile.boardId ? tile : { ...tile, boardId });
+        }
+      });
+    });
+  }
+
+  const seenIds = new Set();
+  const result = [];
+  for (const tile of pool) {
+    const id = String(tile.id || '').trim();
+    const label = String(tile.label || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 24);
+    if (!id || id.length > 80 || !label) continue;
+    if (seenIds.has(id) || selectedIds.has(id)) continue;
+    if (isNavigableBoardTile(tile)) continue;
+    if (isPrivateRecommendationTile(tile, catalogById.get(id))) continue;
+    seenIds.add(id);
+    result.push(tile);
+    if (result.length >= maxItems) break;
+  }
+  return result;
+}
+
+export function buildCommunicationAiRecommendTilesRequest({
+  output,
+  candidateTiles,
+  boards,
+  intl,
+  activeBoardId,
+  context,
+  limit = MAX_RECOMMEND_RETURN_TILES
+} = {}) {
+  const scene = normalizeConversationScene(context && context.scene);
+  const catalog = buildCommunicationTileCatalog(boards || [], intl);
+  const markers = createPrivatePersonMarkers();
+  const selectedLabels = (Array.isArray(output) ? output : [])
+    .filter(Boolean)
+    .slice(0, MAX_COMMUNICATION_AI_LABELS)
+    .map(item => {
+      const known = catalog.find(tile => tile.id === item.id);
+      if (isPrivateRecommendationTile(item, known)) {
+        const attribution = getPictogramAttribution(item);
+        return markers.marker(
+          String(
+            item.personId ||
+              item.id ||
+              (attribution && attribution.tileId) ||
+              ''
+          ),
+          String(item.label || '')
+        );
+      }
+      return String(item.label || '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 24);
+    })
+    .filter(Boolean)
+    .slice(0, MAX_COMMUNICATION_AI_LABELS);
+
+  const localCandidates = collectRecommendCandidateTiles({
+    candidateTiles,
+    boards,
+    intl,
+    activeBoardId,
+    output,
+    limit: MAX_RECOMMEND_CANDIDATE_TILES
+  });
+
+  const candidates = localCandidates.map(tile => {
+    const id = String(tile.id || '').trim().slice(0, 80);
+    const label = String(tile.label || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 24);
+    let role = '';
+    try {
+      const inferred = inferPictogramRole({ tile, label, labelKeyNorm: label });
+      role = typeof inferred === 'string' ? inferred.slice(0, 24) : '';
+    } catch (_) {
+      role = '';
+    }
+    return {
+      id,
+      label,
+      ...(role && role !== 'other' ? { role } : {})
+    };
+  });
+
+  const boundedLimit = Math.max(
+    1,
+    Math.min(
+      MAX_RECOMMEND_RETURN_TILES,
+      Number(limit) || MAX_RECOMMEND_RETURN_TILES
+    )
+  );
+
+  return {
+    contractVersion: COMMUNICATION_AI_CONTRACT_VERSION,
+    selectedLabels,
+    candidates,
+    limit: boundedLimit,
+    ...(scene ? { scene } : {})
+  };
+}
+
+export function filterWhitelistedTileRecommendations(
+  response,
+  localTiles,
+  { limit = MAX_RECOMMEND_RETURN_TILES } = {}
+) {
+  const boundedLimit = Math.max(
+    1,
+    Math.min(
+      MAX_RECOMMEND_RETURN_TILES,
+      Number(limit) || MAX_RECOMMEND_RETURN_TILES
+    )
+  );
+  const whitelist = new Map();
+  (Array.isArray(localTiles) ? localTiles : []).forEach(tile => {
+    const id = String(tile?.id || '').trim();
+    if (id && !whitelist.has(id)) {
+      whitelist.set(id, tile);
+    }
+  });
+  const rawIds = Array.isArray(response?.tileIds) ? response.tileIds : [];
+  const seen = new Set();
+  const tiles = [];
+  const rejectedIds = [];
+  rawIds.forEach(rawId => {
+    if (typeof rawId !== 'string') {
+      rejectedIds.push(String(rawId));
+      return;
+    }
+    const id = rawId.trim();
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    const matched = whitelist.get(id);
+    if (!matched) {
+      rejectedIds.push(id);
+      return;
+    }
+    if (tiles.length < boundedLimit) {
+      tiles.push(matched);
+    }
+  });
+  if (!tiles.length) {
+    return {
+      tiles: [],
+      rejectedIds,
+      provider: 'local',
+      isOfflineFallback: true
+    };
+  }
+  return {
+    tiles,
+    rejectedIds,
+    provider: String(response?.provider || 'cboard-api-ai'),
+    isOfflineFallback: false
+  };
+}
+
+export function mergeTileRecommendationsWithLocal(
+  aiResult,
+  localTiles,
+  { limit = MAX_RECOMMEND_RETURN_TILES } = {}
+) {
+  const boundedLimit = Math.max(
+    1,
+    Math.min(
+      MAX_RECOMMEND_RETURN_TILES,
+      Number(limit) || MAX_RECOMMEND_RETURN_TILES
+    )
+  );
+  const fallback = (Array.isArray(localTiles) ? localTiles : []).slice(
+    0,
+    boundedLimit
+  );
+  if (!aiResult || aiResult.isOfflineFallback || !Array.isArray(aiResult.tiles)) {
+    return fallback;
+  }
+  const seenIds = new Set();
+  const merged = [];
+  [...aiResult.tiles, ...fallback].forEach(tile => {
+    const id = String(tile?.id || '').trim();
+    if (!id || seenIds.has(id) || merged.length >= boundedLimit) return;
+    seenIds.add(id);
+    merged.push(tile);
+  });
+  return merged;
 }

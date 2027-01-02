@@ -27,6 +27,7 @@ export const DEFAULT_COMMUNICATION_PREFERENCES = Object.freeze({
   selectedTileAutoReadEnabled: false,
   selectedTileAutoReadDelaySeconds: DEFAULT_SELECTED_TILE_AUTO_READ_DELAY_SECONDS,
   onlinePictogramSearchEnabled: true,
+  aiClarificationContextEnabled: false,
   pictogramSortMode: 'manual',
   hiddenBoardIds: Object.freeze([]),
   onboardingComplete: false
@@ -104,6 +105,7 @@ export function normalizeCommunicationPreferences(value) {
       typeof input.onlinePictogramSearchEnabled === 'boolean'
         ? input.onlinePictogramSearchEnabled
         : DEFAULT_COMMUNICATION_PREFERENCES.onlinePictogramSearchEnabled,
+    aiClarificationContextEnabled: input.aiClarificationContextEnabled === true,
     pictogramSortMode: COMMUNICATION_PICTOGRAM_SORT_MODES.includes(
       input.pictogramSortMode
     )

@@ -2267,6 +2267,18 @@ function CommunicationSupportWorkspace({
                 ? API.generateCommunicationSentences(request)
                 : API.generateCommunicationSentences(request, options)
             }
+            onRecommendTiles={(request, options) =>
+              API.recommendCommunicationTiles(request, options)
+            }
+            aiClarificationContextEnabled={Boolean(
+              preferences.aiClarificationContextEnabled
+            )}
+            onAiClarificationContextChange={enabled =>
+              handlePreferencesChange({
+                ...preferences,
+                aiClarificationContextEnabled: enabled === true
+              })
+            }
             onApplyOutput={onApplyOutput}
             onContinueClarification={clarificationOpen || !conversationSession?.id ? undefined : openClarification}
             onOpenDualClarify={openDualClarification}

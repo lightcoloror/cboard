@@ -50,9 +50,14 @@ import {
 } from '../../../common/communicationSupport/candidateFeedback';
 import {
   applyOnlineExpressionClarifications,
+  buildCommunicationAiRecommendTilesRequest,
   buildCommunicationAiSentenceRequest,
-  DEFAULT_COMMUNICATION_AI_TIMEOUT_MS,
+  collectRecommendCandidateTiles,
+  COMMUNICATION_AI_SOFT_TIMEOUT_MS,
+  filterWhitelistedTileRecommendations,
+  isCommunicationAiFallbackError,
   isCommunicationRequestTimeoutError,
+  mergeTileRecommendationsWithLocal,
   raceWithCommunicationRequestTimeout,
   resolveCommunicationRequestTimeout
 } from '../../../common/communicationSupport/communicationAi';
@@ -312,6 +317,9 @@ function getAiFailureMessage(error, copy) {
   ) {
     return copy.aiNoAlternatives;
   }
+  if (code === 'AI_SENTENCE_CONTEXT_INSUFFICIENT') {
+    return '已确认的上文不足以在线排序，已保留本地澄清顺序。';
+  }
   const limitScope = getCommunicationEnhancementLimitScope(error);
   if (limitScope === COMMUNICATION_ENHANCEMENT_LIMIT_SCOPES.month) {
     return copy.aiMonthlyQuota;
@@ -324,6 +332,12 @@ function getAiFailureMessage(error, copy) {
     isCommunicationRequestTimeoutError(error)
   ) {
     return copy.aiTimeout || copy.aiFailed;
+  }
+  if (
+    code !== 'AI_REQUEST_RESULT_UNKNOWN' &&
+    isCommunicationAiFallbackError(error)
+  ) {
+    return copy.aiUnavailable || copy.aiFailed;
   }
   if (
     error?.response?.data?.code ||
@@ -379,7 +393,11 @@ export default function ExpressionLoopPanel({
   aiContextKey,
   getAiContextKey,
   onGenerateAiSentences,
+  onRecommendTiles,
   aiRequestTimeoutMs,
+  aiRecommendTimeoutMs,
+  aiClarificationContextEnabled = false,
+  onAiClarificationContextChange = null,
   candidateFeedbackSyncAvailable,
   expressionDraftService,
   allowLegacyOutput = true,
@@ -493,7 +511,22 @@ export default function ExpressionLoopPanel({
   // Legacy feedback signatures contain only ID and label. Lifecycle checks
   // additionally include the ordered snapshots so same-name people never merge.
   const outputSnapshotKey = JSON.stringify(output);
-  const pictogramSuggestions = useMemo(
+  const [clarificationContextConsent, setClarificationContextConsent] = useState(
+    Boolean(aiClarificationContextEnabled)
+  );
+  useEffect(() => {
+    setClarificationContextConsent(Boolean(aiClarificationContextEnabled));
+  }, [aiClarificationContextEnabled]);
+  const hasClarificationChoices = useMemo(
+    () =>
+      buildExpressionClarificationChoices(
+        (Array.isArray(output) ? output : [])
+          .map(item => String(item?.label || '').trim())
+          .filter(Boolean)
+      ).length > 0,
+    [output]
+  );
+  const localPictogramSuggestions = useMemo(
     () =>
       buildExpressionPictogramSuggestions(boards, output, pictogramOrdering, {
         activeBoardId,
@@ -508,6 +541,149 @@ export default function ExpressionLoopPanel({
       pictogramOrdering
     ]
   );
+  const recommendRunRef = useRef(0);
+  const recommendAbortRef = useRef(null);
+  const [aiRecommendedState, setAiRecommendedState] = useState(null);
+  const recommendRequestKey = `${activeBoardId || ''}|${outputSignature}|${
+    predictionConversationContext?.scene || ''
+  }`;
+  useEffect(() => {
+    if (
+      !aiAvailable ||
+      typeof onRecommendTiles !== 'function' ||
+      !output.length ||
+      !localPictogramSuggestions.tiles.length
+    ) {
+      if (recommendAbortRef.current) {
+        try {
+          recommendAbortRef.current.abort();
+        } catch (_) {
+          // Ignore abort cleanup failures.
+        }
+        recommendAbortRef.current = null;
+      }
+      return undefined;
+    }
+    const candidateTiles = collectRecommendCandidateTiles({
+      boards,
+      activeBoardId,
+      output
+    });
+    if (!candidateTiles.length) return undefined;
+    const request = buildCommunicationAiRecommendTilesRequest({
+      output,
+      candidateTiles,
+      boards,
+      activeBoardId,
+      context: predictionConversationContext,
+      limit: 6
+    });
+    if (!request.candidates.length) return undefined;
+
+    if (recommendAbortRef.current) {
+      try {
+        recommendAbortRef.current.abort();
+      } catch (_) {
+        // Ignore previous abort cleanup failures.
+      }
+    }
+    const runId = recommendRunRef.current + 1;
+    recommendRunRef.current = runId;
+    const abortController =
+      typeof AbortController === 'function' ? new AbortController() : null;
+    recommendAbortRef.current = abortController;
+    let active = true;
+    const isCurrent = () => active && recommendRunRef.current === runId;
+    const timeoutMs = resolveCommunicationRequestTimeout(
+      aiRecommendTimeoutMs,
+      COMMUNICATION_AI_SOFT_TIMEOUT_MS
+    );
+
+    const requestOptions = {
+      isCurrent,
+      timeout: timeoutMs,
+      ...(abortController ? { signal: abortController.signal } : {})
+    };
+    Promise.resolve()
+      .then(() =>
+        raceWithCommunicationRequestTimeout(
+          onRecommendTiles(request, requestOptions),
+          timeoutMs,
+          {
+            onTimeout: () => {
+              try {
+                abortController?.abort();
+              } catch (_) {
+                // Ignore abort cleanup failures on timeout.
+              }
+            }
+          }
+        )
+      )
+      .then(response => {
+        if (!isCurrent()) return;
+        const verified = filterWhitelistedTileRecommendations(
+          response,
+          candidateTiles,
+          { limit: 6 }
+        );
+        if (verified.isOfflineFallback) return;
+        setAiRecommendedState({
+          key: recommendRequestKey,
+          tiles: verified.tiles,
+          rejectedCount: verified.rejectedIds.length
+        });
+      })
+      .catch(() => {
+        // Silent instant fallback: local deterministic recommendations stay active.
+      });
+
+    return () => {
+      active = false;
+      if (recommendAbortRef.current === abortController && abortController) {
+        try {
+          abortController.abort();
+        } catch (_) {
+          // Ignore unmount abort cleanup failures.
+        }
+        recommendAbortRef.current = null;
+      }
+    };
+  }, [
+    activeBoardId,
+    aiAvailable,
+    aiRecommendTimeoutMs,
+    boards,
+    localPictogramSuggestions.tiles.length,
+    onRecommendTiles,
+    output,
+    predictionConversationContext,
+    recommendRequestKey
+  ]);
+  const pictogramSuggestions = useMemo(() => {
+    if (
+      !aiAvailable ||
+      !aiRecommendedState ||
+      aiRecommendedState.key !== recommendRequestKey ||
+      !aiRecommendedState.tiles.length
+    ) {
+      return localPictogramSuggestions;
+    }
+    const mergedTiles = mergeTileRecommendationsWithLocal(
+      { tiles: aiRecommendedState.tiles, isOfflineFallback: false },
+      localPictogramSuggestions.tiles,
+      { limit: 6 }
+    );
+    return {
+      ...localPictogramSuggestions,
+      tiles: mergedTiles
+    };
+  }, [
+    aiAvailable,
+    aiRecommendedState,
+    localPictogramSuggestions,
+    recommendRequestKey
+  ]);
   const [loopState, setLoopState] = useState(() => initialLoopStateRef.current);
   const [showPictureTools, setShowPictureTools] = useState(false);
   const [partnerSuggestion, setPartnerSuggestion] = useState(null);
@@ -2485,21 +2661,37 @@ export default function ExpressionLoopPanel({
     }
 
     const local = buildLocalExpression(output);
-    const turns = Array.isArray(conversationContext?.turns)
-      ? conversationContext.turns.slice(-2)
+    const allTurns = Array.isArray(conversationContext?.turns)
+      ? conversationContext.turns.slice(-3)
       : [];
+    const lastTwoTurns = allTurns.slice(-2);
     const recentSentences =
-      turns[turns.length - 1]?.direction === 'receive'
-        ? turns
+      lastTwoTurns[lastTwoTurns.length - 1]?.direction === 'receive'
+        ? lastTwoTurns
             .filter(turn => turn?.direction === 'receive')
             .map(turn => turn.text)
             .filter(Boolean)
         : [];
+    const authorizedTurns = allTurns
+      .filter(turn => turn && turn.recordStatus !== 'draft')
+      .map(turn => turn.text)
+      .filter(Boolean);
+    const allowClarificationContext = Boolean(clarificationContextConsent);
     let request = buildCommunicationAiSentenceRequest({
       output,
       boards,
       candidateMode: 'clarification',
-      context: { scene: conversationContext?.scene }
+      allowClarificationContext,
+      context: {
+        scene: conversationContext?.scene,
+        ...(allowClarificationContext
+          ? {
+              recentSentences: recentSentences.length
+                ? recentSentences
+                : authorizedTurns
+            }
+          : {})
+      }
     });
     if (!pendingAiRecovery) {
       const allowed = buildExpressionClarificationChoices(
@@ -2552,8 +2744,10 @@ export default function ExpressionLoopPanel({
     const currentAiRun = () => aiRunRef.current === runId && matchesIntent();
     const timeoutMs = resolveCommunicationRequestTimeout(
       aiRequestTimeoutMs,
-      DEFAULT_COMMUNICATION_AI_TIMEOUT_MS
+      COMMUNICATION_AI_SOFT_TIMEOUT_MS
     );
+    const abortController =
+      typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false;
     aiRunRef.current = runId;
     aiPendingRef.current = true;
@@ -2561,14 +2755,24 @@ export default function ExpressionLoopPanel({
     setAiNotice('');
 
     try {
+      const requestOptions = {
+        isCurrent: currentAiRun,
+        timeout: timeoutMs,
+        ...(abortController ? { signal: abortController.signal } : {}),
+        ...(allowClarificationContext
+          ? { allowClarificationContext: true }
+          : {})
+      };
       const response = await raceWithCommunicationRequestTimeout(
-        onGenerateAiSentences(request, {
-          isCurrent: currentAiRun,
-          timeout: timeoutMs
-        }),
+        onGenerateAiSentences(request, requestOptions),
         timeoutMs,
         {
           onTimeout: () => {
+            try {
+              abortController?.abort();
+            } catch (_) {
+              // Ignore abort cleanup failures on timeout.
+            }
             if (aiRunRef.current === runId) {
               timedOut = true;
               aiRunRef.current += 1;
@@ -2620,7 +2824,19 @@ export default function ExpressionLoopPanel({
         (currentAiRun() || activeForTimeout) &&
         error?.code !== 'AI_REQUEST_CONTEXT_CHANGED'
       ) {
-        setAiNotice(getAiFailureMessage(error, copy));
+        const errorCode =
+          error?.response?.data?.error?.code ||
+          error?.response?.data?.code ||
+          error?.code;
+        if (
+          errorCode === 'AI_SENTENCE_CONTEXT_INSUFFICIENT' ||
+          (errorCode !== 'AI_REQUEST_RESULT_UNKNOWN' &&
+            isCommunicationAiFallbackError(error))
+        ) {
+          showLocalCandidates(getAiFailureMessage(error, copy));
+        } else {
+          setAiNotice(getAiFailureMessage(error, copy));
+        }
         setPendingAiRecovery(
           expressionDraftService?.getCurrent()?.snapshot?.pendingAi || null
         );
@@ -3546,6 +3762,27 @@ export default function ExpressionLoopPanel({
                 )}
               </div>
             )}
+            {aiAvailable && output.length > 0 && hasClarificationChoices && (
+              <label
+                className="CommunicationSupportPanel__hint"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
+                <input
+                  type="checkbox"
+                  data-testid="clarification-ai-context-toggle"
+                  aria-label="允许本次澄清附带最近 1–3 句脱敏上文"
+                  checked={clarificationContextConsent}
+                  onChange={event => {
+                    const nextValue = Boolean(event.target.checked);
+                    setClarificationContextConsent(nextValue);
+                    if (typeof onAiClarificationContextChange === 'function') {
+                      onAiClarificationContextChange(nextValue);
+                    }
+                  }}
+                />
+                <span>附带最近 1–3 句脱敏上文辅助澄清（仅本次，不落盘）</span>
+              </label>
+            )}
             {!aiAvailable && aiUnavailableReason && (
               <p role="status">{aiUnavailableReason}</p>
             )}
@@ -4005,7 +4242,11 @@ ExpressionLoopPanel.propTypes = {
   aiContextKey: PropTypes.string,
   getAiContextKey: PropTypes.func,
   onGenerateAiSentences: PropTypes.func,
+  onRecommendTiles: PropTypes.func,
   aiRequestTimeoutMs: PropTypes.number,
+  aiRecommendTimeoutMs: PropTypes.number,
+  aiClarificationContextEnabled: PropTypes.bool,
+  onAiClarificationContextChange: PropTypes.func,
   candidateFeedbackSyncAvailable: PropTypes.bool,
   expressionDraftService: PropTypes.object,
   allowLegacyOutput: PropTypes.bool,
@@ -4039,7 +4280,11 @@ ExpressionLoopPanel.defaultProps = {
   aiAvailable: false,
   aiUnavailableReason: '',
   onGenerateAiSentences: null,
-  aiRequestTimeoutMs: DEFAULT_COMMUNICATION_AI_TIMEOUT_MS,
+  onRecommendTiles: null,
+  aiRequestTimeoutMs: undefined,
+  aiRecommendTimeoutMs: COMMUNICATION_AI_SOFT_TIMEOUT_MS,
+  aiClarificationContextEnabled: false,
+  onAiClarificationContextChange: null,
   onUseSavedPhrase: () => {},
   onShareExpression: null,
   onSaveCandidateFeedbackDraft: () => null,

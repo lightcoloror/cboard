@@ -1,11 +1,17 @@
 import {
+  COMMUNICATION_AI_SOFT_TIMEOUT_MS,
   MAX_COMMUNICATION_AI_LABELS,
   MAX_COMMUNICATION_AI_VOCABULARY,
   applyCommunicationAiResegmentation,
   applyCommunicationAiSentenceResponse,
   applyOnlineExpressionClarifications,
+  buildCommunicationAiRecommendTilesRequest,
   buildCommunicationAiResegmentRequest,
-  buildCommunicationAiSentenceRequest
+  buildCommunicationAiSentenceRequest,
+  filterWhitelistedTileRecommendations,
+  isCommunicationAiFallbackError,
+  mergeTileRecommendationsWithLocal,
+  sanitizeClarificationContextSentence
 } from './communicationAi';
 import { expressionProposal } from './confirmationEvidence';
 import {
@@ -450,5 +456,168 @@ describe('communicationAi contract', () => {
         boards: []
       }).text
     ).toHaveLength(121);
+  });
+
+  test('phase 1: defines 1.5s soft timeout and classifies fallback errors accurately', () => {
+    expect(COMMUNICATION_AI_SOFT_TIMEOUT_MS).toBe(1500);
+    expect(
+      isCommunicationAiFallbackError({ code: 'AI_REQUEST_TIMEOUT', isTimeout: true })
+    ).toBe(true);
+    expect(isCommunicationAiFallbackError({ name: 'AbortError' })).toBe(true);
+    expect(isCommunicationAiFallbackError({ code: 'ERR_CANCELED' })).toBe(true);
+    expect(isCommunicationAiFallbackError({ response: { status: 503 } })).toBe(
+      true
+    );
+    expect(isCommunicationAiFallbackError({ code: 'ERR_NETWORK' })).toBe(true);
+    expect(isCommunicationAiFallbackError({ response: { status: 422 } })).toBe(
+      false
+    );
+    expect(isCommunicationAiFallbackError({ response: { status: 429 } })).toBe(
+      false
+    );
+  });
+
+  test('phase 2: passes bounded anonymized 1-3 recent sentences only when explicitly authorized', () => {
+    const boards = [
+      {
+        id: 'people',
+        tiles: [
+          {
+            id: 'p-1',
+            label: '合成林安',
+            communicationCategory: 'people',
+            personId: 'person-1'
+          },
+          {
+            id: 'p-2',
+            label: '虚构乙澈',
+            communicationCategory: 'people',
+            personId: 'person-2'
+          }
+        ]
+      }
+    ];
+    const output = [
+      {
+        id: 'p-1',
+        label: '合成林安',
+        communicationCategory: 'people',
+        personId: 'person-1'
+      },
+      { id: 'water', label: '水' }
+    ];
+    const context = {
+      scene: 'hospital',
+      turns: [
+        { direction: 'receive', text: '旧第一句会被截断。' },
+        { direction: 'receive', text: '合成林安在病房302床吗？电话13800138000' },
+        { direction: 'express', text: '草稿不得外发', recordStatus: 'draft' },
+        { direction: 'receive', text: '虚构乙澈说门牌Q777，邮箱a@b.com。' },
+        { direction: 'receive', text: '你要我把水递给你吗？' }
+      ],
+      candidateFeedback: [{ sentence: '敏感反馈', feedback: 'down' }]
+    };
+
+    const blocked = buildCommunicationAiSentenceRequest({
+      output,
+      boards,
+      candidateMode: 'clarification',
+      context
+    });
+    expect(blocked.context.recentSentences).toEqual([]);
+    expect(blocked.context.candidateFeedback).toEqual([]);
+
+    const authorized = buildCommunicationAiSentenceRequest({
+      output,
+      boards,
+      candidateMode: 'clarification',
+      allowClarificationContext: true,
+      context
+    });
+    expect(authorized.context.recentSentences).toHaveLength(3);
+    expect(authorized.context.recentSentences[0]).toContain('⟦P1⟧');
+    expect(authorized.context.recentSentences[0]).not.toContain('合成林安');
+    expect(authorized.context.recentSentences[0]).not.toContain('13800138000');
+    expect(authorized.context.recentSentences[0]).not.toContain('302床');
+    expect(authorized.context.recentSentences[1]).toContain('某人');
+    expect(authorized.context.recentSentences[1]).not.toContain('虚构乙澈');
+    expect(authorized.context.recentSentences[1]).not.toContain('Q777');
+    expect(authorized.context.recentSentences[1]).not.toContain('a@b.com');
+    expect(authorized.context.recentSentences[2]).toBe('你要我把水递给你吗？');
+    expect(authorized.context.candidateFeedback).toEqual([]);
+    expect(JSON.stringify(authorized)).not.toMatch(
+      /合成林安|虚构乙澈|13800138000|302床|Q777|a@b\.com|草稿不得外发|敏感反馈/
+    );
+    expect(
+      Array.from(sanitizeClarificationContextSentence('字'.repeat(150))).length
+    ).toBe(80);
+  });
+
+  test('phase 3: builds whitelisted recommend-tiles payload and drops hallucinated IDs', () => {
+    const boards = [
+      {
+        id: 'home',
+        tiles: [
+          { id: 'me', label: '我', image: '/me.png' },
+          { id: 'drink', label: '喝', image: '/drink.png' },
+          { id: 'water', label: '水', image: '/water.png' },
+          { id: 'nav', label: '更多', loadBoardId: 'more' },
+          {
+            id: 'private-p',
+            label: '合成林安',
+            personId: 'secret-1',
+            communicationCategory: 'people',
+            image: 'private://p.png'
+          }
+        ]
+      }
+    ];
+    const req = buildCommunicationAiRecommendTilesRequest({
+      output: [
+        { id: 'me', label: '我' },
+        {
+          id: 'private-p',
+          label: '合成林安',
+          personId: 'secret-1',
+          communicationCategory: 'people'
+        }
+      ],
+      boards,
+      activeBoardId: 'home',
+      context: { scene: 'home' },
+      limit: 6
+    });
+    expect(req.selectedLabels).toEqual(['我', '⟦P1⟧']);
+    expect(req.candidates.map(c => c.id)).toEqual(['drink', 'water']);
+    expect(JSON.stringify(req)).not.toMatch(/合成林安|secret-1|private:\/\/p\.png|\/water\.png/);
+
+    const localTiles = [
+      { id: 'drink', label: '喝', image: '/drink.png' },
+      { id: 'water', label: '水', image: '/water.png' }
+    ];
+    const filtered = filterWhitelistedTileRecommendations(
+      {
+        tileIds: ['hallucinated-999', 'water', 'water', 'drink', 123],
+        provider: 'fast-slm'
+      },
+      localTiles,
+      { limit: 6 }
+    );
+    expect(filtered.isOfflineFallback).toBe(false);
+    expect(filtered.tiles.map(t => t.id)).toEqual(['water', 'drink']);
+    expect(filtered.rejectedIds).toEqual(['hallucinated-999', '123']);
+    expect(filtered.tiles[0]).toBe(localTiles[1]);
+
+    const allHallucinated = filterWhitelistedTileRecommendations(
+      { tileIds: ['ghost-1', 'ghost-2'] },
+      localTiles
+    );
+    expect(allHallucinated.isOfflineFallback).toBe(true);
+    expect(allHallucinated.tiles).toEqual([]);
+    expect(
+      mergeTileRecommendationsWithLocal(allHallucinated, localTiles).map(
+        t => t.id
+      )
+    ).toEqual(['drink', 'water']);
   });
 });
