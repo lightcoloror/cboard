@@ -19,6 +19,7 @@ import {
   attachExternalInputLifecycle,
   handleDialogInput
 } from '../externalInputGuard';
+import { useScreenWakeLock } from '../../../common/communicationSupport/screenWakeLock';
 
 export const EMERGENCY_PAIN_BODY_PARTS = Object.freeze([
   Object.freeze({ id: 'head', label: '头', image: '/symbols/mulberry/head.svg' }),
@@ -76,6 +77,7 @@ export default function EmergencyCommunicationDialog({
   const [painDetailOpen, setPainDetailOpen] = useState(false);
   const [painPartId, setPainPartId] = useState(null);
   const [painScore, setPainScore] = useState(null);
+  useScreenWakeLock(Boolean(open));
   const speechRun = useRef(0);
   const phrases = getEmergencyCommunicationPhrases(customSlot);
   const selectedPainPart =

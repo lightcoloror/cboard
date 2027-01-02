@@ -62,6 +62,10 @@ import { isLogged, isUnauthEditModalDismissed } from '../App/App.selectors';
 import { showPremiumRequired } from '../../providers/SubscriptionProvider/SubscriptionProvider.actions';
 import { isSubscriptionRequired } from '../../providers/SubscriptionProvider/SubscriptionProvider.selectors';
 import UnauthenticatedEditModal from '../LoggedInFeature/UnauthenticatedEditModal';
+import {
+  dismissUndoSnackbar,
+  showUndoSnackbar
+} from '../../common/communicationSupport/undoSnackbarBus';
 import messages from './Board.messages';
 import Board from './Board.component';
 import API from '../../api';
@@ -428,6 +432,10 @@ export class BoardContainer extends Component {
   componentDidUpdate(prevProps) {
     const { board } = this.props;
     if (this.nativeSaveContextKey(prevProps) !== this.nativeSaveContextKey()) {
+      if (this.tileDeleteUndoId) {
+        dismissUndoSnackbar(this.tileDeleteUndoId, { expire: false });
+        this.tileDeleteUndoId = null;
+      }
       this.nativeSelectionRevision += 1;
       if (this.state.tileEditorOpen) this.nativeEditorRevision += 1;
       this.nativeEditorBaseline = null;
@@ -458,6 +466,10 @@ export class BoardContainer extends Component {
   }
 
   componentWillUnmount() {
+    if (this.tileDeleteUndoId) {
+      dismissUndoSnackbar(this.tileDeleteUndoId, { expire: false });
+      this.tileDeleteUndoId = null;
+    }
     this.incomingBoardAction = null;
     if (
       this.nativeCloudRequestId &&
@@ -1084,10 +1096,32 @@ export class BoardContainer extends Component {
       }
       if (kind === 'delete') this.toggleSelectMode();
       if (kind === 'edit') this.nativeEditorSavedRevision = revision;
-      if (kind === 'delete')
+      if (kind === 'delete') {
         this.props.showNotification(
           this.props.intl.formatMessage(messages.tilesDeleted)
         );
+        const expectedBefore = operation.changes[0]?.expectedBoard;
+        if (expectedBefore) {
+          const boardBefore = JSON.parse(JSON.stringify(expectedBefore));
+          const galleryUndoOpId = operation.changes[0]?.galleryUndoOperationId;
+          const removedCount = Array.isArray(payload) ? payload.length : 1;
+          const undoLogged = operation.logged;
+          this.tileDeleteUndoId = showUndoSnackbar({
+            message:
+              removedCount > 1
+                ? `已删除 ${removedCount} 张图卡`
+                : '已删除图卡',
+            onUndo: () =>
+              this.handleUndoDeletedTiles({
+                boardBefore,
+                boardId: boardBefore.id,
+                galleryUndoOpId,
+                context,
+                logged: undoLogged
+              })
+          });
+        }
+      }
       if (kind === 'add' && payload.type === 'board' && !operation.logged) {
         // Let the editor consume success before navigation changes its scope.
         setTimeout(() => {
@@ -1116,6 +1150,52 @@ export class BoardContainer extends Component {
     };
     pending.then(clearPending, clearPending);
     return pending;
+  };
+
+  handleUndoDeletedTiles = async ({
+    boardBefore,
+    boardId,
+    galleryUndoOpId,
+    context,
+    logged
+  }) => {
+    this.tileDeleteUndoId = null;
+    if (this.nativeSaveDisposed || this.nativeSaveContextKey() !== context) {
+      return false;
+    }
+    try {
+      const undoService =
+        typeof this.props.getGalleryTileUndo === 'function'
+          ? this.props.getGalleryTileUndo()
+          : null;
+      if (
+        galleryUndoOpId &&
+        undoService &&
+        typeof undoService.undo === 'function'
+      ) {
+        const result = await undoService.undo(galleryUndoOpId);
+        if (logged && result?.board && typeof this.props.upsertApiBoard === 'function') {
+          Promise.resolve(this.props.upsertApiBoard(result.board)).catch(() => {});
+        }
+        return true;
+      }
+      const currentBoard =
+        (this.props.boards || []).find(item => item.id === boardId) ||
+        this.props.board;
+      if (typeof this.props.saveVerifiedBoards === 'function' && currentBoard) {
+        await this.props.saveVerifiedBoards([
+          { board: boardBefore, expectedBoard: currentBoard }
+        ]);
+      } else if (typeof this.props.updateBoard === 'function') {
+        this.props.updateBoard(boardBefore);
+      }
+      if (logged && typeof this.props.upsertApiBoard === 'function') {
+        Promise.resolve(this.props.upsertApiBoard(boardBefore)).catch(() => {});
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   };
 
   handleEditTileEditorSubmit = (tiles, options) =>

@@ -28,6 +28,7 @@ import {
   loadExternalSharePrivateMediaPolicy
 } from '../../../common/communicationSupport/externalSharePrivateMediaPolicy';
 import { usePictureSwipe, usePortraitViewport } from '../fullscreenPictureNavigation';
+import { useScreenWakeLock } from '../../../common/communicationSupport/screenWakeLock';
 import { attachExternalInputLifecycle, handleDialogInput } from '../externalInputGuard';
 import { getBoardDialogTransitionDuration } from '../BoardMotionDialog';
 import FullScreenDialog, {
@@ -221,6 +222,7 @@ export default function ReceiverDisplay({
   const swipeHandlers = usePictureSwipe(open && displayMode === 'single', offset =>
     stepPicture(flipped ? -offset : offset)
   );
+  useScreenWakeLock(Boolean(open));
   const activeSpotlightGroup =
     !repairMode &&
     showSequence &&

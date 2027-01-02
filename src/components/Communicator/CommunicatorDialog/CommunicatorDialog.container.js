@@ -14,7 +14,7 @@ import {
   upsertApiCommunicator,
   pushCommunicator
 } from '../Communicator.actions';
-import { deleteBoard, deleteApiBoard } from '../../Board/Board.actions';
+import { deleteBoard, deleteApiBoard, restoreBoard } from '../../Board/Board.actions';
 import { showNotification } from '../../Notifications/Notifications.actions';
 import { getVisibleBoards } from '../../Board/Board.selectors';
 import {
@@ -28,6 +28,7 @@ import {
 import { disableTour } from '../../App/App.actions';
 import messages from './CommunicatorDialog.messages';
 import { resolveCommunicationBoardName } from '../../../common/communicationSupport/resolvers';
+import { showUndoSnackbar } from '../../../common/communicationSupport/undoSnackbarBus';
 
 const BOARDS_PAGE_LIMIT = 10;
 const INITIAL_STATE = {
@@ -84,7 +85,12 @@ export class CommunicatorDialogContainer extends React.Component {
     };
   }
 
+  componentDidMount() {
+    this._isMounted = true;
+  }
+
   componentWillUnmount() {
+    this._isMounted = false;
     clearTimeout(this.searchTimeout);
   }
 
@@ -514,20 +520,24 @@ export class CommunicatorDialogContainer extends React.Component {
     const {
       showNotification,
       deleteBoard,
+      restoreBoard,
+      createBoard,
       communicators,
       deleteApiBoard,
       userData,
       intl,
       pushCommunicator
     } = this.props;
+    const boardSnapshot = JSON.parse(JSON.stringify(board));
+    const affectedCommunicators = communicators
+      .filter(comm => Array.isArray(comm.boards) && comm.boards.includes(board.id))
+      .map(comm => JSON.parse(JSON.stringify(comm)));
+    const previousBoards = this.state.boards.slice();
+    const previousIndex = previousBoards.findIndex(b => b.id === board.id);
+    const isLoggedIn = Boolean(userData && 'name' in userData && 'email' in userData);
+
     deleteBoard(board.id);
 
-    // Loggedin user?
-    if ('name' in userData && 'email' in userData) {
-      try {
-        await deleteApiBoard(board.id);
-      } catch (err) {}
-    }
     for await (const comm of communicators) {
       if (comm.boards.includes(board.id)) {
         const filteredCommunicator = {
@@ -543,13 +553,49 @@ export class CommunicatorDialogContainer extends React.Component {
       }
     }
 
-    const sBoards = this.state.boards;
-    const index = sBoards.findIndex(b => board.id === b.id);
-    sBoards.splice(index, 1);
+    const nextBoards = previousBoards.filter(b => b.id !== board.id);
     this.setState({
-      boards: sBoards
+      boards: nextBoards
     });
     showNotification(intl.formatMessage(messages.boardDeleted));
+
+    showUndoSnackbar({
+      message: boardSnapshot.name
+        ? `已删除图板「${boardSnapshot.name}」`
+        : '已删除图板',
+      onUndo: async () => {
+        if (typeof restoreBoard === 'function') {
+          restoreBoard(boardSnapshot);
+        } else if (typeof createBoard === 'function') {
+          createBoard(boardSnapshot);
+        }
+        for (const comm of affectedCommunicators) {
+          try {
+            await pushCommunicator(comm);
+          } catch (err) {
+            console.error('Error restoring communicator', err);
+          }
+        }
+        if (this._isMounted) {
+          this.setState(prevState => {
+            if (prevState.boards.some(b => b.id === boardSnapshot.id)) {
+              return null;
+            }
+            const restoredBoards = prevState.boards.slice();
+            const insertAt =
+              previousIndex >= 0
+                ? Math.min(previousIndex, restoredBoards.length)
+                : restoredBoards.length;
+            restoredBoards.splice(insertAt, 0, boardSnapshot);
+            return { boards: restoredBoards };
+          });
+        }
+      },
+      onExpire: () => {
+        if (!isLoggedIn) return;
+        Promise.resolve(deleteApiBoard(boardSnapshot.id)).catch(() => {});
+      }
+    });
   }
 
   async updateMyBoard(board) {
@@ -645,6 +691,7 @@ const mapDispatchToProps = {
   replaceBoard,
   showNotification,
   deleteBoard,
+  restoreBoard,
   deleteApiBoard,
   deleteBoardCommunicator,
   createBoard,

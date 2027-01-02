@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 export function isScreenWakeLockSupported(
   nav = typeof window !== 'undefined' ? window.navigator : undefined
 ) {
@@ -251,4 +253,27 @@ export function createScreenWakeLockController({
     dispose,
     getState
   };
+}
+
+export function useScreenWakeLock(active, options) {
+  const controllerRef = useRef(null);
+
+  useEffect(() => {
+    const controller = createScreenWakeLockController(options);
+    controllerRef.current = controller;
+    return () => {
+      controller.dispose();
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+      }
+    };
+    // Controller lifecycle is bound to component mount/unmount; active changes sync below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (controllerRef.current) {
+      controllerRef.current.sync(Boolean(active));
+    }
+  }, [active]);
 }

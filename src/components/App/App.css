@@ -149,3 +149,104 @@
 .Cboard__FontSize__ExtraLarge {
   font-size: 137.5%;
 }
+
+.App__networkBanner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  border-bottom: 1px solid transparent;
+  box-sizing: border-box;
+}
+
+.App__networkBanner--offline {
+  background: #fef3c7;
+  color: #78350f;
+  border-bottom-color: #f59e0b;
+}
+
+.App__networkBanner--weak {
+  background: #eff6ff;
+  color: #1e3a8a;
+  border-bottom-color: #93c5fd;
+}
+
+.App__networkBanner--syncing {
+  background: #ecfdf5;
+  color: #065f46;
+  border-bottom-color: #6ee7b7;
+}
+
+.is-dark .App__networkBanner--offline {
+  background: #451a03;
+  color: #fde68a;
+  border-bottom-color: #b45309;
+}
+
+.is-dark .App__networkBanner--weak {
+  background: #172554;
+  color: #bfdbfe;
+  border-bottom-color: #3b82f6;
+}
+
+.is-dark .App__networkBanner--syncing {
+  background: #064e3b;
+  color: #a7f3d0;
+  border-bottom-color: #10b981;
+}
+
+.App__networkBannerDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: currentColor;
+}
+
+.App__undoSnackbar {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px 8px 16px;
+  border-radius: 12px;
+  background: #101c2d;
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(16, 28, 45, 0.28);
+  font-size: 14px;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.App__undoSnackbarText {
+  overflow-wrap: anywhere;
+}
+
+.App__undoSnackbarBtn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 14px;
+  border: 1px solid #ffda6f;
+  border-radius: 8px;
+  background: #ffda6f;
+  color: #101c2d;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.App__undoSnackbarBtn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}

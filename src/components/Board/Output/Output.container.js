@@ -22,6 +22,10 @@ import {
 } from '../../../common/communicationSupport/shareExpressionPhrase';
 import { dedupeOverlappingLabelPrefixes } from '../../../common/communicationSupport/phraseSuggestions';
 import { subscribeSpeechInterruption } from '../../../providers/SpeechProvider/speechInterruption';
+import {
+  dismissUndoSnackbar,
+  showUndoSnackbar
+} from '../../../common/communicationSupport/undoSnackbarBus';
 import messages from '../Board.messages';
 import {
   hasOpenDialog,
@@ -194,6 +198,15 @@ export class OutputContainer extends Component {
   }
   componentDidUpdate(previousProps) {
     if (
+      this.undoSnackbarId &&
+      (this.state.undoHistory.length === 0 ||
+        previousProps.outputScope !== this.props.outputScope ||
+        !equals(this.props.output, this.state.undoTarget))
+    ) {
+      dismissUndoSnackbar(this.undoSnackbarId, { expire: false });
+      this.undoSnackbarId = null;
+    }
+    if (
       this.playbackActive &&
       (previousProps.outputScope !== this.props.outputScope ||
         previousProps.isLiveMode !== this.props.isLiveMode ||
@@ -205,6 +218,10 @@ export class OutputContainer extends Component {
   }
   componentWillUnmount() {
     this.isMountedFlag = false;
+    if (this.undoSnackbarId) {
+      dismissUndoSnackbar(this.undoSnackbarId, { expire: false });
+      this.undoSnackbarId = null;
+    }
     if (this.unsubscribeSpeech) this.unsubscribeSpeech();
     if (this.playbackActive) this.stopPlayback();
     if (typeof window !== 'undefined' && window.removeEventListener) {
@@ -230,6 +247,10 @@ export class OutputContainer extends Component {
     )
       return;
     this.applyDeletion(isLiveMode ? [this.createEmptyLiveTile()] : []);
+    this.undoSnackbarId = showUndoSnackbar({
+      message: '已清空沟通句条',
+      onUndo: () => this.handleUndoDelete()
+    });
   }
 
   popOutput() {
@@ -283,6 +304,10 @@ export class OutputContainer extends Component {
   }
 
   handleUndoDelete = () => {
+    if (this.undoSnackbarId) {
+      dismissUndoSnackbar(this.undoSnackbarId, { expire: false });
+      this.undoSnackbarId = null;
+    }
     const { undoHistory, undoTarget, outputScope } = this.state;
     if (
       !undoHistory.length ||

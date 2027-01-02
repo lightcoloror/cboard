@@ -16,6 +16,7 @@ import {
   CREATE_BOARD,
   UPDATE_BOARD,
   DELETE_BOARD,
+  RESTORE_BOARD,
   CREATE_TILE,
   DELETE_TILES,
   EDIT_TILES,
@@ -376,6 +377,26 @@ function boardReducer(state = initialState, action) {
         navHistory: state.navHistory.filter(
           id => !boardIdsToDelete.includes(id)
         )
+      };
+    }
+    case RESTORE_BOARD: {
+      const boardData = action.boardData;
+      if (!boardData || !boardData.id) return state;
+      const existingIndex = state.boards.findIndex(b => b.id === boardData.id);
+      const nextBoards =
+        existingIndex >= 0
+          ? state.boards.map((b, idx) => (idx === existingIndex ? boardData : b))
+          : [...state.boards, boardData];
+      const nextMeta = { ...(state.syncMeta[boardData.id] || {}) };
+      delete nextMeta.isDeleted;
+      nextMeta.status = SYNC_STATUS.PENDING;
+      return {
+        ...state,
+        boards: nextBoards,
+        syncMeta: {
+          ...state.syncMeta,
+          [boardData.id]: nextMeta
+        }
       };
     }
 

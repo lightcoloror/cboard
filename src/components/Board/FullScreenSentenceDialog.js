@@ -10,6 +10,7 @@ import { candidatePicturePreview } from './CommunicationSupport/candidatePicture
 import { segmentTextIntoShortPhrases } from '../../common/communicationSupport/communicationMethodPreferences';
 
 import { usePictureSwipe, usePortraitViewport } from './fullscreenPictureNavigation';
+import { useScreenWakeLock } from '../../common/communicationSupport/screenWakeLock';
 
 function CardVisual({ item, big }) {
   return <PatientPictogram image={item?.image} label={item?.label} kind={item?.kind}
@@ -45,6 +46,7 @@ export default function FullScreenSentenceDialog({
   const [index, setIndex] = useState(0);
   const portrait = usePortraitViewport(open && !suspended);
   const swipeHandlers = usePictureSwipe(open && !suspended && mode !== 'candidate' && paged, stepCard);
+  useScreenWakeLock(Boolean(open && !suspended));
 
   useEffect(() => {
     if (open) {

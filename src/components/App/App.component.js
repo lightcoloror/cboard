@@ -12,7 +12,10 @@ import BoardContainer from '../Board';
 import { ListenNumbersProvider } from '../ListenNumbers/ListenNumbersContext';
 import PremiumRequiredModal from '../PremiumFeature/PremiumRequiredModal';
 import OfflineNotificationModal from '../OfflineNotification';
+import OfflineStatusBanner from '../OfflineNotification/OfflineStatusBanner.component';
 import Notifications from '../Notifications';
+import UndoSnackbar from '../Notifications/UndoSnackbar.component';
+import ClientErrorTelemetryMount from './ClientErrorTelemetryMount';
 import NotFound from '../NotFound';
 import CareHome from '../Care/CareHome';
 import './App.css';
@@ -102,7 +105,9 @@ export class App extends Component {
           <html lang={lang} dir={dir} />
         </Helmet>
 
+        <ClientErrorTelemetryMount />
         <Notifications />
+        <UndoSnackbar />
         {demoMode && (
           <div className="App__demoBanner" role="status">
             <strong>演示模式</strong>
@@ -110,6 +115,7 @@ export class App extends Component {
             <a href="/">了解完整版</a>
           </div>
         )}
+        <OfflineStatusBanner demoMode={demoMode} />
         <div className="App__content">
           <ListenNumbersProvider>
             <Switch>

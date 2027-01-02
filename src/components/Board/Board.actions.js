@@ -12,6 +12,7 @@ import {
   PREVIOUS_BOARD,
   TO_ROOT_BOARD,
   DELETE_BOARD,
+  RESTORE_BOARD,
   CREATE_BOARD,
   UPDATE_BOARD,
   CREATE_TILE,
@@ -385,6 +386,13 @@ export function deleteBoard(boardId) {
   return {
     type: DELETE_BOARD,
     boardId
+  };
+}
+
+export function restoreBoard(boardData) {
+  return {
+    type: RESTORE_BOARD,
+    boardData
   };
 }
 

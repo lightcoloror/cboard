@@ -4092,7 +4092,7 @@ export class Board extends Component {
             )}
           </React.Suspense>
           {!isReceiveMode && !showAudioNotice && !simpleBar && !guideStage && <WeChatBanner compact />}
-          {(this.state.offline || this.props.offlineVoiceAlert) && !showAudioNotice && (
+          {this.props.offlineVoiceAlert && !this.state.offline && !showAudioNotice && (
             <div className="Board__offlineHint" role="status">
               已离线，未缓存的语音可能无法播放。听不到时请给对方看大字。
             </div>

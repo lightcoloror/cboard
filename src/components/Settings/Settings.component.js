@@ -5,6 +5,7 @@ import ReadingPreferences from './ReadingPreferences';
 import { DeviceSettings } from '../Board/BoardAccessibilitySettings';
 import { updateCommunicationMethodPreferences } from '../../common/communicationSupport/localData';
 import ReleaseChannelSettings from './Tuyujia/ReleaseChannel.component';
+import ClientDiagnosticsSettings from './ClientDiagnosticsSettings.component';
 import SettingsPreview from './SettingsPreview';
 import React, { PureComponent } from 'react';
 import { legacyServicesEnabled } from '../../legacyServices';
@@ -783,7 +784,12 @@ export class Settings extends PureComponent {
                           if (switchedProfile) updateCommunicationMethodPreferences({inputMode:'direct'});
                         }
                       }} />}
-                    {id === 'settings.system' && <ReleaseChannelSettings embedded history={this.props.history} />}
+                    {id === 'settings.system' && (
+                      <>
+                        <ReleaseChannelSettings embedded history={this.props.history} />
+                        <ClientDiagnosticsSettings />
+                      </>
+                    )}
                     {id === 'settings.family' && <EmergencyCustomSlotSettings />}
                     {id === 'settings.boards' && (
                       <StorageProtection onBackup={() => this.navigateWithBoardAction('management:device-data')} />

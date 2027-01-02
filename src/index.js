@@ -28,10 +28,12 @@ import { clearReleaseRefreshParam } from './components/Settings/Tuyujia/releaseC
 
 import ErrorBoundary from './ErrorBoundary';
 import StartupLoading from './StartupLoading';
+import { installGlobalErrorListeners } from './common/communicationSupport/clientErrorTelemetry';
 
 import { configureBrowserLocalWipe, isBrowserLocalWipePage } from './common/communicationSupport/browserLocalDeviceData';
 
 function startApplication() {
+  installGlobalErrorListeners();
   clearReleaseRefreshParam();
 
   const demoMode = isDemoMode();
