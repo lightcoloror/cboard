@@ -925,6 +925,8 @@
 }
 .Board__toast.MuiSnackbarContent-root {
   flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   min-width: 0;
   width: min(calc(100% - 24px), 560px);
   box-sizing: border-box;
@@ -942,6 +944,54 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+}
+.Board__toast .MuiSnackbarContent-action {
+  padding: 0;
+  margin: 0;
+  pointer-events: auto;
+}
+.Board__toastActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.Board__toastUpdateBtn.MuiButton-root {
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f4c46;
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+.Board__toastUpdateBtn.MuiButton-root:hover {
+  background: #e6f4f2;
+  box-shadow: none;
+}
+.Board__toastUpdateBtn.MuiButton-root.Mui-disabled {
+  background: rgba(255, 255, 255, 0.55);
+  color: #0f4c46;
+}
+.Board__toastDismissBtn.MuiButton-root {
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.Board__toastDismissBtn.MuiButton-root:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .Board__speechNotice {

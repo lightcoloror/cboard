@@ -920,7 +920,8 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       expect(wrapper.instance().props.output).toBe(output);
       expect(wrapper.find(BoardMenuDrawer).prop('open')).toBe(false);
       expect(wrapper.find(DraftRecoveryModal).prop('open')).toBe(false);
-      expect(wrapper.state('toastMessage')).toContain('有新版本');
+      expect(wrapper.state('toastMessage')).toBe('发现新版本');
+      expect(wrapper.state('toastIsUpdate')).toBe(true);
       expect(apply).not.toHaveBeenCalled();
 
       wrapper.find('#btnBoardMenu').simulate('click');
@@ -995,7 +996,7 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
     try {
       wrapper.instance().markUpdate();
       wrapper.instance().showToast('操作');
-      expect(wrapper.state('toastMessage')).toContain('有新版本');
+      expect(wrapper.state('toastMessage')).toBe('发现新版本');
       const toast = wrapper.find(require('@material-ui/core/Snackbar').default).first();
       expect(toast.prop('autoHideDuration')).toBe(6000);
       expect(toast.prop('transitionDuration').exit).toBe(280);
@@ -1004,10 +1005,86 @@ describe('Batch 13A Patient Expression IME 4-Zone 5-Key Architecture', () => {
       expect(wrapper.state('toastMessage')).toBeTruthy();
       toast.prop('onExited')();
       expect(wrapper.state('toastMessage')).toBe('');
+      expect(wrapper.state('toastIsUpdate')).toBe(false);
       expect(wrapper.state('hasWaitingUpdate')).toBe(true);
     } finally {
       wrapper.unmount();
       jest.useRealTimers();
+    }
+  });
+
+  test('update toast lets users trigger SW update directly with draft save or dismiss without reloading', async () => {
+    const Snackbar = require('@material-ui/core/Snackbar').default;
+    const output = [{ id: 't1', label: '要水', image: '/water.svg' }];
+    const origLocation = window.location;
+    let passedReloadPage;
+    let finishUpdate;
+    const updateDone = new Promise(resolve => {
+      finishUpdate = resolve;
+    });
+    const apply = jest
+      .spyOn(serviceWorker, 'checkForServiceWorkerUpdate')
+      .mockImplementation(async ({ beforeActivate, onSwitching, reloadPage }) => {
+        passedReloadPage = reloadPage;
+        await beforeActivate();
+        onSwitching();
+        finishUpdate();
+        return { status: 'switching' };
+      });
+    const wrapper = shallow(
+      <Board
+        intl={intlMock}
+        output={output}
+        initialCoreMode="express"
+        board={{ id: 'root', name: '默认图库', tiles: [] }}
+      />
+    );
+    const saveDraftSpy = jest.spyOn(wrapper.instance(), 'persistActiveExpressionDraft');
+    try {
+      wrapper.instance().markUpdate();
+      expect(wrapper.find(BoardMenuDrawer).prop('open')).toBe(false);
+      const getActions = () =>
+        shallow(<div>{wrapper.find(Snackbar).first().prop('action')}</div>);
+
+      // Dismiss ("稍后") closes toast without calling SW update or clearing hasWaitingUpdate
+      const dismissBtn = getActions().find('.Board__toastDismissBtn');
+      expect(dismissBtn.text()).toBe('稍后');
+      dismissBtn.simulate('click');
+      expect(wrapper.state('toastOpen')).toBe(false);
+      expect(wrapper.state('hasWaitingUpdate')).toBe(true);
+      expect(apply).not.toHaveBeenCalled();
+
+      // Re-open toast and click "立即更新"
+      wrapper.instance().showUpdateToast();
+      expect(wrapper.state('toastOpen')).toBe(true);
+      expect(wrapper.state('toastMessage')).toBe('发现新版本');
+      const updateBtn = getActions().find('.Board__toastUpdateBtn');
+      expect(updateBtn.text()).toBe('立即更新');
+
+      updateBtn.simulate('click');
+      await updateDone;
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(apply).toHaveBeenCalledTimes(1);
+      expect(saveDraftSpy).toHaveBeenCalledWith(output, true);
+      expect(typeof passedReloadPage).toBe('function');
+      expect(wrapper.state('updateStatus')).toBe('switching');
+      expect(wrapper.state('hasWaitingUpdate')).toBe(false);
+      expect(wrapper.find(Snackbar).first().prop('autoHideDuration')).toBeNull();
+
+      // Verify CSS allows clicking actions and prevents overflow/clipping
+      const css = require('fs').readFileSync(
+        require('path').join(__dirname, '../Board.css'),
+        'utf8'
+      );
+      expect(css).toMatch(/\.Board__toast\s+\.MuiSnackbarContent-action\s*\{[^}]*pointer-events:\s*auto/);
+      expect(css).toMatch(/\.Board__toast\.MuiSnackbarContent-root\s*\{[^}]*flex-wrap:\s*wrap/);
+      expect(css).toMatch(/\.Board__toastUpdateBtn\.MuiButton-root\s*\{[^}]*white-space:\s*nowrap/);
+    } finally {
+      void origLocation;
+      saveDraftSpy.mockRestore();
+      apply.mockRestore();
+      wrapper.unmount();
     }
   });
 

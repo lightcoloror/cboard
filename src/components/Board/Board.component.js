@@ -1,7 +1,12 @@
 import Snackbar from '@material-ui/core/Snackbar';
 import Fade from '@material-ui/core/Fade';
 import { prefersReducedMotion } from './BoardMotionDialog';
-import { fetchReleaseManifest, resolveReleaseChannel, isReleaseUpdateAvailable } from '../Settings/Tuyujia/releaseChannel';
+import {
+  fetchReleaseManifest,
+  resolveReleaseChannel,
+  isReleaseUpdateAvailable,
+  UPDATE_STATUS_MESSAGES
+} from '../Settings/Tuyujia/releaseChannel';
 import { reserveNotice, NOTICE_MS, EXIT_MS } from '../Notifications/noticeSlot';
 import { commitPreferences, mergeCboardPreferences } from './CommunicationSupport/nativePreferences';
 import { boardPreferenceStorage, boardSessionStorage } from '../../demoMode';
@@ -491,6 +496,7 @@ export class Board extends Component {
       toastOpen: false,
       toastMessage: '',
       toastKind: 'check',
+      toastIsUpdate: false,
       savedPhrases: [],
       remotePreparedState: normalizeRemotePreparedBoardsState(null),
       preferences,
@@ -662,7 +668,7 @@ export class Board extends Component {
       }
       if (!this.state.draftModalOpen && this.deferVersionNotice) {
         this.deferVersionNotice = false;
-        this.showToast('有新版本，可在全部设置中更新', 'info', 2);
+        this.showUpdateToast();
       }
     }
     if (
@@ -1110,8 +1116,21 @@ export class Board extends Component {
         } catch (_) {}
       }
       if (this.state.draftModalOpen) this.deferVersionNotice = true;
-      else this.showToast('有新版本，可在全部设置中更新', 'info', 2);
+      else this.showUpdateToast();
     });
+  };
+
+  showUpdateToast = () => {
+    if (this.state.draftModalOpen || this.toastPriority > 2) return;
+    this.toastPriority = 2;
+    reserveNotice(this, true);
+    this.setState(state => ({
+      toastKey: state.toastKey + 1,
+      toastOpen: true,
+      toastMessage: '发现新版本',
+      toastKind: 'info',
+      toastIsUpdate: true
+    }));
   };
 
   showToast = (message, kind = 'check', priority = 1) => {
@@ -1122,7 +1141,8 @@ export class Board extends Component {
       toastKey: state.toastKey + 1,
       toastOpen: true,
       toastMessage: message,
-      toastKind: kind
+      toastKind: kind,
+      toastIsUpdate: false
     }));
   };
 
@@ -1267,20 +1287,39 @@ export class Board extends Component {
     }
   };
 
-  canApplyBoardUpdate = () =>
+  canApplyBoardUpdate = (requireMenuOpen = true) =>
     Boolean(
       this.stopWaitingUpdates &&
-        this.state.menuDrawerOpen &&
+        (!requireMenuOpen || this.state.menuDrawerOpen) &&
         !this.isAnyOverlayLocked(false)
     );
 
-  handleSafeUpdate = async () => {
-    if (!this.canApplyBoardUpdate() || this.state.updateInProgress) return;
-    this.setState({ updateInProgress: true, updateStatus: 'checking' });
+  handleToastUpdate = () => this.handleSafeUpdate({ fromToast: true });
+
+  handleToastDismiss = () => {
+    this.setState({ toastOpen: false });
+  };
+
+  handleSafeUpdate = async ({ fromToast = false } = {}) => {
+    const requireMenuOpen = !fromToast;
+    if (!this.canApplyBoardUpdate(requireMenuOpen) || this.state.updateInProgress) {
+      return;
+    }
+    this.setState({
+      updateInProgress: true,
+      updateStatus: 'checking',
+      ...(fromToast
+        ? {
+            toastOpen: true,
+            toastMessage: UPDATE_STATUS_MESSAGES.checking,
+            toastKind: 'info'
+          }
+        : {})
+    });
     let savedOutput;
     let reloadDeferred = false;
     const guardReload = navigate => {
-      if (this.canApplyBoardUpdate() && this.props.output === savedOutput) {
+      if (this.canApplyBoardUpdate(requireMenuOpen) && this.props.output === savedOutput) {
         navigate();
       } else {
         reloadDeferred = true;
@@ -1289,23 +1328,42 @@ export class Board extends Component {
 
     const result = await checkForServiceWorkerUpdate({
       beforeActivate: () => {
-        if (!this.canApplyBoardUpdate()) throw new Error('Update menu closed');
+        if (!this.canApplyBoardUpdate(requireMenuOpen)) {
+          throw new Error('Update menu closed');
+        }
         savedOutput = this.props.output;
         if (savedOutput?.length && savedOutput !== this.confirmedDraftOutput) {
           this.persistActiveExpressionDraft(savedOutput, true);
         }
       },
-      onSwitching: () => this.setState({ updateStatus: 'switching' }),
+      onSwitching: () =>
+        this.setState({
+          updateStatus: 'switching',
+          ...(fromToast ? { toastMessage: UPDATE_STATUS_MESSAGES.switching } : {})
+        }),
       reloadPage: () => guardReload(() => window.location.reload()),
       reloadFreshPage: () => guardReload(refreshRelease)
     });
     if (this.stopWaitingUpdates) {
       const updateStatus = reloadDeferred ? 'error' : result.status;
+      const shouldClearWaiting =
+        result.status === 'switching' ||
+        result.status === 'up-to-date' ||
+        result.reason === 'no-waiting-worker';
       this.setState({
         updateInProgress: updateStatus === 'switching',
         updateStatus,
-        ...(result.status === 'switching' || result.status === 'up-to-date' ||
-          result.reason === 'no-waiting-worker' ? { hasWaitingUpdate: false } : {})
+        ...(shouldClearWaiting ? { hasWaitingUpdate: false } : {}),
+        ...(fromToast && updateStatus !== 'switching'
+          ? {
+              toastOpen: true,
+              toastIsUpdate:
+                updateStatus !== 'up-to-date' &&
+                result.reason !== 'no-waiting-worker',
+              toastKind: updateStatus === 'up-to-date' ? 'check' : 'warn',
+              toastMessage: UPDATE_STATUS_MESSAGES[updateStatus] || '发现新版本'
+            }
+          : {})
       });
     }
   };
@@ -3737,13 +3795,42 @@ export class Board extends Component {
       DISPLAY_SIZE_GRID_COLS[this.props.displaySettings.uiSize];
     const patientBrowsing = this.isPatientBrowsing();
     const isReceiveMode = this.state.coreMode === 'receive';
-    const { toastKey, toastOpen, toastMessage, toastKind } = this.state;
+    const {
+      toastKey,
+      toastOpen,
+      toastMessage,
+      toastKind,
+      toastIsUpdate,
+      updateInProgress
+    } = this.state;
+    const toastAction = toastIsUpdate ? (
+      <div className="Board__toastActions">
+        <Button
+          size="small"
+          variant="contained"
+          className="Board__toastUpdateBtn"
+          disabled={updateInProgress}
+          onClick={this.handleToastUpdate}
+        >
+          立即更新
+        </Button>
+        <Button
+          size="small"
+          className="Board__toastDismissBtn"
+          onClick={this.handleToastDismiss}
+        >
+          稍后
+        </Button>
+      </div>
+    ) : null;
     const toast = (
       <Snackbar
         key={toastKey}
         className="Board__toastSlot"
         open={toastOpen && !this.state.draftModalOpen}
-        autoHideDuration={this.toastPriority === 2 ? 6000 : NOTICE_MS}
+        autoHideDuration={
+          updateInProgress ? null : this.toastPriority === 2 ? 6000 : NOTICE_MS
+        }
         TransitionComponent={Fade}
         transitionDuration={prefersReducedMotion() ? 0 : { enter: 200, exit: EXIT_MS }}
         onClose={(_, reason) => {
@@ -3755,10 +3842,15 @@ export class Board extends Component {
           if (this.state.toastKey !== toastKey) return;
           this.toastPriority = 0;
           reserveNotice(this, this.state.draftModalOpen);
-          this.setState({ toastOpen: false, toastMessage: '' });
+          this.setState({
+            toastOpen: false,
+            toastMessage: '',
+            toastIsUpdate: false
+          });
         }}
         ContentProps={{ className: 'Board__toast', role: 'status' }}
         message={<><ExpressImeIcon kind={toastKind} size={18} /><span>{toastMessage}</span></>}
+        action={toastAction}
       />
     );
     const auxiliaryCollapsed =
