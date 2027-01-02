@@ -22551,7 +22551,7 @@
         "decision": "已换图"
       }
     ],
-    "replacementImage": "/symbols/tuyujia/drop-item.svg"
+    "replacementImage": "/symbols/tuyujia/drop-item.webp"
   },
   "/symbols/mulberry/fall_over_,_to.svg": {
     "decision": "保留原义",
@@ -62485,11 +62485,11 @@
       }
     ]
   },
-  "/symbols/tuyujia/drop-item.svg": {
+  "/symbols/tuyujia/drop-item.webp": {
     "decision": "用户确认换图",
-    "sha256": "868bbc314775c3f1c94ee149b1101c2f0b2b9ac8ce75474338779ebfb6628187",
-    "visualDescription": "桌边虚线下落轨迹、橙色方块及地面撞击波纹",
-    "visualNote": "Wave 20B 矢量重绘，沿用原用途，未进行新版用户盲测。",
+    "sha256": "a769976bd3cc1245905a7695bdbbced13671dcd97d6db903d18364d5a747002c",
+    "visualDescription": "物品从桌边滑落沿弧线坠地并短暂静止保持的透明动图。",
+    "visualNote": "Wave 27 第三批 5 张高频图卡终验换图（单向 5 帧透明动图 WebP）。",
     "uses": [
       {
         "boardId": "SywlK6Phv6Z",

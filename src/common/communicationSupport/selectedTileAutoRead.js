@@ -3,6 +3,7 @@ import {
   SELECTED_TILE_AUTO_READ_DELAYS
 } from './communicationPreferences';
 import { getTileSpeechText } from './expressionPlayback';
+import { dedupeOverlappingLabelPrefixes } from './phraseSuggestions';
 
 function normalizeText(value) {
   return value === undefined || value === null ? '' : String(value).trim();
@@ -66,11 +67,14 @@ export function buildSelectedTileAutoReadPlan(output, options = {}) {
   }
 
   const delaySeconds = normalizeSelectedTileAutoReadDelay(options.delaySeconds);
+  const spokenParts = dedupeOverlappingLabelPrefixes(
+    segments.map(segment => segment.text)
+  );
   return {
     delaySeconds,
     delayMs: delaySeconds * 1000,
     segments,
-    text: segments.map(segment => segment.text).join(' ')
+    text: spokenParts.join(' ')
   };
 }
 

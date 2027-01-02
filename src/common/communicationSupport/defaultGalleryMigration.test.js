@@ -10,6 +10,7 @@ import {
   defaultsBeforeReviewedStaticPictures,
   defaultsBeforeBatch18Pictures,
   defaultsBeforeBatch2NinePictures,
+  defaultsBeforeBatch3FivePictures,
   migrateReviewedDefaultGallery,
   migrateV10StockBoards,
   REVIEWED_GALLERY_BOARD_ID
@@ -19,7 +20,8 @@ import boards from '../../api/boards.json';
 import liveCore from '../../api/corePicSeePal.json';
 import updates from './reviewedPictureUpdates.json';
 
-const advancedV24 = defaultsBeforeBatch2NinePictures(boards.advanced);
+const advancedV25 = defaultsBeforeBatch3FivePictures(boards.advanced);
+const advancedV24 = defaultsBeforeBatch2NinePictures(advancedV25);
 const advancedV22 = defaultsBeforeReviewedStaticPictures(
   defaultsBeforeBatch18Pictures(advancedV24)
 );
@@ -184,14 +186,14 @@ test('version 13 updates stock speech and preserves edited or deleted tiles', ()
   expect(boardMigrations[13](state)).toBe(state);
 });
 
-test('the root persistence migration uses version 25 and a repeat reload does not duplicate cards', async () => {
+test('the root persistence migration uses version 26 and a repeat reload does not duplicate cards', async () => {
   const storage = {
     getItem: async () => null,
     setItem: async () => {},
     removeItem: async () => {}
   };
   const { rootConfig } = createPersistenceContext({ demoMode: true, storage });
-  expect(rootConfig.version).toBe(25);
+  expect(rootConfig.version).toBe(26);
   const once = await rootConfig.migrate(legacy(), rootConfig.version);
   once._persist = { version: rootConfig.version, rehydrated: true };
   const twice = await rootConfig.migrate(once, rootConfig.version);

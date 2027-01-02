@@ -173,6 +173,65 @@ export function sanitizeClarificationContextSentence(
     .trim();
 }
 
+export function extractRawClarificationContext(
+  context,
+  {
+    maxItems = MAX_CLARIFICATION_CONTEXT_SENTENCES,
+    maxLength = MAX_CLARIFICATION_CONTEXT_LENGTH
+  } = {}
+) {
+  const limit = Math.max(
+    1,
+    Math.min(
+      MAX_CLARIFICATION_CONTEXT_SENTENCES,
+      Number(maxItems) || MAX_CLARIFICATION_CONTEXT_SENTENCES
+    )
+  );
+  const bounded = Math.max(
+    1,
+    Math.min(
+      MAX_CLARIFICATION_CONTEXT_LENGTH,
+      Number(maxLength) || MAX_CLARIFICATION_CONTEXT_LENGTH
+    )
+  );
+  const rawList = [];
+  if (Array.isArray(context?.recentSentences) && context.recentSentences.length) {
+    rawList.push(...context.recentSentences);
+  } else if (Array.isArray(context?.turns) && context.turns.length) {
+    context.turns.forEach(turn => {
+      if (!turn || turn.recordStatus === 'draft') return;
+      const candidate =
+        typeof turn.text === 'string'
+          ? turn.text
+          : typeof turn.sentence === 'string'
+          ? turn.sentence
+          : '';
+      if (candidate.trim()) rawList.push(candidate);
+    });
+  }
+  const seen = new Set();
+  const result = [];
+  rawList.forEach(item => {
+    const clean = Array.from(String(item || ''))
+      .map(ch => {
+        const code = ch.charCodeAt(0);
+        return code <= 0x1f || code === 0x7f ? ' ' : ch;
+      })
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return;
+    const clipped = Array.from(clean)
+      .slice(0, bounded)
+      .join('')
+      .trim();
+    if (!clipped || seen.has(clipped)) return;
+    seen.add(clipped);
+    result.push(clipped);
+  });
+  return result.slice(-limit);
+}
+
 export function extractSanitizedClarificationContext(
   context,
   {
@@ -302,8 +361,17 @@ export function buildCommunicationAiSentenceRequest({
   candidateMode,
   boards,
   intl,
-  allowClarificationContext = false
+  allowClarificationContext = false,
+  aiContextDataMode
 } = {}) {
+  const effectiveContextMode =
+    aiContextDataMode === 'raw' ||
+    aiContextDataMode === 'redacted' ||
+    aiContextDataMode === 'off'
+      ? aiContextDataMode
+      : allowClarificationContext === true
+      ? 'redacted'
+      : 'off';
   const scene = normalizeConversationScene(context && context.scene);
   const catalog = buildCommunicationTileCatalog(boards || [], intl);
   const markers = createPrivatePersonMarkers();
@@ -335,7 +403,7 @@ export function buildCommunicationAiSentenceRequest({
         (attribution &&
           attribution.provider === DEVICE_PRIVATE_PICTOGRAM_PROVIDER &&
           (!known || item.communicationCategory === 'people'));
-      return privatePerson
+      return privatePerson && effectiveContextMode !== 'raw'
         ? markers.marker(
             String(
               item.personId ||
@@ -352,9 +420,13 @@ export function buildCommunicationAiSentenceRequest({
     })
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS);
-  // Only include bounded, anonymized recent turns when explicitly authorized.
+  // Only include bounded recent turns when explicitly authorized:
+  // 'redacted' masks personal names/PII; 'raw' keeps original names/titles (never photos).
   const recentSentences =
-    candidateMode === 'clarification' && allowClarificationContext === true
+    candidateMode === 'clarification' && effectiveContextMode === 'raw'
+      ? extractRawClarificationContext(context)
+      : candidateMode === 'clarification' &&
+        effectiveContextMode === 'redacted'
       ? extractSanitizedClarificationContext(context, {
           personNames: personalNames,
           markers
@@ -691,6 +763,7 @@ export function collectRecommendCandidateTiles({
   intl,
   activeBoardId,
   output,
+  includePrivateTileNames = false,
   limit = MAX_RECOMMEND_CANDIDATE_TILES
 } = {}) {
   const maxItems = Math.max(
@@ -744,10 +817,15 @@ export function collectRecommendCandidateTiles({
       .trim()
       .replace(/\s+/g, ' ')
       .slice(0, 24);
-    if (!id || id.length > 80 || !label) continue;
+    if (!id || id.length > 64 || !label) continue;
     if (seenIds.has(id) || selectedIds.has(id)) continue;
     if (isNavigableBoardTile(tile)) continue;
-    if (isPrivateRecommendationTile(tile, catalogById.get(id))) continue;
+    if (
+      includePrivateTileNames !== true &&
+      isPrivateRecommendationTile(tile, catalogById.get(id))
+    ) {
+      continue;
+    }
     seenIds.add(id);
     result.push(tile);
     if (result.length >= maxItems) break;
@@ -762,17 +840,32 @@ export function buildCommunicationAiRecommendTilesRequest({
   intl,
   activeBoardId,
   context,
+  includePrivateTileNames = false,
+  aiContextDataMode = 'off',
   limit = MAX_RECOMMEND_RETURN_TILES
 } = {}) {
   const scene = normalizeConversationScene(context && context.scene);
   const catalog = buildCommunicationTileCatalog(boards || [], intl);
   const markers = createPrivatePersonMarkers();
+  const effectiveContextMode =
+    aiContextDataMode === 'raw' || aiContextDataMode === 'redacted'
+      ? aiContextDataMode
+      : 'off';
+  const selectedTileIds = normalizeStringList(
+    (Array.isArray(output) ? output : []).map(item => item?.id),
+    MAX_COMMUNICATION_AI_LABELS,
+    64
+  );
   const selectedLabels = (Array.isArray(output) ? output : [])
     .filter(Boolean)
     .slice(0, MAX_COMMUNICATION_AI_LABELS)
     .map(item => {
       const known = catalog.find(tile => tile.id === item.id);
-      if (isPrivateRecommendationTile(item, known)) {
+      if (
+        effectiveContextMode !== 'raw' &&
+        includePrivateTileNames !== true &&
+        isPrivateRecommendationTile(item, known)
+      ) {
         const attribution = getPictogramAttribution(item);
         return markers.marker(
           String(
@@ -798,11 +891,13 @@ export function buildCommunicationAiRecommendTilesRequest({
     intl,
     activeBoardId,
     output,
+    includePrivateTileNames,
     limit: MAX_RECOMMEND_CANDIDATE_TILES
   });
 
+  // Never include image/photo/audio fields in candidates — strictly { id, label, role? }.
   const candidates = localCandidates.map(tile => {
-    const id = String(tile.id || '').trim().slice(0, 80);
+    const id = String(tile.id || '').trim().slice(0, 64);
     const label = String(tile.label || '')
       .trim()
       .replace(/\s+/g, ' ')
@@ -821,6 +916,17 @@ export function buildCommunicationAiRecommendTilesRequest({
     };
   });
 
+  const personalNames = getPersonalPersonTerms(catalog);
+  const recentSentences =
+    effectiveContextMode === 'raw'
+      ? extractRawClarificationContext(context)
+      : effectiveContextMode === 'redacted'
+      ? extractSanitizedClarificationContext(context, {
+          personNames: personalNames,
+          markers
+        })
+      : [];
+
   const boundedLimit = Math.max(
     1,
     Math.min(
@@ -829,12 +935,18 @@ export function buildCommunicationAiRecommendTilesRequest({
     )
   );
 
+  const requestContext = {
+    ...(scene ? { scene } : {}),
+    ...(recentSentences.length ? { recentSentences } : {})
+  };
+
   return {
     contractVersion: COMMUNICATION_AI_CONTRACT_VERSION,
     selectedLabels,
+    selectedTileIds,
     candidates,
     limit: boundedLimit,
-    ...(scene ? { scene } : {})
+    ...(Object.keys(requestContext).length ? { context: requestContext } : {})
   };
 }
 

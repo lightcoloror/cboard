@@ -407,11 +407,133 @@
   padding: 0 0 8px;
 }
 
-.Settings__patientExtras .Settings__receiverSection {
+.Settings__patientExtras .Settings__receiverSection,
+.Settings__patientExtras .Settings__aiAssistanceSection {
   margin-bottom: 0;
   box-shadow: none;
   border-top: 1px solid #e3ebe9;
   border-radius: 0;
+}
+
+.Settings__aiAssistanceSection {
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.Settings__aiModeItem {
+  display: block;
+}
+
+.Settings__aiModeBlock {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.Settings__aiModeHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.Settings__aiModeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e7f3ef;
+  color: #146152;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.Settings__aiModeHint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #4b5d59;
+  overflow-wrap: anywhere;
+}
+
+.Settings__aiModeRadios {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media screen and (max-width: 680px) {
+  .Settings__aiModeRadios {
+    grid-template-columns: 1fr;
+  }
+}
+
+.Settings__aiModeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd8d4;
+  background: #ffffff;
+  color: #142623;
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.Settings__aiModeCard.is-selected {
+  border-color: #146152;
+  background: #edf7f4;
+}
+
+.Settings__aiModeCardTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.Settings__aiModeDot {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #7d928d;
+  box-sizing: border-box;
+}
+
+.Settings__aiModeDot.is-selected {
+  border-color: #146152;
+  background: radial-gradient(circle, #146152 45%, transparent 48%);
+}
+
+.Settings__aiModeCardTitle {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.Settings__aiModeCardDesc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #4b5d59;
+}
+
+.Settings__aiRawConfirmText {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #1c2d29;
 }
 
 .Settings__methodPrefsWrap {

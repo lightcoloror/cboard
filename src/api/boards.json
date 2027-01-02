@@ -3538,7 +3538,7 @@
           "id": "tuyujia-builtin-drop",
           "label": "掉了",
           "vocalization": "掉了",
-          "image": "/symbols/tuyujia/drop-item.svg",
+          "image": "/symbols/tuyujia/drop-item.webp",
           "backgroundColor": "#FADAD8",
           "communicationCategory": "actions",
           "communicationSynonyms": "掉,掉下来,掉落",

@@ -259,6 +259,74 @@ export function enforceNegationPolarityGuard(labels, choiceResult) {
   };
 }
 
+const SAFE_CLAUSE_PAUSE_SPLIT_RE = /(?<!\d),(?!\d)|[，、]/;
+const DANGLING_NEGATION_LABEL_RE = /^(?:不|不要|不用|不想|不能|没|没有|别|別|勿|未|无|無|唔|唔好|冇|咪|停止|禁止|避免|拒绝|拒絕)$/;
+const DIGIT_OR_CN_NUM_RE = /[0-9零〇一二兩两俩倆三四五六七八九十廿百千万萬亿億半]/;
+const QUANTITY_UNIT_RE = /(?:[+-]?(?:\d+(?:[.,]\d+)?|[零〇一二兩两俩倆三四五六七八九十廿百千万萬亿億半]+))\s*(?:毫克|毫[升昇]|微克|克|[μµ]g|mcg|mg|ml|片|粒|顆|颗|滴|錠|锭|單位|单位|杯|碗|口|瓶|次)/gi;
+
+function extractQuantityTokens(text) {
+  const matches = String(text || '').match(QUANTITY_UNIT_RE);
+  return matches ? matches.map(item => item.replace(/\s+/g, '').toLowerCase()) : [];
+}
+
+function canSafelyMergeOverlappingPrefix(prefix, nextLabel) {
+  if (!prefix || !nextLabel || !nextLabel.startsWith(prefix)) return false;
+  // Never merge when negation polarity in prefix disappears in nextLabel
+  // (e.g. ["不", "不好意思"] or ["没", "没关系"]).
+  if (hasNegationPolarityText(prefix) && !hasNegationPolarityText(nextLabel)) {
+    return false;
+  }
+  const prefixQuantities = extractQuantityTokens(prefix);
+  if (prefixQuantities.length > 0) {
+    const nextQuantities = extractQuantityTokens(nextLabel);
+    if (!prefixQuantities.every((q, idx) => nextQuantities[idx] === q)) {
+      return false;
+    }
+  }
+  if (
+    DIGIT_OR_CN_NUM_RE.test(prefix.slice(-1)) &&
+    DIGIT_OR_CN_NUM_RE.test(nextLabel.slice(prefix.length, prefix.length + 1))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Merge adjacent overlapping label prefixes when building spoken/joined text
+ * (e.g. ["我", "想", "我想上厕所"] -> ["我想上厕所"], ["我想", "我想上厕所"] -> ["我想上厕所"])
+ * while preserving exact single-card emphasis repeats (["喝水", "喝水"]),
+ * negation polarity, and numeric/dosage spans. Original selected tiles stay intact.
+ */
+export function dedupeOverlappingLabelPrefixes(labels) {
+  if (!Array.isArray(labels) || labels.length <= 1) {
+    return Array.isArray(labels) ? labels.slice() : [];
+  }
+  const merged = [];
+  for (const rawLabel of labels) {
+    const label = String(rawLabel || '').trim();
+    if (!label) continue;
+    let matchedStart = -1;
+    for (let start = 0; start < merged.length; start += 1) {
+      const prefix = merged.slice(start).join('');
+      const spanCount = merged.length - start;
+      const isStrictPrefix =
+        label.length > prefix.length && label.startsWith(prefix);
+      const isMultiCardExact = spanCount >= 2 && label === prefix;
+      if (!isStrictPrefix && !isMultiCardExact) continue;
+      if (canSafelyMergeOverlappingPrefix(prefix, label)) {
+        matchedStart = start;
+        break;
+      }
+    }
+    if (matchedStart >= 0) {
+      merged.splice(matchedStart);
+    }
+    merged.push(label);
+  }
+  return merged;
+}
+
 function normalizeExpressionText(value) {
   return String(value || '')
     .trim()
@@ -266,18 +334,70 @@ function normalizeExpressionText(value) {
     .replace(/[。.]$/, '');
 }
 
-export function preservesExpressionMeaning(labels, candidate) {
+function preservesExpressionWithSafeClausePauses(labels, candidate) {
+  if (!Array.isArray(labels) || !labels.length || typeof candidate !== 'string') {
+    return false;
+  }
+  const normalizedLabels = labels
+    .map(label => String(label || '').trim().replace(/\s+/g, ''))
+    .filter(Boolean);
+  if (!normalizedLabels.length) return false;
+  let body = normalizeExpressionText(candidate);
+  for (const frame of EXPRESSION_FRAMES) {
+    if (body.startsWith(frame)) {
+      body = body.slice(frame.length);
+      break;
+    }
+  }
+  if (!body || !SAFE_CLAUSE_PAUSE_SPLIT_RE.test(body)) return false;
+  const segments = body.split(SAFE_CLAUSE_PAUSE_SPLIT_RE);
+  if (segments.some(segment => !segment)) return false;
+
+  let labelIdx = 0;
+  for (let segIdx = 0; segIdx < segments.length; segIdx += 1) {
+    const segment = segments[segIdx];
+    let combined = '';
+    let lastLabel = '';
+    while (labelIdx < normalizedLabels.length && combined.length < segment.length) {
+      lastLabel = normalizedLabels[labelIdx];
+      combined += lastLabel;
+      labelIdx += 1;
+    }
+    if (combined !== segment) return false;
+    // Never allow a comma immediately after a standalone negation label
+    // (e.g. "不要，吃药") or forming a ",不," self-correction boundary.
+    if (segIdx < segments.length - 1 && DANGLING_NEGATION_LABEL_RE.test(lastLabel)) {
+      return false;
+    }
+  }
+  return labelIdx === normalizedLabels.length;
+}
+
+function preservesSingleLabelVariant(labels, candidate) {
   if (!Array.isArray(labels) || !labels.length || typeof candidate !== 'string')
     return false;
   const source = normalizeExpressionText(labels.join(''));
   const text = normalizeExpressionText(candidate);
   if (!source || !text) return false;
-  // Deliberately conservative: unordered keywords/negation counts cannot
-  // prove who did what, or the scope of a negation. Unknown paraphrases stay
-  // out of automatic playback; do not ask a second paid model to judge them.
   return (
-    text === source || EXPRESSION_FRAMES.some(frame => text === frame + source)
+    text === source ||
+    EXPRESSION_FRAMES.some(frame => text === frame + source) ||
+    preservesExpressionWithSafeClausePauses(labels, candidate)
   );
+}
+
+export function preservesExpressionMeaning(labels, candidate) {
+  if (!Array.isArray(labels) || !labels.length || typeof candidate !== 'string')
+    return false;
+  if (preservesSingleLabelVariant(labels, candidate)) return true;
+  const deduped = dedupeOverlappingLabelPrefixes(labels);
+  if (
+    deduped.length !== labels.length ||
+    deduped.some((item, idx) => item !== labels[idx])
+  ) {
+    return preservesSingleLabelVariant(deduped, candidate);
+  }
+  return false;
 }
 
 export function filterFaithfulExpressionCandidates(labels, candidates) {
@@ -299,7 +419,8 @@ export function generateCommunicationCandidateSentences(
     return ['（请先选择图片）'];
   }
 
-  const base = labels.join('').trim();
+  const deduped = dedupeOverlappingLabelPrefixes(labels);
+  const base = deduped.join('').trim();
   const sentence = /[。.!！?？]$/.test(base) ? base : base + '。';
   // Never invent a subject, desire, degree, time or question to fill slots.
   return filterFaithfulExpressionCandidates(labels, [
@@ -680,13 +801,13 @@ export function buildPartnerExpressionChoices(output, findEntry) {
     locationSentence ||
     clauses?.join('，') ||
     renderHelpRequest(labels, isPerson, findEntry) ||
-    renderDesirePrefixes(labels)
-      .map((label, index) =>
-        duration.test(labels[index + 1] || '')
+    dedupeOverlappingLabelPrefixes(
+      renderDesirePrefixes(labels).map((label, index, list) =>
+        duration.test(list[index + 1] || '')
           ? actionBeforeDuration.get(label) || label
           : label
       )
-      .join('');
+    ).join('');
   const last = labels[labels.length - 1];
   const ending = /^(?:吗|能不能|可不可以|好不好|行不行|要不要|是不是)$/.test(last) ? '？' : '。';
   const localSentence = !text || /[。.!！?？]$/.test(text) ? text : text + ending;

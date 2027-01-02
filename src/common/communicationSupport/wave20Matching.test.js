@@ -22,7 +22,7 @@ function read(text) {
 
 // All 22 previous zero scores plus caregiver regressions and remaining vocabulary.
 test.each([
-  ['P008', '纸巾掉了吗？', ['drop-item']],
+  ['P008', '纸巾掉了吗？', ['drop-item.webp']],
   ['P014', '要不要坐起来？', ['sit-up.webp']],
   ['P063', '请给我选项', ['options-menu']],
   ['P068', '要不要给家里人发消息？', ['send-message']],
@@ -34,7 +34,7 @@ test.each([
   ['P147', '我发烧了咳嗽', ['fever', 'cough.webp', 'change-state']],
   ['P151', '医生要给你检查。', ['medical-check']],
   ['P160', '枕头高一点吗？', ['pillow', 'little.svg']],
-  ['P179', '茶杯掉了吗？', ['drop-item']],
+  ['P179', '茶杯掉了吗？', ['drop-item.webp']],
   ['P200', '洗发水不能代表洗头', ['same']],
   ['P211', '我说不出话', ['cant-speak']],
   ['P224', '你是想出去吗？', ['exit-out']],
@@ -150,7 +150,7 @@ test('keeps embedded negation scoped to its own clause', () => {
 test('separate fall and search followups do not repeat the object', () => {
   const cards = getClarificationSupplementTiles(read('杯子').output, stock, intl);
   const picture = word => cards.find(card => card.label === word).pictures[0].image;
-  expect(picture('掉了')).toMatch(/drop-item\.svg$/);
+  expect(picture('掉了')).toMatch(/drop-item\.webp$/);
   expect(picture('找不到')).toMatch(/search-missing\.svg$/);
 });
 

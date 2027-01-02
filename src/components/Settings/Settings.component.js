@@ -42,6 +42,7 @@ import CommunicationMethodPreferencesSection from '../Board/CommunicationSupport
 import messages from './Settings.messages';
 import SettingsSection from './SettingsSection.component';
 import ReceiverSettings from './ReceiverSettings.component';
+import AiAssistanceSettings from './AiAssistanceSettings.component';
 import EmergencyCustomSlotSettings from './EmergencyCustomSlotSettings.component';
 import FullScreenDialog from '../UI/FullScreenDialog';
 import Paper from '@material-ui/core/Paper';
@@ -761,7 +762,12 @@ export class Settings extends PureComponent {
                       <ReadingPreferences
                         boards={this.props.boards}
                         intl={this.props.intl}
-                        receiverSettings={<ReceiverSettings />}
+                        receiverSettings={
+                          <>
+                            <ReceiverSettings />
+                            <AiAssistanceSettings />
+                          </>
+                        }
                       >
                         <Button color="primary" data-testid="settings-audio-status-btn"
                           onClick={() => this.navigateWithBoardAction('tool:network')}>没声音？试听排查</Button>

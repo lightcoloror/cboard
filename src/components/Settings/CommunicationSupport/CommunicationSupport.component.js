@@ -8,6 +8,7 @@ import ListItem from '@material-ui/core/ListItem';
 import ListItemText from '@material-ui/core/ListItemText';
 import Divider from '@material-ui/core/Divider';
 import FullScreenDialog from '../../UI/FullScreenDialog';
+import AiAssistanceSettings from '../AiAssistanceSettings.component';
 import messages from './CommunicationSupport.messages';
 import './CommunicationSupport.css';
 
@@ -65,6 +66,8 @@ export default function CommunicationSupportSettings({
         <div className="CommunicationSupportSettings__summary">
           {summaryOverride || <FormattedMessage {...messages.summary} />}
         </div>
+
+        <AiAssistanceSettings />
 
         <List>
           <StatRow

@@ -1,3 +1,5 @@
+import { dedupeOverlappingLabelPrefixes } from './phraseSuggestions';
+
 export const EXPRESSION_PLAYBACK_FRAME_TYPES = {
   speech: 'speech',
   audio: 'audio'
@@ -71,7 +73,10 @@ export function createExpressionPlaybackFrames(output) {
   return frames.map(frame =>
     frame.type === EXPRESSION_PLAYBACK_FRAME_TYPES.audio
       ? frame
-      : { type: frame.type, text: frame.textParts.join(' ').trim() }
+      : {
+          type: frame.type,
+          text: dedupeOverlappingLabelPrefixes(frame.textParts).join(' ').trim()
+        }
   );
 }
 
@@ -84,11 +89,13 @@ function normalizeSentence(value) {
 export function canUseTileAudioForSentence(output, sentence) {
   const tiles = Array.isArray(output) ? output : [];
   if (!tiles.some(tile => isTileSoundValid(tile))) return false;
-  const labelSentence = tiles
-    .map(tile => normalizeText(tile && tile.label))
-    .join('');
+  const rawLabels = tiles.map(tile => normalizeText(tile && tile.label));
+  const labelSentence = rawLabels.join('');
+  const dedupedSentence = dedupeOverlappingLabelPrefixes(rawLabels).join('');
+  const target = normalizeSentence(sentence);
   return Boolean(
-    normalizeSentence(labelSentence) &&
-      normalizeSentence(labelSentence) === normalizeSentence(sentence)
+    target &&
+      (normalizeSentence(labelSentence) === target ||
+        normalizeSentence(dedupedSentence) === target)
   );
 }

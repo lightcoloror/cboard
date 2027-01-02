@@ -12,6 +12,7 @@ import {
   buildExpressionClarificationChoices,
   buildLocalActionSequence,
   buildPartnerExpressionChoices,
+  dedupeOverlappingLabelPrefixes,
   renderLocationSentence,
   generateCommunicationCandidateSentences,
   isNegationExpressionLabel,
@@ -232,8 +233,10 @@ export function synthesizeNaturalBaseSentence(seq) {
   ) {
     return supplemented.localSentence;
   }
-  const labels = filterNonComplementFunctionWords(rawLabels);
-  if (!labels.length) return rawLabels.join('');
+  const labels = dedupeOverlappingLabelPrefixes(
+    filterNonComplementFunctionWords(rawLabels)
+  );
+  if (!labels.length) return dedupeOverlappingLabelPrefixes(rawLabels).join('');
 
   if (
     labels.length === 2 &&

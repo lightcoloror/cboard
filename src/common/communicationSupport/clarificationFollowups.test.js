@@ -257,7 +257,7 @@ describe('clarificationFollowups', () => {
     expect(cupFollowup.candidateSentences).toEqual(['杯子掉了。', '我找不到杯子。']);
     expect(cupFollowup.reviewedOutputsBySentence['杯子掉了。'].map(i => i.image)).toEqual([
       expect.stringContaining('mug_2.svg'),
-      expect.stringContaining('/symbols/tuyujia/drop-item.svg')
+      expect.stringContaining('/symbols/tuyujia/drop-item.webp')
     ]);
     expect(cupFollowup.reviewedOutputsBySentence['我找不到杯子。'].map(i => i.label)).toEqual([
       '我',
@@ -283,7 +283,7 @@ describe('clarificationFollowups', () => {
 
     const cupSupplements = getClarificationSupplementTiles(cupOutput, runtimeDtoBoards);
     expect(cupSupplements.map(s => s.label)).toEqual(['掉了', '找不到', '在哪里']);
-    expect(cupSupplements[0].pictures[0].image).toContain('/symbols/tuyujia/drop-item.svg');
+    expect(cupSupplements[0].pictures[0].image).toContain('/symbols/tuyujia/drop-item.webp');
     expect(cupSupplements[1].pictures).toEqual([
       { token: '找不到', image: '/symbols/tuyujia/search-missing.svg' }
     ]);

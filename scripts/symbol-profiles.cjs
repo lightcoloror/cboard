@@ -67,6 +67,7 @@ const retained = {
   'tuyujia/decline.svg': ['不要', 'do not want', 'core'],
   'tuyujia/find.svg': ['找', 'to find', 'actions'],
   'tuyujia/fill-up-static.svg': ['装满', 'fill up', 'actions'],
+  'tuyujia/drop-item.svg': ['掉了', 'dropped item', 'actions'],
   'tuyujia/clinic/clinic-dont-understand.svg': ['听不懂', 'do not understand', 'repair'],
   'tuyujia/clinic/clinic-turn-over.svg': ['翻身', 'turn over', 'actions'],
   'tuyujia/breathing-difficulty.svg': ['呼吸困难', 'difficulty breathing', 'medical'],
@@ -226,9 +227,15 @@ function buildProfiles() {
       '/symbols/tuyujia/fill-up.webp': '透明水杯从空杯单向注水至满杯并短暂保持的透明动图。',
       '/symbols/tuyujia/cough.webp': '侧脸人物掩口前倾咳嗽并伴柔和气流散开的透明动图。',
       '/symbols/tuyujia/sit-up.webp': '卧床人物沿上方弧形箭头撑床坐起再平稳回躺的透明动图。',
+      '/symbols/tuyujia/window-open.webp': '双扇窗由闭合状态单向向外敞开并伴微风飘叶短暂保持的透明动图。',
+      '/symbols/tuyujia/window-close.webp': '双扇窗由敞开状态单向合拢上锁并短暂保持的透明动图。',
+      '/symbols/tuyujia/drop-item.webp': '物品从桌边滑落沿弧线坠地并短暂静止保持的透明动图。',
       '/symbols/tuyujia/fill-up-static.svg': '旧版静态装满矢量图（留存对照）。',
       '/symbols/tuyujia/find.svg': '旧版静态找矢量图（留存对照）。',
-      '/symbols/tuyujia/decline.svg': '旧版静态不要矢量图（留存对照）。'
+      '/symbols/tuyujia/decline.svg': '旧版静态不要矢量图（留存对照）。',
+      '/symbols/tuyujia/drop-item.svg': '旧版静态掉了矢量图（留存对照）。',
+      '/symbols/tuyujia/window-open.svg': '旧版静态开窗矢量图（留存对照）。',
+      '/symbols/tuyujia/window-close.svg': '旧版静态关窗矢量图（留存对照）。'
     };
     const isIndex = boardId === 'mulberry-index';
     const file = image.split('/').pop();

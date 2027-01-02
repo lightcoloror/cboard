@@ -6,6 +6,13 @@ import { createSavedPhraseUndoService, clearSavedPhraseUndoSession } from './sav
 import { createBrowserStoragePort } from './storagePorts';
 import { createCommunicationPreferencesStore } from './communicationPreferencesStore';
 import {
+  AI_ASSISTANCE_PREFERENCES_STORAGE_KEY,
+  extractAiAssistancePreferences,
+  loadAiAssistancePreferences,
+  normalizeCommunicationPreferences,
+  saveAiAssistancePreferences
+} from './communicationPreferences';
+import {
   COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
   clearAllCommunicationMethodPreferences,
   getActiveCommunicationMethodProfileId,
@@ -31,7 +38,11 @@ import {
 import { buildPrivatePictogramClearPlan } from './localDeviceData';
 import { invalidateImageOperations } from './imageOperationEpoch';
 import { recordDeviceDataMutation } from './storagePersistence';
-import { createMemoryKeyValueStorage, isDemoMode } from '../../demoMode';
+import {
+  boardPreferenceStorage,
+  createMemoryKeyValueStorage,
+  isDemoMode
+} from '../../demoMode';
 import { createScopedCommunicationStorage } from './scopedCommunicationStorage';
 let resolveCareAccount = () => null;
 export function configureCareLocalAccount(resolve) {
@@ -214,11 +225,29 @@ export function normalizeCommunicationSettings(value) {
 }
 
 export function loadCommunicationPreferences() {
-  return createDefaultPreferencesStore().load();
+  const base = createDefaultPreferencesStore().load();
+  try {
+    const hasBoardPref = Boolean(
+      boardPreferenceStorage().getItem(AI_ASSISTANCE_PREFERENCES_STORAGE_KEY)
+    );
+    if (!hasBoardPref) return base;
+    const aiPrefs = loadAiAssistancePreferences();
+    return normalizeCommunicationPreferences({
+      ...base,
+      ...aiPrefs
+    });
+  } catch (_) {
+    return base;
+  }
 }
 
 export function saveCommunicationPreferences(value) {
   const saved = createDefaultPreferencesStore().save(value);
+  try {
+    saveAiAssistancePreferences(extractAiAssistancePreferences(saved));
+  } catch (_) {
+    // Primary communication preferences store already persisted.
+  }
   if (
     typeof window !== 'undefined' &&
     typeof window.dispatchEvent === 'function' &&

@@ -31,7 +31,12 @@ describe('communication preferences', () => {
       selectedTileAutoReadEnabled: false,
       selectedTileAutoReadDelaySeconds: 30,
       onlinePictogramSearchEnabled: false,
+      aiContextDataMode: 'off',
       aiClarificationContextEnabled: false,
+      aiRecommendPrivateTileNames: false,
+      aiSentencePolishEnabled: true,
+      aiTileRecommendationEnabled: true,
+      aiResegmentationEnabled: true,
       pictogramSortMode: 'popularity',
       hiddenBoardIds: ['home'],
       onboardingComplete: true

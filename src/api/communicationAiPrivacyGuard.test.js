@@ -503,16 +503,24 @@ describe('P02/R-017 clarification privacy, isCurrent guard, draft defense, and t
       {
         contractVersion: 1,
         selectedLabels: ['我'],
+        selectedTileIds: ['me-tile'],
         candidates: [
+          { id: 'me-tile', label: '我', role: 'subject' },
           { id: 'drink', label: '喝', role: 'verb' },
           { id: 'water', label: '水', role: 'object' }
         ],
+        context: { scene: 'hospital' },
         limit: 6
       },
       { isCurrent: () => true }
     );
     expect(recConfig.url).toBe('/gpt/communication/recommend-tiles');
     expect(recConfig.timeout).toBe(1500);
+    const recSent = JSON.parse(recConfig.data);
+    expect(recSent.selectedTileIds).toEqual(['me-tile']);
+    expect(recSent.context).toEqual({ scene: 'hospital' });
+    expect(recSent.scene).toBeUndefined();
+    expect(recSent.candidates.map(c => c.id)).toEqual(['drink', 'water']);
     expect(recResult).toEqual({
       tileIds: ['water', 'drink'],
       provider: 'fast-slm'

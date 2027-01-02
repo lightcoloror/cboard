@@ -1,6 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-  <path d="m64 65 22 22" stroke="#153954" stroke-width="13" stroke-linecap="round"/>
-  <circle cx="43" cy="43" r="31" stroke="#153954" stroke-width="7"/>
-  <path d="M33 34a11 11 0 1 1 17 10c-4 3-7 5-7 10" stroke="#3d7390" stroke-width="5" stroke-linecap="round" stroke-dasharray="5 6"/>
-  <circle cx="43" cy="62" r="3" fill="#3d7390"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-15">
+  <g stroke="#1F2937" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Magnifying glass handle (intact active search, NOT crossed out!) -->
+    <path d="M174 180 L234 240" stroke="#1F2937" stroke-width="26"/>
+    <path d="M174 180 L234 240" stroke="#64748B" stroke-width="11"/>
+    <!-- Handle collar ring -->
+    <line x1="176" y1="182" x2="188" y2="194" stroke="#94A3B8" stroke-width="12"/>
+
+    <!-- Large Magnifying Glass Outer Frame & Clear Lens -->
+    <circle cx="126" cy="132" r="78" fill="#94A3B8" stroke="#1F2937" stroke-width="9"/>
+    <circle cx="126" cy="132" r="63" fill="#F0F9FF" stroke="#1F2937" stroke-width="6.5"/>
+
+    <!-- Subtle curved glass reflection -->
+    <path d="M84 96 A52 52 0 0 1 114 78" fill="none" stroke="#FFFFFF" stroke-width="7"/>
+
+    <!-- Empty dashed missing-object placeholder INSIDE lens (clear "nothing found"!) -->
+    <rect x="90" y="96" width="72" height="72" rx="14" fill="#FFFFFF" stroke="#64748B" stroke-width="5.5" stroke-dasharray="10 8"/>
+
+    <!-- Pure vector Question Mark (? drawn with path+circle, ZERO <text>!) inside empty slot -->
+    <path d="M111 118 C111 107 119 102 128 102 C138 102 144 108 144 116 C144 123 138 127 132 131 C128 133.5 126 136 126 141"
+          fill="none" stroke="#2563EB" stroke-width="9.5"/>
+    <circle cx="126" cy="156" r="5.5" fill="#2563EB" stroke="none"/>
+
+    <!-- Crisp Red Negation Badge (white X in red circle, matching Batch 2 #8, NOT crossing out lens, NOT a red cross +) -->
+    <g transform="translate(226 78)">
+      <circle cx="0" cy="0" r="34" fill="#EF4444" stroke="#1F2937" stroke-width="8.5"/>
+      <path d="M-13 -13 L13 13 M13 -13 L-13 13" fill="none" stroke="#FFFFFF" stroke-width="9.5"/>
+    </g>
+  </g>
 </svg>

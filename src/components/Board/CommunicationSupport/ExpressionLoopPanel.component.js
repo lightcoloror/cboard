@@ -412,6 +412,10 @@ export default function ExpressionLoopPanel({
   aiRequestTimeoutMs,
   aiRecommendTimeoutMs,
   aiClarificationContextEnabled = false,
+  aiContextDataMode = null,
+  aiRecommendPrivateTileNames = false,
+  aiSentencePolishEnabled = true,
+  aiTileRecommendationEnabled = true,
   onAiClarificationContextChange = null,
   candidateFeedbackSyncAvailable,
   expressionDraftService,
@@ -526,12 +530,20 @@ export default function ExpressionLoopPanel({
   // Legacy feedback signatures contain only ID and label. Lifecycle checks
   // additionally include the ordered snapshots so same-name people never merge.
   const outputSnapshotKey = JSON.stringify(output);
+  const effectiveAiContextDataMode =
+    aiContextDataMode === 'raw' ||
+    aiContextDataMode === 'redacted' ||
+    aiContextDataMode === 'off'
+      ? aiContextDataMode
+      : aiClarificationContextEnabled
+      ? 'redacted'
+      : 'off';
   const [clarificationContextConsent, setClarificationContextConsent] = useState(
-    Boolean(aiClarificationContextEnabled)
+    effectiveAiContextDataMode !== 'off'
   );
   useEffect(() => {
-    setClarificationContextConsent(Boolean(aiClarificationContextEnabled));
-  }, [aiClarificationContextEnabled]);
+    setClarificationContextConsent(effectiveAiContextDataMode !== 'off');
+  }, [effectiveAiContextDataMode]);
   const hasClarificationChoices = useMemo(
     () =>
       buildExpressionClarificationChoices(
@@ -578,10 +590,13 @@ export default function ExpressionLoopPanel({
   }, []);
   const recommendRequestKey = `${activeBoardId || ''}|${outputSignature}|${
     predictionConversationContext?.scene || ''
+  }|${effectiveAiContextDataMode}|${aiRecommendPrivateTileNames ? '1' : '0'}|${
+    aiTileRecommendationEnabled ? '1' : '0'
   }`;
   useEffect(() => {
     if (
       !aiAvailable ||
+      !aiTileRecommendationEnabled ||
       typeof onRecommendTiles !== 'function' ||
       !output.length ||
       !localPictogramSuggestions.tiles.length
@@ -599,7 +614,8 @@ export default function ExpressionLoopPanel({
     const candidateTiles = collectRecommendCandidateTiles({
       boards,
       activeBoardId,
-      output
+      output,
+      includePrivateTileNames: Boolean(aiRecommendPrivateTileNames)
     });
     if (!candidateTiles.length) return undefined;
     const request = buildCommunicationAiRecommendTilesRequest({
@@ -608,6 +624,8 @@ export default function ExpressionLoopPanel({
       boards,
       activeBoardId,
       context: predictionConversationContext,
+      includePrivateTileNames: Boolean(aiRecommendPrivateTileNames),
+      aiContextDataMode: effectiveAiContextDataMode,
       limit: 6
     });
     if (!request.candidates.length) return undefined;
@@ -694,8 +712,11 @@ export default function ExpressionLoopPanel({
   }, [
     activeBoardId,
     aiAvailable,
+    aiRecommendPrivateTileNames,
     aiRecommendTimeoutMs,
+    aiTileRecommendationEnabled,
     boards,
+    effectiveAiContextDataMode,
     localPictogramSuggestions.tiles.length,
     onRecommendTiles,
     output,
@@ -705,6 +726,7 @@ export default function ExpressionLoopPanel({
   const pictogramSuggestions = useMemo(() => {
     if (
       !aiAvailable ||
+      !aiTileRecommendationEnabled ||
       !aiRecommendedState ||
       aiRecommendedState.key !== recommendRequestKey ||
       !aiRecommendedState.tiles.length
@@ -722,6 +744,7 @@ export default function ExpressionLoopPanel({
     };
   }, [
     aiAvailable,
+    aiTileRecommendationEnabled,
     aiRecommendedState,
     localPictogramSuggestions,
     recommendRequestKey
@@ -2746,12 +2769,22 @@ export default function ExpressionLoopPanel({
       .filter(turn => turn && turn.recordStatus !== 'draft')
       .map(turn => turn.text)
       .filter(Boolean);
+    if (!aiSentencePolishEnabled) {
+      showLocalCandidates('已在「AI 辅助与数据提供范围」设置中关闭 AI 句子润色，当前使用本地规则。');
+      return;
+    }
     const allowClarificationContext = Boolean(clarificationContextConsent);
+    const requestContextMode = allowClarificationContext
+      ? effectiveAiContextDataMode === 'raw'
+        ? 'raw'
+        : 'redacted'
+      : 'off';
     let request = buildCommunicationAiSentenceRequest({
       output,
       boards,
       candidateMode: 'clarification',
       allowClarificationContext,
+      aiContextDataMode: requestContextMode,
       context: {
         scene: conversationContext?.scene,
         ...(allowClarificationContext
@@ -3874,7 +3907,11 @@ export default function ExpressionLoopPanel({
                     }
                   }}
                 />
-                <span>附带最近 1–3 句脱敏上文辅助澄清（仅本次，不落盘）</span>
+                <span>
+                  {effectiveAiContextDataMode === 'raw'
+                    ? '附带最近 1–3 句原样上文辅助澄清（含称呼，不传私图）'
+                    : '附带最近 1–3 句脱敏上文辅助澄清（已同步至 AI 数据设置）'}
+                </span>
               </label>
             )}
             {!aiAvailable && aiUnavailableReason && (
@@ -4451,6 +4488,10 @@ ExpressionLoopPanel.propTypes = {
   aiRequestTimeoutMs: PropTypes.number,
   aiRecommendTimeoutMs: PropTypes.number,
   aiClarificationContextEnabled: PropTypes.bool,
+  aiContextDataMode: PropTypes.oneOf(['off', 'redacted', 'raw']),
+  aiRecommendPrivateTileNames: PropTypes.bool,
+  aiSentencePolishEnabled: PropTypes.bool,
+  aiTileRecommendationEnabled: PropTypes.bool,
   onAiClarificationContextChange: PropTypes.func,
   candidateFeedbackSyncAvailable: PropTypes.bool,
   expressionDraftService: PropTypes.object,
@@ -4489,6 +4530,10 @@ ExpressionLoopPanel.defaultProps = {
   aiRequestTimeoutMs: undefined,
   aiRecommendTimeoutMs: COMMUNICATION_AI_SOFT_TIMEOUT_MS,
   aiClarificationContextEnabled: false,
+  aiContextDataMode: null,
+  aiRecommendPrivateTileNames: false,
+  aiSentencePolishEnabled: true,
+  aiTileRecommendationEnabled: true,
   onAiClarificationContextChange: null,
   onUseSavedPhrase: () => {},
   onShareExpression: null,

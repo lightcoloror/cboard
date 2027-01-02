@@ -14,6 +14,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import { DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS } from '../../../common/communicationSupport/communicationAi';
+import {
+  AI_ASSISTANCE_PREFERENCES_CHANGED_EVENT,
+  AI_CONTEXT_DATA_MODES,
+  normalizeAiContextDataMode
+} from '../../../common/communicationSupport/communicationPreferences';
 import CareExpressionBoard from '../../Care/CareExpressionBoard';
 import ListenNumbersEntryButton from '../../ListenNumbers/ListenNumbersEntryButton.component';
 import { WeChatBanner } from './WeChatGuidance';
@@ -792,10 +797,21 @@ function CommunicationSupportWorkspace({
       COMMUNICATION_PREFERENCES_CHANGED_EVENT,
       handlePreferencesChanged
     );
+    const handleAiPrefsChanged = () => {
+      handlePreferencesChanged({ detail: loadCommunicationPreferences() });
+    };
+    window.addEventListener(
+      AI_ASSISTANCE_PREFERENCES_CHANGED_EVENT,
+      handleAiPrefsChanged
+    );
     return () => {
       window.removeEventListener(
         COMMUNICATION_PREFERENCES_CHANGED_EVENT,
         handlePreferencesChanged
+      );
+      window.removeEventListener(
+        AI_ASSISTANCE_PREFERENCES_CHANGED_EVENT,
+        handleAiPrefsChanged
       );
     };
   }, [cboardSpeechRate, cboardFontSize, cboardUiSize]);
@@ -2310,12 +2326,33 @@ function CommunicationSupportWorkspace({
             aiClarificationContextEnabled={Boolean(
               preferences.aiClarificationContextEnabled
             )}
-            onAiClarificationContextChange={enabled =>
+            aiContextDataMode={normalizeAiContextDataMode(
+              preferences.aiContextDataMode,
+              preferences.aiClarificationContextEnabled
+            )}
+            aiRecommendPrivateTileNames={Boolean(
+              preferences.aiRecommendPrivateTileNames
+            )}
+            aiSentencePolishEnabled={
+              preferences.aiSentencePolishEnabled !== false
+            }
+            aiTileRecommendationEnabled={
+              preferences.aiTileRecommendationEnabled !== false
+            }
+            onAiClarificationContextChange={enabled => {
+              const nextMode =
+                enabled === true
+                  ? preferences.aiContextDataMode === AI_CONTEXT_DATA_MODES.raw
+                    ? AI_CONTEXT_DATA_MODES.raw
+                    : AI_CONTEXT_DATA_MODES.redacted
+                  : AI_CONTEXT_DATA_MODES.off;
               handlePreferencesChange({
                 ...preferences,
-                aiClarificationContextEnabled: enabled === true
-              })
-            }
+                aiContextDataMode: nextMode,
+                aiClarificationContextEnabled:
+                  nextMode !== AI_CONTEXT_DATA_MODES.off
+              });
+            }}
             onApplyOutput={onApplyOutput}
             onContinueClarification={clarificationOpen || !conversationSession?.id ? undefined : openClarification}
             onOpenDualClarify={openDualClarification}
@@ -2553,14 +2590,22 @@ function CommunicationSupportWorkspace({
                 setShowEmergency(true);
               })}
               onOpenClarify={openDualClarification}
-              aiAvailable={textAi.available}
-              aiUnavailableReason={textAi.message}
+              aiAvailable={
+                textAi.available && preferences.aiResegmentationEnabled !== false
+              }
+              aiUnavailableReason={
+                preferences.aiResegmentationEnabled === false
+                  ? '已在「AI 辅助与数据提供范围」设置中关闭 AI 接收分词，当前仅使用离线词表。'
+                  : textAi.message
+              }
               onAiResegment={(request, options) =>
                 options === undefined
                   ? API.resegmentCommunicationText(request)
                   : API.resegmentCommunicationText(request, options)
               }
-              dialectNormalizationAvailable={isLogged}
+              dialectNormalizationAvailable={
+                isLogged && preferences.aiResegmentationEnabled !== false
+              }
               onNormalizeDialectText={(request, options) =>
                 options === undefined
                   ? API.normalizeCommunicationDialectText(request)

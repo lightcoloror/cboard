@@ -20,6 +20,7 @@ import {
   normalizeSharePhraseText,
   shareExpressionPhrase
 } from '../../../common/communicationSupport/shareExpressionPhrase';
+import { dedupeOverlappingLabelPrefixes } from '../../../common/communicationSupport/phraseSuggestions';
 import { subscribeSpeechInterruption } from '../../../providers/SpeechProvider/speechInterruption';
 import messages from '../Board.messages';
 import {
@@ -425,7 +426,9 @@ export class OutputContainer extends Component {
 
   handlePhraseToShare = () => {
     if (this.props.output.length) {
-      const labels = this.props.output.map(symbol => symbol.label);
+      const labels = dedupeOverlappingLabelPrefixes(
+        this.props.output.map(symbol => symbol.label)
+      );
       return normalizeSharePhraseText(labels.join(' '));
     }
     return '';

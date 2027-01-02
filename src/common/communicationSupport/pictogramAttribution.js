@@ -72,7 +72,10 @@ const TUYUJIA_BUNDLED_ANIMATED_IDS = [
   'find',
   'fill-up',
   'cough',
-  'sit-up'
+  'sit-up',
+  'window-open',
+  'window-close',
+  'drop-item'
 ];
 
 const TUYUJIA_CLINIC_VECTOR_IDS = [

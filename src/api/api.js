@@ -1072,15 +1072,23 @@ class API {
     if (!(authToken && authToken.length)) {
       throw new Error('Need to be authenticated to perform this request');
     }
+    const selectedTileIds = Array.from(
+      new Set(
+        (Array.isArray(request?.selectedTileIds) ? request.selectedTileIds : [])
+          .map(id => String(id || '').trim().slice(0, 64))
+          .filter(Boolean)
+      )
+    ).slice(0, 12);
+    const selectedTileIdSet = new Set(selectedTileIds);
     const candidates = (Array.isArray(request?.candidates) ? request.candidates : [])
       .map(item => ({
-        id: String(item?.id || '').trim().slice(0, 80),
+        id: String(item?.id || '').trim().slice(0, 64),
         label: String(item?.label || '').trim().replace(/\s+/g, ' ').slice(0, 24),
         ...(typeof item?.role === 'string' && item.role.trim()
           ? { role: item.role.trim().slice(0, 24) }
           : {})
       }))
-      .filter(item => item.id && item.label)
+      .filter(item => item.id && item.label && !selectedTileIdSet.has(item.id))
       .slice(0, MAX_RECOMMEND_CANDIDATE_TILES);
     const allowedIds = new Set(candidates.map(item => item.id));
     if (options.allowedTileIds) {
@@ -1100,6 +1108,34 @@ class API {
         Number(request?.limit) || MAX_RECOMMEND_RETURN_TILES
       )
     );
+    const rawScene =
+      typeof request?.context?.scene === 'string'
+        ? request.context.scene
+        : typeof request?.scene === 'string'
+        ? request.scene
+        : '';
+    const scene = rawScene.trim().slice(0, 32);
+    const recentSentences = (Array.isArray(request?.context?.recentSentences)
+      ? request.context.recentSentences
+      : []
+    )
+      .map(item =>
+        Array.from(String(item || ''))
+          .map(ch => {
+            const code = ch.charCodeAt(0);
+            return code <= 0x1f || code === 0x7f ? ' ' : ch;
+          })
+          .join('')
+          .replace(/\s+/g, ' ')
+          .trim()
+      )
+      .map(item => Array.from(item).slice(0, MAX_CLARIFICATION_CONTEXT_LENGTH).join('').trim())
+      .filter(Boolean)
+      .slice(-MAX_CLARIFICATION_CONTEXT_SENTENCES);
+    const contextPayload = {
+      ...(scene ? { scene } : {}),
+      ...(recentSentences.length ? { recentSentences } : {})
+    };
     const payload = {
       contractVersion: Number(request?.contractVersion) || 1,
       selectedLabels: (Array.isArray(request?.selectedLabels)
@@ -1109,11 +1145,10 @@ class API {
         .map(label => String(label || '').trim().replace(/\s+/g, ' ').slice(0, 24))
         .filter(Boolean)
         .slice(0, 12),
+      selectedTileIds,
       candidates: candidates.filter(item => allowedIds.has(item.id)),
       limit,
-      ...(typeof request?.scene === 'string' && request.scene.trim()
-        ? { scene: request.scene.trim().slice(0, 32) }
-        : {})
+      ...(Object.keys(contextPayload).length ? { context: contextPayload } : {})
     };
     const boundedTimeout = resolveCommunicationRequestTimeout(
       options.timeout,

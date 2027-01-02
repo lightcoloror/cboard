@@ -151,6 +151,18 @@ export const defaultsBeforeBatch2NinePictures = defaults =>
 export const migrateBatch2NinePictures = (state, defaults) =>
   migrateReviewedPictures(state, defaults, 25, batch2NinePictureUpdates);
 
+const batch3FivePictureUpdates = {
+  'tuyujia-builtin-drop': {
+    version: 26,
+    previous: '/symbols/tuyujia/drop-item.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'drop-item' }
+  }
+};
+export const defaultsBeforeBatch3FivePictures = defaults =>
+  defaults.map(board => templateBeforeReview(board, 26, batch3FivePictureUpdates));
+export const migrateBatch3FivePictures = (state, defaults) =>
+  migrateReviewedPictures(state, defaults, 26, batch3FivePictureUpdates);
+
 // Add a reviewed supplement through redux-persist's existing migration. Never
 // merge a default tile over a user's same-ID tile or rewrite a saved record.
 export const REVIEWED_GALLERY_BOARD_ID = 'tuyujia-reviewed-common-v1';

@@ -1,1 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="#173852" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M8 19h50l-6 69H15Z" fill="#e5faff"/><path d="M12 45h43l-3 43H15Z" fill="#69c9ed"/><path d="M71 61V19a8 8 0 0 1 16 0v42a15 15 0 1 1-16 0" fill="#fff"/><path d="M79 75V44" stroke="#e58614" stroke-width="7"/><circle cx="79" cy="74" r="8" fill="#e58614" stroke="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-11">
+  <g stroke="#1F2937" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Gentle warm amber-orange steam wisps above glass (warm, not boiling crimson) -->
+    <g fill="none" stroke="#F97316" stroke-width="7.5">
+      <path d="M84 86 C76 74 92 64 84 50"/>
+      <path d="M114 82 C105 68 123 56 114 40"/>
+      <path d="M144 86 C136 74 152 64 144 50"/>
+    </g>
+
+    <!-- Clear drinking glass body -->
+    <path d="M50 106 L64 246 C65.2 255 72.5 260 81.5 260 L146.5 260 C155.5 260 162.8 255 164 246 L178 106 Z" fill="#F0F9FF"/>
+
+    <!-- Clear sky-blue water fill (unmistakably water, matching cold-water / ice-water family) -->
+    <path d="M56.5 148 L67.8 244 C68.6 250.5 74 254.5 81.5 254.5 L146.5 254.5 C154 254.5 159.4 250.5 160.2 244 L171.5 148 Z" fill="#60B9F5" stroke="none"/>
+
+    <!-- Calm water meniscus -->
+    <ellipse cx="114" cy="148" rx="57.5" ry="10.5" fill="#BAE6FD" stroke="#0284C7" stroke-width="4.5"/>
+
+    <!-- Soft warm-water shimmer ripples on surface -->
+    <path d="M88 182 Q100 176 112 182" fill="none" stroke="#E0F2FE" stroke-width="5"/>
+    <path d="M122 204 Q134 198 146 204" fill="none" stroke="#E0F2FE" stroke-width="5"/>
+
+    <!-- Re-stroke glass walls and top rim cleanly over water -->
+    <path d="M50 106 L64 246 C65.2 255 72.5 260 81.5 260 L146.5 260 C155.5 260 162.8 255 164 246 L178 106" fill="none"/>
+    <ellipse cx="114" cy="106" rx="64" ry="12" fill="#F8FDFF"/>
+
+    <!-- Crisp glass specular highlight -->
+    <line x1="72" y1="166" x2="78" y2="236" stroke="#FFFFFF" stroke-width="6.5"/>
+
+    <!-- Matching Thermometer on Right: mid-level warm amber-orange band -->
+    <g transform="translate(230 162)">
+      <!-- Thermometer glass outline (tube + bottom bulb) -->
+      <path d="M-15 -88 A15 15 0 0 1 15 -88 L15 34 A27 27 0 1 1 -15 34 Z" fill="#FFFFFF" stroke="#1F2937" stroke-width="8.5"/>
+      <!-- Empty upper channel -->
+      <rect x="-5.5" y="-84" width="11" height="122" rx="5.5" fill="#E2E8F0" stroke="none"/>
+      <!-- Moderate warm amber-orange mercury column (~55% height, clearly between cold blue and fever red) -->
+      <rect x="-6.2" y="-22" width="12.4" height="66" rx="6" fill="#F97316" stroke="none"/>
+      <circle cx="0" cy="54" r="17.5" fill="#F97316" stroke="none"/>
+      <!-- Warm bulb specular shine -->
+      <circle cx="-6" cy="48" r="4.5" fill="#FED7AA" stroke="none"/>
+      <!-- Scale ticks (zero text/digits) -->
+      <line x1="7" y1="-64" x2="13" y2="-64" stroke="#1F2937" stroke-width="3.8"/>
+      <line x1="7" y1="-42" x2="13" y2="-42" stroke="#1F2937" stroke-width="3.8"/>
+      <line x1="7" y1="-20" x2="14" y2="-20" stroke="#F97316" stroke-width="5"/>
+      <line x1="7" y1="2" x2="13" y2="2" stroke="#1F2937" stroke-width="3.8"/>
+    </g>
+  </g>
+</svg>

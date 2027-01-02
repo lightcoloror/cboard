@@ -95,11 +95,21 @@ const BOUNDARY_CHARS = new Set([
 ]);
 
 const QUESTION_TERMS = ['是不是', '要不要', '可不可以', '好不好', '能不能', '行不行', '对不对'];
+const CARE_HIGH_FREQ_TERMS = [
+  '摇高床头',
+  '摇低床头',
+  '拉高被子',
+  '扶坐起来',
+  '止痛药',
+  '停服'
+];
+const PRIVATE_MARKER_RE = /^⟦P\d+⟧/;
 const SEGMENTATION_TERMS = Array.from(
   new Set(
     getChineseCommunicationSegmentationTerms().concat(
       getReviewedArasaacSegmentationTerms(),
       QUESTION_TERMS,
+      CARE_HIGH_FREQ_TERMS,
       ['或者', '空调', '开窗', '关窗'],
       ['今早', '明早', '昨早', '昨晚', '明晚', '今夜', '明夜'],
       Object.keys(SPLIT_COMPOUNDS)
@@ -517,6 +527,12 @@ function segmentWithCommunicationTerms(text, intlSegmenter, personalTerms) {
   let index = 0;
 
   while (index < text.length) {
+    const markerMatch = PRIVATE_MARKER_RE.exec(text.slice(index));
+    if (markerMatch) {
+      raw.push(markerMatch[0]);
+      index += markerMatch[0].length;
+      continue;
+    }
     const personal = personalTerms.find(term => text.startsWith(term, index));
     if (personal) {
       raw.push(personal);
@@ -540,6 +556,7 @@ function segmentWithCommunicationTerms(text, intlSegmenter, personalTerms) {
     index += 1;
     while (
       index < text.length &&
+      !PRIVATE_MARKER_RE.test(text.slice(index)) &&
       !BOUNDARY_CHARS.has(text[index]) &&
       !findSegmentationTerm(text, index, personalTerms)
     ) {

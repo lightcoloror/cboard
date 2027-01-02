@@ -198,7 +198,7 @@
   pointer-events: none;
   width: clamp(60px, 54%, 105px);
   height: auto;
-  right: 0;
+  right: 8px;
   bottom: 21%;
   transform-origin: 24% 20%;
   animation: guide-tap 3.6s ease-in-out infinite;

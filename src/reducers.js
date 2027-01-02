@@ -35,6 +35,8 @@ import {
   migrateBatch18Pictures,
   defaultsBeforeBatch2NinePictures,
   migrateBatch2NinePictures,
+  defaultsBeforeBatch3FivePictures,
+  migrateBatch3FivePictures,
   defaultsBeforeWave10Pictures,
   defaultsBeforeSpokenVocabulary,
   migrateDefaultBodyLink,
@@ -187,7 +189,8 @@ export function createOrderedStorage(backend) {
 }
 
 const latestGalleryDefaults = [...DEFAULT_BOARDS.advanced, ...DEFAULT_BOARDS.picSeePal];
-const galleryDefaultsV24 = defaultsBeforeBatch2NinePictures(latestGalleryDefaults);
+const galleryDefaultsV25 = defaultsBeforeBatch3FivePictures(latestGalleryDefaults);
+const galleryDefaultsV24 = defaultsBeforeBatch2NinePictures(galleryDefaultsV25);
 const currentGalleryDefaults = defaultsBeforeBatch18Pictures(galleryDefaultsV24);
 const galleryDefaults = defaultsBeforeReviewedStaticPictures(currentGalleryDefaults);
 const galleryDefaultsV19 = defaultsBeforeGalleryV19(galleryDefaults, V19_CALL_FAMILY_IMAGE);
@@ -195,7 +198,9 @@ const galleryDefaultsV18 = defaultsBeforeGalleryV19(galleryDefaults);
 const advancedDefaultsV18 = defaultsBeforeGalleryV19(
   defaultsBeforeReviewedStaticPictures(
     defaultsBeforeBatch18Pictures(
-      defaultsBeforeBatch2NinePictures(DEFAULT_BOARDS.advanced)
+      defaultsBeforeBatch2NinePictures(
+        defaultsBeforeBatch3FivePictures(DEFAULT_BOARDS.advanced)
+      )
     )
   )
 );
@@ -304,7 +309,8 @@ export const boardMigrations = {
   22: state => migrateDefaultGalleryV19(state, galleryDefaults, V19_CALL_FAMILY_IMAGE),
   23: state => migrateReviewedStaticPictures(state, currentGalleryDefaults),
   24: state => migrateBatch18Pictures(state, galleryDefaultsV24),
-  25: state => migrateBatch2NinePictures(state, latestGalleryDefaults)
+  25: state => migrateBatch2NinePictures(state, galleryDefaultsV25),
+  26: state => migrateBatch3FivePictures(state, latestGalleryDefaults)
 };
 
 // isSyncing describes a sync in flight in the current JS process, so a
@@ -341,7 +347,7 @@ export function createPersistenceContext({
     key: 'root',
     storage: persistenceStorage,
     blacklist: ['language'],
-    version: 25,
+    version: 26,
     async migrate(state, version) {
       // redux-persist treats a fulfilled read as safe to write back, even for
       // valid JSON whose board slice cannot be used by the board reducer.

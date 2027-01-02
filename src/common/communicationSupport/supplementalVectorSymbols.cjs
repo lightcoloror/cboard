@@ -157,7 +157,7 @@ module.exports = {
     zh: '找不到',
     en: 'cannot find',
     category: 'actions',
-    visualDescription: '放大镜内为虚线空轮廓，右下为手柄'
+    visualDescription: '粗描边放大镜对准带问号的空虚线轮廓区域，直观表达寻找却找不到'
   },
   'air-conditioner': {
     zh: '空调',
@@ -247,7 +247,7 @@ module.exports = {
     zh: '温水',
     en: 'warm water',
     category: 'food and drink',
-    visualDescription: '一杯水旁有橙色温度计'
+    visualDescription: '透明玻璃水杯盛温和清水，上方柔和温热蒸气与右侧中等高度橙色温度计'
   },
   warning: {
     zh: '危险',
@@ -256,15 +256,19 @@ module.exports = {
     visualDescription: '黄色三角形内有深色感叹号'
   },
   'window-close': {
+    image: '/symbols/tuyujia/window-close.webp',
+    terms: ['关窗'],
     zh: '关窗',
     en: 'close the window',
     category: 'actions',
-    visualDescription: '两支箭头向双扇窗的中线靠拢'
+    visualDescription: '双扇窗由敞开状态单向合拢上锁并短暂保持的透明动图'
   },
   'window-open': {
+    image: '/symbols/tuyujia/window-open.webp',
+    terms: ['开窗'],
     zh: '开窗',
     en: 'open the window',
     category: 'actions',
-    visualDescription: '双扇窗向两侧打开，中间有蓝色气流'
+    visualDescription: '双扇窗由闭合状态单向向外敞开并伴微风飘叶短暂保持的透明动图'
   }
 };

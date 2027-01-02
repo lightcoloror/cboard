@@ -1861,7 +1861,9 @@ export default function ReceiverLoopPanel({
 
     const generation = invalidatePendingMatch();
     if (Array.from(normalizedText.trim()).length > MAX_RECEIVER_TEXT_LENGTH) {
-      setInputNotice('一次说一句（最多 80 字），更方便 TA 看图。');
+      setInputNotice(
+        '一次说一句（最多 80 字），更方便 TA 看图。建议分成两句说，已保留完整原文，不会截断。'
+      );
       setReceivePhase('idle');
       return;
     }
@@ -2838,6 +2840,12 @@ export default function ReceiverLoopPanel({
   }
 
   async function handleNormalizeDialectText() {
+    if (Array.from(String(inputText || '').trim()).length > MAX_RECEIVER_TEXT_LENGTH) {
+      setInputNotice(
+        '一次说一句（最多 80 字），更方便 TA 看图。建议分成两句说，已保留完整原文，不会截断。'
+      );
+      return;
+    }
     const localResult = buildLocalDialectNormalization(inputText, 'cantonese');
     if (!localResult) {
       setInputNotice(copy.dialectNoChange);
@@ -3284,8 +3292,14 @@ export default function ReceiverLoopPanel({
       setReviewNotice(aiUnavailableReason || copy.aiLoginRequired);
       return;
     }
+    if (Array.from(String(inputText || '').trim()).length > MAX_RECEIVER_TEXT_LENGTH) {
+      setReviewNotice(
+        '一次说一句（最多 80 字），更方便 TA 看图。建议分成两句处理，已保留完整原文，不会截断。'
+      );
+      return;
+    }
     if (!validateResegmentSource(inputText)) {
-      setReviewNotice('AI 优化支持 1–120 字，请分段处理；原文已保留。');
+      setReviewNotice('AI 优化支持 1–80 字，请分成两句处理；原文已保留。');
       return;
     }
 
@@ -4055,7 +4069,7 @@ export default function ReceiverLoopPanel({
                 />
                 <span>
                   {Array.from(inputText.trim()).length > MAX_RECEIVER_TEXT_LENGTH
-                    ? '一次说一句，更方便 TA 看图'
+                    ? '内容超过 80 字，建议分成两句说（已保留完整原文，未截断）'
                     : '说完自动出图，也可直接打字或用手机语音输入法转文字'}
                 </span>
               </span>

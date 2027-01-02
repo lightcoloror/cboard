@@ -4,7 +4,7 @@ import {
 } from './layeredDialectLexicon';
 
 export const DIALECT_NORMALIZATION_CONTRACT_VERSION = 1;
-export const MAX_DIALECT_NORMALIZATION_TEXT_LENGTH = 120;
+export const MAX_DIALECT_NORMALIZATION_TEXT_LENGTH = 80;
 export const MAX_DIALECT_NORMALIZATION_VOCABULARY = 200;
 export const COMMUNICATION_DIALECTS = Object.freeze({
   cantonese: Object.freeze({
@@ -640,8 +640,14 @@ export function normalizeDialectText(value) {
     .split(/\r?\n/)
     .map(line => line.trim().replace(/\s+/g, ' '))
     .filter(Boolean)
-    .join(' ')
-    .slice(0, MAX_DIALECT_NORMALIZATION_TEXT_LENGTH);
+    .join(' ');
+}
+
+export function isDialectTextOverLimit(value) {
+  return (
+    Array.from(normalizeDialectText(value)).length >
+    MAX_DIALECT_NORMALIZATION_TEXT_LENGTH
+  );
 }
 
 function normalizeVocabulary(values) {
@@ -709,11 +715,15 @@ export function buildDialectNormalizationRequest({
   dialect = 'cantonese',
   pictogramVocabulary
 } = {}) {
+  const cleanedText = normalizeDialectText(text);
   return {
     contractVersion: DIALECT_NORMALIZATION_CONTRACT_VERSION,
-    text: normalizeDialectText(text),
+    text: cleanedText,
     dialect: normalizeCommunicationDialect(dialect),
-    pictogramVocabulary: normalizeVocabulary(pictogramVocabulary)
+    pictogramVocabulary: normalizeVocabulary(pictogramVocabulary),
+    ...(Array.from(cleanedText).length > MAX_DIALECT_NORMALIZATION_TEXT_LENGTH
+      ? { overLimit: true }
+      : {})
   };
 }
 

@@ -374,5 +374,13 @@
     "category": "actions",
     "sha256": "78e11c0b6f8dd3d05c8e0a3522770bbc4c99e4a4e53a2627dff94270bf21e1b3",
     "visualReview": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102/manifest.json"
+  },
+  "/symbols/tuyujia/drop-item.webp": {
+    "zh": "掉了",
+    "en": "dropped item",
+    "visualDescription": "物品从桌边滑落沿弧线坠地并短暂静止保持的透明动图。",
+    "category": "actions",
+    "sha256": "a769976bd3cc1245905a7695bdbbced13671dcd97d6db903d18364d5a747002c",
+    "visualReview": "outputs/tyj-wave27/batch3-5-highfreq-assets-20270102/manifest.json"
   }
 }

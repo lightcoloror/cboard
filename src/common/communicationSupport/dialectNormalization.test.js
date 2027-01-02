@@ -19,9 +19,10 @@ const zhIntl = {
 };
 
 describe('dialect normalization contract', () => {
-  test('builds a bounded Cantonese request without changing the source', () => {
+  test('builds a Cantonese request without silently truncating over-80-char text', () => {
+    const longSource = `我想饮水${'字'.repeat(90)}唔食药`;
     const request = buildDialectNormalizationRequest({
-      text: ` 我想饮水\n${'字'.repeat(140)} `,
+      text: ` ${longSource}\n`,
       dialect: 'cantonese',
       pictogramVocabulary: [
         '喝水',
@@ -30,7 +31,8 @@ describe('dialect normalization contract', () => {
       ]
     });
 
-    expect(request.text).toHaveLength(120);
+    expect(request.text).toBe(longSource);
+    expect(request.overLimit).toBe(true);
     expect(request.dialect).toBe('cantonese');
     expect(request.pictogramVocabulary[0]).toBe('喝水');
     expect(request.pictogramVocabulary).toHaveLength(200);

@@ -20,8 +20,6 @@ register('瓶子', 'bottle', 'tuyujia');
 register('医院', 'hospital', 'tuyujia');
 register('书 书本', 'book', 'tuyujia');
 register('空调', 'air-conditioner', 'tuyujia');
-register('开窗', 'window-open', 'tuyujia');
-register('关窗', 'window-close', 'tuyujia');
 register('很 太', 'degree', 'tuyujia');
 register('只 仅', 'only', 'tuyujia');
 register('了', 'change-state', 'tuyujia');

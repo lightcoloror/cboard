@@ -6935,7 +6935,7 @@
       "blindScore": null,
       "humanReviewed": false,
       "sha256": "868bbc314775c3f1c94ee149b1101c2f0b2b9ac8ce75474338779ebfb6628187",
-      "usageSha256": "631860a729fbd32b7fd8501604654dddff70b2962d870d1a70109d615f76c34b"
+      "usageSha256": "c799fdacea222b4d37f324791b3ec5645575e8e96191dc4fd4094576a83bf8bc"
     },
     "public/symbols/tuyujia/exit-out.svg": {
       "status": "retained",
@@ -7790,8 +7790,13 @@
       "requiresHumanReview": true,
       "blindScore": null,
       "humanReviewed": false,
-      "sha256": "c3bf66ac5210b6217292b0034ab09f7ce012732271847f333d9dcc664b499e68",
-      "usageSha256": "637f08ffba2cc25df790ebbf4548ee5b7f242c7cc01519edf4334346363e8946"
+      "sha256": "747d215c4f879c470507dfc013e70f086480d4a78676a59d3145a466f05506dc",
+      "usageSha256": "637f08ffba2cc25df790ebbf4548ee5b7f242c7cc01519edf4334346363e8946",
+      "batch3Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch3-5-highfreq-assets-20270102",
+        "note": "第三批 5 张跨家族终验高频图卡本地挂载（3 透明动图 WebP + 2 粗描边 SVG；32/32 齐活）"
+      }
     },
     "public/symbols/tuyujia/send-message.svg": {
       "status": "retained",
@@ -7990,8 +7995,13 @@
       "requiresHumanReview": false,
       "blindScore": null,
       "humanReviewed": false,
-      "sha256": "80286d4d5abfd6d51d1066a688cb8fe1e166f45dcffe77f676dc12b626fd1993",
-      "usageSha256": "b2f3e735ed5cf281707db3f17f3d58e8743b2275dec1aeac26febdf6cd9a4927"
+      "sha256": "90871c7f331305226e4c134e395f04dd82bcb95baba214c9ca332dc2b5a5b8dc",
+      "usageSha256": "b2f3e735ed5cf281707db3f17f3d58e8743b2275dec1aeac26febdf6cd9a4927",
+      "batch3Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch3-5-highfreq-assets-20270102",
+        "note": "第三批 5 张跨家族终验高频图卡本地挂载（3 透明动图 WebP + 2 粗描边 SVG；32/32 齐活）"
+      }
     },
     "public/symbols/tuyujia/warning.svg": {
       "status": "retained",
@@ -8032,7 +8042,7 @@
       "blindScore": null,
       "humanReviewed": false,
       "sha256": "6f4719eca3f79d24e7741563903c76fa28d9c3efc29840458db0db58e94a0b60",
-      "usageSha256": "4f3952379241ac096cb6633ea4b2d08d9bfe3a103b53bdc13ec605d57c2813d4"
+      "usageSha256": "fd0669a3eccb17787ebbe159bbd1641ef6db04d01d21e7030433cae5272c6194"
     },
     "public/symbols/tuyujia/window-open.svg": {
       "status": "retained",
@@ -8049,7 +8059,7 @@
       "blindScore": null,
       "humanReviewed": false,
       "sha256": "16cfe645f4f65f25fe6f70cb33d886ed94580276e57f486c0587fc19760a81a9",
-      "usageSha256": "40255ceb64398f728a1832ca08d0296aa3a3fb7de63ff7e3f9f39323ac054c36"
+      "usageSha256": "28292d3368af65b906d718a5553edda129a3109f6347dd36c6dac045107d0251"
     },
     "public/symbols/tuyujia/you.png": {
       "status": "retained",
@@ -8635,6 +8645,70 @@
         "date": "2027-01-02",
         "sourceDir": "outputs/tyj-wave27/batch2-9-highfreq-assets-20270102",
         "note": "第二批 9 张跨家族终验高频图卡本地挂载（4 透明动图 WebP + 5 粗描边 SVG）"
+      }
+    },
+    "public/symbols/tuyujia/drop-item.webp": {
+      "status": "retained",
+      "source": "pending_remake",
+      "bucket": "generate",
+      "labels": [
+        "掉了"
+      ],
+      "risks": [],
+      "requiresBlindAB": false,
+      "requiresHumanReview": false,
+      "blindScore": null,
+      "humanReviewed": false,
+      "sha256": "a769976bd3cc1245905a7695bdbbced13671dcd97d6db903d18364d5a747002c",
+      "usageSha256": "631860a729fbd32b7fd8501604654dddff70b2962d870d1a70109d615f76c34b",
+      "batch3Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch3-5-highfreq-assets-20270102",
+        "note": "第三批 5 张跨家族终验高频图卡本地挂载（3 透明动图 WebP + 2 粗描边 SVG；32/32 齐活）"
+      }
+    },
+    "public/symbols/tuyujia/window-open.webp": {
+      "status": "retained",
+      "source": "pending_remake",
+      "bucket": "blind_ab",
+      "labels": [
+        "开窗"
+      ],
+      "risks": [
+        "opposite_action"
+      ],
+      "requiresBlindAB": true,
+      "requiresHumanReview": true,
+      "blindScore": null,
+      "humanReviewed": false,
+      "sha256": "e08ccd1bdade1eba8ac60eec7d2be09a95577d1fafd94b07c2795271c17253f5",
+      "usageSha256": "40255ceb64398f728a1832ca08d0296aa3a3fb7de63ff7e3f9f39323ac054c36",
+      "batch3Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch3-5-highfreq-assets-20270102",
+        "note": "第三批 5 张跨家族终验高频图卡本地挂载（3 透明动图 WebP + 2 粗描边 SVG；32/32 齐活）"
+      }
+    },
+    "public/symbols/tuyujia/window-close.webp": {
+      "status": "retained",
+      "source": "pending_remake",
+      "bucket": "blind_ab",
+      "labels": [
+        "关窗"
+      ],
+      "risks": [
+        "opposite_action"
+      ],
+      "requiresBlindAB": true,
+      "requiresHumanReview": true,
+      "blindScore": null,
+      "humanReviewed": false,
+      "sha256": "a1fe1065018dac6208186f255e7a2f5c48509a9c255fb3ecbcc731a676dfa860",
+      "usageSha256": "4f3952379241ac096cb6633ea4b2d08d9bfe3a103b53bdc13ec605d57c2813d4",
+      "batch3Mount": {
+        "date": "2027-01-02",
+        "sourceDir": "outputs/tyj-wave27/batch3-5-highfreq-assets-20270102",
+        "note": "第三批 5 张跨家族终验高频图卡本地挂载（3 透明动图 WebP + 2 粗描边 SVG；32/32 齐活）"
       }
     }
   },
