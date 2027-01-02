@@ -381,7 +381,7 @@ describe('communication sharing core', () => {
     expect(pureVertical.textBlocks.some(b => b.text === '吃药')).toBe(false);
   });
 
-  test('uses compact outer padding, tight card spacing, maximized pure-image area, and ultra-thin attribution footnote', () => {
+  test('uses flush zero-gap square-corner grid with 2px dividers, maximized pure-image area, and <=24px single-line 12px footnote', () => {
     const mulberryAttribution = {
       provider: 'mulberry',
       originalId: 'drink',
@@ -411,22 +411,29 @@ describe('communication sharing core', () => {
       showCardLabels: false,
       showIndexBadges: false
     });
-    // Outer padding 14px, card gap 10px, card inner padding 6px
+    // Zero outer margin, zero card gap, square corners, 2px divider, 2px inner image padding
     expect(pureLayout.rectangles).toHaveLength(6); // no footer capsule box
-    expect(pureLayout.rectangles[0].x).toBe(14);
-    expect(pureLayout.rectangles[0].y).toBe(14);
+    expect(pureLayout.rectangles[0].x).toBe(0);
+    expect(pureLayout.rectangles[0].y).toBe(0);
+    expect(pureLayout.rectangles[0].radius).toBe(0);
+    expect(pureLayout.rectangles[0].lineWidth).toBe(2);
     expect(
       pureLayout.rectangles[1].x -
         (pureLayout.rectangles[0].x + pureLayout.rectangles[0].width)
-    ).toBe(10);
-    expect(pureLayout.imageBlocks[0].x - pureLayout.rectangles[0].x).toBe(6);
-    expect(pureLayout.imageBlocks[0].y - pureLayout.rectangles[0].y).toBe(6);
+    ).toBe(0);
+    expect(
+      pureLayout.rectangles[3].y -
+        (pureLayout.rectangles[0].y + pureLayout.rectangles[0].height)
+    ).toBe(0);
+    expect(pureLayout.imageBlocks[0].x - pureLayout.rectangles[0].x).toBe(2);
+    expect(pureLayout.imageBlocks[0].y - pureLayout.rectangles[0].y).toBe(2);
 
     const lastCardBottom = Math.max(
       ...pureLayout.rectangles.map(rect => rect.y + rect.height)
     );
-    expect(pureLayout.height - lastCardBottom).toBeLessThanOrEqual(52);
-    expect(pureLayout.textBlocks.length).toBeLessThanOrEqual(2);
+    expect(pureLayout.height - lastCardBottom).toBeLessThanOrEqual(24);
+    expect(pureLayout.textBlocks).toHaveLength(1);
+    expect(pureLayout.textBlocks[0].font).toContain('12px');
     const footnoteJoined = pureLayout.textBlocks.map(b => b.text).join(' ');
     expect(footnoteJoined).toContain('图语家');
     expect(footnoteJoined).toContain('Mulberry Symbols');
@@ -434,13 +441,13 @@ describe('communication sharing core', () => {
     expect(footnoteJoined).toContain('ARASAAC');
     expect(footnoteJoined).toContain('Sergio Palao');
     expect(footnoteJoined).toContain('CC BY-NC-SA 4.0');
-    // Graphic area dominates the pure-image export (> 78% of entire PNG)
+    // Graphic area dominates the pure-image export (> 92% of entire PNG)
     const imageArea = pureLayout.imageBlocks.reduce(
       (sum, b) => sum + b.width * b.height,
       0
     );
     expect(imageArea / (pureLayout.width * pureLayout.height)).toBeGreaterThan(
-      0.78
+      0.92
     );
 
     const gridLayout = buildReceiverWechatExportLayout(doc, {
@@ -449,12 +456,17 @@ describe('communication sharing core', () => {
       showCardLabels: true,
       showIndexBadges: true
     });
-    // 1 header banner + 6 cards, no footer capsule box
+    // 1 header banner + 6 cards, flush with zero gap and no footer capsule box
     expect(gridLayout.rectangles).toHaveLength(7);
+    expect(gridLayout.rectangles[0].radius).toBe(0);
+    expect(
+      gridLayout.rectangles[1].y -
+        (gridLayout.rectangles[0].y + gridLayout.rectangles[0].height)
+    ).toBe(0);
     const gridLastCardBottom = Math.max(
       ...gridLayout.rectangles.map(rect => rect.y + rect.height)
     );
-    expect(gridLayout.height - gridLastCardBottom).toBeLessThanOrEqual(52);
+    expect(gridLayout.height - gridLastCardBottom).toBeLessThanOrEqual(24);
   });
 
   test('formats single-sentence and multi-candidate clarification plain text for WeChat', () => {
