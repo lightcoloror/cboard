@@ -52,7 +52,7 @@
         {
           "label": "帮帮我",
           "vocalization": "帮帮我",
-          "image": "/symbols/tuyujia/help-me.png",
+          "image": "/symbols/tuyujia/help-me.webp",
           "id": "pi-home-help",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "帮我,帮助,求助",
@@ -74,13 +74,13 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/tuyujia/say-it-again.svg",
+          "image": "/symbols/tuyujia/say-again.webp",
           "id": "pi-home-repeat",
           "backgroundColor": "#FCE4F0",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "say-it-again"
+          "pictogramOriginalId": "say-again"
         },
         {
           "label": "我痛",
@@ -97,13 +97,13 @@
         {
           "label": "我不舒服",
           "vocalization": "我不舒服",
-          "image": "/symbols/arasaac/picinterpreter-care/38481.png",
+          "image": "/symbols/tuyujia/uncomfortable.svg",
           "id": "pi-home-uncomfortable",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "不舒服,难受",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "38481"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "uncomfortable"
         },
         {
           "label": "我要喝水",
@@ -450,7 +450,7 @@
         {
           "label": "帮帮我",
           "vocalization": "帮帮我",
-          "image": "/symbols/tuyujia/help-me.png",
+          "image": "/symbols/tuyujia/help-me.webp",
           "id": "pi-quick-help",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "帮我,帮助,求助",
@@ -472,13 +472,13 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/tuyujia/say-it-again.svg",
+          "image": "/symbols/tuyujia/say-again.webp",
           "id": "pi-quick-repeat",
           "backgroundColor": "#FCE4F0",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "say-it-again"
+          "pictogramOriginalId": "say-again"
         },
         {
           "label": "我痛",
@@ -495,13 +495,13 @@
         {
           "label": "我不舒服",
           "vocalization": "我不舒服",
-          "image": "/symbols/arasaac/picinterpreter-care/38481.png",
+          "image": "/symbols/tuyujia/uncomfortable.svg",
           "id": "pi-quick-uncomfortable",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "不舒服,难受",
           "communicationCategory": "medical",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "38481"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "uncomfortable"
         },
         {
           "label": "我要喝水",
@@ -1503,11 +1503,11 @@
         },
         {
           "labelKey": "cboard.symbol.afraid",
-          "image": "/symbols/tuyujia/afraid.png",
+          "image": "/symbols/tuyujia/scared.svg",
           "id": "BymCzRcam5F-",
           "backgroundColor": "#E2EEFB",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "afraid"
+          "pictogramOriginalId": "scared"
         },
         {
           "labelKey": "cboard.symbol.confused",
@@ -1517,11 +1517,13 @@
         },
         {
           "labelKey": "cboard.symbol.hot",
-          "image": "/symbols/mulberry/hot_person.svg",
+          "image": "/symbols/tuyujia/hot.svg",
           "id": "SyS0fA96XqtW",
           "backgroundColor": "#E2EEFB",
           "vocalization": "我觉得热",
-          "standaloneVocalization": true
+          "standaloneVocalization": true,
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "hot"
         },
         {
           "id": "tuyujia-builtin-object-heat",
@@ -1550,11 +1552,11 @@
           "english": "feel cold",
           "vocalization": "我觉得冷",
           "standaloneVocalization": true,
-          "image": "/symbols/tuyujia/feel-cold.svg",
+          "image": "/symbols/tuyujia/cold.svg",
           "communicationSynonyms": "觉得冷,怕冷,发冷",
           "communicationCategory": "medical",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "feel-cold",
+          "pictogramOriginalId": "cold",
           "backgroundColor": "#E2EEFB"
         }
       ],
@@ -3459,12 +3461,14 @@
         {
           "id": "tuyujia-builtin-roll-over",
           "labelKey": "symbol.peopleActions.toRollOver",
-          "image": "/symbols/mulberry/roll_over_,_to.svg",
+          "image": "/symbols/tuyujia/turn-over.webp",
           "communicationSynonyms": "",
           "communicationCategory": "actions",
           "backgroundColor": "#DCF2E1",
           "vocalization": "帮我翻身",
-          "standaloneVocalization": true
+          "standaloneVocalization": true,
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "turn-over"
         },
         {
           "id": "tuyujia-builtin-open-door",
@@ -3973,9 +3977,11 @@
         },
         {
           "labelKey": "symbol.peopleDescriptive.quiet",
-          "image": "/symbols/mulberry/quiet.svg",
+          "image": "/symbols/tuyujia/quiet.svg",
           "id": "ryiWNC5aXcYb",
-          "backgroundColor": "#E2EEFB"
+          "backgroundColor": "#E2EEFB",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "quiet"
         },
         {
           "labelKey": "symbol.descriptiveState.loud",
@@ -6612,24 +6618,24 @@
         {
           "label": "再说一次",
           "vocalization": "再说一次",
-          "image": "/symbols/tuyujia/say-it-again.svg",
+          "image": "/symbols/tuyujia/say-again.webp",
           "id": "pi-repair-repeat",
           "backgroundColor": "#FCE4F0",
           "communicationSynonyms": "重复一遍,再说一遍",
           "communicationCategory": "repair",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "say-it-again"
+          "pictogramOriginalId": "say-again"
         },
         {
           "label": "说慢一点",
           "vocalization": "请说慢一点",
-          "image": "/symbols/arasaac/picinterpreter-care/4676.png",
+          "image": "/symbols/tuyujia/slow-down.webp",
           "id": "pi-repair-slowly",
           "backgroundColor": "#FCE4F0",
           "communicationSynonyms": "慢一点,慢慢说",
           "communicationCategory": "repair",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "4676",
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "slow-down",
           "standaloneVocalization": true
         },
         {
@@ -6764,12 +6770,12 @@
           "label": "听不懂",
           "vocalization": "我听不懂",
           "standaloneVocalization": true,
-          "image": "/symbols/arasaac/picinterpreter-care/27363.png",
+          "image": "/symbols/tuyujia/dont-understand.svg",
           "backgroundColor": "#FADAD8",
           "communicationCategory": "repair",
           "communicationSynonyms": "没听懂,不明白,不懂",
-          "pictogramProvider": "arasaac",
-          "pictogramOriginalId": "27363"
+          "pictogramProvider": "tuyujia",
+          "pictogramOriginalId": "dont-understand"
         },
         {
           "id": "tyj-clinic-explain",
@@ -6786,7 +6792,7 @@
         {
           "label": "帮帮我",
           "vocalization": "帮帮我",
-          "image": "/symbols/tuyujia/help-me.png",
+          "image": "/symbols/tuyujia/help-me.webp",
           "id": "pi-home-help",
           "backgroundColor": "#FADAD8",
           "communicationSynonyms": "帮我,帮助,求助",
@@ -6845,12 +6851,12 @@
           "label": "翻身",
           "vocalization": "帮我翻身",
           "standaloneVocalization": true,
-          "image": "/symbols/tuyujia/clinic/clinic-turn-over.svg",
+          "image": "/symbols/tuyujia/turn-over.webp",
           "backgroundColor": "#DCF2E1",
           "communicationCategory": "actions",
           "communicationSynonyms": "帮我翻身,翻个身",
           "pictogramProvider": "tuyujia",
-          "pictogramOriginalId": "clinic-turn-over"
+          "pictogramOriginalId": "turn-over"
         },
         {
           "id": "tyj-clinic-suction",

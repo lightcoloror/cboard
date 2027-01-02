@@ -290,6 +290,9 @@ function createSwPrecacheConfig(options = {}) {
         .map(image => `${currentBuildPath}${image}`),
       `${currentBuildPrefix}symbols/mulberry/tuyujia-b1-*.png`,
       `${currentBuildPrefix}symbols/tuyujia/**/*.svg`,
+      `${currentBuildPrefix}symbols/tuyujia/**/*.webp`,
+      `${currentBuildPrefix}symbols/tuyujia/help-me.png`,
+      `${currentBuildPrefix}symbols/tuyujia/afraid.png`,
       `${currentBuildPrefix}symbols/mulberry/telephone_mobile_,_to.svg`,
       ...[
         'bring_,_to',

@@ -51,10 +51,10 @@ describe('emergency communication contract (9-grid 3x3)', () => {
       Boolean
     );
     expect(new Set(images).size).toBe(9);
-    expect(getEmergencyCommunicationPhrase('breath').image).toBe('/symbols/tuyujia/breathing-difficulty.svg');
+    expect(getEmergencyCommunicationPhrase('breath').image).toBe('/symbols/tuyujia/breathing-hard.webp');
     expect(getEmergencyCommunicationPhrase('custom').image).toBe('/symbols/tuyujia/call-ambulance.svg');
     for (const image of images) {
-      expect(image).toMatch(/^\/symbols\/[\w/-]+\.(?:png|svg)$/);
+      expect(image).toMatch(/^\/symbols\/[\w/-]+\.(?:png|svg|webp)$/);
       const file = statSync(
         path.resolve(__dirname, '../../../public', `.${image}`)
       );
@@ -152,13 +152,13 @@ describe('emergency communication contract (9-grid 3x3)', () => {
 });
 
 test.each([
-  ['help', 'help-me', '帮帮我'],
-  ['scared', 'afraid', '我害怕']
+  ['help', '/symbols/tuyujia/help-me.webp', '帮帮我'],
+  ['scared', '/symbols/tuyujia/scared.svg', '我害怕']
 ])(
   'uses the approved picture and unchanged spoken phrase for %s',
-  (id, name, text) => {
+  (id, image, text) => {
     expect(getEmergencyCommunicationPhrase(id)).toMatchObject({
-      image: '/symbols/tuyujia/' + name + '.png',
+      image,
       text
     });
   }

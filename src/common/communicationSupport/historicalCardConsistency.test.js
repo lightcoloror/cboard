@@ -23,7 +23,7 @@ const cases = [
   ['冷水', 'tuyujia-builtin-cold-water', '/symbols/tuyujia/cold-water.svg', '冷水'],
   ['冰水', 'tuyujia-builtin-ice-water', '/symbols/tuyujia/ice-water.svg', '冰水'],
   ['洗脸', 'tuyujia-builtin-wash-face', '/symbols/picom/59359.png', '洗脸'],
-  ['不舒服', 'pi-home-uncomfortable', `${care}/38481.png`, '我不舒服'],
+  ['不舒服', 'pi-home-uncomfortable', '/symbols/tuyujia/uncomfortable.svg', '我不舒服'],
   ['叫医生', 'pi-home-call-doctor', '/symbols/tuyujia/call-doctor.svg', '请叫医生'],
   ['叫家人', 'pi-home-call-family', '/symbols/tuyujia/call-family.svg', '请叫家人'],
   ['护士', 'S1SiXR9TXcFZ', '/symbols/jellow/6308.png', '护士']
@@ -132,6 +132,7 @@ test('v11 changes only exact old stock discomfort cards on their original boards
   const restoreOld = tile => tile.id === 'pi-home-uncomfortable' ? {
     ...tile,
     image: updates[tile.id].previous,
+    pictogramProvider: 'arasaac',
     pictogramOriginalId: '32528'
   } : tile;
   const original = { ...stock, tiles: stock.tiles.map(restoreOld) };

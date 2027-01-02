@@ -36,7 +36,7 @@ test('unknown or unavailable words keep a partner-assistance visual', () => {
     wrapper.find('img').simulate('error');
     expect(wrapper.find('img[data-patient-icon="explain"]').exists()).toBe(true);
     wrapper.setProps({ label: '呼吸困难' });
-    expect(wrapper.find('img[data-patient-icon="breath"]').exists()).toBe(true);
+    expect(wrapper.find('[data-patient-icon="breath"]').exists()).toBe(true);
   } finally {
     wrapper.unmount();
   }

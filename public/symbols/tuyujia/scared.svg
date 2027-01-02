@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-10">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Subtle tremble arcs close to hunched shoulders -->
+    <path d="M48 184 Q40 198 47 212 M36 190 Q30 199 35 208" fill="none" stroke="#64748B" stroke-width="7"/>
+    <path d="M252 184 Q260 198 253 212 M264 190 Q270 199 265 208" fill="none" stroke="#64748B" stroke-width="7"/>
+
+    <!-- Hunched torso (cool slate blue-gray) -->
+    <path d="M84 268 L84 214 C84 180 100 162 128 158 L172 158 C200 162 216 180 216 214 L216 268 Z" fill="#8FA6C0"/>
+    <!-- Neck tucked low into raised shoulders -->
+    <path d="M132 146 L168 146 L168 168 Q150 180 132 168 Z" fill="#FAD2B2"/>
+
+    <!-- Ears -->
+    <circle cx="96" cy="112" r="14" fill="#FAD2B2"/>
+    <circle cx="204" cy="112" r="14" fill="#FAD2B2"/>
+    <!-- Head -->
+    <ellipse cx="150" cy="108" rx="54" ry="58" fill="#FAD2B2"/>
+    <!-- Hair cap -->
+    <path d="M96 106 C94 64 118 42 150 42 C182 42 206 64 204 106 C198 86 186 76 172 72 C156 84 128 88 106 82 C100 88 97 96 96 106 Z" fill="#5B4033"/>
+
+    <!-- Anxious furrowed raised-inner brows (NOT angry, NOT sad tears) -->
+    <path d="M116 103 Q128 100 139 94" fill="none" stroke-width="7.5"/>
+    <path d="M184 103 Q172 100 161 94" fill="none" stroke-width="7.5"/>
+    <!-- Eyes: slightly wide, small pupils slightly tucked -->
+    <circle cx="128" cy="118" r="11" fill="#FFFFFF" stroke-width="7"/>
+    <circle cx="172" cy="118" r="11" fill="#FFFFFF" stroke-width="7"/>
+    <circle cx="129" cy="120" r="4.5" fill="#1F2937" stroke="none"/>
+    <circle cx="171" cy="120" r="4.5" fill="#1F2937" stroke="none"/>
+    <!-- Small tense wavy mouth (NOT big O scream) -->
+    <path d="M135 144 Q143 139 150 143 Q157 147 165 142" fill="none" stroke-width="7"/>
+
+    <!-- Back crossed arm (viewer's right arm crossing left, tucked against chest) -->
+    <path d="M214 212 C214 234 198 248 176 248 L116 238 C108 236 104 226 108 218 L114 208 L194 214 Z" fill="#8FA6C0"/>
+    <!-- Left-chest hand with clear separated fingers -->
+    <path d="M116 205 C108 201 97 204 94 212 C92 220 98 228 108 230 L122 230 C127 224 125 212 116 205 Z" fill="#FAD2B2" stroke-width="8"/>
+    <path d="M97 212 L110 214 M96 220 L109 221" fill="none" stroke-width="5.5"/>
+
+    <!-- Front crossed arm (viewer's left arm wrapping tightly across chest) -->
+    <path d="M86 216 C86 242 104 256 128 256 L186 236 C194 232 196 220 190 212 L176 204 L110 214 Z" fill="#8FA6C0"/>
+    <!-- Right-chest protective hand with clear fingers + thumb -->
+    <path d="M174 200 C184 195 198 197 203 205 C207 213 201 223 191 226 L174 229 C168 224 168 210 174 200 Z" fill="#FAD2B2" stroke-width="8"/>
+    <path d="M189 205 L201 203 M190 212 L203 211 M188 219 L200 218" fill="none" stroke-width="5.5"/>
+
+    <!-- Clean bottom torso edge -->
+    <path d="M84 268 L216 268" fill="none" stroke-width="10"/>
+  </g>
+</svg>

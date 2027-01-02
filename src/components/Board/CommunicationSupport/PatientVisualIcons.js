@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { semanticPictogram } from '../../../common/communicationSupport/semanticPictograms.cjs';
+import { StaticFirstImage } from '../animatedTileMedia';
 
 const BASE_PROPS = {
   'aria-hidden': 'true',
@@ -20,7 +21,7 @@ export function PatientVisualIcon({ kind, size = 20, className = '' }) {
 
   const image = semanticPictogram(kind);
   if (image) {
-    return <img className={cls} data-patient-icon={kind} src={image} alt=""
+    return <StaticFirstImage className={cls} data-patient-icon={kind} src={image} alt=""
       aria-hidden="true" width={size} height={size} style={{ objectFit: 'contain' }} />;
   }
 

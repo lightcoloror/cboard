@@ -52,6 +52,8 @@ const retained = {
   'arasaac/picinterpreter-care/32528.png': ['轮椅', 'wheelchair', 'health'],
   'arasaac/picinterpreter-care/39610.png': ['请叫家人', 'please call my family', 'people'],
   'arasaac/picinterpreter-care/39668.png': ['害怕', 'afraid', 'emotions'],
+  'arasaac/picinterpreter-care/38481.png': ['不舒服', 'uncomfortable', 'medical'],
+  'arasaac/picinterpreter-care/4676.png': ['说慢一点', 'please speak more slowly', 'repair'],
   'arasaac/picinterpreter-care/6071.png': ['请安静', 'please be quiet', 'actions'],
   'arasaac/picinterpreter-care/6625.png': ['你', 'you', 'pronouns'],
   'cboard/cboardRoot.png': ['图板首页', 'home board', 'library'],
@@ -64,6 +66,14 @@ const retained = {
   'mulberry/tuyujia-b1-only-a-water.png': ['只想喝杯水', 'just want a glass of water', 'quantity'],
   'tuyujia/dont-want.svg': ['不要', 'do not want', 'core'],
   'tuyujia/clinic/clinic-dont-understand.svg': ['听不懂', 'do not understand', 'repair'],
+  'tuyujia/clinic/clinic-turn-over.svg': ['翻身', 'turn over', 'actions'],
+  'tuyujia/breathing-difficulty.svg': ['呼吸困难', 'difficulty breathing', 'medical'],
+  'tuyujia/gesture-shake-head.svg': ['摇头', 'shake head', 'repair'],
+  'tuyujia/say-it-again.svg': ['再说一次', 'say it again', 'repair'],
+  'tuyujia/help-me.png': ['帮帮我', 'help me', 'request'],
+  'tuyujia/passport-slow.svg': ['请慢一点', 'please slow down', 'repair'],
+  'tuyujia/afraid.png': ['害怕', 'afraid', 'emotions'],
+  'tuyujia/feel-cold.svg': ['冷', 'cold', 'emotions'],
   'tuyujia/fill-up.svg': ['装满', 'fill up', 'actions'],
   'tuyujia/fill-up.png': ['装满', 'fill up', 'actions'],
   'tuyujia/hold-phone.svg': ['拿手机', 'hold a mobile phone', 'actions']
@@ -194,7 +204,22 @@ function buildProfiles() {
       '/symbols/arasaac/family.png': '数位成人和儿童组成的家庭。',
       '/symbols/cboard/cboardRoot.png': '带三列两行图卡的蓝灰色图板缩略图。',
       '/symbols/cboard/picseepal.png': '带四列两行图卡的薄荷色图板缩略图。',
-      '/symbols/tuyujia/call-family.svg': '家庭成员与旁边带呼叫提示线的手机。'
+      '/symbols/tuyujia/call-family.svg': '家庭成员与旁边带呼叫提示线的手机。',
+      '/symbols/tuyujia/breathing-difficulty.svg': '旧版静态呼吸困难矢量图（留存对照）。',
+      '/symbols/tuyujia/gesture-shake-head.svg': '旧版静态摇头矢量图（留存对照）。',
+      '/symbols/tuyujia/passport-slow.svg': '旧版静态请慢一点矢量图（留存对照）。',
+      '/symbols/tuyujia/say-it-again.svg': '旧版静态再说一次矢量图（留存对照）。',
+      '/symbols/tuyujia/clinic/clinic-turn-over.svg': '旧版静态翻身矢量图（留存对照）。',
+      '/symbols/tuyujia/cold.svg': '冰蓝缩肩抱臂人物配颤抖弧线与雪花。',
+      '/symbols/tuyujia/hot.svg': '暖橙人物松领扇风带额汗，右上配暖阳。',
+      '/symbols/tuyujia/scared.svg': '缩肩护胸、眉心蹙起且带微颤弧线的害怕人物。',
+      '/symbols/tuyujia/uncomfortable.svg': '微弓肩垂肩、轻抚胸腹交界处的不适人物。',
+      '/symbols/tuyujia/dont-understand.svg': '歪头挑眉摊手人物，右上浮现圆润浅蓝问号气泡。',
+      '/symbols/tuyujia/quiet.svg': '正面平和人物，居中竖直食指轻贴在对称闭合嘴唇正中。',
+      '/symbols/tuyujia/help-me.webp': '半身人物高举手掌呼喊求助，伴柔和浅橙呼唤圆弧。',
+      '/symbols/tuyujia/say-again.webp': '左侧说话人物向右发出声波气泡，外围圆形循环箭头依次亮起。',
+      '/symbols/tuyujia/slow-down.webp': '人物双掌朝下轻柔下压放缓，配缓动波纹与乌龟速度示意。',
+      '/symbols/tuyujia/turn-over.webp': '卧床人物沿上方弧形箭头从仰卧翻为侧卧再对称乒乓回程。'
     };
     const isIndex = boardId === 'mulberry-index';
     const file = image.split('/').pop();

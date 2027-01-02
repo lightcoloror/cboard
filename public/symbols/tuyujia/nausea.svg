@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-18">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Clean upward olive-green queasy waves clearly spaced on right (NO vomit stream, NO droplets, NO bucket) -->
+    <path d="M234 182 Q226 165 236 148 Q246 131 236 114" fill="none" stroke="#65A30D" stroke-width="7.5"/>
+    <path d="M256 194 Q248 179 257 164 Q266 149 256 134" fill="none" stroke="#84CC16" stroke-width="6.5"/>
+    <path d="M228 122 L236 112 L244 121" fill="none" stroke="#65A30D" stroke-width="6.5"/>
+    <path d="M249 141 L256 132 L264 140" fill="none" stroke="#84CC16" stroke-width="6"/>
+
+    <!-- Slightly forward-leaning 3/4 torso (pale olive-green warning hue) -->
+    <path d="M44 268 L54 218 C62 184 84 168 114 164 L150 164 C176 168 190 184 194 218 L198 268 Z" fill="#A8C686"/>
+    <!-- Neck leaned slightly forward -->
+    <path d="M108 150 L144 150 L146 172 Q126 184 108 172 Z" fill="#FAD2B2"/>
+    <path d="M102 166 Q126 186 152 168" fill="none" stroke-width="8"/>
+
+    <!-- 3/4 head facing right, slightly tilted forward -->
+    <g transform="rotate(8 128 150)">
+      <circle cx="78" cy="110" r="13" fill="#FAD2B2"/>
+      <ellipse cx="128" cy="108" rx="52" ry="54" fill="#FAD2B2"/>
+      <!-- Hair cap -->
+      <path d="M76 106 C74 66 98 44 128 44 C154 44 174 58 178 86 C166 78 154 72 140 70 C126 82 102 86 84 82 C80 88 77 97 76 106 Z" fill="#5B4033"/>
+      <!-- Subtle soft pale greenish cheek tint placed cleanly on cheek (NOT over mouth!) -->
+      <ellipse cx="126" cy="130" rx="13" ry="7.5" fill="#C7DF9F" stroke="none" opacity="0.55"/>
+      <!-- Uneasy furrowed brows -->
+      <path d="M116 96 Q128 94 138 90" fill="none" stroke-width="7"/>
+      <path d="M166 95 Q158 94 150 90" fill="none" stroke-width="7"/>
+      <!-- Mildly squinted uneasy eyes -->
+      <path d="M120 111 Q128 106 136 111" fill="none" stroke-width="6.5"/>
+      <path d="M152 111 Q159 106 166 111" fill="none" stroke-width="6.5"/>
+      <circle cx="130" cy="116" r="4" fill="#1F2937" stroke="none"/>
+      <circle cx="160" cy="116" r="4" fill="#1F2937" stroke="none"/>
+      <!-- Tightly pressed closed puffed-cheek mouth line -->
+      <path d="M140 139 Q152 135 163 140" fill="none" stroke-width="7"/>
+      <path d="M136 134 Q132 140 137 146" fill="none" stroke-width="5"/>
+    </g>
+
+    <!-- Raised rear arm holding cupped open hand gently in front of mouth/jaw (clear gap, NOT poking nose/mouth!) -->
+    <path d="M172 268 L181 206 L205 206 L200 268 Z" fill="#A8C686"/>
+    <path d="M187 204 C179 196 173 182 173 168 C173 156 183 150 192 154 C199 148 209 152 209 162 C213 168 213 182 209 194 C205 204 195 208 187 204 Z" fill="#FAD2B2" stroke-width="8"/>
+    <path d="M186 160 L189 180 M198 162 L200 182" fill="none" stroke-width="5.5"/>
+
+    <!-- Front arm bent inward firmly pressing upper stomach/belly area -->
+    <path d="M60 226 C60 248 78 258 104 258 L142 250 L138 226 L86 226 Z" fill="#A8C686"/>
+    <path d="M138 222 C144 216 154 215 162 218 C170 221 175 228 172 236 C170 243 162 248 152 248 L138 247 C133 243 133 229 138 222 Z" fill="#FAD2B2" stroke-width="8"/>
+    <path d="M156 225 L170 225 M156 232 L171 233 M154 239 L167 240" fill="none" stroke-width="5.5"/>
+
+    <path d="M44 268 L202 268" fill="none" stroke-width="10"/>
+  </g>
+</svg>

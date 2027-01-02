@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-15">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Rising subtle warm heat waves (left side, paired with cold.svg shiver position) -->
+    <path d="M38 226 Q30 214 38 202 Q46 190 38 178" fill="none" stroke="#EA580C" stroke-width="7"/>
+    <path d="M55 234 Q48 224 55 214 Q62 204 55 194" fill="none" stroke="#F97316" stroke-width="6.5"/>
+
+    <!-- Relaxed open-collar torso paired template with cold.svg (warm coral-orange) -->
+    <path d="M68 268 L70 218 C72 184 94 168 122 164 L154 164 C182 168 202 184 204 218 L206 268 Z" fill="#F28B50"/>
+    <!-- Neck + loosened V-collar -->
+    <path d="M120 150 L156 150 L156 172 L138 204 L120 172 Z" fill="#FAD2B2"/>
+    <path d="M112 168 L138 208 L164 168" fill="none" stroke-width="8"/>
+
+    <!-- Ears & Head -->
+    <circle cx="84" cy="112" r="13" fill="#FAD2B2"/>
+    <circle cx="192" cy="112" r="13" fill="#FAD2B2"/>
+    <ellipse cx="138" cy="108" rx="54" ry="56" fill="#FAD2B2"/>
+    <!-- Hair cap -->
+    <path d="M84 104 C82 64 106 42 138 42 C170 42 194 64 192 104 C185 84 173 74 159 70 C143 82 116 85 95 80 C89 86 85 94 84 104 Z" fill="#5B4033"/>
+
+    <!-- Warm flushed cheeks -->
+    <ellipse cx="107" cy="127" rx="11" ry="6.5" fill="#F87171" stroke="none" opacity="0.65"/>
+    <ellipse cx="169" cy="127" rx="11" ry="6.5" fill="#F87171" stroke="none" opacity="0.65"/>
+
+    <!-- Tired warm eyebrows (soft, NOT angry) -->
+    <path d="M106 96 Q118 93 128 96" fill="none" stroke-width="7"/>
+    <path d="M170 96 Q158 93 148 96" fill="none" stroke-width="7"/>
+    <!-- Calm slightly squinting warm eyes -->
+    <path d="M111 114 Q118 109 125 114" fill="none" stroke-width="7"/>
+    <path d="M151 114 Q158 109 165 114" fill="none" stroke-width="7"/>
+    <!-- Open sighing exhale mouth (mild rounded oval, NOT screaming/angry) -->
+    <ellipse cx="138" cy="141" rx="10" ry="7.5" fill="#991B1B" stroke-width="7"/>
+
+    <!-- Single crisp sky-blue sweat drop on right temple (clean at 60px) -->
+    <path d="M175 82 C175 82 186 98 186 105 A11 11 0 1 1 164 105 C164 98 175 82 175 82 Z" fill="#38BDF8" stroke="#1F2937" stroke-width="6"/>
+
+    <!-- Left arm normal line -->
+    <path d="M90 226 L90 268" fill="none" stroke-width="9"/>
+
+    <!-- Clean breeze arcs between cheek and fanning hand (ZERO overlap!) -->
+    <path d="M204 176 Q198 188 202 200 M216 170 Q210 180 212 190" fill="none" stroke="#0284C7" stroke-width="5.5"/>
+
+    <!-- Right hand shifted slightly right for crisp fanning silhouette -->
+    <path d="M196 268 L206 218 L234 218 L236 268 Z" fill="#F28B50"/>
+    <path d="M222 218 C216 210 212 196 216 188 C220 182 227 186 229 194 L232 172 C233 164 242 165 242 173 L240 188 L246 170 C249 163 257 166 255 174 L250 190 L258 176 C262 170 269 174 266 182 L254 205 C250 214 242 220 232 220 C227 220 224 219 222 218 Z" fill="#FAD2B2" stroke-width="8"/>
+
+    <!-- Simplified warm sun (top-right, paired cleanly with cold.svg snowflake) -->
+    <g transform="translate(242 70)">
+      <circle cx="0" cy="0" r="16" fill="#F59E0B" stroke="#1F2937" stroke-width="7.5"/>
+      <g stroke="#EA580C" stroke-width="7" fill="none">
+        <line x1="0" y1="-26" x2="0" y2="-22"/>
+        <line x1="0" y1="22" x2="0" y2="26"/>
+        <line x1="-26" y1="0" x2="-22" y2="0"/>
+        <line x1="22" y1="0" x2="26" y2="0"/>
+        <line x1="-18.5" y1="-18.5" x2="-15.5" y2="-15.5"/>
+        <line x1="15.5" y1="15.5" x2="18.5" y2="18.5"/>
+        <line x1="18.5" y1="-18.5" x2="15.5" y2="-15.5"/>
+        <line x1="-15.5" y1="15.5" x2="-18.5" y2="18.5"/>
+      </g>
+    </g>
+
+    <path d="M68 268 L236 268" fill="none" stroke-width="10"/>
+  </g>
+</svg>

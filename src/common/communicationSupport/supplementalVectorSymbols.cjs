@@ -64,7 +64,19 @@ module.exports = {
     zh: '头晕',
     en: 'dizzy',
     category: 'medical',
-    visualDescription: '闭眼皱眉，头顶螺旋和星星'
+    visualDescription: '正面人物扶额微眯眼，头顶配柔蓝同心旋转圆弧箭头'
+  },
+  'tired': {
+    zh: '累',
+    en: 'tired',
+    category: 'emotions',
+    visualDescription: '垂肩疲倦半身人物托腮半闭眼，旁配低电量图标'
+  },
+  'nausea': {
+    zh: '恶心',
+    en: 'nausea',
+    category: 'medical',
+    visualDescription: '浅绿衣人物微前倾一手捂嘴一手按胃，旁配反胃上涌弧线'
   },
   'baozi': {
     zh: '包子',

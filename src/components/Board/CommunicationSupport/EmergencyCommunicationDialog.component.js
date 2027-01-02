@@ -13,6 +13,7 @@ import {
 import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patientActionLanguage';
 import PatientActionButton from './PatientActionButton.component';
 import PatientVisualIcon from './PatientVisualIcons';
+import { StaticFirstImage } from '../animatedTileMedia';
 import { instantBoardDialog } from '../BoardMotionDialog';
 import {
   attachExternalInputLifecycle,
@@ -203,7 +204,7 @@ export default function EmergencyCommunicationDialog({
               onClick={() => selectPhrase(phrase)}
             >
               {phrase.image && (
-                <img
+                <StaticFirstImage
                   className="CommunicationSupportPanel__emergencyPictogram"
                   src={phrase.image}
                   alt=""

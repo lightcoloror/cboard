@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-14">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Short shivering arcs beside hunched shoulders (safe >= 9% margin!) -->
+    <path d="M46 190 Q38 204 46 218 M36 196 Q30 204 36 212" fill="none" stroke="#0284C7" stroke-width="7"/>
+    <path d="M234 190 Q242 204 234 218 M244 196 Q250 204 244 212" fill="none" stroke="#0284C7" stroke-width="7"/>
+
+    <!-- Hunched torso paired template with hot.svg (ice blue) -->
+    <path d="M72 268 L74 214 C76 180 96 164 122 160 L154 160 C180 164 200 180 202 214 L204 268 Z" fill="#6BB6E8"/>
+    <!-- Tucked neck -->
+    <path d="M120 148 L156 148 L156 170 Q138 180 120 170 Z" fill="#FAD2B2"/>
+
+    <!-- Ears & Head -->
+    <circle cx="84" cy="112" r="13" fill="#FAD2B2"/>
+    <circle cx="192" cy="112" r="13" fill="#FAD2B2"/>
+    <ellipse cx="138" cy="108" rx="54" ry="56" fill="#FAD2B2"/>
+    <!-- Hair cap -->
+    <path d="M84 104 C82 64 106 42 138 42 C170 42 194 64 192 104 C185 84 173 74 159 70 C143 82 116 85 95 80 C89 86 85 94 84 104 Z" fill="#5B4033"/>
+
+    <!-- Soft chilly eyebrows (NOT angry, NO blue teardrops!) -->
+    <path d="M107 100 Q118 98 128 95" fill="none" stroke-width="7"/>
+    <path d="M169 100 Q158 98 148 95" fill="none" stroke-width="7"/>
+    <!-- Calm chilly eyes -->
+    <circle cx="118" cy="115" r="5.5" fill="#1F2937" stroke="none"/>
+    <circle cx="158" cy="115" r="5.5" fill="#1F2937" stroke="none"/>
+    <!-- Shivering tight lip wave -->
+    <path d="M122 141 Q127 137 132 141 Q138 145 144 141 Q149 137 154 141" fill="none" stroke-width="6.5"/>
+
+    <!-- Back hugging arm (cleanly layered behind front arm) -->
+    <path d="M202 214 C202 234 188 248 164 248 L106 236 C98 234 94 224 98 216 L104 208 L182 212 Z" fill="#6BB6E8"/>
+    <path d="M108 204 C100 200 89 203 86 211 C84 219 90 227 100 228 L114 228 C118 223 117 210 108 204 Z" fill="#FAD2B2" stroke-width="7.5"/>
+    <path d="M89 211 L101 212 M88 218 L100 219" fill="none" stroke-width="5.5"/>
+
+    <!-- Front hugging arm wrapping tightly for warmth -->
+    <path d="M74 218 C74 242 90 256 116 256 L172 234 C180 230 182 218 176 210 L164 204 L98 214 Z" fill="#6BB6E8"/>
+    <path d="M168 202 C178 197 190 200 195 208 C198 216 192 225 182 228 L166 229 C161 224 162 210 168 202 Z" fill="#FAD2B2" stroke-width="7.5"/>
+    <path d="M181 208 L193 206 M182 215 L194 214 M181 221 L191 220" fill="none" stroke-width="5.5"/>
+
+    <!-- Crisp geometric ice-blue snowflake (top-right, clearly away from face) -->
+    <g transform="translate(242 70)" stroke="#0284C7" stroke-width="7.5" fill="none">
+      <line x1="0" y1="-26" x2="0" y2="26"/>
+      <line x1="-22.5" y1="-13" x2="22.5" y2="13"/>
+      <line x1="-22.5" y1="13" x2="22.5" y2="-13"/>
+      <path d="M-7 -18 L0 -12 L7 -18" stroke-width="6"/>
+      <path d="M-7 18 L0 12 L7 18" stroke-width="6"/>
+      <path d="M12 -15 L10 -6 L19 -3" stroke-width="6"/>
+      <path d="M-12 15 L-10 6 L-19 3" stroke-width="6"/>
+      <path d="M19 3 L10 6 L12 15" stroke-width="6"/>
+      <path d="M-19 -3 L-10 -6 L-12 -15" stroke-width="6"/>
+      <circle cx="0" cy="0" r="4" fill="#38BDF8" stroke="none"/>
+    </g>
+
+    <path d="M72 268 L204 268" fill="none" stroke-width="10"/>
+  </g>
+</svg>

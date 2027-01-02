@@ -3,6 +3,7 @@ import PatientVisualIcon from './PatientVisualIcons';
 import pictureGroups from '../../../common/communicationSupport/patientSemanticPictures.json';
 import { semanticPictogram } from '../../../common/communicationSupport/semanticPictograms.cjs';
 import useAccountMediaSource from '../useAccountMediaSource';
+import { StaticFirstImage } from '../animatedTileMedia';
 
 // Exact labels only. These display aids never become stored matches.
 const pictures = new Map(pictureGroups.flatMap(([visual, labels]) =>
@@ -26,7 +27,7 @@ function PictogramSource({ image, label, kind, size = 44, className = '', render
     .find(url => url && !failed.includes(url));
   const icon = fallback && !fallbackSource ? fallback : 'textCard';
   const visual = src ? (
-    <img key={src} data-patient-icon={src === imageSource ? undefined :
+    <StaticFirstImage key={src} data-patient-icon={src === imageSource ? undefined :
       src === fallbackSource ? fallback : 'explain'} className={className} src={src} alt="" width={size} height={size}
       style={{ objectFit: 'contain' }} draggable={false}
       onError={() => setFailed(current => [...current, src])} />

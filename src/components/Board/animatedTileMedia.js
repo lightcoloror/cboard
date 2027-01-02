@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createFirstFrameCache } from './animatedTilePlaybackController';
 
 const readTag = (bytes, offset) =>
@@ -142,4 +142,20 @@ export default function useAnimatedTileMedia(source, mediaType) {
   if (media?.source !== source) return {};
   if (media.unavailable) return { unavailable: true };
   return media.animated ? { source, fixed: media.still, animated: true } : { source };
+}
+
+export function StaticFirstImage({ src, alt = '', onError, ...props }) {
+  const animatedCandidate = /\.(?:webp|gif)(?:[?#]|$)/i.test(src || '');
+  const media = useAnimatedTileMedia(animatedCandidate ? src : null);
+  useEffect(() => {
+    if (animatedCandidate && media.unavailable && onError) {
+      onError({ currentTarget: null });
+    }
+  }, [animatedCandidate, media.unavailable, onError]);
+  if (!animatedCandidate) {
+    return <img src={src} alt={alt} onError={onError} {...props} />;
+  }
+  const displayed = media.animated ? media.fixed : media.source;
+  if (!displayed) return null;
+  return <img src={displayed} alt={alt} onError={onError} {...props} />;
 }

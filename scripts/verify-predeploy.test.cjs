@@ -294,6 +294,8 @@ test('gate ⑬ catches missing emergency fallback asset and hidden confused badg
     'src/components/Board/CandidateSentencesDialog.js',
     'src/components/Board/FullScreenSentenceDialog.js',
     'src/components/Board/useAccountMediaSource.js',
+    'src/components/Board/animatedTileMedia.js',
+    'src/components/Board/animatedTilePlaybackController.js',
     'src/components/Board/CommunicationSupport/QuickSuggestionTrack.js',
     'src/components/Board/CommunicationSupport/PatientPictogram.js',
     ...Object.values(require('../src/common/communicationSupport/emergencyPictograms.json')).map(image => 'public' + image),
@@ -310,7 +312,7 @@ test('gate ⑬ catches missing emergency fallback asset and hidden confused badg
     files,
     root =>
       patchFile(root, 'src/common/communicationSupport/emergencyPictograms.json', text =>
-        text.replace('/symbols/tuyujia/breathing-difficulty.svg', '/symbols/tuyujia/missing-breath.svg')
+        text.replace('/symbols/tuyujia/breathing-hard.webp', '/symbols/tuyujia/missing-breath.webp')
       ),
     root => assert.throws(() => checkP0WordlessBlindspotClosure(root), /红线⑬失败/)
   );

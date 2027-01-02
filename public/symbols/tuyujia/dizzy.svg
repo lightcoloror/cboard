@@ -1,10 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="#203952" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-  <circle cx="50" cy="61" r="30" fill="#ffcf9c" stroke="#203952"/>
-  <path d="M31 59L42 62 32 65M68 59L57 62 68 65M43 78Q50 71 57 78M49 19Q62 15 62 21C62 31 25 30 30 18S84 6 74 24" fill="none" stroke="#203952" stroke-width="3"/>
-  <g transform="translate(14 29) scale(1)">
-  <path d="M0 -9L3 -3 9 0 3 3 0 9 -3 3 -9 0 -3 -3Z" fill="#ffbd42" stroke="#203952" stroke-width="2"/>
-  </g>
-  <g transform="translate(86 30) scale(1)">
-  <path d="M0 -9L3 -3 9 0 3 3 0 9 -3 3 -9 0 -3 -3Z" fill="#ffbd42" stroke="#203952" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-17">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Tilted dual-arc spinning vertigo orbit (NOT flat angel halo, NO yellow stars, >=9% top margin) -->
+    <g transform="translate(0 7) rotate(-11 150 56)" fill="none">
+      <!-- Inner subtle swirling arc -->
+      <path d="M116 56 C116 45 131 39 150 39 C169 39 184 45 184 56" stroke="#93C5FD" stroke-width="7"/>
+      <!-- Main outer spinning arc 1 (back) -->
+      <path d="M90 56 C90 40 117 32 150 32 C180 32 204 39 209 52" stroke="#60A5FA" stroke-width="8"/>
+      <!-- Main outer spinning arc 2 (front, sweeping left with bold arrow) -->
+      <path d="M210 56 C210 72 183 80 150 80 C121 80 96 73 91 61" stroke="#2563EB" stroke-width="8.5"/>
+      <!-- Bold front-left arrowhead -->
+      <path d="M89 58 L81 73 M89 58 L106 64" stroke="#2563EB" stroke-width="8"/>
+      <!-- Bold back-right arrowhead -->
+      <path d="M211 53 L200 41 M211 53 L219 41" stroke="#60A5FA" stroke-width="8"/>
+    </g>
+
+    <!-- Slightly off-balance torso (muted denim blue-gray) -->
+    <path d="M62 268 L66 226 C70 194 92 180 124 176 L176 176 C208 180 230 194 234 226 L238 268 Z" fill="#8EA4B8"/>
+    <!-- Neck -->
+    <path d="M132 162 L168 162 L168 184 Q150 196 132 184 Z" fill="#FAD2B2"/>
+    <path d="M122 178 Q150 198 178 178" fill="none" stroke-width="8"/>
+
+    <!-- Head placed comfortably below tilted spinning orbit -->
+    <g transform="rotate(-4.5 150 162)">
+      <circle cx="96" cy="132" r="13" fill="#FAD2B2"/>
+      <circle cx="204" cy="132" r="13" fill="#FAD2B2"/>
+      <ellipse cx="150" cy="130" rx="54" ry="52" fill="#FAD2B2"/>
+      <!-- Hair cap -->
+      <path d="M96 126 C94 90 118 72 150 72 C182 72 206 90 204 126 C197 108 185 99 171 95 C155 106 128 109 107 104 C101 110 97 117 96 126 Z" fill="#5B4033"/>
+      <!-- Mildly uneasy brows -->
+      <path d="M118 119 Q129 116 139 119" fill="none" stroke-width="7"/>
+      <path d="M182 119 Q171 116 161 119" fill="none" stroke-width="7"/>
+      <!-- Softly unfocused eyes (NOT jagged X/dead eyes) -->
+      <circle cx="129" cy="133" r="9.5" fill="#FFFFFF" stroke-width="6.5"/>
+      <circle cx="171" cy="133" r="9.5" fill="#FFFFFF" stroke-width="6.5"/>
+      <circle cx="126" cy="130" r="4.2" fill="#1F2937" stroke="none"/>
+      <circle cx="174" cy="136" r="4.2" fill="#1F2937" stroke="none"/>
+      <!-- Subtle mild wavy-flat mouth (NO tongue sticking out) -->
+      <path d="M134 159 Q142 154 150 158 Q158 162 166 157" fill="none" stroke-width="7"/>
+    </g>
+
+    <!-- Raised arm bending clearly up to palm firmly supporting upper temple/forehead -->
+    <path d="M214 268 L224 214 C228 190 230 162 222 140 L200 144 C202 166 198 202 188 268 Z" fill="#8EA4B8"/>
+    <path d="M206 146 C194 140 176 130 166 120 C160 114 166 104 176 109 L186 104 C192 100 200 105 198 114 L204 108 C210 103 218 109 216 118 L222 136 C224 144 216 150 206 146 Z" fill="#FAD2B2" stroke-width="7.5"/>
+    <path d="M180 114 L194 128 M194 114 L206 128" fill="none" stroke-width="5.5"/>
+
+    <path d="M88 232 L88 268" fill="none" stroke-width="9"/>
+    <path d="M62 268 L238 268" fill="none" stroke-width="10"/>
   </g>
 </svg>

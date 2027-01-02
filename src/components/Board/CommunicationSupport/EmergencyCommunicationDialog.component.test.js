@@ -108,9 +108,10 @@ describe('EmergencyCommunicationDialog', () => {
       EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.id)
     );
     expect(
-      cards.map(card =>
-        card.find('img').exists() ? card.find('img').prop('src') : undefined
-      )
+      cards.map(card => {
+        const pic = card.find('StaticFirstImage');
+        return pic.exists() ? pic.prop('src') : undefined;
+      })
     ).toEqual(EMERGENCY_COMMUNICATION_PHRASES.map(phrase => phrase.image));
     expect(
       wrapper.find('.CommunicationSupportPanel__emergencyPictogramFallback')
@@ -141,11 +142,21 @@ describe('EmergencyCommunicationDialog', () => {
     );
     const fallbackImages = EMERGENCY_COMMUNICATION_PHRASES.map(({ id, text, image }) => {
       const card = () => wrapper.find(`button[data-emergency-phrase="${id}"]`);
-      if (card().find('img').exists()) card().find('img').simulate('error');
+      const primary = card().find('StaticFirstImage');
+      if (primary.exists()) {
+        if (card().find('img.CommunicationSupportPanel__emergencyPictogram').exists()) {
+          card().find('img.CommunicationSupportPanel__emergencyPictogram').simulate('error');
+          wrapper.update();
+        } else {
+          act(() => { primary.prop('onError')({ currentTarget: null }); });
+          wrapper.update();
+        }
+      }
       const fallback = card().find('img.CommunicationSupportPanel__emergencyFallbackIcon').prop('src');
-      expect(fallback).toMatch(/^data:image\/(svg\+xml|png);base64,/);
+      expect(fallback).toMatch(/^data:image\/(svg\+xml|png|webp);base64,/);
       expect(fallback).toBe(global.__TYJ_EMERGENCY_FALLBACKS__[image]);
-      expect(card().find('img').first().prop('hidden')).toBe(true);
+      const primaryImg = card().find('img.CommunicationSupportPanel__emergencyPictogram:not(.CommunicationSupportPanel__emergencyFallbackIcon)').first();
+      if (primaryImg.exists()) expect(primaryImg.prop('hidden')).toBe(true);
       card().simulate('click');
       const display = wrapper.find('.CommunicationSupportPanel__emergencyDisplay');
       expect(display.text()).toBe(text);

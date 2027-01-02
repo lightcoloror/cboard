@@ -9,10 +9,14 @@
     "zh": "请保持安静",
     "en": "please keep quiet",
     "category": "repair",
-    "visualDescription": "人物举起食指放在闭合嘴唇前。"
+    "visualDescription": "正面平和人物，居中竖直食指轻贴在对称闭合嘴唇正中。"
   },
   "water": {
-    "image": "/symbols/mulberry/drink_,_to.svg"
+    "image": "/symbols/tuyujia/drink-water.webp",
+    "zh": "喝水",
+    "en": "drink water",
+    "category": "actions",
+    "visualDescription": "侧脸中性人物单手举透明浅蓝水杯喝水后放下。"
   },
   "wantWater": {
     "image": "/symbols/arasaac/picinterpreter-care/37207.png"
@@ -27,7 +31,11 @@
     "image": "/symbols/tuyujia/question.svg"
   },
   "confused": {
-    "image": "/symbols/tuyujia/clinic/clinic-dont-understand.svg"
+    "image": "/symbols/tuyujia/dont-understand.svg",
+    "zh": "听不懂",
+    "en": "do not understand",
+    "category": "repair",
+    "visualDescription": "歪头挑眉摊手人物，右上浮现圆润浅蓝问号气泡。"
   },
   "negative": {
     "image": "/symbols/tuyujia/forbid.svg"
@@ -36,10 +44,18 @@
     "image": "/symbols/tuyujia/search-missing.svg"
   },
   "repeat": {
-    "image": "/symbols/tuyujia/say-it-again.svg"
+    "image": "/symbols/tuyujia/say-again.webp",
+    "zh": "再说一次",
+    "en": "say it again",
+    "category": "repair",
+    "visualDescription": "左侧说话人物向右发出声波气泡，外围圆形循环箭头依次亮起。"
   },
   "gestureNod": {
-    "image": "/symbols/mulberry/nod_,_to.svg"
+    "image": "/symbols/tuyujia/nod-yes.webp",
+    "zh": "点头",
+    "en": "nod yes",
+    "category": "repair",
+    "visualDescription": "侧脸人物温和俯仰点头，前方绿色竖向弧形双向箭头提示方向。"
   },
   "gesturePoint": {
     "image": "/symbols/tuyujia/point-show.svg"
@@ -79,11 +95,11 @@
     "visualDescription": "红色圆圈内的叉。"
   },
   "gestureShake": {
-    "image": "/symbols/tuyujia/gesture-shake-head.svg",
+    "image": "/symbols/tuyujia/shake-no.webp",
     "zh": "摇头",
     "en": "shake head",
     "category": "repair",
-    "visualDescription": "人脸下方是左右双向箭头。"
+    "visualDescription": "正脸人物左右轻摆摇头，胸前水平双向弧形箭头提示动作方向。"
   },
   "emergencyCall": {
     "image": "/symbols/tuyujia/emergency-call.svg",
@@ -102,7 +118,7 @@
     "zh": "呼吸困难",
     "en": "difficulty breathing",
     "category": "medical",
-    "visualDescription": "人物张口按胸，三道气流短线贴近口部。"
+    "visualDescription": "人物微仰张口、双手按胸，肩胸慢速起伏配双侧柔蓝气流。"
   },
   "expressRole": {
     "image": "/symbols/tuyujia/express-role.svg",
@@ -119,11 +135,18 @@
     "visualDescription": "人物、对话气泡与图片。"
   },
   "passportSlow": {
-    "image": "/symbols/tuyujia/passport-slow.svg",
+    "image": "/symbols/tuyujia/slow-down.webp",
     "zh": "请慢一点",
     "en": "please slow down",
     "category": "repair",
-    "visualDescription": "对话气泡前是钟面。"
+    "visualDescription": "人物双掌朝下轻柔下压放缓，配缓动波纹与乌龟速度示意。"
+  },
+  "patBack": {
+    "image": "/symbols/tuyujia/pat-back.webp",
+    "zh": "拍背",
+    "en": "pat back",
+    "category": "actions",
+    "visualDescription": "照护者以微弯空心掌轻拍微前倾坐姿人物的上背部，伴温和轻震波纹。"
   },
   "passportOneQuestion": {
     "image": "/symbols/tuyujia/passport-one-question.svg",

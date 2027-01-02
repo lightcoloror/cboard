@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-16">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Drooped/slumped torso (low-saturation dusty lavender-gray) -->
+    <path d="M52 268 L58 228 C64 196 86 184 118 180 L158 180 C190 184 212 196 218 228 L224 268 Z" fill="#B1A6C2"/>
+    <!-- Neck -->
+    <path d="M120 166 L156 166 L156 188 Q138 200 120 188 Z" fill="#FAD2B2"/>
+    <path d="M110 182 Q138 204 166 182" fill="none" stroke-width="8"/>
+
+    <!-- Gently drooping tilted head (8.5 deg clockwise, leaning onto propping hand!) -->
+    <g transform="rotate(8.5 138 164)">
+      <circle cx="84" cy="116" r="13" fill="#FAD2B2"/>
+      <circle cx="192" cy="116" r="13" fill="#FAD2B2"/>
+      <ellipse cx="138" cy="112" rx="54" ry="56" fill="#FAD2B2"/>
+      <!-- Hair cap -->
+      <path d="M84 108 C82 68 106 46 138 46 C170 46 194 68 192 108 C185 88 173 78 159 74 C143 86 116 89 95 84 C89 90 85 98 84 108 Z" fill="#5B4033"/>
+      <!-- Relaxed slightly droopy brows -->
+      <path d="M107 101 Q118 104 128 102" fill="none" stroke-width="7"/>
+      <path d="M169 101 Q158 104 148 102" fill="none" stroke-width="7"/>
+      <!-- Heavy half-closed tired eyes (NOT asleep bed, NOT crying) -->
+      <path d="M109 116 L128 116" fill="none" stroke-width="7.5"/>
+      <path d="M113 116 C113 123 124 123 124 116 Z" fill="#1F2937" stroke="none"/>
+      <path d="M148 116 L167 116" fill="none" stroke-width="7.5"/>
+      <path d="M152 116 C152 123 163 123 163 116 Z" fill="#1F2937" stroke="none"/>
+      <!-- Subtle under-eye tired crescents -->
+      <path d="M112 128 Q119 131 125 128" fill="none" stroke="#64748B" stroke-width="4.5"/>
+      <path d="M151 128 Q158 131 164 128" fill="none" stroke="#64748B" stroke-width="4.5"/>
+      <!-- Soft relaxed neutral tired mouth (small mild exhale, NOT deep frown) -->
+      <path d="M128 145 Q138 143 148 145" fill="none" stroke-width="7"/>
+    </g>
+
+    <!-- Bent supporting forearm angling inward right under the cheek/chin -->
+    <path d="M180 268 L170 218 L194 210 L214 268 Z" fill="#B1A6C2"/>
+    <!-- Cupped propping hand firmly cradling the lower right cheek/jaw -->
+    <path d="M164 206 C154 196 146 184 148 172 C150 162 162 160 172 166 L186 154 C193 149 201 154 198 164 L194 176 L202 178 C206 184 202 196 196 206 C192 214 180 218 170 214 C166 212 165 209 164 206 Z" fill="#FAD2B2" stroke-width="8"/>
+    <path d="M166 168 L172 186 M183 166 L186 186" fill="none" stroke-width="5.5"/>
+
+    <!-- Relaxed left arm drape -->
+    <path d="M78 232 L78 268" fill="none" stroke-width="9"/>
+
+    <!-- Low-battery indicator (top-right, ZERO text/Zzz) -->
+    <g transform="translate(206 48)">
+      <rect x="0" y="0" width="56" height="32" rx="6" fill="#FFFFFF" stroke="#1F2937" stroke-width="7.5"/>
+      <rect x="56" y="9" width="8" height="14" rx="2" fill="#1F2937" stroke="none"/>
+      <!-- Single red low bar -->
+      <rect x="8" y="8" width="12" height="16" rx="2" fill="#E11D48" stroke="none"/>
+      <!-- Empty dim slots -->
+      <rect x="24" y="8" width="10" height="16" rx="2" fill="#E2E8F0" stroke="none"/>
+      <rect x="38" y="8" width="10" height="16" rx="2" fill="#E2E8F0" stroke="none"/>
+    </g>
+
+    <path d="M52 268 L224 268" fill="none" stroke-width="10"/>
+  </g>
+</svg>

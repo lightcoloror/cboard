@@ -1,5 +1,6 @@
 import ActionScene from './ActionScene';
 import { semanticPictogram } from '../../common/communicationSupport/semanticPictograms.cjs';
+import { StaticFirstImage } from './animatedTileMedia';
 import React from 'react';
 import PropTypes from 'prop-types';
 
@@ -14,7 +15,7 @@ export default function ExpressImeIcon({ kind, className, size }) {
     : undefined;
 
   const image = kind?.startsWith('passport') && semanticPictogram(kind);
-  if (image) return <img className={className} style={{ ...style, objectFit: 'contain' }} src={image} alt="" aria-hidden="true" />;
+  if (image) return <StaticFirstImage className={className} style={{ ...style, objectFit: 'contain' }} src={image} alt="" aria-hidden="true" />;
 
   switch (kind) {
     case 'menu':

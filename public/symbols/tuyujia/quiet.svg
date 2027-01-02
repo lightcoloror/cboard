@@ -1,9 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <g stroke="#253c37" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 57v-5q1-9 12-13h15q11 4 12 13v5Z" fill="#c6ddd8"/>
-    <circle cx="31" cy="26" r="17" fill="#ffe1bb"/>
-    <path d="M14 24q0-17 17-17 16 0 17 15-8 0-14-6-8 8-20 8Z" fill="#765244"/>
-    <path d="M22 27h.2m16.6 0h.2m-13 10h10" fill="none"/>
-    <path d="M30 55V34a3.6 3.6 0 017.2 0v10h6q6 0 6 6v5Z" fill="#ffe1bb"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-12">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Calm symmetric torso (soft sage-mint) -->
+    <path d="M62 268 L66 218 C70 186 90 172 124 168 L176 168 C210 172 230 186 234 218 L238 268 Z" fill="#A7C9C0"/>
+    <!-- Neck -->
+    <path d="M131 154 L169 154 L169 176 Q150 188 131 176 Z" fill="#FAD2B2"/>
+    <path d="M122 170 Q150 192 178 170" fill="none" stroke-width="8"/>
+
+    <!-- Symmetric ears & head -->
+    <circle cx="91" cy="108" r="14" fill="#FAD2B2"/>
+    <circle cx="209" cy="108" r="14" fill="#FAD2B2"/>
+    <ellipse cx="150" cy="106" rx="59" ry="60" fill="#FAD2B2"/>
+    <!-- Hair cap -->
+    <path d="M91 102 C89 60 116 36 150 36 C184 36 211 60 209 102 C202 80 188 70 174 66 C158 78 128 82 104 76 C97 82 93 92 91 102 Z" fill="#5B4033"/>
+
+    <!-- Gentle calm brows & soft eyes (NEVER angry/scowling) -->
+    <path d="M112 90 Q124 85 135 89" fill="none" stroke-width="7"/>
+    <path d="M188 90 Q176 85 165 89" fill="none" stroke-width="7"/>
+    <circle cx="124" cy="107" r="6" fill="#1F2937" stroke="none"/>
+    <circle cx="176" cy="107" r="6" fill="#1F2937" stroke="none"/>
+
+    <!-- Symmetric closed mouth centered strictly at x=150, peeking evenly on both sides of index finger -->
+    <path d="M125 142 Q150 146 175 142" fill="none" stroke-width="8"/>
+
+    <!-- Raised forearm connecting smoothly from chest bottom to shush hand -->
+    <path d="M130 268 L134 228 C135 218 142 214 150 214 L168 214 C178 214 184 222 186 234 L190 268 Z" fill="#A7C9C0"/>
+
+    <!-- Centered shush hand: vertical index finger aligned dead-center at x=150 directly over lip midpoint -->
+    <path d="M132 224 L132 204 C124 202 120 194 123 186 C125 180 132 180 137 185 L140 186 L140 134 C140 125 160 125 160 134 L160 184 L165 184 C172 184 176 190 176 198 C182 198 186 204 185 212 L182 224 C180 233 172 238 160 238 L146 238 C138 238 133 232 132 224 Z" fill="#FAD2B2" stroke-width="9"/>
+    <!-- Folded finger dividers & tucked thumb contour -->
+    <path d="M160 186 L160 207 M172 192 L171 212 M176 202 L183 202" fill="none" stroke-width="6"/>
+    <path d="M137 186 Q135 198 143 208" fill="none" stroke-width="6"/>
+
+    <!-- Subtle symmetric sleeve lines -->
+    <path d="M88 228 L88 268 M212 228 L212 268" fill="none" stroke-width="9"/>
+    <path d="M62 268 L238 268" fill="none" stroke-width="10"/>
   </g>
 </svg>

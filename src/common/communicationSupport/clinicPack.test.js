@@ -156,9 +156,15 @@ describe('E3 clinic & inpatient quick-scenario pack', () => {
       const tile = clinicBoard.tiles.find(t => t.id === id);
       if (id === 'tyj-clinic-dont-understand') {
         expect(tile).toMatchObject({
-          image: '/symbols/arasaac/picinterpreter-care/27363.png',
-          pictogramProvider: 'arasaac',
-          pictogramOriginalId: '27363'
+          image: '/symbols/tuyujia/dont-understand.svg',
+          pictogramProvider: 'tuyujia',
+          pictogramOriginalId: 'dont-understand'
+        });
+      } else if (id === 'tyj-clinic-turn-over') {
+        expect(tile).toMatchObject({
+          image: '/symbols/tuyujia/turn-over.webp',
+          pictogramProvider: 'tuyujia',
+          pictogramOriginalId: 'turn-over'
         });
       } else {
         expect(tile.image).toMatch(/^\/symbols\/tuyujia\/clinic\/clinic-.*\.svg$/);

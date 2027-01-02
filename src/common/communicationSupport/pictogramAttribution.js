@@ -43,12 +43,32 @@ const TUYUJIA_BUNDLED_VECTOR_IDS = [
   'folder-supplement',
   'cold-water',
   'ice-water',
+  'cold',
+  'hot',
+  'scared',
+  'uncomfortable',
+  'dont-understand',
+  'breathing-difficulty',
+  'gesture-shake-head',
+  'passport-slow',
   ...Object.keys(supplementalVectorSymbols),
   ...Object.keys(semanticPictograms).flatMap(kind => {
     const image = semanticPictogram(kind);
     const id = /^\/symbols\/tuyujia\/([^/]+)\.svg$/.exec(image)?.[1];
     return id ? [id] : [];
   })
+];
+
+const TUYUJIA_BUNDLED_ANIMATED_IDS = [
+  'breathing-hard',
+  'nod-yes',
+  'shake-no',
+  'drink-water',
+  'say-again',
+  'help-me',
+  'turn-over',
+  'pat-back',
+  'slow-down'
 ];
 
 const TUYUJIA_CLINIC_VECTOR_IDS = [
@@ -101,6 +121,8 @@ export function normalizePictogramAttribution(value) {
       (provider === 'tuyujia' &&
         ((originalId === 'fill-up' || TUYUJIA_BUNDLED_VECTOR_IDS.includes(originalId)) &&
           sourceUrl === `/symbols/tuyujia/${originalId}.svg` ||
+          TUYUJIA_BUNDLED_ANIMATED_IDS.includes(originalId) &&
+          sourceUrl === `/symbols/tuyujia/${originalId}.webp` ||
           TUYUJIA_CLINIC_VECTOR_IDS.includes(originalId) &&
           sourceUrl === `/symbols/tuyujia/clinic/${originalId}.svg`));
 
@@ -210,6 +232,14 @@ function buildBundledAttribution(value) {
     return normalizePictogramAttribution({
       provider: 'tuyujia', originalId: vectorId, name: '图语家 · 矢量图卡',
       sourceUrl: `/symbols/tuyujia/${vectorId}.svg`,
+      author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
+    });
+  }
+  const animatedId = TUYUJIA_BUNDLED_ANIMATED_IDS.find(id => lowerImage === `/symbols/tuyujia/${id}.webp`);
+  if (animatedId) {
+    return normalizePictogramAttribution({
+      provider: 'tuyujia', originalId: animatedId, name: '图语家 · 动态图卡',
+      sourceUrl: `/symbols/tuyujia/${animatedId}.webp`,
       author: '图语家', license: '未单独声明开放许可', repoKey: 'tuyujia'
     });
   }

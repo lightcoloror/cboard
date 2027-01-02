@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-13">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Subtle bilateral weakness/malaise drooping wavy lines (muted slate, distinct from #10 panic brackets, #14 blue shiver arcs, #15 orange heat waves, #18 green upward queasy arrows) -->
+    <g fill="none" stroke="#64748B" stroke-width="6.5">
+      <path d="M47 190 Q38 200 45 212 Q51 222 43 234"/>
+      <path d="M35 202 Q29 210 35 220"/>
+      <path d="M235 190 Q244 200 237 212 Q231 222 239 234"/>
+      <path d="M247 202 Q253 210 247 220"/>
+    </g>
+
+    <!-- Slumped, heavily drooped torso & shoulders (muted warm gray-yellow) -->
+    <path d="M56 268 L61 226 C66 192 86 174 118 170 L164 170 C196 174 216 192 221 226 L226 268 Z" fill="#D9CCA3"/>
+    <!-- Neck slightly sunk into hunched collar -->
+    <path d="M122 154 L160 154 L160 176 Q141 188 122 176 Z" fill="#EED2BC"/>
+    <path d="M112 171 Q141 193 170 171" fill="none" stroke-width="8"/>
+
+    <!-- Both arms drooping limply downward along sides (clear dark separation lines, NO hand on chest/forehead/mouth) -->
+    <path d="M84 220 C82 238 80 253 79 268" fill="none" stroke-width="9"/>
+    <path d="M198 220 C200 238 202 253 203 268" fill="none" stroke-width="9"/>
+    <!-- Clean inner slumped shoulder crease accents (strictly inside shirt fill, never crossing outer outline) -->
+    <path d="M90 212 Q95 206 100 202" fill="none" stroke="#9C906F" stroke-width="4.5"/>
+    <path d="M192 212 Q187 206 182 202" fill="none" stroke="#9C906F" stroke-width="4.5"/>
+
+    <!-- Slightly lowered, mildly tilted head (weary malaise posture, NOT straight upright) -->
+    <g transform="translate(3 8) rotate(-3.5 138 140)">
+      <circle cx="84" cy="110" r="13.5" fill="#EED2BC"/>
+      <circle cx="192" cy="110" r="13.5" fill="#EED2BC"/>
+      <ellipse cx="138" cy="108" rx="54" ry="54" fill="#EED2BC"/>
+      <!-- Hair cap (same style/color as set) -->
+      <path d="M84 103 C82 64 106 42 138 42 C170 42 194 64 192 103 C185 83 173 73 159 69 C143 81 116 84 95 79 C89 85 85 93 84 103 Z" fill="#5B4033"/>
+      <!-- Furrowed uneasy brows (inner ends tilted up, distressed malaise) -->
+      <path d="M104 98 Q116 95 127 89" fill="none" stroke-width="7.5"/>
+      <path d="M172 98 Q160 95 149 89" fill="none" stroke-width="7.5"/>
+      <!-- Weary half-lidded eyes with soft fatigued lower-lid arcs -->
+      <path d="M107 113 Q116 108 126 113" fill="none" stroke-width="7"/>
+      <path d="M150 113 Q160 108 169 113" fill="none" stroke-width="7"/>
+      <circle cx="116.5" cy="118.5" r="4.3" fill="#1F2937" stroke="none"/>
+      <circle cx="159.5" cy="118.5" r="4.3" fill="#1F2937" stroke="none"/>
+      <path d="M109 126 Q116.5 129 124 126" fill="none" stroke="#94A3B8" stroke-width="4.5"/>
+      <path d="M152 126 Q159.5 129 167 126" fill="none" stroke="#94A3B8" stroke-width="4.5"/>
+      <!-- Clear wavy uncomfortable mouth (readable at 60px) -->
+      <path d="M119 142 Q128 136 138 142 Q148 148 157 141" fill="none" stroke-width="7.5"/>
+    </g>
+
+    <!-- Small clinical thermometer (top-right, clean internal ticks, >=9% margin, zero text) -->
+    <g transform="translate(239 74) rotate(36)">
+      <!-- Thermometer glass outline (tube + bulb merged cleanly) -->
+      <path d="M-9.5 -27 A9.5 9.5 0 0 1 9.5 -27 L9.5 12 A14 14 0 1 1 -9.5 12 Z" fill="#FFFFFF" stroke="#1F2937" stroke-width="6.5"/>
+      <!-- Empty tube background -->
+      <rect x="-3.5" y="-25" width="6" height="35" rx="3" fill="#E2E8F0" stroke="none"/>
+      <!-- Subtle scale ticks tucked cleanly inside glass tube on right side -->
+      <line x1="3.5" y1="-16" x2="7.5" y2="-16" stroke="#64748B" stroke-width="2.6"/>
+      <line x1="3.5" y1="-6" x2="7.5" y2="-6" stroke="#64748B" stroke-width="2.6"/>
+      <line x1="3.5" y1="4" x2="7.5" y2="4" stroke="#64748B" stroke-width="2.6"/>
+      <!-- Warm coral-red bulb + moderate rising bar -->
+      <rect x="-3.5" y="-11" width="6" height="23" rx="2" fill="#E0534A" stroke="none"/>
+      <circle cx="0" cy="22" r="8" fill="#E0534A" stroke="none"/>
+    </g>
+
+    <!-- Clean baseline -->
+    <path d="M56 268 L226 268" fill="none" stroke-width="10"/>
+  </g>
+</svg>

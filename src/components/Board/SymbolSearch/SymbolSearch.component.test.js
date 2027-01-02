@@ -57,7 +57,7 @@ describe('SymbolSearch tests', () => {
     ['打开盒子', 'tuyujia', 'open-box', '3'],
     ['你', 'tuyujia', 'you', '3'],
     ['帮帮我', 'tuyujia', 'help-me', '3'],
-    ['害怕', 'tuyujia', 'afraid', '3'],
+    ['害怕', 'tuyujia', 'scared', '3'],
     ['肚子饿', 'tuyujia', 'hungry', '3'],
     ['喊叫', 'tuyujia', 'shout', '3'],
     ['下楼', 'arasaac', '6053', '2'],
@@ -80,7 +80,7 @@ describe('SymbolSearch tests', () => {
     const suggestion = wrapper.state('suggestions')[0];
     await search.handleSuggestionSelected(null, { suggestion });
     expect(props.onChange).toHaveBeenCalledWith(expect.objectContaining({
-      label, image: expect.stringContaining('/' + originalId + '.png'),
+      label, image: expect.stringMatching(new RegExp('/' + originalId + '\\.(?:png|svg|webp)$')),
       pictogramAttribution: expect.objectContaining({ provider, originalId })
     }));
     wrapper.setState({ symbolSets: wrapper.state('symbolSets').map(set =>
@@ -106,11 +106,11 @@ describe('SymbolSearch tests', () => {
     ['冷水', '冷水', '/symbols/tuyujia/cold-water.svg', 'tuyujia', 'cold-water'],
     ['凉白开', '冷水', '/symbols/tuyujia/cold-water.svg', 'tuyujia', 'cold-water'],
     ['冰水', '冰水', '/symbols/tuyujia/ice-water.svg', 'tuyujia', 'ice-water'],
-    ['不舒服', '我不舒服', '/symbols/arasaac/picinterpreter-care/38481.png', 'arasaac', '38481'],
+    ['不舒服', '我不舒服', '/symbols/tuyujia/uncomfortable.svg', 'tuyujia', 'uncomfortable'],
     ['叫医生', '请叫医生', '/symbols/tuyujia/call-doctor.svg', 'tuyujia', 'call-doctor'],
     ['叫家人', '请叫家人', '/symbols/tuyujia/call-family.svg', 'tuyujia', 'call-family'],
     ['护士', '护士', '/symbols/jellow/6308.png', 'globalsymbols', '6308'],
-    ['再说一遍', '再说一次', '/symbols/tuyujia/say-it-again.svg', 'tuyujia', 'say-it-again'],
+    ['再说一遍', '再说一次', '/symbols/tuyujia/say-again.webp', 'tuyujia', 'say-again'],
     ['递给我', '递给我', '/symbols/tuyujia/hand-to-me.svg', 'tuyujia', 'hand-to-me'],
     ['外卖饭盒', '外卖饭盒', '/symbols/tuyujia/takeaway-box-commons-70059284.png', 'wikimedia-commons', '70059284'],
     ['打电话', '打电话', '/symbols/arasaac/toCallOut.png', 'arasaac', '36306']

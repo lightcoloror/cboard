@@ -50,6 +50,85 @@ export const defaultsBeforeReviewedStaticPictures = defaults =>
 export const migrateReviewedStaticPictures = (state, defaults) =>
   migrateReviewedPictures(state, defaults, 23, reviewedStaticPictureUpdates);
 
+const batch18PictureUpdates = {
+  'pi-home-help': {
+    version: 24,
+    previous: '/symbols/tuyujia/help-me.png',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'help-me' }
+  },
+  'pi-home-repeat': {
+    version: 24,
+    previous: '/symbols/tuyujia/say-it-again.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'say-it-again' }
+  },
+  'pi-home-uncomfortable': {
+    version: 24,
+    previous: '/symbols/arasaac/picinterpreter-care/38481.png',
+    priorFields: { pictogramProvider: 'arasaac', pictogramOriginalId: '38481' }
+  },
+  'pi-quick-help': {
+    version: 24,
+    previous: '/symbols/tuyujia/help-me.png',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'help-me' }
+  },
+  'pi-quick-repeat': {
+    version: 24,
+    previous: '/symbols/tuyujia/say-it-again.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'say-it-again' }
+  },
+  'pi-quick-uncomfortable': {
+    version: 24,
+    previous: '/symbols/arasaac/picinterpreter-care/38481.png',
+    priorFields: { pictogramProvider: 'arasaac', pictogramOriginalId: '38481' }
+  },
+  'BymCzRcam5F-': {
+    version: 24,
+    previous: '/symbols/tuyujia/afraid.png',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'afraid' }
+  },
+  'SyS0fA96XqtW': {
+    version: 24,
+    previous: '/symbols/mulberry/hot_person.svg'
+  },
+  'tyj-feel-cold': {
+    version: 24,
+    previous: '/symbols/tuyujia/feel-cold.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'feel-cold' }
+  },
+  'tuyujia-builtin-roll-over': {
+    version: 24,
+    previous: '/symbols/mulberry/roll_over_,_to.svg'
+  },
+  'ryiWNC5aXcYb': {
+    version: 24,
+    previous: '/symbols/mulberry/quiet.svg'
+  },
+  'pi-repair-repeat': {
+    version: 24,
+    previous: '/symbols/tuyujia/say-it-again.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'say-it-again' }
+  },
+  'pi-repair-slowly': {
+    version: 24,
+    previous: '/symbols/arasaac/picinterpreter-care/4676.png',
+    priorFields: { pictogramProvider: 'arasaac', pictogramOriginalId: '4676' }
+  },
+  'tyj-clinic-dont-understand': {
+    version: 24,
+    previous: '/symbols/arasaac/picinterpreter-care/27363.png',
+    priorFields: { pictogramProvider: 'arasaac', pictogramOriginalId: '27363' }
+  },
+  'tyj-clinic-turn-over': {
+    version: 24,
+    previous: '/symbols/tuyujia/clinic/clinic-turn-over.svg',
+    priorFields: { pictogramProvider: 'tuyujia', pictogramOriginalId: 'clinic-turn-over' }
+  }
+};
+export const defaultsBeforeBatch18Pictures = defaults =>
+  defaults.map(board => templateBeforeReview(board, 24, batch18PictureUpdates));
+export const migrateBatch18Pictures = (state, defaults) =>
+  migrateReviewedPictures(state, defaults, 24, batch18PictureUpdates);
+
 // Add a reviewed supplement through redux-persist's existing migration. Never
 // merge a default tile over a user's same-ID tile or rewrite a saved record.
 export const REVIEWED_GALLERY_BOARD_ID = 'tuyujia-reviewed-common-v1';

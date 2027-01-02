@@ -1743,11 +1743,12 @@
     "reviewGroup": "视觉疑难67",
     "uses": [
       {
-        "boardId": "pi-repair-v1",
-        "tileId": "pi-repair-slowly",
-        "usage": "card",
-        "id": "G10-041-0147",
-        "decision": "保留原义"
+        "boardId": "retained",
+        "tileId": "arasaac/picinterpreter-care/4676.png",
+        "usage": "retained",
+        "id": "G10-041-4676-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
       }
     ],
     "priorUses": [
@@ -1758,6 +1759,14 @@
         "id": "G10-041-0148",
         "decision": "保留原义",
         "labelIndex": 1
+      },
+      {
+        "boardId": "pi-repair-v1",
+        "tileId": "pi-repair-slowly",
+        "usage": "card",
+        "id": "G10-041-0147",
+        "decision": "保留原义",
+        "labelIndex": 0
       }
     ]
   },
@@ -48195,13 +48204,6 @@
         "usage": "index",
         "id": "G05-068-3523",
         "decision": "保留原义"
-      },
-      {
-        "boardId": "SywlK6Phv6Z",
-        "tileId": "tuyujia-builtin-roll-over",
-        "usage": "card",
-        "id": "G05-068-3524",
-        "decision": "保留原义"
       }
     ],
     "priorUses": [
@@ -48212,6 +48214,14 @@
         "id": "G05-068-3525",
         "decision": "保留原义",
         "labelIndex": 2
+      },
+      {
+        "boardId": "SywlK6Phv6Z",
+        "tileId": "tuyujia-builtin-roll-over",
+        "usage": "card",
+        "id": "G05-068-3524",
+        "decision": "保留原义",
+        "labelIndex": 1
       }
     ]
   },
@@ -62023,14 +62033,6 @@
         "id": "G08-053-27363-retained",
         "decision": "留存原图",
         "addedAfterReview": true
-      },
-      {
-        "boardId": "tyj-clinic-pack-v1",
-        "tileId": "tyj-clinic-dont-understand",
-        "usage": "card",
-        "id": "wave27g-tyj-clinic-dont-understand",
-        "decision": "采用原图库图",
-        "addedAfterReview": true
       }
     ],
     "priorUses": [
@@ -62081,6 +62083,14 @@
         "id": "G08-053-0103",
         "decision": "已换图",
         "selection": "01"
+      },
+      {
+        "boardId": "tyj-clinic-pack-v1",
+        "tileId": "tyj-clinic-dont-understand",
+        "usage": "card",
+        "id": "wave27g-tyj-clinic-dont-understand",
+        "decision": "采用原图库图",
+        "addedAfterReview": true
       }
     ]
   },
@@ -62216,28 +62226,12 @@
     "visualNote": "Batch 5 子流 B 替换 N50「再说一次」六个默认槽位（原 ARASAAC 27363 遮字易混为没听懂），采用发声波纹与双箭头循环图符，无文字、字母或拟声符号。",
     "uses": [
       {
-        "boardId": "root",
-        "tileId": "pi-home-repeat",
-        "usage": "card",
-        "id": "tuyujia/say-it-again-root",
-        "decision": "用户确认换图",
-        "visual": "clear"
-      },
-      {
-        "boardId": "BJgYav2vp-",
-        "tileId": "pi-quick-repeat",
-        "usage": "card",
-        "id": "tuyujia/say-it-again-quick",
-        "decision": "用户确认换图",
-        "visual": "clear"
-      },
-      {
-        "boardId": "pi-repair-v1",
-        "tileId": "pi-repair-repeat",
-        "usage": "card",
-        "id": "tuyujia/say-it-again-repair",
-        "decision": "用户确认换图",
-        "visual": "clear"
+        "boardId": "retained",
+        "tileId": "tuyujia/say-it-again.svg",
+        "usage": "retained",
+        "id": "tuyujia/say-it-again-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
       }
     ],
     "priorUses": [
@@ -62267,6 +62261,30 @@
         "decision": "用户确认换图",
         "visual": "clear",
         "labelIndex": 5
+      },
+      {
+        "boardId": "root",
+        "tileId": "pi-home-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-root",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "BJgYav2vp-",
+        "tileId": "pi-quick-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-quick",
+        "decision": "用户确认换图",
+        "visual": "clear"
+      },
+      {
+        "boardId": "pi-repair-v1",
+        "tileId": "pi-repair-repeat",
+        "usage": "card",
+        "id": "tuyujia/say-it-again-repair",
+        "decision": "用户确认换图",
+        "visual": "clear"
       }
     ]
   },
@@ -62673,6 +62691,16 @@
     "sha256": "4fa781d29d414aaf91ec94b18592140e3d9b21e10d35446548599965d52daf52",
     "visualDescription": "病床床垫上简笔人物向侧卧翻动，上方配弧形回转箭头，透明背景。",
     "uses": [
+      {
+        "boardId": "retained",
+        "tileId": "tuyujia/clinic/clinic-turn-over.svg",
+        "usage": "retained",
+        "id": "tuyujia/clinic/clinic-turn-over-retained",
+        "decision": "留存原图",
+        "addedAfterReview": true
+      }
+    ],
+    "priorUses": [
       {
         "boardId": "tyj-clinic-pack-v1",
         "tileId": "tyj-clinic-turn-over",

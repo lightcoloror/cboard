@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="icon-11">
+  <g stroke="#1F2937" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Torso (soft teal-slate) -->
+    <path d="M52 268 L58 222 C61 198 78 184 104 180 L146 180 C172 184 188 198 194 222 L198 268 Z" fill="#95B8B1"/>
+    <!-- Neck -->
+    <path d="M108 164 L142 164 L142 186 Q125 198 108 186 Z" fill="#FAD2B2"/>
+    <!-- Shirt collar -->
+    <path d="M100 182 Q125 204 150 182" fill="none" stroke-width="8"/>
+
+    <!-- Tilted head (-8.5 deg around neck base) -->
+    <g transform="rotate(-8.5 125 162)">
+      <circle cx="72" cy="118" r="13" fill="#FAD2B2"/>
+      <circle cx="178" cy="118" r="13" fill="#FAD2B2"/>
+      <ellipse cx="125" cy="114" rx="53" ry="56" fill="#FAD2B2"/>
+      <!-- Hair cap -->
+      <path d="M72 110 C70 70 94 49 125 49 C156 49 180 70 178 110 C170 90 158 80 144 76 C128 88 102 91 81 86 C76 92 73 100 72 110 Z" fill="#5B4033"/>
+      <!-- Asymmetric puzzled eyebrows -->
+      <path d="M93 103 Q105 104 115 103" fill="none" stroke-width="7.5"/>
+      <path d="M137 96 Q148 87 159 95" fill="none" stroke-width="7.5"/>
+      <!-- Neutral attentive eyes -->
+      <circle cx="105" cy="119" r="5.5" fill="#1F2937" stroke="none"/>
+      <circle cx="147" cy="117" r="5.5" fill="#1F2937" stroke="none"/>
+      <!-- Flat slightly offset neutral mouth (NOT sad/downturned) -->
+      <path d="M114 143 Q128 142 139 140" fill="none" stroke-width="7"/>
+    </g>
+
+    <!-- Raised bent forearm angled smoothly out from shoulder + open upturned palm -->
+    <path d="M174 268 L184 226 C188 210 194 202 206 200 L226 206 C224 234 218 256 208 268 Z" fill="#95B8B1"/>
+    <path d="M196 202 C192 194 188 182 192 176 C195 171 202 174 205 182 L207 166 C208 159 216 159 217 166 L217 180 L221 163 C223 156 231 158 230 166 L227 181 L234 168 C237 162 244 165 242 173 L234 191 L243 181 C248 176 254 182 249 188 L234 208 C228 214 218 216 208 214 C202 212 198 208 196 202 Z" fill="#FAD2B2" stroke-width="8"/>
+
+    <!-- Question-mark speech bubble (top-right, clean rounded, vector '?' punctuation only) -->
+    <path d="M214 34 L244 34 C258 34 268 44 268 58 L268 92 C268 106 258 116 244 116 L222 116 L202 130 L206 112 C196 108 190 100 190 92 L190 58 C190 44 200 34 214 34 Z" fill="#DBEAFE"/>
+    <!-- Bold vector question mark -->
+    <path d="M215 62 C215 52 222 47 230 47 C239 47 245 53 245 61 C245 71 232 74 230 83 L230 86" fill="none" stroke="#1D4ED8" stroke-width="11"/>
+    <circle cx="230" cy="100" r="6" fill="#1D4ED8" stroke="none"/>
+
+    <!-- Clean sleeve separation and bottom edge -->
+    <path d="M74 230 L74 268" fill="none" stroke-width="9"/>
+    <path d="M52 268 L208 268" fill="none" stroke-width="10"/>
+  </g>
+</svg>

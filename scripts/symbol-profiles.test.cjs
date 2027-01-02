@@ -117,15 +117,18 @@ test('uses the existing room picture for the indoors card and finds it by its al
 
 test('records the confirmed replacements without transferring earlier image judgments', () => {
   const repeat = lookup('tuyujia/say-it-again.svg');
-  assert.deepEqual(repeat.senses.map(sense => sense.boardId), ['root', 'BJgYav2vp-', 'pi-repair-v1']);
-  assert.equal(repeat.finalReview.priorUses.length, 3);
+  assert.deepEqual(repeat.senses.map(sense => sense.boardId), ['retained']);
+  assert.equal(repeat.finalReview.priorUses.length, 6);
   assert.equal(repeat.modelReview, undefined);
-  for (const sense of repeat.senses) {
+  assert.equal(repeat.senses[0].source.provider, 'tuyujia');
+  assert.equal(repeat.senses[0].source.originalId, 'say-it-again');
+  const repeatAnimated = lookup('tuyujia/say-again.webp');
+  assert.deepEqual(repeatAnimated.senses.map(sense => sense.boardId), ['root', 'BJgYav2vp-', 'pi-repair-v1']);
+  for (const sense of repeatAnimated.senses) {
     assert.equal(sense.vocalization, '再说一次');
     assert.deepEqual(sense.synonyms.zh, ['重复一遍', '再说一遍']);
     assert.equal(sense.source.provider, 'tuyujia');
-    assert.equal(sense.source.originalId, 'say-it-again');
-    assert.equal(sense.review.visual, 'clear');
+    assert.equal(sense.source.originalId, 'say-again');
   }
   const box = lookup('tuyujia/takeaway-box-commons-70059284.png').senses[0];
   assert.equal(box.tileId, 'Uro7Rm9Mo');

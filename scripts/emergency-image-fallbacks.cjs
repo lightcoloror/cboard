@@ -13,13 +13,14 @@ function readEmergencyFallbacks(root) {
   }
   return Object.fromEntries(required.map(id => {
     const image = assets[id];
-    const type = /^\/symbols\/(?:[\w-]+\/)*[\w-]+\.(png|svg)$/.exec(image)?.[1];
+    const type = /^\/symbols\/(?:[\w-]+\/)*[\w-]+\.(png|svg|webp)$/.exec(image)?.[1];
     if (!type) throw new Error('急救图卡路径不合法：' + id);
     const bytes = fs.readFileSync(path.join(root, 'public', image));
     if (!bytes.length || (type === 'svg' && /<(?:text|tspan)\b/i.test(bytes.toString('utf8')))) {
       throw new Error('急救失载图必须有图形且无文字：' + id);
     }
-    return [image, 'data:image/' + (type === 'svg' ? 'svg+xml' : 'png') + ';base64,' + bytes.toString('base64')];
+    const mime = type === 'svg' ? 'svg+xml' : type;
+    return [image, 'data:image/' + mime + ';base64,' + bytes.toString('base64')];
   }));
 }
 

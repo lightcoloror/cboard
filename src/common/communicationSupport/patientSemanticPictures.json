@@ -58,5 +58,9 @@
   ["/symbols/tuyujia/hold-phone.svg", "拿手机"],
   ["/symbols/tuyujia/send-message.svg", "发消息"],
   ["/symbols/tuyujia/window-open.svg", "开窗"],
-  ["/symbols/tuyujia/window-close.svg", "关窗"]
+  ["/symbols/tuyujia/window-close.svg", "关窗"],
+  ["patBack", "拍背 帮我拍背"],
+  ["/symbols/tuyujia/tired.svg", "困 累 犯困 很累 好累"],
+  ["/symbols/tuyujia/dizzy.svg", "头晕 晕"],
+  ["/symbols/tuyujia/nausea.svg", "恶心 反胃"]
 ]
