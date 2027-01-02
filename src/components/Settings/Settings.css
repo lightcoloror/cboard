@@ -716,3 +716,305 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Wave B essentials: #5 audio test, #6 storage quota, #7 about, #8 migration & PWA guide */
+.Settings__audioTestCard,
+.Settings__aboutCard,
+.Settings__migrationCard {
+  padding: 14px 16px;
+  border: 1px solid #d5dfdc;
+  border-radius: 12px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.Settings__audioTestCard {
+  margin-bottom: 10px;
+}
+
+.Settings__aboutCard,
+.Settings__migrationCard {
+  margin-top: 12px;
+}
+
+.Settings__storageCard {
+  padding: 14px 16px;
+  border: 1px solid #d5dfdc;
+  border-radius: 12px;
+}
+
+.Settings__audioTestCard h4,
+.Settings__aboutCard h4,
+.Settings__migrationCard h4,
+.Settings__storageCard h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.Settings__cardHint {
+  margin: 0 0 10px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #4b5d59;
+  overflow-wrap: anywhere;
+}
+
+.Settings__audioTestHeader,
+.Settings__aboutHeader,
+.Settings__aboutDiagnostics,
+.Settings__pwaGuideHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.Settings__audioTestHeading,
+.Settings__aboutDiagnosticsText {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.Settings__audioTestBtn.MuiButton-root,
+.Settings__migrationActions .MuiButton-root,
+.Settings__aboutDiagnostics .MuiButton-root,
+.Settings__pwaGuideHeader .MuiButton-root {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.Settings__audioTestStatus,
+.Settings__aboutCopyStatus,
+.Settings__pwaInstallStatus {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  background: #edf7f4;
+  color: #146152;
+  overflow-wrap: anywhere;
+}
+
+.Settings__audioTestStatus.is-error {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.Settings__muteTipsBox {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8fbfa;
+  border: 1px solid #e3ebe9;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.Settings__muteTipsTitle {
+  display: block;
+  margin-bottom: 6px;
+  color: #122320;
+}
+
+.Settings__muteTipsList,
+.Settings__aboutList,
+.Settings__migrationSteps {
+  margin: 0;
+  padding-left: 1.25em;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: #1f322e;
+}
+
+.Settings__muteTipsList li + li,
+.Settings__aboutList li + li,
+.Settings__migrationSteps li + li {
+  margin-top: 4px;
+}
+
+.Settings__quotaPanel {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fbfa;
+  border: 1px solid #e3ebe9;
+}
+
+.Settings__quotaSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.Settings__quotaPercent {
+  font-weight: 700;
+  color: #146152;
+}
+
+.Settings__quotaPercent.is-high {
+  color: #b45309;
+}
+
+.Settings__quotaTrack {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #dbe6e3;
+  overflow: hidden;
+}
+
+.Settings__quotaFill {
+  height: 100%;
+  border-radius: 999px;
+  background: #146152;
+  transition: width 200ms ease;
+}
+
+.Settings__quotaFill.is-high {
+  background: #d97706;
+}
+
+.Settings__quotaWarning {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.Settings__quotaFallback {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #4b5d59;
+}
+
+.Settings__aboutBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.Settings__aboutBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e7f3ef;
+  color: #146152;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.Settings__aboutBlock {
+  margin-top: 10px;
+}
+
+.Settings__aboutBlock > strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+}
+
+.Settings__aboutDiagnostics {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e3ebe9;
+}
+
+.Settings__migrationActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.Settings__pwaGuide {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e3ebe9;
+}
+
+.Settings__pwaGuideBody {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8fbfa;
+  border: 1px solid #e3ebe9;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.is-dark .Settings__audioTestCard,
+.is-dark .Settings__aboutCard,
+.is-dark .Settings__migrationCard,
+.is-dark .Settings__storageCard {
+  border-color: #2f423d;
+  background: #1b2724;
+  color: #eef6f4;
+}
+
+.is-dark .Settings__muteTipsBox,
+.is-dark .Settings__quotaPanel,
+.is-dark .Settings__pwaGuideBody {
+  background: #212f2b;
+  border-color: #344a44;
+  color: #eaf3f0;
+}
+
+.is-dark .Settings__muteTipsTitle,
+.is-dark .Settings__muteTipsList,
+.is-dark .Settings__aboutList,
+.is-dark .Settings__migrationSteps {
+  color: #e4f0ec;
+}
+
+.is-dark .Settings__cardHint,
+.is-dark .Settings__quotaFallback {
+  color: #b4c8c3;
+}
+
+.is-dark .Settings__aboutBadge {
+  background: #1e4b40;
+  color: #d6f5ec;
+}
+
+.is-dark .Settings__quotaTrack {
+  background: #30453f;
+}
+
+.is-dark .Settings__quotaWarning {
+  background: #3b2a12;
+  border-color: #d97706;
+  color: #fde68a;
+}
+
+.is-dark .Settings__audioTestStatus,
+.is-dark .Settings__aboutCopyStatus,
+.is-dark .Settings__pwaInstallStatus {
+  background: #1e3b34;
+  color: #d6f5ec;
+}
+
+.is-dark .Settings__audioTestStatus.is-error {
+  background: #3f1d1d;
+  color: #fecaca;
+}

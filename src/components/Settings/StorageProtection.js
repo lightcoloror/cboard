@@ -15,6 +15,7 @@ import {
   loadCommunicationSavedPhrases,
   loadPersonalImagePreferences
 } from '../../common/communicationSupport/localData';
+import { summarizeStorageQuota } from './storageQuotaHelpers';
 
 const reminderKey = 'tuyujia-local-backup-reminded';
 
@@ -110,9 +111,13 @@ export default function StorageProtection({ onBackup }) {
   };
 
   const verifiedTimeText = formatBackupTime(health.lastVerifiedBackupAt);
+  const quotaSummary = summarizeStorageQuota(status?.estimate);
 
   return (
-    <div className="Settings__section" data-testid="storage-protection-section">
+    <div
+      className="Settings__section Settings__storageCard"
+      data-testid="storage-protection-section"
+    >
       <h3>本机资料与可用空间</h3>
       <div
         data-testid="backup-health-state"
@@ -129,12 +134,64 @@ export default function StorageProtection({ onBackup }) {
               health.changedSinceDeviceBackup ? '（之后有新改动）' : ''
             }`}
       </div>
-      <div>
-        {status?.estimate
-          ? '此站点已使用约 ' +
-            Math.round(status.estimate.usedRatio * 100) +
-            '% 的浏览器配额'
-          : '浏览器未提供可用空间估算'}
+      <div className="Settings__quotaPanel" data-testid="storage-quota-panel">
+        {quotaSummary.supported ? (
+          <>
+            <div
+              className="Settings__quotaSummary"
+              data-testid="storage-quota-summary"
+            >
+              <span>
+                已用 <strong>{quotaSummary.usageText}</strong> / 总配额{' '}
+                <strong>{quotaSummary.quotaText}</strong>
+              </span>
+              <span
+                className={
+                  quotaSummary.isHighUsage
+                    ? 'Settings__quotaPercent is-high'
+                    : 'Settings__quotaPercent'
+                }
+              >
+                {quotaSummary.percent}%
+              </span>
+            </div>
+            <div
+              className="Settings__quotaTrack"
+              role="progressbar"
+              aria-label="本地存储空间占用"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={quotaSummary.clampedPercent}
+              data-testid="storage-quota-bar"
+            >
+              <div
+                className={
+                  quotaSummary.isHighUsage
+                    ? 'Settings__quotaFill is-high'
+                    : 'Settings__quotaFill'
+                }
+                style={{ width: `${quotaSummary.clampedPercent}%` }}
+              />
+            </div>
+            {quotaSummary.isHighUsage && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="Settings__quotaWarning"
+                data-testid="storage-quota-warning"
+              >
+                本地存储空间占用已超过 75%，建议导出备份或清理冗余缓存（系统绝不会自动删除您的数据）。
+              </div>
+            )}
+          </>
+        ) : (
+          <div
+            className="Settings__quotaFallback"
+            data-testid="storage-quota-fallback"
+          >
+            浏览器暂未提供可用空间估算，不影响正常使用与导出备份。
+          </div>
+        )}
       </div>
       <div>
         {status?.persistence === 'granted'

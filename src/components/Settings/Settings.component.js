@@ -6,6 +6,9 @@ import { DeviceSettings } from '../Board/BoardAccessibilitySettings';
 import { updateCommunicationMethodPreferences } from '../../common/communicationSupport/localData';
 import ReleaseChannelSettings from './Tuyujia/ReleaseChannel.component';
 import ClientDiagnosticsSettings from './ClientDiagnosticsSettings.component';
+import SpeechAudioTestCard from './SpeechAudioTestCard.component';
+import AboutTuyujiaCard from './AboutTuyujiaCard.component';
+import DeviceMigrationGuide from './DeviceMigrationGuide.component';
 import SettingsPreview from './SettingsPreview';
 import React, { PureComponent } from 'react';
 import { legacyServicesEnabled } from '../../legacyServices';
@@ -770,6 +773,7 @@ export class Settings extends PureComponent {
                           </>
                         }
                       >
+                        <SpeechAudioTestCard />
                         <Button color="primary" data-testid="settings-audio-status-btn"
                           onClick={() => this.navigateWithBoardAction('tool:network')}>没声音？试听排查</Button>
                         <Speech embedded history={this.props.history} />
@@ -788,11 +792,15 @@ export class Settings extends PureComponent {
                       <>
                         <ReleaseChannelSettings embedded history={this.props.history} />
                         <ClientDiagnosticsSettings />
+                        <AboutTuyujiaCard />
                       </>
                     )}
                     {id === 'settings.family' && <EmergencyCustomSlotSettings />}
                     {id === 'settings.boards' && (
-                      <StorageProtection onBackup={() => this.navigateWithBoardAction('management:device-data')} />
+                      <>
+                        <StorageProtection onBackup={() => this.navigateWithBoardAction('management:device-data')} />
+                        <DeviceMigrationGuide onExportZip={() => this.navigateWithBoardAction('management:device-data')} />
+                      </>
                     )}
                   </SettingsSection>
                 )
