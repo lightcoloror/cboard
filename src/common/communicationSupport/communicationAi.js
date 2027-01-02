@@ -154,8 +154,9 @@ const CLARIFICATION_REDACTION_PATTERNS = [
   /\b(?:sk|pk|ak|ghp|gho|ghu|ghs|xox[baprs]|AKID|AIza)[A-Za-z0-9_-]{10,}\b/g,
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
   /https?:\/\/\S+/gi,
-  /(?<!\d)[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![\dA-Za-z])/g,
-  /(?<!\d)\d{17}[\dXx](?![\dA-Za-z])/g,
+  /(?<!\d)[1-9]\d{5}[- ]?(?:19|20)\d{2}[- ]?(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[- ]?\d{3}[\dXx](?![\dA-Za-z])/g,
+  /(?<!\d)(?:\d{17}[\dXx]|\d{6}[- ]\d{8}[- ]\d{3}[\dXx])(?![\dA-Za-z])/g,
+  /(?<!\d)[1-9]\d{5}[- ]?\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[- ]?\d{3}(?!\d)/g,
   /(?<!\d)(?:\+?86[- ]?)?1[3-9]\d(?:[- ]\d{4}[- ]\d{4}|[- ]\d{8}|[- ]\d{3,4}[- ]\d{3,4})(?!\d)/g,
   /(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/g,
   /(?<!\d)\d{3,4}[- ]\d{3,4}[- ]\d{3,4}(?!\d)/g,
@@ -163,14 +164,61 @@ const CLARIFICATION_REDACTION_PATTERNS = [
   /(?:病历号|病歷號|住院号|住院號|门诊号|門診號|就诊号|就診號|医保号|醫保號|登记号|登記號|病房|房号|门牌|单元|床号)\s*[:：=]?\s*[A-Za-z0-9#_-]{1,24}(?:室|床|号)?/g,
   /\b(?:mrn|patient[_-]?id|hosp(?:ital)?[_-]?id)\s*[:：=]?\s*[A-Za-z0-9_-]{3,24}\b/gi,
   /\b(?:MRN|HOSP|ZY|MZ|BL)[-_]?(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{4,20}\b/gi,
-  /[A-Za-z]?\d{2,4}(?:室|床|病房|病床)/g,
+  /[A-Za-z]?\d{2,4}\s*(?:号)?(?:室|床|病房|病床)/g,
+  /[A-Za-z]?\d{1,4}\s*号(?:床|病房|病床|房)/g,
   /(?:姓名|患者|病人|家属|家屬|联系人|聯繫人|用户名|用戶名|昵称|暱稱|收件人)\s*[:：=]\s*[\u4e00-\u9fffA-Za-z·]{1,16}(?:\s+[A-Z][a-z]{1,16})?/g,
   /\b(?:patient|name|caregiver|contact|recipient)\s*[:=]\s*(?:[A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2}|[^\s,;，。！？]{1,24})/gi
 ];
 
-const UNREGISTERED_CN_ROLE_PREFIX_NAME_RE = /(患者|病人|家属|家屬|联系人|聯繫人|我叫|名叫|叫我)(?!(?:医生|大夫|护士|护工|家人|家属|爸爸|妈妈|爷爷|奶奶|阿姨|叔叔|儿子|女儿|老公|老婆|老伴|老师|朋友|同学|大家|我们|你们|他们|自己|别人|一下|什么|这个|那个))([\u4e00-\u9fff]{2,3})(?=[，。！？、；\s,.!?;]|电话|手机|病历|住院|问|说|来|去|了|的|在|刚|吧|吗|$)/g;
-const UNREGISTERED_CN_HONORIFIC_NAME_RE = /[赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐邱骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣贲邓郁单杭洪包诸左石崔吉钮龚程嵇邢滑裴陆荣翁荀羊於惠甄曲家封芮羿储靳汲邴糜松井段富巫乌焦巴弓牧隗山谷车侯全郗班仰秋仲伊宫宁仇栾暴甘钭厉戎祖武符刘景詹束龙叶幸司韶郜黎蓟薄印宿白怀蒲邰从鄂索咸籍赖卓蔺屠蒙池乔阴胥能苍双闻莘党翟谭贡劳逄姬申扶堵冉宰郦雍却璩桑桂濮牛寿通边扈燕冀郏浦尚农温别庄晏柴瞿阎充慕连茹习宦艾鱼容向古易慎戈廖庾终暨居衡步都耿满弘匡国文寇广禄阙东欧殳沃利蔚越夔隆师巩厍聂晁勾敖融冷訾辛阚那简饶空曾毋沙乜养鞠须丰巢关蒯相查后荆红游竺权逯盖益桓公](?:[\u4e00-\u9fff]{1,2}(?:先生|女士|小姐|医生|大夫|护士|阿姨|叔叔|师傅|老师|奶奶|爷爷)|(?:先生|女士|小姐|医生|大夫|护士|阿姨|叔叔|师傅|老师))/g;
+const CN_SURNAME_CHARS =
+  '赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐邱骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣贲邓郁单杭洪包诸左石崔吉钮龚程嵇邢滑裴陆荣翁荀羊於惠甄曲家封芮羿储靳汲邴糜松井段富巫乌焦巴弓牧隗山谷车侯全郗班仰秋仲伊宫宁仇栾暴甘钭厉戎祖武符刘景詹束龙叶幸司韶郜黎蓟薄印宿白怀蒲邰从鄂索咸籍赖卓蔺屠蒙池乔阴胥能苍双闻莘党翟谭贡劳逄姬申扶堵冉宰郦雍却璩桑桂濮牛寿通边扈燕冀郏浦尚农温别庄晏柴瞿阎充慕连茹习宦艾鱼容向古易慎戈廖庾终暨居衡步都耿满弘匡国文寇广禄阙东欧殳沃利蔚越夔隆师巩厍聂晁勾敖融冷訾辛阚那简饶空曾毋沙乜养鞠须丰巢关蒯相查后荆红游竺权逯盖益桓公';
+
+const UNREGISTERED_CN_ROLE_PREFIX_NAME_RE = /(患者|病人|家属|家屬|联系人|聯繫人|我叫|名叫|叫我)(?!(?:医生|大夫|护士|护工|家人|家属|爸爸|妈妈|爷爷|奶奶|阿姨|叔叔|儿子|女儿|老公|老婆|老伴|老师|朋友|同学|大家|我们|你们|他们|自己|别人|一下|什么|这个|那个))([\u4e00-\u9fff]{2,3})(?=[，。！？、；）)】\s,.!?;)\]]|电话|手机|病历|住院|问|说|来|去|了|的|在|刚|吧|吗|$)/g;
+const UNREGISTERED_CN_KINSHIP_PREFIX_NAME_RE = new RegExp(
+  `(爷爷|爺爺|奶奶|外公|外婆|阿爷|阿爺|阿嫲|阿公|阿婆|爸爸|妈妈|媽媽|父亲|父親|母亲|母親|儿子|兒子|女儿|女兒|老伴|老公|老婆|叔叔|阿姨|伯伯|大爷|大爺|大妈|大媽)(?!(?:血压|高血|高压|高兴|高烧|高温|高糖|安全|安静|安慰|放心|正常|严重|清楚|明白|周[一二三四五六日天末]|干嘛|干活|干咳|白水|白粥|白饭|冷气|冷水|暖水|温水|热水|毛巾|米饭|汤药|花茶|黄瓜|青菜|红糖|红枣|黑米|绿茶|蓝莓|生姜|姜茶|玉米|豆浆|豆腐|鱼汤|鸡汤|牛肉|猪肉|羊肉|鸭肉|鸡蛋|苹果|香蕉|葡萄|西瓜|花生|核桃|芝麻|莲子|桂圆|枸杞|百合|陈皮|甘草|金银|连花|柴胡|板蓝|云南|复方|阿司|阿莫|阿奇|阿托|布洛|华法|美托|美金|左氧|左旋|利伐|氯吡|奥美|雷贝|蒙脱|优甲|甲硝|辛伐|普伐|匹伐|沙丁|西替|叶酸|氯化|单硝|格列|司美|利拉|多巴|多奈|加巴|艾司|佐匹|舍曲|法莫|别嘌|秋水|一起|一直|已经|一下|不要|不想|不能|没有|可以|需要|帮忙|帮我|给我))([${CN_SURNAME_CHARS}][\\u4e00-\\u9fff]{1,2})(?=[，。！？、；）)】\\s,.!?;\\)\\]]|电话|手机|病历|住院|问|说|来|去|了|的|在|刚|吧|吗|慢|今|明|昨|每|现|床|$)`,
+  'g'
+);
+const UNREGISTERED_CN_HONORIFIC_NAME_RE = new RegExp(
+  `[${CN_SURNAME_CHARS}](?:[\\u4e00-\\u9fff]{1,2}(?:先生|女士|小姐|医生|大夫|护士|阿姨|叔叔|师傅|老师|奶奶|爷爷)|(?:先生|女士|小姐|医生|大夫|护士|阿姨|叔叔|师傅|老师))`,
+  'g'
+);
 const UNREGISTERED_EN_NAME_PAIR_RE = /\b[A-Z][a-z]{1,18}\s+[A-Z][a-z]{1,18}\b/g;
+
+const PRIVATE_TILE_LABEL_SUFFIX_RE = /(?:的照片卡|的相片卡|的头像卡|的图卡|的卡片|的照片|的相片|的头像|的私卡|照片卡|相片卡|头像卡|图卡|卡片|照片|相片|头像)$/;
+const GENERIC_PRIVATE_LABEL_STEMS = new Set([
+  '我们',
+  '你们',
+  '他们',
+  '自己',
+  '家人',
+  '家属',
+  '大家',
+  '我的',
+  '你的',
+  '他的',
+  '她的',
+  '照片',
+  '相片',
+  '头像',
+  '卡片',
+  '图卡'
+]);
+
+function extractPrivateTilePersonNames(rawLabel) {
+  const clean = String(rawLabel || '').trim();
+  if (!clean) return [];
+  const names = [clean];
+  const stripped = clean.replace(PRIVATE_TILE_LABEL_SUFFIX_RE, '').trim();
+  if (
+    stripped &&
+    stripped !== clean &&
+    Array.from(stripped).length >= 2 &&
+    !GENERIC_PRIVATE_LABEL_STEMS.has(stripped)
+  ) {
+    names.push(stripped);
+  }
+  return names;
+}
 
 export function sanitizeClarificationContextSentence(
   value,
@@ -191,8 +239,11 @@ export function sanitizeClarificationContextSentence(
   if (!text) return '';
 
   // Mask known personal names before slicing to avoid leaving partial names.
-  const sortedNames = (Array.isArray(personNames) ? personNames : [])
-    .map(name => String(name || '').trim())
+  const expandedNames = [];
+  (Array.isArray(personNames) ? personNames : []).forEach(name => {
+    expandedNames.push(...extractPrivateTilePersonNames(name));
+  });
+  const sortedNames = Array.from(new Set(expandedNames))
     .filter(Boolean)
     .sort((left, right) => right.length - left.length);
   sortedNames.forEach(name => {
@@ -200,7 +251,11 @@ export function sanitizeClarificationContextSentence(
     const matchedEntry =
       markers &&
       Array.isArray(markers.entries) &&
-      markers.entries.find(entry => entry.name === name);
+      markers.entries.find(
+        entry =>
+          entry.name === name ||
+          extractPrivateTilePersonNames(entry.name).includes(name)
+      );
     const replacement = matchedEntry ? matchedEntry.marker : '某人';
     text = text.split(name).join(replacement);
   });
@@ -217,6 +272,7 @@ export function sanitizeClarificationContextSentence(
 
   text = text
     .replace(UNREGISTERED_CN_ROLE_PREFIX_NAME_RE, '$1[已脱敏]')
+    .replace(UNREGISTERED_CN_KINSHIP_PREFIX_NAME_RE, '$1[已脱敏]')
     .replace(UNREGISTERED_CN_HONORIFIC_NAME_RE, '某人');
 
   CLARIFICATION_REDACTION_PATTERNS.forEach(pattern => {
@@ -439,17 +495,18 @@ export function buildCommunicationAiSentenceRequest({
   const catalog = buildCommunicationTileCatalog(boards || [], intl);
   const markers = createPrivatePersonMarkers();
   const explicitPersonNames = [];
-  (Array.isArray(output) ? output : []).forEach(item => {
-    if (item && item.personId && item.label) {
-      explicitPersonNames.push(String(item.label).trim());
+  const collectSentencePrivateTileName = item => {
+    if (!item || !item.label) return;
+    const known = catalog.find(tile => tile.id === item.id);
+    if (item.personId || isPrivateRecommendationTile(item, known)) {
+      explicitPersonNames.push(...extractPrivateTilePersonNames(item.label));
     }
-  });
+  };
+  (Array.isArray(output) ? output : []).forEach(collectSentencePrivateTileName);
   (Array.isArray(boards) ? boards : []).forEach(board => {
-    (Array.isArray(board?.tiles) ? board.tiles : []).forEach(tile => {
-      if (tile && tile.personId && tile.label) {
-        explicitPersonNames.push(String(tile.label).trim());
-      }
-    });
+    (Array.isArray(board?.tiles) ? board.tiles : []).forEach(
+      collectSentencePrivateTileName
+    );
   });
   const personalNames = Array.from(
     new Set([...getPersonalPersonTerms(catalog), ...explicitPersonNames])
@@ -1009,8 +1066,7 @@ export function buildCommunicationAiRecommendTilesRequest({
     if (!item || !item.label) return;
     const known = catalog.find(tile => tile.id === item.id);
     if (item.personId || isPrivateRecommendationTile(item, known)) {
-      const cleanLabel = String(item.label).trim();
-      if (cleanLabel) explicitPersonNames.push(cleanLabel);
+      explicitPersonNames.push(...extractPrivateTilePersonNames(item.label));
     }
   };
   (Array.isArray(output) ? output : []).forEach(collectPrivateTileName);

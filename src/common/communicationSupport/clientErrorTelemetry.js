@@ -26,14 +26,18 @@ const JWT_RE = /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g;
 const SECRET_KV_RE =
   /\b(token|authToken|auth_token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?id|cookie)\s*[:=]\s*[^\s,;'"&}\]]+/gi;
 const HTTP_URL_RE = /https?:\/\/[^\s"'<>()]+/gi;
+const RELATIVE_ROUTE_QUERY_HASH_RE = /(?<![A-Za-z0-9_/])(\/[A-Za-z0-9._~%/-]*)[?#][^\s"'<>()]+/g;
+const PERCENT_ENCODED_CJK_RE = /(?:%E[0-9A-F]%[89AB][0-9A-F]%[89AB][0-9A-F])+/gi;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const CN_ID_CARD_18_RE = /(?<!\d)[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![\dA-Za-z])/g;
-const CN_ID_CARD_FALLBACK_RE = /(?<!\d)\d{17}[Xx](?![\dA-Za-z])/g;
+const CN_ID_CARD_18_RE = /(?<!\d)[1-9]\d{5}[- ]?(?:19|20)\d{2}[- ]?(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[- ]?\d{3}[\dXx](?![\dA-Za-z])/g;
+const CN_ID_CARD_FALLBACK_RE = /(?<!\d)(?:\d{17}[\dXx]|\d{6}[- ]\d{8}[- ]\d{3}[\dXx])(?![\dA-Za-z])/g;
+const CN_ID_CARD_15_RE = /(?<!\d)[1-9]\d{5}[- ]?\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[- ]?\d{3}(?!\d)/g;
 const SEGMENTED_PHONE_RE = /(?<!\d)(?:\+?86[- ]?)?1[3-9]\d(?:[- ]\d{4}[- ]\d{4}|[- ]\d{8}|[- ]\d{3,4}[- ]\d{3,4})(?!\d)/g;
 const LANDLINE_SEGMENTED_PHONE_RE = /(?<!\d)(?:\+\d{1,3}[- ]?)?\d{3,4}[- ]\d{3,4}[- ]\d{3,4}(?!\d)/g;
 const LABELED_MRN_RE = /(?:病历号|病歷號|住院号|住院號|门诊号|門診號|就诊号|就診號|医保号|醫保號|登记号|登記號|\bmrn|\bmedical[_-]?record(?:[_-]?no|[_-]?id|[_-]?num)?|\bpatient[_-]?id|\bhosp(?:ital)?[_-]?id)\s*[:：=]?\s*[A-Za-z0-9][A-Za-z0-9_-]{3,24}/gi;
 const STANDALONE_MRN_RE = /\b(?:MRN|HOSP|ZY|MZ|BL)[-_]?(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{4,20}\b/gi;
 const LABELED_NAME_RE = /(?:姓名|患者|病人|家属|家屬|联系人|聯繫人|用户名|用戶名|昵称|暱稱|收件人|\b(?:patient|name|caregiver|contact|recipient))\s*[:：=]\s*(?:[A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2}|[^\s,;，。！？()]{1,24})/gi;
+const PAREN_EN_NAME_RE = /([（(])\s*([A-Z][a-z]{1,18}(?:[-'][A-Z][a-z]{1,18})?(?:\s+(?:[A-Z]\.|[A-Z][a-z]{1,18}(?:[-'][A-Z][a-z]{1,18})?)){1,2})\s*([）)])/g;
 const TITLE_CASE_NAME_PAIR_RE = /\b([A-Z][a-z]{1,18})\s+([A-Z][a-z]{1,18})\b/g;
 const TECHNICAL_TITLE_CASE_WORDS = new Set([
   'Error',
@@ -218,14 +222,29 @@ export function sanitizeErrorText(rawValue, maxLen = MAX_MESSAGE_LEN) {
     .replace(JWT_RE, '[REDACTED_TOKEN]')
     .replace(SECRET_KV_RE, '$1=[REDACTED]')
     .replace(HTTP_URL_RE, match => stripUrlQueryAndHash(match))
+    .replace(RELATIVE_ROUTE_QUERY_HASH_RE, (_, routePath) =>
+      sanitizeRoutePath(routePath)
+    )
+    .replace(PERCENT_ENCODED_CJK_RE, '[REDACTED_TEXT]')
     .replace(EMAIL_RE, '[REDACTED_EMAIL]')
     .replace(CN_ID_CARD_18_RE, '[REDACTED_ID]')
     .replace(CN_ID_CARD_FALLBACK_RE, '[REDACTED_ID]')
+    .replace(CN_ID_CARD_15_RE, '[REDACTED_ID]')
     .replace(SEGMENTED_PHONE_RE, '[REDACTED_PHONE]')
     .replace(LANDLINE_SEGMENTED_PHONE_RE, '[REDACTED_PHONE]')
     .replace(LABELED_MRN_RE, '[REDACTED_MRN]')
     .replace(STANDALONE_MRN_RE, '[REDACTED_MRN]')
     .replace(LABELED_NAME_RE, '[REDACTED_NAME]')
+    .replace(PAREN_EN_NAME_RE, (match, open, inner, close) => {
+      const words = inner.split(/\s+/).filter(w => !/^[A-Z]\.$/.test(w));
+      if (
+        words.length > 0 &&
+        words.every(word => TECHNICAL_TITLE_CASE_WORDS.has(word))
+      ) {
+        return match;
+      }
+      return `${open}[REDACTED_NAME]${close}`;
+    })
     .replace(TITLE_CASE_NAME_PAIR_RE, (match, first, second) =>
       TECHNICAL_TITLE_CASE_WORDS.has(first) ||
       TECHNICAL_TITLE_CASE_WORDS.has(second)
