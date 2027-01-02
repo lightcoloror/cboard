@@ -38,10 +38,28 @@ export function getRuntimePictogramStorageState(pictogram) {
   return image ? 'remote' : 'missing';
 }
 
+function resolveRuntimeMediaType(value, image) {
+  const explicit = normalizeString(value).toLocaleLowerCase();
+  if (explicit === 'image' || explicit === 'gif' || explicit === 'video') {
+    return explicit;
+  }
+  const normalizedImage = normalizeString(image)
+    .toLocaleLowerCase()
+    .split(/[?#]/)[0];
+  if (
+    normalizedImage.startsWith('data:image/gif') ||
+    normalizedImage.endsWith('.gif')
+  ) {
+    return 'gif';
+  }
+  return '';
+}
+
 export function buildDevicePrivateRuntimePictogram(value = {}) {
   const recordId = normalizeString(value.recordId);
   const label = normalizeString(value.label);
   const image = normalizeString(value.image);
+  const mediaType = resolveRuntimeMediaType(value.mediaType, image);
   const pictogramIdPart = recordId.replace(/[^a-z0-9_-]+/gi, '_');
 
   if (!recordId || !label || !image || !pictogramIdPart) {
@@ -54,6 +72,7 @@ export function buildDevicePrivateRuntimePictogram(value = {}) {
     labels: value.labels,
     vocalization: label,
     image,
+    ...(mediaType ? { mediaType } : {}),
     backgroundColor: resolveRuntimeBackgroundColor(value, label),
     source: {
       provider: DEVICE_PRIVATE_RUNTIME_PICTOGRAM_PROVIDER,
@@ -133,12 +152,14 @@ export function normalizeRuntimePictogram(value) {
   }
 
   const semantics = normalizePictogramSemantics(value.semantics);
+  const mediaType = resolveRuntimeMediaType(value.mediaType, image);
   return {
     id,
     semanticRecord: runtimeSemanticRecord(value, attribution, label, semantics),
     ...(['clear', 'ambiguous', 'uncertain', 'unchecked'].includes(value.visualReview)
       ? { visualReview: value.visualReview } : {}),
     ...(semantics ? { semantics } : {}),
+    ...(mediaType ? { mediaType } : {}),
     label,
     vocalization: normalizeString(value.vocalization) || label,
     image,
@@ -173,6 +194,7 @@ export function buildRuntimeCommunicationCatalogItem(value) {
       label: pictogram.label,
       vocalization: pictogram.vocalization,
       image: pictogram.image,
+      ...(pictogram.mediaType ? { mediaType: pictogram.mediaType } : {}),
       backgroundColor: pictogram.backgroundColor,
       keyPath: '',
       loadBoardId: '',

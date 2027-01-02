@@ -12,8 +12,26 @@ import { PATIENT_ACTION_IDS } from '../../../common/communicationSupport/patient
 
 jest.mock('../../UI/BackButton', () => () => null);
 jest.mock('../Symbol', () => {
+  const React = require('react');
+  const { AnimatedTileContext } = require('../AnimatedTilePlayback');
   return function MockSymbol(props) {
-    return <div className="MockSymbol">{props.label}</div>;
+    const animated = React.useContext(AnimatedTileContext);
+    const register = animated && animated.registerMedia;
+    React.useEffect(() => {
+      if (props.mediaType === 'gif' && register) {
+        return register({ source: props.image, label: props.label });
+      }
+      return undefined;
+    }, [props.mediaType, props.image, props.label, register]);
+    return (
+      <div
+        className="MockSymbol"
+        data-media-type={props.mediaType || ''}
+        data-playing={animated && animated.playing ? 'true' : 'false'}
+      >
+        {props.label}
+      </div>
+    );
   };
 });
 
@@ -568,5 +586,86 @@ test('Wave 13F: keeps flip restore control upright outside scroll viewport, prev
     ).toHaveLength(0);
   } finally {
     wrapper.unmount();
+  }
+});
+
+test('plays animated symbols sequentially via AnimatedTileContext, pauses after 1-2 loops, supports click replay, and stays still under reduced motion', () => {
+  jest.useFakeTimers();
+  const originalMatchMedia = window.matchMedia;
+  const mockMatchMedia = matches =>
+    jest.fn().mockImplementation(query => ({
+      matches: query.includes('prefers-reduced-motion') ? matches : false,
+      media: query,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn()
+    }));
+
+  try {
+    window.matchMedia = mockMatchMedia(false);
+    const wrapper = mount(
+      <ReceiverDisplay
+        open
+        title="动图展示"
+        speechText="点头 挥手"
+        items={[
+          { id: 'nod', label: '点头', image: '/nod.gif', mediaType: 'gif' },
+          { id: 'wave', label: '挥手', image: '/wave.gif', mediaType: 'gif' }
+        ]}
+        feedbackQuestion="明白了吗"
+        understoodLabel="明白"
+        notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再看一次"
+        onClose={jest.fn()}
+        onFeedback={jest.fn()}
+        onReplay={jest.fn()}
+      />
+    );
+    expect(wrapper.find('.MockSymbol').at(0).prop('data-playing')).toBe('true');
+    expect(wrapper.find('.MockSymbol').at(1).prop('data-playing')).toBe('false');
+
+    act(() => jest.advanceTimersByTime(3200));
+    wrapper.update();
+    expect(wrapper.find('.MockSymbol').at(0).prop('data-playing')).toBe('false');
+    expect(wrapper.find('.MockSymbol').at(1).prop('data-playing')).toBe('true');
+
+    act(() => jest.advanceTimersByTime(3200));
+    wrapper.update();
+    expect(wrapper.find('.MockSymbol').at(0).prop('data-playing')).toBe('false');
+    expect(wrapper.find('.MockSymbol').at(1).prop('data-playing')).toBe('false');
+
+    // Click to replay first animated item
+    wrapper.find('.CommunicationSupportPanel__animatedTileWrap').at(0).simulate('click');
+    wrapper.update();
+    expect(wrapper.find('.MockSymbol').at(0).prop('data-playing')).toBe('true');
+    act(() => jest.advanceTimersByTime(3200));
+    wrapper.update();
+    expect(wrapper.find('.MockSymbol').at(0).prop('data-playing')).toBe('false');
+    wrapper.unmount();
+
+    // Respect prefers-reduced-motion: stays still
+    window.matchMedia = mockMatchMedia(true);
+    const stillWrapper = mount(
+      <ReceiverDisplay
+        open
+        title="动图静帧"
+        speechText="点头"
+        items={[{ id: 'nod', label: '点头', image: '/nod.gif', mediaType: 'gif' }]}
+        feedbackQuestion="明白了吗"
+        understoodLabel="明白"
+        notUnderstoodLabel="没明白"
+        repeatRequestedLabel="再看一次"
+        onClose={jest.fn()}
+        onFeedback={jest.fn()}
+        onReplay={jest.fn()}
+      />
+    );
+    expect(stillWrapper.find('.MockSymbol').at(0).prop('data-playing')).toBe('false');
+    stillWrapper.unmount();
+  } finally {
+    window.matchMedia = originalMatchMedia;
+    jest.useRealTimers();
   }
 });

@@ -34,6 +34,10 @@ import {
 } from '../../../common/communicationSupport/runtimePictogram';
 import { ensureTilePastelBackgroundColor } from '../../../common/communicationSupport/pastelColorGate';
 import { readPersonalImageBlob } from './PersonalImageManager.component';
+import {
+  DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS,
+  isCommunicationRequestTimeoutError
+} from '../../../common/communicationSupport/communicationAi';
 
 const DEFAULT_COPY = {
   title: '缺图维护',
@@ -86,6 +90,9 @@ const DEFAULT_COPY = {
   aiScope: '仅保存在当前设备；使用受模型服务条款约束',
   aiConfirm: '确认并保存',
   aiCancel: '放弃',
+  aiStop: '取消生成',
+  aiCancelled: '已取消 AI 生图，可改用拍照或选图。',
+  aiTimeout: 'AI 生图超时（{seconds} 秒），已停止等待，请重试或改用拍照/选图。',
   aiSaved: '已为“{token}”保存 AI 生成图符，下次生成会直接使用。',
   localResolved: '本机 CBoard 已自动解决 {count} 个过期缺图词。'
 };
@@ -133,6 +140,7 @@ export default function MissingTokenQueue({
   onSearchOnline,
   aiImageGenerationAvailable,
   onGeneratePictogram,
+  aiRequestTimeoutMs,
   readPrivateImage,
   downloadOnlineImage,
   copyOverrides
@@ -157,6 +165,7 @@ export default function MissingTokenQueue({
   const [generatedCandidate, setGeneratedCandidate] = useState(null);
   const [cachingRecordId, setCachingRecordId] = useState(null);
   const cachingRef = useRef(false);
+  const aiAbortControllerRef = useRef(null);
   const imagePreparationRef = useRef(createImageRepairOperation());
   const mountedRef = useRef(true);
   const recordsRef = useRef(records);
@@ -167,6 +176,10 @@ export default function MissingTokenQueue({
     () => () => {
       mountedRef.current = false;
       imagePreparationRef.current.cancel();
+      if (aiAbortControllerRef.current) {
+        aiAbortControllerRef.current.abort();
+        aiAbortControllerRef.current = null;
+      }
     },
     []
   );
@@ -327,7 +340,7 @@ export default function MissingTokenQueue({
     }
   }
 
-  async function resolveWithPrivateImage(blob) {
+  async function resolveWithPrivateImage(blob, _fileName, _hqBlob, animatedType) {
     if (!privateImageRecord) return;
     const expected = privateImageRecord;
     const epoch = currentImageOperationEpoch();
@@ -338,10 +351,15 @@ export default function MissingTokenQueue({
       const current = recordsRef.current.find(item => item.id === expected.id);
         if (!mountedRef.current || privateSelectionRef.current !== expected.id || epoch !== currentImageOperationEpoch() ||
         !current || current.updatedAt !== expected.updatedAt || current.status !== expected.status) return;
+      const isGif =
+        animatedType === 'image/gif' ||
+        String(blob?.type || '').toLowerCase() === 'image/gif' ||
+        /^data:image\/gif;/i.test(String(image || ''));
       const pictogram = buildDevicePrivateRuntimePictogram({
         recordId: privateImageRecord.id,
         label: privateImageRecord.normalizedToken,
-        image
+        image,
+        ...(isGif ? { mediaType: 'gif' } : {})
       });
       if (!pictogram) {
         throw new Error('Invalid device-private pictogram');
@@ -399,6 +417,15 @@ export default function MissingTokenQueue({
     }
   }
 
+  function cancelAiPictogramGeneration() {
+    if (aiAbortControllerRef.current) {
+      aiAbortControllerRef.current.abort();
+      aiAbortControllerRef.current = null;
+    }
+    setGeneratingRecordId(null);
+    setNotice(copy.aiCancelled);
+  }
+
   async function generateAiPictogram(record) {
     if (!record.libraryChecked || record.nextLibraryPage || getMissingTokenSuggestions(record).length || isSearchingOnline) return;
     const policy = analyzeLabel(record.normalizedToken);
@@ -415,14 +442,32 @@ export default function MissingTokenQueue({
       return;
     }
 
+    if (aiAbortControllerRef.current) {
+      aiAbortControllerRef.current.abort();
+    }
+    const controller =
+      typeof AbortController === 'function' ? new AbortController() : null;
+    aiAbortControllerRef.current = controller;
+    const timeoutMs =
+      Number.isFinite(Number(aiRequestTimeoutMs)) && Number(aiRequestTimeoutMs) > 0
+        ? Math.round(Number(aiRequestTimeoutMs))
+        : DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS;
+
     setGeneratingRecordId(record.id);
     setGeneratedCandidate(null);
     setNotice('');
     try {
-      const result = await onGeneratePictogram({
-        label: record.normalizedToken,
-        libraryStatus: 'missing'
-      });
+      const result = await onGeneratePictogram(
+        {
+          label: record.normalizedToken,
+          libraryStatus: 'missing'
+        },
+        {
+          timeout: timeoutMs,
+          ...(controller ? { signal: controller.signal } : {})
+        }
+      );
+      if (controller?.signal?.aborted) return;
       const current = recordsRef.current.find(item => item.id === record.id);
       if (!mountedRef.current || !current || current.updatedAt !== record.updatedAt ||
           current.normalizedToken !== record.normalizedToken || !current.libraryChecked || current.nextLibraryPage ||
@@ -462,7 +507,20 @@ export default function MissingTokenQueue({
       });
     } catch (error) {
       const status = error && error.response && error.response.status;
-      if (status === 401) {
+      if (
+        controller?.signal?.aborted ||
+        error?.name === 'AbortError' ||
+        error?.code === 'ERR_CANCELED'
+      ) {
+        if (mountedRef.current) setNotice(copy.aiCancelled);
+      } else if (
+        isCommunicationRequestTimeoutError(error) ||
+        /timeout/i.test(String(error?.message || ''))
+      ) {
+        setNotice(
+          copy.aiTimeout.replace('{seconds}', Math.max(1, Math.round(timeoutMs / 1000)))
+        );
+      } else if (status === 401) {
         setNotice(copy.aiLoginRequired);
       } else if (status === 503) {
         setNotice(copy.aiUnavailable);
@@ -476,7 +534,10 @@ export default function MissingTokenQueue({
         setNotice(copy.aiFailed);
       }
     } finally {
-      setGeneratingRecordId(null);
+      if (aiAbortControllerRef.current === controller) {
+        aiAbortControllerRef.current = null;
+      }
+      if (mountedRef.current) setGeneratingRecordId(null);
     }
   }
 
@@ -797,6 +858,16 @@ export default function MissingTokenQueue({
                               disabled={Boolean(generatingRecordId) || isSearchingOnline}>
                               {generatingRecordId === record.id ? copy.generatingAi : copy.generateAi}
                             </Button>
+                            {generatingRecordId === record.id && (
+                              <Button
+                                size="small"
+                                color="secondary"
+                                variant="text"
+                                onClick={cancelAiPictogramGeneration}
+                              >
+                                {copy.aiStop}
+                              </Button>
+                            )}
                             {analyzeLabel(record.normalizedToken).risks.length > 0 && (
                               <span className="CommunicationSupportPanel__meta">
                                 此词需要盲选和真人复核，生成的候选图仅供预览。
@@ -912,6 +983,7 @@ export default function MissingTokenQueue({
             {copy.privateImageHint}
           </p>
           <InputImage
+            allowCapture
             onChange={resolveWithPrivateImage}
             setIsLoadingImage={setIsLoadingPrivateImage}
           />
@@ -992,6 +1064,7 @@ MissingTokenQueue.propTypes = {
   onSearchOnline: PropTypes.func,
   aiImageGenerationAvailable: PropTypes.bool,
   onGeneratePictogram: PropTypes.func,
+  aiRequestTimeoutMs: PropTypes.number,
   readPrivateImage: PropTypes.func,
   downloadOnlineImage: PropTypes.func,
   copyOverrides: PropTypes.object
@@ -1005,6 +1078,7 @@ MissingTokenQueue.defaultProps = {
   onSearchOnline: null,
   aiImageGenerationAvailable: false,
   onGeneratePictogram: null,
+  aiRequestTimeoutMs: DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS,
   readPrivateImage: readPersonalImageBlob,
   downloadOnlineImage: pictogram =>
     API.downloadCommunicationPictogram(pictogram),

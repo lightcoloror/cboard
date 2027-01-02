@@ -13,6 +13,7 @@ import { isUnreleasedPictogramSearchResult } from '../../../common/communication
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
+import { DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS } from '../../../common/communicationSupport/communicationAi';
 import CareExpressionBoard from '../../Care/CareExpressionBoard';
 import ListenNumbersEntryButton from '../../ListenNumbers/ListenNumbersEntryButton.component';
 import { WeChatBanner } from './WeChatGuidance';
@@ -1385,6 +1386,37 @@ function CommunicationSupportWorkspace({
       return null;
     }
 
+    if (
+      careMode &&
+      onCarePersonalImagesChanged &&
+      updated.status === 'resolved' &&
+      updated.resolvedPictogram &&
+      updated.resolvedPictogram.image
+    ) {
+      try {
+        const resolved = updated.resolvedPictogram;
+        const image = String(resolved.image || '');
+        const mediaType =
+          resolved.mediaType ||
+          (/^data:image\/gif;/i.test(image) ? 'gif' : undefined);
+        const savedPref = savePersonalImagePreference({
+          tileId: resolved.id || updated.resolvedPictogramId,
+          boardId: updated.destinationBoardId || 'device-private-pictograms',
+          labelSnapshot: updated.normalizedToken || resolved.label || '',
+          image,
+          ...(mediaType ? { mediaType } : {}),
+          ...(resolved.source ? { pictogramAttribution: resolved.source } : {})
+        });
+        const nextPreferences = loadPersonalImagePreferences();
+        if (savedPref) {
+          setPersonalImagePreferences(nextPreferences);
+        }
+        onCarePersonalImagesChanged(nextPreferences);
+      } catch (_) {
+        // Keep the local resolution intact even if workspace image sync rejects.
+      }
+    }
+
     setMissingTokenRecords(loadMissingTokens());
     return updated;
   }
@@ -2495,8 +2527,11 @@ function CommunicationSupportWorkspace({
               onlineSearchAvailable
               onSearchMissingTokensOnline={handleSearchMissingTokensOnline}
               aiImageGenerationAvailable={isLogged}
-              onGenerateMissingTokenPictogram={request =>
-                API.generateCommunicationPictogram(request)
+              onGenerateMissingTokenPictogram={(request, options) =>
+                API.generateCommunicationPictogram(request, {
+                  timeout: DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS,
+                  ...(options || {})
+                })
               }
               onShareReceiver={(items, options) =>
                 browserCommunicationSharePort.shareReceiverImage(items, options)

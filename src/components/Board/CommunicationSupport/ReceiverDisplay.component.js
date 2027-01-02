@@ -1,7 +1,9 @@
 import TransferCue from './TransferCue.component';
 import { WeChatSpeechHint } from './WeChatGuidance';
 import { pictureKeys, horizontalWheel } from '../pictureControls';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import useMediaQuery from '@material-ui/core/useMediaQuery';
+import { AnimatedTileContext } from '../AnimatedTilePlayback';
 import { buildReceiverReading, getReceiverRetraction } from '../../../common/communicationSupport/receiverReading';
 import { getReceiverChoiceGroups } from '../../../common/communicationSupport/receiverChoice';
 import { receiverQuestionKind, receiverStructuralToken } from '../../../common/communicationSupport/receiverSource';
@@ -39,6 +41,67 @@ import {
   shouldRenderSpatialGrammar,
   validateClauseIr
 } from '../../../common/communicationSupport/clauseIr';
+
+const RECEIVER_ANIMATION_PLAY_MS = 3200;
+
+function ReceiverAnimatedSymbol({
+  itemKey,
+  playing,
+  reducedMotion,
+  registerAnimatedItem,
+  onReplayItem,
+  repairMode,
+  children
+}) {
+  const [registered, setRegistered] = useState(false);
+  const registerMedia = useCallback(
+    info => {
+      setRegistered(true);
+      const unregister = registerAnimatedItem(itemKey, info);
+      return () => {
+        setRegistered(false);
+        unregister();
+      };
+    },
+    [itemKey, registerAnimatedItem]
+  );
+  const contextValue = useMemo(
+    () => ({ registerMedia, playing: !reducedMotion && playing }),
+    [registerMedia, reducedMotion, playing]
+  );
+  const handleClick =
+    registered && !repairMode && !reducedMotion
+      ? event => {
+          if (event.target?.closest?.('button, a, video')) return;
+          onReplayItem(itemKey);
+        }
+      : undefined;
+  return (
+    <AnimatedTileContext.Provider value={contextValue}>
+      <div
+        className="CommunicationSupportPanel__animatedTileWrap"
+        data-animated-registered={registered ? 'true' : undefined}
+        data-animated-playing={registered && !reducedMotion && playing ? 'true' : 'false'}
+        onClick={handleClick}
+        role={handleClick ? 'button' : undefined}
+        tabIndex={handleClick ? 0 : undefined}
+        aria-label={handleClick ? '重播动图' : undefined}
+        onKeyDown={
+          handleClick
+            ? event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onReplayItem(itemKey);
+                }
+              }
+            : undefined
+        }
+      >
+        {children}
+      </div>
+    </AnimatedTileContext.Provider>
+  );
+}
 
 function UnresolvedPicture({ label, unavailable, showLabel = true }) {
   return (
@@ -145,6 +208,102 @@ export default function ReceiverDisplay({
   const [privateSelections, setPrivateSelections] = useState([]);
   const [shareNotice, setShareNotice] = useState('');
   const [speechFailed, setSpeechFailed] = useState(false);
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [animatedOrder, setAnimatedOrder] = useState([]);
+  const [activeAnimatedKey, setActiveAnimatedKey] = useState(null);
+  const [animatedSeqDone, setAnimatedSeqDone] = useState(false);
+  const animatedTimerRef = useRef(null);
+  const clearAnimatedTimer = useCallback(() => {
+    if (animatedTimerRef.current !== null) {
+      window.clearTimeout(animatedTimerRef.current);
+      animatedTimerRef.current = null;
+    }
+  }, []);
+  const registerAnimatedItem = useCallback(itemKey => {
+    setAnimatedOrder(current =>
+      current.includes(itemKey) ? current : [...current, itemKey]
+    );
+    return () => {
+      setAnimatedOrder(current => current.filter(key => key !== itemKey));
+    };
+  }, []);
+  const replayAnimatedItem = useCallback(
+    itemKey => {
+      if (prefersReducedMotion || repairMode) return;
+      clearAnimatedTimer();
+      setAnimatedSeqDone(true);
+      setActiveAnimatedKey(itemKey);
+      animatedTimerRef.current = window.setTimeout(() => {
+        animatedTimerRef.current = null;
+        setActiveAnimatedKey(current => (current === itemKey ? null : current));
+      }, RECEIVER_ANIMATION_PLAY_MS);
+    },
+    [clearAnimatedTimer, prefersReducedMotion, repairMode]
+  );
+  useEffect(() => {
+    clearAnimatedTimer();
+    setAnimatedSeqDone(false);
+    setActiveAnimatedKey(null);
+    return clearAnimatedTimer;
+  }, [open, displayMode, pictureIndex, segmentIndex, speechText, items, clearAnimatedTimer]);
+  useEffect(() => {
+    if (
+      !open ||
+      readOnly ||
+      repairMode ||
+      prefersReducedMotion ||
+      animatedSeqDone ||
+      !animatedOrder.length ||
+      activeAnimatedKey !== null
+    ) {
+      return undefined;
+    }
+    const firstKey = animatedOrder[0];
+    setActiveAnimatedKey(firstKey);
+    return undefined;
+  }, [
+    open,
+    readOnly,
+    repairMode,
+    prefersReducedMotion,
+    animatedSeqDone,
+    animatedOrder,
+    activeAnimatedKey
+  ]);
+  useEffect(() => {
+    if (
+      !open ||
+      readOnly ||
+      repairMode ||
+      prefersReducedMotion ||
+      animatedSeqDone ||
+      !activeAnimatedKey
+    ) {
+      return undefined;
+    }
+    clearAnimatedTimer();
+    animatedTimerRef.current = window.setTimeout(() => {
+      animatedTimerRef.current = null;
+      const idx = animatedOrder.indexOf(activeAnimatedKey);
+      const nextKey = idx >= 0 && idx + 1 < animatedOrder.length ? animatedOrder[idx + 1] : null;
+      if (nextKey) {
+        setActiveAnimatedKey(nextKey);
+      } else {
+        setAnimatedSeqDone(true);
+        setActiveAnimatedKey(null);
+      }
+    }, RECEIVER_ANIMATION_PLAY_MS);
+    return clearAnimatedTimer;
+  }, [
+    open,
+    readOnly,
+    repairMode,
+    prefersReducedMotion,
+    animatedSeqDone,
+    activeAnimatedKey,
+    animatedOrder,
+    clearAnimatedTimer
+  ]);
   useEffect(() => {
     if (!open) { setSpeechFailed(false); return undefined; }
     const handleFailure = event => setSpeechFailed(event.detail?.message ? event.detail : true);
@@ -643,17 +802,28 @@ export default function ReceiverDisplay({
                         caption={<span className="Symbol__label">{item.label}</span>}
                         fallback={<UnresolvedPicture label={sourceWord} unavailable />} />
                     </div>
-                  ) : <Symbol localOnly
-                    className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display"
-                    image={item.image}
-                    mediaType={item.mediaType}
-                    video={item.video}
-                    videoAutoPlay={!repairMode && displayMode !== 'single' && item.mediaType === 'video'}
-                    keyPath={item.keyPath}
-                    label={item.label}
-                    labelpos="Below"
-                    localImageFallback={<UnresolvedPicture label={sourceWord} unavailable showLabel={sourceWord !== item.label} />}
-                  />}
+                  ) : (
+                    <ReceiverAnimatedSymbol
+                      itemKey={(item.id || item.label) + '-' + index}
+                      playing={activeAnimatedKey === (item.id || item.label) + '-' + index}
+                      reducedMotion={prefersReducedMotion}
+                      registerAnimatedItem={registerAnimatedItem}
+                      onReplayItem={replayAnimatedItem}
+                      repairMode={Boolean(repairMode)}
+                    >
+                      <Symbol localOnly
+                        className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--display"
+                        image={item.image}
+                        mediaType={item.mediaType}
+                        video={item.video}
+                        videoAutoPlay={!repairMode && displayMode !== 'single' && item.mediaType === 'video'}
+                        keyPath={item.keyPath}
+                        label={item.label}
+                        labelpos="Below"
+                        localImageFallback={<UnresolvedPicture label={sourceWord} unavailable showLabel={sourceWord !== item.label} />}
+                      />
+                    </ReceiverAnimatedSymbol>
+                  )}
                   {repairMode === 'local' && item.image && !item.textOnly && (
                     <button type="button" className="CommunicationSupportPanel__markPicture"
                       aria-label={'第 ' + (pictures.findIndex(picture => picture.index === index) + 1) + ' 张：' + item.label + ' 没看懂'}

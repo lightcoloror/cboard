@@ -13,7 +13,7 @@ import LocalSnapshotImage from '../CommunicationSupport/LocalSnapshotImage.compo
 import ExpressImeIcon from '../ExpressImeIcons';
 import useAccountMediaSource from '../useAccountMediaSource';
 import { AnimatedTileContext } from '../AnimatedTilePlayback';
-import useAnimatedTileMedia from '../animatedTileMedia';
+import useAnimatedTileMedia, { mayAnimate } from '../animatedTileMedia';
 
 const propTypes = {
   /**
@@ -150,7 +150,15 @@ function Symbol(props) {
   const animatedTile = useContext(AnimatedTileContext);
   const registerMedia = animatedTile?.registerMedia;
   const embeddedLocal = localOnly && /^data:image\//i.test(image || '');
-  const media = useAnimatedTileMedia(localOnly && !embeddedLocal ? null : visualSrc, mediaType);
+  const controlledLocalAnimation =
+    localOnly &&
+    !embeddedLocal &&
+    Boolean(registerMedia) &&
+    mayAnimate(visualSrc, mediaType);
+  const media = useAnimatedTileMedia(
+    localOnly && !embeddedLocal && !controlledLocalAnimation ? null : visualSrc,
+    mediaType
+  );
   const { animated, source, fixed } = media;
   const labelText = typeof label === 'string' ? label : '';
   useEffect(() => {

@@ -187,4 +187,17 @@ describe('runtime pictogram contract', () => {
     });
     expect(explicit.backgroundColor).toBe('#EDE4FA');
   });
+
+  test('preserves gif mediaType for device-private animated pictograms and catalog items', () => {
+    const gifPictogram = buildDevicePrivateRuntimePictogram({
+      recordId: 'missing-gif',
+      label: '点头',
+      image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+      mediaType: 'gif'
+    });
+    expect(gifPictogram.mediaType).toBe('gif');
+    expect(buildRuntimeCommunicationCatalogItem(gifPictogram).tile.mediaType).toBe(
+      'gif'
+    );
+  });
 });

@@ -1,4 +1,11 @@
 import { getCommunicationStorageScopeKey } from '../../../common/communicationSupport/localData';
+import { boardPreferenceStorage } from '../../../demoMode';
+import InputImage from '../../UI/InputImage';
+import { readPersonalImageBlob } from './PersonalImageManager.component';
+import {
+  buildAiGeneratedRuntimePictogram,
+  buildDevicePrivateRuntimePictogram
+} from '../../../common/communicationSupport/runtimePictogram';
 import {
   COMMUNICATION_METHOD_PREFERENCES_CHANGED_EVENT,
   loadCommunicationMethodPreferences
@@ -102,7 +109,8 @@ import { getLocalPictogramCandidates } from '../../../common/communicationSuppor
 import defaultBoards from '../../../api/boards.json';
 import {
   applyMissingTokenResolutions,
-  filterMissingTokenResolutionsByCorrectionMemory
+  filterMissingTokenResolutionsByCorrectionMemory,
+  normalizeMissingTokenText
 } from '../../../common/communicationSupport/missingTokens';
 import {
   buildReceiverHistoryEntry,
@@ -158,6 +166,26 @@ import {
 } from '../../../common/communicationSupport/asrConfidenceCorrection';
 
 const MAX_RECEIVER_TEXT_LENGTH = 80;
+const AUTO_ONLINE_SEARCH_STORAGE_KEY = 'tuyujia-receiver-auto-online-search';
+
+function loadAutoOnlineSearchPreference() {
+  try {
+    return boardPreferenceStorage().getItem(AUTO_ONLINE_SEARCH_STORAGE_KEY) === 'true';
+  } catch (_) {
+    return false;
+  }
+}
+
+function saveAutoOnlineSearchPreference(enabled) {
+  try {
+    boardPreferenceStorage().setItem(
+      AUTO_ONLINE_SEARCH_STORAGE_KEY,
+      enabled ? 'true' : 'false'
+    );
+  } catch (_) {
+    // Ignore storage errors in restricted contexts.
+  }
+}
 const CAREGIVER_SAMPLE_QUESTIONS = [
   '哪里不舒服？',
   '想吃什么？',
@@ -471,14 +499,22 @@ function MatchRow({
   operationKey,
   candidates = [],
   onCandidatePick,
+  onQuickUploadMissing,
+  onQuickGenerateMissing,
+  quickGenerateBusy,
+  onCancelQuickGenerate,
+  quickFillStatus,
   copy
 }) {
+  const [quickUploadOpen, setQuickUploadOpen] = useState(false);
+  const [quickUploadLoading, setQuickUploadLoading] = useState(false);
   const hasMatch = Boolean(match.tile);
   const grammarText =
     !hasMatch &&
     !match.personalReference &&
     isGrammaticalFunctionWord(match.token);
   const matchedLabel = getCatalogItemDisplayLabel(match.tile);
+  const showQuickFill = !hasMatch && !grammarText && Boolean(onQuickUploadMissing);
 
   return (
     <div className="CommunicationSupportPanel__matchRow" data-repair-target={repairTarget ? 'true' : undefined}>
@@ -495,6 +531,8 @@ function MatchRow({
               localOnly
               className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
               image={match.tile.tile.image}
+              mediaType={match.tile.tile.mediaType}
+              video={match.tile.tile.video}
               keyPath={match.tile.tile.keyPath}
               label={matchedLabel}
               labelpos="Below"
@@ -599,6 +637,66 @@ function MatchRow({
               ))}
             </div>
           )}
+        {showQuickFill && (
+          <div
+            className="CommunicationSupportPanel__missingQuickFill"
+            role="group"
+            aria-label={`为“${match.token}”原地补图`}
+          >
+            <Button
+              size="small"
+              color="primary"
+              variant="contained"
+              onClick={() => setQuickUploadOpen(open => !open)}
+              disabled={quickUploadLoading}
+            >
+              {quickUploadOpen ? '收起补图' : '拍照/选图'}
+            </Button>
+            {onQuickGenerateMissing && (
+              <>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={Boolean(quickGenerateBusy)}
+                  onClick={() => onQuickGenerateMissing(match.token)}
+                >
+                  {quickGenerateBusy === match.token ? '正在生成...' : 'AI 生图'}
+                </Button>
+                {quickGenerateBusy === match.token && onCancelQuickGenerate && (
+                  <Button
+                    size="small"
+                    color="secondary"
+                    variant="text"
+                    onClick={onCancelQuickGenerate}
+                  >
+                    取消生成
+                  </Button>
+                )}
+              </>
+            )}
+            {quickUploadOpen && (
+              <div className="CommunicationSupportPanel__missingQuickUpload">
+                <InputImage
+                  allowCapture
+                  setIsLoadingImage={setQuickUploadLoading}
+                  onChange={async (blob, _fileName, _hqBlob, animatedType) => {
+                    const ok = await onQuickUploadMissing(
+                      match.token,
+                      blob,
+                      animatedType
+                    );
+                    if (ok) setQuickUploadOpen(false);
+                  }}
+                />
+              </div>
+            )}
+            {quickFillStatus && (
+              <span className="CommunicationSupportPanel__hint" role="status">
+                {quickFillStatus}
+              </span>
+            )}
+          </div>
+        )}
         {!hasMatch && (
           <Button size="small" onClick={() => onKeepText(match.id)}>
             保留文字
@@ -975,9 +1073,211 @@ export default function ReceiverLoopPanel({
   const [isOcrReading, setIsOcrReading] = useState(false);
   const [ocrSourceText, setOcrSourceText] = useState('');
   const [inputNotice, setInputNotice] = useState('');
-  const [automaticOnlineSearch, setAutomaticOnlineSearch] = useState(false);
+  const [automaticOnlineSearch, setAutomaticOnlineSearch] = useState(
+    loadAutoOnlineSearchPreference
+  );
   const [automaticSearchNotice, setAutomaticSearchNotice] = useState('');
+  const [quickGeneratingToken, setQuickGeneratingToken] = useState('');
+  const [quickFillNotices, setQuickFillNotices] = useState({});
+  const [quickGeneratedCandidate, setQuickGeneratedCandidate] = useState(null);
+  const quickGenAbortRef = useRef(null);
   const missingToolsRef = useRef(null);
+
+  function updateAutomaticOnlineSearch(enabled) {
+    const next = Boolean(enabled);
+    setAutomaticOnlineSearch(next);
+    saveAutoOnlineSearchPreference(next);
+  }
+
+  useEffect(
+    () => () => {
+      if (quickGenAbortRef.current) {
+        quickGenAbortRef.current.abort();
+        quickGenAbortRef.current = null;
+      }
+    },
+    []
+  );
+
+  function resolveOrCreateMissingRecord(token) {
+    const normalized = normalizeMissingTokenText(token);
+    const existing = (missingTokenRecords || []).find(
+      item => item && item.normalizedToken === normalized
+    );
+    if (existing) return existing;
+    if (typeof onRecordMissingTokens !== 'function') return null;
+    try {
+      const created = onRecordMissingTokens(
+        { tokens: [token], rawText: inputText, scene: 'receiver' },
+        false
+      );
+      if (Array.isArray(created)) {
+        return (
+          created.find(item => item && item.normalizedToken === normalized) ||
+          null
+        );
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  function setQuickFillNotice(token, message) {
+    const key = normalizeMissingTokenText(token);
+    setQuickFillNotices(current => ({ ...current, [key]: message }));
+  }
+
+  async function handleQuickUploadMissing(token, blob, animatedType) {
+    if (!onReviewMissingToken || !blob) return false;
+    try {
+      const record = resolveOrCreateMissingRecord(token);
+      if (!record) {
+        setQuickFillNotice(token, '未创建缺图记录，请稍后重试。');
+        return false;
+      }
+      const image = await readPersonalImageBlob(blob);
+      const isGif =
+        animatedType === 'image/gif' ||
+        String(blob?.type || '').toLowerCase() === 'image/gif' ||
+        /^data:image\/gif;/i.test(String(image || ''));
+      const pictogram = buildDevicePrivateRuntimePictogram({
+        recordId: record.id,
+        label: record.normalizedToken || token,
+        image,
+        ...(isGif ? { mediaType: 'gif' } : {})
+      });
+      if (!pictogram) {
+        setQuickFillNotice(token, '图片格式无法保存，请重试。');
+        return false;
+      }
+      const saved = onReviewMissingToken(record.id, {
+        status: 'resolved',
+        resolvedPictogramId: pictogram.id,
+        resolvedPictogram: pictogram,
+        source: 'device-private',
+        reviewedByCaregiver: true
+      });
+      if (!saved) {
+        setQuickFillNotice(token, '补图保存失败，请重试。');
+        return false;
+      }
+      setQuickFillNotice(token, `已补好“${token}”${isGif ? '（动图）' : ''}。`);
+      return true;
+    } catch (_) {
+      setQuickFillNotice(token, '图片读取失败，请重新拍照或选图。');
+      return false;
+    }
+  }
+
+  function handleCancelQuickGenerate() {
+    if (quickGenAbortRef.current) {
+      quickGenAbortRef.current.abort();
+      quickGenAbortRef.current = null;
+    }
+    const token = quickGeneratingToken;
+    setQuickGeneratingToken('');
+    if (token) setQuickFillNotice(token, '已取消 AI 生图，可改用拍照或选图。');
+  }
+
+  async function handleQuickGenerateMissing(token) {
+    if (
+      !onReviewMissingToken ||
+      !aiImageGenerationAvailable ||
+      typeof onGenerateMissingTokenPictogram !== 'function'
+    ) {
+      setQuickFillNotice(token, '登录后可使用 AI 生图，当前可直接拍照或选图。');
+      return;
+    }
+    const record = resolveOrCreateMissingRecord(token);
+    if (!record) {
+      setQuickFillNotice(token, '未创建缺图记录，请稍后重试。');
+      return;
+    }
+    if (quickGenAbortRef.current) quickGenAbortRef.current.abort();
+    const controller =
+      typeof AbortController === 'function' ? new AbortController() : null;
+    quickGenAbortRef.current = controller;
+    const timeoutMs = resolveCommunicationRequestTimeout(
+      mediaRequestTimeoutMs,
+      DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS
+    );
+    setQuickGeneratingToken(token);
+    setQuickGeneratedCandidate(null);
+    setQuickFillNotice(token, '');
+    try {
+      const result = await onGenerateMissingTokenPictogram(
+        { label: record.normalizedToken || token, libraryStatus: 'missing' },
+        { timeout: timeoutMs, ...(controller ? { signal: controller.signal } : {}) }
+      );
+      if (controller?.signal?.aborted) return;
+      if (result?.visualReview === 'blocked') {
+        setQuickFillNotice(token, '生成图可能表达错误含义，已拦截，请改用拍照或选图。');
+        return;
+      }
+      const image = await readPersonalImageBlob(result.blob);
+      const pictogram = buildAiGeneratedRuntimePictogram({
+        recordId: record.id,
+        generationId: result.generationId,
+        label: record.normalizedToken || token,
+        image,
+        provider: result.provider,
+        model: result.model
+      });
+      if (!pictogram) {
+        setQuickFillNotice(token, 'AI 生成结果无效，请重试或改用拍照/选图。');
+        return;
+      }
+      setQuickGeneratedCandidate({
+        recordId: record.id,
+        token,
+        pictogram,
+        provider: result.provider,
+        model: result.model
+      });
+    } catch (error) {
+      if (
+        controller?.signal?.aborted ||
+        error?.name === 'AbortError' ||
+        error?.code === 'ERR_CANCELED'
+      ) {
+        setQuickFillNotice(token, '已取消 AI 生图，可改用拍照或选图。');
+      } else if (
+        isCommunicationRequestTimeoutError(error) ||
+        /timeout/i.test(String(error?.message || ''))
+      ) {
+        setQuickFillNotice(
+          token,
+          `AI 生图超时（${Math.max(1, Math.round(timeoutMs / 1000))} 秒），请重试或改用拍照/选图。`
+        );
+      } else {
+        setQuickFillNotice(token, 'AI 生图失败，请改用拍照或选图。');
+      }
+    } finally {
+      if (quickGenAbortRef.current === controller) quickGenAbortRef.current = null;
+      setQuickGeneratingToken('');
+    }
+  }
+
+  function confirmQuickGeneratedCandidate() {
+    if (!quickGeneratedCandidate || !onReviewMissingToken) return;
+    const saved = onReviewMissingToken(quickGeneratedCandidate.recordId, {
+      status: 'resolved',
+      resolvedPictogramId: quickGeneratedCandidate.pictogram.id,
+      resolvedPictogram: quickGeneratedCandidate.pictogram,
+      source: 'device-private',
+      reviewedByCaregiver: true
+    });
+    if (saved) {
+      setQuickFillNotice(
+        quickGeneratedCandidate.token,
+        `已采用“${quickGeneratedCandidate.token}”的 AI 图符。`
+      );
+      setQuickGeneratedCandidate(null);
+    } else {
+      setQuickFillNotice(quickGeneratedCandidate.token, '保存失败，请重试。');
+    }
+  }
 
   function openMissingTools() {
     const tools = missingToolsRef.current;
@@ -4064,7 +4364,17 @@ export default function ReceiverLoopPanel({
             <ol className="ReceiverCards" aria-label="配图">
               {receiveOutputPreview.map((item, index) => (
                 <li key={index}>
-                  {item.image && <Symbol localOnly image={item.image} keyPath={item.keyPath} label={item.label} labelpos="Hidden" />}
+                  {item.image && (
+                    <Symbol
+                      localOnly
+                      image={item.image}
+                      mediaType={item.mediaType}
+                      video={item.video}
+                      keyPath={item.keyPath}
+                      label={item.label}
+                      labelpos="Hidden"
+                    />
+                  )}
                   <strong>{item.label}</strong>
                 </li>
               ))}
@@ -4521,6 +4831,21 @@ export default function ReceiverLoopPanel({
                         retainReceiverReviewItemAsText(reviewItems, id)
                       );
                     }}
+                    onQuickUploadMissing={
+                      onReviewMissingToken ? handleQuickUploadMissing : null
+                    }
+                    onQuickGenerateMissing={
+                      onReviewMissingToken &&
+                      aiImageGenerationAvailable &&
+                      onGenerateMissingTokenPictogram
+                        ? handleQuickGenerateMissing
+                        : null
+                    }
+                    quickGenerateBusy={quickGeneratingToken}
+                    onCancelQuickGenerate={handleCancelQuickGenerate}
+                    quickFillStatus={
+                      quickFillNotices[normalizeMissingTokenText(match.token)] || ''
+                    }
                     copy={copy}
                   />
                 ))}
@@ -4537,10 +4862,63 @@ export default function ReceiverLoopPanel({
                     查看缺图与补图
                   </Button>
                 )}
+                {allowAutomaticOnlineSearch && (
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        size="small"
+                        checked={automaticOnlineSearch}
+                        onChange={event =>
+                          updateAutomaticOnlineSearch(event.target.checked)
+                        }
+                      />
+                    }
+                    label="自动查公开图库（记住此偏好）"
+                  />
+                )}
                 {automaticSearchNotice && (
                   <div role="status">{automaticSearchNotice}</div>
                 )}
               </div>
+            )}
+            {quickGeneratedCandidate && (
+              <Dialog
+                open
+                onClose={() => setQuickGeneratedCandidate(null)}
+                fullWidth
+                maxWidth="xs"
+              >
+                <DialogTitle>确认“{quickGeneratedCandidate.token}”的 AI 图符</DialogTitle>
+                <DialogContent dividers>
+                  <div className="CommunicationSupportPanel__onlineSuggestion">
+                    <Symbol
+                      localOnly
+                      className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--online"
+                      image={quickGeneratedCandidate.pictogram.image}
+                      label={quickGeneratedCandidate.pictogram.label}
+                      labelpos="Below"
+                    />
+                    <div className="CommunicationSupportPanel__onlineSuggestionCopy">
+                      <span className="CommunicationSupportPanel__meta">
+                        仅保存在当前设备（照护者确认后生效）
+                      </span>
+                      <span className="CommunicationSupportPanel__meta">
+                        {quickGeneratedCandidate.provider} · {quickGeneratedCandidate.model}
+                      </span>
+                    </div>
+                  </div>
+                </DialogContent>
+                <DialogActions>
+                  <Button onClick={() => setQuickGeneratedCandidate(null)}>放弃</Button>
+                  <Button
+                    color="primary"
+                    variant="contained"
+                    onClick={confirmQuickGeneratedCandidate}
+                  >
+                    确认使用
+                  </Button>
+                </DialogActions>
+              </Dialog>
             )}
             </details>
             {(preparationMode || clarificationMode) && (
@@ -4641,11 +5019,11 @@ export default function ReceiverLoopPanel({
                 <Checkbox
                   checked={automaticOnlineSearch}
                   onChange={event =>
-                    setAutomaticOnlineSearch(event.target.checked)
+                    updateAutomaticOnlineSearch(event.target.checked)
                   }
                 />
               }
-              label="本次对话自动联网查补图（发送可查询的缺图词）"
+              label="自动联网查补图（记住此偏好，发送可查询的缺图词）"
             />
           )}
           <MissingTokenQueue
@@ -4658,6 +5036,10 @@ export default function ReceiverLoopPanel({
             onSearchOnline={onSearchMissingTokensOnline}
             aiImageGenerationAvailable={aiImageGenerationAvailable}
             onGeneratePictogram={onGenerateMissingTokenPictogram}
+            aiRequestTimeoutMs={resolveCommunicationRequestTimeout(
+              mediaRequestTimeoutMs,
+              DEFAULT_COMMUNICATION_MEDIA_TIMEOUT_MS
+            )}
           />
         </details>
       )}

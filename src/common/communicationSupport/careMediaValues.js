@@ -9,7 +9,8 @@ export async function encodeCareMedia(value, engine, readImage, depth = 0) {
   for (const [key, item] of Object.entries(value)) {
     // Recordings/video remain device-local, as in queueCareBoards. They are not
     // image assets and must not leak as raw data/file URLs inside favorites.
-    if (['sound', 'video', 'mediaType', 'lifeContext'].includes(key)) continue;
+    // Preserve mediaType so animated GIF preferences/cards keep their motion hint.
+    if (['sound', 'video', 'lifeContext'].includes(key)) continue;
     if (key === 'image' && typeof item === 'string' && item) {
       const asset = await readImage(item);
       if (asset.builtinImage) {

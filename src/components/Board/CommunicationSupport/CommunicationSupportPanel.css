@@ -6329,3 +6329,37 @@ button.CommunicationSupportPanel__pictogramSuggestion {
     gap: 14px;
   }
 }
+
+.CommunicationSupportPanel__animatedTileWrap {
+  display: contents;
+}
+
+.CommunicationSupportPanel__animatedTileWrap[data-animated-registered='true'] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__missingQuickFill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.CommunicationSupportPanel__missingQuickFill > button {
+  min-height: 44px;
+}
+
+.CommunicationSupportPanel__missingQuickUpload {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px dashed #6b9080;
+  border-radius: 10px;
+  background: #f5fbf8;
+}

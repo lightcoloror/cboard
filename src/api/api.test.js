@@ -958,6 +958,34 @@ describe('Cboard API calls', () => {
       expectAuthConfig()
     );
   });
+  it('forwards timeout and AbortSignal options for pictogram generation', async () => {
+    const controller = new AbortController();
+    axiosInstance.post.mockResolvedValue({
+      data: {
+        imageBase64: 'Z2VuZXJhdGVkLXBuZw==',
+        mimeType: 'image/png',
+        provider: 'openai-compatible',
+        model: 'gpt-image-1',
+        generationId: 'generation-timeout',
+        useScope: 'device-private',
+        sourceStored: false,
+        publicLicenseDeclared: false,
+        providerTermsApply: true
+      }
+    });
+    await API.generateCommunicationPictogram(
+      { label: '喝水' },
+      { timeout: 30000, signal: controller.signal }
+    );
+    expect(axiosInstance.post).toHaveBeenCalledWith(
+      '/gpt/communication/pictogram-generation',
+      { label: '喝水' },
+      expect.objectContaining({
+        timeout: 30000,
+        signal: controller.signal
+      })
+    );
+  });
   it('rejects generated pictograms that claim a public license', async () => {
     axiosInstance.post.mockResolvedValue({
       data: {

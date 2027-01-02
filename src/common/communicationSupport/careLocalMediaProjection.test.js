@@ -31,6 +31,24 @@ test('local sound survives changed cloud labels, but removed tiles and different
     ).toBe(cloud);
   expect(preserveCareLocalTileMedia([], local, scope, scope)).toEqual([]);
 });
+
+test('encodeCareMedia preserves mediaType while stripping sound, video, and lifeContext', async () => {
+  const payload = await encodeCareMedia(
+    {
+      id: 'gif-pref',
+      mediaType: 'gif',
+      sound: 'data:audio/wav;base64,AA==',
+      video: 'local://video.mp4',
+      lifeContext: { note: 'local' }
+    },
+    { view: () => ({ media: {} }) },
+    jest.fn()
+  );
+  expect(payload.mediaType).toBe('gif');
+  expect(payload).not.toHaveProperty('sound');
+  expect(payload).not.toHaveProperty('video');
+  expect(payload).not.toHaveProperty('lifeContext');
+});
 test('clearing a recording is retained and favorite audio is independent from source tiles', async () => {
   const sound = 'data:audio/wav;base64,c3ludGhldGlj';
   const original = [

@@ -55,6 +55,15 @@ export function normalizePersonalImagePreference(value) {
     return null;
   }
 
+  const rawMediaType = normalizeText(value.mediaType).toLocaleLowerCase();
+  const normalizedImage = image.toLocaleLowerCase().split(/[?#]/)[0];
+  const mediaType = ['image', 'gif', 'video'].includes(rawMediaType)
+    ? rawMediaType
+    : normalizedImage.startsWith('data:image/gif') ||
+      normalizedImage.endsWith('.gif')
+    ? 'gif'
+    : '';
+
   return {
     contractVersion: 1,
     scope: PERSONAL_IMAGE_PREFERENCE_SCOPE,
@@ -62,6 +71,7 @@ export function normalizePersonalImagePreference(value) {
     boardId,
     labelSnapshot,
     image,
+    ...(mediaType ? { mediaType } : {}),
     pictogramAttribution: normalizePersonalImageAttribution(
       value.pictogramAttribution || value.attribution,
       {
@@ -200,6 +210,7 @@ function applyPersonalImagePreference(item, preference) {
   return {
     ...item,
     image: preference.image,
+    ...(preference.mediaType ? { mediaType: preference.mediaType } : {}),
     pictogramAttribution: preference.pictogramAttribution,
     attribution: preference.pictogramAttribution
   };

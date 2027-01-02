@@ -14,6 +14,7 @@ jest.mock('../../UI/InputImage', () => {
     return (
       <button
         className="MockInputImage"
+        data-allow-capture={props.allowCapture ? 'true' : 'false'}
         onClick={() => props.onChange({ type: 'image/png' })}
       >
         选择测试图片
@@ -306,7 +307,10 @@ describe('MissingTokenQueue', () => {
     });
     wrapper.update();
 
-    expect(onGeneratePictogram).toHaveBeenCalledWith({ label: '豆浆', libraryStatus: 'missing' });
+    expect(onGeneratePictogram).toHaveBeenCalledWith(
+      { label: '豆浆', libraryStatus: 'missing' },
+      expect.objectContaining({ timeout: 30000 })
+    );
     expect(readPrivateImage).toHaveBeenCalledWith(expect.any(Blob));
     expect(onReview).not.toHaveBeenCalled();
     expect(
@@ -452,4 +456,93 @@ test('preselects drinking and sends the manual category with a private picture',
   expect(onReview).toHaveBeenCalledWith('missing-1', expect.objectContaining({
     source: 'device-private', destinationBoardId: 'custom'
   }));
+});
+
+test('passes allowCapture to InputImage and preserves gif mediaType for animated uploads', async () => {
+  const onReview = jest.fn(() => ({ ...record, status: 'resolved' }));
+  const gifDataUrl = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+  const wrapper = mount(
+    <MissingTokenQueue
+      records={[record]}
+      catalog={[]}
+      onReview={onReview}
+      readPrivateImage={jest.fn().mockResolvedValue(gifDataUrl)}
+    />
+  );
+  wrapper
+    .find('button')
+    .filterWhere(button => button.text() === '选择本机图片')
+    .first()
+    .simulate('click');
+  wrapper.update();
+  const inputImage = wrapper.find('MockInputImage');
+  expect(inputImage.prop('allowCapture')).toBe(true);
+  await act(async () => {
+    await inputImage.prop('onChange')(
+      { type: 'image/gif' },
+      'nod.gif',
+      { type: 'image/gif' },
+      'image/gif'
+    );
+  });
+  expect(onReview).toHaveBeenCalledWith(
+    'missing-1',
+    expect.objectContaining({
+      status: 'resolved',
+      resolvedPictogram: expect.objectContaining({
+        image: gifDataUrl,
+        mediaType: 'gif'
+      })
+    })
+  );
+  wrapper.unmount();
+});
+
+test('passes 30s timeout and AbortSignal to AI generation and allows cancellation', async () => {
+  let receivedOptions = null;
+  const onGeneratePictogram = jest.fn((_req, options) => {
+    receivedOptions = options;
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => {
+        const error = new Error('canceled');
+        error.code = 'ERR_CANCELED';
+        reject(error);
+      });
+    });
+  });
+  const checkedRecord = { ...record, libraryChecked: true, nextLibraryPage: 0 };
+  const wrapper = mount(
+    <MissingTokenQueue
+      records={[checkedRecord]}
+      catalog={[]}
+      onReview={jest.fn()}
+      aiImageGenerationAvailable
+      onGeneratePictogram={onGeneratePictogram}
+    />
+  );
+  wrapper
+    .find('button')
+    .filterWhere(button => button.text().includes('AI 生成图符'))
+    .first()
+    .simulate('click');
+  wrapper.update();
+  expect(onGeneratePictogram).toHaveBeenCalledWith(
+    { label: '头晕', libraryStatus: 'missing' },
+    expect.objectContaining({
+      timeout: 30000,
+      signal: expect.any(AbortSignal)
+    })
+  );
+  expect(receivedOptions.signal.aborted).toBe(false);
+  await act(async () => {
+    wrapper
+      .find('button')
+      .filterWhere(button => button.text().includes('取消生成'))
+      .first()
+      .simulate('click');
+  });
+  wrapper.update();
+  expect(receivedOptions.signal.aborted).toBe(true);
+  expect(wrapper.text()).toContain('已取消 AI 生图');
+  wrapper.unmount();
 });

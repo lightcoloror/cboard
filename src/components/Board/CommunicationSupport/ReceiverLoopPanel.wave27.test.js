@@ -18,7 +18,22 @@ jest.mock('../../../common/communicationSupport/symbolMatching', () => ({
 }));
 
 jest.mock('../Symbol', () => function MockSymbol(props) {
-  return <div className="MockSymbol">{props.label}</div>;
+  return (
+    <div
+      className="MockSymbol"
+      data-media-type={props.mediaType || ''}
+    >
+      {props.label}
+    </div>
+  );
+});
+
+jest.mock('../../UI/InputImage', () => function MockInputImage(props) {
+  return (
+    <div className="MockInputImage" data-allow-capture={props.allowCapture ? 'true' : 'false'}>
+      {props.allowCapture && <input type="file" capture="environment" />}
+    </div>
+  );
 });
 
 function buildSpeech(overrides = {}) {
@@ -458,5 +473,116 @@ describe('ReceiverLoopPanel Wave 27 redesign', () => {
     wrapper.update();
     expect(wrapper.find('#receiver-lang-menu')).toHaveLength(0);
     wrapper.unmount();
+  });
+
+  test('persists automaticOnlineSearch preference and provides inline quick-fill controls on missing rows', async () => {
+    window.localStorage.removeItem('tuyujia-receiver-auto-online-search');
+    symbolMatching.matchTextToCommunicationTiles.mockImplementation(text => ({
+      inputText: text,
+      segmentation: { segments: [text] },
+      matches: [
+        {
+          token: '头晕',
+          matchType: 'unmatched',
+          tile: null
+        }
+      ]
+    }));
+    const onReviewMissingToken = jest.fn(() => ({ id: 'missing-1', status: 'resolved' }));
+    const onRecordMissingTokens = jest.fn(() => [
+      { id: 'missing-1', normalizedToken: '头晕', status: 'new' }
+    ]);
+    const onGenerateMissingTokenPictogram = jest.fn((_req, options) => new Promise((_res, rej) => {
+      options.signal.addEventListener('abort', () => {
+        const err = new Error('canceled');
+        err.code = 'ERR_CANCELED';
+        rej(err);
+      });
+    }));
+
+    const wrapper = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={buildSpeech()}
+        allowAutomaticOnlineSearch
+        onlineSearchAvailable
+        aiImageGenerationAvailable
+        onReviewMissingToken={onReviewMissingToken}
+        onRecordMissingTokens={onRecordMissingTokens}
+        onGenerateMissingTokenPictogram={onGenerateMissingTokenPictogram}
+      />
+    );
+    await act(async () => {
+      wrapper.find('textarea#receiver-input').simulate('change', { target: { value: '头晕' } });
+    });
+    wrapper.update();
+    await act(async () => {
+      wrapper.find('button.CommunicationSupportPanel__matchButton').simulate('click');
+      jest.advanceTimersByTime(50);
+    });
+    wrapper.update();
+
+    const quickCheckbox = wrapper
+      .find('.CommunicationSupportPanel__missing input[type="checkbox"]')
+      .first();
+    expect(quickCheckbox.prop('checked')).toBe(false);
+    quickCheckbox.simulate('change', { target: { checked: true } });
+    expect(window.localStorage.getItem('tuyujia-receiver-auto-online-search')).toBe('true');
+
+    // Open MatchRow quick-fill
+    const quickFill = wrapper.find('.CommunicationSupportPanel__missingQuickFill');
+    expect(quickFill).toHaveLength(1);
+    quickFill
+      .find('button')
+      .filterWhere(btn => btn.text().includes('拍照/选图'))
+      .first()
+      .simulate('click');
+    wrapper.update();
+    expect(wrapper.find('.CommunicationSupportPanel__missingQuickUpload input[capture="environment"]')).toHaveLength(1);
+
+    // Inline AI generate + cancel
+    quickFill
+      .find('button')
+      .filterWhere(btn => btn.text().includes('AI 生图'))
+      .first()
+      .simulate('click');
+    wrapper.update();
+    expect(onGenerateMissingTokenPictogram).toHaveBeenCalledWith(
+      { label: '头晕', libraryStatus: 'missing' },
+      expect.objectContaining({ timeout: 30000, signal: expect.any(AbortSignal) })
+    );
+    await act(async () => {
+      wrapper
+        .find('.CommunicationSupportPanel__missingQuickFill button')
+        .filterWhere(btn => btn.text().includes('取消生成'))
+        .first()
+        .simulate('click');
+    });
+    wrapper.update();
+    expect(wrapper.text()).toContain('已取消 AI 生图');
+    wrapper.unmount();
+
+    // Remount keeps automaticOnlineSearch preference enabled
+    const remounted = mount(
+      <ReceiverLoopPanel
+        boards={[]}
+        intl={null}
+        onJumpBoard={jest.fn()}
+        speech={buildSpeech()}
+        allowAutomaticOnlineSearch
+        onlineSearchAvailable
+        onReviewMissingToken={onReviewMissingToken}
+        onRecordMissingTokens={onRecordMissingTokens}
+      />
+    );
+    expect(
+      remounted
+        .find('input[type="checkbox"]')
+        .filterWhere(cb => cb.prop('checked') === true).length
+    ).toBeGreaterThanOrEqual(1);
+    remounted.unmount();
+    window.localStorage.removeItem('tuyujia-receiver-auto-online-search');
   });
 });

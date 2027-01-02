@@ -868,6 +868,9 @@ class API {
     if (Number.isFinite(timeout) && timeout > 0) {
       requestConfig.timeout = Math.min(Math.round(timeout), 180000);
     }
+    if (options.signal) {
+      requestConfig.signal = options.signal;
+    }
 
     const { data } = await this.axiosInstance.post(
       '/gpt/communication/pictogram-generation',
