@@ -1,7 +1,11 @@
 import axios from 'axios';
 import JSZip from 'jszip';
+import { prepareContent } from 'jszip/lib/utils';
+import ZipEntries from 'jszip/lib/zipEntries';
+import { utf8decode } from 'jszip/lib/utf8';
 import moment from 'moment';
 import { saveAs } from 'file-saver';
+import { recordVerifiedDeviceBackup } from '../../../common/communicationSupport/storagePersistence';
 
 import {
   PICTURE_LIBRARY_ARCHIVE_MANIFEST,
@@ -48,6 +52,186 @@ import { CBOARD_ZIP_OPTIONS } from './Export.constants';
 
 export const PICTURE_LIBRARY_ARCHIVE_NOT_FOUND =
   'PICTURE_LIBRARY_ARCHIVE_NOT_FOUND';
+export const PICTURE_LIBRARY_ARCHIVE_INTEGRITY_FAILED =
+  'PICTURE_LIBRARY_ARCHIVE_INTEGRITY_FAILED';
+
+function createIntegrityError(message) {
+  const error = new TypeError(message);
+  error.code = PICTURE_LIBRARY_ARCHIVE_INTEGRITY_FAILED;
+  return error;
+}
+
+async function loadValidatedZipArchive(fileOrBytes) {
+  const binary =
+    fileOrBytes instanceof Uint8Array || fileOrBytes instanceof ArrayBuffer
+      ? fileOrBytes
+      : await readFileAsArrayBuffer(fileOrBytes);
+  const byteLength =
+    binary && Number.isFinite(binary.byteLength) ? binary.byteLength : 0;
+  if (!byteLength) {
+    throw createIntegrityError('备份 ZIP 文件为空或无法读取，未覆盖当前工作区');
+  }
+  let bytes;
+  let directory;
+  try {
+    bytes = await prepareContent('ZIP', binary, true, false, false);
+    directory = new ZipEntries({ decodeFileName: utf8decode });
+    directory.load(bytes);
+  } catch (error) {
+    throw createIntegrityError('备份 ZIP 文件损坏或格式无效，未覆盖当前工作区');
+  }
+  const seen = new Set();
+  for (const { fileNameStr: name } of directory.files) {
+    const normalizedPath = name.replace(/\/+/g, '/').replace(/\/$/, '');
+    if (
+      !normalizedPath ||
+      normalizedPath.startsWith('/') ||
+      /[\\:]/.test(name) ||
+      name.includes('\0') ||
+      normalizedPath.split('/').some(part => part === '.' || part === '..') ||
+      seen.has(normalizedPath)
+    ) {
+      throw createIntegrityError(
+        `备份 ZIP 包含异常或重复条目：${name}，已拦截未覆盖当前工作区`
+      );
+    }
+    seen.add(normalizedPath);
+  }
+  try {
+    return await JSZip.loadAsync(bytes);
+  } catch (error) {
+    throw createIntegrityError('备份 ZIP 无法在内存解压校验，未覆盖当前工作区');
+  }
+}
+
+export async function verifyPictureLibraryArchiveZip(
+  fileOrBytes,
+  { expectedScope, existingBoards = [], conflictStrategy = 'merge' } = {}
+) {
+  const zip = await loadValidatedZipArchive(fileOrBytes);
+  const manifestFile = zip.file(PICTURE_LIBRARY_ARCHIVE_MANIFEST);
+  if (!manifestFile) {
+    const error = new TypeError(
+      'ZIP does not contain a picture library manifest'
+    );
+    error.code = PICTURE_LIBRARY_ARCHIVE_NOT_FOUND;
+    throw error;
+  }
+  let manifest;
+  try {
+    manifest = normalizePictureLibraryArchiveManifest(
+      JSON.parse(await manifestFile.async('text'))
+    );
+  } catch (error) {
+    throw createIntegrityError(
+      `备份清单 library.json 校验失败：${error?.message || '格式无效'}`
+    );
+  }
+  if (expectedScope && manifest.scope !== expectedScope) {
+    throw createIntegrityError(
+      `备份范围不符：预期 ${expectedScope}，实际 ${manifest.scope}`
+    );
+  }
+  const deviceDataManifestFile = zip.file(LOCAL_DEVICE_DATA_MANIFEST);
+  let localDeviceDataArchive = null;
+  if (deviceDataManifestFile) {
+    try {
+      localDeviceDataArchive = normalizeLocalDeviceDataArchiveFiles({
+        manifest: JSON.parse(await deviceDataManifestFile.async('text')),
+        pictograms: JSON.parse(
+          await readRequiredZipText(zip, LOCAL_DEVICE_DATA_PICTOGRAMS)
+        ),
+        categories: JSON.parse(
+          await readRequiredZipText(zip, LOCAL_DEVICE_DATA_CATEGORIES)
+        ),
+        expressions: JSON.parse(
+          await readRequiredZipText(zip, LOCAL_DEVICE_DATA_EXPRESSIONS)
+        ),
+        libraryManifest: manifest
+      });
+    } catch (error) {
+      throw createIntegrityError(
+        `本机数据清单校验失败：${error?.message || '条目缺失或计数不符'}`
+      );
+    }
+  }
+  const assetLocations = {};
+  const mediaTotals = { sound: 0, video: 0 };
+  for (let index = 0; index < manifest.assets.length; index += 1) {
+    const asset = manifest.assets[index];
+    const archiveFile = zip.file(asset.path);
+    if (!archiveFile) {
+      throw createIntegrityError(
+        `备份缺少媒体条目：${asset.path}，已拦截未覆盖当前工作区`
+      );
+    }
+    let bytes;
+    try {
+      bytes = await archiveFile.async('uint8array');
+    } catch (error) {
+      throw createIntegrityError(
+        `备份媒体条目损坏无法读取：${asset.path}，已拦截未覆盖当前工作区`
+      );
+    }
+    if (!bytes.byteLength) {
+      throw createIntegrityError(
+        `备份媒体条目为空：${asset.path}，已拦截未覆盖当前工作区`
+      );
+    }
+    if (asset.size && asset.size !== bytes.byteLength) {
+      throw createIntegrityError(
+        `备份媒体大小校验不符：${asset.path}，已拦截未覆盖当前工作区`
+      );
+    }
+    const mediaKind = mediaKindFromPath(asset.path);
+    validateMediaSize(mediaKind, bytes.byteLength, mediaTotals);
+    assetLocations[asset.path] =
+      `data:${asset.mediaType ||
+        inferMediaType(asset.path, mediaKind)};base64,` + encodeBase64(bytes);
+  }
+  let trialRestored;
+  try {
+    trialRestored = restorePictureLibraryArchive({
+      manifest,
+      assetLocations,
+      existingBoards,
+      existingPersonalImagePreferences: [],
+      existingMissingTokens: [],
+      existingOrderingState: null,
+      identity: { patientId: 'trial-verify', workspaceId: 'trial-verify' },
+      conflictStrategy
+    });
+    if (localDeviceDataArchive) {
+      mergeLocalDeviceDataRestore({
+        current: {
+          savedPhrases: [],
+          savedPhraseTombstones: [],
+          history: [],
+          receiverRecords: [],
+          receiverCorrections: [],
+          expressionCandidateFeedbackDrafts: []
+        },
+        imported: localDeviceDataArchive,
+        identity: { patientId: 'trial-verify', workspaceId: 'trial-verify' },
+        conflictStrategy
+      });
+    }
+  } catch (error) {
+    throw createIntegrityError(
+      `备份内存隔离试读失败：${error?.message || '引用不完整'}`
+    );
+  }
+  return {
+    ok: true,
+    manifest,
+    deviceDataManifest: localDeviceDataArchive
+      ? localDeviceDataArchive.manifest
+      : null,
+    verifiedAssetCount: manifest.assets.length,
+    boardCount: trialRestored.boards.length,
+    summary: trialRestored.summary
+  };
+}
 
 const MAX_PICTURE_LIBRARY_IMAGE_SIZE = 2 * 1024 * 1024;
 const MAX_PICTURE_LIBRARY_SOUND_SIZE = 5 * 1024 * 1024;
@@ -379,12 +563,16 @@ export async function pictureLibraryExportAdapter({
     scope,
     onProgress
   });
+  await verifyPictureLibraryArchiveZip(content, {
+    expectedScope: manifest.scope
+  });
   const scopeName =
     manifest.scope === PICTURE_LIBRARY_ARCHIVE_SCOPES.full ? 'full' : 'custom';
   const fileName =
     `${moment().format('YYYY-MM-DD_HH-mm-ss')}-` +
     `picinterpreter-picture-library-${scopeName}.zip`;
   saveAs(content, fileName);
+  recordVerifiedDeviceBackup({ stats: manifest.stats, verified: true });
   return manifest.stats;
 }
 
@@ -415,10 +603,17 @@ export async function localDeviceDataExportAdapter({ boards, onProgress }) {
     boards,
     onProgress
   });
+  await verifyPictureLibraryArchiveZip(content, {
+    expectedScope: PICTURE_LIBRARY_ARCHIVE_SCOPES.full
+  });
   const fileName =
     `${moment().format('YYYY-MM-DD_HH-mm-ss')}-` +
     'picinterpreter-local-device-data.zip';
   saveAs(content, fileName);
+  recordVerifiedDeviceBackup({
+    stats: deviceDataManifest && deviceDataManifest.stats,
+    verified: true
+  });
   return deviceDataManifest && deviceDataManifest.stats;
 }
 
@@ -433,8 +628,7 @@ export async function readPictureLibraryArchive({
   conflictStrategy,
   onProgress
 } = {}) {
-  const binary = await readFileAsArrayBuffer(file);
-  const zip = await JSZip.loadAsync(binary);
+  const zip = await loadValidatedZipArchive(file);
   const manifestFile = zip.file(PICTURE_LIBRARY_ARCHIVE_MANIFEST);
   if (!manifestFile) {
     const error = new TypeError(

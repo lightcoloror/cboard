@@ -268,7 +268,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   // Reuse complete requests already present on CBoard's repair/quick-chat
   // boards. These are curated AAC units, not a generic "please + anything" rule.
   ...[
-    ['再说一次', '再说一遍', '请再说一次', '请再说一遍'],
+    ['再说一次', '再说一遍', '请再说一次', '请再说一遍', '讲多一次', '再讲一次'],
     [
       '等一下',
       '请等一下',
@@ -277,26 +277,40 @@ export const CHINESE_COMMUNICATION_LEXICON = [
       '等一等',
       '请稍等',
       '请稍等一下',
-      '请等一等'
+      '请等一等',
+      '等阵',
+      '一阵间',
+      '稍后'
     ],
-    ['帮帮我', '请帮帮我', '请帮我'],
+    ['帮帮我', '请帮帮我', '请帮我', '帮吓我'],
     [
       '说慢一点',
       '请说慢一点',
+      '请慢一点',
       '慢点说',
       '请慢点说',
       '说慢点',
       '请说慢点',
       '慢一点说',
-      '请慢一点说'
+      '请慢一点说',
+      '慢啲讲',
+      '讲慢啲'
     ],
     ['叫医生', '请叫医生'],
-    ['停止', '停下', '停下来'],
-    ['写下来', '请写下来'],
-    ['指给我看', '请指给我看'],
+    ['停止', '停下', '停下来', '停低', '唔好郁'],
+    ['写下来', '请写下来', '可以写下来', '写低', '写俾我睇'],
+    ['指给我看', '请指给我看', '指俾我睇', '指出来'],
     ['给我选项', '请给我选项'],
     ['不是这个'],
-    ['我说不出话']
+    ['我说不出话'],
+    ['装满', '加满', '倒满', '斟满'],
+    ['体检', '检查身体', '睇医生'],
+    ['卧床休息', '瞓低休息', '抖吓', '歇一歇'],
+    ['听晚', '明天晚上'],
+    ['少一点', '啲咁多', '少少'],
+    ['唔啱', '讲错了'],
+    ['听唔明'],
+    ['摇头', '摇摇头', '拧头']
   ].map(labels => ({
     zh: labels[0],
     synonyms: labels.slice(1),
@@ -378,7 +392,14 @@ export const CHINESE_COMMUNICATION_LEXICON = [
     exactOnly: true,
     category: 'actions'
   },
-  { zh: '不要', synonyms: [], category: 'actions' },
+  { zh: '不要', synonyms: ['唔要'], category: 'actions' },
+  {
+    zh: '唔想',
+    synonyms: [],
+    relatedTerms: ['不要'],
+    exactOnly: true,
+    category: 'actions'
+  },
   // These are whole lexical meanings, not a generic negative prefix + action.
   { zh: '没关系', synonyms: [], exactOnly: true, category: 'daily' },
   { zh: '不一定', synonyms: [], exactOnly: true, category: 'daily' },
@@ -416,7 +437,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '伤心', synonyms: ['难过', '悲伤'], category: 'emotions' },
   // Unhappy may mean angry, disappointed, etc.; do not infer sadness.
   { zh: '不开心', synonyms: [], exactOnly: true, category: 'emotions' },
-  { zh: '害怕', synonyms: ['怕', '恐惧', '吓'], category: 'emotions' },
+  { zh: '害怕', synonyms: ['怕', '恐惧', '吓', '惊', '好惊'], category: 'emotions' },
   { zh: '喜欢', synonyms: ['爱', '喜爱'], category: 'emotions' },
   {
     zh: '痛',
@@ -472,7 +493,7 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   { zh: '不舒服', synonyms: [], category: 'medical' },
   { zh: '饿', synonyms: ['肚子饿', '饥饿'], category: 'emotions' },
   { zh: '渴', synonyms: ['口渴'], category: 'emotions' },
-  { zh: '冷', synonyms: ['寒冷', '好冷'], category: 'emotions' },
+  { zh: '冷', synonyms: ['寒冷', '好冷', '好冻'], category: 'emotions' },
   { zh: '热', synonyms: ['好热', '很热'], category: 'emotions' },
   {
     zh: '生病',
@@ -526,9 +547,9 @@ export const CHINESE_COMMUNICATION_LEXICON = [
   },
   {
     zh: '呼吸困难',
-    synonyms: ['喘不过气', '气促', '透不过气', '呼吸不顺'],
+    synonyms: ['喘不过气', '气促', '透不过气', '呼吸不顺', '唞唔到气'],
     exactOnly: true,
-    automaticLabels: ['呼吸困难', '喘不过气', '气促', '透不过气', '呼吸不顺'],
+    automaticLabels: ['呼吸困难', '喘不过气', '气促', '透不过气', '呼吸不顺', '唞唔到气'],
     category: 'medical'
   },
   {

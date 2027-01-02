@@ -49,6 +49,11 @@ import {
   shouldRenderSpatialGrammar,
   validateClauseIr
 } from '../../../common/communicationSupport/clauseIr';
+import {
+  SPOTLIGHT_DRAG_THRESHOLD_PX,
+  buildMeaningGroups,
+  getNextSpotlightGroupIndex
+} from '../../../common/communicationSupport/receiverSpotlight';
 
 const RECEIVER_ANIMATION_PLAY_MS = 3200;
 
@@ -179,6 +184,11 @@ export default function ReceiverDisplay({
   const [repairMode, setRepairMode] = useState(null);
   const [marked, setMarked] = useState([]);
   const [flipped, setFlipped] = useState(false);
+  const [spotlightGroupIndex, setSpotlightGroupIndex] = useState(null);
+  const spotlightPointerRef = useRef(null);
+  const spotlight = useMemo(() => buildMeaningGroups(visibleItems), [
+    visibleItems
+  ]);
   const pictures = visibleItems.filter(({ item }) => item.image && !item.textOnly);
   const displayedItems = displayMode === 'single' ? pictures.slice(pictureIndex, pictureIndex + 1) : visibleItems;
   const sourceText = String(speechText || '');
@@ -208,6 +218,13 @@ export default function ReceiverDisplay({
   const swipeHandlers = usePictureSwipe(open && displayMode === 'single', offset =>
     stepPicture(flipped ? -offset : offset)
   );
+  const activeSpotlightGroup =
+    !repairMode &&
+    showSequence &&
+    Number.isInteger(spotlightGroupIndex) &&
+    spotlight.groups[spotlightGroupIndex]
+      ? spotlight.groups[spotlightGroupIndex]
+      : null;
   const trackRef = useRef(null);
   const screenRef = useRef(null);
   const dragRef = useRef(null);
@@ -408,6 +425,7 @@ export default function ReceiverDisplay({
         setPictureIndex(0);
         setRepairMode(null);
         setMarked([]);
+        setSpotlightGroupIndex(null);
         setFlipped(false);
       }
       setSharePreview(null);
@@ -644,7 +662,72 @@ export default function ReceiverDisplay({
     return onAnswer(value);
   }
 
+  useEffect(() => {
+    setSpotlightGroupIndex(null);
+  }, [displayMode, segmentIndex, repairMode, speechText]);
+
+  function handleSpotlightPointerDown(event) {
+    if (repairMode || !showSequence) return;
+    spotlightPointerRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      dragged: false
+    };
+  }
+
+  function handleSpotlightPointerMove(event) {
+    const pointer = spotlightPointerRef.current;
+    if (!pointer || pointer.pointerId !== event.pointerId || pointer.dragged) {
+      return;
+    }
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    if (Math.hypot(dx, dy) >= SPOTLIGHT_DRAG_THRESHOLD_PX) {
+      pointer.dragged = true;
+    }
+  }
+
+  function handleSpotlightItemToggle(event, itemIndex) {
+    if (repairMode || !showSequence || closedRef.current) return;
+    if (event?.target?.closest?.('button, a, video')) return;
+    const pointer = spotlightPointerRef.current;
+    spotlightPointerRef.current = null;
+    if (pointer && pointer.dragged) return;
+    const groupIdx = spotlight.itemIndexToGroup.get(itemIndex);
+    if (!Number.isInteger(groupIdx)) return;
+    setSpotlightGroupIndex(current =>
+      current === groupIdx ? null : groupIdx
+    );
+  }
+
+  function stepSpotlightGroup(delta) {
+    if (!spotlight.groups.length) return;
+    setSpotlightGroupIndex(current =>
+      getNextSpotlightGroupIndex(current, delta, spotlight.groups.length)
+    );
+  }
+
   function handleReceiverInput(event) {
+    if (
+      !previewIsCurrent &&
+      !repairMode &&
+      !readOnly &&
+      !closedRef.current &&
+      activeSpotlightGroup
+    ) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSpotlightGroupIndex(null);
+        return;
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        const delta = event.key === 'ArrowLeft' ? -1 : 1;
+        stepSpotlightGroup(flipped ? -delta : delta);
+        return;
+      }
+    }
     if (!previewIsCurrent && !repairMode && !readOnly && !closedRef.current &&
         pictureKeys(event, pictures.length > 1 && (delta => {
           if (displayMode !== 'single') changeDisplayMode('single');
@@ -861,17 +944,70 @@ export default function ReceiverDisplay({
           >
             {displayedItems.map(({ item, index, row }) => {
               const sourceWord = row?.originalToken || item.originalToken || item.label;
+              const groupIdx = spotlight.itemIndexToGroup.get(index);
+              const isSpotlightInteractive =
+                !repairMode && showSequence && Number.isInteger(groupIdx);
+              const spotlightState =
+                activeSpotlightGroup && isSpotlightInteractive
+                  ? activeSpotlightGroup.groupIndex === groupIdx
+                    ? 'active'
+                    : 'dimmed'
+                  : undefined;
               return (
                 <div
-                  className={'CommunicationSupportPanel__displayItem' + (retraction?.previous === index
-                    ? ' CommunicationSupportPanel__displayItem--retracted' : retraction?.next === index
-                    ? ' CommunicationSupportPanel__displayItem--replacement' : '') +
+                  className={
+                    'CommunicationSupportPanel__displayItem' +
+                    (retraction?.previous === index
+                      ? ' CommunicationSupportPanel__displayItem--retracted'
+                      : retraction?.next === index
+                      ? ' CommunicationSupportPanel__displayItem--replacement'
+                      : '') +
                     (item.image?.startsWith('/symbols/mulberry/tuyujia-b1-')
-                      ? ' CommunicationSupportPanel__displayItem--relation' : '')}
+                      ? ' CommunicationSupportPanel__displayItem--relation'
+                      : '') +
+                    (spotlightState === 'active'
+                      ? ' CommunicationSupportPanel__displayItem--spotlight'
+                      : spotlightState === 'dimmed'
+                      ? ' CommunicationSupportPanel__displayItem--dimmed'
+                      : '')
+                  }
                   style={item.image === '/symbols/tuyujia/clause-pause.svg' ? { width: '4rem', marginInline: '0.5rem' } : undefined}
                   data-picture-index={index}
+                  data-spotlight-group={
+                    isSpotlightInteractive ? groupIdx : undefined
+                  }
+                  data-spotlight={spotlightState}
                   data-receiver-status={retraction?.previous === index ? 'retracted' : retraction?.next === index ? 'replacement' : undefined}
                   role="listitem"
+                  tabIndex={isSpotlightInteractive ? 0 : undefined}
+                  onPointerDown={
+                    isSpotlightInteractive
+                      ? handleSpotlightPointerDown
+                      : undefined
+                  }
+                  onPointerMove={
+                    isSpotlightInteractive
+                      ? handleSpotlightPointerMove
+                      : undefined
+                  }
+                  onClick={
+                    isSpotlightInteractive
+                      ? event => handleSpotlightItemToggle(event, index)
+                      : undefined
+                  }
+                  onKeyDown={
+                    isSpotlightInteractive
+                      ? event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            if (event.target?.closest?.('button, a, video')) {
+                              return;
+                            }
+                            event.preventDefault();
+                            handleSpotlightItemToggle(event, index);
+                          }
+                        }
+                      : undefined
+                  }
                   key={(item.id || item.label) + '-' + index}
                 >
                   {item.textOnly || (!item.image && !item.video) ? (
@@ -921,6 +1057,44 @@ export default function ReceiverDisplay({
               );
             })}
           </div>}
+            </div>
+          )}
+          {activeSpotlightGroup && (
+            <div
+              className="CommunicationSupportPanel__spotlightBar"
+              data-testid="receiver-spotlight-controls"
+              role="group"
+              aria-label="意群聚光灯切换"
+            >
+              <span className="CommunicationSupportPanel__spotlightStatus">
+                聚光聚焦：{activeSpotlightGroup.label}（
+                {activeSpotlightGroup.groupIndex + 1} / {spotlight.groups.length}）
+              </span>
+              <div className="CommunicationSupportPanel__spotlightActions">
+                <button
+                  type="button"
+                  disabled={activeSpotlightGroup.groupIndex <= 0}
+                  onClick={() => stepSpotlightGroup(-1)}
+                >
+                  上一组
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    activeSpotlightGroup.groupIndex + 1 >=
+                    spotlight.groups.length
+                  }
+                  onClick={() => stepSpotlightGroup(1)}
+                >
+                  下一组
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSpotlightGroupIndex(null)}
+                >
+                  恢复全句
+                </button>
+              </div>
             </div>
           )}
           <section className="CommunicationSupportPanel__reading" aria-label="原句与分段阅读">

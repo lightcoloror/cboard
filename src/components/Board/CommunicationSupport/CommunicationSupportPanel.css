@@ -2393,6 +2393,81 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   outline-offset: -4px;
 }
 
+.CommunicationSupportPanel__displayItem[data-spotlight-group] {
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__displayItem--spotlight {
+  border: 3px solid #145748;
+  box-shadow: 0 6px 18px rgba(20, 87, 72, 0.24);
+  z-index: 2;
+  opacity: 1;
+  transform: scale(1.04);
+  transition: transform 120ms ease, opacity 120ms ease, box-shadow 120ms ease;
+}
+
+.CommunicationSupportPanel__displayItem--dimmed {
+  opacity: 0.3;
+  transition: opacity 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce), (max-width: 420px) {
+  .CommunicationSupportPanel__displayItem--spotlight {
+    transform: none;
+    transition: none;
+  }
+
+  .CommunicationSupportPanel__displayItem--dimmed {
+    transition: none;
+  }
+}
+
+.CommunicationSupportPanel__spotlightBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 1120px;
+  width: 100%;
+  margin: 4px auto;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1.5px solid #145748;
+  background: #edf8f4;
+  color: #103c32;
+}
+
+.CommunicationSupportPanel__spotlightStatus {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.CommunicationSupportPanel__spotlightActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.CommunicationSupportPanel__spotlightActions > button {
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1.5px solid #145748;
+  background: #ffffff;
+  color: #103c32;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.CommunicationSupportPanel__spotlightActions > button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .CommunicationSupportPanel__displayItem--relation
   .Symbol.CommunicationSupportPanel__symbol--display {
   height: clamp(104px, 20vmin, 162px);
@@ -6539,6 +6614,54 @@ button.CommunicationSupportPanel__pictogramSuggestion {
   border: 1px dashed #6b9080;
   border-radius: 10px;
   background: #f5fbf8;
+}
+
+.CommunicationSupportPanel__existingReuse {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border: 1px solid #bfd7ea;
+  background: #f3f8fc;
+}
+
+.CommunicationSupportPanel__existingReuseLabel {
+  font-size: 13px;
+  font-weight: 700;
+  color: #12497a;
+}
+
+.CommunicationSupportPanel__existingReuseChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.CommunicationSupportPanel__existingReuseChip {
+  min-height: 44px;
+  max-width: 100%;
+  text-transform: none !important;
+  background: #ffffff !important;
+}
+
+.CommunicationSupportPanel__existingReuseMeta {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-left: 6px;
+  line-height: 1.25;
+}
+
+.CommunicationSupportPanel__existingReuseBadge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #145748;
 }
 
 .CommunicationSupportPanel__wechatExportBtn {

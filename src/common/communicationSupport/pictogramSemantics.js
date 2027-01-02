@@ -36,7 +36,28 @@ const LOCAL_CANDIDATE_LINKS = [
   { tokens: ['热一下', '热一热', '加热'], source: 'heat_,_to.svg', label: '锅内加热', relation: 'narrower', hint: '锅内食物加热；具体器具与动作请确认' },
   { tokens: ['炒'], source: 'stir_fry_,_to.svg', label: '炒菜', relation: 'equivalent', hint: '锅中翻炒动作；不代表特定菜品' },
   { tokens: ['西红柿炒鸡蛋', '番茄炒蛋'], source: 'stir_fry_,_to.svg', label: '炒菜', relation: 'related', hint: '只表达炒制，未表达食材或整道菜' },
-  { tokens: ['今晚'], source: 'night.svg', label: '夜晚', relation: 'broader', hint: '只表示夜晚，没有表示今天' }
+  { tokens: ['今晚'], source: 'night.svg', label: '夜晚', relation: 'broader', hint: '只表示夜晚，没有表示今天' },
+  // Wave 27 zero-draw 23-item alias links (verified on-disk bundled assets).
+  { tokens: ['指给我看', '指俾我睇', '指出来'], provider: 'arasaac', source: '6612', image: '/symbols/arasaac/picinterpreter-care/6612.png', label: '指给我看', relation: 'equivalent', hint: '指向目标示意，含粤语别名' },
+  { tokens: ['一点', '少一点', '啲咁多', '少少'], source: 'little.svg', image: '/symbols/mulberry/little.svg', label: '一点', relation: 'equivalent', hint: '少量示意，含粤语别名' },
+  { tokens: ['不要', '唔要', '唔想', '不用', '不需要'], provider: 'tuyujia', source: 'decline', image: '/symbols/tuyujia/decline.svg', label: '不要', relation: 'equivalent', hint: '拒绝示意，含粤语与近义词' },
+  { tokens: ['装满', '加满', '倒满', '斟满'], provider: 'tuyujia', source: 'fill-up-static', image: '/symbols/tuyujia/fill-up-static.svg', label: '装满', relation: 'equivalent', hint: '杯满示意，去重合并旧图' },
+  { tokens: ['不对', '唔啱', '不是这个', '讲错了'], provider: 'arasaac', source: '22198', image: '/symbols/arasaac/picinterpreter-care/22198.png', label: '不对', relation: 'equivalent', hint: '修正澄清/不对，含粤语别名' },
+  { tokens: ['明晚', '听晚', '明天晚上'], source: 'tuyujia-b1-tomorrow-night.png', image: '/symbols/mulberry/tuyujia-b1-tomorrow-night.png', label: '明晚', relation: 'equivalent', hint: '明天晚上时间示意，含粤语别名' },
+  { tokens: ['停止', '停', '停低', '唔好郁', '停一下'], provider: 'tuyujia', source: 'clinic-pause', image: '/symbols/tuyujia/clinic/clinic-pause.svg', label: '停一下', relation: 'equivalent', hint: '暂停/停止手势，含粤语别名' },
+  { tokens: ['等一下', '等阵', '一阵间', '稍后'], provider: 'arasaac', source: 'toWait', image: '/symbols/arasaac/toWait.png', label: '等一下', relation: 'equivalent', hint: '等待示意，避开纯钟面误读' },
+  { tokens: ['可以写下来', '写下来', '写低', '写俾我睇'], source: 'pen_and_paper.svg', image: '/symbols/mulberry/pen_and_paper.svg', label: '写下来', relation: 'equivalent', hint: '纸笔书写示意，含粤语别名' },
+  { tokens: ['检查', '体检', '检查身体', '睇医生'], source: 'stethoscope.svg', image: '/symbols/mulberry/stethoscope.svg', label: '检查', relation: 'equivalent', hint: '听诊检查示意，含粤语别名' },
+  { tokens: ['卧床休息', '瞓低休息', '抖吓', '歇一歇'], provider: 'arasaac', source: 'toRest', image: '/symbols/arasaac/toRest.png', label: '卧床休息', relation: 'equivalent', hint: '休息示意，含粤语别名' },
+  { tokens: ['害怕', '惊', '好惊'], provider: 'tuyujia', source: 'scared', image: '/symbols/tuyujia/scared.svg', label: '害怕', relation: 'equivalent', hint: 'batch-18 新图替代旧害怕图' },
+  { tokens: ['呼吸困难', '唞唔到气'], provider: 'tuyujia', source: 'breathing-hard', image: '/symbols/tuyujia/breathing-hard.webp', label: '呼吸困难', relation: 'equivalent', hint: 'batch-18 动图替代旧呼吸困难图' },
+  { tokens: ['听不懂', '听唔明'], provider: 'tuyujia', source: 'dont-understand', image: '/symbols/tuyujia/dont-understand.svg', label: '听不懂', relation: 'equivalent', hint: 'batch-18 新图替代旧诊室听不懂图' },
+  { tokens: ['翻身', '帮我翻身', '翻个身'], provider: 'tuyujia', source: 'turn-over', image: '/symbols/tuyujia/turn-over.webp', label: '翻身', relation: 'equivalent', hint: 'batch-18 动图替代旧翻身图' },
+  { tokens: ['冷', '好冻', '觉得冷'], provider: 'tuyujia', source: 'cold', image: '/symbols/tuyujia/cold.svg', label: '冷', relation: 'equivalent', hint: 'batch-18 新图替代旧冷图' },
+  { tokens: ['摇头', '摇摇头', '拧头'], provider: 'tuyujia', source: 'shake-no', image: '/symbols/tuyujia/shake-no.webp', label: '摇头', relation: 'equivalent', hint: 'batch-18 动图替代旧摇头图' },
+  { tokens: ['帮帮我', '帮吓我'], provider: 'tuyujia', source: 'help-me', image: '/symbols/tuyujia/help-me.webp', label: '帮帮我', relation: 'equivalent', hint: 'batch-18 动图替代旧帮帮我图' },
+  { tokens: ['请慢一点', '说慢一点', '慢啲讲', '讲慢啲'], provider: 'tuyujia', source: 'slow-down', image: '/symbols/tuyujia/slow-down.webp', label: '说慢一点', relation: 'equivalent', hint: 'batch-18 动图替代旧慢一点图' },
+  { tokens: ['再说一次', '讲多一次', '再讲一次'], provider: 'tuyujia', source: 'say-again', image: '/symbols/tuyujia/say-again.webp', label: '再说一次', relation: 'equivalent', hint: 'batch-18 动图替代旧再说一次图' }
 ];
 
 export function getLocalPictogramCandidates(token, catalog = [], fallbackCatalog = []) {
@@ -50,11 +71,12 @@ export function getLocalPictogramCandidates(token, catalog = [], fallbackCatalog
     const row = links.find(link => {
       const provider = link.provider || 'mulberry';
       const expectedImage =
-        provider === 'arasaac'
+        link.image ||
+        (provider === 'arasaac'
           ? `/symbols/arasaac/reviewed-actions/${link.source}.png`
           : provider === 'tuyujia'
           ? `/symbols/tuyujia/${link.source}.svg`
-          : `/symbols/mulberry/${link.source}`;
+          : `/symbols/mulberry/${link.source}`);
       return (
         String(tile.image || '') === expectedImage ||
         (attribution &&
@@ -66,6 +88,36 @@ export function getLocalPictogramCandidates(token, catalog = [], fallbackCatalog
     seen.add(row.source);
     return [{ item: { ...item, displayLabel: row.label }, relation: row.relation, hint: row.hint, sourceId: `${row.provider || 'mulberry'}:${row.source}` }];
   }).sort((a, b) => ({equivalent: 0, narrower: 1, broader: 1, related: 2}[a.relation] - {equivalent: 0, narrower: 1, broader: 1, related: 2}[b.relation]));
+}
+
+export function getBundledAliasCandidateLinks(token) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) return [];
+  return LOCAL_CANDIDATE_LINKS.filter(
+    row => row.image && row.tokens.includes(cleanToken)
+  ).map(row => ({
+    item: {
+      id: `alias-${row.provider || 'mulberry'}-${row.source}`,
+      displayLabel: row.label,
+      boardId: '',
+      boardName: '公有图库',
+      labels: [row.label],
+      synonyms: row.tokens,
+      excludeTokens: [],
+      semanticDomain: null,
+      tile: {
+        id: `alias-${row.provider || 'mulberry'}-${row.source}`,
+        label: row.label,
+        vocalization: row.label,
+        image: row.image,
+        pictogramProvider: row.provider || 'mulberry',
+        pictogramOriginalId: row.source
+      }
+    },
+    relation: row.relation,
+    hint: row.hint,
+    sourceId: `${row.provider || 'mulberry'}:${row.source}`
+  }));
 }
 
 // One portable contract for API retrieval, Web and the direct WeChat adapter.

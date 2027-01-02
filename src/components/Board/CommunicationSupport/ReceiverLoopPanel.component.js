@@ -1,4 +1,8 @@
-import { getCommunicationStorageScopeKey } from '../../../common/communicationSupport/localData';
+import {
+  getCommunicationStorageScopeKey,
+  loadPersonalImagePreferences
+} from '../../../common/communicationSupport/localData';
+import { findExistingImageSuggestions } from '../../../common/communicationSupport/existingImageSuggestions';
 import { boardPreferenceStorage } from '../../../demoMode';
 import InputImage from '../../UI/InputImage';
 import { readPersonalImageBlob } from './PersonalImageManager.component';
@@ -506,7 +510,10 @@ function MatchRow({
   onPersonPick,
   operationKey,
   candidates = [],
+  existingSuggestions = [],
+  preferPhoto = false,
   onCandidatePick,
+  onExistingReuse,
   onQuickUploadMissing,
   onQuickGenerateMissing,
   quickGenerateBusy,
@@ -649,64 +656,110 @@ function MatchRow({
             </div>
           )}
         {showQuickFill && (
-          <div
-            className="CommunicationSupportPanel__missingQuickFill"
-            role="group"
-            aria-label={`为“${match.token}”原地补图`}
-          >
-            <Button
-              size="small"
-              color="primary"
-              variant="contained"
-              onClick={() => setQuickUploadOpen(open => !open)}
-              disabled={quickUploadLoading}
-            >
-              {quickUploadOpen ? '收起补图' : '拍照/选图'}
-            </Button>
-            {onQuickGenerateMissing && (
-              <>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={Boolean(quickGenerateBusy)}
-                  onClick={() => onQuickGenerateMissing(match.token)}
-                >
-                  {quickGenerateBusy === match.token ? '正在生成...' : 'AI 生图'}
-                </Button>
-                {quickGenerateBusy === match.token && onCancelQuickGenerate && (
-                  <Button
-                    size="small"
-                    color="secondary"
-                    variant="text"
-                    onClick={onCancelQuickGenerate}
-                  >
-                    取消生成
-                  </Button>
-                )}
-              </>
-            )}
-            {quickUploadOpen && (
-              <div className="CommunicationSupportPanel__missingQuickUpload">
-                <InputImage
-                  allowCapture
-                  setIsLoadingImage={setQuickUploadLoading}
-                  onChange={async (blob, _fileName, _hqBlob, animatedType) => {
-                    const ok = await onQuickUploadMissing(
-                      match.token,
-                      blob,
-                      animatedType
-                    );
-                    if (ok) setQuickUploadOpen(false);
-                  }}
-                />
+          <>
+            {existingSuggestions.length > 0 && onExistingReuse && (
+              <div
+                className="CommunicationSupportPanel__existingReuse"
+                data-testid="match-row-existing-suggestions"
+                role="group"
+                aria-label={`为“${match.token}”优先推荐已有旧图`}
+              >
+                <span className="CommunicationSupportPanel__existingReuseLabel">
+                  已有相似旧图（一键复用免重拍重画）：
+                </span>
+                <div className="CommunicationSupportPanel__existingReuseChips">
+                  {existingSuggestions.map(suggestion => (
+                    <Button
+                      key={suggestion.id}
+                      size="small"
+                      variant="outlined"
+                      className="CommunicationSupportPanel__existingReuseChip"
+                      data-testid="existing-reuse-chip"
+                      data-source-scope={suggestion.sourceScope}
+                      onClick={() => onExistingReuse(match.id, suggestion)}
+                    >
+                      <Symbol
+                        localOnly
+                        image={suggestion.image}
+                        label={suggestion.label}
+                        labelpos="Below"
+                        className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
+                      />
+                      <span className="CommunicationSupportPanel__existingReuseMeta">
+                        <strong>{suggestion.label}</strong>
+                        <span className="CommunicationSupportPanel__existingReuseBadge">
+                          {suggestion.sourceBadge}
+                        </span>
+                      </span>
+                    </Button>
+                  ))}
+                </div>
               </div>
             )}
-            {quickFillStatus && (
-              <span className="CommunicationSupportPanel__hint" role="status">
-                {quickFillStatus}
-              </span>
-            )}
-          </div>
+            <div
+              className="CommunicationSupportPanel__missingQuickFill"
+              role="group"
+              aria-label={`为“${match.token}”原地补图`}
+            >
+              <Button
+                size="small"
+                color="primary"
+                variant="contained"
+                data-prefer-photo={preferPhoto ? 'true' : undefined}
+                onClick={() => setQuickUploadOpen(open => !open)}
+                disabled={quickUploadLoading}
+              >
+                {quickUploadOpen
+                  ? '收起补图'
+                  : preferPhoto
+                  ? '拍照/选图（推荐实拍）'
+                  : '拍照/选图'}
+              </Button>
+              {onQuickGenerateMissing && (
+                <>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={Boolean(quickGenerateBusy)}
+                    onClick={() => onQuickGenerateMissing(match.token)}
+                  >
+                    {quickGenerateBusy === match.token ? '正在生成...' : 'AI 生图'}
+                  </Button>
+                  {quickGenerateBusy === match.token && onCancelQuickGenerate && (
+                    <Button
+                      size="small"
+                      color="secondary"
+                      variant="text"
+                      onClick={onCancelQuickGenerate}
+                    >
+                      取消生成
+                    </Button>
+                  )}
+                </>
+              )}
+              {quickUploadOpen && (
+                <div className="CommunicationSupportPanel__missingQuickUpload">
+                  <InputImage
+                    allowCapture
+                    setIsLoadingImage={setQuickUploadLoading}
+                    onChange={async (blob, _fileName, _hqBlob, animatedType) => {
+                      const ok = await onQuickUploadMissing(
+                        match.token,
+                        blob,
+                        animatedType
+                      );
+                      if (ok) setQuickUploadOpen(false);
+                    }}
+                  />
+                </div>
+              )}
+              {quickFillStatus && (
+                <span className="CommunicationSupportPanel__hint" role="status">
+                  {quickFillStatus}
+                </span>
+              )}
+            </div>
+          </>
         )}
         {!hasMatch && (
           <Button size="small" onClick={() => onKeepText(match.id)}>
@@ -1902,6 +1955,13 @@ export default function ReceiverLoopPanel({
     () => buildCommunicationTileCatalog(defaultBoards.advanced, intl),
     [intl]
   );
+  const personalImagePreferences = useMemo(() => {
+    try {
+      return loadPersonalImagePreferences();
+    } catch (_) {
+      return [];
+    }
+  }, [boards, missingTokenRecords]);
   const meaningKey = JSON.stringify([
     inputText,
     reviewItems,
@@ -4927,20 +4987,50 @@ export default function ReceiverLoopPanel({
             <div className="CommunicationSupportPanel__matches">
               {reviewItems
                 .filter(match => !isReceiverPunctuation(match.token))
-                .map(match => (
+                .map(match => {
+                  const localCandidates = match.personalReference
+                    ? []
+                    : getLocalPictogramCandidates(
+                        match.token,
+                        tileCatalog,
+                        fallbackCatalog
+                      );
+                  const existingTriage =
+                    !match.tile && !match.personalReference
+                      ? findExistingImageSuggestions(match.token, {
+                          tileCatalog,
+                          fallbackCatalog,
+                          personalImagePreferences,
+                          missingTokenRecords,
+                          limit: 3
+                        })
+                      : { suggestions: [], preferPhoto: false };
+                  return (
                   <MatchRow
                     key={match.id}
                     match={match}
                     repairTarget={repairTargets?.includes(match.id)}
-                    candidates={
-                      match.personalReference
-                        ? []
-                        : getLocalPictogramCandidates(
-                            match.token,
-                            tileCatalog,
-                            fallbackCatalog
-                          )
-                    }
+                    candidates={localCandidates}
+                    existingSuggestions={existingTriage.suggestions}
+                    preferPhoto={existingTriage.preferPhoto}
+                    onExistingReuse={(id, suggestion) => {
+                      if (!suggestion || !suggestion.item) return;
+                      persistReceiverEdit(
+                        RECEIVER_CORRECTION_ACTIONS.replace,
+                        id,
+                        replaceReceiverReviewItem(
+                          reviewItems,
+                          id,
+                          suggestion.item
+                        ),
+                        true
+                      );
+                      setQuickFillNotices(current => ({
+                        ...current,
+                        [normalizeMissingTokenText(match.token)]:
+                          `已一键复用${suggestion.sourceBadge}「${suggestion.label}」`
+                      }));
+                    }}
                     onCandidatePick={async (id, candidate) => {
                       if (candidatePendingRef.current) return;
                       candidatePendingRef.current = true;
@@ -5035,7 +5125,8 @@ export default function ReceiverLoopPanel({
                     onAdoptComposedPictogram={onAdoptComposedPictogram}
                     copy={copy}
                   />
-                ))}
+                  );
+                })}
             </div>
             {!!missingTokens.length && (
               <div className="CommunicationSupportPanel__missing">

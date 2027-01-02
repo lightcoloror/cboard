@@ -1,4 +1,9 @@
 import { createLocalSavedPhraseImport, createLocalSavedPhraseUndo, getCommunicationStorageScopeKey } from '../../../common/communicationSupport/localData';
+import {
+  getBackupHealthState,
+  isNonStandaloneSafari,
+  loadDeviceBackupMeta
+} from '../../../common/communicationSupport/storagePersistence';
 import { filterSavedPhrasesByText } from '../../../common/communicationSupport/savedPhraseUse';
 import { currentImageOperationEpoch } from '../../../common/communicationSupport/imageOperationEpoch';
 import PatientActionButton from './PatientActionButton.component';
@@ -1452,8 +1457,31 @@ export default function CommunicationManagementDialog({
                 <div>
                   <strong>导出完整本机备份</strong>
                   <div className="CommunicationSupportPanel__meta">
-                    包含图板、图片、许可与来源、常用语、沟通历史、接收记录、修正记录和待同步反馈。
+                    包含图板、图片、许可与来源、常用语、沟通历史、接收记录、修正记录和待同步反馈；导出前会自动在内存隔离试读验真。
                   </div>
+                  {(() => {
+                    const backupHealth = getBackupHealthState({
+                      hasLocalData: Boolean(
+                        savedPhrases.length ||
+                          historyItems.length ||
+                          personalImagePreferences.length
+                      ),
+                      meta: loadDeviceBackupMeta()
+                    });
+                    const safariNotice = isNonStandaloneSafari();
+                    return (
+                      <div
+                        className="CommunicationSupportPanel__meta"
+                        data-testid="device-data-backup-health"
+                        data-backup-state={backupHealth.state}
+                      >
+                        当前备份状态：{backupHealth.label}
+                        {safariNotice
+                          ? ' · Safari 长期未打开可能清理数据，建议添加到主屏幕并定期导出 ZIP。'
+                          : ''}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <Button
                   color="primary"

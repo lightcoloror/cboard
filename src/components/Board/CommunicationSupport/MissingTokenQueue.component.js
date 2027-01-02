@@ -8,6 +8,8 @@ import {
 } from '../../../common/communicationSupport/pictureDestination';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getSemanticCandidateHint } from '../../../common/communicationSupport/pictogramSemantics';
+import { findExistingImageSuggestions } from '../../../common/communicationSupport/existingImageSuggestions';
+import { loadPersonalImagePreferences } from '../../../common/communicationSupport/localData';
 import API, { resolveTrustedApiMediaUrl } from '../../../api';
 import PropTypes from 'prop-types';
 import Button from '@material-ui/core/Button';
@@ -564,6 +566,62 @@ export default function MissingTokenQueue({
     }
   }
 
+  const personalImagePreferences = useMemo(() => {
+    try {
+      return loadPersonalImagePreferences();
+    } catch (_) {
+      return [];
+    }
+  }, [records, catalog]);
+
+  function reuseExistingSuggestion(record, suggestion) {
+    if (!record || !suggestion || !suggestion.item) return;
+    const tile = suggestion.item.tile || {};
+    const isCatalogTile = (catalog || []).some(
+      candidate => candidate && candidate.tile && candidate.tile.id === tile.id
+    );
+    const saved =
+      isCatalogTile && suggestion.sourceScope === 'public'
+        ? applyReview(record.id, {
+            status: 'resolved',
+            resolvedPictogramId: tile.id,
+            source: 'catalog',
+            reviewedByCaregiver: true
+          })
+        : applyReview(record.id, {
+            status: 'resolved',
+            resolvedPictogramId: tile.id || suggestion.id,
+            resolvedPictogram: {
+              id: tile.id || suggestion.id,
+              label: suggestion.label || record.normalizedToken,
+              image: suggestion.image,
+              source:
+                tile.source ||
+                tile.pictogramAttribution || {
+                  provider:
+                    suggestion.sourceScope === 'personal'
+                      ? 'device-private'
+                      : 'public-reuse',
+                  name: suggestion.sourceBadge,
+                  license:
+                    suggestion.sourceScope === 'personal'
+                      ? 'device-private'
+                      : 'bundled'
+                }
+            },
+            source:
+              suggestion.sourceScope === 'personal'
+                ? 'device-private'
+                : 'catalog',
+            reviewedByCaregiver: true
+          });
+    if (saved) {
+      setNotice(
+        `已为“${record.normalizedToken}”一键复用${suggestion.sourceBadge}「${suggestion.label}」。`
+      );
+    }
+  }
+
   return (
     <div className="CommunicationSupportPanel__section CommunicationSupportPanel__missingQueue">
       <div className="CommunicationSupportPanel__sectionHeader">
@@ -618,6 +676,16 @@ export default function MissingTokenQueue({
             const onlineSuggestions = getMissingTokenSuggestions(record, sourceText);
             const isPending =
               record.status === 'new' || record.status === 'suggested';
+            const existingTriage = isPending
+              ? findExistingImageSuggestions(record.normalizedToken, {
+                  tileCatalog: catalog,
+                  personalImagePreferences,
+                  missingTokenRecords: records.filter(
+                    item => item && item.id !== record.id
+                  ),
+                  limit: 3
+                })
+              : { suggestions: [], preferPhoto: false };
 
             return (
               <article
@@ -669,6 +737,47 @@ export default function MissingTokenQueue({
                         {copy.privateImageScope}
                       </span>
                     )}
+                  {isPending && existingTriage.suggestions.length > 0 && (
+                    <div
+                      className="CommunicationSupportPanel__existingReuse"
+                      data-testid="missing-queue-existing-suggestions"
+                      role="group"
+                      aria-label={`为“${record.normalizedToken}”推荐已有旧图`}
+                    >
+                      <span className="CommunicationSupportPanel__existingReuseLabel">
+                        先看已有旧图（免重拍重画）：
+                      </span>
+                      <div className="CommunicationSupportPanel__existingReuseChips">
+                        {existingTriage.suggestions.map(suggestion => (
+                          <Button
+                            key={suggestion.id}
+                            size="small"
+                            variant="outlined"
+                            className="CommunicationSupportPanel__existingReuseChip"
+                            data-testid="queue-existing-reuse-chip"
+                            data-source-scope={suggestion.sourceScope}
+                            onClick={() =>
+                              reuseExistingSuggestion(record, suggestion)
+                            }
+                          >
+                            <Symbol
+                              localOnly
+                              image={suggestion.image}
+                              label={suggestion.label}
+                              labelpos="Below"
+                              className="CommunicationSupportPanel__symbol CommunicationSupportPanel__symbol--preview"
+                            />
+                            <span className="CommunicationSupportPanel__existingReuseMeta">
+                              <strong>{suggestion.label}</strong>
+                              <span className="CommunicationSupportPanel__existingReuseBadge">
+                                {suggestion.sourceBadge}
+                              </span>
+                            </span>
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {isPending && (() => {
                     const currentDest = destinationFor(record);
                     const suggestion = suggestPictureClassification(

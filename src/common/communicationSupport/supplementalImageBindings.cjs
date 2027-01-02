@@ -98,4 +98,66 @@ images.set('帮我拍背', '/symbols/tuyujia/pat-back.webp');
 register('渴', 'thirsty');
 register('饿', 'hungry');
 
+// Wave 27 zero-draw 23-item alias closure (Cantonese & synonym mappings to
+// verified existing batch-18 / public-library assets; preserves legacy keys).
+images.set('惊', '/symbols/tuyujia/scared.svg');
+images.set('好惊', '/symbols/tuyujia/scared.svg');
+['呼吸困难', '喘不过气', '气促', '透不过气', '呼吸不顺', '唞唔到气'].forEach(
+  term => images.set(term, '/symbols/tuyujia/breathing-hard.webp')
+);
+['听唔明', '没听懂'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/dont-understand.svg')
+);
+['帮我翻身', '翻个身'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/turn-over.webp')
+);
+['好冻', '觉得冷', '怕冷', '发冷'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/cold.svg')
+);
+['摇头', '摇摇头', '拧头'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/shake-no.webp')
+);
+['帮吓我'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/help-me.webp')
+);
+['请慢一点', '慢啲讲', '讲慢啲'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/slow-down.webp')
+);
+['讲多一次', '再讲一次'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/say-again.webp')
+);
+['指俾我睇', '指出来'].forEach(term =>
+  images.set(term, '/symbols/arasaac/picinterpreter-care/6612.png')
+);
+['少一点', '啲咁多', '少少'].forEach(term =>
+  images.set(term, '/symbols/mulberry/little.svg')
+);
+['唔要', '唔想'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/decline.svg')
+);
+['装满', '加满', '倒满', '斟满'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/fill-up-static.svg')
+);
+['唔啱', '讲错了'].forEach(term =>
+  images.set(term, '/symbols/arasaac/picinterpreter-care/22198.png')
+);
+['听晚', '明天晚上'].forEach(term =>
+  images.set(term, '/symbols/mulberry/tuyujia-b1-tomorrow-night.png')
+);
+['停低', '唔好郁'].forEach(term =>
+  images.set(term, '/symbols/tuyujia/clinic/clinic-pause.svg')
+);
+['等阵', '一阵间', '稍后'].forEach(term =>
+  images.set(term, '/symbols/arasaac/toWait.png')
+);
+['可以写下来', '写低', '写俾我睇'].forEach(term =>
+  images.set(term, '/symbols/mulberry/pen_and_paper.svg')
+);
+['体检', '检查身体', '睇医生'].forEach(term =>
+  images.set(term, '/symbols/mulberry/stethoscope.svg')
+);
+['瞓低休息', '抖吓', '歇一歇'].forEach(term =>
+  images.set(term, '/symbols/arasaac/toRest.png')
+);
+
 module.exports = images;

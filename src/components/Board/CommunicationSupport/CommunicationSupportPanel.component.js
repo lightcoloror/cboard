@@ -1758,7 +1758,7 @@ function CommunicationSupportWorkspace({
     return {
       ok: true,
       message:
-        `完整本机备份已导出：${stats.pictogramCount} 张图片，` +
+        `完整本机备份已导出并通过内存隔离试读验真：${stats.pictogramCount} 张图片，` +
         `${stats.expressionCount} 条沟通记录。`
     };
   }

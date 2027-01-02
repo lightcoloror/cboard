@@ -30,6 +30,7 @@ import {
 } from './storage';
 import { buildPrivatePictogramClearPlan } from './localDeviceData';
 import { invalidateImageOperations } from './imageOperationEpoch';
+import { recordDeviceDataMutation } from './storagePersistence';
 import { createMemoryKeyValueStorage, isDemoMode } from '../../demoMode';
 import { createScopedCommunicationStorage } from './scopedCommunicationStorage';
 let resolveCareAccount = () => null;
@@ -76,6 +77,7 @@ const conversationListeners = new Set();
 let conversationChangePending = false;
 
 function notifyConversationChange() {
+  if (!isDemoMode()) recordDeviceDataMutation();
   if (conversationChangePending || !conversationListeners.size) return;
   conversationChangePending = true;
   Promise.resolve().then(() => {
@@ -310,7 +312,9 @@ export function loadAllPersonalImagePreferences() {
 }
 
 export function savePersonalImagePreference(entry) {
-  return createDefaultStore().savePersonalImagePreference(entry);
+  const result = createDefaultStore().savePersonalImagePreference(entry);
+  if (!isDemoMode()) recordDeviceDataMutation();
+  return result;
 }
 
 export function overwritePersonalImagePreferences(entries) {
@@ -322,7 +326,12 @@ export function overwriteAllPersonalImagePreferences(entries) {
 }
 
 export function removePersonalImagePreference(tileId, options) {
-  return createDefaultStore().removePersonalImagePreference(tileId, options);
+  const result = createDefaultStore().removePersonalImagePreference(
+    tileId,
+    options
+  );
+  if (!isDemoMode()) recordDeviceDataMutation();
+  return result;
 }
 
 export function loadCommunicationSavedPhrases() {
